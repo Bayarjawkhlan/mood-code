@@ -1,0 +1,17 @@
+# Editor
+
+The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
+
+- CodeMirror 6, one `EditorView` for the panel and one `EditorState` per open tab. Switching tabs swaps the state
+  (`view.setState`), which keeps undo history, selection and scroll per file.
+- Buffers live in a module-level map in `features/editor/utils.ts`, not in React or Zustand. The editor store holds
+  only tabs, the active path and dirty flags.
+- Settings that change at runtime (font size, word wrap, language) go through a `Compartment` and are applied with
+  `reconfigure`, never by rebuilding the state.
+- Languages load on demand from `@codemirror/language-data`: each grammar is its own chunk, fetched the first time a
+  file of that type opens. Do not import a language package statically.
+- Saving writes through `ipc.writeFile` (atomic in Rust). `Mod-s` is bound inside the CodeMirror keymap;
+  app-wide shortcuts (`Mod-p`) are bound in `routes/__root.tsx`.
+- When a file changes on disk (`fs-changed` event) and its buffer is clean, it reloads; a dirty buffer is left alone.
+- Planned, in order: LSP diagnostics and hover through a Rust language-server host, format on save with the project's
+  formatter. See `docs/PRD.md`.

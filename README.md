@@ -1,9 +1,23 @@
-# Tauri + React + Typescript
+# Mood Code
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+An agent harness, a Zed-like code editor and (soon) a terminal in one lightweight Tauri window.
 
-## Recommended IDE Setup
+- Run Claude Code and Codex sessions per project; snooze or settle them.
+- Browse files, edit with CodeMirror (⌘S save, ⌘P go to file), see git changes.
+- 14 colour themes, light and dark.
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+## Run
 
-# mood-code
+Requires Node 24+, pnpm, Rust (stable) and at least one signed-in agent CLI (`claude` or `codex`).
+
+```sh
+pnpm install
+pnpm app          # tauri dev
+```
+
+Checks: `pnpm check-types`, `pnpm build`, and `cargo test` / `cargo clippy` in `src-tauri/`.
+
+## Docs
+
+Start at [AGENTS.md](AGENTS.md). Product: [docs/PRD.md](docs/PRD.md). Rules: `docs/rules/`. Decisions: `docs/adr/`.
+Plans: `docs/specs/`.

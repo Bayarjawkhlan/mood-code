@@ -1,0 +1,142 @@
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use ignore::WalkBuilder;
+use notify::{RecursiveMode, Watcher};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, State};
+
+use crate::error::{AppError, AppResult, blocking};
+
+const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
+const MAX_LISTED_FILES: usize = 50_000;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DirEntry {
+    name: String,
+    path: String,
+    is_dir: bool,
+}
+
+#[derive(Default)]
+pub struct WatcherState(Mutex<Option<notify::RecommendedWatcher>>);
+
+fn walker(root: &Path) -> WalkBuilder {
+    let mut builder = WalkBuilder::new(root);
+    builder
+        .hidden(false)
+        .git_ignore(true)
+        .git_global(true)
+        .require_git(false)
+        .filter_entry(|entry| entry.file_name() != ".git");
+    builder
+}
+
+#[tauri::command]
+pub async fn list_dir(path: String) -> AppResult<Vec<DirEntry>> {
+    blocking(move || {
+        let root = PathBuf::from(&path);
+        let mut entries: Vec<DirEntry> = walker(&root)
+            .max_depth(Some(1))
+            .build()
+            .filter_map(Result::ok)
+            .filter(|entry| entry.depth() == 1)
+            .map(|entry| DirEntry {
+                name: entry.file_name().to_string_lossy().into_owned(),
+                path: entry.path().to_string_lossy().into_owned(),
+                is_dir: entry.file_type().is_some_and(|kind| kind.is_dir()),
+            })
+            .collect();
+        entries.sort_by(|a, b| {
+            b.is_dir
+                .cmp(&a.is_dir)
+                .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+        });
+        Ok(entries)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn list_files(root: String) -> AppResult<Vec<String>> {
+    blocking(move || {
+        let root_path = PathBuf::from(&root);
+        let files = walker(&root_path)
+            .build()
+            .filter_map(Result::ok)
+            .filter(|entry| entry.file_type().is_some_and(|kind| kind.is_file()))
+            .filter_map(|entry| {
+                entry
+                    .path()
+                    .strip_prefix(&root_path)
+                    .ok()
+                    .map(|relative| relative.to_string_lossy().into_owned())
+            })
+            .take(MAX_LISTED_FILES)
+            .collect();
+        Ok(files)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn read_file(path: String) -> AppResult<String> {
+    blocking(move || {
+        let size = std::fs::metadata(&path)?.len();
+        if size > MAX_FILE_BYTES {
+            return Err(AppError::msg(format!(
+                "File is too large to open ({size} bytes)"
+            )));
+        }
+        let bytes = std::fs::read(&path)?;
+        String::from_utf8(bytes).map_err(|_| AppError::msg("Binary file: not shown in the editor"))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn write_file(path: String, contents: String) -> AppResult<()> {
+    blocking(move || write_atomic(Path::new(&path), contents.as_bytes())).await
+}
+
+// Write to a sibling temp file, then rename, so a crash never leaves a half-written file.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> AppResult<()> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| AppError::msg("Path has no parent folder"))?;
+    let name = path
+        .file_name()
+        .ok_or_else(|| AppError::msg("Path has no file name"))?
+        .to_string_lossy();
+    let temp = parent.join(format!(".{name}.mood-tmp"));
+    std::fs::write(&temp, bytes)?;
+    if let Ok(metadata) = std::fs::metadata(path) {
+        std::fs::set_permissions(&temp, metadata.permissions())?;
+    }
+    std::fs::rename(&temp, path)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn watch_dir(app: AppHandle, state: State<'_, WatcherState>, path: String) -> AppResult<()> {
+    let mut watcher = notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
+        let Ok(event) = result else { return };
+        let paths: Vec<String> = event
+            .paths
+            .iter()
+            .filter(|path| !path.components().any(|part| part.as_os_str() == ".git"))
+            .filter(|path| !path.to_string_lossy().ends_with(".mood-tmp"))
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect();
+        if !paths.is_empty() {
+            let _ = app.emit("fs-changed", paths);
+        }
+    })?;
+    watcher.watch(Path::new(&path), RecursiveMode::Recursive)?;
+    *state
+        .0
+        .lock()
+        .map_err(|error| AppError::msg(error.to_string()))? = Some(watcher);
+    Ok(())
+}

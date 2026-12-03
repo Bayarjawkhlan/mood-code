@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "mood-code",
+  "productName": "Mood Code",
   "version": "0.1.0",
   "identifier": "io.github.bayarjawkhlan.moodcode",
   "build": {
@@ -12,9 +12,11 @@
   "app": {
     "windows": [
       {
-        "title": "mood-code",
-        "width": 800,
-        "height": 600
+        "title": "Mood Code",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 900,
+        "minHeight": 560
       }
     ],
     "security": {

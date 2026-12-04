@@ -1,23 +1,9 @@
 import { create } from 'zustand'
 
-import type { Access, AgentKind } from '@/lib/ipc'
-
-import type { Mode, ThemeId } from './constants'
-
-export type Settings = {
-  theme: ThemeId
-  mode: Mode
-  editorFontSize: number
-  editorWordWrap: boolean
-  defaultAgent: AgentKind
-  access: Access
-  claudeModel: string
-  codexModel: string
-}
+import { SETTINGS_SECTIONS } from './constants'
+import type { Settings, SettingsSection } from './types'
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: 'neutral',
-  mode: 'system',
   editorFontSize: 13,
   editorWordWrap: false,
   defaultAgent: 'claude',
@@ -33,4 +19,18 @@ type SettingsStore = Settings & {
 export const useSettings = create<SettingsStore>()((set) => ({
   ...DEFAULT_SETTINGS,
   update: (patch) => set(patch)
+}))
+
+type SettingsDialogStore = {
+  isOpen: boolean
+  section: SettingsSection
+  open: (section?: SettingsSection) => void
+  close: () => void
+}
+
+export const useSettingsDialog = create<SettingsDialogStore>()((set) => ({
+  isOpen: false,
+  section: SETTINGS_SECTIONS[0].id,
+  open: (section) => set((state) => ({ isOpen: true, section: section ?? state.section })),
+  close: () => set({ isOpen: false })
 }))

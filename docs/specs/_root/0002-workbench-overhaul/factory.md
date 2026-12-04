@@ -13,3 +13,5 @@ pr:
 - 2026-12-04 grill: round 1 asked (Q1–Q21); owner added 8 more requests (project picker, project filter, persistent CLI sessions with queue/edit/fork, rich composer + mic, cross-account model picker, CLI options like fast/effort/ultracode). Round 2 asked.
 - 2026-12-04 grill done: 38 decisions, all accepted as recommended (Q36 "no" read as "no in-app approvals now", matching the recommendation). GLOSSARY.md written.
 - 2026-12-04 spec: index.md written by the foreman (owner asked not to be asked again, so no architect interview); self cross-check fixed slice overlaps (useLayout moved to shell, title row ownership, theme-removal split). Phase B slices to be refined after the protocol lookup.
+- 2026-12-04 build A: wave A1 launched (A-S1 shell, A-S2 sessions, A-S3 file tree, A-S4 settings, A-S5 icon).
+- 2026-12-04 spec: phase B refined from the protocol lookup (Claude stream-json control protocol, Codex app-server, git checkpoints for file revert, local Whisper for voice since Apple Speech is impractical in WKWebView; Ultracode confirmed Claude-only).

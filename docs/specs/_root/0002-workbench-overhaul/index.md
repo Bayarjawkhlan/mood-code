@@ -77,7 +77,8 @@ Facts gathered during the grill (sources in the factory ledger log):
   rounded square. The source SVG is committed; all sizes are regenerated from it. Two alternative variants are kept
   next to the source for the owner to swap.
 - **AC-A4 Settings dialog**: ⌘, and the gear (sidebar footer) open settings as a large modal over the current page;
-  the session stays mounted behind it. Left nav grouped (phase A shows: General, Editor, Agents); header breadcrumb
+  the session stays mounted behind it. Left nav grouped (phase A shows Editor and Agents; General arrives with notifications in phase B, since no section
+  ships a row without a working effect); header breadcrumb
   "Settings / <section>", "Restore defaults" for the section, close (✕, Esc). Rows: title + description left, control
   right, inside bordered cards with hairline dividers. A search box filters rows across sections. The `/settings`
   route is gone.
@@ -132,15 +133,16 @@ Facts gathered during the grill (sources in the factory ledger log):
 - **AC-B5 Edit and rewind**: Hovering a past user prompt shows Edit. The "Edit from here?" dialog offers Cancel,
   "Revert files too" and "Revert and keep changes" (default). The conversation is cut to before that prompt (both in
   the UI and in the CLI conversation), and the prompt's text and images return to the composer. "Revert files too"
-  restores files changed since then; if the provider cannot, the button is disabled with a tooltip saying why.
+  restores files changed since then (app-owned git checkpoints, both providers); in a folder that is not a git
+  repository the button is disabled with a tooltip saying why.
 - **AC-B6 Fork**: Session menu "Fork session" creates a new session with the full history ("<title> (fork)"); "Fork
   from here" on a message copies history up to it. The fork continues independently in the CLI.
 - **AC-B7 Composer**: CodeMirror-based: live Markdown styling; Enter in a list item continues the list ("2.", "-"),
   Enter on an empty item exits it; otherwise Enter sends, Shift+Enter newline, ⌘Enter always sends. `@` opens fuzzy
   file mention; `/` opens the CLI's own command list (including `/btw`). Images by paste, drop or the clip button show
   as thumbnails with ✕ and are sent to the CLI as images. ↑ in an empty composer recalls earlier prompts.
-- **AC-B8 Microphone**: The mic button dictates on-device (no API key); text streams into the composer; click again to
-  stop. Settings → Voice picks the language (default: system).
+- **AC-B8 Microphone**: The mic button dictates on-device with a local Whisper model (no API key; the ~150 MB model
+  downloads on first use with progress); text lands in the composer; click again to stop. Settings → Voice picks the language (default: system).
 - **AC-B9 Model picker**: The composer's model button opens a popover: left rail ★ Favorites then one icon per
   connected account (badge + account name on hover); middle the account's models as reported by the CLI, searchable,
   ★ to favourite, `⌘1`–`⌘9`; right the reasoning levels the model supports with "Default" marked; footer Standard/Fast
@@ -238,12 +240,59 @@ worktree, so type errors in files owned by a parallel slice are expected until t
 | A-S4 Settings | Settings dialog shell, sections General/Editor/Agents, search, restore defaults; remove theme/mode settings; delete `/settings` route; `useSettingsDialog` | `src/features/settings/**`, `src/routes/settings.tsx` | A4, A5 |
 | A-S5 Icon | MD/oo mark SVG, 3 variants, regenerate `src-tauri/icons/*` | `src-tauri/icons/**`, `docs/specs/_root/0002-workbench-overhaul/icon/**` | A3 |
 
-### Phase B (planned after the protocol lookup; refined in this file before it starts)
+### Phase B
 
-B-S1 Rust session host (Claude stream-json control protocol, Codex app-server, idle close, accounts with config dirs,
-usage readers, scratch). B-S2 Frontend session engine (streaming events, queue, stop, rewind, fork, sub-sessions,
-notifications). B-S3 Composer (CodeMirror, lists, mentions, slash commands, images, history, mic). B-S4 Model picker
-and Accounts & usage settings. ADR 0009.
+Protocol facts (lookup of 2026-12-04 against claude 2.1.335 and codex-cli 0.172.0; T3 Code source as reference):
+
+- **Claude** long-lived process: `claude -p --input-format stream-json --output-format stream-json --verbose
+  --include-partial-messages --replay-user-messages [--model M] [--effort E] [--permission-mode P] [--resume ID]`, env
+  `CLAUDE_CONFIG_DIR` per account (unset for the default account). Control envelope:
+  `{"type":"control_request","request_id","request":{"subtype",…}}` → `{"type":"control_response","response":{
+  "subtype":"success","request_id","response":{…}}}`. `initialize` returns `commands[]` (`name, description,
+  argumentHint`), `account` (`email, organization, subscriptionType`), `models[]` (`value, displayName, description,
+  supportsEffort, supportedEffortLevels, supportsFastMode`), `fast_mode_state`. Other requests: `interrupt`,
+  `set_model {model}`, `set_permission_mode {mode}`, `apply_flag_settings {settings:{effortLevel, fastMode,
+  ultracode}}`, `list_models`, `side_question {question}` → `{response}`, `cancel_async_message {message_uuid}`.
+  User messages on stdin: `{"type":"user","uuid","parent_tool_use_id":null,"message":{"role":"user","content":[
+  {"type":"image","source":{"type":"base64","media_type","data"}},{"type":"text","text"}]}}`; the app stamps its own
+  uuid. A user message sent during a turn is queued by the CLI; the app keeps its own queue instead and only sends
+  when idle (Send now = `interrupt` then send). Rewind the conversation: restart with `--resume ID
+  --resume-session-at <uuid of the message before the edited prompt>`. Fork: `--resume ID --fork-session` (plus
+  `--resume-session-at` for "fork from here"). Partial messages give streaming text deltas. Subagent messages carry
+  `parent_tool_use_id`. `rate_limit_event` carries usage.
+- **Codex**: one `codex app-server` (stdio JSON-RPC, `experimentalApi: false`) per account (`CODEX_HOME`), many
+  threads per server. `initialize {clientInfo, capabilities}` + `initialized`; `thread/start {model, cwd,
+  approvalPolicy:"never", sandbox}`, `thread/resume {threadId}`, `thread/fork {threadId, lastTurnId?}`,
+  `thread/revert {threadId, beforeTurnId}`, `thread/turns/list`, `turn/start {threadId, input[], model, effort,
+  serviceTier, sandboxPolicy}` (input `text`, `localImage {path}`), `turn/interrupt {threadId, turnId}`, `turn/steer`
+  (not used; app queue instead), `model/list` (`id, displayName, supportedReasoningEfforts, defaultReasoningEffort,
+  serviceTiers [{id:"priority", name:"Fast"}]`), `account/read`, `account/rateLimits/read` and the
+  `account/rateLimits/updated` notification. Streaming: `item/started|completed`, `item/agentMessage/delta`,
+  `item/commandExecution/outputDelta`, `turn/started|completed`; spawned agents are `collabAgentToolCall` items.
+- **File revert** for both providers uses the app's own git checkpoints: before each turn the app records the work
+  tree as a commit object (temporary index, `git write-tree` + `commit-tree`, ref `refs/mood-code/checkpoints/
+  <session>/<turn>`), never touching the user's index, stash or branches; "Revert files too" restores tracked and
+  untracked files to that tree. Not a git repo: the button is disabled ("This folder is not a git repository").
+- **Voice**: `getUserMedia` in the web view → 16 kHz mono PCM → Rust; transcription with `transcribe-rs`
+  (`whisper-cpp` + `whisper-metal`) and a Whisper `base` model (~150 MB) downloaded on first use with progress;
+  Info.plist gets `NSMicrophoneUsageDescription`. macOS Speech framework rejected: raw unsafe bindings and unreliable
+  inside WKWebView. This is the Q31 fallback the owner accepted.
+- **Ultracode** is Claude-only (`apply_flag_settings {ultracode:true}`); Codex has no equivalent toggle.
+- Approvals stay off: Claude `--permission-mode` from the access level as today; Codex `approvalPolicy:"never"` with
+  the sandbox from the access level.
+
+Wave B1 (Rust + composer editor), then wave B2 (frontend wiring):
+
+| Slice | Does | Owns | ACs |
+| --- | --- | --- | --- |
+| B-S1 Agent host | Long-lived processes per provider/account, unified event stream, commands: `session_open`, `session_send`, `session_interrupt`, `session_rewind`, `session_fork`, `session_side_question`, `session_set_options`, `session_close`, `provider_catalog` (models, efforts, fast, commands per account); idle close after 10 min; ADR 0009; agents rule doc | `src-tauri/src/agents/**`, `src-tauri/src/lib.rs`, `src/lib/ipc.ts`, `docs/adr/0009-*`, `docs/rules/rust/agents.md`, `docs/rules/rust/ipc.md` | B1, B2, B3, B6, B12 (backend), B14 |
+| B-S2 Accounts, usage, checkpoints | Account detection and add (config dirs, signed-in check), usage readers (Claude events + OAuth endpoint via keychain; Codex `account/rateLimits/read`), git checkpoints create/restore | `src-tauri/src/accounts.rs`, `src-tauri/src/usage.rs`, `src-tauri/src/checkpoints.rs` (reports its `lib.rs` lines and `ipc.ts` wrappers to the foreman) | B5 (files), B10, B11 (backend) |
+| B-S3 Voice backend | Model download with progress, PCM transcription command | `src-tauri/src/voice.rs`, `src-tauri/Info.plist` (reports `lib.rs`/`ipc.ts` lines) | B8 (backend) |
+| B-S4 Composer editor | CodeMirror composer component: Markdown styling, list continuation, Enter/Shift+Enter/⌘Enter, `@` mentions (file list via existing `ipc.listFiles`), `/` commands (list passed in as a prop), image paste/drop/attach thumbnails, prompt history, mic button UI (calls a passed-in `onDictate`) | `src/features/composer/**` (new) | B7, B8 (UI) |
+| B-S5 Session engine UI | Frontend session engine on the new commands: streaming render, queue UI, stop, Edit from here dialog, fork, sub-session route `/sessions/$sessionId/$subSessionId` and cards, notifications, unread dots; mounts the composer | `src/features/sessions/**`, `src/features/workspace/**`, `src/routes/sessions/**`, `src/routes/index.tsx`, `src/lib/persist.ts`, `src/routeTree.gen.ts` | B1–B7, B12, B13 |
+| B-S6 Model picker and accounts UI | Model picker popover; Settings → Accounts & usage, Voice, General (notifications) sections | `src/features/models/**` (new), `src/features/settings/**` | B9, B10, B11, B13 (settings) |
+
+B-S1..B-S4 run in wave B1; B-S5 and B-S6 in wave B2.
 
 ### Phase C
 

@@ -1,0 +1,102 @@
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
+import type { Access, AgentKind } from '@/lib/ipc'
+
+import { ACCESS_OPTIONS, AGENT_OPTIONS, EDITOR_FONT_SIZES } from '../constants'
+import { useSettings } from '../store'
+import type { SettingsField } from '../types'
+
+type SettingControlProps = { field: SettingsField; id: string; describedBy: string }
+
+export const SettingControl = ({ field, id, describedBy }: SettingControlProps) => {
+  const settings = useSettings()
+
+  switch (field) {
+    case 'editorFontSize':
+      return (
+        <Select
+          value={String(settings.editorFontSize)}
+          onValueChange={(value) => settings.update({ editorFontSize: Number(value) })}
+        >
+          <SelectTrigger id={id} aria-describedby={describedBy} className="w-44 text-[13px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper" align="end">
+            <SelectGroup>
+              {EDITOR_FONT_SIZES.map((size) => (
+                <SelectItem key={size} value={String(size)} className="text-[13px]">
+                  {size} px
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      )
+    case 'editorWordWrap':
+      return (
+        <Switch
+          id={id}
+          aria-describedby={describedBy}
+          checked={settings.editorWordWrap}
+          onCheckedChange={(checked) => settings.update({ editorWordWrap: checked })}
+        />
+      )
+    case 'defaultAgent':
+      return (
+        <Select
+          value={settings.defaultAgent}
+          onValueChange={(value) => settings.update({ defaultAgent: value as AgentKind })}
+        >
+          <SelectTrigger id={id} aria-describedby={describedBy} className="w-44 text-[13px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper" align="end">
+            <SelectGroup>
+              {AGENT_OPTIONS.map((option) => (
+                <SelectItem key={option.id} value={option.id} className="text-[13px]">
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      )
+    case 'access': {
+      const current = ACCESS_OPTIONS.find((option) => option.id === settings.access)
+      return (
+        <Select value={settings.access} onValueChange={(value) => settings.update({ access: value as Access })}>
+          <SelectTrigger id={id} aria-describedby={describedBy} className="w-44 text-[13px]">
+            <SelectValue>{current?.label}</SelectValue>
+          </SelectTrigger>
+          <SelectContent position="popper" align="end" className="w-72">
+            <SelectGroup>
+              {ACCESS_OPTIONS.map((option) => (
+                <SelectItem key={option.id} value={option.id} className="py-1.5">
+                  <span className="flex flex-col items-start gap-0.5">
+                    <span className="text-[13px]">{option.label}</span>
+                    <span className="text-xs text-muted-foreground">{option.description}</span>
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      )
+    }
+    case 'claudeModel':
+    case 'codexModel':
+      return (
+        <Input
+          id={id}
+          aria-describedby={describedBy}
+          value={settings[field]}
+          onChange={(event) => settings.update({ [field]: event.target.value })}
+          placeholder="CLI default"
+          spellCheck={false}
+          autoComplete="off"
+          className="w-44 md:text-[13px]"
+        />
+      )
+  }
+}

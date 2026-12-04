@@ -1,0 +1,153 @@
+import { RotateCcwIcon, XIcon } from 'lucide-react'
+import { Dialog as DialogPrimitive } from 'radix-ui'
+import { useRef, useState } from 'react'
+
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator
+} from '@/components/ui/breadcrumb'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogClose, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog'
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+
+import { useSettings, useSettingsDialog } from '../store'
+import type { SettingsSection } from '../types'
+import { getSection, isSectionDefault, restoreSectionDefaults, searchRows } from '../utils'
+import { SettingsCard } from './settings-card'
+import { SettingsNav } from './settings-nav'
+
+export const SettingsDialog = () => {
+  const isOpen = useSettingsDialog((state) => state.isOpen)
+  const section = useSettingsDialog((state) => state.section)
+  const open = useSettingsDialog((state) => state.open)
+  const close = useSettingsDialog((state) => state.close)
+  const settings = useSettings()
+
+  const contentRef = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const [query, setQuery] = useState('')
+
+  const handleOpenChange = (next: boolean) => {
+    if (next) return
+    close()
+    setQuery('')
+  }
+
+  const handleSelect = (next: SettingsSection) => {
+    setQuery('')
+    open(next)
+  }
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return
+    if ((event.target as HTMLElement).closest('input, textarea, [contenteditable="true"], [role="listbox"]')) return
+    event.preventDefault()
+    searchRef.current?.focus()
+  }
+
+  const handleEscapeKeyDown = (event: KeyboardEvent) => {
+    if (!query || document.activeElement !== searchRef.current) return
+    event.preventDefault()
+    setQuery('')
+  }
+
+  const handleInteractOutside = (event: Event) => {
+    if ((event.target as HTMLElement | null)?.closest('[data-sonner-toaster]')) event.preventDefault()
+  }
+
+  const isSearching = query.trim().length > 0
+  const matches = isSearching ? searchRows(query) : []
+  const matchedSections = isSearching ? new Set(matches.map((match) => match.section.id)) : null
+  const current = getSection(section)
+
+  return (
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
+      <DialogPortal>
+        <DialogOverlay className="bg-black/45 supports-backdrop-filter:backdrop-blur-sm" />
+        <DialogPrimitive.Content
+          ref={contentRef}
+          aria-describedby={undefined}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault()
+            contentRef.current?.focus()
+          }}
+          onEscapeKeyDown={handleEscapeKeyDown}
+          onInteractOutside={handleInteractOutside}
+          onKeyDown={handleKeyDown}
+          className="fixed top-1/2 left-1/2 z-50 grid h-[88vh] w-[92vw] max-w-[1200px] -translate-x-1/2 -translate-y-1/2 grid-cols-[232px_minmax(0,1fr)] overflow-hidden rounded-xl bg-background text-[13px] text-foreground shadow-2xl ring-1 ring-foreground/10 outline-none duration-150 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-[0.98] data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-[0.98]"
+        >
+          <SettingsNav
+            section={section}
+            query={query}
+            matchedSections={matchedSections}
+            searchRef={searchRef}
+            onQueryChange={setQuery}
+            onSelect={handleSelect}
+          />
+
+          <div className="flex min-h-0 min-w-0 flex-col">
+            <header className="flex h-12 shrink-0 items-center gap-2 border-b pr-2 pl-6">
+              <DialogTitle className="sr-only">Settings</DialogTitle>
+              <Breadcrumb className="min-w-0 flex-1">
+                <BreadcrumbList className="text-[13px]">
+                  <BreadcrumbItem>Settings</BreadcrumbItem>
+                  <BreadcrumbSeparator>/</BreadcrumbSeparator>
+                  <BreadcrumbItem>
+                    <BreadcrumbPage>{isSearching ? 'Search' : current.label}</BreadcrumbPage>
+                  </BreadcrumbItem>
+                </BreadcrumbList>
+              </Breadcrumb>
+              {isSearching ? null : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={isSectionDefault(settings, section)}
+                  onClick={() => restoreSectionDefaults(section)}
+                  className="text-[13px] text-muted-foreground"
+                >
+                  <RotateCcwIcon data-icon="inline-start" />
+                  Restore defaults
+                </Button>
+              )}
+              <DialogClose asChild>
+                <Button variant="ghost" size="icon-sm" aria-label="Close settings">
+                  <XIcon />
+                </Button>
+              </DialogClose>
+            </header>
+
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <div className="mx-auto flex max-w-3xl flex-col gap-8 px-8 py-8">
+                {isSearching ? (
+                  matches.length > 0 ? (
+                    matches.map((match) => (
+                      <section key={match.section.id} className="flex flex-col gap-3">
+                        <h2 className="px-1 text-sm font-medium text-foreground">{match.section.label}</h2>
+                        <SettingsCard rows={match.rows} />
+                      </section>
+                    ))
+                  ) : (
+                    <Empty className="py-16">
+                      <EmptyHeader>
+                        <EmptyTitle className="text-[13px]">No settings match “{query.trim()}”</EmptyTitle>
+                        <EmptyDescription className="text-xs">Try a shorter or different word.</EmptyDescription>
+                      </EmptyHeader>
+                    </Empty>
+                  )
+                ) : (
+                  <section className="flex flex-col gap-3">
+                    <h2 className="px-1 text-sm font-medium text-foreground">{current.label}</h2>
+                    <SettingsCard rows={current.rows} />
+                  </section>
+                )}
+              </div>
+            </div>
+          </div>
+        </DialogPrimitive.Content>
+      </DialogPortal>
+    </Dialog>
+  )
+}

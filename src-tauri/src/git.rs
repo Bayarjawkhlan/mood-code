@@ -8,6 +8,8 @@ use tokio::process::Command;
 
 use crate::agents::{AccountRef, AgentKind};
 use crate::error::{AppError, AppResult};
+use crate::fs::MAX_FILE_BYTES;
+use crate::process;
 
 const GIT_TIMEOUT: Duration = Duration::from_secs(30);
 const COMMIT_TIMEOUT: Duration = Duration::from_secs(120);
@@ -18,6 +20,21 @@ const HUNK_CAP: usize = 6_000;
 const UNTRACKED_COUNT_LIMIT: u64 = 8 * 1024 * 1024;
 // The cheapest model the Codex CLI lists ("Fast and affordable model for easier tasks").
 const CODEX_CHEAP_MODEL: &str = "gpt-6-luna";
+// The staged diff can carry a prompt injection, and `--sandbox read-only` still lets shell commands read any file.
+// `-c features.*` rather than `--disable`, which fails on a key an older CLI does not know.
+const CODEX_TOOLS_OFF: [&str; 11] = [
+    "features.shell_tool=false",
+    "features.unified_exec=false",
+    "features.code_mode_host=false",
+    "features.multi_agent=false",
+    "features.apps=false",
+    "features.plugins=false",
+    "features.browser_use=false",
+    "features.computer_use=false",
+    "features.view_image=false",
+    "features.hooks=false",
+    "web_search=\"disabled\"",
+];
 const NOISY_FILES: [&str; 6] = [
     "pnpm-lock.yaml",
     "package-lock.json",
@@ -148,19 +165,28 @@ async fn output(
         })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    process::in_own_group(&mut command);
     let program = command.as_std().get_program().to_string_lossy().to_string();
     let mut child = command
         .spawn()
         .map_err(|error| AppError::msg(format!("Could not run {program}: {error}")))?;
-    if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
-        stdin.write_all(text.as_bytes()).await?;
-    }
-    match tokio::time::timeout(limit, child.wait_with_output()).await {
+    let pid = child.id();
+    let stdin = child.stdin.take();
+    let run = async move {
+        if let (Some(text), Some(mut stdin)) = (input, stdin) {
+            stdin.write_all(text.as_bytes()).await?;
+        }
+        child.wait_with_output().await
+    };
+    match tokio::time::timeout(limit, run).await {
         Ok(result) => Ok(result?),
-        Err(_) => Err(AppError::msg(format!(
-            "{program} did not finish within {} seconds",
-            limit.as_secs()
-        ))),
+        Err(_) => {
+            process::kill_group(pid);
+            Err(AppError::msg(format!(
+                "{program} did not finish within {} seconds",
+                limit.as_secs()
+            )))
+        }
     }
 }
 
@@ -610,17 +636,33 @@ fn text_version(bytes: Vec<u8>) -> AppResult<String> {
 #[tauri::command]
 pub async fn git_file_versions(root: String, path: String) -> AppResult<FileVersions> {
     check_paths(std::slice::from_ref(&path))?;
-    let mut command = git(&root);
+    let too_large = || AppError::msg("Too large to diff");
     // "./" makes the path relative to the project folder instead of the repository root.
-    command.args(["cat-file", "blob", &format!("HEAD:./{path}")]);
-    let head = output(command, None, GIT_TIMEOUT).await?;
-    let original = if head.status.success() {
-        Some(text_version(head.stdout)?)
-    } else {
-        None
+    let object = format!("HEAD:./{path}");
+    let original = match run(&root, &["cat-file", "-s", &object]).await {
+        Ok(size)
+            if size
+                .trim()
+                .parse::<u64>()
+                .map_or(true, |size| size > MAX_FILE_BYTES) =>
+        {
+            return Err(too_large());
+        }
+        Ok(_) => {
+            let mut command = git(&root);
+            command.args(["cat-file", "blob", &object]);
+            let head = output(command, None, GIT_TIMEOUT).await?;
+            if !head.status.success() {
+                return Err(failure(&head, "git cat-file failed"));
+            }
+            Some(text_version(head.stdout)?)
+        }
+        Err(_) => None,
     };
-    let modified = match tokio::fs::read(Path::new(&root).join(&path)).await {
-        Ok(bytes) => Some(text_version(bytes)?),
+    let file = Path::new(&root).join(&path);
+    let modified = match tokio::fs::metadata(&file).await {
+        Ok(meta) if meta.len() > MAX_FILE_BYTES => return Err(too_large()),
+        Ok(_) => Some(text_version(tokio::fs::read(&file).await?)?),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         Err(error) => return Err(error.into()),
     };
@@ -838,8 +880,9 @@ fn message_command(account: &AccountRef, cwd: &Path, output_file: &Path) -> Comm
                 CODEX_CHEAP_MODEL,
                 "-c",
                 "model_reasoning_effort=\"low\"",
-                "-o",
             ])
+            .args(CODEX_TOOLS_OFF.iter().flat_map(|setting| ["-c", setting]))
+            .arg("-o")
             .arg(output_file)
             .arg("-"),
     };

@@ -11,7 +11,7 @@ use tauri::{AppHandle, Emitter, State};
 
 use crate::error::{AppError, AppResult, blocking};
 
-const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
+pub const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
 const MAX_LISTED_FILES: usize = 50_000;
 
 #[derive(Serialize)]

@@ -12,6 +12,7 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 use tokio::sync::oneshot;
 
+use super::is_safe_id;
 pub(super) use super::{Access, AgentKind, truncate};
 use crate::error::{AppError, AppResult};
 
@@ -64,6 +65,13 @@ pub async fn agent_run(
     request: RunRequest,
     on_event: Channel<AgentEvent>,
 ) -> AppResult<()> {
+    if request
+        .resume_id
+        .as_deref()
+        .is_some_and(|id| !is_safe_id(id))
+    {
+        return Err(AppError::msg("The session to resume has an invalid id"));
+    }
     let mut adapter = adapter_for(request.agent);
     let mut command = adapter.command(&request);
     command

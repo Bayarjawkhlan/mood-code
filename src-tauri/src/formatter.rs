@@ -13,6 +13,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 
 use crate::error::{AppError, AppResult, blocking};
+use crate::process;
 
 const FORMAT_TIMEOUT: Duration = Duration::from_secs(10);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -158,14 +159,60 @@ fn biome_formatter_enabled(config: &Path) -> bool {
         .unwrap_or(true)
 }
 
+fn git_tracks(repo_dir: &Path, relative: &Path) -> bool {
+    std::process::Command::new("git")
+        .args(["ls-files", "--error-unmatch", "--"])
+        .arg(relative)
+        .current_dir(repo_dir)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env("GIT_LITERAL_PATHSPECS", "1")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+// A `.bin` entry a package manager wrote, not one committed to the repo: running it on save must not run code that
+// came with a clone. npm, yarn and bun link `.bin` entries; pnpm writes shell shims and links the package from `.pnpm`.
+fn installed_bin(dir: &Path, bin: &str, package: &str) -> Option<PathBuf> {
+    let project = dir.canonicalize().ok()?;
+    let node_modules = project.join("node_modules").canonicalize().ok()?;
+    let entry = Path::new("node_modules").join(".bin").join(bin);
+    let kind = project.join(&entry).symlink_metadata().ok()?.file_type();
+    let installed = if kind.is_symlink() {
+        project.join(&entry).canonicalize().ok()?
+    } else if kind.is_file() {
+        let linked = project.join("node_modules").join(package);
+        if !linked.symlink_metadata().ok()?.file_type().is_symlink() {
+            return None;
+        }
+        let target = linked.canonicalize().ok()?;
+        if !target.starts_with(node_modules.join(".pnpm")) {
+            return None;
+        }
+        target
+    } else {
+        return None;
+    };
+    if !installed.starts_with(&node_modules) || !installed.exists() {
+        return None;
+    }
+    let tracked = git_tracks(&project, &entry)
+        || installed
+            .strip_prefix(&project)
+            .is_ok_and(|relative| git_tracks(&project, relative));
+    (!tracked).then(|| dir.join(entry))
+}
+
 fn resolve_web(root: &Path, path: &Path, extension: &str) -> Resolved {
     let mut prettier = None;
     let mut biome = None;
     let mut biome_config = None;
     for dir in project_dirs(root, path) {
-        let bin = dir.join("node_modules").join(".bin");
-        prettier = prettier.or_else(|| Some(bin.join("prettier")).filter(|file| file.is_file()));
-        biome = biome.or_else(|| Some(bin.join("biome")).filter(|file| file.is_file()));
+        prettier = prettier.or_else(|| installed_bin(dir, "prettier", "prettier"));
+        biome = biome.or_else(|| installed_bin(dir, "biome", "@biomejs/biome"));
         biome_config = biome_config.or_else(|| {
             ["biome.json", "biome.jsonc"]
                 .iter()
@@ -409,18 +456,21 @@ async fn run_formatter(
     text: String,
 ) -> Result<String, FormatError> {
     let failed = |message: String| FormatError::Failed { kind, message };
-    let mut child = Command::new(program)
+    let mut command = Command::new(program);
+    command
         .args(args)
         .current_dir(cwd)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .kill_on_drop(true)
+        .kill_on_drop(true);
+    let mut child = process::in_own_group(&mut command)
         .spawn()
         .map_err(|error| match error.kind() {
             std::io::ErrorKind::NotFound => FormatError::Missing { kind },
             _ => failed(format!("Could not start the formatter: {error}")),
         })?;
+    let pid = child.id();
     let mut stdin = child
         .stdin
         .take()
@@ -429,10 +479,13 @@ async fn run_formatter(
     let writer = tokio::spawn(async move {
         let _ = stdin.write_all(text.as_bytes()).await;
     });
-    let output = tokio::time::timeout(FORMAT_TIMEOUT, child.wait_with_output())
-        .await
-        .map_err(|_| FormatError::TimedOut { kind })?
-        .map_err(|error| failed(error.to_string()))?;
+    let output = match tokio::time::timeout(FORMAT_TIMEOUT, child.wait_with_output()).await {
+        Ok(output) => output.map_err(|error| failed(error.to_string()))?,
+        Err(_) => {
+            process::kill_group(pid);
+            return Err(FormatError::TimedOut { kind });
+        }
+    };
     let _ = writer.await;
     if !output.status.success() {
         let printed = [&output.stderr, &output.stdout]
@@ -455,7 +508,15 @@ async fn run_formatter(
 pub async fn format_text(root: String, path: String, text: String) -> Result<String, FormatError> {
     let root = PathBuf::from(root);
     let path = PathBuf::from(path);
-    let resolved = resolve(&root, &path);
+    let resolved = {
+        let (root, path) = (root.clone(), path.clone());
+        blocking(move || Ok(resolve(&root, &path)))
+            .await
+            .map_err(|error| FormatError::Failed {
+                kind: FormatterKind::None,
+                message: error.to_string(),
+            })?
+    };
     match resolved.kind {
         FormatterKind::BundledPrettier | FormatterKind::None => Err(FormatError::Unsupported {
             kind: resolved.kind,
@@ -680,7 +741,10 @@ fn install_command(tool: Tool) -> AppResult<InstallCommand> {
         // Astral's documented installer is a script piped to sh, so this one call goes through a shell.
         Tool::Ruff => Ok(InstallCommand {
             program: PathBuf::from("/bin/sh"),
-            args: vec!["-c", "curl -LsSf https://astral.sh/ruff/install.sh | sh"],
+            args: vec![
+                "-c",
+                "curl --proto '=https' --tlsv1.2 -LsSf https://astral.sh/ruff/install.sh | sh",
+            ],
         }),
         Tool::Rustfmt => find_tool("rustup")
             .map(|program| InstallCommand {
@@ -734,9 +798,10 @@ async fn run_streaming(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
-    let mut child = command
+    let mut child = process::in_own_group(&mut command)
         .spawn()
         .map_err(|error| AppError::msg(format!("Could not start the installer: {error}")))?;
+    let pid = child.id();
     let stdout = child
         .stdout
         .take()
@@ -774,9 +839,15 @@ async fn run_streaming(
         }
         child.wait().await
     };
-    let status = tokio::time::timeout(timeout, run)
-        .await
-        .map_err(|_| AppError::msg("The installer took too long and was stopped."))??;
+    let status = match tokio::time::timeout(timeout, run).await {
+        Ok(status) => status?,
+        Err(_) => {
+            process::kill_group(pid);
+            return Err(AppError::msg(
+                "The installer took too long and was stopped.",
+            ));
+        }
+    };
     if status.success() {
         return Ok(());
     }
@@ -838,6 +909,32 @@ mod tests {
             path
         }
 
+        fn link(&self, relative: &str, target: &str) {
+            let link = self.root().join(relative);
+            std::fs::create_dir_all(link.parent().unwrap()).unwrap();
+            std::os::unix::fs::symlink(target, link).unwrap();
+        }
+
+        // npm's layout: `.bin/<name>` links into the package.
+        fn install(&self, bin: &str) {
+            self.write(&format!("node_modules/{bin}/bin/{bin}.js"), "");
+            self.link(
+                &format!("node_modules/.bin/{bin}"),
+                &format!("../{bin}/bin/{bin}.js"),
+            );
+        }
+
+        fn git(&self, args: &[&str]) {
+            let status = std::process::Command::new("git")
+                .args(args)
+                .current_dir(self.root())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .unwrap();
+            assert!(status.success(), "git {args:?}");
+        }
+
         fn kind(&self, relative: &str) -> FormatterKind {
             resolve(self.root(), &self.root().join(relative)).kind
         }
@@ -857,7 +954,7 @@ mod tests {
     #[test]
     fn project_prettier_is_found_in_a_parent_package() {
         let project = Project::new();
-        project.write("node_modules/.bin/prettier", "");
+        project.install("prettier");
         assert_eq!(
             project.kind("packages/web/src/app.ts"),
             FormatterKind::ProjectPrettier
@@ -865,10 +962,88 @@ mod tests {
     }
 
     #[test]
+    fn committed_bin_entries_are_treated_as_missing() {
+        let project = Project::new();
+        project.install("prettier");
+        project.git(&["init", "-q"]);
+        project.git(&["add", "-f", "node_modules/.bin/prettier"]);
+        assert_eq!(project.kind("src/app.ts"), FormatterKind::BundledPrettier);
+    }
+
+    #[test]
+    fn committed_link_targets_are_treated_as_missing() {
+        let project = Project::new();
+        project.install("prettier");
+        project.git(&["init", "-q"]);
+        project.git(&["add", "-f", "node_modules/prettier/bin/prettier.js"]);
+        assert_eq!(project.kind("src/app.ts"), FormatterKind::BundledPrettier);
+    }
+
+    #[test]
+    fn untracked_install_in_a_git_repo_is_used() {
+        let project = Project::new();
+        project.install("prettier");
+        project.git(&["init", "-q"]);
+        project.write("src/app.ts", "");
+        project.git(&["add", "src/app.ts"]);
+        assert_eq!(project.kind("src/app.ts"), FormatterKind::ProjectPrettier);
+    }
+
+    #[test]
+    fn bin_files_that_are_not_package_manager_links_are_treated_as_missing() {
+        let project = Project::new();
+        project.write("node_modules/.bin/prettier", "#!/bin/sh\n");
+        assert_eq!(project.kind("src/app.ts"), FormatterKind::BundledPrettier);
+        let outside = project.write("tools/prettier", "#!/bin/sh\n");
+        std::fs::remove_file(project.root().join("node_modules/.bin/prettier")).unwrap();
+        project.link("node_modules/.bin/prettier", outside.to_str().unwrap());
+        assert_eq!(project.kind("src/app.ts"), FormatterKind::BundledPrettier);
+    }
+
+    #[test]
+    fn pnpm_shims_count_when_the_package_links_into_the_pnpm_store() {
+        let project = Project::new();
+        project.write("node_modules/.bin/prettier", "#!/bin/sh\n");
+        project.write(
+            "node_modules/.pnpm/prettier@3.6.2/node_modules/prettier/bin/prettier.cjs",
+            "",
+        );
+        project.link(
+            "node_modules/prettier",
+            ".pnpm/prettier@3.6.2/node_modules/prettier",
+        );
+        assert_eq!(project.kind("src/app.ts"), FormatterKind::ProjectPrettier);
+        project.git(&["init", "-q"]);
+        project.git(&[
+            "add",
+            "-f",
+            "node_modules/.pnpm/prettier@3.6.2/node_modules/prettier/bin/prettier.cjs",
+        ]);
+        assert_eq!(project.kind("src/app.ts"), FormatterKind::BundledPrettier);
+    }
+
+    #[tokio::test]
+    async fn a_timeout_kills_the_whole_process_group() {
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", "sleep 30 & echo $!; wait"]);
+        let mut lines = Vec::new();
+        let result =
+            run_streaming(command, Duration::from_millis(500), |line| lines.push(line)).await;
+        assert!(result.is_err_and(|error| error.to_string().contains("too long")));
+        let grandchild: libc::pid_t = lines[0].parse().unwrap();
+        let gone = (0..50).any(|_| {
+            std::thread::sleep(Duration::from_millis(50));
+            // SAFETY: signal 0 only checks that the process exists.
+            unsafe { libc::kill(grandchild, 0) != 0 }
+        });
+        assert!(gone, "sleep {grandchild} outlived the timeout");
+    }
+
+    #[test]
     fn biome_wins_over_prettier_only_with_a_config_and_a_supported_language() {
         let project = Project::new();
-        project.write("node_modules/.bin/prettier", "");
-        project.write("node_modules/.bin/biome", "");
+        project.install("prettier");
+        project.install("biome");
         assert_eq!(project.kind("src/app.ts"), FormatterKind::ProjectPrettier);
         project.write("biome.jsonc", "{ // comment\n}");
         assert_eq!(project.kind("src/app.ts"), FormatterKind::ProjectBiome);
@@ -878,7 +1053,7 @@ mod tests {
     #[test]
     fn biome_with_its_formatter_off_falls_back_to_prettier() {
         let project = Project::new();
-        project.write("node_modules/.bin/biome", "");
+        project.install("biome");
         project.write("biome.json", r#"{ "formatter": { "enabled": false } }"#);
         assert_eq!(project.kind("src/app.ts"), FormatterKind::BundledPrettier);
     }
@@ -886,7 +1061,7 @@ mod tests {
     #[test]
     fn tools_outside_the_project_root_are_ignored() {
         let project = Project::new();
-        project.write("node_modules/.bin/prettier", "");
+        project.install("prettier");
         let root = project.root().join("app");
         let kind = resolve(&root, &root.join("src/app.ts")).kind;
         assert_eq!(kind, FormatterKind::BundledPrettier);

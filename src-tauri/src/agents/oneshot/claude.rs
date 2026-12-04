@@ -21,7 +21,7 @@ impl Adapter for Claude {
             Access::Full => "bypassPermissions",
         });
         if let Some(id) = &request.resume_id {
-            command.args(["--resume", id]);
+            command.arg(format!("--resume={id}"));
         }
         if let Some(model) = &request.model {
             command.args(["--model", model]);

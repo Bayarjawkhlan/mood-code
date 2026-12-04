@@ -16,6 +16,7 @@ use tauri::{Manager, Runtime, State, Window, WindowEvent};
 use crate::error::{AppError, AppResult, blocking};
 
 const FALLBACK_SHELL: &str = "/bin/zsh";
+const SHELLS_FILE: &str = "/etc/shells";
 const READ_BUFFER: usize = 16 * 1024;
 const MAX_BATCH: usize = 64 * 1024;
 // Long enough to merge a burst of tiny reads into one IPC message, short enough that typing still feels instant.
@@ -80,6 +81,29 @@ fn shell_program(setting: Option<&str>, login_shell: Option<&str>) -> String {
         .find(|value| !value.is_empty())
         .unwrap_or(FALLBACK_SHELL)
         .to_string()
+}
+
+fn is_listed_shell(shell: &str, etc_shells: &str) -> bool {
+    shell.starts_with('/')
+        && etc_shells
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.starts_with('#'))
+            .any(|line| line == shell)
+}
+
+// The setting comes from the web view, so it may only name a shell the system lists, not any program.
+fn check_shell_setting(setting: Option<&str>) -> AppResult<()> {
+    let Some(shell) = setting.map(str::trim).filter(|shell| !shell.is_empty()) else {
+        return Ok(());
+    };
+    let listed = std::fs::read_to_string(SHELLS_FILE).unwrap_or_default();
+    if is_listed_shell(shell, &listed) {
+        return Ok(());
+    }
+    Err(AppError::msg(format!(
+        "{shell} is not a shell listed in {SHELLS_FILE}. Use a full path from that file, or leave the setting empty."
+    )))
 }
 
 fn working_dir(cwd: Option<String>) -> AppResult<PathBuf> {
@@ -248,6 +272,7 @@ pub async fn terminal_open(
     rows: u16,
     on_data: Channel<TerminalEvent>,
 ) -> AppResult<u32> {
+    check_shell_setting(shell.as_deref())?;
     let cwd = working_dir(cwd)?;
     let command = shell_command(shell.as_deref(), cwd);
     let sink: Sink = Box::new(move |event| {
@@ -414,6 +439,19 @@ mod tests {
         assert!(terminals.resize(9999, pty_size(10, 10)).is_err());
         assert!(terminals.close(9999).is_ok());
         terminals.close_all();
+    }
+
+    #[test]
+    fn only_absolute_shells_listed_in_etc_shells_pass() {
+        let listed = "# comment\n/bin/zsh\n  /opt/homebrew/bin/fish \n";
+        assert!(is_listed_shell("/bin/zsh", listed));
+        assert!(is_listed_shell("/opt/homebrew/bin/fish", listed));
+        for bad in ["zsh", "/usr/bin/python3", "# comment", "", "/bin/zsh -c id"] {
+            assert!(!is_listed_shell(bad, listed), "{bad}");
+        }
+        assert!(check_shell_setting(None).is_ok());
+        assert!(check_shell_setting(Some("  ")).is_ok());
+        assert!(check_shell_setting(Some("/usr/bin/python3")).is_err());
     }
 
     #[test]

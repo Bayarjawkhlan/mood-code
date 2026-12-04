@@ -209,6 +209,15 @@ impl SinkSlot {
     }
 }
 
+// Ids end up in file paths and CLI arguments, so only the characters of UUIDs and similar ids pass.
+pub(crate) fn is_safe_id(id: &str) -> bool {
+    !id.is_empty()
+        && !id.starts_with('-')
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
 pub(crate) fn truncate(text: &str, max_chars: usize) -> String {
     match text.char_indices().nth(max_chars) {
         Some((index, _)) => format!("{}…", &text[..index]),

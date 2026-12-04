@@ -5,6 +5,7 @@ mod error;
 mod formatter;
 mod fs;
 mod git;
+mod process;
 mod projects;
 pub mod shell_env;
 mod store;

@@ -70,21 +70,20 @@ pub fn launch_args(start: &Start, options: &SessionOptions) -> Vec<String> {
     }
     match start {
         Start::New { session_id } => args.extend(["--session-id".into(), session_id.clone()]),
-        Start::Resume { session_id } => args.extend(["--resume".into(), session_id.clone()]),
+        // The `=` form keeps an id that starts with `-` from being read as another flag.
+        Start::Resume { session_id } => args.push(format!("--resume={session_id}")),
         Start::ResumeAt { session_id, at } => args.extend([
-            "--resume".into(),
-            session_id.clone(),
-            "--resume-session-at".into(),
-            at.clone(),
+            format!("--resume={session_id}"),
+            format!("--resume-session-at={at}"),
         ]),
         Start::Fork {
             from,
             at,
             session_id,
         } => {
-            args.extend(["--resume".into(), from.clone(), "--fork-session".into()]);
+            args.extend([format!("--resume={from}"), "--fork-session".into()]);
             if let Some(at) = at {
-                args.extend(["--resume-session-at".into(), at.clone()]);
+                args.push(format!("--resume-session-at={at}"));
             }
             args.extend(["--session-id".into(), session_id.clone()]);
         }
@@ -288,7 +287,7 @@ mod tests {
         );
         assert!(
             fork.join(" ")
-                .ends_with("--permission-mode acceptEdits --resume a --fork-session --resume-session-at u9 --session-id b")
+                .ends_with("--permission-mode acceptEdits --resume=a --fork-session --resume-session-at=u9 --session-id b")
         );
         let rewind = launch_args(
             &Start::ResumeAt {
@@ -300,7 +299,7 @@ mod tests {
         assert!(
             rewind
                 .join(" ")
-                .ends_with("--resume a --resume-session-at u3")
+                .ends_with("--resume=a --resume-session-at=u3")
         );
         let fast = launch_args(
             &Start::Resume {
@@ -313,7 +312,7 @@ mod tests {
         );
         assert!(
             fast.join(" ")
-                .ends_with(r#"--settings {"fastMode":true} --resume a"#)
+                .ends_with(r#"--settings {"fastMode":true} --resume=a"#)
         );
     }
 

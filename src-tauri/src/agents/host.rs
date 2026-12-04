@@ -13,7 +13,7 @@ use super::codex::{self, CodexServer};
 use super::ledger::{Anchor, SharedLedger};
 use super::{
     AccountRef, AgentKind, Catalog, EventSink, IDLE_CLOSE_AFTER, ImageInput, SessionEvent,
-    SessionInfo, SessionOptions, SinkSlot, scratch_cwd,
+    SessionInfo, SessionOptions, SinkSlot, is_safe_id, scratch_cwd,
 };
 use crate::error::{AppError, AppResult, blocking};
 
@@ -809,11 +809,7 @@ fn images_root(app: &AppHandle) -> AppResult<PathBuf> {
 }
 
 fn session_image_dir(root: &Path, session_id: &str) -> AppResult<PathBuf> {
-    let safe = !session_id.is_empty()
-        && session_id
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-    if !safe {
+    if !is_safe_id(session_id) {
         return Err(AppError::msg("The session id is not valid"));
     }
     Ok(root.join(session_id))
@@ -870,6 +866,9 @@ pub async fn session_open(
     options: SessionOptions,
     on_event: Channel<SessionEvent>,
 ) -> AppResult<SessionInfo> {
+    if resume_id.as_deref().is_some_and(|id| !is_safe_id(id)) {
+        return Err(AppError::msg("The session to resume has an invalid id"));
+    }
     host.open(
         OpenRequest {
             session_id,
@@ -982,6 +981,28 @@ mod tests {
         );
         for bad in ["", "..", "a/b", "../x", "a.b"] {
             assert!(session_image_dir(root, bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn provider_ids_must_not_look_like_flags_or_paths() {
+        for good in [
+            "0f6b7c1e-3d2a-4b8f-9c11-2e5d7a9b0c44",
+            "01a23f2a-d072-73e3-baee-19dd5b245ac4",
+            "thread_9",
+        ] {
+            assert!(is_safe_id(good), "{good}");
+        }
+        for bad in [
+            "",
+            "--dangerously-skip-permissions",
+            "-x",
+            "../../etc/passwd",
+            "a b",
+            "a\nb",
+            "a=b",
+        ] {
+            assert!(!is_safe_id(bad), "{bad}");
         }
     }
 

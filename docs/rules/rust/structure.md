@@ -6,6 +6,7 @@ files or needs its own tests and features (planned: `pty`, `history`, `lsp`, `me
 - `main.rs`: fixes `PATH` (`shell_env`), then calls `lib::run`. Nothing else.
 - `lib.rs`: the Tauri builder only: plugins, managed state, and the `generate_handler!` list.
 - `error.rs`: `AppError`, `AppResult`, and `blocking()` for running sync work off the async runtime.
+- `process.rs`: `in_own_group` and `kill_group`, so a timed-out child is killed with everything it started.
 - One module per domain, each owning its commands: `fs.rs` (list, read, atomic write, watch), `git.rs`,
   `store.rs` (app state file and `data_dir`, which honours `MOOD_CODE_DATA_DIR`), and:
   - `agents/`: long-lived CLI sessions (`SessionHost`, `session_*`, `provider_catalog`), one folder per provider;

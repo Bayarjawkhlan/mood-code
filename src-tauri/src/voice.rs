@@ -21,6 +21,8 @@ const MODEL_SHA256: &str = "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df40
 const MODEL_SIZE: u64 = 147_951_465;
 const WHISPER_SAMPLE_RATE: u32 = 16_000;
 const PROGRESS_STEP: u64 = 1024 * 1024;
+const SAMPLE_RATES: std::ops::RangeInclusive<u32> = 8_000..=192_000;
+const MAX_RECORDING_SECONDS: usize = 10 * 60;
 
 #[derive(Default)]
 pub struct VoiceState {
@@ -127,16 +129,28 @@ async fn stream_to(
         .await
         .and_then(reqwest::Response::error_for_status)
         .map_err(network)?;
-    let total = response.content_length().unwrap_or(MODEL_SIZE);
+    let mismatch = || {
+        AppError::msg("The downloaded voice model did not match its published checksum. Try again.")
+    };
+    if response
+        .content_length()
+        .is_some_and(|length| length != MODEL_SIZE)
+    {
+        return Err(mismatch());
+    }
+    let total = MODEL_SIZE;
     let mut file = tokio::fs::File::create(temp).await?;
     let mut hasher = Sha256::new();
     let mut downloaded = 0u64;
     let mut reported = 0u64;
     on_progress(DownloadProgress { downloaded, total })?;
     while let Some(chunk) = response.chunk().await.map_err(network)? {
+        downloaded += chunk.len() as u64;
+        if downloaded > MODEL_SIZE {
+            return Err(mismatch());
+        }
         hasher.update(&chunk);
         file.write_all(&chunk).await?;
-        downloaded += chunk.len() as u64;
         if downloaded - reported >= PROGRESS_STEP {
             reported = downloaded;
             on_progress(DownloadProgress { downloaded, total })?;
@@ -146,9 +160,7 @@ async fn stream_to(
     on_progress(DownloadProgress { downloaded, total })?;
     let digest = to_hex(&hasher.finalize());
     if downloaded != MODEL_SIZE || digest != MODEL_SHA256 {
-        return Err(AppError::msg(
-            "The downloaded voice model did not match its published checksum. Try again.",
-        ));
+        return Err(mismatch());
     }
     Ok(())
 }
@@ -167,8 +179,13 @@ pub async fn voice_transcribe(
 ) -> AppResult<String> {
     let path = model_path(&app)?;
     let engine = Arc::clone(&state.engine);
+    let max_samples = max_samples(sample_rate)?;
     blocking(move || {
-        let samples = resample(&decode_pcm(&pcm)?, sample_rate, WHISPER_SAMPLE_RATE);
+        let samples = resample(
+            &decode_pcm(&pcm, max_samples)?,
+            sample_rate,
+            WHISPER_SAMPLE_RATE,
+        );
         transcribe(&engine, &path, &samples, language.as_deref())
     })
     .await
@@ -224,7 +241,21 @@ fn whisper_language(tag: &str) -> Option<String> {
     }
 }
 
-fn decode_pcm(base64: &str) -> AppResult<Vec<f32>> {
+// The rate sets the resample factor, so a caller-chosen rate could otherwise ask for an unbounded buffer.
+fn max_samples(sample_rate: u32) -> AppResult<usize> {
+    if !SAMPLE_RATES.contains(&sample_rate) {
+        return Err(AppError::msg(format!(
+            "The recording's sample rate ({sample_rate} Hz) is not supported."
+        )));
+    }
+    Ok(sample_rate as usize * MAX_RECORDING_SECONDS)
+}
+
+fn decode_pcm(base64: &str, max_samples: usize) -> AppResult<Vec<f32>> {
+    // Base64 carries 3 bytes in 4 characters, 2 bytes a sample.
+    if base64.len() / 4 * 3 / 2 > max_samples + 1 {
+        return Err(too_long());
+    }
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(base64)
         .map_err(|error| AppError::msg(format!("The recording was not valid base64: {error}")))?;
@@ -233,12 +264,19 @@ fn decode_pcm(base64: &str) -> AppResult<Vec<f32>> {
             "The recording has an odd number of bytes for 16-bit PCM.",
         ));
     }
+    if bytes.len() / 2 > max_samples {
+        return Err(too_long());
+    }
     Ok(bytes
         .as_chunks::<2>()
         .0
         .iter()
         .map(|pair| f32::from(i16::from_le_bytes(*pair)) / 32768.0)
         .collect())
+}
+
+fn too_long() -> AppError {
+    AppError::msg("The recording is longer than 10 minutes. Dictate it in shorter parts.")
 }
 
 fn resample(samples: &[f32], from: u32, to: u32) -> Vec<f32> {
@@ -273,7 +311,7 @@ mod tests {
 
     #[test]
     fn decodes_little_endian_i16_into_unit_range() {
-        let samples = decode_pcm(&encode(&[0, 16384, -32768, 32767])).unwrap();
+        let samples = decode_pcm(&encode(&[0, 16384, -32768, 32767]), 4).unwrap();
         assert_eq!(samples[0], 0.0);
         assert_eq!(samples[1], 0.5);
         assert_eq!(samples[2], -1.0);
@@ -283,8 +321,25 @@ mod tests {
     #[test]
     fn rejects_odd_byte_counts_and_bad_base64() {
         let odd = base64::engine::general_purpose::STANDARD.encode([1u8, 2, 3]);
-        assert!(decode_pcm(&odd).is_err());
-        assert!(decode_pcm("not base64!").is_err());
+        assert!(decode_pcm(&odd, 100).is_err());
+        assert!(decode_pcm("not base64!", 100).is_err());
+    }
+
+    #[test]
+    fn sample_rates_outside_8k_to_192k_are_rejected() {
+        for rate in [0, 1, 7_999, 192_001, u32::MAX] {
+            assert!(max_samples(rate).is_err(), "{rate}");
+        }
+        assert_eq!(max_samples(8_000).unwrap(), 8_000 * 600);
+        assert_eq!(max_samples(192_000).unwrap(), 192_000 * 600);
+    }
+
+    #[test]
+    fn recordings_over_the_sample_cap_are_rejected() {
+        for len in 1..=8 {
+            let samples = vec![0i16; len];
+            assert_eq!(decode_pcm(&encode(&samples), 5).is_ok(), len <= 5, "{len}");
+        }
     }
 
     #[test]

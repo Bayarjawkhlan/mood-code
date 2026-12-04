@@ -1,4 +1,5 @@
 mod events;
+mod rollout;
 mod rpc;
 
 use std::collections::{HashMap, VecDeque};
@@ -14,11 +15,12 @@ use tokio::process::Command;
 use tokio::sync::{mpsc, oneshot};
 
 use self::events::ThreadMapper;
+pub use self::rollout::copy_thread;
 use self::rpc::Incoming;
 use super::ledger::SharedLedger;
 use super::{
-    Access, Account, Catalog, CatalogAccount, CatalogModel, SessionEvent, SessionOptions, SinkSlot,
-    scratch_cwd, str_at,
+    Access, AccountRef, Catalog, CatalogAccount, CatalogModel, SessionEvent, SessionOptions,
+    SinkSlot, scratch_cwd, str_at,
 };
 use crate::error::{AppError, AppResult};
 
@@ -40,7 +42,7 @@ struct Route {
 type Routes = Arc<Mutex<HashMap<String, Route>>>;
 
 pub struct CodexServer {
-    account: Account,
+    account: AccountRef,
     stdin: mpsc::UnboundedSender<String>,
     pending: Pending,
     next_id: AtomicU64,
@@ -53,7 +55,7 @@ pub struct CodexServer {
 }
 
 impl CodexServer {
-    pub async fn start(account: &Account) -> AppResult<Arc<Self>> {
+    pub async fn start(account: &AccountRef) -> AppResult<Arc<Self>> {
         let cwd = scratch_cwd();
         std::fs::create_dir_all(&cwd)?;
         let mut command = Command::new("codex");
@@ -226,6 +228,21 @@ impl CodexServer {
             .unwrap_or(false)
     }
 
+    pub fn has_running_turn(&self) -> bool {
+        self.routes
+            .lock()
+            .map(|map| map.values().any(|route| route.ledger.lock().is_running()))
+            .unwrap_or(false)
+    }
+
+    // Sessions still holding this server see it as dead and resume their thread on a fresh one.
+    pub fn shutdown(&self) {
+        self.closing.store(true, Ordering::SeqCst);
+        if let Some(kill) = self.kill.lock().ok().and_then(|mut kill| kill.take()) {
+            let _ = kill.send(());
+        }
+    }
+
     pub async fn call(&self, method: &str, params: Value) -> AppResult<Value> {
         if let Ok(mut instant) = self.last_activity.lock() {
             *instant = Instant::now();
@@ -292,14 +309,11 @@ impl CodexServer {
 
 impl Drop for CodexServer {
     fn drop(&mut self) {
-        self.closing.store(true, Ordering::SeqCst);
-        if let Some(kill) = self.kill.lock().ok().and_then(|mut kill| kill.take()) {
-            let _ = kill.send(());
-        }
+        self.shutdown();
     }
 }
 
-fn dispatch(routes: &Routes, account: &Account, method: &str, params: &Value) {
+fn dispatch(routes: &Routes, account: &AccountRef, method: &str, params: &Value) {
     if method == "account/rateLimits/updated" {
         let windows = events::usage_windows(&params["rateLimits"]);
         if windows.is_empty() {
@@ -496,6 +510,26 @@ pub async fn revert(server: &CodexServer, thread_id: &str, before_turn_id: &str)
         .map(|_| ())
 }
 
+// An unsubscribed thread stays loaded, and `thread/resume` then serves the loaded copy, not the rollout on disk.
+pub async fn is_loaded(server: &CodexServer, thread_id: &str) -> AppResult<bool> {
+    let mut cursor: Option<String> = None;
+    loop {
+        let page = server
+            .call("thread/loaded/list", json!({ "cursor": cursor }))
+            .await?;
+        if page["data"]
+            .as_array()
+            .is_some_and(|ids| ids.iter().any(|id| id == thread_id))
+        {
+            return Ok(true);
+        }
+        cursor = str_at(&page, "/nextCursor");
+        if cursor.is_none() {
+            return Ok(false);
+        }
+    }
+}
+
 pub async fn unsubscribe(server: &CodexServer, thread_id: &str) {
     server.detach(thread_id);
     let _ = server
@@ -568,6 +602,7 @@ pub async fn catalog(server: &CodexServer) -> AppResult<Catalog> {
         models,
         commands: Vec::new(),
         account,
+        fast_unavailable: None,
     })
 }
 

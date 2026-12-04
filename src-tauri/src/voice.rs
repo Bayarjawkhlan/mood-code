@@ -6,12 +6,13 @@ use base64::Engine as _;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use tauri::ipc::Channel;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 use tokio::io::AsyncWriteExt;
 use transcribe_rs::SpeechModel;
 use transcribe_rs::whisper_cpp::{WhisperEngine, WhisperInferenceParams};
 
 use crate::error::{AppError, AppResult, blocking};
+use crate::store;
 
 const MODEL_FILE: &str = "ggml-base.bin";
 const MODEL_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin";
@@ -43,7 +44,7 @@ pub struct DownloadProgress {
 }
 
 fn model_path(app: &AppHandle) -> AppResult<PathBuf> {
-    Ok(app.path().app_data_dir()?.join("models").join(MODEL_FILE))
+    Ok(store::data_dir(app)?.join("models").join(MODEL_FILE))
 }
 
 fn model_status(path: &Path) -> VoiceModelStatus {

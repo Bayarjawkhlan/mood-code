@@ -6,7 +6,8 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::process::{ChildStdout, Command};
 
-use crate::accounts::{self, Provider, keychain};
+use crate::accounts::{self, keychain};
+use crate::agents::{AccountRef, AgentKind};
 use crate::error::{AppError, AppResult, blocking};
 
 const CLAUDE_USAGE_URL: &str = "https://api.anthropic.com/api/oauth/usage";
@@ -15,21 +16,46 @@ const CODEX_TIMEOUT: Duration = Duration::from_secs(15);
 const FIVE_HOURS_MINS: i64 = 300;
 const WEEK_MINS: i64 = 10_080;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum WindowKind {
     FiveHour,
     Weekly,
-    WeeklyModel,
+    WeeklyModel { label: String },
+    Other { label: String },
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+impl WindowKind {
+    fn rank(&self) -> u8 {
+        match self {
+            Self::FiveHour => 0,
+            Self::Weekly => 1,
+            Self::WeeklyModel { .. } => 2,
+            Self::Other { .. } => 3,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageWindow {
-    kind: WindowKind,
-    label: Option<String>,
-    used_fraction: f64,
-    resets_at: Option<i64>,
+    #[serde(flatten)]
+    pub kind: WindowKind,
+    pub used_fraction: f64,
+    // Unix milliseconds, so the frontend can pass it straight to `new Date()`.
+    pub resets_at: Option<i64>,
+}
+
+pub fn sort_windows(windows: &mut [UsageWindow]) {
+    windows.sort_by_key(|window| window.kind.rank());
+}
+
+pub fn seconds_to_millis(seconds: i64) -> i64 {
+    seconds.saturating_mul(1000)
 }
 
 #[derive(Debug, Serialize)]
@@ -43,6 +69,7 @@ pub enum UsageSource {
 #[serde(rename_all = "camelCase")]
 pub struct Usage {
     windows: Vec<UsageWindow>,
+    // Unix milliseconds.
     fetched_at: i64,
     source: UsageSource,
 }
@@ -61,10 +88,10 @@ pub enum UsageRead {
 }
 
 #[tauri::command]
-pub async fn usage_read(provider: Provider, config_dir: Option<String>) -> AppResult<UsageRead> {
-    match provider {
-        Provider::Claude => claude_usage(config_dir).await,
-        Provider::Codex => codex_usage(config_dir).await,
+pub async fn usage_read(account: AccountRef) -> AppResult<UsageRead> {
+    match account.provider {
+        AgentKind::Claude => claude_usage(account.config_dir).await,
+        AgentKind::Codex => codex_usage(account.config_dir).await,
     }
 }
 
@@ -72,7 +99,7 @@ fn fresh(windows: Vec<UsageWindow>, source: UsageSource) -> UsageRead {
     UsageRead::Fresh {
         usage: Usage {
             windows,
-            fetched_at: now_millis() / 1000,
+            fetched_at: now_millis(),
             source,
         },
     }
@@ -135,7 +162,7 @@ fn claude_credential(config_dir: Option<&str>) -> AppResult<Credential> {
         keychain::Read::Denied => Ok(Credential::Denied),
         keychain::Read::NotFound => {
             let file =
-                accounts::config_path(Provider::Claude, config_dir)?.join(".credentials.json");
+                accounts::config_path(AgentKind::Claude, config_dir)?.join(".credentials.json");
             Ok(std::fs::read(file).map_or(Credential::Missing, |bytes| parse_credential(&bytes)))
         }
     }
@@ -191,7 +218,7 @@ fn parse_claude_usage(body: &Value) -> Vec<UsageWindow> {
         Some(limits) if !limits.is_empty() => limits.iter().filter_map(claude_limit).collect(),
         _ => legacy_claude_windows(body),
     };
-    windows.sort_by_key(|window| window.kind);
+    sort_windows(&mut windows);
     windows
 }
 
@@ -200,10 +227,14 @@ fn claude_limit(limit: &Value) -> Option<UsageWindow> {
         .pointer("/scope/model/display_name")
         .and_then(Value::as_str)
         .map(str::to_string);
-    let (kind, label) = match limit.get("kind").and_then(Value::as_str)? {
-        "session" => (WindowKind::FiveHour, None),
-        "weekly_all" => (WindowKind::Weekly, None),
-        _ => (WindowKind::WeeklyModel, Some(model?)),
+    let kind = match (limit.get("kind").and_then(Value::as_str)?, model) {
+        ("session", _) => WindowKind::FiveHour,
+        ("weekly_all", _) => WindowKind::Weekly,
+        (name, Some(label)) if name.starts_with("weekly") => WindowKind::WeeklyModel { label },
+        (_, Some(label)) => WindowKind::Other { label },
+        (name, None) => WindowKind::Other {
+            label: name.replace('_', " "),
+        },
     };
     let percent = limit
         .get("percent_precise")
@@ -211,27 +242,28 @@ fn claude_limit(limit: &Value) -> Option<UsageWindow> {
         .or_else(|| limit.get("percent").and_then(Value::as_f64))?;
     Some(UsageWindow {
         kind,
-        label,
         used_fraction: percent_to_fraction(percent),
         resets_at: limit
             .get("resets_at")
             .and_then(Value::as_str)
-            .and_then(parse_rfc3339),
+            .and_then(parse_rfc3339)
+            .map(seconds_to_millis),
     })
 }
 
 fn legacy_claude_windows(body: &Value) -> Vec<UsageWindow> {
+    let model = |label: &str| WindowKind::WeeklyModel {
+        label: label.to_string(),
+    };
     let named = [
-        ("five_hour", WindowKind::FiveHour, None),
-        ("seven_day", WindowKind::Weekly, None),
-        ("seven_day_opus", WindowKind::WeeklyModel, Some("Opus")),
-        ("seven_day_sonnet", WindowKind::WeeklyModel, Some("Sonnet")),
+        ("five_hour", WindowKind::FiveHour),
+        ("seven_day", WindowKind::Weekly),
+        ("seven_day_opus", model("Opus")),
+        ("seven_day_sonnet", model("Sonnet")),
     ];
     let mut windows: Vec<UsageWindow> = named
         .into_iter()
-        .filter_map(|(key, kind, label)| {
-            claude_window(body.get(key)?, kind, label.map(str::to_string))
-        })
+        .filter_map(|(key, kind)| claude_window(body.get(key)?, kind))
         .collect();
     let scoped = body
         .get("model_scoped")
@@ -243,20 +275,20 @@ fn legacy_claude_windows(body: &Value) -> Vec<UsageWindow> {
             .get("display_name")
             .and_then(Value::as_str)?
             .to_string();
-        claude_window(entry, WindowKind::WeeklyModel, Some(label))
+        claude_window(entry, WindowKind::WeeklyModel { label })
     }));
     windows
 }
 
-fn claude_window(window: &Value, kind: WindowKind, label: Option<String>) -> Option<UsageWindow> {
+fn claude_window(window: &Value, kind: WindowKind) -> Option<UsageWindow> {
     Some(UsageWindow {
         kind,
-        label,
         used_fraction: percent_to_fraction(window.get("utilization").and_then(Value::as_f64)?),
         resets_at: window
             .get("resets_at")
             .and_then(Value::as_str)
-            .and_then(parse_rfc3339),
+            .and_then(parse_rfc3339)
+            .map(seconds_to_millis),
     })
 }
 
@@ -296,7 +328,7 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
 
 async fn codex_usage(config_dir: Option<String>) -> AppResult<UsageRead> {
     let dir = config_dir.clone();
-    if !blocking(move || Ok(accounts::is_signed_in(Provider::Codex, dir.as_deref()))).await? {
+    if !blocking(move || Ok(accounts::is_signed_in(AgentKind::Codex, dir.as_deref()))).await? {
         return Ok(UsageRead::NotSignedIn);
     }
     let result = tokio::time::timeout(CODEX_TIMEOUT, codex_rate_limits(config_dir.as_deref()))
@@ -392,35 +424,52 @@ fn parse_codex_limits(result: &Value) -> Vec<UsageWindow> {
         .into_iter()
         .flat_map(|snapshot| {
             let id = snapshot.get("limitId").and_then(Value::as_str);
-            let is_main = main_id.is_none() || id == main_id;
-            let name = snapshot
-                .get("limitName")
-                .and_then(Value::as_str)
-                .or(id)
-                .map(str::to_string);
-            ["primary", "secondary"]
-                .into_iter()
-                .filter_map(move |slot| codex_window(snapshot.get(slot)?, is_main, name.clone()))
+            codex_snapshot_windows(snapshot, main_id.is_none() || id == main_id)
         })
         .collect();
-    windows.sort_by_key(|window| window.kind);
+    sort_windows(&mut windows);
     windows
 }
 
-fn codex_window(window: &Value, is_main: bool, name: Option<String>) -> Option<UsageWindow> {
+// The main snapshot holds the plan's own windows; any other snapshot is a per-model limit.
+pub fn codex_snapshot_windows(snapshot: &Value, is_main: bool) -> Vec<UsageWindow> {
+    let name = snapshot
+        .get("limitName")
+        .and_then(Value::as_str)
+        .or_else(|| snapshot.get("limitId").and_then(Value::as_str))
+        .unwrap_or("Codex");
+    ["primary", "secondary"]
+        .into_iter()
+        .filter_map(|slot| codex_window(snapshot.get(slot)?, is_main, name))
+        .collect()
+}
+
+fn codex_window(window: &Value, is_main: bool, name: &str) -> Option<UsageWindow> {
     let used = window.get("usedPercent").and_then(Value::as_f64)?;
     let minutes = window.get("windowDurationMins").and_then(Value::as_i64);
-    let (kind, label) = match minutes {
-        Some(FIVE_HOURS_MINS) if is_main => (WindowKind::FiveHour, None),
-        Some(WEEK_MINS) if is_main => (WindowKind::Weekly, None),
-        _ if is_main => (WindowKind::WeeklyModel, minutes.map(window_label)),
-        _ => (WindowKind::WeeklyModel, name),
+    let kind = match (is_main, minutes) {
+        (true, Some(FIVE_HOURS_MINS)) => WindowKind::FiveHour,
+        (true, Some(WEEK_MINS)) => WindowKind::Weekly,
+        (true, Some(minutes)) => WindowKind::Other {
+            label: window_label(minutes),
+        },
+        (true, None) => WindowKind::Other {
+            label: name.to_string(),
+        },
+        (false, Some(WEEK_MINS) | None) => WindowKind::WeeklyModel {
+            label: name.to_string(),
+        },
+        (false, Some(minutes)) => WindowKind::Other {
+            label: format!("{name} · {}", window_label(minutes)),
+        },
     };
     Some(UsageWindow {
         kind,
-        label,
         used_fraction: percent_to_fraction(used),
-        resets_at: window.get("resetsAt").and_then(Value::as_i64),
+        resets_at: window
+            .get("resetsAt")
+            .and_then(Value::as_i64)
+            .map(seconds_to_millis),
     })
 }
 
@@ -459,12 +508,56 @@ mod tests {
         assert_eq!(windows.len(), 3);
         assert_eq!(windows[0].kind, WindowKind::FiveHour);
         assert!(approx(windows[0].used_fraction, 0.221));
-        assert_eq!(windows[0].resets_at, Some(1_796_364_600));
+        assert_eq!(windows[0].resets_at, Some(1_796_364_600_000));
         assert_eq!(windows[1].kind, WindowKind::Weekly);
         assert!(approx(windows[1].used_fraction, 0.073));
-        assert_eq!(windows[2].kind, WindowKind::WeeklyModel);
-        assert_eq!(windows[2].label.as_deref(), Some("Fable"));
-        assert_eq!(windows[2].resets_at, Some(1_796_799_600));
+        assert_eq!(windows[2].kind, model("Fable"));
+        assert_eq!(windows[2].resets_at, Some(1_796_799_600_000));
+    }
+
+    fn model(label: &str) -> WindowKind {
+        WindowKind::WeeklyModel {
+            label: label.into(),
+        }
+    }
+
+    fn other(label: &str) -> WindowKind {
+        WindowKind::Other {
+            label: label.into(),
+        }
+    }
+
+    #[test]
+    fn unknown_claude_limits_are_other_windows() {
+        let body = serde_json::json!({"limits": [
+            {"kind": "monthly_spend", "percent": 40, "resets_at": null, "scope": null},
+            {"kind": "session", "percent": 10, "resets_at": null, "scope": null}
+        ]});
+        let windows = parse_claude_usage(&body);
+        assert_eq!(windows[0].kind, WindowKind::FiveHour);
+        assert_eq!(windows[1].kind, other("monthly spend"));
+    }
+
+    #[test]
+    fn windows_serialize_flat_with_a_kind_tag() {
+        let window = UsageWindow {
+            kind: other("30-day"),
+            used_fraction: 0.5,
+            resets_at: Some(1),
+        };
+        assert_eq!(
+            serde_json::to_value(&window).unwrap(),
+            json!({"kind": "other", "label": "30-day", "usedFraction": 0.5, "resetsAt": 1})
+        );
+        let five = UsageWindow {
+            kind: WindowKind::FiveHour,
+            used_fraction: 0.0,
+            resets_at: None,
+        };
+        assert_eq!(
+            serde_json::to_value(&five).unwrap(),
+            json!({"kind": "fiveHour", "usedFraction": 0.0, "resetsAt": null})
+        );
     }
 
     #[test]
@@ -478,9 +571,9 @@ mod tests {
         let windows = parse_claude_usage(&body);
         assert_eq!(windows.len(), 3);
         assert!(approx(windows[0].used_fraction, 0.5));
-        assert_eq!(windows[1].label.as_deref(), Some("Opus"));
+        assert_eq!(windows[1].kind, model("Opus"));
         assert!(approx(windows[1].used_fraction, 1.0));
-        assert_eq!(windows[2].label.as_deref(), Some("Fable"));
+        assert_eq!(windows[2].kind, model("Fable"));
     }
 
     #[test]
@@ -520,14 +613,11 @@ mod tests {
         });
         let windows = parse_codex_limits(&result);
         assert_eq!(windows.len(), 3);
-        assert_eq!(
-            (windows[0].kind, windows[0].resets_at),
-            (WindowKind::FiveHour, Some(10))
-        );
+        assert_eq!(windows[0].kind, WindowKind::FiveHour);
+        assert_eq!(windows[0].resets_at, Some(10_000));
         assert!(approx(windows[0].used_fraction, 0.4));
         assert_eq!(windows[1].kind, WindowKind::Weekly);
-        assert_eq!(windows[2].kind, WindowKind::WeeklyModel);
-        assert_eq!(windows[2].label.as_deref(), Some("GPT-5.9 Spark"));
+        assert_eq!(windows[2].kind, model("GPT-5.9 Spark"));
     }
 
     // Real free-plan response from codex-cli 0.172.0: one 30-day primary window, no secondary.
@@ -543,9 +633,17 @@ mod tests {
         });
         let windows = parse_codex_limits(&result);
         assert_eq!(windows.len(), 1);
-        assert_eq!(windows[0].kind, WindowKind::WeeklyModel);
-        assert_eq!(windows[0].label.as_deref(), Some("30-day"));
+        assert_eq!(windows[0].kind, other("30-day"));
+        assert_eq!(windows[0].resets_at, Some(1_798_213_898_000));
         assert!(approx(windows[0].used_fraction, 0.01));
+    }
+
+    #[test]
+    fn per_model_codex_windows_that_are_not_weekly_are_other() {
+        let snapshot = serde_json::json!({"limitId": "codex_spark", "limitName": "Spark",
+            "primary": {"usedPercent": 20, "windowDurationMins": 300, "resetsAt": 5}, "secondary": null});
+        let windows = codex_snapshot_windows(&snapshot, false);
+        assert_eq!(windows[0].kind, other("Spark · 5-hour"));
     }
 
     #[test]
@@ -563,11 +661,8 @@ mod tests {
         match read {
             Ok(UsageRead::Fresh { usage }) => {
                 for window in usage.windows {
-                    let (kind, label, used) = (window.kind, window.label, window.used_fraction);
-                    println!(
-                        "{kind:?} {label:?} {used:.3} resets_at={:?}",
-                        window.resets_at
-                    );
+                    let (kind, used) = (window.kind, window.used_fraction);
+                    println!("{kind:?} {used:.3} resets_at={:?}", window.resets_at);
                 }
             }
             Ok(other) => println!("{other:?}"),
@@ -578,10 +673,10 @@ mod tests {
     #[test]
     #[ignore = "spawns the real codex app-server for the default account"]
     fn live_codex_usage() {
-        print_windows(tauri::async_runtime::block_on(usage_read(
-            Provider::Codex,
-            None,
-        )));
+        print_windows(tauri::async_runtime::block_on(usage_read(AccountRef {
+            provider: AgentKind::Codex,
+            config_dir: None,
+        })));
     }
 
     // Reading the keychain from a test binary would raise a prompt, so the credential JSON comes on stdin:

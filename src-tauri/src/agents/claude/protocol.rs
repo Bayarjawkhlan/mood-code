@@ -64,6 +64,10 @@ pub fn launch_args(start: &Start, options: &SessionOptions) -> Vec<String> {
     if let Some(effort) = &options.effort {
         args.extend(["--effort".into(), effort.clone()]);
     }
+    // Fast mode only counts as opted in from flag settings; without it `initialize` says `sdk_opt_in_required`.
+    if options.fast {
+        args.extend(["--settings".into(), json!({ "fastMode": true }).to_string()]);
+    }
     match start {
         Start::New { session_id } => args.extend(["--session-id".into(), session_id.clone()]),
         Start::Resume { session_id } => args.extend(["--resume".into(), session_id.clone()]),
@@ -223,7 +227,27 @@ pub fn catalog(initialize: &Value) -> Catalog {
         models,
         commands,
         account,
+        fast_unavailable: initialize["fast_mode_disabled_reason"]
+            .as_str()
+            .and_then(fast_unavailable),
     }
+}
+
+// Codes from the CLI's `FastModeDisabledReason`; the wording follows the CLI's own messages.
+fn fast_unavailable(reason: &str) -> Option<String> {
+    let message = match reason {
+        // Not a verdict on the account: the first means fast mode was not asked for, the second is still checking.
+        "sdk_opt_in_required" | "pending" => return None,
+        "free" => "Fast mode needs a paid plan",
+        "preference" => "Fast mode is turned off in the Claude settings",
+        "extra_usage_disabled" => "Fast mode needs extra usage, which is off for this account",
+        "network_error" => "Fast mode is unavailable due to network connectivity issues",
+        "not_first_party" => "Fast mode is not available on this provider",
+        "disabled_by_env" => "Fast mode is not available",
+        "model_not_allowed" => "This model is not in your organization's allowed models",
+        _ => "Fast mode is currently unavailable",
+    };
+    Some(message.into())
 }
 
 #[cfg(test)]
@@ -277,6 +301,32 @@ mod tests {
             rewind
                 .join(" ")
                 .ends_with("--resume a --resume-session-at u3")
+        );
+        let fast = launch_args(
+            &Start::Resume {
+                session_id: "a".into(),
+            },
+            &SessionOptions {
+                fast: true,
+                ..SessionOptions::default()
+            },
+        );
+        assert!(
+            fast.join(" ")
+                .ends_with(r#"--settings {"fastMode":true} --resume a"#)
+        );
+    }
+
+    #[test]
+    fn fast_mode_reasons_from_real_initialize_responses() {
+        // claude 2.1.335 without the flag setting, then with it on an account whose extra usage is off.
+        let unasked =
+            json!({ "fast_mode_state": "off", "fast_mode_disabled_reason": "sdk_opt_in_required" });
+        assert_eq!(catalog(&unasked).fast_unavailable, None);
+        let refused = json!({ "fast_mode_state": "off", "fast_mode_disabled_reason": "extra_usage_disabled" });
+        assert_eq!(
+            catalog(&refused).fast_unavailable.as_deref(),
+            Some("Fast mode needs extra usage, which is off for this account")
         );
     }
 

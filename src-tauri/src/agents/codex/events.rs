@@ -2,7 +2,8 @@ use std::collections::HashMap;
 
 use serde_json::Value;
 
-use crate::agents::{SessionEvent, SubagentStatus, UsageKind, UsageWindow, str_at, truncate};
+use crate::agents::{SessionEvent, SubagentStatus, UsageWindow, str_at, truncate};
+use crate::usage;
 
 struct Card {
     name: String,
@@ -250,42 +251,20 @@ fn mcp_text(item: &Value) -> String {
         .join("\n")
 }
 
+// The notification carries one snapshot; `limitId` "codex" (or none) is the plan's own limit.
 pub fn usage_windows(rate_limits: &Value) -> Vec<UsageWindow> {
-    let model_label = str_at(rate_limits, "/limitName")
-        .or_else(|| str_at(rate_limits, "/normalModelSlug"))
-        .filter(|_| rate_limits["limitId"] != "codex");
-    ["primary", "secondary"]
-        .iter()
-        .filter_map(|key| {
-            let window = rate_limits.get(*key).filter(|window| window.is_object())?;
-            let minutes = window["windowDurationMins"].as_i64();
-            let (kind, label) = match (&model_label, minutes) {
-                (Some(label), _) => (UsageKind::WeeklyModel, Some(label.clone())),
-                (None, Some(minutes)) if minutes <= 6 * 60 => (UsageKind::FiveHour, None),
-                (None, Some(10_080) | None) => (UsageKind::Weekly, None),
-                (None, Some(minutes)) => (UsageKind::Weekly, Some(window_label(minutes))),
-            };
-            Some(UsageWindow {
-                kind,
-                label,
-                used_fraction: window["usedPercent"].as_f64()? / 100.0,
-                resets_at: window["resetsAt"].as_i64().map(|seconds| seconds * 1000),
-            })
-        })
-        .collect()
-}
-
-fn window_label(minutes: i64) -> String {
-    match minutes {
-        minutes if minutes % 1440 == 0 => format!("{} days", minutes / 1440),
-        minutes if minutes % 60 == 0 => format!("{} hours", minutes / 60),
-        minutes => format!("{minutes} minutes"),
-    }
+    let is_main = rate_limits["limitId"]
+        .as_str()
+        .is_none_or(|id| id == "codex");
+    let mut windows = usage::codex_snapshot_windows(rate_limits, is_main);
+    usage::sort_windows(&mut windows);
+    windows
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::usage::WindowKind;
     use serde_json::json;
 
     fn map(mapper: &mut ThreadMapper, line: &str, parent: Option<&str>) -> Mapped {
@@ -434,8 +413,9 @@ mod tests {
         assert_eq!(
             usage_windows(&value["params"]["rateLimits"]),
             vec![UsageWindow {
-                kind: UsageKind::Weekly,
-                label: Some("30 days".into()),
+                kind: WindowKind::Other {
+                    label: "30-day".into()
+                },
                 used_fraction: 0.01,
                 resets_at: Some(1_798_213_898_000)
             }]
@@ -445,10 +425,20 @@ mod tests {
             "primary": { "usedPercent": 40, "windowDurationMins": 300, "resetsAt": 1 },
             "secondary": { "usedPercent": 10, "windowDurationMins": 10080, "resetsAt": 2 }
         });
-        let kinds: Vec<UsageKind> = usage_windows(&plus)
-            .iter()
+        let kinds: Vec<WindowKind> = usage_windows(&plus)
+            .into_iter()
             .map(|window| window.kind)
             .collect();
-        assert_eq!(kinds, vec![UsageKind::FiveHour, UsageKind::Weekly]);
+        assert_eq!(kinds, vec![WindowKind::FiveHour, WindowKind::Weekly]);
+        let spark = json!({
+            "limitId": "codex_spark", "limitName": "Spark",
+            "primary": { "usedPercent": 70, "windowDurationMins": 10080, "resetsAt": 3 }
+        });
+        assert_eq!(
+            usage_windows(&spark)[0].kind,
+            WindowKind::WeeklyModel {
+                label: "Spark".into()
+            }
+        );
     }
 }

@@ -21,7 +21,9 @@ Keep driving the official CLIs, but keep their processes alive and talk to them 
 - Codex: one `codex app-server` (JSON-RPC over stdio) per account, with one thread per session (`thread/start`,
   `thread/resume`, `thread/fork`, `thread/revert`, `turn/start`, `turn/interrupt`). Prompts carry the same app uuid as
   `clientUserMessageId`.
-- An account is a provider plus an optional config folder (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`).
+- An account is a provider plus an optional config folder (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`). A session moves to
+  another account of the same provider by copying the CLI's own conversation file (Claude transcript, Codex
+  rollout) into the new folder and resuming there; the old account keeps its copy.
 - A session with no running turn for 10 minutes is closed. The next prompt reopens it with `--resume` or
   `thread/resume` inside `session_send`, so the frontend never sees the difference.
 - Approvals stay off: access levels map to Claude's permission mode and Codex's sandbox, and any approval the CLI still

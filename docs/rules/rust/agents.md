@@ -9,7 +9,7 @@ the CLI's own control protocol. See [ADR 0004](../../adr/0004-drive-official-age
 
 | File                   | Owns                                                                                         |
 | ---------------------- | -------------------------------------------------------------------------------------------- |
-| `mod.rs`               | Wire types: `Account`, `SessionOptions`, `SessionEvent`, `Catalog`, `SinkSlot`               |
+| `mod.rs`               | Wire types: `AccountRef`, `SessionOptions`, `SessionEvent`, `Catalog`, `SinkSlot`            |
 | `host.rs`              | `SessionHost` (managed state), every `session_*` command, `provider_catalog`, idle reaping   |
 | `ledger.rs`            | Per-session state the reader tasks share: provider id, running turn, prompt anchors          |
 | `claude/protocol.rs`   | Launch arguments, control envelopes, user messages, `initialize` → `Catalog`                 |
@@ -17,7 +17,8 @@ the CLI's own control protocol. See [ADR 0004](../../adr/0004-drive-official-age
 | `claude/transcript.rs` | Finding a prompt in the CLI's transcript file when the ledger no longer has it               |
 | `claude/mod.rs`        | `ClaudeProcess`: spawn, stdin writer, stdout reader, control requests                        |
 | `codex/rpc.rs`         | JSON-RPC framing and the refusals for server requests                                        |
-| `codex/events.rs`      | app-server notifications → `SessionEvent`s, rate limits → usage windows                      |
+| `codex/events.rs`      | app-server notifications → `SessionEvent`s, rate limits → usage windows (via `usage.rs`)     |
+| `codex/rollout.rs`     | Copying a thread's rollout files from one `CODEX_HOME` to another                            |
 | `codex/mod.rs`         | `CodexServer` (one per account), thread and turn calls                                       |
 | `oneshot/`             | The old `agent_run` / `agent_cancel` one-shot runner, kept until the frontend moves over     |
 
@@ -25,7 +26,7 @@ the CLI's own control protocol. See [ADR 0004](../../adr/0004-drive-official-age
 
 1. `ipc.sessionOpen({ sessionId, account, cwd, resumeId, options }, onEvent)` starts or reuses the session's process
    and returns `{ providerSessionId, running }`. Calling it again for the same session swaps the event channel and
-   applies new options; a different account (same provider) moves the conversation to it.
+   applies new options. `account` is an `AccountRef` (`{ provider, configDir }`).
 2. `ipc.sessionSend(sessionId, messageId, text, images)` sends one prompt. `messageId` is an app uuid; it is the
    Claude message uuid and the Codex `clientUserMessageId`, and it is what rewind and fork point at. It fails while a
    turn is running: the app keeps its own queue and sends the next item after `turnDone`.
@@ -37,6 +38,8 @@ the CLI's own control protocol. See [ADR 0004](../../adr/0004-drive-official-age
    conversation (all of it, or through that prompt's answer) into a new session and returns its provider id.
    `sessionSideQuestion` asks Claude a `/btw` question without touching the turn. `sessionClose` ends the process.
 5. A session with no running turn for 10 minutes loses its process. `sessionSend` reopens it with resume on its own.
+6. `sessionMoveAccount(sessionId, account)` moves the conversation to another account of the same provider and
+   resumes it there (`sessionOpen` with another account does the same). It fails while a turn runs.
 
 ## Providers
 
@@ -54,6 +57,7 @@ the CLI's own control protocol. See [ADR 0004](../../adr/0004-drive-official-age
 | Fork       | `--resume <id> --fork-session --session-id <new> [--resume-session-at]` | `thread/fork { lastTurnId? }`               |
 | Options    | `set_model`, `set_permission_mode`, `apply_flag_settings`               | sent with every `turn/start`                |
 | Catalog    | the `initialize` response, cached per account                           | `model/list` and `account/read`             |
+| Move       | copy `projects/<cwd>/<id>.jsonl` into the new `CLAUDE_CONFIG_DIR`, then `--resume` | copy `sessions/**/rollout-*-<thread>*.jsonl` to the same path in the new `CODEX_HOME`, then `thread/resume` |
 
 Access levels map to each CLI's own safety switch; approvals stay off:
 
@@ -70,7 +74,14 @@ Access levels map to each CLI's own safety switch; approvals stay off:
   approval requests get `decline`. An unanswered request hangs the turn.
 - A Claude user message sent during a turn is queued by the CLI; do not rely on that. Send only when idle.
 - Claude's `total_cost_usd` is cumulative per process; `turnDone.costUsd` is the difference since the last result.
-- Codex images are written to `<app cache>/agent-images/` and sent as `localImage`; Claude images go inline as base64.
+- Codex images are written to `<app cache>/agent-images/<sessionId>/` and sent as `localImage`; `sessionClose`
+  deletes the folder and startup drops files older than a day. Claude images go inline as base64.
+- Claude fast mode counts only when it comes from flag settings: launch with `--settings '{"fastMode":true}'` (or
+  `apply_flag_settings`), otherwise `initialize` reports `fast_mode_disabled_reason: "sdk_opt_in_required"`. The
+  catalog process launches with it so `Catalog.fastUnavailable` carries the account's real reason.
+- A move overwrites the copy in the new account: it may hold an older version from an earlier move. Codex keeps an
+  unsubscribed thread loaded and `thread/resume` then serves that stale copy, so moving into an account whose
+  app-server has the thread loaded (`thread/loaded/list`) restarts that server first.
 
 ## Changing a parser
 

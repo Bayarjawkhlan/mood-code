@@ -8,23 +8,19 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use unicode_normalization::UnicodeNormalization;
 
+use crate::agents::{AccountRef, AgentKind};
 use crate::error::{AppError, AppResult, blocking};
 
 const CLAUDE_KEYCHAIN_SERVICE: &str = "Claude Code-credentials";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Provider {
-    Claude,
-    Codex,
-}
+pub type Provider = AgentKind;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Account {
     id: String,
-    provider: Provider,
-    config_dir: Option<String>,
+    #[serde(flatten)]
+    reference: AccountRef,
     label: String,
     email: Option<String>,
     plan: Option<String>,
@@ -74,8 +70,10 @@ fn inspect(provider: Provider, config_dir: Option<&str>) -> Account {
         .unwrap_or_else(|| name.to_string());
     Account {
         id,
-        provider,
-        config_dir: config_dir.map(str::to_string),
+        reference: AccountRef {
+            provider,
+            config_dir: config_dir.map(str::to_string),
+        },
         label,
         email: profile.email,
         plan: profile.plan,
@@ -478,6 +476,10 @@ mod tests {
         assert_eq!(account.plan.as_deref(), Some("Pro"));
         assert_eq!(account.sign_in_command, None);
         assert!(!serde_json::to_string(&account).unwrap().contains("secret"));
+        let wire = serde_json::to_value(&account).unwrap();
+        assert_eq!(wire["provider"], "codex");
+        assert_eq!(wire["configDir"], dir.path().to_str().unwrap());
+        assert_eq!(wire["signedIn"], true);
     }
 
     #[test]

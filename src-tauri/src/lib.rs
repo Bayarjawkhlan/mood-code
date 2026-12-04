@@ -19,6 +19,10 @@ pub fn run() {
         .manage(agents::SessionHost::default())
         .manage(fs::WatcherState::default())
         .manage(voice::VoiceState::default())
+        .setup(|app| {
+            agents::host::prune_stale_images(app.handle());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             fs::list_dir,
             fs::list_files,
@@ -40,6 +44,7 @@ pub fn run() {
             agents::host::session_rewind,
             agents::host::session_fork,
             agents::host::session_side_question,
+            agents::host::session_move_account,
             agents::host::session_close,
             agents::host::provider_catalog,
             accounts::accounts_detect,

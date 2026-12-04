@@ -12,7 +12,7 @@ use super::claude::{self, ClaudeProcess, Launch, Start};
 use super::codex::{self, CodexServer};
 use super::ledger::{Anchor, SharedLedger};
 use super::{
-    Account, AgentKind, Catalog, EventSink, IDLE_CLOSE_AFTER, ImageInput, SessionEvent,
+    AccountRef, AgentKind, Catalog, EventSink, IDLE_CLOSE_AFTER, ImageInput, SessionEvent,
     SessionInfo, SessionOptions, SinkSlot, scratch_cwd,
 };
 use crate::error::{AppError, AppResult, blocking};
@@ -37,7 +37,7 @@ impl Live {
 }
 
 struct SessionState {
-    account: Account,
+    account: AccountRef,
     cwd: String,
     options: SessionOptions,
     live: Option<Live>,
@@ -93,7 +93,7 @@ impl Session {
 
 pub struct OpenRequest {
     pub session_id: String,
-    pub account: Account,
+    pub account: AccountRef,
     pub cwd: String,
     pub resume_id: Option<String>,
     pub options: SessionOptions,
@@ -102,8 +102,8 @@ pub struct OpenRequest {
 #[derive(Default)]
 struct HostInner {
     sessions: Mutex<HashMap<String, Arc<Session>>>,
-    codex_servers: tokio::sync::Mutex<HashMap<Account, Arc<CodexServer>>>,
-    catalogs: Mutex<HashMap<Account, Catalog>>,
+    codex_servers: tokio::sync::Mutex<HashMap<AccountRef, Arc<CodexServer>>>,
+    catalogs: Mutex<HashMap<AccountRef, Catalog>>,
     reaper_started: AtomicBool,
 }
 
@@ -207,30 +207,114 @@ impl SessionHost {
         };
 
         let mut state = session.state.lock().await;
-        if state.account.provider != request.account.provider {
-            return Err(AppError::msg(
-                "A session cannot move to another agent; start a new session instead",
-            ));
+        if state.account != request.account {
+            self.transfer(&session, &mut state, request.account).await?;
         }
-        if state.account != request.account || state.cwd != request.cwd {
+        if state.cwd != request.cwd {
             retire(&session, &mut state).await;
-            let provider_id = session.ledger.lock().provider_id.clone();
-            if let (AgentKind::Claude, Some(id)) = (request.account.provider, provider_id) {
-                let from = state.account.config_dir.clone();
-                let to = request.account.config_dir.clone();
-                blocking(move || {
-                    claude::transcript::copy_between(from.as_deref(), to.as_deref(), &id)
-                        .map_err(AppError::from)
-                })
-                .await?;
-            }
-            state.account = request.account;
             state.cwd = request.cwd;
         }
         apply_options(&mut state, request.options).await?;
         session.ledger.lock().last_activity = Instant::now();
         self.ensure_live(&session, &mut state).await?;
         Ok(session.info())
+    }
+
+    pub async fn move_account(
+        &self,
+        session_id: &str,
+        account: AccountRef,
+    ) -> AppResult<SessionInfo> {
+        let session = self.session(session_id)?;
+        let mut state = session.state.lock().await;
+        if state.account == account {
+            return Ok(session.info());
+        }
+        let previous = state.account.clone();
+        self.transfer(&session, &mut state, account).await?;
+        session.ledger.lock().last_activity = Instant::now();
+        if let Err(error) = self.ensure_live(&session, &mut state).await {
+            state.live = None;
+            state.account = previous;
+            return Err(error);
+        }
+        Ok(session.info())
+    }
+
+    // Copies the CLI's own record of the conversation into the new account's config folder, so the next start
+    // resumes it there. The old account keeps its copy.
+    async fn transfer(
+        &self,
+        session: &Session,
+        state: &mut SessionState,
+        account: AccountRef,
+    ) -> AppResult<()> {
+        if state.account.provider != account.provider {
+            return Err(AppError::msg(
+                "A session cannot move to another agent; start a new session instead",
+            ));
+        }
+        if session.ledger.lock().is_running() {
+            return Err(AppError::msg(
+                "Stop the current turn before switching accounts",
+            ));
+        }
+        retire(session, state).await;
+        let provider_id = session.ledger.lock().provider_id.clone();
+        match account.provider {
+            AgentKind::Claude => {
+                let mut ids: Vec<String> = provider_id.into_iter().collect();
+                if let Some(Start::Fork { from, .. }) = &state.claude_start {
+                    ids.push(from.clone());
+                }
+                let from = state.account.config_dir.clone();
+                let to = account.config_dir.clone();
+                blocking(move || {
+                    for id in &ids {
+                        claude::transcript::copy_between(from.as_deref(), to.as_deref(), id)?;
+                    }
+                    Ok(())
+                })
+                .await?;
+            }
+            AgentKind::Codex => {
+                if let Some(thread_id) = provider_id {
+                    self.release_codex_thread(&account, &thread_id).await?;
+                    let from = state.account.config_root()?;
+                    let to = account.config_root()?;
+                    let id = thread_id.clone();
+                    let copied = blocking(move || Ok(codex::copy_thread(&from, &to, &id)?)).await?;
+                    // Codex writes the rollout with the first turn, so a thread without one has nothing to carry.
+                    if copied == 0 {
+                        session.ledger.lock().provider_id = None;
+                    }
+                }
+            }
+        }
+        state.account = account;
+        Ok(())
+    }
+
+    async fn release_codex_thread(&self, account: &AccountRef, thread_id: &str) -> AppResult<()> {
+        let mut servers = self.0.codex_servers.lock().await;
+        let Some(server) = servers
+            .get(account)
+            .filter(|server| server.is_alive())
+            .cloned()
+        else {
+            return Ok(());
+        };
+        if !codex::is_loaded(&server, thread_id).await? {
+            return Ok(());
+        }
+        if server.has_running_turn() {
+            return Err(AppError::msg(
+                "Another Codex session on that account is running; switch when it finishes",
+            ));
+        }
+        server.shutdown();
+        servers.remove(account);
+        Ok(())
     }
 
     async fn ensure_live(&self, session: &Session, state: &mut SessionState) -> AppResult<()> {
@@ -274,7 +358,14 @@ impl SessionHost {
                 )
                 .await?;
                 if let Ok(mut catalogs) = self.0.catalogs.lock() {
-                    catalogs.insert(state.account.clone(), claude::catalog(&spawned.initialize));
+                    let mut catalog = claude::catalog(&spawned.initialize);
+                    // Without fast mode asked for, the CLI cannot say whether the account may use it.
+                    if !state.options.fast {
+                        catalog.fast_unavailable = catalogs
+                            .get(&state.account)
+                            .and_then(|previous| previous.fast_unavailable.clone());
+                    }
+                    catalogs.insert(state.account.clone(), catalog);
                 }
                 state.live = Some(Live::Claude(spawned.process));
             }
@@ -292,7 +383,7 @@ impl SessionHost {
         Ok(())
     }
 
-    async fn codex_server(&self, account: &Account) -> AppResult<Arc<CodexServer>> {
+    async fn codex_server(&self, account: &AccountRef) -> AppResult<Arc<CodexServer>> {
         let mut servers = self.0.codex_servers.lock().await;
         if let Some(server) = servers.get(account).filter(|server| server.is_alive()) {
             return Ok(server.clone());
@@ -571,7 +662,7 @@ impl SessionHost {
         Ok(())
     }
 
-    pub async fn catalog(&self, account: &Account) -> AppResult<Catalog> {
+    pub async fn catalog(&self, account: &AccountRef) -> AppResult<Catalog> {
         match account.provider {
             AgentKind::Claude => {
                 if let Some(catalog) = self
@@ -592,7 +683,11 @@ impl SessionHost {
                         start: &Start::New {
                             session_id: new_uuid(),
                         },
-                        options: &SessionOptions::default(),
+                        // Fast on, so `initialize` reports whether this account can use it.
+                        options: &SessionOptions {
+                            fast: true,
+                            ..SessionOptions::default()
+                        },
                     },
                     SharedLedger::new(None),
                     SinkSlot::new(no_sink()),
@@ -709,15 +804,67 @@ fn channel_sink(channel: Channel<SessionEvent>) -> EventSink {
     })
 }
 
-fn image_dir(app: &AppHandle) -> AppResult<PathBuf> {
+fn images_root(app: &AppHandle) -> AppResult<PathBuf> {
     Ok(app.path().app_cache_dir()?.join("agent-images"))
+}
+
+fn session_image_dir(root: &Path, session_id: &str) -> AppResult<PathBuf> {
+    let safe = !session_id.is_empty()
+        && session_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    if !safe {
+        return Err(AppError::msg("The session id is not valid"));
+    }
+    Ok(root.join(session_id))
+}
+
+fn remove_dir_if_present(dir: &Path) -> std::io::Result<()> {
+    match std::fs::remove_dir_all(dir) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
+
+// Images of sessions that were never closed (the app quit or crashed) are dropped a day later.
+fn prune_images(root: &Path, older_than: Duration) -> std::io::Result<()> {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return Ok(());
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if entry.file_type()?.is_dir() {
+            prune_images(&path, older_than)?;
+            let _ = std::fs::remove_dir(&path);
+            continue;
+        }
+        let stale = entry
+            .metadata()?
+            .modified()
+            .ok()
+            .and_then(|modified| modified.elapsed().ok())
+            .is_some_and(|age| age >= older_than);
+        if stale {
+            std::fs::remove_file(&path)?;
+        }
+    }
+    Ok(())
+}
+
+pub fn prune_stale_images(app: &AppHandle) {
+    let Ok(root) = images_root(app) else {
+        return;
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let _ = prune_images(&root, Duration::from_secs(24 * 60 * 60));
+    });
 }
 
 #[tauri::command]
 pub async fn session_open(
     host: State<'_, SessionHost>,
     session_id: String,
-    account: Account,
+    account: AccountRef,
     cwd: String,
     resume_id: Option<String>,
     options: SessionOptions,
@@ -745,7 +892,8 @@ pub async fn session_send(
     text: String,
     images: Vec<ImageInput>,
 ) -> AppResult<()> {
-    host.send(&session_id, &message_id, &text, images, image_dir(&app)?)
+    let image_dir = session_image_dir(&images_root(&app)?, &session_id)?;
+    host.send(&session_id, &message_id, &text, images, image_dir)
         .await
 }
 
@@ -793,14 +941,204 @@ pub async fn session_side_question(
 }
 
 #[tauri::command]
-pub async fn session_close(host: State<'_, SessionHost>, session_id: String) -> AppResult<()> {
-    host.close(&session_id).await
+pub async fn session_move_account(
+    host: State<'_, SessionHost>,
+    session_id: String,
+    account: AccountRef,
+) -> AppResult<SessionInfo> {
+    host.move_account(&session_id, account).await
+}
+
+#[tauri::command]
+pub async fn session_close(
+    app: AppHandle,
+    host: State<'_, SessionHost>,
+    session_id: String,
+) -> AppResult<()> {
+    host.close(&session_id).await?;
+    let dir = session_image_dir(&images_root(&app)?, &session_id)?;
+    blocking(move || Ok(remove_dir_if_present(&dir)?)).await
 }
 
 #[tauri::command]
 pub async fn provider_catalog(
     host: State<'_, SessionHost>,
-    account: Account,
+    account: AccountRef,
 ) -> AppResult<Catalog> {
     host.catalog(&account).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::SystemTime;
+
+    #[test]
+    fn session_image_dirs_reject_path_tricks() {
+        let root = Path::new("/cache/agent-images");
+        assert_eq!(
+            session_image_dir(root, "3f2a-b_9").unwrap(),
+            root.join("3f2a-b_9")
+        );
+        for bad in ["", "..", "a/b", "../x", "a.b"] {
+            assert!(session_image_dir(root, bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn prunes_only_old_images_and_empty_folders() {
+        let root = tempfile::tempdir().unwrap();
+        let old_dir = root.path().join("old-session");
+        let new_dir = root.path().join("new-session");
+        std::fs::create_dir_all(&old_dir).unwrap();
+        std::fs::create_dir_all(&new_dir).unwrap();
+        let old = old_dir.join("a.png");
+        let new = new_dir.join("b.png");
+        std::fs::write(&old, "x").unwrap();
+        std::fs::write(&new, "y").unwrap();
+        let two_days_ago = SystemTime::now() - Duration::from_secs(48 * 60 * 60);
+        std::fs::File::options()
+            .write(true)
+            .open(&old)
+            .unwrap()
+            .set_modified(two_days_ago)
+            .unwrap();
+        prune_images(root.path(), Duration::from_secs(24 * 60 * 60)).unwrap();
+        assert!(!old_dir.exists());
+        assert!(new.is_file());
+        remove_dir_if_present(&new_dir).unwrap();
+        remove_dir_if_present(&new_dir).unwrap();
+        assert!(!new_dir.exists());
+    }
+
+    fn codex_account(dir: &str) -> AccountRef {
+        AccountRef {
+            provider: AgentKind::Codex,
+            config_dir: (dir != "default").then(|| dir.to_string()),
+        }
+    }
+
+    async fn turn_on(host: &SessionHost, session_id: &str, message_id: &str) -> Option<String> {
+        let session = host.session(session_id).unwrap();
+        let state = session.state.lock().await;
+        let Some(Live::Codex { server, thread_id }) = &state.live else {
+            panic!("no live Codex thread");
+        };
+        codex::find_turn(server, thread_id, message_id)
+            .await
+            .unwrap()
+    }
+
+    #[test]
+    #[ignore = "spawns the real claude CLI for the default account"]
+    fn live_claude_catalog_reports_fast_mode() {
+        let catalog = tauri::async_runtime::block_on(SessionHost::default().catalog(&AccountRef {
+            provider: AgentKind::Claude,
+            config_dir: None,
+        }))
+        .unwrap();
+        let fast: Vec<&str> = catalog
+            .models
+            .iter()
+            .filter(|model| model.supports_fast)
+            .map(|model| model.id.as_str())
+            .collect();
+        println!(
+            "fast models: {fast:?}, unavailable: {:?}",
+            catalog.fast_unavailable
+        );
+    }
+
+    // MOVE_FROM=default|<CODEX_HOME> MOVE_TO=<CODEX_HOME> MOVE_CWD=<scratch folder>, and either MOVE_RESUME=<thread>
+    // with MOVE_MESSAGE=<clientId of one of its prompts>, or neither to send a one-word prompt first.
+    #[test]
+    #[ignore = "spawns real codex app-servers"]
+    fn live_codex_move_account() {
+        let env = |key: &str| std::env::var(key).ok();
+        let from = codex_account(&env("MOVE_FROM").unwrap());
+        let to = codex_account(&env("MOVE_TO").unwrap());
+        let cwd = env("MOVE_CWD").unwrap();
+        let events: Arc<Mutex<Vec<SessionEvent>>> = Arc::default();
+        let log = events.clone();
+        let sink: EventSink = Arc::new(move |event| log.lock().unwrap().push(event));
+        tauri::async_runtime::block_on(async move {
+            let host = SessionHost::default();
+            let info = host
+                .open(
+                    OpenRequest {
+                        session_id: "s1".into(),
+                        account: from.clone(),
+                        cwd,
+                        resume_id: env("MOVE_RESUME"),
+                        options: SessionOptions {
+                            model: Some("gpt-6-luna".into()),
+                            effort: Some("low".into()),
+                            ..SessionOptions::default()
+                        },
+                    },
+                    sink,
+                )
+                .await
+                .unwrap();
+            println!("opened on {from:?}: {info:?}");
+            let message = match env("MOVE_MESSAGE") {
+                Some(message) => message,
+                None => {
+                    let message = new_uuid();
+                    let images = std::env::temp_dir();
+                    host.send(
+                        "s1",
+                        &message,
+                        "Reply with exactly the word: pong",
+                        Vec::new(),
+                        images,
+                    )
+                    .await
+                    .unwrap();
+                    while host.session("s1").unwrap().info().running {
+                        tokio::time::sleep(Duration::from_millis(200)).await;
+                    }
+                    message
+                }
+            };
+            let before = turn_on(&host, "s1", &message).await;
+            println!("turn for {message} before the move: {before:?}");
+
+            let moved = host.move_account("s1", to.clone()).await.unwrap();
+            println!("moved to {to:?}: {moved:?}");
+            assert_eq!(moved.provider_session_id, info.provider_session_id);
+            let after = turn_on(&host, "s1", &message).await;
+            println!("turn for {message} on the new account: {after:?}");
+            assert_eq!(after, before);
+
+            let next = new_uuid();
+            let sent = host
+                .send(
+                    "s1",
+                    &next,
+                    "Reply with exactly the word: pong",
+                    Vec::new(),
+                    std::env::temp_dir(),
+                )
+                .await;
+            println!("send on the new account: {sent:?}");
+            for _ in 0..150 {
+                if !host.session("s1").unwrap().info().running {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(200)).await;
+            }
+
+            let back = host.move_account("s1", from.clone()).await.unwrap();
+            println!("moved back: {back:?}");
+            println!(
+                "turn on the first account again: {:?}",
+                turn_on(&host, "s1", &message).await
+            );
+            host.close("s1").await.unwrap();
+        });
+        for event in events.lock().unwrap().iter() {
+            println!("event: {event:?}");
+        }
+    }
 }

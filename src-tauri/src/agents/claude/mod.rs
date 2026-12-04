@@ -19,7 +19,7 @@ pub use protocol::{Start, catalog};
 use self::parse::StreamParser;
 use self::protocol::Incoming;
 use super::ledger::SharedLedger;
-use super::{Account, ImageInput, SessionEvent, SessionOptions, SinkSlot};
+use super::{AccountRef, ImageInput, SessionEvent, SessionOptions, SinkSlot};
 use crate::error::{AppError, AppResult};
 
 const INITIALIZE_TIMEOUT: Duration = Duration::from_secs(60);
@@ -52,7 +52,7 @@ pub struct Spawned {
 }
 
 pub struct Launch<'a> {
-    pub account: &'a Account,
+    pub account: &'a AccountRef,
     pub cwd: &'a Path,
     pub start: &'a Start,
     pub options: &'a SessionOptions,
@@ -138,7 +138,7 @@ impl ClaudeProcess {
             .control
             .request(json!({ "subtype": "initialize" }), INITIALIZE_TIMEOUT)
             .await?;
-        if launch.options.fast || launch.options.ultracode {
+        if launch.options.ultracode {
             process
                 .control
                 .request(protocol::flag_settings(launch.options), CONTROL_TIMEOUT)

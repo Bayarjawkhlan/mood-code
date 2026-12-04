@@ -22,8 +22,9 @@ pub fn find(config_dir: Option<&str>, session_id: &str) -> Option<PathBuf> {
         .find(|path| path.is_file())
 }
 
+// Overwrites: after A → B → A, the copy left in A is older than the one the session continued in B.
 pub fn copy_between(from: Option<&str>, to: Option<&str>, session_id: &str) -> std::io::Result<()> {
-    if from == to || find(to, session_id).is_some() {
+    if from == to {
         return Ok(());
     }
     let (Some(source), Some(root)) = (find(from, session_id), config_root(to)) else {
@@ -114,6 +115,25 @@ mod tests {
 {"type":"attachment","uuid":"a2","parentUuid":"x2","isSidechain":false}
 {"type":"user","uuid":"m2","parentUuid":"a2","isSidechain":false,"message":{"role":"user","content":[{"type":"text","text":"second"}]}}
 {"type":"assistant","uuid":"x3","parentUuid":"m2","isSidechain":false,"message":{"content":[{"type":"text","text":"ok"}]}}"#;
+
+    #[test]
+    fn copies_a_transcript_over_an_older_copy() {
+        let a = tempfile::tempdir().unwrap();
+        let b = tempfile::tempdir().unwrap();
+        let (a_dir, b_dir) = (a.path().to_str(), b.path().to_str());
+        let project = a.path().join("projects/-tmp-work");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(project.join("s1.jsonl"), "first").unwrap();
+        copy_between(a_dir, b_dir, "s1").unwrap();
+        let in_b = b.path().join("projects/-tmp-work/s1.jsonl");
+        assert_eq!(std::fs::read_to_string(&in_b).unwrap(), "first");
+        std::fs::write(&in_b, "first then more").unwrap();
+        copy_between(b_dir, a_dir, "s1").unwrap();
+        assert_eq!(
+            std::fs::read_to_string(project.join("s1.jsonl")).unwrap(),
+            "first then more"
+        );
+    }
 
     #[test]
     fn finds_heads_around_a_prompt() {

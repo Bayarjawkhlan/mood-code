@@ -10,6 +10,7 @@ use std::sync::{Arc, RwLock};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub use crate::usage::UsageWindow;
 pub use host::SessionHost;
 pub use oneshot::RunsState;
 
@@ -33,12 +34,12 @@ pub enum Access {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
 #[serde(rename_all = "camelCase")]
-pub struct Account {
+pub struct AccountRef {
     pub provider: AgentKind,
     pub config_dir: Option<String>,
 }
 
-impl Account {
+impl AccountRef {
     fn config_env(&self) -> &'static str {
         match self.provider {
             AgentKind::Claude => "CLAUDE_CONFIG_DIR",
@@ -51,6 +52,10 @@ impl Account {
             Some(dir) => command.env(self.config_env(), dir),
             None => command.env_remove(self.config_env()),
         };
+    }
+
+    fn config_root(&self) -> crate::error::AppResult<PathBuf> {
+        crate::accounts::config_path(self.provider, self.config_dir.as_deref())
     }
 }
 
@@ -88,24 +93,6 @@ pub enum SubagentStatus {
     Done,
     Failed,
     Stopped,
-}
-
-#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub enum UsageKind {
-    FiveHour,
-    Weekly,
-    WeeklyModel,
-}
-
-#[derive(Serialize, Clone, Debug, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct UsageWindow {
-    pub kind: UsageKind,
-    pub label: Option<String>,
-    pub used_fraction: f64,
-    // Unix milliseconds, so the frontend can pass it straight to `new Date()`.
-    pub resets_at: Option<i64>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -150,7 +137,7 @@ pub enum SessionEvent {
         duration_ms: Option<u64>,
     },
     Usage {
-        account: Account,
+        account: AccountRef,
         windows: Vec<UsageWindow>,
     },
     Notice {
@@ -168,6 +155,7 @@ pub struct Catalog {
     pub models: Vec<CatalogModel>,
     pub commands: Vec<CatalogCommand>,
     pub account: Option<CatalogAccount>,
+    pub fast_unavailable: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]

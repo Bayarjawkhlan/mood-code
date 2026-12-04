@@ -28,7 +28,40 @@ export type RunRequest = {
   access: Access
 }
 
-export type Account = { provider: AgentKind; configDir: string | null }
+// What session, catalog and usage calls take. `configDir` null is the CLI's default folder; any other value must be
+// passed back exactly as `accountInspect` returned it (the CLIs hash the string).
+export type AccountRef = { provider: AgentKind; configDir: string | null }
+
+export type Account = AccountRef & {
+  id: string
+  label: string
+  email: string | null
+  plan: string | null
+  signedIn: boolean
+  signInCommand: string | null
+}
+
+export type UsageWindow = (
+  | { kind: 'fiveHour' }
+  | { kind: 'weekly' }
+  | { kind: 'weeklyModel'; label: string }
+  | { kind: 'other'; label: string }
+) & {
+  usedFraction: number
+  // Unix milliseconds.
+  resetsAt: number | null
+}
+
+export type Usage = { windows: Array<UsageWindow>; fetchedAt: number; source: 'api' | 'cli' }
+
+export type UsageRead =
+  | { type: 'fresh'; usage: Usage }
+  | { type: 'notSignedIn' }
+  | { type: 'tokenExpired' }
+  | { type: 'keychainDenied' }
+
+export type VoiceModelStatus = { installed: boolean; sizeBytes: number | null; path: string | null }
+export type VoiceDownloadProgress = { downloaded: number; total: number }
 
 export type SessionOptions = {
   model: string | null
@@ -44,14 +77,6 @@ export type ImageInput = { mediaType: string; dataBase64: string }
 
 export type SubagentStatus = 'running' | 'done' | 'failed' | 'stopped'
 
-export type UsageWindow = {
-  kind: 'fiveHour' | 'weekly' | 'weeklyModel'
-  label: string | null
-  usedFraction: number
-  // Unix milliseconds.
-  resetsAt: number | null
-}
-
 export type SessionEvent =
   | { type: 'started'; providerSessionId: string }
   | { type: 'textDelta'; text: string; parentToolUseId: string | null }
@@ -60,14 +85,14 @@ export type SessionEvent =
   | { type: 'toolResult'; id: string; output: string; isError: boolean }
   | { type: 'subagent'; id: string; name: string; description: string; status: SubagentStatus }
   | { type: 'turnDone'; ok: boolean; stopped: boolean; costUsd: number | null; durationMs: number | null }
-  | { type: 'usage'; account: Account; windows: Array<UsageWindow> }
+  | { type: 'usage'; account: AccountRef; windows: Array<UsageWindow> }
   | { type: 'notice'; message: string }
   | { type: 'error'; message: string }
   | { type: 'exited' }
 
 export type OpenSessionRequest = {
   sessionId: string
-  account: Account
+  account: AccountRef
   cwd: string
   resumeId: string | null
   options: SessionOptions
@@ -86,6 +111,8 @@ export type Catalog = {
   models: Array<CatalogModel>
   commands: Array<CatalogCommand>
   account: { email: string | null; plan: string | null } | null
+  // Why the account cannot use fast mode, worded for a tooltip; null when it can (or the CLI cannot tell yet).
+  fastUnavailable: string | null
 }
 
 export const ipc = {
@@ -122,8 +149,31 @@ export const ipc = {
     invoke<string>('session_fork', { sessionId, newSessionId, upToMessageId }),
   sessionSideQuestion: (sessionId: string, question: string) =>
     invoke<string>('session_side_question', { sessionId, question }),
+  // The way to switch a session's account (same provider): copies the CLI's conversation record to the new account
+  // and resumes it there. Fails while a turn runs. `sessionOpen` with another account does the same move.
+  sessionMoveAccount: (sessionId: string, account: AccountRef) =>
+    invoke<SessionInfo>('session_move_account', { sessionId, account }),
   sessionClose: (sessionId: string) => invoke<void>('session_close', { sessionId }),
-  providerCatalog: (account: Account) => invoke<Catalog>('provider_catalog', { account }),
+  providerCatalog: (account: AccountRef) => invoke<Catalog>('provider_catalog', { account }),
+  accountsDetect: () => invoke<Array<Account>>('accounts_detect'),
+  accountInspect: (provider: AgentKind, configDir: string) =>
+    invoke<Account>('account_inspect', { provider, configDir }),
+  usageRead: (account: AccountRef) => invoke<UsageRead>('usage_read', { account }),
+  // `turnId` is the app's message id of the prompt about to run; null when `root` is not a git repository.
+  checkpointCreate: (root: string, sessionId: string, turnId: string) =>
+    invoke<string | null>('checkpoint_create', { root, sessionId, turnId }),
+  checkpointRestore: (root: string, sessionId: string, turnId: string) =>
+    invoke<void>('checkpoint_restore', { root, sessionId, turnId }),
+  checkpointsPrune: (root: string, sessionId: string) => invoke<void>('checkpoints_prune', { root, sessionId }),
+  voiceModelStatus: () => invoke<VoiceModelStatus>('voice_model_status'),
+  voiceModelDownload: (onProgress: (progress: VoiceDownloadProgress) => void) => {
+    const channel = new Channel<VoiceDownloadProgress>()
+    channel.onmessage = onProgress
+    return invoke<VoiceModelStatus>('voice_model_download', { onProgress: channel })
+  },
+  // `pcm` is base64 of 16-bit little-endian mono samples; `language` a BCP 47 tag, or null for auto-detect.
+  voiceTranscribe: (pcm: string, sampleRate: number, language: string | null) =>
+    invoke<string>('voice_transcribe', { pcm, sampleRate, language }),
   onFsChanged: (handler: (paths: Array<string>) => void) =>
     listen<Array<string>>('fs-changed', (event) => handler(event.payload))
 }

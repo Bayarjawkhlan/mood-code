@@ -3,8 +3,9 @@ use std::collections::{HashMap, HashSet};
 use serde_json::Value;
 
 use crate::agents::{
-    Account, SessionEvent, SubagentStatus, UsageKind, UsageWindow, str_at, tool_detail, truncate,
+    AccountRef, SessionEvent, SubagentStatus, UsageWindow, str_at, tool_detail, truncate,
 };
+use crate::usage::{self, WindowKind};
 
 const SUBAGENT_TOOLS: [&str; 2] = ["Task", "Agent"];
 
@@ -15,7 +16,7 @@ struct Subagent {
 }
 
 pub struct StreamParser {
-    account: Account,
+    account: AccountRef,
     session_id: Option<String>,
     head: Option<String>,
     reported_cost: f64,
@@ -31,7 +32,7 @@ pub struct Parsed {
 }
 
 impl StreamParser {
-    pub fn new(account: Account, session_id: Option<String>) -> Self {
+    pub fn new(account: AccountRef, session_id: Option<String>) -> Self {
         Self {
             account,
             session_id,
@@ -192,33 +193,47 @@ impl StreamParser {
     }
 
     fn usage(&self, value: &Value) -> Option<SessionEvent> {
-        let windows: Vec<UsageWindow> = value
+        let mut windows: Vec<UsageWindow> = value
             .pointer("/rate_limit_info/unifiedWindows")?
             .as_object()?
             .iter()
             .filter_map(|(key, window)| {
-                let (kind, label) = match key.as_str() {
-                    "five_hour" => (UsageKind::FiveHour, None),
-                    "seven_day" => (UsageKind::Weekly, None),
-                    other => (
-                        UsageKind::WeeklyModel,
-                        Some(other.trim_start_matches("seven_day_").to_string()),
-                    ),
+                let kind = match key.as_str() {
+                    "five_hour" => WindowKind::FiveHour,
+                    "seven_day" => WindowKind::Weekly,
+                    other => match other.strip_prefix("seven_day_") {
+                        Some(model) => WindowKind::WeeklyModel {
+                            label: capitalize(model),
+                        },
+                        None => WindowKind::Other {
+                            label: other.replace('_', " "),
+                        },
+                    },
                 };
                 Some(UsageWindow {
                     kind,
-                    label,
                     used_fraction: window["utilization"].as_f64()?,
-                    resets_at: window["resetsAt"].as_i64().map(|seconds| seconds * 1000),
+                    resets_at: window["resetsAt"].as_i64().map(usage::seconds_to_millis),
                 })
             })
             .collect();
+        usage::sort_windows(&mut windows);
         (!windows.is_empty()).then(|| SessionEvent::Usage {
             account: self.account.clone(),
             windows,
         })
     }
+}
 
+fn capitalize(word: &str) -> String {
+    let mut chars = word.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
+
+impl StreamParser {
     fn result(&mut self, value: &Value) -> Vec<SessionEvent> {
         let aborted = value["terminal_reason"]
             .as_str()
@@ -293,7 +308,7 @@ mod tests {
 
     fn parser() -> StreamParser {
         StreamParser::new(
-            Account {
+            AccountRef {
                 provider: AgentKind::Claude,
                 config_dir: None,
             },
@@ -379,17 +394,15 @@ mod tests {
         let SessionEvent::Usage { windows, .. } = &usage[0] else {
             panic!("expected usage, got {usage:?}");
         };
-        assert!(windows.contains(&UsageWindow {
-            kind: UsageKind::FiveHour,
-            label: None,
-            used_fraction: 0.21,
-            resets_at: Some(1_796_364_600_000)
-        }));
-        assert!(
-            windows
-                .iter()
-                .any(|window| window.kind == UsageKind::Weekly)
+        assert_eq!(
+            windows[0],
+            UsageWindow {
+                kind: WindowKind::FiveHour,
+                used_fraction: 0.21,
+                resets_at: Some(1_796_364_600_000)
+            }
         );
+        assert_eq!(windows[1].kind, WindowKind::Weekly);
         let done = parse(&mut p, RESULT);
         assert!(done.turn_ended);
         assert_eq!(

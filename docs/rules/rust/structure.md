@@ -7,7 +7,14 @@ files or needs its own tests and features (planned: `pty`, `history`, `lsp`, `me
 - `lib.rs`: the Tauri builder only: plugins, managed state, and the `generate_handler!` list.
 - `error.rs`: `AppError`, `AppResult`, and `blocking()` for running sync work off the async runtime.
 - One module per domain, each owning its commands: `fs.rs` (list, read, atomic write, watch), `git.rs`,
-  `store.rs` (app state file), `agents/` (CLI runner, one file per provider).
+  `store.rs` (app state file and `data_dir`, which honours `MOOD_CODE_DATA_DIR`), and:
+  - `agents/`: long-lived CLI sessions (`SessionHost`, `session_*`, `provider_catalog`), one folder per provider;
+    see [agents.md](agents.md).
+  - `accounts.rs`: detecting accounts per provider and inspecting a config folder (signed in, email, plan).
+  - `usage.rs`: `usage_read` and the one `UsageWindow` type that session `usage` events also use.
+  - `checkpoints.rs`: git checkpoints of the work tree before each turn, restored by "Revert files too".
+  - `voice.rs`: Whisper model download and on-device transcription.
+  - `projects.rs`: project icon lookup, image data URLs, per-session scratch folders.
 - Managed state is a small struct per domain (`RunsState`, `WatcherState`) registered with `.manage()`; never a global
   `static`.
 

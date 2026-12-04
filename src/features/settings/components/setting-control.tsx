@@ -36,6 +36,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'notifySystem':
     case 'notifyToast':
     case 'editorWordWrap':
+    case 'formatOnSave':
     case 'commitEditFirst':
       return (
         <Switch

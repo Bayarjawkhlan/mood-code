@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifyToast: true,
   editorFontSize: 13,
   editorWordWrap: false,
+  formatOnSave: true,
   defaultAgent: 'claude',
   access: 'edit',
   claudeModel: '',

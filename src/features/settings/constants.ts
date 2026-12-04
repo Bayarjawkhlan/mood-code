@@ -52,6 +52,11 @@ export const SETTINGS_SECTIONS = [
         field: 'editorWordWrap',
         title: 'Word wrap',
         description: 'Wrap long lines at the panel edge instead of scrolling sideways.'
+      },
+      {
+        field: 'formatOnSave',
+        title: 'Format on save',
+        description: "Format a file with the project's formatter, or Prettier, each time you save it."
       }
     ]
   },

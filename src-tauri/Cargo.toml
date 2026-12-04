@@ -33,6 +33,9 @@ tempfile = "3.27.0"
 uuid = { version = "1.29.3", features = ["v4"] }
 portable-pty = "0.9.0"
 tauri-plugin-notification = "2.8.1"
+yaml_serde = "0.10.7"
+toml = "1.2.3"
+globset = "0.4.22"
 
 [profile.release]
 codegen-units = 1

@@ -2,6 +2,7 @@ mod accounts;
 mod agents;
 mod checkpoints;
 mod error;
+mod formatter;
 mod fs;
 mod git;
 mod projects;
@@ -29,6 +30,11 @@ pub fn run() {
             fs::read_file,
             fs::write_file,
             fs::watch_dir,
+            formatter::format_resolve,
+            formatter::format_text,
+            formatter::prettier_config,
+            formatter::formatters_missing,
+            formatter::formatter_install,
             git::git_status,
             git::git_numstat,
             git::git_diff_summary,

@@ -9,6 +9,7 @@ export type Settings = {
   notifyToast: boolean
   editorFontSize: number
   editorWordWrap: boolean
+  formatOnSave: boolean
   defaultAgent: AgentKind
   access: Access
   claudeModel: string

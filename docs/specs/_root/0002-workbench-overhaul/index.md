@@ -292,7 +292,35 @@ Wave B1 (Rust + composer editor), then wave B2 (frontend wiring):
 | B-S5 Session engine UI | Frontend session engine on the new commands: streaming render, queue UI, stop, Edit from here dialog, fork, sub-session route `/sessions/$sessionId/$subSessionId` and cards, notifications, unread dots; mounts the composer | `src/features/sessions/**`, `src/features/workspace/**`, `src/routes/sessions/**`, `src/routes/index.tsx`, `src/lib/persist.ts`, `src/routeTree.gen.ts` | B1–B7, B12, B13 |
 | B-S6 Model picker and accounts UI | Model picker popover; Settings → Accounts & usage, Voice, General (notifications) sections | `src/features/models/**` (new), `src/features/settings/**` | B9, B10, B11, B13 (settings) |
 
-B-S1..B-S4 run in wave B1; B-S5 and B-S6 in wave B2.
+B-S1..B-S4 run in wave B1; B-S5 and B-S6 in wave B2, in parallel with C-S1 (git) and C-S3 (terminal).
+
+Contracts for wave B2 / C1:
+
+- `features/models/types.ts` (B-S6): `ModelChoice = { accountId: string; model: string | null; effort: string | null;
+  fast: boolean; ultracode: boolean; access: Access }` (null model/effort = CLI default). `Account` and `AccountRef`
+  come from `src/lib/ipc.ts`.
+- `features/models/store.ts` (B-S6): `useAccounts` with `accounts: Account[]`, `catalogs: Record<accountId,
+  Catalog>`, `usage: Record<accountId, { windows, fetchedAt, status: 'fresh' | 'stale' | 'tokenExpired' |
+  'keychainDenied' | 'notSignedIn' }>`, `favorites: string[]` (`<accountId>:<model>`), `lastChoice: ModelChoice |
+  null`, and actions `detect()`, `addFromFolder(provider, dir)`, `remove(id)`, `loadCatalog(id)`, `refreshUsage(id)`,
+  `recordUsage(ref: AccountRef, windows)`, `accountFor(ref)`, `defaultAccount(provider)`. It exports
+  `accountsSnapshot()` and `hydrateAccounts(data)`; B-S5 calls them from `persist.ts`.
+- `<ModelPicker value onChange sessionProvider? onStartNewSession? />` (B-S6,
+  `features/models/components/model-picker.tsx`): `sessionProvider` set = models of the other provider are greyed
+  with "Start a new session with this model" (calls `onStartNewSession(choice)`). B-S5 renders it in the composer's
+  `modelSlot` and handles account moves with `ipc.sessionMoveAccount`.
+- Settings fields added by B-S6 (types, defaults, sections): General `notifySystem` (true), `notifyToast` (true);
+  Voice `voiceLanguage` ('system'); Source control `commitEditFirst` (false), `commitStyleHint` (''); Terminal
+  `terminalFontSize` (13), `terminalShell` ('' = login shell). Sections: General, Editor, Agents, Accounts & usage,
+  Voice, Source control, Terminal. Keybindings arrives with C-S2.
+- `Session` (B-S5) gains `choice: ModelChoice | null`, `queue: Array<{ id, text, images }>`, `unread: boolean`,
+  `subSessions` (subagent runs and side chats, each `{ id, kind: 'subagent' | 'side', title, status, items }`),
+  and per user item a `messageId` (sent to the CLI) plus `checkpointTurnId`. `persist.ts` bumps to version 3 with a
+  migration from 2.
+- Git (C-S1) owns `features/shell/components/top-bar.tsx` (adds the Git button and enables the terminal toggle wired
+  to `useLayout`); Terminal (C-S3) owns `__root.tsx` layout for the bottom/right terminal panel.
+- `lib.rs` and `Cargo.toml` are shared in this wave: add crates with `cargo add` only; edit `lib.rs` with small
+  single-line edits for your own `mod`, `.plugin`, `.manage` and handler entries.
 
 ### Phase C
 

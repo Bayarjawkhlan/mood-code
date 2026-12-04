@@ -1,10 +1,14 @@
+mod accounts;
 mod agents;
+mod checkpoints;
 mod error;
 mod fs;
 mod git;
 mod projects;
 pub mod shell_env;
 mod store;
+mod usage;
+mod voice;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -12,7 +16,9 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(agents::RunsState::default())
+        .manage(agents::SessionHost::default())
         .manage(fs::WatcherState::default())
+        .manage(voice::VoiceState::default())
         .invoke_handler(tauri::generate_handler![
             fs::list_dir,
             fs::list_files,
@@ -25,8 +31,26 @@ pub fn run() {
             projects::scratch_dir,
             store::load_state,
             store::save_state,
-            agents::agent_run,
-            agents::agent_cancel,
+            agents::oneshot::agent_run,
+            agents::oneshot::agent_cancel,
+            agents::host::session_open,
+            agents::host::session_send,
+            agents::host::session_interrupt,
+            agents::host::session_set_options,
+            agents::host::session_rewind,
+            agents::host::session_fork,
+            agents::host::session_side_question,
+            agents::host::session_close,
+            agents::host::provider_catalog,
+            accounts::accounts_detect,
+            accounts::account_inspect,
+            usage::usage_read,
+            checkpoints::checkpoint_create,
+            checkpoints::checkpoint_restore,
+            checkpoints::checkpoints_prune,
+            voice::voice_model_status,
+            voice::voice_model_download,
+            voice::voice_transcribe,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

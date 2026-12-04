@@ -1,0 +1,474 @@
+use std::collections::{HashMap, HashSet};
+
+use serde_json::Value;
+
+use crate::agents::{
+    Account, SessionEvent, SubagentStatus, UsageKind, UsageWindow, str_at, tool_detail, truncate,
+};
+
+const SUBAGENT_TOOLS: [&str; 2] = ["Task", "Agent"];
+
+struct Subagent {
+    name: String,
+    description: String,
+    background: bool,
+}
+
+pub struct StreamParser {
+    account: Account,
+    session_id: Option<String>,
+    head: Option<String>,
+    reported_cost: f64,
+    subagents: HashMap<String, Subagent>,
+    finished_subagents: HashSet<String>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Parsed {
+    pub events: Vec<SessionEvent>,
+    pub head: Option<String>,
+    pub turn_ended: bool,
+}
+
+impl StreamParser {
+    pub fn new(account: Account, session_id: Option<String>) -> Self {
+        Self {
+            account,
+            session_id,
+            head: None,
+            reported_cost: 0.0,
+            subagents: HashMap::new(),
+            finished_subagents: HashSet::new(),
+        }
+    }
+
+    pub fn parse(&mut self, value: &Value) -> Parsed {
+        let parent = str_at(value, "/parent_tool_use_id");
+        let mut turn_ended = false;
+        let events = match value["type"].as_str() {
+            Some("system") => self.system(value),
+            Some("stream_event") => text_delta(value, parent).into_iter().collect(),
+            Some("assistant") => {
+                if parent.is_none() {
+                    self.head = str_at(value, "/uuid").or(self.head.take());
+                }
+                self.assistant(value, parent)
+            }
+            Some("user") if value["isReplay"] != true => self.tool_results(value),
+            Some("rate_limit_event") => self.usage(value).into_iter().collect(),
+            Some("result") => {
+                turn_ended = true;
+                self.result(value)
+            }
+            _ => Vec::new(),
+        };
+        Parsed {
+            events,
+            head: self.head.clone(),
+            turn_ended,
+        }
+    }
+
+    fn system(&mut self, value: &Value) -> Vec<SessionEvent> {
+        match value["subtype"].as_str() {
+            Some("init") => {
+                let Some(id) = str_at(value, "/session_id") else {
+                    return Vec::new();
+                };
+                if self.session_id.as_deref() == Some(id.as_str()) {
+                    return Vec::new();
+                }
+                self.session_id = Some(id.clone());
+                vec![SessionEvent::Started {
+                    provider_session_id: id,
+                }]
+            }
+            Some("task_notification") => {
+                let Some(id) = str_at(value, "/tool_use_id") else {
+                    return Vec::new();
+                };
+                let status = match value["status"].as_str() {
+                    Some("completed") => SubagentStatus::Done,
+                    Some("failed") => SubagentStatus::Failed,
+                    _ => SubagentStatus::Stopped,
+                };
+                self.finish_subagent(&id, status).into_iter().collect()
+            }
+            Some("api_retry") => vec![SessionEvent::Notice {
+                message: "The API request failed; retrying".into(),
+            }],
+            _ => Vec::new(),
+        }
+    }
+
+    fn assistant(&mut self, value: &Value, parent: Option<String>) -> Vec<SessionEvent> {
+        content(value)
+            .iter()
+            .filter_map(|block| match block["type"].as_str()? {
+                "text" => Some(SessionEvent::Text {
+                    text: block["text"].as_str()?.to_string(),
+                    parent_tool_use_id: parent.clone(),
+                }),
+                "tool_use" => {
+                    let id = block["id"].as_str()?.to_string();
+                    let name = block["name"].as_str().unwrap_or("tool").to_string();
+                    let input = &block["input"];
+                    if SUBAGENT_TOOLS.contains(&name.as_str()) {
+                        let subagent = Subagent {
+                            name: input["subagent_type"]
+                                .as_str()
+                                .unwrap_or("agent")
+                                .to_string(),
+                            description: input["description"]
+                                .as_str()
+                                .or(input["prompt"].as_str())
+                                .map(|text| truncate(text, 300))
+                                .unwrap_or_default(),
+                            background: input["run_in_background"] == true,
+                        };
+                        let event = SessionEvent::Subagent {
+                            id: id.clone(),
+                            name: subagent.name.clone(),
+                            description: subagent.description.clone(),
+                            status: SubagentStatus::Running,
+                        };
+                        self.subagents.insert(id, subagent);
+                        return Some(event);
+                    }
+                    Some(SessionEvent::Tool {
+                        id,
+                        name,
+                        detail: tool_detail(input),
+                        parent_tool_use_id: parent.clone(),
+                    })
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn tool_results(&mut self, value: &Value) -> Vec<SessionEvent> {
+        let mut events = Vec::new();
+        for block in content(value)
+            .iter()
+            .filter(|block| block["type"] == "tool_result")
+        {
+            let Some(id) = block["tool_use_id"].as_str() else {
+                continue;
+            };
+            let is_error = block["is_error"].as_bool().unwrap_or(false);
+            if let Some(subagent) = self.subagents.get(id) {
+                if subagent.background && !is_error {
+                    continue;
+                }
+                let status = if is_error {
+                    SubagentStatus::Failed
+                } else {
+                    SubagentStatus::Done
+                };
+                events.extend(self.finish_subagent(id, status));
+                continue;
+            }
+            events.push(SessionEvent::ToolResult {
+                id: id.to_string(),
+                output: truncate(&tool_result_text(&block["content"]), 4000),
+                is_error,
+            });
+        }
+        events
+    }
+
+    fn finish_subagent(&mut self, id: &str, status: SubagentStatus) -> Option<SessionEvent> {
+        let subagent = self.subagents.get(id)?;
+        if !self.finished_subagents.insert(id.to_string()) {
+            return None;
+        }
+        Some(SessionEvent::Subagent {
+            id: id.to_string(),
+            name: subagent.name.clone(),
+            description: subagent.description.clone(),
+            status,
+        })
+    }
+
+    fn usage(&self, value: &Value) -> Option<SessionEvent> {
+        let windows: Vec<UsageWindow> = value
+            .pointer("/rate_limit_info/unifiedWindows")?
+            .as_object()?
+            .iter()
+            .filter_map(|(key, window)| {
+                let (kind, label) = match key.as_str() {
+                    "five_hour" => (UsageKind::FiveHour, None),
+                    "seven_day" => (UsageKind::Weekly, None),
+                    other => (
+                        UsageKind::WeeklyModel,
+                        Some(other.trim_start_matches("seven_day_").to_string()),
+                    ),
+                };
+                Some(UsageWindow {
+                    kind,
+                    label,
+                    used_fraction: window["utilization"].as_f64()?,
+                    resets_at: window["resetsAt"].as_i64().map(|seconds| seconds * 1000),
+                })
+            })
+            .collect();
+        (!windows.is_empty()).then(|| SessionEvent::Usage {
+            account: self.account.clone(),
+            windows,
+        })
+    }
+
+    fn result(&mut self, value: &Value) -> Vec<SessionEvent> {
+        let aborted = value["terminal_reason"]
+            .as_str()
+            .is_some_and(|reason| reason.starts_with("aborted"));
+        let is_error = value["is_error"].as_bool().unwrap_or(false);
+        let cost_usd = value["total_cost_usd"].as_f64().map(|total| {
+            let turn = (total - self.reported_cost).max(0.0);
+            self.reported_cost = total;
+            turn
+        });
+        let mut events = Vec::new();
+        if is_error && !aborted {
+            let message = str_at(value, "/result")
+                .filter(|text| !text.is_empty())
+                .or_else(|| {
+                    value["errors"].as_array().map(|errors| {
+                        errors
+                            .iter()
+                            .filter_map(Value::as_str)
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    })
+                })
+                .unwrap_or_else(|| "The agent turn failed".into());
+            events.push(SessionEvent::Error { message });
+        }
+        events.push(SessionEvent::TurnDone {
+            ok: !is_error,
+            stopped: aborted,
+            cost_usd,
+            duration_ms: value["duration_ms"].as_u64(),
+        });
+        events
+    }
+}
+
+fn text_delta(value: &Value, parent: Option<String>) -> Option<SessionEvent> {
+    let event = &value["event"];
+    if event["type"] != "content_block_delta" || event["delta"]["type"] != "text_delta" {
+        return None;
+    }
+    Some(SessionEvent::TextDelta {
+        text: event["delta"]["text"].as_str()?.to_string(),
+        parent_tool_use_id: parent,
+    })
+}
+
+fn content(value: &Value) -> &[Value] {
+    value
+        .pointer("/message/content")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+}
+
+fn tool_result_text(content: &Value) -> String {
+    match content {
+        Value::String(text) => text.clone(),
+        Value::Array(parts) => parts
+            .iter()
+            .filter_map(|part| part["text"].as_str())
+            .collect::<Vec<_>>()
+            .join("\n"),
+        _ => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::agents::AgentKind;
+
+    fn parser() -> StreamParser {
+        StreamParser::new(
+            Account {
+                provider: AgentKind::Claude,
+                config_dir: None,
+            },
+            None,
+        )
+    }
+
+    fn parse(parser: &mut StreamParser, line: &str) -> Parsed {
+        parser.parse(&serde_json::from_str(line).unwrap())
+    }
+
+    // Lines below are real output of claude 2.1.335 (long fields trimmed).
+    const INIT: &str = r#"{"type":"system","subtype":"init","cwd":"/private/tmp/mc-bs1/claude","session_id":"0edd5034-81a1-41a9-9509-2cd79cf01a3e","tools":["Task","Bash"],"model":"claude-haiku-5-5","permissionMode":"bypassPermissions"}"#;
+    const REPLAY: &str = r#"{"type":"user","message":{"role":"user","content":[{"type":"text","text":"Run `cat a.txt` with Bash and tell me its content in 3 words."}]},"session_id":"0edd5034-81a1-41a9-9509-2cd79cf01a3e","parent_tool_use_id":null,"uuid":"11111111-1111-4111-8111-111111111111","timestamp":"2026-12-04T02:20:31.197Z","isReplay":true}"#;
+    const DELTA: &str = r#"{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":" file contains one"}},"session_id":"0edd5034-81a1-41a9-9509-2cd79cf01a3e","parent_tool_use_id":null,"uuid":"893e4265-df54-4c3c-80e4-6f04145db2b3","api_message_id":"msg_011ChftNUdPy63YsuScw6QiA"}"#;
+    const INPUT_DELTA: &str = r#"{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"command\": \"cat a.txt"}},"session_id":"0edd5034-81a1-41a9-9509-2cd79cf01a3e","parent_tool_use_id":null,"uuid":"71e1e6e5-92b3-4e14-8040-e293fc935199"}"#;
+    const TOOL_USE: &str = r#"{"type":"assistant","message":{"model":"claude-haiku-5-5","id":"msg_011ChftNH8MCYJXtD5zvftYB","type":"message","role":"assistant","content":[{"type":"tool_use","id":"toolu_01YY5ySQqt85Derp6g5zxk75","name":"Bash","input":{"command":"cat a.txt","description":"Print contents of a.txt"},"caller":{"type":"direct"}}],"stop_reason":null},"parent_tool_use_id":null,"session_id":"0edd5034-81a1-41a9-9509-2cd79cf01a3e","uuid":"9450602d-2f01-4af4-b915-2847cff1c9ca"}"#;
+    const TOOL_RESULT: &str = r#"{"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_01YY5ySQqt85Derp6g5zxk75","type":"tool_result","content":"hello","is_error":false}]},"parent_tool_use_id":null,"session_id":"0edd5034-81a1-41a9-9509-2cd79cf01a3e","uuid":"594ba147-2f70-48fc-8e62-1b8fe83e1c8c","timestamp":"2026-12-04T02:20:34.357Z","tool_use_result":{"stdout":"hello","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false}}"#;
+    const TEXT: &str = r#"{"type":"assistant","message":{"model":"claude-haiku-5-5","id":"msg_011ChftNUdPy63YsuScw6QiA","type":"message","role":"assistant","content":[{"type":"text","text":"The file contains one word: **\"hello\"**."}],"stop_reason":null},"parent_tool_use_id":null,"session_id":"0edd5034-81a1-41a9-9509-2cd79cf01a3e","uuid":"2802b886-8005-4dbe-b059-5d755f4aa352"}"#;
+    const RATE_LIMIT: &str = r#"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":1796364600,"rateLimitType":"five_hour","overageStatus":"rejected","overageDisabledReason":"org_level_disabled","isUsingOverage":false,"unifiedWindows":{"five_hour":{"utilization":0.21,"resetsAt":1796364600,"status":"allowed"},"seven_day":{"utilization":0.07,"resetsAt":1796799600,"status":"allowed"}}},"uuid":"9e03c0e4-6869-42e3-a9ee-0c4bf752aafc","session_id":"0edd5034-81a1-41a9-9509-2cd79cf01a3e"}"#;
+    const RESULT: &str = r#"{"type":"result","subtype":"success","is_error":false,"duration_ms":6940,"duration_api_ms":5893,"num_turns":2,"result":"The file contains one word.","stop_reason":"end_turn","session_id":"0edd5034-81a1-41a9-9509-2cd79cf01a3e","total_cost_usd":0.0112546,"terminal_reason":"completed","uuid":"0ad352ff-5234-4291-96ea-0b7730cc66e2"}"#;
+    const INTERRUPTED: &str = r#"{"type":"result","subtype":"error_during_execution","duration_ms":3509,"is_error":true,"num_turns":1,"stop_reason":null,"session_id":"b48eff22-44e8-42eb-9701-edf4457d5a14","total_cost_usd":0.021415924999999995,"terminal_reason":"aborted_streaming","errors":["[ede_diagnostic] result_type=user last_content_type=n/a stop_reason=null"]}"#;
+    const INTERRUPT_MARKER: &str = r#"{"type":"user","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user]"}]},"parent_tool_use_id":null,"session_id":"b48eff22-44e8-42eb-9701-edf4457d5a14","uuid":"7cc39346-8701-4d9a-961c-725da5695821","timestamp":"2026-12-04T02:23:20.852Z"}"#;
+    const AGENT_USE: &str = r#"{"type":"assistant","message":{"model":"claude-haiku-5-5","id":"msg_011ChftZZryGh7dapSe2gA9q","type":"message","role":"assistant","content":[{"type":"tool_use","id":"toolu_01BLrikzFyszbGN82Taj4oSm","name":"Agent","input":{"description":"List scratch folder files","prompt":"run ls and reply with the file names","subagent_type":"general-purpose","model":"haiku","run_in_background":false},"caller":{"type":"direct"}}]},"parent_tool_use_id":null,"session_id":"b48eff22-44e8-42eb-9701-edf4457d5a14","uuid":"5f1c0e7e-7f63-4a52-9a3c-111111111111"}"#;
+    const SUB_TOOL_USE: &str = r#"{"type":"assistant","message":{"model":"claude-haiku-5-5","id":"msg_011ChftZqe1C3VK73fS8UQXa","type":"message","role":"assistant","content":[{"type":"tool_use","id":"toolu_01T1zHzMBAt3KaeGzdvJFBtA","name":"Bash","input":{"command":"ls -la /private/tmp/mc-bs1/claude","description":"List files in the primary working directory"},"caller":{"type":"direct"}}]},"parent_tool_use_id":"toolu_01BLrikzFyszbGN82Taj4oSm","session_id":"b48eff22-44e8-42eb-9701-edf4457d5a14","uuid":"5f1c0e7e-7f63-4a52-9a3c-222222222222"}"#;
+    const TASK_NOTIFICATION: &str = r#"{"type":"system","subtype":"task_notification","task_id":"abb0eb730aeb6ce4c","run_id":"0mx8czxkg-37d202e4","tool_use_id":"toolu_01BLrikzFyszbGN82Taj4oSm","status":"completed","summary":"Contents: a.txt","session_id":"b48eff22-44e8-42eb-9701-edf4457d5a14"}"#;
+    const AGENT_RESULT: &str = r#"{"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_01BLrikzFyszbGN82Taj4oSm","type":"tool_result","content":[{"type":"text","text":"a.txt"}]}]},"parent_tool_use_id":null,"session_id":"b48eff22-44e8-42eb-9701-edf4457d5a14","uuid":"5f1c0e7e-7f63-4a52-9a3c-333333333333"}"#;
+
+    #[test]
+    fn parses_a_real_turn() {
+        let mut p = parser();
+        assert_eq!(
+            parse(&mut p, INIT).events,
+            vec![SessionEvent::Started {
+                provider_session_id: "0edd5034-81a1-41a9-9509-2cd79cf01a3e".into()
+            }]
+        );
+        assert!(parse(&mut p, INIT).events.is_empty());
+        assert!(parse(&mut p, REPLAY).events.is_empty());
+        assert!(parse(&mut p, INPUT_DELTA).events.is_empty());
+        assert_eq!(
+            parse(&mut p, DELTA).events,
+            vec![SessionEvent::TextDelta {
+                text: " file contains one".into(),
+                parent_tool_use_id: None
+            }]
+        );
+        let tool = parse(&mut p, TOOL_USE);
+        assert_eq!(
+            tool.events,
+            vec![SessionEvent::Tool {
+                id: "toolu_01YY5ySQqt85Derp6g5zxk75".into(),
+                name: "Bash".into(),
+                detail: "cat a.txt".into(),
+                parent_tool_use_id: None
+            }]
+        );
+        assert_eq!(
+            tool.head.as_deref(),
+            Some("9450602d-2f01-4af4-b915-2847cff1c9ca")
+        );
+        assert_eq!(
+            parse(&mut p, TOOL_RESULT).events,
+            vec![SessionEvent::ToolResult {
+                id: "toolu_01YY5ySQqt85Derp6g5zxk75".into(),
+                output: "hello".into(),
+                is_error: false
+            }]
+        );
+        let text = parse(&mut p, TEXT);
+        assert_eq!(
+            text.events,
+            vec![SessionEvent::Text {
+                text: "The file contains one word: **\"hello\"**.".into(),
+                parent_tool_use_id: None
+            }]
+        );
+        assert_eq!(
+            text.head.as_deref(),
+            Some("2802b886-8005-4dbe-b059-5d755f4aa352")
+        );
+        let usage = parse(&mut p, RATE_LIMIT).events;
+        let SessionEvent::Usage { windows, .. } = &usage[0] else {
+            panic!("expected usage, got {usage:?}");
+        };
+        assert!(windows.contains(&UsageWindow {
+            kind: UsageKind::FiveHour,
+            label: None,
+            used_fraction: 0.21,
+            resets_at: Some(1_796_364_600_000)
+        }));
+        assert!(
+            windows
+                .iter()
+                .any(|window| window.kind == UsageKind::Weekly)
+        );
+        let done = parse(&mut p, RESULT);
+        assert!(done.turn_ended);
+        assert_eq!(
+            done.events,
+            vec![SessionEvent::TurnDone {
+                ok: true,
+                stopped: false,
+                cost_usd: Some(0.0112546),
+                duration_ms: Some(6940)
+            }]
+        );
+    }
+
+    #[test]
+    fn interrupted_turn_is_stopped_not_failed() {
+        let mut p = parser();
+        assert!(parse(&mut p, INTERRUPT_MARKER).events.is_empty());
+        let SessionEvent::TurnDone {
+            ok,
+            stopped,
+            cost_usd,
+            ..
+        } = parse(&mut p, INTERRUPTED).events[0]
+        else {
+            panic!("expected turn done");
+        };
+        assert!(!ok && stopped);
+        assert!(cost_usd.is_some());
+    }
+
+    #[test]
+    fn cost_is_reported_per_turn() {
+        let mut p = parser();
+        parse(&mut p, RESULT);
+        let second = RESULT.replace("0.0112546", "0.0212546");
+        let SessionEvent::TurnDone { cost_usd, .. } = parse(&mut p, &second).events[0] else {
+            panic!("expected turn done");
+        };
+        assert!((cost_usd.unwrap() - 0.01).abs() < 1e-9);
+    }
+
+    #[test]
+    fn subagent_messages_attach_to_their_card() {
+        let mut p = parser();
+        assert_eq!(
+            parse(&mut p, AGENT_USE).events,
+            vec![SessionEvent::Subagent {
+                id: "toolu_01BLrikzFyszbGN82Taj4oSm".into(),
+                name: "general-purpose".into(),
+                description: "List scratch folder files".into(),
+                status: SubagentStatus::Running
+            }]
+        );
+        let inner = parse(&mut p, SUB_TOOL_USE);
+        assert_eq!(
+            inner.events,
+            vec![SessionEvent::Tool {
+                id: "toolu_01T1zHzMBAt3KaeGzdvJFBtA".into(),
+                name: "Bash".into(),
+                detail: "ls -la /private/tmp/mc-bs1/claude".into(),
+                parent_tool_use_id: Some("toolu_01BLrikzFyszbGN82Taj4oSm".into())
+            }]
+        );
+        assert_eq!(
+            inner.head.as_deref(),
+            Some("5f1c0e7e-7f63-4a52-9a3c-111111111111"),
+            "subagent messages never move the main-chain head"
+        );
+        let finished = parse(&mut p, TASK_NOTIFICATION).events;
+        assert!(matches!(
+            finished.as_slice(),
+            [SessionEvent::Subagent {
+                status: SubagentStatus::Done,
+                ..
+            }]
+        ));
+        assert!(
+            parse(&mut p, AGENT_RESULT).events.is_empty(),
+            "the card finishes once"
+        );
+    }
+}

@@ -2,12 +2,15 @@
 
 The frontend and Rust talk only through Tauri commands, one channel per streaming command, and a few global events.
 
-| Kind          | Use for                                         | Example                       |
-| ------------- | ----------------------------------------------- | ----------------------------- |
-| Command       | Request and response                            | `read_file`, `git_status`     |
-| Channel       | A stream that belongs to one call               | `agent_run` → `AgentEvent`s   |
-| Global event  | Broadcasts with no single caller                | `fs-changed` with paths       |
+| Kind          | Use for                                         | Example                               |
+| ------------- | ----------------------------------------------- | ------------------------------------- |
+| Command       | Request and response                            | `read_file`, `git_status`             |
+| Channel       | A stream that belongs to one call or one object | `session_open` → `SessionEvent`s      |
+| Global event  | Broadcasts with no single caller                | `fs-changed` with paths               |
 
+- A channel can outlive its command. `session_open` stores its channel on the session, and every later event for that
+  session (from `session_send`, `session_interrupt`, …) arrives on it. Opening the session again replaces the channel,
+  so a remounted view calls `session_open` once more instead of keeping the old channel.
 - Command names are `snake_case` in Rust and called through camelCase wrappers in `src/lib/ipc.ts`
   (`ipc.readFile`). Arguments are camelCase on the JS side; Tauri maps them to snake_case parameters.
 - Every wire type has one definition per side: the Rust struct and its TypeScript type in `ipc.ts`. Keep them in step

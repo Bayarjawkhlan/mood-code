@@ -1,42 +1,86 @@
 # Agent CLIs
 
 Mood Code does not run its own agent loop. It drives the official CLIs the user is already signed in to, so their
-subscription, tools, MCP servers and skills all apply. See [ADR 0004](../../adr/0004-drive-official-agent-clis.md).
+subscription, tools, MCP servers and skills all apply. Each session keeps a long-lived CLI process and talks to it over
+the CLI's own control protocol. See [ADR 0004](../../adr/0004-drive-official-agent-clis.md) and
+[ADR 0009](../../adr/0009-long-lived-cli-sessions.md).
+
+## Layout (`src-tauri/src/agents/`)
+
+| File                   | Owns                                                                                         |
+| ---------------------- | -------------------------------------------------------------------------------------------- |
+| `mod.rs`               | Wire types: `Account`, `SessionOptions`, `SessionEvent`, `Catalog`, `SinkSlot`               |
+| `host.rs`              | `SessionHost` (managed state), every `session_*` command, `provider_catalog`, idle reaping   |
+| `ledger.rs`            | Per-session state the reader tasks share: provider id, running turn, prompt anchors          |
+| `claude/protocol.rs`   | Launch arguments, control envelopes, user messages, `initialize` → `Catalog`                 |
+| `claude/parse.rs`      | stream-json lines → `SessionEvent`s                                                          |
+| `claude/transcript.rs` | Finding a prompt in the CLI's transcript file when the ledger no longer has it               |
+| `claude/mod.rs`        | `ClaudeProcess`: spawn, stdin writer, stdout reader, control requests                        |
+| `codex/rpc.rs`         | JSON-RPC framing and the refusals for server requests                                        |
+| `codex/events.rs`      | app-server notifications → `SessionEvent`s, rate limits → usage windows                      |
+| `codex/mod.rs`         | `CodexServer` (one per account), thread and turn calls                                       |
+| `oneshot/`             | The old `agent_run` / `agent_cancel` one-shot runner, kept until the frontend moves over     |
 
 ## Flow
 
-1. The frontend calls `ipc.agentRun(request, onEvent)` with a `runId`, the agent, the project folder, the prompt, the
-   provider's session id to resume (if any), a model and an access level.
-2. `agents::agent_run` picks the provider's `Adapter`, builds its command, writes the prompt to stdin and reads stdout
-   line by line.
-3. The adapter turns each JSON line into zero or more `AgentEvent`s (`started`, `text`, `tool`, `toolResult`,
-   `notice`, `error`, `done`), sent through the call's `Channel`.
-4. `started` carries the provider's session id. The frontend stores it on the session and sends it back as
-   `resumeId` on the next prompt, which continues the same conversation.
-5. `agent_cancel(runId)` kills the child. If the process exits without a `done` event, the runner sends an `error`
-   with the stderr tail and a `done`.
+1. `ipc.sessionOpen({ sessionId, account, cwd, resumeId, options }, onEvent)` starts or reuses the session's process
+   and returns `{ providerSessionId, running }`. Calling it again for the same session swaps the event channel and
+   applies new options; a different account (same provider) moves the conversation to it.
+2. `ipc.sessionSend(sessionId, messageId, text, images)` sends one prompt. `messageId` is an app uuid; it is the
+   Claude message uuid and the Codex `clientUserMessageId`, and it is what rewind and fork point at. It fails while a
+   turn is running: the app keeps its own queue and sends the next item after `turnDone`.
+3. Events stream through the channel: `started`, `textDelta`, `text` (final), `tool`, `toolResult`, `subagent`,
+   `turnDone`, `usage`, `notice`, `error`, `exited`. Events from a subagent carry `parentToolUseId`, the id of its
+   `subagent` card.
+4. `sessionInterrupt` stops the turn; it ends with `turnDone { stopped: true }`. `sessionRewind(beforeMessageId)` cuts
+   the CLI conversation to just before that prompt. `sessionFork(newSessionId, upToMessageId | null)` copies the
+   conversation (all of it, or through that prompt's answer) into a new session and returns its provider id.
+   `sessionSideQuestion` asks Claude a `/btw` question without touching the turn. `sessionClose` ends the process.
+5. A session with no running turn for 10 minutes loses its process. `sessionSend` reopens it with resume on its own.
 
 ## Providers
 
-| Provider | Command                                                                      | Resume                        |
-| -------- | ---------------------------------------------------------------------------- | ----------------------------- |
-| Claude   | `claude -p --output-format stream-json --verbose --permission-mode <mode>`   | `--resume <session_id>`       |
-| Codex    | `codex exec --json --skip-git-repo-check <sandbox> [resume <thread_id>] -`   | `resume <thread_id>` before `-` |
+| Provider | Process                                                                                      | Per session                                   |
+| -------- | -------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Claude   | `claude -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --replay-user-messages` | one process |
+| Codex    | `codex app-server`, one per account                                                          | one thread                                    |
 
-Access levels map to each CLI's own safety switch:
+| Operation  | Claude                                                                  | Codex                                       |
+| ---------- | ----------------------------------------------------------------------- | ------------------------------------------- |
+| New        | `--session-id <uuid>` (the app picks the id)                            | `thread/start`                              |
+| Resume     | `--resume <id>`                                                         | `thread/resume`                             |
+| Stop       | control request `interrupt`                                             | `turn/interrupt`                            |
+| Rewind     | restart with `--resume <id> --resume-session-at <assistant uuid before>` | `thread/revert { beforeTurnId }`           |
+| Fork       | `--resume <id> --fork-session --session-id <new> [--resume-session-at]` | `thread/fork { lastTurnId? }`               |
+| Options    | `set_model`, `set_permission_mode`, `apply_flag_settings`               | sent with every `turn/start`                |
+| Catalog    | the `initialize` response, cached per account                           | `model/list` and `account/read`             |
 
-| Access     | Claude `--permission-mode` | Codex                                        |
-| ---------- | -------------------------- | -------------------------------------------- |
-| `readOnly` | `plan`                     | `--sandbox read-only`                        |
-| `edit`     | `acceptEdits`              | `--sandbox workspace-write`                  |
-| `full`     | `bypassPermissions`        | `--dangerously-bypass-approvals-and-sandbox` |
+Access levels map to each CLI's own safety switch; approvals stay off:
+
+| Access     | Claude `--permission-mode` | Codex `sandbox` (thread) / `sandboxPolicy` (turn) |
+| ---------- | -------------------------- | ------------------------------------------------- |
+| `readOnly` | `plan`                     | `read-only` / `readOnly`                          |
+| `edit`     | `acceptEdits`              | `workspace-write` / `workspaceWrite`              |
+| `full`     | `bypassPermissions`        | `danger-full-access` / `dangerFullAccess`         |
+
+## Rules
+
+- Prompts go through stdin as data (stream-json or JSON-RPC), never as a CLI argument.
+- Answer every request the CLI sends: Claude control requests get an error (`can_use_tool` gets a deny); Codex
+  approval requests get `decline`. An unanswered request hangs the turn.
+- A Claude user message sent during a turn is queued by the CLI; do not rely on that. Send only when idle.
+- Claude's `total_cost_usd` is cumulative per process; `turnDone.costUsd` is the difference since the last result.
+- Codex images are written to `<app cache>/agent-images/` and sent as `localImage`; Claude images go inline as base64.
+
+## Changing a parser
+
+When a CLI changes its output, capture real lines from it in a scratch folder (never a real project) and add them to
+the tests in `claude/parse.rs`, `claude/protocol.rs`, `codex/events.rs` or `codex/rpc.rs`. For Codex, regenerate the
+schema with `codex app-server generate-json-schema --out <dir>` and check enum strings against it.
 
 ## Adding a provider
 
-1. `src-tauri/src/agents/<provider>.rs` with a struct implementing `Adapter` (`command`, `parse_line`), and a test
-   built from real output lines.
-2. A variant in `AgentKind` and an arm in `adapter_for`.
+1. `src-tauri/src/agents/<provider>/` with a process type, a parser to `SessionEvent` and tests from real output.
+2. A variant in `AgentKind`, its config-folder variable in `Account::config_env`, and an arm in each `SessionHost`
+   operation.
 3. The `AgentKind` union in `src/lib/ipc.ts` and the agent choices in the UI.
-
-Planned: move to ACP (Agent Client Protocol) once each CLI supports it, so approvals can be answered in the app
-instead of being set up front.

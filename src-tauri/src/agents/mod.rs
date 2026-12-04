@@ -1,44 +1,111 @@
 mod claude;
 mod codex;
+pub mod host;
+mod ledger;
+pub mod oneshot;
 
-use std::collections::HashMap;
-use std::process::Stdio;
-use std::sync::Mutex;
+use std::path::PathBuf;
+use std::sync::{Arc, RwLock};
 
 use serde::{Deserialize, Serialize};
-use tauri::State;
-use tauri::ipc::Channel;
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
-use tokio::process::Command;
-use tokio::sync::oneshot;
+use serde_json::Value;
 
-use crate::error::{AppError, AppResult};
+pub use host::SessionHost;
+pub use oneshot::RunsState;
 
-#[derive(Deserialize, Clone, Copy)]
+pub const IDLE_CLOSE_AFTER: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[serde(rename_all = "camelCase")]
 pub enum AgentKind {
     Claude,
     Codex,
 }
 
-#[derive(Deserialize, Clone, Copy)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
 pub enum Access {
     ReadOnly,
+    #[default]
     Edit,
     Full,
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
 #[serde(rename_all = "camelCase")]
-pub struct RunRequest {
-    run_id: String,
-    agent: AgentKind,
-    cwd: String,
-    prompt: String,
-    resume_id: Option<String>,
-    model: Option<String>,
-    access: Access,
+pub struct Account {
+    pub provider: AgentKind,
+    pub config_dir: Option<String>,
+}
+
+impl Account {
+    fn config_env(&self) -> &'static str {
+        match self.provider {
+            AgentKind::Claude => "CLAUDE_CONFIG_DIR",
+            AgentKind::Codex => "CODEX_HOME",
+        }
+    }
+
+    fn apply_env(&self, command: &mut tokio::process::Command) {
+        match &self.config_dir {
+            Some(dir) => command.env(self.config_env(), dir),
+            None => command.env_remove(self.config_env()),
+        };
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionOptions {
+    pub model: Option<String>,
+    pub effort: Option<String>,
+    #[serde(default)]
+    pub fast: bool,
+    #[serde(default)]
+    pub ultracode: bool,
+    #[serde(default)]
+    pub access: Access,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageInput {
+    pub media_type: String,
+    pub data_base64: String,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionInfo {
+    pub provider_session_id: Option<String>,
+    pub running: bool,
+}
+
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum SubagentStatus {
+    Running,
+    Done,
+    Failed,
+    Stopped,
+}
+
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum UsageKind {
+    FiveHour,
+    Weekly,
+    WeeklyModel,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct UsageWindow {
+    pub kind: UsageKind,
+    pub label: Option<String>,
+    pub used_fraction: f64,
+    // Unix milliseconds, so the frontend can pass it straight to `new Date()`.
+    pub resets_at: Option<i64>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -47,28 +114,110 @@ pub struct RunRequest {
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
-pub enum AgentEvent {
-    Started { session_id: String },
-    Text { text: String },
-    Tool { name: String, detail: String },
-    ToolResult { output: String, is_error: bool },
-    Notice { message: String },
-    Error { message: String },
-    Done { ok: bool, cost_usd: Option<f64> },
+pub enum SessionEvent {
+    Started {
+        provider_session_id: String,
+    },
+    TextDelta {
+        text: String,
+        parent_tool_use_id: Option<String>,
+    },
+    Text {
+        text: String,
+        parent_tool_use_id: Option<String>,
+    },
+    Tool {
+        id: String,
+        name: String,
+        detail: String,
+        parent_tool_use_id: Option<String>,
+    },
+    ToolResult {
+        id: String,
+        output: String,
+        is_error: bool,
+    },
+    Subagent {
+        id: String,
+        name: String,
+        description: String,
+        status: SubagentStatus,
+    },
+    TurnDone {
+        ok: bool,
+        stopped: bool,
+        cost_usd: Option<f64>,
+        duration_ms: Option<u64>,
+    },
+    Usage {
+        account: Account,
+        windows: Vec<UsageWindow>,
+    },
+    Notice {
+        message: String,
+    },
+    Error {
+        message: String,
+    },
+    Exited {},
 }
 
-#[derive(Default)]
-pub struct RunsState(Mutex<HashMap<String, oneshot::Sender<()>>>);
-
-trait Adapter: Send {
-    fn command(&self, request: &RunRequest) -> Command;
-    fn parse_line(&mut self, line: &str) -> Vec<AgentEvent>;
+#[derive(Serialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Catalog {
+    pub models: Vec<CatalogModel>,
+    pub commands: Vec<CatalogCommand>,
+    pub account: Option<CatalogAccount>,
 }
 
-fn adapter_for(kind: AgentKind) -> Box<dyn Adapter> {
-    match kind {
-        AgentKind::Claude => Box::new(claude::Claude),
-        AgentKind::Codex => Box::new(codex::Codex),
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogModel {
+    pub id: String,
+    pub display_name: String,
+    pub description: String,
+    pub efforts: Vec<String>,
+    pub default_effort: Option<String>,
+    pub supports_fast: bool,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogCommand {
+    pub name: String,
+    pub description: String,
+    pub argument_hint: String,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogAccount {
+    pub email: Option<String>,
+    pub plan: Option<String>,
+}
+
+pub type EventSink = Arc<dyn Fn(SessionEvent) + Send + Sync>;
+
+#[derive(Clone)]
+pub struct SinkSlot(Arc<RwLock<EventSink>>);
+
+impl SinkSlot {
+    fn new(sink: EventSink) -> Self {
+        Self(Arc::new(RwLock::new(sink)))
+    }
+
+    fn replace(&self, sink: EventSink) {
+        if let Ok(mut slot) = self.0.write() {
+            *slot = sink;
+        }
+    }
+
+    fn emit(&self, event: SessionEvent) {
+        let sink = match self.0.read() {
+            Ok(slot) => slot.clone(),
+            Err(_) => return,
+        };
+        sink(event);
     }
 }
 
@@ -79,114 +228,30 @@ pub(crate) fn truncate(text: &str, max_chars: usize) -> String {
     }
 }
 
-#[tauri::command]
-pub async fn agent_run(
-    runs: State<'_, RunsState>,
-    request: RunRequest,
-    on_event: Channel<AgentEvent>,
-) -> AppResult<()> {
-    let mut adapter = adapter_for(request.agent);
-    let mut command = adapter.command(&request);
-    command
-        .current_dir(&request.cwd)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
-    let mut child = command
-        .spawn()
-        .map_err(|error| AppError::msg(format!("Could not start the agent CLI: {error}")))?;
-
-    // The prompt goes through stdin so a prompt starting with "-" is never read as a flag.
-    let mut stdin = child
-        .stdin
-        .take()
-        .ok_or_else(|| AppError::msg("No stdin"))?;
-    stdin.write_all(request.prompt.as_bytes()).await?;
-    drop(stdin);
-
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| AppError::msg("No stdout"))?;
-    let mut stderr = child
-        .stderr
-        .take()
-        .ok_or_else(|| AppError::msg("No stderr"))?;
-    let stderr_task = tokio::spawn(async move {
-        let mut text = String::new();
-        let _ = stderr.read_to_string(&mut text).await;
-        text
-    });
-
-    let (cancel_tx, mut cancel_rx) = oneshot::channel();
-    runs.0
-        .lock()
-        .map_err(|error| AppError::msg(error.to_string()))?
-        .insert(request.run_id.clone(), cancel_tx);
-
-    let mut lines = BufReader::new(stdout).lines();
-    let mut finished = false;
-    let mut cancelled = false;
-    loop {
-        tokio::select! {
-            line = lines.next_line() => match line? {
-                Some(line) => {
-                    for event in adapter.parse_line(&line) {
-                        finished |= matches!(event, AgentEvent::Done { .. });
-                        let _ = on_event.send(event);
-                    }
-                }
-                None => break,
-            },
-            _ = &mut cancel_rx => {
-                cancelled = true;
-                let _ = child.start_kill();
-                break;
-            }
-        }
-    }
-
-    let status = child.wait().await?;
-    let stderr_text = stderr_task.await.unwrap_or_default();
-    if let Ok(mut map) = runs.0.lock() {
-        map.remove(&request.run_id);
-    }
-    if cancelled {
-        let _ = on_event.send(AgentEvent::Notice {
-            message: "Stopped".into(),
-        });
-        let _ = on_event.send(AgentEvent::Done {
-            ok: false,
-            cost_usd: None,
-        });
-    } else if !finished {
-        if !status.success() {
-            let tail = truncate(stderr_text.trim(), 4000);
-            let message = if tail.is_empty() {
-                format!("Agent exited with {status}")
-            } else {
-                tail
-            };
-            let _ = on_event.send(AgentEvent::Error { message });
-        }
-        let _ = on_event.send(AgentEvent::Done {
-            ok: status.success(),
-            cost_usd: None,
-        });
-    }
-    Ok(())
+fn str_at(value: &Value, pointer: &str) -> Option<String> {
+    value
+        .pointer(pointer)
+        .and_then(Value::as_str)
+        .map(str::to_string)
 }
 
-#[tauri::command]
-pub fn agent_cancel(runs: State<'_, RunsState>, run_id: String) -> AppResult<()> {
-    let sender = runs
-        .0
-        .lock()
-        .map_err(|error| AppError::msg(error.to_string()))?
-        .remove(&run_id);
-    if let Some(sender) = sender {
-        let _ = sender.send(());
+fn tool_detail(input: &Value) -> String {
+    for key in [
+        "command",
+        "file_path",
+        "path",
+        "pattern",
+        "url",
+        "query",
+        "description",
+    ] {
+        if let Some(text) = input[key].as_str() {
+            return truncate(text, 300);
+        }
     }
-    Ok(())
+    truncate(&input.to_string(), 300)
+}
+
+fn scratch_cwd() -> PathBuf {
+    std::env::temp_dir().join("mood-code-catalog")
 }

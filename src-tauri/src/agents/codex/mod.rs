@@ -1,0 +1,650 @@
+mod events;
+mod rpc;
+
+use std::collections::{HashMap, VecDeque};
+use std::path::PathBuf;
+use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::process::Command;
+use tokio::sync::{mpsc, oneshot};
+
+use self::events::ThreadMapper;
+use self::rpc::Incoming;
+use super::ledger::SharedLedger;
+use super::{
+    Access, Account, Catalog, CatalogAccount, CatalogModel, SessionEvent, SessionOptions, SinkSlot,
+    scratch_cwd, str_at,
+};
+use crate::error::{AppError, AppResult};
+
+const CALL_TIMEOUT: Duration = Duration::from_secs(120);
+const STDERR_LINES: usize = 40;
+const FAST_TIER: &str = "priority";
+
+type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<Result<Value, String>>>>>;
+
+#[derive(Clone)]
+struct Route {
+    ledger: SharedLedger,
+    sink: SinkSlot,
+    mapper: Arc<Mutex<ThreadMapper>>,
+    // Set for a spawned agent's thread: the parent thread and the collab item that spawned it.
+    parent: Option<(String, String)>,
+}
+
+type Routes = Arc<Mutex<HashMap<String, Route>>>;
+
+pub struct CodexServer {
+    account: Account,
+    stdin: mpsc::UnboundedSender<String>,
+    pending: Pending,
+    next_id: AtomicU64,
+    routes: Routes,
+    alive: Arc<AtomicBool>,
+    closing: Arc<AtomicBool>,
+    last_activity: Mutex<Instant>,
+    kill: Mutex<Option<oneshot::Sender<()>>>,
+    stderr: Arc<Mutex<VecDeque<String>>>,
+}
+
+impl CodexServer {
+    pub async fn start(account: &Account) -> AppResult<Arc<Self>> {
+        let cwd = scratch_cwd();
+        std::fs::create_dir_all(&cwd)?;
+        let mut command = Command::new("codex");
+        command
+            .arg("app-server")
+            .current_dir(&cwd)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true);
+        account.apply_env(&mut command);
+        let mut child = command
+            .spawn()
+            .map_err(|error| AppError::msg(format!("Could not start Codex: {error}")))?;
+        let (Some(mut stdin), Some(stdout), Some(stderr)) =
+            (child.stdin.take(), child.stdout.take(), child.stderr.take())
+        else {
+            return Err(AppError::msg("Codex started without its pipes"));
+        };
+
+        let (stdin_tx, mut stdin_rx) = mpsc::unbounded_channel::<String>();
+        tokio::spawn(async move {
+            while let Some(line) = stdin_rx.recv().await {
+                if stdin.write_all(line.as_bytes()).await.is_err()
+                    || stdin.write_all(b"\n").await.is_err()
+                    || stdin.flush().await.is_err()
+                {
+                    break;
+                }
+            }
+        });
+
+        let stderr_tail: Arc<Mutex<VecDeque<String>>> = Arc::default();
+        let tail = stderr_tail.clone();
+        tokio::spawn(async move {
+            let mut lines = BufReader::new(stderr).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                if let Ok(mut tail) = tail.lock() {
+                    if tail.len() == STDERR_LINES {
+                        tail.pop_front();
+                    }
+                    tail.push_back(line);
+                }
+            }
+        });
+
+        let (kill_tx, kill_rx) = oneshot::channel::<()>();
+        tokio::spawn(async move {
+            tokio::select! {
+                _ = child.wait() => {}
+                _ = kill_rx => { let _ = child.kill().await; }
+            }
+        });
+
+        let server = Arc::new(Self {
+            account: account.clone(),
+            stdin: stdin_tx,
+            pending: Pending::default(),
+            next_id: AtomicU64::new(1),
+            routes: Routes::default(),
+            alive: Arc::new(AtomicBool::new(true)),
+            closing: Arc::new(AtomicBool::new(false)),
+            last_activity: Mutex::new(Instant::now()),
+            kill: Mutex::new(Some(kill_tx)),
+            stderr: stderr_tail,
+        });
+        server.read_stdout(stdout);
+        server
+            .call(
+                "initialize",
+                json!({
+                    "clientInfo": { "name": "mood-code", "version": env!("CARGO_PKG_VERSION") },
+                    "capabilities": { "experimentalApi": false }
+                }),
+            )
+            .await?;
+        let _ = server.stdin.send(rpc::notification("initialized"));
+        Ok(server)
+    }
+
+    fn read_stdout(&self, stdout: tokio::process::ChildStdout) {
+        let pending = self.pending.clone();
+        let stdin = self.stdin.clone();
+        let routes = self.routes.clone();
+        let alive = self.alive.clone();
+        let closing = self.closing.clone();
+        let stderr = self.stderr.clone();
+        let account = self.account.clone();
+        tokio::spawn(async move {
+            let mut lines = BufReader::new(stdout).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                match rpc::parse(&line) {
+                    Some(Incoming::Response { id, result }) => {
+                        let waiter = pending.lock().ok().and_then(|mut map| map.remove(&id));
+                        if let Some(waiter) = waiter {
+                            let _ = waiter.send(result);
+                        }
+                    }
+                    Some(Incoming::Request { id, method }) => {
+                        let _ = stdin.send(rpc::refusal(&id, &method));
+                    }
+                    Some(Incoming::Notification { method, params }) => {
+                        dispatch(&routes, &account, &method, &params);
+                    }
+                    None => {}
+                }
+            }
+
+            alive.store(false, Ordering::SeqCst);
+            if let Ok(mut map) = pending.lock() {
+                map.clear();
+            }
+            if closing.load(Ordering::SeqCst) {
+                return;
+            }
+            let tail = tail_text(&stderr);
+            let owners: Vec<Route> = routes
+                .lock()
+                .map(|map| {
+                    map.values()
+                        .filter(|route| route.parent.is_none())
+                        .cloned()
+                        .collect()
+                })
+                .unwrap_or_default();
+            for route in owners {
+                let was_running = {
+                    let mut state = route.ledger.lock();
+                    let running = state.is_running();
+                    if running {
+                        state.end_turn();
+                    }
+                    running
+                };
+                if was_running {
+                    route.sink.emit(SessionEvent::Error {
+                        message: if tail.is_empty() {
+                            "Codex exited during the turn".into()
+                        } else {
+                            tail.clone()
+                        },
+                    });
+                    route.sink.emit(SessionEvent::TurnDone {
+                        ok: false,
+                        stopped: false,
+                        cost_usd: None,
+                        duration_ms: None,
+                    });
+                }
+                route.sink.emit(SessionEvent::Exited {});
+            }
+        });
+    }
+
+    pub fn is_alive(&self) -> bool {
+        self.alive.load(Ordering::SeqCst)
+    }
+
+    pub fn idle_for(&self) -> Duration {
+        self.last_activity
+            .lock()
+            .map(|instant| instant.elapsed())
+            .unwrap_or_default()
+    }
+
+    pub fn has_threads(&self) -> bool {
+        self.routes
+            .lock()
+            .map(|map| !map.is_empty())
+            .unwrap_or(false)
+    }
+
+    pub async fn call(&self, method: &str, params: Value) -> AppResult<Value> {
+        if let Ok(mut instant) = self.last_activity.lock() {
+            *instant = Instant::now();
+        }
+        let id = self.next_id.fetch_add(1, Ordering::SeqCst);
+        let (tx, rx) = oneshot::channel();
+        self.pending
+            .lock()
+            .map_err(|error| AppError::msg(error.to_string()))?
+            .insert(id, tx);
+        if self.stdin.send(rpc::request(id, method, params)).is_err() {
+            return Err(self.exited_error());
+        }
+        match tokio::time::timeout(CALL_TIMEOUT, rx).await {
+            Ok(Ok(Ok(value))) => Ok(value),
+            Ok(Ok(Err(message))) => Err(AppError::msg(format!("Codex: {message}"))),
+            Ok(Err(_)) => Err(self.exited_error()),
+            Err(_) => {
+                if let Ok(mut map) = self.pending.lock() {
+                    map.remove(&id);
+                }
+                Err(AppError::msg(format!(
+                    "Codex did not answer `{method}` in time"
+                )))
+            }
+        }
+    }
+
+    fn exited_error(&self) -> AppError {
+        let tail = tail_text(&self.stderr);
+        AppError::msg(if tail.is_empty() {
+            "Codex exited".to_string()
+        } else {
+            format!("Codex exited: {tail}")
+        })
+    }
+
+    pub fn attach(&self, thread_id: &str, ledger: SharedLedger, sink: SinkSlot) {
+        if let Ok(mut map) = self.routes.lock() {
+            map.insert(
+                thread_id.to_string(),
+                Route {
+                    ledger,
+                    sink,
+                    mapper: Arc::default(),
+                    parent: None,
+                },
+            );
+        }
+    }
+
+    pub fn detach(&self, thread_id: &str) {
+        if let Ok(mut map) = self.routes.lock() {
+            map.retain(|id, route| {
+                id != thread_id
+                    && route
+                        .parent
+                        .as_ref()
+                        .is_none_or(|(parent, _)| parent != thread_id)
+            });
+        }
+    }
+}
+
+impl Drop for CodexServer {
+    fn drop(&mut self) {
+        self.closing.store(true, Ordering::SeqCst);
+        if let Some(kill) = self.kill.lock().ok().and_then(|mut kill| kill.take()) {
+            let _ = kill.send(());
+        }
+    }
+}
+
+fn dispatch(routes: &Routes, account: &Account, method: &str, params: &Value) {
+    if method == "account/rateLimits/updated" {
+        let windows = events::usage_windows(&params["rateLimits"]);
+        if windows.is_empty() {
+            return;
+        }
+        let sinks: Vec<SinkSlot> = routes
+            .lock()
+            .map(|map| {
+                map.values()
+                    .filter(|route| route.parent.is_none())
+                    .map(|route| route.sink.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
+        for sink in sinks {
+            sink.emit(SessionEvent::Usage {
+                account: account.clone(),
+                windows: windows.clone(),
+            });
+        }
+        return;
+    }
+    let Some(thread_id) = params["threadId"].as_str() else {
+        return;
+    };
+    let Some(route) = routes
+        .lock()
+        .ok()
+        .and_then(|map| map.get(thread_id).cloned())
+    else {
+        return;
+    };
+    let card = route.parent.as_ref().map(|(_, card)| card.as_str());
+    let mapped = match route.mapper.lock() {
+        Ok(mut mapper) => mapper.map(method, params, card),
+        Err(_) => return,
+    };
+    if !mapped.spawned.is_empty()
+        && let Ok(mut map) = routes.lock()
+    {
+        for (child, card) in &mapped.spawned {
+            map.insert(
+                child.clone(),
+                Route {
+                    ledger: route.ledger.clone(),
+                    sink: route.sink.clone(),
+                    mapper: Arc::default(),
+                    parent: Some((thread_id.to_string(), card.clone())),
+                },
+            );
+        }
+    }
+    let mut events = mapped.events;
+    if card.is_none() {
+        let mut state = route.ledger.lock();
+        if let Some(turn_id) = &mapped.turn_started {
+            state.set_provider_turn(turn_id);
+        }
+        if mapped.turn_completed {
+            let requested_stop = state.end_turn();
+            for event in &mut events {
+                if let SessionEvent::TurnDone { ok, stopped, .. } = event {
+                    *stopped |= requested_stop;
+                    *ok &= !*stopped;
+                }
+            }
+        }
+    }
+    for event in events {
+        route.sink.emit(event);
+    }
+}
+
+fn tail_text(tail: &Mutex<VecDeque<String>>) -> String {
+    tail.lock()
+        .map(|lines| lines.iter().cloned().collect::<Vec<_>>().join("\n"))
+        .unwrap_or_default()
+        .trim()
+        .to_string()
+}
+
+fn sandbox_mode(access: Access) -> &'static str {
+    match access {
+        Access::ReadOnly => "read-only",
+        Access::Edit => "workspace-write",
+        Access::Full => "danger-full-access",
+    }
+}
+
+fn sandbox_policy(access: Access) -> Value {
+    match access {
+        Access::ReadOnly => json!({ "type": "readOnly" }),
+        Access::Edit => json!({ "type": "workspaceWrite" }),
+        Access::Full => json!({ "type": "dangerFullAccess" }),
+    }
+}
+
+fn thread_params(cwd: &str, options: &SessionOptions) -> Value {
+    json!({
+        "cwd": cwd,
+        "model": options.model,
+        "approvalPolicy": "never",
+        "sandbox": sandbox_mode(options.access),
+    })
+}
+
+fn result_thread_id(result: &Value) -> AppResult<String> {
+    str_at(result, "/thread/id").ok_or_else(|| AppError::msg("Codex returned no thread id"))
+}
+
+pub async fn open_thread(
+    server: &CodexServer,
+    cwd: &str,
+    options: &SessionOptions,
+    resume: Option<&str>,
+) -> AppResult<String> {
+    let mut params = thread_params(cwd, options);
+    let result = match resume {
+        Some(id) => {
+            params["threadId"] = json!(id);
+            params["excludeTurns"] = json!(true);
+            server.call("thread/resume", params).await?
+        }
+        None => server.call("thread/start", params).await?,
+    };
+    result_thread_id(&result)
+}
+
+pub fn turn_params(
+    thread_id: &str,
+    message_id: &str,
+    text: &str,
+    images: &[PathBuf],
+    options: &SessionOptions,
+) -> Value {
+    let mut input: Vec<Value> = Vec::new();
+    if !text.is_empty() || images.is_empty() {
+        input.push(json!({ "type": "text", "text": text }));
+    }
+    input.extend(
+        images
+            .iter()
+            .map(|path| json!({ "type": "localImage", "path": path })),
+    );
+    json!({
+        "threadId": thread_id,
+        "clientUserMessageId": message_id,
+        "input": input,
+        "model": options.model,
+        "effort": options.effort,
+        "serviceTierForTurn": if options.fast { FAST_TIER } else { "default" },
+        "sandboxPolicy": sandbox_policy(options.access),
+    })
+}
+
+pub async fn start_turn(server: &CodexServer, params: Value) -> AppResult<String> {
+    let result = server.call("turn/start", params).await?;
+    str_at(&result, "/turn/id").ok_or_else(|| AppError::msg("Codex returned no turn id"))
+}
+
+pub async fn interrupt(server: &CodexServer, thread_id: &str, turn_id: &str) -> AppResult<()> {
+    server
+        .call(
+            "turn/interrupt",
+            json!({ "threadId": thread_id, "turnId": turn_id }),
+        )
+        .await
+        .map(|_| ())
+}
+
+pub async fn fork(
+    server: &CodexServer,
+    thread_id: &str,
+    last_turn_id: Option<&str>,
+    cwd: &str,
+    options: &SessionOptions,
+) -> AppResult<String> {
+    let mut params = thread_params(cwd, options);
+    params["threadId"] = json!(thread_id);
+    params["excludeTurns"] = json!(true);
+    if let Some(turn) = last_turn_id {
+        params["lastTurnId"] = json!(turn);
+    }
+    result_thread_id(&server.call("thread/fork", params).await?)
+}
+
+pub async fn revert(server: &CodexServer, thread_id: &str, before_turn_id: &str) -> AppResult<()> {
+    server
+        .call(
+            "thread/revert",
+            json!({ "threadId": thread_id, "beforeTurnId": before_turn_id }),
+        )
+        .await
+        .map(|_| ())
+}
+
+pub async fn unsubscribe(server: &CodexServer, thread_id: &str) {
+    server.detach(thread_id);
+    let _ = server
+        .call("thread/unsubscribe", json!({ "threadId": thread_id }))
+        .await;
+}
+
+// Turns made before this app process started are found by the `clientUserMessageId` sent with each prompt.
+pub async fn find_turn(
+    server: &CodexServer,
+    thread_id: &str,
+    message_id: &str,
+) -> AppResult<Option<String>> {
+    let mut cursor: Option<String> = None;
+    loop {
+        let page = server
+            .call(
+                "thread/turns/list",
+                json!({ "threadId": thread_id, "cursor": cursor, "limit": 50 }),
+            )
+            .await?;
+        if let Some(turn) = turn_with_client_id(&page, message_id) {
+            return Ok(Some(turn));
+        }
+        cursor = str_at(&page, "/nextCursor");
+        if cursor.is_none() {
+            return Ok(None);
+        }
+    }
+}
+
+fn turn_with_client_id(page: &Value, message_id: &str) -> Option<String> {
+    page["data"].as_array()?.iter().find_map(|turn| {
+        turn["items"]
+            .as_array()?
+            .iter()
+            .any(|item| item["type"] == "userMessage" && item["clientId"] == message_id)
+            .then(|| str_at(turn, "/id"))
+            .flatten()
+    })
+}
+
+pub async fn catalog(server: &CodexServer) -> AppResult<Catalog> {
+    let mut models = Vec::new();
+    let mut cursor: Option<String> = None;
+    loop {
+        let page = server
+            .call("model/list", json!({ "cursor": cursor }))
+            .await?;
+        models.extend(catalog_models(&page));
+        cursor = str_at(&page, "/nextCursor");
+        if cursor.is_none() {
+            break;
+        }
+    }
+    let account = server
+        .call("account/read", json!({}))
+        .await
+        .ok()
+        .and_then(|result| {
+            let account = result
+                .get("account")
+                .filter(|account| account.is_object())?;
+            Some(CatalogAccount {
+                email: str_at(account, "/email"),
+                plan: str_at(account, "/planType"),
+            })
+        });
+    Ok(Catalog {
+        models,
+        commands: Vec::new(),
+        account,
+    })
+}
+
+fn catalog_models(page: &Value) -> Vec<CatalogModel> {
+    page["data"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|model| model["hidden"] != true)
+        .filter_map(|model| {
+            Some(CatalogModel {
+                id: str_at(model, "/id")?,
+                display_name: str_at(model, "/displayName")?,
+                description: str_at(model, "/description").unwrap_or_default(),
+                efforts: model["supportedReasoningEfforts"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|effort| str_at(effort, "/reasoningEffort"))
+                    .collect(),
+                default_effort: str_at(model, "/defaultReasoningEffort"),
+                supports_fast: model["serviceTiers"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|tier| tier["id"] == FAST_TIER),
+            })
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn turn_params_carry_the_client_message_id_and_images() {
+        let options = SessionOptions {
+            model: Some("gpt-6-luna".into()),
+            effort: Some("low".into()),
+            fast: true,
+            ultracode: false,
+            access: Access::ReadOnly,
+        };
+        let params = turn_params("t1", "m1", "look", &[PathBuf::from("/tmp/a.png")], &options);
+        assert_eq!(
+            params,
+            json!({
+                "threadId": "t1",
+                "clientUserMessageId": "m1",
+                "input": [{ "type": "text", "text": "look" }, { "type": "localImage", "path": "/tmp/a.png" }],
+                "model": "gpt-6-luna",
+                "effort": "low",
+                "serviceTierForTurn": "priority",
+                "sandboxPolicy": { "type": "readOnly" }
+            })
+        );
+        assert_eq!(
+            thread_params("/w", &SessionOptions::default())["sandbox"],
+            "workspace-write"
+        );
+    }
+
+    #[test]
+    fn finds_turns_and_models_in_real_responses() {
+        // Trimmed from codex-cli 0.172.0 `thread/turns/list` and `model/list` results.
+        let turns: Value = serde_json::from_str(r#"{"data":[{"id":"01a23ede-2a9b-7a33-960d-6557bde154a8","items":[{"type":"userMessage","id":"01a23ede-2bc1","clientId":"msg-2","content":[]}],"status":"interrupted"},{"id":"01a23ede-059b-7c31-af34-e99caed737a8","items":[{"type":"userMessage","id":"01a23ede-0df9","clientId":"msg-1","content":[]},{"type":"agentMessage","id":"msg_09","text":"hello"}],"status":"completed"}],"nextCursor":null}"#).unwrap();
+        assert_eq!(
+            turn_with_client_id(&turns, "msg-1").as_deref(),
+            Some("01a23ede-059b-7c31-af34-e99caed737a8")
+        );
+        assert_eq!(turn_with_client_id(&turns, "msg-9"), None);
+        let models: Value = serde_json::from_str(r#"{"data":[{"id":"gpt-6-luna","model":"gpt-6-luna","displayName":"GPT-6-Luna","description":"Fast and affordable model for easier tasks.","hidden":false,"supportedReasoningEfforts":[{"reasoningEffort":"low","description":"Fast"},{"reasoningEffort":"medium","description":"Balanced"}],"defaultReasoningEffort":"medium","serviceTiers":[],"isDefault":true},{"id":"gpt-6","displayName":"GPT-6","description":"","hidden":false,"supportedReasoningEfforts":[],"defaultReasoningEffort":"high","serviceTiers":[{"id":"priority","name":"Fast"}]},{"id":"old","displayName":"Old","description":"","hidden":true,"supportedReasoningEfforts":[],"defaultReasoningEffort":"low"}],"nextCursor":null}"#).unwrap();
+        let models = catalog_models(&models);
+        assert_eq!(models.len(), 2);
+        assert_eq!(models[0].efforts, vec!["low", "medium"]);
+        assert_eq!(models[0].default_effort.as_deref(), Some("medium"));
+        assert!(!models[0].supports_fast && models[1].supports_fast);
+    }
+}

@@ -1,0 +1,393 @@
+mod parse;
+mod protocol;
+pub mod transcript;
+
+use std::collections::{HashMap, VecDeque};
+use std::path::Path;
+use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::process::Command;
+use tokio::sync::{mpsc, oneshot};
+
+pub use protocol::{Start, catalog};
+
+use self::parse::StreamParser;
+use self::protocol::Incoming;
+use super::ledger::SharedLedger;
+use super::{Account, ImageInput, SessionEvent, SessionOptions, SinkSlot};
+use crate::error::{AppError, AppResult};
+
+const INITIALIZE_TIMEOUT: Duration = Duration::from_secs(60);
+const CONTROL_TIMEOUT: Duration = Duration::from_secs(15);
+const SIDE_QUESTION_TIMEOUT: Duration = Duration::from_secs(180);
+const STDERR_LINES: usize = 40;
+
+type Pending = Arc<Mutex<HashMap<String, oneshot::Sender<Result<Value, String>>>>>;
+type StderrTail = Arc<Mutex<VecDeque<String>>>;
+
+// The part of a process that can be used without holding the session lock (side questions, interrupts).
+pub struct Control {
+    stdin: mpsc::UnboundedSender<String>,
+    pending: Pending,
+    stderr: StderrTail,
+    alive: AtomicBool,
+    next_request: AtomicU64,
+}
+
+pub struct ClaudeProcess {
+    control: Arc<Control>,
+    closing: Arc<AtomicBool>,
+    kill: Option<oneshot::Sender<()>>,
+    options: SessionOptions,
+}
+
+pub struct Spawned {
+    pub process: ClaudeProcess,
+    pub initialize: Value,
+}
+
+pub struct Launch<'a> {
+    pub account: &'a Account,
+    pub cwd: &'a Path,
+    pub start: &'a Start,
+    pub options: &'a SessionOptions,
+}
+
+impl ClaudeProcess {
+    pub async fn spawn(
+        launch: Launch<'_>,
+        ledger: SharedLedger,
+        sink: SinkSlot,
+    ) -> AppResult<Spawned> {
+        let mut command = Command::new("claude");
+        command
+            .args(protocol::launch_args(launch.start, launch.options))
+            .current_dir(launch.cwd)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true);
+        launch.account.apply_env(&mut command);
+        let mut child = command
+            .spawn()
+            .map_err(|error| AppError::msg(format!("Could not start Claude Code: {error}")))?;
+        let (Some(mut stdin), Some(stdout), Some(stderr)) =
+            (child.stdin.take(), child.stdout.take(), child.stderr.take())
+        else {
+            return Err(AppError::msg("Claude Code started without its pipes"));
+        };
+
+        let (stdin_tx, mut stdin_rx) = mpsc::unbounded_channel::<String>();
+        tokio::spawn(async move {
+            while let Some(line) = stdin_rx.recv().await {
+                if stdin.write_all(line.as_bytes()).await.is_err()
+                    || stdin.write_all(b"\n").await.is_err()
+                    || stdin.flush().await.is_err()
+                {
+                    break;
+                }
+            }
+        });
+
+        let stderr_tail: StderrTail = Arc::default();
+        let tail = stderr_tail.clone();
+        tokio::spawn(async move {
+            let mut lines = BufReader::new(stderr).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                if let Ok(mut tail) = tail.lock() {
+                    if tail.len() == STDERR_LINES {
+                        tail.pop_front();
+                    }
+                    tail.push_back(line);
+                }
+            }
+        });
+
+        let (kill_tx, kill_rx) = oneshot::channel::<()>();
+        tokio::spawn(async move {
+            tokio::select! {
+                _ = child.wait() => {}
+                _ = kill_rx => { let _ = child.kill().await; }
+            }
+        });
+
+        let process = Self {
+            control: Arc::new(Control {
+                stdin: stdin_tx,
+                pending: Pending::default(),
+                stderr: stderr_tail,
+                alive: AtomicBool::new(true),
+                next_request: AtomicU64::new(1),
+            }),
+            closing: Arc::new(AtomicBool::new(false)),
+            kill: Some(kill_tx),
+            options: launch.options.clone(),
+        };
+        let parser = StreamParser::new(
+            launch.account.clone(),
+            Some(launch.start.session_id().to_string()),
+        );
+        process.read_stdout(stdout, parser, ledger, sink);
+
+        let initialize = process
+            .control
+            .request(json!({ "subtype": "initialize" }), INITIALIZE_TIMEOUT)
+            .await?;
+        if launch.options.fast || launch.options.ultracode {
+            process
+                .control
+                .request(protocol::flag_settings(launch.options), CONTROL_TIMEOUT)
+                .await?;
+        }
+        Ok(Spawned {
+            process,
+            initialize,
+        })
+    }
+
+    fn read_stdout(
+        &self,
+        stdout: tokio::process::ChildStdout,
+        mut parser: StreamParser,
+        ledger: SharedLedger,
+        sink: SinkSlot,
+    ) {
+        let control = self.control.clone();
+        let closing = self.closing.clone();
+        tokio::spawn(async move {
+            let Control {
+                stdin,
+                pending,
+                stderr,
+                alive,
+                ..
+            } = &*control;
+            let mut lines = BufReader::new(stdout).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                match protocol::classify(&line) {
+                    Some(Incoming::ControlResponse { request_id, result }) => {
+                        let waiter = pending
+                            .lock()
+                            .ok()
+                            .and_then(|mut map| map.remove(&request_id));
+                        if let Some(waiter) = waiter {
+                            let _ = waiter.send(result);
+                        }
+                    }
+                    Some(Incoming::ControlRequest {
+                        request_id,
+                        subtype,
+                    }) => {
+                        let _ = stdin.send(protocol::refuse_control_request(&request_id, &subtype));
+                    }
+                    Some(Incoming::Stream(value)) => {
+                        for event in apply_parsed(parser.parse(&value), &ledger) {
+                            sink.emit(event);
+                        }
+                    }
+                    None => {}
+                }
+            }
+
+            alive.store(false, Ordering::SeqCst);
+            if let Ok(mut map) = pending.lock() {
+                map.clear();
+            }
+            if closing.load(Ordering::SeqCst) {
+                return;
+            }
+            let was_running = {
+                let mut state = ledger.lock();
+                let running = state.is_running();
+                if running {
+                    state.end_turn();
+                }
+                running
+            };
+            if was_running {
+                let tail = tail_text(stderr);
+                sink.emit(SessionEvent::Error {
+                    message: if tail.is_empty() {
+                        "Claude Code exited during the turn".into()
+                    } else {
+                        tail
+                    },
+                });
+                sink.emit(SessionEvent::TurnDone {
+                    ok: false,
+                    stopped: false,
+                    cost_usd: None,
+                    duration_ms: None,
+                });
+            }
+            sink.emit(SessionEvent::Exited {});
+        });
+    }
+
+    pub fn control(&self) -> Arc<Control> {
+        self.control.clone()
+    }
+
+    pub fn is_alive(&self) -> bool {
+        self.control.alive.load(Ordering::SeqCst)
+    }
+
+    pub async fn apply_options(&mut self, options: &SessionOptions) -> AppResult<()> {
+        if self.options.model != options.model {
+            let model = options.model.as_deref().unwrap_or("default");
+            self.control
+                .request(
+                    json!({ "subtype": "set_model", "model": model }),
+                    CONTROL_TIMEOUT,
+                )
+                .await?;
+        }
+        if self.options.access != options.access {
+            self.control.request(
+                json!({ "subtype": "set_permission_mode", "mode": protocol::permission_mode(options.access) }),
+                CONTROL_TIMEOUT,
+            )
+            .await?;
+        }
+        if (
+            &self.options.effort,
+            self.options.fast,
+            self.options.ultracode,
+        ) != (&options.effort, options.fast, options.ultracode)
+        {
+            self.control
+                .request(protocol::flag_settings(options), CONTROL_TIMEOUT)
+                .await?;
+        }
+        self.options = options.clone();
+        Ok(())
+    }
+}
+
+impl Control {
+    pub async fn request(&self, request: Value, timeout: Duration) -> AppResult<Value> {
+        let request_id = format!("mood-{}", self.next_request.fetch_add(1, Ordering::SeqCst));
+        let (tx, rx) = oneshot::channel();
+        self.pending
+            .lock()
+            .map_err(|error| AppError::msg(error.to_string()))?
+            .insert(request_id.clone(), tx);
+        if self
+            .stdin
+            .send(protocol::control_request(&request_id, request))
+            .is_err()
+        {
+            return Err(self.exited_error().await);
+        }
+        match tokio::time::timeout(timeout, rx).await {
+            Ok(Ok(Ok(value))) => Ok(value),
+            Ok(Ok(Err(message))) => Err(AppError::msg(message)),
+            Ok(Err(_)) => Err(self.exited_error().await),
+            Err(_) => {
+                if let Ok(mut map) = self.pending.lock() {
+                    map.remove(&request_id);
+                }
+                Err(AppError::msg("Claude Code did not answer in time"))
+            }
+        }
+    }
+
+    async fn exited_error(&self) -> AppError {
+        // stderr is read by its own task; give it a moment to catch the CLI's last words.
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        let tail = tail_text(&self.stderr);
+        AppError::msg(if tail.is_empty() {
+            "Claude Code exited".to_string()
+        } else {
+            format!("Claude Code exited: {tail}")
+        })
+    }
+
+    pub fn send_user(&self, message_id: &str, text: &str, images: &[ImageInput]) -> AppResult<()> {
+        self.stdin
+            .send(protocol::user_message(message_id, text, images))
+            .map_err(|_| AppError::msg("Claude Code is not running"))
+    }
+
+    pub async fn interrupt(&self) -> AppResult<()> {
+        self.request(json!({ "subtype": "interrupt" }), CONTROL_TIMEOUT)
+            .await
+            .map(|_| ())
+    }
+
+    pub async fn side_question(&self, question: &str) -> AppResult<String> {
+        let response = self
+            .request(
+                json!({ "subtype": "side_question", "question": question }),
+                SIDE_QUESTION_TIMEOUT,
+            )
+            .await?;
+        Ok(response["response"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string())
+    }
+}
+
+impl Drop for ClaudeProcess {
+    fn drop(&mut self) {
+        self.closing.store(true, Ordering::SeqCst);
+        if let Some(kill) = self.kill.take() {
+            let _ = kill.send(());
+        }
+    }
+}
+
+fn apply_parsed(parsed: parse::Parsed, ledger: &SharedLedger) -> Vec<SessionEvent> {
+    let mut state = ledger.lock();
+    if let Some(head) = parsed.head {
+        state.head = Some(head);
+    }
+    for event in &parsed.events {
+        if let SessionEvent::Started {
+            provider_session_id,
+        } = event
+        {
+            state.provider_id = Some(provider_session_id.clone());
+        }
+    }
+    if !parsed.turn_ended {
+        return parsed.events;
+    }
+    let requested_stop = state.end_turn();
+    parsed
+        .events
+        .into_iter()
+        .filter(|event| !(requested_stop && matches!(event, SessionEvent::Error { .. })))
+        .map(|event| match event {
+            SessionEvent::TurnDone {
+                ok,
+                stopped,
+                cost_usd,
+                duration_ms,
+            } => {
+                let stopped = stopped || requested_stop;
+                SessionEvent::TurnDone {
+                    ok: ok && !stopped,
+                    stopped,
+                    cost_usd,
+                    duration_ms,
+                }
+            }
+            other => other,
+        })
+        .collect()
+}
+
+fn tail_text(tail: &StderrTail) -> String {
+    tail.lock()
+        .map(|lines| lines.iter().cloned().collect::<Vec<_>>().join("\n"))
+        .unwrap_or_default()
+        .trim()
+        .to_string()
+}

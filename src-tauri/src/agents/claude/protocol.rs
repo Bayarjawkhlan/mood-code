@@ -1,0 +1,380 @@
+use serde_json::{Value, json};
+
+use crate::agents::{
+    Access, Catalog, CatalogAccount, CatalogCommand, CatalogModel, ImageInput, SessionOptions,
+    str_at,
+};
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Start {
+    New {
+        session_id: String,
+    },
+    Resume {
+        session_id: String,
+    },
+    ResumeAt {
+        session_id: String,
+        at: String,
+    },
+    Fork {
+        from: String,
+        at: Option<String>,
+        session_id: String,
+    },
+}
+
+impl Start {
+    pub fn session_id(&self) -> &str {
+        match self {
+            Self::New { session_id }
+            | Self::Resume { session_id }
+            | Self::ResumeAt { session_id, .. }
+            | Self::Fork { session_id, .. } => session_id,
+        }
+    }
+}
+
+pub fn permission_mode(access: Access) -> &'static str {
+    match access {
+        Access::ReadOnly => "plan",
+        Access::Edit => "acceptEdits",
+        Access::Full => "bypassPermissions",
+    }
+}
+
+pub fn launch_args(start: &Start, options: &SessionOptions) -> Vec<String> {
+    let mut args: Vec<String> = [
+        "-p",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--include-partial-messages",
+        "--replay-user-messages",
+        "--permission-mode",
+        permission_mode(options.access),
+    ]
+    .map(String::from)
+    .to_vec();
+    if let Some(model) = &options.model {
+        args.extend(["--model".into(), model.clone()]);
+    }
+    if let Some(effort) = &options.effort {
+        args.extend(["--effort".into(), effort.clone()]);
+    }
+    match start {
+        Start::New { session_id } => args.extend(["--session-id".into(), session_id.clone()]),
+        Start::Resume { session_id } => args.extend(["--resume".into(), session_id.clone()]),
+        Start::ResumeAt { session_id, at } => args.extend([
+            "--resume".into(),
+            session_id.clone(),
+            "--resume-session-at".into(),
+            at.clone(),
+        ]),
+        Start::Fork {
+            from,
+            at,
+            session_id,
+        } => {
+            args.extend(["--resume".into(), from.clone(), "--fork-session".into()]);
+            if let Some(at) = at {
+                args.extend(["--resume-session-at".into(), at.clone()]);
+            }
+            args.extend(["--session-id".into(), session_id.clone()]);
+        }
+    }
+    args
+}
+
+pub fn control_request(request_id: &str, request: Value) -> String {
+    json!({ "type": "control_request", "request_id": request_id, "request": request }).to_string()
+}
+
+pub fn flag_settings(options: &SessionOptions) -> Value {
+    let mut settings = json!({ "fastMode": options.fast, "ultracode": options.ultracode });
+    if let Some(effort) = &options.effort {
+        settings["effortLevel"] = json!(effort);
+    }
+    json!({ "subtype": "apply_flag_settings", "settings": settings })
+}
+
+// The CLI waits for an answer to every control request it sends, so unknown ones must still be answered.
+pub fn refuse_control_request(request_id: &str, subtype: &str) -> String {
+    let response = if subtype == "can_use_tool" {
+        json!({
+            "subtype": "success",
+            "request_id": request_id,
+            "response": {
+                "behavior": "deny",
+                "message": "Mood Code does not answer permission prompts. Change the access level instead."
+            }
+        })
+    } else {
+        json!({
+            "subtype": "error",
+            "request_id": request_id,
+            "error": format!("Mood Code does not handle `{subtype}` requests")
+        })
+    };
+    json!({ "type": "control_response", "response": response }).to_string()
+}
+
+pub fn user_message(uuid: &str, text: &str, images: &[ImageInput]) -> String {
+    let mut content: Vec<Value> = images
+        .iter()
+        .map(|image| {
+            json!({
+                "type": "image",
+                "source": { "type": "base64", "media_type": image.media_type, "data": image.data_base64 }
+            })
+        })
+        .collect();
+    if !text.is_empty() || content.is_empty() {
+        content.push(json!({ "type": "text", "text": text }));
+    }
+    json!({
+        "type": "user",
+        "uuid": uuid,
+        "session_id": "",
+        "parent_tool_use_id": null,
+        "message": { "role": "user", "content": content }
+    })
+    .to_string()
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Incoming {
+    ControlResponse {
+        request_id: String,
+        result: Result<Value, String>,
+    },
+    ControlRequest {
+        request_id: String,
+        subtype: String,
+    },
+    Stream(Value),
+}
+
+pub fn classify(line: &str) -> Option<Incoming> {
+    let value: Value = serde_json::from_str(line).ok()?;
+    match value["type"].as_str()? {
+        "control_response" => {
+            let response = &value["response"];
+            let request_id = str_at(response, "/request_id")?;
+            let result = match response["subtype"].as_str() {
+                Some("success") => Ok(response.get("response").cloned().unwrap_or(Value::Null)),
+                _ => Err(str_at(response, "/error")
+                    .unwrap_or_else(|| "The agent CLI refused the request".into())),
+            };
+            Some(Incoming::ControlResponse { request_id, result })
+        }
+        "control_request" => Some(Incoming::ControlRequest {
+            request_id: str_at(&value, "/request_id")?,
+            subtype: str_at(&value, "/request/subtype").unwrap_or_default(),
+        }),
+        "control_cancel_request" | "keep_alive" => None,
+        _ => Some(Incoming::Stream(value)),
+    }
+}
+
+pub fn catalog(initialize: &Value) -> Catalog {
+    let models = initialize["models"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|model| {
+            Some(CatalogModel {
+                id: str_at(model, "/value")?,
+                display_name: str_at(model, "/displayName")?,
+                description: str_at(model, "/description").unwrap_or_default(),
+                efforts: model["supportedEffortLevels"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|level| level.as_str().map(str::to_string))
+                    .collect(),
+                default_effort: None,
+                supports_fast: model["supportsFastMode"].as_bool().unwrap_or(false),
+            })
+        })
+        .collect();
+    let commands = initialize["commands"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|command| {
+            Some(CatalogCommand {
+                name: str_at(command, "/name")?,
+                description: str_at(command, "/description").unwrap_or_default(),
+                argument_hint: str_at(command, "/argumentHint").unwrap_or_default(),
+            })
+        })
+        .collect();
+    let account = initialize
+        .get("account")
+        .filter(|account| account.is_object())
+        .map(|account| CatalogAccount {
+            email: str_at(account, "/email"),
+            plan: str_at(account, "/subscriptionType"),
+        });
+    Catalog {
+        models,
+        commands,
+        account,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn options() -> SessionOptions {
+        SessionOptions {
+            model: Some("haiku".into()),
+            effort: Some("low".into()),
+            fast: false,
+            ultracode: true,
+            access: Access::ReadOnly,
+        }
+    }
+
+    #[test]
+    fn launch_args_cover_each_start() {
+        let args = launch_args(
+            &Start::New {
+                session_id: "s1".into(),
+            },
+            &options(),
+        );
+        assert_eq!(
+            args.join(" "),
+            "-p --input-format stream-json --output-format stream-json --verbose \
+             --include-partial-messages --replay-user-messages --permission-mode plan \
+             --model haiku --effort low --session-id s1"
+        );
+        let fork = launch_args(
+            &Start::Fork {
+                from: "a".into(),
+                at: Some("u9".into()),
+                session_id: "b".into(),
+            },
+            &SessionOptions::default(),
+        );
+        assert!(
+            fork.join(" ")
+                .ends_with("--permission-mode acceptEdits --resume a --fork-session --resume-session-at u9 --session-id b")
+        );
+        let rewind = launch_args(
+            &Start::ResumeAt {
+                session_id: "a".into(),
+                at: "u3".into(),
+            },
+            &SessionOptions::default(),
+        );
+        assert!(
+            rewind
+                .join(" ")
+                .ends_with("--resume a --resume-session-at u3")
+        );
+    }
+
+    #[test]
+    fn envelopes_match_the_cli_protocol() {
+        let line = control_request("r1", json!({ "subtype": "interrupt" }));
+        assert_eq!(
+            serde_json::from_str::<Value>(&line).unwrap(),
+            json!({ "type": "control_request", "request_id": "r1", "request": { "subtype": "interrupt" } })
+        );
+        let flags: Value = flag_settings(&options());
+        assert_eq!(
+            flags,
+            json!({ "subtype": "apply_flag_settings", "settings": { "fastMode": false, "ultracode": true, "effortLevel": "low" } })
+        );
+        let user: Value = serde_json::from_str(&user_message(
+            "u1",
+            "look",
+            &[ImageInput {
+                media_type: "image/png".into(),
+                data_base64: "AAA".into(),
+            }],
+        ))
+        .unwrap();
+        assert_eq!(user["uuid"], "u1");
+        assert_eq!(
+            user["message"]["content"][0]["source"]["media_type"],
+            "image/png"
+        );
+        assert_eq!(
+            user["message"]["content"][1],
+            json!({ "type": "text", "text": "look" })
+        );
+        let deny: Value =
+            serde_json::from_str(&refuse_control_request("c1", "can_use_tool")).unwrap();
+        assert_eq!(deny["response"]["response"]["behavior"], "deny");
+        let error: Value = serde_json::from_str(&refuse_control_request("c2", "hook")).unwrap();
+        assert_eq!(error["response"]["subtype"], "error");
+        assert_eq!(error["response"]["request_id"], "c2");
+    }
+
+    #[test]
+    fn classifies_real_control_responses() {
+        // Captured from claude 2.1.335.
+        assert_eq!(
+            classify(
+                r#"{"type":"control_response","response":{"subtype":"success","request_id":"sq","response":{"response":"Four","synthetic":false}}}"#
+            ),
+            Some(Incoming::ControlResponse {
+                request_id: "sq".into(),
+                result: Ok(json!({ "response": "Four", "synthetic": false }))
+            })
+        );
+        assert_eq!(
+            classify(
+                r#"{"type":"control_response","response":{"subtype":"success","request_id":"fs"}}"#
+            ),
+            Some(Incoming::ControlResponse {
+                request_id: "fs".into(),
+                result: Ok(Value::Null)
+            })
+        );
+        assert_eq!(
+            classify(
+                r#"{"type":"control_request","request_id":"x","request":{"subtype":"can_use_tool","tool_name":"Write"}}"#
+            ),
+            Some(Incoming::ControlRequest {
+                request_id: "x".into(),
+                subtype: "can_use_tool".into()
+            })
+        );
+    }
+
+    #[test]
+    fn catalog_from_real_initialize() {
+        // Trimmed from a real `initialize` response of claude 2.1.335.
+        let init: Value = serde_json::from_str(
+            r#"{"commands":[{"name":"btw","description":"Ask a side question","argumentHint":"<question>"}],
+            "models":[{"value":"haiku","resolvedModel":"claude-haiku-5-5","displayName":"Haiku 5.5","description":"Fastest for quick answers","supportsEffort":true,"supportedEffortLevels":["low","medium","high","xhigh","max"],"supportsAdaptiveThinking":true,"supportsAutoMode":true,"supportsThinkingOff":false},
+            {"value":"opus","resolvedModel":"claude-opus-5-5","displayName":"Opus 5.5","description":"For complex work and everyday tasks","supportsEffort":true,"supportedEffortLevels":["low","medium","high","xhigh","max"],"supportsFastMode":true},
+            {"value":"claude-haiku-4-5-20251001","displayName":"Haiku 4.5","description":"Fastest for quick answers","overflow":true,"supportsThinkingOff":true}],
+            "account":{"email":"a@b.c","organization":"Org","subscriptionType":"Claude Max","apiProvider":"firstParty"},
+            "fast_mode_state":"off"}"#,
+        )
+        .unwrap();
+        let catalog = catalog(&init);
+        assert_eq!(catalog.models.len(), 3);
+        assert_eq!(catalog.models[0].efforts.len(), 5);
+        assert!(!catalog.models[0].supports_fast);
+        assert!(catalog.models[1].supports_fast);
+        assert!(catalog.models[2].efforts.is_empty());
+        assert_eq!(catalog.commands[0].argument_hint, "<question>");
+        assert_eq!(
+            catalog.account,
+            Some(CatalogAccount {
+                email: Some("a@b.c".into()),
+                plan: Some("Claude Max".into())
+            })
+        );
+    }
+}

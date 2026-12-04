@@ -21,10 +21,16 @@ tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
-tokio = { version = "1", features = ["process", "io-util", "macros", "sync", "time"] }
+tokio = { version = "1", features = ["process", "io-util", "macros", "sync", "time", "fs"] }
 ignore = "0.4"
 notify = "8"
 base64 = "0.23"
+transcribe-rs = { version = "0.3.12", features = ["whisper-cpp", "whisper-metal"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "system-proxy"] }
+sha2 = "0.11.3"
+unicode-normalization = "0.1.26"
+tempfile = "3.27.0"
+uuid = { version = "1.29.3", features = ["v4"] }
 
 [profile.release]
 codegen-units = 1
@@ -32,3 +38,6 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3.7.0"

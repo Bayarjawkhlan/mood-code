@@ -1,0 +1,51 @@
+export const COMMAND_CATEGORIES = ['General', 'View', 'Editor', 'Session'] as const
+
+// Display and canonical order follow macOS menus: ⌃⌥⇧⌘.
+export const MODIFIERS = [
+  { name: 'Ctrl', symbol: '⌃', spoken: 'Control', flag: 'ctrlKey' },
+  { name: 'Alt', symbol: '⌥', spoken: 'Option', flag: 'altKey' },
+  { name: 'Shift', symbol: '⇧', spoken: 'Shift', flag: 'shiftKey' },
+  { name: 'Meta', symbol: '⌘', spoken: 'Command', flag: 'metaKey' }
+] as const
+
+export const NAMED_KEYS: Record<string, { label: string; spoken: string }> = {
+  Enter: { label: '↵', spoken: 'Return' },
+  Escape: { label: '⎋', spoken: 'Escape' },
+  Backspace: { label: '⌫', spoken: 'Delete' },
+  Delete: { label: '⌦', spoken: 'Forward delete' },
+  Tab: { label: '⇥', spoken: 'Tab' },
+  Space: { label: 'Space', spoken: 'Space' },
+  ArrowUp: { label: '↑', spoken: 'Up arrow' },
+  ArrowDown: { label: '↓', spoken: 'Down arrow' },
+  ArrowLeft: { label: '←', spoken: 'Left arrow' },
+  ArrowRight: { label: '→', spoken: 'Right arrow' },
+  Home: { label: 'Home', spoken: 'Home' },
+  End: { label: 'End', spoken: 'End' },
+  PageUp: { label: 'PgUp', spoken: 'Page up' },
+  PageDown: { label: 'PgDn', spoken: 'Page down' },
+  Comma: { label: ',', spoken: 'Comma' },
+  Period: { label: '.', spoken: 'Period' },
+  Slash: { label: '/', spoken: 'Slash' },
+  Backslash: { label: '\\', spoken: 'Backslash' },
+  Semicolon: { label: ';', spoken: 'Semicolon' },
+  Quote: { label: "'", spoken: 'Quote' },
+  BracketLeft: { label: '[', spoken: 'Left bracket' },
+  BracketRight: { label: ']', spoken: 'Right bracket' },
+  Minus: { label: '-', spoken: 'Minus' },
+  Equal: { label: '=', spoken: 'Equals' },
+  Backquote: { label: '`', spoken: 'Backtick' }
+}
+
+// Binding these would take copy, paste, undo or a system action away from every text field.
+export const RESERVED_COMBOS: Record<string, string> = {
+  'Meta+KeyC': 'Copy',
+  'Meta+KeyV': 'Paste',
+  'Meta+KeyX': 'Cut',
+  'Meta+KeyA': 'Select all',
+  'Meta+KeyZ': 'Undo',
+  'Shift+Meta+KeyZ': 'Redo',
+  'Meta+KeyQ': 'Quit',
+  'Meta+KeyH': 'Hide',
+  'Meta+KeyM': 'Minimise',
+  'Meta+Tab': 'Switch apps'
+}

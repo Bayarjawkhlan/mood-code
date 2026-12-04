@@ -11,16 +11,17 @@ import { useFiles } from '@/features/files/store'
 import { FormatterInstallPrompt } from '@/features/formatter/components/formatter-install-prompt'
 import { useGit } from '@/features/git/store'
 import { SettingsDialog } from '@/features/settings/components/settings-dialog'
-import { useSettingsDialog } from '@/features/settings/store'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
 import { TitleRow } from '@/features/shell/components/title-row'
 import { TopBar } from '@/features/shell/components/top-bar'
 import { useLayout } from '@/features/shell/store'
+import { CommandPalette } from '@/features/shortcuts/components/command-palette'
+import { ShortcutHandler } from '@/features/shortcuts/components/shortcut-handler'
 import { isEditorVisible } from '@/features/shell/utils'
 import { AppSidebar } from '@/features/sidebar/components/app-sidebar'
 import { NewSessionPalette } from '@/features/sidebar/components/new-session-palette'
 import { TerminalPanel } from '@/features/terminal/components/terminal-panel'
-import { isInTerminal, watchTerminalFocus } from '@/features/terminal/utils'
+import { watchTerminalFocus } from '@/features/terminal/utils'
 import { lookUpMissingProjectIcons, useActiveProject } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 
@@ -28,7 +29,6 @@ export const Route = createRootRoute({ component: Page })
 
 function Page() {
   const projectPath = useActiveProject()?.path ?? null
-  const setQuickOpen = useEditor((state) => state.setQuickOpen)
   const tabCount = useEditor((state) => state.tabs.length)
   const resetFiles = useFiles((state) => state.reset)
   const refreshFiles = useFiles((state) => state.refreshLoaded)
@@ -72,33 +72,6 @@ function Page() {
       void unlisten.then((stop) => stop())
     }
   }, [projectPath, refreshFiles, refreshGit])
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey)) return
-      // Ctrl chords in a shell are its own keys (Ctrl-P is previous history), not app shortcuts.
-      if (!event.metaKey && isInTerminal(event.target)) return
-      // Option changes `event.key` on macOS (⌥B gives "∫"), so the chord is matched on the physical key.
-      if (event.altKey && event.code === 'KeyB') {
-        event.preventDefault()
-        useLayout.getState().toggleEditor()
-        return
-      }
-      if (event.altKey || event.shiftKey) return
-      if (event.key === ',') {
-        event.preventDefault()
-        useSettingsDialog.getState().open()
-      } else if (event.key.toLowerCase() === 'p') {
-        event.preventDefault()
-        setQuickOpen(true)
-      } else if (event.key.toLowerCase() === 'j') {
-        event.preventDefault()
-        useLayout.getState().toggleTerminal()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [setQuickOpen])
 
   // Only a drag or a keyboard resize is remembered; a narrow window's clamped width must not replace the saved one.
   const handleOuterLayoutChanged = (_layout: Layout, { isUserInteraction }: LayoutChangedMeta) => {
@@ -186,7 +159,9 @@ function Page() {
           </div>
         </ResizablePanel>
       </ResizablePanelGroup>
+      <ShortcutHandler />
       <QuickOpen />
+      <CommandPalette />
       <NewSessionPalette />
       <SettingsDialog />
       <FormatterInstallPrompt />

@@ -63,16 +63,6 @@ function Page() {
     return () => setViewingSession(null)
   }, [sessionId, setViewingSession])
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (!event.metaKey || event.shiftKey || event.altKey || event.key !== '.') return
-      event.preventDefault()
-      stopTurn(sessionId)
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [sessionId])
-
   const lastItem = session?.items.at(-1)
   const scrollSignal = `${sessionId}:${session?.items.length}:${lastItem?.kind === 'assistant' ? lastItem.text.length : 0}`
   useEffect(() => {

@@ -21,19 +21,39 @@ import {
   highlightSpecialChars,
   keymap,
   lineNumbers,
-  rectangularSelection
+  rectangularSelection,
+  ViewPlugin
 } from '@codemirror/view'
-import { LanguageDescription } from '@codemirror/language'
-import { tags } from '@lezer/highlight'
+import { LanguageDescription, LanguageSupport, LRLanguage } from '@codemirror/language'
+import { styleTags, tags } from '@lezer/highlight'
 import { toast } from 'sonner'
 
+import { formatDocument } from '@/features/formatter/utils'
+import { useSettings } from '@/features/settings/store'
+import { registerCommands, useShortcuts } from '@/features/shortcuts/store'
+import { keys } from '@/features/shortcuts/utils'
+import { useWorkspace } from '@/features/workspace/store'
 import { ipc } from '@/lib/ipc'
 
 import { useEditor } from './store'
+import type { EditorTab } from './types'
 
 type Buffer = { state: EditorState; saved: string }
 
 const buffers = new Map<string, Buffer>()
+
+// The view showing each tab's document, so format and save edit it in a transaction that keeps undo and cursor.
+const liveViews = new Map<string, EditorView>()
+
+const trackView = (tabId: string) =>
+  ViewPlugin.define((view) => {
+    liveViews.set(tabId, view)
+    return {
+      destroy: () => {
+        if (liveViews.get(tabId) === view) liveViews.delete(tabId)
+      }
+    }
+  })
 
 export const languageCompartment = new Compartment()
 export const fontCompartment = new Compartment()
@@ -119,7 +139,9 @@ const editorTheme = EditorView.theme(
       backgroundColor: 'var(--accent)',
       color: 'var(--accent-foreground)'
     },
-    '.cm-foldPlaceholder': { backgroundColor: 'var(--muted)', border: 'none', color: 'var(--muted-foreground)' }
+    '.cm-foldPlaceholder': { backgroundColor: 'var(--muted)', border: 'none', color: 'var(--muted-foreground)' },
+    '.cm-foldGutter .cm-gutterElement': { opacity: '0', transition: 'opacity 150ms' },
+    '.cm-gutters:hover .cm-foldGutter .cm-gutterElement': { opacity: '1' }
   },
   { dark: true }
 )
@@ -128,9 +150,61 @@ export const fontTheme = (size: number) => EditorView.theme({ '&': { fontSize: `
 
 export const wrapExtension = (wrap: boolean): Extension => (wrap ? EditorView.lineWrapping : [])
 
+const currentText = (tabId: string) =>
+  liveViews.get(tabId)?.state.doc.toString() ??
+  buffers.get(tabId)?.state.doc.toString() ??
+  diffBuffers.get(tabId)?.modified ??
+  null
+
+const changeBetween = (before: string, after: string) => {
+  const shorter = Math.min(before.length, after.length)
+  let start = 0
+  while (start < shorter && before[start] === after[start]) start++
+  let end = 0
+  while (end < shorter - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++
+  return { from: start, to: before.length - end, insert: after.slice(start, after.length - end) }
+}
+
+const replaceText = (tabId: string, text: string) => {
+  const current = currentText(tabId)
+  if (current === null || current === text) return
+  const changes = changeBetween(current, text)
+  const view = liveViews.get(tabId)
+  const file = buffers.get(tabId)
+  const diff = diffBuffers.get(tabId)
+  if (view) {
+    view.dispatch({ changes })
+  } else if (file) {
+    file.state = file.state.update({ changes }).state
+    useEditor.getState().setDirty(tabId, text !== file.saved)
+  } else if (diff) {
+    diff.modified = text
+    useEditor.getState().setDirty(tabId, text !== diff.saved)
+  }
+}
+
+const projectRootOf = (path: string) =>
+  useWorkspace
+    .getState()
+    .projects.filter((project) => path.startsWith(`${project.path}/`))
+    .sort((a, b) => b.path.length - a.path.length)[0]?.path ?? null
+
+export const formatTab = async (tabId: string) => {
+  const tab = useEditor.getState().tabs.find((item) => item.id === tabId)
+  if (!tab) return
+  const root = tab.kind === 'diff' ? tab.root : projectRootOf(tab.path)
+  const text = currentText(tabId)
+  if (!root || text === null) return
+  const formatted = await formatDocument(root, tab.path, text)
+  // Typing during a slow formatter wins over its output.
+  if (formatted === null || currentText(tabId) !== text) return
+  replaceText(tabId, formatted)
+}
+
 export const saveFile = async (path: string) => {
   const buffer = buffers.get(path)
   if (!buffer) return
+  if (useSettings.getState().formatOnSave) await formatTab(path)
   const text = buffer.state.doc.toString()
   try {
     await ipc.writeFile(path, text)
@@ -156,7 +230,7 @@ const viewExtensions = (fontSize: number, wrap: boolean): Extension => [
   wrapCompartment.of(wrapExtension(wrap))
 ]
 
-const editingExtensions = (onSave: () => void, onChange: (state: EditorState) => void): Extension => [
+const editingExtensions = (tabId: string, onChange: (state: EditorState) => void): Extension => [
   history(),
   dropCursor(),
   EditorState.allowMultipleSelections.of(true),
@@ -166,8 +240,8 @@ const editingExtensions = (onSave: () => void, onChange: (state: EditorState) =>
   rectangularSelection(),
   crosshairCursor(),
   highlightActiveLine(),
+  trackView(tabId),
   keymap.of([
-    { key: 'Mod-s', preventDefault: true, run: () => (onSave(), true) },
     ...closeBracketsKeymap,
     ...defaultKeymap,
     ...searchKeymap,
@@ -183,15 +257,12 @@ const editingExtensions = (onSave: () => void, onChange: (state: EditorState) =>
 
 const baseExtensions = (path: string, fontSize: number, wrap: boolean): Extension => [
   viewExtensions(fontSize, wrap),
-  editingExtensions(
-    () => void saveFile(path),
-    (state) => {
-      const buffer = buffers.get(path)
-      if (!buffer) return
-      buffer.state = state
-      useEditor.getState().setDirty(path, state.doc.toString() !== buffer.saved)
-    }
-  )
+  editingExtensions(path, (state) => {
+    const buffer = buffers.get(path)
+    if (!buffer) return
+    buffer.state = state
+    useEditor.getState().setDirty(path, state.doc.toString() !== buffer.saved)
+  })
 ]
 
 export const loadBuffer = async (path: string, fontSize: number, wrap: boolean) => {
@@ -213,10 +284,29 @@ export const rememberState = (path: string, state: EditorState) => {
 
 export const dropBuffer = (path: string) => buffers.delete(path)
 
+// lang-rust tags `tokio::fs::read(` and the names a `use` line imports as plain variables.
+const STYLE_OVERRIDES: Partial<Record<string, ReturnType<typeof styleTags>>> = {
+  Rust: styleTags({
+    'CallExpression/ScopedIdentifier/Identifier': tags.function(tags.variableName),
+    'UseDeclaration/ScopedIdentifier/BoundIdentifier UseList/BoundIdentifier UseList/ScopedIdentifier/BoundIdentifier':
+      tags.typeName
+  })
+}
+
+const restyled = new Map<string, LanguageSupport>()
+
 // Grammars are separate chunks, so a language downloads the first time a file of that type opens.
 export const loadLanguage = async (path: string) => {
   const description = LanguageDescription.matchFilename(languages, path.split('/').pop() ?? path)
-  return description ? description.load() : null
+  if (!description) return null
+  const support = await description.load()
+  const override = STYLE_OVERRIDES[description.name]
+  if (!override || !(support.language instanceof LRLanguage)) return support
+  const cached = restyled.get(description.name)
+  if (cached) return cached
+  const next = new LanguageSupport(support.language.configure({ props: [override] }), support.support)
+  restyled.set(description.name, next)
+  return next
 }
 
 export const reloadIfClean = async (path: string, view: EditorView | null) => {
@@ -293,6 +383,7 @@ export const loadDiffBuffer = async (id: string, root: string, relativePath: str
 export const saveDiff = async (id: string) => {
   const buffer = diffBuffers.get(id)
   if (!buffer || buffer.modified === null) return
+  if (useSettings.getState().formatOnSave) await formatTab(id)
   const text = buffer.modified
   try {
     await ipc.writeFile(buffer.path, text)
@@ -309,13 +400,10 @@ export const diffExtensions = (id: string, fontSize: number, wrap: boolean) => {
   if (!buffer || buffer.modified === null) return { original, modified: original }
   const modified: Extension = [
     viewExtensions(fontSize, wrap),
-    editingExtensions(
-      () => void saveDiff(id),
-      (state) => {
-        buffer.modified = state.doc.toString()
-        useEditor.getState().setDirty(id, buffer.modified !== buffer.saved)
-      }
-    ),
+    editingExtensions(id, (state) => {
+      buffer.modified = state.doc.toString()
+      useEditor.getState().setDirty(id, buffer.modified !== buffer.saved)
+    }),
     diffTheme
   ]
   return { original, modified }
@@ -337,3 +425,78 @@ export const reloadDiffIfClean = async (id: string, root: string, relativePath: 
   Object.assign(buffer, versions, { saved: versions.modified })
   return true
 }
+
+const saveTab = (tab: EditorTab) => (tab.kind === 'diff' ? saveDiff(tab.id) : saveFile(tab.path))
+
+export const closeEditorTab = async (tab: EditorTab) => {
+  if (useEditor.getState().dirty[tab.id] && window.confirm('Save changes before closing?')) await saveTab(tab)
+  if (tab.kind === 'diff') dropDiffBuffer(tab.id)
+  else dropBuffer(tab.path)
+  useEditor.getState().closeTab(tab.id)
+}
+
+const cycleTab = (step: 1 | -1) => {
+  const { tabs, activeId, setActive } = useEditor.getState()
+  const index = tabs.findIndex((tab) => tab.id === activeId)
+  const next = tabs.at((index + step) % tabs.length)
+  if (next) setActive(next.id)
+}
+
+const withActiveTab = (action: (tab: EditorTab) => unknown) => () => {
+  const { tabs, activeId } = useEditor.getState()
+  const tab = tabs.find((item) => item.id === activeId)
+  if (tab) void action(tab)
+}
+
+registerCommands([
+  {
+    id: 'editor.quickOpen',
+    title: 'Go to file',
+    category: 'General',
+    defaultKeys: keys('Meta+KeyP'),
+    run: () => {
+      useShortcuts.getState().setPaletteOpen(false)
+      useEditor.getState().setQuickOpen(true)
+    }
+  },
+  {
+    id: 'editor.save',
+    title: 'Save',
+    category: 'Editor',
+    defaultKeys: keys('Meta+KeyS'),
+    when: 'editor',
+    run: withActiveTab(saveTab)
+  },
+  {
+    id: 'editor.format',
+    title: 'Format document',
+    category: 'Editor',
+    defaultKeys: keys('Alt+Shift+KeyF'),
+    when: 'editor',
+    run: withActiveTab((tab) => formatTab(tab.id))
+  },
+  {
+    id: 'editor.closeTab',
+    title: 'Close tab',
+    category: 'Editor',
+    defaultKeys: keys('Meta+KeyW'),
+    when: 'editor',
+    run: withActiveTab(closeEditorTab)
+  },
+  {
+    id: 'editor.previousTab',
+    title: 'Previous tab',
+    category: 'Editor',
+    defaultKeys: keys('Shift+Meta+BracketLeft'),
+    when: 'editor',
+    run: () => cycleTab(-1)
+  },
+  {
+    id: 'editor.nextTab',
+    title: 'Next tab',
+    category: 'Editor',
+    defaultKeys: keys('Shift+Meta+BracketRight'),
+    when: 'editor',
+    run: () => cycleTab(1)
+  }
+])

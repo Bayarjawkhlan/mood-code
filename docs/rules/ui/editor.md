@@ -15,8 +15,11 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
 - The editor panel is not rendered while no tab is open (`useLayout().editorOpen === 'auto'`). Opening a file or
   closing the last tab resets it to `'auto'`; the top-bar toggle and `⌥⌘B` set `'shown'` or `'hidden'`. Its width in
   pixels lives in `useLayout().editorWidth`.
-- Saving writes through `ipc.writeFile` (atomic in Rust). `Mod-s` is bound inside the CodeMirror keymap;
-  app-wide shortcuts (`Mod-p`) are bound in `routes/__root.tsx`.
+- Saving writes through `ipc.writeFile` (atomic in Rust), formatting first when format on save is on.
+- Every shortcut is a command in the registry (`features/shortcuts`), never a CodeMirror or window key binding.
+  A feature registers its commands with `registerCommands`; `<ShortcutHandler />` dispatches them from one
+  capture-phase listener, and Settings → Keybindings rebinds them. Editor keys (`⌘S`, `⌘W`, `⇧⌥F`) use
+  `when: 'editor'`, which matches focus inside `[data-shortcut-context="editor"]`.
 - When a file changes on disk (`fs-changed` event) and its buffer is clean, it reloads; a dirty buffer is left alone.
 - Planned, in order: LSP diagnostics and hover through a Rust language-server host, format on save with the project's
   formatter. See `docs/PRD.md`.

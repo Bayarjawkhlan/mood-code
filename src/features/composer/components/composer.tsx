@@ -29,6 +29,7 @@ import {
   mentionHighlight,
   mentionSource,
   readImageFiles,
+  registerComposerSubmit,
   recallAnnotation,
   renderCompletionDescription,
   replaceDoc
@@ -99,7 +100,6 @@ export const Composer = ({
           EditorView.contentAttributes.of({ 'data-composer-input': '', 'aria-label': 'Message' }),
           keymap.of([
             { key: 'Tab', run: acceptCompletion },
-            { key: 'Mod-Enter', run: submit, preventDefault: true },
             {
               key: 'Enter',
               run: (target) =>
@@ -125,8 +125,10 @@ export const Composer = ({
       })
     })
     viewRef.current = view
+    const unregisterSubmit = registerComposerSubmit(view.contentDOM, submit)
     if (autoFocus) view.focus()
     return () => {
+      unregisterSubmit()
       view.destroy()
       viewRef.current = null
     }

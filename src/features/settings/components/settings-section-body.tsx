@@ -1,3 +1,5 @@
+import { KeybindingsSection } from '@/features/shortcuts/components/keybindings-section'
+
 import type { SettingsRowDef, SettingsSectionDef } from '../types'
 import { componentOf } from '../utils'
 import { AccountsSection } from './accounts-section'
@@ -24,5 +26,7 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
           <VoiceModelRow />
         </SettingsCard>
       )
+    case 'keybindings':
+      return <KeybindingsSection />
   }
 }

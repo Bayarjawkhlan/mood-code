@@ -42,6 +42,6 @@ export type SettingsSectionDef = {
   keywords?: string
 }
 
-export type SettingsSectionComponent = 'accounts' | 'voice'
+export type SettingsSectionComponent = 'accounts' | 'voice' | 'keybindings'
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']

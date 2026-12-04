@@ -1,13 +1,14 @@
 import { CodeIcon, XIcon } from 'lucide-react'
 
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
-import { Kbd } from '@/components/ui/kbd'
 import { FileIcon } from '@/features/files/components/file-icon'
+import { ComboKeys } from '@/features/shortcuts/components/combo-keys'
+import { useCommandKeys } from '@/features/shortcuts/store'
 import { cn } from '@/lib/utils'
 
 import { useEditor } from '../store'
 import type { EditorTab } from '../types'
-import { dropBuffer, dropDiffBuffer, saveDiff, saveFile } from '../utils'
+import { closeEditorTab } from '../utils'
 import { CodeEditor } from './code-editor'
 import { DiffEditor } from './diff-editor'
 
@@ -18,21 +19,13 @@ export const EditorPanel = () => {
   const activeId = useEditor((state) => state.activeId)
   const dirty = useEditor((state) => state.dirty)
   const setActive = useEditor((state) => state.setActive)
-  const closeTab = useEditor((state) => state.closeTab)
+  const quickOpenKeys = useCommandKeys('editor.quickOpen')
 
-  const handleClose = async (tab: EditorTab) => {
-    if (dirty[tab.id]) {
-      const shouldSave = window.confirm('Save changes before closing?')
-      if (shouldSave) await (tab.kind === 'diff' ? saveDiff(tab.id) : saveFile(tab.path))
-    }
-    if (tab.kind === 'diff') dropDiffBuffer(tab.id)
-    else dropBuffer(tab.path)
-    closeTab(tab.id)
-  }
+  const handleClose = (tab: EditorTab) => void closeEditorTab(tab)
 
   const activeTab = tabs.find((tab) => tab.id === activeId)
   return (
-    <div className="flex h-full min-w-0 flex-col bg-background">
+    <div data-shortcut-context="editor" className="flex h-full min-w-0 flex-col bg-background">
       {tabs.length > 0 ? (
         <div className="flex h-9 shrink-0 items-stretch overflow-x-auto border-b bg-sidebar [scrollbar-width:none]">
           {tabs.map((tab) => (
@@ -40,7 +33,7 @@ export const EditorPanel = () => {
               key={tab.id}
               title={tab.kind === 'diff' ? `${tab.path} (changes since HEAD)` : tab.path}
               onMouseDown={(event) => {
-                if (event.button === 1) void handleClose(tab)
+                if (event.button === 1) handleClose(tab)
               }}
               className={cn(
                 'group flex shrink-0 cursor-default items-center gap-1.5 border-r pr-1 pl-3 text-muted-foreground',
@@ -54,7 +47,7 @@ export const EditorPanel = () => {
               <button
                 type="button"
                 aria-label={`Close ${tabLabel(tab)}`}
-                onClick={() => void handleClose(tab)}
+                onClick={() => handleClose(tab)}
                 className="flex size-5 items-center justify-center rounded hover:bg-accent"
               >
                 {dirty[tab.id] ? <span className="size-2 rounded-full bg-foreground group-hover:hidden" /> : null}
@@ -76,7 +69,13 @@ export const EditorPanel = () => {
             </EmptyMedia>
             <EmptyTitle>No file open</EmptyTitle>
             <EmptyDescription>
-              <Kbd>⌘P</Kbd> to open a file
+              {quickOpenKeys ? (
+                <>
+                  <ComboKeys combo={quickOpenKeys} /> to open a file
+                </>
+              ) : (
+                'Open a file from the file tree'
+              )}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>

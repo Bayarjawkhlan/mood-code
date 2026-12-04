@@ -171,7 +171,7 @@ export const TerminalPanel = () => {
           <BarButton label={position === 'bottom' ? 'Move panel right' : 'Move panel to bottom'} onClick={handleMove}>
             {position === 'bottom' ? <PanelRightIcon /> : <PanelBottomIcon />}
           </BarButton>
-          <BarButton label="Hide terminal" shortcut="⌘J" onClick={toggleTerminal}>
+          <BarButton label="Hide terminal" command="view.toggleTerminal" onClick={toggleTerminal}>
             <XIcon />
           </BarButton>
         </div>

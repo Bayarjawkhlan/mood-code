@@ -16,7 +16,11 @@ export const TitleRowContent = ({ className }: { className?: string }) => {
   return (
     <div className={cn('flex min-w-0 items-center gap-1', className)}>
       {isMacOS() ? <span aria-hidden className="w-[68px] shrink-0" /> : null}
-      <BarButton label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'} onClick={toggleSidebar}>
+      <BarButton
+        label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+        command="view.toggleSidebar"
+        onClick={toggleSidebar}
+      >
         <PanelLeftIcon />
       </BarButton>
       <span className="ml-1 flex min-w-0 items-center gap-1.5">

@@ -63,7 +63,7 @@ export const SettingsNav = ({
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => onSelect(item.id)}
                 className={cn(
-                  'flex h-8 items-center gap-2 rounded-md px-2 text-left text-[13px] text-sidebar-foreground/80 outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring/50',
+                  'flex h-8 items-center gap-2 rounded-md px-2 text-left text-[13px] text-sidebar-foreground/80 focus-ring hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-inset',
                   isActive && 'bg-sidebar-accent text-sidebar-foreground',
                   isDimmed && 'opacity-50'
                 )}

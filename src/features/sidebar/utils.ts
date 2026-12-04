@@ -1,9 +1,46 @@
 import { useNavigate } from '@tanstack/react-router'
-import { useCallback, useEffect } from 'react'
+import { useCallback } from 'react'
 
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
-import type { ProjectChoice } from '@/features/workspace/types'
+import type { Project, ProjectChoice, Session } from '@/features/workspace/types'
+import { formatDateTime, lastActivityAt, relativeTime } from '@/features/workspace/utils'
+
+import { ALL_PROJECTS_VALUE, NO_PROJECT_VALUE } from './constants'
+
+export const projectItemValue = (project: Project) => `${project.name} ${project.path} ${project.id}`
+
+export const filterItemValue = (filter: ProjectChoice | null, project: Project | null) => {
+  if (filter === null) return ALL_PROJECTS_VALUE
+  if (filter === NO_PROJECT) return NO_PROJECT_VALUE
+  return project ? projectItemValue(project) : ALL_PROJECTS_VALUE
+}
+
+const turnLabel = (session: Session) => {
+  if (session.turnStartedAt !== null) return 'running'
+  switch (session.lastTurnStatus) {
+    case null:
+    case 'done':
+      return null
+    case 'failed':
+      return 'failed'
+    case 'stopped':
+      return 'stopped'
+  }
+}
+
+export const sessionRowLabel = (session: Session, projectName: string, now: number) => {
+  const age = relativeTime(lastActivityAt(session), now)
+  const activity = session.turnStartedAt !== null ? null : age === 'now' ? 'just now' : `${age} ago`
+  return [session.title, projectName, session.unread ? 'unread' : null, turnLabel(session), activity]
+    .filter((part) => part !== null)
+    .join(', ')
+}
+
+// Formatting a date for every row on every render is wasted work; the tooltip is filled in on hover instead.
+export const showDateTitle = (timestamp: number) => (event: React.PointerEvent<HTMLElement>) => {
+  event.currentTarget.title = formatDateTime(timestamp)
+}
 
 export const useStartDraft = () => {
   const navigate = useNavigate()
@@ -16,23 +53,4 @@ export const useStartDraft = () => {
     },
     [navigate]
   )
-}
-
-// event.code, not event.key: with ⌥ held, macOS turns the N key into "˜".
-const isNewSessionKey = (event: KeyboardEvent) =>
-  event.metaKey && !event.ctrlKey && !event.shiftKey && event.code === 'KeyN'
-
-export const useNewSessionShortcuts = () => {
-  const startDraft = useStartDraft()
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (!isNewSessionKey(event)) return
-      event.preventDefault()
-      if (event.altKey) startDraft(NO_PROJECT)
-      else useWorkspace.getState().setPaletteOpen(true)
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [startDraft])
 }

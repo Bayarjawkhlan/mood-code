@@ -1,4 +1,13 @@
-import { BellIcon, BotIcon, CodeXmlIcon, GaugeIcon, GitBranchIcon, MicIcon, SquareTerminalIcon } from 'lucide-react'
+import {
+  BellIcon,
+  BotIcon,
+  CodeXmlIcon,
+  GaugeIcon,
+  GitBranchIcon,
+  KeyboardIcon,
+  MicIcon,
+  SquareTerminalIcon
+} from 'lucide-react'
 
 import type { SettingsSectionDef } from './types'
 
@@ -75,12 +84,12 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'claudeModel',
         title: 'Claude model',
-        description: 'Passed to the Claude CLI as --model. Leave empty to use the CLI default.'
+        description: 'Model name, such as opus. Leave empty for the Claude CLI’s default.'
       },
       {
         field: 'codexModel',
         title: 'Codex model',
-        description: 'Passed to the Codex CLI as --model. Leave empty to use the CLI default.'
+        description: 'Model name. Leave empty for the Codex CLI’s default.'
       }
     ]
   },
@@ -136,9 +145,19 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'terminalShell',
         title: 'Shell',
-        description: 'Path of the shell new terminals start, such as /bin/zsh. Leave empty for your login shell.'
+        description:
+          'Full path of the shell new terminals start, as listed in /etc/shells, such as /bin/zsh. Leave empty for your login shell.'
       }
     ]
+  },
+  {
+    id: 'keybindings',
+    label: 'Keybindings',
+    group: null,
+    icon: KeyboardIcon,
+    rows: [],
+    component: 'keybindings',
+    keywords: 'keyboard shortcuts keys hotkeys bindings command palette'
   }
 ] as const satisfies readonly SettingsSectionDef[]
 

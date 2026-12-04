@@ -1,13 +1,17 @@
 # Theming
 
-- All colours are CSS variables on `:root` in `src/styles/globals.css`, named as in shadcn (`--background`,
-  `--primary`, `--sidebar`, …) plus `--code-*` for syntax colours.
-- Every token is computed from three variables: `--theme-hue`, `--theme-tint` (how much the greys lean towards the
-  hue) and `--theme-accent` (chroma of `--primary`). A theme is one line that sets those three:
-  `[data-theme="blue"] { --theme-hue: 255; --theme-tint: 0.014; --theme-accent: 0.17; }`.
-- Light is `:root`, dark is `.dark`. `features/settings/utils.ts` sets `data-theme` and the `dark` class on
-  `<html>`; `mode: 'system'` follows `prefers-color-scheme`.
-- Adding a theme: add its line in `globals.css` and its entry in `THEMES` in `features/settings/constants.ts`. Nothing
-  else changes.
-- Components never use raw colours for surfaces or text. The CodeMirror theme reads the same variables, so the editor
-  follows the app theme with no extra code.
+- The app has one fixed dark theme, from the owner's Cursor theme (One Dark style). There are no other themes, no
+  light mode and no theme setting. Why: [ADR 0008](../../adr/0008-single-fixed-theme.md).
+- All colours are CSS variables on `:root` in `src/styles/globals.css`, as hex values:
+  - shadcn tokens (`--background`, `--primary`, `--sidebar`, …) plus `--input-background` for inset fields;
+  - `--code-*` for syntax and editor chrome (comment, keyword, string, number, function, support, type, variable,
+    attribute, operator, punctuation, cursor, selection, line highlight, line numbers);
+  - `--git-*` for file status (Tailwind `text-git-modified` and friends) and `--ansi-*` for terminal colours.
+- `<html>` has the `dark` class statically in `index.html`, so the vendored shadcn `dark:` variants always apply. Do
+  not toggle it.
+- Components never use raw colours for surfaces or text; use the semantic tokens. The CodeMirror theme
+  (`features/editor/utils.ts`) and the shiki theme for chat code (`lib/highlighter.tsx`) read the same `--code-*`
+  variables, so a syntax colour changes in one place.
+- Changing a colour: edit its variable in `globals.css`. Adding a syntax colour: add a `--code-*` variable, then map it
+  in both the CodeMirror `HighlightStyle` and the shiki `tokenColors`.
+- UI text is 13px: `text-sm` is remapped to 0.8125rem in `@theme`, and `body` uses it.

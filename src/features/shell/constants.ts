@@ -1,0 +1,3 @@
+export const DEFAULT_SIDEBAR_WIDTH = 280
+
+export const DEFAULT_EDITOR_WIDTH = 560

@@ -1,0 +1,26 @@
+# 0008. One fixed dark theme
+
+- Date: 2026-12-04
+- Status: Accepted
+- Supersedes: [0007](0007-theme-tokens-from-hue.md)
+
+## Context
+
+The MVP shipped 14 hue themes in light and dark (ADR 0007). Nobody asked for them, and the hue formula could not
+reproduce the owner's Cursor theme ("Theme" by tal7aouy, One Dark style), which is what the app should look like.
+
+## Decision
+
+The app has exactly one theme. Every shadcn token, the `--code-*` syntax tokens, the git and ANSI colours are fixed
+hex values on `:root` in `src/styles/globals.css`, taken from that Cursor theme. `<html>` carries the `dark` class
+statically. CodeMirror and the shiki theme for chat code blocks read the same `--code-*` variables. There is no theme,
+mode or "Appearance" setting.
+
+## Why
+
+One hand-tuned palette matches the owner's editor exactly, removes the settings and the runtime code that switched
+themes, and keeps the editor, chat code and UI in one set of colours.
+
+## Cost
+
+No light mode. Adding a theme later means a second full token block and bringing a theme setting back.

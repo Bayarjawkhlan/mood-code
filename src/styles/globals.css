@@ -9,6 +9,12 @@
     --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
     --font-heading: var(--font-sans);
     --font-sans: 'Geist Variable', sans-serif;
+    --text-sm: 0.8125rem;
+    --text-sm--line-height: calc(1.25 / 0.8125);
+    --color-git-modified: var(--git-modified);
+    --color-git-added: var(--git-added);
+    --color-git-deleted: var(--git-deleted);
+    --color-git-ignored: var(--git-ignored);
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -49,105 +55,83 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Every colour derives from these three values; a theme only changes them. */
+/* One fixed dark theme from the owner's Cursor theme (tal7aouy "Theme", One Dark style); see ADR 0008. */
 :root {
-    --theme-hue: 260;
-    --theme-tint: 0;
-    --theme-accent: 0;
+    color-scheme: dark;
     --radius: 0.5rem;
 
-    --background: oklch(0.995 calc(var(--theme-tint) * 0.3) var(--theme-hue));
-    --foreground: oklch(0.18 calc(var(--theme-tint) * 1.5) var(--theme-hue));
-    --card: var(--background);
-    --card-foreground: var(--foreground);
-    --popover: var(--background);
-    --popover-foreground: var(--foreground);
-    --primary: oklch(0.22 calc(var(--theme-tint) * 2) var(--theme-hue));
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.965 var(--theme-tint) var(--theme-hue));
-    --secondary-foreground: var(--foreground);
-    --muted: oklch(0.965 var(--theme-tint) var(--theme-hue));
-    --muted-foreground: oklch(0.52 calc(var(--theme-tint) * 2) var(--theme-hue));
-    --accent: oklch(0.95 calc(var(--theme-tint) * 1.5) var(--theme-hue));
-    --accent-foreground: var(--foreground);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.91 var(--theme-tint) var(--theme-hue));
-    --input: oklch(0.91 var(--theme-tint) var(--theme-hue));
-    --ring: oklch(0.65 calc(var(--theme-tint) * 4) var(--theme-hue));
-    --chart-1: oklch(0.65 0.15 var(--theme-hue));
-    --chart-2: oklch(0.6 0.12 calc(var(--theme-hue) + 60));
-    --chart-3: oklch(0.55 0.1 calc(var(--theme-hue) + 120));
-    --chart-4: oklch(0.7 0.12 calc(var(--theme-hue) + 180));
-    --chart-5: oklch(0.6 0.14 calc(var(--theme-hue) + 240));
-    --sidebar: oklch(0.975 var(--theme-tint) var(--theme-hue));
-    --sidebar-foreground: var(--foreground);
-    --sidebar-primary: var(--primary);
-    --sidebar-primary-foreground: var(--primary-foreground);
-    --sidebar-accent: oklch(0.93 calc(var(--theme-tint) * 1.5) var(--theme-hue));
-    --sidebar-accent-foreground: var(--foreground);
-    --sidebar-border: var(--border);
-    --sidebar-ring: var(--ring);
+    --background: #282c34;
+    --foreground: #abb2bf;
+    --card: #21252b;
+    --card-foreground: #abb2bf;
+    --popover: #21252b;
+    --popover-foreground: #abb2bf;
+    --primary: #d7dae0;
+    --primary-foreground: #21252b;
+    --secondary: #404754;
+    --secondary-foreground: #d7dae0;
+    --muted: #2c313a;
+    --muted-foreground: #8b919d;
+    --accent: #2c313a;
+    --accent-foreground: #d7dae0;
+    --destructive: #e05561;
+    --border: #3e4452;
+    --input: #3e4452;
+    --input-background: #1d1f23;
+    --ring: #4d78cc;
+    --chart-1: #61afef;
+    --chart-2: #89ca78;
+    --chart-3: #e5c07b;
+    --chart-4: #d55fde;
+    --chart-5: #2bbac5;
+    --sidebar: #21252b;
+    --sidebar-foreground: #abb2bf;
+    --sidebar-primary: #d7dae0;
+    --sidebar-primary-foreground: #21252b;
+    --sidebar-accent: #2c313a;
+    --sidebar-accent-foreground: #d7dae0;
+    --sidebar-border: #3e4452;
+    --sidebar-ring: #4d78cc;
 
-    --code-keyword: oklch(0.5 0.18 300);
-    --code-string: oklch(0.5 0.13 150);
-    --code-number: oklch(0.55 0.15 50);
-    --code-comment: oklch(0.6 0.02 var(--theme-hue));
-    --code-function: oklch(0.5 0.15 250);
-    --code-type: oklch(0.52 0.12 200);
-    --code-variable: var(--foreground);
-    --code-selection: oklch(0.85 0.06 var(--theme-hue) / 60%);
+    --code-comment: #7f848e;
+    --code-keyword: #d55fde;
+    --code-string: #89ca78;
+    --code-number: #d19a66;
+    --code-function: #61afef;
+    --code-support: #2bbac5;
+    --code-type: #e5c07b;
+    --code-variable: #ef596f;
+    --code-attribute: #d19a66;
+    --code-operator: #abb2bf;
+    --code-punctuation: #abb2bf;
+    --code-cursor: #528bff;
+    --code-selection: #67769660;
+    --code-line-highlight: #2c313c;
+    --code-line-number: #495162;
+    --code-line-number-active: #abb2bf;
+
+    --git-modified: #e5c07b;
+    --git-added: #89ca78;
+    --git-deleted: #ef596f;
+    --git-ignored: #5c6370;
+
+    --ansi-black: #3f4451;
+    --ansi-red: #e05561;
+    --ansi-green: #8cc265;
+    --ansi-yellow: #d18f52;
+    --ansi-blue: #4aa5f0;
+    --ansi-magenta: #c162de;
+    --ansi-cyan: #42b3c2;
+    --ansi-white: #d7dae0;
+    --ansi-bright-black: #4f5666;
+    --ansi-bright-red: #ff616e;
+    --ansi-bright-green: #a5e075;
+    --ansi-bright-yellow: #f0a45d;
+    --ansi-bright-blue: #4dc4ff;
+    --ansi-bright-magenta: #de73ff;
+    --ansi-bright-cyan: #4cd1e0;
+    --ansi-bright-white: #e6e6e6;
 }
-
-.dark {
-    --background: oklch(0.17 calc(var(--theme-tint) * 1.2) var(--theme-hue));
-    --foreground: oklch(0.94 calc(var(--theme-tint) * 0.6) var(--theme-hue));
-    --primary: oklch(0.92 calc(var(--theme-tint) * 1) var(--theme-hue));
-    --primary-foreground: oklch(0.2 0 0);
-    --secondary: oklch(0.25 calc(var(--theme-tint) * 1.5) var(--theme-hue));
-    --muted: oklch(0.25 calc(var(--theme-tint) * 1.5) var(--theme-hue));
-    --muted-foreground: oklch(0.68 calc(var(--theme-tint) * 2) var(--theme-hue));
-    --accent: oklch(0.27 calc(var(--theme-tint) * 2) var(--theme-hue));
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 9%);
-    --input: oklch(1 0 0 / 14%);
-    --ring: oklch(0.55 calc(var(--theme-tint) * 4) var(--theme-hue));
-    --sidebar: oklch(0.145 calc(var(--theme-tint) * 1.2) var(--theme-hue));
-    --sidebar-accent: oklch(0.24 calc(var(--theme-tint) * 2) var(--theme-hue));
-
-    --code-keyword: oklch(0.75 0.14 300);
-    --code-string: oklch(0.78 0.12 150);
-    --code-number: oklch(0.78 0.12 60);
-    --code-comment: oklch(0.55 0.02 var(--theme-hue));
-    --code-function: oklch(0.76 0.12 250);
-    --code-type: oklch(0.8 0.1 200);
-    --code-selection: oklch(0.4 0.08 var(--theme-hue) / 60%);
-}
-
-/* A coloured theme replaces the neutral primary with its accent. */
-:root:not([data-theme="neutral"]) {
-    --primary: oklch(0.58 var(--theme-accent) var(--theme-hue));
-    --primary-foreground: oklch(0.985 0 0);
-    --ring: oklch(0.6 var(--theme-accent) var(--theme-hue));
-}
-.dark:not([data-theme="neutral"]) {
-    --primary: oklch(0.68 var(--theme-accent) var(--theme-hue));
-    --primary-foreground: oklch(0.16 0 0);
-}
-
-[data-theme="neutral"] { --theme-hue: 260; --theme-tint: 0; --theme-accent: 0; }
-[data-theme="slate"] { --theme-hue: 255; --theme-tint: 0.012; --theme-accent: 0.06; }
-[data-theme="blue"] { --theme-hue: 255; --theme-tint: 0.014; --theme-accent: 0.17; }
-[data-theme="indigo"] { --theme-hue: 275; --theme-tint: 0.014; --theme-accent: 0.17; }
-[data-theme="violet"] { --theme-hue: 295; --theme-tint: 0.014; --theme-accent: 0.17; }
-[data-theme="pink"] { --theme-hue: 350; --theme-tint: 0.012; --theme-accent: 0.17; }
-[data-theme="rose"] { --theme-hue: 12; --theme-tint: 0.012; --theme-accent: 0.18; }
-[data-theme="orange"] { --theme-hue: 45; --theme-tint: 0.012; --theme-accent: 0.16; }
-[data-theme="amber"] { --theme-hue: 75; --theme-tint: 0.012; --theme-accent: 0.15; }
-[data-theme="lime"] { --theme-hue: 130; --theme-tint: 0.01; --theme-accent: 0.17; }
-[data-theme="green"] { --theme-hue: 150; --theme-tint: 0.012; --theme-accent: 0.15; }
-[data-theme="emerald"] { --theme-hue: 165; --theme-tint: 0.012; --theme-accent: 0.14; }
-[data-theme="teal"] { --theme-hue: 185; --theme-tint: 0.012; --theme-accent: 0.12; }
-[data-theme="cyan"] { --theme-hue: 210; --theme-tint: 0.012; --theme-accent: 0.13; }
 
 @layer base {
   * {
@@ -159,11 +143,16 @@
     @apply h-full overflow-hidden;
   }
   body {
-    @apply bg-background text-foreground antialiased select-none;
+    @apply bg-background text-sm text-foreground antialiased select-none;
   }
   html {
     @apply font-sans;
   }
+}
+
+/* Unlayered on purpose: it must beat the vendored `dark:bg-input/30` utility so fields sit inset on #1d1f23. */
+:is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"]):not(:disabled, :has(:disabled)) {
+  background-color: var(--input-background);
 }
 
 @utility icon-action {
@@ -176,7 +165,7 @@
   & h1, & h2, & h3 { @apply mt-3 font-semibold; }
   & ul { @apply list-disc pl-5; }
   & ol { @apply list-decimal pl-5; }
-  & a { @apply text-primary underline; }
+  & a { @apply text-(--code-function) underline underline-offset-2; }
   & code { @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]; }
   & pre { @apply overflow-x-auto rounded-md border bg-muted/50 p-2 text-xs; }
   & pre code { @apply bg-transparent p-0; }

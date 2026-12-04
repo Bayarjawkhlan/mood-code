@@ -27,37 +27,42 @@ export const EditorPanel = () => {
 
   return (
     <div className="flex h-full min-w-0 flex-col bg-background">
-      <div className="flex h-9 shrink-0 items-stretch overflow-x-auto border-b [scrollbar-width:none]">
-        {tabs.map((tab) => (
-          <div
-            key={tab.path}
-            title={tab.path}
-            onMouseDown={(event) => {
-              if (event.button === 1) void handleClose(tab.path)
-            }}
-            className={cn(
-              'group flex shrink-0 cursor-default items-center gap-1.5 border-r pr-1 pl-3 text-xs text-muted-foreground',
-              tab.path === activePath && 'bg-accent/50 text-foreground'
-            )}
-          >
-            <button type="button" className="flex items-center gap-1.5" onClick={() => setActive(tab.path)}>
-              <span className="size-3.5 [&>svg]:size-3.5" dangerouslySetInnerHTML={{ __html: fileIconSvg(tab.name) }} />
-              {tab.name}
-            </button>
-            <button
-              type="button"
-              aria-label={`Close ${tab.name}`}
-              onClick={() => void handleClose(tab.path)}
-              className="flex size-5 items-center justify-center rounded hover:bg-accent"
+      {tabs.length > 0 ? (
+        <div className="flex h-9 shrink-0 items-stretch overflow-x-auto border-b bg-sidebar [scrollbar-width:none]">
+          {tabs.map((tab) => (
+            <div
+              key={tab.path}
+              title={tab.path}
+              onMouseDown={(event) => {
+                if (event.button === 1) void handleClose(tab.path)
+              }}
+              className={cn(
+                'group flex shrink-0 cursor-default items-center gap-1.5 border-r pr-1 pl-3 text-muted-foreground',
+                tab.path === activePath && 'bg-background text-foreground'
+              )}
             >
-              {dirty[tab.path] ? (
-                <span className="size-2 rounded-full bg-foreground group-hover:hidden" />
-              ) : null}
-              <XIcon className={cn('size-3', dirty[tab.path] && 'hidden group-hover:block')} />
-            </button>
-          </div>
-        ))}
-      </div>
+              <button type="button" className="flex items-center gap-1.5" onClick={() => setActive(tab.path)}>
+                <span
+                  className="size-3.5 [&>svg]:size-3.5"
+                  dangerouslySetInnerHTML={{ __html: fileIconSvg(tab.name) }}
+                />
+                {tab.name}
+              </button>
+              <button
+                type="button"
+                aria-label={`Close ${tab.name}`}
+                onClick={() => void handleClose(tab.path)}
+                className="flex size-5 items-center justify-center rounded hover:bg-accent"
+              >
+                {dirty[tab.path] ? (
+                  <span className="size-2 rounded-full bg-foreground group-hover:hidden" />
+                ) : null}
+                <XIcon className={cn('size-3', dirty[tab.path] && 'hidden group-hover:block')} />
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : null}
       {activePath ? (
         <CodeEditor />
       ) : (
@@ -68,7 +73,7 @@ export const EditorPanel = () => {
             </EmptyMedia>
             <EmptyTitle>No file open</EmptyTitle>
             <EmptyDescription>
-              Pick a file in the Files tab or press <Kbd>⌘P</Kbd>.
+              <Kbd>⌘P</Kbd> to open a file
             </EmptyDescription>
           </EmptyHeader>
         </Empty>

@@ -10,7 +10,7 @@ import {
   CommandList
 } from '@/components/ui/command'
 import { fileIconSvg, joinPath } from '@/features/files/utils'
-import { useWorkspace } from '@/features/workspace/store'
+import { useActiveProject } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 
 import { useEditor } from '../store'
@@ -35,7 +35,7 @@ export const QuickOpen = () => {
   const open = useEditor((state) => state.quickOpen)
   const setOpen = useEditor((state) => state.setQuickOpen)
   const openFile = useEditor((state) => state.openFile)
-  const project = useWorkspace((state) => state.projects.find((item) => item.id === state.activeProjectId))
+  const project = useActiveProject()
 
   const [files, setFiles] = useState<Array<string>>([])
   const [query, setQuery] = useState('')

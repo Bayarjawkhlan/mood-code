@@ -10,6 +10,11 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
   `reconfigure`, never by rebuilding the state.
 - Languages load on demand from `@codemirror/language-data`: each grammar is its own chunk, fetched the first time a
   file of that type opens. Do not import a language package statically.
+- Colours come from the `--code-*` variables in `globals.css` (see [theming.md](theming.md)); the editor has no theme
+  of its own.
+- The editor panel is not rendered while no tab is open (`useLayout().editorOpen === 'auto'`). Opening a file or
+  closing the last tab resets it to `'auto'`; the top-bar toggle and `⌥⌘B` set `'shown'` or `'hidden'`. Its width in
+  pixels lives in `useLayout().editorWidth`.
 - Saving writes through `ipc.writeFile` (atomic in Rust). `Mod-s` is bound inside the CodeMirror keymap;
   app-wide shortcuts (`Mod-p`) are bound in `routes/__root.tsx`.
 - When a file changes on disk (`fs-changed` event) and its buffer is clean, it reloads; a dirty buffer is left alone.

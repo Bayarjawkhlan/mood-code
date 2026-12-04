@@ -1,7 +1,7 @@
 # 0007. Theme colours derived from one hue
 
 - Date: 2026-12-04
-- Status: Accepted
+- Status: Superseded by [0008](0008-single-fixed-theme.md)
 
 ## Context
 

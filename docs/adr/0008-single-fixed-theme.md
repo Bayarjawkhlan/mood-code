@@ -16,6 +16,10 @@ hex values on `:root` in `src/styles/globals.css`, taken from that Cursor theme.
 statically. CodeMirror and the shiki theme for chat code blocks read the same `--code-*` variables. There is no theme,
 mode or "Appearance" setting.
 
+Text colours that fall below WCAG AA (4.5:1) in One Dark are lifted: muted text `#959ba7` instead of `#7f848e`,
+ignored files `#9298a3` instead of `#5c6370`, and the focus ring `#6b9cff`. Ignored files are still set apart by a
+faded icon.
+
 ## Why
 
 One hand-tuned palette matches the owner's editor exactly, removes the settings and the runtime code that switched

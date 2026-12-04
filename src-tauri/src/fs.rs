@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::ffi::OsString;
+use std::io::ErrorKind;
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -36,8 +37,19 @@ fn walker(root: &Path) -> WalkBuilder {
     builder
 }
 
+fn read_dir_error(root: &Path, error: std::io::Error) -> AppError {
+    let path = root.display();
+    match error.kind() {
+        ErrorKind::NotFound => AppError::msg(format!("Folder not found: {path}")),
+        ErrorKind::NotADirectory => AppError::msg(format!("Not a folder: {path}")),
+        ErrorKind::PermissionDenied => AppError::msg(format!("No permission to read: {path}")),
+        _ => AppError::msg(format!("Could not read {path}: {error}")),
+    }
+}
+
 // The walker skips ignored entries, so whatever `read_dir` sees and the walker does not is ignored.
 fn read_entries(root: &Path) -> AppResult<Vec<DirEntry>> {
+    let listing = std::fs::read_dir(root).map_err(|error| read_dir_error(root, error))?;
     let kept: HashSet<OsString> = walker(root)
         .max_depth(Some(1))
         .build()
@@ -45,7 +57,7 @@ fn read_entries(root: &Path) -> AppResult<Vec<DirEntry>> {
         .filter(|entry| entry.depth() == 1)
         .map(|entry| entry.file_name().to_owned())
         .collect();
-    let mut entries: Vec<DirEntry> = std::fs::read_dir(root)?
+    let mut entries: Vec<DirEntry> = listing
         .filter_map(Result::ok)
         .filter(|entry| entry.file_name() != ".git")
         .map(|entry| {
@@ -225,6 +237,28 @@ mod tests {
         assert_eq!(
             listing(&entries),
             vec![("main.ts", false, false), ("trace.log", false, true)]
+        );
+    }
+
+    #[test]
+    fn read_entries_names_a_missing_folder() {
+        let dir = TempDir::new("missing");
+        let missing = dir.0.join("gone");
+        let error = read_entries(&missing).err().unwrap();
+        assert_eq!(
+            error.to_string(),
+            format!("Folder not found: {}", missing.display())
+        );
+    }
+
+    #[test]
+    fn read_entries_names_a_file_passed_as_folder() {
+        let dir = project("file-root");
+        let file = dir.0.join("README.md");
+        let error = read_entries(&file).err().unwrap();
+        assert_eq!(
+            error.to_string(),
+            format!("Not a folder: {}", file.display())
         );
     }
 

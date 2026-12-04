@@ -19,8 +19,9 @@ Checks: `pnpm check-types`, `pnpm build`, and `cargo test` / `cargo clippy` in `
 
 ## Development
 
-Set `MOOD_CODE_DATA_DIR=/absolute/path` to keep `state.json` and scratch sessions in a throwaway folder instead of
-the app data folder, for example `MOOD_CODE_DATA_DIR=/tmp/mood-dev pnpm app`.
+`MOOD_CODE_DATA_DIR=/absolute/path` is a supported option in dev and release builds: the app keeps `state.json` and
+scratch sessions in that folder instead of the app data folder. Use it whenever you test, so your real sessions are
+never touched, for example `MOOD_CODE_DATA_DIR=/tmp/mood-dev pnpm app`.
 
 ## Docs
 

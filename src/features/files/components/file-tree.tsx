@@ -1,6 +1,7 @@
 import { ChevronRightIcon } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 
+import { Button } from '@/components/ui/button'
 import { useEditor } from '@/features/editor/store'
 import { useGit } from '@/features/git/store'
 import type { GitChange } from '@/features/git/types'
@@ -24,6 +25,7 @@ type TreeRowButtonProps = {
   row: TreeRow
   top: number
   isSelected: boolean
+  isTabStop: boolean
   change: GitChange | undefined
   containedChange: GitChange | undefined
   isSticky?: boolean
@@ -36,6 +38,7 @@ const TreeRowButton = ({
   row,
   top,
   isSelected,
+  isTabStop,
   change,
   containedChange,
   isSticky = false,
@@ -48,15 +51,18 @@ const TreeRowButton = ({
   return (
     <button
       type="button"
-      role="treeitem"
-      aria-level={depth + 1}
-      aria-expanded={entry.isDir ? isOpen : undefined}
-      aria-selected={isSelected}
+      role={isSticky ? undefined : 'treeitem'}
+      aria-level={isSticky ? undefined : depth + 1}
+      aria-expanded={entry.isDir && !isSticky ? isOpen : undefined}
+      aria-selected={isSticky ? undefined : isSelected}
+      tabIndex={isTabStop && !isSticky ? 0 : -1}
+      data-path={isSticky ? undefined : entry.path}
       title={entry.path}
       onClick={onClick}
+      onMouseDown={isSticky ? (event) => event.preventDefault() : undefined}
       style={{ top, height: ROW_HEIGHT, paddingLeft: ROW_PADDING + depth * INDENT, zIndex }}
       className={cn(
-        'absolute inset-x-0 flex items-center pr-3 text-left text-[13px] outline-none hover:bg-sidebar-accent focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-sidebar-ring',
+        'absolute inset-x-0 flex items-center pr-3 text-left text-[13px] focus-ring hover:bg-sidebar-accent focus-visible:ring-inset',
         isSticky && 'bg-sidebar',
         hasShadow && 'shadow-[0_3px_4px_-2px] shadow-black/40',
         isSelected && 'bg-sidebar-accent text-sidebar-accent-foreground'
@@ -105,6 +111,7 @@ type FileTreeProps = { project: Project }
 
 export const FileTree = ({ project }: FileTreeProps) => {
   const children = useFiles((state) => state.children)
+  const rootError = useFiles((state) => state.errors[project.path])
   const expanded = useFiles((state) => state.expanded)
   const loadDir = useFiles((state) => state.loadDir)
   const toggle = useFiles((state) => state.toggle)
@@ -116,6 +123,7 @@ export const FileTree = ({ project }: FileTreeProps) => {
   const scrollerRef = useRef<HTMLElement | null>(null)
   const [viewport, setViewport] = useState({ scrollY: 0, height: 0 })
   const [selection, setSelection] = useState<{ path: string; activePath: string | null } | null>(null)
+  const pendingFocusRef = useRef<string | null>(null)
 
   useEffect(() => {
     void loadDir(project.path)
@@ -143,6 +151,16 @@ export const FileTree = ({ project }: FileTreeProps) => {
     }
   }, [])
 
+  // Keyboard moves can target a row that is not rendered yet; focus it once the scroll brings it in.
+  useEffect(() => {
+    const path = pendingFocusRef.current
+    if (!path) return
+    const element = treeRef.current?.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"]`)
+    if (!element) return
+    pendingFocusRef.current = null
+    element.focus({ preventScroll: true })
+  })
+
   const rows = useMemo(() => buildTreeRows(project.path, children, expanded), [project.path, children, expanded])
   const decorations = useMemo(() => gitDecorations(project.path, gitFiles ?? []), [project.path, gitFiles])
 
@@ -157,6 +175,60 @@ export const FileTree = ({ project }: FileTreeProps) => {
       openFile(row.entry.path)
       select(row, row.entry.path)
     }
+  }
+
+  const revealRow = (index: number) => {
+    const tree = treeRef.current
+    const scroller = scrollerRef.current
+    const row = rows[index]
+    if (!tree || !scroller || !row) return
+    const rowTop = offsetWithin(tree, scroller) + index * ROW_HEIGHT
+    const stickyHeight = Math.min(row.depth, stickyRowLimit(scroller.clientHeight)) * ROW_HEIGHT
+    if (rowTop - stickyHeight < scroller.scrollTop) scroller.scrollTop = rowTop - stickyHeight
+    else if (rowTop + ROW_HEIGHT > scroller.scrollTop + scroller.clientHeight) {
+      scroller.scrollTop = rowTop + ROW_HEIGHT - scroller.clientHeight
+    }
+  }
+
+  const moveTo = (index: number) => {
+    const row = rows[index]
+    if (!row) return
+    revealRow(index)
+    select(row, activePath)
+    pendingFocusRef.current = row.entry.path
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const path = (event.target as HTMLElement).closest<HTMLElement>('[data-path]')?.dataset.path
+    const index = rows.findIndex((row) => row.entry.path === path)
+    const row = rows[index]
+    if (!row) return
+    switch (event.key) {
+      case 'ArrowDown':
+        moveTo(index + 1)
+        break
+      case 'ArrowUp':
+        moveTo(index - 1)
+        break
+      case 'Home':
+        moveTo(0)
+        break
+      case 'End':
+        moveTo(rows.length - 1)
+        break
+      case 'ArrowRight':
+        if (!row.entry.isDir) break
+        if (!row.isOpen) toggle(row.entry.path)
+        else if (rows[index + 1]?.parentIndex === index) moveTo(index + 1)
+        break
+      case 'ArrowLeft':
+        if (row.isOpen) toggle(row.entry.path)
+        else moveTo(row.parentIndex)
+        break
+      default:
+        return
+    }
+    event.preventDefault()
   }
 
   const handleStickyClick = (index: number, slot: number) => {
@@ -175,6 +247,12 @@ export const FileTree = ({ project }: FileTreeProps) => {
   const firstVisible = Math.max(0, Math.floor(scrollY / ROW_HEIGHT) - OVERSCAN_ROWS)
   const lastVisible = Math.min(rows.length, Math.ceil((scrollY + viewportHeight) / ROW_HEIGHT) + OVERSCAN_ROWS)
   const sticky = stickyRows(rows, scrollY, stickyRowLimit(viewportHeight))
+  const selectedIndex = rows.findIndex((row) => row.entry.path === selectedPath)
+  const tabStopIndex = Math.max(0, selectedIndex)
+  const renderedIndexes = Array.from({ length: Math.max(0, lastVisible - firstVisible) }, (_, offset) => firstVisible + offset)
+  // The tab stop stays mounted while scrolled away, in the same keyed list so focus survives it scrolling back in.
+  if (rows[tabStopIndex] && tabStopIndex < firstVisible) renderedIndexes.unshift(tabStopIndex)
+  if (rows[tabStopIndex] && tabStopIndex >= lastVisible) renderedIndexes.push(tabStopIndex)
 
   const renderRow = (row: TreeRow, top: number, extra?: Partial<TreeRowButtonProps>) => (
     <TreeRowButton
@@ -182,6 +260,7 @@ export const FileTree = ({ project }: FileTreeProps) => {
       row={row}
       top={top}
       isSelected={row.entry.path === selectedPath}
+      isTabStop={row === rows[tabStopIndex]}
       change={decorations.files.get(row.entry.path)}
       containedChange={row.entry.isDir ? decorations.folders.get(row.entry.path) : undefined}
       onClick={() => handleRowClick(row)}
@@ -196,10 +275,19 @@ export const FileTree = ({ project }: FileTreeProps) => {
       aria-label={`${project.name} files`}
       className="relative"
       style={rows.length > 0 ? { height: rows.length * ROW_HEIGHT } : undefined}
+      onKeyDown={handleKeyDown}
     >
-      {rootEntries === undefined ? <p className="p-3 text-xs text-muted-foreground">Loading…</p> : null}
+      {rootEntries === undefined && rootError ? (
+        <div className="flex flex-col items-start gap-2 p-3 text-xs">
+          <p className="break-all text-muted-foreground">{rootError}</p>
+          <Button variant="outline" size="xs" onClick={() => void loadDir(project.path)}>
+            Try again
+          </Button>
+        </div>
+      ) : null}
+      {rootEntries === undefined && !rootError ? <p className="p-3 text-xs text-muted-foreground">Loading…</p> : null}
       {rootEntries?.length === 0 ? <p className="p-3 text-xs text-muted-foreground">This folder is empty.</p> : null}
-      <div className="sticky top-0 z-10 h-0">
+      <div aria-hidden className="sticky top-0 z-10 h-0">
         {sticky.map(({ index, top }, slot) => {
           const row = rows[index]
           return row
@@ -212,7 +300,10 @@ export const FileTree = ({ project }: FileTreeProps) => {
             : null
         })}
       </div>
-      {rows.slice(firstVisible, lastVisible).map((row, offset) => renderRow(row, (firstVisible + offset) * ROW_HEIGHT))}
+      {renderedIndexes.map((index) => {
+        const row = rows[index]
+        return row ? renderRow(row, index * ROW_HEIGHT) : null
+      })}
     </div>
   )
 }

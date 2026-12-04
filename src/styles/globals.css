@@ -55,7 +55,6 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* One fixed dark theme from the owner's Cursor theme (tal7aouy "Theme", One Dark style); see ADR 0008. */
 :root {
     color-scheme: dark;
     --radius: 0.5rem;
@@ -71,14 +70,16 @@
     --secondary: #404754;
     --secondary-foreground: #d7dae0;
     --muted: #2c313a;
-    --muted-foreground: #8b919d;
+    /* Lighter than One Dark (#8b919d) so muted text keeps 4.5:1 on the selected row (--accent). */
+    --muted-foreground: #959ba7;
     --accent: #2c313a;
     --accent-foreground: #d7dae0;
     --destructive: #e05561;
     --border: #3e4452;
     --input: #3e4452;
     --input-background: #1d1f23;
-    --ring: #4d78cc;
+    /* Full-alpha focus colour; keeps 3:1 against every surface up to --secondary. */
+    --ring: #6b9cff;
     --chart-1: #61afef;
     --chart-2: #89ca78;
     --chart-3: #e5c07b;
@@ -91,7 +92,7 @@
     --sidebar-accent: #2c313a;
     --sidebar-accent-foreground: #d7dae0;
     --sidebar-border: #3e4452;
-    --sidebar-ring: #4d78cc;
+    --sidebar-ring: #6b9cff;
 
     --code-comment: #7f848e;
     --code-keyword: #d55fde;
@@ -113,7 +114,8 @@
     --git-modified: #e5c07b;
     --git-added: #89ca78;
     --git-deleted: #ef596f;
-    --git-ignored: #5c6370;
+    /* Lighter than One Dark (#5c6370) so ignored names keep 4.5:1 on the selected row. */
+    --git-ignored: #9298a3;
 
     --ansi-black: #3f4451;
     --ansi-red: #e05561;
@@ -135,7 +137,11 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
   }
   html,
   body,
@@ -153,6 +159,22 @@
 /* Unlayered on purpose: it must beat the vendored `dark:bg-input/30` utility so fields sit inset on #1d1f23. */
 :is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"]):not(:disabled, :has(:disabled)) {
   background-color: var(--input-background);
+}
+
+@utility focus-ring {
+  @apply outline-none focus-visible:ring-2 focus-visible:ring-ring;
+}
+
+@utility input-field {
+  @apply rounded-md border border-input/40 bg-(--input-background) outline-none placeholder:text-muted-foreground focus-within:border-ring;
+}
+
+@utility modal-overlay {
+  @apply bg-black/45;
+}
+
+@utility modal-surface {
+  @apply rounded-xl bg-popover text-popover-foreground shadow-[0_16px_48px_-12px_rgb(0_0_0/0.5)] ring-1 ring-foreground/10;
 }
 
 @utility icon-action {

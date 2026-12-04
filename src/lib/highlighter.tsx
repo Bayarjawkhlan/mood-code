@@ -40,7 +40,6 @@ const aliases: Record<string, keyof typeof languages> = {
   zsh: "bash",
 }
 
-// Colours are the `--code-*` tokens in globals.css, so chat code matches the editor.
 const code = (token: string) => `var(--code-${token})`
 
 const THEME_NAME = "mood-dark"

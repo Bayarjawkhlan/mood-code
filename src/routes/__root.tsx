@@ -8,6 +8,7 @@ import { EditorPanel } from '@/features/editor/components/editor-panel'
 import { QuickOpen } from '@/features/editor/components/quick-open'
 import { useEditor } from '@/features/editor/store'
 import { useFiles } from '@/features/files/store'
+import { FormatterInstallPrompt } from '@/features/formatter/components/formatter-install-prompt'
 import { useGit } from '@/features/git/store'
 import { SettingsDialog } from '@/features/settings/components/settings-dialog'
 import { useSettingsDialog } from '@/features/settings/store'
@@ -188,6 +189,7 @@ function Page() {
       <QuickOpen />
       <NewSessionPalette />
       <SettingsDialog />
+      <FormatterInstallPrompt />
       <Toaster theme="dark" position="bottom-right" />
     </>
   )

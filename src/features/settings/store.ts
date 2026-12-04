@@ -4,12 +4,19 @@ import { SETTINGS_SECTIONS } from './constants'
 import type { Settings, SettingsSection } from './types'
 
 export const DEFAULT_SETTINGS: Settings = {
+  notifySystem: true,
+  notifyToast: true,
   editorFontSize: 13,
   editorWordWrap: false,
   defaultAgent: 'claude',
   access: 'edit',
   claudeModel: '',
-  codexModel: ''
+  codexModel: '',
+  voiceLanguage: 'system',
+  commitEditFirst: false,
+  commitStyleHint: '',
+  terminalFontSize: 13,
+  terminalShell: ''
 }
 
 type SettingsStore = Settings & {

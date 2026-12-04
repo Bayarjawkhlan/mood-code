@@ -1,12 +1,14 @@
 import { toast } from 'sonner'
 
-import { SETTINGS_SECTIONS } from './constants'
+import { SETTINGS_SECTIONS, VOICE_LANGUAGE_CODES } from './constants'
 import { DEFAULT_SETTINGS, useSettings } from './store'
-import type { Settings, SettingsField, SettingsRowDef, SettingsSection } from './types'
+import type { Settings, SettingsField, SettingsRowDef, SettingsSection, SettingsSectionDef } from './types'
 
 type SectionEntry = (typeof SETTINGS_SECTIONS)[number]
 
 const rowsOf = (section: SectionEntry): readonly SettingsRowDef[] => section.rows
+
+export const componentOf = (section: SettingsSectionDef) => section.component ?? null
 
 export const getSection = (id: SettingsSection): SectionEntry =>
   SETTINGS_SECTIONS.find((section) => section.id === id) ?? SETTINGS_SECTIONS[0]
@@ -21,15 +23,20 @@ export const navGroups = () =>
 
 export const searchRows = (query: string) => {
   const needle = query.trim().toLowerCase()
-  return SETTINGS_SECTIONS.map((section) => ({
-    section,
-    rows: rowsOf(section).filter(
-      (row) =>
-        section.label.toLowerCase().includes(needle) ||
-        row.title.toLowerCase().includes(needle) ||
-        row.description.toLowerCase().includes(needle)
-    )
-  })).filter((match) => match.rows.length > 0)
+  return SETTINGS_SECTIONS.map((entry) => {
+    const section: SettingsSectionDef = entry
+    const sectionMatches =
+      section.label.toLowerCase().includes(needle) || (section.keywords ?? '').includes(needle)
+    return {
+      section: entry,
+      // A matching section that is more than rows shows whole, so its custom part is reachable from search.
+      isWhole: sectionMatches && section.component !== undefined,
+      rows: rowsOf(entry).filter(
+        (row) =>
+          sectionMatches || row.title.toLowerCase().includes(needle) || row.description.toLowerCase().includes(needle)
+      )
+    }
+  }).filter((match) => match.isWhole || match.rows.length > 0)
 }
 
 const pick = (source: Settings, fields: SettingsField[]) =>
@@ -51,3 +58,20 @@ export const restoreSectionDefaults = (id: SettingsSection) => {
     action: { label: 'Undo', onClick: () => useSettings.getState().update(previous) }
   })
 }
+
+export const voiceLanguageOptions = () => {
+  const names = new Intl.DisplayNames(['en'], { type: 'language' })
+  const system = names.of(new Intl.Locale(navigator.language).language) ?? navigator.language
+  const languages = VOICE_LANGUAGE_CODES.map((code) => ({ id: code as string, label: names.of(code) ?? code })).sort(
+    (a, b) => a.label.localeCompare(b.label)
+  )
+  return [{ id: 'system', label: `System (${system})` }, { id: 'auto', label: 'Detect automatically' }, ...languages]
+}
+
+// What `ipc.voiceTranscribe` takes for the `voiceLanguage` setting: a BCP 47 tag, or null to auto-detect.
+export const voiceLanguageTag = (setting: string): string | null => {
+  if (setting === 'auto') return null
+  return setting === 'system' ? navigator.language : setting
+}
+
+export const formatMegabytes = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`

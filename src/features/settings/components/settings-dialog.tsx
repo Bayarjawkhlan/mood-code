@@ -16,8 +16,8 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/u
 import { useSettings, useSettingsDialog } from '../store'
 import type { SettingsSection } from '../types'
 import { getSection, isSectionDefault, restoreSectionDefaults, searchRows } from '../utils'
-import { SettingsCard } from './settings-card'
 import { SettingsNav } from './settings-nav'
+import { SettingsSectionBody } from './settings-section-body'
 
 export const SettingsDialog = () => {
   const isOpen = useSettingsDialog((state) => state.isOpen)
@@ -100,7 +100,7 @@ export const SettingsDialog = () => {
                   </BreadcrumbItem>
                 </BreadcrumbList>
               </Breadcrumb>
-              {isSearching ? null : (
+              {isSearching || current.rows.length === 0 ? null : (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -126,7 +126,7 @@ export const SettingsDialog = () => {
                     matches.map((match) => (
                       <section key={match.section.id} className="flex flex-col gap-3">
                         <h2 className="px-1 text-sm font-medium text-foreground">{match.section.label}</h2>
-                        <SettingsCard rows={match.rows} />
+                        <SettingsSectionBody section={match.section} rows={match.isWhole ? undefined : match.rows} />
                       </section>
                     ))
                   ) : (
@@ -140,7 +140,7 @@ export const SettingsDialog = () => {
                 ) : (
                   <section className="flex flex-col gap-3">
                     <h2 className="px-1 text-sm font-medium text-foreground">{current.label}</h2>
-                    <SettingsCard rows={current.rows} />
+                    <SettingsSectionBody section={current} />
                   </section>
                 )}
               </div>

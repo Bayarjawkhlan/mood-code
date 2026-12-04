@@ -1,4 +1,4 @@
-import { BotIcon, CodeXmlIcon } from 'lucide-react'
+import { BellIcon, BotIcon, CodeXmlIcon, GaugeIcon, GitBranchIcon, MicIcon, SquareTerminalIcon } from 'lucide-react'
 
 import type { SettingsSectionDef } from './types'
 
@@ -13,9 +13,34 @@ export const AGENT_OPTIONS = [
   { id: 'codex', label: 'Codex' }
 ] as const
 
-export const EDITOR_FONT_SIZES = [11, 12, 13, 14, 15, 16, 17, 18] as const
+export const FONT_SIZES = [11, 12, 13, 14, 15, 16, 17, 18] as const
+
+// Languages Whisper transcribes well enough to offer; labels come from Intl.DisplayNames.
+export const VOICE_LANGUAGE_CODES = [
+  'ar', 'bg', 'ca', 'cs', 'da', 'de', 'el', 'en', 'es', 'et', 'fa', 'fi', 'fr', 'he', 'hi', 'hr', 'hu', 'id', 'it',
+  'ja', 'kk', 'ko', 'lt', 'lv', 'mn', 'ms', 'nl', 'no', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'sr', 'sv', 'th', 'tr',
+  'uk', 'ur', 'vi', 'zh'
+] as const
 
 export const SETTINGS_SECTIONS = [
+  {
+    id: 'general',
+    label: 'General',
+    group: null,
+    icon: BellIcon,
+    rows: [
+      {
+        field: 'notifySystem',
+        title: 'System notification',
+        description: 'Notify you when a session finishes, fails or needs your input while Mood Code is in the background.'
+      },
+      {
+        field: 'notifyToast',
+        title: 'In-app toast',
+        description: 'Show a toast when a session you are not looking at finishes.'
+      }
+    ]
+  },
   {
     id: 'editor',
     label: 'Editor',
@@ -53,5 +78,64 @@ export const SETTINGS_SECTIONS = [
         description: 'Passed to the Codex CLI as --model. Leave empty to use the CLI default.'
       }
     ]
+  },
+  {
+    id: 'accounts',
+    label: 'Accounts & usage',
+    group: null,
+    icon: GaugeIcon,
+    rows: [],
+    component: 'accounts',
+    keywords: 'account usage limits plan sign in claude codex session weekly'
+  },
+  {
+    id: 'voice',
+    label: 'Voice',
+    group: null,
+    icon: MicIcon,
+    rows: [
+      {
+        field: 'voiceLanguage',
+        title: 'Language',
+        description: 'The language you dictate in. Detecting it works, but naming it is faster and more accurate.'
+      }
+    ],
+    component: 'voice',
+    keywords: 'dictation microphone whisper model download'
+  },
+  {
+    id: 'sourceControl',
+    label: 'Source control',
+    group: null,
+    icon: GitBranchIcon,
+    rows: [
+      {
+        field: 'commitEditFirst',
+        title: 'Always let me edit the commit message first',
+        description: 'Commit & push opens the generated message for you to change before it commits.'
+      },
+      {
+        field: 'commitStyleHint',
+        title: 'Message style',
+        description: 'Passed to the model that writes commit messages. Leave empty for conventional commits.'
+      }
+    ]
+  },
+  {
+    id: 'terminal',
+    label: 'Terminal',
+    group: null,
+    icon: SquareTerminalIcon,
+    rows: [
+      { field: 'terminalFontSize', title: 'Font size', description: 'Text size in the terminal, in pixels.' },
+      {
+        field: 'terminalShell',
+        title: 'Shell',
+        description: 'Path of the shell new terminals start, such as /bin/zsh. Leave empty for your login shell.'
+      }
+    ]
   }
 ] as const satisfies readonly SettingsSectionDef[]
+
+// Mirrors MODEL_SIZE in src-tauri/src/voice.rs; the backend only reports a size once the file is on disk.
+export const VOICE_MODEL_BYTES = 147_951_465

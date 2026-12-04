@@ -110,6 +110,14 @@ export const useDraftProject = () => {
   return choice === null ? activeProject : chosen
 }
 
+// The start page works on the project picked for the next session, a session page on its own project.
+export const useShownProject = () => {
+  const { sessionId } = useParams({ strict: false })
+  const activeProject = useActiveProject()
+  const draftProject = useDraftProject()
+  return sessionId === undefined ? draftProject : activeProject
+}
+
 const saveProjectImage = async (projectId: ProjectId, dataUrl: string) => {
   const path = await ipc.saveProjectIcon(projectId, dataUrl)
   useProjectIcons.getState().remember(path, dataUrl)

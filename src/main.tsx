@@ -6,6 +6,7 @@ import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { toast } from 'sonner'
 
+import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { hydrate } from '@/lib/persist'
 
@@ -22,7 +23,8 @@ declare module '@tanstack/react-router' {
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root element')
 
-// Sonner drops toasts raised before its Toaster subscribes, so this waits for the first commit.
+// Sonner drops toasts raised before its Toaster subscribes, and the router mounts its routes only after
+// router.load(), so the Toaster lives here and the notice waits for the first commit.
 const StartupNotice = ({ message }: { message: string }) => {
   useEffect(() => {
     const timer = setTimeout(() => toast.error(message, { id: 'startup-notice', duration: Infinity, closeButton: true }))
@@ -38,6 +40,7 @@ void hydrate().then((notice) => {
       <LucideProvider strokeWidth={1.5}>
         <TooltipProvider>
           <RouterProvider router={router} />
+          <Toaster theme="dark" position="bottom-right" />
           {notice ? <StartupNotice message={notice} /> : null}
         </TooltipProvider>
       </LucideProvider>

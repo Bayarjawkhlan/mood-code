@@ -321,7 +321,6 @@ const handleEvent = (sessionId: string, event: SessionEvent) => {
       upsertSubagent(sessionId, event)
       return
     case 'turnDone':
-      if (findSession(sessionId)?.pendingStart) useWorkspace.getState().updateSession(sessionId, { pendingStart: null })
       endTurn(sessionId, event.stopped ? 'stopped' : event.ok ? 'done' : 'failed', event.costUsd)
       return
     case 'usage':
@@ -463,6 +462,8 @@ const runTurn = async (sessionId: string, prompt: Prompt) => {
       prompt.text,
       prompt.images.map(({ mediaType, dataBase64 }) => ({ mediaType, dataBase64 }))
     )
+    // Rust drops the pending start once the prompt is sent; keeping it would replay the start after a restart.
+    if (findSession(sessionId)?.pendingStart) useWorkspace.getState().updateSession(sessionId, { pendingStart: null })
   } catch (error) {
     failTurn(sessionId, error instanceof Error ? error.message : String(error))
     return

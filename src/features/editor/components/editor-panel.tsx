@@ -21,7 +21,7 @@ export const EditorPanel = () => {
   const setActive = useEditor((state) => state.setActive)
   const quickOpenKeys = useCommandKeys('editor.quickOpen')
 
-  const handleClose = (tab: EditorTab) => void closeEditorTab(tab)
+  const handleClose = (tab: EditorTab) => closeEditorTab(tab)
 
   const activeTab = tabs.find((tab) => tab.id === activeId)
   return (

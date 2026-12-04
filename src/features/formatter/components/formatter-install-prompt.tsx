@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { useActiveProject } from '@/features/workspace/utils'
+import { useShownProject } from '@/features/workspace/utils'
 import { type MissingFormatter, ipc } from '@/lib/ipc'
 
 import { INSTALLERS } from '../constants'
@@ -25,7 +25,7 @@ type Pending = { projectId: string; missing: Array<MissingFormatter> }
 const checkedProjects = new Set<string>()
 
 export const FormatterInstallPrompt = () => {
-  const project = useActiveProject()
+  const project = useShownProject()
   const declined = useFormatter((state) => state.declined)
   const decline = useFormatter((state) => state.decline)
 

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { PROVIDERS, USAGE_REFRESH_MS } from '@/features/models/constants'
 import { useAccounts } from '@/features/models/store'
 import { AgentLogo } from '@/features/sessions/components/agent-logo'
+import { sessionChoice } from '@/features/sessions/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Account, AgentKind } from '@/lib/ipc'
 
@@ -65,7 +66,7 @@ export const AccountsSection = () => {
   }
 
   const handleRemove = (account: Account) => {
-    const users = useWorkspace.getState().sessions.filter((session) => session.choice?.accountId === account.id).length
+    const users = useWorkspace.getState().sessions.filter((session) => sessionChoice(session).accountId === account.id).length
     if (users > 0) {
       toast.error(
         users === 1

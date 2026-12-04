@@ -10,6 +10,7 @@ type EditorStore = {
   activeId: string | null
   activePath: string | null
   dirty: Record<string, boolean>
+  closingId: string | null
   quickOpen: boolean
   diffMode: DiffMode
   openFile: (path: string) => void
@@ -18,6 +19,7 @@ type EditorStore = {
   closeAll: () => void
   setActive: (id: string) => void
   setDirty: (id: string, isDirty: boolean) => void
+  setClosing: (id: string | null) => void
   setQuickOpen: (open: boolean) => void
   setDiffMode: (mode: DiffMode) => void
 }
@@ -32,6 +34,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   activeId: null,
   activePath: null,
   dirty: {},
+  closingId: null,
   quickOpen: false,
   diffMode: 'split',
   openFile: (path) => {
@@ -59,17 +62,19 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       const neighbour = tabs[Math.min(index, tabs.length - 1)]
       const { [id]: _closed, ...dirty } = state.dirty
       const activeId = state.activeId === id ? (neighbour?.id ?? null) : state.activeId
-      return { tabs, dirty, activeId, activePath: pathOf(tabs, activeId) }
+      const closingId = state.closingId === id ? null : state.closingId
+      return { tabs, dirty, closingId, activeId, activePath: pathOf(tabs, activeId) }
     })
     if (get().tabs.length === 0) useLayout.getState().setEditorOpen('auto')
   },
   closeAll: () => {
-    set({ tabs: [], activeId: null, activePath: null, dirty: {} })
+    set({ tabs: [], activeId: null, activePath: null, dirty: {}, closingId: null })
     useLayout.getState().setEditorOpen('auto')
   },
   setActive: (activeId) => set((state) => ({ activeId, activePath: pathOf(state.tabs, activeId) })),
   setDirty: (id, isDirty) =>
     set((state) => (state.dirty[id] === isDirty ? state : { dirty: { ...state.dirty, [id]: isDirty } })),
+  setClosing: (closingId) => set({ closingId }),
   setQuickOpen: (quickOpen) => set({ quickOpen }),
   setDiffMode: (diffMode) => set({ diffMode })
 }))

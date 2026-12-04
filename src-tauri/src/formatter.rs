@@ -159,8 +159,10 @@ fn biome_formatter_enabled(config: &Path) -> bool {
         .unwrap_or(true)
 }
 
+// Exit 1 is the only "untracked" answer. Any other failure (dubious ownership, broken repo, no git) counts as tracked
+// when the folder sits in a repository, so a committed `.bin` never runs because git could not be asked.
 fn git_tracks(repo_dir: &Path, relative: &Path) -> bool {
-    std::process::Command::new("git")
+    let status = std::process::Command::new("git")
         .args(["ls-files", "--error-unmatch", "--"])
         .arg(relative)
         .current_dir(repo_dir)
@@ -170,8 +172,12 @@ fn git_tracks(repo_dir: &Path, relative: &Path) -> bool {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|status| status.success())
+        .status();
+    match status.ok().and_then(|status| status.code()) {
+        Some(0) => true,
+        Some(1) => false,
+        _ => repo_dir.ancestors().any(|dir| dir.join(".git").exists()),
+    }
 }
 
 // A `.bin` entry a package manager wrote, not one committed to the repo: running it on save must not run code that

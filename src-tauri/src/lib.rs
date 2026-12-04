@@ -5,6 +5,8 @@ mod error;
 mod formatter;
 mod fs;
 mod git;
+#[cfg(target_os = "macos")]
+mod menu;
 mod process;
 mod projects;
 pub mod shell_env;
@@ -15,7 +17,7 @@ mod voice;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -28,7 +30,10 @@ pub fn run() {
         .setup(|app| {
             agents::host::prune_stale_images(app.handle());
             Ok(())
-        })
+        });
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(menu::app_menu);
+    builder
         .invoke_handler(tauri::generate_handler![
             fs::list_dir,
             fs::list_files,

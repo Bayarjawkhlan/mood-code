@@ -3,9 +3,9 @@ import { useEffect } from 'react'
 import { type Layout, type LayoutChangedMeta, usePanelRef } from 'react-resizable-panels'
 
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
-import { Toaster } from '@/components/ui/sonner'
 import { EditorPanel } from '@/features/editor/components/editor-panel'
 import { QuickOpen } from '@/features/editor/components/quick-open'
+import { SaveChangesDialog } from '@/features/editor/components/save-changes-dialog'
 import { useEditor } from '@/features/editor/store'
 import { useFiles } from '@/features/files/store'
 import { FormatterInstallPrompt } from '@/features/formatter/components/formatter-install-prompt'
@@ -161,11 +161,11 @@ function Page() {
       </ResizablePanelGroup>
       <ShortcutHandler />
       <QuickOpen />
+      <SaveChangesDialog />
       <CommandPalette />
       <NewSessionPalette />
       <SettingsDialog />
       <FormatterInstallPrompt />
-      <Toaster theme="dark" position="bottom-right" />
     </>
   )
 }

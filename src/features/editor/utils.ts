@@ -30,6 +30,8 @@ import { toast } from 'sonner'
 
 import { formatDocument } from '@/features/formatter/utils'
 import { useSettings } from '@/features/settings/store'
+import { useLayout } from '@/features/shell/store'
+import { isEditorVisible } from '@/features/shell/utils'
 import { registerCommands, useShortcuts } from '@/features/shortcuts/store'
 import { keys } from '@/features/shortcuts/utils'
 import { useWorkspace } from '@/features/workspace/store'
@@ -427,11 +429,20 @@ export const reloadDiffIfClean = async (id: string, root: string, relativePath: 
 
 const saveTab = (tab: EditorTab) => (tab.kind === 'diff' ? saveDiff(tab.id) : saveFile(tab.path))
 
-export const closeEditorTab = async (tab: EditorTab) => {
-  if (useEditor.getState().dirty[tab.id] && window.confirm('Save changes before closing?')) await saveTab(tab)
+export const discardTab = (tab: EditorTab) => {
   if (tab.kind === 'diff') dropDiffBuffer(tab.id)
   else dropBuffer(tab.path)
   useEditor.getState().closeTab(tab.id)
+}
+
+export const saveAndCloseTab = async (tab: EditorTab) => {
+  await saveTab(tab)
+  if (!useEditor.getState().dirty[tab.id]) discardTab(tab)
+}
+
+export const closeEditorTab = (tab: EditorTab) => {
+  if (useEditor.getState().dirty[tab.id]) useEditor.getState().setClosing(tab.id)
+  else discardTab(tab)
 }
 
 const cycleTab = (step: 1 | -1) => {
@@ -479,8 +490,10 @@ registerCommands([
     title: 'Close tab',
     category: 'Editor',
     defaultKeys: keys('Meta+KeyW'),
-    when: 'editor',
-    run: withActiveTab(closeEditorTab)
+    run: () => {
+      const isShown = isEditorVisible(useLayout.getState().editorOpen, useEditor.getState().tabs.length)
+      if (isShown) withActiveTab(closeEditorTab)()
+    }
   },
   {
     id: 'editor.previousTab',

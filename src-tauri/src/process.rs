@@ -6,8 +6,8 @@ pub fn in_own_group(command: &mut Command) -> &mut Command {
     command
 }
 
-// Only for a child spawned with `in_own_group`: its pid is then its group id. Call it before the child is dropped,
-// so the id cannot have been reused.
+// Only for a child spawned with `in_own_group`: its pid is then its group id. The id is not reused while the group
+// still has members, which is the only case where the kill matters.
 pub fn kill_group(pid: Option<u32>) {
     #[cfg(unix)]
     if let Some(group) = pid.and_then(|pid| libc::pid_t::try_from(pid).ok()) {

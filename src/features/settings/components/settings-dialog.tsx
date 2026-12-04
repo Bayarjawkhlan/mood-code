@@ -66,7 +66,7 @@ export const SettingsDialog = () => {
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogPortal>
-        <DialogOverlay className="bg-black/45 supports-backdrop-filter:backdrop-blur-sm" />
+        <DialogOverlay className="modal-overlay" />
         <DialogPrimitive.Content
           ref={contentRef}
           aria-describedby={undefined}
@@ -77,7 +77,7 @@ export const SettingsDialog = () => {
           onEscapeKeyDown={handleEscapeKeyDown}
           onInteractOutside={handleInteractOutside}
           onKeyDown={handleKeyDown}
-          className="fixed top-1/2 left-1/2 z-50 grid h-[88vh] w-[92vw] max-w-[1200px] -translate-x-1/2 -translate-y-1/2 grid-cols-[232px_minmax(0,1fr)] overflow-hidden rounded-xl bg-background text-[13px] text-foreground shadow-2xl ring-1 ring-foreground/10 outline-none duration-150 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-[0.98] data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-[0.98]"
+          className="fixed top-1/2 left-1/2 z-50 grid h-[88vh] w-[92vw] max-w-[1200px] -translate-x-1/2 -translate-y-1/2 grid-cols-[232px_minmax(0,1fr)] overflow-hidden rounded-xl bg-background text-[13px] text-foreground shadow-[0_16px_48px_-12px_rgb(0_0_0/0.5)] ring-1 ring-foreground/10 outline-none duration-150 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-[0.98] data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-[0.98]"
         >
           <SettingsNav
             section={section}

@@ -2149,6 +2149,7 @@ dependencies = [
 name = "mood-code"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "ignore",
  "notify",
  "serde",

@@ -3,7 +3,8 @@ import { toast } from 'sonner'
 import { useSettings } from '@/features/settings/store'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import { titleFromPrompt } from '@/features/workspace/utils'
-import { type AgentEvent, ipc } from '@/lib/ipc'
+import type { Project, Session, TurnStatus } from '@/features/workspace/types'
+import { type AgentEvent, type AgentKind, ipc } from '@/lib/ipc'
 
 const applyEvent = (sessionId: string, event: AgentEvent) => {
   const workspace = useWorkspace.getState()
@@ -46,42 +47,85 @@ const applyEvent = (sessionId: string, event: AgentEvent) => {
   }
 }
 
+const stoppedRuns = new Set<string>()
+
+const turnStatus = (event: AgentEvent): TurnStatus | null => {
+  if (event.type === 'error') return 'failed'
+  if (event.type === 'done' && !event.ok) return 'failed'
+  return null
+}
+
+const resolveCwd = async (session: Session, project: Project | null) => {
+  if (project) return project.path
+  if (session.scratchPath) return session.scratchPath
+  const scratchPath = await ipc.scratchDir(session.id)
+  useWorkspace.getState().updateSession(session.id, { scratchPath })
+  return scratchPath
+}
+
 export const sendPrompt = async (sessionId: string, prompt: string) => {
   const workspace = useWorkspace.getState()
   const settings = useSettings.getState()
   const session = workspace.sessions.find((candidate) => candidate.id === sessionId)
-  const project = workspace.projects.find((candidate) => candidate.id === session?.projectId)
-  if (!session || !project || workspace.runningRuns[sessionId]) return
+  if (!session || workspace.runningRuns[sessionId]) return
+  const project = workspace.projects.find((candidate) => candidate.id === session.projectId) ?? null
+  if (session.projectId !== null && !project) {
+    toast.error('This session’s project was removed.')
+    return
+  }
 
   if (session.items.length === 0) workspace.updateSession(sessionId, { title: titleFromPrompt(prompt) })
   workspace.appendItem(sessionId, { id: newId(), kind: 'user', text: prompt })
 
   const runId = newId()
+  const startedAt = Date.now()
   const model = session.agent === 'claude' ? settings.claudeModel : settings.codexModel
+  let status: TurnStatus = 'done'
   workspace.setRunning(sessionId, runId)
+  workspace.updateSession(sessionId, { turnStartedAt: startedAt })
   try {
     await ipc.agentRun(
       {
         runId,
         agent: session.agent,
-        cwd: project.path,
+        cwd: await resolveCwd(session, project),
         prompt,
         resumeId: session.externalId,
         model: model.trim() || null,
         access: settings.access
       },
-      (event) => applyEvent(sessionId, event)
+      (event) => {
+        status = turnStatus(event) ?? status
+        applyEvent(sessionId, event)
+      }
     )
   } catch (error) {
+    status = 'failed'
     const message = String(error)
     workspace.appendItem(sessionId, { id: newId(), kind: 'notice', text: message, tone: 'error' })
     toast.error(message)
   } finally {
-    useWorkspace.getState().setRunning(sessionId, null)
+    const endedAt = Date.now()
+    const current = useWorkspace.getState()
+    current.updateSession(sessionId, {
+      turnStartedAt: null,
+      lastTurnEndedAt: endedAt,
+      lastTurnDurationMs: endedAt - startedAt,
+      lastTurnStatus: stoppedRuns.delete(runId) ? 'stopped' : status
+    })
+    current.setRunning(sessionId, null)
   }
+}
+
+export const startSession = (projectId: string | null, agent: AgentKind, prompt: string) => {
+  const session = useWorkspace.getState().createSession(projectId, agent)
+  void sendPrompt(session.id, prompt)
+  return session
 }
 
 export const stopRun = (sessionId: string) => {
   const runId = useWorkspace.getState().runningRuns[sessionId]
-  if (runId) void ipc.agentCancel(runId)
+  if (!runId) return
+  stoppedRuns.add(runId)
+  void ipc.agentCancel(runId)
 }

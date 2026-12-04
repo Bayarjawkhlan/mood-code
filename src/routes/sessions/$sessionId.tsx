@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 
 import { Composer } from '@/features/sessions/components/composer'
 import { ChatItemView } from '@/features/sessions/components/chat-items'
+import { sendPrompt, stopRun } from '@/features/sessions/utils'
 import { useWorkspace } from '@/features/workspace/store'
 
 export const Route = createFileRoute('/sessions/$sessionId')({ component: Page })
@@ -11,15 +12,15 @@ function Page() {
   const { sessionId } = Route.useParams()
 
   const session = useWorkspace((state) => state.sessions.find((item) => item.id === sessionId))
-  const project = useWorkspace((state) => state.projects.find((item) => item.id === session?.projectId))
   const isRunning = useWorkspace((state) => Boolean(state.runningRuns[sessionId]))
-  const setActiveProject = useWorkspace((state) => state.setActiveProject)
+  const openSession = useWorkspace((state) => state.openSession)
 
   const bottomRef = useRef<HTMLDivElement>(null)
 
+  const exists = session !== undefined
   useEffect(() => {
-    if (session) setActiveProject(session.projectId)
-  }, [session?.projectId, setActiveProject])
+    if (exists) openSession(sessionId)
+  }, [exists, sessionId, openSession])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' })
@@ -38,10 +39,6 @@ function Page() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-9 shrink-0 items-center gap-2 border-b px-4 text-sm">
-        <span className="truncate font-medium">{session.title}</span>
-        <span className="truncate text-xs text-muted-foreground">{project?.name}</span>
-      </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-3xl flex-col gap-3 px-4 py-4">
           {session.items.map((item) => (
@@ -52,7 +49,12 @@ function Page() {
         </div>
       </div>
       <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4">
-        <Composer session={session} isRunning={isRunning} />
+        <Composer
+          agent={session.agent}
+          isRunning={isRunning}
+          onSend={(prompt) => void sendPrompt(session.id, prompt)}
+          onStop={() => stopRun(session.id)}
+        />
       </div>
     </div>
   )

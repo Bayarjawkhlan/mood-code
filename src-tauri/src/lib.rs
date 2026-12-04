@@ -2,6 +2,7 @@ mod agents;
 mod error;
 mod fs;
 mod git;
+mod projects;
 pub mod shell_env;
 mod store;
 
@@ -19,6 +20,9 @@ pub fn run() {
             fs::write_file,
             fs::watch_dir,
             git::git_status,
+            projects::project_icon,
+            projects::image_data_url,
+            projects::scratch_dir,
             store::load_state,
             store::save_state,
             agents::agent_run,

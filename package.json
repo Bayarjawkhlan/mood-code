@@ -52,6 +52,7 @@
     "react-markdown": "^10.1.0",
     "react-resizable-panels": "^4.27.0",
     "recharts": "3.8.0",
+    "remark-breaks": "^4.0.0",
     "remark-gfm": "^4.0.1",
     "shadcn": "^4.23.1",
     "shiki": "^4.6.0",

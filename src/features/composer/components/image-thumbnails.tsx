@@ -1,0 +1,30 @@
+import { XIcon } from 'lucide-react'
+
+import type { ComposerImage } from '../types'
+
+type ImageThumbnailsProps = {
+  images: Array<ComposerImage>
+  onRemove: (id: string) => void
+}
+
+export const ImageThumbnails = ({ images, onRemove }: ImageThumbnailsProps) => (
+  <ul className="flex flex-wrap gap-2 px-3 pt-3" aria-label="Attached images">
+    {images.map((image) => (
+      <li
+        key={image.id}
+        title={image.name}
+        className="group/thumb relative size-14 overflow-hidden rounded-lg border bg-background"
+      >
+        <img src={image.previewUrl} alt={image.name} className="size-full object-cover" draggable={false} />
+        <button
+          type="button"
+          aria-label={`Remove ${image.name}`}
+          onClick={() => onRemove(image.id)}
+          className="absolute top-1 right-1 flex size-4.5 items-center justify-center rounded-full bg-background/85 text-foreground opacity-80 ring-1 ring-border transition-opacity group-hover/thumb:opacity-100 hover:bg-background focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <XIcon className="size-3" />
+        </button>
+      </li>
+    ))}
+  </ul>
+)

@@ -1,0 +1,48 @@
+import type { ReactNode, Ref } from 'react'
+
+export type ComposerImage = {
+  id: string
+  name: string
+  mediaType: string
+  dataBase64: string
+  previewUrl: string
+}
+
+export type ComposerCommand = {
+  name: string
+  description?: string
+  argumentHint?: string
+}
+
+export type ComposerSubmission = {
+  text: string
+  images: Array<ComposerImage>
+}
+
+export type DictationState = 'idle' | 'downloading' | 'recording' | 'transcribing'
+
+export type ComposerHandle = {
+  focus: () => void
+  setText: (text: string, images?: Array<ComposerImage>) => void
+  insertText: (text: string) => void
+  clear: () => void
+}
+
+export type ComposerProps = {
+  ref?: Ref<ComposerHandle>
+  placeholder?: string
+  autoFocus?: boolean
+  isRunning?: boolean
+  history?: Array<string>
+  commands?: Array<ComposerCommand>
+  modelSlot?: ReactNode
+  dictationState?: DictationState
+  dictationProgress?: number
+  className?: string
+  onSubmit: (submission: ComposerSubmission) => boolean | void
+  onStop?: () => void
+  onChange?: (text: string) => void
+  listFiles?: () => Promise<Array<string>>
+  onDictateStart?: () => Promise<void>
+  onDictateStop?: () => Promise<string>
+}

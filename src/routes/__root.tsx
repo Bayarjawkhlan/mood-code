@@ -16,6 +16,7 @@ import { TopBar } from '@/features/shell/components/top-bar'
 import { useLayout } from '@/features/shell/store'
 import { isEditorVisible } from '@/features/shell/utils'
 import { AppSidebar } from '@/features/sidebar/components/app-sidebar'
+import { NewSessionPalette } from '@/features/sidebar/components/new-session-palette'
 import { useActiveProject } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 
@@ -138,6 +139,7 @@ function Page() {
         </ResizablePanel>
       </ResizablePanelGroup>
       <QuickOpen />
+      <NewSessionPalette />
       <SettingsDialog />
       <Toaster theme="dark" position="bottom-right" />
     </>

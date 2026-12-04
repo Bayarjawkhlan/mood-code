@@ -14,4 +14,6 @@ pr:
 - 2026-12-04 grill done: 38 decisions, all accepted as recommended (Q36 "no" read as "no in-app approvals now", matching the recommendation). GLOSSARY.md written.
 - 2026-12-04 spec: index.md written by the foreman (owner asked not to be asked again, so no architect interview); self cross-check fixed slice overlaps (useLayout moved to shell, title row ownership, theme-removal split). Phase B slices to be refined after the protocol lookup.
 - 2026-12-04 build A: wave A1 launched (A-S1 shell, A-S2 sessions, A-S3 file tree, A-S4 settings, A-S5 icon).
+- 2026-12-04 build A wave A1 committed (5e1a3ac settings, a52cb26 shell, 60a091c sessions + file tree — the file-tree slice landed inside the sessions commit by a commit-ordering slip, 5b4abb0 deps, 068042d icon). Gate green: check-types, build, cargo test 11/11, clippy clean.
+- 2026-12-04 build: A2 integration (code highlighting in chat, palette mount, ignored files dimmed, app mark, FileIcon everywhere, MOOD_CODE_DATA_DIR, docs) running in parallel with wave B1 (B-S1 agent host, B-S2 accounts/usage/checkpoints, B-S3 voice, B-S4 composer).
 - 2026-12-04 spec: phase B refined from the protocol lookup (Claude stream-json control protocol, Codex app-server, git checkpoints for file revert, local Whisper for voice since Apple Speech is impractical in WKWebView; Ultracode confirmed Claude-only).

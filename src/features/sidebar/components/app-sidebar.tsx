@@ -21,7 +21,6 @@ import type { SidebarView } from '@/features/workspace/types'
 import { useActiveProject, useActiveSessionId } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 
-import { NewSessionPalette } from './new-session-palette'
 import { SessionsView } from './sessions-view'
 
 const VIEWS: Array<{ id: SidebarView; label: string; icon: typeof FilesIcon }> = [
@@ -126,7 +125,6 @@ export const AppSidebar = () => {
           <SettingsIcon className="size-4" />
         </button>
       </div>
-      <NewSessionPalette />
     </aside>
   )
 }

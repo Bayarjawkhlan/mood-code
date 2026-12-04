@@ -1,4 +1,3 @@
-import { getIcon } from 'material-file-icons'
 import {
   file as defaultFileIcon,
   fileExtensions,
@@ -13,16 +12,6 @@ import type { DirEntry, GitFile } from '@/lib/ipc'
 
 import { FOLDER_CHANGE_PRIORITY, MAX_STICKY_ROWS, ROW_HEIGHT, STICKY_MAX_SHARE } from './constants'
 import type { GitDecorations, StickyRow, TreeRow } from './types'
-
-const iconCache = new Map<string, string>()
-
-export const fileIconSvg = (name: string) => {
-  const cached = iconCache.get(name)
-  if (cached) return cached
-  const svg = getIcon(name).svg
-  iconCache.set(name, svg)
-  return svg
-}
 
 export const baseName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path
 
@@ -102,17 +91,19 @@ export const buildTreeRows = (
   expanded: Record<string, boolean>
 ) => {
   const rows: Array<TreeRow> = []
-  const walk = (path: string, depth: number, parentIndex: number) => {
+  // Git cannot re-include a path under an ignored folder, so ignored passes down to every descendant.
+  const walk = (path: string, depth: number, parentIndex: number, isParentIgnored: boolean) => {
     for (const entry of children[path] ?? []) {
       const index = rows.length
       const isOpen = entry.isDir && Boolean(expanded[entry.path])
-      const row: TreeRow = { entry, depth, parentIndex, lastDescendantIndex: index, isOpen }
+      const isIgnored = isParentIgnored || entry.isIgnored
+      const row: TreeRow = { entry, depth, parentIndex, lastDescendantIndex: index, isOpen, isIgnored }
       rows.push(row)
-      if (isOpen) walk(entry.path, depth + 1, index)
+      if (isOpen) walk(entry.path, depth + 1, index, isIgnored)
       row.lastDescendantIndex = rows.length - 1
     }
   }
-  walk(root, 0, -1)
+  walk(root, 0, -1, false)
   return rows
 }
 

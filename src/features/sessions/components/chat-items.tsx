@@ -1,9 +1,40 @@
 import { ChevronRightIcon, TerminalSquareIcon } from 'lucide-react'
-import Markdown from 'react-markdown'
+import { type ComponentProps, isValidElement, type ReactNode } from 'react'
+import Markdown, { type Components, type ExtraProps } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
 import type { ChatItem } from '@/features/workspace/types'
+import { useHighlightedCode } from '@/hooks/use-highlighted-code'
 import { cn } from '@/lib/utils'
+
+type HighlightedCodeProps = { code: string; language: string }
+
+const HighlightedCode = ({ code, language }: HighlightedCodeProps) => {
+  const lines = useHighlightedCode(code, language)
+
+  return (
+    <pre>
+      <code>
+        {lines.map((line, index) => (
+          <span key={index} className="block min-h-lh">
+            {line}
+          </span>
+        ))}
+      </code>
+    </pre>
+  )
+}
+
+const MarkdownPre = ({ children, node: _node, ...props }: ComponentProps<'pre'> & ExtraProps) => {
+  if (isValidElement<{ className?: string; children?: ReactNode }>(children)) {
+    const language = /language-(\S+)/.exec(children.props.className ?? '')?.[1]
+    const code = children.props.children
+    if (language && typeof code === 'string') return <HighlightedCode code={code} language={language} />
+  }
+  return <pre {...props}>{children}</pre>
+}
+
+const MARKDOWN_COMPONENTS: Components = { pre: MarkdownPre }
 
 type ChatItemViewProps = { item: ChatItem }
 
@@ -18,7 +49,7 @@ export const ChatItemView = ({ item }: ChatItemViewProps) => {
     case 'assistant':
       return (
         <div className="markdown text-sm leading-relaxed select-text">
-          <Markdown remarkPlugins={[remarkGfm]}>{item.text}</Markdown>
+          <Markdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>{item.text}</Markdown>
         </div>
       )
     case 'tool':

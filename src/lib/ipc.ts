@@ -1,7 +1,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 
-export type DirEntry = { name: string; path: string; isDir: boolean }
+export type DirEntry = { name: string; path: string; isDir: boolean; isIgnored: boolean }
 
 export type GitFile = { path: string; code: string }
 export type GitStatus = { isRepo: boolean; branch: string | null; files: Array<GitFile> }

@@ -1,4 +1,6 @@
-use std::path::{Path, PathBuf};
+use std::collections::HashSet;
+use std::ffi::OsString;
+use std::path::Path;
 use std::sync::Mutex;
 
 use ignore::WalkBuilder;
@@ -17,6 +19,7 @@ pub struct DirEntry {
     name: String,
     path: String,
     is_dir: bool,
+    is_ignored: bool,
 }
 
 #[derive(Default)]
@@ -33,51 +36,60 @@ fn walker(root: &Path) -> WalkBuilder {
     builder
 }
 
+// The walker skips ignored entries, so whatever `read_dir` sees and the walker does not is ignored.
+fn read_entries(root: &Path) -> AppResult<Vec<DirEntry>> {
+    let kept: HashSet<OsString> = walker(root)
+        .max_depth(Some(1))
+        .build()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.depth() == 1)
+        .map(|entry| entry.file_name().to_owned())
+        .collect();
+    let mut entries: Vec<DirEntry> = std::fs::read_dir(root)?
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_name() != ".git")
+        .map(|entry| {
+            let name = entry.file_name();
+            DirEntry {
+                is_ignored: !kept.contains(&name),
+                name: name.to_string_lossy().into_owned(),
+                path: entry.path().to_string_lossy().into_owned(),
+                is_dir: entry.file_type().is_ok_and(|kind| kind.is_dir()),
+            }
+        })
+        .collect();
+    entries.sort_by(|a, b| {
+        b.is_dir
+            .cmp(&a.is_dir)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
+    Ok(entries)
+}
+
 #[tauri::command]
 pub async fn list_dir(path: String) -> AppResult<Vec<DirEntry>> {
-    blocking(move || {
-        let root = PathBuf::from(&path);
-        let mut entries: Vec<DirEntry> = walker(&root)
-            .max_depth(Some(1))
-            .build()
-            .filter_map(Result::ok)
-            .filter(|entry| entry.depth() == 1)
-            .map(|entry| DirEntry {
-                name: entry.file_name().to_string_lossy().into_owned(),
-                path: entry.path().to_string_lossy().into_owned(),
-                is_dir: entry.file_type().is_some_and(|kind| kind.is_dir()),
-            })
-            .collect();
-        entries.sort_by(|a, b| {
-            b.is_dir
-                .cmp(&a.is_dir)
-                .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-        });
-        Ok(entries)
-    })
-    .await
+    blocking(move || read_entries(Path::new(&path))).await
+}
+
+fn walk_files(root: &Path) -> Vec<String> {
+    walker(root)
+        .build()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_some_and(|kind| kind.is_file()))
+        .filter_map(|entry| {
+            entry
+                .path()
+                .strip_prefix(root)
+                .ok()
+                .map(|relative| relative.to_string_lossy().into_owned())
+        })
+        .take(MAX_LISTED_FILES)
+        .collect()
 }
 
 #[tauri::command]
 pub async fn list_files(root: String) -> AppResult<Vec<String>> {
-    blocking(move || {
-        let root_path = PathBuf::from(&root);
-        let files = walker(&root_path)
-            .build()
-            .filter_map(Result::ok)
-            .filter(|entry| entry.file_type().is_some_and(|kind| kind.is_file()))
-            .filter_map(|entry| {
-                entry
-                    .path()
-                    .strip_prefix(&root_path)
-                    .ok()
-                    .map(|relative| relative.to_string_lossy().into_owned())
-            })
-            .take(MAX_LISTED_FILES)
-            .collect();
-        Ok(files)
-    })
-    .await
+    blocking(move || Ok(walk_files(Path::new(&root)))).await
 }
 
 #[tauri::command]
@@ -139,4 +151,88 @@ pub fn watch_dir(app: AppHandle, state: State<'_, WatcherState>, path: String) -
         .lock()
         .map_err(|error| AppError::msg(error.to_string()))? = Some(watcher);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::*;
+
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(name: &str) -> Self {
+            let path =
+                std::env::temp_dir().join(format!("mood-code-fs-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&path);
+            std::fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+
+        fn write(&self, relative: &str, contents: &str) {
+            let path = self.0.join(relative);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, contents).unwrap();
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn project(name: &str) -> TempDir {
+        let dir = TempDir::new(name);
+        std::fs::create_dir_all(dir.0.join(".git")).unwrap();
+        dir.write(".gitignore", "dist/\n*.log\n");
+        dir.write("dist/app.js", "");
+        dir.write("debug.log", "");
+        dir.write("src/main.ts", "");
+        dir.write("README.md", "");
+        dir
+    }
+
+    fn listing(entries: &[DirEntry]) -> Vec<(&str, bool, bool)> {
+        entries
+            .iter()
+            .map(|entry| (entry.name.as_str(), entry.is_dir, entry.is_ignored))
+            .collect()
+    }
+
+    #[test]
+    fn read_entries_flags_ignored_entries_and_hides_dot_git() {
+        let dir = project("flags");
+        let entries = read_entries(&dir.0).unwrap();
+        assert_eq!(
+            listing(&entries),
+            vec![
+                ("dist", true, true),
+                ("src", true, false),
+                (".gitignore", false, false),
+                ("debug.log", false, true),
+                ("README.md", false, false),
+            ]
+        );
+    }
+
+    #[test]
+    fn read_entries_applies_parent_gitignore_in_a_subfolder() {
+        let dir = project("nested");
+        dir.write("src/trace.log", "");
+        let entries = read_entries(&dir.0.join("src")).unwrap();
+        assert_eq!(
+            listing(&entries),
+            vec![("main.ts", false, false), ("trace.log", false, true)]
+        );
+    }
+
+    #[test]
+    fn walk_files_excludes_ignored_files() {
+        let dir = project("walk");
+        let mut files = walk_files(&dir.0);
+        files.sort();
+        assert_eq!(files, vec![".gitignore", "README.md", "src/main.ts"]);
+    }
 }

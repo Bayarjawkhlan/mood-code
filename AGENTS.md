@@ -26,7 +26,7 @@ in one window. The frontend is a React 19 + TanStack Router single-page app in `
 | ---------------------------------------------------------------- | ------------------------------------------------------------- |
 | [UI structure](docs/rules/ui/structure.md)                       | Where a frontend file goes: routes, features, stores          |
 | [UI conventions](docs/rules/ui/conventions.md)                   | Component order, naming, state, styling                       |
-| [Theming](docs/rules/ui/theming.md)                              | Colours, themes, light/dark, editor colours                   |
+| [Theming](docs/rules/ui/theming.md)                              | Colours, the single theme, design tokens, syntax colours      |
 | [Editor](docs/rules/ui/editor.md)                                | CodeMirror, tabs, buffers, languages, keymaps                 |
 | [Rust structure](docs/rules/rust/structure.md)                   | Where a backend file goes, modules, state                     |
 | [Rust conventions](docs/rules/rust/conventions.md)               | Errors, async, blocking work, clippy                          |

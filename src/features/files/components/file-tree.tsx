@@ -43,8 +43,8 @@ const TreeRowButton = ({
   zIndex,
   onClick
 }: TreeRowButtonProps) => {
-  const { entry, depth, isOpen } = row
-  const nameChange = change ?? containedChange
+  const { entry, depth, isOpen, isIgnored } = row
+  const nameChange = change ?? containedChange ?? (isIgnored ? 'ignored' : undefined)
   return (
     <button
       type="button"
@@ -77,7 +77,12 @@ const TreeRowButton = ({
           <ChevronRightIcon className={cn('size-4 text-muted-foreground', isOpen && 'rotate-90')} />
         ) : null}
       </span>
-      <FileIcon name={entry.name} isDir={entry.isDir} isOpen={isOpen} className="mr-1.5" />
+      <FileIcon
+        name={entry.name}
+        isDir={entry.isDir}
+        isOpen={isOpen}
+        className={cn('mr-1.5', isIgnored && 'opacity-50')}
+      />
       <span className={cn('min-w-0 flex-1 truncate', nameChange && GIT_CHANGE_STYLES[nameChange].text)}>
         {entry.name}
       </span>

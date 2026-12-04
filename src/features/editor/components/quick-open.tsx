@@ -9,7 +9,8 @@ import {
   CommandItem,
   CommandList
 } from '@/components/ui/command'
-import { fileIconSvg, joinPath } from '@/features/files/utils'
+import { FileIcon } from '@/features/files/components/file-icon'
+import { baseName, joinPath } from '@/features/files/utils'
 import { useActiveProject } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 
@@ -73,10 +74,7 @@ export const QuickOpen = () => {
         <CommandGroup>
           {results.map((file) => (
             <CommandItem key={file} value={file} onSelect={() => handleSelect(file)}>
-              <span
-                className="size-4 shrink-0 [&>svg]:size-4"
-                dangerouslySetInnerHTML={{ __html: fileIconSvg(file.split('/').pop() ?? file) }}
-              />
+              <FileIcon name={baseName(file)} />
               <span className="truncate">{file}</span>
             </CommandItem>
           ))}

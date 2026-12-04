@@ -1,7 +1,8 @@
 import { GitBranchIcon } from 'lucide-react'
 
 import { useEditor } from '@/features/editor/store'
-import { fileIconSvg, joinPath } from '@/features/files/utils'
+import { FileIcon } from '@/features/files/components/file-icon'
+import { baseName, joinPath } from '@/features/files/utils'
 import type { Project } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
 
@@ -40,10 +41,7 @@ export const GitView = ({ project }: GitViewProps) => {
           onClick={() => openFile(joinPath(project.path, file.path))}
           className="flex items-center gap-2 rounded px-1 py-0.5 text-left text-xs hover:bg-sidebar-accent"
         >
-          <span
-            className="size-3.5 shrink-0 [&>svg]:size-3.5"
-            dangerouslySetInnerHTML={{ __html: fileIconSvg(file.path.split('/').pop() ?? file.path) }}
-          />
+          <FileIcon name={baseName(file.path)} className="size-3.5" />
           <span className="min-w-0 flex-1 truncate">{file.path}</span>
           <span className={cn('font-mono text-[10px]', CODE_COLORS[file.code] ?? 'text-muted-foreground')}>
             {file.code === '??' ? 'U' : file.code}

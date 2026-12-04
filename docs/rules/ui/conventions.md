@@ -11,7 +11,7 @@ Keep this order, with a blank line between groups:
 
 1. Router hooks (`useNavigate`, `Route.useParams`).
 2. Store selectors (`useWorkspace((state) => …)`): one selector per value, never the whole store, so a component
-   re-renders only when its slice changes. The settings page is the one exception.
+   re-renders only when its slice changes. The settings dialog is the one exception.
 3. Refs and local state.
 4. Effects (only to sync with something outside React: the DOM, IPC listeners, CodeMirror).
 5. Handlers (`handleX`).
@@ -25,8 +25,8 @@ Keep this order, with a blank line between groups:
 
 ## Styling
 
-- Tailwind utilities with the semantic tokens (`bg-background`, `text-muted-foreground`, `bg-sidebar-accent`). No raw
-  colours except status hues (git file codes) and theme swatches.
+- Tailwind utilities with the semantic tokens (`bg-background`, `text-muted-foreground`, `bg-sidebar-accent`,
+  `text-git-modified`). No raw colours except status hues, project avatar hues and agent brand colours.
 - `cn()` from `@/lib/utils` for conditional classes; CVA for reusable variants.
 - Reusable small utilities go in `globals.css` as `@utility` (see `icon-action`), not as copy-pasted class strings.
 - Prefer a shadcn component over a hand-rolled primitive.

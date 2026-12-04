@@ -4,7 +4,7 @@ An agent harness, a Zed-like code editor and (soon) a terminal in one lightweigh
 
 - Run Claude Code and Codex sessions per project; snooze or settle them.
 - Browse files, edit with CodeMirror (⌘S save, ⌘P go to file), see git changes.
-- 14 colour themes, light and dark.
+- One dark theme (One Dark), a custom title bar and a settings dialog (⌘,).
 
 ## Run
 
@@ -16,6 +16,11 @@ pnpm app          # tauri dev
 ```
 
 Checks: `pnpm check-types`, `pnpm build`, and `cargo test` / `cargo clippy` in `src-tauri/`.
+
+## Development
+
+Set `MOOD_CODE_DATA_DIR=/absolute/path` to keep `state.json` and scratch sessions in a throwaway folder instead of
+the app data folder, for example `MOOD_CODE_DATA_DIR=/tmp/mood-dev pnpm app`.
 
 ## Docs
 

@@ -2,7 +2,7 @@ import { CodeIcon, XIcon } from 'lucide-react'
 
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Kbd } from '@/components/ui/kbd'
-import { fileIconSvg } from '@/features/files/utils'
+import { FileIcon } from '@/features/files/components/file-icon'
 import { cn } from '@/lib/utils'
 
 import { useEditor } from '../store'
@@ -42,10 +42,7 @@ export const EditorPanel = () => {
               )}
             >
               <button type="button" className="flex items-center gap-1.5" onClick={() => setActive(tab.path)}>
-                <span
-                  className="size-3.5 [&>svg]:size-3.5"
-                  dangerouslySetInnerHTML={{ __html: fileIconSvg(tab.name) }}
-                />
+                <FileIcon name={tab.name} className="size-3.5" />
                 {tab.name}
               </button>
               <button

@@ -2,9 +2,10 @@ use std::path::{Path, PathBuf};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 use crate::error::{AppError, AppResult, blocking};
+use crate::store::data_dir;
 
 const MAX_ICON_BYTES: u64 = 512 * 1024;
 const MAX_SESSION_ID_LEN: usize = 64;
@@ -86,7 +87,7 @@ pub async fn scratch_dir(app: AppHandle, session_id: String) -> AppResult<String
     if !is_session_id(&session_id) {
         return Err(AppError::msg("Invalid session id for a scratch folder."));
     }
-    let dir = app.path().app_data_dir()?.join("scratch").join(&session_id);
+    let dir = data_dir(&app)?.join("scratch").join(&session_id);
     blocking(move || {
         std::fs::create_dir_all(&dir)?;
         Ok(dir.to_string_lossy().into_owned())

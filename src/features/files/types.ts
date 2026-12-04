@@ -7,6 +7,7 @@ export type TreeRow = {
   parentIndex: number
   lastDescendantIndex: number
   isOpen: boolean
+  isIgnored: boolean
 }
 
 export type StickyRow = { index: number; top: number }

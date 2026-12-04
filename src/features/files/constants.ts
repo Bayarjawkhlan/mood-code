@@ -9,12 +9,12 @@ export const STICKY_MAX_SHARE = 0.4
 export const OVERSCAN_ROWS = 10
 
 export const GIT_CHANGE_STYLES: Record<GitChange, { text: string; dot: string; letter: string }> = {
-  modified: { text: 'text-[#e5c07b]', dot: 'bg-[#e5c07b]', letter: 'M' },
-  added: { text: 'text-[#89ca78]', dot: 'bg-[#89ca78]', letter: 'A' },
-  untracked: { text: 'text-[#89ca78]', dot: 'bg-[#89ca78]', letter: 'U' },
-  renamed: { text: 'text-[#89ca78]', dot: 'bg-[#89ca78]', letter: 'R' },
-  deleted: { text: 'text-[#ef596f]', dot: 'bg-[#ef596f]', letter: 'D' },
-  ignored: { text: 'text-[#5c6370]', dot: 'bg-[#5c6370]', letter: '' }
+  modified: { text: 'text-git-modified', dot: 'bg-git-modified', letter: 'M' },
+  added: { text: 'text-git-added', dot: 'bg-git-added', letter: 'A' },
+  untracked: { text: 'text-git-added', dot: 'bg-git-added', letter: 'U' },
+  renamed: { text: 'text-git-added', dot: 'bg-git-added', letter: 'R' },
+  deleted: { text: 'text-git-deleted', dot: 'bg-git-deleted', letter: 'D' },
+  ignored: { text: 'text-git-ignored', dot: 'bg-git-ignored', letter: '' }
 }
 
 export const FOLDER_CHANGE_PRIORITY: Record<GitChange, number> = {

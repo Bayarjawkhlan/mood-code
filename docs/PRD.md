@@ -3,31 +3,43 @@
 An open-source, desktop-only app (not monetised) that puts three tools in one lightweight window:
 
 1. An agent harness for coding agents (Claude, Codex; later Gemini and Grok), like T3 Code but smaller in scope.
-2. A code editor with Zed's feel: file tree, tabs, a few built-in themes, no extension marketplace.
+2. A code editor with Zed's feel: file tree, tabs, one built-in theme, no extension marketplace.
 3. A Warp-style terminal (no AI) with command suggestions from a local history.
 
 Problem: developers run an agent harness and a separate editor side by side, usually two Electron apps and two
 Chromium runtimes. One Tauri app cuts that memory.
 
-## What works today (MVP, 2026-12-04)
+## What works today (phase A of spec 0002, 2026-12-04)
 
-- **Layout**: three resizable panels: sidebar, session detail, code editor.
-- **Sidebar**: header icon tabs for Sessions, Files and Source control, plus contextual actions (add project,
-  refresh, collapse folders). Footer with Snoozed and Settled lists and Settings.
-- **Projects**: add a folder with the system picker; projects group sessions in the sidebar.
-- **Sessions**: start a Claude or Codex session per project; send prompts; see replies (Markdown), tool calls with
-  their output, errors and cost; stop a run; follow-up prompts resume the same CLI conversation. Search by title.
-  Snooze (1 hour, 3 hours, tomorrow, next week) or settle a session; restore or delete settled ones.
+- **Look**: one One Dark theme for the app, the editor and chat code blocks; no theme or light/dark switch. Custom
+  title bar: traffic lights, sidebar toggle, app mark and back/forward in the sidebar's top row; a top bar over the
+  main area with `project / session title` and toggles for the sidebar and editor panel.
+- **Layout**: resizable sidebar, session detail and code editor; the editor panel hides when no tab is open (⌘⌥B
+  toggles it).
+- **Sidebar**: Sessions, Files and Source control views; Files and Source control follow the selected session's
+  project.
+- **Projects**: add a folder with the system picker; each project gets an avatar from its own favicon or logo, or
+  initials. A project filter popover (search, pin, rename, change image, reveal, remove) narrows the session list.
+- **Sessions**: one flat list, newest activity first, with project avatar, time, title, run status and agent logo.
+  ⌘N opens a new-session palette (projects pinned then recent, ⌘1–⌘9, "No project" with ⌥⌘N); a no-project session
+  runs in a scratch folder. Start a Claude or Codex session; send prompts; see replies (Markdown with highlighted
+  code), tool calls with their output, errors and cost; stop a run; follow-up prompts resume the same CLI
+  conversation. Snooze or settle a session; Snoozed and Settled sit at the end of the list.
 - **Access level** per run: read only, edit files, or full access, mapped to each CLI's own permission switch.
-- **Files**: lazy file tree that respects `.gitignore`, with Material file icons; live refresh from a file watcher.
+- **Files**: lazy file tree with Material Icon Theme icons, indent guides, git colours (ignored files dimmed) and
+  sticky ancestor folders while scrolling; live refresh from a file watcher.
 - **Editor**: CodeMirror 6 tabs with dirty markers, ⌘S to save (atomic write), ⌘P fuzzy file finder, ⌘F search,
   multi-cursor, bracket matching, folding; grammars load on demand per language; clean buffers reload when the file
   changes on disk (for example after an agent edit).
 - **Source control**: current branch and changed files (git status); click to open.
-- **Settings**: 14 colour themes, light/dark/system, editor font size and word wrap, default agent, access level,
-  model override per agent. Everything persists between launches.
+- **Settings**: a ⌘, dialog with Editor (font size, word wrap) and Agents (default agent, access level, model per
+  agent) sections, search and Restore defaults. Everything persists between launches.
 
 ## Planned, in order
+
+Spec 0002 phases B (long-lived CLI connections, queue, rewind and fork, composer, model picker across accounts,
+usage limits) and C (git popover and actions, shortcuts, a first terminal, formatter) come first; the items below
+continue from there.
 
 1. Terminal: PTY sessions (portable-pty), command blocks from OSC 133 shell marks, SQLite + FTS5 command history with
    suggestions ranked by frequency, recency, folder and prefix; argument completion from Fig's MIT autocomplete specs.

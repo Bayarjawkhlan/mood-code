@@ -31,6 +31,8 @@ sha2 = "0.11.3"
 unicode-normalization = "0.1.26"
 tempfile = "3.27.0"
 uuid = { version = "1.29.3", features = ["v4"] }
+portable-pty = "0.9.0"
+tauri-plugin-notification = "2.8.1"
 
 [profile.release]
 codegen-units = 1

@@ -113,7 +113,7 @@
 
     --git-modified: #e5c07b;
     --git-added: #89ca78;
-    --git-deleted: #ef596f;
+    --git-deleted: #f47285;
     /* Lighter than One Dark (#5c6370) so ignored names keep 4.5:1 on the selected row. */
     --git-ignored: #9298a3;
 

@@ -1,12 +1,15 @@
 import type { ModelChoice } from '@/features/models/types'
 import type { AgentKind, SubagentStatus } from '@/lib/ipc'
 
-import type { NO_PROJECT } from './constants'
+import type { NO_PROJECT, SNOOZE_OPTIONS } from './constants'
+
+export type ProjectId = string & { readonly __brand: 'ProjectId' }
 
 export type Project = {
-  id: string
+  id: ProjectId
   name: string
   path: string
+  // A file in the data dir's project-icons folder; a data URL only until persist.ts manages to write it out.
   image: string | null
   imageCheckedAt: number | null
   pinned: boolean
@@ -59,7 +62,7 @@ export type TurnStatus = 'done' | 'failed' | 'stopped'
 
 export type Session = {
   id: string
-  projectId: string | null
+  projectId: ProjectId | null
   scratchPath: string | null
   title: string
   agent: AgentKind
@@ -83,4 +86,6 @@ export type SidebarView = 'sessions' | 'files' | 'git'
 
 export type SessionBucket = 'active' | 'snoozed' | 'settled'
 
-export type ProjectChoice = string | typeof NO_PROJECT
+export type ProjectChoice = ProjectId | typeof NO_PROJECT
+
+export type SnoozeOption = (typeof SNOOZE_OPTIONS)[number]['id']

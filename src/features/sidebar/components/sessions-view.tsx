@@ -1,16 +1,19 @@
-import { ChevronRightIcon, SearchIcon, SquarePenIcon, XIcon } from 'lucide-react'
+import { ChevronRightIcon, FolderPlusIcon, SearchIcon, SquarePenIcon, XIcon } from 'lucide-react'
 import { Fragment, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
-import { Kbd } from '@/components/ui/kbd'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { ComboKeys } from '@/features/shortcuts/components/combo-keys'
+import { useCommandKeys } from '@/features/shortcuts/store'
+import { titleWithKeys } from '@/features/shortcuts/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
-import type { Session, SessionBucket } from '@/features/workspace/types'
-import { findProject, sessionBucket } from '@/features/workspace/utils'
+import type { ProjectChoice, Session, SessionBucket } from '@/features/workspace/types'
+import { findProject, listOrderAt, pickProjectFolder, sessionBucket } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 
+import { useStartDraft } from '../utils'
 import { ProjectFilter } from './project-filter'
 import { ParkedRow, SessionRow } from './session-row'
 
@@ -28,6 +31,7 @@ export const SessionsView = ({ now }: SessionsViewProps) => {
   const setSearch = useWorkspace((state) => state.setSearch)
   const setFilter = useWorkspace((state) => state.setProjectFilter)
   const setPaletteOpen = useWorkspace((state) => state.setPaletteOpen)
+  const newSessionKeys = useCommandKeys('session.new')
 
   const [expanded, setExpanded] = useState<Record<ParkedBucket, boolean>>({ snoozed: false, settled: false })
 
@@ -35,7 +39,7 @@ export const SessionsView = ({ now }: SessionsViewProps) => {
   const matches = (session: Session) =>
     (filter === null || (filter === NO_PROJECT ? session.projectId === null : session.projectId === filter)) &&
     (!query || session.title.toLowerCase().includes(query))
-  const visible = sessions.filter(matches).sort((a, b) => b.updatedAt - a.updatedAt)
+  const visible = sessions.filter(matches).sort((a, b) => listOrderAt(b) - listOrderAt(a))
   const byBucket: Record<SessionBucket, Array<Session>> = { active: [], snoozed: [], settled: [] }
   for (const session of visible) byBucket[sessionBucket(session, now)].push(session)
   const parked = (['snoozed', 'settled'] as const).filter((bucket) => byBucket[bucket].length > 0)
@@ -54,7 +58,7 @@ export const SessionsView = ({ now }: SessionsViewProps) => {
             onKeyDown={(event) => event.key === 'Escape' && setSearch('')}
             placeholder="Search"
             aria-label="Search sessions"
-            className="h-7 w-full rounded-md border border-transparent bg-input/60 pr-6 pl-7 text-[13px] outline-none placeholder:text-muted-foreground focus-visible:border-ring/60"
+            className="input-field h-7 w-full pr-6 pl-7 text-[13px]"
           />
           {search ? (
             <button
@@ -69,7 +73,7 @@ export const SessionsView = ({ now }: SessionsViewProps) => {
         </div>
         <button
           type="button"
-          title="New session (⌘N)"
+          title={titleWithKeys('New session', newSessionKeys)}
           aria-label="New session"
           onClick={() => setPaletteOpen(true)}
           className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
@@ -127,13 +131,22 @@ export const SessionsView = ({ now }: SessionsViewProps) => {
 type ListEmptyProps = {
   hasSessions: boolean
   query: string
-  filter: string | null
+  filter: ProjectChoice | null
   filterName: string | null
   onShowAll: () => void
   onNewSession: () => void
 }
 
 const ListEmpty = ({ hasSessions, query, filter, filterName, onShowAll, onNewSession }: ListEmptyProps) => {
+  const newSessionKeys = useCommandKeys('session.new')
+
+  const startDraft = useStartDraft()
+
+  const handleAddProject = async () => {
+    const project = await pickProjectFolder()
+    if (project) startDraft(project.id)
+  }
+
   if (query) {
     return <p className="px-2 py-3 text-[12px] text-muted-foreground">No sessions match “{query}”.</p>
   }
@@ -145,8 +158,13 @@ const ListEmpty = ({ hasSessions, query, filter, filterName, onShowAll, onNewSes
             {filterName ? `No active sessions in ${filterName}` : 'No active sessions without a project'}
           </EmptyDescription>
         </EmptyHeader>
-        <EmptyContent>
-          <Button variant="secondary" size="sm" onClick={onShowAll}>
+        <EmptyContent className="gap-1">
+          <Button size="sm" onClick={() => startDraft(filter)} className="max-w-full">
+            <span className="truncate">
+              {filterName ? `New session in ${filterName}` : 'New session without a project'}
+            </span>
+          </Button>
+          <Button variant="link" size="sm" onClick={onShowAll} className="text-muted-foreground">
             Show all projects
           </Button>
         </EmptyContent>
@@ -159,9 +177,13 @@ const ListEmpty = ({ hasSessions, query, filter, filterName, onShowAll, onNewSes
         <EmptyTitle className="text-[13px]">{hasSessions ? 'No active sessions' : 'No sessions yet'}</EmptyTitle>
         <EmptyDescription className="text-[12px]">Start one in a project or in a scratch folder.</EmptyDescription>
       </EmptyHeader>
-      <EmptyContent>
+      <EmptyContent className="flex-row flex-wrap justify-center gap-2">
         <Button variant="secondary" size="sm" onClick={onNewSession}>
-          New session <Kbd>⌘N</Kbd>
+          New session {newSessionKeys ? <ComboKeys combo={newSessionKeys} /> : null}
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => void handleAddProject()}>
+          <FolderPlusIcon />
+          Add project…
         </Button>
       </EmptyContent>
     </Empty>

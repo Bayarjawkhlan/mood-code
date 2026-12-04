@@ -4,10 +4,10 @@ export const NO_PROJECT = 'none'
 export const AVATAR_HUES = ['#61afef', '#d55fde', '#89ca78', '#e5c07b', '#ef596f', '#2bbac5', '#d19a66'] as const
 
 export const SNOOZE_OPTIONS = [
-  { label: '1 hour', ms: 60 * 60 * 1000 },
-  { label: '3 hours', ms: 3 * 60 * 60 * 1000 },
-  { label: 'Tomorrow', ms: 24 * 60 * 60 * 1000 },
-  { label: 'Next week', ms: 7 * 24 * 60 * 60 * 1000 }
+  { id: 'hour', label: 'For 1 hour' },
+  { id: 'threeHours', label: 'For 3 hours' },
+  { id: 'tomorrow', label: 'Until tomorrow, 9:00' },
+  { id: 'monday', label: 'Until Monday, 9:00' }
 ] as const
 
 export const PROJECT_SHORTCUT_COUNT = 9

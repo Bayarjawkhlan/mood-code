@@ -186,9 +186,15 @@ export const ipc = {
   openInTargets: () => invoke<Array<OpenTarget>>('open_in_targets'),
   projectIcon: (root: string) => invoke<string | null>('project_icon', { root }),
   imageDataUrl: (path: string) => invoke<string>('image_data_url', { path }),
+  saveProjectIcon: (projectId: string, dataUrl: string) =>
+    invoke<string>('save_project_icon', { projectId, dataUrl }),
+  readProjectIcon: (projectId: string) => invoke<string | null>('read_project_icon', { projectId }),
+  removeProjectIcon: (projectId: string) => invoke<void>('remove_project_icon', { projectId }),
   scratchDir: (sessionId: string) => invoke<string>('scratch_dir', { sessionId }),
+  scratchRemove: (sessionId: string) => invoke<void>('scratch_remove', { sessionId }),
   loadState: () => invoke<unknown>('load_state'),
   saveState: (state: unknown) => invoke<void>('save_state', { state }),
+  backupState: () => invoke<string | null>('backup_state'),
   agentCancel: (runId: string) => invoke<void>('agent_cancel', { runId }),
   agentRun: (request: RunRequest, onEvent: (event: AgentEvent) => void) => {
     const channel = new Channel<AgentEvent>()

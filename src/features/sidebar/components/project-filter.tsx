@@ -1,4 +1,4 @@
-import { CheckIcon, FolderPlusIcon, LayersIcon, PinIcon, Settings2Icon } from 'lucide-react'
+import { CheckIcon, FolderPlusIcon, LayersIcon, PinIcon, SettingsIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import {
@@ -30,10 +30,14 @@ import {
   findProject,
   paletteProjects,
   pickProjectFolder,
+  removeProject,
   resetProjectImage,
   revealProject
 } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
+
+import { ALL_PROJECTS_VALUE, NO_PROJECT_VALUE } from '../constants'
+import { filterItemValue, projectItemValue } from '../utils'
 
 export const ProjectFilter = () => {
   const filter = useWorkspace((state) => state.projectFilter)
@@ -81,7 +85,7 @@ export const ProjectFilter = () => {
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-72 p-0">
-          <Command>
+          <Command defaultValue={filterItemValue(filter, current)}>
             <CommandInput placeholder="Filter projects…" />
             <CommandList className="max-h-80">
               <CommandEmpty>No project matches.</CommandEmpty>
@@ -92,12 +96,12 @@ export const ProjectFilter = () => {
                 </CommandItem>
               </CommandGroup>
               <CommandGroup>
-                <FilterItem value="all projects" isChecked={filter === null} onSelect={() => handleChoose(null)}>
+                <FilterItem value={ALL_PROJECTS_VALUE} isChecked={filter === null} onSelect={() => handleChoose(null)}>
                   <LayersIcon className="size-4 text-muted-foreground" />
                   All projects
                 </FilterItem>
                 <FilterItem
-                  value="no project"
+                  value={NO_PROJECT_VALUE}
                   isChecked={filter === NO_PROJECT}
                   onSelect={() => handleChoose(NO_PROJECT)}
                 >
@@ -155,7 +159,7 @@ const ProjectRow = ({ project, isChecked, onSelect, onRename, onRemove }: Projec
 
   return (
     <CommandItem
-      value={`${project.name} ${project.path} ${project.id}`}
+      value={projectItemValue(project)}
       onSelect={onSelect}
       title={project.path}
       className="group/project gap-2 pr-1 has-data-[state=open]:bg-muted [&>svg:last-child]:hidden"
@@ -189,7 +193,7 @@ const ProjectRow = ({ project, isChecked, onSelect, onRename, onRemove }: Projec
               aria-label={`${project.name} settings`}
               className="icon-action hidden group-hover/project:flex group-data-selected/project:flex data-[state=open]:flex"
             >
-              <Settings2Icon />
+              <SettingsIcon />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" side="right" className="min-w-44">
@@ -242,7 +246,7 @@ const RenameRow = ({ project, onDone }: RenameRowProps) => {
         onKeyDown={handleKeyDown}
         onBlur={handleCommit}
         onFocus={(event) => event.target.select()}
-        className="h-6 min-w-0 flex-1 rounded border border-input bg-input/30 px-1.5 text-sm outline-none focus-visible:border-ring"
+        className="input-field h-6 min-w-0 flex-1 px-1.5 text-[13px]"
       />
     </div>
   )
@@ -251,7 +255,6 @@ const RenameRow = ({ project, onDone }: RenameRowProps) => {
 type RemoveProjectDialogProps = { project: Project | null; onClose: () => void }
 
 const RemoveProjectDialog = ({ project, onClose }: RemoveProjectDialogProps) => {
-  const removeProject = useWorkspace((state) => state.removeProject)
   const sessionCount = useWorkspace(
     (state) => state.sessions.filter((session) => project !== null && session.projectId === project.id).length
   )
@@ -269,7 +272,7 @@ const RemoveProjectDialog = ({ project, onClose }: RemoveProjectDialogProps) => 
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={() => project && removeProject(project.id)}>
+          <AlertDialogAction variant="destructive" onClick={() => project && removeProject(project)}>
             Remove
           </AlertDialogAction>
         </AlertDialogFooter>

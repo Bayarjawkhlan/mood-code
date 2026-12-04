@@ -1,4 +1,4 @@
-import { FolderPlusIcon } from 'lucide-react'
+import { FolderPlusIcon, PinIcon } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 
 import {
@@ -12,21 +12,24 @@ import {
 } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Kbd } from '@/components/ui/kbd'
+import { useCommandKeys } from '@/features/shortcuts/store'
+import { formatCombo } from '@/features/shortcuts/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { NO_PROJECT, PROJECT_SHORTCUT_COUNT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ProjectChoice } from '@/features/workspace/types'
 import { paletteProjects, pickProjectFolder } from '@/features/workspace/utils'
+import { cn } from '@/lib/utils'
 
-import { useNewSessionShortcuts, useStartDraft } from '../utils'
+import { projectItemValue, useStartDraft } from '../utils'
 
 export const NewSessionPalette = () => {
   const isOpen = useWorkspace((state) => state.paletteOpen)
   const setOpen = useWorkspace((state) => state.setPaletteOpen)
   const projects = useWorkspace((state) => state.projects)
+  const noProjectKeys = useCommandKeys('session.newWithoutProject')
 
   const startDraft = useStartDraft()
-  useNewSessionShortcuts()
 
   const returnFocusRef = useRef<HTMLElement | null>(null)
   const wasDismissedRef = useRef(false)
@@ -78,13 +81,13 @@ export const NewSessionPalette = () => {
       <DialogContent
         showCloseButton={false}
         onCloseAutoFocus={handleCloseAutoFocus}
-        className="top-1/3 translate-y-0 overflow-hidden rounded-xl! p-0 sm:max-w-xl"
+        className="top-1/3 translate-y-0 overflow-hidden rounded-[16px]! p-0 sm:max-w-xl"
       >
         <DialogHeader className="sr-only">
           <DialogTitle>New session</DialogTitle>
           <DialogDescription>Pick the project the session works in</DialogDescription>
         </DialogHeader>
-        <Command onKeyDown={handleKeyDown}>
+        <Command onKeyDown={handleKeyDown} className="rounded-[16px]!">
           <CommandInput placeholder="New session in…" />
           <CommandList className="max-h-96">
             <CommandEmpty>No project matches.</CommandEmpty>
@@ -93,24 +96,33 @@ export const NewSessionPalette = () => {
                 {ordered.map((project, index) => (
                   <CommandItem
                     key={project.id}
-                    value={`${project.name} ${project.path} ${project.id}`}
+                    value={projectItemValue(project)}
                     onSelect={() => handleChoose(project.id)}
                     className="gap-2.5"
                   >
                     <ProjectAvatar project={project} size="md" />
                     <span className="shrink-0 font-medium">{project.name}</span>
                     <span className="min-w-0 truncate text-xs text-muted-foreground">{project.path}</span>
-                    {index < PROJECT_SHORTCUT_COUNT ? <CommandShortcut>⌘{index + 1}</CommandShortcut> : null}
+                    {project.pinned ? (
+                      <PinIcon
+                        role="img"
+                        aria-label="Pinned"
+                        className="ml-auto size-3 shrink-0 fill-current text-muted-foreground"
+                      />
+                    ) : null}
+                    {index < PROJECT_SHORTCUT_COUNT ? (
+                      <CommandShortcut className={cn(project.pinned && 'ml-0')}>⌘{index + 1}</CommandShortcut>
+                    ) : null}
                   </CommandItem>
                 ))}
               </CommandGroup>
             ) : null}
-            <CommandGroup heading="Other">
+            <CommandGroup forceMount>
               <CommandItem value="no project scratch" onSelect={() => handleChoose(NO_PROJECT)} className="gap-2.5">
                 <ProjectAvatar project={null} size="md" />
                 <span className="font-medium">No project</span>
                 <span className="min-w-0 truncate text-xs text-muted-foreground">Runs in an empty scratch folder</span>
-                <CommandShortcut>⌥⌘N</CommandShortcut>
+                {noProjectKeys ? <CommandShortcut>{formatCombo(noProjectKeys)}</CommandShortcut> : null}
               </CommandItem>
               <CommandItem value="add project folder" onSelect={() => void handleAddProject()} className="gap-2.5">
                 <span className="flex size-5 items-center justify-center text-muted-foreground">
@@ -120,7 +132,7 @@ export const NewSessionPalette = () => {
               </CommandItem>
             </CommandGroup>
           </CommandList>
-          <div className="flex items-center gap-3 border-t px-3 py-2 text-[11px] text-muted-foreground">
+          <div className="-mx-1 -mb-1 flex items-center gap-3 border-t px-4 py-2 text-[11px] text-muted-foreground">
             <span className="flex items-center gap-1">
               <Kbd>↑</Kbd>
               <Kbd>↓</Kbd>

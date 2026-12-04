@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import type { ModelChoice } from '@/features/models/types'
 import type { AgentKind } from '@/lib/ipc'
 
-import type { Project, ProjectChoice, Session, SidebarView } from './types'
+import type { Project, ProjectChoice, ProjectId, Session, SidebarView } from './types'
 
 type WorkspaceStore = {
   projects: Array<Project>
@@ -25,7 +25,7 @@ type WorkspaceStore = {
   setPaletteOpen: (open: boolean) => void
   setSearch: (search: string) => void
   setViewingSession: (id: string | null) => void
-  createSession: (projectId: string | null, agent: AgentKind, choice: ModelChoice | null) => Session
+  createSession: (projectId: ProjectId | null, agent: AgentKind, choice: ModelChoice | null) => Session
   addSession: (session: Session) => void
   updateSession: (id: string, patch: Partial<Session>) => void
   changeSession: (id: string, change: (session: Session) => Session) => void
@@ -58,7 +58,7 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
     const existing = get().projects.find((project) => project.path === path)
     if (existing) return { project: existing, isNew: false }
     const project: Project = {
-      id: newId(),
+      id: newId() as ProjectId,
       name: baseName(path),
       path,
       image: null,
@@ -140,4 +140,14 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
       sessions: state.sessions.filter((session) => session.id !== id),
       lastSessionId: state.lastSessionId === id ? null : state.lastSessionId
     }))
+}))
+
+type ProjectIconsStore = {
+  dataUrls: Record<string, string>
+  remember: (path: string, dataUrl: string) => void
+}
+
+export const useProjectIcons = create<ProjectIconsStore>()((set) => ({
+  dataUrls: {},
+  remember: (path, dataUrl) => set((state) => ({ dataUrls: { ...state.dataUrls, [path]: dataUrl } }))
 }))

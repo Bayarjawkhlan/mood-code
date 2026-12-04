@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import type { ComposerImage, ComposerSubmission, DictationState } from '@/features/composer/types'
 import { useMicrophoneCapture, WHISPER_SAMPLE_RATE } from '@/features/composer/utils'
+import { baseName } from '@/features/files/utils'
 import { useAccounts } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { useSettings } from '@/features/settings/store'
@@ -13,6 +14,7 @@ import { voiceLanguageTag } from '@/features/settings/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type {
   ChatItem,
+  ProjectId,
   Prompt,
   Session,
   SubSession,
@@ -305,10 +307,26 @@ const resolveCwd = async (session: Session) => {
     if (!project) throw new Error('This session’s project was removed.')
     return project.path
   }
-  if (session.scratchPath) return session.scratchPath
-  const scratchPath = await ipc.scratchDir(session.id)
-  useWorkspace.getState().updateSession(session.id, { scratchPath })
+  // Always asked for, so a scratch folder deleted on disk comes back.
+  const scratchPath = await ipc.scratchDir(scratchOwnerId(session))
+  if (scratchPath !== session.scratchPath) useWorkspace.getState().updateSession(session.id, { scratchPath })
   return scratchPath
+}
+
+// A fork keeps working in its source's scratch folder, which is named after the source session.
+const scratchOwnerId = (session: Session) => (session.scratchPath ? baseName(session.scratchPath) : session.id)
+
+export const deleteSession = (sessionId: string) => {
+  const session = findSession(sessionId)
+  if (!session) return
+  const workspace = useWorkspace.getState()
+  workspace.deleteSession(sessionId)
+  const { scratchPath } = session
+  if (session.projectId !== null || scratchPath === null) return
+  if (workspace.sessions.some((other) => other.id !== sessionId && other.scratchPath === scratchPath)) return
+  ipc
+    .scratchRemove(scratchOwnerId(session))
+    .catch((error: unknown) => console.error('Could not remove the scratch folder', error))
 }
 
 const openSession = async (sessionId: string) => {
@@ -456,7 +474,7 @@ const endTurn = (sessionId: string, status: TurnStatus, costUsd: number | null) 
   }
 }
 
-export const startSession = (projectId: string | null, choice: ModelChoice, submission: ComposerSubmission) => {
+export const startSession = (projectId: ProjectId | null, choice: ModelChoice, submission: ComposerSubmission) => {
   useAccounts.getState().setLastChoice(choice)
   const session = useWorkspace.getState().createSession(projectId, choiceProvider(choice), choice)
   submitPrompt(session.id, submission)

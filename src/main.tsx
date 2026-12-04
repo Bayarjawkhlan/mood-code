@@ -2,8 +2,9 @@ import '@/styles/globals.css'
 
 import { createRouter, RouterProvider } from '@tanstack/react-router'
 import { LucideProvider } from 'lucide-react'
-import { StrictMode } from 'react'
+import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
+import { toast } from 'sonner'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { hydrate } from '@/lib/persist'
@@ -21,13 +22,23 @@ declare module '@tanstack/react-router' {
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root element')
 
+// Sonner drops toasts raised before its Toaster subscribes, so this waits for the first commit.
+const StartupNotice = ({ message }: { message: string }) => {
+  useEffect(() => {
+    const timer = setTimeout(() => toast.error(message, { id: 'startup-notice', duration: Infinity, closeButton: true }))
+    return () => clearTimeout(timer)
+  }, [message])
+  return null
+}
+
 // State loads before the first render so persisted sessions never flash.
-void hydrate().then(() => {
+void hydrate().then((notice) => {
   createRoot(root).render(
     <StrictMode>
       <LucideProvider strokeWidth={1.5}>
         <TooltipProvider>
           <RouterProvider router={router} />
+          {notice ? <StartupNotice message={notice} /> : null}
         </TooltipProvider>
       </LucideProvider>
     </StrictMode>

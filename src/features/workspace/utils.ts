@@ -1,13 +1,14 @@
 import { useParams } from '@tanstack/react-router'
 import { open } from '@tauri-apps/plugin-dialog'
 import { revealItemInDir } from '@tauri-apps/plugin-opener'
+import { useEffect } from 'react'
 import { toast } from 'sonner'
 
 import { ipc } from '@/lib/ipc'
 
 import { AVATAR_HUES, NO_PROJECT } from './constants'
-import { useWorkspace } from './store'
-import type { Project, ProjectChoice, Session, SessionBucket } from './types'
+import { useProjectIcons, useWorkspace } from './store'
+import type { Project, ProjectChoice, ProjectId, Session, SessionBucket, SnoozeOption } from './types'
 
 export const sessionBucket = (session: Session, now: number): SessionBucket => {
   if (session.settledAt !== null) return 'settled'
@@ -41,6 +42,30 @@ export const formatDateTime = (timestamp: number) =>
   new Date(timestamp).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 export const lastActivityAt = (session: Session) => session.lastTurnEndedAt ?? session.updatedAt
+
+export const listOrderAt = (session: Session) => session.turnStartedAt ?? lastActivityAt(session)
+
+const HOUR_MS = 60 * 60 * 1000
+
+const nextMorning = (from: Date, days: number) => {
+  const date = new Date(from)
+  date.setDate(date.getDate() + days)
+  date.setHours(9, 0, 0, 0)
+  return date.getTime()
+}
+
+export const snoozeUntil = (option: SnoozeOption, now: Date) => {
+  switch (option) {
+    case 'hour':
+      return now.getTime() + HOUR_MS
+    case 'threeHours':
+      return now.getTime() + 3 * HOUR_MS
+    case 'tomorrow':
+      return nextMorning(now, 1)
+    case 'monday':
+      return nextMorning(now, (8 - now.getDay()) % 7 || 7)
+  }
+}
 
 export const projectInitials = (name: string) => {
   const words = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
@@ -78,18 +103,58 @@ export const useActiveProject = () => {
   })
 }
 
+export const useDraftProject = () => {
+  const activeProject = useActiveProject()
+  const choice = useWorkspace((state) => state.draftProject ?? state.projectFilter)
+  const chosen = useWorkspace((state) => findProject(state.projects, choice))
+  return choice === null ? activeProject : chosen
+}
+
+const saveProjectImage = async (projectId: ProjectId, dataUrl: string) => {
+  const path = await ipc.saveProjectIcon(projectId, dataUrl)
+  useProjectIcons.getState().remember(path, dataUrl)
+  return path
+}
+
+const iconReads = new Set<string>()
+
+const readProjectImage = async (projectId: ProjectId, path: string) => {
+  if (iconReads.has(path)) return
+  iconReads.add(path)
+  try {
+    const dataUrl = await ipc.readProjectIcon(projectId)
+    if (dataUrl) useProjectIcons.getState().remember(path, dataUrl)
+  } catch (error) {
+    console.error('Could not read the project image', error)
+  }
+}
+
+export const useProjectImageUrl = (project: Project | null) => {
+  const image = project?.image ?? null
+  const cached = useProjectIcons((state) => (image === null ? null : (state.dataUrls[image] ?? null)))
+
+  const projectId = project?.id ?? null
+  useEffect(() => {
+    if (projectId !== null && image !== null && cached === null && !image.startsWith('data:')) {
+      void readProjectImage(projectId, image)
+    }
+  }, [projectId, image, cached])
+
+  return image?.startsWith('data:') ? image : cached
+}
+
 const iconLookups = new Set<string>()
 
 const loadProjectIcon = async (project: Project) => {
   if (iconLookups.has(project.id)) return
   iconLookups.add(project.id)
   try {
-    const image = await ipc.projectIcon(project.path)
+    const found = await ipc.projectIcon(project.path)
     const current = useWorkspace.getState().projects.find((item) => item.id === project.id)
     if (!current) return
     // An image the user picked while the lookup ran wins over the found one.
-    const patch = image && current.image === null ? { image } : {}
-    useWorkspace.getState().updateProject(project.id, { ...patch, imageCheckedAt: Date.now() })
+    const image = found && current.image === null ? await saveProjectImage(project.id, found) : undefined
+    useWorkspace.getState().updateProject(project.id, { ...(image ? { image } : {}), imageCheckedAt: Date.now() })
   } catch (error) {
     console.error('Could not look up the project icon', error)
   } finally {
@@ -106,11 +171,14 @@ export const lookUpMissingProjectIcons = () => {
 export const pickProjectFolder = async () => {
   const selected = await open({ directory: true, multiple: false, title: 'Add project folder' })
   if (typeof selected !== 'string') return null
-  const workspace = useWorkspace.getState()
-  const { project, isNew } = workspace.addProject(selected)
-  workspace.setDraftProject(project.id)
+  const { project, isNew } = useWorkspace.getState().addProject(selected)
   if (isNew) void loadProjectIcon(project)
   return project
+}
+
+export const removeProject = (project: Project) => {
+  useWorkspace.getState().removeProject(project.id)
+  ipc.removeProjectIcon(project.id).catch((error: unknown) => console.error('Could not remove the project image', error))
 }
 
 export const changeProjectImage = async (project: Project) => {
@@ -122,7 +190,8 @@ export const changeProjectImage = async (project: Project) => {
   })
   if (typeof selected !== 'string') return
   try {
-    useWorkspace.getState().updateProject(project.id, { image: await ipc.imageDataUrl(selected) })
+    const image = await saveProjectImage(project.id, await ipc.imageDataUrl(selected))
+    useWorkspace.getState().updateProject(project.id, { image })
   } catch (error) {
     toast.error(String(error))
   }
@@ -130,6 +199,11 @@ export const changeProjectImage = async (project: Project) => {
 
 export const resetProjectImage = async (project: Project) => {
   useWorkspace.getState().updateProject(project.id, { image: null })
+  try {
+    await ipc.removeProjectIcon(project.id)
+  } catch (error) {
+    console.error('Could not remove the project image', error)
+  }
   await loadProjectIcon(project)
 }
 

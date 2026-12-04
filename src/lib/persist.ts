@@ -1,15 +1,18 @@
 import { formatterSnapshot, hydrateFormatter, useFormatter } from '@/features/formatter/store'
 import { accountsSnapshot, hydrateAccounts, initAccounts, useAccounts } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
+import { ACCESS_OPTIONS, AGENT_OPTIONS, FONT_SIZES } from '@/features/settings/constants'
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/store'
 import type { Settings } from '@/features/settings/types'
 import { DEFAULT_TERMINAL_HEIGHT, DEFAULT_TERMINAL_WIDTH } from '@/features/shell/constants'
 import { useLayout } from '@/features/shell/store'
+import { hydrateShortcuts, shortcutsSnapshot, useShortcuts } from '@/features/shortcuts/store'
 import { NO_PROJECT } from '@/features/workspace/constants'
-import { useWorkspace } from '@/features/workspace/store'
+import { useProjectIcons, useWorkspace } from '@/features/workspace/store'
 import type {
   ChatItem,
   Project,
+  ProjectId,
   PromptImage,
   QueuedPrompt,
   Session,
@@ -18,7 +21,7 @@ import type {
   TurnStatus
 } from '@/features/workspace/types'
 
-import { type Access, ipc, type SubagentStatus } from './ipc'
+import { type Access, type AgentKind, ipc, type SubagentStatus } from './ipc'
 
 const STATE_VERSION = 3
 
@@ -42,10 +45,15 @@ type PersistedState = {
   >
   accounts: ReturnType<typeof accountsSnapshot>
   formatter: ReturnType<typeof formatterSnapshot>
+  shortcuts: ReturnType<typeof shortcutsSnapshot>
 }
 
-// The accounts and formatter slices are validated by their own stores when hydrated.
-type LoadedState = Omit<PersistedState, 'accounts' | 'formatter'> & { accounts: unknown; formatter: unknown }
+// The accounts, formatter and shortcuts slices are validated by their own stores when hydrated.
+type LoadedState = Omit<PersistedState, 'accounts' | 'formatter' | 'shortcuts'> & {
+  accounts: unknown
+  formatter: unknown
+  shortcuts: unknown
+}
 
 type Parsed = { kind: 'empty' } | { kind: 'loaded'; state: LoadedState } | { kind: 'unreadable'; reason: string }
 
@@ -58,16 +66,21 @@ const numberOr = <T>(value: unknown, fallback: T) =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback
 const oneOf = <T extends string, F>(value: unknown, options: ReadonlyArray<T>, fallback: F): T | F =>
   options.includes(value as T) ? (value as T) : fallback
+const nearest = (value: unknown, options: ReadonlyArray<number>, fallback: number) =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? options.reduce((best, option) => (Math.abs(option - value) < Math.abs(best - value) ? option : best), fallback)
+    : fallback
 
 const SIDEBAR_VIEWS: ReadonlyArray<SidebarView> = ['sessions', 'files', 'git']
 const TURN_STATUSES: ReadonlyArray<TurnStatus> = ['done', 'failed', 'stopped']
 const SUBAGENT_STATUSES: ReadonlyArray<SubagentStatus> = ['running', 'done', 'failed', 'stopped']
-const ACCESS_LEVELS: ReadonlyArray<Access> = ['readOnly', 'edit', 'full']
+const ACCESS_LEVELS: ReadonlyArray<Access> = ACCESS_OPTIONS.map((option) => option.id)
+const AGENT_KINDS: ReadonlyArray<AgentKind> = AGENT_OPTIONS.map((option) => option.id)
 
 const parseProject = (raw: unknown): Project | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.path !== 'string') return null
   return {
-    id: raw.id,
+    id: raw.id as ProjectId,
     path: raw.path,
     name: stringOr(raw.name, raw.path),
     image: stringOr(raw.image, null),
@@ -150,17 +163,17 @@ const parseChoice = (raw: unknown): ModelChoice | null => {
 }
 
 // A turn cannot outlive the app, so a session saved mid-run is restored as stopped.
-const parseSession = (raw: unknown): Session | null => {
+const parseSession = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>): Session | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string') return null
   const createdAt = numberOr(raw.createdAt, Date.now())
   const updatedAt = numberOr(raw.updatedAt, createdAt)
   const interruptedAt = numberOr(raw.turnStartedAt, null)
   return {
     id: raw.id,
-    projectId: stringOr(raw.projectId, null),
+    projectId: projectIds.get(stringOr(raw.projectId, '')) ?? null,
     scratchPath: stringOr(raw.scratchPath, null),
     title: stringOr(raw.title, 'New session'),
-    agent: oneOf(raw.agent, ['claude', 'codex'], 'claude'),
+    agent: oneOf(raw.agent, AGENT_KINDS, 'claude'),
     externalId: stringOr(raw.externalId, null),
     createdAt,
     updatedAt,
@@ -187,7 +200,13 @@ const parseSettings = (raw: unknown): Settings => {
   for (const [key, fallback] of Object.entries(DEFAULT_SETTINGS)) {
     if (typeof stored[key] === typeof fallback) settings[key] = stored[key]
   }
-  return settings as Settings
+  return {
+    ...(settings as Settings),
+    defaultAgent: oneOf(stored.defaultAgent, AGENT_KINDS, DEFAULT_SETTINGS.defaultAgent),
+    access: oneOf(stored.access, ACCESS_LEVELS, DEFAULT_SETTINGS.access),
+    editorFontSize: nearest(stored.editorFontSize, FONT_SIZES, DEFAULT_SETTINGS.editorFontSize),
+    terminalFontSize: nearest(stored.terminalFontSize, FONT_SIZES, DEFAULT_SETTINGS.terminalFontSize)
+  }
 }
 
 const parseLayout = (raw: unknown): PersistedState['layout'] => {
@@ -207,7 +226,8 @@ const parseLayout = (raw: unknown): PersistedState['layout'] => {
 
 const parseWorkspace = (raw: Json, version: 1 | 2 | 3): PersistedState['workspace'] => {
   const projects = parseList(raw.projects, parseProject)
-  const sessions = parseList(raw.sessions, parseSession)
+  const projectIds = new Map(projects.map((project) => [project.id as string, project.id]))
+  const sessions = parseList(raw.sessions, (session) => parseSession(session, projectIds))
   const sidebarView = oneOf(raw.sidebarView, SIDEBAR_VIEWS, 'sessions')
   if (version === 1) {
     // Version 1 had a picked active project; its newest session keeps Files and Source control on that project.
@@ -217,8 +237,8 @@ const parseWorkspace = (raw: Json, version: 1 | 2 | 3): PersistedState['workspac
       .sort((a, b) => b.updatedAt - a.updatedAt)[0]
     return { projects, sessions, sidebarView, projectFilter: null, lastSessionId: lastSession?.id ?? null }
   }
-  const filter = stringOr(raw.projectFilter, null)
-  const projectFilter = filter === NO_PROJECT || projects.some((project) => project.id === filter) ? filter : null
+  const filter = stringOr(raw.projectFilter, '')
+  const projectFilter = filter === NO_PROJECT ? NO_PROJECT : (projectIds.get(filter) ?? null)
   const lastSessionId = stringOr(raw.lastSessionId, null)
   return {
     projects,
@@ -242,7 +262,8 @@ const parseState = (raw: unknown): Parsed => {
       workspace: parseWorkspace(isRecord(raw.workspace) ? raw.workspace : {}, raw.version),
       layout: parseLayout(raw.layout),
       accounts: raw.accounts,
-      formatter: raw.formatter
+      formatter: raw.formatter,
+      shortcuts: raw.shortcuts
     }
   }
 }
@@ -266,14 +287,28 @@ const snapshot = (): PersistedState => {
       editorWidth: layout.editorWidth
     },
     accounts: accountsSnapshot(),
-    formatter: formatterSnapshot()
+    formatter: formatterSnapshot(),
+    shortcuts: shortcutsSnapshot()
   }
 }
 
 const PERSISTED_WORKSPACE_KEYS = ['projects', 'sessions', 'sidebarView', 'projectFilter', 'lastSessionId'] as const
 const PERSISTED_ACCOUNT_KEYS = ['accounts', 'usage', 'favorites', 'lastChoice'] as const
 
-export const hydrate = async () => {
+// Older states kept project images as data URLs; each is written out once and replaced by its file path.
+const moveImageToFile = async (project: Project): Promise<Project> => {
+  if (!project.image?.startsWith('data:')) return project
+  try {
+    const path = await ipc.saveProjectIcon(project.id, project.image)
+    useProjectIcons.getState().remember(path, project.image)
+    return { ...project, image: path }
+  } catch (error) {
+    console.error(`Could not move the image of ${project.name} to a file`, error)
+    return project
+  }
+}
+
+export const hydrate = async (): Promise<string | null> => {
   let parsed: Parsed
   try {
     parsed = parseState(await ipc.loadState())
@@ -281,17 +316,31 @@ export const hydrate = async () => {
     parsed = { kind: 'unreadable', reason: String(error) }
   }
 
+  let notice: string | null = null
   if (parsed.kind === 'unreadable') {
-    // Saving now would overwrite the user's file with defaults, so this run does not persist.
-    console.error('Could not load saved state; changes will not be saved this run:', parsed.reason)
-    return
+    console.error('Could not load saved state:', parsed.reason)
+    try {
+      const backup = await ipc.backupState()
+      notice = backup
+        ? `Your saved state could not be read, so Mood Code started fresh. The old file is kept as ${backup}.`
+        : 'Your saved state could not be read, so Mood Code started fresh.'
+    } catch (error) {
+      void initAccounts()
+      // Saving now would overwrite the unreadable file with defaults, so this run does not persist.
+      return `Your saved state could not be read or moved aside, so changes in this run are not saved. ${String(error)}`
+    }
   }
+  let movedImages = false
   if (parsed.kind === 'loaded') {
+    const { workspace } = parsed.state
+    const projects = await Promise.all(workspace.projects.map(moveImageToFile))
+    movedImages = projects.some((project, index) => project !== workspace.projects[index])
     useSettings.setState(parsed.state.settings)
-    useWorkspace.setState(parsed.state.workspace)
+    useWorkspace.setState({ ...workspace, projects })
     useLayout.setState(parsed.state.layout)
     hydrateAccounts(parsed.state.accounts)
     hydrateFormatter(parsed.state.formatter)
+    hydrateShortcuts(parsed.state.shortcuts)
   }
   void initAccounts()
 
@@ -305,10 +354,15 @@ export const hydrate = async () => {
   useSettings.subscribe(save)
   useLayout.subscribe(save)
   useFormatter.subscribe(save)
+  useShortcuts.subscribe((state, previous) => {
+    if (state.overrides !== previous.overrides) save()
+  })
   useAccounts.subscribe((state, previous) => {
     if (PERSISTED_ACCOUNT_KEYS.some((key) => state[key] !== previous[key])) save()
   })
   useWorkspace.subscribe((state, previous) => {
     if (PERSISTED_WORKSPACE_KEYS.some((key) => state[key] !== previous[key])) save()
   })
+  if (movedImages) save()
+  return notice
 }

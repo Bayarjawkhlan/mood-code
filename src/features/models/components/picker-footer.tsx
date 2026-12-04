@@ -67,7 +67,7 @@ export const PickerFooter = ({
       {fastBlocker ? (
         <Tooltip>
           <TooltipTrigger asChild>
-            <span tabIndex={0} className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+            <span tabIndex={0} className="rounded-md focus-ring">
               {speed}
             </span>
           </TooltipTrigger>
@@ -96,7 +96,7 @@ export const PickerFooter = ({
       ) : null}
 
       <DropdownMenu>
-        <DropdownMenuTrigger className="ml-auto flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50">
+        <DropdownMenuTrigger className="ml-auto flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground focus-ring hover:bg-muted hover:text-foreground">
           <AccessIcon className="size-3.5" />
           {accessOption.label}
           <ChevronUpIcon className="size-3" />

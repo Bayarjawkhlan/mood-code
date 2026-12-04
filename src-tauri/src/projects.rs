@@ -5,10 +5,12 @@ use base64::engine::general_purpose::STANDARD;
 use tauri::AppHandle;
 
 use crate::error::{AppError, AppResult, blocking};
+use crate::fs::write_atomic;
 use crate::store::data_dir;
 
 const MAX_ICON_BYTES: u64 = 512 * 1024;
-const MAX_SESSION_ID_LEN: usize = 64;
+const MAX_STORE_ID_LEN: usize = 64;
+const PROJECT_ICONS_DIR: &str = "project-icons";
 
 const ICON_STEMS: &[&str] = &[
     "favicon",
@@ -61,10 +63,83 @@ fn data_url(path: &Path) -> AppResult<String> {
     Ok(format!("data:{mime};base64,{}", STANDARD.encode(bytes)))
 }
 
-fn is_session_id(id: &str) -> bool {
+fn is_store_id(id: &str) -> bool {
     !id.is_empty()
-        && id.len() <= MAX_SESSION_ID_LEN
+        && id.len() <= MAX_STORE_ID_LEN
         && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
+fn extension_for(mime: &str) -> Option<&'static str> {
+    match mime {
+        "image/svg+xml" => Some("svg"),
+        "image/png" => Some("png"),
+        "image/x-icon" | "image/vnd.microsoft.icon" => Some("ico"),
+        "image/jpeg" => Some("jpg"),
+        "image/webp" => Some("webp"),
+        _ => None,
+    }
+}
+
+fn decode_data_url(url: &str) -> AppResult<(&'static str, Vec<u8>)> {
+    let invalid = || AppError::msg("The project image is not a base64 data URL.");
+    let (mime, data) = url
+        .strip_prefix("data:")
+        .and_then(|rest| rest.split_once(";base64,"))
+        .ok_or_else(invalid)?;
+    let extension = extension_for(mime)
+        .ok_or_else(|| AppError::msg("Use an SVG, PNG, ICO, JPG or WebP image."))?;
+    let bytes = STANDARD.decode(data).map_err(|_| invalid())?;
+    if bytes.len() as u64 > MAX_ICON_BYTES {
+        return Err(AppError::msg("The image must be a file of 512 KB or less."));
+    }
+    Ok((extension, bytes))
+}
+
+fn icon_files<'a>(dir: &'a Path, project_id: &'a str) -> impl Iterator<Item = PathBuf> + 'a {
+    ICON_EXTENSIONS
+        .iter()
+        .map(move |extension| dir.join(format!("{project_id}.{extension}")))
+}
+
+fn remove_icons(dir: &Path, project_id: &str, keep: Option<&Path>) -> AppResult<()> {
+    for path in icon_files(dir, project_id).filter(|path| Some(path.as_path()) != keep) {
+        match std::fs::remove_file(&path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(())
+}
+
+fn write_icon(dir: &Path, project_id: &str, url: &str) -> AppResult<PathBuf> {
+    let (extension, bytes) = decode_data_url(url)?;
+    std::fs::create_dir_all(dir)?;
+    let path = dir.join(format!("{project_id}.{extension}"));
+    remove_icons(dir, project_id, Some(&path))?;
+    write_atomic(&path, &bytes)?;
+    Ok(path)
+}
+
+fn read_icon(dir: &Path, project_id: &str) -> AppResult<Option<String>> {
+    icon_files(dir, project_id)
+        .find(|path| path.is_file())
+        .map(|path| data_url(&path))
+        .transpose()
+}
+
+fn project_icons_dir(app: &AppHandle, project_id: &str) -> AppResult<PathBuf> {
+    if !is_store_id(project_id) {
+        return Err(AppError::msg("Invalid project id for a project image."));
+    }
+    Ok(data_dir(app)?.join(PROJECT_ICONS_DIR))
+}
+
+fn scratch_root(app: &AppHandle, session_id: &str) -> AppResult<PathBuf> {
+    if !is_store_id(session_id) {
+        return Err(AppError::msg("Invalid session id for a scratch folder."));
+    }
+    Ok(data_dir(app)?.join("scratch").join(session_id))
 }
 
 #[tauri::command]
@@ -84,15 +159,46 @@ pub async fn image_data_url(path: String) -> AppResult<String> {
 
 #[tauri::command]
 pub async fn scratch_dir(app: AppHandle, session_id: String) -> AppResult<String> {
-    if !is_session_id(&session_id) {
-        return Err(AppError::msg("Invalid session id for a scratch folder."));
-    }
-    let dir = data_dir(&app)?.join("scratch").join(&session_id);
+    let dir = scratch_root(&app, &session_id)?;
     blocking(move || {
         std::fs::create_dir_all(&dir)?;
         Ok(dir.to_string_lossy().into_owned())
     })
     .await
+}
+
+#[tauri::command]
+pub async fn scratch_remove(app: AppHandle, session_id: String) -> AppResult<()> {
+    let dir = scratch_root(&app, &session_id)?;
+    blocking(move || match std::fs::remove_dir_all(&dir) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.into()),
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn save_project_icon(
+    app: AppHandle,
+    project_id: String,
+    data_url: String,
+) -> AppResult<String> {
+    let dir = project_icons_dir(&app, &project_id)?;
+    let path = blocking(move || write_icon(&dir, &project_id, &data_url)).await?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub async fn read_project_icon(app: AppHandle, project_id: String) -> AppResult<Option<String>> {
+    let dir = project_icons_dir(&app, &project_id)?;
+    blocking(move || read_icon(&dir, &project_id)).await
+}
+
+#[tauri::command]
+pub async fn remove_project_icon(app: AppHandle, project_id: String) -> AppResult<()> {
+    let dir = project_icons_dir(&app, &project_id)?;
+    blocking(move || remove_icons(&dir, &project_id, None)).await
 }
 
 #[cfg(test)]
@@ -183,12 +289,38 @@ mod tests {
     }
 
     #[test]
-    fn is_session_id_accepts_a_uuid() {
-        assert!(is_session_id("3f2b8c1e-9a4d-4e6f-8b2a-1c3d5e7f9a0b"));
+    fn write_icon_replaces_an_icon_with_another_extension_and_reads_it_back() {
+        let dir = TempDir::new("icons");
+        let id = "3f2b8c1e-9a4d-4e6f-8b2a-1c3d5e7f9a0b";
+        let png = write_icon(&dir.0, id, "data:image/png;base64,AAAA").unwrap();
+        assert_eq!(png, dir.0.join(format!("{id}.png")));
+
+        let svg = write_icon(&dir.0, id, "data:image/svg+xml;base64,PHN2Zy8+").unwrap();
+        assert_eq!(svg, dir.0.join(format!("{id}.svg")));
+        assert!(!png.exists());
+        assert_eq!(
+            read_icon(&dir.0, id).unwrap().as_deref(),
+            Some("data:image/svg+xml;base64,PHN2Zy8+")
+        );
+
+        remove_icons(&dir.0, id, None).unwrap();
+        assert_eq!(read_icon(&dir.0, id).unwrap(), None);
     }
 
     #[test]
-    fn is_session_id_rejects_path_escapes() {
+    fn decode_data_url_rejects_other_urls_and_types() {
+        assert!(decode_data_url("https://example.com/icon.png").is_err());
+        assert!(decode_data_url("data:image/gif;base64,AAAA").is_err());
+        assert!(decode_data_url("data:image/png;base64,***").is_err());
+    }
+
+    #[test]
+    fn is_store_id_accepts_a_uuid() {
+        assert!(is_store_id("3f2b8c1e-9a4d-4e6f-8b2a-1c3d5e7f9a0b"));
+    }
+
+    #[test]
+    fn is_store_id_rejects_path_escapes() {
         for id in [
             "",
             "..",
@@ -199,7 +331,7 @@ mod tests {
             "a.b",
             &"a".repeat(65),
         ] {
-            assert!(!is_session_id(id), "{id:?} should be rejected");
+            assert!(!is_store_id(id), "{id:?} should be rejected");
         }
     }
 }

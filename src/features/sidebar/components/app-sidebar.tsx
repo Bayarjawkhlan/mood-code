@@ -15,6 +15,8 @@ import { useFiles } from '@/features/files/store'
 import { GitView } from '@/features/git/components/git-view'
 import { useGit } from '@/features/git/store'
 import { useSettingsDialog } from '@/features/settings/store'
+import { useCommandKeys } from '@/features/shortcuts/store'
+import { titleWithKeys } from '@/features/shortcuts/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import type { SidebarView } from '@/features/workspace/types'
@@ -38,6 +40,7 @@ export const AppSidebar = () => {
   const collapseAll = useFiles((state) => state.collapseAll)
   const refreshFiles = useFiles((state) => state.refreshLoaded)
   const refreshGit = useGit((state) => state.refresh)
+  const settingsKeys = useCommandKeys('general.settings')
 
   const project = useActiveProject()
   const hasSession = useWorkspace((state) => state.sessions.some((session) => session.id === activeSessionId))
@@ -117,7 +120,7 @@ export const AppSidebar = () => {
       <div className="flex shrink-0 items-center border-t p-1.5">
         <button
           type="button"
-          title="Settings (⌘,)"
+          title={titleWithKeys('Settings', settingsKeys)}
           aria-label="Settings"
           onClick={() => useSettingsDialog.getState().open()}
           className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"

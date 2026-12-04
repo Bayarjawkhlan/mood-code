@@ -1,9 +1,10 @@
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Manager};
 
-use crate::error::{AppResult, blocking};
+use crate::error::{AppError, AppResult, blocking};
 use crate::fs::write_atomic;
 
 const DATA_DIR_ENV: &str = "MOOD_CODE_DATA_DIR";
@@ -42,9 +43,51 @@ pub async fn save_state(app: AppHandle, state: serde_json::Value) -> AppResult<(
     blocking(move || write_atomic(&path, &serde_json::to_vec_pretty(&state)?)).await
 }
 
+fn move_aside(path: &Path, timestamp: u64) -> AppResult<Option<PathBuf>> {
+    let mut backup_name = path
+        .file_name()
+        .ok_or_else(|| AppError::msg("The state file has no name."))?
+        .to_os_string();
+    backup_name.push(format!(".bak-{timestamp}"));
+    let backup = path.with_file_name(backup_name);
+    match std::fs::rename(path, &backup) {
+        Ok(()) => Ok(Some(backup)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
+#[tauri::command]
+pub async fn backup_state(app: AppHandle) -> AppResult<Option<String>> {
+    let path = state_file(&app)?;
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|error| AppError::msg(error.to_string()))?
+        .as_secs();
+    let backup = blocking(move || move_aside(&path, timestamp)).await?;
+    Ok(backup.map(|path| path.to_string_lossy().into_owned()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn move_aside_renames_the_file_with_the_timestamp() {
+        let dir = std::env::temp_dir().join(format!("mood-code-store-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let state = dir.join("state.json");
+        std::fs::write(&state, "{broken").unwrap();
+
+        let backup = move_aside(&state, 1_700_000_000).unwrap();
+
+        let expected = dir.join("state.json.bak-1700000000");
+        assert_eq!(backup, Some(expected.clone()));
+        assert!(!state.exists());
+        assert_eq!(std::fs::read_to_string(&expected).unwrap(), "{broken");
+        assert_eq!(move_aside(&state, 1_700_000_001).unwrap(), None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn data_dir_override_uses_a_set_value_and_ignores_an_empty_one() {

@@ -1,6 +1,6 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { AlarmClockIcon, CheckIcon, GitForkIcon, RotateCcwIcon, SunIcon, Trash2Icon } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 
 import {
   AlertDialog,
@@ -23,20 +23,22 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { AgentLogo } from '@/features/sessions/components/agent-logo'
-import { forkSession } from '@/features/sessions/utils'
+import { deleteSession, forkSession } from '@/features/sessions/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { SNOOZE_OPTIONS } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Session, SessionBucket } from '@/features/workspace/types'
-import { formatDateTime, formatDuration, lastActivityAt, relativeTime } from '@/features/workspace/utils'
+import { formatDuration, lastActivityAt, relativeTime, snoozeUntil } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
+
+import { sessionRowLabel, showDateTitle } from '../utils'
 
 const useSessionProject = (session: Session) =>
   useWorkspace((state) => state.projects.find((project) => project.id === session.projectId) ?? null)
 
 type SessionRowProps = { session: Session; now: number }
 
-export const SessionRow = ({ session, now }: SessionRowProps) => {
+export const SessionRow = memo(({ session, now }: SessionRowProps) => {
   const params = useParams({ strict: false })
   const navigate = useNavigate()
 
@@ -51,6 +53,7 @@ export const SessionRow = ({ session, now }: SessionRowProps) => {
   const isActive = params.sessionId === session.id
   const isRunning = session.turnStartedAt !== null
   const activityAt = lastActivityAt(session)
+  const projectName = project?.name ?? 'No project'
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
@@ -63,14 +66,15 @@ export const SessionRow = ({ session, now }: SessionRowProps) => {
           <Link
             to="/sessions/$sessionId"
             params={{ sessionId: session.id }}
-            aria-label={session.title}
+            aria-label={sessionRowLabel(session, projectName, now)}
+            title={session.title}
             className="absolute inset-0 rounded-md focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
           />
           <div className="pointer-events-none flex h-4 items-center gap-1.5 text-[11px] text-muted-foreground">
             <ProjectAvatar project={project} size="xs" />
-            <span className="min-w-0 flex-1 truncate">{project?.name ?? 'No project'}</span>
+            <span className="min-w-0 flex-1 truncate">{projectName}</span>
             <span
-              title={isRunning ? undefined : formatDateTime(activityAt)}
+              onPointerEnter={isRunning ? undefined : showDateTitle(activityAt)}
               className="pointer-events-auto relative shrink-0 tabular-nums"
             >
               {isRunning ? 'now' : relativeTime(activityAt, now)}
@@ -106,13 +110,13 @@ export const SessionRow = ({ session, now }: SessionRowProps) => {
                     <AlarmClockIcon />
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-40">
+                <DropdownMenuContent align="end" className="min-w-44">
                   <DropdownMenuGroup>
-                    <DropdownMenuLabel>Snooze until</DropdownMenuLabel>
+                    <DropdownMenuLabel>Snooze</DropdownMenuLabel>
                     {SNOOZE_OPTIONS.map((option) => (
                       <DropdownMenuItem
-                        key={option.label}
-                        onSelect={() => updateSession(session.id, { snoozedUntil: Date.now() + option.ms })}
+                        key={option.id}
+                        onSelect={() => updateSession(session.id, { snoozedUntil: snoozeUntil(option.id, new Date()) })}
                       >
                         {option.label}
                       </DropdownMenuItem>
@@ -141,7 +145,7 @@ export const SessionRow = ({ session, now }: SessionRowProps) => {
       </ContextMenuContent>
     </ContextMenu>
   )
-}
+})
 
 type RunningStatusProps = { startedAt: number }
 
@@ -182,12 +186,11 @@ const TurnSummary = ({ session }: TurnSummaryProps) => {
 
 type ParkedRowProps = { session: Session; bucket: Exclude<SessionBucket, 'active'>; now: number }
 
-export const ParkedRow = ({ session, bucket, now }: ParkedRowProps) => {
+export const ParkedRow = memo(({ session, bucket, now }: ParkedRowProps) => {
   const params = useParams({ strict: false })
 
   const project = useSessionProject(session)
   const updateSession = useWorkspace((state) => state.updateSession)
-  const deleteSession = useWorkspace((state) => state.deleteSession)
 
   const isActive = params.sessionId === session.id
   const activityAt = lastActivityAt(session)
@@ -201,15 +204,13 @@ export const ParkedRow = ({ session, bucket, now }: ParkedRowProps) => {
       <Link
         to="/sessions/$sessionId"
         params={{ sessionId: session.id }}
-        aria-label={session.title}
+        aria-label={sessionRowLabel(session, project?.name ?? 'No project', now)}
+        title={session.title}
         className="absolute inset-0 rounded-md focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
       />
       <ProjectAvatar project={project} size="xs" className="pointer-events-none" />
       <span className="pointer-events-none min-w-0 flex-1 truncate">{session.title}</span>
-      <span
-        title={formatDateTime(activityAt)}
-        className="shrink-0 text-[11px] tabular-nums group-focus-within/row:hidden group-hover/row:hidden"
-      >
+      <span className="shrink-0 text-[11px] tabular-nums group-focus-within/row:hidden group-hover/row:hidden">
         {relativeTime(activityAt, now)}
       </span>
       <div className="relative hidden shrink-0 items-center gap-0.5 group-focus-within/row:flex group-hover/row:flex">
@@ -228,7 +229,8 @@ export const ParkedRow = ({ session, bucket, now }: ParkedRowProps) => {
                 <AlertDialogHeader>
                   <AlertDialogTitle>Delete this session?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    “{session.title}” and its file checkpoints are removed. This cannot be undone.
+                    “{session.title}” and its {session.projectId === null ? 'scratch folder' : 'file checkpoints'} are
+                    removed. This cannot be undone.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
@@ -248,7 +250,7 @@ export const ParkedRow = ({ session, bucket, now }: ParkedRowProps) => {
       </div>
     </div>
   )
-}
+})
 
 type RowActionProps = { label: string; onClick: () => void; children: React.ReactNode }
 

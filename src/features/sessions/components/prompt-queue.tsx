@@ -105,7 +105,7 @@ export const PromptQueue = ({ queue, isRunning, onEdit, onRemove, onMove, onSend
                 onKeyDown={handleEditKeyDown}
                 onBlur={commitEdit}
                 aria-label="Queued prompt"
-                className="min-w-0 flex-1 resize-none rounded-md border bg-input/40 px-2 py-1 text-[13px] leading-5 outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="input-field min-w-0 flex-1 resize-none px-2 py-1 text-[13px] leading-5"
               />
             ) : (
               <button

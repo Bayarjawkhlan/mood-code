@@ -1,11 +1,14 @@
 import { ChevronRightIcon, TerminalSquareIcon } from 'lucide-react'
 import { type ComponentProps, isValidElement, type ReactNode } from 'react'
 import Markdown, { type Components, type ExtraProps } from 'react-markdown'
+import remarkBreaks from 'remark-breaks'
 import remarkGfm from 'remark-gfm'
 
 import type { ChatItem } from '@/features/workspace/types'
 import { useHighlightedCode } from '@/hooks/use-highlighted-code'
 import { cn } from '@/lib/utils'
+
+const REMARK_PLUGINS = [remarkGfm, remarkBreaks]
 
 type HighlightedCodeProps = { code: string; language: string }
 
@@ -61,7 +64,7 @@ export const ChatItemView = ({ item }: ChatItemViewProps) => {
     case 'assistant':
       return (
         <div className="markdown text-sm leading-relaxed select-text">
-          <Markdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+          <Markdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>
             {item.text}
           </Markdown>
         </div>

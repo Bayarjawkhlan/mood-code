@@ -16,7 +16,7 @@ type PickerRailProps = {
 }
 
 const RAIL_BUTTON =
-  'relative flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
+  'relative flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground focus-ring hover:bg-muted hover:text-foreground'
 
 export const PickerRail = ({ tab, accounts, sessionProvider, onTabChange }: PickerRailProps) => {
   const badges = accountBadges(accounts)

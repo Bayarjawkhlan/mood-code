@@ -1,6 +1,6 @@
 import { RotateCcwIcon, XIcon } from 'lucide-react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 import {
   Breadcrumb,
@@ -28,7 +28,22 @@ export const SettingsDialog = () => {
 
   const contentRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
+  const returnFocusRef = useRef<HTMLElement | null>(null)
   const [query, setQuery] = useState('')
+
+  // Settings also opens from shortcuts, so there is no Radix trigger; the focused element is remembered instead.
+  // Radix sets aria-hidden on the page before it moves focus, so that element is let go first.
+  useLayoutEffect(() => {
+    if (!isOpen) return
+    const active = document.activeElement
+    returnFocusRef.current = active instanceof HTMLElement && active !== document.body ? active : null
+    returnFocusRef.current?.blur()
+  }, [isOpen])
+
+  const handleCloseAutoFocus = (event: Event) => {
+    event.preventDefault()
+    returnFocusRef.current?.focus()
+  }
 
   const handleOpenChange = (next: boolean) => {
     if (next) return
@@ -74,6 +89,7 @@ export const SettingsDialog = () => {
             event.preventDefault()
             contentRef.current?.focus()
           }}
+          onCloseAutoFocus={handleCloseAutoFocus}
           onEscapeKeyDown={handleEscapeKeyDown}
           onInteractOutside={handleInteractOutside}
           onKeyDown={handleKeyDown}
@@ -125,7 +141,7 @@ export const SettingsDialog = () => {
                   matches.length > 0 ? (
                     matches.map((match) => (
                       <section key={match.section.id} className="flex flex-col gap-3">
-                        <h2 className="px-1 text-sm font-medium text-foreground">{match.section.label}</h2>
+                        <h2 className="px-4 text-sm font-medium text-foreground">{match.section.label}</h2>
                         <SettingsSectionBody section={match.section} rows={match.isWhole ? undefined : match.rows} />
                       </section>
                     ))
@@ -139,7 +155,7 @@ export const SettingsDialog = () => {
                   )
                 ) : (
                   <section className="flex flex-col gap-3">
-                    <h2 className="px-1 text-sm font-medium text-foreground">{current.label}</h2>
+                    <h2 className="px-4 text-sm font-medium text-foreground">{current.label}</h2>
                     <SettingsSectionBody section={current} />
                   </section>
                 )}

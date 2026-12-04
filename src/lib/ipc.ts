@@ -3,8 +3,28 @@ import { listen } from '@tauri-apps/api/event'
 
 export type DirEntry = { name: string; path: string; isDir: boolean; isIgnored: boolean }
 
+// `code` is git's two-column status, index then work tree: 'M ', ' M', 'MM', '??'.
 export type GitFile = { path: string; code: string }
 export type GitStatus = { isRepo: boolean; branch: string | null; files: Array<GitFile> }
+// Git paths are relative to the project folder; `added`/`removed` are null for binary files.
+export type GitFileStat = { path: string; added: number | null; removed: number | null }
+export type GitNumstat = { staged: Array<GitFileStat>; unstaged: Array<GitFileStat> }
+// `base` null: the repo has no remote, so the numbers are the uncommitted changes.
+export type GitDiffSummary = { base: string | null; added: number; removed: number; files: number }
+export type GitBranch = {
+  name: string
+  isRemote: boolean
+  isCurrent: boolean
+  upstream: string | null
+  ahead: number
+  behind: number
+  committedAt: number
+}
+export type GitBranches = { current: string | null; branches: Array<GitBranch> }
+export type GitFileVersions = { original: string | null; modified: string | null }
+export type GitCommitResult = { hash: string; summary: string }
+export type GitPushResult = { branch: string; remote: string; setUpstream: boolean }
+export type OpenTarget = 'finder' | 'cursor' | 'vscode' | 'terminal'
 
 export type AgentKind = 'claude' | 'codex'
 export type Access = 'readOnly' | 'edit' | 'full'
@@ -115,6 +135,28 @@ export type Catalog = {
   fastUnavailable: string | null
 }
 
+// `data` is base64 of the raw pty bytes; a UTF-8 character can be split across two events.
+export type TerminalEvent = { type: 'data'; data: string } | { type: 'exit'; code: number | null }
+
+export type FormatterKind =
+  | 'projectPrettier'
+  | 'projectBiome'
+  | 'bundledPrettier'
+  | 'rustfmt'
+  | 'gofmt'
+  | 'ruff'
+  | 'none'
+export type FormatterResolution = { kind: FormatterKind; available: boolean }
+export type FormatterTool = 'ruff' | 'gofmt' | 'rustfmt'
+export type MissingFormatter = { tool: FormatterTool; language: string }
+export type FormatterInstallProgress = { line: string }
+// `format_text` rejects with this object instead of a plain string.
+export type FormatError =
+  | { type: 'unsupported'; kind: FormatterKind }
+  | { type: 'missing'; kind: FormatterKind }
+  | { type: 'failed'; kind: FormatterKind; message: string }
+  | { type: 'timedOut'; kind: FormatterKind }
+
 export const ipc = {
   listDir: (path: string) => invoke<Array<DirEntry>>('list_dir', { path }),
   listFiles: (root: string) => invoke<Array<string>>('list_files', { root }),
@@ -122,6 +164,26 @@ export const ipc = {
   writeFile: (path: string, contents: string) => invoke<void>('write_file', { path, contents }),
   watchDir: (path: string) => invoke<void>('watch_dir', { path }),
   gitStatus: (root: string) => invoke<GitStatus>('git_status', { root }),
+  gitNumstat: (root: string) => invoke<GitNumstat>('git_numstat', { root }),
+  gitDiffSummary: (root: string) => invoke<GitDiffSummary>('git_diff_summary', { root }),
+  gitBranches: (root: string) => invoke<GitBranches>('git_branches', { root }),
+  gitCheckout: (root: string, branch: string) => invoke<void>('git_checkout', { root, branch }),
+  gitCreateBranch: (root: string, name: string, checkout: boolean) =>
+    invoke<void>('git_create_branch', { root, name, checkout }),
+  gitStage: (root: string, paths: Array<string>) => invoke<void>('git_stage', { root, paths }),
+  gitUnstage: (root: string, paths: Array<string>) => invoke<void>('git_unstage', { root, paths }),
+  // Restores tracked files from the index and deletes untracked ones.
+  gitDiscard: (root: string, paths: Array<string>) => invoke<void>('git_discard', { root, paths }),
+  gitFileVersions: (root: string, path: string) => invoke<GitFileVersions>('git_file_versions', { root, path }),
+  gitCommit: (root: string, message: string, stageAll: boolean) =>
+    invoke<GitCommitResult>('git_commit', { root, message, stageAll }),
+  gitPush: (root: string) => invoke<GitPushResult>('git_push', { root }),
+  gitGenerateCommitMessage: (root: string, account: AccountRef, styleHint: string | null) =>
+    invoke<string>('git_generate_commit_message', { root, account, styleHint }),
+  ghAvailable: () => invoke<boolean>('gh_available'),
+  ghPrCreate: (root: string) => invoke<string>('gh_pr_create', { root }),
+  openIn: (root: string, app: OpenTarget) => invoke<void>('open_in', { root, app }),
+  openInTargets: () => invoke<Array<OpenTarget>>('open_in_targets'),
   projectIcon: (root: string) => invoke<string | null>('project_icon', { root }),
   imageDataUrl: (path: string) => invoke<string>('image_data_url', { path }),
   scratchDir: (sessionId: string) => invoke<string>('scratch_dir', { sessionId }),
@@ -174,6 +236,31 @@ export const ipc = {
   // `pcm` is base64 of 16-bit little-endian mono samples; `language` a BCP 47 tag, or null for auto-detect.
   voiceTranscribe: (pcm: string, sampleRate: number, language: string | null) =>
     invoke<string>('voice_transcribe', { pcm, sampleRate, language }),
+  // `cwd` null starts in the home folder; `shell` null or empty uses the login shell.
+  terminalOpen: (
+    cwd: string | null,
+    shell: string | null,
+    cols: number,
+    rows: number,
+    onData: (event: TerminalEvent) => void
+  ) => {
+    const channel = new Channel<TerminalEvent>()
+    channel.onmessage = onData
+    return invoke<number>('terminal_open', { cwd, shell, cols, rows, onData: channel })
+  },
+  terminalWrite: (id: number, data: string) => invoke<void>('terminal_write', { id, data }),
+  terminalResize: (id: number, cols: number, rows: number) => invoke<void>('terminal_resize', { id, cols, rows }),
+  terminalClose: (id: number) => invoke<void>('terminal_close', { id }),
+  formatResolve: (root: string, path: string) => invoke<FormatterResolution>('format_resolve', { root, path }),
+  formatText: (root: string, path: string, text: string) => invoke<string>('format_text', { root, path, text }),
+  prettierConfig: (root: string, path: string) =>
+    invoke<Record<string, unknown>>('prettier_config', { root, path }),
+  formattersMissing: (root: string) => invoke<Array<MissingFormatter>>('formatters_missing', { root }),
+  formatterInstall: (tool: FormatterTool, onProgress: (progress: FormatterInstallProgress) => void) => {
+    const channel = new Channel<FormatterInstallProgress>()
+    channel.onmessage = onProgress
+    return invoke<void>('formatter_install', { tool, onProgress: channel })
+  },
   onFsChanged: (handler: (paths: Array<string>) => void) =>
     listen<Array<string>>('fs-changed', (event) => handler(event.payload))
 }

@@ -1,9 +1,37 @@
-use serde::Serialize;
+use std::path::{Component, Path};
+use std::process::Stdio;
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
+use crate::agents::{AccountRef, AgentKind};
 use crate::error::{AppError, AppResult};
 
-#[derive(Serialize)]
+const GIT_TIMEOUT: Duration = Duration::from_secs(30);
+const COMMIT_TIMEOUT: Duration = Duration::from_secs(120);
+const NETWORK_TIMEOUT: Duration = Duration::from_secs(180);
+const MESSAGE_TIMEOUT: Duration = Duration::from_secs(45);
+const DIFF_BUDGET: usize = 24_000;
+const HUNK_CAP: usize = 6_000;
+const UNTRACKED_COUNT_LIMIT: u64 = 8 * 1024 * 1024;
+// The cheapest model the Codex CLI lists ("Fast and affordable model for easier tasks").
+const CODEX_CHEAP_MODEL: &str = "gpt-6-luna";
+const NOISY_FILES: [&str; 6] = [
+    "pnpm-lock.yaml",
+    "package-lock.json",
+    "yarn.lock",
+    "bun.lock",
+    "Cargo.lock",
+    "go.sum",
+];
+const MESSAGE_SYSTEM_PROMPT: &str = "You write git commit messages. Reply with exactly one commit message in the \
+Conventional Commits format: `type(scope): summary` in the imperative mood, summary under 72 characters, types \
+feat, fix, refactor, perf, docs, style, test, build, ci or chore. Add a blank line and a short bullet list body only \
+when the summary cannot carry the change. Wrap the message in <commit> and </commit>. Write nothing else.";
+
+#[derive(Serialize, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct GitFile {
     path: String,
@@ -18,44 +46,1128 @@ pub struct GitStatus {
     files: Vec<GitFile>,
 }
 
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FileStat {
+    path: String,
+    // None for binary files.
+    added: Option<u64>,
+    removed: Option<u64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitNumstat {
+    staged: Vec<FileStat>,
+    unstaged: Vec<FileStat>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffSummary {
+    // The remote branch compared with; None when the repo has no remote, so the numbers are uncommitted changes.
+    base: Option<String>,
+    added: u64,
+    removed: u64,
+    files: usize,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Branch {
+    name: String,
+    is_remote: bool,
+    is_current: bool,
+    upstream: Option<String>,
+    ahead: u32,
+    behind: u32,
+    committed_at: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Branches {
+    current: Option<String>,
+    branches: Vec<Branch>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileVersions {
+    original: Option<String>,
+    modified: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitResult {
+    hash: String,
+    summary: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PushResult {
+    branch: String,
+    remote: String,
+    set_upstream: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub enum OpenTarget {
+    Finder,
+    Cursor,
+    Vscode,
+    Terminal,
+}
+
+fn git(root: &str) -> Command {
+    let mut command = Command::new("git");
+    command
+        .current_dir(root)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GIT_LITERAL_PATHSPECS", "1")
+        .stdin(Stdio::null())
+        .kill_on_drop(true);
+    command
+}
+
+async fn output(
+    mut command: Command,
+    input: Option<&str>,
+    limit: Duration,
+) -> AppResult<std::process::Output> {
+    command
+        .stdin(if input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let program = command.as_std().get_program().to_string_lossy().to_string();
+    let mut child = command
+        .spawn()
+        .map_err(|error| AppError::msg(format!("Could not run {program}: {error}")))?;
+    if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
+        stdin.write_all(text.as_bytes()).await?;
+    }
+    match tokio::time::timeout(limit, child.wait_with_output()).await {
+        Ok(result) => Ok(result?),
+        Err(_) => Err(AppError::msg(format!(
+            "{program} did not finish within {} seconds",
+            limit.as_secs()
+        ))),
+    }
+}
+
+fn failure(output: &std::process::Output, fallback: &str) -> AppError {
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let text = if stderr.trim().is_empty() {
+        stdout.trim()
+    } else {
+        stderr.trim()
+    };
+    AppError::msg(if text.is_empty() {
+        fallback.to_string()
+    } else {
+        text.lines()
+            .filter(|line| !line.starts_with("hint:"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    })
+}
+
+async fn run(root: &str, args: &[&str]) -> AppResult<String> {
+    run_with(root, args, None, GIT_TIMEOUT).await
+}
+
+async fn run_with(
+    root: &str,
+    args: &[&str],
+    input: Option<&str>,
+    limit: Duration,
+) -> AppResult<String> {
+    let mut command = git(root);
+    command.args(args);
+    let result = output(command, input, limit).await?;
+    if !result.status.success() {
+        return Err(failure(&result, &format!("git {} failed", args[0])));
+    }
+    Ok(String::from_utf8_lossy(&result.stdout).into_owned())
+}
+
+async fn succeeds(root: &str, args: &[&str]) -> bool {
+    let mut command = git(root);
+    command.args(args);
+    matches!(output(command, None, GIT_TIMEOUT).await, Ok(result) if result.status.success())
+}
+
+async fn optional(root: &str, args: &[&str]) -> Option<String> {
+    let text = run(root, args).await.ok()?;
+    let text = text.trim();
+    (!text.is_empty()).then(|| text.to_string())
+}
+
+async fn prefix(root: &str) -> Option<String> {
+    let text = run(root, &["rev-parse", "--show-prefix"]).await.ok()?;
+    Some(text.trim_end_matches('\n').to_string())
+}
+
+async fn has_head(root: &str) -> bool {
+    succeeds(root, &["rev-parse", "--verify", "--quiet", "HEAD"]).await
+}
+
+async fn current_branch(root: &str) -> Option<String> {
+    optional(root, &["symbolic-ref", "--quiet", "--short", "HEAD"]).await
+}
+
+async fn upstream(root: &str) -> Option<String> {
+    optional(
+        root,
+        &[
+            "rev-parse",
+            "--abbrev-ref",
+            "--symbolic-full-name",
+            "@{upstream}",
+        ],
+    )
+    .await
+}
+
+fn project_relative(path: &str, prefix: &str) -> Option<String> {
+    path.strip_prefix(prefix)
+        .filter(|rest| !rest.is_empty())
+        .map(str::to_string)
+}
+
+fn parse_status(text: &str, prefix: &str) -> (Option<String>, Vec<GitFile>) {
+    let mut branch = None;
+    let mut files = Vec::new();
+    let mut entries = text.split('\0');
+    while let Some(entry) = entries.next() {
+        if let Some(header) = entry.strip_prefix("## ") {
+            let name = header
+                .split("...")
+                .next()
+                .unwrap_or(header)
+                .split(" [")
+                .next()
+                .unwrap_or(header);
+            let name = name.trim_start_matches("No commits yet on ");
+            branch = (name != "HEAD (no branch)").then(|| name.to_string());
+            continue;
+        }
+        if entry.len() < 4 || !entry.is_char_boundary(3) {
+            continue;
+        }
+        let code = &entry[..2];
+        // With -z a rename or copy is followed by its original path as a separate entry.
+        if code.contains('R') || code.contains('C') {
+            entries.next();
+        }
+        if let Some(path) = project_relative(&entry[3..], prefix) {
+            files.push(GitFile {
+                path,
+                code: code.to_string(),
+            });
+        }
+    }
+    (branch, files)
+}
+
+fn parse_count(text: &str) -> Option<u64> {
+    text.parse().ok()
+}
+
+fn parse_numstat(text: &str) -> Vec<FileStat> {
+    let mut stats = Vec::new();
+    let mut tokens = text.split('\0');
+    while let Some(token) = tokens.next() {
+        let mut fields = token.splitn(3, '\t');
+        let (Some(added), Some(removed), Some(path)) =
+            (fields.next(), fields.next(), fields.next())
+        else {
+            continue;
+        };
+        // A rename leaves the path field empty and puts the old and new paths in the next two tokens.
+        let path = if path.is_empty() {
+            tokens.next();
+            match tokens.next() {
+                Some(new_path) => new_path,
+                None => continue,
+            }
+        } else {
+            path
+        };
+        stats.push(FileStat {
+            path: path.to_string(),
+            added: parse_count(added),
+            removed: parse_count(removed),
+        });
+    }
+    stats
+}
+
+fn parse_branches(text: &str) -> Vec<Branch> {
+    text.lines()
+        .filter_map(|line| {
+            let fields: Vec<&str> = line.split('\0').collect();
+            let [refname, short, head, upstream, track, date] = fields[..] else {
+                return None;
+            };
+            let is_remote = refname.starts_with("refs/remotes/");
+            if is_remote && refname.ends_with("/HEAD") {
+                return None;
+            }
+            let (ahead, behind) = parse_track(track);
+            Some(Branch {
+                name: short.to_string(),
+                is_remote,
+                is_current: head == "*",
+                upstream: (!upstream.is_empty()).then(|| upstream.to_string()),
+                ahead,
+                behind,
+                committed_at: date.parse().unwrap_or(0),
+            })
+        })
+        .collect()
+}
+
+fn parse_track(track: &str) -> (u32, u32) {
+    let mut ahead = 0;
+    let mut behind = 0;
+    for part in track.split(", ") {
+        if let Some(count) = part.strip_prefix("ahead ") {
+            ahead = count.parse().unwrap_or(0);
+        } else if let Some(count) = part.strip_prefix("behind ") {
+            behind = count.parse().unwrap_or(0);
+        }
+    }
+    (ahead, behind)
+}
+
+fn is_safe_relative(path: &str) -> bool {
+    !path.is_empty()
+        && Path::new(path)
+            .components()
+            .all(|component| matches!(component, Component::Normal(_) | Component::CurDir))
+}
+
+fn check_paths(paths: &[String]) -> AppResult<()> {
+    match paths.iter().find(|path| !is_safe_relative(path)) {
+        Some(path) => Err(AppError::msg(format!(
+            "{path} is not a path inside the project"
+        ))),
+        None => Ok(()),
+    }
+}
+
+async fn check_branch_name(root: &str, name: &str) -> AppResult<()> {
+    if name.starts_with('-') || !succeeds(root, &["check-ref-format", "--branch", name]).await {
+        return Err(AppError::msg(format!("{name} is not a valid branch name")));
+    }
+    Ok(())
+}
+
+fn line_count(bytes: &[u8]) -> Option<u64> {
+    if bytes[..bytes.len().min(8000)].contains(&0) {
+        return None;
+    }
+    let newlines = bytes.iter().filter(|byte| **byte == b'\n').count() as u64;
+    Some(newlines + u64::from(!bytes.is_empty() && !bytes.ends_with(b"\n")))
+}
+
+async fn untracked_stats(root: &str) -> AppResult<Vec<FileStat>> {
+    let text = run(root, &["ls-files", "--others", "--exclude-standard", "-z"]).await?;
+    let mut stats = Vec::new();
+    for path in text.split('\0').filter(|path| !path.is_empty()) {
+        let full = Path::new(root).join(path);
+        let added = match tokio::fs::metadata(&full).await {
+            Ok(meta) if meta.is_file() && meta.len() <= UNTRACKED_COUNT_LIMIT => {
+                tokio::fs::read(&full)
+                    .await
+                    .ok()
+                    .and_then(|bytes| line_count(&bytes))
+            }
+            _ => None,
+        };
+        stats.push(FileStat {
+            path: path.to_string(),
+            added,
+            removed: added.map(|_| 0),
+        });
+    }
+    Ok(stats)
+}
+
 #[tauri::command]
 pub async fn git_status(root: String) -> AppResult<GitStatus> {
-    let output = Command::new("git")
-        .args([
-            "status",
-            "--porcelain=v1",
-            "--branch",
-            "--untracked-files=all",
-        ])
-        .current_dir(&root)
-        .output()
-        .await
-        .map_err(|error| AppError::msg(format!("git is not available: {error}")))?;
-    if !output.status.success() {
+    let Some(prefix) = prefix(&root).await else {
         return Ok(GitStatus {
             is_repo: false,
             branch: None,
             files: Vec::new(),
         });
-    }
-    let text = String::from_utf8_lossy(&output.stdout);
-    let mut branch = None;
-    let mut files = Vec::new();
-    for line in text.lines() {
-        if let Some(header) = line.strip_prefix("## ") {
-            let name = header.split("...").next().unwrap_or(header);
-            branch = Some(name.trim_start_matches("No commits yet on ").to_string());
-        } else if line.len() > 3 {
-            let path = line[3..].rsplit(" -> ").next().unwrap_or(&line[3..]);
-            files.push(GitFile {
-                path: path.trim_matches('"').to_string(),
-                code: line[..2].trim().to_string(),
-            });
-        }
-    }
+    };
+    let text = run(
+        &root,
+        &[
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--branch",
+            "--untracked-files=all",
+            "--",
+            ".",
+        ],
+    )
+    .await?;
+    let (branch, files) = parse_status(&text, &prefix);
     Ok(GitStatus {
         is_repo: true,
         branch,
         files,
     })
+}
+
+#[tauri::command]
+pub async fn git_numstat(root: String) -> AppResult<GitNumstat> {
+    let staged = run(
+        &root,
+        &["diff", "--cached", "--numstat", "-z", "--relative", "-M"],
+    )
+    .await?;
+    let unstaged = run(&root, &["diff", "--numstat", "-z", "--relative"]).await?;
+    let mut unstaged = parse_numstat(&unstaged);
+    unstaged.extend(untracked_stats(&root).await?);
+    Ok(GitNumstat {
+        staged: parse_numstat(&staged),
+        unstaged,
+    })
+}
+
+async fn diff_base(root: &str) -> Option<String> {
+    if let Some(name) = upstream(root).await {
+        return Some(name);
+    }
+    if let Some(name) = optional(
+        root,
+        &[
+            "symbolic-ref",
+            "--quiet",
+            "--short",
+            "refs/remotes/origin/HEAD",
+        ],
+    )
+    .await
+    {
+        return Some(name);
+    }
+    for candidate in ["origin/main", "origin/master"] {
+        let full = format!("refs/remotes/{candidate}");
+        if succeeds(root, &["rev-parse", "--verify", "--quiet", &full]).await {
+            return Some(candidate.to_string());
+        }
+    }
+    None
+}
+
+#[tauri::command]
+pub async fn git_diff_summary(root: String) -> AppResult<DiffSummary> {
+    let base = diff_base(&root).await;
+    let mut stats = Vec::new();
+    let against = match &base {
+        Some(name) => optional(&root, &["merge-base", name, "HEAD"]).await,
+        None if has_head(&root).await => Some("HEAD".to_string()),
+        None => None,
+    };
+    match &against {
+        Some(rev) => {
+            let text = run(&root, &["diff", "--numstat", "-z", "--relative", rev, "--"]).await?;
+            stats.extend(parse_numstat(&text));
+        }
+        None => {
+            let text = run(
+                &root,
+                &["diff", "--cached", "--numstat", "-z", "--relative"],
+            )
+            .await?;
+            stats.extend(parse_numstat(&text));
+        }
+    }
+    stats.extend(untracked_stats(&root).await?);
+    Ok(DiffSummary {
+        base,
+        added: stats.iter().filter_map(|stat| stat.added).sum(),
+        removed: stats.iter().filter_map(|stat| stat.removed).sum(),
+        files: stats.len(),
+    })
+}
+
+#[tauri::command]
+pub async fn git_branches(root: String) -> AppResult<Branches> {
+    let text = run(
+        &root,
+        &[
+            "for-each-ref",
+            "--sort=-committerdate",
+            "--format=%(refname)%00%(refname:short)%00%(HEAD)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(committerdate:unix)",
+            "refs/heads",
+            "refs/remotes",
+        ],
+    )
+    .await?;
+    Ok(Branches {
+        current: current_branch(&root).await,
+        branches: parse_branches(&text),
+    })
+}
+
+#[tauri::command]
+pub async fn git_checkout(root: String, branch: String) -> AppResult<()> {
+    check_branch_name(&root, &branch).await?;
+    run(&root, &["switch", &branch]).await.map(drop)
+}
+
+#[tauri::command]
+pub async fn git_create_branch(root: String, name: String, checkout: bool) -> AppResult<()> {
+    check_branch_name(&root, &name).await?;
+    let args: &[&str] = if checkout {
+        &["switch", "-c", &name]
+    } else {
+        &["branch", &name]
+    };
+    run(&root, args).await.map(drop)
+}
+
+async fn run_on_paths(root: &str, args: &[&str], paths: &[String]) -> AppResult<()> {
+    let mut all: Vec<&str> = args.to_vec();
+    all.push("--");
+    all.extend(paths.iter().map(String::as_str));
+    run(root, &all).await.map(drop)
+}
+
+#[tauri::command]
+pub async fn git_stage(root: String, paths: Vec<String>) -> AppResult<()> {
+    check_paths(&paths)?;
+    if paths.is_empty() {
+        return Ok(());
+    }
+    run_on_paths(&root, &["add", "-A"], &paths).await
+}
+
+#[tauri::command]
+pub async fn git_unstage(root: String, paths: Vec<String>) -> AppResult<()> {
+    check_paths(&paths)?;
+    if paths.is_empty() {
+        return Ok(());
+    }
+    if has_head(&root).await {
+        run_on_paths(&root, &["restore", "--staged"], &paths).await
+    } else {
+        run_on_paths(&root, &["rm", "--cached", "-r", "-q"], &paths).await
+    }
+}
+
+#[tauri::command]
+pub async fn git_discard(root: String, paths: Vec<String>) -> AppResult<()> {
+    check_paths(&paths)?;
+    if paths.is_empty() {
+        return Ok(());
+    }
+    let mut args = vec!["ls-files", "--others", "--exclude-standard", "-z", "--"];
+    args.extend(paths.iter().map(String::as_str));
+    let untracked = run(&root, &args).await?;
+    let untracked: Vec<&str> = untracked
+        .split('\0')
+        .filter(|path| !path.is_empty())
+        .collect();
+    for path in &untracked {
+        tokio::fs::remove_file(Path::new(&root).join(path)).await?;
+    }
+    let tracked: Vec<String> = paths
+        .into_iter()
+        .filter(|path| !untracked.contains(&path.as_str()))
+        .collect();
+    if tracked.is_empty() {
+        return Ok(());
+    }
+    run_on_paths(&root, &["restore", "--worktree"], &tracked).await
+}
+
+fn text_version(bytes: Vec<u8>) -> AppResult<String> {
+    if bytes[..bytes.len().min(8000)].contains(&0) {
+        return Err(AppError::msg("Binary files have no text diff"));
+    }
+    String::from_utf8(bytes).map_err(|_| AppError::msg("This file is not UTF-8 text"))
+}
+
+#[tauri::command]
+pub async fn git_file_versions(root: String, path: String) -> AppResult<FileVersions> {
+    check_paths(std::slice::from_ref(&path))?;
+    let mut command = git(&root);
+    // "./" makes the path relative to the project folder instead of the repository root.
+    command.args(["cat-file", "blob", &format!("HEAD:./{path}")]);
+    let head = output(command, None, GIT_TIMEOUT).await?;
+    let original = if head.status.success() {
+        Some(text_version(head.stdout)?)
+    } else {
+        None
+    };
+    let modified = match tokio::fs::read(Path::new(&root).join(&path)).await {
+        Ok(bytes) => Some(text_version(bytes)?),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error.into()),
+    };
+    Ok(FileVersions { original, modified })
+}
+
+#[tauri::command]
+pub async fn git_commit(root: String, message: String, stage_all: bool) -> AppResult<CommitResult> {
+    let message = message.trim();
+    if message.is_empty() {
+        return Err(AppError::msg("The commit message is empty"));
+    }
+    if stage_all {
+        run(&root, &["add", "-A", "--", "."]).await?;
+    }
+    if succeeds(&root, &["diff", "--cached", "--quiet"]).await {
+        return Err(AppError::msg("Nothing to commit: no changes are staged"));
+    }
+    run_with(&root, &["commit", "-F", "-"], Some(message), COMMIT_TIMEOUT).await?;
+    let hash = run(&root, &["rev-parse", "--short", "HEAD"]).await?;
+    Ok(CommitResult {
+        hash: hash.trim().to_string(),
+        summary: message.lines().next().unwrap_or(message).to_string(),
+    })
+}
+
+#[tauri::command]
+pub async fn git_push(root: String) -> AppResult<PushResult> {
+    let branch = current_branch(&root)
+        .await
+        .ok_or_else(|| AppError::msg("Check out a branch before pushing (HEAD is detached)"))?;
+    if let Some(upstream) = upstream(&root).await {
+        run_with(&root, &["push"], None, NETWORK_TIMEOUT).await?;
+        let remote = upstream.split('/').next().unwrap_or(&upstream).to_string();
+        return Ok(PushResult {
+            branch,
+            remote,
+            set_upstream: false,
+        });
+    }
+    let remotes = run(&root, &["remote"]).await?;
+    let remote = remotes
+        .lines()
+        .find(|name| *name == "origin")
+        .or_else(|| remotes.lines().next())
+        .ok_or_else(|| AppError::msg("This repository has no remote to push to"))?
+        .to_string();
+    run_with(
+        &root,
+        &["push", "-u", &remote, &branch],
+        None,
+        NETWORK_TIMEOUT,
+    )
+    .await?;
+    Ok(PushResult {
+        branch,
+        remote,
+        set_upstream: true,
+    })
+}
+
+fn is_noisy(header: &str) -> bool {
+    let path = header.lines().next().unwrap_or(header);
+    NOISY_FILES
+        .iter()
+        .any(|name| path.ends_with(&format!("/{name}")) || path.ends_with(name))
+}
+
+fn cap(text: &str, limit: usize) -> String {
+    match text.char_indices().nth(limit) {
+        Some((index, _)) => format!("{}\n[hunk truncated]\n", &text[..index]),
+        None => text.to_string(),
+    }
+}
+
+// Keeps the largest hunks that fit the budget, in their original order, so the model sees the bulk of the change.
+fn condense_diff(diff: &str, budget: usize) -> String {
+    let files: Vec<(&str, Vec<&str>)> = diff
+        .split("\ndiff --git ")
+        .enumerate()
+        .map(|(index, chunk)| {
+            let chunk = if index == 0 {
+                chunk.strip_prefix("diff --git ").unwrap_or(chunk)
+            } else {
+                chunk
+            };
+            let mut parts = chunk.split("\n@@");
+            let header = parts.next().unwrap_or_default();
+            (header, parts.collect())
+        })
+        .filter(|(header, _)| !header.is_empty())
+        .collect();
+    let mut hunks: Vec<(usize, usize, usize)> = files
+        .iter()
+        .enumerate()
+        .filter(|(_, (header, _))| !is_noisy(header))
+        .flat_map(|(file, (_, hunks))| {
+            hunks
+                .iter()
+                .enumerate()
+                .map(move |(hunk, text)| (file, hunk, text.len().min(HUNK_CAP)))
+        })
+        .collect();
+    hunks.sort_by_key(|hunk| std::cmp::Reverse(hunk.2));
+    let mut used: usize = files.iter().map(|(header, _)| header.len() + 12).sum();
+    let mut keep = std::collections::HashSet::new();
+    for (file, hunk, size) in hunks {
+        if used + size > budget {
+            continue;
+        }
+        used += size;
+        keep.insert((file, hunk));
+    }
+    let mut out = String::new();
+    for (file, (header, hunks)) in files.iter().enumerate() {
+        out.push_str("diff --git ");
+        out.push_str(header);
+        out.push('\n');
+        let mut omitted = 0;
+        for (hunk, text) in hunks.iter().enumerate() {
+            if keep.contains(&(file, hunk)) {
+                out.push_str("@@");
+                out.push_str(&cap(text, HUNK_CAP));
+                out.push('\n');
+            } else {
+                omitted += 1;
+            }
+        }
+        if omitted > 0 {
+            out.push_str(&format!("[{omitted} hunks omitted]\n"));
+        }
+    }
+    out
+}
+
+fn message_input(stat: &str, diff: &str, style_hint: &str) -> String {
+    let mut input = String::new();
+    if !style_hint.trim().is_empty() {
+        input.push_str("Style to follow: ");
+        input.push_str(style_hint.trim());
+        input.push_str("\n\n");
+    }
+    input.push_str("Staged changes:\n");
+    input.push_str(stat.trim_end());
+    input.push_str("\n\n");
+    input.push_str(&condense_diff(diff, DIFF_BUDGET.saturating_sub(stat.len())));
+    input
+}
+
+fn clean_message(raw: &str) -> Option<String> {
+    let text = match raw.find("<commit>") {
+        Some(start) => {
+            let rest = &raw[start + "<commit>".len()..];
+            rest.find("</commit>").map_or(rest, |end| &rest[..end])
+        }
+        None => raw,
+    };
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim_end)
+        .filter(|line| !line.trim_start().starts_with("```"))
+        .collect();
+    let start = lines.iter().position(|line| !line.trim().is_empty())?;
+    let end = lines.iter().rposition(|line| !line.trim().is_empty())?;
+    let mut message = lines[start..=end].join("\n");
+    for label in ["Commit message:", "commit message:"] {
+        if let Some(rest) = message.strip_prefix(label) {
+            message = rest.trim_start().to_string();
+        }
+    }
+    if !message.contains('\n') {
+        message = message
+            .trim_matches(|c| c == '`' || c == '"' || c == '\'')
+            .to_string();
+    }
+    (!message.trim().is_empty()).then_some(message)
+}
+
+fn message_command(account: &AccountRef, cwd: &Path, output_file: &Path) -> Command {
+    let (program, env) = match account.provider {
+        AgentKind::Claude => ("claude", "CLAUDE_CONFIG_DIR"),
+        AgentKind::Codex => ("codex", "CODEX_HOME"),
+    };
+    let mut command = Command::new(program);
+    match account.provider {
+        // Only project settings load, and the cwd is an empty folder, so no CLAUDE.md reaches the model.
+        AgentKind::Claude => command.args([
+            "-p",
+            "--model",
+            "haiku",
+            "--output-format",
+            "text",
+            "--max-turns",
+            "1",
+            "--tools",
+            "",
+            "--no-session-persistence",
+            "--strict-mcp-config",
+            "--disable-slash-commands",
+            "--setting-sources",
+            "project",
+            "--system-prompt",
+            MESSAGE_SYSTEM_PROMPT,
+        ]),
+        AgentKind::Codex => command
+            .args([
+                "exec",
+                "--ephemeral",
+                "--skip-git-repo-check",
+                "--ignore-user-config",
+                "--ignore-rules",
+                "--sandbox",
+                "read-only",
+                "-m",
+                CODEX_CHEAP_MODEL,
+                "-c",
+                "model_reasoning_effort=\"low\"",
+                "-o",
+            ])
+            .arg(output_file)
+            .arg("-"),
+    };
+    match &account.config_dir {
+        Some(dir) => command.env(env, dir),
+        None => command.env_remove(env),
+    };
+    command.current_dir(cwd).kill_on_drop(true);
+    command
+}
+
+#[tauri::command]
+pub async fn git_generate_commit_message(
+    root: String,
+    account: AccountRef,
+    style_hint: Option<String>,
+) -> AppResult<String> {
+    let stat = run(&root, &["diff", "--cached", "--stat", "--no-color"]).await?;
+    if stat.trim().is_empty() {
+        return Err(AppError::msg("Nothing is staged to describe"));
+    }
+    let diff = run(
+        &root,
+        &["diff", "--cached", "--no-color", "--no-ext-diff", "-U2"],
+    )
+    .await?;
+    let mut input = message_input(&stat, &diff, style_hint.as_deref().unwrap_or(""));
+    if account.provider == AgentKind::Codex {
+        input = format!("{MESSAGE_SYSTEM_PROMPT}\n\n{input}");
+    }
+    let cwd = tempfile::tempdir()?;
+    let output_file = cwd.path().join("message.txt");
+    let command = message_command(&account, cwd.path(), &output_file);
+    let result = output(command, Some(&input), MESSAGE_TIMEOUT)
+        .await
+        .map_err(|error| AppError::msg(format!("Could not write the commit message: {error}")))?;
+    if !result.status.success() {
+        return Err(failure(
+            &result,
+            "The agent CLI could not write the commit message",
+        ));
+    }
+    let raw = match account.provider {
+        AgentKind::Claude => String::from_utf8_lossy(&result.stdout).into_owned(),
+        AgentKind::Codex => tokio::fs::read_to_string(&output_file).await?,
+    };
+    clean_message(&raw).ok_or_else(|| AppError::msg("The agent returned an empty commit message"))
+}
+
+#[tauri::command]
+pub async fn gh_available() -> bool {
+    let mut command = Command::new("gh");
+    command.arg("--version").kill_on_drop(true);
+    matches!(output(command, None, GIT_TIMEOUT).await, Ok(result) if result.status.success())
+}
+
+fn find_url(text: &str) -> Option<String> {
+    text.split_whitespace()
+        .rev()
+        .find(|word| word.starts_with("https://"))
+        .map(str::to_string)
+}
+
+#[tauri::command]
+pub async fn gh_pr_create(root: String) -> AppResult<String> {
+    let mut command = Command::new("gh");
+    command
+        .args(["pr", "create", "--fill"])
+        .current_dir(&root)
+        .env("GH_PROMPT_DISABLED", "1")
+        .kill_on_drop(true);
+    let result = output(command, None, NETWORK_TIMEOUT).await?;
+    let stdout = String::from_utf8_lossy(&result.stdout);
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    if result.status.success() {
+        return find_url(&stdout)
+            .ok_or_else(|| AppError::msg("gh did not print the pull request URL"));
+    }
+    // An existing pull request for the branch is reported as an error that carries its URL.
+    if stderr.contains("already exists")
+        && let Some(url) = find_url(&stderr)
+    {
+        return Ok(url);
+    }
+    Err(failure(&result, "gh could not create the pull request"))
+}
+
+fn app_name(target: OpenTarget) -> Option<&'static str> {
+    match target {
+        OpenTarget::Finder => None,
+        OpenTarget::Cursor => Some("Cursor"),
+        OpenTarget::Vscode => Some("Visual Studio Code"),
+        OpenTarget::Terminal => Some("Terminal"),
+    }
+}
+
+fn is_installed(target: OpenTarget) -> bool {
+    let Some(name) = app_name(target) else {
+        return true;
+    };
+    if target == OpenTarget::Terminal {
+        return true;
+    }
+    let bundle = format!("{name}.app");
+    let home = std::env::var_os("HOME").map(|home| Path::new(&home).join("Applications"));
+    [Some(Path::new("/Applications").to_path_buf()), home]
+        .into_iter()
+        .flatten()
+        .any(|dir| dir.join(&bundle).exists())
+}
+
+#[tauri::command]
+pub async fn open_in_targets() -> Vec<OpenTarget> {
+    if !cfg!(target_os = "macos") {
+        return Vec::new();
+    }
+    [
+        OpenTarget::Finder,
+        OpenTarget::Cursor,
+        OpenTarget::Vscode,
+        OpenTarget::Terminal,
+    ]
+    .into_iter()
+    .filter(|target| is_installed(*target))
+    .collect()
+}
+
+#[tauri::command]
+pub async fn open_in(root: String, app: OpenTarget) -> AppResult<()> {
+    if !Path::new(&root).is_absolute() {
+        return Err(AppError::msg("The project path must be absolute"));
+    }
+    let mut command = Command::new("open");
+    if let Some(name) = app_name(app) {
+        command.args(["-a", name]);
+    }
+    command.arg(&root).kill_on_drop(true);
+    let result = output(command, None, GIT_TIMEOUT).await?;
+    if !result.status.success() {
+        return Err(failure(&result, "Could not open the project"));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // `git status --porcelain=v1 -z --branch --untracked-files=all` run in the `app/` subfolder of a scratch repo.
+    const STATUS: &str = "## main...origin/main\0M  README.md\0 M app/src/math.ts\0 M app/src/na\u{ef}ve file.txt\0 D other/notes.txt\0?? app/src/new.ts\0?? other/\u{fc}n\u{ef}.txt\0";
+
+    #[test]
+    fn status_keeps_project_files_relative_to_the_project() {
+        let (branch, files) = parse_status(STATUS, "app/");
+        assert_eq!(branch.as_deref(), Some("main"));
+        assert_eq!(
+            files,
+            vec![
+                GitFile {
+                    path: "src/math.ts".into(),
+                    code: " M".into()
+                },
+                GitFile {
+                    path: "src/na\u{ef}ve file.txt".into(),
+                    code: " M".into()
+                },
+                GitFile {
+                    path: "src/new.ts".into(),
+                    code: "??".into()
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn status_at_the_root_keeps_every_file() {
+        let (_, files) = parse_status(STATUS, "");
+        assert_eq!(files.len(), 6);
+        assert_eq!(files[5].path, "other/\u{fc}n\u{ef}.txt");
+    }
+
+    #[test]
+    fn status_skips_the_original_path_of_a_rename() {
+        let (branch, files) =
+            parse_status("## No commits yet on dev\0R  new.ts\0old.ts\0A  b.ts\0", "");
+        assert_eq!(branch.as_deref(), Some("dev"));
+        assert_eq!(
+            files
+                .iter()
+                .map(|file| file.path.as_str())
+                .collect::<Vec<_>>(),
+            ["new.ts", "b.ts"]
+        );
+    }
+
+    #[test]
+    fn status_header_variants() {
+        assert_eq!(parse_status("## HEAD (no branch)\0", "").0, None);
+        assert_eq!(
+            parse_status("## feat/x [gone]\0", "").0.as_deref(),
+            Some("feat/x")
+        );
+        assert_eq!(
+            parse_status("## main...origin/main [ahead 2]\0", "")
+                .0
+                .as_deref(),
+            Some("main")
+        );
+    }
+
+    #[test]
+    fn numstat_reads_counts_binaries_and_renames() {
+        // `git diff --numstat -z` from a real repo, plus a rename and a binary in git's documented -z form.
+        let text = [
+            "1\t1\tapp/src/math.ts",
+            "1\t0\tapp/src/na\u{ef}ve file.txt",
+            "0\t2\tother/notes.txt",
+            "-\t-\tlogo.bin",
+            "3\t1\t",
+            "old name.ts",
+            "new name.ts",
+            "",
+        ]
+        .join("\0");
+        let text = text.as_str();
+        assert_eq!(
+            parse_numstat(text),
+            vec![
+                FileStat {
+                    path: "app/src/math.ts".into(),
+                    added: Some(1),
+                    removed: Some(1)
+                },
+                FileStat {
+                    path: "app/src/na\u{ef}ve file.txt".into(),
+                    added: Some(1),
+                    removed: Some(0)
+                },
+                FileStat {
+                    path: "other/notes.txt".into(),
+                    added: Some(0),
+                    removed: Some(2)
+                },
+                FileStat {
+                    path: "logo.bin".into(),
+                    added: None,
+                    removed: None
+                },
+                FileStat {
+                    path: "new name.ts".into(),
+                    added: Some(3),
+                    removed: Some(1)
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn branches_from_for_each_ref() {
+        let text = "refs/heads/feat/x\0feat/x\0 \0\0\x001796354026\nrefs/heads/main\0main\0*\0origin/main\0ahead 2, behind 1\x001796354026\nrefs/remotes/origin/HEAD\0origin\0 \0\0\x001796354026\nrefs/remotes/origin/main\0origin/main\0 \0\0\x001796354026\n";
+        let branches = parse_branches(text);
+        assert_eq!(branches.len(), 3);
+        assert_eq!(
+            branches[1],
+            Branch {
+                name: "main".into(),
+                is_remote: false,
+                is_current: true,
+                upstream: Some("origin/main".into()),
+                ahead: 2,
+                behind: 1,
+                committed_at: 1_796_354_026,
+            }
+        );
+        assert!(branches[2].is_remote);
+        assert_eq!(parse_track("gone"), (0, 0));
+    }
+
+    #[test]
+    fn untracked_line_counts() {
+        assert_eq!(line_count(b"a\nb\n"), Some(2));
+        assert_eq!(line_count(b"a\nb"), Some(2));
+        assert_eq!(line_count(b""), Some(0));
+        assert_eq!(line_count(b"\x00\x01"), None);
+    }
+
+    #[test]
+    fn paths_must_stay_inside_the_project() {
+        assert!(is_safe_relative("src/a.ts"));
+        assert!(!is_safe_relative("../a.ts"));
+        assert!(!is_safe_relative("/etc/passwd"));
+        assert!(!is_safe_relative(""));
+    }
+
+    #[test]
+    fn message_cleanup() {
+        assert_eq!(
+            clean_message("<commit>\nfeat(git): add push\n</commit>\n\n**Corrected prompt:** ...")
+                .as_deref(),
+            Some("feat(git): add push")
+        );
+        assert_eq!(
+            clean_message("```\nfix: handle empty diff\n\n- guard the stat\n```\n").as_deref(),
+            Some("fix: handle empty diff\n\n- guard the stat")
+        );
+        assert_eq!(
+            clean_message("`chore: bump deps`").as_deref(),
+            Some("chore: bump deps")
+        );
+        assert_eq!(
+            clean_message("Commit message: docs: fix typo").as_deref(),
+            Some("docs: fix typo")
+        );
+        assert_eq!(clean_message("<commit>\n\n</commit>"), None);
+    }
+
+    #[test]
+    fn condensed_diff_keeps_largest_hunks_and_skips_lockfiles() {
+        let big = "+".repeat(300);
+        let other = "-".repeat(250);
+        let diff = format!(
+            "diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-x\n+y\n@@ -9 +9 @@\n{big}\n@@ -40 +40 @@\n{other}\ndiff --git a/pnpm-lock.yaml b/pnpm-lock.yaml\n@@ -1 +1 @@\n{big}"
+        );
+        let out = condense_diff(&diff, 500);
+        assert_eq!(out.matches(&big).count(), 1);
+        assert!(!out.contains(&other));
+        assert!(out.contains("+y"));
+        assert!(out.contains("[1 hunks omitted]"));
+        assert!(out.contains("diff --git a/pnpm-lock.yaml"));
+    }
 }

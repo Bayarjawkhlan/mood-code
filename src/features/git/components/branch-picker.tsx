@@ -1,0 +1,127 @@
+import { ArrowLeftIcon, CheckIcon, CloudIcon, GitBranchIcon, GitBranchPlusIcon } from 'lucide-react'
+import { type FormEvent, useState } from 'react'
+
+import { Button } from '@/components/ui/button'
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
+import { Input } from '@/components/ui/input'
+import type { GitBranch } from '@/lib/ipc'
+
+import { useGit } from '../store'
+import { checkoutBranch, createBranch, localName } from '../utils'
+
+type BranchPickerProps = { root: string; onBack: () => void; onDone: () => void }
+
+export const BranchPicker = ({ root, onBack, onDone }: BranchPickerProps) => {
+  const branches = useGit((state) => state.branches)
+  const busy = useGit((state) => state.busy)
+
+  const [search, setSearch] = useState('')
+  const [newName, setNewName] = useState<string | null>(null)
+
+  const handleCheckout = (branch: GitBranch) => {
+    onDone()
+    void checkoutBranch(root, branch)
+  }
+
+  const handleCreate = (event: FormEvent) => {
+    event.preventDefault()
+    const name = newName?.trim() ?? ''
+    if (!name) return
+    onDone()
+    void createBranch(root, name)
+  }
+
+  if (newName !== null) {
+    return (
+      <form onSubmit={handleCreate} className="flex flex-col gap-2 p-1">
+        <div className="flex items-center gap-1.5 text-xs font-medium">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label="Back to branches"
+            onClick={() => setNewName(null)}
+          >
+            <ArrowLeftIcon />
+          </Button>
+          New branch from {branches?.current ?? 'HEAD'}
+        </div>
+        <Input
+          autoFocus
+          value={newName}
+          onChange={(event) => setNewName(event.target.value)}
+          placeholder="feat/my-change"
+          aria-label="Branch name"
+          className="h-8"
+        />
+        <Button type="submit" size="sm" disabled={!newName.trim() || busy !== null}>
+          <GitBranchPlusIcon />
+          Create and switch
+        </Button>
+      </form>
+    )
+  }
+
+  const current = branches?.current ?? null
+  const local = branches?.branches.filter((branch) => !branch.isRemote) ?? []
+  const localNames = new Set(local.map((branch) => branch.name))
+  // A remote branch that already has a local twin adds nothing to the list.
+  const remote = branches?.branches.filter((branch) => branch.isRemote && !localNames.has(localName(branch))) ?? []
+  return (
+    <Command className="bg-transparent">
+      <div className="flex items-center gap-1 px-1 pt-1">
+        <Button variant="ghost" size="icon-xs" aria-label="Back" onClick={onBack}>
+          <ArrowLeftIcon />
+        </Button>
+        <span className="text-xs font-medium">Switch branch</span>
+      </div>
+      <CommandInput autoFocus value={search} onValueChange={setSearch} placeholder="Search branches" />
+      <CommandList className="max-h-72">
+        <CommandEmpty>No branch matches.</CommandEmpty>
+        <CommandGroup>
+          <CommandItem value={`create ${search}`} onSelect={() => setNewName(search)}>
+            <GitBranchPlusIcon />
+            Create branch{search ? ` "${search}"` : '…'}
+          </CommandItem>
+        </CommandGroup>
+        {local.length > 0 ? (
+          <CommandGroup heading="Local">
+            {local.map((branch) => (
+              <CommandItem
+                key={branch.name}
+                value={branch.name}
+                disabled={busy !== null}
+                onSelect={() => (branch.name === current ? onDone() : handleCheckout(branch))}
+              >
+                <GitBranchIcon />
+                <span className="min-w-0 flex-1 truncate">{branch.name}</span>
+                {branch.ahead > 0 || branch.behind > 0 ? (
+                  <span className="shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums">
+                    {branch.ahead > 0 ? `↑${branch.ahead}` : ''}
+                    {branch.behind > 0 ? ` ↓${branch.behind}` : ''}
+                  </span>
+                ) : null}
+                {branch.name === current ? <CheckIcon className="text-foreground" /> : null}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        ) : null}
+        {remote.length > 0 ? (
+          <CommandGroup heading="Remote">
+            {remote.map((branch) => (
+              <CommandItem
+                key={branch.name}
+                value={branch.name}
+                disabled={busy !== null}
+                onSelect={() => handleCheckout(branch)}
+              >
+                <CloudIcon />
+                <span className="min-w-0 flex-1 truncate">{branch.name}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        ) : null}
+      </CommandList>
+    </Command>
+  )
+}

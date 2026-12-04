@@ -3,9 +3,10 @@ import { PanelBottomIcon, PanelLeftIcon, PanelRightIcon } from 'lucide-react'
 
 import { Separator } from '@/components/ui/separator'
 import { useEditor } from '@/features/editor/store'
+import { GitPopover } from '@/features/git/components/git-popover'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
-import { findProject } from '@/features/workspace/utils'
+import { findProject, useActiveProject } from '@/features/workspace/utils'
 
 import { useLayout } from '../store'
 import { isEditorVisible } from '../utils'
@@ -23,7 +24,9 @@ export const TopBar = () => {
   const terminalOpen = useLayout((state) => state.terminalOpen)
   const toggleSidebar = useLayout((state) => state.toggleSidebar)
   const toggleEditor = useLayout((state) => state.toggleEditor)
+  const toggleTerminal = useLayout((state) => state.toggleTerminal)
   const tabCount = useEditor((state) => state.tabs.length)
+  const gitRoot = useActiveProject()?.path ?? null
 
   const project = findProject(projects, session ? session.projectId : draftProject)
   const hasProjectContext = session !== undefined || draftProject !== null
@@ -51,12 +54,14 @@ export const TopBar = () => {
         )}
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
+        <GitPopover root={gitRoot} />
+        <Separator orientation="vertical" className="mx-1 data-vertical:h-4 data-vertical:self-center" />
         {sidebarOpen ? (
           <BarButton label="Toggle sidebar" isActive onClick={toggleSidebar}>
             <PanelLeftIcon />
           </BarButton>
         ) : null}
-        <BarButton label="Toggle terminal (coming soon)" isActive={terminalOpen} disabled>
+        <BarButton label="Toggle terminal" shortcut="⌘J" isActive={terminalOpen} onClick={toggleTerminal}>
           <PanelBottomIcon />
         </BarButton>
         <BarButton

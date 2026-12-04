@@ -141,30 +141,33 @@ export const saveFile = async (path: string) => {
   }
 }
 
-const baseExtensions = (path: string, fontSize: number, wrap: boolean): Extension => [
+const viewExtensions = (fontSize: number, wrap: boolean): Extension => [
   lineNumbers(),
   highlightActiveLineGutter(),
   highlightSpecialChars(),
-  history(),
   foldGutter(),
   drawSelection(),
+  syntaxHighlighting(highlightStyle),
+  bracketMatching(),
+  highlightSelectionMatches(),
+  editorTheme,
+  languageCompartment.of([]),
+  fontCompartment.of(fontTheme(fontSize)),
+  wrapCompartment.of(wrapExtension(wrap))
+]
+
+const editingExtensions = (onSave: () => void, onChange: (state: EditorState) => void): Extension => [
+  history(),
   dropCursor(),
   EditorState.allowMultipleSelections.of(true),
   indentOnInput(),
-  syntaxHighlighting(highlightStyle),
-  bracketMatching(),
   closeBrackets(),
   autocompletion(),
   rectangularSelection(),
   crosshairCursor(),
   highlightActiveLine(),
-  highlightSelectionMatches(),
-  editorTheme,
-  languageCompartment.of([]),
-  fontCompartment.of(fontTheme(fontSize)),
-  wrapCompartment.of(wrapExtension(wrap)),
   keymap.of([
-    { key: 'Mod-s', preventDefault: true, run: () => (void saveFile(path), true) },
+    { key: 'Mod-s', preventDefault: true, run: () => (onSave(), true) },
     ...closeBracketsKeymap,
     ...defaultKeymap,
     ...searchKeymap,
@@ -174,12 +177,21 @@ const baseExtensions = (path: string, fontSize: number, wrap: boolean): Extensio
     indentWithTab
   ]),
   EditorView.updateListener.of((update) => {
-    if (!update.docChanged) return
-    const buffer = buffers.get(path)
-    if (!buffer) return
-    buffer.state = update.state
-    useEditor.getState().setDirty(path, update.state.doc.toString() !== buffer.saved)
+    if (update.docChanged) onChange(update.state)
   })
+]
+
+const baseExtensions = (path: string, fontSize: number, wrap: boolean): Extension => [
+  viewExtensions(fontSize, wrap),
+  editingExtensions(
+    () => void saveFile(path),
+    (state) => {
+      const buffer = buffers.get(path)
+      if (!buffer) return
+      buffer.state = state
+      useEditor.getState().setDirty(path, state.doc.toString() !== buffer.saved)
+    }
+  )
 ]
 
 export const loadBuffer = async (path: string, fontSize: number, wrap: boolean) => {
@@ -228,3 +240,100 @@ export const reloadIfClean = async (path: string, view: EditorView | null) => {
 }
 
 export const isOpenBuffer = (path: string) => buffers.has(path)
+
+// `modified` is null when the file was deleted from the work tree; such a diff is read-only.
+type DiffBuffer = { path: string; original: string | null; modified: string | null; saved: string | null }
+
+const diffBuffers = new Map<string, DiffBuffer>()
+
+const tint = (token: string, percent: number) => `color-mix(in srgb, var(${token}) ${percent}%, transparent)`
+
+// `&.cm-editor` adds a class so these beat the merge package's dark base theme.
+const diffTheme = EditorView.theme(
+  {
+    '&.cm-editor.cm-merge-a .cm-changedLine, &.cm-editor .cm-deletedChunk': {
+      backgroundColor: tint('--git-deleted', 10)
+    },
+    '&.cm-editor.cm-merge-b .cm-changedLine, &.cm-editor .cm-inlineChangedLine': {
+      backgroundColor: tint('--git-added', 10)
+    },
+    '&.cm-editor.cm-merge-a .cm-changedText, &.cm-editor .cm-deletedChunk .cm-deletedText': {
+      background: tint('--git-deleted', 30)
+    },
+    '&.cm-editor.cm-merge-b .cm-changedText': { background: tint('--git-added', 30) },
+    '&.cm-editor.cm-merge-a .cm-changedLineGutter, &.cm-editor .cm-deletedLineGutter': {
+      background: 'var(--git-deleted)'
+    },
+    '&.cm-editor.cm-merge-b .cm-changedLineGutter': { background: 'var(--git-added)' },
+    '&.cm-editor .cm-collapsedLines': {
+      color: 'var(--muted-foreground)',
+      background: 'var(--sidebar)',
+      fontFamily: 'var(--font-sans)'
+    }
+  },
+  { dark: true }
+)
+
+const readOnlyExtensions = (fontSize: number, wrap: boolean): Extension => [
+  viewExtensions(fontSize, wrap),
+  EditorState.readOnly.of(true),
+  EditorView.editable.of(false),
+  diffTheme
+]
+
+export const loadDiffBuffer = async (id: string, root: string, relativePath: string, path: string) => {
+  const existing = diffBuffers.get(id)
+  if (existing) return existing
+  const versions = await ipc.gitFileVersions(root, relativePath)
+  const buffer: DiffBuffer = { path, ...versions, saved: versions.modified }
+  diffBuffers.set(id, buffer)
+  return buffer
+}
+
+export const saveDiff = async (id: string) => {
+  const buffer = diffBuffers.get(id)
+  if (!buffer || buffer.modified === null) return
+  const text = buffer.modified
+  try {
+    await ipc.writeFile(buffer.path, text)
+    buffer.saved = text
+    useEditor.getState().setDirty(id, false)
+  } catch (error) {
+    toast.error(`Could not save: ${String(error)}`)
+  }
+}
+
+export const diffExtensions = (id: string, fontSize: number, wrap: boolean) => {
+  const buffer = diffBuffers.get(id)
+  const original = readOnlyExtensions(fontSize, wrap)
+  if (!buffer || buffer.modified === null) return { original, modified: original }
+  const modified: Extension = [
+    viewExtensions(fontSize, wrap),
+    editingExtensions(
+      () => void saveDiff(id),
+      (state) => {
+        buffer.modified = state.doc.toString()
+        useEditor.getState().setDirty(id, buffer.modified !== buffer.saved)
+      }
+    ),
+    diffTheme
+  ]
+  return { original, modified }
+}
+
+export const dropDiffBuffer = (id: string) => diffBuffers.delete(id)
+
+// True when the versions on disk changed, so the view must be rebuilt.
+export const reloadDiffIfClean = async (id: string, root: string, relativePath: string) => {
+  const buffer = diffBuffers.get(id)
+  if (!buffer || useEditor.getState().dirty[id]) return false
+  let versions: { original: string | null; modified: string | null }
+  try {
+    versions = await ipc.gitFileVersions(root, relativePath)
+  } catch {
+    return false
+  }
+  if (versions.original === buffer.original && versions.modified === buffer.saved) return false
+  Object.assign(buffer, versions, { saved: versions.modified })
+  return true
+}

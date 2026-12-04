@@ -1,3 +1,7 @@
 export const DEFAULT_SIDEBAR_WIDTH = 280
 
 export const DEFAULT_EDITOR_WIDTH = 560
+
+export const DEFAULT_TERMINAL_HEIGHT = 280
+
+export const DEFAULT_TERMINAL_WIDTH = 480

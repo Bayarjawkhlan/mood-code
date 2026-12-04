@@ -1,0 +1,201 @@
+import { Columns2Icon, EraserIcon, PanelBottomIcon, PanelRightIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react'
+import { type KeyboardEvent, type ReactNode, useEffect, useState } from 'react'
+
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
+import { useSettings } from '@/features/settings/store'
+import { BarButton } from '@/features/shell/components/bar-button'
+import { useLayout } from '@/features/shell/store'
+import { cn } from '@/lib/utils'
+
+import { DEFAULT_TERMINAL_FONT_SIZE, MAX_PANES_PER_TAB } from '../constants'
+import { useTerminals } from '../store'
+import type { TerminalTab } from '../types'
+import {
+  clearPane,
+  closeTab,
+  focusActivePane,
+  newTerminal,
+  removePane,
+  setTerminalFontSize,
+  splitTerminal,
+  useTerminalCwd
+} from '../utils'
+import { TerminalView } from './terminal-view'
+
+type TabButtonProps = {
+  tab: TerminalTab
+  isActive: boolean
+  onSelect: () => void
+}
+
+const TabButton = ({ tab, isActive, onSelect }: TabButtonProps) => {
+  const renameTab = useTerminals((state) => state.renameTab)
+
+  const [isRenaming, setIsRenaming] = useState(false)
+
+  const handleCommit = (value: string) => {
+    const title = value.trim()
+    if (title) renameTab(tab.id, title)
+    setIsRenaming(false)
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') handleCommit(event.currentTarget.value)
+    else if (event.key === 'Escape') setIsRenaming(false)
+  }
+
+  return (
+    <div
+      className={cn(
+        'group flex shrink-0 items-center gap-1 border-r pr-1 pl-3 text-muted-foreground',
+        isActive && 'bg-background text-foreground'
+      )}
+    >
+      {isRenaming ? (
+        <input
+          aria-label="Terminal name"
+          defaultValue={tab.title}
+          autoFocus
+          onFocus={(event) => event.currentTarget.select()}
+          onBlur={(event) => handleCommit(event.currentTarget.value)}
+          onKeyDown={handleKeyDown}
+          className="h-6 w-28 rounded border bg-input-background px-1.5 text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        />
+      ) : (
+        <button
+          type="button"
+          role="tab"
+          aria-selected={isActive}
+          title="Double-click to rename"
+          onClick={onSelect}
+          onDoubleClick={() => setIsRenaming(true)}
+          className="flex h-6 items-center gap-1.5 rounded px-0.5 outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        >
+          {tab.title}
+          {tab.paneIds.length > 1 ? <Columns2Icon aria-label="split" className="size-3" /> : null}
+        </button>
+      )}
+      <button
+        type="button"
+        aria-label={`Close ${tab.title}`}
+        onClick={() => closeTab(tab.id)}
+        className="flex size-5 items-center justify-center rounded outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring"
+      >
+        <XIcon className="size-3" />
+      </button>
+    </div>
+  )
+}
+
+const PaneSlot = ({ index, children }: { index: number; children: ReactNode }) => (
+  <>
+    {index > 0 ? <ResizableHandle /> : null}
+    <ResizablePanel minSize={120}>{children}</ResizablePanel>
+  </>
+)
+
+export const TerminalPanel = () => {
+  const tabs = useTerminals((state) => state.tabs)
+  const activeTabId = useTerminals((state) => state.activeTabId)
+  const setActiveTab = useTerminals((state) => state.setActiveTab)
+  const position = useLayout((state) => state.terminalPosition)
+  const setTerminalPosition = useLayout((state) => state.setTerminalPosition)
+  const toggleTerminal = useLayout((state) => state.toggleTerminal)
+  const fontSize = useSettings((state) => state.terminalFontSize) ?? DEFAULT_TERMINAL_FONT_SIZE
+
+  const cwd = useTerminalCwd()
+
+  useEffect(() => {
+    if (useTerminals.getState().tabs.length === 0) newTerminal(cwd)
+  }, [cwd])
+
+  useEffect(() => {
+    setTerminalFontSize(fontSize)
+  }, [fontSize])
+
+  const handleSelectTab = (tabId: string) => {
+    setActiveTab(tabId)
+    focusActivePane()
+  }
+
+  const handleMove = () => {
+    setTerminalPosition(position === 'bottom' ? 'right' : 'bottom')
+    focusActivePane()
+  }
+
+  const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null
+  const isSplit = (activeTab?.paneIds.length ?? 0) > 1
+  return (
+    <section data-terminal-panel aria-label="Terminal" className="flex h-full min-h-0 flex-col bg-background">
+      <div className="flex h-9 shrink-0 items-stretch border-b bg-sidebar">
+        <div
+          role="tablist"
+          aria-label="Terminals"
+          className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none]"
+        >
+          {tabs.map((tab) => (
+            <TabButton
+              key={tab.id}
+              tab={tab}
+              isActive={tab.id === activeTabId}
+              onSelect={() => handleSelectTab(tab.id)}
+            />
+          ))}
+        </div>
+        <div className="flex shrink-0 items-center gap-0.5 px-1">
+          <BarButton label="New terminal" onClick={() => newTerminal(cwd)}>
+            <PlusIcon />
+          </BarButton>
+          <BarButton
+            label="Split terminal"
+            disabled={!activeTab || activeTab.paneIds.length >= MAX_PANES_PER_TAB}
+            onClick={() => activeTab && splitTerminal(activeTab.id, cwd)}
+          >
+            <Columns2Icon />
+          </BarButton>
+          <BarButton
+            label="Clear terminal"
+            shortcut="⌘K"
+            disabled={!activeTab}
+            onClick={() => activeTab && clearPane(activeTab.activePaneId)}
+          >
+            <EraserIcon />
+          </BarButton>
+          <BarButton
+            label="Kill terminal"
+            disabled={!activeTab}
+            onClick={() => activeTab && removePane(activeTab.activePaneId)}
+          >
+            <Trash2Icon />
+          </BarButton>
+          <BarButton label={position === 'bottom' ? 'Move panel right' : 'Move panel to bottom'} onClick={handleMove}>
+            {position === 'bottom' ? <PanelRightIcon /> : <PanelBottomIcon />}
+          </BarButton>
+          <BarButton label="Hide terminal" shortcut="⌘J" onClick={toggleTerminal}>
+            <XIcon />
+          </BarButton>
+        </div>
+      </div>
+      {activeTab ? (
+        isSplit ? (
+          <ResizablePanelGroup key={activeTab.id} orientation="horizontal" className="min-h-0 flex-1">
+            {activeTab.paneIds.map((paneId, index) => (
+              <PaneSlot key={paneId} index={index}>
+                <TerminalView tabId={activeTab.id} paneId={paneId} isSplit />
+              </PaneSlot>
+            ))}
+          </ResizablePanelGroup>
+        ) : (
+          <div className="min-h-0 flex-1">
+            <TerminalView
+              key={activeTab.activePaneId}
+              tabId={activeTab.id}
+              paneId={activeTab.activePaneId}
+              isSplit={false}
+            />
+          </div>
+        )
+      ) : null}
+    </section>
+  )
+}

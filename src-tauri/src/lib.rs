@@ -8,6 +8,7 @@ mod git;
 mod projects;
 pub mod shell_env;
 mod store;
+mod terminal;
 mod usage;
 mod voice;
 
@@ -20,6 +21,8 @@ pub fn run() {
         .manage(agents::SessionHost::default())
         .manage(fs::WatcherState::default())
         .manage(voice::VoiceState::default())
+        .manage(terminal::Terminals::default())
+        .on_window_event(terminal::on_window_event)
         .setup(|app| {
             agents::host::prune_stale_images(app.handle());
             Ok(())
@@ -78,6 +81,10 @@ pub fn run() {
             voice::voice_model_status,
             voice::voice_model_download,
             voice::voice_transcribe,
+            terminal::terminal_open,
+            terminal::terminal_write,
+            terminal::terminal_resize,
+            terminal::terminal_close,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -2,9 +2,9 @@
 
 Inside `src/`, a file goes in the folder that owns its job.
 
-- `routes/`: TanStack Router file routes. The route file is the page. `__root.tsx` is the app shell: the three
-  resizable panels (sidebar, outlet, editor), global shortcuts, app-wide dialogs and effects. Settings is a dialog
-  (`features/settings`), not a route.
+- `routes/`: TanStack Router file routes. The route file is the page. `__root.tsx` is the app shell: the
+  resizable panels (sidebar, outlet, editor, terminal), global shortcuts, app-wide dialogs and effects. Settings is a
+  dialog (`features/settings`), not a route.
 - `features/shell/`: the window chrome: title row, top bar, app mark, and the layout store (panel visibility, widths).
 - `features/<feature>/`: feature-owned UI, state, types and helpers.
 - `components/ui/`: vendored shadcn components. Edit only to fix a real bug in one.
@@ -38,3 +38,5 @@ exported for that use (the file tree is used by the sidebar, for example).
   `STATE_VERSION` with a migration.
 - Transient state (running runs, search text, open tabs, tree expansion) stays in stores but is not persisted.
 - Editor buffers (CodeMirror `EditorState`) are not React state; they live in `features/editor/utils.ts`.
+- Terminal instances (xterm and its PTY) are not React state either; they live in `features/terminal/utils.ts`, so a
+  hidden panel keeps its shells running.

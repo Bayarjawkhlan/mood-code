@@ -15,6 +15,7 @@ files or needs its own tests and features (planned: `pty`, `history`, `lsp`, `me
   - `checkpoints.rs`: git checkpoints of the work tree before each turn, restored by "Revert files too".
   - `voice.rs`: Whisper model download and on-device transcription.
   - `projects.rs`: project icon lookup, image data URLs, per-session scratch folders.
+  - `terminal.rs`: PTY shells for the terminal panel (`Terminals`), output streamed in batches over a channel.
 - Managed state is a small struct per domain (`RunsState`, `WatcherState`) registered with `.manage()`; never a global
   `static`.
 

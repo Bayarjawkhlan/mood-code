@@ -6,12 +6,12 @@ import { ResizablePanel } from '@/components/ui/resizable'
 import { useLayout } from '../store'
 
 type RememberedPanelProps = Omit<PanelProps, 'defaultSize' | 'onResize'> & {
-  widthKey: 'sidebarWidth' | 'editorWidth'
+  sizeKey: 'sidebarWidth' | 'editorWidth' | 'terminalHeight' | 'terminalWidth'
 }
 
-export const RememberedPanel = ({ widthKey, ...props }: RememberedPanelProps) => {
+export const RememberedPanel = ({ sizeKey, ...props }: RememberedPanelProps) => {
   // Read once per mount: the library re-registers a panel whose defaultSize changes, which cancels a drag in progress.
-  const [defaultSize] = useState(() => useLayout.getState()[widthKey])
+  const [defaultSize] = useState(() => useLayout.getState()[sizeKey])
 
   return <ResizablePanel defaultSize={defaultSize} groupResizeBehavior="preserve-pixel-size" {...props} />
 }

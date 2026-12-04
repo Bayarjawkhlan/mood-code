@@ -1,24 +1,265 @@
+import { useNavigate } from '@tanstack/react-router'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
+import type { ComposerImage, ComposerSubmission, DictationState } from '@/features/composer/types'
+import { useMicrophoneCapture, WHISPER_SAMPLE_RATE } from '@/features/composer/utils'
+import { useAccounts } from '@/features/models/store'
+import type { ModelChoice } from '@/features/models/types'
 import { useSettings } from '@/features/settings/store'
+import { voiceLanguageTag } from '@/features/settings/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
-import { titleFromPrompt } from '@/features/workspace/utils'
-import type { Project, Session, TurnStatus } from '@/features/workspace/types'
-import { type AgentEvent, type AgentKind, ipc } from '@/lib/ipc'
+import type {
+  ChatItem,
+  Prompt,
+  Session,
+  SubSession,
+  SubSessionStatus,
+  TurnStatus,
+  UserItem
+} from '@/features/workspace/types'
+import { formatDuration, titleFromPrompt } from '@/features/workspace/utils'
+import { type AccountRef, type AgentKind, ipc, type SessionEvent, type SessionOptions } from '@/lib/ipc'
 
-const applyEvent = (sessionId: string, event: AgentEvent) => {
+import { DELTA_FLUSH_MS, SIDE_QUESTION_COMMAND } from './constants'
+
+export const choiceProvider = (choice: ModelChoice): AgentKind => {
+  const account = useAccounts.getState().accounts.find((candidate) => candidate.id === choice.accountId)
+  if (account) return account.provider
+  return choice.accountId.startsWith('codex:') ? 'codex' : 'claude'
+}
+
+export const defaultChoice = (agent: AgentKind): ModelChoice => ({
+  accountId: useAccounts.getState().defaultAccount(agent)?.id ?? `${agent}:default`,
+  model: null,
+  effort: null,
+  fast: false,
+  ultracode: false,
+  access: useSettings.getState().access
+})
+
+export const newSessionChoice = () =>
+  useAccounts.getState().lastChoice ?? defaultChoice(useSettings.getState().defaultAgent)
+
+export const sessionChoice = (session: Session) => session.choice ?? defaultChoice(session.agent)
+
+const accountRefOf = (choice: ModelChoice, agent: AgentKind): AccountRef => {
+  const account = useAccounts.getState().accounts.find((candidate) => candidate.id === choice.accountId)
+  return account ? { provider: account.provider, configDir: account.configDir } : { provider: agent, configDir: null }
+}
+
+const optionsOf = ({ model, effort, fast, ultracode, access }: ModelChoice): SessionOptions => ({
+  model,
+  effort,
+  fast,
+  ultracode,
+  access
+})
+
+export const isRunning = (session: Session) => session.turnStartedAt !== null
+
+export const promptHistory = (session: Session) =>
+  session.items.filter((item): item is UserItem => item.kind === 'user').map((item) => item.text)
+
+export const toComposerImages = (prompt: Prompt): Array<ComposerImage> =>
+  prompt.images.map((image) => ({
+    ...image,
+    id: newId(),
+    previewUrl: `data:${image.mediaType};base64,${image.dataBase64}`
+  }))
+
+const toPrompt = (submission: ComposerSubmission): Prompt => ({
+  text: submission.text,
+  images: submission.images.map(({ name, mediaType, dataBase64 }) => ({ name, mediaType, dataBase64 }))
+})
+
+// The prompt that owns the item: forking from a reply forks from the turn that produced it.
+export const turnPromptOf = (items: Array<ChatItem>, itemId: string) => {
+  const index = items.findIndex((item) => item.id === itemId)
+  if (index === -1) return null
+  const promptIndex = items.findLastIndex((item, position) => position <= index && item.kind === 'user')
+  const prompt = items[promptIndex]
+  if (prompt?.kind !== 'user') return null
+  const next = items.findIndex((item, position) => position > promptIndex && item.kind === 'user')
+  return { prompt, end: next === -1 ? items.length : next }
+}
+
+type Target = string | null
+
+const subSessionPlaceholder = (id: string): SubSession => ({
+  id,
+  kind: 'subagent',
+  title: 'Subagent',
+  description: '',
+  status: 'running',
+  createdAt: Date.now(),
+  items: []
+})
+
+const changeItems = (session: Session, target: Target, change: (items: Array<ChatItem>) => Array<ChatItem>) => {
+  if (target === null) return { ...session, items: change(session.items) }
+  const exists = session.subSessions.some((sub) => sub.id === target)
+  const subSessions = exists ? session.subSessions : [...session.subSessions, subSessionPlaceholder(target)]
+  return {
+    ...session,
+    subSessions: subSessions.map((sub) => (sub.id === target ? { ...sub, items: change(sub.items) } : sub))
+  }
+}
+
+const changeSubSession = (session: Session, id: string, patch: Partial<SubSession>) => ({
+  ...session,
+  subSessions: session.subSessions.map((sub) => (sub.id === id ? { ...sub, ...patch } : sub))
+})
+
+const patchTool = (items: Array<ChatItem>, toolId: string, output: string, isError: boolean) => {
+  let found = false
+  const next = items.map((item) => {
+    if (item.kind !== 'tool' || item.toolId !== toolId) return item
+    found = true
+    return { ...item, output, isError }
+  })
+  return found ? next : null
+}
+
+const findSession = (sessionId: string) => useWorkspace.getState().sessions.find((session) => session.id === sessionId)
+
+const change = (sessionId: string, update: (session: Session) => Session) =>
+  useWorkspace.getState().changeSession(sessionId, update)
+
+type LiveState = {
+  streaming: Map<string, string>
+  deltas: Map<string, string>
+  flushTimer: ReturnType<typeof setTimeout> | null
+  lastError: string | null
+  stopRequested: boolean
+  sendNowId: string | null
+}
+
+const opened = new Map<string, Promise<void>>()
+const liveStates = new Map<string, LiveState>()
+
+const liveState = (sessionId: string) => {
+  let state = liveStates.get(sessionId)
+  if (!state) {
+    state = {
+      streaming: new Map(),
+      deltas: new Map(),
+      flushTimer: null,
+      lastError: null,
+      stopRequested: false,
+      sendNowId: null
+    }
+    liveStates.set(sessionId, state)
+  }
+  return state
+}
+
+const targetKey = (target: Target) => target ?? ''
+const keyTarget = (key: string): Target => (key === '' ? null : key)
+
+const appendStreamed = (sessionId: string, target: Target, text: string) => {
+  const live = liveState(sessionId)
+  const key = targetKey(target)
+  const streamingId = live.streaming.get(key)
+  change(sessionId, (session) =>
+    changeItems(session, target, (items) => {
+      if (streamingId && items.some((item) => item.id === streamingId)) {
+        return items.map((item) =>
+          item.id === streamingId && item.kind === 'assistant' ? { ...item, text: item.text + text } : item
+        )
+      }
+      const id = newId()
+      live.streaming.set(key, id)
+      return [...items, { id, kind: 'assistant', text }]
+    })
+  )
+}
+
+const flushDeltas = (sessionId: string) => {
+  const live = liveStates.get(sessionId)
+  if (!live) return
+  if (live.flushTimer !== null) clearTimeout(live.flushTimer)
+  live.flushTimer = null
+  const pending = [...live.deltas]
+  live.deltas.clear()
+  for (const [key, text] of pending) appendStreamed(sessionId, keyTarget(key), text)
+}
+
+const queueDelta = (sessionId: string, target: Target, text: string) => {
+  const live = liveState(sessionId)
+  const key = targetKey(target)
+  live.deltas.set(key, (live.deltas.get(key) ?? '') + text)
+  live.flushTimer ??= setTimeout(() => flushDeltas(sessionId), DELTA_FLUSH_MS)
+}
+
+const finishText = (sessionId: string, target: Target, text: string) => {
+  const live = liveState(sessionId)
+  const key = targetKey(target)
+  const streamingId = live.streaming.get(key)
+  live.streaming.delete(key)
+  change(sessionId, (session) =>
+    changeItems(session, target, (items) => {
+      if (streamingId && items.some((item) => item.id === streamingId)) {
+        return items.map((item) => (item.id === streamingId && item.kind === 'assistant' ? { ...item, text } : item))
+      }
+      return text.trim() ? [...items, { id: newId(), kind: 'assistant', text }] : items
+    })
+  )
+}
+
+const appendItem = (sessionId: string, target: Target, item: ChatItem) =>
+  change(sessionId, (session) => changeItems(session, target, (items) => [...items, item]))
+
+const appendNotice = (sessionId: string, text: string, tone: 'info' | 'error') =>
+  appendItem(sessionId, null, { id: newId(), kind: 'notice', text, tone })
+
+const upsertSubagent = (sessionId: string, event: Extract<SessionEvent, { type: 'subagent' }>) =>
+  change(sessionId, (session) => {
+    const existing = session.subSessions.find((sub) => sub.id === event.id)
+    if (existing) {
+      return changeSubSession(session, event.id, {
+        status: event.status,
+        title: event.name || existing.title,
+        description: event.description || existing.description
+      })
+    }
+    const sub: SubSession = {
+      id: event.id,
+      kind: 'subagent',
+      title: event.name,
+      description: event.description,
+      status: event.status,
+      createdAt: Date.now(),
+      items: []
+    }
+    return {
+      ...session,
+      subSessions: [...session.subSessions, sub],
+      items: [...session.items, { id: newId(), kind: 'subSession', subSessionId: sub.id }]
+    }
+  })
+
+const handleEvent = (sessionId: string, event: SessionEvent) => {
+  if (event.type !== 'textDelta') flushDeltas(sessionId)
   const workspace = useWorkspace.getState()
   switch (event.type) {
     case 'started':
-      workspace.updateSession(sessionId, { externalId: event.sessionId })
+      workspace.updateSession(sessionId, { externalId: event.providerSessionId })
+      return
+    case 'textDelta':
+      queueDelta(sessionId, event.parentToolUseId, event.text)
       return
     case 'text':
-      if (event.text.trim()) workspace.appendItem(sessionId, { id: newId(), kind: 'assistant', text: event.text })
+      finishText(sessionId, event.parentToolUseId, event.text)
       return
     case 'tool':
-      workspace.appendItem(sessionId, {
+      liveState(sessionId).streaming.delete(targetKey(event.parentToolUseId))
+      appendItem(sessionId, event.parentToolUseId, {
         id: newId(),
         kind: 'tool',
+        toolId: event.id,
         name: event.name,
         detail: event.detail,
         output: null,
@@ -26,106 +267,515 @@ const applyEvent = (sessionId: string, event: AgentEvent) => {
       })
       return
     case 'toolResult':
-      workspace.patchLastTool(sessionId, event.output, event.isError)
+      change(sessionId, (session) => {
+        const items = patchTool(session.items, event.id, event.output, event.isError)
+        if (items) return { ...session, items }
+        for (const sub of session.subSessions) {
+          const subItems = patchTool(sub.items, event.id, event.output, event.isError)
+          if (subItems) return changeSubSession(session, sub.id, { items: subItems })
+        }
+        return session
+      })
+      return
+    case 'subagent':
+      upsertSubagent(sessionId, event)
+      return
+    case 'turnDone':
+      endTurn(sessionId, event.stopped ? 'stopped' : event.ok ? 'done' : 'failed', event.costUsd)
+      return
+    case 'usage':
+      useAccounts.getState().recordUsage(event.account, event.windows)
       return
     case 'notice':
-      workspace.appendItem(sessionId, { id: newId(), kind: 'notice', text: event.message, tone: 'info' })
+      appendNotice(sessionId, event.message, 'info')
       return
     case 'error':
-      workspace.appendItem(sessionId, { id: newId(), kind: 'notice', text: event.message, tone: 'error' })
+      liveState(sessionId).lastError = event.message
+      appendNotice(sessionId, event.message, 'error')
       return
-    case 'done':
-      if (event.costUsd !== null) {
-        workspace.appendItem(sessionId, {
-          id: newId(),
-          kind: 'notice',
-          text: `Done · $${event.costUsd.toFixed(4)}`,
-          tone: 'info'
-        })
-      }
+    case 'exited':
+      opened.delete(sessionId)
       return
   }
 }
 
-const stoppedRuns = new Set<string>()
-
-const turnStatus = (event: AgentEvent): TurnStatus | null => {
-  if (event.type === 'error') return 'failed'
-  if (event.type === 'done' && !event.ok) return 'failed'
-  return null
-}
-
-const resolveCwd = async (session: Session, project: Project | null) => {
-  if (project) return project.path
+const resolveCwd = async (session: Session) => {
+  if (session.projectId !== null) {
+    const project = useWorkspace.getState().projects.find((candidate) => candidate.id === session.projectId)
+    if (!project) throw new Error('This session’s project was removed.')
+    return project.path
+  }
   if (session.scratchPath) return session.scratchPath
   const scratchPath = await ipc.scratchDir(session.id)
   useWorkspace.getState().updateSession(session.id, { scratchPath })
   return scratchPath
 }
 
-export const sendPrompt = async (sessionId: string, prompt: string) => {
-  const workspace = useWorkspace.getState()
-  const settings = useSettings.getState()
-  const session = workspace.sessions.find((candidate) => candidate.id === sessionId)
-  if (!session || workspace.runningRuns[sessionId]) return
-  const project = workspace.projects.find((candidate) => candidate.id === session.projectId) ?? null
-  if (session.projectId !== null && !project) {
-    toast.error('This session’s project was removed.')
-    return
-  }
-
-  if (session.items.length === 0) workspace.updateSession(sessionId, { title: titleFromPrompt(prompt) })
-  workspace.appendItem(sessionId, { id: newId(), kind: 'user', text: prompt })
-
-  const runId = newId()
-  const startedAt = Date.now()
-  const model = session.agent === 'claude' ? settings.claudeModel : settings.codexModel
-  let status: TurnStatus = 'done'
-  workspace.setRunning(sessionId, runId)
-  workspace.updateSession(sessionId, { turnStartedAt: startedAt })
-  try {
-    await ipc.agentRun(
-      {
-        runId,
-        agent: session.agent,
-        cwd: await resolveCwd(session, project),
-        prompt,
-        resumeId: session.externalId,
-        model: model.trim() || null,
-        access: settings.access
-      },
-      (event) => {
-        status = turnStatus(event) ?? status
-        applyEvent(sessionId, event)
-      }
-    )
-  } catch (error) {
-    status = 'failed'
-    const message = String(error)
-    workspace.appendItem(sessionId, { id: newId(), kind: 'notice', text: message, tone: 'error' })
-    toast.error(message)
-  } finally {
-    const endedAt = Date.now()
-    const current = useWorkspace.getState()
-    current.updateSession(sessionId, {
-      turnStartedAt: null,
-      lastTurnEndedAt: endedAt,
-      lastTurnDurationMs: endedAt - startedAt,
-      lastTurnStatus: stoppedRuns.delete(runId) ? 'stopped' : status
-    })
-    current.setRunning(sessionId, null)
+const openSession = async (sessionId: string) => {
+  const session = findSession(sessionId)
+  if (!session) throw new Error('The session no longer exists.')
+  const choice = sessionChoice(session)
+  const info = await ipc.sessionOpen(
+    {
+      sessionId,
+      account: accountRefOf(choice, session.agent),
+      cwd: await resolveCwd(session),
+      resumeId: session.externalId,
+      options: optionsOf(choice)
+    },
+    (event) => handleEvent(sessionId, event)
+  )
+  if (info.providerSessionId && info.providerSessionId !== findSession(sessionId)?.externalId) {
+    useWorkspace.getState().updateSession(sessionId, { externalId: info.providerSessionId })
   }
 }
 
-export const startSession = (projectId: string | null, agent: AgentKind, prompt: string) => {
-  const session = useWorkspace.getState().createSession(projectId, agent)
-  void sendPrompt(session.id, prompt)
+const ensureOpen = (sessionId: string) => {
+  const existing = opened.get(sessionId)
+  if (existing) return existing
+  const opening = openSession(sessionId).catch((error: unknown) => {
+    opened.delete(sessionId)
+    throw error
+  })
+  opened.set(sessionId, opening)
+  return opening
+}
+
+const failTurn = (sessionId: string, message: string) => {
+  appendNotice(sessionId, message, 'error')
+  toast.error(message)
+  const session = findSession(sessionId)
+  const endedAt = Date.now()
+  useWorkspace.getState().updateSession(sessionId, {
+    turnStartedAt: null,
+    lastTurnEndedAt: endedAt,
+    lastTurnDurationMs: endedAt - (session?.turnStartedAt ?? endedAt),
+    lastTurnStatus: 'failed'
+  })
+  const live = liveState(sessionId)
+  live.stopRequested = false
+  live.sendNowId = null
+}
+
+const runTurn = async (sessionId: string, prompt: Prompt) => {
+  const session = findSession(sessionId)
+  if (!session) return
+  const messageId = newId()
+  const userItem: UserItem = {
+    id: newId(),
+    kind: 'user',
+    text: prompt.text,
+    images: prompt.images,
+    messageId,
+    checkpointTurnId: null
+  }
+  const live = liveState(sessionId)
+  live.stopRequested = false
+  live.lastError = null
+  live.streaming.clear()
+  change(sessionId, (current) => ({
+    ...current,
+    title: current.items.some((item) => item.kind === 'user') ? current.title : titleFromPrompt(prompt.text),
+    turnStartedAt: Date.now(),
+    items: [...current.items, userItem]
+  }))
+  try {
+    const cwd = await resolveCwd(session)
+    await ensureOpen(sessionId)
+    const checkpoint = await ipc.checkpointCreate(cwd, sessionId, messageId).catch((error: unknown) => {
+      console.error('Could not create a checkpoint', error)
+      return null
+    })
+    if (checkpoint !== null) {
+      change(sessionId, (current) => ({
+        ...current,
+        items: current.items.map((item) =>
+          item.id === userItem.id && item.kind === 'user' ? { ...item, checkpointTurnId: messageId } : item
+        )
+      }))
+    }
+    await ipc.sessionSend(
+      sessionId,
+      messageId,
+      prompt.text,
+      prompt.images.map(({ mediaType, dataBase64 }) => ({ mediaType, dataBase64 }))
+    )
+    if (live.stopRequested) await ipc.sessionInterrupt(sessionId)
+  } catch (error) {
+    failTurn(sessionId, error instanceof Error ? error.message : String(error))
+  }
+}
+
+const turnNotice = (status: TurnStatus, durationMs: number, costUsd: number | null) => {
+  switch (status) {
+    case 'done':
+      return costUsd === null
+        ? `Worked ${formatDuration(durationMs)}`
+        : `Worked ${formatDuration(durationMs)} · $${costUsd.toFixed(4)}`
+    case 'stopped':
+      return 'Stopped'
+    case 'failed':
+      return null
+  }
+}
+
+const endTurn = (sessionId: string, status: TurnStatus, costUsd: number | null) => {
+  const session = findSession(sessionId)
+  if (!session) return
+  const live = liveState(sessionId)
+  live.streaming.clear()
+  const endedAt = Date.now()
+  const durationMs = endedAt - (session.turnStartedAt ?? endedAt)
+  const notice = turnNotice(status, durationMs, costUsd)
+  const isViewing = useWorkspace.getState().viewingSessionId === sessionId
+  change(sessionId, (current) => ({
+    ...current,
+    turnStartedAt: null,
+    lastTurnEndedAt: endedAt,
+    lastTurnDurationMs: durationMs,
+    lastTurnStatus: status,
+    unread: current.unread || !isViewing,
+    items: notice ? [...current.items, { id: newId(), kind: 'notice', text: notice, tone: 'info' }] : current.items,
+    subSessions:
+      status === 'stopped'
+        ? current.subSessions.map((sub) =>
+            sub.kind === 'subagent' && sub.status === 'running' ? { ...sub, status: 'stopped' } : sub
+          )
+        : current.subSessions
+  }))
+  if (status !== 'stopped') void notifyTurnEnd(sessionId, status, live.lastError)
+
+  const sendNowId = live.sendNowId
+  live.sendNowId = null
+  live.stopRequested = false
+  const queue = findSession(sessionId)?.queue ?? []
+  const next = sendNowId ? queue.find((item) => item.id === sendNowId) : status === 'done' ? queue[0] : undefined
+  if (next) {
+    removeQueued(sessionId, next.id)
+    void runTurn(sessionId, next)
+  }
+}
+
+export const startSession = (projectId: string | null, choice: ModelChoice, submission: ComposerSubmission) => {
+  useAccounts.getState().setLastChoice(choice)
+  const session = useWorkspace.getState().createSession(projectId, choiceProvider(choice), choice)
+  submitPrompt(session.id, submission)
   return session
 }
 
-export const stopRun = (sessionId: string) => {
-  const runId = useWorkspace.getState().runningRuns[sessionId]
-  if (!runId) return
-  stoppedRuns.add(runId)
-  void ipc.agentCancel(runId)
+export const submitPrompt = (sessionId: string, submission: ComposerSubmission) => {
+  const session = findSession(sessionId)
+  if (!session) return false
+  const prompt = toPrompt(submission)
+  const command = new RegExp(`^/${SIDE_QUESTION_COMMAND}(?:\\s+([\\s\\S]*))?$`).exec(prompt.text)
+  if (command) {
+    const question = command[1]?.trim() ?? ''
+    if (!question) {
+      toast.error(`Type a question after /${SIDE_QUESTION_COMMAND}`)
+      return false
+    }
+    return askSideQuestion(sessionId, question)
+  }
+  if (isRunning(session)) {
+    change(sessionId, (current) => ({ ...current, queue: [...current.queue, { id: newId(), ...prompt }] }))
+    return true
+  }
+  void runTurn(sessionId, prompt)
+  return true
+}
+
+export const stopTurn = (sessionId: string) => {
+  const session = findSession(sessionId)
+  if (!session || !isRunning(session)) return
+  liveState(sessionId).stopRequested = true
+  if (!opened.has(sessionId)) return
+  ipc.sessionInterrupt(sessionId).catch((error: unknown) => toast.error(`Could not stop: ${String(error)}`))
+}
+
+export const updateQueued = (sessionId: string, itemId: string, text: string) =>
+  change(sessionId, (session) => ({
+    ...session,
+    queue: session.queue.map((item) => (item.id === itemId ? { ...item, text } : item))
+  }))
+
+export const removeQueued = (sessionId: string, itemId: string) =>
+  change(sessionId, (session) => ({ ...session, queue: session.queue.filter((item) => item.id !== itemId) }))
+
+export const moveQueued = (sessionId: string, from: number, to: number) =>
+  change(sessionId, (session) => {
+    const queue = [...session.queue]
+    const [moved] = queue.splice(from, 1)
+    if (!moved) return session
+    queue.splice(to, 0, moved)
+    return { ...session, queue }
+  })
+
+export const sendQueuedNow = (sessionId: string, itemId: string) => {
+  const session = findSession(sessionId)
+  const item = session?.queue.find((candidate) => candidate.id === itemId)
+  if (!session || !item) return
+  if (isRunning(session)) {
+    liveState(sessionId).sendNowId = itemId
+    stopTurn(sessionId)
+    return
+  }
+  removeQueued(sessionId, itemId)
+  void runTurn(sessionId, item)
+}
+
+const askSideQuestion = (sessionId: string, question: string) => {
+  const session = findSession(sessionId)
+  if (!session) return false
+  if (session.agent !== 'claude') {
+    toast.error('Side questions need a Claude session')
+    return false
+  }
+  const sub: SubSession = {
+    id: newId(),
+    kind: 'side',
+    title: titleFromPrompt(question),
+    description: question,
+    status: 'running',
+    createdAt: Date.now(),
+    items: [{ id: newId(), kind: 'user', text: question, images: [], messageId: null, checkpointTurnId: null }]
+  }
+  change(sessionId, (current) => ({
+    ...current,
+    subSessions: [...current.subSessions, sub],
+    items: [...current.items, { id: newId(), kind: 'subSession', subSessionId: sub.id }]
+  }))
+  const finish = (item: ChatItem, status: SubSessionStatus) =>
+    change(sessionId, (current) => {
+      const target = current.subSessions.find((candidate) => candidate.id === sub.id)
+      return target ? changeSubSession(current, sub.id, { status, items: [...target.items, item] }) : current
+    })
+  void (async () => {
+    try {
+      await ensureOpen(sessionId)
+      const answer = await ipc.sessionSideQuestion(sessionId, question)
+      finish({ id: newId(), kind: 'assistant', text: answer }, 'done')
+    } catch (error) {
+      finish({ id: newId(), kind: 'notice', text: String(error), tone: 'error' }, 'failed')
+    }
+  })()
+  return true
+}
+
+export const editFromHere = async (sessionId: string, itemId: string, revertFiles: boolean) => {
+  const session = findSession(sessionId)
+  const index = session?.items.findIndex((item) => item.id === itemId) ?? -1
+  const item = session?.items[index]
+  if (!session || item?.kind !== 'user' || !item.messageId) return null
+  if (isRunning(session)) {
+    toast.error('Stop the current turn before editing')
+    return null
+  }
+  try {
+    await ensureOpen(sessionId)
+    await ipc.sessionRewind(sessionId, item.messageId)
+    if (revertFiles && item.checkpointTurnId) {
+      await ipc.checkpointRestore(await resolveCwd(session), sessionId, item.checkpointTurnId)
+    }
+  } catch (error) {
+    toast.error(`Could not edit from here: ${String(error)}`)
+    return null
+  }
+  change(sessionId, (current) => ({ ...current, items: current.items.slice(0, index) }))
+  return { text: item.text, images: item.images }
+}
+
+export const forkSession = async (sessionId: string, fromItemId: string | null) => {
+  const source = findSession(sessionId)
+  if (!source) return null
+  if (!source.externalId) {
+    toast.error('Send a prompt before forking this session')
+    return null
+  }
+  let items = source.items
+  let upToMessageId: string | null = null
+  if (fromItemId !== null) {
+    const turn = turnPromptOf(source.items, fromItemId)
+    if (!turn?.prompt.messageId) {
+      toast.error('This message was sent before forking was supported')
+      return null
+    }
+    upToMessageId = turn.prompt.messageId
+    items = source.items.slice(0, turn.end)
+  }
+  try {
+    await ensureOpen(sessionId)
+    const cwd = await resolveCwd(source)
+    const forkId = newId()
+    const providerId = await ipc.sessionFork(sessionId, forkId, upToMessageId)
+    const cards = new Set(items.flatMap((item) => (item.kind === 'subSession' ? [item.subSessionId] : [])))
+    const now = Date.now()
+    useWorkspace.getState().addSession({
+      ...source,
+      id: forkId,
+      scratchPath: source.projectId === null ? cwd : null,
+      title: `${source.title} (fork)`,
+      externalId: providerId,
+      createdAt: now,
+      updatedAt: now,
+      settledAt: null,
+      snoozedUntil: null,
+      turnStartedAt: null,
+      queue: [],
+      unread: false,
+      // Checkpoints are stored under the source session's id, so the fork cannot restore them.
+      items: items.map((item) => (item.kind === 'user' ? { ...item, checkpointTurnId: null } : item)),
+      subSessions: source.subSessions.filter((sub) => cards.has(sub.id))
+    })
+    ensureOpen(forkId).catch((error: unknown) => console.error('Could not open the fork', error))
+    return forkId
+  } catch (error) {
+    toast.error(`Could not fork: ${String(error)}`)
+    return null
+  }
+}
+
+export const changeChoice = async (sessionId: string, next: ModelChoice) => {
+  const session = findSession(sessionId)
+  if (!session) return
+  const current = sessionChoice(session)
+  useAccounts.getState().setLastChoice(next)
+  if (next.accountId !== current.accountId) {
+    const account = useAccounts.getState().accounts.find((candidate) => candidate.id === next.accountId)
+    if (!account || account.provider !== session.agent) {
+      toast.error('That account belongs to another agent; start a new session to use it')
+      return
+    }
+    if (opened.has(sessionId) || session.externalId !== null) {
+      try {
+        await ensureOpen(sessionId)
+        const info = await ipc.sessionMoveAccount(sessionId, {
+          provider: account.provider,
+          configDir: account.configDir
+        })
+        if (info.providerSessionId)
+          useWorkspace.getState().updateSession(sessionId, { externalId: info.providerSessionId })
+      } catch (error) {
+        toast.error(`Could not switch accounts: ${String(error)}`)
+        return
+      }
+    }
+  }
+  useWorkspace.getState().updateSession(sessionId, { choice: next })
+  if (!opened.has(sessionId)) return
+  ipc
+    .sessionSetOptions(sessionId, optionsOf(next))
+    .catch((error: unknown) => toast.error(`Could not apply the model options: ${String(error)}`))
+}
+
+// A deleted session's process and checkpoints have nothing left to serve.
+useWorkspace.subscribe((state, previous) => {
+  if (state.sessions === previous.sessions || state.sessions.length >= previous.sessions.length) return
+  const kept = new Set(state.sessions.map((session) => session.id))
+  for (const session of previous.sessions) {
+    if (kept.has(session.id)) continue
+    const project = previous.projects.find((candidate) => candidate.id === session.projectId)
+    if (opened.has(session.id)) void ipc.sessionClose(session.id).catch(() => undefined)
+    opened.delete(session.id)
+    liveStates.delete(session.id)
+    const root = project?.path ?? session.scratchPath
+    if (root) void ipc.checkpointsPrune(root, session.id).catch(() => undefined)
+  }
+})
+
+let showSession: ((sessionId: string) => void) | null = null
+
+export const useSessionNavigator = () => {
+  const navigate = useNavigate()
+  useEffect(() => {
+    showSession = (sessionId) => void navigate({ to: '/sessions/$sessionId', params: { sessionId } })
+  }, [navigate])
+}
+
+let notificationPermission: Promise<boolean> | null = null
+
+const canNotify = () => {
+  notificationPermission ??= isPermissionGranted()
+    .then(async (granted) => granted || (await requestPermission()) === 'granted')
+    .catch((error: unknown) => {
+      console.error('Could not ask for notification permission', error)
+      return false
+    })
+  return notificationPermission
+}
+
+const isWindowFocused = () =>
+  getCurrentWindow()
+    .isFocused()
+    .catch(() => document.hasFocus())
+
+const notifyTurnEnd = async (sessionId: string, status: Exclude<TurnStatus, 'stopped'>, error: string | null) => {
+  const session = findSession(sessionId)
+  if (!session) return
+  const { notifySystem, notifyToast } = useSettings.getState()
+  const body = status === 'done' ? 'Finished' : (error?.split('\n')[0]?.trim() ?? '') || 'Failed'
+  if (!(await isWindowFocused())) {
+    if (notifySystem && (await canNotify())) sendNotification({ title: session.title, body })
+    return
+  }
+  if (!notifyToast || useWorkspace.getState().viewingSessionId === sessionId) return
+  const show = status === 'done' ? toast.success : toast.error
+  show(session.title, {
+    description: body,
+    action: { label: 'Open', onClick: () => showSession?.(sessionId) }
+  })
+}
+
+const pcmToBase64 = (samples: Float32Array) => {
+  const view = new DataView(new ArrayBuffer(samples.length * 2))
+  samples.forEach((sample, index) => {
+    const clamped = Math.max(-1, Math.min(1, sample))
+    view.setInt16(index * 2, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true)
+  })
+  const bytes = new Uint8Array(view.buffer)
+  let binary = ''
+  for (let start = 0; start < bytes.length; start += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
+  }
+  return btoa(binary)
+}
+
+export const useDictation = () => {
+  const microphone = useMicrophoneCapture()
+
+  const [state, setState] = useState<DictationState>('idle')
+  const [progress, setProgress] = useState(0)
+
+  const start = async () => {
+    const status = await ipc.voiceModelStatus()
+    if (!status.installed) {
+      setState('downloading')
+      setProgress(0)
+      try {
+        await ipc.voiceModelDownload(({ downloaded, total }) => setProgress(total > 0 ? downloaded / total : 0))
+      } finally {
+        setState('idle')
+      }
+      toast.success('Voice model ready. Click the microphone to dictate.')
+      return
+    }
+    await microphone.start()
+    setState('recording')
+  }
+
+  const stop = async () => {
+    setState('transcribing')
+    try {
+      const samples = await microphone.stop()
+      if (samples.length === 0) return ''
+      return await ipc.voiceTranscribe(
+        pcmToBase64(samples),
+        WHISPER_SAMPLE_RATE,
+        voiceLanguageTag(useSettings.getState().voiceLanguage)
+      )
+    } finally {
+      setState('idle')
+    }
+  }
+
+  return { state, progress, start, stop }
 }

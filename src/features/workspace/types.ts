@@ -1,4 +1,5 @@
-import type { AgentKind } from '@/lib/ipc'
+import type { ModelChoice } from '@/features/models/types'
+import type { AgentKind, SubagentStatus } from '@/lib/ipc'
 
 import type { NO_PROJECT } from './constants'
 
@@ -12,11 +13,47 @@ export type Project = {
   lastUsedAt: number | null
 }
 
+export type PromptImage = { name: string; mediaType: string; dataBase64: string }
+
+export type Prompt = { text: string; images: Array<PromptImage> }
+
+// `messageId` is what the CLI knows the prompt by (rewind and fork point at it); null for prompts sent before
+// long-lived sessions. `checkpointTurnId` is set only when a file checkpoint was taken before the turn.
+export type UserItem = Prompt & {
+  id: string
+  kind: 'user'
+  messageId: string | null
+  checkpointTurnId: string | null
+}
+
 export type ChatItem =
-  | { id: string; kind: 'user'; text: string }
+  | UserItem
   | { id: string; kind: 'assistant'; text: string }
-  | { id: string; kind: 'tool'; name: string; detail: string; output: string | null; isError: boolean }
+  | {
+      id: string
+      kind: 'tool'
+      toolId: string | null
+      name: string
+      detail: string
+      output: string | null
+      isError: boolean
+    }
+  | { id: string; kind: 'subSession'; subSessionId: string }
   | { id: string; kind: 'notice'; text: string; tone: 'info' | 'error' }
+
+export type SubSessionStatus = SubagentStatus
+
+export type SubSession = {
+  id: string
+  kind: 'subagent' | 'side'
+  title: string
+  description: string
+  status: SubSessionStatus
+  createdAt: number
+  items: Array<ChatItem>
+}
+
+export type QueuedPrompt = Prompt & { id: string }
 
 export type TurnStatus = 'done' | 'failed' | 'stopped'
 
@@ -35,7 +72,11 @@ export type Session = {
   lastTurnEndedAt: number | null
   lastTurnDurationMs: number | null
   lastTurnStatus: TurnStatus | null
+  choice: ModelChoice | null
+  queue: Array<QueuedPrompt>
+  unread: boolean
   items: Array<ChatItem>
+  subSessions: Array<SubSession>
 }
 
 export type SidebarView = 'sessions' | 'files' | 'git'

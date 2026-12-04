@@ -1,13 +1,26 @@
+import { formatterSnapshot, hydrateFormatter, useFormatter } from '@/features/formatter/store'
+import { accountsSnapshot, hydrateAccounts, initAccounts, useAccounts } from '@/features/models/store'
+import type { ModelChoice } from '@/features/models/types'
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/store'
 import type { Settings } from '@/features/settings/types'
+import { DEFAULT_TERMINAL_HEIGHT, DEFAULT_TERMINAL_WIDTH } from '@/features/shell/constants'
 import { useLayout } from '@/features/shell/store'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
-import type { ChatItem, Project, Session, SidebarView, TurnStatus } from '@/features/workspace/types'
+import type {
+  ChatItem,
+  Project,
+  PromptImage,
+  QueuedPrompt,
+  Session,
+  SidebarView,
+  SubSession,
+  TurnStatus
+} from '@/features/workspace/types'
 
-import { ipc } from './ipc'
+import { type Access, ipc, type SubagentStatus } from './ipc'
 
-const STATE_VERSION = 2
+const STATE_VERSION = 3
 
 type WorkspaceState = ReturnType<typeof useWorkspace.getState>
 type LayoutState = ReturnType<typeof useLayout.getState>
@@ -18,11 +31,23 @@ type PersistedState = {
   workspace: Pick<WorkspaceState, 'projects' | 'sessions' | 'sidebarView' | 'projectFilter' | 'lastSessionId'>
   layout: Pick<
     LayoutState,
-    'sidebarOpen' | 'editorOpen' | 'terminalOpen' | 'terminalPosition' | 'sidebarWidth' | 'editorWidth'
+    | 'sidebarOpen'
+    | 'editorOpen'
+    | 'terminalOpen'
+    | 'terminalPosition'
+    | 'terminalHeight'
+    | 'terminalWidth'
+    | 'sidebarWidth'
+    | 'editorWidth'
   >
+  accounts: ReturnType<typeof accountsSnapshot>
+  formatter: ReturnType<typeof formatterSnapshot>
 }
 
-type Parsed = { kind: 'empty' } | { kind: 'loaded'; state: PersistedState } | { kind: 'unreadable'; reason: string }
+// The accounts and formatter slices are validated by their own stores when hydrated.
+type LoadedState = Omit<PersistedState, 'accounts' | 'formatter'> & { accounts: unknown; formatter: unknown }
+
+type Parsed = { kind: 'empty' } | { kind: 'loaded'; state: LoadedState } | { kind: 'unreadable'; reason: string }
 
 type Json = Record<string, unknown>
 
@@ -36,6 +61,8 @@ const oneOf = <T extends string, F>(value: unknown, options: ReadonlyArray<T>, f
 
 const SIDEBAR_VIEWS: ReadonlyArray<SidebarView> = ['sessions', 'files', 'git']
 const TURN_STATUSES: ReadonlyArray<TurnStatus> = ['done', 'failed', 'stopped']
+const SUBAGENT_STATUSES: ReadonlyArray<SubagentStatus> = ['running', 'done', 'failed', 'stopped']
+const ACCESS_LEVELS: ReadonlyArray<Access> = ['readOnly', 'edit', 'full']
 
 const parseProject = (raw: unknown): Project | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.path !== 'string') return null
@@ -47,6 +74,78 @@ const parseProject = (raw: unknown): Project | null => {
     imageCheckedAt: numberOr(raw.imageCheckedAt, null),
     pinned: raw.pinned === true,
     lastUsedAt: numberOr(raw.lastUsedAt, null)
+  }
+}
+
+const parseImage = (raw: unknown): PromptImage | null => {
+  if (!isRecord(raw) || typeof raw.mediaType !== 'string' || typeof raw.dataBase64 !== 'string') return null
+  return { name: stringOr(raw.name, 'image'), mediaType: raw.mediaType, dataBase64: raw.dataBase64 }
+}
+
+// Version 2 items had no message ids, checkpoints, images or tool ids; those default to "none".
+const parseItem = (raw: unknown): ChatItem | null => {
+  if (!isRecord(raw) || typeof raw.id !== 'string') return null
+  const { id } = raw
+  switch (raw.kind) {
+    case 'user':
+      return {
+        id,
+        kind: 'user',
+        text: stringOr(raw.text, ''),
+        images: parseList(raw.images, parseImage),
+        messageId: stringOr(raw.messageId, null),
+        checkpointTurnId: stringOr(raw.checkpointTurnId, null)
+      }
+    case 'assistant':
+      return { id, kind: 'assistant', text: stringOr(raw.text, '') }
+    case 'tool':
+      return {
+        id,
+        kind: 'tool',
+        toolId: stringOr(raw.toolId, null),
+        name: stringOr(raw.name, 'tool'),
+        detail: stringOr(raw.detail, ''),
+        // A tool still running when the app quit never gets its result.
+        output: stringOr(raw.output, ''),
+        isError: raw.isError === true
+      }
+    case 'subSession':
+      return typeof raw.subSessionId === 'string' ? { id, kind: 'subSession', subSessionId: raw.subSessionId } : null
+    case 'notice':
+      return { id, kind: 'notice', text: stringOr(raw.text, ''), tone: oneOf(raw.tone, ['info', 'error'], 'info') }
+    default:
+      return null
+  }
+}
+
+const parseSubSession = (raw: unknown): SubSession | null => {
+  if (!isRecord(raw) || typeof raw.id !== 'string') return null
+  const status = oneOf(raw.status, SUBAGENT_STATUSES, 'done')
+  return {
+    id: raw.id,
+    kind: oneOf(raw.kind, ['subagent', 'side'], 'subagent'),
+    title: stringOr(raw.title, 'Subagent'),
+    description: stringOr(raw.description, ''),
+    status: status === 'running' ? 'stopped' : status,
+    createdAt: numberOr(raw.createdAt, Date.now()),
+    items: parseList(raw.items, parseItem)
+  }
+}
+
+const parseQueued = (raw: unknown): QueuedPrompt | null => {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.text !== 'string') return null
+  return { id: raw.id, text: raw.text, images: parseList(raw.images, parseImage) }
+}
+
+const parseChoice = (raw: unknown): ModelChoice | null => {
+  if (!isRecord(raw) || typeof raw.accountId !== 'string') return null
+  return {
+    accountId: raw.accountId,
+    model: stringOr(raw.model, null),
+    effort: stringOr(raw.effort, null),
+    fast: raw.fast === true,
+    ultracode: raw.ultracode === true,
+    access: oneOf(raw.access, ACCESS_LEVELS, 'edit')
   }
 }
 
@@ -71,7 +170,11 @@ const parseSession = (raw: unknown): Session | null => {
     lastTurnEndedAt: interruptedAt === null ? numberOr(raw.lastTurnEndedAt, null) : updatedAt,
     lastTurnDurationMs: interruptedAt === null ? numberOr(raw.lastTurnDurationMs, null) : updatedAt - interruptedAt,
     lastTurnStatus: interruptedAt === null ? oneOf(raw.lastTurnStatus, TURN_STATUSES, null) : 'stopped',
-    items: Array.isArray(raw.items) ? (raw.items as Array<ChatItem>) : []
+    choice: parseChoice(raw.choice),
+    queue: parseList(raw.queue, parseQueued),
+    unread: raw.unread === true,
+    items: parseList(raw.items, parseItem),
+    subSessions: parseList(raw.subSessions, parseSubSession)
   }
 }
 
@@ -95,12 +198,14 @@ const parseLayout = (raw: unknown): PersistedState['layout'] => {
     editorOpen: oneOf(stored.editorOpen, ['auto', 'shown', 'hidden'], defaults.editorOpen),
     terminalOpen: typeof stored.terminalOpen === 'boolean' ? stored.terminalOpen : defaults.terminalOpen,
     terminalPosition: oneOf(stored.terminalPosition, ['bottom', 'right'], defaults.terminalPosition),
+    terminalHeight: numberOr(stored.terminalHeight, DEFAULT_TERMINAL_HEIGHT),
+    terminalWidth: numberOr(stored.terminalWidth, DEFAULT_TERMINAL_WIDTH),
     sidebarWidth: numberOr(stored.sidebarWidth, defaults.sidebarWidth),
     editorWidth: numberOr(stored.editorWidth, defaults.editorWidth)
   }
 }
 
-const parseWorkspace = (raw: Json, version: 1 | 2): PersistedState['workspace'] => {
+const parseWorkspace = (raw: Json, version: 1 | 2 | 3): PersistedState['workspace'] => {
   const projects = parseList(raw.projects, parseProject)
   const sessions = parseList(raw.sessions, parseSession)
   const sidebarView = oneOf(raw.sidebarView, SIDEBAR_VIEWS, 'sessions')
@@ -127,7 +232,7 @@ const parseWorkspace = (raw: Json, version: 1 | 2): PersistedState['workspace'] 
 const parseState = (raw: unknown): Parsed => {
   if (raw === null || raw === undefined) return { kind: 'empty' }
   if (!isRecord(raw)) return { kind: 'unreadable', reason: 'state is not an object' }
-  if (raw.version !== 1 && raw.version !== 2)
+  if (raw.version !== 1 && raw.version !== 2 && raw.version !== 3)
     return { kind: 'unreadable', reason: `unknown version ${String(raw.version)}` }
   return {
     kind: 'loaded',
@@ -135,7 +240,9 @@ const parseState = (raw: unknown): Parsed => {
       version: STATE_VERSION,
       settings: parseSettings(raw.settings),
       workspace: parseWorkspace(isRecord(raw.workspace) ? raw.workspace : {}, raw.version),
-      layout: parseLayout(raw.layout)
+      layout: parseLayout(raw.layout),
+      accounts: raw.accounts,
+      formatter: raw.formatter
     }
   }
 }
@@ -143,16 +250,28 @@ const parseState = (raw: unknown): Parsed => {
 const snapshot = (): PersistedState => {
   const { update: _update, ...settings } = useSettings.getState()
   const { projects, sessions, sidebarView, projectFilter, lastSessionId } = useWorkspace.getState()
-  const { sidebarOpen, editorOpen, terminalOpen, terminalPosition, sidebarWidth, editorWidth } = useLayout.getState()
+  const layout = useLayout.getState()
   return {
     version: STATE_VERSION,
     settings,
     workspace: { projects, sessions, sidebarView, projectFilter, lastSessionId },
-    layout: { sidebarOpen, editorOpen, terminalOpen, terminalPosition, sidebarWidth, editorWidth }
+    layout: {
+      sidebarOpen: layout.sidebarOpen,
+      editorOpen: layout.editorOpen,
+      terminalOpen: layout.terminalOpen,
+      terminalPosition: layout.terminalPosition,
+      terminalHeight: layout.terminalHeight,
+      terminalWidth: layout.terminalWidth,
+      sidebarWidth: layout.sidebarWidth,
+      editorWidth: layout.editorWidth
+    },
+    accounts: accountsSnapshot(),
+    formatter: formatterSnapshot()
   }
 }
 
 const PERSISTED_WORKSPACE_KEYS = ['projects', 'sessions', 'sidebarView', 'projectFilter', 'lastSessionId'] as const
+const PERSISTED_ACCOUNT_KEYS = ['accounts', 'usage', 'favorites', 'lastChoice'] as const
 
 export const hydrate = async () => {
   let parsed: Parsed
@@ -171,7 +290,10 @@ export const hydrate = async () => {
     useSettings.setState(parsed.state.settings)
     useWorkspace.setState(parsed.state.workspace)
     useLayout.setState(parsed.state.layout)
+    hydrateAccounts(parsed.state.accounts)
+    hydrateFormatter(parsed.state.formatter)
   }
+  void initAccounts()
 
   let timer: ReturnType<typeof setTimeout> | undefined
   const save = () => {
@@ -182,6 +304,10 @@ export const hydrate = async () => {
   }
   useSettings.subscribe(save)
   useLayout.subscribe(save)
+  useFormatter.subscribe(save)
+  useAccounts.subscribe((state, previous) => {
+    if (PERSISTED_ACCOUNT_KEYS.some((key) => state[key] !== previous[key])) save()
+  })
   useWorkspace.subscribe((state, previous) => {
     if (PERSISTED_WORKSPACE_KEYS.some((key) => state[key] !== previous[key])) save()
   })

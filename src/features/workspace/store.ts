@@ -1,8 +1,9 @@
 import { create } from 'zustand'
 
+import type { ModelChoice } from '@/features/models/types'
 import type { AgentKind } from '@/lib/ipc'
 
-import type { ChatItem, Project, ProjectChoice, Session, SidebarView } from './types'
+import type { Project, ProjectChoice, Session, SidebarView } from './types'
 
 type WorkspaceStore = {
   projects: Array<Project>
@@ -13,7 +14,7 @@ type WorkspaceStore = {
   draftProject: ProjectChoice | null
   paletteOpen: boolean
   search: string
-  runningRuns: Record<string, string>
+  viewingSessionId: string | null
   addProject: (path: string) => { project: Project; isNew: boolean }
   updateProject: (id: string, patch: Partial<Omit<Project, 'id' | 'path'>>) => void
   removeProject: (id: string) => void
@@ -23,12 +24,12 @@ type WorkspaceStore = {
   setDraftProject: (choice: ProjectChoice | null) => void
   setPaletteOpen: (open: boolean) => void
   setSearch: (search: string) => void
-  createSession: (projectId: string | null, agent: AgentKind) => Session
+  setViewingSession: (id: string | null) => void
+  createSession: (projectId: string | null, agent: AgentKind, choice: ModelChoice | null) => Session
+  addSession: (session: Session) => void
   updateSession: (id: string, patch: Partial<Session>) => void
+  changeSession: (id: string, change: (session: Session) => Session) => void
   deleteSession: (id: string) => void
-  appendItem: (sessionId: string, item: ChatItem) => void
-  patchLastTool: (sessionId: string, output: string, isError: boolean) => void
-  setRunning: (sessionId: string, runId: string | null) => void
 }
 
 export const newId = () => crypto.randomUUID()
@@ -52,7 +53,7 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
   draftProject: null,
   paletteOpen: false,
   search: '',
-  runningRuns: {},
+  viewingSessionId: null,
   addProject: (path) => {
     const existing = get().projects.find((project) => project.path === path)
     if (existing) return { project: existing, isNew: false }
@@ -87,14 +88,18 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
   setProjectFilter: (projectFilter) => set({ projectFilter }),
   openSession: (id) =>
     set((state) => {
-      if (state.lastSessionId === id) return state
-      const projectId = state.sessions.find((session) => session.id === id)?.projectId ?? null
-      return { lastSessionId: id, projects: markUsed(state.projects, projectId) }
+      const session = state.sessions.find((candidate) => candidate.id === id)
+      const sessions = session?.unread
+        ? state.sessions.map((candidate) => (candidate.id === id ? { ...candidate, unread: false } : candidate))
+        : state.sessions
+      if (state.lastSessionId === id) return sessions === state.sessions ? state : { sessions }
+      return { sessions, lastSessionId: id, projects: markUsed(state.projects, session?.projectId ?? null) }
     }),
   setDraftProject: (draftProject) => set({ draftProject }),
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
   setSearch: (search) => set({ search }),
-  createSession: (projectId, agent) => {
+  setViewingSession: (viewingSessionId) => set({ viewingSessionId }),
+  createSession: (projectId, agent, choice) => {
     const now = Date.now()
     const session: Session = {
       id: newId(),
@@ -111,7 +116,11 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
       lastTurnEndedAt: null,
       lastTurnDurationMs: null,
       lastTurnStatus: null,
-      items: []
+      choice,
+      queue: [],
+      unread: false,
+      items: [],
+      subSessions: []
     }
     set((state) => ({
       sessions: [session, ...state.sessions],
@@ -121,33 +130,14 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
     }))
     return session
   },
+  addSession: (session) =>
+    set((state) => ({ sessions: [session, ...state.sessions], projects: markUsed(state.projects, session.projectId) })),
   updateSession: (id, patch) =>
     set((state) => ({ sessions: touch(state.sessions, id, (session) => ({ ...session, ...patch })) })),
+  changeSession: (id, change) => set((state) => ({ sessions: touch(state.sessions, id, change) })),
   deleteSession: (id) =>
     set((state) => ({
       sessions: state.sessions.filter((session) => session.id !== id),
       lastSessionId: state.lastSessionId === id ? null : state.lastSessionId
-    })),
-  appendItem: (sessionId, item) =>
-    set((state) => ({
-      sessions: touch(state.sessions, sessionId, (session) => ({ ...session, items: [...session.items, item] }))
-    })),
-  patchLastTool: (sessionId, output, isError) =>
-    set((state) => ({
-      sessions: touch(state.sessions, sessionId, (session) => {
-        const index = session.items.findLastIndex((item) => item.kind === 'tool' && item.output === null)
-        if (index === -1) return session
-        const items = session.items.map((item, position) =>
-          position === index && item.kind === 'tool' ? { ...item, output, isError } : item
-        )
-        return { ...session, items }
-      })
-    })),
-  setRunning: (sessionId, runId) =>
-    set((state) => {
-      const runningRuns = { ...state.runningRuns }
-      if (runId) runningRuns[sessionId] = runId
-      else delete runningRuns[sessionId]
-      return { runningRuns }
-    })
+    }))
 }))

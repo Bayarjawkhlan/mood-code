@@ -36,20 +36,34 @@ const MarkdownPre = ({ children, node: _node, ...props }: ComponentProps<'pre'> 
 
 const MARKDOWN_COMPONENTS: Components = { pre: MarkdownPre }
 
-type ChatItemViewProps = { item: ChatItem }
+type ChatItemViewProps = { item: Exclude<ChatItem, { kind: 'subSession' }> }
 
 export const ChatItemView = ({ item }: ChatItemViewProps) => {
   switch (item.kind) {
     case 'user':
       return (
-        <div className="ml-auto max-w-[85%] rounded-lg bg-secondary px-3 py-2 text-sm whitespace-pre-wrap select-text">
-          {item.text}
+        <div className="ml-auto flex max-w-[85%] flex-col gap-2 rounded-lg bg-secondary px-3 py-2 text-sm">
+          {item.images.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {item.images.map((image, index) => (
+                <img
+                  key={index}
+                  src={`data:${image.mediaType};base64,${image.dataBase64}`}
+                  alt={image.name}
+                  className="size-16 rounded-md border object-cover"
+                />
+              ))}
+            </div>
+          ) : null}
+          {item.text ? <div className="whitespace-pre-wrap select-text">{item.text}</div> : null}
         </div>
       )
     case 'assistant':
       return (
         <div className="markdown text-sm leading-relaxed select-text">
-          <Markdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>{item.text}</Markdown>
+          <Markdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+            {item.text}
+          </Markdown>
         </div>
       )
     case 'tool':
@@ -75,7 +89,9 @@ export const ChatItemView = ({ item }: ChatItemViewProps) => {
         <div
           className={cn(
             'text-xs whitespace-pre-wrap select-text',
-            item.tone === 'error' ? 'rounded-md border border-destructive/40 bg-destructive/10 p-2 text-destructive' : 'text-muted-foreground'
+            item.tone === 'error'
+              ? 'rounded-md border border-destructive/40 bg-destructive/10 p-2 text-destructive'
+              : 'text-muted-foreground'
           )}
         >
           {item.text}

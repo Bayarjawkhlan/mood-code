@@ -1,7 +1,19 @@
-import { Link, useParams } from '@tanstack/react-router'
-import { AlarmClockIcon, CheckIcon, RotateCcwIcon, SunIcon, Trash2Icon } from 'lucide-react'
+import { Link, useNavigate, useParams } from '@tanstack/react-router'
+import { AlarmClockIcon, CheckIcon, GitForkIcon, RotateCcwIcon, SunIcon, Trash2Icon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger
+} from '@/components/ui/alert-dialog'
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,6 +23,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { AgentLogo } from '@/features/sessions/components/agent-logo'
+import { forkSession } from '@/features/sessions/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { SNOOZE_OPTIONS } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
@@ -25,82 +38,108 @@ type SessionRowProps = { session: Session; now: number }
 
 export const SessionRow = ({ session, now }: SessionRowProps) => {
   const params = useParams({ strict: false })
+  const navigate = useNavigate()
 
   const project = useSessionProject(session)
-  const isRunning = useWorkspace((state) => Boolean(state.runningRuns[session.id]))
   const updateSession = useWorkspace((state) => state.updateSession)
 
+  const handleFork = async () => {
+    const forkId = await forkSession(session.id, null)
+    if (forkId) void navigate({ to: '/sessions/$sessionId', params: { sessionId: forkId } })
+  }
+
   const isActive = params.sessionId === session.id
+  const isRunning = session.turnStartedAt !== null
   const activityAt = lastActivityAt(session)
   return (
-    <div
-      className={cn(
-        'group/row relative flex flex-col gap-0.5 rounded-md px-2 py-1.5 hover:bg-sidebar-accent/60 has-data-[state=open]:bg-sidebar-accent/60',
-        isActive && 'bg-sidebar-accent hover:bg-sidebar-accent'
-      )}
-    >
-      <Link
-        to="/sessions/$sessionId"
-        params={{ sessionId: session.id }}
-        aria-label={session.title}
-        className="absolute inset-0 rounded-md focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-      />
-      <div className="pointer-events-none flex h-4 items-center gap-1.5 text-[11px] text-muted-foreground">
-        <ProjectAvatar project={project} size="xs" />
-        <span className="min-w-0 flex-1 truncate">{project?.name ?? 'No project'}</span>
-        <span
-          title={isRunning ? undefined : formatDateTime(activityAt)}
-          className="pointer-events-auto relative shrink-0 tabular-nums"
-        >
-          {isRunning ? 'now' : relativeTime(activityAt, now)}
-        </span>
-      </div>
-      <div className="pointer-events-none truncate text-[13px] leading-5 text-foreground">{session.title}</div>
-      <div className="pointer-events-none flex h-4 items-center gap-2 text-[11px] text-muted-foreground">
-        <span className="min-w-0 flex-1 truncate">
-          {isRunning && session.turnStartedAt !== null ? (
-            <RunningStatus startedAt={session.turnStartedAt} />
-          ) : (
-            <TurnSummary session={session} />
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <div
+          className={cn(
+            'group/row relative flex flex-col gap-0.5 rounded-md px-2 py-1.5 hover:bg-sidebar-accent/60 has-data-[state=open]:bg-sidebar-accent/60',
+            isActive && 'bg-sidebar-accent hover:bg-sidebar-accent'
           )}
-        </span>
-        <AgentLogo
-          agent={session.agent}
-          className="size-3 group-hover/row:hidden group-has-data-[state=open]/row:hidden"
-        />
-        <div className="pointer-events-auto relative hidden shrink-0 items-center gap-0.5 group-hover/row:flex group-has-data-[state=open]/row:flex">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button type="button" aria-label="Snooze" title="Snooze" className="icon-action size-4! [&>svg]:size-3!">
-                <AlarmClockIcon />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-40">
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>Snooze until</DropdownMenuLabel>
-                {SNOOZE_OPTIONS.map((option) => (
-                  <DropdownMenuItem
-                    key={option.label}
-                    onSelect={() => updateSession(session.id, { snoozedUntil: Date.now() + option.ms })}
+        >
+          <Link
+            to="/sessions/$sessionId"
+            params={{ sessionId: session.id }}
+            aria-label={session.title}
+            className="absolute inset-0 rounded-md focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+          />
+          <div className="pointer-events-none flex h-4 items-center gap-1.5 text-[11px] text-muted-foreground">
+            <ProjectAvatar project={project} size="xs" />
+            <span className="min-w-0 flex-1 truncate">{project?.name ?? 'No project'}</span>
+            <span
+              title={isRunning ? undefined : formatDateTime(activityAt)}
+              className="pointer-events-auto relative shrink-0 tabular-nums"
+            >
+              {isRunning ? 'now' : relativeTime(activityAt, now)}
+            </span>
+          </div>
+          <div className="pointer-events-none flex items-center gap-1.5 text-[13px] leading-5 text-foreground">
+            {session.unread ? (
+              <span role="img" aria-label="Unread result" className="size-1.5 shrink-0 rounded-full bg-[#61afef]" />
+            ) : null}
+            <span className={cn('min-w-0 truncate', session.unread && 'font-medium')}>{session.title}</span>
+          </div>
+          <div className="pointer-events-none flex h-4 items-center gap-2 text-[11px] text-muted-foreground">
+            <span className="min-w-0 flex-1 truncate">
+              {isRunning && session.turnStartedAt !== null ? (
+                <RunningStatus startedAt={session.turnStartedAt} />
+              ) : (
+                <TurnSummary session={session} />
+              )}
+            </span>
+            <AgentLogo
+              agent={session.agent}
+              className="size-3 group-focus-within/row:hidden group-hover/row:hidden group-has-data-[state=open]/row:hidden"
+            />
+            <div className="pointer-events-auto relative hidden shrink-0 items-center gap-0.5 group-focus-within/row:flex group-hover/row:flex group-has-data-[state=open]/row:flex">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="Snooze"
+                    title="Snooze"
+                    className="icon-action size-4! [&>svg]:size-3!"
                   >
-                    {option.label}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <button
-            type="button"
-            aria-label="Settle"
-            title="Settle"
-            onClick={() => updateSession(session.id, { settledAt: Date.now() })}
-            className="icon-action size-4! [&>svg]:size-3!"
-          >
-            <CheckIcon />
-          </button>
+                    <AlarmClockIcon />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-40">
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>Snooze until</DropdownMenuLabel>
+                    {SNOOZE_OPTIONS.map((option) => (
+                      <DropdownMenuItem
+                        key={option.label}
+                        onSelect={() => updateSession(session.id, { snoozedUntil: Date.now() + option.ms })}
+                      >
+                        {option.label}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <button
+                type="button"
+                aria-label="Settle"
+                title="Settle"
+                onClick={() => updateSession(session.id, { settledAt: Date.now() })}
+                className="icon-action size-4! [&>svg]:size-3!"
+              >
+                <CheckIcon />
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="min-w-44">
+        <ContextMenuItem disabled={session.externalId === null} onSelect={() => void handleFork()}>
+          <GitForkIcon />
+          Fork session
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
   )
 }
 
@@ -167,18 +206,39 @@ export const ParkedRow = ({ session, bucket, now }: ParkedRowProps) => {
       />
       <ProjectAvatar project={project} size="xs" className="pointer-events-none" />
       <span className="pointer-events-none min-w-0 flex-1 truncate">{session.title}</span>
-      <span title={formatDateTime(activityAt)} className="shrink-0 text-[11px] tabular-nums group-hover/row:hidden">
+      <span
+        title={formatDateTime(activityAt)}
+        className="shrink-0 text-[11px] tabular-nums group-focus-within/row:hidden group-hover/row:hidden"
+      >
         {relativeTime(activityAt, now)}
       </span>
-      <div className="relative hidden shrink-0 items-center gap-0.5 group-hover/row:flex">
+      <div className="relative hidden shrink-0 items-center gap-0.5 group-focus-within/row:flex group-hover/row:flex">
         {bucket === 'settled' ? (
           <>
             <RowAction label="Restore" onClick={() => updateSession(session.id, { settledAt: null })}>
               <RotateCcwIcon />
             </RowAction>
-            <RowAction label="Delete" onClick={() => deleteSession(session.id)}>
-              <Trash2Icon />
-            </RowAction>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <button type="button" aria-label="Delete" title="Delete" className="icon-action">
+                  <Trash2Icon />
+                </button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete this session?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    “{session.title}” and its file checkpoints are removed. This cannot be undone.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction variant="destructive" onClick={() => deleteSession(session.id)}>
+                    Delete
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </>
         ) : (
           <RowAction label="Wake" onClick={() => updateSession(session.id, { snoozedUntil: null })}>

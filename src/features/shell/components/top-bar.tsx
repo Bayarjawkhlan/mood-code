@@ -51,9 +51,11 @@ export const TopBar = () => {
         )}
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
-        <BarButton label="Toggle sidebar" isActive={sidebarOpen} onClick={toggleSidebar}>
-          <PanelLeftIcon />
-        </BarButton>
+        {sidebarOpen ? (
+          <BarButton label="Toggle sidebar" isActive onClick={toggleSidebar}>
+            <PanelLeftIcon />
+          </BarButton>
+        ) : null}
         <BarButton label="Toggle terminal (coming soon)" isActive={terminalOpen} disabled>
           <PanelBottomIcon />
         </BarButton>

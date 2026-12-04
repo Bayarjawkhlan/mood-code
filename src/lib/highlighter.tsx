@@ -144,7 +144,7 @@ const theme: ThemeRegistration = {
       settings: { foreground: code("type") },
     },
     {
-      scope: ["entity.other.attribute-name"],
+      scope: ["entity.other.attribute-name", "meta.attribute", "meta.decorator"],
       settings: { foreground: code("attribute") },
     },
     {

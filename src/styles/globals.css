@@ -168,7 +168,7 @@
   & a { @apply text-(--code-function) underline underline-offset-2; }
   & code { @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]; }
   & pre { @apply overflow-x-auto rounded-md border bg-muted/50 p-2 text-xs; }
-  & pre code { @apply bg-transparent p-0; }
+  & pre code { @apply bg-transparent p-0 text-[length:inherit]; }
   & table { @apply w-full border-collapse text-xs; }
   & th, & td { @apply border px-2 py-1 text-left; }
   & blockquote { @apply border-l-2 pl-3 text-muted-foreground; }

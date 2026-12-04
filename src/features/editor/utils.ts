@@ -85,7 +85,8 @@ const highlightStyle = HighlightStyle.define([
   { tag: [tags.url], color: 'var(--code-support)' },
   { tag: [tags.monospace], color: 'var(--code-string)' },
   { tag: [tags.quote], color: 'var(--code-comment)', fontStyle: 'italic' },
-  { tag: [tags.processingInstruction, tags.meta], color: 'var(--code-comment)' }
+  { tag: [tags.processingInstruction, tags.documentMeta], color: 'var(--code-comment)' },
+  { tag: [tags.meta], color: 'var(--code-attribute)' }
 ])
 
 const editorTheme = EditorView.theme(

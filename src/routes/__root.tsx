@@ -1,6 +1,6 @@
 import { createRootRoute, Outlet } from '@tanstack/react-router'
 import { useEffect } from 'react'
-import type { PanelSize } from 'react-resizable-panels'
+import { type Layout, type LayoutChangedMeta, usePanelRef } from 'react-resizable-panels'
 
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { Toaster } from '@/components/ui/sonner'
@@ -11,13 +11,14 @@ import { useFiles } from '@/features/files/store'
 import { useGit } from '@/features/git/store'
 import { SettingsDialog } from '@/features/settings/components/settings-dialog'
 import { useSettingsDialog } from '@/features/settings/store'
+import { RememberedPanel } from '@/features/shell/components/remembered-panel'
 import { TitleRow } from '@/features/shell/components/title-row'
 import { TopBar } from '@/features/shell/components/top-bar'
 import { useLayout } from '@/features/shell/store'
 import { isEditorVisible } from '@/features/shell/utils'
 import { AppSidebar } from '@/features/sidebar/components/app-sidebar'
 import { NewSessionPalette } from '@/features/sidebar/components/new-session-palette'
-import { useActiveProject } from '@/features/workspace/utils'
+import { lookUpMissingProjectIcons, useActiveProject } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 
 export const Route = createRootRoute({ component: Page })
@@ -31,10 +32,15 @@ function Page() {
   const refreshGit = useGit((state) => state.refresh)
   const sidebarOpen = useLayout((state) => state.sidebarOpen)
   const editorOpen = useLayout((state) => state.editorOpen)
-  const sidebarWidth = useLayout((state) => state.sidebarWidth)
-  const editorWidth = useLayout((state) => state.editorWidth)
   const setSidebarWidth = useLayout((state) => state.setSidebarWidth)
   const setEditorWidth = useLayout((state) => state.setEditorWidth)
+
+  const sidebarRef = usePanelRef()
+  const editorRef = usePanelRef()
+
+  useEffect(() => {
+    lookUpMissingProjectIcons()
+  }, [])
 
   useEffect(() => {
     resetFiles()
@@ -79,42 +85,42 @@ function Page() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [setQuickOpen])
 
-  const handleSidebarResize = (size: PanelSize) => {
-    if (size.inPixels > 0) setSidebarWidth(size.inPixels)
+  // Only a drag or a keyboard resize is remembered; a narrow window's clamped width must not replace the saved one.
+  const handleOuterLayoutChanged = (_layout: Layout, { isUserInteraction }: LayoutChangedMeta) => {
+    const width = sidebarRef.current?.getSize().inPixels
+    if (isUserInteraction && width) setSidebarWidth(width)
   }
 
-  const handleEditorResize = (size: PanelSize) => {
-    if (size.inPixels > 0) setEditorWidth(size.inPixels)
+  const handleInnerLayoutChanged = (_layout: Layout, { isUserInteraction }: LayoutChangedMeta) => {
+    const width = editorRef.current?.getSize().inPixels
+    if (isUserInteraction && width) setEditorWidth(width)
   }
 
   const showEditor = isEditorVisible(editorOpen, tabCount)
   return (
     <>
-      <ResizablePanelGroup orientation="horizontal" className="h-full">
+      <ResizablePanelGroup orientation="horizontal" className="h-full" onLayoutChanged={handleOuterLayoutChanged}>
         {sidebarOpen ? (
           <>
-            <ResizablePanel
-              id="sidebar"
-              defaultSize={sidebarWidth}
-              minSize={220}
-              maxSize={480}
-              groupResizeBehavior="preserve-pixel-size"
-              onResize={handleSidebarResize}
-            >
+            <RememberedPanel id="sidebar" widthKey="sidebarWidth" panelRef={sidebarRef} minSize={220} maxSize={480}>
               <div className="flex h-full flex-col bg-sidebar">
                 <TitleRow />
                 <div className="min-h-0 flex-1">
                   <AppSidebar />
                 </div>
               </div>
-            </ResizablePanel>
+            </RememberedPanel>
             <ResizableHandle />
           </>
         ) : null}
         <ResizablePanel id="workbench" minSize="40">
           <div className="flex h-full min-w-0 flex-col">
             <TopBar />
-            <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
+            <ResizablePanelGroup
+              orientation="horizontal"
+              className="min-h-0 flex-1"
+              onLayoutChanged={handleInnerLayoutChanged}
+            >
               <ResizablePanel id="chat" minSize={320}>
                 <main className="h-full min-w-0">
                   <Outlet />
@@ -123,15 +129,9 @@ function Page() {
               {showEditor ? (
                 <>
                   <ResizableHandle />
-                  <ResizablePanel
-                    id="editor"
-                    defaultSize={editorWidth}
-                    minSize={280}
-                    groupResizeBehavior="preserve-pixel-size"
-                    onResize={handleEditorResize}
-                  >
+                  <RememberedPanel id="editor" widthKey="editorWidth" panelRef={editorRef} minSize={280}>
                     <EditorPanel />
-                  </ResizablePanel>
+                  </RememberedPanel>
                 </>
               ) : null}
             </ResizablePanelGroup>

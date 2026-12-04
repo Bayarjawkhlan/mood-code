@@ -40,6 +40,7 @@ export const SessionsView = ({ now }: SessionsViewProps) => {
   for (const session of visible) byBucket[sessionBucket(session, now)].push(session)
   const parked = (['snoozed', 'settled'] as const).filter((bucket) => byBucket[bucket].length > 0)
   const isSettledHeaderSticky = byBucket.settled.length > 0 && !expanded.settled
+  const topStickyBucket = parked.find((bucket) => !expanded[bucket])
   const filterName = filter === NO_PROJECT ? null : findProject(projects, filter)?.name
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -78,7 +79,7 @@ export const SessionsView = ({ now }: SessionsViewProps) => {
       </div>
 
       <ScrollArea className="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!">
-        <div className="flex flex-col px-1.5 pb-1.5">
+        <div className="flex flex-col pr-2.5 pb-1.5 pl-1.5">
           {byBucket.active.map((session) => (
             <SessionRow key={session.id} session={session} now={now} />
           ))}
@@ -102,7 +103,8 @@ export const SessionsView = ({ now }: SessionsViewProps) => {
                 className={cn(
                   'flex h-7 w-full items-center gap-1 rounded-md bg-sidebar px-2 text-[12px] text-muted-foreground hover:text-foreground',
                   !expanded[bucket] && 'sticky z-10',
-                  !expanded[bucket] && (bucket === 'snoozed' && isSettledHeaderSticky ? 'bottom-7' : 'bottom-0')
+                  !expanded[bucket] && (bucket === 'snoozed' && isSettledHeaderSticky ? 'bottom-7' : 'bottom-0'),
+                  bucket === topStickyBucket && 'rounded-t-none border-t'
                 )}
               >
                 <ChevronRightIcon className={cn('size-3.5 transition-transform', expanded[bucket] && 'rotate-90')} />

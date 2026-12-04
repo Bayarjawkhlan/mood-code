@@ -56,7 +56,15 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
   addProject: (path) => {
     const existing = get().projects.find((project) => project.path === path)
     if (existing) return { project: existing, isNew: false }
-    const project: Project = { id: newId(), name: baseName(path), path, image: null, pinned: false, lastUsedAt: null }
+    const project: Project = {
+      id: newId(),
+      name: baseName(path),
+      path,
+      image: null,
+      imageCheckedAt: null,
+      pinned: false,
+      lastUsedAt: null
+    }
     set((state) => ({ projects: [...state.projects, project] }))
     return { project, isNew: true }
   },

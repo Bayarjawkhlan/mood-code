@@ -1,5 +1,5 @@
 import { FolderPlusIcon } from 'lucide-react'
-import { useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 
 import {
   Command,
@@ -28,19 +28,32 @@ export const NewSessionPalette = () => {
   const startDraft = useStartDraft()
   useNewSessionShortcuts()
 
-  const hasChosenRef = useRef(false)
+  const returnFocusRef = useRef<HTMLElement | null>(null)
+  const wasDismissedRef = useRef(false)
 
-  const handleChoose = (choice: ProjectChoice) => {
-    hasChosenRef.current = true
-    startDraft(choice)
+  // Radix sets aria-hidden on the page before it moves focus into the palette, so the focused element is let go first.
+  useLayoutEffect(() => {
+    if (!isOpen) return
+    const active = document.activeElement
+    returnFocusRef.current = active instanceof HTMLElement && active !== document.body ? active : null
+    returnFocusRef.current?.blur()
+    wasDismissedRef.current = false
+  }, [isOpen])
+
+  const handleOpenChange = (open: boolean) => {
+    if (!open) wasDismissedRef.current = true
+    setOpen(open)
   }
 
-  // Radix returns focus to the old trigger on close; after a choice it belongs in the start page composer.
+  const handleChoose = (choice: ProjectChoice) => startDraft(choice)
+
+  // The palette has no Radix trigger to return focus to: a dismissal goes back where it was, a choice to the composer.
   const handleCloseAutoFocus = (event: Event) => {
-    if (!hasChosenRef.current) return
-    hasChosenRef.current = false
     event.preventDefault()
-    document.querySelector<HTMLTextAreaElement>('[data-composer-input]')?.focus()
+    const target = wasDismissedRef.current
+      ? returnFocusRef.current
+      : document.querySelector<HTMLElement>('[data-composer-input]')
+    target?.focus()
   }
 
   const ordered = paletteProjects(projects)
@@ -61,7 +74,7 @@ export const NewSessionPalette = () => {
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={setOpen}>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent
         showCloseButton={false}
         onCloseAutoFocus={handleCloseAutoFocus}

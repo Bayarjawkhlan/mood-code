@@ -44,6 +44,7 @@ const parseProject = (raw: unknown): Project | null => {
     path: raw.path,
     name: stringOr(raw.name, raw.path),
     image: stringOr(raw.image, null),
+    imageCheckedAt: numberOr(raw.imageCheckedAt, null),
     pinned: raw.pinned === true,
     lastUsedAt: numberOr(raw.lastUsedAt, null)
   }

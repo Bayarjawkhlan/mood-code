@@ -78,19 +78,37 @@ export const useActiveProject = () => {
   })
 }
 
+const iconLookups = new Set<string>()
+
 const loadProjectIcon = async (project: Project) => {
+  if (iconLookups.has(project.id)) return
+  iconLookups.add(project.id)
   try {
     const image = await ipc.projectIcon(project.path)
-    if (image) useWorkspace.getState().updateProject(project.id, { image })
+    const current = useWorkspace.getState().projects.find((item) => item.id === project.id)
+    if (!current) return
+    // An image the user picked while the lookup ran wins over the found one.
+    const patch = image && current.image === null ? { image } : {}
+    useWorkspace.getState().updateProject(project.id, { ...patch, imageCheckedAt: Date.now() })
   } catch (error) {
     console.error('Could not look up the project icon', error)
+  } finally {
+    iconLookups.delete(project.id)
+  }
+}
+
+export const lookUpMissingProjectIcons = () => {
+  for (const project of useWorkspace.getState().projects) {
+    if (project.image === null && project.imageCheckedAt === null) void loadProjectIcon(project)
   }
 }
 
 export const pickProjectFolder = async () => {
   const selected = await open({ directory: true, multiple: false, title: 'Add project folder' })
   if (typeof selected !== 'string') return null
-  const { project, isNew } = useWorkspace.getState().addProject(selected)
+  const workspace = useWorkspace.getState()
+  const { project, isNew } = workspace.addProject(selected)
+  workspace.setDraftProject(project.id)
   if (isNew) void loadProjectIcon(project)
   return project
 }

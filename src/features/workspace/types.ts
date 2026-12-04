@@ -7,6 +7,7 @@ export type Project = {
   name: string
   path: string
   image: string | null
+  imageCheckedAt: number | null
   pinned: boolean
   lastUsedAt: number | null
 }

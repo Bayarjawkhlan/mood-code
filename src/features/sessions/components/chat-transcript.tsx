@@ -1,5 +1,5 @@
 import { GitForkIcon, PencilIcon } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
+import { memo, type ReactNode, useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -29,56 +29,77 @@ export const ChatTranscript = ({
   onForkFrom
 }: ChatTranscriptProps) => (
   <>
-    {items.map((item) => {
-      switch (item.kind) {
-        case 'subSession': {
-          const subSession = subSessions.find((candidate) => candidate.id === item.subSessionId)
-          return subSession ? <SubSessionCard key={item.id} sessionId={sessionId} subSession={subSession} /> : null
+    {items.map((item) => (
+      <ChatRow
+        key={item.id}
+        sessionId={sessionId}
+        item={item}
+        subSession={
+          item.kind === 'subSession' ? subSessions.find((candidate) => candidate.id === item.subSessionId) : undefined
         }
-        case 'user': {
-          const editBlocked = isRunning
-            ? 'Stop the current turn to edit'
-            : item.messageId === null
-              ? 'Sent before editing was supported'
-              : null
-          return (
-            <MessageActions key={item.id} align="end">
-              <ChatItemView item={item} />
-              {onEdit ? (
-                <ActionButton label="Edit from here" blocked={editBlocked} onClick={() => onEdit(item)}>
-                  <PencilIcon />
-                </ActionButton>
-              ) : null}
-              {onForkFrom ? (
-                <ActionButton
-                  label="Fork from here"
-                  blocked={item.messageId === null ? 'Sent before forking was supported' : null}
-                  onClick={() => onForkFrom(item.id)}
-                >
-                  <GitForkIcon />
-                </ActionButton>
-              ) : null}
-            </MessageActions>
-          )
-        }
-        case 'assistant':
-          return onForkFrom ? (
-            <MessageActions key={item.id} align="start">
-              <ChatItemView item={item} />
-              <ActionButton label="Fork from here" blocked={null} onClick={() => onForkFrom(item.id)}>
-                <GitForkIcon />
-              </ActionButton>
-            </MessageActions>
-          ) : (
-            <ChatItemView key={item.id} item={item} />
-          )
-        case 'tool':
-        case 'notice':
-          return <ChatItemView key={item.id} item={item} />
-      }
-    })}
+        editBlocked={item.kind === 'user' ? editBlockedReason(item, isRunning) : null}
+        onEdit={onEdit}
+        onForkFrom={onForkFrom}
+      />
+    ))}
   </>
 )
+
+const editBlockedReason = (item: UserItem, isRunning: boolean) => {
+  if (isRunning) return 'Stop the current turn to edit'
+  return item.messageId === null ? 'Sent before editing was supported' : null
+}
+
+type ChatRowProps = {
+  sessionId: string
+  item: ChatItem
+  subSession: SubSession | undefined
+  editBlocked: string | null
+  onEdit?: (item: UserItem) => void
+  onForkFrom?: (itemId: string) => void
+}
+
+// Memoized so a streaming flush re-renders only the row whose item changed; callers must pass stable handlers.
+const ChatRow = memo(({ sessionId, item, subSession, editBlocked, onEdit, onForkFrom }: ChatRowProps) => {
+  switch (item.kind) {
+    case 'subSession':
+      return subSession ? <SubSessionCard sessionId={sessionId} subSession={subSession} /> : null
+    case 'user':
+      return (
+        <MessageActions align="end">
+          <ChatItemView item={item} />
+          {onEdit ? (
+            <ActionButton label="Edit from here" blocked={editBlocked} onClick={() => onEdit(item)}>
+              <PencilIcon />
+            </ActionButton>
+          ) : null}
+          {onForkFrom ? (
+            <ActionButton
+              label="Fork from here"
+              blocked={item.messageId === null ? 'Sent before forking was supported' : null}
+              onClick={() => onForkFrom(item.id)}
+            >
+              <GitForkIcon />
+            </ActionButton>
+          ) : null}
+        </MessageActions>
+      )
+    case 'assistant':
+      return onForkFrom ? (
+        <MessageActions align="start">
+          <ChatItemView item={item} />
+          <ActionButton label="Fork from here" blocked={null} onClick={() => onForkFrom(item.id)}>
+            <GitForkIcon />
+          </ActionButton>
+        </MessageActions>
+      ) : (
+        <ChatItemView item={item} />
+      )
+    case 'tool':
+    case 'notice':
+      return <ChatItemView item={item} />
+  }
+})
 
 type MessageActionsProps = { align: 'start' | 'end'; children: [ReactNode, ...Array<ReactNode>] }
 

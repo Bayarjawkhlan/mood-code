@@ -37,7 +37,6 @@ export type SettingsSectionDef = {
   group: string | null
   icon: LucideIcon
   rows: readonly SettingsRowDef[]
-  // Sections that are more than plain rows; the dialog renders these by kind.
   component?: SettingsSectionComponent
   keywords?: string
 }

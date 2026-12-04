@@ -91,7 +91,14 @@ export type SessionOptions = {
   access: Access
 }
 
-export type SessionInfo = { providerSessionId: string | null; running: boolean }
+// Mirrors `claude::Start`: how a Claude session must start again until a prompt makes the CLI save it.
+export type PendingStart =
+  | { kind: 'new'; sessionId: string }
+  | { kind: 'resume'; sessionId: string }
+  | { kind: 'resumeAt'; sessionId: string; at: string }
+  | { kind: 'fork'; from: string; at: string | null; sessionId: string }
+
+export type SessionInfo = { providerSessionId: string | null; running: boolean; pendingStart: PendingStart | null }
 
 export type ImageInput = { mediaType: string; dataBase64: string }
 
@@ -115,6 +122,7 @@ export type OpenSessionRequest = {
   account: AccountRef
   cwd: string
   resumeId: string | null
+  pendingStart: PendingStart | null
   options: SessionOptions
 }
 
@@ -204,7 +212,7 @@ export const ipc = {
   sessionOpen: (request: OpenSessionRequest, onEvent: (event: SessionEvent) => void) => {
     const channel = new Channel<SessionEvent>()
     channel.onmessage = onEvent
-    return invoke<SessionInfo>('session_open', { ...request, onEvent: channel })
+    return invoke<SessionInfo>('session_open', { request, onEvent: channel })
   },
   sessionSend: (sessionId: string, messageId: string, text: string, images: Array<ImageInput>) =>
     invoke<void>('session_send', { sessionId, messageId, text, images }),
@@ -212,13 +220,12 @@ export const ipc = {
   sessionSetOptions: (sessionId: string, options: SessionOptions) =>
     invoke<void>('session_set_options', { sessionId, options }),
   sessionRewind: (sessionId: string, beforeMessageId: string) =>
-    invoke<void>('session_rewind', { sessionId, beforeMessageId }),
+    invoke<SessionInfo>('session_rewind', { sessionId, beforeMessageId }),
   sessionFork: (sessionId: string, newSessionId: string, upToMessageId: string | null) =>
-    invoke<string>('session_fork', { sessionId, newSessionId, upToMessageId }),
+    invoke<SessionInfo>('session_fork', { sessionId, newSessionId, upToMessageId }),
   sessionSideQuestion: (sessionId: string, question: string) =>
     invoke<string>('session_side_question', { sessionId, question }),
-  // The way to switch a session's account (same provider): copies the CLI's conversation record to the new account
-  // and resumes it there. Fails while a turn runs. `sessionOpen` with another account does the same move.
+  // Fails while a turn runs. `sessionOpen` with another account moves the session the same way.
   sessionMoveAccount: (sessionId: string, account: AccountRef) =>
     invoke<SessionInfo>('session_move_account', { sessionId, account }),
   sessionClose: (sessionId: string) => invoke<void>('session_close', { sessionId }),

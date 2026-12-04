@@ -1,6 +1,6 @@
 import { formatterSnapshot, hydrateFormatter, useFormatter } from '@/features/formatter/store'
 import { accountsSnapshot, hydrateAccounts, initAccounts, useAccounts } from '@/features/models/store'
-import type { ModelChoice } from '@/features/models/types'
+import { parseChoice } from '@/features/models/utils'
 import { ACCESS_OPTIONS, AGENT_OPTIONS, FONT_SIZES } from '@/features/settings/constants'
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/store'
 import type { Settings } from '@/features/settings/types'
@@ -11,6 +11,7 @@ import { NO_PROJECT } from '@/features/workspace/constants'
 import { useProjectIcons, useWorkspace } from '@/features/workspace/store'
 import type {
   ChatItem,
+  FileSnapshot,
   Project,
   ProjectId,
   PromptImage,
@@ -21,7 +22,7 @@ import type {
   TurnStatus
 } from '@/features/workspace/types'
 
-import { type Access, type AgentKind, ipc, type SubagentStatus } from './ipc'
+import { type Access, type AgentKind, ipc, type PendingStart, type SubagentStatus } from './ipc'
 
 const STATE_VERSION = 3
 
@@ -95,6 +96,17 @@ const parseImage = (raw: unknown): PromptImage | null => {
   return { name: stringOr(raw.name, 'image'), mediaType: raw.mediaType, dataBase64: raw.dataBase64 }
 }
 
+const parseFileSnapshot = (raw: Json): FileSnapshot => {
+  const snapshot = raw.fileSnapshot
+  if (!isRecord(snapshot)) {
+    // Items saved before `fileSnapshot` kept only the turn id of a snapshot that was taken.
+    return typeof raw.checkpointTurnId === 'string' ? { kind: 'taken', turnId: raw.checkpointTurnId } : { kind: 'none' }
+  }
+  if (snapshot.kind === 'taken' && typeof snapshot.turnId === 'string')
+    return { kind: 'taken', turnId: snapshot.turnId }
+  return snapshot.kind === 'notGitRepo' ? { kind: 'notGitRepo' } : { kind: 'none' }
+}
+
 // Version 2 items had no message ids, checkpoints, images or tool ids; those default to "none".
 const parseItem = (raw: unknown): ChatItem | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string') return null
@@ -107,7 +119,7 @@ const parseItem = (raw: unknown): ChatItem | null => {
         text: stringOr(raw.text, ''),
         images: parseList(raw.images, parseImage),
         messageId: stringOr(raw.messageId, null),
-        checkpointTurnId: stringOr(raw.checkpointTurnId, null)
+        fileSnapshot: parseFileSnapshot(raw)
       }
     case 'assistant':
       return { id, kind: 'assistant', text: stringOr(raw.text, '') }
@@ -150,18 +162,6 @@ const parseQueued = (raw: unknown): QueuedPrompt | null => {
   return { id: raw.id, text: raw.text, images: parseList(raw.images, parseImage) }
 }
 
-const parseChoice = (raw: unknown): ModelChoice | null => {
-  if (!isRecord(raw) || typeof raw.accountId !== 'string') return null
-  return {
-    accountId: raw.accountId,
-    model: stringOr(raw.model, null),
-    effort: stringOr(raw.effort, null),
-    fast: raw.fast === true,
-    ultracode: raw.ultracode === true,
-    access: oneOf(raw.access, ACCESS_LEVELS, 'edit')
-  }
-}
-
 // A turn cannot outlive the app, so a session saved mid-run is restored as stopped.
 const parseSession = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>): Session | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string') return null
@@ -175,6 +175,7 @@ const parseSession = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>):
     title: stringOr(raw.title, 'New session'),
     agent: oneOf(raw.agent, AGENT_KINDS, 'claude'),
     externalId: stringOr(raw.externalId, null),
+    pendingStart: parsePendingStart(raw.pendingStart),
     createdAt,
     updatedAt,
     settledAt: numberOr(raw.settledAt, null),
@@ -188,6 +189,24 @@ const parseSession = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>):
     unread: raw.unread === true,
     items: parseList(raw.items, parseItem),
     subSessions: parseList(raw.subSessions, parseSubSession)
+  }
+}
+
+const parsePendingStart = (raw: unknown): PendingStart | null => {
+  if (!isRecord(raw) || typeof raw.sessionId !== 'string') return null
+  const { sessionId } = raw
+  switch (raw.kind) {
+    case 'new':
+    case 'resume':
+      return { kind: raw.kind, sessionId }
+    case 'resumeAt':
+      return typeof raw.at === 'string' ? { kind: 'resumeAt', sessionId, at: raw.at } : null
+    case 'fork':
+      return typeof raw.from === 'string' && (raw.at === null || typeof raw.at === 'string')
+        ? { kind: 'fork', from: raw.from, at: raw.at, sessionId }
+        : null
+    default:
+      return null
   }
 }
 

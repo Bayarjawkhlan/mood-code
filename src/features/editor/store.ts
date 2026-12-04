@@ -8,7 +8,6 @@ import type { DiffMode, EditorTab } from './types'
 type EditorStore = {
   tabs: Array<EditorTab>
   activeId: string | null
-  // The file of the active tab, diff tabs included, so the file tree can highlight it.
   activePath: string | null
   dirty: Record<string, boolean>
   quickOpen: boolean

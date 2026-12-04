@@ -9,13 +9,16 @@ import { useMicrophoneCapture, WHISPER_SAMPLE_RATE } from '@/features/composer/u
 import { baseName } from '@/features/files/utils'
 import { useAccounts } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
+import { accountIdProvider, defaultAccountId } from '@/features/models/utils'
 import { useSettings } from '@/features/settings/store'
 import { voiceLanguageTag } from '@/features/settings/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type {
   ChatItem,
+  FileSnapshot,
   ProjectId,
   Prompt,
+  QueuedPrompt,
   Session,
   SubSession,
   SubSessionStatus,
@@ -23,18 +26,24 @@ import type {
   UserItem
 } from '@/features/workspace/types'
 import { formatDuration, titleFromPrompt } from '@/features/workspace/utils'
-import { type AccountRef, type AgentKind, ipc, type SessionEvent, type SessionOptions } from '@/lib/ipc'
+import {
+  type AccountRef,
+  type AgentKind,
+  ipc,
+  type SessionEvent,
+  type SessionInfo,
+  type SessionOptions
+} from '@/lib/ipc'
 
 import { DELTA_FLUSH_MS, SIDE_QUESTION_COMMAND } from './constants'
 
 export const choiceProvider = (choice: ModelChoice): AgentKind => {
   const account = useAccounts.getState().accounts.find((candidate) => candidate.id === choice.accountId)
-  if (account) return account.provider
-  return choice.accountId.startsWith('codex:') ? 'codex' : 'claude'
+  return account?.provider ?? accountIdProvider(choice.accountId) ?? useSettings.getState().defaultAgent
 }
 
 export const defaultChoice = (agent: AgentKind): ModelChoice => ({
-  accountId: useAccounts.getState().defaultAccount(agent)?.id ?? `${agent}:default`,
+  accountId: useAccounts.getState().defaultAccount(agent)?.id ?? defaultAccountId(agent),
   model: null,
   effort: null,
   fast: false,
@@ -62,8 +71,22 @@ const optionsOf = ({ model, effort, fast, ultracode, access }: ModelChoice): Ses
 
 export const isRunning = (session: Session) => session.turnStartedAt !== null
 
-export const promptHistory = (session: Session) =>
-  session.items.filter((item): item is UserItem => item.kind === 'user').map((item) => item.text)
+export const useSessionField = <K extends keyof Session>(sessionId: string, key: K) =>
+  useWorkspace((state) => state.sessions.find((session) => session.id === sessionId)?.[key])
+
+export const promptHistory = (items: Array<ChatItem>) =>
+  items.filter((item): item is UserItem => item.kind === 'user').map((item) => item.text)
+
+export const revertBlockedReason = (snapshot: FileSnapshot) => {
+  switch (snapshot.kind) {
+    case 'taken':
+      return null
+    case 'notGitRepo':
+      return 'This folder is not a git repository'
+    case 'none':
+      return 'No file snapshot for this prompt'
+  }
+}
 
 export const toComposerImages = (prompt: Prompt): Array<ComposerImage> =>
   prompt.images.map((image) => ({
@@ -86,6 +109,11 @@ export const turnPromptOf = (items: Array<ChatItem>, itemId: string) => {
   if (prompt?.kind !== 'user') return null
   const next = items.findIndex((item, position) => position > promptIndex && item.kind === 'user')
   return { prompt, end: next === -1 ? items.length : next }
+}
+
+const subSessionsShownIn = (items: Array<ChatItem>, subSessions: Array<SubSession>) => {
+  const cards = new Set(items.flatMap((item) => (item.kind === 'subSession' ? [item.subSessionId] : [])))
+  return subSessions.filter((sub) => cards.has(sub.id))
 }
 
 type Target = string | null
@@ -129,6 +157,16 @@ const findSession = (sessionId: string) => useWorkspace.getState().sessions.find
 
 const change = (sessionId: string, update: (session: Session) => Session) =>
   useWorkspace.getState().changeSession(sessionId, update)
+
+// The pending start must be saved, so a restart rebuilds the same fork, rewind or fresh start.
+const applyInfo = (sessionId: string, info: SessionInfo) => {
+  const session = findSession(sessionId)
+  if (!session) return
+  const externalId = info.providerSessionId ?? session.externalId
+  const samePending = JSON.stringify(info.pendingStart) === JSON.stringify(session.pendingStart)
+  if (externalId === session.externalId && samePending) return
+  useWorkspace.getState().updateSession(sessionId, { externalId, pendingStart: info.pendingStart })
+}
 
 type LiveState = {
   streaming: Map<string, string>
@@ -283,6 +321,7 @@ const handleEvent = (sessionId: string, event: SessionEvent) => {
       upsertSubagent(sessionId, event)
       return
     case 'turnDone':
+      if (findSession(sessionId)?.pendingStart) useWorkspace.getState().updateSession(sessionId, { pendingStart: null })
       endTurn(sessionId, event.stopped ? 'stopped' : event.ok ? 'done' : 'failed', event.costUsd)
       return
     case 'usage':
@@ -339,13 +378,12 @@ const openSession = async (sessionId: string) => {
       account: accountRefOf(choice, session.agent),
       cwd: await resolveCwd(session),
       resumeId: session.externalId,
+      pendingStart: session.pendingStart,
       options: optionsOf(choice)
     },
     (event) => handleEvent(sessionId, event)
   )
-  if (info.providerSessionId && info.providerSessionId !== findSession(sessionId)?.externalId) {
-    useWorkspace.getState().updateSession(sessionId, { externalId: info.providerSessionId })
-  }
+  applyInfo(sessionId, info)
 }
 
 const ensureOpen = (sessionId: string) => {
@@ -375,6 +413,18 @@ const failTurn = (sessionId: string, message: string) => {
   live.sendNowId = null
 }
 
+const takeFileSnapshot = async (cwd: string, sessionId: string, turnId: string): Promise<FileSnapshot> => {
+  try {
+    const taken = await ipc.checkpointCreate(cwd, sessionId, turnId)
+    return taken === null ? { kind: 'notGitRepo' } : { kind: 'taken', turnId }
+  } catch (error) {
+    toast.error('Could not snapshot the files before this prompt', {
+      description: `"Revert files too" will not be available for it. ${String(error)}`
+    })
+    return { kind: 'none' }
+  }
+}
+
 const runTurn = async (sessionId: string, prompt: Prompt) => {
   const session = findSession(sessionId)
   if (!session) return
@@ -385,7 +435,7 @@ const runTurn = async (sessionId: string, prompt: Prompt) => {
     text: prompt.text,
     images: prompt.images,
     messageId,
-    checkpointTurnId: null
+    fileSnapshot: { kind: 'none' }
   }
   const live = liveState(sessionId)
   live.stopRequested = false
@@ -400,27 +450,25 @@ const runTurn = async (sessionId: string, prompt: Prompt) => {
   try {
     const cwd = await resolveCwd(session)
     await ensureOpen(sessionId)
-    const checkpoint = await ipc.checkpointCreate(cwd, sessionId, messageId).catch((error: unknown) => {
-      console.error('Could not create a checkpoint', error)
-      return null
-    })
-    if (checkpoint !== null) {
-      change(sessionId, (current) => ({
-        ...current,
-        items: current.items.map((item) =>
-          item.id === userItem.id && item.kind === 'user' ? { ...item, checkpointTurnId: messageId } : item
-        )
-      }))
-    }
+    const fileSnapshot = await takeFileSnapshot(cwd, sessionId, messageId)
+    change(sessionId, (current) => ({
+      ...current,
+      items: current.items.map((item) =>
+        item.id === userItem.id && item.kind === 'user' ? { ...item, fileSnapshot } : item
+      )
+    }))
     await ipc.sessionSend(
       sessionId,
       messageId,
       prompt.text,
       prompt.images.map(({ mediaType, dataBase64 }) => ({ mediaType, dataBase64 }))
     )
-    if (live.stopRequested) await ipc.sessionInterrupt(sessionId)
   } catch (error) {
     failTurn(sessionId, error instanceof Error ? error.message : String(error))
+    return
+  }
+  if (live.stopRequested) {
+    ipc.sessionInterrupt(sessionId).catch((error: unknown) => toast.error(`Could not stop: ${String(error)}`))
   }
 }
 
@@ -510,21 +558,31 @@ export const stopTurn = (sessionId: string) => {
   ipc.sessionInterrupt(sessionId).catch((error: unknown) => toast.error(`Could not stop: ${String(error)}`))
 }
 
-export const updateQueued = (sessionId: string, itemId: string, text: string) =>
-  change(sessionId, (session) => ({
-    ...session,
-    queue: session.queue.map((item) => (item.id === itemId ? { ...item, text } : item))
-  }))
+export const updateQueued = (sessionId: string, original: QueuedPrompt, text: string) => {
+  const session = findSession(sessionId)
+  if (!session) return
+  if (session.queue.some((item) => item.id === original.id)) {
+    change(sessionId, (current) => ({
+      ...current,
+      queue: current.queue.map((item) => (item.id === original.id ? { ...item, text } : item))
+    }))
+    return
+  }
+  change(sessionId, (current) => ({ ...current, queue: [...current.queue, { ...original, id: newId(), text }] }))
+  toast('That prompt was already sent, so your edit was queued as a new prompt')
+}
 
 export const removeQueued = (sessionId: string, itemId: string) =>
   change(sessionId, (session) => ({ ...session, queue: session.queue.filter((item) => item.id !== itemId) }))
 
-export const moveQueued = (sessionId: string, from: number, to: number) =>
+// A `beforeId` no longer in the queue was sent during the drag, so the item takes its place at the front.
+export const moveQueued = (sessionId: string, itemId: string, beforeId: string | null) =>
   change(sessionId, (session) => {
-    const queue = [...session.queue]
-    const [moved] = queue.splice(from, 1)
+    const moved = session.queue.find((item) => item.id === itemId)
     if (!moved) return session
-    queue.splice(to, 0, moved)
+    const queue = session.queue.filter((item) => item.id !== itemId)
+    const index = beforeId === null ? queue.length : queue.findIndex((item) => item.id === beforeId)
+    queue.splice(Math.max(0, index), 0, moved)
     return { ...session, queue }
   })
 
@@ -555,7 +613,7 @@ const askSideQuestion = (sessionId: string, question: string) => {
     description: question,
     status: 'running',
     createdAt: Date.now(),
-    items: [{ id: newId(), kind: 'user', text: question, images: [], messageId: null, checkpointTurnId: null }]
+    items: [{ id: newId(), kind: 'user', text: question, images: [], messageId: null, fileSnapshot: { kind: 'none' } }]
   }
   change(sessionId, (current) => ({
     ...current,
@@ -590,15 +648,23 @@ export const editFromHere = async (sessionId: string, itemId: string, revertFile
   }
   try {
     await ensureOpen(sessionId)
-    await ipc.sessionRewind(sessionId, item.messageId)
-    if (revertFiles && item.checkpointTurnId) {
-      await ipc.checkpointRestore(await resolveCwd(session), sessionId, item.checkpointTurnId)
-    }
+    applyInfo(sessionId, await ipc.sessionRewind(sessionId, item.messageId))
   } catch (error) {
     toast.error(`Could not edit from here: ${String(error)}`)
     return null
   }
-  change(sessionId, (current) => ({ ...current, items: current.items.slice(0, index) }))
+  change(sessionId, (current) => {
+    const items = current.items.slice(0, index)
+    return { ...current, items, subSessions: subSessionsShownIn(items, current.subSessions) }
+  })
+  if (revertFiles && item.fileSnapshot.kind === 'taken') {
+    const { turnId } = item.fileSnapshot
+    try {
+      await ipc.checkpointRestore(await resolveCwd(session), sessionId, turnId)
+    } catch (error) {
+      toast.error('The chat was rewound, but the files could not be reverted', { description: String(error) })
+    }
+  }
   return { text: item.text, images: item.images }
 }
 
@@ -624,15 +690,15 @@ export const forkSession = async (sessionId: string, fromItemId: string | null) 
     await ensureOpen(sessionId)
     const cwd = await resolveCwd(source)
     const forkId = newId()
-    const providerId = await ipc.sessionFork(sessionId, forkId, upToMessageId)
-    const cards = new Set(items.flatMap((item) => (item.kind === 'subSession' ? [item.subSessionId] : [])))
+    const info = await ipc.sessionFork(sessionId, forkId, upToMessageId)
     const now = Date.now()
     useWorkspace.getState().addSession({
       ...source,
       id: forkId,
       scratchPath: source.projectId === null ? cwd : null,
       title: `${source.title} (fork)`,
-      externalId: providerId,
+      externalId: info.providerSessionId,
+      pendingStart: info.pendingStart,
       createdAt: now,
       updatedAt: now,
       settledAt: null,
@@ -641,8 +707,8 @@ export const forkSession = async (sessionId: string, fromItemId: string | null) 
       queue: [],
       unread: false,
       // Checkpoints are stored under the source session's id, so the fork cannot restore them.
-      items: items.map((item) => (item.kind === 'user' ? { ...item, checkpointTurnId: null } : item)),
-      subSessions: source.subSessions.filter((sub) => cards.has(sub.id))
+      items: items.map((item) => (item.kind === 'user' ? { ...item, fileSnapshot: { kind: 'none' } } : item)),
+      subSessions: subSessionsShownIn(items, source.subSessions)
     })
     ensureOpen(forkId).catch((error: unknown) => console.error('Could not open the fork', error))
     return forkId
@@ -670,8 +736,7 @@ export const changeChoice = async (sessionId: string, next: ModelChoice) => {
           provider: account.provider,
           configDir: account.configDir
         })
-        if (info.providerSessionId)
-          useWorkspace.getState().updateSession(sessionId, { externalId: info.providerSessionId })
+        applyInfo(sessionId, info)
       } catch (error) {
         toast.error(`Could not switch accounts: ${String(error)}`)
         return
@@ -685,7 +750,6 @@ export const changeChoice = async (sessionId: string, next: ModelChoice) => {
     .catch((error: unknown) => toast.error(`Could not apply the model options: ${String(error)}`))
 }
 
-// A deleted session's process and checkpoints have nothing left to serve.
 useWorkspace.subscribe((state, previous) => {
   if (state.sessions === previous.sessions || state.sessions.length >= previous.sessions.length) return
   const kept = new Set(state.sessions.map((session) => session.id))

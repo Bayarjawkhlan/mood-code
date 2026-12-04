@@ -84,6 +84,7 @@ pub struct ImageInput {
 pub struct SessionInfo {
     pub provider_session_id: Option<String>,
     pub running: bool,
+    pub pending_start: Option<claude::Start>,
 }
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]

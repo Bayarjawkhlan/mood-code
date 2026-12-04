@@ -108,6 +108,7 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
       title: 'New session',
       agent,
       externalId: null,
+      pendingStart: null,
       createdAt: now,
       updatedAt: now,
       settledAt: null,

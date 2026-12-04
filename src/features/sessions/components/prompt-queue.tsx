@@ -1,54 +1,67 @@
 import { CornerDownLeftIcon, GripVerticalIcon, ImageIcon, PencilIcon, XIcon } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { QueuedPrompt } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
 
-type Drag = { id: string; from: number; to: number }
+type Drag = { id: string; beforeId: string | null }
 
 type PromptQueueProps = {
   queue: Array<QueuedPrompt>
   isRunning: boolean
-  onEdit: (id: string, text: string) => void
+  onEdit: (item: QueuedPrompt, text: string) => void
   onRemove: (id: string) => void
-  onMove: (from: number, to: number) => void
+  onMove: (id: string, beforeId: string | null) => void
   onSendNow: (id: string) => void
 }
 
+const nextId = (queue: Array<QueuedPrompt>, id: string) =>
+  queue[queue.findIndex((item) => item.id === id) + 1]?.id ?? null
+
 export const PromptQueue = ({ queue, isRunning, onEdit, onRemove, onMove, onSendNow }: PromptQueueProps) => {
   const listRef = useRef<HTMLOListElement>(null)
-  const [drag, setDrag] = useState<Drag | null>(null)
-  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null)
+  const [dragState, setDrag] = useState<Drag | null>(null)
+  const [editing, setEditing] = useState<{ item: QueuedPrompt; text: string } | null>(null)
 
-  const handleGripDown = (event: React.PointerEvent, id: string, index: number) => {
+  const isEditingSent = editing !== null && !queue.some((item) => item.id === editing.item.id)
+  // The row of a prompt sent mid-edit unmounts without a blur, so its edit is committed here.
+  useEffect(() => {
+    if (!isEditingSent || !editing) return
+    const text = editing.text.trim()
+    if (text && text !== editing.item.text) onEdit(editing.item, text)
+    setEditing(null)
+  }, [isEditingSent, editing, onEdit])
+
+  const drag = dragState && queue.some((item) => item.id === dragState.id) ? dragState : null
+
+  const handleGripDown = (event: React.PointerEvent, id: string) => {
     if (event.button !== 0) return
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
-    setDrag({ id, from: index, to: index })
+    setDrag({ id, beforeId: nextId(queue, id) })
   }
 
-  // `to` is the position among the other items, which is where `splice` puts the dragged one back.
   const handleGripMove = (event: React.PointerEvent) => {
     if (!drag || !listRef.current) return
-    const rows = Array.from(listRef.current.querySelectorAll<HTMLElement>('[data-queue-row]'))
-    const to = rows.filter(
+    const below = Array.from(listRef.current.querySelectorAll<HTMLElement>('[data-queue-row]')).find(
       (row) =>
-        row.dataset.queueRow !== drag.id && event.clientY > row.getBoundingClientRect().top + row.offsetHeight / 2
-    ).length
-    if (to !== drag.to) setDrag({ ...drag, to })
+        row.dataset.queueRow !== drag.id && event.clientY < row.getBoundingClientRect().top + row.offsetHeight / 2
+    )
+    const beforeId = below?.dataset.queueRow ?? null
+    if (beforeId !== drag.beforeId) setDrag({ ...drag, beforeId })
   }
 
   const handleGripUp = () => {
-    if (drag && drag.to !== drag.from) onMove(drag.from, drag.to)
+    if (drag && drag.beforeId !== nextId(queue, drag.id)) onMove(drag.id, drag.beforeId)
     setDrag(null)
   }
 
   const commitEdit = () => {
     if (!editing) return
     const text = editing.text.trim()
-    if (text) onEdit(editing.id, text)
+    if (text) onEdit(editing.item, text)
     setEditing(null)
   }
 
@@ -64,8 +77,7 @@ export const PromptQueue = ({ queue, isRunning, onEdit, onRemove, onMove, onSend
 
   if (queue.length === 0) return null
 
-  const others = drag ? queue.filter((item) => item.id !== drag.id) : queue
-  const insertBefore = drag && drag.to !== drag.from ? (others[drag.to]?.id ?? 'end') : null
+  const insertBefore = drag && drag.beforeId !== nextId(queue, drag.id) ? (drag.beforeId ?? 'end') : null
   return (
     <div className="mx-3 rounded-t-xl border border-b-0 bg-card/60 px-1.5 pt-1.5 pb-1">
       <div className="px-2 pb-1 text-[11px] font-medium text-muted-foreground">
@@ -73,7 +85,7 @@ export const PromptQueue = ({ queue, isRunning, onEdit, onRemove, onMove, onSend
         {isRunning ? null : <span className="font-normal"> · paused until you send</span>}
       </div>
       <ol ref={listRef} className="flex flex-col">
-        {queue.map((item, index) => (
+        {queue.map((item) => (
           <li
             key={item.id}
             data-queue-row={item.id}
@@ -88,7 +100,7 @@ export const PromptQueue = ({ queue, isRunning, onEdit, onRemove, onMove, onSend
               type="button"
               aria-label="Drag to reorder"
               title="Drag to reorder"
-              onPointerDown={(event) => handleGripDown(event, item.id, index)}
+              onPointerDown={(event) => handleGripDown(event, item.id)}
               onPointerMove={handleGripMove}
               onPointerUp={handleGripUp}
               onPointerCancel={() => setDrag(null)}
@@ -96,12 +108,12 @@ export const PromptQueue = ({ queue, isRunning, onEdit, onRemove, onMove, onSend
             >
               <GripVerticalIcon className="size-3.5" />
             </button>
-            {editing?.id === item.id ? (
+            {editing?.item.id === item.id ? (
               <textarea
                 autoFocus
                 value={editing.text}
                 rows={Math.min(6, editing.text.split('\n').length)}
-                onChange={(event) => setEditing({ id: item.id, text: event.target.value })}
+                onChange={(event) => setEditing({ item, text: event.target.value })}
                 onKeyDown={handleEditKeyDown}
                 onBlur={commitEdit}
                 aria-label="Queued prompt"
@@ -110,7 +122,7 @@ export const PromptQueue = ({ queue, isRunning, onEdit, onRemove, onMove, onSend
             ) : (
               <button
                 type="button"
-                onClick={() => setEditing({ id: item.id, text: item.text })}
+                onClick={() => setEditing({ item, text: item.text })}
                 title="Click to edit"
                 className="min-w-0 flex-1 cursor-text truncate py-1 text-left text-[13px] leading-5"
               >
@@ -141,7 +153,7 @@ export const PromptQueue = ({ queue, isRunning, onEdit, onRemove, onMove, onSend
                     variant="ghost"
                     size="icon-xs"
                     aria-label="Edit"
-                    onClick={() => setEditing({ id: item.id, text: item.text })}
+                    onClick={() => setEditing({ item, text: item.text })}
                     className="text-muted-foreground hover:text-foreground"
                   >
                     <PencilIcon />

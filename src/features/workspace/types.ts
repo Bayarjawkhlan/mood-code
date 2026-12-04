@@ -1,5 +1,5 @@
 import type { ModelChoice } from '@/features/models/types'
-import type { AgentKind, SubagentStatus } from '@/lib/ipc'
+import type { AgentKind, PendingStart, SubagentStatus } from '@/lib/ipc'
 
 import type { NO_PROJECT, SNOOZE_OPTIONS } from './constants'
 
@@ -20,13 +20,15 @@ export type PromptImage = { name: string; mediaType: string; dataBase64: string 
 
 export type Prompt = { text: string; images: Array<PromptImage> }
 
+export type FileSnapshot = { kind: 'taken'; turnId: string } | { kind: 'notGitRepo' } | { kind: 'none' }
+
 // `messageId` is what the CLI knows the prompt by (rewind and fork point at it); null for prompts sent before
-// long-lived sessions. `checkpointTurnId` is set only when a file checkpoint was taken before the turn.
+// long-lived sessions.
 export type UserItem = Prompt & {
   id: string
   kind: 'user'
   messageId: string | null
-  checkpointTurnId: string | null
+  fileSnapshot: FileSnapshot
 }
 
 export type ChatItem =
@@ -67,6 +69,7 @@ export type Session = {
   title: string
   agent: AgentKind
   externalId: string | null
+  pendingStart: PendingStart | null
   createdAt: number
   updatedAt: number
   settledAt: number | null

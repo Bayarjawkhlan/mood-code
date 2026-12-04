@@ -1,11 +1,17 @@
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::agents::{
     Access, Catalog, CatalogAccount, CatalogCommand, CatalogModel, ImageInput, SessionOptions,
-    str_at,
+    is_safe_id, str_at,
 };
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum Start {
     New {
         session_id: String,
@@ -31,6 +37,18 @@ impl Start {
             | Self::Resume { session_id }
             | Self::ResumeAt { session_id, .. }
             | Self::Fork { session_id, .. } => session_id,
+        }
+    }
+
+    pub fn has_safe_ids(&self) -> bool {
+        match self {
+            Self::New { session_id } | Self::Resume { session_id } => is_safe_id(session_id),
+            Self::ResumeAt { session_id, at } => is_safe_id(session_id) && is_safe_id(at),
+            Self::Fork {
+                from,
+                at,
+                session_id,
+            } => is_safe_id(from) && is_safe_id(session_id) && at.as_deref().is_none_or(is_safe_id),
         }
     }
 }
@@ -95,11 +113,14 @@ pub fn control_request(request_id: &str, request: Value) -> String {
     json!({ "type": "control_request", "request_id": request_id, "request": request }).to_string()
 }
 
+// The null `effortLevel` of the default effort is needed: it drops the flag-settings effort, so the model's
+// default applies again.
 pub fn flag_settings(options: &SessionOptions) -> Value {
-    let mut settings = json!({ "fastMode": options.fast, "ultracode": options.ultracode });
-    if let Some(effort) = &options.effort {
-        settings["effortLevel"] = json!(effort);
-    }
+    let settings = json!({
+        "fastMode": options.fast,
+        "ultracode": options.ultracode,
+        "effortLevel": options.effort,
+    });
     json!({ "subtype": "apply_flag_settings", "settings": settings })
 }
 
@@ -330,6 +351,30 @@ mod tests {
     }
 
     #[test]
+    fn pending_starts_round_trip_the_saved_state_shape() {
+        let saved = json!({ "kind": "fork", "from": "abc-1", "at": null, "sessionId": "def-2" });
+        let start: Start = serde_json::from_value(saved.clone()).unwrap();
+        assert_eq!(
+            start,
+            Start::Fork {
+                from: "abc-1".into(),
+                at: None,
+                session_id: "def-2".into()
+            }
+        );
+        assert_eq!(serde_json::to_value(&start).unwrap(), saved);
+        let rewound: Start =
+            serde_json::from_value(json!({ "kind": "resumeAt", "sessionId": "abc", "at": "m-1" }))
+                .unwrap();
+        assert!(rewound.has_safe_ids());
+        let flag = Start::ResumeAt {
+            session_id: "abc".into(),
+            at: "--dangerously-skip-permissions".into(),
+        };
+        assert!(!flag.has_safe_ids());
+    }
+
+    #[test]
     fn envelopes_match_the_cli_protocol() {
         let line = control_request("r1", json!({ "subtype": "interrupt" }));
         assert_eq!(
@@ -341,6 +386,12 @@ mod tests {
             flags,
             json!({ "subtype": "apply_flag_settings", "settings": { "fastMode": false, "ultracode": true, "effortLevel": "low" } })
         );
+        // claude 2.1.335 then reports `applied.effort` from get_settings back at the model default.
+        let reset: Value = flag_settings(&SessionOptions {
+            effort: None,
+            ..options()
+        });
+        assert_eq!(reset["settings"]["effortLevel"], Value::Null);
         let user: Value = serde_json::from_str(&user_message(
             "u1",
             "look",

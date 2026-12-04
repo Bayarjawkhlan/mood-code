@@ -1,9 +1,16 @@
+import { ACCESS_OPTIONS } from '@/features/settings/constants'
 import type { Access, Account, AgentKind, Catalog, CatalogModel, UsageWindow } from '@/lib/ipc'
 
 import { EFFORT_LABELS, PROVIDERS, WINDOW_LENGTHS_MS } from './constants'
 import type { AccountUsage, AccountsSnapshot, ModelChoice, PickerRow, PickerTab, UsageStatus } from './types'
 
 export const favoriteKey = (accountId: string, model: string) => `${accountId}:${model}`
+
+// Account ids are built by accounts.rs as `<provider>:<config dir, or "default">`.
+export const defaultAccountId = (provider: AgentKind) => `${provider}:default`
+
+export const accountIdProvider = (accountId: string) =>
+  PROVIDERS.find((provider) => accountId.startsWith(`${provider.id}:`))?.id ?? null
 
 const placeholderModel = (id: string): CatalogModel => ({
   id,
@@ -43,7 +50,6 @@ export const pickerRows = (
 export const favoriteAccountIds = (favorites: ReadonlyArray<string>, accounts: ReadonlyArray<Account>) =>
   accounts.filter((account) => favorites.some((key) => key.startsWith(`${account.id}:`))).map((account) => account.id)
 
-// Keeps the effort, fast and Ultracode picks only where the new model can honour them.
 export const choiceForModel = (
   current: ModelChoice,
   account: Account,
@@ -65,7 +71,7 @@ export const fastBlocker = (model: CatalogModel | undefined, catalog: Catalog | 
   return model.supportsFast ? null : `${model.displayName} has no fast mode.`
 }
 
-export const providerLabel =(provider: AgentKind) =>
+export const providerLabel = (provider: AgentKind) =>
   PROVIDERS.find((entry) => entry.id === provider)?.label ?? provider
 
 const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1)
@@ -83,7 +89,6 @@ export const choiceLabel = (choice: ModelChoice | null, models: ReadonlyArray<Ca
 export const accountSummary = (account: Account) =>
   [account.email ?? account.label, account.plan].filter((part) => part !== null).join(' · ')
 
-// Initials, unless two accounts of the provider share one; then their position.
 export const accountBadges = (accounts: ReadonlyArray<Account>) => {
   const badges: Record<string, string> = {}
   for (const provider of PROVIDERS) {
@@ -152,7 +157,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const isProvider = (value: unknown): value is AgentKind => PROVIDERS.some((provider) => provider.id === value)
 
-const isAccess = (value: unknown): value is Access => value === 'readOnly' || value === 'edit' || value === 'full'
+const isAccess = (value: unknown): value is Access => ACCESS_OPTIONS.some((option) => option.id === value)
 
 const stringOrNull = (value: unknown) => (typeof value === 'string' ? value : null)
 
@@ -192,7 +197,7 @@ const parseUsage = (raw: unknown): AccountUsage | null => {
   }
 }
 
-const parseChoice = (raw: unknown): ModelChoice | null => {
+export const parseChoice = (raw: unknown): ModelChoice | null => {
   if (!isRecord(raw) || typeof raw.accountId !== 'string' || !isAccess(raw.access)) return null
   return {
     accountId: raw.accountId,

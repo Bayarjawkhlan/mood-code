@@ -411,7 +411,6 @@ export const diffExtensions = (id: string, fontSize: number, wrap: boolean) => {
 
 export const dropDiffBuffer = (id: string) => diffBuffers.delete(id)
 
-// True when the versions on disk changed, so the view must be rebuilt.
 export const reloadDiffIfClean = async (id: string, root: string, relativePath: string) => {
   const buffer = diffBuffers.get(id)
   if (!buffer || useEditor.getState().dirty[id]) return false

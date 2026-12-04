@@ -82,20 +82,24 @@ impl Session {
         }
     }
 
-    fn info(&self) -> SessionInfo {
+    fn info(&self, state: &SessionState) -> SessionInfo {
         let ledger = self.ledger.lock();
         SessionInfo {
             provider_session_id: ledger.provider_id.clone(),
             running: ledger.is_running(),
+            pending_start: state.claude_start.clone(),
         }
     }
 }
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct OpenRequest {
     pub session_id: String,
     pub account: AccountRef,
     pub cwd: String,
     pub resume_id: Option<String>,
+    pub pending_start: Option<Start>,
     pub options: SessionOptions,
 }
 
@@ -196,7 +200,9 @@ impl SessionHost {
                         cwd: request.cwd.clone(),
                         options: request.options.clone(),
                         live: None,
-                        claude_start: None,
+                        claude_start: request
+                            .pending_start
+                            .filter(|_| request.account.provider == AgentKind::Claude),
                     },
                     request.resume_id.clone(),
                     sink,
@@ -217,7 +223,7 @@ impl SessionHost {
         apply_options(&mut state, request.options).await?;
         session.ledger.lock().last_activity = Instant::now();
         self.ensure_live(&session, &mut state).await?;
-        Ok(session.info())
+        Ok(session.info(&state))
     }
 
     pub async fn move_account(
@@ -228,7 +234,7 @@ impl SessionHost {
         let session = self.session(session_id)?;
         let mut state = session.state.lock().await;
         if state.account == account {
-            return Ok(session.info());
+            return Ok(session.info(&state));
         }
         let previous = state.account.clone();
         self.transfer(&session, &mut state, account).await?;
@@ -238,7 +244,7 @@ impl SessionHost {
             state.account = previous;
             return Err(error);
         }
-        Ok(session.info())
+        Ok(session.info(&state))
     }
 
     // Copies the CLI's own record of the conversation into the new account's config folder, so the next start
@@ -513,7 +519,11 @@ impl SessionHost {
         control.side_question(question).await
     }
 
-    pub async fn rewind(&self, session_id: &str, before_message_id: &str) -> AppResult<()> {
+    pub async fn rewind(
+        &self,
+        session_id: &str,
+        before_message_id: &str,
+    ) -> AppResult<SessionInfo> {
         let session = self.session(session_id)?;
         let mut state = session.state.lock().await;
         if session.ledger.lock().is_running() {
@@ -538,7 +548,7 @@ impl SessionHost {
                         session_id: new_uuid(),
                     },
                 });
-                self.ensure_live(&session, &mut state).await
+                self.ensure_live(&session, &mut state).await?;
             }
             AgentKind::Codex => {
                 self.ensure_live(&session, &mut state).await?;
@@ -546,9 +556,10 @@ impl SessionHost {
                     return Err(AppError::msg("Codex is not running"));
                 };
                 let turn_id = codex_turn(&session, server, thread_id, before_message_id).await?;
-                codex::revert(server, thread_id, &turn_id).await
+                codex::revert(server, thread_id, &turn_id).await?;
             }
         }
+        Ok(session.info(&state))
     }
 
     async fn claude_anchor(
@@ -576,7 +587,7 @@ impl SessionHost {
         session_id: &str,
         new_session_id: &str,
         up_to_message_id: Option<&str>,
-    ) -> AppResult<String> {
+    ) -> AppResult<SessionInfo> {
         let source = self.session(session_id)?;
         let mut state = source.state.lock().await;
         let provider_id = source.provider()?;
@@ -633,6 +644,11 @@ impl SessionHost {
                 (new_id, None)
             }
         };
+        let info = SessionInfo {
+            provider_session_id: Some(new_provider_id.clone()),
+            running: false,
+            pending_start: claude_start.clone(),
+        };
         let forked = Session::new(
             SessionState {
                 account: state.account.clone(),
@@ -641,11 +657,11 @@ impl SessionHost {
                 live: None,
                 claude_start,
             },
-            Some(new_provider_id.clone()),
+            Some(new_provider_id),
             no_sink(),
         );
         self.insert(new_session_id, forked)?;
-        Ok(new_provider_id)
+        Ok(info)
     }
 
     pub async fn close(&self, session_id: &str) -> AppResult<()> {
@@ -859,27 +875,21 @@ pub fn prune_stale_images(app: &AppHandle) {
 #[tauri::command]
 pub async fn session_open(
     host: State<'_, SessionHost>,
-    session_id: String,
-    account: AccountRef,
-    cwd: String,
-    resume_id: Option<String>,
-    options: SessionOptions,
+    request: OpenRequest,
     on_event: Channel<SessionEvent>,
 ) -> AppResult<SessionInfo> {
-    if resume_id.as_deref().is_some_and(|id| !is_safe_id(id)) {
+    if request
+        .resume_id
+        .as_deref()
+        .is_some_and(|id| !is_safe_id(id))
+        || request
+            .pending_start
+            .as_ref()
+            .is_some_and(|start| !start.has_safe_ids())
+    {
         return Err(AppError::msg("The session to resume has an invalid id"));
     }
-    host.open(
-        OpenRequest {
-            session_id,
-            account,
-            cwd,
-            resume_id,
-            options,
-        },
-        channel_sink(on_event),
-    )
-    .await
+    host.open(request, channel_sink(on_event)).await
 }
 
 #[tauri::command]
@@ -915,7 +925,7 @@ pub async fn session_rewind(
     host: State<'_, SessionHost>,
     session_id: String,
     before_message_id: String,
-) -> AppResult<()> {
+) -> AppResult<SessionInfo> {
     host.rewind(&session_id, &before_message_id).await
 }
 
@@ -925,7 +935,7 @@ pub async fn session_fork(
     session_id: String,
     new_session_id: String,
     up_to_message_id: Option<String>,
-) -> AppResult<String> {
+) -> AppResult<SessionInfo> {
     host.fork(&session_id, &new_session_id, up_to_message_id.as_deref())
         .await
 }
@@ -1091,6 +1101,7 @@ mod tests {
                         account: from.clone(),
                         cwd,
                         resume_id: env("MOVE_RESUME"),
+                        pending_start: None,
                         options: SessionOptions {
                             model: Some("gpt-6-luna".into()),
                             effort: Some("low".into()),
@@ -1116,7 +1127,7 @@ mod tests {
                     )
                     .await
                     .unwrap();
-                    while host.session("s1").unwrap().info().running {
+                    while host.session("s1").unwrap().ledger.lock().is_running() {
                         tokio::time::sleep(Duration::from_millis(200)).await;
                     }
                     message
@@ -1144,7 +1155,7 @@ mod tests {
                 .await;
             println!("send on the new account: {sent:?}");
             for _ in 0..150 {
-                if !host.session("s1").unwrap().info().running {
+                if !host.session("s1").unwrap().ledger.lock().is_running() {
                     break;
                 }
                 tokio::time::sleep(Duration::from_millis(200)).await;

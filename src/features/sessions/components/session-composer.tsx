@@ -8,7 +8,7 @@ import type { ModelChoice } from '@/features/models/types'
 import { type AgentKind, ipc } from '@/lib/ipc'
 
 import { SIDE_QUESTION_ENTRY } from '../constants'
-import { useDictation } from '../utils'
+import { choiceProvider, useDictation } from '../utils'
 
 type SessionComposerProps = {
   composerRef?: Ref<ComposerHandle>
@@ -52,7 +52,8 @@ export const SessionComposer = ({
   const cliCommands = (catalog?.commands ?? []).filter(
     (command) => command.name.replace(/^\//, '') !== SIDE_QUESTION_ENTRY.name
   )
-  const commands = [SIDE_QUESTION_ENTRY, ...cliCommands]
+  const provider = sessionProvider ?? choiceProvider(choice)
+  const commands = provider === 'claude' ? [SIDE_QUESTION_ENTRY, ...cliCommands] : cliCommands
   const listFiles = projectPath ? () => ipc.listFiles(projectPath) : undefined
   return (
     <Composer

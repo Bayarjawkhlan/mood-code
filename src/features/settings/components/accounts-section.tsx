@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { PROVIDERS, USAGE_REFRESH_MS } from '@/features/models/constants'
 import { useAccounts } from '@/features/models/store'
 import { AgentLogo } from '@/features/sessions/components/agent-logo'
+import { useWorkspace } from '@/features/workspace/store'
 import type { Account, AgentKind } from '@/lib/ipc'
 
 import { AccountCard } from './account-card'
@@ -21,6 +22,7 @@ export const AccountsSection = () => {
   const refreshUsage = useAccounts((state) => state.refreshUsage)
   const addFromFolder = useAccounts((state) => state.addFromFolder)
   const remove = useAccounts((state) => state.remove)
+  const restore = useAccounts((state) => state.restore)
 
   const [now, setNow] = useState(Date.now)
 
@@ -63,12 +65,23 @@ export const AccountsSection = () => {
   }
 
   const handleRemove = (account: Account) => {
-    const { configDir } = account
-    if (configDir === null) return
-    remove(account.id)
+    const users = useWorkspace.getState().sessions.filter((session) => session.choice?.accountId === account.id).length
+    if (users > 0) {
+      toast.error(
+        users === 1
+          ? '1 session uses this account. Move or delete it first.'
+          : `${users} sessions use this account. Move or delete them first.`
+      )
+      return
+    }
+    const removed = remove(account.id)
+    if (!removed) return
+    const handleUndo = () => {
+      if (!restore(removed)) toast.error(`${account.label} is already in the list`)
+    }
     toast(`Removed ${account.label}`, {
       className: 'pointer-events-auto',
-      action: { label: 'Undo', onClick: () => void addFromFolder(account.provider, configDir) }
+      action: { label: 'Undo', onClick: handleUndo }
     })
   }
 

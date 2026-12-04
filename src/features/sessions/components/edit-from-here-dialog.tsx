@@ -15,7 +15,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 
 type EditFromHereDialogProps = {
   open: boolean
-  // Why files cannot be reverted, or null when they can.
   revertBlockedReason: string | null
   onOpenChange: (open: boolean) => void
   onConfirm: (revertFiles: boolean) => void

@@ -19,26 +19,27 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import type { Session } from '@/features/workspace/types'
+import type { SubSession } from '@/features/workspace/types'
 
 import { SubSessionStatusBadge } from './sub-session-status'
 
 type SessionHeaderProps = {
-  session: Session
+  sessionId: string
+  subSessions: Array<SubSession>
   subSessionId?: string
   onFork?: () => void
 }
 
-export const SessionHeader = ({ session, subSessionId, onFork }: SessionHeaderProps) => {
+export const SessionHeader = ({ sessionId, subSessions, subSessionId, onFork }: SessionHeaderProps) => {
   const navigate = useNavigate()
 
-  const current = session.subSessions.find((sub) => sub.id === subSessionId)
-  const count = session.subSessions.length
+  const current = subSessions.find((sub) => sub.id === subSessionId)
+  const count = subSessions.length
   return (
     <div className="flex h-9 shrink-0 items-center gap-1 px-3">
       {current ? (
         <Button variant="ghost" size="xs" asChild className="text-muted-foreground">
-          <Link to="/sessions/$sessionId" params={{ sessionId: session.id }}>
+          <Link to="/sessions/$sessionId" params={{ sessionId }}>
             <ChevronLeftIcon />
             Main chat
           </Link>
@@ -54,16 +55,14 @@ export const SessionHeader = ({ session, subSessionId, onFork }: SessionHeaderPr
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-80">
-          <DropdownMenuItem
-            onSelect={() => void navigate({ to: '/sessions/$sessionId', params: { sessionId: session.id } })}
-          >
+          <DropdownMenuItem onSelect={() => void navigate({ to: '/sessions/$sessionId', params: { sessionId } })}>
             <MessageSquareIcon />
             <span className="truncate">Main chat</span>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
             <DropdownMenuLabel>Sub-sessions</DropdownMenuLabel>
-            {session.subSessions.map((sub) => {
+            {subSessions.map((sub) => {
               const Icon = sub.kind === 'side' ? MessageCircleQuestionIcon : BotIcon
               return (
                 <DropdownMenuItem
@@ -71,7 +70,7 @@ export const SessionHeader = ({ session, subSessionId, onFork }: SessionHeaderPr
                   onSelect={() =>
                     void navigate({
                       to: '/sessions/$sessionId/$subSessionId',
-                      params: { sessionId: session.id, subSessionId: sub.id }
+                      params: { sessionId, subSessionId: sub.id }
                     })
                   }
                 >

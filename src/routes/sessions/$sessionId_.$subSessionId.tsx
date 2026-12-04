@@ -48,7 +48,7 @@ function Page() {
 
   return (
     <div className="flex h-full flex-col">
-      <SessionHeader session={session} subSessionId={subSession.id} />
+      <SessionHeader sessionId={session.id} subSessions={session.subSessions} subSessionId={subSession.id} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-3xl flex-col gap-3 px-4 pt-2 pb-6">
           <div className="flex flex-col gap-1 border-b pb-3">

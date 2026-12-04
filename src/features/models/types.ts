@@ -1,4 +1,4 @@
-import type { Access, Account, CatalogModel, UsageWindow } from '@/lib/ipc'
+import type { Access, Account, Catalog, CatalogModel, UsageWindow } from '@/lib/ipc'
 
 // A null model or effort means the CLI's own default.
 export type ModelChoice = {
@@ -34,6 +34,13 @@ export type PickerRow = {
   key: string
   account: Account
   model: CatalogModel
-  // The model belongs to the other provider than the open session's.
   needsNewSession: boolean
+}
+
+export type RemovedAccount = {
+  account: Account
+  catalog: Catalog | undefined
+  usage: AccountUsage | undefined
+  favorites: Array<{ index: number; key: string }>
+  lastChoice: ModelChoice | null
 }

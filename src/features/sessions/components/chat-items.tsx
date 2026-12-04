@@ -1,5 +1,5 @@
 import { ChevronRightIcon, TerminalSquareIcon } from 'lucide-react'
-import { type ComponentProps, isValidElement, type ReactNode } from 'react'
+import { type ComponentProps, isValidElement, memo, type ReactNode } from 'react'
 import Markdown, { type Components, type ExtraProps } from 'react-markdown'
 import remarkBreaks from 'remark-breaks'
 import remarkGfm from 'remark-gfm'
@@ -41,7 +41,7 @@ const MARKDOWN_COMPONENTS: Components = { pre: MarkdownPre }
 
 type ChatItemViewProps = { item: Exclude<ChatItem, { kind: 'subSession' }> }
 
-export const ChatItemView = ({ item }: ChatItemViewProps) => {
+export const ChatItemView = memo(({ item }: ChatItemViewProps) => {
   switch (item.kind) {
     case 'user':
       return (
@@ -101,4 +101,4 @@ export const ChatItemView = ({ item }: ChatItemViewProps) => {
         </div>
       )
   }
-}
+})

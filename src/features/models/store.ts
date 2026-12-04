@@ -3,7 +3,7 @@ import { create } from 'zustand'
 
 import { type Account, type AccountRef, type AgentKind, type Catalog, type UsageWindow, ipc } from '@/lib/ipc'
 
-import type { AccountUsage, AccountsSnapshot, CatalogLoad, ModelChoice, UsageStatus } from './types'
+import type { AccountUsage, AccountsSnapshot, CatalogLoad, ModelChoice, RemovedAccount, UsageStatus } from './types'
 import { favoriteKey, parseAccountsSnapshot, sortAccounts } from './utils'
 
 type AccountsStore = {
@@ -16,7 +16,8 @@ type AccountsStore = {
   lastChoice: ModelChoice | null
   detect: () => Promise<void>
   addFromFolder: (provider: AgentKind, dir: string) => Promise<Account | null>
-  remove: (id: string) => void
+  remove: (id: string) => RemovedAccount | null
+  restore: (removed: RemovedAccount) => boolean
   loadCatalog: (id: string, options?: { force?: boolean }) => Promise<void>
   refreshUsage: (id: string) => Promise<void>
   recordUsage: (ref: AccountRef, windows: Array<UsageWindow>) => void
@@ -76,19 +77,44 @@ export const useAccounts = create<AccountsStore>()((set, get) => ({
     return account
   },
 
-  remove: (id) =>
+  remove: (id) => {
+    const state = get()
+    const account = state.accounts.find((entry) => entry.id === id)
+    if (!account || account.configDir === null) return null
+    const owns = (key: string) => key.startsWith(`${id}:`)
+    const removed: RemovedAccount = {
+      account,
+      catalog: state.catalogs[id],
+      usage: state.usage[id],
+      favorites: state.favorites.flatMap((key, index) => (owns(key) ? [{ index, key }] : [])),
+      lastChoice: state.lastChoice?.accountId === id ? state.lastChoice : null
+    }
+    set({
+      accounts: state.accounts.filter((entry) => entry.id !== id),
+      catalogs: withoutKey(state.catalogs, id),
+      catalogLoads: withoutKey(state.catalogLoads, id),
+      usage: withoutKey(state.usage, id),
+      favorites: state.favorites.filter((key) => !owns(key)),
+      lastChoice: removed.lastChoice ? null : state.lastChoice
+    })
+    return removed
+  },
+
+  restore: ({ account, catalog, usage, favorites, lastChoice }) => {
+    if (get().accounts.some((entry) => entry.id === account.id)) return false
     set((state) => {
-      const account = state.accounts.find((entry) => entry.id === id)
-      if (!account || account.configDir === null) return {}
+      const restoredFavorites = state.favorites.filter((key) => !favorites.some((entry) => entry.key === key))
+      for (const { index, key } of favorites) restoredFavorites.splice(index, 0, key)
       return {
-        accounts: state.accounts.filter((entry) => entry.id !== id),
-        catalogs: withoutKey(state.catalogs, id),
-        catalogLoads: withoutKey(state.catalogLoads, id),
-        usage: withoutKey(state.usage, id),
-        favorites: state.favorites.filter((key) => !key.startsWith(`${id}:`)),
-        lastChoice: state.lastChoice?.accountId === id ? null : state.lastChoice
+        accounts: sortAccounts([...state.accounts, account]),
+        catalogs: catalog ? { ...state.catalogs, [account.id]: catalog } : state.catalogs,
+        usage: usage ? { ...state.usage, [account.id]: usage } : state.usage,
+        favorites: restoredFavorites,
+        lastChoice: state.lastChoice ?? lastChoice
       }
-    }),
+    })
+    return true
+  },
 
   loadCatalog: async (id, options) => {
     const { accounts, catalogs, catalogLoads } = get()

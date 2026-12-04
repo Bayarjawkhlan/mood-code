@@ -1,7 +1,6 @@
 import type { FormatterTool } from '@/lib/ipc'
 
 export type FormatterSnapshot = {
-  // Project id to the tools whose install prompt the user answered with "Not now".
   declined: Record<string, Array<FormatterTool>>
 }
 

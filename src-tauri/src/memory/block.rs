@@ -1,0 +1,168 @@
+use super::vault::{ProjectRef, Vault};
+
+// About 1,500 tokens at four characters a token.
+pub const BLOCK_CHAR_BUDGET: usize = 6_000;
+
+fn entries(text: &str) -> Vec<String> {
+    text.lines()
+        .filter(|line| line.trim_start().starts_with("- [["))
+        .map(str::to_string)
+        .collect()
+}
+
+// Index lines are appended as notes are saved, so the first lines of the longest section are the oldest to drop.
+fn trim(sections: &mut [(String, Vec<String>)], budget: usize) {
+    let size = |sections: &[(String, Vec<String>)]| -> usize {
+        sections
+            .iter()
+            .map(|(name, lines)| {
+                name.len() + 2 + lines.iter().map(|line| line.len() + 1).sum::<usize>()
+            })
+            .sum()
+    };
+    while size(sections) > budget {
+        let Some((_, lines)) = sections.iter_mut().max_by_key(|(_, lines)| lines.len()) else {
+            return;
+        };
+        if lines.is_empty() {
+            return;
+        }
+        lines.remove(0);
+    }
+}
+
+pub fn memory_block(vault: &Vault, project: Option<&ProjectRef>) -> Option<String> {
+    let mut names = vec!["index.md".to_string(), "me/index.md".to_string()];
+    if let Some(project) = project {
+        names.push(format!("{}/index.md", project.slug));
+        names.push(format!("{}/notes/index.md", project.slug));
+    }
+    let mut sections: Vec<(String, Vec<String>)> = names
+        .into_iter()
+        .filter_map(|name| {
+            let lines = entries(&vault.index_text(&name)?);
+            (!lines.is_empty()).then_some((name, lines))
+        })
+        .collect();
+    if sections.is_empty() {
+        return None;
+    }
+    trim(&mut sections, BLOCK_CHAR_BUDGET);
+    let mut block = String::from(
+        "<memory>\nMood Code memory: the labels of notes saved about the user and this project. Open a note with the \
+         memory_read tool (pass the path inside [[ ]]) only when it matters for the task; memory_search finds notes by \
+         words. Save with memory_write only when the user asks you to remember something.\n",
+    );
+    // Some agents may not start the memory server, so the files stay reachable directly.
+    block.push_str(&format!(
+        "Without those tools, a note is the file {}/<path>.md.\n",
+        vault.root().display()
+    ));
+    if let Some(project) = project {
+        block.push_str(&format!(
+            "This session's project scope is \"{}\".\n",
+            project.slug
+        ));
+    }
+    for (name, lines) in sections.iter().filter(|(_, lines)| !lines.is_empty()) {
+        block.push_str(&format!("\n{name}\n"));
+        for line in lines {
+            block.push_str(line);
+            block.push('\n');
+        }
+    }
+    block.push_str("</memory>");
+    Some(block)
+}
+
+// A prompt that starts with a slash command must keep it first, so the block waits for the next prompt.
+pub fn with_block(block: Option<&str>, text: &str) -> Option<String> {
+    let block = block?;
+    if text.trim_start().starts_with('/') {
+        return None;
+    }
+    Some(format!("{block}\n\n{text}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::vault::Scope;
+    use super::*;
+
+    #[test]
+    fn the_block_lists_labels_and_skips_an_empty_vault() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::new(dir.path());
+        let project = ProjectRef::from_path("Mood Code", "/p/mood-code").unwrap();
+        assert_eq!(memory_block(&vault, Some(&project)), None);
+        vault
+            .add(
+                &Scope::Me,
+                Some("preference"),
+                "Preferences",
+                "How the user works",
+                "Short answers.",
+                "2026-12-07",
+            )
+            .unwrap();
+        vault
+            .add(
+                &Scope::Project(project.clone()),
+                None,
+                "Use pnpm",
+                "",
+                "pnpm only.",
+                "2026-12-07",
+            )
+            .unwrap();
+        let block = memory_block(&vault, Some(&project)).unwrap();
+        assert!(block.starts_with("<memory>\n"));
+        assert!(block.ends_with("</memory>"));
+        assert!(block.contains("- [[me/preferences]]: How the user works"));
+        assert!(block.contains("- [[mood-code/notes/2026-12-07-use-pnpm]]: Use pnpm"));
+        assert!(block.contains("memory_read"));
+        assert!(block.contains("scope is \"mood-code\""));
+        assert!(!block.contains("pnpm only."));
+        let without_project = memory_block(&vault, None).unwrap();
+        assert!(!without_project.contains("use-pnpm"));
+        assert!(without_project.contains(&dir.path().display().to_string()));
+    }
+
+    #[test]
+    fn trimming_drops_the_oldest_lines_of_the_longest_section() {
+        let mut sections = vec![
+            (
+                "a".to_string(),
+                (0..100)
+                    .map(|n| format!("- [[a/{n}]]: {}", "x".repeat(80)))
+                    .collect(),
+            ),
+            ("b".to_string(), vec!["- [[b/0]]: keep".to_string()]),
+        ];
+        trim(&mut sections, BLOCK_CHAR_BUDGET);
+        let total: usize = sections
+            .iter()
+            .flat_map(|(_, lines)| lines)
+            .map(|line| line.len() + 1)
+            .sum();
+        assert!(total <= BLOCK_CHAR_BUDGET);
+        assert_eq!(sections[1].1.len(), 1);
+        assert!(sections[0].1.last().unwrap().starts_with("- [[a/99]]"));
+        assert!(
+            !sections[0]
+                .1
+                .iter()
+                .any(|line| line.starts_with("- [[a/0]]"))
+        );
+    }
+
+    #[test]
+    fn slash_commands_keep_the_block_for_later() {
+        assert_eq!(with_block(Some("<memory></memory>"), "/review"), None);
+        assert_eq!(with_block(None, "hi"), None);
+        assert_eq!(
+            with_block(Some("<memory></memory>"), "hi").as_deref(),
+            Some("<memory></memory>\n\nhi")
+        );
+    }
+}

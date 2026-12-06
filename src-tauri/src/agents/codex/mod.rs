@@ -511,13 +511,18 @@ fn result_thread_id(result: &Value) -> AppResult<String> {
     str_at(result, "/thread/id").ok_or_else(|| AppError::msg("Codex returned no thread id"))
 }
 
+// `config` holds `-c` style overrides for this thread only, such as the memory MCP server.
 pub async fn open_thread(
     server: &CodexServer,
     cwd: &str,
     options: &SessionOptions,
     resume: Option<&str>,
+    config: Option<Value>,
 ) -> AppResult<String> {
     let mut params = thread_params(cwd, options);
+    if let Some(config) = config {
+        params["config"] = config;
+    }
     let result = match resume {
         Some(id) => {
             params["threadId"] = json!(id);

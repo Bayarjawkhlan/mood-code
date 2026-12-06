@@ -60,6 +60,8 @@ pub struct Launch<'a> {
     pub cwd: &'a Path,
     pub start: &'a Start,
     pub options: &'a SessionOptions,
+    // Flags from outside the provider, such as the memory server's `--mcp-config`.
+    pub extra_args: &'a [String],
 }
 
 impl ClaudeProcess {
@@ -71,6 +73,7 @@ impl ClaudeProcess {
         let mut command = launch.runtime.command();
         command
             .args(protocol::launch_args(launch.start, launch.options))
+            .args(launch.extra_args)
             .current_dir(launch.cwd)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

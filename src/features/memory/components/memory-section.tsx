@@ -1,0 +1,286 @@
+import { FolderOpenIcon, PencilIcon, SearchIcon, Trash2Icon } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
+import { revealInFinder } from '@/features/files/utils'
+import { useProviders } from '@/features/models/store'
+import { CHEAPEST_MODEL } from '@/features/settings/constants'
+import { SettingsRowFrame } from '@/features/settings/components/settings-card'
+import { useWorkspace } from '@/features/workspace/store'
+import { ipc, type MemoryNote } from '@/lib/ipc'
+
+import { useMemory } from '../store'
+import {
+  chooseVaultFolder,
+  deleteNote,
+  groupNotes,
+  isCuratorKind,
+  openNote,
+  projectSlug,
+  scopeLabel
+} from '../utils'
+
+const DEFAULT_INSTANCE = 'default'
+const CHEAPEST = 'cheapest'
+
+export const MemorySection = () => {
+  const isEnabled = useMemory((state) => state.enabled)
+  const vaultDir = useMemory((state) => state.vaultDir)
+  const update = useMemory((state) => state.update)
+
+  const [vaultPath, setVaultPath] = useState<string | null>(null)
+
+  // Configured here as well, so the path asked for next is the one this setting picks.
+  useEffect(() => {
+    let isCurrent = true
+    ipc
+      .memoryConfigure(vaultDir)
+      .then(() => ipc.memoryVault())
+      .then((path) => {
+        if (isCurrent) setVaultPath(path)
+      })
+      .catch((error: unknown) => console.error('Could not read the vault folder', error))
+    return () => {
+      isCurrent = false
+    }
+  }, [vaultDir])
+
+  const handleChangeVault = async () => {
+    const folder = await chooseVaultFolder(vaultPath)
+    if (folder) update({ vaultDir: folder })
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="divide-y rounded-lg border bg-card">
+        <SettingsRowFrame
+          id="memory-enabled"
+          title="Use Mood Code memory"
+          description="Sessions start with the labels of saved notes and get tools to read them; a cheap model saves what stays useful. Turn it off if you keep your own memory."
+        >
+          <Switch
+            id="memory-enabled"
+            aria-describedby="memory-enabled-description"
+            checked={isEnabled}
+            onCheckedChange={(enabled) => update({ enabled })}
+          />
+        </SettingsRowFrame>
+        <SettingsRowFrame
+          id="memory-vault"
+          title="Vault location"
+          description={<span className="font-mono break-all">{vaultPath ?? '…'}</span>}
+        >
+          <div className="flex items-center gap-1">
+            {vaultDir !== null ? (
+              <Button variant="ghost" size="sm" onClick={() => update({ vaultDir: null })}>
+                Default
+              </Button>
+            ) : null}
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={vaultPath === null}
+              onClick={() => vaultPath && revealInFinder(vaultPath)}
+            >
+              <FolderOpenIcon data-icon="inline-start" />
+              Reveal
+            </Button>
+            <Button id="memory-vault" variant="outline" size="sm" onClick={() => void handleChangeVault()}>
+              Change…
+            </Button>
+          </div>
+        </SettingsRowFrame>
+        <SettingsRowFrame
+          id="memory-curator"
+          title="Curator"
+          description="The provider that decides, after a session has been idle for 10 minutes or is settled, what is worth keeping."
+        >
+          <CuratorInstanceSelect id="memory-curator" />
+        </SettingsRowFrame>
+        <SettingsRowFrame id="memory-curator-model" title="Curator model" description="Cheapest is fast and low-cost.">
+          <CuratorModelSelect id="memory-curator-model" />
+        </SettingsRowFrame>
+      </div>
+
+      <MemoryNotes vaultPath={vaultPath} />
+    </div>
+  )
+}
+
+type SelectProps = { id: string }
+
+const CuratorInstanceSelect = ({ id }: SelectProps) => {
+  const instances = useProviders((state) => state.instances)
+  const curatorInstanceId = useMemory((state) => state.curatorInstanceId)
+  const update = useMemory((state) => state.update)
+
+  const choices = instances.filter((instance) => isCuratorKind(instance.kind))
+  const isKnown = choices.some((instance) => instance.id === curatorInstanceId)
+  return (
+    <Select
+      value={isKnown && curatorInstanceId ? curatorInstanceId : DEFAULT_INSTANCE}
+      onValueChange={(value) =>
+        update({ curatorInstanceId: value === DEFAULT_INSTANCE ? null : value, curatorModel: '' })
+      }
+    >
+      <SelectTrigger id={id} aria-describedby={`${id}-description`} className="w-52 text-[13px]">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent position="popper" align="end">
+        <SelectGroup>
+          <SelectItem value={DEFAULT_INSTANCE} className="text-[13px]">
+            Default Claude
+          </SelectItem>
+          {choices.map((instance) => (
+            <SelectItem key={instance.id} value={instance.id} className="text-[13px]">
+              {instance.displayName}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  )
+}
+
+const CuratorModelSelect = ({ id }: SelectProps) => {
+  const curatorModel = useMemory((state) => state.curatorModel)
+  const curatorInstanceId = useMemory((state) => state.curatorInstanceId)
+  const update = useMemory((state) => state.update)
+  const instances = useProviders((state) => state.instances)
+  const defaultInstance = useProviders((state) => state.defaultInstance)
+  const catalogs = useProviders((state) => state.catalogs)
+  const loadCatalog = useProviders((state) => state.loadCatalog)
+
+  const instance =
+    instances.find((candidate) => candidate.id === curatorInstanceId && isCuratorKind(candidate.kind)) ??
+    defaultInstance('claude') ??
+    null
+  const instanceId = instance?.id ?? null
+
+  useEffect(() => {
+    if (instanceId) void loadCatalog(instanceId)
+  }, [instanceId, loadCatalog])
+
+  const models = (instanceId ? catalogs[instanceId]?.models : undefined) ?? []
+  const kind = instance && isCuratorKind(instance.kind) ? instance.kind : 'claude'
+  const isListed = curatorModel === '' || models.some((model) => model.id === curatorModel)
+  return (
+    <Select
+      value={curatorModel === '' ? CHEAPEST : curatorModel}
+      onValueChange={(value) => update({ curatorModel: value === CHEAPEST ? '' : value })}
+    >
+      <SelectTrigger id={id} aria-describedby={`${id}-description`} className="w-52 text-[13px]">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent position="popper" align="end" className="max-h-80">
+        <SelectGroup>
+          <SelectItem value={CHEAPEST} className="text-[13px]">
+            Cheapest ({CHEAPEST_MODEL[kind]})
+          </SelectItem>
+          {isListed ? null : (
+            <SelectItem value={curatorModel} className="text-[13px]">
+              {curatorModel}
+            </SelectItem>
+          )}
+          {models.map((model) => (
+            <SelectItem key={model.id} value={model.id} className="text-[13px]">
+              {model.displayName}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  )
+}
+
+type MemoryNotesProps = { vaultPath: string | null }
+
+const MemoryNotes = ({ vaultPath }: MemoryNotesProps) => {
+  const projects = useWorkspace((state) => state.projects)
+  const query = useMemory((state) => state.noteQuery)
+  const setQuery = useMemory((state) => state.setNoteQuery)
+
+  const [notes, setNotes] = useState<Array<MemoryNote> | null>(null)
+
+  const refresh = useCallback(() => {
+    ipc
+      .memoryNotes()
+      .then(setNotes)
+      .catch((error: unknown) => console.error('Could not list memory notes', error))
+  }, [])
+
+  useEffect(() => {
+    if (vaultPath !== null) refresh()
+  }, [vaultPath, refresh])
+
+  const projectNames = useMemo(
+    () => new Map(projects.map((project) => [projectSlug(project.path), project.name])),
+    [projects]
+  )
+  const groups = groupNotes(notes ?? [], query)
+  return (
+    <section className="flex flex-col gap-2">
+      <div className="flex items-center gap-2 px-4">
+        <h3 className="flex-1 text-xs font-medium text-muted-foreground">Notes</h3>
+        <div className="relative w-64">
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            aria-label="Search memory notes"
+            placeholder="Search notes"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            spellCheck={false}
+            autoComplete="off"
+            className="h-7 pl-7 md:text-[13px]"
+          />
+        </div>
+      </div>
+      {notes === null ? null : groups.length === 0 ? (
+        <div className="rounded-lg border bg-card px-4 py-6 text-center text-xs text-muted-foreground">
+          {notes.length === 0
+            ? 'Nothing saved yet. The curator adds notes after sessions go idle, or ask an agent to remember something.'
+            : 'No notes match.'}
+        </div>
+      ) : (
+        groups.map(([scope, scopeNotes]) => (
+          <div key={scope} className="flex flex-col gap-1">
+            <h4 className="px-4 pt-1 text-xs text-muted-foreground">{scopeLabel(scope, projectNames)}</h4>
+            <ul className="divide-y rounded-lg border bg-card">
+              {scopeNotes.map((note) => (
+                <li key={note.path} className="flex items-center gap-3 px-4 py-2">
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-[13px] text-foreground">{note.label}</span>
+                    <span className="truncate font-mono text-[11px] text-muted-foreground">
+                      {note.path}
+                      {note.date ? ` · ${note.date}` : ''}
+                    </span>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Edit ${note.label}`}
+                    onClick={() => openNote(note)}
+                  >
+                    <PencilIcon />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Delete ${note.label}`}
+                    onClick={() => void deleteNote(note, refresh)}
+                    className="text-muted-foreground hover:text-destructive"
+                  >
+                    <Trash2Icon />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      )}
+    </section>
+  )
+}

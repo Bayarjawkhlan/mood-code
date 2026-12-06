@@ -3,7 +3,8 @@
 `src-tauri/src/` is one crate today; a module becomes its own crate under `src-tauri/crates/` when it grows past a few
 files or needs its own tests and features (planned: `pty`, `history`, `lsp`, `memory`).
 
-- `main.rs`: fixes `PATH` (`shell_env`), then calls `lib::run`. Nothing else.
+- `main.rs`: runs the memory MCP server instead of the app when started with `--memory-mcp`; otherwise fixes `PATH`
+  (`shell_env`), then calls `lib::run`. Nothing else.
 - `lib.rs`: the Tauri builder only: plugins, managed state, and the `generate_handler!` list.
 - `error.rs`: `AppError`, `AppResult`, and `blocking()` for running sync work off the async runtime.
 - `process.rs`: `in_own_group` and `kill_group`, so a timed-out child is killed with everything it started.
@@ -23,6 +24,10 @@ files or needs its own tests and features (planned: `pty`, `history`, `lsp`, `me
   - `scheduler.rs`: schedule timing (`Scheduler`, cron via `croner`), schedule folders under `user_dir`, and the
     Claude desktop task import. It only emits `schedule-fired`; the web view starts the run as a normal session.
   - `tray.rs`: the menu bar item and close-to-hide, so the hidden web view keeps schedules running.
+  - `memory/`: the memory vault (spec 0012). `vault.rs` (layout, index lines, notes, search, secret check, undo),
+    `block.rs` (the Memory block of a session's first prompt), `mcp.rs` (the stdio MCP server the app binary runs with
+    `--memory-mcp`), `curator.rs` (the one-shot curator run and its JSON answer), `mod.rs` (`Memory` state, the
+    `memory_*` commands, `SessionMemory`: how each CLI registers the server).
 - Managed state is a small struct per domain (`RunsState`, `WatcherState`) registered with `.manage()`; never a global
   `static`.
 

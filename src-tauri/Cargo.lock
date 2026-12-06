@@ -2638,6 +2638,7 @@ dependencies = [
  "libc",
  "notify",
  "portable-pty",
+ "regex",
  "reqwest",
  "rusqlite",
  "security-framework",

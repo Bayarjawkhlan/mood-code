@@ -140,6 +140,7 @@ pub struct AcpLaunch<'a> {
     pub cwd: &'a Path,
     pub resume: Option<&'a str>,
     pub options: &'a SessionOptions,
+    pub mcp_servers: Vec<Value>,
 }
 
 // Flags that only a new process can change (model, effort, sandbox posture); a change restarts the process and
@@ -280,7 +281,7 @@ impl AcpProcess {
             .await?;
         let capabilities = &initialize["agentCapabilities"];
         let cwd = launch.cwd.to_string_lossy();
-        let mut params = json!({ "cwd": cwd, "mcpServers": [] });
+        let mut params = json!({ "cwd": cwd, "mcpServers": launch.mcp_servers });
         if capabilities
             .pointer("/sessionCapabilities/additionalDirectories")
             .is_some()
@@ -639,6 +640,7 @@ pub async fn catalog(runtime: &Runtime) -> AppResult<Catalog> {
             cwd: &cwd,
             resume: None,
             options: &options,
+            mcp_servers: Vec::new(),
         },
         SharedLedger::new(None),
         SinkSlot::new(Arc::new(|_| {})),
@@ -760,6 +762,7 @@ for line in sys.stdin:
                 cwd: dir.path(),
                 resume: None,
                 options: &options,
+                mcp_servers: Vec::new(),
             },
             ledger.clone(),
             sink.clone(),
@@ -866,6 +869,7 @@ for line in sys.stdin:
                     access: Access::Full,
                     ..SessionOptions::default()
                 },
+                mcp_servers: Vec::new(),
             },
             SharedLedger::new(Some("fake-1".into())),
             sink,
@@ -898,6 +902,7 @@ for line in sys.stdin:
                 cwd: &std::env::temp_dir(),
                 resume: None,
                 options: &SessionOptions::default(),
+                mcp_servers: Vec::new(),
             },
             SharedLedger::new(None),
             SinkSlot::new(Arc::new(|_| {})),

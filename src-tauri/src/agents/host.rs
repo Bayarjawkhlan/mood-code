@@ -20,6 +20,7 @@ use super::{
     ImageInput, SessionEvent, SessionInfo, SessionOptions, SinkSlot, is_safe_id, scratch_cwd,
 };
 use crate::error::{AppError, AppResult, blocking};
+use crate::memory::{self, MemoryRequest, SessionMemory};
 use crate::providers::Providers;
 
 const REAP_EVERY: Duration = Duration::from_secs(30);
@@ -57,6 +58,10 @@ struct SessionState {
     live: Option<Live>,
     // A Claude start that differs from plain `--resume` (new, rewound or forked) until a prompt makes it stick.
     claude_start: Option<Start>,
+    // None when memory is off for this session.
+    memory: Option<SessionMemory>,
+    // The next prompt carries the Memory block: the first prompt, and the first after a rewind or fork.
+    memory_due: bool,
 }
 
 struct Session {
@@ -115,6 +120,8 @@ pub struct OpenRequest {
     pub resume_id: Option<String>,
     pub pending_start: Option<Start>,
     pub options: SessionOptions,
+    #[serde(default)]
+    pub memory: Option<MemoryRequest>,
 }
 
 #[derive(Default)]
@@ -230,7 +237,17 @@ impl SessionHost {
         });
     }
 
-    pub async fn open(&self, mut request: OpenRequest, sink: EventSink) -> AppResult<SessionInfo> {
+    #[cfg(test)]
+    pub async fn open(&self, request: OpenRequest, sink: EventSink) -> AppResult<SessionInfo> {
+        self.open_with_memory(request, sink, None).await
+    }
+
+    pub async fn open_with_memory(
+        &self,
+        mut request: OpenRequest,
+        sink: EventSink,
+        memory: Option<SessionMemory>,
+    ) -> AppResult<SessionInfo> {
         self.start_reaper();
         request.account = self.canonical(&request.account);
         let existing = self
@@ -246,15 +263,23 @@ impl SessionHost {
                 session
             }
             None => {
+                let claude_start = request
+                    .pending_start
+                    .filter(|_| request.account.provider == AgentKind::Claude);
+                let memory_due = request.resume_id.is_none()
+                    || matches!(
+                        claude_start,
+                        Some(Start::New { .. } | Start::ResumeAt { .. } | Start::Fork { .. })
+                    );
                 let session = Session::new(
                     SessionState {
                         account: request.account.clone(),
                         cwd: request.cwd.clone(),
                         options: request.options.clone(),
                         live: None,
-                        claude_start: request
-                            .pending_start
-                            .filter(|_| request.account.provider == AgentKind::Claude),
+                        claude_start,
+                        memory: None,
+                        memory_due,
                     },
                     request.resume_id.clone(),
                     sink,
@@ -265,6 +290,7 @@ impl SessionHost {
         };
 
         let mut state = session.state.lock().await;
+        state.memory = memory;
         if state.account != request.account {
             self.transfer(&session, &mut state, request.account).await?;
         }
@@ -415,12 +441,18 @@ impl SessionHost {
                     }
                 }
                 session.set_provider_id(start.session_id());
+                let extra_args = state
+                    .memory
+                    .as_ref()
+                    .map(SessionMemory::claude_args)
+                    .unwrap_or_default();
                 let spawned = ClaudeProcess::spawn(
                     Launch {
                         runtime: &runtime,
                         cwd: Path::new(&state.cwd),
                         start: &start,
                         options: &state.options,
+                        extra_args: &extra_args,
                     },
                     session.ledger.clone(),
                     session.sink.clone(),
@@ -441,15 +473,23 @@ impl SessionHost {
             AgentKind::Codex => {
                 let server = self.codex_server(&runtime).await?;
                 let resume = session.ledger.lock().provider_id.clone();
-                let thread_id =
-                    codex::open_thread(&server, &state.cwd, &state.options, resume.as_deref())
-                        .await?;
+                let config = state.memory.as_ref().map(SessionMemory::codex_config);
+                let thread_id = codex::open_thread(
+                    &server,
+                    &state.cwd,
+                    &state.options,
+                    resume.as_deref(),
+                    config,
+                )
+                .await?;
                 server.attach(&thread_id, session.ledger.clone(), session.sink.clone());
                 session.set_provider_id(&thread_id);
                 state.live = Some(Live::Codex { server, thread_id });
             }
             AgentKind::OpenCode => {
-                let server = self.opencode_server(&runtime).await?;
+                let server = self
+                    .opencode_server(&with_opencode_memory(runtime, state.memory.as_ref()))
+                    .await?;
                 let resume = session.ledger.lock().provider_id.clone();
                 let session_id = match resume {
                     Some(id) => {
@@ -482,6 +522,11 @@ impl SessionHost {
                         cwd: Path::new(&state.cwd),
                         resume: resume.as_deref(),
                         options: &state.options,
+                        mcp_servers: state
+                            .memory
+                            .as_ref()
+                            .map(SessionMemory::acp_servers)
+                            .unwrap_or_default(),
                     },
                     session.ledger.clone(),
                     session.sink.clone(),
@@ -543,6 +588,16 @@ impl SessionHost {
             retire(&session, &mut state).await;
         }
         self.ensure_live(&session, &mut state).await?;
+        let is_command = text.trim_start().starts_with('/');
+        let with_memory = match (&state.memory, state.memory_due) {
+            (Some(memory), true) => {
+                let memory = memory.clone();
+                let block = blocking(move || Ok(memory.block())).await?;
+                memory::with_block(block.as_deref(), text)
+            }
+            _ => None,
+        };
+        let text = with_memory.as_deref().unwrap_or(text);
         let cwd = state.cwd.clone();
         match &mut state.live {
             Some(Live::Claude(process)) => process.apply_options(&options).await?,
@@ -625,6 +680,9 @@ impl SessionHost {
                 }
             }
             None => return Err(AppError::msg("The agent is not running")),
+        }
+        if !is_command {
+            state.memory_due = false;
         }
         Ok(())
     }
@@ -786,6 +844,7 @@ impl SessionHost {
                 return Err(unsupported(kind, "edit an earlier prompt"));
             }
         }
+        state.memory_due = true;
         Ok(session.info(&state))
     }
 
@@ -899,6 +958,8 @@ impl SessionHost {
                 options: state.options.clone(),
                 live: None,
                 claude_start,
+                memory: state.memory.clone(),
+                memory_due: true,
             },
             Some(new_provider_id),
             no_sink(),
@@ -949,6 +1010,7 @@ impl SessionHost {
                             fast: true,
                             ..SessionOptions::default()
                         },
+                        extra_args: &[],
                     },
                     SharedLedger::new(None),
                     SinkSlot::new(no_sink()),
@@ -982,6 +1044,18 @@ impl SessionHost {
             catalogs.insert(account.clone(), catalog.clone());
         }
     }
+}
+
+// An OpenCode server serves every session of its instance, so the memory server joins it when the server starts; one
+// already running keeps what it started with. A config the instance sets itself wins.
+fn with_opencode_memory(mut runtime: Runtime, memory: Option<&SessionMemory>) -> Runtime {
+    if let Some(memory) = memory {
+        let (name, value) = memory.opencode_env();
+        if !runtime.env.iter().any(|(existing, _)| *existing == name) {
+            runtime.env.push((name, value));
+        }
+    }
+    runtime
 }
 
 fn unsupported(kind: AgentKind, what: &str) -> AppError {
@@ -1170,7 +1244,9 @@ pub fn prune_stale_images(app: &AppHandle) {
 
 #[tauri::command]
 pub async fn session_open(
+    app: AppHandle,
     host: State<'_, SessionHost>,
+    memory: State<'_, memory::Memory>,
     request: OpenRequest,
     on_event: Channel<SessionEvent>,
 ) -> AppResult<SessionInfo> {
@@ -1186,7 +1262,9 @@ pub async fn session_open(
         return Err(AppError::msg("The session to resume has an invalid id"));
     }
     check_options(&request.options)?;
-    host.open(request, channel_sink(on_event)).await
+    let memory = memory::session_memory(&app, &memory, request.memory.as_ref())?;
+    host.open_with_memory(request, channel_sink(on_event), memory)
+        .await
 }
 
 #[tauri::command]
@@ -1414,6 +1492,7 @@ mod tests {
                             effort: Some("low".into()),
                             ..SessionOptions::default()
                         },
+                        memory: None,
                     },
                     sink,
                 )
@@ -1559,6 +1638,7 @@ mod tests {
                     resume_id: None,
                     pending_start: None,
                     options: options.clone(),
+                    memory: None,
                 },
                 sink,
             )
@@ -1650,6 +1730,54 @@ mod tests {
         });
     }
 
+    // LIVE_CWD=<scratch folder> LIVE_VAULT=<scratch vault> LIVE_PROGRAM=<built mood-code binary>; uses Claude haiku.
+    #[test]
+    #[ignore = "spawns the real claude CLI"]
+    fn live_claude_memory() {
+        let cwd = std::env::var("LIVE_CWD").unwrap();
+        let vault = PathBuf::from(std::env::var("LIVE_VAULT").unwrap());
+        let program = std::env::var("LIVE_PROGRAM").unwrap();
+        let project = memory::ProjectRef::from_path("Scratch", &cwd);
+        let (events, sink) = logging_sink();
+        tauri::async_runtime::block_on(async move {
+            let host = SessionHost::default();
+            host.open_with_memory(
+                OpenRequest {
+                    session_id: "m1".into(),
+                    account: AccountRef::new(AgentKind::Claude, None),
+                    cwd,
+                    resume_id: None,
+                    pending_start: None,
+                    options: SessionOptions {
+                        model: Some("haiku".into()),
+                        ..SessionOptions::default()
+                    },
+                    memory: None,
+                },
+                sink,
+                Some(SessionMemory::for_test(&vault, project, &program)),
+            )
+            .await
+            .unwrap();
+            let from = turn(
+                &host,
+                &events,
+                "m1",
+                "Which package manager does this project use? Answer in one word.",
+            )
+            .await;
+            wait_for(&events, from, is_turn_done).await;
+            let from = turn(&host, &events, "m1", "Reply with the word ok.").await;
+            wait_for(&events, from, is_turn_done).await;
+            for event in events.lock().unwrap().iter() {
+                if !matches!(event, SessionEvent::TextDelta { .. }) {
+                    println!("{event:?}");
+                }
+            }
+            host.close("m1").await.unwrap();
+        });
+    }
+
     // LIVE_CWD=<scratch git repo holding a.txt>; uses Codex gpt-6-luna at low effort.
     #[test]
     #[ignore = "spawns a real codex app-server"]
@@ -1671,6 +1799,7 @@ mod tests {
                         access: super::super::Access::Supervised,
                         ..SessionOptions::default()
                     },
+                    memory: None,
                 },
                 sink,
             )
@@ -1767,6 +1896,7 @@ mod tests {
                         resume_id: None,
                         pending_start: None,
                         options: options.clone(),
+                        memory: None,
                     },
                     sink,
                 )
@@ -1836,6 +1966,7 @@ mod tests {
                     resume_id: forked.provider_session_id.clone(),
                     pending_start: None,
                     options: options.clone(),
+                    memory: None,
                 },
                 fork_sink,
             )
@@ -1918,6 +2049,7 @@ mod tests {
                         resume_id: None,
                         pending_start: None,
                         options: options.clone(),
+                        memory: None,
                     },
                     sink,
                 )
@@ -1950,6 +2082,7 @@ mod tests {
                     resume_id: Some(provider_id),
                     pending_start: None,
                     options,
+                    memory: None,
                 },
                 sink,
             )

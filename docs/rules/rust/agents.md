@@ -157,6 +157,22 @@ after the process restarts. `SessionOptions.extraDirs` (attached folders outside
   while a process holds it, so a restart waits for the old process to exit before resuming.
 - Commit messages and one-shot runs support Claude and Codex only.
 
+## Memory
+
+When memory is on for a session (`OpenRequest.memory`), the host prepends the Memory block (`memory/block.rs`) to the
+first prompt and to the first prompt after a rewind or fork; a prompt starting with `/` keeps it for the next one. The
+memory MCP server is the app binary with `--memory-mcp --vault <dir> [--project <slug>]`, registered per session,
+never in the user's CLI config:
+
+| Provider | Registration                                                                                          |
+| -------- | ----------------------------------------------------------------------------------------------------- |
+| Claude   | `--mcp-config <json>` plus `--allowedTools` for its three tools                                        |
+| Codex    | `thread/start` / `thread/resume` `config` `{"mcp_servers.mood-memory": {…, default_tools_approval_mode: "approve"}}` |
+| OpenCode | `OPENCODE_CONFIG_CONTENT` when the instance's server starts (shared, so no project; the block names the scope) |
+| Gemini, Muse | ACP `mcpServers` in `session/new`, `session/resume` and `session/load`                           |
+
+The block also gives the vault folder, so an agent that did not start the server can read the files.
+
 ## Changing a parser
 
 When a CLI changes its output, capture real lines from it in a scratch folder (never a real project) and add them to

@@ -18,6 +18,7 @@ import type { ModelChoice } from '@/features/models/types'
 import { accountIdProvider, defaultAccountId } from '@/features/models/utils'
 import { useSettings } from '@/features/settings/store'
 import { voiceLanguageTag } from '@/features/settings/utils'
+import { isSessionShown } from '@/features/splits/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type {
   ChatItem,
@@ -392,9 +393,15 @@ const resolveCwd = async (session: Session) => {
 // A fork keeps working in its source's scratch folder, which is named after the source session.
 const scratchOwnerId = (session: Session) => (session.scratchPath ? baseName(session.scratchPath) : session.id)
 
+const interruptsBeforeClose = new Map<string, Promise<void>>()
+
 export const deleteSession = (sessionId: string) => {
   const session = findSession(sessionId)
   if (!session) return
+  // Closing the process ends a Claude turn, but a Codex turn lives on in the shared app server until interrupted.
+  if (isRunning(session) && opened.has(sessionId)) {
+    interruptsBeforeClose.set(sessionId, ipc.sessionInterrupt(sessionId).catch(() => undefined))
+  }
   const workspace = useWorkspace.getState()
   workspace.deleteSession(sessionId)
   const { scratchPath } = session
@@ -537,7 +544,7 @@ const endTurn = (sessionId: string, status: TurnStatus, costUsd: number | null) 
   const endedAt = Date.now()
   const durationMs = endedAt - (session.turnStartedAt ?? endedAt)
   const notice = turnNotice(status, durationMs, costUsd)
-  const isViewing = useWorkspace.getState().viewingSessionId === sessionId
+  const isViewing = isSessionShown(sessionId)
   change(sessionId, (current) => ({
     ...current,
     turnStartedAt: null,
@@ -824,7 +831,9 @@ useWorkspace.subscribe((state, previous) => {
   for (const session of previous.sessions) {
     if (kept.has(session.id)) continue
     const project = previous.projects.find((candidate) => candidate.id === session.projectId)
-    if (opened.has(session.id)) void ipc.sessionClose(session.id).catch(() => undefined)
+    const interrupt = interruptsBeforeClose.get(session.id) ?? Promise.resolve()
+    interruptsBeforeClose.delete(session.id)
+    if (opened.has(session.id)) void interrupt.then(() => ipc.sessionClose(session.id)).catch(() => undefined)
     opened.delete(session.id)
     liveStates.delete(session.id)
     useApprovals.getState().clear(session.id)
@@ -868,7 +877,7 @@ const notifyTurnEnd = async (sessionId: string, status: Exclude<TurnStatus, 'sto
     if (notifySystem && (await canNotify())) sendNotification({ title: session.title, body })
     return
   }
-  if (!notifyToast || useWorkspace.getState().viewingSessionId === sessionId) return
+  if (!notifyToast || isSessionShown(sessionId)) return
   const show = status === 'done' ? toast.success : toast.error
   show(session.title, {
     description: body,
@@ -885,7 +894,7 @@ const notifyApproval = async (sessionId: string, tool: string) => {
     if (notifySystem && (await canNotify())) sendNotification({ title: session.title, body })
     return
   }
-  if (!notifyToast || useWorkspace.getState().viewingSessionId === sessionId) return
+  if (!notifyToast || isSessionShown(sessionId)) return
   toast(session.title, { description: body, action: { label: 'Open', onClick: () => showSession?.(sessionId) } })
 }
 

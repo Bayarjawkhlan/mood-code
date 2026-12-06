@@ -1,5 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useCallback } from 'react'
+import { toast } from 'sonner'
 
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
@@ -56,3 +57,9 @@ export const useStartDraft = () => {
     [navigate]
   )
 }
+
+export const copyToClipboard = (text: string, label: string) =>
+  navigator.clipboard.writeText(text).then(
+    () => toast.success(`${label} copied`),
+    (error: unknown) => toast.error(`Could not copy: ${String(error)}`)
+  )

@@ -10,3 +10,5 @@ export const SIDE_QUESTION_ENTRY: ComposerCommand = {
   description: 'Ask a side question without interrupting the turn',
   argumentHint: '<question>'
 }
+
+export const STICK_TO_BOTTOM_PX = 80

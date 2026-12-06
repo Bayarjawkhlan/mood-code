@@ -1,20 +1,36 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { ChevronDownIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
-import type { ComposerSubmission } from '@/features/composer/types'
+import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
+import { useIssues } from '@/features/issues/store'
 import { useAccounts } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { SessionComposer } from '@/features/sessions/components/session-composer'
-import { newSessionChoice, startSession, useSessionNavigator } from '@/features/sessions/utils'
+import { defaultChoice, newSessionChoice, startSession, useSessionNavigator } from '@/features/sessions/utils'
 import { useSettings } from '@/features/settings/store'
 import { useCommandKeys } from '@/features/shortcuts/store'
+import { takeStartupSplit } from '@/features/splits/utils'
 import { titleWithKeys } from '@/features/shortcuts/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import { useDraftProject } from '@/features/workspace/utils'
 
-export const Route = createFileRoute('/')({ component: Page })
+export const Route = createFileRoute('/')({
+  beforeLoad: ({ preload }) => {
+    if (preload) return
+    const split = takeStartupSplit()
+    if (split?.subId) {
+      throw redirect({
+        to: '/sessions/$sessionId/$subSessionId',
+        params: { sessionId: split.sessionId, subSessionId: split.subId },
+        replace: true
+      })
+    }
+    if (split) throw redirect({ to: '/sessions/$sessionId', params: { sessionId: split.sessionId }, replace: true })
+  },
+  component: Page
+})
 
 function Page() {
   const navigate = useNavigate()
@@ -23,9 +39,21 @@ function Page() {
   const newSessionKeys = useCommandKeys('session.new')
   const lastChoice = useAccounts((state) => state.lastChoice)
   const defaultAccess = useSettings((state) => state.access)
+  const defaultAgent = useSettings((state) => state.defaultAgent)
+  const draftPrompt = useIssues((state) => state.draftPrompt)
   const project = useDraftProject()
 
+  const composerRef = useRef<ComposerHandle>(null)
   const [picked, setPicked] = useState<ModelChoice | null>(null)
+
+  // A session started from a GitHub issue opens here with its prompt typed in, not sent, on the default agent.
+  useEffect(() => {
+    if (!draftPrompt || draftPrompt.projectId !== project?.id) return
+    composerRef.current?.setText(draftPrompt.text)
+    composerRef.current?.focus()
+    setPicked(defaultChoice(defaultAgent))
+    useIssues.getState().setDraftPrompt(null)
+  }, [draftPrompt, project, defaultAgent])
 
   useSessionNavigator()
 
@@ -85,6 +113,7 @@ function Page() {
         </h1>
         <SessionComposer
           autoFocus
+          composerRef={composerRef}
           choice={choice}
           projectPath={project?.path ?? null}
           onChoiceChange={handleChoiceChange}

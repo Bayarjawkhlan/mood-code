@@ -23,7 +23,7 @@ import { NewSessionPalette } from '@/features/sidebar/components/new-session-pal
 import { TerminalPanel } from '@/features/terminal/components/terminal-panel'
 import { watchTerminalFocus } from '@/features/terminal/utils'
 import { useWorkspace } from '@/features/workspace/store'
-import { focusViewingSession, lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspace/utils'
+import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 
 export const Route = createRootRoute({ component: Page })
@@ -130,7 +130,7 @@ function Page() {
             >
               {hasSessionArea ? (
                 <ResizablePanel id="sessions" minSize={320}>
-                  <main className="h-full min-w-0" onPointerDownCapture={focusViewingSession}>
+                  <main className="h-full min-w-0">
                     <Outlet />
                   </main>
                 </ResizablePanel>

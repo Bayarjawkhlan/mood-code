@@ -4,7 +4,8 @@
 
 **No-project session**: a session not tied to a project; it works in its own scratch folder.
 
-**Provider**: an agent CLI the app drives: Claude (Claude Code) or Codex.
+**Provider**: an agent CLI the app drives: Claude (Claude Code), Codex (GPT), OpenCode, Gemini (Gemini CLI) or
+Muse Code. A configured copy of one (its own config folder, path, models) is a **provider instance**.
 
 **Account**: one signed-in identity of a provider, tied to that provider's config folder. A provider can have several
 accounts; usage limits are per account.
@@ -54,3 +55,9 @@ last.
 for improving its instructions and a history of runs.
 
 **Schedule run**: one session started by a schedule; listed in the schedule's history and in the session list.
+
+**Memory vault**: small Markdown notes Mood Code keeps about the user and each project (`~/.mood-code/vault/`), listed
+by label in index files; sessions get the labels and read whole notes only when needed.
+
+**Memory curator**: the cheap model run that decides, strictly, what from an idle session is worth keeping in the
+memory vault, and where.

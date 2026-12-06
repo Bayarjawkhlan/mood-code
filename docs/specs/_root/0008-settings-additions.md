@@ -24,7 +24,7 @@ search and Restore defaults (`src/features/settings/`).
 
 **Acceptance criteria**:
 - **AC-1 Navigation groups**: The settings nav is grouped: **Preferences** (General, Appearance, Chat, Editor,
-  Terminal, Keybindings, Voice) and **Agents** (Agents, Accounts, Source control). Search still covers everything.
+  Terminal, Keybindings, Voice) and **Agents** (Agents, Providers (spec 0011), Projects, Memory (spec 0012), Source control). Search still covers everything.
 - **AC-2 General**: **Notifications** (select: Off / When Mood Code is in the background (default) / Always) for a
   session that finishes, fails or needs approval; **Confirm before** (toggles): deleting a session (on), closing a
   terminal with a running process (on); **Quit with ⌘Q** (select: Immediately / Hold ⌘Q (default) / Ask); **Keep the
@@ -40,6 +40,14 @@ search and Restore defaults (`src/features/settings/`).
   (default off) used when a diff tab opens.
 - **AC-6 Agents**: **Auto-settle inactive sessions** (toggle, default off, with a days stepper 1–30, default 7):
   sessions with no activity for that long and no running turn are settled at launch and hourly.
+- **AC-8 Projects**: Settings → Projects (in the Agents group): a project list and a detail page like T3's: name;
+  icon (Automatic / Choose icon / Choose file, with preview); Pin; Archive (hidden from pickers and the session
+  list filter, sessions kept; an "Archived" group to restore); New sessions defaults (instance + model + effort,
+  access level); Scripts (`ProjectScriptsSection` from spec 0006); folder path with Reveal in Finder; "Clear terminal
+  history" (`ClearHistoryButton` from spec 0007); Memory (per-project switch and link, once spec 0012 lands); Danger:
+  **Remove project** (confirm; removes the project and its sessions from Mood Code, files on disk untouched). The
+  session menu's "Project settings…" (spec ui/0001) opens this page on that project. The old project filter
+  popover's rename / image / remove actions link here.
 - **AC-7 Applied live**: Every setting takes effect without reload and persists; Restore defaults covers them.
 
 ## Decision

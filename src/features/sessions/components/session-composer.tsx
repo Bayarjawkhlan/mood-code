@@ -5,7 +5,7 @@ import { BranchPicker } from '@/features/composer/components/branch-picker'
 import { Composer } from '@/features/composer/components/composer'
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
 import { ModelPicker } from '@/features/models/components/model-picker'
-import { useAccounts } from '@/features/models/store'
+import { useCapabilities, useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { useSettings } from '@/features/settings/store'
 import { type AgentKind, ipc } from '@/lib/ipc'
@@ -40,25 +40,25 @@ export const SessionComposer = ({
   onSubmit,
   onStop
 }: SessionComposerProps) => {
-  const catalog = useAccounts((state) => state.catalogs[choice.accountId])
-  const isCatalogLoading = useAccounts((state) => state.catalogLoads[choice.accountId] !== undefined)
-  const hasAccount = useAccounts((state) => state.accounts.some((account) => account.id === choice.accountId))
-  const loadCatalog = useAccounts((state) => state.loadCatalog)
+  const catalog = useProviders((state) => state.catalogs[choice.instanceId])
+  const isCatalogLoading = useProviders((state) => state.catalogLoads[choice.instanceId] !== undefined)
+  const hasInstance = useProviders((state) => state.instances.some((instance) => instance.id === choice.instanceId))
+  const loadCatalog = useProviders((state) => state.loadCatalog)
+  const capabilities = useCapabilities(sessionProvider ?? choiceProvider(choice))
 
   const sendKey = useSettings((state) => (state.sendWith === 'enter' ? 'Enter' : '⌘Enter'))
 
   const dictation = useDictation()
 
-  // Slash commands come from the account's catalog, which the picker would otherwise load only when opened.
+  // Slash commands come from the instance's catalog, which the picker would otherwise load only when opened.
   useEffect(() => {
-    if (hasAccount && !catalog && !isCatalogLoading) void loadCatalog(choice.accountId)
-  }, [hasAccount, catalog, isCatalogLoading, loadCatalog, choice.accountId])
+    if (hasInstance && !catalog && !isCatalogLoading) void loadCatalog(choice.instanceId)
+  }, [hasInstance, catalog, isCatalogLoading, loadCatalog, choice.instanceId])
 
   const cliCommands = (catalog?.commands ?? []).filter(
     (command) => command.name.replace(/^\//, '') !== SIDE_QUESTION_ENTRY.name
   )
-  const provider = sessionProvider ?? choiceProvider(choice)
-  const commands = provider === 'claude' ? [SIDE_QUESTION_ENTRY, ...cliCommands] : cliCommands
+  const commands = capabilities?.sideQuestion ? [SIDE_QUESTION_ENTRY, ...cliCommands] : cliCommands
   const listFiles = projectPath ? () => ipc.listFiles(projectPath) : undefined
   return (
     <div className="flex flex-col">

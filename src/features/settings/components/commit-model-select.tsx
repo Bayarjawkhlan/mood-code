@@ -1,11 +1,11 @@
 import { useEffect } from 'react'
 
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { useAccounts } from '@/features/models/store'
+import { useProviders } from '@/features/models/store'
 
 import { CHEAPEST_MODEL } from '../constants'
 import { useSettings } from '../store'
-import { commitProvider } from '../utils'
+import { commitInstanceOf, commitProvider } from '../utils'
 
 const CHEAPEST = 'cheapest'
 
@@ -15,15 +15,18 @@ export const CommitModelSelect = ({ id, describedBy }: CommitModelSelectProps) =
   const commitAgent = useSettings((state) => state.commitAgent)
   const defaultAgent = useSettings((state) => state.defaultAgent)
   const commitModel = useSettings((state) => state.commitModel)
+  const commitInstance = useSettings((state) => state.commitInstance)
   const update = useSettings((state) => state.update)
   const provider = commitProvider(commitAgent, defaultAgent)
-  const accountId = useAccounts((state) => state.defaultAccount(provider)?.id ?? null)
-  const models = useAccounts((state) => (accountId ? state.catalogs[accountId]?.models : undefined))
-  const loadCatalog = useAccounts((state) => state.loadCatalog)
+  const instanceId = useProviders(
+    (state) => commitInstanceOf(provider, commitInstance, state.instances)?.id ?? null
+  )
+  const models = useProviders((state) => (instanceId ? state.catalogs[instanceId]?.models : undefined))
+  const loadCatalog = useProviders((state) => state.loadCatalog)
 
   useEffect(() => {
-    if (accountId) void loadCatalog(accountId)
-  }, [accountId, loadCatalog])
+    if (instanceId) void loadCatalog(instanceId)
+  }, [instanceId, loadCatalog])
 
   const isFollowingDefault = commitAgent === 'default'
   const known = models ?? []
@@ -40,7 +43,7 @@ export const CommitModelSelect = ({ id, describedBy }: CommitModelSelectProps) =
       <SelectContent position="popper" align="end" className="max-h-80">
         <SelectGroup>
           <SelectItem value={CHEAPEST} className="text-[13px]">
-            Cheapest ({provider === 'claude' || provider === 'codex' ? CHEAPEST_MODEL[provider] : 'unavailable'})
+            Cheapest ({CHEAPEST_MODEL[provider]})
           </SelectItem>
           {isListed ? null : (
             <SelectItem value={commitModel} className="text-[13px]">

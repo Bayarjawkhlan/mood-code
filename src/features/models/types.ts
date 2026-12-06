@@ -1,8 +1,8 @@
-import type { Access, Account, Catalog, CatalogModel, UsageWindow } from '@/lib/ipc'
+import type { Access, CatalogModel, ProviderInstance, UsageWindow } from '@/lib/ipc'
 
 // A null model or effort means the CLI's own default.
 export type ModelChoice = {
-  accountId: string
+  instanceId: string
   model: string | null
   effort: string | null
   fast: boolean
@@ -12,7 +12,7 @@ export type ModelChoice = {
 
 export type UsageStatus = 'fresh' | 'stale' | 'tokenExpired' | 'keychainDenied' | 'notSignedIn'
 
-export type AccountUsage = {
+export type InstanceUsage = {
   windows: Array<UsageWindow>
   // When `windows` were read (Unix ms); null when nothing was ever read.
   fetchedAt: number | null
@@ -21,26 +21,18 @@ export type AccountUsage = {
 
 export type CatalogLoad = { status: 'loading' } | { status: 'failed'; message: string }
 
-export type AccountsSnapshot = {
-  accounts: Array<Account>
-  usage: Record<string, AccountUsage>
-  favorites: Array<string>
+export type ProvidersSnapshot = {
+  usage: Record<string, InstanceUsage>
   lastChoice: ModelChoice | null
 }
 
-export type PickerTab = { kind: 'favorites' } | { kind: 'account'; accountId: string }
+export type PickerTab = { kind: 'favorites' } | { kind: 'instance'; instanceId: string }
 
 export type PickerRow = {
   key: string
-  account: Account
+  instance: ProviderInstance
   model: CatalogModel
   needsNewSession: boolean
 }
 
-export type RemovedAccount = {
-  account: Account
-  catalog: Catalog | undefined
-  usage: AccountUsage | undefined
-  favorites: Array<{ index: number; key: string }>
-  lastChoice: ModelChoice | null
-}
+export type ModelEntry = { model: CatalogModel; isCustom: boolean; isHidden: boolean; isFavorite: boolean }

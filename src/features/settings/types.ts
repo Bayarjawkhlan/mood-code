@@ -65,6 +65,8 @@ export type Settings = {
   commitStyleHint: string
   // 'default' follows `defaultAgent`.
   commitAgent: CommitAgent
+  // Empty means the commit agent's default instance.
+  commitInstance: string
   // Empty means the provider's cheapest model.
   commitModel: string
   commitAskDefaultBranch: boolean
@@ -92,6 +94,6 @@ export type SettingsSectionDef = {
   keywords?: string
 }
 
-export type SettingsSectionComponent = 'accounts' | 'voice' | 'keybindings' | 'terminal' | 'projects'
+export type SettingsSectionComponent = 'providers' | 'voice' | 'keybindings' | 'terminal' | 'projects' | 'memory'
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']

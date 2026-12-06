@@ -406,7 +406,7 @@ export const newTerminal = (cwd: string | null) => {
   })
 }
 
-const commandPane = (cwd: string, input: string, onActivity: (activity: PaneActivity, paneId: string) => void) => {
+const commandPane = (cwd: string | null, input: string, onActivity: (activity: PaneActivity, paneId: string) => void) => {
   const paneId = crypto.randomUUID()
   const pane = createPane(paneId, cwd)
   // Typed before the shell's first prompt; the pty buffers it until the shell reads.
@@ -417,8 +417,8 @@ const commandPane = (cwd: string, input: string, onActivity: (activity: PaneActi
 
 export const openCommandTab = (
   title: string,
-  cwd: string,
-  cwdKey: string,
+  cwd: string | null,
+  cwdKey: string | null,
   input: string,
   onActivity: (activity: PaneActivity, paneId: string) => void
 ) => {

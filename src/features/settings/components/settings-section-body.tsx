@@ -1,10 +1,11 @@
+import { MemorySection } from '@/features/memory/components/memory-section'
 import { KeybindingsSection } from '@/features/shortcuts/components/keybindings-section'
 import { ClearHistoryButton } from '@/features/terminal/components/clear-history-button'
 
 import type { SettingsRowDef, SettingsSectionDef } from '../types'
 import { componentOf } from '../utils'
-import { AccountsSection } from './accounts-section'
 import { ProjectsSection } from './projects-section'
+import { ProvidersSection } from './providers-section'
 import { SettingsCard, SettingsRowFrame } from './settings-card'
 import { VoiceModelRow } from './voice-model-row'
 
@@ -20,8 +21,8 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
   switch (component) {
     case null:
       return <SettingsCard rows={section.rows} />
-    case 'accounts':
-      return <AccountsSection />
+    case 'providers':
+      return <ProvidersSection />
     case 'voice':
       return (
         <SettingsCard rows={section.rows}>
@@ -32,6 +33,8 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       return <KeybindingsSection />
     case 'projects':
       return <ProjectsSection />
+    case 'memory':
+      return <MemorySection />
     case 'terminal':
       return (
         <SettingsCard rows={section.rows}>

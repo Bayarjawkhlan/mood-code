@@ -33,6 +33,7 @@ export const DEFAULT_SETTINGS: Settings = {
   commitEditFirst: false,
   commitStyleHint: '',
   commitAgent: 'default',
+  commitInstance: '',
   commitModel: '',
   commitAskDefaultBranch: true,
   terminalFontSize: 13,

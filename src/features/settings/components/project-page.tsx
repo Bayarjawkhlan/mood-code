@@ -7,8 +7,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { revealInFinder } from '@/features/files/utils'
+import { ProjectMemoryGroup } from '@/features/memory/components/project-memory-group'
 import { ModelPicker } from '@/features/models/components/model-picker'
-import { useAccounts } from '@/features/models/store'
+import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { ProjectScriptsSection } from '@/features/scripts/components/project-scripts-section'
 import { newSessionChoice } from '@/features/sessions/utils'
@@ -35,14 +36,14 @@ type ProjectPageProps = { project: Project; onBack: () => void }
 
 export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
   const updateProject = useWorkspace((state) => state.updateProject)
-  const lastChoice = useAccounts((state) => state.lastChoice)
+  const lastChoice = useProviders((state) => state.lastChoice)
   const defaultAccess = useSettings((state) => state.access)
 
   const [isRemoving, setIsRemoving] = useState(false)
 
   // The picker also saves its pick as the global last choice; a project default must leave that alone.
   const handleModelChange = (choice: ModelChoice) => {
-    useAccounts.setState({ lastChoice })
+    useProviders.setState({ lastChoice })
     updateProject(project.id, { sessionDefaults: { ...choice, access: defaults?.access ?? choice.access } })
   }
 
@@ -147,6 +148,8 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
           </Select>
         </SettingsRowFrame>
       </Group>
+
+      <ProjectMemoryGroup project={project} />
 
       <section className="flex flex-col gap-2">
         <h3 className="px-4 text-xs font-medium text-muted-foreground">Scripts</h3>

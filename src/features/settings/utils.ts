@@ -1,6 +1,6 @@
 import { toast } from 'sonner'
 
-import type { Access, AgentKind } from '@/lib/ipc'
+import type { Access, AgentKind, ProviderInstance } from '@/lib/ipc'
 
 import {
   ACCESS_OPTIONS,
@@ -98,8 +98,24 @@ export const voiceLanguageTag = (setting: string): string | null => {
   return setting === 'system' ? navigator.language : setting
 }
 
-export const commitProvider = (commitAgent: CommitAgent, defaultAgent: AgentKind): AgentKind =>
-  commitAgent === 'default' ? defaultAgent : commitAgent
+// The default agent writes commit messages only when it is Claude or Codex; otherwise Claude does.
+export const commitProvider = (commitAgent: CommitAgent, defaultAgent: AgentKind): 'claude' | 'codex' => {
+  if (commitAgent !== 'default') return commitAgent
+  return defaultAgent === 'codex' ? 'codex' : 'claude'
+}
+
+export const commitInstanceOf = (
+  kind: AgentKind,
+  instanceId: string,
+  instances: ReadonlyArray<ProviderInstance>
+): ProviderInstance | undefined => {
+  const enabled = instances.filter((instance) => instance.kind === kind && instance.enabled)
+  return (
+    enabled.find((instance) => instance.id === instanceId) ??
+    enabled.find((instance) => instance.configDir === null) ??
+    enabled[0]
+  )
+}
 
 export const formatMegabytes = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`
 

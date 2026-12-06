@@ -13,9 +13,10 @@ import {
   WHISPER_SAMPLE_RATE
 } from '@/features/composer/utils'
 import { baseName } from '@/features/files/utils'
-import { useAccounts } from '@/features/models/store'
+import { memoryRequestFor } from '@/features/memory/utils'
+import { capabilitiesOf, useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
-import { accountIdProvider, defaultAccountId } from '@/features/models/utils'
+import { defaultInstanceId, instanceIdKind, refOf } from '@/features/models/utils'
 import { useSettings } from '@/features/settings/store'
 import type { ToolCallsMode } from '@/features/settings/types'
 import { voiceLanguageTag } from '@/features/settings/utils'
@@ -35,10 +36,11 @@ import type {
 } from '@/features/workspace/types'
 import { formatDuration, lastActivityAt, sessionBucket, titleFromPrompt } from '@/features/workspace/utils'
 import {
-  type AccountRef,
   type AgentKind,
+  type InstanceRef,
   type ApprovalDecision,
   ipc,
+  type ProviderInstance,
   type SessionEvent,
   type SessionInfo,
   type SessionOptions
@@ -47,13 +49,14 @@ import {
 import { DELTA_FLUSH_MS, SIDE_QUESTION_COMMAND } from './constants'
 import { useApprovals } from './store'
 
-export const choiceProvider = (choice: ModelChoice): AgentKind => {
-  const account = useAccounts.getState().accounts.find((candidate) => candidate.id === choice.accountId)
-  return account?.provider ?? accountIdProvider(choice.accountId) ?? useSettings.getState().defaultAgent
-}
+const findInstance = (instanceId: string) =>
+  useProviders.getState().instances.find((candidate) => candidate.id === instanceId)
+
+export const choiceProvider = (choice: ModelChoice): AgentKind =>
+  findInstance(choice.instanceId)?.kind ?? instanceIdKind(choice.instanceId) ?? useSettings.getState().defaultAgent
 
 export const defaultChoice = (agent: AgentKind): ModelChoice => ({
-  accountId: useAccounts.getState().defaultAccount(agent)?.id ?? defaultAccountId(agent),
+  instanceId: useProviders.getState().defaultInstance(agent)?.id ?? defaultInstanceId(agent),
   model: null,
   effort: null,
   fast: false,
@@ -61,18 +64,31 @@ export const defaultChoice = (agent: AgentKind): ModelChoice => ({
   access: useSettings.getState().access
 })
 
+// A disabled instance cannot start a session: its choice moves to an enabled instance, of the same kind if any.
+export const usableChoice = (
+  choice: ModelChoice,
+  instances: ReadonlyArray<ProviderInstance> = useProviders.getState().instances
+): ModelChoice => {
+  const instance = instances.find((candidate) => candidate.id === choice.instanceId)
+  if (instance?.enabled !== false) return choice
+  const sameKind = instances.find((candidate) => candidate.enabled && candidate.kind === instance.kind)
+  if (sameKind) return { ...choice, instanceId: sameKind.id }
+  const other = instances.find((candidate) => candidate.enabled)
+  return other ? { ...defaultChoice(other.kind), instanceId: other.id, access: choice.access } : choice
+}
+
 // Access always starts from the Settings default; the rest of the last choice carries over.
 export const newSessionChoice = (): ModelChoice => {
-  const lastChoice = useAccounts.getState().lastChoice
+  const lastChoice = useProviders.getState().lastChoice
   const { defaultAgent, access } = useSettings.getState()
-  return lastChoice ? { ...lastChoice, access } : defaultChoice(defaultAgent)
+  return usableChoice(lastChoice ? { ...lastChoice, access } : defaultChoice(defaultAgent))
 }
 
 export const sessionChoice = (session: Session) => session.choice ?? defaultChoice(session.agent)
 
-const accountRefOf = (choice: ModelChoice, agent: AgentKind): AccountRef => {
-  const account = useAccounts.getState().accounts.find((candidate) => candidate.id === choice.accountId)
-  return account ? { provider: account.provider, configDir: account.configDir } : { provider: agent, configDir: null }
+const instanceRefOf = (choice: ModelChoice, agent: AgentKind): InstanceRef => {
+  const instance = findInstance(choice.instanceId)
+  return instance ? refOf(instance) : { provider: agent, configDir: null }
 }
 
 const optionsOf = (
@@ -82,14 +98,17 @@ const optionsOf = (
 
 export const isRunning = (session: Session) => session.turnStartedAt !== null
 
-// The commands and skills the session's account offers, for showing `/name` tokens as chips.
+// The commands and skills the session's instance offers, for showing `/name` tokens as chips.
 export const useSkillNames = (sessionId: string) => {
   const agent = useSessionField(sessionId, 'agent')
-  const accountId = useSessionField(sessionId, 'choice')?.accountId ?? null
-  const commands = useAccounts((state) => (accountId ? state.catalogs[accountId]?.commands : undefined))
+  const instanceId = useSessionField(sessionId, 'choice')?.instanceId ?? null
+  const commands = useProviders((state) => (instanceId ? state.catalogs[instanceId]?.commands : undefined))
+  const hasSideQuestion = useProviders(
+    (state) => state.kinds.find((info) => info.kind === agent)?.capabilities.sideQuestion === true
+  )
   return useMemo(
-    () => new Set([...(agent === 'claude' ? [SIDE_QUESTION_COMMAND] : []), ...(commands ?? []).map(commandName)]),
-    [agent, commands]
+    () => new Set([...(hasSideQuestion ? [SIDE_QUESTION_COMMAND] : []), ...(commands ?? []).map(commandName)]),
+    [hasSideQuestion, commands]
   )
 }
 
@@ -351,7 +370,7 @@ const handleEvent = (sessionId: string, event: SessionEvent) => {
       endTurn(sessionId, event.stopped ? 'stopped' : event.ok ? 'done' : 'failed', event.costUsd)
       return
     case 'usage':
-      useAccounts.getState().recordUsage(event.account, event.windows)
+      useProviders.getState().recordUsage(event.account, event.windows)
       return
     case 'notice':
       appendNotice(sessionId, event.message, 'info')
@@ -421,11 +440,12 @@ const openSession = async (sessionId: string) => {
   const info = await ipc.sessionOpen(
     {
       sessionId,
-      account: accountRefOf(choice, session.agent),
+      account: instanceRefOf(choice, session.agent),
       cwd: await resolveCwd(session),
       resumeId: session.externalId,
       pendingStart: session.pendingStart,
-      options: optionsOf(choice, session.extraDirs ?? [])
+      options: optionsOf(choice, session.extraDirs ?? []),
+      memory: memoryRequestFor(session)
     },
     (event) => handleEvent(sessionId, event)
   )
@@ -575,8 +595,9 @@ const endTurn = (sessionId: string, status: TurnStatus, costUsd: number | null) 
   }
 }
 
-export const startSession = (projectId: ProjectId | null, choice: ModelChoice, submission: ComposerSubmission) => {
-  useAccounts.getState().setLastChoice(choice)
+export const startSession = (projectId: ProjectId | null, picked: ModelChoice, submission: ComposerSubmission) => {
+  const choice = usableChoice(picked)
+  useProviders.getState().setLastChoice(choice)
   const session = useWorkspace.getState().createSession(projectId, choiceProvider(choice), choice)
   submitPrompt(session.id, submission)
   return session
@@ -601,7 +622,10 @@ export const submitPrompt = (sessionId: string, submission: ComposerSubmission) 
   if (!session) return false
   const root = sessionRoot(session)
   const prompt = toPrompt(submission, root)
-  const command = new RegExp(`^/${SIDE_QUESTION_COMMAND}(?:\\s+([\\s\\S]*))?$`).exec(prompt.text)
+  const command =
+    capabilitiesOf(session.agent)?.sideQuestion === true
+      ? new RegExp(`^/${SIDE_QUESTION_COMMAND}(?:\\s+([\\s\\S]*))?$`).exec(prompt.text)
+      : null
   if (command) {
     const question = command[1]?.trim() ?? ''
     if (!question) {
@@ -680,8 +704,8 @@ export const sendQueuedNow = (sessionId: string, itemId: string) => {
 const askSideQuestion = (sessionId: string, question: string) => {
   const session = findSession(sessionId)
   if (!session) return false
-  if (session.agent !== 'claude') {
-    toast.error('Side questions need a Claude session')
+  if (capabilitiesOf(session.agent)?.sideQuestion !== true) {
+    toast.error('This provider has no side questions')
     return false
   }
   const sub: SubSession = {
@@ -802,23 +826,23 @@ export const changeChoice = async (sessionId: string, next: ModelChoice) => {
   const session = findSession(sessionId)
   if (!session) return
   const current = sessionChoice(session)
-  useAccounts.getState().setLastChoice(next)
-  if (next.accountId !== current.accountId) {
-    const account = useAccounts.getState().accounts.find((candidate) => candidate.id === next.accountId)
-    if (!account || account.provider !== session.agent) {
-      toast.error('That account belongs to another agent; start a new session to use it')
+  useProviders.getState().setLastChoice(next)
+  if (next.instanceId !== current.instanceId) {
+    const instance = findInstance(next.instanceId)
+    if (!instance || instance.kind !== session.agent) {
+      toast.error('That instance belongs to another agent; start a new session to use it')
       return
     }
     if (opened.has(sessionId) || session.externalId !== null) {
+      if (capabilitiesOf(instance.kind)?.moveSession !== true) {
+        toast.error(`${instance.displayName} cannot take over a running session; start a new session to use it`)
+        return
+      }
       try {
         await ensureOpen(sessionId)
-        const info = await ipc.sessionMoveAccount(sessionId, {
-          provider: account.provider,
-          configDir: account.configDir
-        })
-        applyInfo(sessionId, info)
+        applyInfo(sessionId, await ipc.sessionMoveAccount(sessionId, refOf(instance)))
       } catch (error) {
-        toast.error(`Could not switch accounts: ${String(error)}`)
+        toast.error(`Could not switch instances: ${String(error)}`)
         return
       }
     }
@@ -1031,7 +1055,10 @@ export const filterTranscript = (items: Array<ChatItem>, mode: ToolCallsMode): A
       if (lastReply) finalReplies.add(lastReply)
       return items.filter(
         (item) =>
-          item.kind === 'user' || finalReplies.has(item.id) || (item.kind === 'notice' && item.tone === 'error')
+          item.kind === 'user' ||
+          item.kind === 'memory' ||
+          finalReplies.has(item.id) ||
+          (item.kind === 'notice' && item.tone === 'error')
       )
     }
   }

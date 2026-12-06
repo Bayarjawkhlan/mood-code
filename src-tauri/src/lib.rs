@@ -7,6 +7,7 @@ mod fs;
 mod git;
 mod history;
 mod issues;
+pub mod memory;
 mod menu;
 mod power;
 mod process;
@@ -39,6 +40,7 @@ pub fn run() {
         .manage(power::KeepAwake::default())
         .manage(menu::QuitState::default())
         .manage(scheduler::Scheduler::default())
+        .manage(memory::Memory::default())
         .on_window_event(terminal::on_window_event)
         .on_window_event(tray::on_window_event)
         .setup(move |app| {
@@ -145,6 +147,12 @@ pub fn run() {
             power::power_keep_awake,
             menu::app_set_quit_mode,
             menu::app_quit,
+            memory::memory_configure,
+            memory::memory_vault,
+            memory::memory_notes,
+            memory::memory_delete,
+            memory::memory_undo,
+            memory::memory_curate,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

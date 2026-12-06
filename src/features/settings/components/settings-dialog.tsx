@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { useWorkspace } from '@/features/workspace/store'
+import { cn } from '@/lib/utils'
 
 import { useSettings, useSettingsDialog } from '../store'
 import type { SettingsSection } from '../types'
@@ -159,7 +160,12 @@ export const SettingsDialog = () => {
             </header>
 
             <div className="min-h-0 flex-1 overflow-y-auto">
-              <div className="mx-auto flex max-w-3xl flex-col gap-8 px-8 py-8">
+              <div
+                className={cn(
+                  'mx-auto flex flex-col gap-8 px-8 py-8',
+                  !isSearching && current.id === 'accounts' ? 'max-w-5xl' : 'max-w-3xl'
+                )}
+              >
                 {isSearching ? (
                   matches.length > 0 ? (
                     matches.map((match) => (

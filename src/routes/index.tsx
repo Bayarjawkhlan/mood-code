@@ -4,10 +4,16 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
 import { useIssues } from '@/features/issues/store'
-import { useAccounts } from '@/features/models/store'
+import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { SessionComposer } from '@/features/sessions/components/session-composer'
-import { defaultChoice, newSessionChoice, startSession, useSessionNavigator } from '@/features/sessions/utils'
+import {
+  defaultChoice,
+  newSessionChoice,
+  startSession,
+  usableChoice,
+  useSessionNavigator
+} from '@/features/sessions/utils'
 import { useSettings } from '@/features/settings/store'
 import { useCommandKeys } from '@/features/shortcuts/store'
 import { takeStartupSplit } from '@/features/splits/utils'
@@ -45,7 +51,8 @@ function Page() {
 
   const setPaletteOpen = useWorkspace((state) => state.setPaletteOpen)
   const newSessionKeys = useCommandKeys('session.new')
-  const lastChoice = useAccounts((state) => state.lastChoice)
+  const lastChoice = useProviders((state) => state.lastChoice)
+  const instances = useProviders((state) => state.instances)
   const defaultAccess = useSettings((state) => state.access)
   const defaultAgent = useSettings((state) => state.defaultAgent)
   const draftPrompt = useIssues((state) => state.draftPrompt)
@@ -73,7 +80,7 @@ function Page() {
 
   const handleChoiceChange = (choice: ModelChoice) => {
     setPicked(choice)
-    useAccounts.getState().setLastChoice(choice)
+    useProviders.getState().setLastChoice(choice)
   }
 
   const handleSubmit = (submission: ComposerSubmission) => {
@@ -82,10 +89,10 @@ function Page() {
     return true
   }
 
-  const choice =
-    picked ??
-    project?.sessionDefaults ??
-    (lastChoice ? { ...lastChoice, access: defaultAccess } : newSessionChoice())
+  const choice = usableChoice(
+    picked ?? project?.sessionDefaults ?? (lastChoice ? { ...lastChoice, access: defaultAccess } : newSessionChoice()),
+    instances
+  )
   return (
     <div className="flex h-full flex-col items-center justify-center px-6 pb-[12vh]">
       <div className="flex w-full max-w-2xl flex-col gap-5">

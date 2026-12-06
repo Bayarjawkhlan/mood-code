@@ -1,129 +1,165 @@
 import { toast } from 'sonner'
 import { create } from 'zustand'
 
-import { type Account, type AccountRef, type AgentKind, type Catalog, type UsageWindow, ipc } from '@/lib/ipc'
+import { useSettingsDialog } from '@/features/settings/store'
+import { useLayout } from '@/features/shell/store'
+import { openCommandTab } from '@/features/terminal/utils'
+import { useTerminals } from '@/features/terminal/store'
 
-import type { AccountUsage, AccountsSnapshot, CatalogLoad, ModelChoice, RemovedAccount, UsageStatus } from './types'
-import { favoriteKey, parseAccountsSnapshot, sortAccounts } from './utils'
+import {
+  type AgentKind,
+  type Catalog,
+  type InstanceRef,
+  ipc,
+  type ModelPrefs,
+  type ProviderCapabilities,
+  type ProviderEnvVarInput,
+  type ProviderInstance,
+  type ProviderInstanceDraft,
+  type ProviderInstanceStatus,
+  type ProviderKindInfo,
+  type UsageWindow
+} from '@/lib/ipc'
 
-type AccountsStore = {
-  accounts: Array<Account>
+import { SIGN_IN_POLL_MS, SIGN_IN_WATCH_MS } from './constants'
+import type { CatalogLoad, InstanceUsage, ModelChoice, ProvidersSnapshot, UsageStatus } from './types'
+import { draftOf, errorMessage, isSignedIn, parseProvidersSnapshot, refOf } from './utils'
+
+type ProvidersStore = {
+  kinds: Array<ProviderKindInfo>
+  instances: Array<ProviderInstance>
+  statuses: Record<string, ProviderInstanceStatus>
+  detecting: boolean
   catalogs: Record<string, Catalog>
   catalogLoads: Record<string, CatalogLoad>
-  usage: Record<string, AccountUsage>
+  usage: Record<string, InstanceUsage>
   usageLoading: Record<string, boolean>
-  favorites: Array<string>
   lastChoice: ModelChoice | null
-  detect: () => Promise<void>
-  addFromFolder: (provider: AgentKind, dir: string) => Promise<Account | null>
-  remove: (id: string) => RemovedAccount | null
-  restore: (removed: RemovedAccount) => boolean
+  load: () => Promise<void>
+  detect: (ids?: Array<string>) => Promise<Array<ProviderInstanceStatus>>
+  create: (draft: ProviderInstanceDraft) => Promise<ProviderInstance>
+  update: (id: string, patch: Partial<ProviderInstanceDraft>) => Promise<void>
+  remove: (id: string) => Promise<void>
+  setEnv: (id: string, vars: Array<ProviderEnvVarInput>) => Promise<void>
+  setModels: (id: string, models: ModelPrefs) => Promise<void>
   loadCatalog: (id: string, options?: { force?: boolean }) => Promise<void>
   refreshUsage: (id: string) => Promise<void>
-  recordUsage: (ref: AccountRef, windows: Array<UsageWindow>) => void
-  accountFor: (ref: AccountRef) => Account | undefined
-  defaultAccount: (provider: AgentKind) => Account | undefined
-  toggleFavorite: (accountId: string, model: string) => void
+  recordUsage: (ref: InstanceRef, windows: Array<UsageWindow>) => void
+  instanceFor: (ref: InstanceRef) => ProviderInstance | undefined
+  defaultInstance: (kind: AgentKind) => ProviderInstance | undefined
   setLastChoice: (choice: ModelChoice) => void
 }
-
-const refOf = (account: Account): AccountRef => ({ provider: account.provider, configDir: account.configDir })
 
 const withoutKey = <T>(record: Record<string, T>, key: string) => {
   const { [key]: _removed, ...rest } = record
   return rest
 }
 
-const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error))
+const replaced = (instances: Array<ProviderInstance>, next: ProviderInstance) =>
+  instances.map((instance) => (instance.id === next.id ? next : instance))
 
-export const useAccounts = create<AccountsStore>()((set, get) => ({
-  accounts: [],
+export const useProviders = create<ProvidersStore>()((set, get) => ({
+  kinds: [],
+  instances: [],
+  statuses: {},
+  detecting: false,
   catalogs: {},
   catalogLoads: {},
   usage: {},
   usageLoading: {},
-  favorites: [],
   lastChoice: null,
 
-  detect: async () => {
-    const added = get().accounts.filter((account) => account.configDir !== null)
-    const [defaults, reinspected] = await Promise.all([
-      ipc.accountsDetect(),
-      Promise.all(
-        added.map((account) =>
-          ipc.accountInspect(account.provider, account.configDir ?? '').catch((error: unknown) => {
-            console.error(`Could not inspect ${account.id}`, error)
-            return account
-          })
+  load: async () => {
+    const [kinds, instances] = await Promise.all([ipc.providersKinds(), ipc.providersList()])
+    set({ kinds, instances })
+    await get().detect()
+  },
+
+  detect: async (ids) => {
+    set({ detecting: true })
+    try {
+      const statuses = await ipc.providersDetect(ids ?? null)
+      set((state) => ({
+        statuses: { ...state.statuses, ...Object.fromEntries(statuses.map((status) => [status.id, status])) },
+        // A failed load usually means "not signed in"; let the next open try again.
+        catalogLoads: Object.fromEntries(
+          Object.entries(state.catalogLoads).filter(([, load]) => load.status === 'loading')
         )
-      )
-    ])
+      }))
+      return statuses
+    } finally {
+      set({ detecting: false })
+    }
+  },
+
+  create: async (draft) => {
+    const instance = await ipc.providerCreate(draft)
+    set((state) => ({ instances: [...state.instances, instance] }))
+    await get().detect([instance.id])
+    return instance
+  },
+
+  update: async (id, patch) => {
+    const current = get().instances.find((instance) => instance.id === id)
+    if (!current) return
+    const next = await ipc.providerUpdate(id, { ...draftOf(current), ...patch })
+    const isRuntimeChange =
+      next.enabled !== current.enabled ||
+      next.binaryPath !== current.binaryPath ||
+      next.configDir !== current.configDir
     set((state) => ({
-      accounts: sortAccounts([...defaults, ...reinspected]),
-      // A failed load usually means "not signed in"; let the next open try again.
-      catalogLoads: Object.fromEntries(
-        Object.entries(state.catalogLoads).filter(([, load]) => load.status === 'loading')
-      )
+      instances: replaced(state.instances, next),
+      ...(isRuntimeChange
+        ? { catalogs: withoutKey(state.catalogs, id), catalogLoads: withoutKey(state.catalogLoads, id) }
+        : {})
     }))
+    if (isRuntimeChange) await get().detect([id])
   },
 
-  addFromFolder: async (provider, dir) => {
-    const account = await ipc.accountInspect(provider, dir)
-    if (get().accounts.some((existing) => existing.id === account.id)) {
-      toast(`${account.label} is already in the list`)
-      return null
-    }
-    set((state) => ({ accounts: sortAccounts([...state.accounts, account]) }))
-    return account
-  },
-
-  remove: (id) => {
-    const state = get()
-    const account = state.accounts.find((entry) => entry.id === id)
-    if (!account || account.configDir === null) return null
-    const owns = (key: string) => key.startsWith(`${id}:`)
-    const removed: RemovedAccount = {
-      account,
-      catalog: state.catalogs[id],
-      usage: state.usage[id],
-      favorites: state.favorites.flatMap((key, index) => (owns(key) ? [{ index, key }] : [])),
-      lastChoice: state.lastChoice?.accountId === id ? state.lastChoice : null
-    }
-    set({
-      accounts: state.accounts.filter((entry) => entry.id !== id),
+  remove: async (id) => {
+    await ipc.providerDelete(id)
+    set((state) => ({
+      instances: state.instances.filter((instance) => instance.id !== id),
+      statuses: withoutKey(state.statuses, id),
       catalogs: withoutKey(state.catalogs, id),
       catalogLoads: withoutKey(state.catalogLoads, id),
       usage: withoutKey(state.usage, id),
-      favorites: state.favorites.filter((key) => !owns(key)),
-      lastChoice: removed.lastChoice ? null : state.lastChoice
-    })
-    return removed
+      lastChoice: state.lastChoice?.instanceId === id ? null : state.lastChoice
+    }))
   },
 
-  restore: ({ account, catalog, usage, favorites, lastChoice }) => {
-    if (get().accounts.some((entry) => entry.id === account.id)) return false
-    set((state) => {
-      const restoredFavorites = state.favorites.filter((key) => !favorites.some((entry) => entry.key === key))
-      for (const { index, key } of favorites) restoredFavorites.splice(index, 0, key)
-      return {
-        accounts: sortAccounts([...state.accounts, account]),
-        catalogs: catalog ? { ...state.catalogs, [account.id]: catalog } : state.catalogs,
-        usage: usage ? { ...state.usage, [account.id]: usage } : state.usage,
-        favorites: restoredFavorites,
-        lastChoice: state.lastChoice ?? lastChoice
-      }
-    })
-    return true
+  setEnv: async (id, vars) => {
+    const next = await ipc.providerSetEnv(id, vars)
+    set((state) => ({ instances: replaced(state.instances, next) }))
+    await get().detect([id])
+  },
+
+  // Applied at once so stars and order react instantly; a failed save puts the old preferences back.
+  setModels: async (id, models) => {
+    const previous = get().instances.find((instance) => instance.id === id)
+    if (!previous) return
+    set((state) => ({ instances: replaced(state.instances, { ...previous, models }) }))
+    try {
+      const next = await ipc.providerSetModels(id, models)
+      set((state) => ({ instances: replaced(state.instances, next) }))
+    } catch (error) {
+      set((state) => ({
+        instances: state.instances.map((instance) =>
+          instance.id === id ? { ...instance, models: previous.models } : instance
+        )
+      }))
+      throw error
+    }
   },
 
   loadCatalog: async (id, options) => {
-    const { accounts, catalogs, catalogLoads } = get()
-    const account = accounts.find((entry) => entry.id === id)
-    if (!account || catalogLoads[id]?.status === 'loading') return
+    const { instances, catalogs, catalogLoads } = get()
+    const instance = instances.find((entry) => entry.id === id)
+    if (!instance || catalogLoads[id]?.status === 'loading') return
     if (catalogs[id] && !options?.force) return
     set((state) => ({ catalogLoads: { ...state.catalogLoads, [id]: { status: 'loading' } } }))
     try {
-      const catalog = await ipc.providerCatalog(refOf(account))
+      const catalog = await ipc.providerCatalog(refOf(instance))
       set((state) => ({
         catalogs: { ...state.catalogs, [id]: catalog },
         catalogLoads: withoutKey(state.catalogLoads, id)
@@ -136,19 +172,20 @@ export const useAccounts = create<AccountsStore>()((set, get) => ({
   },
 
   refreshUsage: async (id) => {
-    const account = get().accounts.find((entry) => entry.id === id)
-    if (!account || get().usageLoading[id]) return
+    const { instances, statuses, usageLoading } = get()
+    const instance = instances.find((entry) => entry.id === id)
+    if (!instance || !instance.usageAccess || !hasUsage(instance.kind) || usageLoading[id]) return
     const keep = (status: UsageStatus) =>
       set((state) => ({
         usage: { ...state.usage, [id]: { windows: [], fetchedAt: null, ...state.usage[id], status } }
       }))
-    if (!account.signedIn) {
+    if (!isSignedIn(statuses[id])) {
       keep('notSignedIn')
       return
     }
     set((state) => ({ usageLoading: { ...state.usageLoading, [id]: true } }))
     try {
-      const read = await ipc.usageRead(refOf(account))
+      const read = await ipc.usageRead(refOf(instance))
       switch (read.type) {
         case 'fresh':
           set((state) => ({
@@ -173,47 +210,98 @@ export const useAccounts = create<AccountsStore>()((set, get) => ({
   },
 
   recordUsage: (ref, windows) => {
-    const account = get().accountFor(ref)
-    if (!account) return
+    const instance = get().instanceFor(ref)
+    if (!instance) return
     set((state) => ({
-      usage: { ...state.usage, [account.id]: { windows, fetchedAt: Date.now(), status: 'fresh' } }
+      usage: { ...state.usage, [instance.id]: { windows, fetchedAt: Date.now(), status: 'fresh' } }
     }))
   },
 
-  accountFor: (ref) =>
-    get().accounts.find((account) => account.provider === ref.provider && account.configDir === ref.configDir),
-
-  defaultAccount: (provider) => {
-    const own = get().accounts.filter((account) => account.provider === provider)
-    return own.find((account) => account.configDir === null) ?? own[0]
+  instanceFor: (ref) => {
+    const own = get().instances.filter((instance) => instance.kind === ref.provider)
+    return (
+      (ref.instanceId ? own.find((instance) => instance.id === ref.instanceId) : undefined) ??
+      own.find((instance) => instance.configDir === ref.configDir)
+    )
   },
 
-  toggleFavorite: (accountId, model) =>
-    set((state) => {
-      const key = favoriteKey(accountId, model)
-      return {
-        favorites: state.favorites.includes(key)
-          ? state.favorites.filter((entry) => entry !== key)
-          : [...state.favorites, key]
-      }
-    }),
+  defaultInstance: (kind) => {
+    const own = get().instances.filter((instance) => instance.kind === kind)
+    const enabled = own.filter((instance) => instance.enabled)
+    return enabled.find((instance) => instance.configDir === null) ?? enabled[0] ?? own[0]
+  },
 
   setLastChoice: (choice) => set({ lastChoice: choice })
 }))
 
-export const accountsSnapshot = (): AccountsSnapshot => {
-  const { accounts, usage, favorites, lastChoice } = useAccounts.getState()
-  return { accounts, usage, favorites, lastChoice }
+export const capabilitiesOf = (kind: AgentKind): ProviderCapabilities | null =>
+  useProviders.getState().kinds.find((info) => info.kind === kind)?.capabilities ?? null
+
+// Null until the kinds load; callers treat that as "cannot", so nothing is offered that may not work.
+export const useCapabilities = (kind: AgentKind | undefined) =>
+  useProviders((state) => state.kinds.find((info) => info.kind === kind)?.capabilities ?? null)
+
+const hasUsage = (kind: AgentKind) => capabilitiesOf(kind)?.usage === true
+
+export const providersSnapshot = (): ProvidersSnapshot => {
+  const { usage, lastChoice } = useProviders.getState()
+  return { usage, lastChoice }
 }
 
-export const hydrateAccounts = (data: unknown) => {
-  const parsed = parseAccountsSnapshot(data)
-  if (parsed) useAccounts.setState(parsed)
+export const hydrateProviders = (data: unknown) => {
+  const parsed = parseProvidersSnapshot(data)
+  if (parsed) useProviders.setState(parsed)
 }
 
 // Catalogs are not loaded here: the model picker loads them when it opens.
-export const initAccounts = () =>
-  useAccounts
+export const initProviders = () =>
+  useProviders
     .getState()
-    .detect()
-    .catch((error: unknown) => console.error('Could not detect accounts', error))
+    .load()
+    .catch((error: unknown) => console.error('Could not load the providers', error))
+
+const watching = new Set<string>()
+
+// Keeps checking an instance after its sign-in moved to the terminal, and says so once it is signed in.
+const watchSignIn = (instance: ProviderInstance) => {
+  if (watching.has(instance.id)) return
+  watching.add(instance.id)
+  const until = Date.now() + SIGN_IN_WATCH_MS
+  const check = async () => {
+    const isGone = !useProviders.getState().instances.some((candidate) => candidate.id === instance.id)
+    if (isGone || Date.now() > until) {
+      watching.delete(instance.id)
+      return
+    }
+    const [status] = await useProviders
+      .getState()
+      .detect([instance.id])
+      .catch(() => [])
+    if (isSignedIn(status)) {
+      watching.delete(instance.id)
+      toast.success(`${instance.displayName} is signed in`, {
+        description: status?.email ?? undefined,
+        action: { label: 'Open Providers', onClick: () => useSettingsDialog.getState().open('accounts') }
+      })
+      return
+    }
+    window.setTimeout(() => void check(), SIGN_IN_POLL_MS)
+  }
+  window.setTimeout(() => void check(), SIGN_IN_POLL_MS)
+}
+
+// The settings dialog closes so the terminal tab can take the keyboard; the sign-in is checked in the background.
+export const signInInTerminal = (instance: ProviderInstance, command: string) => {
+  openCommandTab(
+    `Sign in · ${instance.displayName}`,
+    null,
+    useTerminals.getState().shownKey,
+    `${command}\r`,
+    (activity) => {
+      if (activity !== 'running') void useProviders.getState().detect([instance.id]).catch(() => undefined)
+    }
+  )
+  useLayout.getState().setTerminalOpen(true)
+  useSettingsDialog.getState().close()
+  watchSignIn(instance)
+}

@@ -4,13 +4,15 @@ import { memo, type ReactNode, useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { MemoryChatLine } from '@/features/memory/components/memory-chat-line'
+import { useCapabilities } from '@/features/models/store'
 import { useSettings } from '@/features/settings/store'
 import type { ChatItem, SubSession, UserItem } from '@/features/workspace/types'
 import { formatDuration } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 
 import { usePendingApprovals } from '../store'
-import { answerApproval, filterTranscript, useSkillNames } from '../utils'
+import { answerApproval, filterTranscript, useSessionField, useSkillNames } from '../utils'
 import { ApprovalCard, ChatItemView } from './chat-items'
 import { SubSessionCard } from './sub-session-card'
 
@@ -60,11 +62,14 @@ type PendingApprovalsProps = { sessionId: string }
 
 const PendingApprovals = ({ sessionId }: PendingApprovalsProps) => {
   const approvals = usePendingApprovals(sessionId)
+  const agent = useSessionField(sessionId, 'agent')
+  const canAllowForSession = useCapabilities(agent)?.allowForSession === true
 
   return approvals.map((approval) => (
     <ApprovalCard
       key={approval.requestId}
       approval={approval}
+      canAllowForSession={canAllowForSession}
       onAnswer={(decision) => answerApproval(sessionId, approval.requestId, decision)}
     />
   ))
@@ -124,6 +129,8 @@ const ChatRow = memo(({ sessionId, item, skillNames, subSession, editBlocked, on
     case 'tool':
     case 'notice':
       return <ChatItemView item={item} />
+    case 'memory':
+      return <MemoryChatLine sessionId={sessionId} item={item} />
   }
 })
 

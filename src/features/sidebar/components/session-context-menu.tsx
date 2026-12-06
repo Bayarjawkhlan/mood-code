@@ -22,6 +22,7 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
+import { useCapabilities } from '@/features/models/store'
 import { forkSession } from '@/features/sessions/utils'
 import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { useSplits } from '@/features/splits/store'
@@ -49,6 +50,7 @@ export const SessionContextMenu = ({ session, children }: SessionContextMenuProp
   const canOpenInSplit = useCanOpenInSplit(session.id)
   const openProjectSettings = useSettingsDialog((state) => state.openProject)
   const confirmsDelete = useSettings((state) => state.confirmDeleteSession)
+  const canFork = useCapabilities(session.agent)?.fork === true
 
   const [branch, setBranch] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -107,10 +109,12 @@ export const SessionContextMenu = ({ session, children }: SessionContextMenuProp
             Project settings…
           </ContextMenuItem>
           <ContextMenuSeparator />
-          <ContextMenuItem disabled={session.externalId === null} onSelect={() => void handleFork()}>
-            <GitForkIcon />
-            Fork session
-          </ContextMenuItem>
+          {canFork ? (
+            <ContextMenuItem disabled={session.externalId === null} onSelect={() => void handleFork()}>
+              <GitForkIcon />
+              Fork session
+            </ContextMenuItem>
+          ) : null}
           <ContextMenuSub>
             <ContextMenuSubTrigger>
               <AlarmClockIcon />

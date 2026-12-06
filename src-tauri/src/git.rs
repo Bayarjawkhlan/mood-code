@@ -18,12 +18,12 @@ const MESSAGE_TIMEOUT: Duration = Duration::from_secs(45);
 const DIFF_BUDGET: usize = 24_000;
 const HUNK_CAP: usize = 6_000;
 const UNTRACKED_COUNT_LIMIT: u64 = 8 * 1024 * 1024;
-const CLAUDE_CHEAP_MODEL: &str = "haiku";
+pub(crate) const CLAUDE_CHEAP_MODEL: &str = "haiku";
 // The cheapest model the Codex CLI lists ("Fast and affordable model for easier tasks").
-const CODEX_CHEAP_MODEL: &str = "gpt-6-luna";
+pub(crate) const CODEX_CHEAP_MODEL: &str = "gpt-6-luna";
 // The staged diff can carry a prompt injection, and `--sandbox read-only` still lets shell commands read any file.
 // `-c features.*` rather than `--disable`, which fails on a key an older CLI does not know.
-const CODEX_TOOLS_OFF: [&str; 11] = [
+pub(crate) const CODEX_TOOLS_OFF: [&str; 11] = [
     "features.shell_tool=false",
     "features.unified_exec=false",
     "features.code_mode_host=false",
@@ -889,7 +889,7 @@ fn clean_message(raw: &str) -> Option<String> {
 }
 
 // The model name becomes a CLI argument, so it must not read as a flag.
-fn is_safe_model(model: &str) -> bool {
+pub(crate) fn is_safe_model(model: &str) -> bool {
     !model.is_empty()
         && !model.starts_with('-')
         && model.chars().all(|c| {

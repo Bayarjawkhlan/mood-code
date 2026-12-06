@@ -4,27 +4,27 @@ import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
 import { Spinner } from '@/components/ui/spinner'
 import { AgentLogo } from '@/features/sessions/components/agent-logo'
-import type { Account } from '@/lib/ipc'
+import type { ProviderInstance, ProviderInstanceStatus } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 
 import { MODEL_SHORTCUT_COUNT } from '../constants'
 import type { CatalogLoad, ModelChoice, PickerRow, PickerTab } from '../types'
-import { accountSummary } from '../utils'
+import { instanceSummary } from '../utils'
 import { SignInCommand } from './sign-in-command'
 
 type PickerModelsProps = {
   tab: PickerTab
-  tabAccount: Account | undefined
+  tabInstance: ProviderInstance | undefined
+  tabStatus: ProviderInstanceStatus | undefined
   rows: ReadonlyArray<PickerRow>
   isCatalogLoaded: boolean
   catalogLoad: CatalogLoad | undefined
   current: ModelChoice | null
-  favorites: ReadonlyArray<string>
   canStartNewSession: boolean
   searchRef: React.RefObject<HTMLInputElement | null>
   onPick: (row: PickerRow) => void
   onToggleFavorite: (row: PickerRow) => void
-  onRetry: (account: Account) => void
+  onRetry: (instance: ProviderInstance) => void
 }
 
 const Message = ({ children }: { children: React.ReactNode }) => (
@@ -33,12 +33,12 @@ const Message = ({ children }: { children: React.ReactNode }) => (
 
 export const PickerModels = ({
   tab,
-  tabAccount,
+  tabInstance,
+  tabStatus,
   rows,
   isCatalogLoaded,
   catalogLoad,
   current,
-  favorites,
   canStartNewSession,
   searchRef,
   onPick,
@@ -49,17 +49,40 @@ export const PickerModels = ({
     if (tab.kind === 'favorites') {
       return rows.length === 0 ? <Message>No favorites yet. Star a model to keep it here.</Message> : null
     }
-    if (!tabAccount) return null
-    if (!tabAccount.signedIn) {
+    if (!tabInstance) return null
+    const retry = (label: string) => (
+      <Button variant="outline" size="sm" className="self-start" onClick={() => onRetry(tabInstance)}>
+        <RotateCwIcon data-icon="inline-start" />
+        {label}
+      </Button>
+    )
+    if (!tabStatus) {
       return (
         <Message>
-          <span className="text-foreground">{accountSummary(tabAccount)} is not signed in.</span>
+          <span className="flex items-center gap-2">
+            <Spinner className="size-3.5" />
+            Checking {tabInstance.displayName}…
+          </span>
+        </Message>
+      )
+    }
+    if (tabStatus.state === 'notInstalled') {
+      return (
+        <Message>
+          <span className="text-foreground">{tabInstance.displayName} is not installed.</span>
+          <span>Install it in a terminal, then check again.</span>
+          <SignInCommand command={tabStatus.installHint} />
+          {retry('Check again')}
+        </Message>
+      )
+    }
+    if (tabStatus.state !== 'authenticated') {
+      return (
+        <Message>
+          <span className="text-foreground">{instanceSummary(tabInstance, tabStatus)} is not signed in.</span>
           <span>Run this in a terminal, then check again.</span>
-          {tabAccount.signInCommand ? <SignInCommand command={tabAccount.signInCommand} /> : null}
-          <Button variant="outline" size="sm" className="self-start" onClick={() => onRetry(tabAccount)}>
-            <RotateCwIcon data-icon="inline-start" />
-            Check again
-          </Button>
+          {tabStatus.signInCommand ? <SignInCommand command={tabStatus.signInCommand} /> : null}
+          {retry('Check again')}
         </Message>
       )
     }
@@ -68,10 +91,7 @@ export const PickerModels = ({
         <Message>
           <span className="text-foreground">Could not load the model list.</span>
           <span className="break-words">{catalogLoad.message}</span>
-          <Button variant="outline" size="sm" className="self-start" onClick={() => onRetry(tabAccount)}>
-            <RotateCwIcon data-icon="inline-start" />
-            Try again
-          </Button>
+          {retry('Try again')}
         </Message>
       )
     }
@@ -85,7 +105,9 @@ export const PickerModels = ({
         </Message>
       )
     }
-    return rows.length === 0 ? <Message>The CLI reported no models for this account.</Message> : null
+    return rows.length === 0 ? (
+      <Message>No models to show. Hidden models come back in Settings → Providers.</Message>
+    ) : null
   }
 
   const status = renderStatus()
@@ -97,25 +119,25 @@ export const PickerModels = ({
         <CommandList className="max-h-none min-h-0 flex-1 p-1">
           <CommandEmpty className="py-6 text-[13px] text-muted-foreground">No models match.</CommandEmpty>
           {rows.map((row, index) => {
-            const isSelected = current?.accountId === row.account.id && current.model === row.model.id
-            const isFavorite = favorites.includes(row.key)
+            const isSelected = current?.instanceId === row.instance.id && current.model === row.model.id
+            const isFavorite = row.instance.models.favorites.includes(row.model.id)
             const isDisabled = row.needsNewSession && !canStartNewSession
             return (
               <CommandItem
                 key={row.key}
                 value={row.key}
-                keywords={[row.model.displayName, row.model.id, row.account.label]}
+                keywords={[row.model.displayName, row.model.id, row.instance.displayName]}
                 disabled={isDisabled}
                 onSelect={() => onPick(row)}
                 className={cn('group h-8 gap-2 rounded-md px-2 text-[13px]', row.needsNewSession && 'text-muted-foreground')}
               >
                 <span className={cn('flex', row.needsNewSession && 'opacity-50')}>
-                  <AgentLogo agent={row.account.provider} />
+                  <AgentLogo agent={row.instance.kind} />
                 </span>
                 <span className="truncate">{row.model.displayName}</span>
                 {isSelected ? <CheckIcon className="size-3.5 text-muted-foreground" /> : null}
                 {tab.kind === 'favorites' ? (
-                  <span className="truncate text-xs text-muted-foreground">{row.account.email ?? row.account.label}</span>
+                  <span className="truncate text-xs text-muted-foreground">{row.instance.displayName}</span>
                 ) : null}
                 <span className="ml-auto flex shrink-0 items-center gap-1.5">
                   {row.needsNewSession ? (

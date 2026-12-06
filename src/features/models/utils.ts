@@ -1,66 +1,151 @@
 import { parseAccess } from '@/features/settings/utils'
-import type { Account, AgentKind, Catalog, CatalogModel, UsageWindow } from '@/lib/ipc'
+import type {
+  AgentKind,
+  Catalog,
+  CatalogModel,
+  InstanceRef,
+  ModelPrefs,
+  ProviderInstance,
+  ProviderInstanceDraft,
+  ProviderInstanceStatus,
+  UsageWindow
+} from '@/lib/ipc'
 
-import { EFFORT_LABELS, PROVIDERS, WINDOW_LENGTHS_MS } from './constants'
-import type { AccountUsage, AccountsSnapshot, ModelChoice, PickerRow, PickerTab, UsageStatus } from './types'
+import { EFFORT_LABELS, PROVIDERS, SECOND_FOLDER_STEM, WINDOW_LENGTHS_MS } from './constants'
+import type {
+  InstanceUsage,
+  ModelChoice,
+  ModelEntry,
+  PickerRow,
+  PickerTab,
+  ProvidersSnapshot,
+  UsageStatus
+} from './types'
 
-export const favoriteKey = (accountId: string, model: string) => `${accountId}:${model}`
+export const favoriteKey = (instanceId: string, model: string) => `${instanceId}:${model}`
 
-// Account ids are built by accounts.rs as `<provider>:<config dir, or "default">`.
-export const defaultAccountId = (provider: AgentKind) => `${provider}:default`
+// Instance ids are built by providers.rs as `<kind>:<default | config folder | uuid>`.
+export const defaultInstanceId = (kind: AgentKind) => `${kind}:default`
 
-export const accountIdProvider = (accountId: string) =>
-  PROVIDERS.find((provider) => accountId.startsWith(`${provider.id}:`))?.id ?? null
+export const instanceIdKind = (instanceId: string) =>
+  PROVIDERS.find((provider) => instanceId.startsWith(`${provider.id}:`))?.id ?? null
 
-const placeholderModel = (id: string): CatalogModel => ({
+export const refOf = (instance: ProviderInstance): InstanceRef => ({
+  provider: instance.kind,
+  configDir: instance.configDir,
+  instanceId: instance.id
+})
+
+export const draftOf = (instance: ProviderInstance): ProviderInstanceDraft => ({
+  kind: instance.kind,
+  displayName: instance.displayName,
+  color: instance.color,
+  enabled: instance.enabled,
+  binaryPath: instance.binaryPath,
+  configDir: instance.configDir,
+  launchArgs: instance.launchArgs,
+  usageAccess: instance.usageAccess
+})
+
+export const isSignedIn = (status: ProviderInstanceStatus | undefined) => status?.state === 'authenticated'
+
+const customModel = (id: string, displayName: string): CatalogModel => ({
   id,
-  displayName: id,
+  displayName: displayName.trim() === '' ? id : displayName,
   description: '',
   efforts: [],
   defaultEffort: null,
   supportsFast: false
 })
 
+// Every model of the instance (the CLI's and custom ones) in the owner's order, hidden ones included.
+export const modelEntries = (prefs: ModelPrefs, catalog: Catalog | undefined): Array<ModelEntry> => {
+  const listed = catalog?.models ?? []
+  const custom = prefs.custom
+    .filter((entry) => !listed.some((model) => model.id === entry.id))
+    .map((entry) => customModel(entry.id, entry.displayName))
+  const all = [...listed, ...custom]
+  const rank = (id: string) => {
+    const index = prefs.order.indexOf(id)
+    return index === -1 ? prefs.order.length + all.findIndex((model) => model.id === id) : index
+  }
+  return [...all]
+    .sort((a, b) => rank(a.id) - rank(b.id))
+    .map((model) => ({
+      model,
+      isCustom: custom.includes(model),
+      isHidden: prefs.hidden.includes(model.id),
+      isFavorite: prefs.favorites.includes(model.id)
+    }))
+}
+
+// What the picker lists for one instance: visible models, favourites first, then the saved order.
+export const pickerModels = (instance: ProviderInstance, catalog: Catalog | undefined) => {
+  const visible = modelEntries(instance.models, catalog).filter((entry) => !entry.isHidden)
+  return [...visible.filter((entry) => entry.isFavorite), ...visible.filter((entry) => !entry.isFavorite)].map(
+    (entry) => entry.model
+  )
+}
+
+export const moveModel = (prefs: ModelPrefs, entries: ReadonlyArray<ModelEntry>, id: string, by: -1 | 1) => {
+  const order = entries.map((entry) => entry.model.id)
+  const index = order.indexOf(id)
+  const target = index + by
+  if (index === -1 || target < 0 || target >= order.length) return prefs
+  ;[order[index], order[target]] = [order[target] ?? id, id]
+  return { ...prefs, order }
+}
+
+const toggled = (list: ReadonlyArray<string>, id: string) =>
+  list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id]
+
+export const toggleFavoritePref = (prefs: ModelPrefs, id: string): ModelPrefs => ({
+  ...prefs,
+  favorites: toggled(prefs.favorites, id)
+})
+
+export const toggleHiddenPref = (prefs: ModelPrefs, id: string): ModelPrefs => ({
+  ...prefs,
+  hidden: toggled(prefs.hidden, id)
+})
+
 export const pickerRows = (
   tab: PickerTab,
-  accounts: ReadonlyArray<Account>,
+  instances: ReadonlyArray<ProviderInstance>,
   catalogs: Record<string, Catalog>,
-  favorites: ReadonlyArray<string>,
-  sessionProvider: AgentKind | undefined
+  needsNewSession: (instance: ProviderInstance) => boolean
 ): Array<PickerRow> => {
-  const row = (account: Account, model: CatalogModel): PickerRow => ({
-    key: favoriteKey(account.id, model.id),
-    account,
+  const row = (instance: ProviderInstance, model: CatalogModel): PickerRow => ({
+    key: favoriteKey(instance.id, model.id),
+    instance,
     model,
-    needsNewSession: sessionProvider !== undefined && account.provider !== sessionProvider
+    needsNewSession: needsNewSession(instance)
   })
-  if (tab.kind === 'account') {
-    const account = accounts.find((entry) => entry.id === tab.accountId)
-    return account ? (catalogs[account.id]?.models ?? []).map((model) => row(account, model)) : []
+  if (tab.kind === 'instance') {
+    const instance = instances.find((entry) => entry.id === tab.instanceId)
+    return instance ? pickerModels(instance, catalogs[instance.id]).map((model) => row(instance, model)) : []
   }
-  return favorites.flatMap((key) => {
-    const account = accounts.find((entry) => key.startsWith(`${entry.id}:`))
-    if (!account) return []
-    const modelId = key.slice(account.id.length + 1)
-    const model = catalogs[account.id]?.models.find((entry) => entry.id === modelId)
-    return [row(account, model ?? placeholderModel(modelId))]
+  return instances.flatMap((instance) => {
+    const models = modelEntries(instance.models, catalogs[instance.id])
+    return instance.models.favorites.flatMap((id) => {
+      const entry = models.find((candidate) => candidate.model.id === id)
+      if (entry?.isHidden) return []
+      return [row(instance, entry?.model ?? customModel(id, id))]
+    })
   })
 }
 
-export const favoriteAccountIds = (favorites: ReadonlyArray<string>, accounts: ReadonlyArray<Account>) =>
-  accounts.filter((account) => favorites.some((key) => key.startsWith(`${account.id}:`))).map((account) => account.id)
-
 export const choiceForModel = (
   current: ModelChoice,
-  account: Account,
+  instance: ProviderInstance,
   model: CatalogModel,
   catalog: Catalog | undefined
 ): ModelChoice => ({
-  accountId: account.id,
+  instanceId: instance.id,
   model: model.id,
   effort: current.effort !== null && model.efforts.includes(current.effort) ? current.effort : null,
   fast: current.fast && model.supportsFast && !catalog?.fastUnavailable,
-  ultracode: current.ultracode && account.provider === 'claude',
+  ultracode: current.ultracode && instance.kind === 'claude',
   access: current.access
 })
 
@@ -86,28 +171,50 @@ export const choiceLabel = (choice: ModelChoice | null, models: ReadonlyArray<Ca
   return effort ? `${name} ${effortLabel(effort)}` : name
 }
 
-export const accountSummary = (account: Account) =>
-  [account.email ?? account.label, account.plan].filter((part) => part !== null).join(' · ')
+export const instanceSummary = (instance: ProviderInstance, status: ProviderInstanceStatus | undefined) =>
+  [status?.email ?? instance.displayName, status?.plan ?? null].filter((part) => part !== null).join(' · ')
 
-export const accountBadges = (accounts: ReadonlyArray<Account>) => {
+export const statusLine = (status: ProviderInstanceStatus | undefined) => {
+  if (!status) return 'Checking…'
+  switch (status.state) {
+    case 'authenticated':
+      return status.plan ? `Authenticated · ${status.plan}` : 'Authenticated'
+    case 'notSignedIn':
+      return 'Not signed in'
+    case 'notInstalled':
+      return 'Not installed'
+    case 'disabled':
+      return 'Disabled'
+  }
+}
+
+export const instanceBadges = (instances: ReadonlyArray<ProviderInstance>) => {
   const badges: Record<string, string> = {}
   for (const provider of PROVIDERS) {
-    const own = accounts.filter((account) => account.provider === provider.id)
-    const initial = (account: Account) => ((account.email ?? account.label).match(/[a-z0-9]/i)?.[0] ?? '?').toUpperCase()
+    const own = instances.filter((instance) => instance.kind === provider.id)
+    const initial = (instance: ProviderInstance) => (instance.displayName.match(/[a-z0-9]/i)?.[0] ?? '?').toUpperCase()
     const unique = new Set(own.map(initial)).size === own.length
-    own.forEach((account, index) => {
-      badges[account.id] = unique ? initial(account) : String(index + 1)
+    own.forEach((instance, index) => {
+      badges[instance.id] = own.length === 1 ? '' : unique ? initial(instance) : String(index + 1)
     })
   }
   return badges
 }
 
-export const sortAccounts = (accounts: ReadonlyArray<Account>) =>
-  PROVIDERS.flatMap((provider) =>
-    accounts
-      .filter((account) => account.provider === provider.id)
-      .sort((a, b) => Number(a.configDir !== null) - Number(b.configDir !== null))
-  )
+export const suggestedConfigDir = (kind: AgentKind, instances: ReadonlyArray<ProviderInstance>) => {
+  const taken = new Set(instances.map((instance) => instance.configDir))
+  const stem = SECOND_FOLDER_STEM[kind]
+  let n = instances.filter((instance) => instance.kind === kind).length + 1
+  while (taken.has(`${stem}-${n}`)) n += 1
+  return `${stem}-${n}`
+}
+
+// Whitespace separates arguments; quotes group one with spaces in it.
+export const parseArgs = (text: string) =>
+  [...text.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((match) => match[1] ?? match[2] ?? match[3] ?? '')
+
+export const formatArgs = (args: ReadonlyArray<string>) =>
+  args.map((arg) => (/\s/.test(arg) || arg === '' ? `"${arg}"` : arg)).join(' ')
 
 export const windowTitle = (window: UsageWindow) => {
   switch (window.kind) {
@@ -152,26 +259,12 @@ export const formatAge = (fetchedAt: number, now: number) => {
   return ms < 60_000 ? 'just now' : `${formatDuration(ms)} ago`
 }
 
+export const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-const isProvider = (value: unknown): value is AgentKind => PROVIDERS.some((provider) => provider.id === value)
-
 const stringOrNull = (value: unknown) => (typeof value === 'string' ? value : null)
-
-const parseAccount = (raw: unknown): Account | null => {
-  if (!isRecord(raw) || typeof raw.id !== 'string' || !isProvider(raw.provider)) return null
-  return {
-    id: raw.id,
-    provider: raw.provider,
-    configDir: stringOrNull(raw.configDir),
-    label: typeof raw.label === 'string' ? raw.label : raw.id,
-    email: stringOrNull(raw.email),
-    plan: stringOrNull(raw.plan),
-    signedIn: raw.signedIn === true,
-    signInCommand: stringOrNull(raw.signInCommand)
-  }
-}
 
 const parseWindow = (raw: unknown): UsageWindow | null => {
   if (!isRecord(raw) || typeof raw.usedFraction !== 'number') return null
@@ -185,7 +278,7 @@ const parseWindow = (raw: unknown): UsageWindow | null => {
 const SAVED_STATUSES: ReadonlyArray<UsageStatus> = ['tokenExpired', 'keychainDenied', 'notSignedIn']
 
 // Values loaded from disk are never fresh: they are as old as their `fetchedAt`.
-const parseUsage = (raw: unknown): AccountUsage | null => {
+const parseUsage = (raw: unknown): InstanceUsage | null => {
   if (!isRecord(raw) || !Array.isArray(raw.windows)) return null
   const status = SAVED_STATUSES.find((saved) => saved === raw.status) ?? 'stale'
   return {
@@ -195,11 +288,14 @@ const parseUsage = (raw: unknown): AccountUsage | null => {
   }
 }
 
+// Choices saved before provider instances name the instance `accountId`; migrated instances kept those ids.
 export const parseChoice = (raw: unknown): ModelChoice | null => {
-  const access = isRecord(raw) ? parseAccess(raw.access) : null
-  if (!isRecord(raw) || typeof raw.accountId !== 'string' || access === null) return null
+  if (!isRecord(raw)) return null
+  const access = parseAccess(raw.access)
+  const instanceId = stringOrNull(raw.instanceId) ?? stringOrNull(raw.accountId)
+  if (instanceId === null || access === null) return null
   return {
-    accountId: raw.accountId,
+    instanceId,
     model: stringOrNull(raw.model),
     effort: stringOrNull(raw.effort),
     fast: raw.fast === true,
@@ -208,22 +304,14 @@ export const parseChoice = (raw: unknown): ModelChoice | null => {
   }
 }
 
-export const parseAccountsSnapshot = (raw: unknown): AccountsSnapshot | null => {
+export const parseProvidersSnapshot = (raw: unknown): ProvidersSnapshot | null => {
   if (!isRecord(raw)) return null
-  const accounts = Array.isArray(raw.accounts) ? raw.accounts.map(parseAccount).filter((a) => a !== null) : []
-  const usage: Record<string, AccountUsage> = {}
+  const usage: Record<string, InstanceUsage> = {}
   if (isRecord(raw.usage)) {
     for (const [id, value] of Object.entries(raw.usage)) {
       const parsed = parseUsage(value)
       if (parsed) usage[id] = parsed
     }
   }
-  return {
-    accounts: sortAccounts(accounts),
-    usage,
-    favorites: Array.isArray(raw.favorites)
-      ? raw.favorites.filter((key): key is string => typeof key === 'string')
-      : [],
-    lastChoice: parseChoice(raw.lastChoice)
-  }
+  return { usage, lastChoice: parseChoice(raw.lastChoice) }
 }

@@ -179,15 +179,6 @@ export type ProviderInstanceStatus = {
   checkedAt: number
 }
 
-export type Account = AccountRef & {
-  id: string
-  label: string
-  email: string | null
-  plan: string | null
-  signedIn: boolean
-  signInCommand: string | null
-}
-
 export type UsageWindow = (
   | { kind: 'fiveHour' }
   | { kind: 'weekly' }
@@ -258,6 +249,29 @@ export type OpenSessionRequest = {
   resumeId: string | null
   pendingStart: PendingStart | null
   options: SessionOptions
+  // Null when memory is off for this session: no Memory block and no memory server.
+  memory: MemoryRequest | null
+}
+
+export type MemoryProject = { name: string; path: string }
+export type MemoryRequest = { project: MemoryProject | null }
+// Paths are vault-relative without `.md` (`me/preferences`); `index` is the index file the note is listed in.
+export type MemoryUndo = {
+  path: string
+  previous: string | null
+  index: string
+  lineBefore: string | null
+  lineAfter: string | null
+}
+export type MemoryChangeKind = 'added' | 'updated' | 'removed'
+export type MemoryChange = { kind: MemoryChangeKind; label: string; path: string; undo: MemoryUndo }
+// `scope` is `me`, `notes` or a project's slug; `file` is the absolute path for the editor.
+export type MemoryNote = { path: string; file: string; scope: string; label: string; date: string | null }
+export type CurateRequest = {
+  account: AccountRef
+  model: string | null
+  project: MemoryProject | null
+  transcript: string
 }
 
 export type CatalogModel = {
@@ -422,9 +436,6 @@ export const ipc = {
     invoke<ProviderInstance>('provider_set_env', { id, vars }),
   providerSetModels: (id: string, models: ModelPrefs) =>
     invoke<ProviderInstance>('provider_set_models', { id, models }),
-  accountsDetect: () => invoke<Array<Account>>('accounts_detect'),
-  accountInspect: (provider: AgentKind, configDir: string) =>
-    invoke<Account>('account_inspect', { provider, configDir }),
   usageRead: (account: AccountRef) => invoke<UsageRead>('usage_read', { account }),
   // `turnId` is the app's message id of the prompt about to run; null when `root` is not a git repository.
   checkpointCreate: (root: string, sessionId: string, turnId: string) =>
@@ -499,5 +510,13 @@ export const ipc = {
   onScheduleFired: (handler: (fire: ScheduleFire) => void) =>
     listen<ScheduleFire>('schedule-fired', (event) => handler(event.payload)),
   onScheduleFilesChanged: (handler: (scheduleId: string) => void) =>
-    listen<string>('schedule-files-changed', (event) => handler(event.payload))
+    listen<string>('schedule-files-changed', (event) => handler(event.payload)),
+  // Null puts the vault back at its default, ~/.mood-code/vault.
+  memoryConfigure: (vaultDir: string | null) => invoke<void>('memory_configure', { vaultDir }),
+  memoryVault: () => invoke<string>('memory_vault'),
+  memoryNotes: () => invoke<Array<MemoryNote>>('memory_notes'),
+  memoryDelete: (path: string) => invoke<MemoryChange>('memory_delete', { path }),
+  memoryUndo: (undo: MemoryUndo) => invoke<void>('memory_undo', { undo }),
+  // Runs the curator once; resolves to the changes it made, usually none.
+  memoryCurate: (request: CurateRequest) => invoke<Array<MemoryChange>>('memory_curate', { request })
 }

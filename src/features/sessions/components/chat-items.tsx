@@ -47,7 +47,10 @@ const MARKDOWN_COMPONENTS: Components = { pre: MarkdownPre }
 
 const NO_SKILLS: ReadonlySet<string> = new Set()
 
-type ChatItemViewProps = { item: Exclude<ChatItem, { kind: 'subSession' }>; skillNames?: ReadonlySet<string> }
+type ChatItemViewProps = {
+  item: Exclude<ChatItem, { kind: 'subSession' | 'memory' }>
+  skillNames?: ReadonlySet<string>
+}
 
 export const ChatItemView = memo(({ item, skillNames = NO_SKILLS }: ChatItemViewProps) => {
   switch (item.kind) {
@@ -131,10 +134,11 @@ const diffLineClass = (line: string) => {
 
 type ApprovalCardProps = {
   approval: PendingApproval
+  canAllowForSession: boolean
   onAnswer: (decision: ApprovalDecision) => Promise<void>
 }
 
-export const ApprovalCard = ({ approval, onAnswer }: ApprovalCardProps) => {
+export const ApprovalCard = ({ approval, canAllowForSession, onAnswer }: ApprovalCardProps) => {
   const [answering, setAnswering] = useState<ApprovalDecision | null>(null)
 
   const handleAnswer = async (decision: ApprovalDecision) => {
@@ -167,14 +171,16 @@ export const ApprovalCard = ({ approval, onAnswer }: ApprovalCardProps) => {
         <Button size="sm" disabled={answering !== null} onClick={() => void handleAnswer('once')}>
           Allow once
         </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={answering !== null}
-          onClick={() => void handleAnswer('session')}
-        >
-          Allow for this session
-        </Button>
+        {canAllowForSession ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={answering !== null}
+            onClick={() => void handleAnswer('session')}
+          >
+            Allow for this session
+          </Button>
+        ) : null}
         <Button
           size="sm"
           variant="ghost"

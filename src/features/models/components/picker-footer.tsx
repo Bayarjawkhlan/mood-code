@@ -5,6 +5,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 type PickerFooterProps = {
+  showFast: boolean
   fast: boolean
   fastBlocker: string | null
   showUltracode: boolean
@@ -14,6 +15,7 @@ type PickerFooterProps = {
 }
 
 export const PickerFooter = ({
+  showFast,
   fast,
   fastBlocker,
   showUltracode,
@@ -46,7 +48,7 @@ export const PickerFooter = ({
 
   return (
     <div className="flex h-11 items-center gap-2 border-t px-2">
-      {fastBlocker ? (
+      {!showFast ? null : fastBlocker ? (
         <Tooltip>
           <TooltipTrigger asChild>
             <span tabIndex={0} className="rounded-md focus-ring">

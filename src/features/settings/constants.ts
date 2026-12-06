@@ -1,6 +1,7 @@
 import {
   BellIcon,
   BotIcon,
+  BrainIcon,
   CodeXmlIcon,
   FolderGit2Icon,
   GaugeIcon,
@@ -40,10 +41,18 @@ export const LEGACY_ACCESS = { readOnly: 'supervised', edit: 'autoEdits', full: 
 
 export const AGENT_OPTIONS = [
   { id: 'claude', label: 'Claude' },
-  { id: 'codex', label: 'Codex' }
+  { id: 'codex', label: 'Codex' },
+  { id: 'opencode', label: 'OpenCode' },
+  { id: 'gemini', label: 'Gemini' },
+  { id: 'muse', label: 'Muse Code' }
 ] as const
 
-export const COMMIT_AGENT_OPTIONS = [{ id: 'default', label: 'Default agent' }, ...AGENT_OPTIONS] as const
+// Only these kinds write commit messages (git.rs refuses the others).
+export const COMMIT_AGENT_OPTIONS = [
+  { id: 'default', label: 'Default agent' },
+  { id: 'claude', label: 'Claude' },
+  { id: 'codex', label: 'Codex' }
+] as const
 
 // Mirrors CLAUDE_CHEAP_MODEL and CODEX_CHEAP_MODEL in src-tauri/src/git.rs.
 export const CHEAPEST_MODEL = { claude: 'haiku', codex: 'gpt-6-luna' } as const
@@ -318,8 +327,9 @@ export const SETTINGS_SECTIONS = [
     group: 'Agents',
     icon: GaugeIcon,
     rows: [],
-    component: 'accounts',
-    keywords: 'providers account usage limits plan sign in claude codex session weekly'
+    component: 'providers',
+    keywords:
+      'providers instance account usage limits plan sign in claude codex opencode gemini muse models binary config environment'
   },
   {
     id: 'projects',
@@ -329,6 +339,15 @@ export const SETTINGS_SECTIONS = [
     rows: [],
     component: 'projects',
     keywords: 'project rename icon image pin archive remove scripts defaults folder'
+  },
+  {
+    id: 'memory',
+    label: 'Memory',
+    group: 'Agents',
+    icon: BrainIcon,
+    rows: [],
+    component: 'memory',
+    keywords: 'memory vault notes remember curator labels obsidian'
   },
   {
     id: 'sourceControl',

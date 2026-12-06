@@ -14,7 +14,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Switch } from '@/components/ui/switch'
-import { useAccounts } from '@/features/models/store'
+import { useProviders } from '@/features/models/store'
 import { choiceLabel } from '@/features/models/utils'
 import { SessionChat } from '@/features/sessions/components/session-chat'
 import { ACCESS_OPTIONS } from '@/features/settings/constants'
@@ -137,8 +137,10 @@ export const SchedulePage = ({ scheduleId }: SchedulePageProps) => {
 type ScheduleSummaryProps = { schedule: Schedule }
 
 const ScheduleSummary = ({ schedule }: ScheduleSummaryProps) => {
-  const account = useAccounts((state) => state.accounts.find((candidate) => candidate.id === schedule.choice.accountId))
-  const models = useAccounts((state) => state.catalogs[schedule.choice.accountId]?.models)
+  const instance = useProviders((state) =>
+    state.instances.find((candidate) => candidate.id === schedule.choice.instanceId)
+  )
+  const models = useProviders((state) => state.catalogs[schedule.choice.instanceId]?.models)
   const update = useSchedules((state) => state.update)
   const preview = useRepeatPreview(schedule.repeat, 1)
 
@@ -179,7 +181,8 @@ const ScheduleSummary = ({ schedule }: ScheduleSummaryProps) => {
         </dd>
         <dt className="text-muted-foreground">Agent</dt>
         <dd className="min-w-0 truncate">
-          {account?.label ?? 'Unknown account'} · {choiceLabel(schedule.choice, models)}
+          {instance?.displayName ?? 'Unknown provider'}
+          {instance?.enabled === false ? ' (turned off)' : ''} · {choiceLabel(schedule.choice, models)}
         </dd>
         <dt className="text-muted-foreground">Access</dt>
         <dd>{access?.label ?? schedule.choice.access}</dd>

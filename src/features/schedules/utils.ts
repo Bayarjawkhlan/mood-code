@@ -2,6 +2,7 @@ import { open } from '@tauri-apps/plugin-dialog'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
+import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { choiceProvider, deleteSession, newSessionChoice, submitPrompt } from '@/features/sessions/utils'
 import { useSettings } from '@/features/settings/store'
@@ -262,6 +263,11 @@ const startRun = async (scheduleId: string, request: RunRequest) => {
     failRun(schedule, request, 'The instructions are empty')
     return null
   }
+  const instance = useProviders.getState().instances.find((entry) => entry.id === schedule.choice.instanceId)
+  if (instance?.enabled === false) {
+    failRun(schedule, request, `${instance.displayName} is turned off in Settings → Providers`)
+    return null
+  }
   const workspace = useWorkspace.getState()
   const projectId = schedule.folder === null ? null : workspace.addProject(schedule.folder).project.id
   const session = newSessionRecord(schedule.choice, projectId, schedule.name, {
@@ -513,6 +519,7 @@ const itemText = (item: ChatItem) => {
     case 'notice':
       return `Note: ${item.text}`
     case 'subSession':
+    case 'memory':
       return ''
   }
 }

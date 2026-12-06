@@ -10,7 +10,6 @@ import {
   AGENT_OPTIONS,
   AUTO_SETTLE_DAYS,
   CHAT_WIDTH_OPTIONS,
-  COMMIT_AGENT_OPTIONS,
   DEFAULT_CODE_FONT,
   DIFF_LAYOUT_OPTIONS,
   FONT_SIZES,
@@ -22,8 +21,9 @@ import {
   TOOL_CALL_OPTIONS
 } from '../constants'
 import { DEFAULT_SETTINGS, useSettings } from '../store'
-import type { CommitAgent, Settings, SettingsField } from '../types'
+import type { Settings, SettingsField } from '../types'
 import { clampSettleDays, voiceLanguageOptions } from '../utils'
+import { CommitAgentSelect } from './commit-agent-select'
 import { CommitModelSelect } from './commit-model-select'
 import { ThemePicker } from './theme-picker'
 
@@ -175,25 +175,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
         />
       )
     case 'commitAgent':
-      return (
-        <Select
-          value={settings.commitAgent}
-          onValueChange={(value) => settings.update({ commitAgent: value as CommitAgent, commitModel: '' })}
-        >
-          <SelectTrigger id={id} aria-describedby={describedBy} className="w-44 text-[13px]">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent position="popper" align="end">
-            <SelectGroup>
-              {COMMIT_AGENT_OPTIONS.map((option) => (
-                <SelectItem key={option.id} value={option.id} className="text-[13px]">
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      )
+      return <CommitAgentSelect id={id} describedBy={describedBy} />
     case 'commitModel':
       return <CommitModelSelect id={id} describedBy={describedBy} />
     case 'terminalShell':

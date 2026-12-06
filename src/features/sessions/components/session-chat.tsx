@@ -2,7 +2,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
-import { useAccounts } from '@/features/models/store'
+import { useCapabilities, useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
@@ -46,6 +46,7 @@ export const SessionChat = ({ sessionId, autoFocus }: SessionChatProps) => {
   const projectPath = useWorkspace((state) => state.projects.find((project) => project.id === projectId)?.path ?? null)
   const setDraftProject = useWorkspace((state) => state.setDraftProject)
   const setDraftOpen = useWorkspace((state) => state.setDraftOpen)
+  const capabilities = useCapabilities(agent)
 
   const composerRef = useRef<ComposerHandle>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -89,7 +90,7 @@ export const SessionChat = ({ sessionId, autoFocus }: SessionChatProps) => {
   const handleForkFrom = useCallback((itemId: string) => void handleFork(itemId), [handleFork])
 
   const handleStartNewSession = (choice: ModelChoice) => {
-    useAccounts.getState().setLastChoice(choice)
+    useProviders.getState().setLastChoice(choice)
     setDraftProject(projectId ?? NO_PROJECT)
     setDraftOpen(true)
     void navigate({ to: '/' })
@@ -104,7 +105,11 @@ export const SessionChat = ({ sessionId, autoFocus }: SessionChatProps) => {
   const isRunning = turnStartedAt !== null
   return (
     <div className="flex h-full flex-col">
-      <SessionHeader sessionId={sessionId} subSessions={subSessions} onFork={() => void handleFork(null)} />
+      <SessionHeader
+        sessionId={sessionId}
+        subSessions={subSessions}
+        onFork={capabilities?.fork ? () => void handleFork(null) : undefined}
+      />
       <div ref={scrollRef} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-(--chat-width) flex-col gap-3 px-4 pt-2 pb-6">
           <ChatTranscript
@@ -112,8 +117,8 @@ export const SessionChat = ({ sessionId, autoFocus }: SessionChatProps) => {
             items={items}
             subSessions={subSessions}
             isRunning={isRunning}
-            onEdit={setEditing}
-            onForkFrom={handleForkFrom}
+            onEdit={capabilities?.rewind ? setEditing : undefined}
+            onForkFrom={capabilities?.fork ? handleForkFrom : undefined}
           />
           {turnStartedAt !== null ? <WorkingIndicator startedAt={turnStartedAt} /> : null}
         </div>

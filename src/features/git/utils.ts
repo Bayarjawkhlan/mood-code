@@ -1,10 +1,11 @@
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { toast } from 'sonner'
 
-import { useAccounts } from '@/features/models/store'
+import { useProviders } from '@/features/models/store'
+import { refOf } from '@/features/models/utils'
 import { useSettings } from '@/features/settings/store'
-import { commitProvider } from '@/features/settings/utils'
-import { type AccountRef, type GitBranch, type GitCommitResult, type GitStatus, ipc } from '@/lib/ipc'
+import { commitInstanceOf, commitProvider } from '@/features/settings/utils'
+import { type InstanceRef, type GitBranch, type GitCommitResult, type GitStatus, ipc } from '@/lib/ipc'
 
 import { useGit } from './store'
 import type { ChangedFile, ChangeGroup, CommitPlan, GitAction, GitChange } from './types'
@@ -97,12 +98,12 @@ const runAction = async (root: string, action: GitAction, work: (step: Step) => 
   }
 }
 
-const messageAgent = (): { account: AccountRef; model: string | null } => {
-  const { commitAgent, defaultAgent, commitModel } = useSettings.getState()
+const messageAgent = (): { account: InstanceRef; model: string | null } => {
+  const { commitAgent, commitInstance, defaultAgent, commitModel } = useSettings.getState()
   const provider = commitProvider(commitAgent, defaultAgent)
-  const account = useAccounts.getState().defaultAccount(provider)
+  const instance = commitInstanceOf(provider, commitInstance, useProviders.getState().instances)
   return {
-    account: account ? { provider: account.provider, configDir: account.configDir } : { provider, configDir: null },
+    account: instance ? refOf(instance) : { provider, configDir: null },
     model: commitAgent === 'default' || commitModel === '' ? null : commitModel
   }
 }

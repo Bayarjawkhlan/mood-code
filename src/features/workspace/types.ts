@@ -1,6 +1,6 @@
 import type { ModelChoice } from '@/features/models/types'
 import type { ProjectScript } from '@/features/scripts/types'
-import type { AgentKind, PendingStart, SubagentStatus } from '@/lib/ipc'
+import type { AgentKind, MemoryChange, PendingStart, SubagentStatus } from '@/lib/ipc'
 
 import type { NO_PROJECT, PROJECT_ICONS, SNOOZE_OPTIONS } from './constants'
 
@@ -54,6 +54,8 @@ export type ChatItem =
     }
   | { id: string; kind: 'subSession'; subSessionId: string }
   | { id: string; kind: 'notice'; text: string; tone: 'info' | 'error' }
+  // A memory curator change, with what Undo needs to put the vault back.
+  | { id: string; kind: 'memory'; change: MemoryChange; undone: boolean }
 
 export type SubSessionStatus = SubagentStatus
 

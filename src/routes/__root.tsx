@@ -9,6 +9,7 @@ import { SaveChangesDialog } from '@/features/editor/components/save-changes-dia
 import { useEditor } from '@/features/editor/store'
 import { useFiles } from '@/features/files/store'
 import { useGit } from '@/features/git/store'
+import { watchMemory } from '@/features/memory/utils'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
 import { startScheduler } from '@/features/schedules/utils'
 import { watchAutoSettle, watchKeepAwake } from '@/features/sessions/utils'
@@ -63,6 +64,8 @@ function Page() {
   useEffect(() => watchKeepAwake(), [])
 
   useEffect(() => watchAutoSettle(), [])
+
+  useEffect(() => watchMemory(), [])
 
   useEffect(() => startScheduler(), [])
 

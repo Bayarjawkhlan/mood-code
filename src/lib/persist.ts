@@ -1,5 +1,5 @@
 import { formatterSnapshot, hydrateFormatter, useFormatter } from '@/features/formatter/store'
-import { accountsSnapshot, hydrateAccounts, initAccounts, useAccounts } from '@/features/models/store'
+import { hydrateProviders, initProviders, providersSnapshot, useProviders } from '@/features/models/store'
 import { parseChoice } from '@/features/models/utils'
 import { AGENT_OPTIONS, COMMIT_AGENT_OPTIONS, FONT_SIZES, THEMES } from '@/features/settings/constants'
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/store'
@@ -12,6 +12,13 @@ import { ZOOM_MAX, ZOOM_MIN } from '@/features/shell/constants'
 import { useLayout } from '@/features/shell/store'
 import { hydrateShortcuts, shortcutsSnapshot, useShortcuts } from '@/features/shortcuts/store'
 import { hydrateSchedules, schedulesSnapshot, useSchedules } from '@/features/schedules/store'
+import {
+  hydrateMemory,
+  memorySnapshot,
+  parseMemoryChange,
+  PERSISTED_MEMORY_KEYS,
+  useMemory
+} from '@/features/memory/store'
 import { hydrateSplits, splitsSnapshot, useSplits } from '@/features/splits/store'
 import { NO_PROJECT, PROJECT_ICONS } from '@/features/workspace/constants'
 import { locationKeyOf, useProjectIcons, useWorkspace } from '@/features/workspace/store'
@@ -51,20 +58,26 @@ type PersistedState = {
     | 'rightSidebarWidth'
     | 'zoom'
   >
-  accounts: ReturnType<typeof accountsSnapshot>
+  providers: ReturnType<typeof providersSnapshot>
   formatter: ReturnType<typeof formatterSnapshot>
   shortcuts: ReturnType<typeof shortcutsSnapshot>
   splits: ReturnType<typeof splitsSnapshot>
   schedules: ReturnType<typeof schedulesSnapshot>
+  memory: ReturnType<typeof memorySnapshot>
 }
 
-// The accounts, formatter, shortcuts, splits and schedules slices are validated by their own stores when hydrated.
-type LoadedState = Omit<PersistedState, 'accounts' | 'formatter' | 'shortcuts' | 'splits' | 'schedules'> & {
-  accounts: unknown
+// The providers, formatter, shortcuts, splits, schedules and memory slices are validated by their own stores when
+// hydrated.
+type LoadedState = Omit<
+  PersistedState,
+  'providers' | 'formatter' | 'shortcuts' | 'splits' | 'schedules' | 'memory'
+> & {
+  providers: unknown
   formatter: unknown
   shortcuts: unknown
   splits: unknown
   schedules: unknown
+  memory: unknown
 }
 
 type Parsed = { kind: 'empty' } | { kind: 'loaded'; state: LoadedState } | { kind: 'unreadable'; reason: string }
@@ -153,6 +166,10 @@ const parseItem = (raw: unknown): ChatItem | null => {
       return typeof raw.subSessionId === 'string' ? { id, kind: 'subSession', subSessionId: raw.subSessionId } : null
     case 'notice':
       return { id, kind: 'notice', text: stringOr(raw.text, ''), tone: oneOf(raw.tone, ['info', 'error'], 'info') }
+    case 'memory': {
+      const change = parseMemoryChange(raw.change)
+      return change ? { id, kind: 'memory', change, undone: raw.undone === true } : null
+    }
     default:
       return null
   }
@@ -323,11 +340,13 @@ const parseState = (raw: unknown): Parsed => {
       settings: parseSettings(raw.settings),
       workspace: parseWorkspace(isRecord(raw.workspace) ? raw.workspace : {}, version),
       layout: parseLayout(raw.layout),
-      accounts: raw.accounts,
+      // States saved before provider instances kept usage and the last choice under `accounts`.
+      providers: raw.providers ?? raw.accounts,
       formatter: raw.formatter,
       shortcuts: raw.shortcuts,
       splits: raw.splits,
-      schedules: raw.schedules
+      schedules: raw.schedules,
+      memory: raw.memory
     }
   }
 }
@@ -351,11 +370,12 @@ const snapshot = (): PersistedState => {
       rightSidebarWidth: layout.rightSidebarWidth,
       zoom: layout.zoom
     },
-    accounts: accountsSnapshot(),
+    providers: providersSnapshot(),
     formatter: formatterSnapshot(),
     shortcuts: shortcutsSnapshot(),
     splits: splitsSnapshot(),
-    schedules: schedulesSnapshot()
+    schedules: schedulesSnapshot(),
+    memory: memorySnapshot()
   }
 }
 
@@ -366,7 +386,7 @@ const PERSISTED_WORKSPACE_KEYS = [
   'lastSessionId',
   'activeProjectKey'
 ] as const
-const PERSISTED_ACCOUNT_KEYS = ['accounts', 'usage', 'favorites', 'lastChoice'] as const
+const PERSISTED_PROVIDER_KEYS = ['usage', 'lastChoice'] as const
 
 // Older states kept project images as data URLs; each is written out once and replaced by its file path.
 const moveImageToFile = async (project: Project): Promise<Project> => {
@@ -398,7 +418,7 @@ export const hydrate = async (): Promise<string | null> => {
         ? `Your saved state could not be read, so Mood Code started fresh. The old file is kept as ${backup}.`
         : 'Your saved state could not be read, so Mood Code started fresh.'
     } catch (error) {
-      void initAccounts()
+      void initProviders()
       // Saving now would overwrite the unreadable file with defaults, so this run does not persist.
       return `Your saved state could not be read or moved aside, so changes in this run are not saved. ${String(error)}`
     }
@@ -411,13 +431,14 @@ export const hydrate = async (): Promise<string | null> => {
     useSettings.setState(parsed.state.settings)
     useWorkspace.setState({ ...workspace, projects })
     useLayout.setState(parsed.state.layout)
-    hydrateAccounts(parsed.state.accounts)
+    hydrateProviders(parsed.state.providers)
     hydrateFormatter(parsed.state.formatter)
     hydrateShortcuts(parsed.state.shortcuts)
     hydrateSchedules(parsed.state.schedules, workspace.sessions)
     hydrateSplits(parsed.state.splits, workspace.sessions)
+    hydrateMemory(parsed.state.memory, workspace.sessions)
   }
-  void initAccounts()
+  void initProviders()
 
   let timer: ReturnType<typeof setTimeout> | undefined
   const save = () => {
@@ -435,11 +456,14 @@ export const hydrate = async (): Promise<string | null> => {
   useSchedules.subscribe((state, previous) => {
     if (state.schedules !== previous.schedules) save()
   })
+  useMemory.subscribe((state, previous) => {
+    if (PERSISTED_MEMORY_KEYS.some((key) => state[key] !== previous[key])) save()
+  })
   useSplits.subscribe((state, previous) => {
     if (state.splits !== previous.splits || state.focused !== previous.focused) save()
   })
-  useAccounts.subscribe((state, previous) => {
-    if (PERSISTED_ACCOUNT_KEYS.some((key) => state[key] !== previous[key])) save()
+  useProviders.subscribe((state, previous) => {
+    if (PERSISTED_PROVIDER_KEYS.some((key) => state[key] !== previous[key])) save()
   })
   useWorkspace.subscribe((state, previous) => {
     if (PERSISTED_WORKSPACE_KEYS.some((key) => state[key] !== previous[key])) save()

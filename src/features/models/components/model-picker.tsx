@@ -4,14 +4,14 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { AgentLogo } from '@/features/sessions/components/agent-logo'
-import { useSettings } from '@/features/settings/store'
-import type { Account, AgentKind } from '@/lib/ipc'
+import { useSettings, useSettingsDialog } from '@/features/settings/store'
+import type { AgentKind, ProviderInstance } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 
 import { MODEL_SHORTCUT_COUNT } from '../constants'
-import { useAccounts } from '../store'
+import { useProviders } from '../store'
 import type { ModelChoice, PickerRow, PickerTab } from '../types'
-import { choiceForModel, choiceLabel, fastBlocker, favoriteAccountIds, pickerRows } from '../utils'
+import { choiceForModel, choiceLabel, fastBlocker, isSignedIn, pickerRows, toggleFavoritePref } from '../utils'
 import { PickerEfforts } from './picker-efforts'
 import { PickerFooter } from './picker-footer'
 import { PickerModels } from './picker-models'
@@ -34,15 +34,16 @@ export const ModelPicker = ({
   disabled,
   className
 }: ModelPickerProps) => {
-  const accounts = useAccounts((state) => state.accounts)
-  const catalogs = useAccounts((state) => state.catalogs)
-  const catalogLoads = useAccounts((state) => state.catalogLoads)
-  const favorites = useAccounts((state) => state.favorites)
-  const lastChoice = useAccounts((state) => state.lastChoice)
-  const loadCatalog = useAccounts((state) => state.loadCatalog)
-  const toggleFavorite = useAccounts((state) => state.toggleFavorite)
-  const setLastChoice = useAccounts((state) => state.setLastChoice)
-  const detect = useAccounts((state) => state.detect)
+  const allInstances = useProviders((state) => state.instances)
+  const kinds = useProviders((state) => state.kinds)
+  const statuses = useProviders((state) => state.statuses)
+  const catalogs = useProviders((state) => state.catalogs)
+  const catalogLoads = useProviders((state) => state.catalogLoads)
+  const lastChoice = useProviders((state) => state.lastChoice)
+  const loadCatalog = useProviders((state) => state.loadCatalog)
+  const setModels = useProviders((state) => state.setModels)
+  const setLastChoice = useProviders((state) => state.setLastChoice)
+  const detect = useProviders((state) => state.detect)
   const defaultAgent = useSettings((state) => state.defaultAgent)
   const defaultAccess = useSettings((state) => state.access)
 
@@ -50,31 +51,48 @@ export const ModelPicker = ({
   const [isOpen, setIsOpen] = useState(false)
   const [tab, setTab] = useState<PickerTab>({ kind: 'favorites' })
 
+  const instances = allInstances.filter((instance) => instance.enabled)
   const provider = sessionProvider ?? defaultAgent
   const isUsable = (choice: ModelChoice | null) => {
-    const account = accounts.find((entry) => entry.id === choice?.accountId)
-    return account !== undefined && account.provider === provider
+    const instance = instances.find((entry) => entry.id === choice?.instanceId)
+    return instance !== undefined && instance.kind === provider
   }
-  const fallbackAccount =
-    accounts.find((account) => account.provider === provider && account.configDir === null) ??
-    accounts.find((account) => account.provider === provider)
+  const fallbackInstance =
+    instances.find((instance) => instance.kind === provider && instance.configDir === null) ??
+    instances.find((instance) => instance.kind === provider) ??
+    (sessionProvider ? undefined : instances[0])
   const current: ModelChoice | null =
     value ??
     (isUsable(lastChoice) ? lastChoice : null) ??
-    (fallbackAccount
-      ? { accountId: fallbackAccount.id, model: null, effort: null, fast: false, ultracode: false, access: defaultAccess }
+    (fallbackInstance
+      ? {
+          instanceId: fallbackInstance.id,
+          model: null,
+          effort: null,
+          fast: false,
+          ultracode: false,
+          access: defaultAccess
+        }
       : null)
-  const currentAccount = accounts.find((account) => account.id === current?.accountId)
-  const tabAccountId = tab.kind === 'account' ? tab.accountId : null
+  const currentInstance = allInstances.find((instance) => instance.id === current?.instanceId)
+  const tabInstanceId = tab.kind === 'instance' ? tab.instanceId : null
 
   useEffect(() => {
     if (!isOpen) return
-    const wanted = tabAccountId ? [tabAccountId] : favoriteAccountIds(favorites, accounts)
-    if (currentAccount) wanted.push(currentAccount.id)
+    const wanted = tabInstanceId
+      ? [tabInstanceId]
+      : allInstances.filter((instance) => instance.enabled && instance.models.favorites.length > 0).map((i) => i.id)
+    if (currentInstance) wanted.push(currentInstance.id)
     for (const id of new Set(wanted)) {
-      if (accounts.find((account) => account.id === id)?.signedIn) void loadCatalog(id)
+      if (isSignedIn(statuses[id])) void loadCatalog(id)
     }
-  }, [isOpen, tabAccountId, currentAccount, favorites, accounts, loadCatalog])
+  }, [isOpen, tabInstanceId, currentInstance, allInstances, statuses, loadCatalog])
+
+  const capabilities = (kind: AgentKind) => kinds.find((info) => info.kind === kind)?.capabilities ?? null
+  const needsNewSession = (instance: ProviderInstance) =>
+    sessionProvider !== undefined &&
+    (instance.kind !== sessionProvider ||
+      (instance.id !== current?.instanceId && capabilities(instance.kind)?.moveSession !== true))
 
   const commit = (choice: ModelChoice) => {
     setLastChoice(choice)
@@ -82,13 +100,16 @@ export const ModelPicker = ({
   }
 
   const handleOpenChange = (next: boolean) => {
-    if (next) setTab(current ? { kind: 'account', accountId: current.accountId } : { kind: 'favorites' })
+    if (next) {
+      const isListed = instances.some((instance) => instance.id === current?.instanceId)
+      setTab(current && isListed ? { kind: 'instance', instanceId: current.instanceId } : { kind: 'favorites' })
+    }
     setIsOpen(next)
   }
 
   const handlePick = (row: PickerRow) => {
     if (!current) return
-    const choice = choiceForModel(current, row.account, row.model, catalogs[row.account.id])
+    const choice = choiceForModel(current, row.instance, row.model, catalogs[row.instance.id])
     if (row.needsNewSession) {
       if (!onStartNewSession) return
       onStartNewSession(choice)
@@ -98,26 +119,38 @@ export const ModelPicker = ({
     commit(choice)
   }
 
-  const handleRetry = async (account: Account) => {
-    await detect().catch((error: unknown) => console.error('Could not detect accounts', error))
-    await loadCatalog(account.id, { force: true })
+  const handleRetry = async (instance: ProviderInstance) => {
+    await detect([instance.id]).catch((error: unknown) => console.error('Could not check the provider', error))
+    await loadCatalog(instance.id, { force: true })
+  }
+
+  const handleToggleFavorite = (row: PickerRow) => {
+    setModels(row.instance.id, toggleFavoritePref(row.instance.models, row.model.id)).catch((error: unknown) =>
+      console.error('Could not save the favourite', error)
+    )
+  }
+
+  const handleOpenProviders = () => {
+    setIsOpen(false)
+    useSettingsDialog.getState().open('accounts')
   }
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (!event.metaKey || event.altKey || event.ctrlKey || !/^[1-9]$/.test(event.key)) return
     const index = Number(event.key) - 1
-    const row = pickerRows(tab, accounts, catalogs, favorites, sessionProvider)[index]
+    const row = rows[index]
     if (!row || index >= MODEL_SHORTCUT_COUNT) return
     event.preventDefault()
     handlePick(row)
   }
 
-  const rows = pickerRows(tab, accounts, catalogs, favorites, sessionProvider)
-  const tabAccount = accounts.find((account) => account.id === tabAccountId)
-  const currentCatalog = currentAccount ? catalogs[currentAccount.id] : undefined
+  const rows = pickerRows(tab, instances, catalogs, needsNewSession)
+  const tabInstance = instances.find((instance) => instance.id === tabInstanceId)
+  const currentCatalog = currentInstance ? catalogs[currentInstance.id] : undefined
   const currentModel = currentCatalog?.models.find((model) => model.id === current?.model)
   const isDefaultModel = current?.model === null
   const blocker = fastBlocker(currentModel, currentCatalog, isDefaultModel)
+  const currentCapabilities = currentInstance ? capabilities(currentInstance.kind) : null
 
   return (
     <Popover open={isOpen} onOpenChange={handleOpenChange}>
@@ -130,7 +163,7 @@ export const ModelPicker = ({
           aria-label={`Model: ${choiceLabel(current, currentCatalog?.models)}`}
           className={cn('h-7 gap-1.5 rounded-full px-2.5 text-[13px] font-normal text-muted-foreground', className)}
         >
-          {currentAccount ? <AgentLogo agent={currentAccount.provider} /> : null}
+          {currentInstance ? <AgentLogo agent={currentInstance.kind} /> : null}
           <span className="truncate text-foreground">{choiceLabel(current, currentCatalog?.models)}</span>
           {current?.fast ? <ZapIcon className="size-3 text-foreground" aria-label="Fast" /> : null}
           <ChevronDownIcon className="size-3 opacity-60" />
@@ -147,46 +180,66 @@ export const ModelPicker = ({
         onKeyDown={handleKeyDown}
         className="w-[640px] max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0 text-[13px]"
       >
-        {accounts.length === 0 || !current ? (
-          <div className="flex flex-col gap-1 px-4 py-6">
-            <span className="text-foreground">No Claude or Codex account found.</span>
-            <span className="text-muted-foreground">
-              Sign in with `claude` or `codex` in a terminal, or add an account in Settings → Accounts & usage.
+        {instances.length === 0 || !current ? (
+          <div className="flex flex-col items-start gap-2 px-4 py-6">
+            <span className="text-foreground">
+              {instances.length === 0 ? 'No provider is turned on.' : 'No provider of this agent is turned on.'}
             </span>
+            <Button variant="outline" size="sm" onClick={handleOpenProviders}>
+              Open Settings → Providers
+            </Button>
           </div>
         ) : (
           <>
-            <div className="grid h-[320px] grid-cols-[52px_minmax(0,1fr)_208px]">
-              <PickerRail tab={tab} accounts={accounts} sessionProvider={sessionProvider} onTabChange={setTab} />
+            <div
+              className={cn(
+                'grid h-[320px]',
+                currentCapabilities?.effort === false
+                  ? 'grid-cols-[52px_minmax(0,1fr)]'
+                  : 'grid-cols-[52px_minmax(0,1fr)_208px]'
+              )}
+            >
+              <PickerRail
+                tab={tab}
+                instances={instances}
+                statuses={statuses}
+                needsNewSession={needsNewSession}
+                onTabChange={setTab}
+              />
               <PickerModels
                 tab={tab}
-                tabAccount={tabAccount}
+                tabInstance={tabInstance}
+                tabStatus={tabInstance ? statuses[tabInstance.id] : undefined}
                 rows={rows}
-                isCatalogLoaded={tabAccount ? catalogs[tabAccount.id] !== undefined : true}
-                catalogLoad={tabAccount ? catalogLoads[tabAccount.id] : undefined}
+                isCatalogLoaded={tabInstance ? catalogs[tabInstance.id] !== undefined : true}
+                catalogLoad={tabInstance ? catalogLoads[tabInstance.id] : undefined}
                 current={current}
-                favorites={favorites}
                 canStartNewSession={onStartNewSession !== undefined}
                 searchRef={searchRef}
                 onPick={handlePick}
-                onToggleFavorite={(row) => toggleFavorite(row.account.id, row.model.id)}
-                onRetry={(account) => void handleRetry(account)}
+                onToggleFavorite={handleToggleFavorite}
+                onRetry={(instance) => void handleRetry(instance)}
               />
-              <PickerEfforts
-                model={currentModel}
-                isDefaultModel={isDefaultModel}
-                effort={current.effort}
-                onEffortChange={(effort) => commit({ ...current, effort })}
-              />
+              {currentCapabilities?.effort === false ? null : (
+                <PickerEfforts
+                  model={currentModel}
+                  isDefaultModel={isDefaultModel}
+                  effort={current.effort}
+                  onEffortChange={(effort) => commit({ ...current, effort })}
+                />
+              )}
             </div>
-            <PickerFooter
-              fast={current.fast}
-              fastBlocker={blocker}
-              showUltracode={currentAccount?.provider === 'claude'}
-              ultracode={current.ultracode}
-              onFastChange={(fast) => commit({ ...current, fast })}
-              onUltracodeChange={(ultracode) => commit({ ...current, ultracode })}
-            />
+            {currentCapabilities?.fast || currentCapabilities?.ultracode ? (
+              <PickerFooter
+                showFast={currentCapabilities.fast}
+                fast={current.fast}
+                fastBlocker={blocker}
+                showUltracode={currentCapabilities.ultracode}
+                ultracode={current.ultracode}
+                onFastChange={(fast) => commit({ ...current, fast })}
+                onUltracodeChange={(ultracode) => commit({ ...current, ultracode })}
+              />
+            ) : null}
           </>
         )}
       </PopoverContent>

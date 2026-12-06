@@ -3,8 +3,11 @@
 Inside `src/`, a file goes in the folder that owns its job.
 
 - `routes/`: TanStack Router file routes. The route file is the page. `__root.tsx` is the app shell: the
-  resizable panels (sidebar, outlet, editor, terminal), the shortcut handler, app-wide dialogs and effects. Settings is
-  a dialog (`features/settings`), not a route.
+  resizable panels (left sidebar, outlet, editor with the bottom panel under it, right sidebar), the shortcut handler,
+  app-wide dialogs and effects. Settings is a dialog (`features/settings`), not a route.
+- `routes/sessions/route.tsx` is a layout route: it renders the session splits (`features/splits`) from the store. Its
+  children (`$sessionId`, `$sessionId_.$subSessionId`, `schedules`, `schedules_.$scheduleId`) have no component; the
+  URL only says what the focused split shows.
 - `features/shell/`: the window chrome: title row, top bar, app mark, and the layout store (panel visibility, widths).
 - `features/<feature>/`: feature-owned UI, state, types and helpers.
 - `components/ui/`: vendored shadcn components. Edit only to fix a real bug in one.
@@ -15,7 +18,8 @@ Inside `src/`, a file goes in the folder that owns its job.
 
 ## The route file is the page
 
-A route file holds only imports, `export const Route = createFileRoute(...)` and `function Page()`. `Page` owns the
+A route file holds only imports, `export const Route = createFileRoute(...)` and `function Page()` (or no component
+at all, for a child of a layout route that only names state in the URL). `Page` owns the
 page's state, store reads and handlers. Do not add a `<Feature>Screen` wrapper that the route only renders.
 
 ## Inside a feature

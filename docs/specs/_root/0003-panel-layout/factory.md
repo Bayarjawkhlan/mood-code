@@ -1,0 +1,26 @@
+# Factory: Panels and tools (specs _root/0003–0007, ui/0001–0003)
+
+specs: _root/0003-panel-layout, ui/0001-session-splits, _root/0004-composer-access-and-attachments, _root/0005-git-tab,
+_root/0006-search-and-scripts, _root/0007-terminal-history, ui/0002-theme-variants, ui/0003-final-keybindings; settings
+additions spec pending the T3 / Grok Build survey.
+branch: factory/panels-and-tools   worktree: /Users/bayarjavkhlan/Documents/projects/mood-code-factory-panels   base: main 04cf819
+ship policy: commit on the branch, do not push or merge until the owner says so.
+usage policy: check the 5-hour window before each wave (/tmp/mc-factory/usage.sh); at ≥ 85% schedule a one-off
+continuation in the owner's T3 thread at the reset time and stop.
+
+## Waves
+
+1. 0003 layout · 0004 composer/access · 0007 terminal history · ui/0002 themes (parallel, disjoint owners)
+2. ui/0001 splits · 0005 git tab · 0006 search and scripts (need 0003's right sidebar registry)
+3. settings additions · ui/0003 keybindings
+4. verify (real app) and code review, fix rounds, docs (PRD, rules)
+
+## Log
+
+- 2026-12-07 grill: 17 decisions, all accepted as recommended, plus: settings and a new usage toggle move to the top
+  bar's right toggles; Files tab header with New File / New Folder / Refresh / Collapse (tree itself not
+  collapsible); ⌘+ / ⌘- zoom; missing-formatter notice becomes a right-sidebar alert. GLOSSARY: Active project,
+  Access level, Approval, Project script, Command history, Split. ADR 0010 supersedes 0008.
+- 2026-12-07 round-2 questions not asked (owner said build): terminal tabs per project swap with the active project;
+  picking a project in the right sidebar makes it active; editor tabs stay global; commit-message agent is a setting.
+- 2026-12-07 specs written; settings survey of T3 Code Nightly and Grok Build running (delegated, screen-driving).

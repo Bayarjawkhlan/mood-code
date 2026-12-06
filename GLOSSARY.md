@@ -30,3 +30,22 @@ since then.
 
 **Usage**: how much of an account's rate-limit windows (5-hour session, weekly, weekly per model) is left, and when
 each resets.
+
+**Active project**: the project of whatever the user focused last: a session view or the project picker in the
+right sidebar. The right sidebar, the terminal and the new-session palette start from it. A no-project session makes
+its scratch folder the active location.
+
+**Access level**: how much a session's agent may do without asking. **Supervised** asks before commands and file
+changes; **Auto-accept edits** applies edits and asks before anything else; **Auto** lets providers that support it
+approve routine actions and asks for the rest; **Full access** never asks. Set per session.
+
+**Approval**: a question the agent asks before a tool runs, answered with allow once, allow for this session, or deny.
+
+**Project script**: a named command saved for one project (for example `pnpm dev`), run from the Scripts tab or its
+shortcut in a terminal tab of its own.
+
+**Command history**: the commands run in Mood Code's terminals, kept per project; a command run inside one project is
+only suggested in that project. Outside any project, history is kept per folder.
+
+**Split**: one of up to three session views shown side by side. Clicking a session shows it in the split focused
+last.

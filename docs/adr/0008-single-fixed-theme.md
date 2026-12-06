@@ -1,7 +1,7 @@
 # 0008. One fixed dark theme
 
 - Date: 2026-12-04
-- Status: Accepted
+- Status: Superseded by [0010](0010-theme-variants.md)
 - Supersedes: [0007](0007-theme-tokens-from-hue.md)
 
 ## Context

@@ -6,9 +6,6 @@ export type DirEntry = { name: string; path: string; isDir: boolean; isIgnored: 
 // `code` is git's two-column status, index then work tree: 'M ', ' M', 'MM', '??'.
 export type GitFile = { path: string; code: string }
 export type GitStatus = { isRepo: boolean; branch: string | null; files: Array<GitFile> }
-// Git paths are relative to the project folder; `added`/`removed` are null for binary files.
-export type GitFileStat = { path: string; added: number | null; removed: number | null }
-export type GitNumstat = { staged: Array<GitFileStat>; unstaged: Array<GitFileStat> }
 // `base` null: the repo has no remote, so the numbers are the uncommitted changes.
 export type GitDiffSummary = { base: string | null; added: number; removed: number; files: number }
 export type GitBranch = {
@@ -20,10 +17,53 @@ export type GitBranch = {
   behind: number
   committedAt: number
 }
-export type GitBranches = { current: string | null; branches: Array<GitBranch> }
+// `defaultBranch`: what the remote's HEAD points at, else a local main or master.
+export type GitBranches = { current: string | null; defaultBranch: string | null; branches: Array<GitBranch> }
 export type GitFileVersions = { original: string | null; modified: string | null }
 export type GitCommitResult = { hash: string; summary: string }
 export type GitPushResult = { branch: string; remote: string; setUpstream: boolean }
+export type GhStatus = { installed: boolean; authenticated: boolean }
+
+export type IssueState = 'open' | 'completed' | 'notPlanned'
+export type IssueSort = 'newest' | 'oldest' | 'updated' | 'comments'
+export type IssueStateFilter = 'open' | 'closed' | 'all'
+// `color` is a hex code without the leading #.
+export type IssueLabel = { name: string; color: string }
+// Times are ISO 8601 strings.
+export type IssueSummary = {
+  number: number
+  title: string
+  state: IssueState
+  url: string
+  updatedAt: string
+  author: string | null
+  comments: number
+  labels: Array<IssueLabel>
+}
+export type IssuePage = { issues: Array<IssueSummary>; total: number; nextCursor: string | null }
+export type IssueQuery = {
+  search: string
+  sort: IssueSort
+  state: IssueStateFilter
+  assignedToMe: boolean
+  createdByMe: boolean
+  labels: Array<string>
+  after: string | null
+}
+export type IssueComment = { author: string | null; body: string; createdAt: string; url: string }
+export type IssueDetail = {
+  number: number
+  title: string
+  state: IssueState
+  url: string
+  createdAt: string
+  updatedAt: string
+  author: string | null
+  labels: Array<IssueLabel>
+  assignees: Array<string>
+  body: string
+  comments: Array<IssueComment>
+}
 
 export type AgentKind = 'claude' | 'codex'
 export type Access = 'supervised' | 'autoEdits' | 'auto' | 'full'
@@ -176,6 +216,19 @@ export type FormatError =
   | { type: 'failed'; kind: FormatterKind; message: string }
   | { type: 'timedOut'; kind: FormatterKind }
 
+export type SearchQuery = {
+  pattern: string
+  matchCase: boolean
+  wholeWord: boolean
+  isRegex: boolean
+  include: Array<string>
+  exclude: Array<string>
+}
+// `column`, `length` and `previewColumn` count UTF-16 code units; `line` is 1-based.
+export type SearchMatch = { line: number; column: number; length: number; preview: string; previewColumn: number }
+export type SearchFile = { path: string; matches: Array<SearchMatch> }
+export type SearchSummary = { files: number; matches: number; limited: boolean; cancelled: boolean }
+
 export const ipc = {
   listDir: (path: string) => invoke<Array<DirEntry>>('list_dir', { path }),
   listFiles: (root: string) => invoke<Array<string>>('list_files', { root }),
@@ -185,7 +238,6 @@ export const ipc = {
   fsCreateFile: (path: string) => invoke<void>('fs_create_file', { path }),
   fsCreateDir: (path: string) => invoke<void>('fs_create_dir', { path }),
   gitStatus: (root: string) => invoke<GitStatus>('git_status', { root }),
-  gitNumstat: (root: string) => invoke<GitNumstat>('git_numstat', { root }),
   gitDiffSummary: (root: string) => invoke<GitDiffSummary>('git_diff_summary', { root }),
   gitBranches: (root: string) => invoke<GitBranches>('git_branches', { root }),
   gitCheckout: (root: string, branch: string) => invoke<void>('git_checkout', { root, branch }),
@@ -196,13 +248,21 @@ export const ipc = {
   // Restores tracked files from the index and deletes untracked ones.
   gitDiscard: (root: string, paths: Array<string>) => invoke<void>('git_discard', { root, paths }),
   gitFileVersions: (root: string, path: string) => invoke<GitFileVersions>('git_file_versions', { root, path }),
-  gitCommit: (root: string, message: string, stageAll: boolean) =>
-    invoke<GitCommitResult>('git_commit', { root, message, stageAll }),
+  // `amend` with an empty message keeps the last commit's message.
+  gitCommit: (root: string, message: string, stageAll: boolean, amend: boolean) =>
+    invoke<GitCommitResult>('git_commit', { root, message, stageAll, amend }),
+  gitInit: (root: string) => invoke<void>('git_init', { root }),
   gitPush: (root: string) => invoke<GitPushResult>('git_push', { root }),
-  gitGenerateCommitMessage: (root: string, account: AccountRef, styleHint: string | null) =>
-    invoke<string>('git_generate_commit_message', { root, account, styleHint }),
-  ghAvailable: () => invoke<boolean>('gh_available'),
+  // Describes the staged changes, or every change when nothing is staged; `model` null is the provider's cheapest.
+  gitGenerateCommitMessage: (root: string, account: AccountRef, model: string | null, styleHint: string | null) =>
+    invoke<string>('git_generate_commit_message', { root, account, model, styleHint }),
+  ghStatus: () => invoke<GhStatus>('gh_status'),
   ghPrCreate: (root: string) => invoke<string>('gh_pr_create', { root }),
+  // `owner/repo` of the project's GitHub remote (origin first), or null.
+  issuesRepo: (root: string) => invoke<string | null>('issues_repo', { root }),
+  issuesList: (root: string, query: IssueQuery) => invoke<IssuePage>('issues_list', { root, query }),
+  issuesView: (root: string, number: number) => invoke<IssueDetail>('issues_view', { root, number }),
+  issuesLabels: (root: string) => invoke<Array<IssueLabel>>('issues_labels', { root }),
   projectIcon: (root: string) => invoke<string | null>('project_icon', { root }),
   imageDataUrl: (path: string) => invoke<string>('image_data_url', { path }),
   saveProjectIcon: (projectId: string, dataUrl: string) =>
@@ -281,6 +341,13 @@ export const ipc = {
   terminalClose: (id: number) => invoke<void>('terminal_close', { id }),
   historySuggest: (scope: string, prefix: string) => invoke<string | null>('history_suggest', { scope, prefix }),
   historyClear: (scope: string | null) => invoke<void>('history_clear', { scope }),
+  // Starting a search cancels any other running one; results stream in per file.
+  searchStart: (id: number, root: string, query: SearchQuery, onResult: (file: SearchFile) => void) => {
+    const channel = new Channel<SearchFile>()
+    channel.onmessage = onResult
+    return invoke<SearchSummary>('search_start', { id, root, query, onResult: channel })
+  },
+  searchCancel: (id: number) => invoke<void>('search_cancel', { id }),
   formatResolve: (root: string, path: string) => invoke<FormatterResolution>('format_resolve', { root, path }),
   formatText: (root: string, path: string, text: string) => invoke<string>('format_text', { root, path, text }),
   prettierConfig: (root: string, path: string) =>

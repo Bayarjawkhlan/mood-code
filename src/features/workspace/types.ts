@@ -1,4 +1,5 @@
 import type { ModelChoice } from '@/features/models/types'
+import type { ProjectScript } from '@/features/scripts/types'
 import type { AgentKind, PendingStart, SubagentStatus } from '@/lib/ipc'
 
 import type { NO_PROJECT, SNOOZE_OPTIONS } from './constants'
@@ -14,6 +15,7 @@ export type Project = {
   imageCheckedAt: number | null
   pinned: boolean
   lastUsedAt: number | null
+  scripts?: Array<ProjectScript>
 }
 
 export type PromptImage = { name: string; mediaType: string; dataBase64: string }

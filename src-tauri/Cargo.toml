@@ -37,6 +37,9 @@ yaml_serde = "0.10.7"
 toml = "1.2.3"
 globset = "0.4.22"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
+grep-searcher = "0.1.18"
+grep-regex = "0.1.15"
+grep-matcher = "0.1.10"
 
 [profile.release]
 codegen-units = 1

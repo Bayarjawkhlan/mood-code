@@ -6,10 +6,12 @@ mod formatter;
 mod fs;
 mod git;
 mod history;
+mod issues;
 #[cfg(target_os = "macos")]
 mod menu;
 mod process;
 mod projects;
+mod search;
 pub mod shell_env;
 mod store;
 mod terminal;
@@ -28,6 +30,7 @@ pub fn run() {
         .manage(voice::VoiceState::default())
         .manage(terminal::Terminals::default())
         .manage(history::History::default())
+        .manage(search::Searches::default())
         .on_window_event(terminal::on_window_event)
         .setup(|app| {
             agents::host::prune_stale_images(app.handle());
@@ -50,7 +53,7 @@ pub fn run() {
             formatter::formatters_missing,
             formatter::formatter_install,
             git::git_status,
-            git::git_numstat,
+            git::git_init,
             git::git_diff_summary,
             git::git_branches,
             git::git_checkout,
@@ -62,8 +65,12 @@ pub fn run() {
             git::git_commit,
             git::git_push,
             git::git_generate_commit_message,
-            git::gh_available,
+            git::gh_status,
             git::gh_pr_create,
+            issues::issues_repo,
+            issues::issues_list,
+            issues::issues_view,
+            issues::issues_labels,
             projects::project_icon,
             projects::image_data_url,
             projects::scratch_dir,
@@ -103,6 +110,8 @@ pub fn run() {
             terminal::terminal_close,
             history::history_suggest,
             history::history_clear,
+            search::search_start,
+            search::search_cancel,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

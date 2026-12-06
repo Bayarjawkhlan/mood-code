@@ -1,10 +1,9 @@
 import { useParams } from '@tanstack/react-router'
 
 import { Separator } from '@/components/ui/separator'
-import { GitPopover } from '@/features/git/components/git-popover'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
-import { findProject, useActiveLocation, useActiveProject, useDraftProject } from '@/features/workspace/utils'
+import { findProject, useActiveLocation, useDraftProject } from '@/features/workspace/utils'
 
 import { useLayout } from '../store'
 import { PanelToggles } from './panel-toggles'
@@ -20,7 +19,6 @@ export const TopBar = ({ hasSessionArea }: { hasSessionArea: boolean }) => {
   const draftProject = useDraftProject()
   const sidebarOpen = useLayout((state) => state.sidebarOpen)
   const rightSidebarOpen = useLayout((state) => state.rightSidebarOpen)
-  const gitRoot = useActiveProject()?.path ?? null
   const location = useActiveLocation()
 
   const isStartPage = sessionId === undefined
@@ -54,15 +52,11 @@ export const TopBar = ({ hasSessionArea }: { hasSessionArea: boolean }) => {
           <span className="truncate font-medium text-foreground">{title}</span>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-0.5">
-        <GitPopover root={gitRoot} />
-        {rightSidebarOpen ? null : (
-          <>
-            <Separator orientation="vertical" className="mx-1 data-vertical:h-4 data-vertical:self-center" />
-            <PanelToggles />
-          </>
-        )}
-      </div>
+      {rightSidebarOpen ? null : (
+        <div className="flex shrink-0 items-center gap-0.5">
+          <PanelToggles />
+        </div>
+      )}
     </header>
   )
 }

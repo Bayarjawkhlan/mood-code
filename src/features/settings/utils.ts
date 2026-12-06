@@ -1,10 +1,17 @@
 import { toast } from 'sonner'
 
-import type { Access } from '@/lib/ipc'
+import type { Access, AgentKind } from '@/lib/ipc'
 
 import { ACCESS_OPTIONS, LEGACY_ACCESS, SETTINGS_SECTIONS, VOICE_LANGUAGE_CODES } from './constants'
 import { DEFAULT_SETTINGS, useSettings } from './store'
-import type { Settings, SettingsField, SettingsRowDef, SettingsSection, SettingsSectionDef } from './types'
+import type {
+  CommitAgent,
+  Settings,
+  SettingsField,
+  SettingsRowDef,
+  SettingsSection,
+  SettingsSectionDef
+} from './types'
 
 type SectionEntry = (typeof SETTINGS_SECTIONS)[number]
 
@@ -75,6 +82,9 @@ export const voiceLanguageTag = (setting: string): string | null => {
   if (setting === 'auto') return null
   return setting === 'system' ? navigator.language : setting
 }
+
+export const commitProvider = (commitAgent: CommitAgent, defaultAgent: AgentKind): AgentKind =>
+  commitAgent === 'default' ? defaultAgent : commitAgent
 
 export const formatMegabytes = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`
 

@@ -17,6 +17,9 @@ export const DEFAULT_SETTINGS: Settings = {
   voiceLanguage: 'system',
   commitEditFirst: false,
   commitStyleHint: '',
+  commitAgent: 'default',
+  commitModel: '',
+  commitAskDefaultBranch: true,
   terminalFontSize: 13,
   terminalShell: '',
   terminalSuggestions: true

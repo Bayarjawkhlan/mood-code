@@ -1,0 +1,217 @@
+import { useEffect, useState } from 'react'
+
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
+import { useGit } from '@/features/git/store'
+import { useStartDraft } from '@/features/sidebar/utils'
+import type { Project } from '@/features/workspace/types'
+import { type GhStatus, type IssueDetail as Issue, type IssueLabel, type IssueSummary, ipc } from '@/lib/ipc'
+
+import { DEFAULT_FILTERS, SEARCH_DEBOUNCE_MS } from '../constants'
+import { useIssues } from '../store'
+import type { IssueFilters } from '../types'
+import { ghProblem, issuePrompt } from '../utils'
+import { GhSetup } from './gh-setup'
+import { IssueDetail } from './issue-detail'
+import { IssueRow } from './issue-row'
+import { IssuesToolbar } from './issues-toolbar'
+
+type ListState = { key: string } & (
+  | { status: 'ready'; issues: Array<IssueSummary>; total: number; nextCursor: string | null; isLoadingMore: boolean }
+  | { status: 'failed'; message: string }
+)
+
+const SKELETON_ROWS = 8
+
+type IssuesDialogProps = { root: string; repo: string; project: Project | null; onClose: () => void }
+
+export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps) => {
+  const loadGh = useGit((state) => state.loadGh)
+  const startDraft = useStartDraft()
+
+  const [gh, setGh] = useState<GhStatus | null>(null)
+  const [search, setSearch] = useState('')
+  const [filters, setFilters] = useState<IssueFilters>(DEFAULT_FILTERS)
+  const [reloads, setReloads] = useState(0)
+  const [list, setList] = useState<ListState | null>(null)
+  const [labels, setLabels] = useState<Array<IssueLabel> | null>(null)
+  const [selected, setSelected] = useState<number | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+
+  const isReady = gh !== null && ghProblem(gh) === null
+  const queryKey = `${JSON.stringify(filters)}#${reloads}`
+
+  useEffect(() => {
+    let isCurrent = true
+    void loadGh({ force: true }).then((status) => {
+      if (isCurrent) setGh(status)
+    })
+    return () => {
+      isCurrent = false
+    }
+  }, [loadGh])
+
+  useEffect(() => {
+    const timer = setTimeout(() => setFilters((current) => ({ ...current, search })), SEARCH_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [search])
+
+  useEffect(() => {
+    if (!isReady) return
+    let isCurrent = true
+    ipc
+      .issuesList(root, { ...filters, after: null })
+      .then((page) => {
+        if (!isCurrent) return
+        setNow(Date.now())
+        setList({ key: queryKey, status: 'ready', ...page, isLoadingMore: false })
+      })
+      .catch((error: unknown) => {
+        if (isCurrent) setList({ key: queryKey, status: 'failed', message: String(error) })
+      })
+    return () => {
+      isCurrent = false
+    }
+  }, [root, filters, queryKey, isReady])
+
+  useEffect(() => {
+    if (!isReady) return
+    let isCurrent = true
+    ipc
+      .issuesLabels(root)
+      .then((next) => {
+        if (isCurrent) setLabels(next)
+      })
+      .catch(() => {
+        if (isCurrent) setLabels([])
+      })
+    return () => {
+      isCurrent = false
+    }
+  }, [root, isReady])
+
+  const handleRetry = () => {
+    setGh(null)
+    void loadGh({ force: true }).then(setGh)
+  }
+
+  const handleLoadMore = () => {
+    if (list?.status !== 'ready' || list.nextCursor === null || list.isLoadingMore) return
+    const key = list.key
+    setList({ ...list, isLoadingMore: true })
+    ipc
+      .issuesList(root, { ...filters, after: list.nextCursor })
+      .then((page) =>
+        setList((current) =>
+          current?.key === key && current.status === 'ready'
+            ? {
+                ...current,
+                issues: [...current.issues, ...page.issues],
+                nextCursor: page.nextCursor,
+                isLoadingMore: false
+              }
+            : current
+        )
+      )
+      .catch((error: unknown) =>
+        setList((current) => (current?.key === key ? { key, status: 'failed', message: String(error) } : current))
+      )
+  }
+
+  const handleStart = (issue: Issue) => {
+    if (!project) return
+    useIssues.getState().setDraftPrompt({ projectId: project.id, text: issuePrompt(issue) })
+    onClose()
+    startDraft(project.id)
+  }
+
+  const problem = gh === null ? null : ghProblem(gh)
+  const current = list?.key === queryKey ? list : null
+  return (
+    <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
+      <DialogContent className="flex h-[90vh] w-[90vw] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none">
+        <div className="flex shrink-0 items-center border-b px-4 py-3 pr-12">
+          <DialogTitle className="truncate text-sm font-semibold">Issues · {repo}</DialogTitle>
+          <DialogDescription className="sr-only">GitHub issues of {repo}</DialogDescription>
+        </div>
+        {gh === null ? (
+          <div className="flex flex-1 items-center justify-center">
+            <Spinner />
+          </div>
+        ) : problem ? (
+          <GhSetup problem={problem} onRetry={handleRetry} />
+        ) : (
+          <>
+            <IssuesToolbar
+              search={search}
+              filters={filters}
+              labels={labels}
+              isLoading={current === null}
+              onSearch={setSearch}
+              onFilters={(patch) => setFilters((previous) => ({ ...previous, ...patch }))}
+              onRefresh={() => setReloads((count) => count + 1)}
+            />
+            <div className="flex min-h-0 flex-1">
+              <ScrollArea className="min-h-0 min-w-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!">
+                {current === null ? (
+                  <ul aria-label="Loading issues" aria-busy>
+                    {Array.from({ length: SKELETON_ROWS }, (_, index) => (
+                      <li key={index} className="flex items-start gap-2.5 border-b px-4 py-3">
+                        <Skeleton className="size-4 rounded-full" />
+                        <div className="flex flex-1 flex-col gap-1.5">
+                          <Skeleton className="h-4 w-2/3" />
+                          <Skeleton className="h-3 w-1/4" />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : current.status === 'failed' ? (
+                  <p className="p-4 text-sm text-destructive select-text">{current.message}</p>
+                ) : current.issues.length === 0 ? (
+                  <p className="p-4 text-sm text-muted-foreground">No issues under these filters.</p>
+                ) : (
+                  <>
+                    <ul aria-label="Issues">
+                      {current.issues.map((issue) => (
+                        <IssueRow
+                          key={issue.number}
+                          issue={issue}
+                          now={now}
+                          isSelected={issue.number === selected}
+                          onSelect={() => setSelected(issue.number)}
+                        />
+                      ))}
+                    </ul>
+                    <div className="flex items-center justify-center gap-3 p-3 text-xs text-muted-foreground">
+                      <span className="tabular-nums">
+                        {current.issues.length} of {current.total}
+                      </span>
+                      {current.nextCursor ? (
+                        <Button size="sm" variant="outline" disabled={current.isLoadingMore} onClick={handleLoadMore}>
+                          {current.isLoadingMore ? <Spinner /> : null}
+                          Load more
+                        </Button>
+                      ) : null}
+                    </div>
+                  </>
+                )}
+              </ScrollArea>
+              {selected !== null ? (
+                <IssueDetail
+                  root={root}
+                  number={selected}
+                  canStart={project !== null}
+                  onStart={handleStart}
+                  onClose={() => setSelected(null)}
+                />
+              ) : null}
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}

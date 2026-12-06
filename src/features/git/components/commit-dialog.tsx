@@ -12,14 +12,12 @@ import {
 import { Kbd } from '@/components/ui/kbd'
 import { Textarea } from '@/components/ui/textarea'
 
+import { PLAN_LABELS } from '../constants'
 import { useGit } from '../store'
 import type { CommitDraft } from '../types'
 import { commitDraft } from '../utils'
 
 type CommitDialogProps = { root: string }
-
-const submitLabel = (draft: CommitDraft) =>
-  draft.openPr ? 'Commit, push & open PR' : draft.push ? 'Commit & push' : 'Commit'
 
 export const CommitDialog = ({ root }: CommitDialogProps) => {
   const draft = useGit((state) => state.draft)
@@ -35,7 +33,7 @@ const CommitDialogBody = ({ root, draft, onClose }: CommitDialogBodyProps) => {
   const [message, setMessage] = useState(draft.message)
 
   const handleSubmit = () => {
-    if (message.trim() !== '') void commitDraft(root, message, { push: draft.push, openPr: draft.openPr })
+    if (message.trim() !== '') void commitDraft(root, message, draft.plan)
   }
 
   const canSubmit = message.trim() !== ''
@@ -44,11 +42,7 @@ const CommitDialogBody = ({ root, draft, onClose }: CommitDialogBodyProps) => {
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Commit message</DialogTitle>
-          <DialogDescription>
-            {draft.message
-              ? 'Written from the staged diff. Edit it before committing.'
-              : 'Write the message for the staged changes.'}
-          </DialogDescription>
+          <DialogDescription>Written from your changes. Edit it before committing.</DialogDescription>
         </DialogHeader>
         <Textarea
           autoFocus
@@ -69,7 +63,7 @@ const CommitDialogBody = ({ root, draft, onClose }: CommitDialogBodyProps) => {
             Cancel
           </Button>
           <Button onClick={handleSubmit} disabled={!canSubmit}>
-            {submitLabel(draft)}
+            {PLAN_LABELS[draft.plan]}
             <Kbd className="bg-primary-foreground/15 text-primary-foreground">⌘↵</Kbd>
           </Button>
         </DialogFooter>

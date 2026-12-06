@@ -41,6 +41,11 @@ export const AGENT_OPTIONS = [
   { id: 'codex', label: 'Codex' }
 ] as const
 
+export const COMMIT_AGENT_OPTIONS = [{ id: 'default', label: 'Default agent' }, ...AGENT_OPTIONS] as const
+
+// Mirrors CLAUDE_CHEAP_MODEL and CODEX_CHEAP_MODEL in src-tauri/src/git.rs.
+export const CHEAPEST_MODEL = { claude: 'haiku', codex: 'gpt-6-luna' } as const
+
 export const FONT_SIZES = [11, 12, 13, 14, 15, 16, 17, 18] as const
 
 // Ids match the `[data-theme]` blocks that scripts/themes/generate.ts writes to src/styles/themes.css.
@@ -164,6 +169,22 @@ export const SETTINGS_SECTIONS = [
     group: null,
     icon: GitBranchIcon,
     rows: [
+      {
+        field: 'commitAgent',
+        title: 'Commit message agent',
+        description: 'Writes commit messages for ✨ and for Commit & push when the message box is empty.'
+      },
+      {
+        field: 'commitModel',
+        title: 'Commit message model',
+        description: 'Cheapest is fast and low-cost. Pick Claude or Codex above to choose another model.'
+      },
+      {
+        field: 'commitAskDefaultBranch',
+        title: 'Ask before committing to the default branch',
+        description:
+          'Offers to check out a feature branch first when you commit on main or the remote’s default branch.'
+      },
       {
         field: 'commitEditFirst',
         title: 'Always let me edit the commit message first',

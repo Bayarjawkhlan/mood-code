@@ -1,15 +1,17 @@
 import { formatterSnapshot, hydrateFormatter, useFormatter } from '@/features/formatter/store'
 import { accountsSnapshot, hydrateAccounts, initAccounts, useAccounts } from '@/features/models/store'
 import { parseChoice } from '@/features/models/utils'
-import { AGENT_OPTIONS, FONT_SIZES, THEMES } from '@/features/settings/constants'
+import { AGENT_OPTIONS, COMMIT_AGENT_OPTIONS, FONT_SIZES, THEMES } from '@/features/settings/constants'
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/store'
 import type { Settings, ThemeId } from '@/features/settings/types'
 import { parseAccess } from '@/features/settings/utils'
+import { parseScript } from '@/features/scripts/utils'
 import { RIGHT_SIDEBAR_TABS } from '@/features/right-sidebar/constants'
 import type { RightSidebarTabId } from '@/features/right-sidebar/types'
 import { ZOOM_MAX, ZOOM_MIN } from '@/features/shell/constants'
 import { useLayout } from '@/features/shell/store'
 import { hydrateShortcuts, shortcutsSnapshot, useShortcuts } from '@/features/shortcuts/store'
+import { hydrateSplits, splitsSnapshot, useSplits } from '@/features/splits/store'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { locationKeyOf, useProjectIcons, useWorkspace } from '@/features/workspace/store'
 import type {
@@ -50,13 +52,15 @@ type PersistedState = {
   accounts: ReturnType<typeof accountsSnapshot>
   formatter: ReturnType<typeof formatterSnapshot>
   shortcuts: ReturnType<typeof shortcutsSnapshot>
+  splits: ReturnType<typeof splitsSnapshot>
 }
 
-// The accounts, formatter and shortcuts slices are validated by their own stores when hydrated.
-type LoadedState = Omit<PersistedState, 'accounts' | 'formatter' | 'shortcuts'> & {
+// The accounts, formatter, shortcuts and splits slices are validated by their own stores when hydrated.
+type LoadedState = Omit<PersistedState, 'accounts' | 'formatter' | 'shortcuts' | 'splits'> & {
   accounts: unknown
   formatter: unknown
   shortcuts: unknown
+  splits: unknown
 }
 
 type Parsed = { kind: 'empty' } | { kind: 'loaded'; state: LoadedState } | { kind: 'unreadable'; reason: string }
@@ -90,7 +94,8 @@ const parseProject = (raw: unknown): Project | null => {
     image: stringOr(raw.image, null),
     imageCheckedAt: numberOr(raw.imageCheckedAt, null),
     pinned: raw.pinned === true,
-    lastUsedAt: numberOr(raw.lastUsedAt, null)
+    lastUsedAt: numberOr(raw.lastUsedAt, null),
+    scripts: parseList(raw.scripts, parseScript)
   }
 }
 
@@ -226,6 +231,11 @@ const parseSettings = (raw: unknown): Settings => {
   return {
     ...(settings as Settings),
     defaultAgent: oneOf(stored.defaultAgent, AGENT_KINDS, DEFAULT_SETTINGS.defaultAgent),
+    commitAgent: oneOf(
+      stored.commitAgent,
+      COMMIT_AGENT_OPTIONS.map((option) => option.id),
+      DEFAULT_SETTINGS.commitAgent
+    ),
     access: parseAccess(stored.access) ?? DEFAULT_SETTINGS.access,
     theme: oneOf(stored.theme, THEME_IDS, DEFAULT_SETTINGS.theme),
     editorFontSize: nearest(stored.editorFontSize, FONT_SIZES, DEFAULT_SETTINGS.editorFontSize),
@@ -299,7 +309,8 @@ const parseState = (raw: unknown): Parsed => {
       layout: parseLayout(raw.layout),
       accounts: raw.accounts,
       formatter: raw.formatter,
-      shortcuts: raw.shortcuts
+      shortcuts: raw.shortcuts,
+      splits: raw.splits
     }
   }
 }
@@ -325,7 +336,8 @@ const snapshot = (): PersistedState => {
     },
     accounts: accountsSnapshot(),
     formatter: formatterSnapshot(),
-    shortcuts: shortcutsSnapshot()
+    shortcuts: shortcutsSnapshot(),
+    splits: splitsSnapshot()
   }
 }
 
@@ -384,6 +396,7 @@ export const hydrate = async (): Promise<string | null> => {
     hydrateAccounts(parsed.state.accounts)
     hydrateFormatter(parsed.state.formatter)
     hydrateShortcuts(parsed.state.shortcuts)
+    hydrateSplits(parsed.state.splits, workspace.sessions)
   }
   void initAccounts()
 
@@ -399,6 +412,9 @@ export const hydrate = async (): Promise<string | null> => {
   useFormatter.subscribe(save)
   useShortcuts.subscribe((state, previous) => {
     if (state.overrides !== previous.overrides) save()
+  })
+  useSplits.subscribe((state, previous) => {
+    if (state.splits !== previous.splits || state.focused !== previous.focused) save()
   })
   useAccounts.subscribe((state, previous) => {
     if (PERSISTED_ACCOUNT_KEYS.some((key) => state[key] !== previous[key])) save()

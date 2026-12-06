@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { ipc } from '@/lib/ipc'
 
 import { AVATAR_HUES, NO_PROJECT } from './constants'
-import { locationKeyOf, useProjectIcons, useWorkspace } from './store'
+import { useProjectIcons, useWorkspace } from './store'
 import type { ActiveLocation, Project, ProjectChoice, ProjectId, Session, SessionBucket, SnoozeOption } from './types'
 
 export const sessionBucket = (session: Session, now: number): SessionBucket => {
@@ -96,14 +96,6 @@ export const useActiveSessionId = () => {
 
 export const useActiveProject = () =>
   useWorkspace((state) => state.projects.find((project) => project.id === state.activeProjectKey) ?? null)
-
-// Clicking into a session view focuses it, so its project becomes the active one again.
-export const focusViewingSession = () => {
-  const workspace = useWorkspace.getState()
-  const session = workspace.sessions.find((item) => item.id === workspace.viewingSessionId)
-  const key = session ? locationKeyOf(session) : null
-  if (key !== null && key !== workspace.activeProjectKey) workspace.setActiveProjectKey(key)
-}
 
 export const useActiveLocation = (): ActiveLocation | null => {
   const key = useWorkspace((state) => state.activeProjectKey)

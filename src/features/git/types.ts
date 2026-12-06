@@ -1,18 +1,18 @@
 // `ignored` never comes from git status here; the file tree uses it for `DirEntry.isIgnored`.
 export type GitChange = 'modified' | 'added' | 'untracked' | 'renamed' | 'deleted' | 'ignored'
 
-export type GitAction = 'commitPush' | 'commit' | 'push' | 'commitPushPr' | 'checkout' | 'branch' | 'files'
+// What happens after the commit: nothing, a push, or a push and a pull request.
+export type CommitPlan = 'commit' | 'commitPush' | 'createPr'
 
-export type CommitPlan = { push: boolean; openPr: boolean }
+export type GitAction = CommitPlan | 'push' | 'amend' | 'generate' | 'checkout' | 'branch' | 'init' | 'files'
 
-export type CommitDraft = CommitPlan & { message: string }
+// `step` is the button text while the action runs ("Pushing…").
+export type GitBusy = { action: GitAction; step: string | null }
+
+export type CommitDraft = { plan: CommitPlan; message: string }
+
+export type BranchGuard = { plan: CommitPlan; branch: string }
 
 export type ChangeGroup = 'staged' | 'unstaged'
 
-export type ChangedFile = {
-  path: string
-  letter: string
-  change: GitChange
-  added: number | null
-  removed: number | null
-}
+export type ChangedFile = { path: string; letter: string; change: GitChange }

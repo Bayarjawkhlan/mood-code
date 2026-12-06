@@ -9,9 +9,9 @@ import type { GitBranch } from '@/lib/ipc'
 import { useGit } from '../store'
 import { checkoutBranch, createBranch, localName } from '../utils'
 
-type BranchPickerProps = { root: string; onBack: () => void; onDone: () => void }
+type BranchPickerProps = { root: string; onDone: () => void }
 
-export const BranchPicker = ({ root, onBack, onDone }: BranchPickerProps) => {
+export const BranchPicker = ({ root, onDone }: BranchPickerProps) => {
   const branches = useGit((state) => state.branches)
   const busy = useGit((state) => state.busy)
 
@@ -69,12 +69,6 @@ export const BranchPicker = ({ root, onBack, onDone }: BranchPickerProps) => {
   const remote = branches?.branches.filter((branch) => branch.isRemote && !localNames.has(localName(branch))) ?? []
   return (
     <Command className="bg-transparent">
-      <div className="flex items-center gap-1 px-1 pt-1">
-        <Button variant="ghost" size="icon-xs" aria-label="Back" onClick={onBack}>
-          <ArrowLeftIcon />
-        </Button>
-        <span className="text-xs font-medium">Switch branch</span>
-      </div>
       <CommandInput autoFocus value={search} onValueChange={setSearch} placeholder="Search branches" />
       <CommandList className="max-h-72">
         <CommandEmpty>No branch matches.</CommandEmpty>

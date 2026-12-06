@@ -1,0 +1,137 @@
+import {
+  ChevronDownIcon,
+  CloudUploadIcon,
+  FileDiffIcon,
+  GitBranchIcon,
+  GitCommitHorizontalIcon,
+  GitPullRequestIcon,
+  UploadIcon
+} from 'lucide-react'
+import { useState } from 'react'
+
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Spinner } from '@/components/ui/spinner'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
+
+import { useGit } from '../store'
+import { formatCount, pushOnly, startCommit } from '../utils'
+import { BranchPicker } from './branch-picker'
+
+const ROW =
+  'focus-ring flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left text-[13px] hover:bg-sidebar-accent disabled:pointer-events-none disabled:opacity-50 aria-expanded:bg-sidebar-accent [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground'
+
+const SHIP_ACTIONS = new Set(['commitPush', 'push', 'createPr'])
+
+const GH_HINT = {
+  missing: 'Install the GitHub CLI (brew install gh) to create pull requests',
+  signedOut: 'Sign in to the GitHub CLI (gh auth login) to create pull requests'
+}
+
+export const GitActions = ({ root }: { root: string }) => {
+  const status = useGit((state) => state.status)
+  const summary = useGit((state) => state.summary)
+  const branches = useGit((state) => state.branches)
+  const busy = useGit((state) => state.busy)
+  const gh = useGit((state) => state.gh)
+
+  const [isPickerOpen, setIsPickerOpen] = useState(false)
+
+  const branch = status?.branch ?? null
+  const current = branches?.branches.find((item) => !item.isRemote && item.name === branch)
+  const isShipping = busy !== null && SHIP_ACTIONS.has(busy.action)
+  const ghHint = gh === null || !gh.installed ? GH_HINT.missing : gh.authenticated ? null : GH_HINT.signedOut
+  return (
+    <div className="flex flex-col rounded-lg border bg-background/40 p-1">
+      <Popover open={isPickerOpen} onOpenChange={setIsPickerOpen}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className={ROW}
+            disabled={busy !== null}
+            aria-label={`Branch: ${branch ?? 'detached HEAD'}`}
+          >
+            {busy?.action === 'checkout' || busy?.action === 'branch' ? <Spinner /> : <GitBranchIcon />}
+            <span className="min-w-0 flex-1 truncate">{branch ?? 'Detached HEAD'}</span>
+            {current && (current.ahead > 0 || current.behind > 0) ? (
+              <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
+                {current.ahead > 0 ? `↑${current.ahead}` : ''}
+                {current.behind > 0 ? ` ↓${current.behind}` : ''}
+              </span>
+            ) : null}
+            <ChevronDownIcon className="size-3.5!" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-72 gap-0 p-1">
+          <BranchPicker root={root} onDone={() => setIsPickerOpen(false)} />
+        </PopoverContent>
+      </Popover>
+      <div className="flex items-center gap-0.5">
+        <button
+          type="button"
+          className={cn(ROW, 'flex-1')}
+          disabled={busy !== null}
+          onClick={() => startCommit(root, 'commitPush')}
+        >
+          {isShipping ? <Spinner /> : <CloudUploadIcon />}
+          <span className="truncate">{isShipping ? (busy.step ?? 'Working…') : 'Commit & push'}</span>
+        </button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label="More push actions"
+              disabled={busy !== null}
+              className="focus-ring flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground disabled:opacity-50 aria-expanded:bg-sidebar-accent"
+            >
+              <ChevronDownIcon className="size-3.5" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-48">
+            <DropdownMenuItem onSelect={() => startCommit(root, 'commit')}>
+              <GitCommitHorizontalIcon />
+              Commit
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void pushOnly(root)}>
+              <UploadIcon />
+              Push
+            </DropdownMenuItem>
+            {ghHint ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div>
+                    <DropdownMenuItem disabled>
+                      <GitPullRequestIcon />
+                      Create PR
+                    </DropdownMenuItem>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="left">{ghHint}</TooltipContent>
+              </Tooltip>
+            ) : (
+              <DropdownMenuItem onSelect={() => startCommit(root, 'createPr')}>
+                <GitPullRequestIcon />
+                Create PR
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <div className={cn(ROW, 'hover:bg-transparent')}>
+        <FileDiffIcon />
+        <span className="min-w-0 flex-1 truncate">
+          {summary === null ? 'Changes' : summary.base ? `Changes vs ${summary.base}` : 'Uncommitted changes'}
+        </span>
+        {summary ? (
+          <span className="flex shrink-0 gap-1.5 font-mono text-xs tabular-nums">
+            <span className="text-git-added">+{formatCount(summary.added)}</span>
+            <span className="text-git-deleted">−{formatCount(summary.removed)}</span>
+          </span>
+        ) : (
+          <Spinner className="size-3.5" />
+        )}
+      </div>
+    </div>
+  )
+}

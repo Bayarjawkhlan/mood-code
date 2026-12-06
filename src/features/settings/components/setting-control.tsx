@@ -4,10 +4,11 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import type { Access, AgentKind } from '@/lib/ipc'
 
-import { ACCESS_OPTIONS, AGENT_OPTIONS, FONT_SIZES } from '../constants'
+import { ACCESS_OPTIONS, AGENT_OPTIONS, COMMIT_AGENT_OPTIONS, FONT_SIZES } from '../constants'
 import { useSettings } from '../store'
-import type { SettingsField } from '../types'
+import type { CommitAgent, SettingsField } from '../types'
 import { voiceLanguageOptions } from '../utils'
+import { CommitModelSelect } from './commit-model-select'
 import { ThemePicker } from './theme-picker'
 
 type SettingControlProps = { field: SettingsField; id: string; describedBy: string }
@@ -41,6 +42,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'editorWordWrap':
     case 'formatOnSave':
     case 'commitEditFirst':
+    case 'commitAskDefaultBranch':
     case 'terminalSuggestions':
       return (
         <Switch
@@ -82,6 +84,28 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
           className="min-h-16 w-72 resize-y md:text-[13px]"
         />
       )
+    case 'commitAgent':
+      return (
+        <Select
+          value={settings.commitAgent}
+          onValueChange={(value) => settings.update({ commitAgent: value as CommitAgent, commitModel: '' })}
+        >
+          <SelectTrigger id={id} aria-describedby={describedBy} className="w-44 text-[13px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper" align="end">
+            <SelectGroup>
+              {COMMIT_AGENT_OPTIONS.map((option) => (
+                <SelectItem key={option.id} value={option.id} className="text-[13px]">
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      )
+    case 'commitModel':
+      return <CommitModelSelect id={id} describedBy={describedBy} />
     case 'terminalShell':
       return (
         <Input

@@ -18,6 +18,7 @@ const MESSAGE_TIMEOUT: Duration = Duration::from_secs(45);
 const DIFF_BUDGET: usize = 24_000;
 const HUNK_CAP: usize = 6_000;
 const UNTRACKED_COUNT_LIMIT: u64 = 8 * 1024 * 1024;
+const CLAUDE_CHEAP_MODEL: &str = "haiku";
 // The cheapest model the Codex CLI lists ("Fast and affordable model for easier tasks").
 const CODEX_CHEAP_MODEL: &str = "gpt-6-luna";
 // The staged diff can carry a prompt injection, and `--sandbox read-only` still lets shell commands read any file.
@@ -74,13 +75,6 @@ pub struct FileStat {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct GitNumstat {
-    staged: Vec<FileStat>,
-    unstaged: Vec<FileStat>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct DiffSummary {
     // The remote branch compared with; None when the repo has no remote, so the numbers are uncommitted changes.
     base: Option<String>,
@@ -105,6 +99,8 @@ pub struct Branch {
 #[serde(rename_all = "camelCase")]
 pub struct Branches {
     current: Option<String>,
+    // The branch the remote's HEAD points at, else a local main or master.
+    default_branch: Option<String>,
     branches: Vec<Branch>,
 }
 
@@ -120,6 +116,13 @@ pub struct FileVersions {
 pub struct CommitResult {
     hash: String,
     summary: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GhStatus {
+    installed: bool,
+    authenticated: bool,
 }
 
 #[derive(Serialize)]
@@ -143,7 +146,7 @@ fn git(root: &str) -> Command {
     command
 }
 
-async fn output(
+pub(crate) async fn output(
     mut command: Command,
     input: Option<&str>,
     limit: Duration,
@@ -181,7 +184,7 @@ async fn output(
     }
 }
 
-fn failure(output: &std::process::Output, fallback: &str) -> AppError {
+pub(crate) fn failure(output: &std::process::Output, fallback: &str) -> AppError {
     let stderr = String::from_utf8_lossy(&output.stderr);
     let stdout = String::from_utf8_lossy(&output.stdout);
     let text = if stderr.trim().is_empty() {
@@ -199,7 +202,7 @@ fn failure(output: &std::process::Output, fallback: &str) -> AppError {
     })
 }
 
-async fn run(root: &str, args: &[&str]) -> AppResult<String> {
+pub(crate) async fn run(root: &str, args: &[&str]) -> AppResult<String> {
     run_with(root, args, None, GIT_TIMEOUT).await
 }
 
@@ -452,22 +455,6 @@ pub async fn git_status(root: String) -> AppResult<GitStatus> {
     })
 }
 
-#[tauri::command]
-pub async fn git_numstat(root: String) -> AppResult<GitNumstat> {
-    let staged = run(
-        &root,
-        &["diff", "--cached", "--numstat", "-z", "--relative", "-M"],
-    )
-    .await?;
-    let unstaged = run(&root, &["diff", "--numstat", "-z", "--relative"]).await?;
-    let mut unstaged = parse_numstat(&unstaged);
-    unstaged.extend(untracked_stats(&root).await?);
-    Ok(GitNumstat {
-        staged: parse_numstat(&staged),
-        unstaged,
-    })
-}
-
 async fn diff_base(root: &str) -> Option<String> {
     if let Some(name) = upstream(root).await {
         return Some(name);
@@ -539,10 +526,44 @@ pub async fn git_branches(root: String) -> AppResult<Branches> {
         ],
     )
     .await?;
+    let branches = parse_branches(&text);
     Ok(Branches {
         current: current_branch(&root).await,
-        branches: parse_branches(&text),
+        default_branch: default_branch(&root, &branches).await,
+        branches,
     })
+}
+
+async fn default_branch(root: &str, branches: &[Branch]) -> Option<String> {
+    let remote_head = optional(
+        root,
+        &[
+            "symbolic-ref",
+            "--quiet",
+            "--short",
+            "refs/remotes/origin/HEAD",
+        ],
+    )
+    .await;
+    if let Some(name) = remote_head
+        .as_deref()
+        .and_then(|name| name.strip_prefix("origin/"))
+    {
+        return Some(name.to_string());
+    }
+    ["main", "master"]
+        .into_iter()
+        .find(|name| {
+            branches
+                .iter()
+                .any(|branch| !branch.is_remote && branch.name == *name)
+        })
+        .map(str::to_string)
+}
+
+#[tauri::command]
+pub async fn git_init(root: String) -> AppResult<()> {
+    run(&root, &["init"]).await.map(drop)
 }
 
 #[tauri::command]
@@ -661,22 +682,56 @@ pub async fn git_file_versions(root: String, path: String) -> AppResult<FileVers
 }
 
 #[tauri::command]
-pub async fn git_commit(root: String, message: String, stage_all: bool) -> AppResult<CommitResult> {
+pub async fn git_commit(
+    root: String,
+    message: String,
+    stage_all: bool,
+    amend: bool,
+) -> AppResult<CommitResult> {
     let message = message.trim();
-    if message.is_empty() {
+    if message.is_empty() && !amend {
         return Err(AppError::msg("The commit message is empty"));
+    }
+    if amend && !has_head(&root).await {
+        return Err(AppError::msg("There is no commit to amend yet"));
     }
     if stage_all {
         run(&root, &["add", "-A", "--", "."]).await?;
     }
-    if succeeds(&root, &["diff", "--cached", "--quiet"]).await {
+    if !amend && succeeds(&root, &["diff", "--cached", "--quiet"]).await {
         return Err(AppError::msg("Nothing to commit: no changes are staged"));
     }
-    run_with(&root, &["commit", "-F", "-"], Some(message), COMMIT_TIMEOUT).await?;
-    let hash = run(&root, &["rev-parse", "--short", "HEAD"]).await?;
+    match (amend, message.is_empty()) {
+        (true, true) => {
+            run_with(
+                &root,
+                &["commit", "--amend", "--no-edit"],
+                None,
+                COMMIT_TIMEOUT,
+            )
+            .await?
+        }
+        (true, false) => {
+            run_with(
+                &root,
+                &["commit", "--amend", "-F", "-"],
+                Some(message),
+                COMMIT_TIMEOUT,
+            )
+            .await?
+        }
+        (false, _) => {
+            run_with(&root, &["commit", "-F", "-"], Some(message), COMMIT_TIMEOUT).await?
+        }
+    };
+    let head = run(&root, &["log", "-1", "--format=%h%x00%s"]).await?;
+    let (hash, summary) = head
+        .trim_end()
+        .split_once('\0')
+        .unwrap_or((head.trim(), ""));
     Ok(CommitResult {
-        hash: hash.trim().to_string(),
-        summary: message.lines().next().unwrap_or(message).to_string(),
+        hash: hash.to_string(),
+        summary: summary.to_string(),
     })
 }
 
@@ -789,14 +844,15 @@ fn condense_diff(diff: &str, budget: usize) -> String {
     out
 }
 
-fn message_input(stat: &str, diff: &str, style_hint: &str) -> String {
+fn message_input(heading: &str, stat: &str, diff: &str, style_hint: &str) -> String {
     let mut input = String::new();
     if !style_hint.trim().is_empty() {
         input.push_str("Style to follow: ");
         input.push_str(style_hint.trim());
         input.push_str("\n\n");
     }
-    input.push_str("Staged changes:\n");
+    input.push_str(heading);
+    input.push_str(":\n");
     input.push_str(stat.trim_end());
     input.push_str("\n\n");
     input.push_str(&condense_diff(diff, DIFF_BUDGET.saturating_sub(stat.len())));
@@ -832,7 +888,21 @@ fn clean_message(raw: &str) -> Option<String> {
     (!message.trim().is_empty()).then_some(message)
 }
 
-fn message_command(account: &AccountRef, cwd: &Path, output_file: &Path) -> Command {
+// The model name becomes a CLI argument, so it must not read as a flag.
+fn is_safe_model(model: &str) -> bool {
+    !model.is_empty()
+        && !model.starts_with('-')
+        && model.chars().all(|c| {
+            c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ':' | '/' | '[' | ']')
+        })
+}
+
+fn message_command(
+    account: &AccountRef,
+    model: Option<&str>,
+    cwd: &Path,
+    output_file: &Path,
+) -> Command {
     let (program, env) = match account.provider {
         AgentKind::Claude => ("claude", "CLAUDE_CONFIG_DIR"),
         AgentKind::Codex => ("codex", "CODEX_HOME"),
@@ -843,7 +913,7 @@ fn message_command(account: &AccountRef, cwd: &Path, output_file: &Path) -> Comm
         AgentKind::Claude => command.args([
             "-p",
             "--model",
-            "haiku",
+            model.unwrap_or(CLAUDE_CHEAP_MODEL),
             "--output-format",
             "text",
             "--max-turns",
@@ -868,7 +938,7 @@ fn message_command(account: &AccountRef, cwd: &Path, output_file: &Path) -> Comm
                 "--sandbox",
                 "read-only",
                 "-m",
-                CODEX_CHEAP_MODEL,
+                model.unwrap_or(CODEX_CHEAP_MODEL),
                 "-c",
                 "model_reasoning_effort=\"low\"",
             ])
@@ -885,28 +955,107 @@ fn message_command(account: &AccountRef, cwd: &Path, output_file: &Path) -> Comm
     command
 }
 
+struct Changes {
+    heading: &'static str,
+    stat: String,
+    diff: String,
+}
+
+fn untracked_hunk(path: &str, bytes: &[u8]) -> String {
+    let text = String::from_utf8_lossy(bytes);
+    let lines: Vec<&str> = text.lines().collect();
+    let mut hunk = format!(
+        "diff --git a/{path} b/{path}\nnew file\n@@ -0,0 +1,{} @@\n",
+        lines.len()
+    );
+    for line in lines {
+        hunk.push('+');
+        hunk.push_str(line);
+        hunk.push('\n');
+    }
+    hunk
+}
+
+// Nothing staged: tracked changes against HEAD plus the text of untracked files, without touching the index.
+async fn unstaged_changes(root: &str) -> AppResult<Changes> {
+    let base: &[&str] = if has_head(root).await { &["HEAD"] } else { &[] };
+    let mut stat_args = vec!["diff", "--stat", "--no-color"];
+    stat_args.extend(base);
+    let mut stat = run(root, &stat_args).await?;
+    let mut diff_args = vec!["diff", "--no-color", "--no-ext-diff", "-U2"];
+    diff_args.extend(base);
+    let mut diff = run(root, &diff_args).await?;
+    let untracked = run(root, &["ls-files", "--others", "--exclude-standard", "-z"]).await?;
+    for path in untracked.split('\0').filter(|path| !path.is_empty()) {
+        stat.push_str(&format!(" {path} (new file)\n"));
+        let full = Path::new(root).join(path);
+        let bytes = match tokio::fs::metadata(&full).await {
+            Ok(meta) if meta.is_file() && meta.len() <= UNTRACKED_COUNT_LIMIT => {
+                tokio::fs::read(&full).await.unwrap_or_default()
+            }
+            _ => continue,
+        };
+        if line_count(&bytes).is_some() {
+            if !diff.is_empty() && !diff.ends_with('\n') {
+                diff.push('\n');
+            }
+            diff.push_str(&untracked_hunk(path, &bytes));
+        }
+    }
+    Ok(Changes {
+        heading: "Uncommitted changes",
+        stat,
+        diff,
+    })
+}
+
+async fn changes_to_describe(root: &str) -> AppResult<Changes> {
+    let stat = run(root, &["diff", "--cached", "--stat", "--no-color"]).await?;
+    if !stat.trim().is_empty() {
+        let diff = run(
+            root,
+            &["diff", "--cached", "--no-color", "--no-ext-diff", "-U2"],
+        )
+        .await?;
+        return Ok(Changes {
+            heading: "Staged changes",
+            stat,
+            diff,
+        });
+    }
+    let changes = unstaged_changes(root).await?;
+    if changes.stat.trim().is_empty() {
+        return Err(AppError::msg("There are no changes to describe"));
+    }
+    Ok(changes)
+}
+
 #[tauri::command]
 pub async fn git_generate_commit_message(
     root: String,
     account: AccountRef,
+    model: Option<String>,
     style_hint: Option<String>,
 ) -> AppResult<String> {
-    let stat = run(&root, &["diff", "--cached", "--stat", "--no-color"]).await?;
-    if stat.trim().is_empty() {
-        return Err(AppError::msg("Nothing is staged to describe"));
+    let model = model.filter(|name| !name.trim().is_empty());
+    if let Some(name) = &model
+        && !is_safe_model(name)
+    {
+        return Err(AppError::msg(format!("{name} is not a valid model name")));
     }
-    let diff = run(
-        &root,
-        &["diff", "--cached", "--no-color", "--no-ext-diff", "-U2"],
-    )
-    .await?;
-    let mut input = message_input(&stat, &diff, style_hint.as_deref().unwrap_or(""));
+    let changes = changes_to_describe(&root).await?;
+    let mut input = message_input(
+        changes.heading,
+        &changes.stat,
+        &changes.diff,
+        style_hint.as_deref().unwrap_or(""),
+    );
     if account.provider == AgentKind::Codex {
         input = format!("{MESSAGE_SYSTEM_PROMPT}\n\n{input}");
     }
     let cwd = tempfile::tempdir()?;
     let output_file = cwd.path().join("message.txt");
-    let command = message_command(&account, cwd.path(), &output_file);
+    let command = message_command(&account, model.as_deref(), cwd.path(), &output_file);
     let result = output(command, Some(&input), MESSAGE_TIMEOUT)
         .await
         .map_err(|error| AppError::msg(format!("Could not write the commit message: {error}")))?;
@@ -923,11 +1072,39 @@ pub async fn git_generate_commit_message(
     clean_message(&raw).ok_or_else(|| AppError::msg("The agent returned an empty commit message"))
 }
 
+fn gh_program(program: &str) -> Command {
+    let mut command = Command::new(program);
+    command
+        .env("GH_PROMPT_DISABLED", "1")
+        .env("GH_NO_UPDATE_NOTIFIER", "1")
+        .env("NO_COLOR", "1")
+        .kill_on_drop(true);
+    command
+}
+
+pub(crate) fn gh() -> Command {
+    gh_program("gh")
+}
+
+async fn gh_status_of(program: &str) -> GhStatus {
+    let mut version = gh_program(program);
+    version.arg("--version");
+    let installed =
+        matches!(output(version, None, GIT_TIMEOUT).await, Ok(result) if result.status.success());
+    let authenticated = installed && {
+        let mut auth = gh_program(program);
+        auth.args(["auth", "status", "--hostname", "github.com"]);
+        matches!(output(auth, None, GIT_TIMEOUT).await, Ok(result) if result.status.success())
+    };
+    GhStatus {
+        installed,
+        authenticated,
+    }
+}
+
 #[tauri::command]
-pub async fn gh_available() -> bool {
-    let mut command = Command::new("gh");
-    command.arg("--version").kill_on_drop(true);
-    matches!(output(command, None, GIT_TIMEOUT).await, Ok(result) if result.status.success())
+pub async fn gh_status() -> GhStatus {
+    gh_status_of("gh").await
 }
 
 fn find_url(text: &str) -> Option<String> {
@@ -939,12 +1116,8 @@ fn find_url(text: &str) -> Option<String> {
 
 #[tauri::command]
 pub async fn gh_pr_create(root: String) -> AppResult<String> {
-    let mut command = Command::new("gh");
-    command
-        .args(["pr", "create", "--fill"])
-        .current_dir(&root)
-        .env("GH_PROMPT_DISABLED", "1")
-        .kill_on_drop(true);
+    let mut command = gh();
+    command.args(["pr", "create", "--fill"]).current_dir(&root);
     let result = output(command, None, NETWORK_TIMEOUT).await?;
     let stdout = String::from_utf8_lossy(&result.stdout);
     let stderr = String::from_utf8_lossy(&result.stderr);
@@ -1146,5 +1319,32 @@ mod tests {
         assert!(out.contains("+y"));
         assert!(out.contains("[1 hunks omitted]"));
         assert!(out.contains("diff --git a/pnpm-lock.yaml"));
+    }
+
+    #[test]
+    fn model_names_cannot_become_flags() {
+        assert!(is_safe_model("haiku"));
+        assert!(is_safe_model("claude-haiku-4-5[1m]"));
+        assert!(is_safe_model("gpt-6-luna"));
+        assert!(!is_safe_model("--dangerously-skip-permissions"));
+        assert!(!is_safe_model("haiku extra"));
+        assert!(!is_safe_model(""));
+    }
+
+    #[test]
+    fn untracked_file_reads_as_a_new_file_hunk() {
+        let hunk = untracked_hunk("src/a.ts", b"one\ntwo\n");
+        assert_eq!(
+            hunk,
+            "diff --git a/src/a.ts b/src/a.ts\nnew file\n@@ -0,0 +1,2 @@\n+one\n+two\n"
+        );
+        assert!(condense_diff(&hunk, 1000).contains("+two"));
+    }
+
+    #[tokio::test]
+    async fn missing_gh_is_reported_as_not_installed() {
+        let status = gh_status_of("mood-code-no-such-gh").await;
+        assert!(!status.installed);
+        assert!(!status.authenticated);
     }
 }

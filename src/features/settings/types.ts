@@ -2,9 +2,11 @@ import type { LucideIcon } from 'lucide-react'
 
 import type { Access, AgentKind } from '@/lib/ipc'
 
-import type { SETTINGS_SECTIONS, THEMES } from './constants'
+import type { COMMIT_AGENT_OPTIONS, SETTINGS_SECTIONS, THEMES } from './constants'
 
 export type ThemeId = (typeof THEMES)[number]['id']
+
+export type CommitAgent = (typeof COMMIT_AGENT_OPTIONS)[number]['id']
 
 export type Settings = {
   notifySystem: boolean
@@ -21,6 +23,11 @@ export type Settings = {
   voiceLanguage: string
   commitEditFirst: boolean
   commitStyleHint: string
+  // 'default' follows `defaultAgent`.
+  commitAgent: CommitAgent
+  // Empty means the provider's cheapest model.
+  commitModel: string
+  commitAskDefaultBranch: boolean
   terminalFontSize: number
   // Empty means the user's login shell.
   terminalShell: string

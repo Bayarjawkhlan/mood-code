@@ -3,7 +3,8 @@ import { toast } from 'sonner'
 
 import { useAccounts } from '@/features/models/store'
 import { useSettings } from '@/features/settings/store'
-import { type AccountRef, type GitBranch, type GitFileStat, type GitNumstat, type GitStatus, ipc } from '@/lib/ipc'
+import { commitProvider } from '@/features/settings/utils'
+import { type AccountRef, type GitBranch, type GitCommitResult, type GitStatus, ipc } from '@/lib/ipc'
 
 import { useGit } from './store'
 import type { ChangedFile, ChangeGroup, CommitPlan, GitAction, GitChange } from './types'
@@ -33,44 +34,28 @@ const letterChange = (letter: string): GitChange => {
   }
 }
 
-const byPath = (stats: Array<GitFileStat>) => new Map(stats.map((stat) => [stat.path, stat]))
-
-export const changedFiles = (
-  status: GitStatus,
-  numstat: GitNumstat | null
-): Record<ChangeGroup, Array<ChangedFile>> => {
-  const stagedStats = byPath(numstat?.staged ?? [])
-  const unstagedStats = byPath(numstat?.unstaged ?? [])
+export const changedFiles = (status: GitStatus): Record<ChangeGroup, Array<ChangedFile>> => {
   const groups: Record<ChangeGroup, Array<ChangedFile>> = { staged: [], unstaged: [] }
   for (const file of status.files) {
     const [index = ' ', tree = ' '] = file.code
     if (index !== ' ' && index !== '?') {
-      const stat = stagedStats.get(file.path)
-      groups.staged.push({
-        path: file.path,
-        letter: index,
-        change: letterChange(index),
-        added: stat?.added ?? null,
-        removed: stat?.removed ?? null
-      })
+      groups.staged.push({ path: file.path, letter: index === 'C' ? 'R' : index, change: letterChange(index) })
     }
     if (tree !== ' ') {
-      const stat = unstagedStats.get(file.path)
-      groups.unstaged.push({
-        path: file.path,
-        letter: tree === '?' ? 'U' : tree,
-        change: letterChange(tree),
-        added: stat?.added ?? null,
-        removed: stat?.removed ?? null
-      })
+      groups.unstaged.push({ path: file.path, letter: tree === '?' ? 'U' : tree, change: letterChange(tree) })
     }
   }
   return groups
 }
 
+const hasStagedChanges = (status: GitStatus) =>
+  status.files.some((file) => file.code[0] !== ' ' && file.code[0] !== '?')
+
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 const firstLine = (text: string) => text.split('\n')[0] ?? text
+
+export const formatCount = (value: number) => value.toLocaleString('en-US')
 
 export const refreshAll = (root: string) => {
   void useGit.getState().refresh(root)
@@ -95,38 +80,86 @@ export const unstagePaths = (root: string, paths: Array<string>) =>
 export const discardPaths = (root: string, paths: Array<string>) =>
   runFileAction(root, 'discard changes', () => ipc.gitDiscard(root, paths))
 
-const messageAccount = (): AccountRef => {
-  const provider = useSettings.getState().defaultAgent
-  const account = useAccounts.getState().defaultAccount(provider)
-  return account ? { provider: account.provider, configDir: account.configDir } : { provider, configDir: null }
+type Step = (text: string) => void
+
+// One action at a time; its step text shows on its button, failures go to a toast.
+const runAction = async (root: string, action: GitAction, work: (step: Step) => Promise<void>) => {
+  const git = useGit.getState()
+  if (git.busy) return
+  git.setBusy({ action, step: null })
+  try {
+    await work((step) => useGit.getState().setBusy({ action, step }))
+  } catch (error) {
+    toast.error(firstLine(errorText(error)), { description: errorText(error) })
+  } finally {
+    useGit.getState().setBusy(null)
+    refreshAll(root)
+  }
 }
 
-const planAction = (plan: CommitPlan): GitAction => (plan.openPr ? 'commitPushPr' : plan.push ? 'commitPush' : 'commit')
-
-const hasStagedChanges = (status: GitStatus) =>
-  status.files.some((file) => file.code[0] !== ' ' && file.code[0] !== '?')
-
-// Runs with the toast already showing; throws with a message written for the toast.
-const commitAndShip = async (root: string, message: string, plan: CommitPlan, toastId: string | number) => {
-  toast.loading('Committing…', { id: toastId })
-  const commit = await ipc.gitCommit(root, message, false)
-  if (!plan.push) {
-    toast.success(`Committed ${commit.hash}`, { id: toastId, description: commit.summary })
-    return
+const messageAgent = (): { account: AccountRef; model: string | null } => {
+  const { commitAgent, defaultAgent, commitModel } = useSettings.getState()
+  const provider = commitProvider(commitAgent, defaultAgent)
+  const account = useAccounts.getState().defaultAccount(provider)
+  return {
+    account: account ? { provider: account.provider, configDir: account.configDir } : { provider, configDir: null },
+    model: commitAgent === 'default' || commitModel === '' ? null : commitModel
   }
-  toast.loading('Pushing…', { id: toastId })
+}
+
+const generateMessage = (root: string) => {
+  const { account, model } = messageAgent()
+  const hint = useSettings.getState().commitStyleHint.trim()
+  return ipc.gitGenerateCommitMessage(root, account, model, hint === '' ? null : hint)
+}
+
+export const generateIntoBox = (root: string) =>
+  runAction(root, 'generate', async () => {
+    const message = await generateMessage(root)
+    useGit.getState().setMessage(root, message)
+  })
+
+// `feat(git): Add the Git tab` → `feat/add-the-git-tab`.
+export const featureBranchName = (message: string) => {
+  const summary = message.split('\n')[0] ?? ''
+  const match = /^([a-zA-Z]+)(?:\([^)]*\))?!?:\s*(.*)$/.exec(summary)
+  const type = match?.[1]?.toLowerCase() ?? 'feat'
+  const words = (match?.[2] ?? summary)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 6)
+  const slug = words.join('-').slice(0, 48).replace(/-+$/, '')
+  return `${type}/${slug === '' ? 'change' : slug}`
+}
+
+const unusedBranchName = (name: string, branches: Array<GitBranch>) => {
+  const taken = new Set(branches.map((branch) => localName(branch)))
+  if (!taken.has(name)) return name
+  let suffix = 2
+  while (taken.has(`${name}-${suffix}`)) suffix += 1
+  return `${name}-${suffix}`
+}
+
+const ship = async (root: string, plan: CommitPlan, step: Step, commit: GitCommitResult | null) => {
+  const committed = commit ? `Committed ${commit.hash}` : null
+  step('Pushing…')
   let pushed: Awaited<ReturnType<typeof ipc.gitPush>>
   try {
     pushed = await ipc.gitPush(root)
   } catch (error) {
-    throw new Error(`Committed ${commit.hash}, but the push failed: ${errorText(error)}`)
+    throw new Error(committed ? `${committed}, but the push failed: ${errorText(error)}` : errorText(error))
   }
   const target = `${pushed.remote}/${pushed.branch}`
-  if (!plan.openPr) {
-    toast.success(`Committed ${commit.hash} and pushed to ${target}`, { id: toastId, description: commit.summary })
+  if (plan !== 'createPr') {
+    toast.success(committed ? `${committed} and pushed to ${target}` : `Pushed to ${target}`, {
+      description: commit?.summary ?? (pushed.setUpstream ? 'Set as the upstream branch.' : undefined)
+    })
     return
   }
-  toast.loading('Opening a pull request…', { id: toastId })
+  step('Opening pull request…')
   let url: string
   try {
     url = await ipc.ghPrCreate(root)
@@ -134,87 +167,100 @@ const commitAndShip = async (root: string, message: string, plan: CommitPlan, to
     throw new Error(`Pushed to ${target}, but gh could not open the pull request: ${errorText(error)}`)
   }
   await openUrl(url)
-  toast.success('Pull request opened', { id: toastId, description: url })
+  toast.success('Pull request opened', { description: url })
 }
 
-export const commitFlow = async (root: string, plan: CommitPlan, editFirst: boolean) => {
-  const git = useGit.getState()
-  if (git.busy) return
-  git.setBusy(planAction(plan))
-  const toastId = toast.loading('Staging changes…')
-  try {
-    await ipc.gitStage(root, ['.'])
-    if (!hasStagedChanges(await ipc.gitStatus(root))) {
-      toast.info('Nothing to commit', { id: toastId, description: 'The working tree is clean.' })
+const commitAndShip = async (root: string, message: string, plan: CommitPlan, stageAll: boolean, step: Step) => {
+  step('Committing…')
+  const commit = await ipc.gitCommit(root, message, stageAll, false)
+  if (plan === 'commit') {
+    toast.success(`Committed ${commit.hash}`, { description: commit.summary })
+    return
+  }
+  await ship(root, plan, step, commit)
+}
+
+// With something staged only the staged changes are committed; otherwise every change is.
+const runCommit = (root: string, plan: CommitPlan, onFeatureBranch: boolean) =>
+  runAction(root, plan, async (step) => {
+    const status = await ipc.gitStatus(root)
+    if (status.files.length === 0) {
+      if (plan === 'commit') {
+        toast.info('Nothing to commit', { description: 'The working tree is clean.' })
+        return
+      }
+      await ship(root, plan, step, null)
       return
     }
-    toast.loading('Writing commit message…', { id: toastId })
-    let message: string
-    try {
-      const hint = useSettings.getState().commitStyleHint.trim()
-      message = await ipc.gitGenerateCommitMessage(root, messageAccount(), hint === '' ? null : hint)
-    } catch (error) {
-      toast.error('Could not write the commit message', { id: toastId, description: errorText(error) })
-      git.setDraft({ ...plan, message: '' })
+    const typed = (useGit.getState().messages[root] ?? '').trim()
+    let message = typed
+    if (message === '') {
+      step('Writing message…')
+      message = await generateMessage(root)
+    }
+    if (onFeatureBranch) {
+      step('Creating branch…')
+      const branches = await ipc.gitBranches(root)
+      const name = unusedBranchName(featureBranchName(message), branches.branches)
+      await ipc.gitCreateBranch(root, name, true)
+      toast.success(`Switched to a new branch ${name}`)
+    }
+    if (typed === '' && useSettings.getState().commitEditFirst) {
+      useGit.getState().setDraft({ plan, message })
       return
     }
-    if (editFirst) {
-      toast.dismiss(toastId)
-      git.setDraft({ ...plan, message })
+    await commitAndShip(root, message, plan, !hasStagedChanges(status), step)
+    if (typed !== '') useGit.getState().setMessage(root, '')
+  })
+
+export const startCommit = (root: string, plan: CommitPlan) => {
+  const git = useGit.getState()
+  if (git.busy) return
+  const branch = git.status?.branch ?? null
+  const hasChanges = (git.status?.files.length ?? 0) > 0
+  const isDefault = branch !== null && branch === git.branches?.defaultBranch
+  if (isDefault && hasChanges && useSettings.getState().commitAskDefaultBranch) {
+    git.setGuard({ plan, branch })
+    return
+  }
+  void runCommit(root, plan, false)
+}
+
+export const resolveGuard = (root: string, choice: 'abort' | 'commitHere' | 'featureBranch') => {
+  const { guard, setGuard } = useGit.getState()
+  setGuard(null)
+  if (!guard || choice === 'abort') return
+  void runCommit(root, guard.plan, choice === 'featureBranch')
+}
+
+export const commitDraft = (root: string, message: string, plan: CommitPlan) => {
+  useGit.getState().setDraft(null)
+  return runAction(root, plan, async (step) => {
+    const status = await ipc.gitStatus(root)
+    await commitAndShip(root, message, plan, !hasStagedChanges(status), step)
+  })
+}
+
+export const amendLastCommit = (root: string) =>
+  runAction(root, 'amend', async (step) => {
+    const typed = (useGit.getState().messages[root] ?? '').trim()
+    const status = await ipc.gitStatus(root)
+    if (typed === '' && !hasStagedChanges(status)) {
+      toast.info('Nothing to amend', { description: 'Stage changes or type a new message first.' })
       return
     }
-    await commitAndShip(root, message, plan, toastId)
-  } catch (error) {
-    toast.error(firstLine(errorText(error)), { id: toastId, description: errorText(error) })
-  } finally {
-    git.setBusy(null)
-    refreshAll(root)
-  }
-}
+    step('Amending…')
+    const commit = await ipc.gitCommit(root, typed, false, true)
+    toast.success(`Amended ${commit.hash}`, { description: commit.summary })
+    if (typed !== '') useGit.getState().setMessage(root, '')
+  })
 
-export const commitDraft = async (root: string, message: string, plan: CommitPlan) => {
-  const git = useGit.getState()
-  if (git.busy) return
-  git.setBusy(planAction(plan))
-  git.setDraft(null)
-  const toastId = toast.loading('Committing…')
-  try {
-    await commitAndShip(root, message, plan, toastId)
-  } catch (error) {
-    toast.error(firstLine(errorText(error)), { id: toastId, description: errorText(error) })
-  } finally {
-    git.setBusy(null)
-    refreshAll(root)
-  }
-}
+export const pushOnly = (root: string) => runAction(root, 'push', (step) => ship(root, 'commitPush', step, null))
 
-const runBusy = async (
-  root: string,
-  action: GitAction,
-  pending: string,
-  work: (toastId: string | number) => Promise<void>
-) => {
-  const git = useGit.getState()
-  if (git.busy) return
-  git.setBusy(action)
-  const toastId = toast.loading(pending)
-  try {
-    await work(toastId)
-  } catch (error) {
-    toast.error(firstLine(errorText(error)), { id: toastId, description: errorText(error) })
-  } finally {
-    git.setBusy(null)
-    refreshAll(root)
-  }
-}
-
-export const pushOnly = (root: string) =>
-  runBusy(root, 'push', 'Pushing…', async (toastId) => {
-    const pushed = await ipc.gitPush(root)
-    toast.success(`Pushed to ${pushed.remote}/${pushed.branch}`, {
-      id: toastId,
-      description: pushed.setUpstream ? 'Set as the upstream branch.' : undefined
-    })
+export const initRepository = (root: string) =>
+  runAction(root, 'init', async () => {
+    await ipc.gitInit(root)
+    toast.success('Initialized a git repository')
   })
 
 // A remote branch checks out as the local branch of the same name, which git creates to track it.
@@ -223,16 +269,14 @@ export const localName = (branch: GitBranch) =>
 
 export const checkoutBranch = (root: string, branch: GitBranch) => {
   const name = localName(branch)
-  return runBusy(root, 'checkout', `Switching to ${name}…`, async (toastId) => {
+  return runAction(root, 'checkout', async () => {
     await ipc.gitCheckout(root, name)
-    toast.success(`Switched to ${name}`, { id: toastId })
+    toast.success(`Switched to ${name}`)
   })
 }
 
 export const createBranch = (root: string, name: string) =>
-  runBusy(root, 'branch', `Creating ${name}…`, async (toastId) => {
+  runAction(root, 'branch', async () => {
     await ipc.gitCreateBranch(root, name, true)
-    toast.success(`Created and switched to ${name}`, { id: toastId })
+    toast.success(`Created and switched to ${name}`)
   })
-
-export const formatCount = (value: number) => value.toLocaleString('en-US')

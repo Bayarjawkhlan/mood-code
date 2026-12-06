@@ -1,8 +1,7 @@
 # Factory: Panels and tools (specs _root/0003–0007, ui/0001–0003)
 
 specs: _root/0003-panel-layout, ui/0001-session-splits, _root/0004-composer-access-and-attachments, _root/0005-git-tab,
-_root/0006-search-and-scripts, _root/0007-terminal-history, ui/0002-theme-variants, ui/0003-final-keybindings; settings
-additions spec pending the T3 / Grok Build survey.
+_root/0006-search-and-scripts, _root/0007-terminal-history, ui/0002-theme-variants, ui/0003-final-keybindings, _root/0008-settings-additions.
 branch: factory/panels-and-tools   worktree: /Users/bayarjavkhlan/Documents/projects/mood-code-factory-panels   base: main 04cf819
 ship policy: commit on the branch, do not push or merge until the owner says so.
 usage policy: check the 5-hour window before each wave (/tmp/mc-factory/usage.sh); at ≥ 85% schedule a one-off
@@ -24,3 +23,5 @@ continuation in the owner's T3 thread at the reset time and stop.
 - 2026-12-07 round-2 questions not asked (owner said build): terminal tabs per project swap with the active project;
   picking a project in the right sidebar makes it active; editor tabs stay global; commit-message agent is a setting.
 - 2026-12-07 specs written; settings survey of T3 Code Nightly and Grok Build running (delegated, screen-driving).
+- 2026-12-07 settings survey: T3 Code Nightly fully surveyed; Grok Build ("Grok Bot" 1.7.0) stuck on a forced-update screen, not clicked. Spec 0008 written from T3's list.
+- 2026-12-07 wave 1 launched: 0003 layout, 0004 composer/access, 0007 terminal history, ui/0002 themes.

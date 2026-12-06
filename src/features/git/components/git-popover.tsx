@@ -1,9 +1,7 @@
 import {
   ChevronDownIcon,
   CloudUploadIcon,
-  ExternalLinkIcon,
   FileDiffIcon,
-  FolderOpenIcon,
   GitBranchIcon,
   GitCommitHorizontalIcon,
   GitPullRequestIcon,
@@ -14,25 +12,19 @@ import { type ReactNode, useState } from 'react'
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
-import { useWorkspace } from '@/features/workspace/store'
-import type { OpenTarget } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 
-import { OPEN_TARGET_LABELS } from '../constants'
 import { useGit } from '../store'
-import { commitFlow, formatCount, openProjectIn, pushOnly } from '../utils'
+import { commitFlow, formatCount, pushOnly } from '../utils'
 import { BranchPicker } from './branch-picker'
 import { CommitDialog } from './commit-dialog'
 
 const ROW =
   'focus-ring flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left hover:bg-accent disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground'
-
-const EDITOR_ORDER: Array<OpenTarget> = ['cursor', 'vscode', 'finder', 'terminal']
 
 type GitPopoverProps = { root: string | null }
 
@@ -42,7 +34,6 @@ export const GitPopover = ({ root }: GitPopoverProps) => {
   const branches = useGit((state) => state.branches)
   const busy = useGit((state) => state.busy)
   const hasGh = useGit((state) => state.hasGh)
-  const openTargets = useGit((state) => state.openTargets)
   const editFirst = useSettings((state) => state.commitEditFirst)
 
   const [isOpen, setIsOpen] = useState(false)
@@ -65,14 +56,12 @@ export const GitPopover = ({ root }: GitPopoverProps) => {
 
   const handleShowChanges = () => {
     setIsOpen(false)
-    useWorkspace.getState().setSidebarView('git')
-    if (!useLayout.getState().sidebarOpen) useLayout.getState().toggleSidebar()
+    useLayout.getState().showRightSidebar('git')
   }
 
   const isRepo = root !== null && status?.isRepo === true
   const branch = status?.branch ?? null
   const label = isRepo ? (branch ?? 'Detached HEAD') : 'Git'
-  const preferred = EDITOR_ORDER.find((target) => openTargets.includes(target))
   const current = branches?.branches.find((item) => !item.isRemote && item.name === branch)
   const tooltip = root === null ? 'No project' : isRepo ? 'Git' : 'Not a git repository'
   return (
@@ -99,24 +88,8 @@ export const GitPopover = ({ root }: GitPopoverProps) => {
             <BranchPicker root={root} onBack={() => setView('main')} onDone={() => setIsOpen(false)} />
           ) : (
             <div className="flex flex-col">
-              {root && preferred ? (
-                <SplitRow
-                  icon={<ExternalLinkIcon />}
-                  label={`Open in ${OPEN_TARGET_LABELS[preferred]}`}
-                  onClick={() => run(() => openProjectIn(root, preferred))}
-                  menuLabel="Open in another app"
-                >
-                  {openTargets.map((target) => (
-                    <DropdownMenuItem key={target} onSelect={() => run(() => openProjectIn(root, target))}>
-                      {target === 'finder' ? <FolderOpenIcon /> : <ExternalLinkIcon />}
-                      Open in {OPEN_TARGET_LABELS[target]}
-                    </DropdownMenuItem>
-                  ))}
-                </SplitRow>
-              ) : null}
               {isRepo && root ? (
                 <>
-                  {preferred ? <Separator className="my-1" /> : null}
                   <button type="button" className={ROW} onClick={() => setView('branches')} disabled={busy !== null}>
                     <GitBranchIcon />
                     <span className="min-w-0 flex-1 truncate">{label}</span>

@@ -20,7 +20,7 @@
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "trafficLightPosition": { "x": 16, "y": 24 },
-        "dragDropEnabled": false,
+        "dragDropEnabled": true,
         "backgroundColor": "#21252b"
       }
     ],
@@ -50,6 +50,13 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
+    ],
+    "resources": [
+      "resources/shell/zsh/.zshenv",
+      "resources/shell/zsh/.zprofile",
+      "resources/shell/zsh/.zshrc",
+      "resources/shell/zsh/mood-code.zsh",
+      "resources/shell/bash/mood-code.bash"
     ]
   }
 }

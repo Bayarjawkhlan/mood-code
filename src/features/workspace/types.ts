@@ -79,13 +79,18 @@ export type Session = {
   lastTurnDurationMs: number | null
   lastTurnStatus: TurnStatus | null
   choice: ModelChoice | null
+  // Attached folders outside the working folder; missing on sessions made before attachments.
+  extraDirs?: Array<string>
   queue: Array<QueuedPrompt>
   unread: boolean
   items: Array<ChatItem>
   subSessions: Array<SubSession>
 }
 
-export type SidebarView = 'sessions' | 'files' | 'git'
+// A project id, or the scratch folder of a no-project session.
+export type LocationKey = string
+
+export type ActiveLocation = { key: LocationKey; root: string; name: string; project: Project | null }
 
 export type SessionBucket = 'active' | 'snoozed' | 'settled'
 

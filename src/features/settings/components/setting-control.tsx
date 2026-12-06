@@ -8,6 +8,7 @@ import { ACCESS_OPTIONS, AGENT_OPTIONS, FONT_SIZES } from '../constants'
 import { useSettings } from '../store'
 import type { SettingsField } from '../types'
 import { voiceLanguageOptions } from '../utils'
+import { ThemePicker } from './theme-picker'
 
 type SettingControlProps = { field: SettingsField; id: string; describedBy: string }
 
@@ -15,6 +16,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
   const settings = useSettings()
 
   switch (field) {
+    case 'theme':
+      return <ThemePicker id={id} describedBy={describedBy} />
     case 'editorFontSize':
     case 'terminalFontSize':
       return (
@@ -38,6 +41,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'editorWordWrap':
     case 'formatOnSave':
     case 'commitEditFirst':
+    case 'terminalSuggestions':
       return (
         <Switch
           id={id}

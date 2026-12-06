@@ -1,25 +1,41 @@
 import { create } from 'zustand'
 
-import type { TerminalTab } from './types'
+import type { ProjectTerminalTab, TerminalTab } from './types'
 
 type TerminalStore = {
-  tabs: Array<TerminalTab>
+  tabs: Array<ProjectTerminalTab>
   activeTabId: string | null
-  addTab: (tab: TerminalTab) => void
+  shownKey: string | null
+  activeByKey: Record<string, string>
+  addTab: (tab: TerminalTab, cwdKey?: string | null) => void
   addPane: (tabId: string, paneId: string) => void
   removePane: (paneId: string) => void
   setActiveTab: (tabId: string) => void
   setActivePane: (tabId: string, paneId: string) => void
   renameTab: (tabId: string, title: string) => void
+  showKey: (key: string | null) => void
 }
 
-const neighbourId = (tabs: Array<TerminalTab>, removedIndex: number) =>
-  (tabs[removedIndex] ?? tabs[removedIndex - 1] ?? null)?.id ?? null
+const slot = (key: string | null) => key ?? ''
+
+const neighbourId = (tabs: Array<ProjectTerminalTab>, removedIndex: number, key: string | null) => {
+  const before = tabs.slice(0, removedIndex).filter((tab) => tab.cwdKey === key)
+  const after = tabs.slice(removedIndex).filter((tab) => tab.cwdKey === key)
+  return (after[0] ?? before.at(-1) ?? null)?.id ?? null
+}
 
 export const useTerminals = create<TerminalStore>()((set) => ({
   tabs: [],
   activeTabId: null,
-  addTab: (tab) => set((state) => ({ tabs: [...state.tabs, tab], activeTabId: tab.id })),
+  shownKey: null,
+  activeByKey: {},
+  addTab: (tab, cwdKey) =>
+    set((state) => {
+      const key = cwdKey === undefined ? state.shownKey : cwdKey
+      const tabs = [...state.tabs, { ...tab, cwdKey: key }]
+      if (key === state.shownKey) return { tabs, activeTabId: tab.id }
+      return { tabs, activeByKey: { ...state.activeByKey, [slot(key)]: tab.id } }
+    }),
   addPane: (tabId, paneId) =>
     set((state) => ({
       tabs: state.tabs.map((tab) =>
@@ -40,8 +56,9 @@ export const useTerminals = create<TerminalStore>()((set) => ({
         }
       }
       const tabs = state.tabs.filter((item) => item !== tab)
-      const activeTabId = state.activeTabId === tab.id ? neighbourId(tabs, index) : state.activeTabId
-      return { tabs, activeTabId }
+      const activeTabId = state.activeTabId === tab.id ? neighbourId(tabs, index, state.shownKey) : state.activeTabId
+      const { [slot(tab.cwdKey)]: remembered, ...rest } = state.activeByKey
+      return { tabs, activeTabId, activeByKey: remembered === tab.id ? rest : state.activeByKey }
     }),
   setActiveTab: (activeTabId) => set({ activeTabId }),
   setActivePane: (tabId, paneId) =>
@@ -55,5 +72,16 @@ export const useTerminals = create<TerminalStore>()((set) => ({
   renameTab: (tabId, title) =>
     set((state) => ({
       tabs: state.tabs.map((tab) => (tab.id === tabId ? { ...tab, title } : tab))
-    }))
+    })),
+  showKey: (key) =>
+    set((state) => {
+      if (key === state.shownKey) return state
+      const activeByKey =
+        state.activeTabId === null
+          ? state.activeByKey
+          : { ...state.activeByKey, [slot(state.shownKey)]: state.activeTabId }
+      const visible = state.tabs.filter((tab) => tab.cwdKey === key)
+      const remembered = visible.find((tab) => tab.id === activeByKey[slot(key)])
+      return { shownKey: key, activeByKey, activeTabId: (remembered ?? visible.at(-1) ?? null)?.id ?? null }
+    })
 }))

@@ -1,7 +1,8 @@
 use std::collections::HashSet;
 use std::ffi::OsString;
+use std::fs::OpenOptions;
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use ignore::WalkBuilder;
@@ -10,6 +11,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
 use crate::error::{AppError, AppResult, blocking};
+use crate::store::data_dir;
 
 pub const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
 const MAX_LISTED_FILES: usize = 50_000;
@@ -142,6 +144,92 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> AppResult<()> {
     Ok(())
 }
 
+fn project_paths(state: &serde_json::Value) -> Vec<PathBuf> {
+    state
+        .pointer("/workspace/projects")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|project| project.get("path").and_then(serde_json::Value::as_str))
+        .map(PathBuf::from)
+        .collect()
+}
+
+// Project folders live only in the saved state, so that file is the list of folders the app may create in.
+fn known_roots(app: &AppHandle) -> AppResult<Vec<PathBuf>> {
+    let dir = data_dir(app)?;
+    let mut roots = vec![dir.join("scratch")];
+    match std::fs::read(dir.join("state.json")) {
+        Ok(bytes) => roots.extend(project_paths(&serde_json::from_slice(&bytes)?)),
+        Err(error) if error.kind() == ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+    }
+    Ok(roots)
+}
+
+fn checked_new_path(path: &Path, roots: &[PathBuf]) -> AppResult<PathBuf> {
+    let name = path
+        .file_name()
+        .ok_or_else(|| AppError::msg("Enter a name."))?;
+    let parent = path
+        .parent()
+        .ok_or_else(|| AppError::msg("Path has no parent folder"))?
+        .canonicalize()
+        .map_err(|_| AppError::msg("The folder no longer exists."))?;
+    let is_inside = roots
+        .iter()
+        .filter_map(|root| root.canonicalize().ok())
+        .any(|root| parent.starts_with(root));
+    if !is_inside {
+        return Err(AppError::msg(
+            "New files and folders can only be created inside a project.",
+        ));
+    }
+    Ok(parent.join(name))
+}
+
+fn creation_error(path: &Path, error: std::io::Error) -> AppError {
+    if error.kind() != ErrorKind::AlreadyExists {
+        return error.into();
+    }
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    AppError::msg(format!("{name} already exists here. Choose another name."))
+}
+
+fn create_file_at(path: &Path) -> AppResult<()> {
+    OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .map(|_| ())
+        .map_err(|error| creation_error(path, error))
+}
+
+fn create_dir_at(path: &Path) -> AppResult<()> {
+    std::fs::create_dir(path).map_err(|error| creation_error(path, error))
+}
+
+#[tauri::command]
+pub async fn fs_create_file(app: AppHandle, path: String) -> AppResult<()> {
+    blocking(move || {
+        let target = checked_new_path(Path::new(&path), &known_roots(&app)?)?;
+        create_file_at(&target)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn fs_create_dir(app: AppHandle, path: String) -> AppResult<()> {
+    blocking(move || {
+        let target = checked_new_path(Path::new(&path), &known_roots(&app)?)?;
+        create_dir_at(&target)
+    })
+    .await
+}
+
 #[tauri::command]
 pub fn watch_dir(app: AppHandle, state: State<'_, WatcherState>, path: String) -> AppResult<()> {
     let mut watcher = notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
@@ -260,6 +348,63 @@ mod tests {
             error.to_string(),
             format!("Not a folder: {}", file.display())
         );
+    }
+
+    #[test]
+    fn project_paths_reads_saved_projects() {
+        let state = serde_json::json!({
+            "workspace": { "projects": [{ "path": "/a" }, { "name": "no path" }, { "path": "/b" }] }
+        });
+        assert_eq!(
+            project_paths(&state),
+            vec![PathBuf::from("/a"), PathBuf::from("/b")]
+        );
+        assert!(project_paths(&serde_json::json!({})).is_empty());
+    }
+
+    #[test]
+    fn checked_new_path_accepts_a_name_inside_a_root() {
+        let dir = project("inside");
+        let roots = [dir.0.clone()];
+        let target = checked_new_path(&dir.0.join("src/new.ts"), &roots).unwrap();
+        assert_eq!(
+            target,
+            dir.0.canonicalize().unwrap().join("src").join("new.ts")
+        );
+    }
+
+    #[test]
+    fn checked_new_path_refuses_paths_outside_every_root() {
+        let dir = project("outside");
+        let roots = [dir.0.join("src")];
+        let error = checked_new_path(&dir.0.join("escape.ts"), &roots)
+            .err()
+            .unwrap();
+        assert_eq!(
+            error.to_string(),
+            "New files and folders can only be created inside a project."
+        );
+        let climbing = dir.0.join("src/../../escape.ts");
+        assert!(checked_new_path(&climbing, &roots).is_err());
+        assert!(checked_new_path(&dir.0.join("src/.."), &roots).is_err());
+    }
+
+    #[test]
+    fn create_refuses_an_existing_name() {
+        let dir = project("clash");
+        let file = dir.0.join("src/a.ts");
+        create_file_at(&file).unwrap();
+        assert!(file.is_file());
+        let error = create_file_at(&file).err().unwrap();
+        assert_eq!(
+            error.to_string(),
+            "a.ts already exists here. Choose another name."
+        );
+        let folder = dir.0.join("src/lib");
+        create_dir_at(&folder).unwrap();
+        assert!(folder.is_dir());
+        assert!(create_dir_at(&folder).is_err());
+        assert!(create_dir_at(&file).is_err());
     }
 
     #[test]

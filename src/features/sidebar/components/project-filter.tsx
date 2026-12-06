@@ -31,8 +31,7 @@ import {
   paletteProjects,
   pickProjectFolder,
   removeProject,
-  resetProjectImage,
-  revealProject
+  resetProjectImage
 } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 
@@ -201,7 +200,6 @@ const ProjectRow = ({ project, isChecked, onSelect, onRename, onRemove }: Projec
               <DropdownMenuItem onSelect={onRename}>Rename</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void changeProjectImage(project)}>Change image…</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void resetProjectImage(project)}>Reset image</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => revealProject(project)}>Reveal in Finder</DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>

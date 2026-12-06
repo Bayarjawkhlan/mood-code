@@ -5,17 +5,36 @@ import {
   GaugeIcon,
   GitBranchIcon,
   KeyboardIcon,
+  LockIcon,
   MicIcon,
+  PaletteIcon,
+  PencilIcon,
+  ShieldCheckIcon,
+  ShieldOffIcon,
   SquareTerminalIcon
 } from 'lucide-react'
 
 import type { SettingsSectionDef } from './types'
 
 export const ACCESS_OPTIONS = [
-  { id: 'readOnly', label: 'Read only', description: 'The agent can read and plan but not change files.' },
-  { id: 'edit', label: 'Edit files', description: 'The agent can edit files in the project.' },
-  { id: 'full', label: 'Full access', description: 'No sandbox and no approvals. Use with care.' }
+  { id: 'supervised', label: 'Supervised', description: 'Ask before commands and file changes.', icon: LockIcon },
+  {
+    id: 'autoEdits',
+    label: 'Auto-accept edits',
+    description: 'Auto-approve edits, ask before other actions.',
+    icon: PencilIcon
+  },
+  {
+    id: 'auto',
+    label: 'Auto',
+    description: 'Supported providers approve routine actions; others still ask.',
+    icon: ShieldCheckIcon
+  },
+  { id: 'full', label: 'Full access', description: 'Allow commands and edits without prompts.', icon: ShieldOffIcon }
 ] as const
+
+// Access levels saved before the four levels existed.
+export const LEGACY_ACCESS = { readOnly: 'supervised', edit: 'autoEdits', full: 'full' } as const
 
 export const AGENT_OPTIONS = [
   { id: 'claude', label: 'Claude' },
@@ -23,6 +42,14 @@ export const AGENT_OPTIONS = [
 ] as const
 
 export const FONT_SIZES = [11, 12, 13, 14, 15, 16, 17, 18] as const
+
+// Ids match the `[data-theme]` blocks that scripts/themes/generate.ts writes to src/styles/themes.css.
+export const THEMES = [
+  { id: 'theme', label: 'Theme' },
+  { id: 'theme-flat', label: 'Theme Flat' },
+  { id: 'theme-mix', label: 'Theme Mix' },
+  { id: 'theme-darker', label: 'Theme Darker' }
+] as const
 
 // Languages Whisper transcribes well enough to offer; labels come from Intl.DisplayNames.
 export const VOICE_LANGUAGE_CODES = [
@@ -49,6 +76,20 @@ export const SETTINGS_SECTIONS = [
         description: 'Show a toast when a session you are not looking at finishes.'
       }
     ]
+  },
+  {
+    id: 'appearance',
+    label: 'Appearance',
+    group: null,
+    icon: PaletteIcon,
+    rows: [
+      {
+        field: 'theme',
+        title: 'Theme',
+        description: 'Colours for the whole app: panels, editor, chat code and terminal. All four are dark.'
+      }
+    ],
+    keywords: 'theme colours colors dark flat mix darker'
   },
   {
     id: 'editor',
@@ -79,7 +120,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'access',
         title: 'Access level',
-        description: 'What agents may do in your project. The composer changes the same setting.'
+        description: 'How much a new session’s agent may do without asking. The composer changes it per session.'
       },
       {
         field: 'claudeModel',
@@ -147,8 +188,15 @@ export const SETTINGS_SECTIONS = [
         title: 'Shell',
         description:
           'Full path of the shell new terminals start, as listed in /etc/shells, such as /bin/zsh. Leave empty for your login shell.'
+      },
+      {
+        field: 'terminalSuggestions',
+        title: 'Command suggestions',
+        description: 'While you type, show the last matching command you ran in this project in grey. → accepts it.'
       }
-    ]
+    ],
+    component: 'terminal',
+    keywords: 'history suggestions autosuggest clear commands zsh bash'
   },
   {
     id: 'keybindings',

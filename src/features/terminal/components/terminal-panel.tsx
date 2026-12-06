@@ -1,10 +1,12 @@
-import { Columns2Icon, EraserIcon, PanelBottomIcon, PanelRightIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react'
-import { type KeyboardEvent, type ReactNode, useEffect, useState } from 'react'
+import { Columns2Icon, EraserIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react'
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 
+import { Button } from '@/components/ui/button'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { useSettings } from '@/features/settings/store'
 import { BarButton } from '@/features/shell/components/bar-button'
 import { useLayout } from '@/features/shell/store'
+import { useActiveLocation } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 
 import { DEFAULT_TERMINAL_FONT_SIZE, MAX_PANES_PER_TAB } from '../constants'
@@ -17,8 +19,7 @@ import {
   newTerminal,
   removePane,
   setTerminalFontSize,
-  splitTerminal,
-  useTerminalCwd
+  splitTerminal
 } from '../utils'
 import { TerminalView } from './terminal-view'
 
@@ -95,19 +96,33 @@ const PaneSlot = ({ index, children }: { index: number; children: ReactNode }) =
 )
 
 export const TerminalPanel = () => {
-  const tabs = useTerminals((state) => state.tabs)
+  const allTabs = useTerminals((state) => state.tabs)
   const activeTabId = useTerminals((state) => state.activeTabId)
   const setActiveTab = useTerminals((state) => state.setActiveTab)
-  const position = useLayout((state) => state.terminalPosition)
-  const setTerminalPosition = useLayout((state) => state.setTerminalPosition)
+  const showKey = useTerminals((state) => state.showKey)
   const toggleTerminal = useLayout((state) => state.toggleTerminal)
+  const setTerminalOpen = useLayout((state) => state.setTerminalOpen)
   const fontSize = useSettings((state) => state.terminalFontSize) ?? DEFAULT_TERMINAL_FONT_SIZE
 
-  const cwd = useTerminalCwd()
+  const location = useActiveLocation()
+  const key = location?.key ?? null
+  const cwd = location?.root ?? null
+  const shownRef = useRef<{ key: string | null; count: number } | null>(null)
 
+  const tabs = allTabs.filter((tab) => tab.cwdKey === key)
+  const tabCount = tabs.length
+
+  // Opening starts a shell when the project has none; switching projects only swaps the set, since a new shell would
+  // take focus from wherever the user clicked. Killing the project's last shell closes the panel.
   useEffect(() => {
-    if (useTerminals.getState().tabs.length === 0) newTerminal(cwd)
-  }, [cwd])
+    showKey(key)
+    const shown = shownRef.current
+    const count = useTerminals.getState().tabs.filter((tab) => tab.cwdKey === key).length
+    shownRef.current = { key, count }
+    if (count > 0) return
+    if (shown === null) newTerminal(cwd)
+    else if (shown.key === key && shown.count > 0) setTerminalOpen(false)
+  }, [key, cwd, tabCount, showKey, setTerminalOpen])
 
   useEffect(() => {
     setTerminalFontSize(fontSize)
@@ -115,11 +130,6 @@ export const TerminalPanel = () => {
 
   const handleSelectTab = (tabId: string) => {
     setActiveTab(tabId)
-    focusActivePane()
-  }
-
-  const handleMove = () => {
-    setTerminalPosition(position === 'bottom' ? 'right' : 'bottom')
     focusActivePane()
   }
 
@@ -168,9 +178,6 @@ export const TerminalPanel = () => {
           >
             <Trash2Icon />
           </BarButton>
-          <BarButton label={position === 'bottom' ? 'Move panel right' : 'Move panel to bottom'} onClick={handleMove}>
-            {position === 'bottom' ? <PanelRightIcon /> : <PanelBottomIcon />}
-          </BarButton>
           <BarButton label="Hide terminal" command="view.toggleTerminal" onClick={toggleTerminal}>
             <XIcon />
           </BarButton>
@@ -195,6 +202,14 @@ export const TerminalPanel = () => {
             />
           </div>
         )
+      ) : tabCount === 0 ? (
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
+          <p>No terminal in {location?.name ?? 'this folder'} yet.</p>
+          <Button variant="secondary" size="sm" onClick={() => newTerminal(cwd)}>
+            <PlusIcon />
+            New terminal
+          </Button>
+        </div>
       ) : null}
     </section>
   )

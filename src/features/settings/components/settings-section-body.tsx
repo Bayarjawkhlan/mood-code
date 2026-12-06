@@ -1,9 +1,10 @@
 import { KeybindingsSection } from '@/features/shortcuts/components/keybindings-section'
+import { ClearHistoryButton } from '@/features/terminal/components/clear-history-button'
 
 import type { SettingsRowDef, SettingsSectionDef } from '../types'
 import { componentOf } from '../utils'
 import { AccountsSection } from './accounts-section'
-import { SettingsCard } from './settings-card'
+import { SettingsCard, SettingsRowFrame } from './settings-card'
 import { VoiceModelRow } from './voice-model-row'
 
 type SettingsSectionBodyProps = {
@@ -28,5 +29,17 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       )
     case 'keybindings':
       return <KeybindingsSection />
+    case 'terminal':
+      return (
+        <SettingsCard rows={section.rows}>
+          <SettingsRowFrame
+            id="terminal-history"
+            title="Clear terminal history"
+            description="Forget the commands run in Mood Code’s terminals, for all projects."
+          >
+            <ClearHistoryButton id="terminal-history" describedBy="terminal-history-description" scope={null} />
+          </SettingsRowFrame>
+        </SettingsCard>
+      )
   }
 }

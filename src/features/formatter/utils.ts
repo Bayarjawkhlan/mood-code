@@ -1,7 +1,7 @@
 import type { Options, Plugin } from 'prettier'
 import { toast } from 'sonner'
 
-import { type FormatError, type FormatterKind, type FormatterTool, ipc } from '@/lib/ipc'
+import { type FormatError, type FormatterKind, type FormatterTool, ipc, type MissingFormatter } from '@/lib/ipc'
 
 import { FORMATTER_NAMES, INSTALL_LOG_LINES } from './constants'
 
@@ -100,3 +100,21 @@ export const installFormatter = async (tool: FormatterTool, onLines: (lines: Arr
     onLines(lines)
   })
 }
+
+// Checked once per project per app run and kept here, so the alert survives the sidebar closing.
+const missingByProject = new Map<string, Promise<Array<MissingFormatter>>>()
+
+export const missingFormatters = (projectId: string, root: string) => {
+  let missing = missingByProject.get(projectId)
+  if (!missing) {
+    missing = ipc.formattersMissing(root).catch((error: unknown) => {
+      console.error('Could not check for missing formatters', error)
+      return []
+    })
+    missingByProject.set(projectId, missing)
+  }
+  return missing
+}
+
+export const rememberMissing = (projectId: string, missing: Array<MissingFormatter>) =>
+  missingByProject.set(projectId, Promise.resolve(missing))

@@ -24,10 +24,11 @@ export type GitBranches = { current: string | null; branches: Array<GitBranch> }
 export type GitFileVersions = { original: string | null; modified: string | null }
 export type GitCommitResult = { hash: string; summary: string }
 export type GitPushResult = { branch: string; remote: string; setUpstream: boolean }
-export type OpenTarget = 'finder' | 'cursor' | 'vscode' | 'terminal'
 
 export type AgentKind = 'claude' | 'codex'
-export type Access = 'readOnly' | 'edit' | 'full'
+export type Access = 'supervised' | 'autoEdits' | 'auto' | 'full'
+export type ApprovalKind = 'command' | 'fileChange' | 'tool'
+export type ApprovalDecision = 'once' | 'session' | 'deny'
 
 export type AgentEvent =
   | { type: 'started'; sessionId: string }
@@ -89,6 +90,8 @@ export type SessionOptions = {
   fast: boolean
   ultracode: boolean
   access: Access
+  // Absolute folders outside the working folder the agent may read; applied from the next turn.
+  extraDirs: Array<string>
 }
 
 // Mirrors `claude::Start`: how a Claude session must start again until a prompt makes the CLI save it.
@@ -101,6 +104,8 @@ export type PendingStart =
 export type SessionInfo = { providerSessionId: string | null; running: boolean; pendingStart: PendingStart | null }
 
 export type ImageInput = { mediaType: string; dataBase64: string }
+// `image` is set for a PNG, JPEG, GIF or WebP file of 5 MB or less.
+export type AttachedPath = { path: string; name: string; isDir: boolean; image: ImageInput | null }
 
 export type SubagentStatus = 'running' | 'done' | 'failed' | 'stopped'
 
@@ -115,6 +120,9 @@ export type SessionEvent =
   | { type: 'usage'; account: AccountRef; windows: Array<UsageWindow> }
   | { type: 'notice'; message: string }
   | { type: 'error'; message: string }
+  | { type: 'approvalRequested'; requestId: string; kind: ApprovalKind; tool: string; detail: string }
+  // `decision` null: the request went away unanswered (the turn ended or the CLI withdrew it).
+  | { type: 'approvalResolved'; requestId: string; decision: ApprovalDecision | null }
   | { type: 'exited' }
 
 export type OpenSessionRequest = {
@@ -144,7 +152,10 @@ export type Catalog = {
 }
 
 // `data` is base64 of the raw pty bytes; a UTF-8 character can be split across two events.
-export type TerminalEvent = { type: 'data'; data: string } | { type: 'exit'; code: number | null }
+export type TerminalEvent =
+  | { type: 'data'; data: string }
+  | { type: 'scope'; scope: string }
+  | { type: 'exit'; code: number | null }
 
 export type FormatterKind =
   | 'projectPrettier'
@@ -171,6 +182,8 @@ export const ipc = {
   readFile: (path: string) => invoke<string>('read_file', { path }),
   writeFile: (path: string, contents: string) => invoke<void>('write_file', { path, contents }),
   watchDir: (path: string) => invoke<void>('watch_dir', { path }),
+  fsCreateFile: (path: string) => invoke<void>('fs_create_file', { path }),
+  fsCreateDir: (path: string) => invoke<void>('fs_create_dir', { path }),
   gitStatus: (root: string) => invoke<GitStatus>('git_status', { root }),
   gitNumstat: (root: string) => invoke<GitNumstat>('git_numstat', { root }),
   gitDiffSummary: (root: string) => invoke<GitDiffSummary>('git_diff_summary', { root }),
@@ -190,8 +203,6 @@ export const ipc = {
     invoke<string>('git_generate_commit_message', { root, account, styleHint }),
   ghAvailable: () => invoke<boolean>('gh_available'),
   ghPrCreate: (root: string) => invoke<string>('gh_pr_create', { root }),
-  openIn: (root: string, app: OpenTarget) => invoke<void>('open_in', { root, app }),
-  openInTargets: () => invoke<Array<OpenTarget>>('open_in_targets'),
   projectIcon: (root: string) => invoke<string | null>('project_icon', { root }),
   imageDataUrl: (path: string) => invoke<string>('image_data_url', { path }),
   saveProjectIcon: (projectId: string, dataUrl: string) =>
@@ -219,6 +230,9 @@ export const ipc = {
   sessionInterrupt: (sessionId: string) => invoke<void>('session_interrupt', { sessionId }),
   sessionSetOptions: (sessionId: string, options: SessionOptions) =>
     invoke<void>('session_set_options', { sessionId, options }),
+  agentAnswerApproval: (sessionId: string, requestId: string, decision: ApprovalDecision) =>
+    invoke<void>('agent_answer_approval', { sessionId, requestId, decision }),
+  agentInspectPaths: (paths: Array<string>) => invoke<Array<AttachedPath>>('agent_inspect_paths', { paths }),
   sessionRewind: (sessionId: string, beforeMessageId: string) =>
     invoke<SessionInfo>('session_rewind', { sessionId, beforeMessageId }),
   sessionFork: (sessionId: string, newSessionId: string, upToMessageId: string | null) =>
@@ -253,17 +267,20 @@ export const ipc = {
   terminalOpen: (
     cwd: string | null,
     shell: string | null,
+    projectRoots: Array<string>,
     cols: number,
     rows: number,
     onData: (event: TerminalEvent) => void
   ) => {
     const channel = new Channel<TerminalEvent>()
     channel.onmessage = onData
-    return invoke<number>('terminal_open', { cwd, shell, cols, rows, onData: channel })
+    return invoke<number>('terminal_open', { cwd, shell, projectRoots, cols, rows, onData: channel })
   },
   terminalWrite: (id: number, data: string) => invoke<void>('terminal_write', { id, data }),
   terminalResize: (id: number, cols: number, rows: number) => invoke<void>('terminal_resize', { id, cols, rows }),
   terminalClose: (id: number) => invoke<void>('terminal_close', { id }),
+  historySuggest: (scope: string, prefix: string) => invoke<string | null>('history_suggest', { scope, prefix }),
+  historyClear: (scope: string | null) => invoke<void>('history_clear', { scope }),
   formatResolve: (root: string, path: string) => invoke<FormatterResolution>('format_resolve', { root, path }),
   formatText: (root: string, path: string, text: string) => invoke<string>('format_text', { root, path, text }),
   prettierConfig: (root: string, path: string) =>

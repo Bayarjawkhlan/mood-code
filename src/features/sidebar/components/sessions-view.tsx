@@ -1,5 +1,5 @@
 import { ChevronRightIcon, FolderPlusIcon, SearchIcon, SquarePenIcon, XIcon } from 'lucide-react'
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
@@ -13,6 +13,7 @@ import type { ProjectChoice, Session, SessionBucket } from '@/features/workspace
 import { findProject, listOrderAt, pickProjectFolder, sessionBucket } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 
+import { PARKED_PAGE_SIZE } from '../constants'
 import { useStartDraft } from '../utils'
 import { ProjectFilter } from './project-filter'
 import { ParkedRow, SessionRow } from './session-row'
@@ -34,6 +35,12 @@ export const SessionsView = ({ now }: SessionsViewProps) => {
   const newSessionKeys = useCommandKeys('session.new')
 
   const [expanded, setExpanded] = useState<Record<ParkedBucket, boolean>>({ snoozed: false, settled: false })
+  const [showAll, setShowAll] = useState<Record<ParkedBucket, boolean>>({ snoozed: false, settled: false })
+
+  const handleToggle = (bucket: ParkedBucket) => {
+    setExpanded((current) => ({ ...current, [bucket]: !current[bucket] }))
+    setShowAll((current) => ({ ...current, [bucket]: false }))
+  }
 
   const query = search.trim().toLowerCase()
   const matches = (session: Session) =>
@@ -43,13 +50,10 @@ export const SessionsView = ({ now }: SessionsViewProps) => {
   const byBucket: Record<SessionBucket, Array<Session>> = { active: [], snoozed: [], settled: [] }
   for (const session of visible) byBucket[sessionBucket(session, now)].push(session)
   const parked = (['snoozed', 'settled'] as const).filter((bucket) => byBucket[bucket].length > 0)
-  const isSettledHeaderSticky = byBucket.settled.length > 0 && !expanded.settled
-  const topStickyBucket = parked.find((bucket) => !expanded[bucket])
   const filterName = filter === NO_PROJECT ? null : findProject(projects, filter)?.name
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-1 px-1.5 pt-1.5 pb-1">
-        <ProjectFilter />
         <div className="relative min-w-0 flex-1">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
@@ -71,6 +75,7 @@ export const SessionsView = ({ now }: SessionsViewProps) => {
             </button>
           ) : null}
         </div>
+        <ProjectFilter />
         <button
           type="button"
           title={titleWithKeys('New session', newSessionKeys)}
@@ -97,33 +102,44 @@ export const SessionsView = ({ now }: SessionsViewProps) => {
               onNewSession={() => setPaletteOpen(true)}
             />
           ) : null}
-          {parked.length > 0 ? <div className="h-2 shrink-0" /> : null}
-          {parked.map((bucket) => (
-            <Fragment key={bucket}>
-              <button
-                type="button"
-                aria-expanded={expanded[bucket]}
-                onClick={() => setExpanded((current) => ({ ...current, [bucket]: !current[bucket] }))}
-                className={cn(
-                  'flex h-7 w-full items-center gap-1 rounded-md bg-sidebar px-2 text-[12px] text-muted-foreground hover:text-foreground',
-                  !expanded[bucket] && 'sticky z-10',
-                  !expanded[bucket] && (bucket === 'snoozed' && isSettledHeaderSticky ? 'bottom-7' : 'bottom-0'),
-                  bucket === topStickyBucket && 'rounded-t-none border-t'
-                )}
-              >
-                <ChevronRightIcon className={cn('size-3.5 transition-transform', expanded[bucket] && 'rotate-90')} />
-                {PARKED_LABEL[bucket]}
-                <span className="ml-auto tabular-nums">{byBucket[bucket].length}</span>
-              </button>
-              {expanded[bucket]
-                ? byBucket[bucket].map((session) => (
-                    <ParkedRow key={session.id} session={session} bucket={bucket} now={now} />
-                  ))
-                : null}
-            </Fragment>
-          ))}
         </div>
       </ScrollArea>
+
+      {parked.length > 0 ? (
+        <div className="flex max-h-[55%] shrink-0 flex-col overflow-y-auto border-t px-1.5 py-1">
+          {parked.map((bucket) => {
+            const rows = byBucket[bucket]
+            const shown = showAll[bucket] ? rows : rows.slice(0, PARKED_PAGE_SIZE)
+            const hidden = rows.length - shown.length
+            return (
+              <section key={bucket} aria-label={PARKED_LABEL[bucket]} className="flex flex-col">
+                <button
+                  type="button"
+                  aria-expanded={expanded[bucket]}
+                  onClick={() => handleToggle(bucket)}
+                  className="flex h-7 w-full shrink-0 items-center gap-1 rounded-md px-2 text-[12px] text-muted-foreground hover:text-foreground"
+                >
+                  <ChevronRightIcon className={cn('size-3.5 transition-transform', expanded[bucket] && 'rotate-90')} />
+                  {PARKED_LABEL[bucket]}
+                  <span className="ml-auto tabular-nums">{rows.length}</span>
+                </button>
+                {expanded[bucket]
+                  ? shown.map((session) => <ParkedRow key={session.id} session={session} bucket={bucket} now={now} />)
+                  : null}
+                {expanded[bucket] && hidden > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowAll((current) => ({ ...current, [bucket]: true }))}
+                    className="h-7 shrink-0 rounded-md px-2 text-left text-[12px] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+                  >
+                    Show {hidden} more
+                  </button>
+                ) : null}
+              </section>
+            )
+          })}
+        </div>
+      ) : null}
     </div>
   )
 }

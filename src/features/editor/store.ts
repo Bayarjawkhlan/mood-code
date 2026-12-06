@@ -1,7 +1,6 @@
 import { create } from 'zustand'
 
 import { baseName, joinPath } from '@/features/files/utils'
-import { useLayout } from '@/features/shell/store'
 
 import type { DiffMode, EditorTab } from './types'
 
@@ -29,7 +28,7 @@ const pathOf = (tabs: Array<EditorTab>, id: string | null) => tabs.find((tab) =>
 const withTab = (tabs: Array<EditorTab>, tab: EditorTab) =>
   tabs.some((item) => item.id === tab.id) ? tabs : [...tabs, tab]
 
-export const useEditor = create<EditorStore>()((set, get) => ({
+export const useEditor = create<EditorStore>()((set) => ({
   tabs: [],
   activeId: null,
   activePath: null,
@@ -43,7 +42,6 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       activeId: path,
       activePath: path
     }))
-    useLayout.getState().setEditorOpen('auto')
   },
   openDiff: (root, relativePath) => {
     const path = joinPath(root, relativePath)
@@ -53,7 +51,6 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       activeId: id,
       activePath: path
     }))
-    useLayout.getState().setEditorOpen('auto')
   },
   closeTab: (id) => {
     set((state) => {
@@ -65,11 +62,9 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       const closingId = state.closingId === id ? null : state.closingId
       return { tabs, dirty, closingId, activeId, activePath: pathOf(tabs, activeId) }
     })
-    if (get().tabs.length === 0) useLayout.getState().setEditorOpen('auto')
   },
   closeAll: () => {
     set({ tabs: [], activeId: null, activePath: null, dirty: {}, closingId: null })
-    useLayout.getState().setEditorOpen('auto')
   },
   setActive: (activeId) => set((state) => ({ activeId, activePath: pathOf(state.tabs, activeId) })),
   setDirty: (id, isDirty) =>

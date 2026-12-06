@@ -2,11 +2,14 @@ import type { LucideIcon } from 'lucide-react'
 
 import type { Access, AgentKind } from '@/lib/ipc'
 
-import type { SETTINGS_SECTIONS } from './constants'
+import type { SETTINGS_SECTIONS, THEMES } from './constants'
+
+export type ThemeId = (typeof THEMES)[number]['id']
 
 export type Settings = {
   notifySystem: boolean
   notifyToast: boolean
+  theme: ThemeId
   editorFontSize: number
   editorWordWrap: boolean
   formatOnSave: boolean
@@ -21,6 +24,7 @@ export type Settings = {
   terminalFontSize: number
   // Empty means the user's login shell.
   terminalShell: string
+  terminalSuggestions: boolean
 }
 
 export type SettingsField = keyof Settings
@@ -41,6 +45,6 @@ export type SettingsSectionDef = {
   keywords?: string
 }
 
-export type SettingsSectionComponent = 'accounts' | 'voice' | 'keybindings'
+export type SettingsSectionComponent = 'accounts' | 'voice' | 'keybindings' | 'terminal'
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']

@@ -30,8 +30,6 @@ import { toast } from 'sonner'
 
 import { formatDocument } from '@/features/formatter/utils'
 import { useSettings } from '@/features/settings/store'
-import { useLayout } from '@/features/shell/store'
-import { isEditorVisible } from '@/features/shell/utils'
 import { registerCommands, useShortcuts } from '@/features/shortcuts/store'
 import { keys } from '@/features/shortcuts/utils'
 import { useWorkspace } from '@/features/workspace/store'
@@ -490,10 +488,7 @@ registerCommands([
     title: 'Close tab',
     category: 'Editor',
     defaultKeys: keys('Meta+KeyW'),
-    run: () => {
-      const isShown = isEditorVisible(useLayout.getState().editorOpen, useEditor.getState().tabs.length)
-      if (isShown) withActiveTab(closeEditorTab)()
-    }
+    run: withActiveTab(closeEditorTab)
   },
   {
     id: 'editor.previousTab',

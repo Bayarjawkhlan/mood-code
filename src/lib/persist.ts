@@ -1,14 +1,17 @@
 import { formatterSnapshot, hydrateFormatter, useFormatter } from '@/features/formatter/store'
 import { accountsSnapshot, hydrateAccounts, initAccounts, useAccounts } from '@/features/models/store'
 import { parseChoice } from '@/features/models/utils'
-import { ACCESS_OPTIONS, AGENT_OPTIONS, FONT_SIZES } from '@/features/settings/constants'
+import { AGENT_OPTIONS, FONT_SIZES, THEMES } from '@/features/settings/constants'
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/store'
-import type { Settings } from '@/features/settings/types'
-import { DEFAULT_TERMINAL_HEIGHT, DEFAULT_TERMINAL_WIDTH } from '@/features/shell/constants'
+import type { Settings, ThemeId } from '@/features/settings/types'
+import { parseAccess } from '@/features/settings/utils'
+import { RIGHT_SIDEBAR_TABS } from '@/features/right-sidebar/constants'
+import type { RightSidebarTabId } from '@/features/right-sidebar/types'
+import { ZOOM_MAX, ZOOM_MIN } from '@/features/shell/constants'
 import { useLayout } from '@/features/shell/store'
 import { hydrateShortcuts, shortcutsSnapshot, useShortcuts } from '@/features/shortcuts/store'
 import { NO_PROJECT } from '@/features/workspace/constants'
-import { useProjectIcons, useWorkspace } from '@/features/workspace/store'
+import { locationKeyOf, useProjectIcons, useWorkspace } from '@/features/workspace/store'
 import type {
   ChatItem,
   FileSnapshot,
@@ -17,14 +20,13 @@ import type {
   PromptImage,
   QueuedPrompt,
   Session,
-  SidebarView,
   SubSession,
   TurnStatus
 } from '@/features/workspace/types'
 
-import { type Access, type AgentKind, ipc, type PendingStart, type SubagentStatus } from './ipc'
+import { type AgentKind, ipc, type PendingStart, type SubagentStatus } from './ipc'
 
-const STATE_VERSION = 3
+const STATE_VERSION = 4
 
 type WorkspaceState = ReturnType<typeof useWorkspace.getState>
 type LayoutState = ReturnType<typeof useLayout.getState>
@@ -32,17 +34,18 @@ type LayoutState = ReturnType<typeof useLayout.getState>
 type PersistedState = {
   version: typeof STATE_VERSION
   settings: Settings
-  workspace: Pick<WorkspaceState, 'projects' | 'sessions' | 'sidebarView' | 'projectFilter' | 'lastSessionId'>
+  workspace: Pick<WorkspaceState, 'projects' | 'sessions' | 'projectFilter' | 'lastSessionId' | 'activeProjectKey'>
   layout: Pick<
     LayoutState,
     | 'sidebarOpen'
-    | 'editorOpen'
+    | 'rightSidebarOpen'
+    | 'rightSidebarTab'
     | 'terminalOpen'
-    | 'terminalPosition'
     | 'terminalHeight'
-    | 'terminalWidth'
     | 'sidebarWidth'
     | 'editorWidth'
+    | 'rightSidebarWidth'
+    | 'zoom'
   >
   accounts: ReturnType<typeof accountsSnapshot>
   formatter: ReturnType<typeof formatterSnapshot>
@@ -72,11 +75,11 @@ const nearest = (value: unknown, options: ReadonlyArray<number>, fallback: numbe
     ? options.reduce((best, option) => (Math.abs(option - value) < Math.abs(best - value) ? option : best), fallback)
     : fallback
 
-const SIDEBAR_VIEWS: ReadonlyArray<SidebarView> = ['sessions', 'files', 'git']
+const RIGHT_SIDEBAR_TAB_IDS: ReadonlyArray<RightSidebarTabId> = RIGHT_SIDEBAR_TABS.map((tab) => tab.id)
 const TURN_STATUSES: ReadonlyArray<TurnStatus> = ['done', 'failed', 'stopped']
 const SUBAGENT_STATUSES: ReadonlyArray<SubagentStatus> = ['running', 'done', 'failed', 'stopped']
-const ACCESS_LEVELS: ReadonlyArray<Access> = ACCESS_OPTIONS.map((option) => option.id)
 const AGENT_KINDS: ReadonlyArray<AgentKind> = AGENT_OPTIONS.map((option) => option.id)
+const THEME_IDS: ReadonlyArray<ThemeId> = THEMES.map((theme) => theme.id)
 
 const parseProject = (raw: unknown): Project | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.path !== 'string') return null
@@ -185,6 +188,7 @@ const parseSession = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>):
     lastTurnDurationMs: interruptedAt === null ? numberOr(raw.lastTurnDurationMs, null) : updatedAt - interruptedAt,
     lastTurnStatus: interruptedAt === null ? oneOf(raw.lastTurnStatus, TURN_STATUSES, null) : 'stopped',
     choice: parseChoice(raw.choice),
+    extraDirs: parseList(raw.extraDirs, (dir) => (typeof dir === 'string' && dir.startsWith('/') ? dir : null)),
     queue: parseList(raw.queue, parseQueued),
     unread: raw.unread === true,
     items: parseList(raw.items, parseItem),
@@ -222,63 +226,76 @@ const parseSettings = (raw: unknown): Settings => {
   return {
     ...(settings as Settings),
     defaultAgent: oneOf(stored.defaultAgent, AGENT_KINDS, DEFAULT_SETTINGS.defaultAgent),
-    access: oneOf(stored.access, ACCESS_LEVELS, DEFAULT_SETTINGS.access),
+    access: parseAccess(stored.access) ?? DEFAULT_SETTINGS.access,
+    theme: oneOf(stored.theme, THEME_IDS, DEFAULT_SETTINGS.theme),
     editorFontSize: nearest(stored.editorFontSize, FONT_SIZES, DEFAULT_SETTINGS.editorFontSize),
     terminalFontSize: nearest(stored.terminalFontSize, FONT_SIZES, DEFAULT_SETTINGS.terminalFontSize)
   }
 }
 
+// Layouts before version 4 also kept `editorOpen`, `terminalPosition` and `terminalWidth`; they are dropped here.
 const parseLayout = (raw: unknown): PersistedState['layout'] => {
   const stored = isRecord(raw) ? raw : {}
   const defaults = useLayout.getState()
+  const zoom = numberOr(stored.zoom, defaults.zoom)
   return {
     sidebarOpen: typeof stored.sidebarOpen === 'boolean' ? stored.sidebarOpen : defaults.sidebarOpen,
-    editorOpen: oneOf(stored.editorOpen, ['auto', 'shown', 'hidden'], defaults.editorOpen),
+    rightSidebarOpen:
+      typeof stored.rightSidebarOpen === 'boolean' ? stored.rightSidebarOpen : defaults.rightSidebarOpen,
+    rightSidebarTab: oneOf(stored.rightSidebarTab, RIGHT_SIDEBAR_TAB_IDS, defaults.rightSidebarTab),
     terminalOpen: typeof stored.terminalOpen === 'boolean' ? stored.terminalOpen : defaults.terminalOpen,
-    terminalPosition: oneOf(stored.terminalPosition, ['bottom', 'right'], defaults.terminalPosition),
-    terminalHeight: numberOr(stored.terminalHeight, DEFAULT_TERMINAL_HEIGHT),
-    terminalWidth: numberOr(stored.terminalWidth, DEFAULT_TERMINAL_WIDTH),
+    terminalHeight: numberOr(stored.terminalHeight, defaults.terminalHeight),
     sidebarWidth: numberOr(stored.sidebarWidth, defaults.sidebarWidth),
-    editorWidth: numberOr(stored.editorWidth, defaults.editorWidth)
+    editorWidth: numberOr(stored.editorWidth, defaults.editorWidth),
+    rightSidebarWidth: numberOr(stored.rightSidebarWidth, defaults.rightSidebarWidth),
+    zoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(zoom * 10) / 10))
   }
 }
 
-const parseWorkspace = (raw: Json, version: 1 | 2 | 3): PersistedState['workspace'] => {
+// A state without `activeProjectKey` (before version 4) starts on the last session's project.
+const parseActiveProjectKey = (raw: Json, projects: Array<Project>, sessions: Array<Session>, lastSessionId: string | null) => {
+  const key = stringOr(raw.activeProjectKey, null)
+  const isKnown =
+    projects.some((project) => project.id === key) || sessions.some((session) => session.scratchPath === key)
+  if (key !== null && isKnown) return key
+  const lastSession = sessions.find((session) => session.id === lastSessionId)
+  return lastSession ? locationKeyOf(lastSession) : null
+}
+
+const parseWorkspace = (raw: Json, version: number): PersistedState['workspace'] => {
   const projects = parseList(raw.projects, parseProject)
   const projectIds = new Map(projects.map((project) => [project.id as string, project.id]))
   const sessions = parseList(raw.sessions, (session) => parseSession(session, projectIds))
-  const sidebarView = oneOf(raw.sidebarView, SIDEBAR_VIEWS, 'sessions')
   if (version === 1) {
     // Version 1 had a picked active project; its newest session keeps Files and Source control on that project.
     const activeProjectId = stringOr(raw.activeProjectId, null)
     const lastSession = sessions
       .filter((session) => session.projectId === activeProjectId)
       .sort((a, b) => b.updatedAt - a.updatedAt)[0]
-    return { projects, sessions, sidebarView, projectFilter: null, lastSessionId: lastSession?.id ?? null }
+    const lastSessionId = lastSession?.id ?? null
+    const activeProjectKey = parseActiveProjectKey(raw, projects, sessions, lastSessionId)
+    return { projects, sessions, projectFilter: null, lastSessionId, activeProjectKey }
   }
   const filter = stringOr(raw.projectFilter, '')
   const projectFilter = filter === NO_PROJECT ? NO_PROJECT : (projectIds.get(filter) ?? null)
-  const lastSessionId = stringOr(raw.lastSessionId, null)
-  return {
-    projects,
-    sessions,
-    sidebarView,
-    projectFilter,
-    lastSessionId: sessions.some((session) => session.id === lastSessionId) ? lastSessionId : null
-  }
+  const storedLastSessionId = stringOr(raw.lastSessionId, null)
+  const lastSessionId = sessions.some((session) => session.id === storedLastSessionId) ? storedLastSessionId : null
+  const activeProjectKey = parseActiveProjectKey(raw, projects, sessions, lastSessionId)
+  return { projects, sessions, projectFilter, lastSessionId, activeProjectKey }
 }
 
 const parseState = (raw: unknown): Parsed => {
   if (raw === null || raw === undefined) return { kind: 'empty' }
   if (!isRecord(raw)) return { kind: 'unreadable', reason: 'state is not an object' }
-  if (raw.version !== 1 && raw.version !== 2 && raw.version !== 3)
-    return { kind: 'unreadable', reason: `unknown version ${String(raw.version)}` }
+  const { version } = raw
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1 || version > STATE_VERSION)
+    return { kind: 'unreadable', reason: `unknown version ${String(version)}` }
   return {
     kind: 'loaded',
     state: {
       version: STATE_VERSION,
       settings: parseSettings(raw.settings),
-      workspace: parseWorkspace(isRecord(raw.workspace) ? raw.workspace : {}, raw.version),
+      workspace: parseWorkspace(isRecord(raw.workspace) ? raw.workspace : {}, version),
       layout: parseLayout(raw.layout),
       accounts: raw.accounts,
       formatter: raw.formatter,
@@ -289,21 +306,22 @@ const parseState = (raw: unknown): Parsed => {
 
 const snapshot = (): PersistedState => {
   const { update: _update, ...settings } = useSettings.getState()
-  const { projects, sessions, sidebarView, projectFilter, lastSessionId } = useWorkspace.getState()
+  const { projects, sessions, projectFilter, lastSessionId, activeProjectKey } = useWorkspace.getState()
   const layout = useLayout.getState()
   return {
     version: STATE_VERSION,
     settings,
-    workspace: { projects, sessions, sidebarView, projectFilter, lastSessionId },
+    workspace: { projects, sessions, projectFilter, lastSessionId, activeProjectKey },
     layout: {
       sidebarOpen: layout.sidebarOpen,
-      editorOpen: layout.editorOpen,
+      rightSidebarOpen: layout.rightSidebarOpen,
+      rightSidebarTab: layout.rightSidebarTab,
       terminalOpen: layout.terminalOpen,
-      terminalPosition: layout.terminalPosition,
       terminalHeight: layout.terminalHeight,
-      terminalWidth: layout.terminalWidth,
       sidebarWidth: layout.sidebarWidth,
-      editorWidth: layout.editorWidth
+      editorWidth: layout.editorWidth,
+      rightSidebarWidth: layout.rightSidebarWidth,
+      zoom: layout.zoom
     },
     accounts: accountsSnapshot(),
     formatter: formatterSnapshot(),
@@ -311,7 +329,13 @@ const snapshot = (): PersistedState => {
   }
 }
 
-const PERSISTED_WORKSPACE_KEYS = ['projects', 'sessions', 'sidebarView', 'projectFilter', 'lastSessionId'] as const
+const PERSISTED_WORKSPACE_KEYS = [
+  'projects',
+  'sessions',
+  'projectFilter',
+  'lastSessionId',
+  'activeProjectKey'
+] as const
 const PERSISTED_ACCOUNT_KEYS = ['accounts', 'usage', 'favorites', 'lastChoice'] as const
 
 // Older states kept project images as data URLs; each is written out once and replaced by its file path.

@@ -6,18 +6,20 @@ import type { Settings, SettingsSection } from './types'
 export const DEFAULT_SETTINGS: Settings = {
   notifySystem: true,
   notifyToast: true,
+  theme: 'theme',
   editorFontSize: 13,
   editorWordWrap: false,
   formatOnSave: true,
   defaultAgent: 'claude',
-  access: 'edit',
+  access: 'autoEdits',
   claudeModel: '',
   codexModel: '',
   voiceLanguage: 'system',
   commitEditFirst: false,
   commitStyleHint: '',
   terminalFontSize: 13,
-  terminalShell: ''
+  terminalShell: '',
+  terminalSuggestions: true
 }
 
 type SettingsStore = Settings & {
@@ -28,6 +30,11 @@ export const useSettings = create<SettingsStore>()((set) => ({
   ...DEFAULT_SETTINGS,
   update: (patch) => set(patch)
 }))
+
+// Subscribed here, before any importer can subscribe, so listeners that read CSS variables see the new theme.
+useSettings.subscribe((state, previous) => {
+  if (state.theme !== previous.theme) document.documentElement.dataset.theme = state.theme
+})
 
 type SettingsDialogStore = {
   isOpen: boolean

@@ -5,6 +5,7 @@ mod error;
 mod formatter;
 mod fs;
 mod git;
+mod history;
 #[cfg(target_os = "macos")]
 mod menu;
 mod process;
@@ -26,6 +27,7 @@ pub fn run() {
         .manage(fs::WatcherState::default())
         .manage(voice::VoiceState::default())
         .manage(terminal::Terminals::default())
+        .manage(history::History::default())
         .on_window_event(terminal::on_window_event)
         .setup(|app| {
             agents::host::prune_stale_images(app.handle());
@@ -40,6 +42,8 @@ pub fn run() {
             fs::read_file,
             fs::write_file,
             fs::watch_dir,
+            fs::fs_create_file,
+            fs::fs_create_dir,
             formatter::format_resolve,
             formatter::format_text,
             formatter::prettier_config,
@@ -60,8 +64,6 @@ pub fn run() {
             git::git_generate_commit_message,
             git::gh_available,
             git::gh_pr_create,
-            git::open_in,
-            git::open_in_targets,
             projects::project_icon,
             projects::image_data_url,
             projects::scratch_dir,
@@ -78,6 +80,8 @@ pub fn run() {
             agents::host::session_send,
             agents::host::session_interrupt,
             agents::host::session_set_options,
+            agents::host::agent_answer_approval,
+            agents::attachments::agent_inspect_paths,
             agents::host::session_rewind,
             agents::host::session_fork,
             agents::host::session_side_question,
@@ -97,6 +101,8 @@ pub fn run() {
             terminal::terminal_write,
             terminal::terminal_resize,
             terminal::terminal_close,
+            history::history_suggest,
+            history::history_clear,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

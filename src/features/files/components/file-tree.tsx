@@ -1,23 +1,34 @@
 import { ChevronRightIcon } from 'lucide-react'
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { type KeyboardEvent, type MouseEvent, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger
+} from '@/components/ui/context-menu'
 import { useEditor } from '@/features/editor/store'
 import { useGit } from '@/features/git/store'
 import type { GitChange } from '@/features/git/types'
-import type { Project } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
 
 import { GIT_CHANGE_STYLES, INDENT, OVERSCAN_ROWS, ROW_HEIGHT, ROW_PADDING, TWISTIE_WIDTH } from '../constants'
 import { useFiles } from '../store'
-import type { TreeRow } from '../types'
+import type { FileDraft, TreeRow } from '../types'
 import {
   buildTreeRows,
+  createDraft,
+  draftNameError,
   findScrollParent,
   gitDecorations,
   offsetWithin,
+  revealInFinder,
+  startDraft,
   stickyRowLimit,
-  stickyRows
+  stickyRows,
+  useSelectedPath
 } from '../utils'
 import { FileIcon } from './file-icon'
 
@@ -107,27 +118,106 @@ const TreeRowButton = ({
   )
 }
 
-type FileTreeProps = { project: Project }
+type DraftRowProps = { draft: FileDraft; top: number; depth: number }
 
-export const FileTree = ({ project }: FileTreeProps) => {
+const DraftRow = ({ draft, top, depth }: DraftRowProps) => {
+  const setDraft = useFiles((state) => state.setDraft)
+
+  const [name, setName] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [isCreating, setIsCreating] = useState(false)
+
+  const handleCommit = async () => {
+    const trimmed = name.trim()
+    if (!trimmed) {
+      setDraft(null)
+      return
+    }
+    const invalid = draftNameError(trimmed)
+    if (invalid) {
+      setError(invalid)
+      return
+    }
+    setIsCreating(true)
+    const failure = await createDraft(draft, trimmed)
+    setIsCreating(false)
+    setError(failure)
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    event.stopPropagation()
+    if (event.key === 'Enter') void handleCommit()
+    else if (event.key === 'Escape') setDraft(null)
+  }
+
+  return (
+    <div
+      className="absolute inset-x-0 z-20 flex items-center pr-2"
+      style={{ top, height: ROW_HEIGHT, paddingLeft: ROW_PADDING + depth * INDENT + TWISTIE_WIDTH }}
+    >
+      <FileIcon
+        name={name || (draft.kind === 'dir' ? 'folder' : 'file')}
+        isDir={draft.kind === 'dir'}
+        className="mr-1.5"
+      />
+      <input
+        autoFocus
+        value={name}
+        readOnly={isCreating}
+        aria-label={draft.kind === 'dir' ? 'New folder name' : 'New file name'}
+        aria-invalid={error !== null}
+        aria-describedby={error ? 'file-draft-error' : undefined}
+        onChange={(event) => {
+          setName(event.target.value)
+          setError(null)
+        }}
+        onKeyDown={handleKeyDown}
+        onBlur={() => {
+          if (!name.trim()) setDraft(null)
+        }}
+        className={cn(
+          'input-field h-[20px] min-w-0 flex-1 px-1 text-[13px]',
+          error && 'border-destructive focus-within:border-destructive'
+        )}
+      />
+      {error ? (
+        <p
+          id="file-draft-error"
+          role="alert"
+          className="absolute top-full right-2 z-30 rounded-b-md border border-t-0 border-destructive bg-popover px-2 py-1 text-[12px] text-destructive"
+          style={{ left: ROW_PADDING + depth * INDENT + TWISTIE_WIDTH + 20 }}
+        >
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+type FileTreeProps = { root: string; name: string }
+
+export const FileTree = ({ root, name }: FileTreeProps) => {
   const children = useFiles((state) => state.children)
-  const rootError = useFiles((state) => state.errors[project.path])
+  const rootError = useFiles((state) => state.errors[root])
   const expanded = useFiles((state) => state.expanded)
+  const draft = useFiles((state) => state.draft)
   const loadDir = useFiles((state) => state.loadDir)
   const toggle = useFiles((state) => state.toggle)
+  const setSelection = useFiles((state) => state.setSelection)
   const openFile = useEditor((state) => state.openFile)
   const activePath = useEditor((state) => state.activePath)
   const gitFiles = useGit((state) => state.status?.files)
+  const selectedPath = useSelectedPath()
 
   const treeRef = useRef<HTMLDivElement>(null)
   const scrollerRef = useRef<HTMLElement | null>(null)
   const [viewport, setViewport] = useState({ scrollY: 0, height: 0 })
-  const [selection, setSelection] = useState<{ path: string; activePath: string | null } | null>(null)
+  const [menuPath, setMenuPath] = useState<string | null>(null)
   const pendingFocusRef = useRef<string | null>(null)
 
   useEffect(() => {
-    void loadDir(project.path)
-  }, [project.path, loadDir])
+    void loadDir(root)
+  }, [root, loadDir])
 
   useEffect(() => {
     const tree = treeRef.current
@@ -161,8 +251,8 @@ export const FileTree = ({ project }: FileTreeProps) => {
     element.focus({ preventScroll: true })
   })
 
-  const rows = useMemo(() => buildTreeRows(project.path, children, expanded), [project.path, children, expanded])
-  const decorations = useMemo(() => gitDecorations(project.path, gitFiles ?? []), [project.path, gitFiles])
+  const rows = useMemo(() => buildTreeRows(root, children, expanded), [root, children, expanded])
+  const decorations = useMemo(() => gitDecorations(root, gitFiles ?? []), [root, gitFiles])
 
   const select = (row: TreeRow, nextActivePath: string | null) =>
     setSelection({ path: row.entry.path, activePath: nextActivePath })
@@ -231,6 +321,18 @@ export const FileTree = ({ project }: FileTreeProps) => {
     event.preventDefault()
   }
 
+  const handleContextMenu = (event: MouseEvent<HTMLDivElement>) => {
+    const path = (event.target as HTMLElement).closest<HTMLElement>('[data-path]')?.dataset.path ?? null
+    const row = rows.find((item) => item.entry.path === path)
+    if (row) select(row, activePath)
+    setMenuPath(path)
+  }
+
+  // A new-entry row has already taken focus; returning it to the tree would cancel that row.
+  const handleMenuCloseAutoFocus = (event: Event) => {
+    if (useFiles.getState().draft) event.preventDefault()
+  }
+
   const handleStickyClick = (index: number, slot: number) => {
     const tree = treeRef.current
     const scroller = scrollerRef.current
@@ -240,8 +342,12 @@ export const FileTree = ({ project }: FileTreeProps) => {
     select(row, activePath)
   }
 
-  const rootEntries = children[project.path]
-  const selectedPath = selection && selection.activePath === activePath ? selection.path : activePath
+  const draftParentIndex = draft ? rows.findIndex((row) => row.entry.path === draft.parent) : -1
+  const draftIndex = draft && (draft.parent === root || draftParentIndex >= 0) ? draftParentIndex + 1 : null
+  const draftDepth = draftParentIndex >= 0 ? (rows[draftParentIndex]?.depth ?? 0) + 1 : 0
+  const topOf = (index: number) => (draftIndex !== null && index >= draftIndex ? index + 1 : index) * ROW_HEIGHT
+  const rowCount = rows.length + (draftIndex === null ? 0 : 1)
+  const rootEntries = children[root]
   const scrollY = Math.max(0, viewport.scrollY)
   const viewportHeight = viewport.height || window.innerHeight
   const firstVisible = Math.max(0, Math.floor(scrollY / ROW_HEIGHT) - OVERSCAN_ROWS)
@@ -249,7 +355,10 @@ export const FileTree = ({ project }: FileTreeProps) => {
   const sticky = stickyRows(rows, scrollY, stickyRowLimit(viewportHeight))
   const selectedIndex = rows.findIndex((row) => row.entry.path === selectedPath)
   const tabStopIndex = Math.max(0, selectedIndex)
-  const renderedIndexes = Array.from({ length: Math.max(0, lastVisible - firstVisible) }, (_, offset) => firstVisible + offset)
+  const renderedIndexes = Array.from(
+    { length: Math.max(0, lastVisible - firstVisible) },
+    (_, offset) => firstVisible + offset
+  )
   // The tab stop stays mounted while scrolled away, in the same keyed list so focus survives it scrolling back in.
   if (rows[tabStopIndex] && tabStopIndex < firstVisible) renderedIndexes.unshift(tabStopIndex)
   if (rows[tabStopIndex] && tabStopIndex >= lastVisible) renderedIndexes.push(tabStopIndex)
@@ -268,42 +377,66 @@ export const FileTree = ({ project }: FileTreeProps) => {
     />
   )
 
+  const menuTarget = menuPath ?? root
   return (
-    <div
-      ref={treeRef}
-      role="tree"
-      aria-label={`${project.name} files`}
-      className="relative"
-      style={rows.length > 0 ? { height: rows.length * ROW_HEIGHT } : undefined}
-      onKeyDown={handleKeyDown}
-    >
-      {rootEntries === undefined && rootError ? (
-        <div className="flex flex-col items-start gap-2 p-3 text-xs">
-          <p className="break-all text-muted-foreground">{rootError}</p>
-          <Button variant="outline" size="xs" onClick={() => void loadDir(project.path)}>
-            Try again
-          </Button>
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <div
+          ref={treeRef}
+          role="tree"
+          aria-label={`${name} files`}
+          className="relative"
+          style={rowCount > 0 ? { height: rowCount * ROW_HEIGHT } : undefined}
+          onKeyDown={handleKeyDown}
+          onContextMenu={handleContextMenu}
+        >
+          {rootEntries === undefined && rootError ? (
+            <div className="flex flex-col items-start gap-2 p-3 text-xs">
+              <p className="break-all text-muted-foreground">{rootError}</p>
+              <Button variant="outline" size="xs" onClick={() => void loadDir(root)}>
+                Try again
+              </Button>
+            </div>
+          ) : null}
+          {rootEntries === undefined && !rootError ? (
+            <p className="p-3 text-xs text-muted-foreground">Loading…</p>
+          ) : null}
+          {rootEntries?.length === 0 && draftIndex === null ? (
+            <p className="p-3 text-xs text-muted-foreground">This folder is empty.</p>
+          ) : null}
+          {draft && draftIndex !== null ? (
+            <DraftRow
+              key={`${draft.parent}:${draft.kind}`}
+              draft={draft}
+              top={draftIndex * ROW_HEIGHT}
+              depth={draftDepth}
+            />
+          ) : null}
+          <div aria-hidden className="sticky top-0 z-10 h-0">
+            {sticky.map(({ index, top }, slot) => {
+              const row = rows[index]
+              return row
+                ? renderRow(row, top, {
+                    isSticky: true,
+                    hasShadow: slot === sticky.length - 1,
+                    zIndex: sticky.length - slot,
+                    onClick: () => handleStickyClick(index, slot)
+                  })
+                : null
+            })}
+          </div>
+          {renderedIndexes.map((index) => {
+            const row = rows[index]
+            return row ? renderRow(row, topOf(index)) : null
+          })}
         </div>
-      ) : null}
-      {rootEntries === undefined && !rootError ? <p className="p-3 text-xs text-muted-foreground">Loading…</p> : null}
-      {rootEntries?.length === 0 ? <p className="p-3 text-xs text-muted-foreground">This folder is empty.</p> : null}
-      <div aria-hidden className="sticky top-0 z-10 h-0">
-        {sticky.map(({ index, top }, slot) => {
-          const row = rows[index]
-          return row
-            ? renderRow(row, top, {
-                isSticky: true,
-                hasShadow: slot === sticky.length - 1,
-                zIndex: sticky.length - slot,
-                onClick: () => handleStickyClick(index, slot)
-              })
-            : null
-        })}
-      </div>
-      {renderedIndexes.map((index) => {
-        const row = rows[index]
-        return row ? renderRow(row, index * ROW_HEIGHT) : null
-      })}
-    </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="min-w-48" onCloseAutoFocus={handleMenuCloseAutoFocus}>
+        <ContextMenuItem onSelect={() => startDraft(root, menuTarget, 'file')}>New File…</ContextMenuItem>
+        <ContextMenuItem onSelect={() => startDraft(root, menuTarget, 'dir')}>New Folder…</ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem onSelect={() => revealInFinder(menuTarget)}>Reveal in Finder</ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
   )
 }

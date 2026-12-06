@@ -10,6 +10,8 @@ pub enum AppError {
     Tauri(#[from] tauri::Error),
     #[error(transparent)]
     Notify(#[from] notify::Error),
+    #[error("Terminal history: {0}")]
+    History(#[from] rusqlite::Error),
     #[error("{0}")]
     Message(String),
 }

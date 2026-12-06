@@ -18,7 +18,7 @@ import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { NO_PROJECT, PROJECT_SHORTCUT_COUNT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ProjectChoice } from '@/features/workspace/types'
-import { paletteProjects, pickProjectFolder } from '@/features/workspace/utils'
+import { paletteProjects, pickProjectFolder, useActiveProject } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 
 import { projectItemValue, useStartDraft } from '../utils'
@@ -27,6 +27,7 @@ export const NewSessionPalette = () => {
   const isOpen = useWorkspace((state) => state.paletteOpen)
   const setOpen = useWorkspace((state) => state.setPaletteOpen)
   const projects = useWorkspace((state) => state.projects)
+  const activeProject = useActiveProject()
   const noProjectKeys = useCommandKeys('session.newWithoutProject')
 
   const startDraft = useStartDraft()
@@ -87,7 +88,11 @@ export const NewSessionPalette = () => {
           <DialogTitle>New session</DialogTitle>
           <DialogDescription>Pick the project the session works in</DialogDescription>
         </DialogHeader>
-        <Command onKeyDown={handleKeyDown} className="rounded-[16px]!">
+        <Command
+          defaultValue={activeProject ? projectItemValue(activeProject) : undefined}
+          onKeyDown={handleKeyDown}
+          className="rounded-[16px]!"
+        >
           <CommandInput placeholder="New session in…" />
           <CommandList className="max-h-96">
             <CommandEmpty>No project matches.</CommandEmpty>

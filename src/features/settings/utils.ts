@@ -1,6 +1,8 @@
 import { toast } from 'sonner'
 
-import { SETTINGS_SECTIONS, VOICE_LANGUAGE_CODES } from './constants'
+import type { Access } from '@/lib/ipc'
+
+import { ACCESS_OPTIONS, LEGACY_ACCESS, SETTINGS_SECTIONS, VOICE_LANGUAGE_CODES } from './constants'
 import { DEFAULT_SETTINGS, useSettings } from './store'
 import type { Settings, SettingsField, SettingsRowDef, SettingsSection, SettingsSectionDef } from './types'
 
@@ -75,3 +77,9 @@ export const voiceLanguageTag = (setting: string): string | null => {
 }
 
 export const formatMegabytes = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`
+
+// Accepts the three levels saved before the four existed, whatever state version they come from.
+export const parseAccess = (value: unknown): Access | null => {
+  const legacy = Object.entries(LEGACY_ACCESS).find(([old]) => old === value)?.[1]
+  return legacy ?? ACCESS_OPTIONS.find((option) => option.id === value)?.id ?? null
+}

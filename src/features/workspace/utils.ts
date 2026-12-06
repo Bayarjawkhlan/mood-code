@@ -1,14 +1,13 @@
 import { useParams } from '@tanstack/react-router'
 import { open } from '@tauri-apps/plugin-dialog'
-import { revealItemInDir } from '@tauri-apps/plugin-opener'
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { toast } from 'sonner'
 
 import { ipc } from '@/lib/ipc'
 
 import { AVATAR_HUES, NO_PROJECT } from './constants'
-import { useProjectIcons, useWorkspace } from './store'
-import type { Project, ProjectChoice, ProjectId, Session, SessionBucket, SnoozeOption } from './types'
+import { locationKeyOf, useProjectIcons, useWorkspace } from './store'
+import type { ActiveLocation, Project, ProjectChoice, ProjectId, Session, SessionBucket, SnoozeOption } from './types'
 
 export const sessionBucket = (session: Session, now: number): SessionBucket => {
   if (session.settledAt !== null) return 'settled'
@@ -95,27 +94,44 @@ export const useActiveSessionId = () => {
   return params.sessionId ?? lastSessionId
 }
 
-export const useActiveProject = () => {
-  const sessionId = useActiveSessionId()
-  return useWorkspace((state) => {
-    const projectId = state.sessions.find((session) => session.id === sessionId)?.projectId ?? null
-    return state.projects.find((project) => project.id === projectId) ?? null
-  })
+export const useActiveProject = () =>
+  useWorkspace((state) => state.projects.find((project) => project.id === state.activeProjectKey) ?? null)
+
+// Clicking into a session view focuses it, so its project becomes the active one again.
+export const focusViewingSession = () => {
+  const workspace = useWorkspace.getState()
+  const session = workspace.sessions.find((item) => item.id === workspace.viewingSessionId)
+  const key = session ? locationKeyOf(session) : null
+  if (key !== null && key !== workspace.activeProjectKey) workspace.setActiveProjectKey(key)
 }
+
+export const useActiveLocation = (): ActiveLocation | null => {
+  const key = useWorkspace((state) => state.activeProjectKey)
+  const project = useActiveProject()
+  return useMemo(() => {
+    if (project) return { key: project.id, root: project.path, name: project.name, project }
+    return key === null ? null : { key, root: key, name: 'No project', project: null }
+  }, [key, project])
+}
+
+export const useScratchLocation = () =>
+  useWorkspace((state) => {
+    const viewing = state.sessions.find((session) => session.id === state.viewingSessionId)
+    if (viewing?.projectId === null && viewing.scratchPath) return viewing.scratchPath
+    const latest = state.sessions
+      .filter((session) => session.projectId === null && session.scratchPath !== null)
+      .reduce<Session | null>(
+        (best, session) => (best && listOrderAt(best) >= listOrderAt(session) ? best : session),
+        null
+      )
+    return latest?.scratchPath ?? null
+  })
 
 export const useDraftProject = () => {
   const activeProject = useActiveProject()
   const choice = useWorkspace((state) => state.draftProject ?? state.projectFilter)
   const chosen = useWorkspace((state) => findProject(state.projects, choice))
   return choice === null ? activeProject : chosen
-}
-
-// The start page works on the project picked for the next session, a session page on its own project.
-export const useShownProject = () => {
-  const { sessionId } = useParams({ strict: false })
-  const activeProject = useActiveProject()
-  const draftProject = useDraftProject()
-  return sessionId === undefined ? draftProject : activeProject
 }
 
 const saveProjectImage = async (projectId: ProjectId, dataUrl: string) => {
@@ -186,7 +202,9 @@ export const pickProjectFolder = async () => {
 
 export const removeProject = (project: Project) => {
   useWorkspace.getState().removeProject(project.id)
-  ipc.removeProjectIcon(project.id).catch((error: unknown) => console.error('Could not remove the project image', error))
+  ipc
+    .removeProjectIcon(project.id)
+    .catch((error: unknown) => console.error('Could not remove the project image', error))
 }
 
 export const changeProjectImage = async (project: Project) => {
@@ -213,8 +231,4 @@ export const resetProjectImage = async (project: Project) => {
     console.error('Could not remove the project image', error)
   }
   await loadProjectIcon(project)
-}
-
-export const revealProject = (project: Project) => {
-  revealItemInDir(project.path).catch((error: unknown) => toast.error(`Could not reveal the folder: ${String(error)}`))
 }

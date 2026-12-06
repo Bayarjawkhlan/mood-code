@@ -5,13 +5,17 @@ import {
   folder as defaultFolderIcon,
   folderNames
 } from 'material-icon-theme/dist/material-icons.json'
+import { revealItemInDir } from '@tauri-apps/plugin-opener'
 import { useEffect, useSyncExternalStore } from 'react'
+import { toast } from 'sonner'
 
+import { useEditor } from '@/features/editor/store'
 import { gitChange } from '@/features/git/utils'
-import type { DirEntry, GitFile } from '@/lib/ipc'
+import { type DirEntry, type GitFile, ipc } from '@/lib/ipc'
 
 import { FOLDER_CHANGE_PRIORITY, MAX_STICKY_ROWS, ROW_HEIGHT, STICKY_MAX_SHARE } from './constants'
-import type { GitDecorations, StickyRow, TreeRow } from './types'
+import { useFiles } from './store'
+import type { FileDraft, GitDecorations, StickyRow, TreeRow } from './types'
 
 export const baseName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path
 
@@ -168,3 +172,56 @@ export const findScrollParent = (element: HTMLElement) => {
 
 export const offsetWithin = (element: HTMLElement, scroller: HTMLElement) =>
   element.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+
+export const parentFolder = (path: string) => path.replace(/[\\/][^\\/]*$/, '')
+
+const isInside = (root: string, path: string) => path === root || path.startsWith(`${root.replace(/[\\/]$/, '')}/`)
+
+// A selected folder takes the new entry; a selected file puts it beside itself, like VS Code.
+export const creationParent = (root: string, path: string | null, children: Record<string, Array<DirEntry>>) => {
+  if (path === null || !isInside(root, path) || path === root) return root
+  const parent = parentFolder(path)
+  const entry = children[parent]?.find((item) => item.path === path)
+  if (!entry) return root
+  return entry.isDir ? entry.path : parent
+}
+
+export const useSelectedPath = () => {
+  const selection = useFiles((state) => state.selection)
+  const activePath = useEditor((state) => state.activePath)
+  return selection && selection.activePath === activePath ? selection.path : activePath
+}
+
+export const startDraft = (root: string, path: string | null, kind: FileDraft['kind']) => {
+  const files = useFiles.getState()
+  const parent = creationParent(root, path, files.children)
+  for (let folder = parent; folder !== root && isInside(root, folder); folder = parentFolder(folder))
+    files.expand(folder)
+  files.setDraft({ parent, kind })
+}
+
+export const draftNameError = (name: string) => {
+  if (/[\\/]/.test(name)) return 'A name cannot contain a slash.'
+  if (name === '.' || name === '..') return 'Choose another name.'
+  return null
+}
+
+// Resolves to an error message for the name row, or null once the entry exists.
+export const createDraft = async (draft: FileDraft, name: string): Promise<string | null> => {
+  const path = joinPath(draft.parent, name)
+  try {
+    await (draft.kind === 'file' ? ipc.fsCreateFile(path) : ipc.fsCreateDir(path))
+  } catch (error) {
+    return String(error)
+  }
+  const files = useFiles.getState()
+  files.setDraft(null)
+  await files.loadDir(draft.parent)
+  if (draft.kind === 'file') useEditor.getState().openFile(path)
+  files.setSelection({ path, activePath: useEditor.getState().activePath })
+  return null
+}
+
+export const revealInFinder = (path: string) => {
+  revealItemInDir(path).catch((error: unknown) => toast.error(`Could not reveal ${baseName(path)}: ${String(error)}`))
+}

@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-import { type GitBranches, type GitDiffSummary, type GitNumstat, type GitStatus, type OpenTarget, ipc } from '@/lib/ipc'
+import { type GitBranches, type GitDiffSummary, type GitNumstat, type GitStatus, ipc } from '@/lib/ipc'
 
 import type { CommitDraft, GitAction } from './types'
 
@@ -12,7 +12,6 @@ type GitStore = {
   busy: GitAction | null
   draft: CommitDraft | null
   hasGh: boolean
-  openTargets: Array<OpenTarget>
   toolsLoaded: boolean
   refresh: (root: string | null) => Promise<void>
   loadOverview: (root: string) => Promise<void>
@@ -29,7 +28,6 @@ export const useGit = create<GitStore>()((set, get) => ({
   busy: null,
   draft: null,
   hasGh: false,
-  openTargets: [],
   toolsLoaded: false,
   refresh: async (root) => {
     if (!root) {
@@ -53,11 +51,8 @@ export const useGit = create<GitStore>()((set, get) => ({
   },
   loadTools: async () => {
     if (get().toolsLoaded) return
-    const [hasGh, openTargets] = await Promise.all([
-      ipc.ghAvailable().catch(() => false),
-      ipc.openInTargets().catch(() => [])
-    ])
-    set({ hasGh, openTargets, toolsLoaded: true })
+    const hasGh = await ipc.ghAvailable().catch(() => false)
+    set({ hasGh, toolsLoaded: true })
   },
   setBusy: (busy) => set({ busy }),
   setDraft: (draft) => set({ draft })

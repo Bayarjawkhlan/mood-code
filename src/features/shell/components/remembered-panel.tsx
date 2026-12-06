@@ -6,7 +6,7 @@ import { ResizablePanel } from '@/components/ui/resizable'
 import { useLayout } from '../store'
 
 type RememberedPanelProps = Omit<PanelProps, 'defaultSize' | 'onResize'> & {
-  sizeKey: 'sidebarWidth' | 'editorWidth' | 'terminalHeight' | 'terminalWidth'
+  sizeKey: 'sidebarWidth' | 'editorWidth' | 'terminalHeight' | 'rightSidebarWidth'
 }
 
 export const RememberedPanel = ({ sizeKey, ...props }: RememberedPanelProps) => {

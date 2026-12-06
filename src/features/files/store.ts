@@ -2,12 +2,19 @@ import { create } from 'zustand'
 
 import { type DirEntry, ipc } from '@/lib/ipc'
 
+import type { FileDraft, TreeSelection } from './types'
+
 type FilesStore = {
   children: Record<string, Array<DirEntry>>
   errors: Record<string, string>
   expanded: Record<string, boolean>
+  selection: TreeSelection | null
+  draft: FileDraft | null
   loadDir: (path: string) => Promise<void>
   toggle: (path: string) => void
+  expand: (path: string) => void
+  setSelection: (selection: TreeSelection | null) => void
+  setDraft: (draft: FileDraft | null) => void
   collapseAll: () => void
   refreshLoaded: () => Promise<void>
   reset: () => void
@@ -24,6 +31,8 @@ export const useFiles = create<FilesStore>()((set, get) => ({
   children: {},
   errors: {},
   expanded: {},
+  selection: null,
+  draft: null,
   loadDir: async (path) => {
     try {
       const entries = await ipc.listDir(path)
@@ -38,11 +47,17 @@ export const useFiles = create<FilesStore>()((set, get) => ({
     set((state) => ({ expanded: { ...state.expanded, [path]: isOpen } }))
     if (isOpen && !get().children[path]) void get().loadDir(path)
   },
+  expand: (path) => {
+    if (!get().expanded[path]) set((state) => ({ expanded: { ...state.expanded, [path]: true } }))
+    if (!get().children[path]) void get().loadDir(path)
+  },
+  setSelection: (selection) => set({ selection }),
+  setDraft: (draft) => set({ draft }),
   collapseAll: () => set({ expanded: {} }),
   refreshLoaded: async () => {
     const { children, errors } = get()
     const paths = new Set([...Object.keys(children), ...Object.keys(errors)])
     await Promise.all(Array.from(paths, (path) => get().loadDir(path)))
   },
-  reset: () => set({ children: {}, errors: {}, expanded: {} })
+  reset: () => set({ children: {}, errors: {}, expanded: {}, selection: null, draft: null })
 }))

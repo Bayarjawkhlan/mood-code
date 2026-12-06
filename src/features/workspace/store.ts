@@ -3,25 +3,27 @@ import { create } from 'zustand'
 import type { ModelChoice } from '@/features/models/types'
 import type { AgentKind } from '@/lib/ipc'
 
-import type { Project, ProjectChoice, ProjectId, Session, SidebarView } from './types'
+import type { LocationKey, Project, ProjectChoice, ProjectId, Session } from './types'
 
 type WorkspaceStore = {
   projects: Array<Project>
   sessions: Array<Session>
-  sidebarView: SidebarView
   projectFilter: ProjectChoice | null
   lastSessionId: string | null
+  activeProjectKey: LocationKey | null
   draftProject: ProjectChoice | null
+  draftOpen: boolean
   paletteOpen: boolean
   search: string
   viewingSessionId: string | null
   addProject: (path: string) => { project: Project; isNew: boolean }
   updateProject: (id: string, patch: Partial<Omit<Project, 'id' | 'path'>>) => void
   removeProject: (id: string) => void
-  setSidebarView: (view: SidebarView) => void
   setProjectFilter: (filter: ProjectChoice | null) => void
+  setActiveProjectKey: (key: LocationKey | null) => void
   openSession: (id: string) => void
   setDraftProject: (choice: ProjectChoice | null) => void
+  setDraftOpen: (draftOpen: boolean) => void
   setPaletteOpen: (open: boolean) => void
   setSearch: (search: string) => void
   setViewingSession: (id: string | null) => void
@@ -39,6 +41,9 @@ const baseName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? 
 const touch = (sessions: Array<Session>, id: string, change: (session: Session) => Session) =>
   sessions.map((session) => (session.id === id ? { ...change(session), updatedAt: Date.now() } : session))
 
+export const locationKeyOf = (session: Pick<Session, 'projectId' | 'scratchPath'>): LocationKey | null =>
+  session.projectId ?? session.scratchPath
+
 const markUsed = (projects: Array<Project>, id: string | null) =>
   id === null
     ? projects
@@ -47,10 +52,11 @@ const markUsed = (projects: Array<Project>, id: string | null) =>
 export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
   projects: [],
   sessions: [],
-  sidebarView: 'sessions',
   projectFilter: null,
   lastSessionId: null,
+  activeProjectKey: null,
   draftProject: null,
+  draftOpen: false,
   paletteOpen: false,
   search: '',
   viewingSessionId: null,
@@ -81,21 +87,24 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
         sessions,
         projectFilter: state.projectFilter === id ? null : state.projectFilter,
         draftProject: state.draftProject === id ? null : state.draftProject,
+        activeProjectKey: state.activeProjectKey === id ? null : state.activeProjectKey,
         lastSessionId: sessions.some((session) => session.id === state.lastSessionId) ? state.lastSessionId : null
       }
     }),
-  setSidebarView: (sidebarView) => set({ sidebarView }),
   setProjectFilter: (projectFilter) => set({ projectFilter }),
+  setActiveProjectKey: (activeProjectKey) => set({ activeProjectKey }),
   openSession: (id) =>
     set((state) => {
       const session = state.sessions.find((candidate) => candidate.id === id)
       const sessions = session?.unread
         ? state.sessions.map((candidate) => (candidate.id === id ? { ...candidate, unread: false } : candidate))
         : state.sessions
-      if (state.lastSessionId === id) return sessions === state.sessions ? state : { sessions }
-      return { sessions, lastSessionId: id, projects: markUsed(state.projects, session?.projectId ?? null) }
+      const focus = { draftOpen: false, activeProjectKey: session ? locationKeyOf(session) : state.activeProjectKey }
+      if (state.lastSessionId === id) return { sessions, ...focus }
+      return { sessions, ...focus, lastSessionId: id, projects: markUsed(state.projects, session?.projectId ?? null) }
     }),
   setDraftProject: (draftProject) => set({ draftProject }),
+  setDraftOpen: (draftOpen) => set({ draftOpen }),
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
   setSearch: (search) => set({ search }),
   setViewingSession: (viewingSessionId) => set({ viewingSessionId }),
@@ -134,7 +143,17 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
   addSession: (session) =>
     set((state) => ({ sessions: [session, ...state.sessions], projects: markUsed(state.projects, session.projectId) })),
   updateSession: (id, patch) =>
-    set((state) => ({ sessions: touch(state.sessions, id, (session) => ({ ...session, ...patch })) })),
+    set((state) => {
+      const sessions = touch(state.sessions, id, (session) => ({ ...session, ...patch }))
+      const before = state.sessions.find((session) => session.id === id)
+      // A no-project session learns its scratch folder after it opens; the active location follows it there.
+      const followsScratch =
+        patch.scratchPath !== undefined &&
+        before?.projectId === null &&
+        (state.activeProjectKey === before.scratchPath ||
+          (state.activeProjectKey === null && state.viewingSessionId === id))
+      return followsScratch ? { sessions, activeProjectKey: patch.scratchPath ?? null } : { sessions }
+    }),
   changeSession: (id, change) => set((state) => ({ sessions: touch(state.sessions, id, change) })),
   deleteSession: (id) =>
     set((state) => ({

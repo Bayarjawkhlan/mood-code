@@ -1,9 +1,7 @@
 import { useRouter, useRouterState } from '@tanstack/react-router'
+import { getCurrentWebview } from '@tauri-apps/api/webview'
 
-import type { EditorVisibility } from './types'
-
-export const isEditorVisible = (editorOpen: EditorVisibility, tabCount: number) =>
-  editorOpen === 'shown' || (editorOpen === 'auto' && tabCount > 0)
+import { ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from './constants'
 
 export const useHistoryNav = () => {
   const router = useRouter()
@@ -21,3 +19,15 @@ export const useHistoryNav = () => {
 }
 
 export const isMacOS = () => navigator.userAgent.includes('Mac')
+
+// Rounded to whole steps so ten presses of 0.1 land on 2.0, not 1.9999999.
+export const steppedZoom = (zoom: number, steps: number) => {
+  const next = Math.round((zoom + steps * ZOOM_STEP) / ZOOM_STEP) * ZOOM_STEP
+  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Number(next.toFixed(1))))
+}
+
+export const applyZoom = (zoom: number) => {
+  getCurrentWebview()
+    .setZoom(zoom)
+    .catch((error: unknown) => console.error('Could not set the zoom level', error))
+}

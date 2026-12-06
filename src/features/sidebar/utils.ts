@@ -48,6 +48,8 @@ export const useStartDraft = () => {
     (choice: ProjectChoice) => {
       const workspace = useWorkspace.getState()
       workspace.setDraftProject(choice)
+      workspace.setDraftOpen(true)
+      if (choice !== NO_PROJECT) workspace.setActiveProjectKey(choice)
       workspace.setPaletteOpen(false)
       void navigate({ to: '/' })
     },

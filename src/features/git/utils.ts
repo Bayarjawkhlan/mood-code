@@ -3,15 +3,7 @@ import { toast } from 'sonner'
 
 import { useAccounts } from '@/features/models/store'
 import { useSettings } from '@/features/settings/store'
-import {
-  type AccountRef,
-  type GitBranch,
-  type GitFileStat,
-  type GitNumstat,
-  type GitStatus,
-  ipc,
-  type OpenTarget
-} from '@/lib/ipc'
+import { type AccountRef, type GitBranch, type GitFileStat, type GitNumstat, type GitStatus, ipc } from '@/lib/ipc'
 
 import { useGit } from './store'
 import type { ChangedFile, ChangeGroup, CommitPlan, GitAction, GitChange } from './types'
@@ -242,13 +234,5 @@ export const createBranch = (root: string, name: string) =>
     await ipc.gitCreateBranch(root, name, true)
     toast.success(`Created and switched to ${name}`, { id: toastId })
   })
-
-export const openProjectIn = async (root: string, target: OpenTarget) => {
-  try {
-    await ipc.openIn(root, target)
-  } catch (error) {
-    toast.error('Could not open the project', { description: errorText(error) })
-  }
-}
 
 export const formatCount = (value: number) => value.toLocaleString('en-US')

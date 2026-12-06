@@ -2,7 +2,7 @@ use std::path::{Component, Path};
 use std::process::Stdio;
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
@@ -128,15 +128,6 @@ pub struct PushResult {
     branch: String,
     remote: String,
     set_upstream: bool,
-}
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub enum OpenTarget {
-    Finder,
-    Cursor,
-    Vscode,
-    Terminal,
 }
 
 fn git(root: &str) -> Command {
@@ -968,63 +959,6 @@ pub async fn gh_pr_create(root: String) -> AppResult<String> {
         return Ok(url);
     }
     Err(failure(&result, "gh could not create the pull request"))
-}
-
-fn app_name(target: OpenTarget) -> Option<&'static str> {
-    match target {
-        OpenTarget::Finder => None,
-        OpenTarget::Cursor => Some("Cursor"),
-        OpenTarget::Vscode => Some("Visual Studio Code"),
-        OpenTarget::Terminal => Some("Terminal"),
-    }
-}
-
-fn is_installed(target: OpenTarget) -> bool {
-    let Some(name) = app_name(target) else {
-        return true;
-    };
-    if target == OpenTarget::Terminal {
-        return true;
-    }
-    let bundle = format!("{name}.app");
-    let home = std::env::var_os("HOME").map(|home| Path::new(&home).join("Applications"));
-    [Some(Path::new("/Applications").to_path_buf()), home]
-        .into_iter()
-        .flatten()
-        .any(|dir| dir.join(&bundle).exists())
-}
-
-#[tauri::command]
-pub async fn open_in_targets() -> Vec<OpenTarget> {
-    if !cfg!(target_os = "macos") {
-        return Vec::new();
-    }
-    [
-        OpenTarget::Finder,
-        OpenTarget::Cursor,
-        OpenTarget::Vscode,
-        OpenTarget::Terminal,
-    ]
-    .into_iter()
-    .filter(|target| is_installed(*target))
-    .collect()
-}
-
-#[tauri::command]
-pub async fn open_in(root: String, app: OpenTarget) -> AppResult<()> {
-    if !Path::new(&root).is_absolute() {
-        return Err(AppError::msg("The project path must be absolute"));
-    }
-    let mut command = Command::new("open");
-    if let Some(name) = app_name(app) {
-        command.args(["-a", name]);
-    }
-    command.arg(&root).kill_on_drop(true);
-    let result = output(command, None, GIT_TIMEOUT).await?;
-    if !result.status.success() {
-        return Err(failure(&result, "Could not open the project"));
-    }
-    Ok(())
 }
 
 #[cfg(test)]

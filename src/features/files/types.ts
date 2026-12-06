@@ -16,3 +16,7 @@ export type GitDecorations = {
   files: Map<string, GitChange>
   folders: Map<string, GitChange>
 }
+
+export type FileDraft = { parent: string; kind: 'file' | 'dir' }
+
+export type TreeSelection = { path: string; activePath: string | null }

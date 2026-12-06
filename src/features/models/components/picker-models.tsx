@@ -155,7 +155,7 @@ export const PickerModels = ({
                         }}
                         className={cn(
                           'pointer-events-auto flex size-5 items-center justify-center rounded text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100',
-                          isFavorite && 'text-amber-400 opacity-100 hover:text-amber-300'
+                          isFavorite && 'text-git-modified opacity-100 hover:text-git-modified'
                         )}
                       >
                         <StarIcon className="pointer-events-none size-3.5" fill={isFavorite ? 'currentColor' : 'none'} />

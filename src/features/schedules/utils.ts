@@ -4,7 +4,15 @@ import { toast } from 'sonner'
 
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
-import { choiceProvider, deleteSession, newSessionChoice, submitPrompt } from '@/features/sessions/utils'
+import { useApprovals } from '@/features/sessions/store'
+import {
+  answerApproval,
+  choiceProvider,
+  deleteSession,
+  newSessionChoice,
+  stopTurn,
+  submitPrompt
+} from '@/features/sessions/utils'
 import { useSettings } from '@/features/settings/store'
 import { useSplits } from '@/features/splits/store'
 import { newId, useWorkspace } from '@/features/workspace/store'
@@ -20,6 +28,7 @@ import {
 } from '@/lib/ipc'
 
 import {
+  APPROVAL_TIMEOUT_MS,
   DEFAULT_CRON,
   DEFAULT_TIME,
   IMPROVE_PROMPT,
@@ -263,7 +272,12 @@ const startRun = async (scheduleId: string, request: RunRequest) => {
     failRun(schedule, request, 'The instructions are empty')
     return null
   }
-  const instance = useProviders.getState().instances.find((entry) => entry.id === schedule.choice.instanceId)
+  const { instances } = useProviders.getState()
+  const instance = instances.find((entry) => entry.id === schedule.choice.instanceId)
+  if (!instance && instances.length > 0) {
+    failRun(schedule, request, 'Its provider instance was deleted; edit the schedule to pick another')
+    return null
+  }
   if (instance?.enabled === false) {
     failRun(schedule, request, `${instance.displayName} is turned off in Settings → Providers`)
     return null
@@ -331,12 +345,14 @@ const handleFire = (fire: ScheduleFire) => {
 export const isScheduleShown = (scheduleId: string) =>
   useSplits.getState().splits.some((split) => split.page?.kind === 'schedule' && split.page.scheduleId === scheduleId)
 
-const finishRun = (scheduleId: string, run: ScheduleRun, session: Session) => {
-  const status = session.lastTurnStatus ?? 'failed'
+// `failure` ends a run that is still going; the turn is being stopped, so its own end is not waited for.
+const finishRun = (scheduleId: string, run: ScheduleRun, session: Session, failure: string | null = null) => {
+  const status = failure ? 'failed' : (session.lastTurnStatus ?? 'failed')
   const schedules = useSchedules.getState()
   schedules.updateRun(scheduleId, run.id, {
     status,
-    endedAt: session.lastTurnEndedAt ?? Date.now()
+    endedAt: failure ? Date.now() : (session.lastTurnEndedAt ?? Date.now()),
+    ...(failure ? { reason: failure } : {})
   })
   if (!isScheduleShown(scheduleId)) schedules.update(scheduleId, { unread: true })
   if (useSettings.getState().settleScheduleRuns) {
@@ -373,11 +389,46 @@ const checkRuns = (sessions: Array<Session>) => {
   }
 }
 
+const approvalTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+const timeOutApproval = (sessionId: string) => {
+  approvalTimers.delete(sessionId)
+  const entry = running.find(({ run }) => run.sessionId === sessionId)
+  const session = useWorkspace.getState().sessions.find((candidate) => candidate.id === sessionId)
+  if (!entry || !session) return
+  for (const approval of useApprovals.getState().bySession[sessionId] ?? []) {
+    void answerApproval(sessionId, approval.requestId, 'deny')
+  }
+  stopTurn(sessionId)
+  const minutes = APPROVAL_TIMEOUT_MS / 60_000
+  finishRun(entry.scheduleId, entry.run, session, `no one answered an approval within ${minutes} minutes`)
+}
+
+// No one may be at the computer during a run, so a wait for approval has a deadline.
+const watchApprovals = (bySession: Record<string, ReadonlyArray<unknown>>) => {
+  const waiting = new Set(
+    running.flatMap(({ run }) => (run.sessionId && (bySession[run.sessionId]?.length ?? 0) > 0 ? [run.sessionId] : []))
+  )
+  for (const [sessionId, timer] of approvalTimers) {
+    if (waiting.has(sessionId)) continue
+    clearTimeout(timer)
+    approvalTimers.delete(sessionId)
+  }
+  for (const sessionId of waiting) {
+    if (!approvalTimers.has(sessionId)) {
+      approvalTimers.set(sessionId, setTimeout(() => timeOutApproval(sessionId), APPROVAL_TIMEOUT_MS))
+    }
+  }
+}
+
 export const startScheduler = () => {
   let cancelled = false
   const stops: Array<() => void> = []
   running = runningRuns()
   stops.push(
+    useApprovals.subscribe((state, previous) => {
+      if (state.bySession !== previous.bySession) watchApprovals(state.bySession)
+    }),
     useSchedules.subscribe((state, previous) => {
       if (state.schedules === previous.schedules) return
       running = runningRuns()
@@ -403,6 +454,8 @@ export const startScheduler = () => {
     cancelled = true
     listening = false
     for (const stop of stops) stop()
+    for (const timer of approvalTimers.values()) clearTimeout(timer)
+    approvalTimers.clear()
   }
 }
 

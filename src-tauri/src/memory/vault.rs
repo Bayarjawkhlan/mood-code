@@ -45,22 +45,17 @@ pub enum Scope {
 }
 
 impl Scope {
-    // `project` is the session's project: "project" means it, and so does its slug.
+    // `project` is the session's project: "project" means it, and so does its slug. Other projects' scopes are
+    // refused, so a session cannot write notes that steer sessions elsewhere.
     pub fn parse(raw: &str, project: Option<&ProjectRef>) -> Option<Self> {
         match raw.trim().to_ascii_lowercase().as_str() {
             "me" | "user" => Some(Self::Me),
             "notes" | "global" => Some(Self::Notes),
             "project" => project.cloned().map(Self::Project),
-            other => match project {
-                Some(project) if project.slug == other => Some(Self::Project(project.clone())),
-                _ if is_slug(other) && !RESERVED.contains(&other) => {
-                    Some(Self::Project(ProjectRef {
-                        slug: other.to_string(),
-                        name: other.to_string(),
-                    }))
-                }
-                _ => None,
-            },
+            other => project
+                .filter(|project| project.slug == other)
+                .cloned()
+                .map(Self::Project),
         }
     }
 
@@ -164,7 +159,6 @@ static SECRET_PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
         r"\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{5,}",
         r#"(?i)\b(?:api[_-]?key|secret|token|passw(?:or)?d|bearer)\b["']?\s*[:=]\s*["']?[^\s"']{8,}"#,
         r"(?i)\bbearer\s+[A-Za-z0-9._\-]{20,}",
-        r"\b[A-Fa-f0-9]{40,}\b",
     ]
     .iter()
     .filter_map(|pattern| Regex::new(pattern).ok())
@@ -188,8 +182,22 @@ fn looks_like_key(token: &str) -> bool {
         && separators * 8 < token.len()
 }
 
+static LONG_HEX: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"\b[A-Fa-f0-9]{40,}\b").ok());
+
+// A lowercase 40-character run is a git commit id, which decision notes cite; other long hex runs read as keys.
+fn has_hex_key(text: &str) -> bool {
+    LONG_HEX.as_ref().is_some_and(|pattern| {
+        pattern.find_iter(text).any(|found| {
+            let run = found.as_str();
+            run.len() != 40 || run.chars().any(|c| c.is_ascii_uppercase())
+        })
+    })
+}
+
 pub fn contains_secret(text: &str) -> bool {
     SECRET_PATTERNS.iter().any(|pattern| pattern.is_match(text))
+        || has_hex_key(text)
         || text
             .split(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '`'))
             .any(looks_like_key)
@@ -422,7 +430,23 @@ impl Vault {
     }
 
     fn read(&self, rel: &str) -> Option<String> {
-        std::fs::read_to_string(self.root.join(rel)).ok()
+        let path = self.root.join(rel);
+        self.confine(&path).ok()?;
+        std::fs::read_to_string(path).ok()
+    }
+
+    // The app and every session's memory server write the same index files, so each change holds this lock.
+    fn locked<T>(&self, change: impl FnOnce() -> AppResult<T>) -> AppResult<T> {
+        std::fs::create_dir_all(&self.root)?;
+        let lock = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(self.root.join(".lock"))?;
+        lock.lock()?;
+        let result = change();
+        let _ = lock.unlock();
+        result
     }
 
     fn write(&self, rel: &str, text: &str) -> AppResult<()> {
@@ -523,6 +547,18 @@ impl Vault {
         body: &str,
         today: &str,
     ) -> AppResult<Applied> {
+        self.locked(|| self.add_unlocked(scope, kind, title, label, body, today))
+    }
+
+    fn add_unlocked(
+        &self,
+        scope: &Scope,
+        kind: Option<&str>,
+        title: &str,
+        label: &str,
+        body: &str,
+        today: &str,
+    ) -> AppResult<Applied> {
         let title = one_line(title, 80);
         let label = one_line(
             if label.trim().is_empty() {
@@ -535,10 +571,11 @@ impl Vault {
         let body = clean_body(body)?;
         check_safe(&[&title, &label, &body])?;
         let kind = note_kind(kind);
-        let slug = slugify(&title, 48);
-        if slug.is_empty() {
-            return Err(AppError::msg("The note needs a title"));
-        }
+        let slug = match slugify(&title, 48) {
+            slug if slug.is_empty() => return Err(AppError::msg("The note needs a title")),
+            slug if slug == "index" => "index-note".to_string(),
+            slug => slug,
+        };
         let rel = match (scope, kind) {
             (Scope::Project(project), "overview") => format!("{}/overview", project.slug),
             (Scope::Me, _) => self.free_name("me", &slug),
@@ -583,6 +620,16 @@ impl Vault {
     }
 
     pub fn update(
+        &self,
+        raw: &str,
+        label: Option<&str>,
+        body: &str,
+        today: &str,
+    ) -> AppResult<Applied> {
+        self.locked(|| self.update_unlocked(raw, label, body, today))
+    }
+
+    fn update_unlocked(
         &self,
         raw: &str,
         label: Option<&str>,
@@ -642,6 +689,10 @@ impl Vault {
     }
 
     pub fn remove(&self, raw: &str) -> AppResult<Applied> {
+        self.locked(|| self.remove_unlocked(raw))
+    }
+
+    fn remove_unlocked(&self, raw: &str) -> AppResult<Applied> {
         let rel = self.rel(raw)?;
         let index = self.index_of(&rel)?;
         let file = self.file(&rel)?;
@@ -699,6 +750,10 @@ impl Vault {
     }
 
     pub fn undo(&self, undo: &Undo) -> AppResult<()> {
+        self.locked(|| self.undo_unlocked(undo))
+    }
+
+    fn undo_unlocked(&self, undo: &Undo) -> AppResult<()> {
         let rel = self.rel(&undo.path)?;
         let index = self.index_of(&rel)?;
         if index != undo.index {
@@ -720,6 +775,37 @@ impl Vault {
             self.write(&index, &text)?;
         }
         Ok(())
+    }
+
+    // A note a memory server just added, rebuilt from the vault so the chat can offer the same Undo as for the
+    // curator. Anything else (an older note, an edited one) gives None.
+    pub fn fresh_addition(&self, raw: &str, max_age: std::time::Duration) -> Option<Applied> {
+        let rel = self.rel(raw).ok()?;
+        let index = self.index_of(&rel).ok()?;
+        let modified = std::fs::metadata(self.file(&rel).ok()?)
+            .ok()?
+            .modified()
+            .ok()?;
+        if modified.elapsed().ok()? > max_age {
+            return None;
+        }
+        let line = self
+            .read(&index)?
+            .lines()
+            .find(|line| line_target(line) == Some(rel.as_str()))?
+            .to_string();
+        Some(Applied {
+            kind: ChangeKind::Added,
+            label: line_label(&line).unwrap_or(&rel).to_string(),
+            path: rel.clone(),
+            undo: Undo {
+                path: rel,
+                previous: None,
+                index,
+                line_before: None,
+                line_after: Some(line),
+            },
+        })
     }
 
     pub fn read_note(&self, raw: &str) -> AppResult<String> {
@@ -834,6 +920,18 @@ impl Vault {
             .collect();
         hits.sort_by_key(|hit| std::cmp::Reverse(hit.0));
         hits.into_iter().take(limit).map(|(_, hit)| hit).collect()
+    }
+
+    // A project scope some project session already created; a server with no project of its own may only use these.
+    pub fn existing_project(&self, raw: &str) -> Option<ProjectRef> {
+        let slug = raw.trim().to_ascii_lowercase();
+        (is_slug(&slug) && !RESERVED.contains(&slug.as_str()))
+            .then(|| self.read(&format!("{slug}/index.md")))
+            .flatten()
+            .map(|_| ProjectRef {
+                name: slug.clone(),
+                slug,
+            })
     }
 
     pub fn index_text(&self, rel: &str) -> Option<String> {
@@ -1175,5 +1273,124 @@ mod tests {
         );
         assert_eq!(ProjectRef::from_path("X", "/a/notes"), None);
         assert_eq!(ProjectRef::from_path("X", "/a/..."), None);
+    }
+
+    #[test]
+    fn only_this_sessions_scopes_parse() {
+        assert_eq!(Scope::parse("other-project", Some(&project())), None);
+        assert_eq!(Scope::parse("other-project", None), None);
+        assert_eq!(
+            Scope::parse("mood-code", Some(&project())),
+            Some(Scope::Project(project()))
+        );
+        let (_dir, vault) = vault();
+        assert_eq!(vault.existing_project("mood-code"), None);
+        vault
+            .add(
+                &Scope::Project(project()),
+                None,
+                "Use pnpm",
+                "",
+                "pnpm.",
+                "2026-12-07",
+            )
+            .unwrap();
+        assert_eq!(
+            vault
+                .existing_project("mood-code")
+                .map(|project| project.slug),
+            Some("mood-code".into())
+        );
+        assert_eq!(vault.existing_project("notes"), None);
+        assert_eq!(vault.existing_project("../x"), None);
+    }
+
+    #[test]
+    fn a_note_titled_index_and_one_citing_a_commit_are_saved() {
+        let (_dir, vault) = vault();
+        let first = vault
+            .add(&Scope::Me, None, "Index", "", "Something.", "2026-12-07")
+            .unwrap();
+        assert_eq!(first.path, "me/index-note");
+        assert!(!contains_secret(
+            "Reverted to 3f786850e387550fdab836ed7e6dc881de23001b after the bad merge."
+        ));
+        assert!(contains_secret(
+            "3F786850E387550FDAB836ED7E6DC881DE23001B3F786850E387550FDAB836ED7E6DC881DE23001B"
+        ));
+        assert!(contains_secret(
+            "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+        ));
+    }
+
+    #[test]
+    fn index_reads_do_not_follow_links_out_of_the_vault() {
+        let (dir, vault) = vault();
+        let outside = dir.path().join("outside");
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(outside.join("index.md"), "# Out\n\n- [[x]]: leaked\n").unwrap();
+        std::fs::create_dir_all(vault.root()).unwrap();
+        std::os::unix::fs::symlink(&outside, vault.root().join("me")).unwrap();
+        assert_eq!(vault.index_text("me/index.md"), None);
+    }
+
+    #[test]
+    fn concurrent_writers_keep_every_index_line() {
+        let (_dir, vault) = vault();
+        let root = vault.root().to_path_buf();
+        let writers: Vec<_> = (0..8)
+            .map(|n| {
+                let root = root.clone();
+                std::thread::spawn(move || {
+                    Vault::new(root)
+                        .add(
+                            &Scope::Notes,
+                            None,
+                            &format!("Note {n}"),
+                            "",
+                            "Body.",
+                            "2026-12-07",
+                        )
+                        .unwrap()
+                })
+            })
+            .collect();
+        let paths: Vec<String> = writers
+            .into_iter()
+            .map(|writer| writer.join().unwrap().path)
+            .collect();
+        let index = vault.index_text("notes/index.md").unwrap();
+        for path in paths {
+            assert!(index.contains(&format!("[[{path}]]")), "{path}\n{index}");
+        }
+    }
+
+    #[test]
+    fn a_fresh_addition_is_rebuilt_with_its_undo() {
+        let (_dir, vault) = vault();
+        let added = vault
+            .add(
+                &Scope::Me,
+                None,
+                "Short answers",
+                "",
+                "Keep it short.",
+                "2026-12-07",
+            )
+            .unwrap();
+        let rebuilt = vault
+            .fresh_addition(&added.path, std::time::Duration::from_secs(60))
+            .unwrap();
+        assert_eq!(rebuilt, added);
+        assert_eq!(
+            vault.fresh_addition(&added.path, std::time::Duration::ZERO),
+            None
+        );
+        assert_eq!(
+            vault.fresh_addition("me/missing", std::time::Duration::from_secs(60)),
+            None
+        );
+        vault.undo(&rebuilt.undo).unwrap();
+        assert_eq!(vault.note_text(&added.path), None);
     }
 }

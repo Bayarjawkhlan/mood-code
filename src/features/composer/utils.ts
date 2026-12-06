@@ -386,6 +386,21 @@ export const outsideDirs = (attachments: Array<ComposerAttachment>, root: string
     .filter((attachment) => !root || !isInside(attachment.path, root))
     .map((attachment) => (attachment.isDir ? attachment.path : attachment.path.replace(/\/[^/]*$/, '') || '/'))
 
+const trimSlashes = (path: string) => path.replace(/\/+$/, '') || '/'
+
+// Granting `/`, the home folder or a folder above it, or a hidden folder in home (`~/.ssh`, `~/.aws`) would hand the
+// agent every key and token on the machine, so those stay mention-only. An unknown home grants nothing.
+export const isGrantableDir = (dir: string, home: string | null) => {
+  if (home === null || !dir.startsWith('/') || dir.split('/').some((part) => part === '..' || part === '.')) {
+    return false
+  }
+  const path = trimSlashes(dir)
+  const homePath = trimSlashes(home)
+  if (path === '/' || isInside(homePath, path)) return false
+  if (!isInside(path, homePath)) return true
+  return !path.slice(homePath.length + 1).startsWith('.')
+}
+
 const toWhisperPcm = async (encoded: ArrayBuffer) => {
   if (encoded.byteLength === 0) return new Float32Array(0)
   const context = new AudioContext()

@@ -26,6 +26,7 @@ export const KeyConflicts = ({ onAnnounce }: KeyConflictsProps) => {
       <TriangleAlertIcon />
       <AlertTitle className="text-[13px]">Some keys run more than one command</AlertTitle>
       <AlertDescription className="text-xs">
+        <p>Where your own shortcut and a default apply in the same place, yours runs.</p>
         <ul className="flex flex-col gap-1.5">
           {conflicts.map((conflict) => (
             <li key={conflict.combo} className="flex flex-wrap items-center gap-x-1.5 gap-y-1">

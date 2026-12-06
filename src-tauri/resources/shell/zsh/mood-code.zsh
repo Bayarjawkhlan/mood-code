@@ -12,11 +12,11 @@ __mood_code_escape() {
 __mood_code_precmd_first() {
   local code=$?
   if [[ -n $__mood_code_running ]]; then
-    builtin printf '\e]133;D;%s\a' $code
+    builtin printf '\e]133;D;%s;%s\a' $code $__mood_code_nonce
     __mood_code_running=
   fi
   __mood_code_escape $PWD
-  builtin printf '\e]633;P;Cwd=%s\a' $REPLY
+  builtin printf '\e]633;P;Cwd=%s;%s\a' $REPLY $__mood_code_nonce
   return $code
 }
 
@@ -27,9 +27,15 @@ __mood_code_precmd_last() {
   return $code
 }
 
+# Lines the user's own history would leave out (HISTORY_IGNORE, HIST_NO_STORE) are not recorded either.
 __mood_code_preexec() {
-  __mood_code_escape $1
-  builtin printf '\e]633;E;%s\a\e]133;C\a' $REPLY
+  if [[ -n $HISTORY_IGNORE && $1 == ${~HISTORY_IGNORE} ]] ||
+    [[ -o hist_no_store && ( ${1%% *} == history || $1 == 'fc -l'* ) ]]; then
+    builtin printf '\e]133;C;%s\a' $__mood_code_nonce
+  else
+    __mood_code_escape $1
+    builtin printf '\e]633;E;%s;%s\a\e]133;C;%s\a' $REPLY $__mood_code_nonce $__mood_code_nonce
+  fi
   __mood_code_running=1
 }
 

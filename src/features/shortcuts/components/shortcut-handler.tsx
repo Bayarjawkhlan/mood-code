@@ -1,6 +1,8 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
+import { toast } from 'sonner'
 
+import { useSettingsDialog } from '@/features/settings/store'
 import { isInTerminal } from '@/features/terminal/utils'
 
 // Registers the app-wide commands; without this import they never reach the registry.
@@ -10,6 +12,23 @@ import { comboFromEvent, commandForKeys, focusChain } from '../utils'
 
 export const ShortcutHandler = () => {
   const navigate = useNavigate()
+
+  const hasUpgradeConflicts = useShortcuts((state) => state.hasUpgradeConflicts)
+  const clearUpgradeConflicts = useShortcuts((state) => state.clearUpgradeConflicts)
+
+  // Deferred like the startup notice: a toast raised before the Toaster subscribes is dropped.
+  useEffect(() => {
+    if (!hasUpgradeConflicts) return
+    const timer = setTimeout(() => {
+      clearUpgradeConflicts()
+      toast('New default shortcuts share keys with some of yours', {
+        description: 'Where both apply, yours runs. Review them in Settings → Keybindings.',
+        duration: 15_000,
+        action: { label: 'Review', onClick: () => useSettingsDialog.getState().open('keybindings') }
+      })
+    })
+    return () => clearTimeout(timer)
+  }, [hasUpgradeConflicts, clearUpgradeConflicts])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

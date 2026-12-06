@@ -349,15 +349,18 @@ pub async fn terminal_open(
         .resource_dir()
         .ok()
         .map(|dir| dir.join("resources").join("shell"));
-    let (command, integrated) = shell_command(shell.as_deref(), cwd, integration_dir.as_deref());
+    let (mut command, integrated) =
+        shell_command(shell.as_deref(), cwd, integration_dir.as_deref());
     let recorder = if integrated {
+        let nonce = crate::history::new_nonce();
+        command.env(crate::history::NONCE_ENV, &nonce);
         let history = history.inner().clone();
         history.set_project_roots(project_roots);
         let opened = history.clone();
         if let Err(error) = blocking(move || opened.open(&app)).await {
             eprintln!("Could not open the terminal history: {error}");
         }
-        Some(Recorder::new(history))
+        Some(Recorder::new(history, nonce))
     } else {
         None
     };
@@ -636,9 +639,10 @@ mod tests {
             command.env("TERM", "xterm-256color");
             command.env("BASH_SILENCE_DEPRECATION_WARNING", "1");
             command.env_remove("HISTFILE");
+            command.env(crate::history::NONCE_ENV, "test-nonce");
             let terminals = Terminals::default();
             let (sink, events) = collecting_sink();
-            let recorder = Recorder::new(history.clone());
+            let recorder = Recorder::new(history.clone(), "test-nonce".into());
             let id = terminals
                 .open(command, pty_size(120, 40), sink, Some(recorder))
                 .unwrap();
@@ -770,7 +774,10 @@ mod tests {
             output.contains(&expected) || output.contains(&home_conf),
             "{output:?}"
         );
-        assert!(output.contains("\x1b]133;D;127\x07"), "{output:?}");
+        assert!(
+            output.contains("\x1b]133;D;127;test-nonce\x07"),
+            "{output:?}"
+        );
         assert!(!integration_dir().join("zsh/.zsh_history").exists());
         assert_eq!(scopes, vec![root.clone(), "/".to_string()]);
         assert_recorded(&history, &root);
@@ -800,7 +807,10 @@ mod tests {
 
         assert!(output.contains("mc-test$ "), "{output:?}");
         assert!(output.contains("hello-from-alias"), "{output:?}");
-        assert!(output.contains("\x1b]133;D;127\x07"), "{output:?}");
+        assert!(
+            output.contains("\x1b]133;D;127;test-nonce\x07"),
+            "{output:?}"
+        );
         assert_recorded(&history, &root);
     }
 }

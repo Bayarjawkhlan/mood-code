@@ -74,7 +74,7 @@ export const PickerRail = ({ tab, instances, statuses, needsNewSession, onTabCha
                 </span>
               ) : null}
               {signedIn || !status ? null : (
-                <span className="absolute top-1 right-1 size-1.5 rounded-full bg-amber-500" aria-hidden />
+                <span className="absolute top-1 right-1 size-1.5 rounded-full bg-git-modified" aria-hidden />
               )}
               {isActive ? (
                 <span className="absolute top-2 -right-[5px] h-5 w-[2px] rounded-full bg-foreground/70" aria-hidden />

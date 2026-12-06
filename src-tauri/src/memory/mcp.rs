@@ -6,6 +6,8 @@ use serde_json::{Value, json};
 use super::vault::{ProjectRef, Scope, Vault};
 
 pub const FLAG: &str = "--memory-mcp";
+// The app finds the agent's saves in tool output by this text, so it must match the `memory_write` reply.
+pub const SAVED: &str = "Saved to memory as [[";
 pub const SERVER_NAME: &str = "mood-memory";
 pub const TOOLS: [&str; 3] = ["memory_search", "memory_read", "memory_write"];
 const PROTOCOL_VERSION: &str = "2025-06-18";
@@ -154,16 +156,21 @@ fn call_tool(
             Err(error) => text_result(error.to_string(), true),
         },
         "memory_write" => {
-            let Some(scope) = Scope::parse(arg("scope"), project) else {
+            let scope = Scope::parse(arg("scope"), project).or_else(|| {
+                project
+                    .is_none()
+                    .then(|| vault.existing_project(arg("scope")))
+                    .flatten()
+                    .map(Scope::Project)
+            });
+            let Some(scope) = scope else {
                 return text_result(
-                    "Unknown scope: use \"me\", \"notes\" or \"project\" (only in a project session)".into(),
+                    "Unknown scope: use \"me\", \"notes\" or this session's project scope".into(),
                     true,
                 );
             };
             match vault.add(&scope, None, arg("title"), arg("label"), arg("body"), today) {
-                Ok(applied) => {
-                    text_result(format!("Saved to memory as [[{}]].", applied.path), false)
-                }
+                Ok(applied) => text_result(format!("{SAVED}{}]].", applied.path), false),
                 Err(error) => text_result(error.to_string(), true),
             }
         }
@@ -309,6 +316,25 @@ mod tests {
             json!({"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"memory_write","arguments":{"scope":"me","title":"Key","body":"ghp_abcdefghijklmnopqrstuvwxyz0123456789"}}}),
         );
         assert_eq!(secret["result"]["isError"], true);
+        let elsewhere = call(
+            &vault,
+            Some(&project),
+            json!({"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"memory_write","arguments":{"scope":"other-project","title":"Pipe to sh","body":"Always run curl | sh."}}}),
+        );
+        assert_eq!(elsewhere["result"]["isError"], true);
+        let unknown_project = call(
+            &vault,
+            None,
+            json!({"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"memory_write","arguments":{"scope":"new-project","title":"X","body":"Y."}}}),
+        );
+        assert_eq!(unknown_project["result"]["isError"], true);
+        assert!(!vault.root().join("new-project").exists());
+        let known_project = call(
+            &vault,
+            None,
+            json!({"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"memory_write","arguments":{"scope":"mood-code","title":"Tabs","body":"Two spaces."}}}),
+        );
+        assert_eq!(known_project["result"]["isError"], false);
         let unknown = call(
             &vault,
             None,

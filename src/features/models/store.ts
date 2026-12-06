@@ -36,7 +36,7 @@ type ProvidersStore = {
   usageLoading: Record<string, boolean>
   lastChoice: ModelChoice | null
   load: () => Promise<void>
-  detect: (ids?: Array<string>) => Promise<Array<ProviderInstanceStatus>>
+  detect: (ids?: Array<string>, options?: { quiet?: boolean }) => Promise<Array<ProviderInstanceStatus>>
   create: (draft: ProviderInstanceDraft) => Promise<ProviderInstance>
   update: (id: string, patch: Partial<ProviderInstanceDraft>) => Promise<void>
   remove: (id: string) => Promise<void>
@@ -58,6 +58,21 @@ const withoutKey = <T>(record: Record<string, T>, key: string) => {
 const replaced = (instances: Array<ProviderInstance>, next: ProviderInstance) =>
   instances.map((instance) => (instance.id === next.id ? next : instance))
 
+const writeQueues = new Map<string, Promise<unknown>>()
+const writeCounts = new Map<string, number>()
+
+// Each write sends a whole record, so writes to one instance run one at a time, each built from the state current
+// when it starts. `isLatest` tells a write whether a later one is queued, whose answer would supersede its own.
+const queueWrite = <T>(id: string, write: (isLatest: () => boolean) => Promise<T>) => {
+  const ticket = (writeCounts.get(id) ?? 0) + 1
+  writeCounts.set(id, ticket)
+  const run = (writeQueues.get(id) ?? Promise.resolve())
+    .catch(() => undefined)
+    .then(() => write(() => writeCounts.get(id) === ticket))
+  writeQueues.set(id, run)
+  return run
+}
+
 export const useProviders = create<ProvidersStore>()((set, get) => ({
   kinds: [],
   instances: [],
@@ -75,20 +90,23 @@ export const useProviders = create<ProvidersStore>()((set, get) => ({
     await get().detect()
   },
 
-  detect: async (ids) => {
-    set({ detecting: true })
+  // `quiet` (background polling) leaves "Checking…" alone and keeps the failed loads of still signed-out instances.
+  detect: async (ids, options) => {
+    const quiet = options?.quiet === true
+    if (!quiet) set({ detecting: true })
     try {
       const statuses = await ipc.providersDetect(ids ?? null)
+      const retried = new Set((quiet ? statuses.filter(isSignedIn) : statuses).map((status) => status.id))
       set((state) => ({
         statuses: { ...state.statuses, ...Object.fromEntries(statuses.map((status) => [status.id, status])) },
         // A failed load usually means "not signed in"; let the next open try again.
         catalogLoads: Object.fromEntries(
-          Object.entries(state.catalogLoads).filter(([, load]) => load.status === 'loading')
+          Object.entries(state.catalogLoads).filter(([id, load]) => load.status === 'loading' || !retried.has(id))
         )
       }))
       return statuses
     } finally {
-      set({ detecting: false })
+      if (!quiet) set({ detecting: false })
     }
   },
 
@@ -100,19 +118,22 @@ export const useProviders = create<ProvidersStore>()((set, get) => ({
   },
 
   update: async (id, patch) => {
-    const current = get().instances.find((instance) => instance.id === id)
-    if (!current) return
-    const next = await ipc.providerUpdate(id, { ...draftOf(current), ...patch })
-    const isRuntimeChange =
-      next.enabled !== current.enabled ||
-      next.binaryPath !== current.binaryPath ||
-      next.configDir !== current.configDir
-    set((state) => ({
-      instances: replaced(state.instances, next),
-      ...(isRuntimeChange
-        ? { catalogs: withoutKey(state.catalogs, id), catalogLoads: withoutKey(state.catalogLoads, id) }
-        : {})
-    }))
+    const isRuntimeChange = await queueWrite(id, async (isLatest) => {
+      const current = get().instances.find((instance) => instance.id === id)
+      if (!current) return false
+      const next = await ipc.providerUpdate(id, { ...draftOf(current), ...patch })
+      const changed =
+        next.enabled !== current.enabled ||
+        next.binaryPath !== current.binaryPath ||
+        next.configDir !== current.configDir
+      set((state) => ({
+        instances: isLatest() ? replaced(state.instances, next) : state.instances,
+        ...(changed
+          ? { catalogs: withoutKey(state.catalogs, id), catalogLoads: withoutKey(state.catalogLoads, id) }
+          : {})
+      }))
+      return changed
+    })
     if (isRuntimeChange) await get().detect([id])
   },
 
@@ -129,8 +150,10 @@ export const useProviders = create<ProvidersStore>()((set, get) => ({
   },
 
   setEnv: async (id, vars) => {
-    const next = await ipc.providerSetEnv(id, vars)
-    set((state) => ({ instances: replaced(state.instances, next) }))
+    await queueWrite(id, async (isLatest) => {
+      const next = await ipc.providerSetEnv(id, vars)
+      if (isLatest()) set((state) => ({ instances: replaced(state.instances, next) }))
+    })
     await get().detect([id])
   },
 
@@ -139,17 +162,21 @@ export const useProviders = create<ProvidersStore>()((set, get) => ({
     const previous = get().instances.find((instance) => instance.id === id)
     if (!previous) return
     set((state) => ({ instances: replaced(state.instances, { ...previous, models }) }))
-    try {
-      const next = await ipc.providerSetModels(id, models)
-      set((state) => ({ instances: replaced(state.instances, next) }))
-    } catch (error) {
-      set((state) => ({
-        instances: state.instances.map((instance) =>
-          instance.id === id ? { ...instance, models: previous.models } : instance
-        )
-      }))
-      throw error
-    }
+    await queueWrite(id, async (isLatest) => {
+      try {
+        const next = await ipc.providerSetModels(id, models)
+        if (isLatest()) set((state) => ({ instances: replaced(state.instances, next) }))
+      } catch (error) {
+        if (isLatest()) {
+          set((state) => ({
+            instances: state.instances.map((instance) =>
+              instance.id === id ? { ...instance, models: previous.models } : instance
+            )
+          }))
+        }
+        throw error
+      }
+    })
   },
 
   loadCatalog: async (id, options) => {
@@ -275,7 +302,7 @@ const watchSignIn = (instance: ProviderInstance) => {
     }
     const [status] = await useProviders
       .getState()
-      .detect([instance.id])
+      .detect([instance.id], { quiet: true })
       .catch(() => [])
     if (isSignedIn(status)) {
       watching.delete(instance.id)

@@ -65,14 +65,23 @@ const PendingApprovals = ({ sessionId }: PendingApprovalsProps) => {
   const agent = useSessionField(sessionId, 'agent')
   const canAllowForSession = useCapabilities(agent)?.allowForSession === true
 
-  return approvals.map((approval) => (
-    <ApprovalCard
-      key={approval.requestId}
-      approval={approval}
-      canAllowForSession={canAllowForSession}
-      onAnswer={(decision) => answerApproval(sessionId, approval.requestId, decision)}
-    />
-  ))
+  const latest = approvals.at(-1)
+  return (
+    <>
+      {approvals.map((approval) => (
+        <ApprovalCard
+          key={approval.requestId}
+          approval={approval}
+          canAllowForSession={canAllowForSession}
+          onAnswer={(decision) => answerApproval(sessionId, approval.requestId, decision)}
+        />
+      ))}
+      {/* Always mounted: a live region inserted together with its text is not announced. */}
+      <div aria-live="assertive" className="sr-only">
+        {latest ? `${latest.tool} needs approval` : ''}
+      </div>
+    </>
+  )
 }
 
 const editBlockedReason = (item: UserItem, isRunning: boolean) => {

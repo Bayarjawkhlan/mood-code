@@ -305,7 +305,7 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
           </SettingsRowFrame>
         </DetailSection>
 
-        <ProviderEnv key={JSON.stringify(instance.env)} instance={instance} />
+        <ProviderEnv key={instance.id} instance={instance} />
 
         <ProviderModels instance={instance} status={status} capabilities={capabilities ?? null} />
 

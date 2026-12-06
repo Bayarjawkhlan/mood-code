@@ -268,7 +268,7 @@ const ConfigStep = ({ instance, onClose }: ConfigStepProps) => {
     case 'authenticated':
       return (
         <p className="flex items-center gap-2 text-[13px] text-foreground">
-          <CheckCircle2Icon className="size-4 text-emerald-500" />
+          <CheckCircle2Icon className="size-4 text-git-added" />
           Signed in{status.email ? ` as ${status.email}` : ''}
           {status.plan ? ` · ${status.plan}` : ''}.
         </p>

@@ -12,7 +12,8 @@ import type { ProviderInstance } from '@/lib/ipc'
 
 import { DetailSection } from './detail-section'
 
-type EnvRow = { key: string; name: string; value: string; secret: boolean; hasSavedSecret: boolean }
+// An empty secret value under `savedSecretName` keeps the keychain value; a renamed or new row has none to keep.
+type EnvRow = { key: string; name: string; value: string; secret: boolean; savedSecretName: string | null }
 
 type ProviderEnvProps = { instance: ProviderInstance }
 
@@ -22,8 +23,10 @@ const rowsOf = (instance: ProviderInstance): Array<EnvRow> =>
     name: variable.name,
     value: variable.value ?? '',
     secret: variable.secret,
-    hasSavedSecret: variable.secret
+    savedSecretName: variable.secret ? variable.name : null
   }))
+
+const keepsSavedSecret = (row: EnvRow) => row.secret && row.value === '' && row.savedSecretName === row.name.trim()
 
 export const ProviderEnv = ({ instance }: ProviderEnvProps) => {
   const setEnv = useProviders((state) => state.setEnv)
@@ -31,6 +34,12 @@ export const ProviderEnv = ({ instance }: ProviderEnvProps) => {
   const [rows, setRows] = useState(() => rowsOf(instance))
   const [isDirty, setIsDirty] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  const [shownEnv, setShownEnv] = useState(instance.env)
+
+  if (shownEnv !== instance.env && !isDirty) {
+    setShownEnv(instance.env)
+    setRows(rowsOf(instance))
+  }
 
   const change = (key: string, patch: Partial<EnvRow>) => {
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)))
@@ -40,7 +49,7 @@ export const ProviderEnv = ({ instance }: ProviderEnvProps) => {
   const handleAdd = () => {
     setRows((current) => [
       ...current,
-      { key: crypto.randomUUID(), name: '', value: '', secret: false, hasSavedSecret: false }
+      { key: crypto.randomUUID(), name: '', value: '', secret: false, savedSecretName: null }
     ])
     setIsDirty(true)
   }
@@ -59,16 +68,11 @@ export const ProviderEnv = ({ instance }: ProviderEnvProps) => {
           .filter((row) => row.name.trim() !== '')
           .map((row) => ({
             name: row.name.trim(),
-            value: row.secret && row.hasSavedSecret && row.value === '' ? null : row.value,
+            value: keepsSavedSecret(row) ? null : row.value,
             secret: row.secret
           }))
       )
       toast.success('Environment saved')
-      setRows((current) =>
-        current
-          .filter((row) => row.name.trim() !== '')
-          .map((row) => (row.secret ? { ...row, value: '', hasSavedSecret: true } : row))
-      )
       setIsDirty(false)
     } catch (error) {
       toast.error('Could not save the environment', { description: errorMessage(error) })
@@ -122,7 +126,7 @@ export const ProviderEnv = ({ instance }: ProviderEnvProps) => {
               value={row.value}
               aria-label={`Value of ${row.name || 'the variable'}`}
               type={row.secret ? 'password' : 'text'}
-              placeholder={row.hasSavedSecret ? 'Saved in the keychain' : 'value'}
+              placeholder={keepsSavedSecret(row) ? 'Saved in the keychain' : 'value'}
               spellCheck={false}
               autoComplete="off"
               onChange={(event) => change(row.key, { value: event.target.value })}
@@ -133,7 +137,7 @@ export const ProviderEnv = ({ instance }: ProviderEnvProps) => {
                 size="sm"
                 pressed={row.secret}
                 aria-label="Secret"
-                onPressedChange={(secret) => change(row.key, { secret, hasSavedSecret: secret && row.hasSavedSecret })}
+                onPressedChange={(secret) => change(row.key, { secret })}
                 className="text-muted-foreground"
               >
                 {row.secret ? <LockIcon /> : <LockOpenIcon />}

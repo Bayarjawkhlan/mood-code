@@ -1,5 +1,5 @@
 import { ChevronRightIcon, FilePenIcon, ShieldQuestionIcon, TerminalSquareIcon, WrenchIcon } from 'lucide-react'
-import { type ComponentProps, isValidElement, memo, type ReactNode, useState } from 'react'
+import { type ComponentProps, isValidElement, memo, type ReactNode, useEffect, useRef, useState } from 'react'
 import Markdown, { type Components, type ExtraProps } from 'react-markdown'
 import remarkBreaks from 'remark-breaks'
 import remarkGfm from 'remark-gfm'
@@ -138,13 +138,23 @@ type ApprovalCardProps = {
   onAnswer: (decision: ApprovalDecision) => Promise<void>
 }
 
+const isTyping = (element: Element | null) =>
+  element instanceof HTMLElement && (element.isContentEditable || element.matches('input, textarea, select'))
+
 export const ApprovalCard = ({ approval, canAllowForSession, onAnswer }: ApprovalCardProps) => {
+  const allowRef = useRef<HTMLButtonElement>(null)
   const [answering, setAnswering] = useState<ApprovalDecision | null>(null)
 
-  const handleAnswer = async (decision: ApprovalDecision) => {
+  // Focus moves to the card only when it would not pull the caret out of a field the user is typing in.
+  useEffect(() => {
+    if (!isTyping(document.activeElement)) allowRef.current?.focus({ preventScroll: true })
+  }, [])
+
+  // The buttons stay disabled after a successful answer: the card leaves once the CLI reports it resolved, and a
+  // failed answer removes it at once.
+  const handleAnswer = (decision: ApprovalDecision) => {
     setAnswering(decision)
-    await onAnswer(decision)
-    setAnswering(null)
+    void onAnswer(decision)
   }
 
   const Icon = APPROVAL_ICONS[approval.kind]
@@ -168,7 +178,7 @@ export const ApprovalCard = ({ approval, canAllowForSession, onAnswer }: Approva
         </pre>
       ) : null}
       <div className="flex flex-wrap items-center gap-1.5 px-3 pt-2.5 pb-3">
-        <Button size="sm" disabled={answering !== null} onClick={() => void handleAnswer('once')}>
+        <Button ref={allowRef} size="sm" disabled={answering !== null} onClick={() => handleAnswer('once')}>
           Allow once
         </Button>
         {canAllowForSession ? (
@@ -176,7 +186,7 @@ export const ApprovalCard = ({ approval, canAllowForSession, onAnswer }: Approva
             size="sm"
             variant="secondary"
             disabled={answering !== null}
-            onClick={() => void handleAnswer('session')}
+            onClick={() => handleAnswer('session')}
           >
             Allow for this session
           </Button>
@@ -185,7 +195,7 @@ export const ApprovalCard = ({ approval, canAllowForSession, onAnswer }: Approva
           size="sm"
           variant="ghost"
           disabled={answering !== null}
-          onClick={() => void handleAnswer('deny')}
+          onClick={() => handleAnswer('deny')}
           className="text-muted-foreground hover:text-destructive"
         >
           Deny

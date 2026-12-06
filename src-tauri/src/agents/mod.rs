@@ -210,6 +210,10 @@ pub enum SessionEvent {
         request_id: String,
         decision: Option<ApprovalDecision>,
     },
+    // A note the agent saved with the memory tool, shown like a curator change with its Undo.
+    Memory {
+        change: crate::memory::Applied,
+    },
     Exited {},
 }
 
@@ -250,26 +254,64 @@ pub struct CatalogAccount {
 
 pub type EventSink = Arc<dyn Fn(SessionEvent) + Send + Sync>;
 
+#[derive(Default)]
+struct MemoryWatch {
+    vault: Option<PathBuf>,
+    reported: std::collections::HashSet<String>,
+}
+
 #[derive(Clone)]
-pub struct SinkSlot(Arc<RwLock<EventSink>>);
+pub struct SinkSlot {
+    sink: Arc<RwLock<EventSink>>,
+    memory: Arc<std::sync::Mutex<MemoryWatch>>,
+}
 
 impl SinkSlot {
     fn new(sink: EventSink) -> Self {
-        Self(Arc::new(RwLock::new(sink)))
+        Self {
+            sink: Arc::new(RwLock::new(sink)),
+            memory: Arc::default(),
+        }
     }
 
     fn replace(&self, sink: EventSink) {
-        if let Ok(mut slot) = self.0.write() {
+        if let Ok(mut slot) = self.sink.write() {
             *slot = sink;
         }
     }
 
+    fn watch_memory(&self, vault: Option<PathBuf>) {
+        if let Ok(mut memory) = self.memory.lock() {
+            memory.vault = vault;
+        }
+    }
+
     fn emit(&self, event: SessionEvent) {
-        let sink = match self.0.read() {
+        let sink = match self.sink.read() {
             Ok(slot) => slot.clone(),
             Err(_) => return,
         };
+        let saved = match &event {
+            SessionEvent::ToolResult {
+                output,
+                is_error: false,
+                ..
+            } => self.saved_note(output),
+            _ => None,
+        };
         sink(event);
+        if let Some(change) = saved {
+            sink(SessionEvent::Memory { change });
+        }
+    }
+
+    fn saved_note(&self, output: &str) -> Option<crate::memory::Applied> {
+        let mut memory = self.memory.lock().ok()?;
+        let change = crate::memory::saved_by_tool(memory.vault.as_deref()?, output)?;
+        memory
+            .reported
+            .insert(change.path.clone())
+            .then_some(change)
     }
 }
 

@@ -1,3 +1,4 @@
+import { isGrantableDir } from '@/features/composer/utils'
 import { formatterSnapshot, hydrateFormatter, useFormatter } from '@/features/formatter/store'
 import { hydrateProviders, initProviders, providersSnapshot, useProviders } from '@/features/models/store'
 import { parseChoice } from '@/features/models/utils'
@@ -195,7 +196,12 @@ const parseQueued = (raw: unknown): QueuedPrompt | null => {
 }
 
 // A turn cannot outlive the app, so a session saved mid-run is restored as stopped.
-const parseSession = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>): Session | null => {
+// `home` null (unreadable) drops every saved extra folder: none can be checked against the grant rules.
+const parseSession = (
+  raw: unknown,
+  projectIds: ReadonlyMap<string, ProjectId>,
+  home: string | null
+): Session | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string') return null
   const createdAt = numberOr(raw.createdAt, Date.now())
   const updatedAt = numberOr(raw.updatedAt, createdAt)
@@ -217,7 +223,7 @@ const parseSession = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>):
     lastTurnDurationMs: interruptedAt === null ? numberOr(raw.lastTurnDurationMs, null) : updatedAt - interruptedAt,
     lastTurnStatus: interruptedAt === null ? oneOf(raw.lastTurnStatus, TURN_STATUSES, null) : 'stopped',
     choice: parseChoice(raw.choice),
-    extraDirs: parseList(raw.extraDirs, (dir) => (typeof dir === 'string' && dir.startsWith('/') ? dir : null)),
+    extraDirs: parseList(raw.extraDirs, (dir) => (typeof dir === 'string' && isGrantableDir(dir, home) ? dir : null)),
     ...(typeof raw.cwd === 'string' && raw.cwd.startsWith('/') ? { cwd: raw.cwd } : {}),
     ...parseScheduleLink(raw.schedule),
     queue: parseList(raw.queue, parseQueued),
@@ -305,10 +311,10 @@ const parseActiveProjectKey = (raw: Json, projects: Array<Project>, sessions: Ar
   return lastSession ? locationKeyOf(lastSession) : null
 }
 
-const parseWorkspace = (raw: Json, version: number): PersistedState['workspace'] => {
+const parseWorkspace = (raw: Json, version: number, home: string | null): PersistedState['workspace'] => {
   const projects = parseList(raw.projects, parseProject)
   const projectIds = new Map(projects.map((project) => [project.id as string, project.id]))
-  const sessions = parseList(raw.sessions, (session) => parseSession(session, projectIds))
+  const sessions = parseList(raw.sessions, (session) => parseSession(session, projectIds, home))
   if (version === 1) {
     // Version 1 had a picked active project; its newest session keeps Files and Source control on that project.
     const activeProjectId = stringOr(raw.activeProjectId, null)
@@ -327,7 +333,7 @@ const parseWorkspace = (raw: Json, version: number): PersistedState['workspace']
   return { projects, sessions, projectFilter, lastSessionId, activeProjectKey }
 }
 
-const parseState = (raw: unknown): Parsed => {
+const parseState = (raw: unknown, home: string | null): Parsed => {
   if (raw === null || raw === undefined) return { kind: 'empty' }
   if (!isRecord(raw)) return { kind: 'unreadable', reason: 'state is not an object' }
   const { version } = raw
@@ -338,7 +344,7 @@ const parseState = (raw: unknown): Parsed => {
     state: {
       version: STATE_VERSION,
       settings: parseSettings(raw.settings),
-      workspace: parseWorkspace(isRecord(raw.workspace) ? raw.workspace : {}, version),
+      workspace: parseWorkspace(isRecord(raw.workspace) ? raw.workspace : {}, version, home),
       layout: parseLayout(raw.layout),
       // States saved before provider instances kept usage and the last choice under `accounts`.
       providers: raw.providers ?? raw.accounts,
@@ -404,7 +410,8 @@ const moveImageToFile = async (project: Project): Promise<Project> => {
 export const hydrate = async (): Promise<string | null> => {
   let parsed: Parsed
   try {
-    parsed = parseState(await ipc.loadState())
+    const [raw, home] = await Promise.all([ipc.loadState(), ipc.homeDir().catch(() => null)])
+    parsed = parseState(raw, home)
   } catch (error) {
     parsed = { kind: 'unreadable', reason: String(error) }
   }

@@ -37,21 +37,27 @@ const flush = () => {
   useSearch.setState((state) => ({ files: [...state.files, ...batch] }))
 }
 
+const dropIncoming = () => {
+  cancelAnimationFrame(flushFrame)
+  flushFrame = 0
+  incoming = []
+}
+
+// A fresh id makes hits still in flight from the cancelled search fail the `searchId` check and be dropped.
 export const cancelSearch = () => {
   const { searchId, status } = useSearch.getState()
   if (status !== 'searching') return
   ipc.searchCancel(searchId).catch((error: unknown) => console.error('Search cancel failed', error))
-  useSearch.setState({ status: 'idle', searchedKey: null })
+  dropIncoming()
+  useSearch.setState({ status: 'idle', searchedKey: null, searchId: ++nextSearchId })
 }
 
 export const startSearch = async (root: string) => {
+  cancelSearch()
+  dropIncoming()
   const state = useSearch.getState()
   const key = searchKey(root, state)
-  cancelAnimationFrame(flushFrame)
-  flushFrame = 0
-  incoming = []
   if (!state.query) {
-    cancelSearch()
     useSearch.setState({ searchedKey: key, status: 'idle', files: [], limited: false, error: null })
     return
   }

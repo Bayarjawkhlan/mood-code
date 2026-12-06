@@ -67,7 +67,7 @@ are stored in the macOS keychain (service `Mood Code provider environment`, acco
 | -------- | -------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | Claude   | `claude -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --replay-user-messages` | one process |
 | Codex    | `codex app-server`, one per account                                                          | one thread                                    |
-| OpenCode | `opencode serve --hostname 127.0.0.1 --port 0`, one per instance, started lazily, killed on app exit | one OpenCode session                  |
+| OpenCode | `opencode serve --hostname 127.0.0.1 --port 0`, one per instance, started lazily; a watchdog shell in its process group kills it when the app exits or dies | one OpenCode session |
 | Gemini   | `gemini --experimental-acp` (or `--acp` when `--help` lists it)                              | one process                                   |
 | Muse     | `muse acp`                                                                                   | one process                                   |
 
@@ -123,12 +123,15 @@ would ask arrives as a `can_use_tool` control request; Codex asks with `item/com
 Extra folders become OpenCode `external_directory` allow rules and ACP `additionalDirectories` (when the agent offers
 them). OpenCode asks with `permission.asked` and is answered with `POST /permission/{id}/reply` (`once` / `reject`);
 "for this session" is kept as a ledger rule like Claude's (never OpenCode's `always`, which it may save beyond the
-session). ACP asks with `session/request_permission`; the answer selects the offered `allow_once`, `allow_always` or
-`reject_once` option.
+session; `external_directory` and `webfetch` get no rule). ACP asks with `session/request_permission`; the answer
+selects the offered `allow_once` or `reject_once` option, and for the session an `allow_always` option whose id or
+name does not say it is saved (`save`, `future`, `permanent`), else `allow_once`.
 
-"Allow for this session" is Codex's own `acceptForSession`. Claude has no such answer, so the ledger keeps a rule (the
-tool, or for Bash the exact command or the CLI's suggested `prefix:*`) and allows matching requests itself, also
-after the process restarts. `SessionOptions.extraDirs` (attached folders outside the working folder) become Claude
+"Allow for this session" is Codex's own `acceptForSession`. Claude has no such answer, so the ledger keeps a rule
+(`approval::AllowRule`) and allows matching requests itself, also after the process restarts: Bash the exact command,
+or the CLI's suggested `prefix:*` only for a single command with no shell operators, substitutions or redirections;
+file tools only for paths inside the working folder and extra folders, never under `.git`, `.claude`, `.codex` or
+`.opencode`; WebFetch never; other tools by name. `SessionOptions.extraDirs` (attached folders outside the working folder) become Claude
 `--add-dir` (a launch flag, so a change restarts the process before the next prompt) and Codex `writableRoots`.
 
 ## Rules

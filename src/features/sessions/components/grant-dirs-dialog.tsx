@@ -1,0 +1,56 @@
+import { FolderIcon } from 'lucide-react'
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@/components/ui/alert-dialog'
+
+import { useDirGrants } from '../store'
+
+export const GrantDirsDialog = () => {
+  const request = useDirGrants((state) => state.requests[0] ?? null)
+  const answer = useDirGrants((state) => state.answer)
+
+  const handleAnswer = (granted: boolean) => {
+    if (request) answer(request, granted)
+  }
+
+  return (
+    <AlertDialog open={request !== null} onOpenChange={(open) => (open ? null : handleAnswer(false))}>
+      <AlertDialogContent className="sm:max-w-lg">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Give the agent access outside the project?</AlertDialogTitle>
+          <AlertDialogDescription>
+            The attachments are outside this session’s folder. Granting lets the agent read and edit these folders for
+            the rest of the session. Without it, the agent gets only the paths.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <ul className="flex flex-col gap-1 rounded-md border bg-muted/40 px-3 py-2">
+          {request?.dirs.map((dir) => (
+            <li key={dir} className="flex min-w-0 items-center gap-2 font-mono text-xs">
+              <FolderIcon className="size-3.5 shrink-0 text-muted-foreground" />
+              <span className="truncate" title={dir}>
+                {dir}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {request && request.withheld.length > 0 ? (
+          <p className="text-xs text-muted-foreground">
+            Never granted, attached as paths only: <span className="font-mono">{request.withheld.join(', ')}</span>
+          </p>
+        ) : null}
+        <AlertDialogFooter>
+          <AlertDialogCancel onClick={() => handleAnswer(false)}>Paths only</AlertDialogCancel>
+          <AlertDialogAction onClick={() => handleAnswer(true)}>Grant access</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}

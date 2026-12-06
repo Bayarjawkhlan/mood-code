@@ -1,5 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import { homeDir } from '@tauri-apps/api/path'
 
 export type DirEntry = { name: string; path: string; isDir: boolean; isIgnored: boolean }
 
@@ -240,6 +241,7 @@ export type SessionEvent =
   | { type: 'approvalRequested'; requestId: string; kind: ApprovalKind; tool: string; detail: string }
   // `decision` null: the request went away unanswered (the turn ended or the CLI withdrew it).
   | { type: 'approvalResolved'; requestId: string; decision: ApprovalDecision | null }
+  | { type: 'memory'; change: MemoryChange }
   | { type: 'exited' }
 
 export type OpenSessionRequest = {
@@ -389,6 +391,7 @@ export const ipc = {
   removeProjectIcon: (projectId: string) => invoke<void>('remove_project_icon', { projectId }),
   scratchDir: (sessionId: string) => invoke<string>('scratch_dir', { sessionId }),
   scratchRemove: (sessionId: string) => invoke<void>('scratch_remove', { sessionId }),
+  homeDir: () => homeDir(),
   loadState: () => invoke<unknown>('load_state'),
   saveState: (state: unknown) => invoke<void>('save_state', { state }),
   backupState: () => invoke<string | null>('backup_state'),

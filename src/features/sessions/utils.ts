@@ -8,6 +8,7 @@ import type { ComposerImage, ComposerSubmission, DictationState } from '@/featur
 import {
   attachmentMention,
   commandName,
+  isGrantableDir,
   outsideDirs,
   useMicrophoneCapture,
   WHISPER_SAMPLE_RATE
@@ -25,6 +26,7 @@ import { newId, useWorkspace } from '@/features/workspace/store'
 import type {
   ChatItem,
   FileSnapshot,
+  Project,
   ProjectId,
   Prompt,
   QueuedPrompt,
@@ -47,7 +49,7 @@ import {
 } from '@/lib/ipc'
 
 import { DELTA_FLUSH_MS, SIDE_QUESTION_COMMAND } from './constants'
-import { useApprovals } from './store'
+import { useApprovals, useDirGrants } from './store'
 
 const findInstance = (instanceId: string) =>
   useProviders.getState().instances.find((candidate) => candidate.id === instanceId)
@@ -64,14 +66,17 @@ export const defaultChoice = (agent: AgentKind): ModelChoice => ({
   access: useSettings.getState().access
 })
 
-// A disabled instance cannot start a session: its choice moves to an enabled instance, of the same kind if any.
+// A disabled or deleted instance cannot start a session: its choice moves to an enabled instance, of the same kind
+// if any. Before the instances load nothing is known to be missing, so the choice stays.
 export const usableChoice = (
   choice: ModelChoice,
   instances: ReadonlyArray<ProviderInstance> = useProviders.getState().instances
 ): ModelChoice => {
+  if (instances.length === 0) return choice
   const instance = instances.find((candidate) => candidate.id === choice.instanceId)
-  if (instance?.enabled !== false) return choice
-  const sameKind = instances.find((candidate) => candidate.enabled && candidate.kind === instance.kind)
+  if (instance?.enabled === true) return choice
+  const kind = instance?.kind ?? instanceIdKind(choice.instanceId)
+  const sameKind = instances.find((candidate) => candidate.enabled && candidate.kind === kind)
   if (sameKind) return { ...choice, instanceId: sameKind.id }
   const other = instances.find((candidate) => candidate.enabled)
   return other ? { ...defaultChoice(other.kind), instanceId: other.id, access: choice.access } : choice
@@ -86,9 +91,14 @@ export const newSessionChoice = (): ModelChoice => {
 
 export const sessionChoice = (session: Session) => session.choice ?? defaultChoice(session.agent)
 
+// Falling back to the default config folder could run a deleted instance's session under another account.
 const instanceRefOf = (choice: ModelChoice, agent: AgentKind): InstanceRef => {
   const instance = findInstance(choice.instanceId)
-  return instance ? refOf(instance) : { provider: agent, configDir: null }
+  if (instance) return refOf(instance)
+  if (useProviders.getState().instances.length > 0) {
+    throw new Error('The provider instance this session used was deleted. Pick another model to continue.')
+  }
+  return { provider: agent, configDir: null }
 }
 
 const optionsOf = (
@@ -97,6 +107,20 @@ const optionsOf = (
 ): SessionOptions => ({ model, effort, fast, ultracode, access, extraDirs })
 
 export const isRunning = (session: Session) => session.turnStartedAt !== null
+
+const sessionRootIn = (projects: Array<Project>, session: Session) =>
+  session.cwd ??
+  (session.projectId === null
+    ? session.scratchPath
+    : (projects.find((project) => project.id === session.projectId)?.path ?? null))
+
+// A branch switch changes the files under every session working in that folder, not only the one asking.
+export const useIsFolderBusy = (root: string | null) =>
+  useWorkspace(
+    (state) =>
+      root !== null &&
+      state.sessions.some((session) => isRunning(session) && sessionRootIn(state.projects, session) === root)
+  )
 
 // The commands and skills the session's instance offers, for showing `/name` tokens as chips.
 export const useSkillNames = (sessionId: string) => {
@@ -391,6 +415,9 @@ const handleEvent = (sessionId: string, event: SessionEvent) => {
     case 'approvalResolved':
       useApprovals.getState().remove(sessionId, event.requestId)
       return
+    case 'memory':
+      appendItem(sessionId, null, { id: newId(), kind: 'memory', change: event.change, undone: false })
+      return
     case 'exited':
       opened.delete(sessionId)
       useApprovals.getState().clear(sessionId)
@@ -517,9 +544,9 @@ const runTurn = async (sessionId: string, prompt: Prompt) => {
     const cwd = await resolveCwd(session)
     await ensureOpen(sessionId)
     if (live.dirsChanged) {
-      live.dirsChanged = false
       const current = findSession(sessionId) ?? session
       await ipc.sessionSetOptions(sessionId, optionsOf(sessionChoice(current), current.extraDirs ?? []))
+      live.dirsChanged = false
     }
     const fileSnapshot = await takeFileSnapshot(cwd, sessionId, messageId)
     change(sessionId, (current) => ({
@@ -603,11 +630,7 @@ export const startSession = (projectId: ProjectId | null, picked: ModelChoice, s
   return session
 }
 
-const sessionRoot = (session: Session) =>
-  session.cwd ??
-  (session.projectId === null
-    ? session.scratchPath
-    : (useWorkspace.getState().projects.find((project) => project.id === session.projectId)?.path ?? null))
+const sessionRoot = (session: Session) => sessionRootIn(useWorkspace.getState().projects, session)
 
 const addExtraDirs = (session: Session, dirs: Array<string>) => {
   const known = session.extraDirs ?? []
@@ -634,13 +657,50 @@ export const submitPrompt = (sessionId: string, submission: ComposerSubmission) 
     }
     return askSideQuestion(sessionId, question)
   }
-  addExtraDirs(session, outsideDirs(submission.attachments, root))
-  if (isRunning(session)) {
-    change(sessionId, (current) => ({ ...current, queue: [...current.queue, { id: newId(), ...prompt }] }))
+  const known = session.extraDirs ?? []
+  const dirs = [...new Set(outsideDirs(submission.attachments, root))].filter((dir) => !known.includes(dir))
+  if (dirs.length === 0) {
+    sendOrQueue(sessionId, prompt)
     return true
   }
-  void runTurn(sessionId, prompt)
+  void grantThenSend(sessionId, dirs, prompt)
   return true
+}
+
+const sendOrQueue = (sessionId: string, prompt: Prompt) => {
+  const session = findSession(sessionId)
+  if (!session) return
+  if (isRunning(session)) {
+    change(sessionId, (current) => ({ ...current, queue: [...current.queue, { id: newId(), ...prompt }] }))
+    return
+  }
+  void runTurn(sessionId, prompt)
+}
+
+let homePromise: Promise<string | null> | null = null
+
+const homeFolder = () => {
+  homePromise ??= ipc.homeDir().catch((error: unknown) => {
+    console.error('Could not read the home folder', error)
+    return null
+  })
+  return homePromise
+}
+
+const grantThenSend = async (sessionId: string, dirs: Array<string>, prompt: Prompt) => {
+  const home = await homeFolder()
+  const grantable = dirs.filter((dir) => isGrantableDir(dir, home))
+  const withheld = dirs.filter((dir) => !grantable.includes(dir))
+  if (grantable.length === 0) {
+    toast(`No access granted to ${withheld.join(', ')}`, {
+      description: '/, the home folder and hidden folders in it are never granted; the agent gets the path only.'
+    })
+  }
+  const granted = grantable.length > 0 && (await useDirGrants.getState().ask(grantable, withheld))
+  const session = findSession(sessionId)
+  if (!session) return
+  if (granted) addExtraDirs(session, grantable)
+  sendOrQueue(sessionId, prompt)
 }
 
 export const answerApproval = async (sessionId: string, requestId: string, decision: ApprovalDecision) => {

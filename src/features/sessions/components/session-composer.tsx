@@ -1,7 +1,7 @@
 import { type Ref, useEffect } from 'react'
 
 import { AccessPicker } from '@/features/composer/components/access-picker'
-import { BranchPicker } from '@/features/composer/components/branch-picker'
+import { BranchSwitcher } from '@/features/composer/components/branch-switcher'
 import { Composer } from '@/features/composer/components/composer'
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
 import { ModelPicker } from '@/features/models/components/model-picker'
@@ -11,7 +11,7 @@ import { useSettings } from '@/features/settings/store'
 import { type AgentKind, ipc } from '@/lib/ipc'
 
 import { SIDE_QUESTION_ENTRY } from '../constants'
-import { choiceProvider, useDictation } from '../utils'
+import { choiceProvider, useDictation, useIsFolderBusy } from '../utils'
 
 type SessionComposerProps = {
   composerRef?: Ref<ComposerHandle>
@@ -45,6 +45,7 @@ export const SessionComposer = ({
   const hasInstance = useProviders((state) => state.instances.some((instance) => instance.id === choice.instanceId))
   const loadCatalog = useProviders((state) => state.loadCatalog)
   const capabilities = useCapabilities(sessionProvider ?? choiceProvider(choice))
+  const isFolderBusy = useIsFolderBusy(projectPath)
 
   const sendKey = useSettings((state) => (state.sendWith === 'enter' ? 'Enter' : '⌘Enter'))
 
@@ -86,7 +87,7 @@ export const SessionComposer = ({
         }
       />
       <div className="flex min-w-0 items-center justify-end gap-0.5 pt-1">
-        {projectPath ? <BranchPicker root={projectPath} isRunning={isRunning ?? false} /> : null}
+        {projectPath ? <BranchSwitcher root={projectPath} isBusy={isFolderBusy} /> : null}
         <AccessPicker value={choice.access} onChange={(access) => onChoiceChange({ ...choice, access })} />
       </div>
     </div>

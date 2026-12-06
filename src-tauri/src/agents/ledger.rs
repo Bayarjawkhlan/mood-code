@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
@@ -36,6 +37,8 @@ pub struct Ledger {
     pub approvals: HashMap<String, PendingApproval>,
     // Kept across process restarts, for as long as the app has the session open.
     pub allowed: Vec<AllowRule>,
+    // The working folder and the extra folders: where a remembered file-tool rule applies.
+    pub roots: Vec<PathBuf>,
 }
 
 impl Ledger {
@@ -115,6 +118,7 @@ impl SharedLedger {
             anchors: HashMap::new(),
             approvals: HashMap::new(),
             allowed: Vec::new(),
+            roots: Vec::new(),
         })))
     }
 

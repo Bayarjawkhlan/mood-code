@@ -220,9 +220,20 @@ fn is_repo_part(part: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
 }
 
+// The host must be github.com itself: `scheme://[user@]github.com[:port]/path` or `[user@]github.com:path`.
 fn parse_github_remote(url: &str) -> Option<String> {
-    let (_, rest) = url.trim().split_once("github.com")?;
-    let rest = rest.strip_prefix(':').or_else(|| rest.strip_prefix('/'))?;
+    let url = url.trim();
+    let (authority, rest) = match url.split_once("://") {
+        Some((_, after)) => after.split_once('/')?,
+        None => url.split_once(':')?,
+    };
+    let host = authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, host)| host);
+    let host = host.split(':').next().unwrap_or(host);
+    if !host.eq_ignore_ascii_case("github.com") {
+        return None;
+    }
     let rest = rest.trim_end_matches('/');
     let rest = rest.strip_suffix(".git").unwrap_or(rest);
     let (owner, name) = rest.split_once('/')?;
@@ -284,9 +295,19 @@ fn search_query(repo: &str, query: &IssueQuery) -> String {
         }
         .into(),
     );
-    let search = query.search.trim();
+    // Typed qualifiers that widen the search past this repository are dropped, so the total counts what is listed.
+    let search: Vec<&str> = query
+        .search
+        .split_whitespace()
+        .filter(|word| {
+            let word = word.to_ascii_lowercase();
+            !["repo:", "org:", "user:"]
+                .iter()
+                .any(|qualifier| word.trim_start_matches('-').starts_with(qualifier))
+        })
+        .collect();
     if !search.is_empty() {
-        parts.push(search.to_string());
+        parts.push(search.join(" "));
     }
     parts.join(" ")
 }
@@ -455,6 +476,18 @@ mod tests {
         assert_eq!(parse_github_remote("/tmp/remote.git"), None);
         assert_eq!(parse_github_remote("git@github.com:o/r/extra"), None);
         assert_eq!(parse_github_remote("git@github.com:-o/r"), None);
+        assert_eq!(
+            parse_github_remote("https://evil.example/github.com/owner/repo"),
+            None
+        );
+        assert_eq!(
+            parse_github_remote("https://github.com.evil.example/o/r"),
+            None
+        );
+        assert_eq!(
+            parse_github_remote("ssh://git@github.com:22/Owner/repo.git").as_deref(),
+            Some("Owner/repo")
+        );
     }
 
     #[test]
@@ -496,6 +529,14 @@ mod tests {
         assert_eq!(
             search_query("o/r", &all),
             "repo:o/r is:issue sort:created-desc"
+        );
+        let widened = IssueQuery {
+            search: "crash repo:x/y ORG:x -user:z".into(),
+            ..all
+        };
+        assert_eq!(
+            search_query("o/r", &widened),
+            "repo:o/r is:issue sort:created-desc crash"
         );
     }
 

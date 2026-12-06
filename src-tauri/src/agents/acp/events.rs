@@ -209,6 +209,34 @@ fn option_with(options: &[Value], kinds: &[&str]) -> Option<String> {
     })
 }
 
+// Agents can offer both a session grant and a saved one under `allow_always`; a saved grant is never picked.
+fn session_option(options: &[Value]) -> Option<String> {
+    let text = |option: &Value| {
+        format!(
+            "{} {}",
+            option["optionId"].as_str().unwrap_or_default(),
+            option["name"].as_str().unwrap_or_default()
+        )
+        .to_lowercase()
+    };
+    let always: Vec<&Value> = options
+        .iter()
+        .filter(|option| option["kind"] == "allow_always")
+        .collect();
+    let persists = |option: &&Value| {
+        let text = text(option);
+        ["save", "future", "permanent", "forever", "settings"]
+            .iter()
+            .any(|word| text.contains(word))
+    };
+    always
+        .iter()
+        .find(|option| text(option).contains("session") && !persists(option))
+        .or_else(|| always.iter().find(|option| !persists(option)))
+        .and_then(|option| option["optionId"].as_str())
+        .map(str::to_string)
+}
+
 fn selected(id: &Value, option: Option<String>) -> String {
     match option {
         Some(option_id) => rpc::response(
@@ -223,7 +251,7 @@ fn selected(id: &Value, option: Option<String>) -> String {
 pub fn permission(request_id: &str, id: &Value, params: &Value) -> (Ask, Replies) {
     let options: Vec<Value> = params["options"].as_array().cloned().unwrap_or_default();
     let tool_call = &params["toolCall"];
-    let once = option_with(&options, &["allow_once", "allow_always"]);
+    let once = option_with(&options, &["allow_once"]).or_else(|| session_option(&options));
     let ask = Ask {
         request_id: request_id.to_string(),
         kind: approval_kind(tool_call),
@@ -235,7 +263,7 @@ pub fn permission(request_id: &str, id: &Value, params: &Value) -> (Ask, Replies
     };
     let replies = Replies {
         once: selected(id, once.clone()),
-        session: selected(id, option_with(&options, &["allow_always"]).or(once)),
+        session: selected(id, session_option(&options).or(once)),
         deny: selected(id, option_with(&options, &["reject_once", "reject_always"])),
     };
     (ask, replies)
@@ -460,6 +488,24 @@ mod tests {
         assert_eq!(
             answer(&replies.deny)["result"]["outcome"]["outcome"],
             "cancelled"
+        );
+
+        let saved_first = json!({ "toolCall": { "kind": "execute" }, "options": [
+            { "optionId": "proceed_always_and_save", "name": "Allow for all future sessions", "kind": "allow_always" },
+            { "optionId": "proceed_always", "name": "Always allow ls", "kind": "allow_always" },
+            { "optionId": "proceed_once", "name": "Allow", "kind": "allow_once" }] });
+        let (_, replies) = permission("acp-3", &json!(4), &saved_first);
+        assert_eq!(
+            answer(&replies.session)["result"]["outcome"]["optionId"],
+            "proceed_always"
+        );
+        let only_saved = json!({ "toolCall": { "kind": "execute" }, "options": [
+            { "optionId": "save", "name": "Allow and save", "kind": "allow_always" },
+            { "optionId": "once", "name": "Allow", "kind": "allow_once" }] });
+        let (_, replies) = permission("acp-4", &json!(5), &only_saved);
+        assert_eq!(
+            answer(&replies.session)["result"]["outcome"]["optionId"],
+            "once"
         );
     }
 

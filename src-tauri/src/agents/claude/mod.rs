@@ -79,9 +79,12 @@ impl ClaudeProcess {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
+        // Its own group, so a stop also ends the shell commands Claude Code started.
+        crate::process::in_own_group(&mut command);
         let mut child = command
             .spawn()
             .map_err(|error| AppError::msg(format!("Could not start Claude Code: {error}")))?;
+        let pid = child.id();
         let (Some(mut stdin), Some(stdout), Some(stderr)) =
             (child.stdin.take(), child.stdout.take(), child.stderr.take())
         else {
@@ -118,7 +121,10 @@ impl ClaudeProcess {
         tokio::spawn(async move {
             tokio::select! {
                 _ = child.wait() => {}
-                _ = kill_rx => { let _ = child.kill().await; }
+                _ = kill_rx => {
+                    crate::process::kill_group(pid);
+                    let _ = child.kill().await;
+                }
             }
         });
 
@@ -383,7 +389,11 @@ fn ask_permission(
     let input = request.get("input").cloned().unwrap_or_else(|| json!({}));
     let ask = {
         let mut state = ledger.lock();
-        if state.allowed.iter().any(|rule| rule.allows(&tool, &input)) {
+        if state
+            .allowed
+            .iter()
+            .any(|rule| rule.allows(&tool, &input, &state.roots))
+        {
             drop(state);
             let _ = stdin.send(protocol::permission_reply(request_id, true, &input));
             return;
@@ -397,11 +407,7 @@ fn ask_permission(
                     session: allow,
                     deny: protocol::permission_reply(request_id, false, &input),
                 },
-                remember: Some(approval::claude_rule(
-                    &tool,
-                    &input,
-                    &request["permission_suggestions"],
-                )),
+                remember: approval::claude_rule(&tool, &input, &request["permission_suggestions"]),
                 stdin: stdin.clone(),
             },
         );

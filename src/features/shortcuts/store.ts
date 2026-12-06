@@ -2,13 +2,15 @@ import { create } from 'zustand'
 
 import { DEFAULTS_VERSION, RESERVED_COMBOS } from './constants'
 import type { Command, KeyCombo, KeyOverrides, Recorder, ShortcutsSnapshot } from './types'
-import { findConflict, isTypingSafe, keysOf, migrateOverrides, parseCombo, withKeys } from './utils'
+import { findConflict, isTypingSafe, keysOf, migrateOverrides, overrideConflicts, parseCombo, withKeys } from './utils'
 
 type ShortcutsStore = {
   commands: Record<string, Command>
   overrides: KeyOverrides
   recorder: Recorder
   paletteOpen: boolean
+  // Set on load when new defaults collide with the user's own bindings; cleared once the user has been told.
+  hasUpgradeConflicts: boolean
   register: (commands: ReadonlyArray<Command>) => void
   unregister: (commandIds: ReadonlyArray<string>) => void
   setKeys: (commandId: string, combo: KeyCombo | null) => void
@@ -19,6 +21,7 @@ type ShortcutsStore = {
   recordKeys: (combo: KeyCombo) => void
   replaceConflict: () => void
   setPaletteOpen: (paletteOpen: boolean) => void
+  clearUpgradeConflicts: () => void
 }
 
 const IDLE: Recorder = { kind: 'idle' }
@@ -28,6 +31,7 @@ export const useShortcuts = create<ShortcutsStore>()((set, get) => ({
   overrides: {},
   recorder: IDLE,
   paletteOpen: false,
+  hasUpgradeConflicts: false,
   register: (commands) =>
     set((state) => {
       // Script commands take their keys from the script; an old override would leave the shown shortcut dead.
@@ -80,7 +84,8 @@ export const useShortcuts = create<ShortcutsStore>()((set, get) => ({
     other.clearKeys?.()
     set({ overrides: withKeys(cleared, command, recorder.combo), recorder: IDLE })
   },
-  setPaletteOpen: (paletteOpen) => set({ paletteOpen })
+  setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
+  clearUpgradeConflicts: () => set({ hasUpgradeConflicts: false })
 }))
 
 export const registerCommands = (commands: ReadonlyArray<Command>) => useShortcuts.getState().register(commands)
@@ -107,5 +112,8 @@ export const hydrateShortcuts = (data: unknown) => {
     const combo = value === null ? null : parseCombo(value)
     if ((value === null || combo) && commands[commandId]?.rebindable !== false) parsed[commandId] = combo
   }
-  useShortcuts.setState({ overrides: migrateOverrides(parsed, version) })
+  const migrated = migrateOverrides(parsed, version)
+  const hasUpgradeConflicts =
+    version < DEFAULTS_VERSION && overrideConflicts(Object.values(commands), migrated).length > 0
+  useShortcuts.setState({ overrides: migrated, hasUpgradeConflicts })
 }

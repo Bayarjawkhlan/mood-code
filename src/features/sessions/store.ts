@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-import type { PendingApproval } from './types'
+import type { DirGrantRequest, PendingApproval } from './types'
 
 const NONE: Array<PendingApproval> = []
 
@@ -37,3 +37,21 @@ export const usePendingApprovals = (sessionId: string) => useApprovals((state) =
 
 export const useNeedsApproval = (sessionId: string) =>
   useApprovals((state) => (state.bySession[sessionId]?.length ?? 0) > 0)
+
+// Not persisted: one request per send that attaches folders outside the session's root, answered in order.
+type DirGrantsStore = {
+  requests: Array<DirGrantRequest>
+  ask: (dirs: Array<string>, withheld: Array<string>) => Promise<boolean>
+  answer: (request: DirGrantRequest, granted: boolean) => void
+}
+
+export const useDirGrants = create<DirGrantsStore>()((set, get) => ({
+  requests: [],
+  ask: (dirs, withheld) =>
+    new Promise<boolean>((resolve) => set((state) => ({ requests: [...state.requests, { dirs, withheld, resolve }] }))),
+  answer: (request, granted) => {
+    if (!get().requests.includes(request)) return
+    set((state) => ({ requests: state.requests.filter((pending) => pending !== request) }))
+    request.resolve(granted)
+  }
+}))

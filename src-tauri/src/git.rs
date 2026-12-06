@@ -18,6 +18,10 @@ const MESSAGE_TIMEOUT: Duration = Duration::from_secs(45);
 const DIFF_BUDGET: usize = 24_000;
 const HUNK_CAP: usize = 6_000;
 const UNTRACKED_COUNT_LIMIT: u64 = 8 * 1024 * 1024;
+// Untracked text sent for a commit message: enough to fill the diff budget, never the whole tree.
+const UNTRACKED_READ_FILES: usize = 40;
+const UNTRACKED_READ_BYTES: u64 = 4 * DIFF_BUDGET as u64;
+const UNTRACKED_FILE_BYTES: u64 = 64 * 1024;
 pub(crate) const CLAUDE_CHEAP_MODEL: &str = "haiku";
 // The cheapest model the Codex CLI lists ("Fast and affordable model for easier tasks").
 pub(crate) const CODEX_CHEAP_MODEL: &str = "gpt-6-luna";
@@ -166,11 +170,16 @@ pub(crate) async fn output(
         .map_err(|error| AppError::msg(format!("Could not run {program}: {error}")))?;
     let pid = child.id();
     let stdin = child.stdin.take();
+    // Input is written while the output is read, and a child that exits before reading it all is judged by its own
+    // output, not by the broken pipe.
     let run = async move {
-        if let (Some(text), Some(mut stdin)) = (input, stdin) {
-            stdin.write_all(text.as_bytes()).await?;
-        }
-        child.wait_with_output().await
+        let write = async move {
+            if let (Some(text), Some(mut stdin)) = (input, stdin) {
+                let _ = stdin.write_all(text.as_bytes()).await;
+            }
+        };
+        let (_, output) = tokio::join!(write, child.wait_with_output());
+        output
     };
     match tokio::time::timeout(limit, run).await {
         Ok(result) => Ok(result?),
@@ -893,26 +902,41 @@ pub(crate) fn is_safe_model(model: &str) -> bool {
     !model.is_empty()
         && !model.starts_with('-')
         && model.chars().all(|c| {
-            c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ':' | '/' | '[' | ']')
+            c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ':' | '/' | '[' | ']' | '@')
         })
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum MessageCli {
+    Claude,
+    Codex,
+}
+
+impl MessageCli {
+    fn of(kind: AgentKind) -> Option<Self> {
+        match kind {
+            AgentKind::Claude => Some(Self::Claude),
+            AgentKind::Codex => Some(Self::Codex),
+            AgentKind::OpenCode | AgentKind::Gemini | AgentKind::Muse => None,
+        }
+    }
+}
+
 fn message_command(
-    account: &AccountRef,
+    cli: MessageCli,
+    config_dir: Option<&str>,
     model: Option<&str>,
     cwd: &Path,
     output_file: &Path,
 ) -> Command {
-    let (program, env) = match account.provider {
-        AgentKind::Claude => ("claude", "CLAUDE_CONFIG_DIR"),
-        AgentKind::Codex => ("codex", "CODEX_HOME"),
-        // Refused by `git_generate_commit_message` before it gets here.
-        AgentKind::OpenCode | AgentKind::Gemini | AgentKind::Muse => ("false", "MOOD_CODE_UNUSED"),
+    let (program, env) = match cli {
+        MessageCli::Claude => ("claude", "CLAUDE_CONFIG_DIR"),
+        MessageCli::Codex => ("codex", "CODEX_HOME"),
     };
     let mut command = Command::new(program);
-    match account.provider {
+    match cli {
         // Only project settings load, and the cwd is an empty folder, so no CLAUDE.md reaches the model.
-        AgentKind::Claude => command.args([
+        MessageCli::Claude => command.args([
             "-p",
             "--model",
             model.unwrap_or(CLAUDE_CHEAP_MODEL),
@@ -930,7 +954,7 @@ fn message_command(
             "--system-prompt",
             MESSAGE_SYSTEM_PROMPT,
         ]),
-        AgentKind::Codex => command
+        MessageCli::Codex => command
             .args([
                 "exec",
                 "--ephemeral",
@@ -948,9 +972,8 @@ fn message_command(
             .arg("-o")
             .arg(output_file)
             .arg("-"),
-        AgentKind::OpenCode | AgentKind::Gemini | AgentKind::Muse => &mut command,
     };
-    match &account.config_dir {
+    match config_dir {
         Some(dir) => command.env(env, dir),
         None => command.env_remove(env),
     };
@@ -979,6 +1002,22 @@ fn untracked_hunk(path: &str, bytes: &[u8]) -> String {
     hunk
 }
 
+// Untracked files the user never staged that usually hold keys; only their names reach the model.
+fn looks_secret(path: &str) -> bool {
+    let name = Path::new(path)
+        .file_name()
+        .map(|name| name.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    name.starts_with(".env")
+        || name.starts_with("id_")
+        || name.contains("secret")
+        || name.contains("credential")
+        || matches!(name.as_str(), ".npmrc" | ".netrc" | ".pypirc")
+        || [".pem", ".key", ".p12", ".pfx", ".keystore"]
+            .iter()
+            .any(|extension| name.ends_with(extension))
+}
+
 // Nothing staged: tracked changes against HEAD plus the text of untracked files, without touching the index.
 async fn unstaged_changes(root: &str) -> AppResult<Changes> {
     let base: &[&str] = if has_head(root).await { &["HEAD"] } else { &[] };
@@ -989,15 +1028,25 @@ async fn unstaged_changes(root: &str) -> AppResult<Changes> {
     diff_args.extend(base);
     let mut diff = run(root, &diff_args).await?;
     let untracked = run(root, &["ls-files", "--others", "--exclude-standard", "-z"]).await?;
+    let (mut files_read, mut bytes_read) = (0, 0);
     for path in untracked.split('\0').filter(|path| !path.is_empty()) {
         stat.push_str(&format!(" {path} (new file)\n"));
+        if files_read >= UNTRACKED_READ_FILES
+            || bytes_read >= UNTRACKED_READ_BYTES
+            || looks_secret(path)
+        {
+            continue;
+        }
         let full = Path::new(root).join(path);
-        let bytes = match tokio::fs::metadata(&full).await {
-            Ok(meta) if meta.is_file() && meta.len() <= UNTRACKED_COUNT_LIMIT => {
+        // symlink_metadata: an untracked link to a file outside the repo is never read.
+        let bytes = match tokio::fs::symlink_metadata(&full).await {
+            Ok(meta) if meta.is_file() && meta.len() <= UNTRACKED_FILE_BYTES => {
                 tokio::fs::read(&full).await.unwrap_or_default()
             }
             _ => continue,
         };
+        files_read += 1;
+        bytes_read += bytes.len() as u64;
         if line_count(&bytes).is_some() {
             if !diff.is_empty() && !diff.ends_with('\n') {
                 diff.push('\n');
@@ -1040,11 +1089,11 @@ pub async fn git_generate_commit_message(
     model: Option<String>,
     style_hint: Option<String>,
 ) -> AppResult<String> {
-    if !matches!(account.provider, AgentKind::Claude | AgentKind::Codex) {
+    let Some(cli) = MessageCli::of(account.provider) else {
         return Err(AppError::msg(
             "Commit messages need a Claude or Codex instance for now",
         ));
-    }
+    };
     let model = model.filter(|name| !name.trim().is_empty());
     if let Some(name) = &model
         && !is_safe_model(name)
@@ -1058,12 +1107,18 @@ pub async fn git_generate_commit_message(
         &changes.diff,
         style_hint.as_deref().unwrap_or(""),
     );
-    if account.provider == AgentKind::Codex {
+    if cli == MessageCli::Codex {
         input = format!("{MESSAGE_SYSTEM_PROMPT}\n\n{input}");
     }
     let cwd = tempfile::tempdir()?;
     let output_file = cwd.path().join("message.txt");
-    let command = message_command(&account, model.as_deref(), cwd.path(), &output_file);
+    let command = message_command(
+        cli,
+        account.config_dir.as_deref(),
+        model.as_deref(),
+        cwd.path(),
+        &output_file,
+    );
     let result = output(command, Some(&input), MESSAGE_TIMEOUT)
         .await
         .map_err(|error| AppError::msg(format!("Could not write the commit message: {error}")))?;
@@ -1073,10 +1128,9 @@ pub async fn git_generate_commit_message(
             "The agent CLI could not write the commit message",
         ));
     }
-    let raw = match account.provider {
-        AgentKind::Claude => String::from_utf8_lossy(&result.stdout).into_owned(),
-        AgentKind::Codex => tokio::fs::read_to_string(&output_file).await?,
-        AgentKind::OpenCode | AgentKind::Gemini | AgentKind::Muse => String::new(),
+    let raw = match cli {
+        MessageCli::Claude => String::from_utf8_lossy(&result.stdout).into_owned(),
+        MessageCli::Codex => tokio::fs::read_to_string(&output_file).await?,
     };
     clean_message(&raw).ok_or_else(|| AppError::msg("The agent returned an empty commit message"))
 }
@@ -1338,6 +1392,39 @@ mod tests {
         assert!(!is_safe_model("--dangerously-skip-permissions"));
         assert!(!is_safe_model("haiku extra"));
         assert!(!is_safe_model(""));
+    }
+
+    #[tokio::test]
+    async fn a_child_that_exits_before_reading_its_input_reports_its_own_output() {
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", "echo refused >&2; exit 3"]);
+        let input = "x".repeat(4 * 1024 * 1024);
+        let result = output(command, Some(&input), Duration::from_secs(10))
+            .await
+            .unwrap();
+        assert_eq!(result.status.code(), Some(3));
+        assert_eq!(String::from_utf8_lossy(&result.stderr).trim(), "refused");
+    }
+
+    #[tokio::test]
+    async fn untracked_links_and_key_files_are_named_but_never_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("repo");
+        std::fs::create_dir_all(&root).unwrap();
+        let outside = dir.path().join("id_rsa");
+        std::fs::write(&outside, "PRIVATE-OUTSIDE\n").unwrap();
+        std::os::unix::fs::symlink(&outside, root.join("link.txt")).unwrap();
+        std::fs::write(root.join(".env.local"), "TOKEN=PRIVATE-ENV\n").unwrap();
+        std::fs::write(root.join("notes.txt"), "plain text\n").unwrap();
+        let root = root.to_string_lossy().into_owned();
+        run(&root, &["init"]).await.unwrap();
+        let changes = unstaged_changes(&root).await.unwrap();
+        assert!(changes.stat.contains("link.txt (new file)"));
+        assert!(changes.stat.contains(".env.local (new file)"));
+        assert!(changes.diff.contains("+plain text"));
+        assert!(!changes.diff.contains("PRIVATE"));
+        assert!(looks_secret("config/prod.pem"));
+        assert!(!looks_secret("src/key_handler.rs"));
     }
 
     #[test]

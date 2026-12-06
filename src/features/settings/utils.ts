@@ -131,7 +131,7 @@ const optionOr = <T extends string>(value: unknown, options: ReadonlyArray<{ id:
 export const clampSettleDays = (value: number) =>
   Math.min(AUTO_SETTLE_DAYS.max, Math.max(AUTO_SETTLE_DAYS.min, Math.round(value)))
 
-// The settings from spec 0008, validated; `notifySystem` is the on/off switch that `notifications` replaced.
+// `notifySystem` is the on/off switch that `notifications` replaced.
 export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
   const { notifications, quitMode, timeFormat, chatWidth, sendWith, toolCalls, diffLayout } = DEFAULT_SETTINGS
   const fontSize = INTERFACE_FONT_SIZES.find((size) => size === stored.interfaceFontSize)

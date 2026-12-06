@@ -109,9 +109,9 @@ pub fn acp_flag(help: &str) -> &'static str {
 async fn help_text(runtime: &Runtime) -> String {
     let mut command = runtime.command();
     command.arg("--help").kill_on_drop(true);
-    match tokio::time::timeout(Duration::from_secs(15), command.output()).await {
-        Ok(Ok(output)) => String::from_utf8_lossy(&output.stdout).into_owned(),
-        _ => String::new(),
+    match crate::git::output(command, None, Duration::from_secs(15)).await {
+        Ok(output) => String::from_utf8_lossy(&output.stdout).into_owned(),
+        Err(_) => String::new(),
     }
 }
 

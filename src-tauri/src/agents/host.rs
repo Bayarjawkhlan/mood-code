@@ -13,7 +13,7 @@ use super::approval;
 use super::claude::{self, ClaudeProcess, Launch, Start};
 use super::codex::{self, CodexServer};
 use super::ledger::{Anchor, SharedLedger};
-use super::opencode::OpenCodeServer;
+use super::opencode::{self, OpenCodeServer};
 use super::provider::{Runtime, provider};
 use super::{
     Access, AccountRef, AgentKind, ApprovalDecision, Catalog, EventSink, IDLE_CLOSE_AFTER,
@@ -64,6 +64,15 @@ struct SessionState {
     memory_due: bool,
 }
 
+impl SessionState {
+    fn roots(&self) -> Vec<PathBuf> {
+        std::iter::once(&self.cwd)
+            .chain(&self.options.extra_dirs)
+            .map(PathBuf::from)
+            .collect()
+    }
+}
+
 struct Session {
     sink: SinkSlot,
     ledger: SharedLedger,
@@ -72,9 +81,13 @@ struct Session {
 
 impl Session {
     fn new(state: SessionState, provider_id: Option<String>, sink: EventSink) -> Arc<Self> {
+        let ledger = SharedLedger::new(provider_id);
+        ledger.lock().roots = state.roots();
+        let sink = SinkSlot::new(sink);
+        sink.watch_memory(state.memory.as_ref().map(|memory| memory.vault.clone()));
         Arc::new(Self {
-            sink: SinkSlot::new(sink),
-            ledger: SharedLedger::new(provider_id),
+            sink,
+            ledger,
             state: tokio::sync::Mutex::new(state),
         })
     }
@@ -124,11 +137,14 @@ pub struct OpenRequest {
     pub memory: Option<MemoryRequest>,
 }
 
+type OpenCodeSlot = Arc<tokio::sync::Mutex<Option<Arc<OpenCodeServer>>>>;
+
 #[derive(Default)]
 struct HostInner {
     sessions: Mutex<HashMap<String, Arc<Session>>>,
     codex_servers: tokio::sync::Mutex<HashMap<AccountRef, Arc<CodexServer>>>,
-    opencode_servers: tokio::sync::Mutex<HashMap<AccountRef, Arc<OpenCodeServer>>>,
+    // One slot per instance, so a server that takes long to start holds up only its own instance.
+    opencode_servers: Mutex<HashMap<AccountRef, OpenCodeSlot>>,
     catalogs: Mutex<HashMap<AccountRef, Catalog>>,
     reaper_started: AtomicBool,
     providers: Providers,
@@ -170,12 +186,17 @@ impl SessionHost {
     }
 
     // Called when the app exits, when async tasks no longer run: only OpenCode servers outlive a closed stdin.
+    // Servers still starting are covered too.
     pub fn kill_servers_now(&self) {
-        if let Ok(servers) = self.0.opencode_servers.try_lock() {
-            for server in servers.values() {
-                server.kill_now();
-            }
-        }
+        opencode::kill_all_now();
+    }
+
+    fn opencode_slots(&self) -> Vec<OpenCodeSlot> {
+        self.0
+            .opencode_servers
+            .lock()
+            .map(|servers| servers.values().cloned().collect())
+            .unwrap_or_default()
     }
 
     fn session(&self, session_id: &str) -> AppResult<Arc<Session>> {
@@ -232,9 +253,16 @@ impl SessionHost {
         self.0.codex_servers.lock().await.retain(|_, server| {
             server.is_alive() && (server.has_threads() || server.idle_for() < idle_after)
         });
-        self.0.opencode_servers.lock().await.retain(|_, server| {
-            server.is_alive() && (server.has_sessions() || server.idle_for() < idle_after)
-        });
+        for slot in self.opencode_slots() {
+            if let Ok(mut slot) = slot.try_lock()
+                && slot.as_ref().is_some_and(|server| {
+                    !server.is_alive()
+                        || (!server.has_sessions() && server.idle_for() >= idle_after)
+                })
+            {
+                *slot = None;
+            }
+        }
     }
 
     #[cfg(test)]
@@ -290,6 +318,9 @@ impl SessionHost {
         };
 
         let mut state = session.state.lock().await;
+        session
+            .sink
+            .watch_memory(memory.as_ref().map(|memory| memory.vault.clone()));
         state.memory = memory;
         if state.account != request.account {
             self.transfer(&session, &mut state, request.account).await?;
@@ -300,7 +331,11 @@ impl SessionHost {
         }
         let running = session.ledger.lock().is_running();
         apply_options(&mut state, request.options, running).await?;
-        session.ledger.lock().last_activity = Instant::now();
+        {
+            let mut ledger = session.ledger.lock();
+            ledger.last_activity = Instant::now();
+            ledger.roots = state.roots();
+        }
         self.ensure_live(&session, &mut state).await?;
         Ok(session.info(&state))
     }
@@ -487,9 +522,7 @@ impl SessionHost {
                 state.live = Some(Live::Codex { server, thread_id });
             }
             AgentKind::OpenCode => {
-                let server = self
-                    .opencode_server(&with_opencode_memory(runtime, state.memory.as_ref()))
-                    .await?;
+                let server = self.opencode_server(runtime, state.memory.as_ref()).await?;
                 let resume = session.ledger.lock().provider_id.clone();
                 let session_id = match resume {
                     Some(id) => {
@@ -550,16 +583,30 @@ impl SessionHost {
         Ok(server)
     }
 
-    async fn opencode_server(&self, runtime: &Runtime) -> AppResult<Arc<OpenCodeServer>> {
-        let mut servers = self.0.opencode_servers.lock().await;
-        if let Some(server) = servers
-            .get(&runtime.reference)
-            .filter(|server| server.is_alive())
+    // A server started without the memory server (by the model picker, or a session with memory off) is restarted
+    // for a session that wants memory, unless other sessions are using it.
+    async fn opencode_server(
+        &self,
+        runtime: Runtime,
+        memory: Option<&SessionMemory>,
+    ) -> AppResult<Arc<OpenCodeServer>> {
+        let slot = self
+            .0
+            .opencode_servers
+            .lock()
+            .map_err(|error| AppError::msg(error.to_string()))?
+            .entry(runtime.reference.clone())
+            .or_default()
+            .clone();
+        let mut slot = slot.lock().await;
+        let wanted = memory.map(|memory| memory.opencode_env().1);
+        if let Some(server) = slot.as_ref().filter(|server| server.is_alive())
+            && (wanted.is_none() || server.memory() == wanted.as_deref() || server.has_sessions())
         {
             return Ok(server.clone());
         }
-        let server = OpenCodeServer::start(runtime).await?;
-        servers.insert(server.reference().clone(), server.clone());
+        let server = OpenCodeServer::start(&with_opencode_memory(runtime, memory), wanted).await?;
+        *slot = Some(server.clone());
         Ok(server)
     }
 
@@ -746,7 +793,9 @@ impl SessionHost {
         let session = self.session(session_id)?;
         let mut state = session.state.lock().await;
         let running = session.ledger.lock().is_running();
-        apply_options(&mut state, options, running).await
+        apply_options(&mut state, options, running).await?;
+        session.ledger.lock().roots = state.roots();
+        Ok(())
     }
 
     pub fn answer_approval(
@@ -1025,7 +1074,7 @@ impl SessionHost {
                 codex::catalog(&server).await
             }
             AgentKind::OpenCode => {
-                let server = self.opencode_server(&runtime).await?;
+                let server = self.opencode_server(runtime, None).await?;
                 server.catalog().await
             }
             AgentKind::Gemini | AgentKind::Muse => {
@@ -1046,8 +1095,8 @@ impl SessionHost {
     }
 }
 
-// An OpenCode server serves every session of its instance, so the memory server joins it when the server starts; one
-// already running keeps what it started with. A config the instance sets itself wins.
+// An OpenCode server serves every session of its instance, so the memory server joins it when the server starts. A
+// config the instance sets itself wins.
 fn with_opencode_memory(mut runtime: Runtime, memory: Option<&SessionMemory>) -> Runtime {
     if let Some(memory) = memory {
         let (name, value) = memory.opencode_env();
@@ -1092,16 +1141,32 @@ async fn apply_options(
     Ok(())
 }
 
+// Model and effort ride as CLI arguments (`--model <value>`), so a value that reads as a flag is refused.
 fn check_options(options: &SessionOptions) -> AppResult<()> {
-    if options
+    if !options
         .extra_dirs
         .iter()
         .all(|dir| Path::new(dir).is_absolute())
     {
-        Ok(())
-    } else {
-        Err(AppError::msg("Extra folders must be absolute paths"))
+        return Err(AppError::msg("Extra folders must be absolute paths"));
     }
+    if let Some(model) = options.model.as_deref()
+        && !crate::git::is_safe_model(model)
+    {
+        return Err(AppError::msg(format!("{model} is not a valid model id")));
+    }
+    if let Some(effort) = options.effort.as_deref()
+        && !(!effort.is_empty()
+            && !effort.starts_with('-')
+            && effort
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+    {
+        return Err(AppError::msg(format!(
+            "{effort} is not a valid effort level"
+        )));
+    }
+    Ok(())
 }
 
 async fn retire(session: &Session, state: &mut SessionState) {
@@ -1367,6 +1432,20 @@ pub async fn provider_catalog(
 mod tests {
     use super::*;
     use std::time::SystemTime;
+
+    #[test]
+    fn options_that_would_read_as_flags_are_refused() {
+        let with = |model: &str, effort: &str| SessionOptions {
+            model: Some(model.into()),
+            effort: Some(effort.into()),
+            ..SessionOptions::default()
+        };
+        assert!(check_options(&with("opencode/big-pickle", "high")).is_ok());
+        assert!(check_options(&with("claude-opus-5-5[1m]", "max")).is_ok());
+        assert!(check_options(&with("--yolo", "high")).is_err());
+        assert!(check_options(&with("gemini-3 --yolo", "high")).is_err());
+        assert!(check_options(&with("haiku", "--dangerously-skip-permissions")).is_err());
+    }
 
     #[test]
     fn session_image_dirs_reject_path_tricks() {
@@ -1836,7 +1915,7 @@ mod tests {
         draft: crate::providers::InstanceDraft,
     ) -> (SessionHost, AccountRef) {
         let providers = Providers::default();
-        providers.init(&home.join("data")).unwrap();
+        providers.init(&home.join("data"));
         let instance = providers.create(draft).unwrap();
         (SessionHost::new(providers), instance.reference())
     }

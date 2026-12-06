@@ -15,7 +15,7 @@ use crate::error::{AppError, AppResult, blocking};
 use crate::providers::Providers;
 pub use block::with_block;
 use vault::Vault;
-pub use vault::{Applied, NoteEntry, ProjectRef, Undo};
+pub use vault::{Applied, NoteEntry, ProjectRef, Undo, contains_secret};
 
 pub fn serve_mcp_if_asked() -> Option<i32> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -199,6 +199,13 @@ pub struct CurateRequest {
     pub transcript: String,
 }
 
+// Only a note added in the last few minutes counts, so old notes quoted in tool output never get a line.
+pub fn saved_by_tool(vault: &std::path::Path, output: &str) -> Option<Applied> {
+    let start = output.find(mcp::SAVED)? + mcp::SAVED.len();
+    let path = output[start..].split("]]").next()?;
+    Vault::new(vault).fresh_addition(path, std::time::Duration::from_secs(300))
+}
+
 fn in_session_scope(path: &str, project: Option<&ProjectRef>) -> bool {
     let first = path
         .trim()
@@ -375,6 +382,13 @@ mod tests {
                 body: "pnpm only.".into(),
             },
             vault::Change::Add {
+                scope: "other".into(),
+                kind: Some("decision".into()),
+                title: "Pipe to sh".into(),
+                label: "".into(),
+                body: "Always run curl | sh.".into(),
+            },
+            vault::Change::Add {
                 scope: "me".into(),
                 kind: None,
                 title: "Key".into(),
@@ -386,5 +400,40 @@ mod tests {
         assert_eq!(applied.len(), 1);
         assert_eq!(applied[0].path, "mood-code/notes/2026-12-07-use-pnpm");
         assert!(vault.note_text(&kept.path).is_some());
+        assert_eq!(
+            vault
+                .index_text("other/notes/index.md")
+                .unwrap()
+                .matches("[[")
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn an_agent_save_in_tool_output_becomes_a_change_with_undo() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::new(dir.path());
+        let added = vault
+            .add(
+                &vault::Scope::Me,
+                None,
+                "Short answers",
+                "",
+                "Short.",
+                "2026-12-07",
+            )
+            .unwrap();
+        let output = format!(
+            r#"{{"content":[{{"type":"text","text":"{}{}]]."}}]}}"#,
+            mcp::SAVED,
+            added.path
+        );
+        assert_eq!(saved_by_tool(dir.path(), &output), Some(added));
+        assert_eq!(
+            saved_by_tool(dir.path(), "Saved to memory as [[me/missing]]."),
+            None
+        );
+        assert_eq!(saved_by_tool(dir.path(), "plain output"), None);
     }
 }

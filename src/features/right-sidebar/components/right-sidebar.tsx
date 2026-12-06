@@ -1,3 +1,5 @@
+import type { KeyboardEvent } from 'react'
+
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { FormatterAlert } from '@/features/formatter/components/formatter-alert'
 import { PanelToggles } from '@/features/shell/components/panel-toggles'
@@ -7,13 +9,34 @@ import { useActiveLocation } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 
 import { RIGHT_SIDEBAR_TABS } from '../constants'
+import type { RightSidebarTabId } from '../types'
 import { ProjectPicker } from './project-picker'
+
+const tabId = (id: RightSidebarTabId) => `right-sidebar-tab-${id}`
+const PANEL_ID = 'right-sidebar-panel'
 
 export const RightSidebar = () => {
   const tab = useLayout((state) => state.rightSidebarTab)
   const setTab = useLayout((state) => state.setRightSidebarTab)
 
   const location = useActiveLocation()
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const count = RIGHT_SIDEBAR_TABS.length
+    const index = RIGHT_SIDEBAR_TABS.findIndex((item) => item.id === tab)
+    const moves: Record<string, number> = {
+      ArrowRight: index + 1,
+      ArrowLeft: index - 1 + count,
+      Home: 0,
+      End: count - 1
+    }
+    const move = moves[event.key]
+    const target = move === undefined ? undefined : RIGHT_SIDEBAR_TABS[move % count]
+    if (!target) return
+    event.preventDefault()
+    setTab(target.id)
+    document.getElementById(tabId(target.id))?.focus()
+  }
 
   const active = RIGHT_SIDEBAR_TABS.find((item) => item.id === tab) ?? RIGHT_SIDEBAR_TABS[0]
   const Content = active.render
@@ -32,8 +55,12 @@ export const RightSidebar = () => {
             <button
               type="button"
               role="tab"
+              id={tabId(item.id)}
               aria-selected={item.id === active.id}
+              aria-controls={PANEL_ID}
+              tabIndex={item.id === active.id ? 0 : -1}
               onClick={() => setTab(item.id)}
+              onKeyDown={handleTabKeyDown}
               className={cn(
                 'focus-ring flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground',
                 item.id === active.id && 'bg-sidebar-accent text-foreground'
@@ -45,7 +72,12 @@ export const RightSidebar = () => {
           </IconTooltip>
         ))}
       </div>
-      <div role="tabpanel" aria-label={active.label} className="flex min-h-0 flex-1 flex-col">
+      <div
+        role="tabpanel"
+        id={PANEL_ID}
+        aria-labelledby={tabId(active.id)}
+        className="flex min-h-0 flex-1 flex-col"
+      >
         {location ? (
           <Content location={location} />
         ) : (

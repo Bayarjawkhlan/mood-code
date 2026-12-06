@@ -18,7 +18,7 @@ pub struct Permission {
     // What "Allow for this session" checks later requests against, in Claude's tool terms (`Bash` + command).
     pub rule_tool: String,
     pub rule_input: Value,
-    pub remember: AllowRule,
+    pub remember: Option<AllowRule>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -262,6 +262,13 @@ fn permission(properties: &Value) -> Permission {
         }
         ApprovalKind::Tool => truncate(&patterns.join("\n"), 4000),
     };
+    let file_path = metadata["filepath"]
+        .as_str()
+        .or_else(|| metadata["filePath"].as_str());
+    let paths: Vec<&str> = match file_path {
+        Some(path) => vec![path],
+        None => patterns.clone(),
+    };
     let (rule_tool, remember) = match name {
         "bash" => {
             let prefix = properties["always"]
@@ -272,13 +279,18 @@ fn permission(properties: &Value) -> Permission {
                 .filter(|prefix| !prefix.trim().is_empty() && !prefix.contains('*'));
             (
                 "Bash".to_string(),
-                match prefix {
+                Some(match prefix {
                     Some(prefix) => AllowRule::BashPrefix(prefix.to_string()),
                     None => AllowRule::BashExact(command.clone()),
-                },
+                }),
             )
         }
-        other => (other.to_string(), AllowRule::Tool(other.to_string())),
+        "edit" | "write" | "patch" | "multiedit" | "read" => {
+            (name.to_string(), Some(AllowRule::Files(name.to_string())))
+        }
+        // One approved outside folder must not approve every other one, and a fetch rule would need the domain.
+        "external_directory" | "webfetch" => (name.to_string(), None),
+        other => (other.to_string(), Some(AllowRule::Tool(other.to_string()))),
     };
     Permission {
         ask: Ask {
@@ -288,7 +300,7 @@ fn permission(properties: &Value) -> Permission {
             detail,
         },
         rule_tool,
-        rule_input: json!({ "command": command }),
+        rule_input: json!({ "command": command, "paths": paths }),
         remember,
     }
 }
@@ -343,12 +355,15 @@ mod tests {
         assert_eq!(permission.ask.request_id, "per_24c8150aa001jtsWvX7NL7IUHA");
         assert_eq!(permission.ask.kind, ApprovalKind::Command);
         assert_eq!(permission.ask.detail, "touch made.txt");
-        assert_eq!(permission.remember, AllowRule::BashPrefix("touch".into()));
-        assert!(
-            permission
-                .remember
-                .allows(&permission.rule_tool, &permission.rule_input)
+        assert_eq!(
+            permission.remember,
+            Some(AllowRule::BashPrefix("touch".into()))
         );
+        assert!(permission.remember.as_ref().unwrap().allows(
+            &permission.rule_tool,
+            &permission.rule_input,
+            &[]
+        ));
         assert_eq!(
             out[2],
             Out::PermissionGone("per_24c8150aa001jtsWvX7NL7IUHA".into())
@@ -421,6 +436,14 @@ mod tests {
         let permission = permission(&asked);
         assert_eq!(permission.ask.kind, ApprovalKind::FileChange);
         assert_eq!(permission.ask.detail, "/w/a.txt\n+world");
-        assert_eq!(permission.remember, AllowRule::Tool("edit".into()));
+        assert_eq!(permission.remember, Some(AllowRule::Files("edit".into())));
+        assert_eq!(permission.rule_input["paths"], json!(["/w/a.txt"]));
+        let outside = json!({ "id": "per_3", "sessionID": "s", "permission": "external_directory",
+            "patterns": ["/etc/*"], "metadata": {}, "always": ["/etc/*"] });
+        assert_eq!(permission_of(&outside), None);
+    }
+
+    fn permission_of(asked: &Value) -> Option<AllowRule> {
+        permission(asked).remember
     }
 }

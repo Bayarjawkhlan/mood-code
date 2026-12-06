@@ -9,9 +9,9 @@ import { useGit } from '@/features/git/store'
 import { checkoutBranch, createBranch } from '@/features/git/utils'
 import { type GitBranch, type GitBranches, ipc } from '@/lib/ipc'
 
-type BranchPickerProps = { root: string; isRunning: boolean }
+type BranchSwitcherProps = { root: string; isBusy: boolean }
 
-export const BranchPicker = ({ root, isRunning }: BranchPickerProps) => {
+export const BranchSwitcher = ({ root, isBusy }: BranchSwitcherProps) => {
   const gitTabBranch = useGit((state) => state.status?.branch ?? null)
   const busy = useGit((state) => state.busy)
 
@@ -34,7 +34,7 @@ export const BranchPicker = ({ root, isRunning }: BranchPickerProps) => {
     return () => {
       isCurrent = false
     }
-  }, [root, gitTabBranch, isRunning, isOpen, reloads])
+  }, [root, gitTabBranch, isBusy, isOpen, reloads])
 
   const handleOpenChange = (open: boolean) => {
     setIsOpen(open)
@@ -62,7 +62,7 @@ export const BranchPicker = ({ root, isRunning }: BranchPickerProps) => {
     <Button
       variant="ghost"
       size="xs"
-      disabled={isRunning || busy !== null}
+      disabled={isBusy || busy !== null}
       aria-label={`Branch: ${branches.current ?? 'detached HEAD'}`}
       className="max-w-56 min-w-0 text-muted-foreground hover:text-foreground"
     >
@@ -71,7 +71,7 @@ export const BranchPicker = ({ root, isRunning }: BranchPickerProps) => {
       <ChevronDownIcon className="opacity-60" />
     </Button>
   )
-  if (isRunning) {
+  if (isBusy) {
     return (
       <Tooltip>
         <TooltipTrigger asChild>
@@ -79,7 +79,7 @@ export const BranchPicker = ({ root, isRunning }: BranchPickerProps) => {
             {trigger}
           </span>
         </TooltipTrigger>
-        <TooltipContent side="top">Switch branches when the turn finishes</TooltipContent>
+        <TooltipContent side="top">Switch branches when the sessions running in this folder finish</TooltipContent>
       </Tooltip>
     )
   }

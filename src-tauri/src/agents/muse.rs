@@ -139,8 +139,8 @@ pub fn parse_model_list(output: &str) -> Vec<CatalogModel> {
 pub async fn listed_models(runtime: &Runtime) -> Vec<CatalogModel> {
     let mut command = runtime.command_with(&["exec"]);
     command.arg("--list-models").kill_on_drop(true);
-    match tokio::time::timeout(Duration::from_secs(30), command.output()).await {
-        Ok(Ok(output)) if output.status.success() => {
+    match crate::git::output(command, None, Duration::from_secs(30)).await {
+        Ok(output) if output.status.success() => {
             parse_model_list(&String::from_utf8_lossy(&output.stdout))
         }
         _ => Vec::new(),

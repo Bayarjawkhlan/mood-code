@@ -130,7 +130,8 @@ pub struct ScheduleFire {
     kind: FireKind,
 }
 
-// The frontend's `after` can trail one this loop already advanced, so the later of the two wins.
+// The frontend's `after` can trail one this loop already advanced, so the later of the two wins. A trailing `after`
+// also means the frontend has not seen the latest fire yet, so its `running: false` is stale and the fire's stands.
 fn merge_entries(current: &[Entry], incoming: Vec<ScheduleEntry>) -> Vec<Entry> {
     incoming
         .into_iter()
@@ -145,7 +146,8 @@ fn merge_entries(current: &[Entry], incoming: Vec<ScheduleEntry>) -> Vec<Entry> 
                 id: entry.id,
                 cron,
                 enabled: entry.enabled,
-                running: entry.running,
+                running: entry.running
+                    || known.is_some_and(|known| known.running && known.after > entry.after),
             }
         })
         .collect()
@@ -751,6 +753,14 @@ mod tests {
         assert_eq!(merge_entries(&current, vec![incoming(100)])[0].after, 500);
         assert_eq!(merge_entries(&current, vec![incoming(900)])[0].after, 900);
         assert!(merge_entries(&current, vec![]).is_empty());
+
+        let fired = vec![Entry {
+            after: 500,
+            running: true,
+            ..entry(DAILY_8, local(2026, 6, 10, 9, 0))
+        }];
+        assert!(merge_entries(&fired, vec![incoming(100)])[0].running);
+        assert!(!merge_entries(&fired, vec![incoming(500)])[0].running);
     }
 
     #[test]

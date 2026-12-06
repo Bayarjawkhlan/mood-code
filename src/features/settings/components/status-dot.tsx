@@ -8,9 +8,9 @@ export const StatusDot = ({ state, className }: StatusDotProps) => (
     aria-hidden
     className={cn(
       'size-1.5 shrink-0 rounded-full',
-      state === 'authenticated' && 'bg-emerald-500',
-      state === 'notSignedIn' && 'bg-amber-500',
-      state === 'notInstalled' && 'bg-red-400',
+      state === 'authenticated' && 'bg-git-added',
+      state === 'notSignedIn' && 'bg-git-modified',
+      state === 'notInstalled' && 'bg-destructive',
       (state === 'disabled' || state === undefined) && 'bg-muted-foreground/50',
       className
     )}

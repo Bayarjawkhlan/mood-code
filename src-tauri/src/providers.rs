@@ -165,6 +165,10 @@ pub struct KindInfo {
 struct Inner {
     path: OnceLock<PathBuf>,
     instances: Mutex<Vec<Instance>>,
+    // Entries this version cannot read (a newer kind or field); written back unchanged.
+    unknown: Mutex<Vec<Value>>,
+    // Set when saving would lose what the file holds, e.g. one written by a newer app.
+    read_only: OnceLock<String>,
 }
 
 #[derive(Default, Clone)]
@@ -175,15 +179,39 @@ fn lock_error<T>(error: std::sync::PoisonError<T>) -> AppError {
 }
 
 impl Providers {
-    // Loads `providers.json`, creating it on first run from the accounts in `state.json`. Safe to call again.
-    pub fn init(&self, data_dir: &Path) -> AppResult<()> {
-        std::fs::create_dir_all(data_dir)?;
+    // Loads `providers.json`, creating it on first run from the accounts in `state.json`. Never fails the app: an
+    // unreadable file is set aside and the app starts from defaults.
+    pub fn init(&self, data_dir: &Path) {
         let path = data_dir.join(FILE);
-        let stored = match std::fs::read(&path) {
-            Ok(bytes) => Some(serde_json::from_slice::<Value>(&bytes)?),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-            Err(error) => return Err(error.into()),
+        let stored = match load(&path) {
+            Ok(stored) => stored,
+            Err(Unreadable::Corrupt(reason)) => {
+                let backup = data_dir.join(format!("{FILE}.bad-{}", now_millis()));
+                match std::fs::rename(&path, &backup) {
+                    Ok(()) => eprintln!(
+                        "providers.json could not be read ({reason}); moved it to {}",
+                        backup.display()
+                    ),
+                    Err(error) => self.refuse_saves(format!(
+                        "providers.json could not be read ({reason}) or set aside ({error})"
+                    )),
+                }
+                None
+            }
+            Err(Unreadable::Io(error)) => {
+                self.refuse_saves(format!("providers.json could not be read: {error}"));
+                None
+            }
         };
+        if stored
+            .as_ref()
+            .and_then(|stored| stored["version"].as_u64())
+            .is_some_and(|version| version > VERSION)
+        {
+            self.refuse_saves(
+                "providers.json was written by a newer Mood Code; update the app to change providers".into(),
+            );
+        }
         let legacy = if stored.is_none() {
             std::fs::read(data_dir.join("state.json"))
                 .ok()
@@ -191,22 +219,50 @@ impl Providers {
         } else {
             None
         };
-        let (instances, changed) = migrate(stored.as_ref(), legacy.as_ref());
+        let (instances, unknown, changed) = migrate(stored.as_ref(), legacy.as_ref());
         let _ = self.0.path.set(path);
-        *self.0.instances.lock().map_err(lock_error)? = instances;
-        if changed {
-            self.save()?;
+        if let Ok(mut current) = self.0.instances.lock() {
+            *current = instances;
         }
-        Ok(())
+        if let Ok(mut current) = self.0.unknown.lock() {
+            *current = unknown;
+        }
+        if changed
+            && let Err(error) = std::fs::create_dir_all(data_dir)
+                .map_err(AppError::from)
+                .and_then(|()| self.save())
+        {
+            eprintln!("Could not write providers.json: {error}");
+        }
     }
 
+    fn refuse_saves(&self, reason: String) {
+        eprintln!("{reason}");
+        let _ = self.0.read_only.set(reason);
+    }
+
+    fn writable(&self) -> AppResult<()> {
+        match self.0.read_only.get() {
+            Some(reason) => Err(AppError::msg(reason.clone())),
+            None => Ok(()),
+        }
+    }
+
+    // Writes under the lock, so two saves in a row cannot land out of order.
     fn save(&self) -> AppResult<()> {
         let Some(path) = self.0.path.get() else {
             return Ok(());
         };
-        let instances = self.0.instances.lock().map_err(lock_error)?.clone();
+        self.writable()?;
+        let instances = self.0.instances.lock().map_err(lock_error)?;
+        let unknown = self.0.unknown.lock().map_err(lock_error)?;
+        let mut entries = instances
+            .iter()
+            .map(serde_json::to_value)
+            .collect::<Result<Vec<_>, _>>()?;
+        entries.extend(unknown.iter().cloned());
         let bytes =
-            serde_json::to_vec_pretty(&json!({ "version": VERSION, "instances": instances }))?;
+            serde_json::to_vec_pretty(&json!({ "version": VERSION, "instances": entries }))?;
         crate::fs::write_atomic(path, &bytes)
     }
 
@@ -231,18 +287,17 @@ impl Providers {
         let Some(instance) = self.find(reference) else {
             return Ok(Runtime::bare(reference));
         };
-        let env = instance
-            .env
-            .iter()
-            .filter_map(|var| {
-                let value = if var.secret {
-                    secrets::read(&instance.id, &var.name).ok().flatten()
-                } else {
-                    var.value.clone()
-                };
-                value.map(|value| (var.name.clone(), value))
-            })
-            .collect();
+        let mut env = Vec::new();
+        for var in &instance.env {
+            let value = if var.secret {
+                secrets::read(&instance.id, &var.name)?
+            } else {
+                var.value.clone()
+            };
+            if let Some(value) = value {
+                env.push((var.name.clone(), value));
+            }
+        }
         Ok(runtime_of(&instance, env))
     }
 
@@ -251,6 +306,7 @@ impl Providers {
         id: &str,
         change: impl FnOnce(&mut Instance) -> AppResult<()>,
     ) -> AppResult<Instance> {
+        self.writable()?;
         let updated = {
             let mut instances = self.0.instances.lock().map_err(lock_error)?;
             let instance = instances
@@ -265,6 +321,7 @@ impl Providers {
     }
 
     pub fn create(&self, draft: InstanceDraft) -> AppResult<Instance> {
+        self.writable()?;
         let mut instance = Instance {
             id: format!("{}:{}", draft.kind.id(), uuid::Uuid::new_v4()),
             ..Instance::default_for(draft.kind)
@@ -289,7 +346,8 @@ impl Providers {
     }
 
     pub fn delete(&self, id: &str) -> AppResult<()> {
-        let removed = {
+        self.writable()?;
+        let (index, removed) = {
             let mut instances = self.0.instances.lock().map_err(lock_error)?;
             let index = instances
                 .iter()
@@ -307,36 +365,66 @@ impl Providers {
                     provider(kind).label()
                 )));
             }
-            instances.remove(index)
+            (index, instances.remove(index))
         };
+        if let Err(error) = self.save() {
+            if let Ok(mut instances) = self.0.instances.lock() {
+                let index = index.min(instances.len());
+                instances.insert(index, removed);
+            }
+            return Err(error);
+        }
         for var in removed.env.iter().filter(|var| var.secret) {
             let _ = secrets::delete(&removed.id, &var.name);
         }
-        self.save()
+        Ok(())
     }
 
     pub fn set_env(&self, id: &str, vars: Vec<EnvVarInput>) -> AppResult<Instance> {
+        self.writable()?;
         let current = self.get(id)?;
         let next = next_env(&current.env, &vars)?;
-        for input in vars.iter().filter(|input| input.secret) {
-            if let Some(value) = &input.value {
+        let mut added = Vec::new();
+        let written = vars
+            .iter()
+            .filter(|input| input.secret)
+            .try_for_each(|input| {
+                let Some(value) = &input.value else {
+                    return Ok(());
+                };
                 secrets::write(id, &input.name, value)?;
+                if !current
+                    .env
+                    .iter()
+                    .any(|old| old.secret && old.name == input.name)
+                {
+                    added.push(input.name.clone());
+                }
+                Ok(())
+            });
+        let updated = written.and_then(|()| {
+            self.update(id, |instance| {
+                instance.env = next.clone();
+                Ok(())
+            })
+        });
+        if updated.is_err() {
+            for name in &added {
+                let _ = secrets::delete(id, name);
             }
+            return updated;
         }
         for old in current.env.iter().filter(|old| old.secret) {
             if !next.iter().any(|var| var.secret && var.name == old.name) {
                 let _ = secrets::delete(id, &old.name);
             }
         }
-        self.update(id, |instance| {
-            instance.env = next;
-            Ok(())
-        })
+        updated
     }
 
     pub fn set_models(&self, id: &str, models: ModelPrefs) -> AppResult<Instance> {
         for custom in &models.custom {
-            if custom.id.trim().is_empty() || custom.id.starts_with('-') {
+            if !crate::git::is_safe_model(&custom.id) {
                 return Err(AppError::msg(format!(
                     "{} is not a valid model id",
                     custom.id
@@ -402,7 +490,7 @@ fn apply_draft(instance: &mut Instance, draft: InstanceDraft) -> AppResult<()> {
     };
     if let Some(color) = &draft.color
         && !(color.starts_with('#')
-            && color.len() <= 9
+            && matches!(color.len(), 4 | 5 | 7 | 9)
             && color[1..].chars().all(|c| c.is_ascii_hexdigit()))
     {
         return Err(AppError::msg("Colours are written as #rrggbb"));
@@ -429,6 +517,28 @@ fn valid_env_name(name: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+// Variables the app sets itself to point a CLI at its folder, server or loader; an instance setting them would
+// redirect the CLI past the app's own settings.
+fn reserved_env(name: &str) -> bool {
+    let owned = AgentKind::ALL.into_iter().map(provider).any(|kind| {
+        kind.config_env("").iter().any(|(owned, _)| *owned == name)
+            || kind.default_env_removed().contains(&name)
+    });
+    owned
+        || matches!(
+            name,
+            "PATH"
+                | "HOME"
+                | "SHELL"
+                | "OPENCODE_CONFIG_CONTENT"
+                | "OPENCODE_SERVER_PASSWORD"
+                | "OPENCODE_SERVER_USERNAME"
+        )
+        || ["DYLD_", "LD_", "MOOD_CODE_"]
+            .iter()
+            .any(|prefix| name.starts_with(prefix))
+}
+
 fn next_env(current: &[EnvVar], vars: &[EnvVarInput]) -> AppResult<Vec<EnvVar>> {
     let mut seen = std::collections::HashSet::new();
     vars.iter()
@@ -436,6 +546,12 @@ fn next_env(current: &[EnvVar], vars: &[EnvVarInput]) -> AppResult<Vec<EnvVar>> 
             if !valid_env_name(&input.name) {
                 return Err(AppError::msg(format!(
                     "{} is not a valid variable name",
+                    input.name
+                )));
+            }
+            if reserved_env(&input.name) {
+                return Err(AppError::msg(format!(
+                    "{} is set by the app; use the instance's own settings instead",
                     input.name
                 )));
             }
@@ -461,16 +577,42 @@ fn next_env(current: &[EnvVar], vars: &[EnvVarInput]) -> AppResult<Vec<EnvVar>> 
         .collect()
 }
 
-// Returns the instances and whether the file needs writing: on first run (seeded from the old accounts) or when a
-// kind has no instance yet.
-fn migrate(stored: Option<&Value>, legacy: Option<&Value>) -> (Vec<Instance>, bool) {
+enum Unreadable {
+    Corrupt(String),
+    Io(std::io::Error),
+}
+
+fn load(path: &Path) -> Result<Option<Value>, Unreadable> {
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(Unreadable::Io(error)),
+    };
+    let stored: Value =
+        serde_json::from_slice(&bytes).map_err(|error| Unreadable::Corrupt(error.to_string()))?;
+    if stored["instances"].is_array() {
+        Ok(Some(stored))
+    } else {
+        Err(Unreadable::Corrupt("no instances list".into()))
+    }
+}
+
+// Returns the instances, the entries this version cannot read, and whether the file needs writing: on first run
+// (seeded from the old accounts) or when a kind has no instance yet.
+fn migrate(stored: Option<&Value>, legacy: Option<&Value>) -> (Vec<Instance>, Vec<Value>, bool) {
     let mut changed = stored.is_none();
-    let mut instances: Vec<Instance> = stored
+    let mut instances = Vec::new();
+    let mut unknown = Vec::new();
+    for entry in stored
         .and_then(|stored| stored["instances"].as_array())
         .into_iter()
         .flatten()
-        .filter_map(|entry| serde_json::from_value(entry.clone()).ok())
-        .collect();
+    {
+        match serde_json::from_value::<Instance>(entry.clone()) {
+            Ok(instance) => instances.push(instance),
+            Err(_) => unknown.push(entry.clone()),
+        }
+    }
     if stored.is_none() {
         instances.extend(legacy_instances(legacy));
     }
@@ -484,7 +626,7 @@ fn migrate(stored: Option<&Value>, legacy: Option<&Value>) -> (Vec<Instance>, bo
             changed = true;
         }
     }
-    (instances, changed)
+    (instances, unknown, changed)
 }
 
 fn kind_rank(kind: AgentKind) -> usize {
@@ -601,9 +743,8 @@ async fn version(runtime: &Runtime, binary: &Path) -> Option<String> {
     for (name, value) in &runtime.env {
         command.env(name, value);
     }
-    let output = tokio::time::timeout(VERSION_TIMEOUT, command.output())
+    let output = crate::git::output(command, None, VERSION_TIMEOUT)
         .await
-        .ok()?
         .ok()?;
     parse_version(&String::from_utf8_lossy(&output.stdout))
         .or_else(|| parse_version(&String::from_utf8_lossy(&output.stderr)))
@@ -611,7 +752,13 @@ async fn version(runtime: &Runtime, binary: &Path) -> Option<String> {
 
 async fn detect(instance: Instance) -> InstanceStatus {
     let kind = provider(instance.kind);
-    let runtime = runtime_of(&instance, Vec::new());
+    let plain_env = instance
+        .env
+        .iter()
+        .filter(|var| !var.secret)
+        .filter_map(|var| Some((var.name.clone(), var.value.clone()?)))
+        .collect();
+    let runtime = runtime_of(&instance, plain_env);
     let binary = resolve_binary(&runtime.program);
     let version = match &binary {
         Some(binary) => version(&runtime, binary).await,
@@ -680,12 +827,17 @@ pub(crate) mod secrets {
 
     #[cfg(target_os = "macos")]
     pub fn read(instance_id: &str, name: &str) -> AppResult<Option<String>> {
+        // errSecItemNotFound
+        const NOT_FOUND: i32 = -25300;
         match security_framework::passwords::get_generic_password(
             SERVICE,
             &account(instance_id, name),
         ) {
             Ok(bytes) => Ok(Some(String::from_utf8_lossy(&bytes).into_owned())),
-            Err(_) => Ok(None),
+            Err(error) if error.code() == NOT_FOUND => Ok(None),
+            Err(error) => Err(crate::error::AppError::msg(format!(
+                "Could not read {name} from the keychain: {error}"
+            ))),
         }
     }
 
@@ -832,7 +984,7 @@ mod tests {
 
     #[test]
     fn first_run_seeds_every_kind_and_keeps_old_account_ids() {
-        let (instances, changed) = migrate(None, Some(&legacy_state()));
+        let (instances, _, changed) = migrate(None, Some(&legacy_state()));
         assert!(changed);
         let ids: Vec<&str> = instances
             .iter()
@@ -859,7 +1011,7 @@ mod tests {
         assert_eq!(instances[2].models.favorites, ["gpt-6-luna"]);
 
         let stored = json!({ "version": 1, "instances": instances });
-        let (again, changed) = migrate(Some(&stored), Some(&legacy_state()));
+        let (again, _, changed) = migrate(Some(&stored), Some(&legacy_state()));
         assert!(!changed);
         assert_eq!(again, instances);
     }
@@ -870,7 +1022,7 @@ mod tests {
             { "id": "claude:default", "kind": "claude", "displayName": "Claude" },
             { "id": "codex:default", "kind": "codex", "displayName": "Codex", "enabled": false }
         ] });
-        let (instances, changed) = migrate(Some(&stored), None);
+        let (instances, _, changed) = migrate(Some(&stored), None);
         assert!(changed);
         assert_eq!(instances.len(), 5);
         assert!(!instances[1].enabled);
@@ -880,7 +1032,7 @@ mod tests {
 
     #[test]
     fn refs_saved_before_instances_resolve_by_folder() {
-        let (instances, _) = migrate(None, Some(&legacy_state()));
+        let (instances, _, _) = migrate(None, Some(&legacy_state()));
         let old = InstanceRef::new(AgentKind::Claude, Some("/Users/me/.claude-work".into()));
         assert_eq!(
             find(&instances, &old).map(|instance| instance.id.as_str()),
@@ -905,10 +1057,89 @@ mod tests {
     }
 
     #[test]
+    fn a_corrupt_file_is_set_aside_and_the_app_starts_from_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(FILE), b"{ \"instances\": [ trunc").unwrap();
+        let providers = Providers::default();
+        providers.init(dir.path());
+        assert_eq!(providers.list().unwrap().len(), 5);
+        let names: Vec<String> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        let backup = names
+            .iter()
+            .find(|name| name.starts_with("providers.json.bad-"))
+            .unwrap();
+        assert_eq!(
+            std::fs::read(dir.path().join(backup)).unwrap(),
+            b"{ \"instances\": [ trunc"
+        );
+        assert!(dir.path().join(FILE).exists());
+    }
+
+    #[test]
+    fn unreadable_entries_survive_a_save_and_newer_files_are_not_overwritten() {
+        let dir = tempfile::tempdir().unwrap();
+        let future = json!({ "id": "pi:1", "kind": "pi", "displayName": "Pi" });
+        let stored = json!({ "version": 1, "instances": [
+            { "id": "claude:default", "kind": "claude", "displayName": "Claude" }, future.clone()] });
+        std::fs::write(dir.path().join(FILE), stored.to_string()).unwrap();
+        let providers = Providers::default();
+        providers.init(dir.path());
+        assert_eq!(providers.list().unwrap().len(), 5);
+        providers
+            .set_models("claude:default", ModelPrefs::default())
+            .unwrap();
+        let saved: Value =
+            serde_json::from_slice(&std::fs::read(dir.path().join(FILE)).unwrap()).unwrap();
+        assert!(saved["instances"].as_array().unwrap().contains(&future));
+
+        let newer = json!({ "version": VERSION + 1, "instances": [
+            { "id": "claude:default", "kind": "claude", "displayName": "Claude" }] });
+        std::fs::write(dir.path().join(FILE), newer.to_string()).unwrap();
+        let providers = Providers::default();
+        providers.init(dir.path());
+        assert!(
+            providers
+                .set_models("claude:default", ModelPrefs::default())
+                .is_err()
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join(FILE)).unwrap(),
+            newer.to_string()
+        );
+    }
+
+    #[test]
+    fn variables_the_app_owns_are_refused() {
+        for name in [
+            "PATH",
+            "DYLD_INSERT_LIBRARIES",
+            "OPENCODE_CONFIG_CONTENT",
+            "CLAUDE_CONFIG_DIR",
+            "CODEX_HOME",
+        ] {
+            let vars = [EnvVarInput {
+                name: name.into(),
+                value: Some("x".into()),
+                secret: false,
+            }];
+            assert!(next_env(&[], &vars).is_err(), "{name}");
+        }
+        let vars = [EnvVarInput {
+            name: "ANTHROPIC_BASE_URL".into(),
+            value: Some("x".into()),
+            secret: false,
+        }];
+        assert!(next_env(&[], &vars).is_ok());
+    }
+
+    #[test]
     fn instances_are_created_edited_and_kept_per_kind() {
         let dir = tempfile::tempdir().unwrap();
         let providers = Providers::default();
-        providers.init(dir.path()).unwrap();
+        providers.init(dir.path());
         assert_eq!(providers.list().unwrap().len(), 5);
         let created = providers
             .create(InstanceDraft {
@@ -928,7 +1159,7 @@ mod tests {
         assert_eq!(created.launch_args, ["--log-level", "WARN"]);
 
         let reloaded = Providers::default();
-        reloaded.init(dir.path()).unwrap();
+        reloaded.init(dir.path());
         assert_eq!(reloaded.list().unwrap(), providers.list().unwrap());
 
         let with_env = providers

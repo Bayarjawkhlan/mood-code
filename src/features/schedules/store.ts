@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 
-import { parseChoice } from '@/features/models/utils'
+import type { ModelChoice } from '@/features/models/types'
+import { defaultInstanceId, parseChoice } from '@/features/models/utils'
 import type { Session } from '@/features/workspace/types'
 import type { Repeat } from '@/lib/ipc'
 
@@ -76,17 +77,16 @@ const isClock = (hour: unknown, minute: unknown) =>
   (minute as number) >= 0 &&
   (minute as number) < 60
 
-const parseRepeat = (raw: unknown): Repeat => {
-  if (!isRecord(raw)) return { type: 'manual' }
+// Null for a corrupt repeat, which pauses the schedule instead of turning it into a silent Manual one.
+const parseRepeat = (raw: unknown): Repeat | null => {
+  if (!isRecord(raw)) return null
   const { hour, minute, weekday } = raw
   switch (raw.type) {
     case 'hourly':
-      return isClock(0, minute) ? { type: 'hourly', minute: minute as number } : { type: 'manual' }
+      return isClock(0, minute) ? { type: 'hourly', minute: minute as number } : null
     case 'daily':
     case 'weekdays':
-      return isClock(hour, minute)
-        ? { type: raw.type, hour: hour as number, minute: minute as number }
-        : { type: 'manual' }
+      return isClock(hour, minute) ? { type: raw.type, hour: hour as number, minute: minute as number } : null
     case 'weekly':
       return isClock(hour, minute) && Number.isInteger(weekday) && (weekday as number) >= 0 && (weekday as number) < 7
         ? {
@@ -95,12 +95,23 @@ const parseRepeat = (raw: unknown): Repeat => {
             hour: hour as number,
             minute: minute as number
           }
-        : { type: 'manual' }
+        : null
     case 'custom':
-      return typeof raw.cron === 'string' ? { type: 'custom', cron: raw.cron } : { type: 'manual' }
-    default:
+      return typeof raw.cron === 'string' ? { type: 'custom', cron: raw.cron } : null
+    case 'manual':
       return { type: 'manual' }
+    default:
+      return null
   }
+}
+
+const FALLBACK_CHOICE: ModelChoice = {
+  instanceId: defaultInstanceId('claude'),
+  model: null,
+  effort: null,
+  fast: false,
+  ultracode: false,
+  access: 'auto'
 }
 
 const RUN_STATUSES: ReadonlyArray<RunStatus> = ['running', 'done', 'failed', 'stopped', 'skipped']
@@ -128,10 +139,11 @@ const parseRun = (raw: unknown, sessions: ReadonlyMap<string, Session>): Schedul
   }
 }
 
+// A schedule with an unreadable agent choice or repeat is kept but paused, so the owner can fix it in the edit dialog.
 const parseSchedule = (raw: unknown, sessions: ReadonlyMap<string, Session>): Schedule | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.name !== 'string') return null
   const choice = parseChoice(raw.choice)
-  if (!choice) return null
+  const repeat = parseRepeat(raw.repeat)
   const createdAt = numberOr(raw.createdAt, Date.now())
   const chatSessionId =
     typeof raw.chatSessionId === 'string' && sessions.has(raw.chatSessionId) ? raw.chatSessionId : null
@@ -140,9 +152,9 @@ const parseSchedule = (raw: unknown, sessions: ReadonlyMap<string, Session>): Sc
     name: raw.name,
     description: typeof raw.description === 'string' ? raw.description : '',
     folder: typeof raw.folder === 'string' && raw.folder.startsWith('/') ? raw.folder : null,
-    choice,
-    repeat: parseRepeat(raw.repeat),
-    enabled: raw.enabled === true,
+    choice: choice ?? FALLBACK_CHOICE,
+    repeat: repeat ?? { type: 'manual' },
+    enabled: raw.enabled === true && choice !== null && repeat !== null,
     suggestImprovements: raw.suggestImprovements === true,
     anchorAt: numberOr(raw.anchorAt, createdAt),
     chatSessionId,

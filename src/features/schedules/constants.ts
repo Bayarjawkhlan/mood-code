@@ -24,6 +24,9 @@ export const HISTORY_LIMIT = 200
 
 export const SYNC_DELAY_MS = 50
 
+// An unanswered approval in a run is denied after this long, so the run ends and later firings are not skipped.
+export const APPROVAL_TIMEOUT_MS = 10 * 60_000
+
 export const IMPROVE_PROMPT = 'Propose changes to the instructions from this run.'
 
 export const PROPOSAL_RULE =

@@ -172,7 +172,7 @@ export const ProviderModels = ({ instance, status, capabilities }: ProviderModel
                   onClick={() => void save(toggleFavoritePref(prefs, model.id))}
                   className={cn(
                     'flex size-6 items-center justify-center rounded text-muted-foreground focus-ring hover:text-foreground',
-                    entry.isFavorite && 'text-amber-400 hover:text-amber-300'
+                    entry.isFavorite && 'text-git-modified hover:text-git-modified'
                   )}
                 >
                   <StarIcon className="size-3.5" fill={entry.isFavorite ? 'currentColor' : 'none'} />

@@ -47,7 +47,10 @@ approvals were out of scope in spec 0002. Claude runs over the stream-json contr
   **Allow for this session**, **Deny**. The session row and split header show a "needs approval" state; a system
   notification fires when the window is unfocused. Stopping the turn denies pending approvals. "Allow for this
   session" remembers the tool (Claude: the tool name plus, for Bash, the exact command prefix; Codex: the CLI's own
-  session approval) for that session's lifetime.
+  session approval) for that session's lifetime. A remembered Bash prefix covers only a single plain command matched
+  on a word boundary (any shell operator, substitution or redirection asks again); remembered file tools cover only
+  paths inside the session's folders (never `.git` or agent config folders); WebFetch and outside folders are never
+  remembered (code review 2026-12-07, H1).
 - **AC-7 Attach menu**: The paperclip opens a menu: **Files…** (multi-select file picker) and **Folder…** (folder
   picker). Images are sent as images (as today). Other files and folders become chips in the composer and are added
   to the prompt as `@path` mentions (project-relative when inside the project). Paths outside the project are also

@@ -14,7 +14,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use self::events::{OpenCodeMapper, Out, Permission, session_of};
 use super::approval::{self, PendingApproval, Replies};
-use super::ledger::SharedLedger;
+use super::ledger::{SharedLedger, TurnPhase};
 use super::provider::{Capabilities, Profile, Provider, Runtime, shell_quote};
 use super::{
     Access, AgentKind, Catalog, CatalogCommand, CatalogModel, ImageInput, SessionEvent,
@@ -28,6 +28,61 @@ const STDERR_LINES: usize = 40;
 const USER: &str = "opencode";
 // The app's message id rides on the prompt's text part, so prompts can be found again after forks and restarts.
 const MESSAGE_KEY: &str = "moodMessageId";
+
+// Process groups of the servers this app started, killed at exit; each stays anchored by its watchdog while listed.
+static GROUPS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+
+pub fn kill_all_now() {
+    let groups = GROUPS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    for pid in groups.iter() {
+        crate::process::kill_group(Some(*pid));
+    }
+}
+
+// A shell in the server's process group that waits on a pipe only this app holds. When the app dies, even by
+// `kill -9`, the pipe closes and the shell kills the group, so the server never outlives the app.
+struct Watchdog {
+    pid: u32,
+    _child: tokio::process::Child,
+}
+
+impl Watchdog {
+    fn start(group: u32) -> AppResult<Self> {
+        let mut command = tokio::process::Command::new("/bin/sh");
+        command
+            .args(["-c", "read line; kill -9 0"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        #[cfg(unix)]
+        command.process_group(
+            i32::try_from(group)
+                .map_err(|_| AppError::msg("OpenCode has an invalid process id"))?,
+        );
+        let child = command.spawn().map_err(|error| {
+            AppError::msg(format!("Could not watch the OpenCode server: {error}"))
+        })?;
+        GROUPS
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .push(group);
+        Ok(Self {
+            pid: group,
+            _child: child,
+        })
+    }
+}
+
+impl Drop for Watchdog {
+    fn drop(&mut self) {
+        GROUPS
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .retain(|pid| *pid != self.pid);
+    }
+}
 
 pub struct Kind;
 
@@ -144,12 +199,26 @@ impl Http {
         directory: &str,
         body: Option<Value>,
     ) -> AppResult<Value> {
+        self.call_within(method, path, directory, body, Some(CALL_TIMEOUT))
+            .await
+    }
+
+    async fn call_within(
+        &self,
+        method: Method,
+        path: &str,
+        directory: &str,
+        body: Option<Value>,
+        limit: Option<Duration>,
+    ) -> AppResult<Value> {
         let url = format!("{}{path}?directory={}", self.base, encode_query(directory));
         let mut request = self
             .client
             .request(method, url)
-            .basic_auth(USER, Some(&self.password))
-            .timeout(CALL_TIMEOUT);
+            .basic_auth(USER, Some(&self.password));
+        if let Some(limit) = limit {
+            request = request.timeout(limit);
+        }
         if let Some(body) = body {
             request = request
                 .header(reqwest::header::CONTENT_TYPE, "application/json")
@@ -179,20 +248,21 @@ impl Http {
 }
 
 pub struct OpenCodeServer {
-    reference: super::InstanceRef,
     http: Http,
     routes: Routes,
     alive: Arc<AtomicBool>,
     closing: Arc<AtomicBool>,
     kill: Mutex<Option<oneshot::Sender<()>>>,
-    pid: Option<u32>,
     last_activity: Mutex<Instant>,
     commands: Mutex<Vec<String>>,
     stderr: Arc<Mutex<VecDeque<String>>>,
+    memory: Option<String>,
+    _watchdog: Watchdog,
 }
 
 impl OpenCodeServer {
-    pub async fn start(runtime: &Runtime) -> AppResult<Arc<Self>> {
+    // `memory` is the memory server config the runtime carries, kept to tell whether a session needs a restart.
+    pub async fn start(runtime: &Runtime, memory: Option<String>) -> AppResult<Arc<Self>> {
         let cwd = scratch_cwd();
         std::fs::create_dir_all(&cwd)?;
         let password = uuid::Uuid::new_v4().to_string();
@@ -210,7 +280,18 @@ impl OpenCodeServer {
             .spawn()
             .map_err(|error| AppError::msg(format!("Could not start OpenCode: {error}")))?;
         let pid = child.id();
+        let watchdog = pid
+            .ok_or_else(|| AppError::msg("OpenCode exited as it started"))
+            .and_then(Watchdog::start);
+        let watchdog = match watchdog {
+            Ok(watchdog) => watchdog,
+            Err(error) => {
+                crate::process::kill_group(pid);
+                return Err(error);
+            }
+        };
         let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take()) else {
+            crate::process::kill_group(pid);
             return Err(AppError::msg("OpenCode started without its pipes"));
         };
         let stderr_tail: Arc<Mutex<VecDeque<String>>> = Arc::default();
@@ -287,28 +368,28 @@ impl OpenCodeServer {
         };
         let (replies_tx, replies_rx) = mpsc::unbounded_channel::<String>();
         let server = Arc::new(Self {
-            reference: runtime.reference.clone(),
             http: http.clone(),
             routes: routes.clone(),
             alive: alive.clone(),
             closing,
             kill: Mutex::new(Some(kill_tx)),
-            pid,
             last_activity: Mutex::new(Instant::now()),
             commands: Mutex::default(),
             stderr: stderr_tail,
+            memory,
+            _watchdog: watchdog,
         });
-        spawn_replies(http.clone(), replies_rx);
+        spawn_replies(http.clone(), routes.clone(), replies_rx);
         spawn_events(http, routes, alive, replies_tx);
         Ok(server)
     }
 
-    pub fn reference(&self) -> &super::InstanceRef {
-        &self.reference
-    }
-
     pub fn is_alive(&self) -> bool {
         self.alive.load(Ordering::SeqCst)
+    }
+
+    pub fn memory(&self) -> Option<&str> {
+        self.memory.as_deref()
     }
 
     pub fn idle_for(&self) -> Duration {
@@ -330,12 +411,6 @@ impl OpenCodeServer {
         if let Some(kill) = self.kill.lock().ok().and_then(|mut kill| kill.take()) {
             let _ = kill.send(());
         }
-    }
-
-    // For app exit, when no async task gets to run any more.
-    pub fn kill_now(&self) {
-        self.closing.store(true, Ordering::SeqCst);
-        crate::process::kill_group(self.pid);
     }
 
     fn touch(&self) {
@@ -463,14 +538,22 @@ impl OpenCodeServer {
             if let Some(effort) = &options.effort {
                 body["variant"] = json!(effort);
             }
-            // The command call returns only when the turn is over; the event stream reports it as it goes.
+            // The command call returns only when the turn is over, which can take any time; the event stream reports
+            // the turn as it goes. An error ends only this turn, never one started after it.
+            let message_id = message_id.to_string();
             tokio::spawn(async move {
                 let path = format!("/session/{session}/command");
-                if let Err(error) = server
-                    .call(Method::POST, &path, &directory, Some(body))
-                    .await
-                {
-                    server.fail_turn(&session, error.to_string());
+                server.touch();
+                let result = if server.is_alive() {
+                    server
+                        .http
+                        .call_within(Method::POST, &path, &directory, Some(body), None)
+                        .await
+                } else {
+                    Err(server.exited_error())
+                };
+                if let Err(error) = result {
+                    server.fail_turn(&session, &message_id, error.to_string());
                 }
             });
             return Ok(());
@@ -496,7 +579,7 @@ impl OpenCodeServer {
             .then(|| (name.to_string(), arguments.trim().to_string()))
     }
 
-    fn fail_turn(&self, session_id: &str, message: String) {
+    fn fail_turn(&self, session_id: &str, message_id: &str, message: String) {
         let route = self.routes.lock().ok().and_then(|map| {
             map.get(session_id)
                 .map(|route| (route.ledger.clone(), route.sink.clone()))
@@ -506,7 +589,10 @@ impl OpenCodeServer {
         };
         let was_running = {
             let mut state = ledger.lock();
-            let running = state.is_running();
+            let running = matches!(
+                &state.turn,
+                TurnPhase::Running { message_id: running, .. } if running == message_id
+            );
             if running {
                 state.end_turn();
             }
@@ -671,7 +757,7 @@ fn server_exited(routes: &Routes, tail: &Mutex<VecDeque<String>>) {
     }
 }
 
-fn spawn_replies(http: Http, mut replies: mpsc::UnboundedReceiver<String>) {
+fn spawn_replies(http: Http, routes: Routes, mut replies: mpsc::UnboundedReceiver<String>) {
     tokio::spawn(async move {
         while let Some(line) = replies.recv().await {
             let Ok(reply) = serde_json::from_str::<Value>(&line) else {
@@ -684,20 +770,109 @@ fn spawn_replies(http: Http, mut replies: mpsc::UnboundedReceiver<String>) {
             ) else {
                 continue;
             };
-            let _ = http
-                .call(
-                    Method::POST,
-                    &format!("/permission/{id}/reply"),
-                    directory,
-                    Some(json!({ "reply": answer })),
-                )
-                .await;
+            let mut sent = Err(AppError::msg("not sent"));
+            for attempt in 0..3 {
+                if attempt > 0 {
+                    tokio::time::sleep(Duration::from_millis(300 * attempt)).await;
+                }
+                sent = http
+                    .call(
+                        Method::POST,
+                        &format!("/permission/{id}/reply"),
+                        directory,
+                        Some(json!({ "reply": answer })),
+                    )
+                    .await;
+                if sent.is_ok() {
+                    break;
+                }
+            }
+            let Err(error) = sent else {
+                continue;
+            };
+            let sink = reply["session"].as_str().and_then(|session| {
+                routes
+                    .lock()
+                    .ok()?
+                    .get(session)
+                    .map(|route| route.sink.clone())
+            });
+            if let Some(sink) = sink {
+                sink.emit(SessionEvent::Error {
+                    message: format!(
+                        "OpenCode did not take the approval answer ({error}); it may still be waiting. Stop the turn to go on."
+                    ),
+                });
+            }
         }
     });
 }
 
-fn reply_line(request_id: &str, reply: &str, directory: &str) -> String {
-    json!({ "id": request_id, "reply": reply, "directory": directory }).to_string()
+fn reply_line(request_id: &str, reply: &str, directory: &str, session_id: &str) -> String {
+    json!({ "id": request_id, "reply": reply, "directory": directory, "session": session_id })
+        .to_string()
+}
+
+// Events sent while the stream was down are lost, so after a reconnect the server is asked where each running turn
+// stands. A turn started in the last few seconds may not show as busy yet, so it is left to its own events.
+async fn resync(http: &Http, routes: &Routes, replies: &mpsc::UnboundedSender<String>) {
+    const SETTLED: Duration = Duration::from_secs(5);
+    let running: Vec<(String, String, bool)> = routes
+        .lock()
+        .map(|map| {
+            map.iter()
+                .filter(|(_, route)| route.ledger.lock().is_running())
+                .map(|(id, route)| {
+                    let settled = route
+                        .started
+                        .is_none_or(|started| started.elapsed() >= SETTLED);
+                    (id.clone(), route.directory.clone(), settled)
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut directories: Vec<&str> = running.iter().map(|(_, dir, _)| dir.as_str()).collect();
+    directories.sort_unstable();
+    directories.dedup();
+    for directory in directories {
+        if let Ok(pending) = http.call(Method::GET, "/permission", directory, None).await {
+            for request in pending.as_array().into_iter().flatten() {
+                let known = routes.lock().ok().is_some_and(|map| {
+                    let session = request["sessionID"].as_str().and_then(|id| map.get(id));
+                    let id = request["id"].as_str().unwrap_or_default();
+                    session.is_none_or(|route| route.ledger.lock().approvals.contains_key(id))
+                });
+                if !known {
+                    dispatch(
+                        routes,
+                        replies,
+                        &json!({ "type": "permission.asked", "properties": request }),
+                    );
+                }
+            }
+        }
+        let Ok(statuses) = http
+            .call(Method::GET, "/session/status", directory, None)
+            .await
+        else {
+            continue;
+        };
+        for (session, _, _) in running
+            .iter()
+            .filter(|(_, dir, settled)| dir == directory && *settled)
+        {
+            if statuses
+                .get(session)
+                .is_none_or(|status| status["type"] == "idle")
+            {
+                dispatch(
+                    routes,
+                    replies,
+                    &json!({ "type": "session.idle", "properties": { "sessionID": session } }),
+                );
+            }
+        }
+    }
 }
 
 // One `/global/event` stream serves every session of the server; events are routed by their session id.
@@ -708,6 +883,7 @@ fn spawn_events(
     replies: mpsc::UnboundedSender<String>,
 ) {
     tokio::spawn(async move {
+        let mut reconnecting = false;
         while alive.load(Ordering::SeqCst) {
             let response = http
                 .client
@@ -717,6 +893,10 @@ fn spawn_events(
                 .send()
                 .await;
             if let Ok(mut response) = response {
+                if reconnecting {
+                    resync(&http, &routes, &replies).await;
+                }
+                reconnecting = true;
                 let mut buffer = String::new();
                 while let Ok(Some(chunk)) = response.chunk().await {
                     buffer.push_str(&String::from_utf8_lossy(&chunk));
@@ -766,7 +946,9 @@ fn dispatch(routes: &Routes, replies: &mpsc::UnboundedSender<String>, payload: &
     for (out, finish) in outs {
         match out {
             Out::Event(event) => sink.emit(event),
-            Out::Permission(permission) => ask(&ledger, &sink, replies, &directory, permission),
+            Out::Permission(permission) => {
+                ask(&ledger, &sink, replies, &directory, session_id, permission)
+            }
             Out::PermissionGone(request_id) => {
                 if ledger.lock().approvals.remove(&request_id).is_some() {
                     sink.emit(SessionEvent::ApprovalResolved {
@@ -803,24 +985,34 @@ fn ask(
     sink: &SinkSlot,
     replies: &mpsc::UnboundedSender<String>,
     directory: &str,
+    session_id: &str,
     permission: Permission,
 ) {
     let Permission {
         ask,
         rule_tool,
-        rule_input,
+        mut rule_input,
         remember,
     } = permission;
-    let allowed = ledger
-        .lock()
-        .allowed
-        .iter()
-        .any(|rule| rule.allows(&rule_tool, &rule_input));
+    if let Some(paths) = rule_input["paths"].as_array_mut() {
+        for path in paths.iter_mut() {
+            if let Some(relative) = path.as_str().filter(|path| !Path::new(path).is_absolute()) {
+                *path = Value::String(Path::new(directory).join(relative).to_string_lossy().into());
+            }
+        }
+    }
+    let allowed = {
+        let state = ledger.lock();
+        state
+            .allowed
+            .iter()
+            .any(|rule| rule.allows(&rule_tool, &rule_input, &state.roots))
+    };
     if allowed {
-        let _ = replies.send(reply_line(&ask.request_id, "once", directory));
+        let _ = replies.send(reply_line(&ask.request_id, "once", directory, session_id));
         return;
     }
-    let line = |reply: &str| reply_line(&ask.request_id, reply, directory);
+    let line = |reply: &str| reply_line(&ask.request_id, reply, directory, session_id);
     ledger.lock().approvals.insert(
         ask.request_id.clone(),
         PendingApproval {
@@ -829,7 +1021,7 @@ fn ask(
                 session: line("once"),
                 deny: line("reject"),
             },
-            remember: Some(remember),
+            remember,
             stdin: replies.clone(),
         },
     );
@@ -981,6 +1173,149 @@ pub fn catalog(providers: &Value, commands: &Value) -> Catalog {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_watchdog_kills_the_server_group_when_the_app_lets_go() {
+        tauri::async_runtime::block_on(async {
+            let mut command = tokio::process::Command::new("/bin/sleep");
+            command.arg("30").kill_on_drop(true);
+            crate::process::in_own_group(&mut command);
+            let mut server = command.spawn().unwrap();
+            let group = server.id().unwrap();
+            let watchdog = Watchdog::start(group).unwrap();
+            assert!(GROUPS.lock().unwrap().contains(&group));
+            drop(watchdog);
+            let status = tokio::time::timeout(Duration::from_secs(5), server.wait())
+                .await
+                .expect("the group outlived its watchdog")
+                .unwrap();
+            assert!(!status.success());
+            assert!(!GROUPS.lock().unwrap().contains(&group));
+        });
+    }
+
+    // Answers each request by the first route whose path prefix matches.
+    fn fake_server(answers: &'static [(&'static str, &'static str)], requests: usize) -> Http {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for stream in listener.incoming().take(requests) {
+                let mut stream = stream.unwrap();
+                let mut request = [0u8; 4096];
+                let read = stream.read(&mut request).unwrap_or(0);
+                let head = String::from_utf8_lossy(&request[..read]).into_owned();
+                let path = head
+                    .split_whitespace()
+                    .nth(1)
+                    .unwrap_or_default()
+                    .to_string();
+                let body = answers
+                    .iter()
+                    .find(|(prefix, _)| path.starts_with(prefix))
+                    .map_or("{}", |(_, body)| body);
+                let _ = stream.write_all(
+                    format!(
+                        "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                        body.len()
+                    )
+                    .as_bytes(),
+                );
+            }
+        });
+        Http {
+            client: reqwest::Client::builder().no_proxy().build().unwrap(),
+            base,
+            password: "p".into(),
+        }
+    }
+
+    #[test]
+    fn a_reconnect_finishes_turns_and_reasks_permissions_missed_meanwhile() {
+        let http = fake_server(
+            &[
+                (
+                    "/permission",
+                    r#"[{"id":"per_1","sessionID":"ses_a","permission":"bash","patterns":["ls"],"metadata":{"command":"ls"},"always":["ls *"]}]"#,
+                ),
+                ("/session/status", r#"{"ses_a":{"type":"busy"}}"#),
+            ],
+            2,
+        );
+        let routes: Routes = Arc::default();
+        let events: Arc<Mutex<Vec<SessionEvent>>> = Arc::default();
+        let log = events.clone();
+        let sink = SinkSlot::new(Arc::new(move |event| log.lock().unwrap().push(event)));
+        let route = |ledger: &SharedLedger| Route {
+            ledger: ledger.clone(),
+            sink: sink.clone(),
+            mapper: OpenCodeMapper::default(),
+            directory: "/w".into(),
+            started: Instant::now().checked_sub(Duration::from_secs(60)),
+        };
+        let (busy, idle) = (SharedLedger::new(None), SharedLedger::new(None));
+        busy.lock().begin_turn("m1");
+        idle.lock().begin_turn("m2");
+        routes.lock().unwrap().insert("ses_a".into(), route(&busy));
+        routes.lock().unwrap().insert("ses_b".into(), route(&idle));
+        let (replies, _lines) = mpsc::unbounded_channel();
+        tauri::async_runtime::block_on(resync(&http, &routes, &replies));
+        assert!(busy.lock().is_running());
+        assert!(busy.lock().approvals.contains_key("per_1"));
+        assert!(!idle.lock().is_running());
+        let events = events.lock().unwrap();
+        assert!(events.iter().any(|event| matches!(event, SessionEvent::ApprovalRequested { request_id, .. } if request_id == "per_1")));
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, SessionEvent::TurnDone { .. }))
+        );
+    }
+
+    #[test]
+    fn a_command_call_waits_for_a_slow_turn() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for stream in listener.incoming().take(2) {
+                let mut stream = stream.unwrap();
+                let mut request = [0u8; 4096];
+                let _ = stream.read(&mut request);
+                std::thread::sleep(Duration::from_millis(800));
+                let _ = stream.write_all(
+                    b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{}",
+                );
+            }
+        });
+        let http = Http {
+            client: reqwest::Client::builder().no_proxy().build().unwrap(),
+            base,
+            password: "p".into(),
+        };
+        tauri::async_runtime::block_on(async {
+            let short = http
+                .call_within(
+                    Method::POST,
+                    "/session/s/command",
+                    "/w",
+                    Some(json!({})),
+                    Some(Duration::from_millis(200)),
+                )
+                .await;
+            assert!(short.is_err());
+            let open = http
+                .call_within(
+                    Method::POST,
+                    "/session/s/command",
+                    "/w",
+                    Some(json!({})),
+                    None,
+                )
+                .await;
+            assert_eq!(open.unwrap(), json!({}));
+        });
+    }
 
     #[test]
     fn reads_the_listening_line() {

@@ -165,7 +165,7 @@ fn ceil_boundary(text: &str, mut index: usize) -> usize {
     index
 }
 
-fn to_match(line_number: u32, line: &str, start: usize, end: usize) -> SearchMatch {
+fn to_match(line_number: u32, line: &str, start: usize, end: usize, column: u32) -> SearchMatch {
     let preview_start = if start > PREVIEW_BEFORE {
         floor_boundary(line, start - PREVIEW_BEFORE)
     } else {
@@ -176,7 +176,7 @@ fn to_match(line_number: u32, line: &str, start: usize, end: usize) -> SearchMat
     let prefix = if start > PREVIEW_BEFORE { "…" } else { "" };
     SearchMatch {
         line: line_number,
-        column: utf16_len(&line[..start]),
+        column,
         length: utf16_len(&line[start..end]),
         preview: format!("{prefix}{}", &line[preview_start..preview_end]),
         preview_column: utf16_len(prefix) + utf16_len(&line[preview_start..start]),
@@ -213,10 +213,15 @@ impl Sink for FileSink<'_> {
                 ranges.len() <= MAX_MATCHES
             })
             .map_err(std::io::Error::other)?;
+        // Columns advance from the previous match, so a long line with many matches is walked once.
+        let (mut counted, mut column) = (0, 0);
         for (start, end) in ranges {
-            let start = floor_boundary(line, start);
+            let start = floor_boundary(line, start).max(counted);
             let end = ceil_boundary(line, end);
-            self.matches.push(to_match(line_number, line, start, end));
+            column += utf16_len(&line[counted..start]);
+            counted = start;
+            self.matches
+                .push(to_match(line_number, line, start, end, column));
         }
         Ok(self.matches.len() <= MAX_MATCHES && !self.cancel.load(Ordering::Relaxed))
     }
@@ -473,9 +478,10 @@ mod tests {
     #[test]
     fn columns_are_utf16_and_preview_drops_indent() {
         let dir = tree();
-        fs::write(dir.path().join("src/emoji.ts"), "😀 needle\n").unwrap();
+        fs::write(dir.path().join("src/emoji.ts"), "😀 needle é needle\n").unwrap();
         let (_, found) = run(dir.path(), &query("needle"));
-        assert_eq!(found[0].1[0].column, 3);
+        let columns: Vec<u32> = found[0].1.iter().map(|hit| hit.column).collect();
+        assert_eq!(columns, [3, 12]);
         let (_, found) = run(dir.path(), &query("UseLayout"));
         let view = found
             .iter()

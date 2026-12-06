@@ -12,6 +12,7 @@ import { useGit } from '@/features/git/store'
 import { watchMemory } from '@/features/memory/utils'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
 import { startScheduler } from '@/features/schedules/utils'
+import { GrantDirsDialog } from '@/features/sessions/components/grant-dirs-dialog'
 import { watchAutoSettle, watchKeepAwake } from '@/features/sessions/utils'
 import { SettingsDialog } from '@/features/settings/components/settings-dialog'
 import { QuitHandler } from '@/features/shell/components/quit-handler'
@@ -191,6 +192,7 @@ function Page() {
       <ShortcutHandler />
       <QuickOpen />
       <SaveChangesDialog />
+      <GrantDirsDialog />
       <CommandPalette />
       <NewSessionPalette />
       <SettingsDialog />

@@ -1,9 +1,10 @@
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::fs::OpenOptions;
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use ignore::WalkBuilder;
 use notify::{RecursiveMode, Watcher};
@@ -135,13 +136,29 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> AppResult<()> {
         .file_name()
         .ok_or_else(|| AppError::msg("Path has no file name"))?
         .to_string_lossy();
-    let temp = parent.join(format!(".{name}.mood-tmp"));
-    std::fs::write(&temp, bytes)?;
-    if let Ok(metadata) = std::fs::metadata(path) {
-        std::fs::set_permissions(&temp, metadata.permissions())?;
+    // One temp file per writer: the app and each memory server process can write the same file at once.
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let temp = parent.join(format!(
+        ".{name}.{}-{}.mood-tmp",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let written = (|| {
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp)?;
+        file.write_all(bytes)?;
+        if let Ok(metadata) = std::fs::metadata(path) {
+            file.set_permissions(metadata.permissions())?;
+        }
+        file.sync_all()?;
+        std::fs::rename(&temp, path)
+    })();
+    if written.is_err() {
+        let _ = std::fs::remove_file(&temp);
     }
-    std::fs::rename(&temp, path)?;
-    Ok(())
+    Ok(written?)
 }
 
 fn project_paths(state: &serde_json::Value) -> Vec<PathBuf> {

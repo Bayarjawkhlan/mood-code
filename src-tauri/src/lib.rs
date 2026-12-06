@@ -44,7 +44,7 @@ pub fn run() {
         .on_window_event(terminal::on_window_event)
         .on_window_event(tray::on_window_event)
         .setup(move |app| {
-            providers.init(&store::data_dir(app.handle())?)?;
+            providers.init(&store::data_dir(app.handle())?);
             agents::host::prune_stale_images(app.handle());
             tray::setup(app.handle())?;
             scheduler::start(app.handle());

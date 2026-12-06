@@ -94,16 +94,17 @@ export const withKeys = (overrides: KeyOverrides, command: Command, combo: KeyCo
   return combo === command.defaultKeys ? rest : { ...rest, [command.id]: combo }
 }
 
-// The command of the innermost focused context wins; an `always` command answers everywhere else.
+// The command of the innermost focused context wins; an `always` command answers everywhere else. Within a context
+// the user's own binding beats a default it collides with, so a new default never takes over a key the user chose.
 export const commandForKeys = (
   commands: ReadonlyArray<Command>,
   overrides: KeyOverrides,
   combo: KeyCombo,
   chain: ReadonlyArray<FocusContext>
 ) => {
-  const matches = commands.filter(
-    (command) => keysOf(command, overrides) === combo && !(command.unless && chain.includes(command.unless))
-  )
+  const matches = commands
+    .filter((command) => keysOf(command, overrides) === combo && !(command.unless && chain.includes(command.unless)))
+    .sort((a, b) => Number(isOverridden(b, overrides)) - Number(isOverridden(a, overrides)))
   for (const context of chain) {
     const match = matches.find((command) => command.when === context)
     if (match) return match
@@ -142,6 +143,14 @@ export const listConflicts = (commands: ReadonlyArray<Command>, overrides: KeyOv
     return clashing.length > 1 ? [{ combo, commands: clashing }] : []
   })
 }
+
+// Keys where a user binding now shares keys with another command's default, as new defaults can create on upgrade.
+export const overrideConflicts = (commands: ReadonlyArray<Command>, overrides: KeyOverrides) =>
+  listConflicts(commands, overrides).filter(
+    (conflict) =>
+      conflict.commands.some((command) => isOverridden(command, overrides)) &&
+      conflict.commands.some((command) => !isOverridden(command, overrides))
+  )
 
 // Drops saved bindings that equal a default changed since the snapshot was written, so they follow the new default.
 export const migrateOverrides = (overrides: KeyOverrides, savedVersion: number) => {

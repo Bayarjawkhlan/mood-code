@@ -61,6 +61,9 @@ VS Code / Cursor macOS defaults plus the owner's `~/Library/Application Support/
   verified in the built app.
 - **AC-4 Migration**: A user binding that equals the old default of the same command is reset to the new default;
   any other user binding stays. Conflicts created by the new defaults are listed in Settings → Keybindings.
+- **AC-6 Tooltips**: Every icon-only button (no visible label) has a tooltip with its name and, when the action has a
+  shortcut, the keys as keycaps (current binding, so it follows user rebinds), e.g. "Toggle right sidebar ⌘B". One
+  shared `IconButton` / tooltip recipe; all existing icon-only buttons use it.
 - **AC-5 Script shortcuts**: Shortcuts from project scripts (spec 0006) join the registry with `when: always` and
   appear in the conflict check.
 

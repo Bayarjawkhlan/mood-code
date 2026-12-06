@@ -25,3 +25,7 @@ continuation in the owner's T3 thread at the reset time and stop.
 - 2026-12-07 specs written; settings survey of T3 Code Nightly and Grok Build running (delegated, screen-driving).
 - 2026-12-07 settings survey: T3 Code Nightly fully surveyed; Grok Build ("Grok Bot" 1.7.0) stuck on a forced-update screen, not clicked. Spec 0008 written from T3's list.
 - 2026-12-07 wave 1 launched: 0003 layout, 0004 composer/access, 0007 terminal history, ui/0002 themes.
+- 2026-12-07 ui/0002 themes built (AC-1–5 done in code; Mix only differs in sidebar text; window bg in tauri.conf.json fixed at #21252b may flash on Darker). Waiting for the rest of wave 1 before committing.
+- 2026-12-07 0003 layout built (all ACs in code; cargo test 150, clippy clean; TS red only from 0004 in progress). Decisions: active-project change with panel already open shows a "New terminal" button instead of auto-starting a shell (keeps focus in chat); ⌘B always opens Files; Git tab shows the old git view until 0005. Open: fs_create_* checks roots from state.json (400 ms save lag); docs/rules/ui/structure.md needs a sync.
+- 2026-12-07 owner added: tooltips with shortcuts on icon-only buttons (ui/0003 AC-6); schedules feature and GitHub issues dialog (grill round asked, specs pending answers).
+- 2026-12-07 grill (schedules, issues): Q1–Q9 accepted as recommended except Q8: issues only for the repo of the project picked in the right sidebar. Specs 0009 schedules (wave 3) and 0010 GitHub issues (wave 2, after 0005) written. GLOSSARY: Schedule, Schedule run.

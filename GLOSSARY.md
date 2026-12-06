@@ -49,3 +49,8 @@ only suggested in that project. Outside any project, history is kept per folder.
 
 **Split**: one of up to three session views shown side by side. Clicking a session shows it in the split focused
 last.
+
+**Schedule**: saved instructions an agent runs on its own at set times (or by hand) in a chosen folder. It has a chat
+for improving its instructions and a history of runs.
+
+**Schedule run**: one session started by a schedule; listed in the schedule's history and in the session list.

@@ -92,6 +92,10 @@ pub async fn usage_read(account: AccountRef) -> AppResult<UsageRead> {
     match account.provider {
         AgentKind::Claude => claude_usage(account.config_dir).await,
         AgentKind::Codex => codex_usage(account.config_dir).await,
+        kind => Err(AppError::msg(format!(
+            "Usage limits are shown for Claude and Codex only, not {}",
+            crate::agents::provider::provider(kind).label()
+        ))),
     }
 }
 
@@ -673,10 +677,10 @@ mod tests {
     #[test]
     #[ignore = "spawns the real codex app-server for the default account"]
     fn live_codex_usage() {
-        print_windows(tauri::async_runtime::block_on(usage_read(AccountRef {
-            provider: AgentKind::Codex,
-            config_dir: None,
-        })));
+        print_windows(tauri::async_runtime::block_on(usage_read(AccountRef::new(
+            AgentKind::Codex,
+            None,
+        ))));
     }
 
     // Reading the keychain from a test binary would raise a prompt, so the credential JSON comes on stdin:

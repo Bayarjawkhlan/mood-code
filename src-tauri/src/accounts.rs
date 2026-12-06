@@ -8,6 +8,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use unicode_normalization::UnicodeNormalization;
 
+use crate::agents::provider::{Profile, shell_quote};
 use crate::agents::{AccountRef, AgentKind};
 use crate::error::{AppError, AppResult, blocking};
 
@@ -50,19 +51,10 @@ pub async fn account_inspect(provider: Provider, config_dir: String) -> AppResul
 }
 
 fn inspect(provider: Provider, config_dir: Option<&str>) -> Account {
-    let profile = match provider {
-        Provider::Claude => claude_profile(config_dir),
-        Provider::Codex => codex_profile(config_dir),
-    };
-    let name = match provider {
-        Provider::Claude => "Claude",
-        Provider::Codex => "Codex",
-    };
-    let id = format!(
-        "{}:{}",
-        name.to_lowercase(),
-        config_dir.unwrap_or("default")
-    );
+    let kind = crate::agents::provider::provider(provider);
+    let profile = kind.profile(config_dir, &[]);
+    let name = kind.label();
+    let id = format!("{}:{}", provider.id(), config_dir.unwrap_or("default"));
     let label = profile
         .email
         .clone()
@@ -70,29 +62,19 @@ fn inspect(provider: Provider, config_dir: Option<&str>) -> Account {
         .unwrap_or_else(|| name.to_string());
     Account {
         id,
-        reference: AccountRef {
-            provider,
-            config_dir: config_dir.map(str::to_string),
-        },
+        reference: AccountRef::new(provider, config_dir.map(str::to_string)),
         label,
         email: profile.email,
         plan: profile.plan,
         signed_in: profile.signed_in,
-        sign_in_command: (!profile.signed_in).then(|| sign_in_command(provider, config_dir)),
+        sign_in_command: (!profile.signed_in).then(|| kind.sign_in_command(config_dir)),
     }
 }
 
 pub(crate) fn is_signed_in(provider: Provider, config_dir: Option<&str>) -> bool {
-    match provider {
-        Provider::Claude => claude_profile(config_dir).signed_in,
-        Provider::Codex => codex_profile(config_dir).signed_in,
-    }
-}
-
-struct Profile {
-    email: Option<String>,
-    plan: Option<String>,
-    signed_in: bool,
+    crate::agents::provider::provider(provider)
+        .profile(config_dir, &[])
+        .signed_in
 }
 
 pub(crate) fn home() -> Option<PathBuf> {
@@ -100,10 +82,7 @@ pub(crate) fn home() -> Option<PathBuf> {
 }
 
 fn default_dir(provider: Provider, home: &Path) -> PathBuf {
-    match provider {
-        Provider::Claude => home.join(".claude"),
-        Provider::Codex => home.join(".codex"),
-    }
+    crate::agents::provider::provider(provider).default_config_dir(home)
 }
 
 pub(crate) fn config_path(provider: Provider, config_dir: Option<&str>) -> AppResult<PathBuf> {
@@ -117,7 +96,7 @@ pub(crate) fn config_path(provider: Provider, config_dir: Option<&str>) -> AppRe
 
 // The CLIs hash and compare the folder string as given, so the frontend must store and pass back
 // exactly this form: absolute, NFC, no trailing slash.
-fn normalize_config_dir(raw: &str) -> AppResult<String> {
+pub(crate) fn normalize_config_dir(raw: &str) -> AppResult<String> {
     let raw = raw.trim();
     let expanded = match raw.strip_prefix("~/") {
         Some(rest) => home()
@@ -144,19 +123,18 @@ fn folder_name(dir: &str) -> Option<String> {
         .map(|name| name.to_string_lossy().into_owned())
 }
 
-fn shell_quote(value: &str) -> String {
-    format!("'{}'", value.replace('\'', r"'\''"))
+pub(crate) fn claude_sign_in_command(config_dir: Option<&str>) -> String {
+    match config_dir {
+        None => "claude auth login".into(),
+        Some(dir) => format!("CLAUDE_CONFIG_DIR={} claude auth login", shell_quote(dir)),
+    }
 }
 
-fn sign_in_command(provider: Provider, config_dir: Option<&str>) -> String {
-    match (provider, config_dir) {
-        (Provider::Claude, None) => "claude auth login".into(),
-        (Provider::Claude, Some(dir)) => {
-            format!("CLAUDE_CONFIG_DIR={} claude auth login", shell_quote(dir))
-        }
-        (Provider::Codex, None) => "codex login".into(),
+pub(crate) fn codex_sign_in_command(config_dir: Option<&str>) -> String {
+    match config_dir {
+        None => "codex login".into(),
         // Codex refuses a CODEX_HOME that does not exist yet.
-        (Provider::Codex, Some(dir)) => {
+        Some(dir) => {
             let dir = shell_quote(dir);
             format!("mkdir -p {dir} && CODEX_HOME={dir} codex login")
         }
@@ -179,7 +157,7 @@ pub(crate) fn claude_keychain_service(config_dir: Option<&str>) -> String {
     }
 }
 
-fn claude_profile(config_dir: Option<&str>) -> Profile {
+pub(crate) fn claude_profile(config_dir: Option<&str>) -> Profile {
     let dir = config_path(Provider::Claude, config_dir).ok();
     let has_credentials_file = dir
         .as_ref()
@@ -246,7 +224,7 @@ struct CodexTokens {
     access_token: Option<IgnoredAny>,
 }
 
-fn codex_profile(config_dir: Option<&str>) -> Profile {
+pub(crate) fn codex_profile(config_dir: Option<&str>) -> Profile {
     let auth = config_path(Provider::Codex, config_dir)
         .ok()
         .and_then(|dir| std::fs::read(dir.join("auth.json")).ok())
@@ -294,11 +272,11 @@ fn jwt_claims(token: &str) -> Option<Value> {
     serde_json::from_slice(&bytes).ok()
 }
 
-fn read_json(path: &Path) -> Option<Value> {
+pub(crate) fn read_json(path: &Path) -> Option<Value> {
     serde_json::from_slice(&std::fs::read(path).ok()?).ok()
 }
 
-fn title_case(value: &str) -> String {
+pub(crate) fn title_case(value: &str) -> String {
     value
         .split(['_', '-', ' '])
         .filter(|word| !word.is_empty())
@@ -449,11 +427,11 @@ mod tests {
     #[test]
     fn sign_in_commands_quote_the_folder() {
         assert_eq!(
-            sign_in_command(Provider::Claude, Some("/Users/me/it's")),
+            claude_sign_in_command(Some("/Users/me/it's")),
             r"CLAUDE_CONFIG_DIR='/Users/me/it'\''s' claude auth login"
         );
         assert_eq!(
-            sign_in_command(Provider::Codex, Some("/a b")),
+            codex_sign_in_command(Some("/a b")),
             "mkdir -p '/a b' && CODEX_HOME='/a b' codex login"
         );
     }

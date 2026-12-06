@@ -7,7 +7,10 @@ export const PROVIDERS = [
 
 export const PROVIDER_ACCENTS: Record<AgentKind, string> = {
   claude: '#d97757',
-  codex: '#7a9cf5'
+  codex: '#7a9cf5',
+  opencode: '#9ca3af',
+  gemini: '#4f8df7',
+  muse: '#a78bfa'
 }
 
 export const EFFORT_LABELS: Record<string, string> = {

@@ -1,3 +1,4 @@
+mod kind;
 mod parse;
 mod protocol;
 pub mod transcript;
@@ -11,16 +12,17 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::process::Command;
 use tokio::sync::{mpsc, oneshot};
 
+pub use kind::Kind;
 pub use protocol::{Start, catalog};
 
 use self::parse::StreamParser;
 use self::protocol::Incoming;
 use super::approval::{self, Ask, PendingApproval, Replies};
 use super::ledger::SharedLedger;
-use super::{AccountRef, ImageInput, SessionEvent, SessionOptions, SinkSlot};
+use super::provider::Runtime;
+use super::{ImageInput, SessionEvent, SessionOptions, SinkSlot};
 use crate::error::{AppError, AppResult};
 
 const INITIALIZE_TIMEOUT: Duration = Duration::from_secs(60);
@@ -54,7 +56,7 @@ pub struct Spawned {
 }
 
 pub struct Launch<'a> {
-    pub account: &'a AccountRef,
+    pub runtime: &'a Runtime,
     pub cwd: &'a Path,
     pub start: &'a Start,
     pub options: &'a SessionOptions,
@@ -66,7 +68,7 @@ impl ClaudeProcess {
         ledger: SharedLedger,
         sink: SinkSlot,
     ) -> AppResult<Spawned> {
-        let mut command = Command::new("claude");
+        let mut command = launch.runtime.command();
         command
             .args(protocol::launch_args(launch.start, launch.options))
             .current_dir(launch.cwd)
@@ -74,7 +76,6 @@ impl ClaudeProcess {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
-        launch.account.apply_env(&mut command);
         let mut child = command
             .spawn()
             .map_err(|error| AppError::msg(format!("Could not start Claude Code: {error}")))?;
@@ -132,7 +133,7 @@ impl ClaudeProcess {
             launched_dirs: launch.options.extra_dirs.clone(),
         };
         let parser = StreamParser::new(
-            launch.account.clone(),
+            launch.runtime.reference.clone(),
             Some(launch.start.session_id().to_string()),
         );
         process.read_stdout(stdout, parser, ledger, sink);

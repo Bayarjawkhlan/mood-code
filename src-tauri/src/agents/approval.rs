@@ -63,6 +63,7 @@ impl PendingApproval {
     }
 }
 
+#[derive(Debug, PartialEq)]
 pub struct Ask {
     pub request_id: String,
     pub kind: ApprovalKind,

@@ -1,16 +1,18 @@
 # Agent CLIs
 
-Mood Code does not run its own agent loop. It drives the official CLIs the user is already signed in to, so their
-subscription, tools, MCP servers and skills all apply. Each session keeps a long-lived CLI process and talks to it over
-the CLI's own control protocol. See [ADR 0004](../../adr/0004-drive-official-agent-clis.md) and
+Mood Code does not run its own agent loop. It drives the official CLIs the user is already signed in to (Claude Code,
+Codex, OpenCode, Gemini CLI, Muse Code), so their subscription, tools, MCP servers and skills all apply. Each session
+keeps a long-lived CLI process (or a session on a shared server) and talks to it over the CLI's own protocol. Spec:
+[0011](../../specs/_root/0011-providers.md). See [ADR 0004](../../adr/0004-drive-official-agent-clis.md) and
 [ADR 0009](../../adr/0009-long-lived-cli-sessions.md).
 
 ## Layout (`src-tauri/src/agents/`)
 
 | File                   | Owns                                                                                         |
 | ---------------------- | -------------------------------------------------------------------------------------------- |
-| `mod.rs`               | Wire types: `AccountRef`, `SessionOptions`, `SessionEvent`, `Catalog`, `SinkSlot`            |
-| `host.rs`              | `SessionHost` (managed state), every `session_*` command, `provider_catalog`, idle reaping   |
+| `mod.rs`               | Wire types: `AgentKind`, `InstanceRef` (alias `AccountRef`), `SessionOptions`, `SessionEvent`, `Catalog`, `SinkSlot` |
+| `provider.rs`          | The `Provider` trait (per kind: program, subcommand, config-folder variables, sign-in, capabilities) and `Runtime` (how one instance starts: program, launch arguments, environment) |
+| `host.rs`              | `SessionHost` (managed state), every `session_*` command, `provider_catalog`, idle reaping; dispatches on `Live` per kind |
 | `ledger.rs`            | Per-session state the reader tasks share: provider id, running turn, prompt anchors, approvals |
 | `approval.rs`          | Pending approvals, their prepared answers, Claude's "for this session" rules, card details   |
 | `attachments.rs`       | `agent_inspect_paths`: whether attached paths are folders, and small images as base64       |
@@ -22,13 +24,20 @@ the CLI's own control protocol. See [ADR 0004](../../adr/0004-drive-official-age
 | `codex/events.rs`      | app-server notifications → `SessionEvent`s, rate limits → usage windows (via `usage.rs`)     |
 | `codex/rollout.rs`     | Copying a thread's rollout files from one `CODEX_HOME` to another                            |
 | `codex/mod.rs`         | `CodexServer` (one per account), thread and turn calls                                       |
+| `*/kind.rs`, `gemini.rs`, `muse.rs` | Each kind's `Provider` impl; Gemini's and Muse's ACP flags and access → mode mapping |
+| `opencode/mod.rs`      | `OpenCodeServer` (one `opencode serve` per instance), HTTP calls, the `/global/event` reader |
+| `opencode/events.rs`   | Server events → `SessionEvent`s, permission asks, turn end                                    |
+| `acp/mod.rs`           | `AcpProcess`: a generic Agent Client Protocol client over stdio (Gemini, Muse, any later ACP agent) |
+| `acp/events.rs`        | `session/update` → `SessionEvent`s, permission options → answers, modes, catalogs            |
 | `oneshot/`             | The old `agent_run` / `agent_cancel` one-shot runner, kept until the frontend moves over     |
 
 ## Flow
 
 1. `ipc.sessionOpen({ sessionId, account, cwd, resumeId, options }, onEvent)` starts or reuses the session's process
    and returns `{ providerSessionId, running }`. Calling it again for the same session swaps the event channel and
-   applies new options. `account` is an `AccountRef` (`{ provider, configDir }`).
+   applies new options. `account` is an `InstanceRef` (`{ provider, configDir, instanceId? }`); the host resolves it
+   through `providers.rs` to a `Runtime` (binary path, launch arguments, environment with keychain secrets). A ref
+   without `instanceId` resolves by kind and config folder, so sessions saved before instances keep working.
 2. `ipc.sessionSend(sessionId, messageId, text, images)` sends one prompt. `messageId` is an app uuid; it is the
    Claude message uuid and the Codex `clientUserMessageId`, and it is what rewind and fork point at. It fails while a
    turn is running: the app keeps its own queue and sends the next item after `turnDone`.
@@ -49,10 +58,38 @@ the CLI's own control protocol. See [ADR 0004](../../adr/0004-drive-official-age
 
 ## Providers
 
+Instances live in `providers.json` in the data folder (`providers.rs`), created on first run from the accounts in
+`state.json` with the same ids (`<kind>:default`, `<kind>:<config folder>`; new ones `<kind>:<uuid>`), so saved model
+choices and favourites keep pointing at them. Every kind always has at least one instance. Secret environment variables
+are stored in the macOS keychain (service `Mood Code provider environment`, account `<instance id>/<NAME>`).
+
 | Provider | Process                                                                                      | Per session                                   |
 | -------- | -------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | Claude   | `claude -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --replay-user-messages` | one process |
 | Codex    | `codex app-server`, one per account                                                          | one thread                                    |
+| OpenCode | `opencode serve --hostname 127.0.0.1 --port 0`, one per instance, started lazily, killed on app exit | one OpenCode session                  |
+| Gemini   | `gemini --experimental-acp` (or `--acp` when `--help` lists it)                              | one process                                   |
+| Muse     | `muse acp`                                                                                   | one process                                   |
+
+| Kind     | Config folder sets                                              | Signed in when                                       |
+| -------- | --------------------------------------------------------------- | ---------------------------------------------------- |
+| OpenCode | `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME` = `<dir>/config`, `/data`, … | always (its free models need no sign-in); the plan lists connected providers |
+| Gemini   | `GEMINI_CLI_HOME` (files in `<dir>/.gemini`)                     | `oauth_creds.json`, or `GEMINI_API_KEY` / `GOOGLE_API_KEY` set |
+| Muse     | `XDG_CONFIG_HOME` (files in `<dir>/muse`)                        | `muse/auth.json`, or `META_API_KEY` set              |
+
+| Operation  | OpenCode (HTTP)                                                      | Gemini / Muse (ACP)                                    |
+| ---------- | -------------------------------------------------------------------- | ------------------------------------------------------ |
+| New        | `POST /session` with the access level's `permission` rules           | `session/new`                                          |
+| Resume     | `GET /session/{id}`, then `PATCH` its permission rules               | `session/resume` if offered, else `session/load`       |
+| Send       | `POST /session/{id}/prompt_async`; a known `/command` goes to `/command` | `session/prompt`; its response ends the turn       |
+| Stop       | `POST /session/{id}/abort`                                           | `session/cancel` notification                          |
+| Rewind     | `DELETE` the prompt's message and every later one                    | not offered (hidden)                                   |
+| Fork       | `POST /session/{id}/fork { messageID: next prompt }`                 | not offered (hidden)                                   |
+| Options    | model and `variant` (effort) sent with every prompt                  | access → `session/set_mode`; model, effort and Muse's sandbox are launch flags, so a change restarts the process and resumes |
+| Catalog    | `GET /config/providers` (`provider/model` ids, variants as efforts) and `GET /command` | a throwaway `session/new` in the scratch folder: `configOptions` (or legacy `models`), commands; Muse falls back to `muse exec --list-models` |
+
+`Capabilities` (`provider.rs`, sent by `providers_kinds`) says per kind which of fork, rewind, side question, images,
+effort, fast, move and usage exist; the UI hides the rest.
 
 | Operation  | Claude                                                                  | Codex                                       |
 | ---------- | ----------------------------------------------------------------------- | ------------------------------------------- |
@@ -76,6 +113,19 @@ would ask arrives as a `can_use_tool` control request; Codex asks with `item/com
 | `auto`       | `auto`                     | `on-request`           | `workspace-write` / `workspaceWrite`, network on       |
 | `full`       | `bypassPermissions`        | `never`                | `danger-full-access` / `dangerFullAccess`              |
 
+| Access       | OpenCode session rules                         | Gemini mode       | Muse mode (+ flag)                     |
+| ------------ | ---------------------------------------------- | ----------------- | -------------------------------------- |
+| `supervised` | `edit` ask, `bash` ask                         | `default`         | `promptUnmatched`                      |
+| `autoEdits`  | `edit` allow, `bash` ask                       | `autoEdit`        | `onRequest`                            |
+| `auto`       | `edit` allow, the rest OpenCode's defaults     | `autoEdit`        | `onRequest`                            |
+| `full`       | `*` allow                                      | `yolo`            | `allowAll` + `--disable-sandbox`       |
+
+Extra folders become OpenCode `external_directory` allow rules and ACP `additionalDirectories` (when the agent offers
+them). OpenCode asks with `permission.asked` and is answered with `POST /permission/{id}/reply` (`once` / `reject`);
+"for this session" is kept as a ledger rule like Claude's (never OpenCode's `always`, which it may save beyond the
+session). ACP asks with `session/request_permission`; the answer selects the offered `allow_once`, `allow_always` or
+`reject_once` option.
+
 "Allow for this session" is Codex's own `acceptForSession`. Claude has no such answer, so the ledger keeps a rule (the
 tool, or for Bash the exact command or the CLI's suggested `prefix:*`) and allows matching requests itself, also
 after the process restarts. `SessionOptions.extraDirs` (attached folders outside the working folder) become Claude
@@ -98,15 +148,26 @@ after the process restarts. `SessionOptions.extraDirs` (attached folders outside
   unsubscribed thread loaded and `thread/resume` then serves that stale copy, so moving into an account whose
   app-server has the thread loaded (`thread/loaded/list`) restarts that server first.
 
+- OpenCode runs with a random `OPENCODE_SERVER_PASSWORD` (basic auth, user `opencode`) and the HTTP client skips the
+  system proxy. Every call passes `?directory=<cwd>`; one `/global/event` stream serves all of an instance's sessions,
+  routed by `sessionID`. The prompt's text part carries `metadata.moodMessageId` (the app's message id), which survives
+  forks, so rewind and fork find prompts by it. Rewind deletes messages instead of OpenCode's revert, which would also
+  restore files.
+- ACP `session/load` replays the conversation as updates; they are dropped while the load runs. Agents lock a session
+  while a process holds it, so a restart waits for the old process to exit before resuming.
+- Commit messages and one-shot runs support Claude and Codex only.
+
 ## Changing a parser
 
 When a CLI changes its output, capture real lines from it in a scratch folder (never a real project) and add them to
-the tests in `claude/parse.rs`, `claude/protocol.rs`, `codex/events.rs` or `codex/rpc.rs`. For Codex, regenerate the
+the tests in `claude/parse.rs`, `claude/protocol.rs`, `codex/events.rs`, `codex/rpc.rs`, `opencode/events.rs` or
+`acp/events.rs`. OpenCode serves its OpenAPI document at `/doc`; `muse acp --provider echo` answers without sign-in. For Codex, regenerate the
 schema with `codex app-server generate-json-schema --out <dir>` and check enum strings against it.
 
 ## Adding a provider
 
-1. `src-tauri/src/agents/<provider>/` with a process type, a parser to `SessionEvent` and tests from real output.
-2. A variant in `AgentKind`, its config-folder variable in `Account::config_env`, and an arm in each `SessionHost`
-   operation.
+1. A module in `src-tauri/src/agents/` with a `Kind` implementing `Provider`, a process or server type, a parser to
+   `SessionEvent` and tests from real output. An ACP agent only needs its flags and mode mapping wired into `acp/mod.rs`.
+2. A variant in `AgentKind` (and `AgentKind::ALL`), an arm in `provider()`, and an arm in each `SessionHost`
+   operation. `providers.rs` then seeds a default instance for it on the next start.
 3. The `AgentKind` union in `src/lib/ipc.ts` and the agent choices in the UI.

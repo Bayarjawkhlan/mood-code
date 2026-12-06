@@ -40,7 +40,7 @@ export const CommitModelSelect = ({ id, describedBy }: CommitModelSelectProps) =
       <SelectContent position="popper" align="end" className="max-h-80">
         <SelectGroup>
           <SelectItem value={CHEAPEST} className="text-[13px]">
-            Cheapest ({CHEAPEST_MODEL[provider]})
+            Cheapest ({provider === 'claude' || provider === 'codex' ? CHEAPEST_MODEL[provider] : 'unavailable'})
           </SelectItem>
           {isListed ? null : (
             <SelectItem value={commitModel} className="text-[13px]">

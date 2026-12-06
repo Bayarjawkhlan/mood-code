@@ -8,15 +8,19 @@ use base64::Engine;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 
+use super::acp::{self, AcpLaunch, AcpProcess};
 use super::approval;
 use super::claude::{self, ClaudeProcess, Launch, Start};
 use super::codex::{self, CodexServer};
 use super::ledger::{Anchor, SharedLedger};
+use super::opencode::OpenCodeServer;
+use super::provider::{Runtime, provider};
 use super::{
-    AccountRef, AgentKind, ApprovalDecision, Catalog, EventSink, IDLE_CLOSE_AFTER, ImageInput,
-    SessionEvent, SessionInfo, SessionOptions, SinkSlot, is_safe_id, scratch_cwd,
+    Access, AccountRef, AgentKind, ApprovalDecision, Catalog, EventSink, IDLE_CLOSE_AFTER,
+    ImageInput, SessionEvent, SessionInfo, SessionOptions, SinkSlot, is_safe_id, scratch_cwd,
 };
 use crate::error::{AppError, AppResult, blocking};
+use crate::providers::Providers;
 
 const REAP_EVERY: Duration = Duration::from_secs(30);
 
@@ -26,6 +30,13 @@ enum Live {
         server: Arc<CodexServer>,
         thread_id: String,
     },
+    OpenCode {
+        server: Arc<OpenCodeServer>,
+        session_id: String,
+        // The access level and extra folders the session's permission rules were last set from.
+        applied: (Access, Vec<String>),
+    },
+    Acp(AcpProcess),
 }
 
 impl Live {
@@ -33,6 +44,8 @@ impl Live {
         match self {
             Self::Claude(process) => process.is_alive(),
             Self::Codex { server, .. } => server.is_alive(),
+            Self::OpenCode { server, .. } => server.is_alive(),
+            Self::Acp(process) => process.is_alive(),
         }
     }
 }
@@ -108,8 +121,10 @@ pub struct OpenRequest {
 struct HostInner {
     sessions: Mutex<HashMap<String, Arc<Session>>>,
     codex_servers: tokio::sync::Mutex<HashMap<AccountRef, Arc<CodexServer>>>,
+    opencode_servers: tokio::sync::Mutex<HashMap<AccountRef, Arc<OpenCodeServer>>>,
     catalogs: Mutex<HashMap<AccountRef, Catalog>>,
     reaper_started: AtomicBool,
+    providers: Providers,
 }
 
 #[derive(Default, Clone)]
@@ -124,6 +139,38 @@ fn new_uuid() -> String {
 }
 
 impl SessionHost {
+    pub fn new(providers: Providers) -> Self {
+        Self(Arc::new(HostInner {
+            providers,
+            ..HostInner::default()
+        }))
+    }
+
+    // Refs saved before instances had no instance id; this gives them the one they resolve to, so maps keyed by ref
+    // see one key per instance.
+    fn canonical(&self, reference: &AccountRef) -> AccountRef {
+        self.0
+            .providers
+            .find(reference)
+            .map(|instance| instance.reference())
+            .unwrap_or_else(|| reference.clone())
+    }
+
+    async fn runtime(&self, reference: &AccountRef) -> AppResult<Runtime> {
+        let providers = self.0.providers.clone();
+        let reference = reference.clone();
+        blocking(move || providers.runtime(&reference)).await
+    }
+
+    // Called when the app exits, when async tasks no longer run: only OpenCode servers outlive a closed stdin.
+    pub fn kill_servers_now(&self) {
+        if let Ok(servers) = self.0.opencode_servers.try_lock() {
+            for server in servers.values() {
+                server.kill_now();
+            }
+        }
+    }
+
     fn session(&self, session_id: &str) -> AppResult<Arc<Session>> {
         self.0
             .sessions
@@ -178,10 +225,14 @@ impl SessionHost {
         self.0.codex_servers.lock().await.retain(|_, server| {
             server.is_alive() && (server.has_threads() || server.idle_for() < idle_after)
         });
+        self.0.opencode_servers.lock().await.retain(|_, server| {
+            server.is_alive() && (server.has_sessions() || server.idle_for() < idle_after)
+        });
     }
 
-    pub async fn open(&self, request: OpenRequest, sink: EventSink) -> AppResult<SessionInfo> {
+    pub async fn open(&self, mut request: OpenRequest, sink: EventSink) -> AppResult<SessionInfo> {
         self.start_reaper();
+        request.account = self.canonical(&request.account);
         let existing = self
             .0
             .sessions
@@ -233,6 +284,7 @@ impl SessionHost {
         session_id: &str,
         account: AccountRef,
     ) -> AppResult<SessionInfo> {
+        let account = self.canonical(&account);
         let session = self.session(session_id)?;
         let mut state = session.state.lock().await;
         if state.account == account {
@@ -261,6 +313,13 @@ impl SessionHost {
             return Err(AppError::msg(
                 "A session cannot move to another agent; start a new session instead",
             ));
+        }
+        let kind = provider(account.provider);
+        if !kind.capabilities().move_session {
+            return Err(AppError::msg(format!(
+                "{} sessions cannot move to another instance; start a new session instead",
+                kind.label()
+            )));
         }
         if session.ledger.lock().is_running() {
             return Err(AppError::msg(
@@ -298,6 +357,7 @@ impl SessionHost {
                     }
                 }
             }
+            AgentKind::OpenCode | AgentKind::Gemini | AgentKind::Muse => {}
         }
         state.account = account;
         Ok(())
@@ -330,6 +390,7 @@ impl SessionHost {
             return Ok(());
         }
         state.live = None;
+        let runtime = self.runtime(&state.account).await?;
         match state.account.provider {
             AgentKind::Claude => {
                 let provider_id = session.ledger.lock().provider_id.clone();
@@ -356,7 +417,7 @@ impl SessionHost {
                 session.set_provider_id(start.session_id());
                 let spawned = ClaudeProcess::spawn(
                     Launch {
-                        account: &state.account,
+                        runtime: &runtime,
                         cwd: Path::new(&state.cwd),
                         start: &start,
                         options: &state.options,
@@ -378,7 +439,7 @@ impl SessionHost {
                 state.live = Some(Live::Claude(spawned.process));
             }
             AgentKind::Codex => {
-                let server = self.codex_server(&state.account).await?;
+                let server = self.codex_server(&runtime).await?;
                 let resume = session.ledger.lock().provider_id.clone();
                 let thread_id =
                     codex::open_thread(&server, &state.cwd, &state.options, resume.as_deref())
@@ -387,17 +448,73 @@ impl SessionHost {
                 session.set_provider_id(&thread_id);
                 state.live = Some(Live::Codex { server, thread_id });
             }
+            AgentKind::OpenCode => {
+                let server = self.opencode_server(&runtime).await?;
+                let resume = session.ledger.lock().provider_id.clone();
+                let session_id = match resume {
+                    Some(id) => {
+                        server.check_session(&id, &state.cwd).await?;
+                        server
+                            .set_permissions(&id, &state.cwd, &state.options)
+                            .await?;
+                        id
+                    }
+                    None => server.create_session(&state.cwd, &state.options).await?,
+                };
+                server.attach(
+                    &session_id,
+                    &state.cwd,
+                    session.ledger.clone(),
+                    session.sink.clone(),
+                );
+                session.set_provider_id(&session_id);
+                state.live = Some(Live::OpenCode {
+                    server,
+                    session_id,
+                    applied: (state.options.access, state.options.extra_dirs.clone()),
+                });
+            }
+            AgentKind::Gemini | AgentKind::Muse => {
+                let resume = session.ledger.lock().provider_id.clone();
+                let process = AcpProcess::spawn(
+                    AcpLaunch {
+                        runtime: &runtime,
+                        cwd: Path::new(&state.cwd),
+                        resume: resume.as_deref(),
+                        options: &state.options,
+                    },
+                    session.ledger.clone(),
+                    session.sink.clone(),
+                )
+                .await?;
+                session.set_provider_id(process.session_id());
+                state.live = Some(Live::Acp(process));
+            }
         }
         Ok(())
     }
 
-    async fn codex_server(&self, account: &AccountRef) -> AppResult<Arc<CodexServer>> {
+    async fn codex_server(&self, runtime: &Runtime) -> AppResult<Arc<CodexServer>> {
+        let account = &runtime.reference;
         let mut servers = self.0.codex_servers.lock().await;
         if let Some(server) = servers.get(account).filter(|server| server.is_alive()) {
             return Ok(server.clone());
         }
-        let server = CodexServer::start(account).await?;
+        let server = CodexServer::start(runtime).await?;
         servers.insert(account.clone(), server.clone());
+        Ok(server)
+    }
+
+    async fn opencode_server(&self, runtime: &Runtime) -> AppResult<Arc<OpenCodeServer>> {
+        let mut servers = self.0.opencode_servers.lock().await;
+        if let Some(server) = servers
+            .get(&runtime.reference)
+            .filter(|server| server.is_alive())
+        {
+            return Ok(server.clone());
+        }
+        let server = OpenCodeServer::start(runtime).await?;
+        servers.insert(server.reference().clone(), server.clone());
         Ok(server)
     }
 
@@ -417,14 +534,33 @@ impl SessionHost {
             ));
         }
         let options = state.options.clone();
-        if let Some(Live::Claude(process)) = &state.live
-            && process.launched_dirs() != options.extra_dirs.as_slice()
-        {
+        let restart = match &state.live {
+            Some(Live::Claude(process)) => process.launched_dirs() != options.extra_dirs.as_slice(),
+            Some(Live::Acp(process)) => process.needs_restart(&options),
+            _ => false,
+        };
+        if restart {
             retire(&session, &mut state).await;
         }
         self.ensure_live(&session, &mut state).await?;
-        if let Some(Live::Claude(process)) = &mut state.live {
-            process.apply_options(&options).await?;
+        let cwd = state.cwd.clone();
+        match &mut state.live {
+            Some(Live::Claude(process)) => process.apply_options(&options).await?,
+            Some(Live::OpenCode {
+                server,
+                session_id,
+                applied,
+            }) => {
+                let wanted = (options.access, options.extra_dirs.clone());
+                if *applied != wanted {
+                    server.set_permissions(session_id, &cwd, &options).await?;
+                    *applied = wanted;
+                }
+            }
+            Some(Live::Acp(process)) if process.access() != options.access => {
+                process.apply_access(options.access).await?;
+            }
+            _ => {}
         }
         match &state.live {
             Some(Live::Claude(process)) => {
@@ -467,6 +603,27 @@ impl SessionHost {
                     }
                 }
             }
+            Some(Live::OpenCode {
+                server, session_id, ..
+            }) => {
+                session.ledger.lock().begin_turn(message_id);
+                if let Err(error) = server
+                    .prompt(session_id, &state.cwd, message_id, text, &images, &options)
+                    .await
+                {
+                    session.ledger.lock().end_turn();
+                    return Err(error);
+                }
+            }
+            Some(Live::Acp(process)) => {
+                session.ledger.lock().begin_turn(message_id);
+                if let Err(error) =
+                    process.prompt(text, &images, session.ledger.clone(), session.sink.clone())
+                {
+                    session.ledger.lock().end_turn();
+                    return Err(error);
+                }
+            }
             None => return Err(AppError::msg("The agent is not running")),
         }
         Ok(())
@@ -482,6 +639,14 @@ impl SessionHost {
                     server: server.clone(),
                     thread_id: thread_id.clone(),
                 },
+                Some(Live::OpenCode {
+                    server, session_id, ..
+                }) => LiveRef::OpenCode {
+                    server: server.clone(),
+                    session_id: session_id.clone(),
+                    directory: state.cwd.clone(),
+                },
+                Some(Live::Acp(process)) => LiveRef::Acp(process.interrupter()),
                 None => return Ok(()),
             }
         };
@@ -506,6 +671,15 @@ impl SessionHost {
                     Some(turn_id) => codex::interrupt(&server, &thread_id, &turn_id).await,
                     None => Err(AppError::msg("Codex has not started the turn yet")),
                 }
+            }
+            LiveRef::OpenCode {
+                server,
+                session_id,
+                directory,
+            } => server.abort(&session_id, &directory).await,
+            LiveRef::Acp(interrupter) => {
+                interrupter.interrupt();
+                Ok(())
             }
         }
     }
@@ -596,6 +770,21 @@ impl SessionHost {
                 let turn_id = codex_turn(&session, server, thread_id, before_message_id).await?;
                 codex::revert(server, thread_id, &turn_id).await?;
             }
+            AgentKind::OpenCode => {
+                self.ensure_live(&session, &mut state).await?;
+                let Some(Live::OpenCode {
+                    server, session_id, ..
+                }) = &state.live
+                else {
+                    return Err(AppError::msg("OpenCode is not running"));
+                };
+                server
+                    .rewind(session_id, &state.cwd, before_message_id)
+                    .await?;
+            }
+            kind @ (AgentKind::Gemini | AgentKind::Muse) => {
+                return Err(unsupported(kind, "edit an earlier prompt"));
+            }
         }
         Ok(session.info(&state))
     }
@@ -681,6 +870,22 @@ impl SessionHost {
                 .await?;
                 (new_id, None)
             }
+            AgentKind::OpenCode => {
+                self.ensure_live(&source, &mut state).await?;
+                let Some(Live::OpenCode {
+                    server, session_id, ..
+                }) = &state.live
+                else {
+                    return Err(AppError::msg("OpenCode is not running"));
+                };
+                let new_id = server
+                    .fork(session_id, &state.cwd, up_to_message_id)
+                    .await?;
+                (new_id, None)
+            }
+            kind @ (AgentKind::Gemini | AgentKind::Muse) => {
+                return Err(unsupported(kind, "fork a conversation"));
+            }
         };
         let info = SessionInfo {
             provider_session_id: Some(new_provider_id.clone()),
@@ -717,22 +922,24 @@ impl SessionHost {
     }
 
     pub async fn catalog(&self, account: &AccountRef) -> AppResult<Catalog> {
+        let account = &self.canonical(account);
+        let cached = self
+            .0
+            .catalogs
+            .lock()
+            .ok()
+            .and_then(|catalogs| catalogs.get(account).cloned());
+        let runtime = self.runtime(account).await?;
         match account.provider {
             AgentKind::Claude => {
-                if let Some(catalog) = self
-                    .0
-                    .catalogs
-                    .lock()
-                    .ok()
-                    .and_then(|catalogs| catalogs.get(account).cloned())
-                {
+                if let Some(catalog) = cached {
                     return Ok(catalog);
                 }
                 let cwd = scratch_cwd();
                 std::fs::create_dir_all(&cwd)?;
                 let spawned = ClaudeProcess::spawn(
                     Launch {
-                        account,
+                        runtime: &runtime,
                         cwd: &cwd,
                         start: &Start::New {
                             session_id: new_uuid(),
@@ -748,17 +955,37 @@ impl SessionHost {
                 )
                 .await?;
                 let catalog = claude::catalog(&spawned.initialize);
-                if let Ok(mut catalogs) = self.0.catalogs.lock() {
-                    catalogs.insert(account.clone(), catalog.clone());
-                }
+                self.remember_catalog(account, &catalog);
                 Ok(catalog)
             }
             AgentKind::Codex => {
-                let server = self.codex_server(account).await?;
+                let server = self.codex_server(&runtime).await?;
                 codex::catalog(&server).await
+            }
+            AgentKind::OpenCode => {
+                let server = self.opencode_server(&runtime).await?;
+                server.catalog().await
+            }
+            AgentKind::Gemini | AgentKind::Muse => {
+                if let Some(catalog) = cached {
+                    return Ok(catalog);
+                }
+                let catalog = acp::catalog(&runtime).await?;
+                self.remember_catalog(account, &catalog);
+                Ok(catalog)
             }
         }
     }
+
+    fn remember_catalog(&self, account: &AccountRef, catalog: &Catalog) {
+        if let Ok(mut catalogs) = self.0.catalogs.lock() {
+            catalogs.insert(account.clone(), catalog.clone());
+        }
+    }
+}
+
+fn unsupported(kind: AgentKind, what: &str) -> AppError {
+    AppError::msg(format!("{} cannot {what}", provider(kind).label()))
 }
 
 enum LiveRef {
@@ -767,6 +994,12 @@ enum LiveRef {
         server: Arc<CodexServer>,
         thread_id: String,
     },
+    OpenCode {
+        server: Arc<OpenCodeServer>,
+        session_id: String,
+        directory: String,
+    },
+    Acp(acp::Interrupter),
 }
 
 // During a turn the options are only stored; `send` applies them, so they take effect from the next turn.
@@ -812,6 +1045,10 @@ async fn retire(session: &Session, state: &mut SessionState) {
     match live {
         Live::Claude(process) => drop(process),
         Live::Codex { server, thread_id } => codex::unsubscribe(&server, &thread_id).await,
+        Live::OpenCode {
+            server, session_id, ..
+        } => server.detach(&session_id),
+        Live::Acp(mut process) => process.shutdown().await,
     }
     for event in approval::expire_all(&session.ledger) {
         session.sink.emit(event);
@@ -1114,10 +1351,10 @@ mod tests {
     }
 
     fn codex_account(dir: &str) -> AccountRef {
-        AccountRef {
-            provider: AgentKind::Codex,
-            config_dir: (dir != "default").then(|| dir.to_string()),
-        }
+        AccountRef::new(
+            AgentKind::Codex,
+            (dir != "default").then(|| dir.to_string()),
+        )
     }
 
     async fn turn_on(host: &SessionHost, session_id: &str, message_id: &str) -> Option<String> {
@@ -1134,10 +1371,9 @@ mod tests {
     #[test]
     #[ignore = "spawns the real claude CLI for the default account"]
     fn live_claude_catalog_reports_fast_mode() {
-        let catalog = tauri::async_runtime::block_on(SessionHost::default().catalog(&AccountRef {
-            provider: AgentKind::Claude,
-            config_dir: None,
-        }))
+        let catalog = tauri::async_runtime::block_on(
+            SessionHost::default().catalog(&AccountRef::new(AgentKind::Claude, None)),
+        )
         .unwrap();
         let fast: Vec<&str> = catalog
             .models
@@ -1314,10 +1550,7 @@ mod tests {
                 extra_dirs: vec![outside.clone()],
                 ..SessionOptions::default()
             };
-            let account = AccountRef {
-                provider: AgentKind::Claude,
-                config_dir: None,
-            };
+            let account = AccountRef::new(AgentKind::Claude, None);
             host.open(
                 OpenRequest {
                     session_id: "c1".into(),
@@ -1466,6 +1699,266 @@ mod tests {
                 }
             }
             host.close("x1").await.unwrap();
+        });
+    }
+
+    fn live_providers(
+        home: &Path,
+        draft: crate::providers::InstanceDraft,
+    ) -> (SessionHost, AccountRef) {
+        let providers = Providers::default();
+        providers.init(&home.join("data")).unwrap();
+        let instance = providers.create(draft).unwrap();
+        (SessionHost::new(providers), instance.reference())
+    }
+
+    fn texts_after(events: &Log, from: usize) -> Vec<String> {
+        events.lock().unwrap()[from..]
+            .iter()
+            .filter_map(|event| match event {
+                SessionEvent::Text { text, .. } => Some(text.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    // LIVE_CWD=<scratch git repo> LIVE_HOME=<scratch folder for the instance's config and data>; uses the free
+    // opencode/big-pickle model, so no sign-in is needed.
+    #[test]
+    #[ignore = "starts a real opencode server"]
+    fn live_opencode_session() {
+        let cwd = std::env::var("LIVE_CWD").unwrap();
+        let home = PathBuf::from(std::env::var("LIVE_HOME").unwrap());
+        let (events, sink) = logging_sink();
+        tauri::async_runtime::block_on(async move {
+            let (host, account) = live_providers(
+                &home,
+                crate::providers::InstanceDraft {
+                    kind: AgentKind::OpenCode,
+                    display_name: "Scratch OpenCode".into(),
+                    color: None,
+                    enabled: true,
+                    binary_path: None,
+                    config_dir: Some(home.join("oc").to_string_lossy().into_owned()),
+                    launch_args: Vec::new(),
+                    usage_access: false,
+                },
+            );
+            let catalog = host.catalog(&account).await.unwrap();
+            println!(
+                "catalog: {:?}",
+                catalog
+                    .models
+                    .iter()
+                    .map(|model| &model.id)
+                    .collect::<Vec<_>>()
+            );
+            let mut options = SessionOptions {
+                model: Some("opencode/big-pickle".into()),
+                access: Access::Supervised,
+                ..SessionOptions::default()
+            };
+            let info = host
+                .open(
+                    OpenRequest {
+                        session_id: "o1".into(),
+                        account: account.clone(),
+                        cwd: cwd.clone(),
+                        resume_id: None,
+                        pending_start: None,
+                        options: options.clone(),
+                    },
+                    sink,
+                )
+                .await
+                .unwrap();
+            println!("opened: {info:?}");
+
+            let from = turn(&host, &events, "o1", "Use the bash tool to run exactly this command and nothing else: touch approved.txt").await;
+            let SessionEvent::ApprovalRequested {
+                request_id,
+                kind,
+                tool,
+                detail,
+            } = wait_for(&events, from, |event| {
+                matches!(event, SessionEvent::ApprovalRequested { .. })
+            })
+            .await
+            else {
+                unreachable!()
+            };
+            println!("asked: {kind:?} {tool} {detail}");
+            host.answer_approval("o1", &request_id, ApprovalDecision::Session)
+                .unwrap();
+            println!(
+                "first turn: {:?}",
+                wait_for(&events, from, is_turn_done).await
+            );
+
+            let from = turn(
+                &host,
+                &events,
+                "o1",
+                "Use the bash tool to run exactly this command and nothing else: touch again.txt",
+            )
+            .await;
+            wait_for(&events, from, is_turn_done).await;
+            println!(
+                "approvals after 'for this session' (expect none): {:?}",
+                approvals_after(&events, from)
+            );
+
+            let marker = new_uuid();
+            let from = events.lock().unwrap().len();
+            host.send(
+                "o1",
+                &marker,
+                "Reply with exactly the word: pong",
+                Vec::new(),
+                std::env::temp_dir(),
+            )
+            .await
+            .unwrap();
+            println!(
+                "pong turn: {:?}",
+                wait_for(&events, from, is_turn_done).await
+            );
+            println!("pong texts: {:?}", texts_after(&events, from));
+
+            let forked = host.fork("o1", "o2", Some(&marker)).await.unwrap();
+            println!("forked: {forked:?}");
+            let (fork_events, fork_sink) = logging_sink();
+            host.open(
+                OpenRequest {
+                    session_id: "o2".into(),
+                    account: account.clone(),
+                    cwd: cwd.clone(),
+                    resume_id: forked.provider_session_id.clone(),
+                    pending_start: None,
+                    options: options.clone(),
+                },
+                fork_sink,
+            )
+            .await
+            .unwrap();
+            let from = turn(&host, &fork_events, "o2", "Which single word did you reply with in your previous answer? Answer with that word only.").await;
+            wait_for(&fork_events, from, is_turn_done).await;
+            println!("fork remembers: {:?}", texts_after(&fork_events, from));
+
+            println!("rewind: {:?}", host.rewind("o1", &marker).await);
+
+            let from = turn(
+                &host,
+                &events,
+                "o1",
+                "Count from 1 to 300, one number per line, no other text.",
+            )
+            .await;
+            wait_for(&events, from, |event| {
+                matches!(event, SessionEvent::TextDelta { .. })
+            })
+            .await;
+            host.interrupt("o1").await.unwrap();
+            println!(
+                "after stop: {:?}",
+                wait_for(&events, from, is_turn_done).await
+            );
+
+            options.access = Access::Full;
+            host.set_options("o1", options).await.unwrap();
+            let from = turn(&host, &events, "o1", "Use the bash tool to run exactly this command and nothing else: touch full-access.txt").await;
+            wait_for(&events, from, is_turn_done).await;
+            println!(
+                "full access approvals (expect none): {:?}",
+                approvals_after(&events, from)
+            );
+            host.close("o1").await.unwrap();
+            host.close("o2").await.unwrap();
+            host.kill_servers_now();
+        });
+    }
+
+    // LIVE_CWD=<scratch folder> LIVE_HOME=<scratch folder>; runs `muse acp --provider echo`, which needs no sign-in.
+    #[test]
+    #[ignore = "starts a real muse acp process"]
+    fn live_muse_echo_session() {
+        let cwd = std::env::var("LIVE_CWD").unwrap();
+        let home = PathBuf::from(std::env::var("LIVE_HOME").unwrap());
+        let (events, sink) = logging_sink();
+        tauri::async_runtime::block_on(async move {
+            let (host, account) = live_providers(
+                &home,
+                crate::providers::InstanceDraft {
+                    kind: AgentKind::Muse,
+                    display_name: "Scratch Muse".into(),
+                    color: None,
+                    enabled: true,
+                    binary_path: None,
+                    config_dir: Some(home.join("muse-xdg").to_string_lossy().into_owned()),
+                    launch_args: vec!["--provider".into(), "echo".into()],
+                    usage_access: false,
+                },
+            );
+            println!(
+                "catalog: {:?}",
+                host.catalog(&account)
+                    .await
+                    .map(|catalog| catalog.commands.len())
+            );
+            let mut options = SessionOptions {
+                access: Access::Supervised,
+                ..SessionOptions::default()
+            };
+            let info = host
+                .open(
+                    OpenRequest {
+                        session_id: "m1".into(),
+                        account: account.clone(),
+                        cwd: cwd.clone(),
+                        resume_id: None,
+                        pending_start: None,
+                        options: options.clone(),
+                    },
+                    sink,
+                )
+                .await
+                .unwrap();
+            println!("opened: {info:?}");
+            let from = turn(&host, &events, "m1", "hello").await;
+            wait_for(&events, from, is_turn_done).await;
+            println!("first: {:?}", &events.lock().unwrap()[from..]);
+
+            options.effort = Some("low".into());
+            host.set_options("m1", options.clone()).await.unwrap();
+            let from = turn(&host, &events, "m1", "again after a restart").await;
+            wait_for(&events, from, is_turn_done).await;
+            println!("after effort change: {:?}", &events.lock().unwrap()[from..]);
+            let provider_id = host.session("m1").unwrap().provider().unwrap();
+            assert_eq!(Some(provider_id.clone()), info.provider_session_id);
+            println!(
+                "rewind (expect unsupported): {:?}",
+                host.rewind("m1", "x").await.err()
+            );
+            host.close("m1").await.unwrap();
+
+            let (events, sink) = logging_sink();
+            host.open(
+                OpenRequest {
+                    session_id: "m2".into(),
+                    account,
+                    cwd,
+                    resume_id: Some(provider_id),
+                    pending_start: None,
+                    options,
+                },
+                sink,
+            )
+            .await
+            .unwrap();
+            let from = turn(&host, &events, "m2", "resumed").await;
+            wait_for(&events, from, is_turn_done).await;
+            println!("resumed: {:?}", &events.lock().unwrap()[from..]);
+            host.close("m2").await.unwrap();
         });
     }
 }

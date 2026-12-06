@@ -52,10 +52,13 @@ trait Adapter: Send {
     fn parse_line(&mut self, line: &str) -> Vec<AgentEvent>;
 }
 
-fn adapter_for(kind: AgentKind) -> Box<dyn Adapter> {
+fn adapter_for(kind: AgentKind) -> AppResult<Box<dyn Adapter>> {
     match kind {
-        AgentKind::Claude => Box::new(claude::Claude),
-        AgentKind::Codex => Box::new(codex::Codex),
+        AgentKind::Claude => Ok(Box::new(claude::Claude)),
+        AgentKind::Codex => Ok(Box::new(codex::Codex)),
+        AgentKind::OpenCode | AgentKind::Gemini | AgentKind::Muse => Err(AppError::msg(
+            "One-shot runs need Claude or Codex; open a session instead",
+        )),
     }
 }
 
@@ -72,7 +75,7 @@ pub async fn agent_run(
     {
         return Err(AppError::msg("The session to resume has an invalid id"));
     }
-    let mut adapter = adapter_for(request.agent);
+    let mut adapter = adapter_for(request.agent)?;
     let mut command = adapter.command(&request);
     command
         .current_dir(&request.cwd)

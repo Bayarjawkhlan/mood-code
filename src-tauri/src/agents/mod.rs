@@ -1,10 +1,15 @@
+mod acp;
 mod approval;
 pub mod attachments;
 mod claude;
 mod codex;
+mod gemini;
 pub mod host;
 mod ledger;
+mod muse;
 pub mod oneshot;
+mod opencode;
+pub mod provider;
 
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
@@ -19,10 +24,33 @@ pub use oneshot::RunsState;
 pub const IDLE_CLOSE_AFTER: std::time::Duration = std::time::Duration::from_secs(10 * 60);
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "lowercase")]
 pub enum AgentKind {
     Claude,
     Codex,
+    OpenCode,
+    Gemini,
+    Muse,
+}
+
+impl AgentKind {
+    pub const ALL: [AgentKind; 5] = [
+        AgentKind::Claude,
+        AgentKind::Codex,
+        AgentKind::OpenCode,
+        AgentKind::Gemini,
+        AgentKind::Muse,
+    ];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Claude => "claude",
+            Self::Codex => "codex",
+            Self::OpenCode => "opencode",
+            Self::Gemini => "gemini",
+            Self::Muse => "muse",
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -53,26 +81,26 @@ pub enum ApprovalDecision {
     Deny,
 }
 
+// Refs saved before provider instances existed have no `instanceId`; they resolve to the instance with the same kind
+// and config folder (see `providers::Registry::find`).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
 #[serde(rename_all = "camelCase")]
-pub struct AccountRef {
+pub struct InstanceRef {
     pub provider: AgentKind,
     pub config_dir: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instance_id: Option<String>,
 }
 
-impl AccountRef {
-    fn config_env(&self) -> &'static str {
-        match self.provider {
-            AgentKind::Claude => "CLAUDE_CONFIG_DIR",
-            AgentKind::Codex => "CODEX_HOME",
-        }
-    }
+pub type AccountRef = InstanceRef;
 
-    fn apply_env(&self, command: &mut tokio::process::Command) {
-        match &self.config_dir {
-            Some(dir) => command.env(self.config_env(), dir),
-            None => command.env_remove(self.config_env()),
-        };
+impl InstanceRef {
+    pub fn new(provider: AgentKind, config_dir: Option<String>) -> Self {
+        Self {
+            provider,
+            config_dir,
+            instance_id: None,
+        }
     }
 
     fn config_root(&self) -> crate::error::AppResult<PathBuf> {

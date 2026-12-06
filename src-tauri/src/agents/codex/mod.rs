@@ -1,6 +1,7 @@
 mod events;
+mod kind;
 mod rollout;
-mod rpc;
+pub(super) mod rpc;
 
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
@@ -11,14 +12,15 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::process::Command;
 use tokio::sync::{mpsc, oneshot};
 
 use self::events::ThreadMapper;
+pub use self::kind::Kind;
 pub use self::rollout::copy_thread;
 use self::rpc::Incoming;
 use super::approval::{self, Ask, PendingApproval, Replies};
 use super::ledger::SharedLedger;
+use super::provider::Runtime;
 use super::{
     Access, AccountRef, ApprovalKind, Catalog, CatalogAccount, CatalogModel, SessionEvent,
     SessionOptions, SinkSlot, scratch_cwd, str_at,
@@ -56,18 +58,17 @@ pub struct CodexServer {
 }
 
 impl CodexServer {
-    pub async fn start(account: &AccountRef) -> AppResult<Arc<Self>> {
+    pub async fn start(runtime: &Runtime) -> AppResult<Arc<Self>> {
+        let account = &runtime.reference;
         let cwd = scratch_cwd();
         std::fs::create_dir_all(&cwd)?;
-        let mut command = Command::new("codex");
+        let mut command = runtime.command();
         command
-            .arg("app-server")
             .current_dir(&cwd)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
-        account.apply_env(&mut command);
         let mut child = command
             .spawn()
             .map_err(|error| AppError::msg(format!("Could not start Codex: {error}")))?;

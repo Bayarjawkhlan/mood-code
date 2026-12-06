@@ -307,13 +307,7 @@ mod tests {
     use crate::agents::AgentKind;
 
     fn parser() -> StreamParser {
-        StreamParser::new(
-            AccountRef {
-                provider: AgentKind::Claude,
-                config_dir: None,
-            },
-            None,
-        )
+        StreamParser::new(AccountRef::new(AgentKind::Claude, None), None)
     }
 
     fn parse(parser: &mut StreamParser, line: &str) -> Parsed {

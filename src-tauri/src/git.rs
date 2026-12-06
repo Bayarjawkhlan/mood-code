@@ -906,6 +906,8 @@ fn message_command(
     let (program, env) = match account.provider {
         AgentKind::Claude => ("claude", "CLAUDE_CONFIG_DIR"),
         AgentKind::Codex => ("codex", "CODEX_HOME"),
+        // Refused by `git_generate_commit_message` before it gets here.
+        AgentKind::OpenCode | AgentKind::Gemini | AgentKind::Muse => ("false", "MOOD_CODE_UNUSED"),
     };
     let mut command = Command::new(program);
     match account.provider {
@@ -946,6 +948,7 @@ fn message_command(
             .arg("-o")
             .arg(output_file)
             .arg("-"),
+        AgentKind::OpenCode | AgentKind::Gemini | AgentKind::Muse => &mut command,
     };
     match &account.config_dir {
         Some(dir) => command.env(env, dir),
@@ -1037,6 +1040,11 @@ pub async fn git_generate_commit_message(
     model: Option<String>,
     style_hint: Option<String>,
 ) -> AppResult<String> {
+    if !matches!(account.provider, AgentKind::Claude | AgentKind::Codex) {
+        return Err(AppError::msg(
+            "Commit messages need a Claude or Codex instance for now",
+        ));
+    }
     let model = model.filter(|name| !name.trim().is_empty());
     if let Some(name) = &model
         && !is_safe_model(name)
@@ -1068,6 +1076,7 @@ pub async fn git_generate_commit_message(
     let raw = match account.provider {
         AgentKind::Claude => String::from_utf8_lossy(&result.stdout).into_owned(),
         AgentKind::Codex => tokio::fs::read_to_string(&output_file).await?,
+        AgentKind::OpenCode | AgentKind::Gemini | AgentKind::Muse => String::new(),
     };
     clean_message(&raw).ok_or_else(|| AppError::msg("The agent returned an empty commit message"))
 }

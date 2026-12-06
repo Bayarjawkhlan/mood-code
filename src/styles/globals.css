@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "./themes.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -58,81 +59,6 @@
 :root {
     color-scheme: dark;
     --radius: 0.5rem;
-
-    --background: #282c34;
-    --foreground: #abb2bf;
-    --card: #21252b;
-    --card-foreground: #abb2bf;
-    --popover: #21252b;
-    --popover-foreground: #abb2bf;
-    --primary: #d7dae0;
-    --primary-foreground: #21252b;
-    --secondary: #404754;
-    --secondary-foreground: #d7dae0;
-    --muted: #2c313a;
-    /* Lighter than One Dark (#8b919d) so muted text keeps 4.5:1 on the selected row (--accent). */
-    --muted-foreground: #959ba7;
-    --accent: #2c313a;
-    --accent-foreground: #d7dae0;
-    --destructive: #e05561;
-    --border: #3e4452;
-    --input: #3e4452;
-    --input-background: #1d1f23;
-    /* Full-alpha focus colour; keeps 3:1 against every surface up to --secondary. */
-    --ring: #6b9cff;
-    --chart-1: #61afef;
-    --chart-2: #89ca78;
-    --chart-3: #e5c07b;
-    --chart-4: #d55fde;
-    --chart-5: #2bbac5;
-    --sidebar: #21252b;
-    --sidebar-foreground: #abb2bf;
-    --sidebar-primary: #d7dae0;
-    --sidebar-primary-foreground: #21252b;
-    --sidebar-accent: #2c313a;
-    --sidebar-accent-foreground: #d7dae0;
-    --sidebar-border: #3e4452;
-    --sidebar-ring: #6b9cff;
-
-    --code-comment: #7f848e;
-    --code-keyword: #d55fde;
-    --code-string: #89ca78;
-    --code-number: #d19a66;
-    --code-function: #61afef;
-    --code-support: #2bbac5;
-    --code-type: #e5c07b;
-    --code-variable: #ef596f;
-    --code-attribute: #d19a66;
-    --code-operator: #abb2bf;
-    --code-punctuation: #abb2bf;
-    --code-cursor: #528bff;
-    --code-selection: #67769660;
-    --code-line-highlight: #2c313c;
-    --code-line-number: #495162;
-    --code-line-number-active: #abb2bf;
-
-    --git-modified: #e5c07b;
-    --git-added: #89ca78;
-    --git-deleted: #f47285;
-    /* Lighter than One Dark (#5c6370) so ignored names keep 4.5:1 on the selected row. */
-    --git-ignored: #9298a3;
-
-    --ansi-black: #3f4451;
-    --ansi-red: #e05561;
-    --ansi-green: #8cc265;
-    --ansi-yellow: #d18f52;
-    --ansi-blue: #4aa5f0;
-    --ansi-magenta: #c162de;
-    --ansi-cyan: #42b3c2;
-    --ansi-white: #d7dae0;
-    --ansi-bright-black: #4f5666;
-    --ansi-bright-red: #ff616e;
-    --ansi-bright-green: #a5e075;
-    --ansi-bright-yellow: #f0a45d;
-    --ansi-bright-blue: #4dc4ff;
-    --ansi-bright-magenta: #de73ff;
-    --ansi-bright-cyan: #4cd1e0;
-    --ansi-bright-white: #e6e6e6;
 }
 
 @layer base {
@@ -156,7 +82,7 @@
   }
 }
 
-/* Unlayered on purpose: it must beat the vendored `dark:bg-input/30` utility so fields sit inset on #1d1f23. */
+/* Unlayered on purpose: it must beat the vendored `dark:bg-input/30` utility so fields sit inset on --input-background. */
 :is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"]):not(:disabled, :has(:disabled)) {
   background-color: var(--input-background);
 }

@@ -10,7 +10,7 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
   `reconfigure`, never by rebuilding the state.
 - Languages load on demand from `@codemirror/language-data`: each grammar is its own chunk, fetched the first time a
   file of that type opens. Do not import a language package statically.
-- Colours come from the `--code-*` variables in `globals.css` (see [theming.md](theming.md)); the editor has no theme
+- Colours come from the `--code-*` variables in `themes.css` (see [theming.md](theming.md)); the editor has no theme
   of its own.
 - The editor panel is not rendered while no tab is open (`useLayout().editorOpen === 'auto'`). Opening a file or
   closing the last tab resets it to `'auto'`; the top-bar toggle and `⌥⌘B` set `'shown'` or `'hidden'`. Its width in

@@ -86,9 +86,21 @@ function Page() {
   }, [focusedSessionId, setViewingSession])
 
   // The library keeps the sizes of panels it already knows, so a split added or closed needs the stored layout pushed.
+  // Panels register after this commit, and setLayout throws for ids the group doesn't hold yet, so wait for them.
   useEffect(() => {
-    const { splits: current } = useSplits.getState()
-    if (current.length > 0) groupRef.current?.setLayout(splitsLayout(current))
+    let frame = 0
+    let tries = 0
+    const push = () => {
+      const group = groupRef.current
+      const { splits: current } = useSplits.getState()
+      if (!group || current.length === 0) return
+      const known = Object.keys(group.getLayout())
+      const ready = known.length === current.length && current.every((split) => known.includes(split.id))
+      if (ready) group.setLayout(splitsLayout(current))
+      else if (++tries < 60) frame = requestAnimationFrame(push)
+    }
+    push()
+    return () => cancelAnimationFrame(frame)
   }, [idsKey, groupRef])
 
   const handleLayoutChanged = (layout: Layout, { isUserInteraction }: LayoutChangedMeta) => {

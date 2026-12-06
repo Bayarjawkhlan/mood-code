@@ -30,8 +30,8 @@ project). Term: **Split** in `GLOSSARY.md`. The session row already has a contex
   sessions), then the existing Fork / Snooze / Settle, then **Delete session…**.
 - **AC-4 Delete**: Asks for confirmation, stops a running turn, closes the CLI process, removes the session and its
   sub-sessions from Mood Code and closes any split showing it. The CLI's own transcript files stay on disk.
-- **AC-5 Project settings dialog**: Name, image (change / reset), pinned, the project's scripts (list with edit and
-  delete; same editor as spec 0006), and "Clear terminal history" (spec 0007; hidden until it exists).
+- **AC-5 Project settings**: "Project settings…" opens Settings → Projects on that project (spec 0008 AC-8 builds
+  that page). Until it exists the item opens Settings.
 - **AC-6 URL and persistence**: The route shows the focused split's session (back/forward work as today). The split
   list, their sizes and the focused index persist; a split whose session no longer exists is dropped on load.
 - **AC-7 Sub-sessions**: Opening a sub-session page from a split replaces that split's content; back returns to the
@@ -45,8 +45,7 @@ plus `focused`. The route component renders the splits; `$sessionId` sets the fo
 ## Build plan
 
 One builder, after spec 0003 lands. Owns: `src/routes/sessions/**`, `src/features/sessions/**` (except composer row
-files owned by spec 0004), `sidebar/components/session-row.tsx`, a new project-settings dialog under
-`src/features/workspace/components/`. Shares: `lib/persist.ts`, `lib/ipc.ts`.
+files owned by spec 0004), `sidebar/components/session-row.tsx`. Shares: `lib/persist.ts`, `lib/ipc.ts`.
 
 ## Critical test scenarios
 

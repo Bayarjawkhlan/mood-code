@@ -34,7 +34,7 @@ out of scope, so nothing exists yet; PRD "Planned 1" describes this. Terminal to
   (with the cursor at the end of the line) accepts it; ⌥→ accepts one word; typing that diverges hides it; Enter
   runs only what was typed. No suggestion for an empty line or inside full-screen programs (alternate screen).
 - **AC-5 Fast**: A suggestion appears within 30 ms of a keystroke on a 5,000-command scope.
-- **AC-6 Clear**: "Clear terminal history" in the project settings dialog (spec ui/0001) and in Settings → Terminal
+- **AC-6 Clear**: "Clear terminal history" in Settings → Projects → the project (spec 0008) and in Settings → Terminal
   ("for all projects") delete the matching rows after a confirm.
 - **AC-7 Setting**: Settings → Terminal → "Command suggestions" (default on).
 

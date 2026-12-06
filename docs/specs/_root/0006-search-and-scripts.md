@@ -35,6 +35,7 @@ Today there is ⌘P fuzzy file open and ⌘F in-file search only.
 - **AC-6 Running**: ▶ runs the command in a new terminal tab named after the script, in the project root, and opens
   the bottom panel. Running it again while running restarts it in the same tab; ■ sends Ctrl-C then kills after
   3 s. The shortcut runs it when that project is active.
+- **AC-8 Project page**: Export `ProjectScriptsSection` (list, add, edit, delete) for Settings → Projects (spec 0008).
 - **AC-7 Storage**: Scripts are saved per project in Mood Code's state (not in the repo) and survive restarts.
 
 ## Decision

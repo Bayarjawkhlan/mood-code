@@ -1,11 +1,21 @@
 import type { Completion, CompletionContext, CompletionResult, CompletionSource } from '@codemirror/autocomplete'
 import { HighlightStyle, syntaxTree } from '@codemirror/language'
-import { Annotation, type EditorState } from '@codemirror/state'
-import { Decoration, EditorView, MatchDecorator, ViewPlugin, type ViewUpdate } from '@codemirror/view'
+import { Annotation, type EditorState, Facet, RangeSetBuilder, StateEffect, StateField } from '@codemirror/state'
+import {
+  Decoration,
+  type DecorationSet,
+  EditorView,
+  MatchDecorator,
+  ViewPlugin,
+  type ViewUpdate,
+  WidgetType
+} from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import type { ComposerCommand, ComposerImage } from './types'
+import type { ImageInput } from '@/lib/ipc'
+
+import type { ComposerAttachment, ComposerCommand, ComposerImage } from './types'
 
 export const WHISPER_SAMPLE_RATE = 16_000
 
@@ -47,6 +57,17 @@ export const composerTheme = EditorView.theme(
       backgroundColor: 'var(--code-selection) !important'
     },
     '.cm-mention': { color: 'var(--code-function)' },
+    '.cm-skill-chip': {
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: '3px',
+      padding: '0 5px',
+      borderRadius: '5px',
+      color: 'var(--ring)',
+      backgroundColor: 'color-mix(in oklab, var(--ring) 14%, transparent)',
+      fontWeight: '500'
+    },
+    '.cm-skill-chip svg': { width: '12px', height: '12px', flexShrink: '0' },
     '.cm-tooltip': {
       backgroundColor: 'var(--popover)',
       color: 'var(--popover-foreground)',
@@ -105,6 +126,138 @@ export const mentionHighlight = ViewPlugin.define(
   }),
   { decorations: (plugin) => plugin.decorations }
 )
+
+export const commandName = (command: ComposerCommand) => command.name.replace(/^\//, '')
+
+export const skillNames = Facet.define<ReadonlySet<string>, ReadonlySet<string>>({
+  combine: (values) => values[0] ?? new Set()
+})
+
+const dismissChip = StateEffect.define<number>()
+
+// Chips the user backspaced into, by start position, stay plain text.
+const dismissedChips = StateField.define<ReadonlyArray<number>>({
+  create: () => [],
+  update: (value, transaction) => {
+    let next = transaction.docChanged ? value.map((pos) => transaction.changes.mapPos(pos)) : value
+    for (const effect of transaction.effects) if (effect.is(dismissChip)) next = [...next, effect.value]
+    return next
+  }
+})
+
+// Lucide's `box` icon, drawn by hand because a CodeMirror widget is plain DOM.
+const BOX_PATHS = [
+  'M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z',
+  'm3.3 7 8.7 5 8.7-5',
+  'M12 22V12'
+]
+
+class SkillChipWidget extends WidgetType {
+  constructor(readonly name: string) {
+    super()
+  }
+
+  eq(other: SkillChipWidget) {
+    return other.name === this.name
+  }
+
+  toDOM() {
+    const chip = document.createElement('span')
+    chip.className = 'cm-skill-chip'
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    svg.setAttribute('viewBox', '0 0 24 24')
+    svg.setAttribute('fill', 'none')
+    svg.setAttribute('stroke', 'currentColor')
+    svg.setAttribute('stroke-width', '2')
+    svg.setAttribute('stroke-linecap', 'round')
+    svg.setAttribute('stroke-linejoin', 'round')
+    for (const d of BOX_PATHS) {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+      path.setAttribute('d', d)
+      svg.append(path)
+    }
+    chip.append(svg, this.name)
+    return chip
+  }
+}
+
+// A chip needs the space after it, so it appears once the name is complete; deleting that space undoes it.
+const CHIP_PATTERN = /(?<=^|\s)\/([\w:.-]+)(?=\s)/g
+
+const chipDecorations = (view: EditorView) => {
+  const names = view.state.facet(skillNames)
+  const dismissed = view.state.field(dismissedChips)
+  const builder = new RangeSetBuilder<Decoration>()
+  if (names.size === 0) return builder.finish()
+  for (const { from, to } of view.visibleRanges) {
+    for (const match of view.state.sliceDoc(from, to).matchAll(CHIP_PATTERN)) {
+      const start = from + match.index
+      const name = match[1] ?? ''
+      if (!names.has(name) || dismissed.includes(start)) continue
+      builder.add(start, start + match[0].length, Decoration.replace({ widget: new SkillChipWidget(name) }))
+    }
+  }
+  return builder.finish()
+}
+
+const skillChipPlugin = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet
+
+    constructor(view: EditorView) {
+      this.decorations = chipDecorations(view)
+    }
+
+    update(update: ViewUpdate) {
+      const { startState, state } = update
+      if (
+        update.docChanged ||
+        update.viewportChanged ||
+        startState.facet(skillNames) !== state.facet(skillNames) ||
+        startState.field(dismissedChips) !== state.field(dismissedChips)
+      ) {
+        this.decorations = chipDecorations(update.view)
+      }
+    }
+  },
+  {
+    decorations: (plugin) => plugin.decorations,
+    provide: (plugin) => EditorView.atomicRanges.of((view) => view.plugin(plugin)?.decorations ?? Decoration.none)
+  }
+)
+
+export const skillChips = [dismissedChips, skillChipPlugin]
+
+// Backspace right after a chip turns it back into its `/name` text instead of deleting it.
+export const unchipBackward = (view: EditorView) => {
+  const { main } = view.state.selection
+  if (!main.empty) return false
+  let start = -1
+  view.plugin(skillChipPlugin)?.decorations.between(main.head - 1, main.head, (from, to) => {
+    if (to === main.head) start = from
+  })
+  if (start < 0) return false
+  view.dispatch({ effects: dismissChip.of(start) })
+  return true
+}
+
+export type TextSegment = { kind: 'text'; text: string } | { kind: 'skill'; name: string }
+
+const SENT_CHIP_PATTERN = /(?<=^|\s)\/([\w:.-]+)(?=\s|$)/g
+
+export const skillSegments = (text: string, names: ReadonlySet<string>): Array<TextSegment> => {
+  const segments: Array<TextSegment> = []
+  let last = 0
+  for (const match of text.matchAll(SENT_CHIP_PATTERN)) {
+    const name = match[1] ?? ''
+    if (!names.has(name)) continue
+    if (match.index > last) segments.push({ kind: 'text', text: text.slice(last, match.index) })
+    segments.push({ kind: 'skill', name })
+    last = match.index + match[0].length
+  }
+  if (last < text.length) segments.push({ kind: 'text', text: text.slice(last) })
+  return segments
+}
 
 type CommandCompletion = Completion & { description?: string }
 
@@ -207,8 +360,31 @@ export const readImageFiles = async (files: Array<File>) => {
   return { images, rejected }
 }
 
-export const hasDraggedFiles = (event: { dataTransfer: DataTransfer | null }) =>
-  event.dataTransfer?.types.includes('Files') ?? false
+export const attachedImage = (name: string, image: ImageInput): ComposerImage => ({
+  id: crypto.randomUUID(),
+  name,
+  mediaType: image.mediaType,
+  dataBase64: image.dataBase64,
+  previewUrl: `data:${image.mediaType};base64,${image.dataBase64}`
+})
+
+const isInside = (path: string, root: string) =>
+  path === root || path.startsWith(root.endsWith('/') ? root : `${root}/`)
+
+// Project-relative inside `root`, absolute elsewhere; quoted when the path has spaces, as Claude Code reads it.
+export const attachmentMention = (attachment: ComposerAttachment, root: string | null) => {
+  const relative =
+    root && isInside(attachment.path, root) ? attachment.path.slice(root.length).replace(/^\//, '') || '.' : null
+  const path = relative ?? attachment.path
+  const shown = attachment.isDir && !path.endsWith('/') ? `${path}/` : path
+  return /\s/.test(shown) ? `@"${shown}"` : `@${shown}`
+}
+
+// The folders an agent needs to read the attachments outside `root`: a folder itself, or a file's parent.
+export const outsideDirs = (attachments: Array<ComposerAttachment>, root: string | null) =>
+  attachments
+    .filter((attachment) => !root || !isInside(attachment.path, root))
+    .map((attachment) => (attachment.isDir ? attachment.path : attachment.path.replace(/\/[^/]*$/, '') || '/'))
 
 const toWhisperPcm = async (encoded: ArrayBuffer) => {
   if (encoded.byteLength === 0) return new Float32Array(0)

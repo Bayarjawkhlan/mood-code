@@ -2,6 +2,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
+use super::approval::{AllowRule, PendingApproval};
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum TurnPhase {
     Idle,
@@ -31,6 +33,9 @@ pub struct Ledger {
     pub last_activity: Instant,
     pub head: Option<String>,
     pub anchors: HashMap<String, Anchor>,
+    pub approvals: HashMap<String, PendingApproval>,
+    // Kept across process restarts, for as long as the app has the session open.
+    pub allowed: Vec<AllowRule>,
 }
 
 impl Ledger {
@@ -108,6 +113,8 @@ impl SharedLedger {
             last_activity: Instant::now(),
             head: None,
             anchors: HashMap::new(),
+            approvals: HashMap::new(),
+            allowed: Vec::new(),
         })))
     }
 

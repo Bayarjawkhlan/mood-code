@@ -16,8 +16,8 @@ impl Adapter for Claude {
             "--permission-mode",
         ]);
         command.arg(match request.access {
-            Access::ReadOnly => "plan",
-            Access::Edit => "acceptEdits",
+            Access::Supervised => "plan",
+            Access::AutoEdits | Access::Auto => "acceptEdits",
             Access::Full => "bypassPermissions",
         });
         if let Some(id) = &request.resume_id {

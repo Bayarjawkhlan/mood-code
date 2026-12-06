@@ -1,3 +1,5 @@
+mod approval;
+pub mod attachments;
 mod claude;
 mod codex;
 pub mod host;
@@ -26,10 +28,29 @@ pub enum AgentKind {
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
 pub enum Access {
-    ReadOnly,
+    #[serde(alias = "readOnly")]
+    Supervised,
     #[default]
-    Edit,
+    #[serde(alias = "edit")]
+    AutoEdits,
+    Auto,
     Full,
+}
+
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum ApprovalKind {
+    Command,
+    FileChange,
+    Tool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum ApprovalDecision {
+    Once,
+    Session,
+    Deny,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
@@ -70,6 +91,9 @@ pub struct SessionOptions {
     pub ultracode: bool,
     #[serde(default)]
     pub access: Access,
+    // Folders outside the working folder the agent may read: Claude `--add-dir`, Codex writable roots.
+    #[serde(default)]
+    pub extra_dirs: Vec<String>,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -146,6 +170,17 @@ pub enum SessionEvent {
     },
     Error {
         message: String,
+    },
+    ApprovalRequested {
+        request_id: String,
+        kind: ApprovalKind,
+        tool: String,
+        detail: String,
+    },
+    // `decision` is null when the request went away unanswered: the turn ended or the CLI withdrew it.
+    ApprovalResolved {
+        request_id: String,
+        decision: Option<ApprovalDecision>,
     },
     Exited {},
 }

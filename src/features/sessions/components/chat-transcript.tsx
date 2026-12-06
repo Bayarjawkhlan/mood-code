@@ -8,7 +8,9 @@ import type { ChatItem, SubSession, UserItem } from '@/features/workspace/types'
 import { formatDuration } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 
-import { ChatItemView } from './chat-items'
+import { usePendingApprovals } from '../store'
+import { answerApproval, useSkillNames } from '../utils'
+import { ApprovalCard, ChatItemView } from './chat-items'
 import { SubSessionCard } from './sub-session-card'
 
 type ChatTranscriptProps = {
@@ -27,23 +29,43 @@ export const ChatTranscript = ({
   isRunning,
   onEdit,
   onForkFrom
-}: ChatTranscriptProps) => (
-  <>
-    {items.map((item) => (
-      <ChatRow
-        key={item.id}
-        sessionId={sessionId}
-        item={item}
-        subSession={
-          item.kind === 'subSession' ? subSessions.find((candidate) => candidate.id === item.subSessionId) : undefined
-        }
-        editBlocked={item.kind === 'user' ? editBlockedReason(item, isRunning) : null}
-        onEdit={onEdit}
-        onForkFrom={onForkFrom}
-      />
-    ))}
-  </>
-)
+}: ChatTranscriptProps) => {
+  const skillNames = useSkillNames(sessionId)
+
+  return (
+    <>
+      {items.map((item) => (
+        <ChatRow
+          key={item.id}
+          sessionId={sessionId}
+          item={item}
+          skillNames={skillNames}
+          subSession={
+            item.kind === 'subSession' ? subSessions.find((candidate) => candidate.id === item.subSessionId) : undefined
+          }
+          editBlocked={item.kind === 'user' ? editBlockedReason(item, isRunning) : null}
+          onEdit={onEdit}
+          onForkFrom={onForkFrom}
+        />
+      ))}
+      <PendingApprovals sessionId={sessionId} />
+    </>
+  )
+}
+
+type PendingApprovalsProps = { sessionId: string }
+
+const PendingApprovals = ({ sessionId }: PendingApprovalsProps) => {
+  const approvals = usePendingApprovals(sessionId)
+
+  return approvals.map((approval) => (
+    <ApprovalCard
+      key={approval.requestId}
+      approval={approval}
+      onAnswer={(decision) => answerApproval(sessionId, approval.requestId, decision)}
+    />
+  ))
+}
 
 const editBlockedReason = (item: UserItem, isRunning: boolean) => {
   if (isRunning) return 'Stop the current turn to edit'
@@ -53,6 +75,7 @@ const editBlockedReason = (item: UserItem, isRunning: boolean) => {
 type ChatRowProps = {
   sessionId: string
   item: ChatItem
+  skillNames: ReadonlySet<string>
   subSession: SubSession | undefined
   editBlocked: string | null
   onEdit?: (item: UserItem) => void
@@ -60,14 +83,14 @@ type ChatRowProps = {
 }
 
 // Memoized so a streaming flush re-renders only the row whose item changed; callers must pass stable handlers.
-const ChatRow = memo(({ sessionId, item, subSession, editBlocked, onEdit, onForkFrom }: ChatRowProps) => {
+const ChatRow = memo(({ sessionId, item, skillNames, subSession, editBlocked, onEdit, onForkFrom }: ChatRowProps) => {
   switch (item.kind) {
     case 'subSession':
       return subSession ? <SubSessionCard sessionId={sessionId} subSession={subSession} /> : null
     case 'user':
       return (
         <MessageActions align="end">
-          <ChatItemView item={item} />
+          <ChatItemView item={item} skillNames={skillNames} />
           {onEdit ? (
             <ActionButton label="Edit from here" blocked={editBlocked} onClick={() => onEdit(item)}>
               <PencilIcon />

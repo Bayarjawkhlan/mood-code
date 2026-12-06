@@ -26,6 +26,7 @@ pub enum Incoming {
     Request {
         id: Value,
         method: String,
+        params: Value,
     },
     Notification {
         method: String,
@@ -40,6 +41,7 @@ pub fn parse(line: &str) -> Option<Incoming> {
         (Some(id), Some(method)) => Some(Incoming::Request {
             id: id.clone(),
             method,
+            params: value.get("params").cloned().unwrap_or(Value::Null),
         }),
         (None, Some(method)) => Some(Incoming::Notification {
             method,
@@ -60,7 +62,11 @@ pub fn parse(line: &str) -> Option<Incoming> {
     }
 }
 
-// Approvals stay off (approvalPolicy "never"), but the server may still ask; a refusal keeps the turn moving.
+pub fn approval_reply(id: &Value, decision: &str) -> String {
+    response(id, json!({ "decision": decision }))
+}
+
+// Requests the app does not show (legacy approvals, elicitations, tool calls) get a refusal that keeps the turn moving.
 pub fn refusal(id: &Value, method: &str) -> String {
     let result = match method {
         "item/commandExecution/requestApproval" | "item/fileChange/requestApproval" => {
@@ -125,7 +131,8 @@ mod tests {
             parse(r#"{"id":"req-1","method":"item/fileChange/requestApproval","params":{}}"#),
             Some(Incoming::Request {
                 id: json!("req-1"),
-                method: "item/fileChange/requestApproval".into()
+                method: "item/fileChange/requestApproval".into(),
+                params: json!({})
             })
         );
     }

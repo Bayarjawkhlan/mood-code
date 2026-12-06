@@ -10,20 +10,26 @@ import { syntaxHighlighting } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import { Compartment, EditorState } from '@codemirror/state'
 import { drawSelection, EditorView, keymap, placeholder as placeholderText } from '@codemirror/view'
-import { ArrowUpIcon, PaperclipIcon, SquareIcon } from 'lucide-react'
+import type { PhysicalPosition } from '@tauri-apps/api/dpi'
+import { getCurrentWebview } from '@tauri-apps/api/webview'
+import { open } from '@tauri-apps/plugin-dialog'
+import { ArrowUpIcon, FileIcon, FolderIcon, PaperclipIcon, SquareIcon } from 'lucide-react'
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { ipc } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 
-import type { ComposerImage, ComposerProps } from '../types'
+import type { ComposerAttachment, ComposerImage, ComposerProps } from '../types'
 import {
+  attachedImage,
+  commandName,
   commandSource,
   composerHighlight,
   composerTheme,
-  hasDraggedFiles,
   insertAtCursor,
   isInsideCodeBlock,
   mentionHighlight,
@@ -32,9 +38,13 @@ import {
   registerComposerSubmit,
   recallAnnotation,
   renderCompletionDescription,
-  replaceDoc
+  replaceDoc,
+  skillChips,
+  skillNames,
+  unchipBackward
 } from '../utils'
 
+import { AttachmentChips } from './attachment-chips'
 import { DictationButton } from './dictation-button'
 import { ImageThumbnails } from './image-thumbnails'
 
@@ -60,21 +70,25 @@ export const Composer = ({
   onDictateStart,
   onDictateStop
 }: ComposerProps) => {
+  const cardRef = useRef<HTMLDivElement>(null)
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const placeholderCompartment = useRef(new Compartment())
+  const namesCompartment = useRef(new Compartment())
   const recallIndex = useRef(-1)
   const fileCache = useRef<{ at: number; files: Promise<Array<string>> } | null>(null)
   const imagesRef = useRef<Array<ComposerImage>>([])
+  const attachmentsRef = useRef<Array<ComposerAttachment>>([])
   const latest = useRef({ onSubmit, onChange, listFiles, commands, promptHistory })
   const [images, setImages] = useState<Array<ComposerImage>>([])
+  const [attachments, setAttachments] = useState<Array<ComposerAttachment>>([])
   const [hasText, setHasText] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
 
   useLayoutEffect(() => {
     latest.current = { onSubmit, onChange, listFiles, commands, promptHistory }
     imagesRef.current = images
+    attachmentsRef.current = attachments
   })
 
   useEffect(() => {
@@ -89,6 +103,8 @@ export const Composer = ({
           markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: false, completeHTMLTags: false }),
           syntaxHighlighting(composerHighlight),
           mentionHighlight,
+          namesCompartment.current.of(skillNames.of(new Set((commands ?? []).map(commandName)))),
+          skillChips,
           autocompletion({
             override: [commandSource(() => latest.current.commands ?? []), mentionSource(getFiles)],
             icons: false,
@@ -106,7 +122,7 @@ export const Composer = ({
                 isInsideCodeBlock(target.state) ? insertNewlineAndIndent(target) : continueMarkup(target) || submit()
             },
             { key: 'Shift-Enter', run: insertNewline },
-            { key: 'Backspace', run: deleteMarkupBackward },
+            { key: 'Backspace', run: (target) => unchipBackward(target) || deleteMarkupBackward(target) },
             { key: 'ArrowUp', run: recallOlder },
             { key: 'ArrowDown', run: recallNewer },
             ...historyKeymap,
@@ -139,6 +155,50 @@ export const Composer = ({
     viewRef.current?.dispatch({ effects: placeholderCompartment.current.reconfigure(placeholderText(placeholder)) })
   }, [placeholder])
 
+  const commandKey = (commands ?? []).map(commandName).join('\n')
+  useEffect(() => {
+    const names = new Set(commandKey ? commandKey.split('\n') : [])
+    viewRef.current?.dispatch({ effects: namesCompartment.current.reconfigure(skillNames.of(names)) })
+  }, [commandKey])
+
+  // The window's native drag and drop gives file paths, which HTML drop events do not; every composer hit-tests.
+  useEffect(() => {
+    const isOver = (position: PhysicalPosition) => {
+      const card = cardRef.current
+      if (!card) return false
+      const { x, y } = position.toLogical(window.devicePixelRatio)
+      const rect = card.getBoundingClientRect()
+      return rect.width > 0 && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
+    }
+    let isDisposed = false
+    let unlisten: (() => void) | undefined
+    getCurrentWebview()
+      .onDragDropEvent(({ payload }) => {
+        switch (payload.type) {
+          case 'enter':
+          case 'over':
+            setIsDragging(isOver(payload.position))
+            return
+          case 'drop':
+            setIsDragging(false)
+            if (isOver(payload.position)) void addPaths(payload.paths)
+            return
+          case 'leave':
+            setIsDragging(false)
+        }
+      })
+      .then((stop) => {
+        if (isDisposed) stop()
+        else unlisten = stop
+      })
+      .catch((error: unknown) => console.error('Could not listen for dropped files', error))
+    return () => {
+      isDisposed = true
+      unlisten?.()
+    }
+    // Subscribed once: `addPaths` only uses state setters.
+  }, [])
+
   useImperativeHandle(
     ref,
     () => ({
@@ -147,6 +207,7 @@ export const Composer = ({
         const view = viewRef.current
         if (view) replaceDoc(view, text)
         setImages(nextImages ?? [])
+        setAttachments([])
         view?.focus()
       },
       insertText: (text) => {
@@ -179,6 +240,7 @@ export const Composer = ({
     if (view) replaceDoc(view, '')
     recallIndex.current = -1
     setImages([])
+    setAttachments([])
   }
 
   const submit = () => {
@@ -186,8 +248,9 @@ export const Composer = ({
     if (!view) return true
     const text = view.state.doc.toString().trim()
     const attached = imagesRef.current
-    if (!text && attached.length === 0) return true
-    if (latest.current.onSubmit({ text, images: attached }) !== false) clear()
+    const paths = attachmentsRef.current
+    if (!text && attached.length === 0 && paths.length === 0) return true
+    if (latest.current.onSubmit({ text, images: attached, attachments: paths }) !== false) clear()
     return true
   }
 
@@ -226,6 +289,25 @@ export const Composer = ({
     }
   }
 
+  const addPaths = async (paths: Array<string>) => {
+    if (paths.length === 0) return
+    try {
+      const inspected = await ipc.agentInspectPaths(paths)
+      const added = inspected.flatMap((entry) => (entry.image ? [attachedImage(entry.name, entry.image)] : []))
+      if (added.length > 0) setImages((current) => [...current, ...added])
+      const files = inspected
+        .filter((entry) => entry.image === null)
+        .map(({ path, name, isDir }): ComposerAttachment => ({ path, name, isDir }))
+      setAttachments((current) => [
+        ...current,
+        ...files.filter((file) => !current.some((existing) => existing.path === file.path))
+      ])
+    } catch (error) {
+      toast.error(`Could not attach: ${String(error)}`)
+    }
+    viewRef.current?.focus()
+  }
+
   const handlePasteCapture = (event: React.ClipboardEvent) => {
     const files = Array.from(event.clipboardData.files)
     if (files.length === 0) return
@@ -234,35 +316,25 @@ export const Composer = ({
     void addFiles(files)
   }
 
-  const handleDragOverCapture = (event: React.DragEvent) => {
-    if (!hasDraggedFiles(event)) return
-    event.preventDefault()
-    event.dataTransfer.dropEffect = 'copy'
-    setIsDragging(true)
-  }
-
-  const handleDragLeave = (event: React.DragEvent) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsDragging(false)
-  }
-
-  // Capture phase so CodeMirror never sees file drops; it would insert the file's bytes as text.
-  const handleDropCapture = (event: React.DragEvent) => {
-    setIsDragging(false)
-    if (!hasDraggedFiles(event)) return
-    event.preventDefault()
-    event.stopPropagation()
-    void addFiles(Array.from(event.dataTransfer.files))
-    viewRef.current?.focus()
-  }
-
-  const handlePickFiles = (event: React.ChangeEvent<HTMLInputElement>) => {
-    void addFiles(Array.from(event.target.files ?? []))
-    event.target.value = ''
-    viewRef.current?.focus()
+  const handlePick = async (kind: 'files' | 'folder') => {
+    try {
+      const picked =
+        kind === 'files'
+          ? await open({ multiple: true, title: 'Attach files' })
+          : await open({ directory: true, multiple: true, title: 'Attach folders' })
+      if (picked) await addPaths(picked)
+    } catch (error) {
+      toast.error(`Could not open the picker: ${String(error)}`)
+    }
   }
 
   const handleRemoveImage = (id: string) => {
     setImages((current) => current.filter((image) => image.id !== id))
+    viewRef.current?.focus()
+  }
+
+  const handleRemoveAttachment = (path: string) => {
+    setAttachments((current) => current.filter((attachment) => attachment.path !== path))
     viewRef.current?.focus()
   }
 
@@ -288,15 +360,13 @@ export const Composer = ({
     }
   }
 
-  const canSend = hasText || images.length > 0
+  const canSend = hasText || images.length > 0 || attachments.length > 0
   const showStop = isRunning && !canSend
 
   return (
     <div
+      ref={cardRef}
       onPasteCapture={handlePasteCapture}
-      onDragOverCapture={handleDragOverCapture}
-      onDragLeave={handleDragLeave}
-      onDropCapture={handleDropCapture}
       onMouseDown={handleCardMouseDown}
       className={cn(
         'relative flex cursor-text flex-col rounded-2xl border bg-card shadow-sm transition-colors focus-within:border-muted-foreground/35',
@@ -305,32 +375,37 @@ export const Composer = ({
       )}
     >
       {images.length > 0 && <ImageThumbnails images={images} onRemove={handleRemoveImage} />}
+      {attachments.length > 0 && <AttachmentChips attachments={attachments} onRemove={handleRemoveAttachment} />}
       <div ref={hostRef} onMouseDown={handleCardMouseDown} className="min-w-0 px-4 pt-3 pb-1 select-text" />
       <div onMouseDown={handleCardMouseDown} className="flex items-center gap-1 px-2 pt-1 pb-2">
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          tabIndex={-1}
-          onChange={handlePickFiles}
-        />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Attach images"
-              onClick={() => fileInputRef.current?.click()}
-              className="rounded-full text-muted-foreground hover:text-foreground"
-            >
-              <PaperclipIcon />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top">Attach images</TooltipContent>
-        </Tooltip>
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Attach"
+                  className="rounded-full text-muted-foreground hover:text-foreground"
+                >
+                  <PaperclipIcon />
+                </Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent side="top">Attach files or a folder</TooltipContent>
+          </Tooltip>
+          <DropdownMenuContent side="top" align="start" onCloseAutoFocus={(event) => event.preventDefault()}>
+            <DropdownMenuItem onSelect={() => void handlePick('files')}>
+              <FileIcon />
+              Files…
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void handlePick('folder')}>
+              <FolderIcon />
+              Folder…
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <div onMouseDown={handleCardMouseDown} className="flex-1 self-stretch" />
         {modelSlot}
         {onDictateStart && onDictateStop && (

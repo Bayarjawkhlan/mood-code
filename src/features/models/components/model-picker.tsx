@@ -184,10 +184,8 @@ export const ModelPicker = ({
               fastBlocker={blocker}
               showUltracode={currentAccount?.provider === 'claude'}
               ultracode={current.ultracode}
-              access={current.access}
               onFastChange={(fast) => commit({ ...current, fast })}
               onUltracodeChange={(ultracode) => commit({ ...current, ultracode })}
-              onAccessChange={(access) => commit({ ...current, access })}
             />
           </>
         )}

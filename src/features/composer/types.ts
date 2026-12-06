@@ -8,6 +8,13 @@ export type ComposerImage = {
   previewUrl: string
 }
 
+// A file or folder that goes into the prompt as an `@path` mention.
+export type ComposerAttachment = {
+  path: string
+  name: string
+  isDir: boolean
+}
+
 export type ComposerCommand = {
   name: string
   description?: string
@@ -17,6 +24,7 @@ export type ComposerCommand = {
 export type ComposerSubmission = {
   text: string
   images: Array<ComposerImage>
+  attachments: Array<ComposerAttachment>
 }
 
 export type DictationState = 'idle' | 'downloading' | 'recording' | 'transcribing'

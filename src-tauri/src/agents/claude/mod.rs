@@ -18,6 +18,7 @@ pub use protocol::{Start, catalog};
 
 use self::parse::StreamParser;
 use self::protocol::Incoming;
+use super::approval::{self, Ask, PendingApproval, Replies};
 use super::ledger::SharedLedger;
 use super::{AccountRef, ImageInput, SessionEvent, SessionOptions, SinkSlot};
 use crate::error::{AppError, AppResult};
@@ -44,6 +45,7 @@ pub struct ClaudeProcess {
     closing: Arc<AtomicBool>,
     kill: Option<oneshot::Sender<()>>,
     options: SessionOptions,
+    launched_dirs: Vec<String>,
 }
 
 pub struct Spawned {
@@ -127,6 +129,7 @@ impl ClaudeProcess {
             closing: Arc::new(AtomicBool::new(false)),
             kill: Some(kill_tx),
             options: launch.options.clone(),
+            launched_dirs: launch.options.extra_dirs.clone(),
         };
         let parser = StreamParser::new(
             launch.account.clone(),
@@ -182,8 +185,22 @@ impl ClaudeProcess {
                     Some(Incoming::ControlRequest {
                         request_id,
                         subtype,
+                        request,
                     }) => {
-                        let _ = stdin.send(protocol::refuse_control_request(&request_id, &subtype));
+                        if subtype == "can_use_tool" {
+                            ask_permission(&request_id, &request, stdin, &ledger, &sink);
+                        } else {
+                            let _ =
+                                stdin.send(protocol::refuse_control_request(&request_id, &subtype));
+                        }
+                    }
+                    Some(Incoming::ControlCancel { request_id }) => {
+                        if ledger.lock().approvals.remove(&request_id).is_some() {
+                            sink.emit(SessionEvent::ApprovalResolved {
+                                request_id,
+                                decision: None,
+                            });
+                        }
                     }
                     Some(Incoming::Stream(value)) => {
                         for event in apply_parsed(parser.parse(&value), &ledger) {
@@ -197,6 +214,9 @@ impl ClaudeProcess {
             alive.store(false, Ordering::SeqCst);
             if let Ok(mut map) = pending.lock() {
                 map.clear();
+            }
+            for event in approval::expire_all(&ledger) {
+                sink.emit(event);
             }
             if closing.load(Ordering::SeqCst) {
                 return;
@@ -235,6 +255,11 @@ impl ClaudeProcess {
 
     pub fn is_alive(&self) -> bool {
         self.control.alive.load(Ordering::SeqCst)
+    }
+
+    // `--add-dir` is a launch flag only, so other folders need a new process.
+    pub fn launched_dirs(&self) -> &[String] {
+        &self.launched_dirs
     }
 
     pub async fn apply_options(&mut self, options: &SessionOptions) -> AppResult<()> {
@@ -343,6 +368,51 @@ impl Drop for ClaudeProcess {
     }
 }
 
+fn ask_permission(
+    request_id: &str,
+    request: &Value,
+    stdin: &mpsc::UnboundedSender<String>,
+    ledger: &SharedLedger,
+    sink: &SinkSlot,
+) {
+    let tool = request["tool_name"].as_str().unwrap_or("tool").to_string();
+    let input = request.get("input").cloned().unwrap_or_else(|| json!({}));
+    let ask = {
+        let mut state = ledger.lock();
+        if state.allowed.iter().any(|rule| rule.allows(&tool, &input)) {
+            drop(state);
+            let _ = stdin.send(protocol::permission_reply(request_id, true, &input));
+            return;
+        }
+        let allow = protocol::permission_reply(request_id, true, &input);
+        state.approvals.insert(
+            request_id.to_string(),
+            PendingApproval {
+                replies: Replies {
+                    once: allow.clone(),
+                    session: allow,
+                    deny: protocol::permission_reply(request_id, false, &input),
+                },
+                remember: Some(approval::claude_rule(
+                    &tool,
+                    &input,
+                    &request["permission_suggestions"],
+                )),
+                stdin: stdin.clone(),
+            },
+        );
+        Ask {
+            request_id: request_id.to_string(),
+            kind: approval::claude_kind(&tool),
+            detail: approval::claude_detail(&tool, &input),
+            tool: request["display_name"]
+                .as_str()
+                .map_or_else(|| tool.clone(), str::to_string),
+        }
+    };
+    sink.emit(ask.event());
+}
+
 fn apply_parsed(parsed: parse::Parsed, ledger: &SharedLedger) -> Vec<SessionEvent> {
     let mut state = ledger.lock();
     if let Some(head) = parsed.head {
@@ -360,9 +430,11 @@ fn apply_parsed(parsed: parse::Parsed, ledger: &SharedLedger) -> Vec<SessionEven
         return parsed.events;
     }
     let requested_stop = state.end_turn();
-    parsed
-        .events
+    drop(state);
+    let expired = approval::expire_all(ledger);
+    expired
         .into_iter()
+        .chain(parsed.events)
         .filter(|event| !(requested_stop && matches!(event, SessionEvent::Error { .. })))
         .map(|event| match event {
             SessionEvent::TurnDone {

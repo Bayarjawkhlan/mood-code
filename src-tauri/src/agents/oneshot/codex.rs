@@ -10,8 +10,8 @@ impl Adapter for Codex {
         let mut command = Command::new("codex");
         command.args(["exec", "--json", "--skip-git-repo-check"]);
         match request.access {
-            Access::ReadOnly => command.args(["--sandbox", "read-only"]),
-            Access::Edit => command.args(["--sandbox", "workspace-write"]),
+            Access::Supervised => command.args(["--sandbox", "read-only"]),
+            Access::AutoEdits | Access::Auto => command.args(["--sandbox", "workspace-write"]),
             Access::Full => command.arg("--dangerously-bypass-approvals-and-sandbox"),
         };
         if let Some(model) = &request.model {

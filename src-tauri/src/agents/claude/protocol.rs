@@ -55,8 +55,9 @@ impl Start {
 
 pub fn permission_mode(access: Access) -> &'static str {
     match access {
-        Access::ReadOnly => "plan",
-        Access::Edit => "acceptEdits",
+        Access::Supervised => "default",
+        Access::AutoEdits => "acceptEdits",
+        Access::Auto => "auto",
         Access::Full => "bypassPermissions",
     }
 }
@@ -73,9 +74,16 @@ pub fn launch_args(start: &Start, options: &SessionOptions) -> Vec<String> {
         "--replay-user-messages",
         "--permission-mode",
         permission_mode(options.access),
+        "--permission-prompt-tool",
+        "stdio",
     ]
     .map(String::from)
     .to_vec();
+    // Only absolute paths reach here (host checks), so none can be read as a flag.
+    if !options.extra_dirs.is_empty() {
+        args.push("--add-dir".into());
+        args.extend(options.extra_dirs.iter().cloned());
+    }
     if let Some(model) = &options.model {
         args.extend(["--model".into(), model.clone()]);
     }
@@ -126,23 +134,26 @@ pub fn flag_settings(options: &SessionOptions) -> Value {
 
 // The CLI waits for an answer to every control request it sends, so unknown ones must still be answered.
 pub fn refuse_control_request(request_id: &str, subtype: &str) -> String {
-    let response = if subtype == "can_use_tool" {
-        json!({
-            "subtype": "success",
-            "request_id": request_id,
-            "response": {
-                "behavior": "deny",
-                "message": "Mood Code does not answer permission prompts. Change the access level instead."
-            }
-        })
-    } else {
-        json!({
-            "subtype": "error",
-            "request_id": request_id,
-            "error": format!("Mood Code does not handle `{subtype}` requests")
-        })
-    };
+    let response = json!({
+        "subtype": "error",
+        "request_id": request_id,
+        "error": format!("Mood Code does not handle `{subtype}` requests")
+    });
     json!({ "type": "control_response", "response": response }).to_string()
+}
+
+// An allow must carry the tool input back (`updatedInput`), or the CLI runs the tool with an empty one.
+pub fn permission_reply(request_id: &str, allow: bool, input: &Value) -> String {
+    let decision = if allow {
+        json!({ "behavior": "allow", "updatedInput": input })
+    } else {
+        json!({ "behavior": "deny", "message": "The user denied this action." })
+    };
+    json!({
+        "type": "control_response",
+        "response": { "subtype": "success", "request_id": request_id, "response": decision }
+    })
+    .to_string()
 }
 
 pub fn user_message(uuid: &str, text: &str, images: &[ImageInput]) -> String {
@@ -177,6 +188,10 @@ pub enum Incoming {
     ControlRequest {
         request_id: String,
         subtype: String,
+        request: Value,
+    },
+    ControlCancel {
+        request_id: String,
     },
     Stream(Value),
 }
@@ -197,8 +212,12 @@ pub fn classify(line: &str) -> Option<Incoming> {
         "control_request" => Some(Incoming::ControlRequest {
             request_id: str_at(&value, "/request_id")?,
             subtype: str_at(&value, "/request/subtype").unwrap_or_default(),
+            request: value.get("request").cloned().unwrap_or(Value::Null),
         }),
-        "control_cancel_request" | "keep_alive" => None,
+        "control_cancel_request" => Some(Incoming::ControlCancel {
+            request_id: str_at(&value, "/request_id")?,
+        }),
+        "keep_alive" => None,
         _ => Some(Incoming::Stream(value)),
     }
 }
@@ -280,7 +299,8 @@ mod tests {
             effort: Some("low".into()),
             fast: false,
             ultracode: true,
-            access: Access::ReadOnly,
+            access: Access::Supervised,
+            extra_dirs: vec!["/tmp/a b".into()],
         }
     }
 
@@ -295,8 +315,8 @@ mod tests {
         assert_eq!(
             args.join(" "),
             "-p --input-format stream-json --output-format stream-json --verbose \
-             --include-partial-messages --replay-user-messages --permission-mode plan \
-             --model haiku --effort low --session-id s1"
+             --include-partial-messages --replay-user-messages --permission-mode default \
+             --permission-prompt-tool stdio --add-dir /tmp/a b --model haiku --effort low --session-id s1"
         );
         let fork = launch_args(
             &Start::Fork {
@@ -308,7 +328,7 @@ mod tests {
         );
         assert!(
             fork.join(" ")
-                .ends_with("--permission-mode acceptEdits --resume=a --fork-session --resume-session-at=u9 --session-id b")
+                .ends_with("--permission-mode acceptEdits --permission-prompt-tool stdio --resume=a --fork-session --resume-session-at=u9 --session-id b")
         );
         let rewind = launch_args(
             &Start::ResumeAt {
@@ -410,9 +430,15 @@ mod tests {
             user["message"]["content"][1],
             json!({ "type": "text", "text": "look" })
         );
-        let deny: Value =
-            serde_json::from_str(&refuse_control_request("c1", "can_use_tool")).unwrap();
+        let deny: Value = serde_json::from_str(&permission_reply("c1", false, &json!({}))).unwrap();
         assert_eq!(deny["response"]["response"]["behavior"], "deny");
+        let allow: Value =
+            serde_json::from_str(&permission_reply("c3", true, &json!({ "command": "ls" })))
+                .unwrap();
+        assert_eq!(
+            allow["response"],
+            json!({ "subtype": "success", "request_id": "c3", "response": { "behavior": "allow", "updatedInput": { "command": "ls" } } })
+        );
         let error: Value = serde_json::from_str(&refuse_control_request("c2", "hook")).unwrap();
         assert_eq!(error["response"]["subtype"], "error");
         assert_eq!(error["response"]["request_id"], "c2");
@@ -445,7 +471,14 @@ mod tests {
             ),
             Some(Incoming::ControlRequest {
                 request_id: "x".into(),
-                subtype: "can_use_tool".into()
+                subtype: "can_use_tool".into(),
+                request: json!({ "subtype": "can_use_tool", "tool_name": "Write" })
+            })
+        );
+        assert_eq!(
+            classify(r#"{"type":"control_cancel_request","request_id":"x"}"#),
+            Some(Incoming::ControlCancel {
+                request_id: "x".into()
             })
         );
     }

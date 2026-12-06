@@ -1,0 +1,332 @@
+use serde_json::Value;
+use tokio::sync::mpsc;
+
+use super::ledger::SharedLedger;
+use super::{ApprovalDecision, ApprovalKind, SessionEvent, tool_detail, truncate};
+use crate::error::{AppError, AppResult};
+
+const DETAIL_LINES: usize = 40;
+
+// What "Allow for this session" remembers for Claude: a tool, or for Bash one command or a command prefix.
+#[derive(Debug, Clone, PartialEq)]
+pub enum AllowRule {
+    Tool(String),
+    BashExact(String),
+    BashPrefix(String),
+}
+
+impl AllowRule {
+    pub fn allows(&self, tool: &str, input: &Value) -> bool {
+        let command = input["command"].as_str().unwrap_or_default();
+        match self {
+            Self::Tool(name) => name == tool,
+            Self::BashExact(exact) => tool == "Bash" && command == exact,
+            Self::BashPrefix(prefix) => {
+                tool == "Bash"
+                    && command.strip_prefix(prefix.as_str()).is_some_and(|rest| {
+                        rest.is_empty() || rest.starts_with(char::is_whitespace)
+                    })
+            }
+        }
+    }
+}
+
+// The three answers are built when the request arrives, so answering needs no provider knowledge.
+#[derive(Debug)]
+pub struct Replies {
+    pub once: String,
+    pub session: String,
+    pub deny: String,
+}
+
+#[derive(Debug)]
+pub struct PendingApproval {
+    pub replies: Replies,
+    pub remember: Option<AllowRule>,
+    pub stdin: mpsc::UnboundedSender<String>,
+}
+
+impl PendingApproval {
+    // Returns the rule to keep when the answer is "for this session".
+    pub fn answer(self, decision: ApprovalDecision) -> AppResult<Option<AllowRule>> {
+        let line = match decision {
+            ApprovalDecision::Once => self.replies.once,
+            ApprovalDecision::Session => self.replies.session,
+            ApprovalDecision::Deny => self.replies.deny,
+        };
+        self.stdin
+            .send(line)
+            .map_err(|_| AppError::msg("The agent is no longer running"))?;
+        Ok(self
+            .remember
+            .filter(|_| decision == ApprovalDecision::Session))
+    }
+}
+
+pub struct Ask {
+    pub request_id: String,
+    pub kind: ApprovalKind,
+    pub tool: String,
+    pub detail: String,
+}
+
+impl Ask {
+    pub fn event(&self) -> SessionEvent {
+        SessionEvent::ApprovalRequested {
+            request_id: self.request_id.clone(),
+            kind: self.kind,
+            tool: self.tool.clone(),
+            detail: self.detail.clone(),
+        }
+    }
+}
+
+// Requests the CLI dropped on its own (the turn ended or it sent a cancel) need no answer.
+pub fn expire_all(ledger: &SharedLedger) -> Vec<SessionEvent> {
+    let ids: Vec<String> = ledger.lock().approvals.drain().map(|(id, _)| id).collect();
+    ids.into_iter()
+        .map(|request_id| SessionEvent::ApprovalResolved {
+            request_id,
+            decision: None,
+        })
+        .collect()
+}
+
+pub fn deny_all(ledger: &SharedLedger) -> Vec<SessionEvent> {
+    let pending: Vec<(String, PendingApproval)> = ledger.lock().approvals.drain().collect();
+    pending
+        .into_iter()
+        .map(|(request_id, approval)| {
+            let _ = approval.answer(ApprovalDecision::Deny);
+            SessionEvent::ApprovalResolved {
+                request_id,
+                decision: Some(ApprovalDecision::Deny),
+            }
+        })
+        .collect()
+}
+
+pub fn claude_kind(tool: &str) -> ApprovalKind {
+    match tool {
+        "Bash" => ApprovalKind::Command,
+        "Edit" | "MultiEdit" | "Write" | "NotebookEdit" => ApprovalKind::FileChange,
+        _ => ApprovalKind::Tool,
+    }
+}
+
+pub fn claude_detail(tool: &str, input: &Value) -> String {
+    let path = input["file_path"]
+        .as_str()
+        .or_else(|| input["notebook_path"].as_str())
+        .unwrap_or_default();
+    let text = |key: &str| input[key].as_str().unwrap_or_default();
+    match tool {
+        "Bash" => truncate(text("command"), 4000),
+        "Edit" => with_path(path, diff_lines(text("old_string"), text("new_string"))),
+        "MultiEdit" => with_path(
+            path,
+            input["edits"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .flat_map(|edit| {
+                    diff_lines(
+                        edit["old_string"].as_str().unwrap_or_default(),
+                        edit["new_string"].as_str().unwrap_or_default(),
+                    )
+                })
+                .collect(),
+        ),
+        "Write" => with_path(
+            path,
+            text("content")
+                .lines()
+                .map(|line| format!("+{line}"))
+                .collect(),
+        ),
+        "NotebookEdit" => path.to_string(),
+        _ => tool_detail(input),
+    }
+}
+
+// Prefers the CLI's own suggestion when it is a prefix rule (`npm test:*`); otherwise the exact command.
+pub fn claude_rule(tool: &str, input: &Value, suggestions: &Value) -> AllowRule {
+    if tool != "Bash" {
+        return AllowRule::Tool(tool.to_string());
+    }
+    let prefix = suggestions
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|suggestion| suggestion["type"] == "addRules" && suggestion["behavior"] == "allow")
+        .flat_map(|suggestion| suggestion["rules"].as_array().into_iter().flatten())
+        .filter(|rule| rule["toolName"] == "Bash")
+        .find_map(|rule| {
+            rule["ruleContent"]
+                .as_str()?
+                .strip_suffix(":*")
+                .map(str::to_string)
+        });
+    match prefix {
+        Some(prefix) if !prefix.trim().is_empty() => AllowRule::BashPrefix(prefix),
+        _ => AllowRule::BashExact(input["command"].as_str().unwrap_or_default().to_string()),
+    }
+}
+
+pub fn codex_command_detail(params: &Value) -> String {
+    let command = params
+        .pointer("/commandActions/0/command")
+        .and_then(Value::as_str)
+        .or_else(|| params["command"].as_str())
+        .unwrap_or_default();
+    match params["reason"].as_str() {
+        Some(reason) if !reason.is_empty() => truncate(&format!("{command}\n\n{reason}"), 4000),
+        _ => truncate(command, 4000),
+    }
+}
+
+pub fn codex_changes_detail(changes: &Value) -> String {
+    let lines: Vec<String> = changes
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|change| {
+            let path = change["path"].as_str().unwrap_or_default().to_string();
+            let diff = change["diff"]
+                .as_str()
+                .unwrap_or_default()
+                .lines()
+                .filter(|line| !line.starts_with("@@"))
+                .map(str::to_string);
+            std::iter::once(path).chain(diff)
+        })
+        .collect();
+    clip(lines)
+}
+
+fn diff_lines(old: &str, new: &str) -> Vec<String> {
+    old.lines()
+        .map(|line| format!("-{line}"))
+        .chain(new.lines().map(|line| format!("+{line}")))
+        .collect()
+}
+
+fn with_path(path: &str, lines: Vec<String>) -> String {
+    clip(std::iter::once(path.to_string()).chain(lines).collect())
+}
+
+fn clip(lines: Vec<String>) -> String {
+    let total = lines.len();
+    let mut shown: Vec<String> = lines
+        .into_iter()
+        .take(DETAIL_LINES)
+        .map(|line| truncate(&line, 300))
+        .collect();
+    if total > DETAIL_LINES {
+        shown.push(format!("… {} more lines", total - DETAIL_LINES));
+    }
+    shown.join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn bash_rules_match_the_command_or_its_prefix() {
+        let exact = AllowRule::BashExact("ls -la".into());
+        assert!(exact.allows("Bash", &json!({ "command": "ls -la" })));
+        assert!(!exact.allows("Bash", &json!({ "command": "ls -la /" })));
+        let prefix = AllowRule::BashPrefix("npm test".into());
+        assert!(prefix.allows("Bash", &json!({ "command": "npm test" })));
+        assert!(prefix.allows("Bash", &json!({ "command": "npm test -- --watch" })));
+        assert!(!prefix.allows("Bash", &json!({ "command": "npm testing" })));
+        assert!(!prefix.allows("Edit", &json!({ "command": "npm test" })));
+        assert!(AllowRule::Tool("Edit".into()).allows("Edit", &json!({})));
+    }
+
+    #[test]
+    fn rules_and_details_from_a_real_can_use_tool_request() {
+        // Captured from claude 2.1.337 with `--permission-mode default --permission-prompt-tool stdio`.
+        let request: Value = serde_json::from_str(r#"{"subtype":"can_use_tool","tool_name":"Bash","display_name":"Bash","input":{"command":"touch made-by-agent.txt && ls -l made-by-agent.txt","description":"Create made-by-agent.txt in the working directory"},"description":"Create made-by-agent.txt in the working directory","permission_suggestions":[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"touch made-by-agent.txt && ls -l made-by-agent.txt"}],"behavior":"allow","destination":"localSettings"},{"type":"addDirectories","directories":["/private/tmp/mc-0004/repo"],"destination":"session"},{"type":"setMode","mode":"acceptEdits","destination":"session"}],"blocked_path":"/private/tmp/mc-0004/repo/made-by-agent.txt","tool_use_id":"toolu_0118n3vnBei9Jy2zzam1s9Lw"}"#).unwrap();
+        let input = &request["input"];
+        assert_eq!(claude_kind("Bash"), ApprovalKind::Command);
+        assert_eq!(
+            claude_detail("Bash", input),
+            "touch made-by-agent.txt && ls -l made-by-agent.txt"
+        );
+        assert_eq!(
+            claude_rule("Bash", input, &request["permission_suggestions"]),
+            AllowRule::BashExact("touch made-by-agent.txt && ls -l made-by-agent.txt".into())
+        );
+        let prefix = json!([{ "type": "addRules", "behavior": "allow", "rules": [{ "toolName": "Bash", "ruleContent": "npm test:*" }] }]);
+        assert_eq!(
+            claude_rule("Bash", &json!({ "command": "npm test" }), &prefix),
+            AllowRule::BashPrefix("npm test".into())
+        );
+        assert_eq!(
+            claude_rule("Write", &json!({}), &prefix),
+            AllowRule::Tool("Write".into())
+        );
+        assert_eq!(
+            claude_detail(
+                "Edit",
+                &json!({ "file_path": "/a.txt", "old_string": "x", "new_string": "y\nz" })
+            ),
+            "/a.txt\n-x\n+y\n+z"
+        );
+    }
+
+    #[test]
+    fn codex_details_from_real_requests() {
+        // Captured from codex-cli 0.172.0 `app-server` with approvalPolicy "untrusted", sandbox "read-only".
+        let command: Value = serde_json::from_str(r#"{"kind":"command","threadId":"t","turnId":"u","itemId":"exec-1","startedAtMs":1,"environmentId":"local","command":"/bin/zsh -lc 'cat a.txt'","cwd":"/tmp/mc-0004/repo","commandActions":[{"type":"read","command":"cat a.txt","name":"a.txt","path":"/tmp/mc-0004/repo/a.txt"}],"proposedExecpolicyAmendment":["cat","a.txt"]}"#).unwrap();
+        assert_eq!(codex_command_detail(&command), "cat a.txt");
+        let item: Value = serde_json::from_str(r#"{"type":"fileChange","id":"exec-f0","changes":[{"path":"/tmp/mc-0004/repo/a.txt","kind":{"type":"update","move_path":null},"diff":"@@ -1 +1,2 @@\n hello\n+world\n"}],"status":"inProgress"}"#).unwrap();
+        assert_eq!(
+            codex_changes_detail(&item["changes"]),
+            "/tmp/mc-0004/repo/a.txt\n hello\n+world"
+        );
+    }
+
+    #[test]
+    fn long_details_are_clipped() {
+        let content = (0..100)
+            .map(|n| n.to_string())
+            .collect::<Vec<_>>()
+            .join("\n");
+        let detail = claude_detail("Write", &json!({ "file_path": "/f", "content": content }));
+        assert_eq!(detail.lines().count(), DETAIL_LINES + 1);
+        assert!(detail.ends_with("… 61 more lines"));
+    }
+
+    #[test]
+    fn answers_send_the_chosen_line_and_remember_only_for_session() {
+        let (stdin, mut lines) = mpsc::unbounded_channel();
+        let pending = |stdin: &mpsc::UnboundedSender<String>| PendingApproval {
+            replies: Replies {
+                once: "once".into(),
+                session: "session".into(),
+                deny: "deny".into(),
+            },
+            remember: Some(AllowRule::Tool("Edit".into())),
+            stdin: stdin.clone(),
+        };
+        assert_eq!(
+            pending(&stdin).answer(ApprovalDecision::Once).unwrap(),
+            None
+        );
+        assert_eq!(
+            pending(&stdin).answer(ApprovalDecision::Session).unwrap(),
+            Some(AllowRule::Tool("Edit".into()))
+        );
+        assert_eq!(
+            pending(&stdin).answer(ApprovalDecision::Deny).unwrap(),
+            None
+        );
+        assert_eq!(lines.try_recv().unwrap(), "once");
+        assert_eq!(lines.try_recv().unwrap(), "session");
+        assert_eq!(lines.try_recv().unwrap(), "deny");
+    }
+}

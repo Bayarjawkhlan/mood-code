@@ -1,0 +1,63 @@
+import { ChevronDownIcon } from 'lucide-react'
+
+import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { ACCESS_OPTIONS } from '@/features/settings/constants'
+import type { Access } from '@/lib/ipc'
+
+type AccessPickerProps = { value: Access; onChange: (access: Access) => void }
+
+export const AccessPicker = ({ value, onChange }: AccessPickerProps) => {
+  const handleValueChange = (next: string) => {
+    const option = ACCESS_OPTIONS.find((candidate) => candidate.id === next)
+    if (option) onChange(option.id)
+  }
+
+  const current = ACCESS_OPTIONS.find((option) => option.id === value) ?? ACCESS_OPTIONS[1]
+  const CurrentIcon = current.icon
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          variant="ghost"
+          size="xs"
+          aria-label={`Permissions: ${current.label}`}
+          className="text-muted-foreground hover:text-foreground"
+        >
+          <CurrentIcon />
+          {current.label}
+          <ChevronDownIcon className="opacity-60" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent side="top" align="end" className="flex w-72 flex-col gap-2.5 p-3">
+        <div className="text-xs font-medium text-muted-foreground">Permissions</div>
+        <ToggleGroup
+          type="single"
+          size="sm"
+          spacing={0}
+          value={value}
+          onValueChange={handleValueChange}
+          aria-label="Access level"
+          className="grid w-full grid-cols-4 rounded-md bg-muted/50 p-0.5"
+        >
+          {ACCESS_OPTIONS.map((option) => (
+            <ToggleGroupItem
+              key={option.id}
+              value={option.id}
+              aria-label={option.label}
+              title={option.label}
+              className="h-7 w-full rounded-[5px]! text-muted-foreground data-[state=on]:bg-foreground/12 data-[state=on]:text-foreground"
+            >
+              <option.icon className="size-3.5" />
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <div className="flex flex-col gap-0.5">
+          <span className="text-[13px] font-medium">{current.label}</span>
+          <span className="text-xs text-muted-foreground">{current.description}</span>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}

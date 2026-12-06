@@ -15,6 +15,8 @@ struct Card {
 pub struct ThreadMapper {
     cards: HashMap<String, Card>,
     card_by_thread: HashMap<String, String>,
+    // An approval request names only the item; its diff arrived with `item/started`.
+    file_changes: HashMap<String, Value>,
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -94,7 +96,11 @@ impl ThreadMapper {
         };
         match item["type"].as_str() {
             Some("commandExecution") => mapped.events.push(tool("shell", command_text(item))),
-            Some("fileChange") => mapped.events.push(tool("edit", changed_paths(item))),
+            Some("fileChange") => {
+                self.file_changes
+                    .insert(id.clone(), item["changes"].clone());
+                mapped.events.push(tool("edit", changed_paths(item)));
+            }
             Some("mcpToolCall") => {
                 let name = str_at(item, "/tool").unwrap_or_else(|| "mcp".into());
                 mapped
@@ -135,7 +141,10 @@ impl ThreadMapper {
                     failed || exit_error,
                 ));
             }
-            Some("fileChange") => mapped.events.push(result(status.to_string(), failed)),
+            Some("fileChange") => {
+                self.file_changes.remove(&id);
+                mapped.events.push(result(status.to_string(), failed));
+            }
             Some("mcpToolCall") => {
                 let output = str_at(item, "/error/message").unwrap_or_else(|| mcp_text(item));
                 mapped.events.push(result(output, failed));
@@ -152,6 +161,10 @@ impl ThreadMapper {
             Some("collabAgentToolCall") => self.collab(item, mapped),
             _ => {}
         }
+    }
+
+    pub fn file_changes(&self, item_id: &str) -> Option<&Value> {
+        self.file_changes.get(item_id)
     }
 
     fn collab(&mut self, item: &Value, mapped: &mut Mapped) {

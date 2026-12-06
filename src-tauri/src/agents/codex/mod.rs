@@ -17,10 +17,11 @@ use tokio::sync::{mpsc, oneshot};
 use self::events::ThreadMapper;
 pub use self::rollout::copy_thread;
 use self::rpc::Incoming;
+use super::approval::{self, Ask, PendingApproval, Replies};
 use super::ledger::SharedLedger;
 use super::{
-    Access, AccountRef, Catalog, CatalogAccount, CatalogModel, SessionEvent, SessionOptions,
-    SinkSlot, scratch_cwd, str_at,
+    Access, AccountRef, ApprovalKind, Catalog, CatalogAccount, CatalogModel, SessionEvent,
+    SessionOptions, SinkSlot, scratch_cwd, str_at,
 };
 use crate::error::{AppError, AppResult};
 
@@ -154,8 +155,10 @@ impl CodexServer {
                             let _ = waiter.send(result);
                         }
                     }
-                    Some(Incoming::Request { id, method }) => {
-                        let _ = stdin.send(rpc::refusal(&id, &method));
+                    Some(Incoming::Request { id, method, params }) => {
+                        if !ask_approval(&routes, &stdin, &id, &method, &params) {
+                            let _ = stdin.send(rpc::refusal(&id, &method));
+                        }
                     }
                     Some(Incoming::Notification { method, params }) => {
                         dispatch(&routes, &account, &method, &params);
@@ -182,6 +185,9 @@ impl CodexServer {
                 })
                 .unwrap_or_default();
             for route in owners {
+                for event in approval::expire_all(&route.ledger) {
+                    route.sink.emit(event);
+                }
                 let was_running = {
                     let mut state = route.ledger.lock();
                     let running = state.is_running();
@@ -382,9 +388,76 @@ fn dispatch(routes: &Routes, account: &AccountRef, method: &str, params: &Value)
             }
         }
     }
+    if card.is_none() && mapped.turn_completed {
+        events.splice(0..0, approval::expire_all(&route.ledger));
+    }
     for event in events {
         route.sink.emit(event);
     }
+}
+
+// Shows the request as an approval card in the thread's session; false when the app cannot show it.
+fn ask_approval(
+    routes: &Routes,
+    stdin: &mpsc::UnboundedSender<String>,
+    id: &Value,
+    method: &str,
+    params: &Value,
+) -> bool {
+    let kind = match method {
+        "item/commandExecution/requestApproval" => ApprovalKind::Command,
+        "item/fileChange/requestApproval" => ApprovalKind::FileChange,
+        _ => return false,
+    };
+    let Some(route) = params["threadId"]
+        .as_str()
+        .and_then(|thread| routes.lock().ok()?.get(thread).cloned())
+    else {
+        return false;
+    };
+    let detail = match kind {
+        ApprovalKind::FileChange => {
+            let changes = str_at(params, "/itemId").and_then(|item| {
+                route
+                    .mapper
+                    .lock()
+                    .ok()?
+                    .file_changes(&item)
+                    .map(approval::codex_changes_detail)
+            });
+            changes
+                .or_else(|| str_at(params, "/reason"))
+                .unwrap_or_else(|| "File changes".into())
+        }
+        _ => approval::codex_command_detail(params),
+    };
+    let request_id = match id {
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
+    };
+    route.ledger.lock().approvals.insert(
+        request_id.clone(),
+        PendingApproval {
+            replies: Replies {
+                once: rpc::approval_reply(id, "accept"),
+                session: rpc::approval_reply(id, "acceptForSession"),
+                deny: rpc::approval_reply(id, "decline"),
+            },
+            remember: None,
+            stdin: stdin.clone(),
+        },
+    );
+    let ask = Ask {
+        request_id,
+        tool: match kind {
+            ApprovalKind::FileChange => "Edit".into(),
+            _ => "Shell".into(),
+        },
+        kind,
+        detail,
+    };
+    route.sink.emit(ask.event());
+    true
 }
 
 fn tail_text(tail: &Mutex<VecDeque<String>>) -> String {
@@ -397,16 +470,29 @@ fn tail_text(tail: &Mutex<VecDeque<String>>) -> String {
 
 fn sandbox_mode(access: Access) -> &'static str {
     match access {
-        Access::ReadOnly => "read-only",
-        Access::Edit => "workspace-write",
+        Access::Supervised => "read-only",
+        Access::AutoEdits | Access::Auto => "workspace-write",
         Access::Full => "danger-full-access",
     }
 }
 
-fn sandbox_policy(access: Access) -> Value {
+fn approval_policy(access: Access) -> &'static str {
     match access {
-        Access::ReadOnly => json!({ "type": "readOnly" }),
-        Access::Edit => json!({ "type": "workspaceWrite" }),
+        Access::Supervised => "untrusted",
+        Access::AutoEdits | Access::Auto => "on-request",
+        Access::Full => "never",
+    }
+}
+
+// The read-only sandbox already reads outside the workspace, so extra folders matter only where it writes.
+fn sandbox_policy(options: &SessionOptions) -> Value {
+    match options.access {
+        Access::Supervised => json!({ "type": "readOnly" }),
+        Access::AutoEdits | Access::Auto => json!({
+            "type": "workspaceWrite",
+            "writableRoots": options.extra_dirs,
+            "networkAccess": options.access == Access::Auto,
+        }),
         Access::Full => json!({ "type": "dangerFullAccess" }),
     }
 }
@@ -415,7 +501,7 @@ fn thread_params(cwd: &str, options: &SessionOptions) -> Value {
     json!({
         "cwd": cwd,
         "model": options.model,
-        "approvalPolicy": "never",
+        "approvalPolicy": approval_policy(options.access),
         "sandbox": sandbox_mode(options.access),
     })
 }
@@ -465,7 +551,8 @@ pub fn turn_params(
         "model": options.model,
         "effort": options.effort,
         "serviceTierForTurn": if options.fast { FAST_TIER } else { "default" },
-        "sandboxPolicy": sandbox_policy(options.access),
+        "approvalPolicy": approval_policy(options.access),
+        "sandboxPolicy": sandbox_policy(options),
     })
 }
 
@@ -645,7 +732,8 @@ mod tests {
             effort: Some("low".into()),
             fast: true,
             ultracode: false,
-            access: Access::ReadOnly,
+            access: Access::Supervised,
+            extra_dirs: Vec::new(),
         };
         let params = turn_params("t1", "m1", "look", &[PathBuf::from("/tmp/a.png")], &options);
         assert_eq!(
@@ -657,13 +745,27 @@ mod tests {
                 "model": "gpt-6-luna",
                 "effort": "low",
                 "serviceTierForTurn": "priority",
+                "approvalPolicy": "untrusted",
                 "sandboxPolicy": { "type": "readOnly" }
             })
         );
+        let defaults = thread_params("/w", &SessionOptions::default());
+        assert_eq!(defaults["sandbox"], "workspace-write");
+        assert_eq!(defaults["approvalPolicy"], "on-request");
+        let auto = SessionOptions {
+            access: Access::Auto,
+            extra_dirs: vec!["/outside".into()],
+            ..SessionOptions::default()
+        };
         assert_eq!(
-            thread_params("/w", &SessionOptions::default())["sandbox"],
-            "workspace-write"
+            turn_params("t1", "m1", "x", &[], &auto)["sandboxPolicy"],
+            json!({ "type": "workspaceWrite", "writableRoots": ["/outside"], "networkAccess": true })
         );
+        let full = SessionOptions {
+            access: Access::Full,
+            ..SessionOptions::default()
+        };
+        assert_eq!(thread_params("/w", &full)["approvalPolicy"], "never");
     }
 
     #[test]

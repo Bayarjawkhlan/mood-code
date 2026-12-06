@@ -1,11 +1,17 @@
 import { useNavigate } from '@tanstack/react-router'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 import type { ComposerImage, ComposerSubmission, DictationState } from '@/features/composer/types'
-import { useMicrophoneCapture, WHISPER_SAMPLE_RATE } from '@/features/composer/utils'
+import {
+  attachmentMention,
+  commandName,
+  outsideDirs,
+  useMicrophoneCapture,
+  WHISPER_SAMPLE_RATE
+} from '@/features/composer/utils'
 import { baseName } from '@/features/files/utils'
 import { useAccounts } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
@@ -29,6 +35,7 @@ import { formatDuration, titleFromPrompt } from '@/features/workspace/utils'
 import {
   type AccountRef,
   type AgentKind,
+  type ApprovalDecision,
   ipc,
   type SessionEvent,
   type SessionInfo,
@@ -36,6 +43,7 @@ import {
 } from '@/lib/ipc'
 
 import { DELTA_FLUSH_MS, SIDE_QUESTION_COMMAND } from './constants'
+import { useApprovals } from './store'
 
 export const choiceProvider = (choice: ModelChoice): AgentKind => {
   const account = useAccounts.getState().accounts.find((candidate) => candidate.id === choice.accountId)
@@ -51,8 +59,12 @@ export const defaultChoice = (agent: AgentKind): ModelChoice => ({
   access: useSettings.getState().access
 })
 
-export const newSessionChoice = () =>
-  useAccounts.getState().lastChoice ?? defaultChoice(useSettings.getState().defaultAgent)
+// Access always starts from the Settings default; the rest of the last choice carries over.
+export const newSessionChoice = (): ModelChoice => {
+  const lastChoice = useAccounts.getState().lastChoice
+  const { defaultAgent, access } = useSettings.getState()
+  return lastChoice ? { ...lastChoice, access } : defaultChoice(defaultAgent)
+}
 
 export const sessionChoice = (session: Session) => session.choice ?? defaultChoice(session.agent)
 
@@ -61,15 +73,23 @@ const accountRefOf = (choice: ModelChoice, agent: AgentKind): AccountRef => {
   return account ? { provider: account.provider, configDir: account.configDir } : { provider: agent, configDir: null }
 }
 
-const optionsOf = ({ model, effort, fast, ultracode, access }: ModelChoice): SessionOptions => ({
-  model,
-  effort,
-  fast,
-  ultracode,
-  access
-})
+const optionsOf = (
+  { model, effort, fast, ultracode, access }: ModelChoice,
+  extraDirs: Array<string>
+): SessionOptions => ({ model, effort, fast, ultracode, access, extraDirs })
 
 export const isRunning = (session: Session) => session.turnStartedAt !== null
+
+// The commands and skills the session's account offers, for showing `/name` tokens as chips.
+export const useSkillNames = (sessionId: string) => {
+  const agent = useSessionField(sessionId, 'agent')
+  const accountId = useSessionField(sessionId, 'choice')?.accountId ?? null
+  const commands = useAccounts((state) => (accountId ? state.catalogs[accountId]?.commands : undefined))
+  return useMemo(
+    () => new Set([...(agent === 'claude' ? [SIDE_QUESTION_COMMAND] : []), ...(commands ?? []).map(commandName)]),
+    [agent, commands]
+  )
+}
 
 export const useSessionField = <K extends keyof Session>(sessionId: string, key: K) =>
   useWorkspace((state) => state.sessions.find((session) => session.id === sessionId)?.[key])
@@ -95,8 +115,10 @@ export const toComposerImages = (prompt: Prompt): Array<ComposerImage> =>
     previewUrl: `data:${image.mediaType};base64,${image.dataBase64}`
   }))
 
-const toPrompt = (submission: ComposerSubmission): Prompt => ({
-  text: submission.text,
+const toPrompt = (submission: ComposerSubmission, root: string | null): Prompt => ({
+  text: [submission.text, submission.attachments.map((attachment) => attachmentMention(attachment, root)).join(' ')]
+    .filter(Boolean)
+    .join('\n\n'),
   images: submission.images.map(({ name, mediaType, dataBase64 }) => ({ name, mediaType, dataBase64 }))
 })
 
@@ -175,6 +197,8 @@ type LiveState = {
   lastError: string | null
   stopRequested: boolean
   sendNowId: string | null
+  // New attached folders that the open CLI process has not been told about yet.
+  dirsChanged: boolean
 }
 
 const opened = new Map<string, Promise<void>>()
@@ -189,7 +213,8 @@ const liveState = (sessionId: string) => {
       flushTimer: null,
       lastError: null,
       stopRequested: false,
-      sendNowId: null
+      sendNowId: null,
+      dirsChanged: false
     }
     liveStates.set(sessionId, state)
   }
@@ -333,8 +358,21 @@ const handleEvent = (sessionId: string, event: SessionEvent) => {
       liveState(sessionId).lastError = event.message
       appendNotice(sessionId, event.message, 'error')
       return
+    case 'approvalRequested':
+      useApprovals.getState().add(sessionId, {
+        requestId: event.requestId,
+        kind: event.kind,
+        tool: event.tool,
+        detail: event.detail
+      })
+      void notifyApproval(sessionId, event.tool)
+      return
+    case 'approvalResolved':
+      useApprovals.getState().remove(sessionId, event.requestId)
+      return
     case 'exited':
       opened.delete(sessionId)
+      useApprovals.getState().clear(sessionId)
       return
   }
 }
@@ -378,7 +416,7 @@ const openSession = async (sessionId: string) => {
       cwd: await resolveCwd(session),
       resumeId: session.externalId,
       pendingStart: session.pendingStart,
-      options: optionsOf(choice)
+      options: optionsOf(choice, session.extraDirs ?? [])
     },
     (event) => handleEvent(sessionId, event)
   )
@@ -449,6 +487,11 @@ const runTurn = async (sessionId: string, prompt: Prompt) => {
   try {
     const cwd = await resolveCwd(session)
     await ensureOpen(sessionId)
+    if (live.dirsChanged) {
+      live.dirsChanged = false
+      const current = findSession(sessionId) ?? session
+      await ipc.sessionSetOptions(sessionId, optionsOf(sessionChoice(current), current.extraDirs ?? []))
+    }
     const fileSnapshot = await takeFileSnapshot(cwd, sessionId, messageId)
     change(sessionId, (current) => ({
       ...current,
@@ -530,10 +573,24 @@ export const startSession = (projectId: ProjectId | null, choice: ModelChoice, s
   return session
 }
 
+const sessionRoot = (session: Session) =>
+  session.projectId === null
+    ? session.scratchPath
+    : (useWorkspace.getState().projects.find((project) => project.id === session.projectId)?.path ?? null)
+
+const addExtraDirs = (session: Session, dirs: Array<string>) => {
+  const known = session.extraDirs ?? []
+  const added = [...new Set(dirs)].filter((dir) => !known.includes(dir))
+  if (added.length === 0) return
+  useWorkspace.getState().updateSession(session.id, { extraDirs: [...known, ...added] })
+  liveState(session.id).dirsChanged = true
+}
+
 export const submitPrompt = (sessionId: string, submission: ComposerSubmission) => {
   const session = findSession(sessionId)
   if (!session) return false
-  const prompt = toPrompt(submission)
+  const root = sessionRoot(session)
+  const prompt = toPrompt(submission, root)
   const command = new RegExp(`^/${SIDE_QUESTION_COMMAND}(?:\\s+([\\s\\S]*))?$`).exec(prompt.text)
   if (command) {
     const question = command[1]?.trim() ?? ''
@@ -543,12 +600,22 @@ export const submitPrompt = (sessionId: string, submission: ComposerSubmission) 
     }
     return askSideQuestion(sessionId, question)
   }
+  addExtraDirs(session, outsideDirs(submission.attachments, root))
   if (isRunning(session)) {
     change(sessionId, (current) => ({ ...current, queue: [...current.queue, { id: newId(), ...prompt }] }))
     return true
   }
   void runTurn(sessionId, prompt)
   return true
+}
+
+export const answerApproval = async (sessionId: string, requestId: string, decision: ApprovalDecision) => {
+  try {
+    await ipc.agentAnswerApproval(sessionId, requestId, decision)
+  } catch (error) {
+    useApprovals.getState().remove(sessionId, requestId)
+    toast.error(`Could not answer: ${String(error)}`)
+  }
 }
 
 export const stopTurn = (sessionId: string) => {
@@ -747,7 +814,7 @@ export const changeChoice = async (sessionId: string, next: ModelChoice) => {
   useWorkspace.getState().updateSession(sessionId, { choice: next })
   if (!opened.has(sessionId)) return
   ipc
-    .sessionSetOptions(sessionId, optionsOf(next))
+    .sessionSetOptions(sessionId, optionsOf(next, findSession(sessionId)?.extraDirs ?? []))
     .catch((error: unknown) => toast.error(`Could not apply the model options: ${String(error)}`))
 }
 
@@ -760,6 +827,7 @@ useWorkspace.subscribe((state, previous) => {
     if (opened.has(session.id)) void ipc.sessionClose(session.id).catch(() => undefined)
     opened.delete(session.id)
     liveStates.delete(session.id)
+    useApprovals.getState().clear(session.id)
     const root = project?.path ?? session.scratchPath
     if (root) void ipc.checkpointsPrune(root, session.id).catch(() => undefined)
   }
@@ -806,6 +874,19 @@ const notifyTurnEnd = async (sessionId: string, status: Exclude<TurnStatus, 'sto
     description: body,
     action: { label: 'Open', onClick: () => showSession?.(sessionId) }
   })
+}
+
+const notifyApproval = async (sessionId: string, tool: string) => {
+  const session = findSession(sessionId)
+  if (!session) return
+  const { notifySystem, notifyToast } = useSettings.getState()
+  const body = `Needs approval: ${tool}`
+  if (!(await isWindowFocused())) {
+    if (notifySystem && (await canNotify())) sendNotification({ title: session.title, body })
+    return
+  }
+  if (!notifyToast || useWorkspace.getState().viewingSessionId === sessionId) return
+  toast(session.title, { description: body, action: { label: 'Open', onClick: () => showSession?.(sessionId) } })
 }
 
 const pcmToBase64 = (samples: Float32Array) => {

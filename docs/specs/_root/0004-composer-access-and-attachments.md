@@ -54,6 +54,11 @@ approvals were out of scope in spec 0002. Claude runs over the stream-json contr
   passed to the agent as extra readable directories (Claude `--add-dir`, Codex `--add-dir` or its `writableRoots`
   equivalent) for that session. Drag and drop of files and folders onto the composer does the same.
 
+- **AC-8 Skill chips** (added 2026-12-07): A `/name` that matches a known skill or command becomes an inline chip in
+  the composer (cube icon + name in the accent colour, like T3) as soon as it is completed from the slash menu or
+  typed followed by a space; Backspace at its end turns it back into text. Sent prompts keep the plain `/name` text.
+  The same chip style shows for that token in the user's message bubble in the transcript.
+
 ## Decision
 
 Extend the existing protocol modules rather than adding ACP. Approvals travel as a new agent event

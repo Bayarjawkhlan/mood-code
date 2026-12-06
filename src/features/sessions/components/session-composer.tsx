@@ -1,5 +1,7 @@
 import { type Ref, useEffect } from 'react'
 
+import { AccessPicker } from '@/features/composer/components/access-picker'
+import { BranchPicker } from '@/features/composer/components/branch-picker'
 import { Composer } from '@/features/composer/components/composer'
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
 import { ModelPicker } from '@/features/models/components/model-picker'
@@ -56,28 +58,34 @@ export const SessionComposer = ({
   const commands = provider === 'claude' ? [SIDE_QUESTION_ENTRY, ...cliCommands] : cliCommands
   const listFiles = projectPath ? () => ipc.listFiles(projectPath) : undefined
   return (
-    <Composer
-      ref={composerRef}
-      autoFocus={autoFocus}
-      isRunning={isRunning}
-      history={history}
-      commands={commands}
-      listFiles={listFiles}
-      placeholder={isRunning ? 'Queue a follow-up. Enter adds it to the list' : undefined}
-      dictationState={dictation.state}
-      dictationProgress={dictation.progress}
-      onDictateStart={dictation.start}
-      onDictateStop={dictation.stop}
-      onSubmit={onSubmit}
-      onStop={onStop}
-      modelSlot={
-        <ModelPicker
-          value={choice}
-          onChange={onChoiceChange}
-          sessionProvider={sessionProvider}
-          onStartNewSession={onStartNewSession}
-        />
-      }
-    />
+    <div className="flex flex-col">
+      <Composer
+        ref={composerRef}
+        autoFocus={autoFocus}
+        isRunning={isRunning}
+        history={history}
+        commands={commands}
+        listFiles={listFiles}
+        placeholder={isRunning ? 'Queue a follow-up. Enter adds it to the list' : undefined}
+        dictationState={dictation.state}
+        dictationProgress={dictation.progress}
+        onDictateStart={dictation.start}
+        onDictateStop={dictation.stop}
+        onSubmit={onSubmit}
+        onStop={onStop}
+        modelSlot={
+          <ModelPicker
+            value={choice}
+            onChange={onChoiceChange}
+            sessionProvider={sessionProvider}
+            onStartNewSession={onStartNewSession}
+          />
+        }
+      />
+      <div className="flex min-w-0 items-center justify-end gap-0.5 pt-1">
+        {projectPath ? <BranchPicker root={projectPath} isRunning={isRunning ?? false} /> : null}
+        <AccessPicker value={choice.access} onChange={(access) => onChoiceChange({ ...choice, access })} />
+      </div>
+    </div>
   )
 }

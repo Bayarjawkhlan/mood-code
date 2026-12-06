@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import type { SubSession } from '@/features/workspace/types'
 
+import { NeedsApprovalBadge } from './needs-approval-badge'
 import { SubSessionStatusBadge } from './sub-session-status'
 
 type SessionHeaderProps = {
@@ -84,6 +85,7 @@ export const SessionHeader = ({ sessionId, subSessions, subSessionId, onFork }: 
         </DropdownMenuContent>
       </DropdownMenu>
       <div className="flex-1" />
+      <NeedsApprovalBadge sessionId={sessionId} className="px-1.5" />
       {onFork ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

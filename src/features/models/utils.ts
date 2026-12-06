@@ -1,5 +1,5 @@
-import { ACCESS_OPTIONS } from '@/features/settings/constants'
-import type { Access, Account, AgentKind, Catalog, CatalogModel, UsageWindow } from '@/lib/ipc'
+import { parseAccess } from '@/features/settings/utils'
+import type { Account, AgentKind, Catalog, CatalogModel, UsageWindow } from '@/lib/ipc'
 
 import { EFFORT_LABELS, PROVIDERS, WINDOW_LENGTHS_MS } from './constants'
 import type { AccountUsage, AccountsSnapshot, ModelChoice, PickerRow, PickerTab, UsageStatus } from './types'
@@ -157,8 +157,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const isProvider = (value: unknown): value is AgentKind => PROVIDERS.some((provider) => provider.id === value)
 
-const isAccess = (value: unknown): value is Access => ACCESS_OPTIONS.some((option) => option.id === value)
-
 const stringOrNull = (value: unknown) => (typeof value === 'string' ? value : null)
 
 const parseAccount = (raw: unknown): Account | null => {
@@ -198,14 +196,15 @@ const parseUsage = (raw: unknown): AccountUsage | null => {
 }
 
 export const parseChoice = (raw: unknown): ModelChoice | null => {
-  if (!isRecord(raw) || typeof raw.accountId !== 'string' || !isAccess(raw.access)) return null
+  const access = isRecord(raw) ? parseAccess(raw.access) : null
+  if (!isRecord(raw) || typeof raw.accountId !== 'string' || access === null) return null
   return {
     accountId: raw.accountId,
     model: stringOrNull(raw.model),
     effort: stringOrNull(raw.effort),
     fast: raw.fast === true,
     ultracode: raw.ultracode === true,
-    access: raw.access
+    access
   }
 }
 

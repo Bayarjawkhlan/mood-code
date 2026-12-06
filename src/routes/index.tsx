@@ -7,6 +7,7 @@ import { useAccounts } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { SessionComposer } from '@/features/sessions/components/session-composer'
 import { newSessionChoice, startSession, useSessionNavigator } from '@/features/sessions/utils'
+import { useSettings } from '@/features/settings/store'
 import { useCommandKeys } from '@/features/shortcuts/store'
 import { titleWithKeys } from '@/features/shortcuts/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
@@ -21,6 +22,7 @@ function Page() {
   const setPaletteOpen = useWorkspace((state) => state.setPaletteOpen)
   const newSessionKeys = useCommandKeys('session.new')
   const lastChoice = useAccounts((state) => state.lastChoice)
+  const defaultAccess = useSettings((state) => state.access)
   const project = useDraftProject()
 
   const [picked, setPicked] = useState<ModelChoice | null>(null)
@@ -38,7 +40,7 @@ function Page() {
     return true
   }
 
-  const choice = picked ?? lastChoice ?? newSessionChoice()
+  const choice = picked ?? (lastChoice ? { ...lastChoice, access: defaultAccess } : newSessionChoice())
   return (
     <div className="flex h-full flex-col items-center justify-center px-6 pb-[12vh]">
       <div className="flex w-full max-w-2xl flex-col gap-5">

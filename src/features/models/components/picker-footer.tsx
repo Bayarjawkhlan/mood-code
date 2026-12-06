@@ -1,44 +1,26 @@
-import { ChevronUpIcon, CodeIcon, LockIcon, PencilIcon, ShieldOffIcon, ZapIcon } from 'lucide-react'
+import { CodeIcon, ZapIcon } from 'lucide-react'
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger
-} from '@/components/ui/dropdown-menu'
 import { Toggle } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { ACCESS_OPTIONS } from '@/features/settings/constants'
-import type { Access } from '@/lib/ipc'
 
 type PickerFooterProps = {
   fast: boolean
   fastBlocker: string | null
   showUltracode: boolean
   ultracode: boolean
-  access: Access
   onFastChange: (fast: boolean) => void
   onUltracodeChange: (ultracode: boolean) => void
-  onAccessChange: (access: Access) => void
 }
-
-const ACCESS_ICONS: Record<Access, typeof LockIcon> = { readOnly: LockIcon, edit: PencilIcon, full: ShieldOffIcon }
 
 export const PickerFooter = ({
   fast,
   fastBlocker,
   showUltracode,
   ultracode,
-  access,
   onFastChange,
-  onUltracodeChange,
-  onAccessChange
+  onUltracodeChange
 }: PickerFooterProps) => {
-  const accessOption = ACCESS_OPTIONS.find((option) => option.id === access) ?? ACCESS_OPTIONS[1]
-  const AccessIcon = ACCESS_ICONS[accessOption.id]
-
   const speed = (
     <ToggleGroup
       type="single"
@@ -94,30 +76,6 @@ export const PickerFooter = ({
           <TooltipContent side="top">Claude's Ultracode mode for this session</TooltipContent>
         </Tooltip>
       ) : null}
-
-      <DropdownMenu>
-        <DropdownMenuTrigger className="ml-auto flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground focus-ring hover:bg-muted hover:text-foreground">
-          <AccessIcon className="size-3.5" />
-          {accessOption.label}
-          <ChevronUpIcon className="size-3" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent side="top" align="end" className="w-72">
-          <DropdownMenuRadioGroup value={access}             onValueChange={(value) => {
-              const next = ACCESS_OPTIONS.find((option) => option.id === value)
-              if (next) onAccessChange(next.id)
-            }}
-          >
-            {ACCESS_OPTIONS.map((option) => (
-              <DropdownMenuRadioItem key={option.id} value={option.id} className="items-start py-1.5">
-                <span className="flex flex-col gap-0.5">
-                  <span className="text-[13px]">{option.label}</span>
-                  <span className="text-xs text-muted-foreground">{option.description}</span>
-                </span>
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
     </div>
   )
 }

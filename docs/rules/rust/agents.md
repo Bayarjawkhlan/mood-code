@@ -11,7 +11,9 @@ the CLI's own control protocol. See [ADR 0004](../../adr/0004-drive-official-age
 | ---------------------- | -------------------------------------------------------------------------------------------- |
 | `mod.rs`               | Wire types: `AccountRef`, `SessionOptions`, `SessionEvent`, `Catalog`, `SinkSlot`            |
 | `host.rs`              | `SessionHost` (managed state), every `session_*` command, `provider_catalog`, idle reaping   |
-| `ledger.rs`            | Per-session state the reader tasks share: provider id, running turn, prompt anchors          |
+| `ledger.rs`            | Per-session state the reader tasks share: provider id, running turn, prompt anchors, approvals |
+| `approval.rs`          | Pending approvals, their prepared answers, Claude's "for this session" rules, card details   |
+| `attachments.rs`       | `agent_inspect_paths`: whether attached paths are folders, and small images as base64       |
 | `claude/protocol.rs`   | Launch arguments, control envelopes, user messages, `initialize` → `Catalog`                 |
 | `claude/parse.rs`      | stream-json lines → `SessionEvent`s                                                          |
 | `claude/transcript.rs` | Finding a prompt in the CLI's transcript file when the ledger no longer has it               |
@@ -37,8 +39,12 @@ the CLI's own control protocol. See [ADR 0004](../../adr/0004-drive-official-age
    the CLI conversation to just before that prompt. `sessionFork(newSessionId, upToMessageId | null)` copies the
    conversation (all of it, or through that prompt's answer) into a new session and returns its provider id.
    `sessionSideQuestion` asks Claude a `/btw` question without touching the turn. `sessionClose` ends the process.
-5. A session with no running turn for 10 minutes loses its process. `sessionSend` reopens it with resume on its own.
-6. `sessionMoveAccount(sessionId, account)` moves the conversation to another account of the same provider and
+5. When a CLI asks before a tool runs, the channel gets `approvalRequested { requestId, kind, tool, detail }` and the
+   turn waits for `ipc.agentAnswerApproval(sessionId, requestId, 'once' | 'session' | 'deny')`. Every request ends
+   with `approvalResolved { requestId, decision }`; `decision` is null when the CLI withdrew it or the turn ended.
+   `sessionInterrupt` denies whatever is pending first.
+6. A session with no running turn for 10 minutes loses its process. `sessionSend` reopens it with resume on its own.
+7. `sessionMoveAccount(sessionId, account)` moves the conversation to another account of the same provider and
    resumes it there (`sessionOpen` with another account does the same). It fails while a turn runs.
 
 ## Providers
@@ -59,19 +65,28 @@ the CLI's own control protocol. See [ADR 0004](../../adr/0004-drive-official-age
 | Catalog    | the `initialize` response, cached per account                           | `model/list` and `account/read`             |
 | Move       | copy `projects/<cwd>/<id>.jsonl` into the new `CLAUDE_CONFIG_DIR`, then `--resume` | copy `sessions/**/rollout-*-<thread>*.jsonl` to the same path in the new `CODEX_HOME`, then `thread/resume` |
 
-Access levels map to each CLI's own safety switch; approvals stay off:
+Access levels map to each CLI's own switches. Claude always runs with `--permission-prompt-tool stdio`, so what it
+would ask arrives as a `can_use_tool` control request; Codex asks with `item/commandExecution/requestApproval` and
+`item/fileChange/requestApproval`. Options changed during a turn apply from the next turn.
 
-| Access     | Claude `--permission-mode` | Codex `sandbox` (thread) / `sandboxPolicy` (turn) |
-| ---------- | -------------------------- | ------------------------------------------------- |
-| `readOnly` | `plan`                     | `read-only` / `readOnly`                          |
-| `edit`     | `acceptEdits`              | `workspace-write` / `workspaceWrite`              |
-| `full`     | `bypassPermissions`        | `danger-full-access` / `dangerFullAccess`         |
+| Access       | Claude `--permission-mode` | Codex `approvalPolicy` | Codex `sandbox` (thread) / `sandboxPolicy` (turn)      |
+| ------------ | -------------------------- | ---------------------- | ------------------------------------------------------ |
+| `supervised` | `default`                  | `untrusted`            | `read-only` / `readOnly`                               |
+| `autoEdits`  | `acceptEdits`              | `on-request`           | `workspace-write` / `workspaceWrite`                   |
+| `auto`       | `auto`                     | `on-request`           | `workspace-write` / `workspaceWrite`, network on       |
+| `full`       | `bypassPermissions`        | `never`                | `danger-full-access` / `dangerFullAccess`              |
+
+"Allow for this session" is Codex's own `acceptForSession`. Claude has no such answer, so the ledger keeps a rule (the
+tool, or for Bash the exact command or the CLI's suggested `prefix:*`) and allows matching requests itself, also
+after the process restarts. `SessionOptions.extraDirs` (attached folders outside the working folder) become Claude
+`--add-dir` (a launch flag, so a change restarts the process before the next prompt) and Codex `writableRoots`.
 
 ## Rules
 
 - Prompts go through stdin as data (stream-json or JSON-RPC), never as a CLI argument.
-- Answer every request the CLI sends: Claude control requests get an error (`can_use_tool` gets a deny); Codex
-  approval requests get `decline`. An unanswered request hangs the turn.
+- Answer every request the CLI sends. Approvals wait for the user; other Claude control requests get an error and
+  other Codex server requests a refusal (`rpc::refusal`). An unanswered request hangs the turn.
+- A Claude allow must echo the tool input as `updatedInput`.
 - A Claude user message sent during a turn is queued by the CLI; do not rely on that. Send only when idle.
 - Claude's `total_cost_usd` is cumulative per process; `turnDone.costUsd` is the difference since the last result.
 - Codex images are written to `<app cache>/agent-images/<sessionId>/` and sent as `localImage`; `sessionClose`

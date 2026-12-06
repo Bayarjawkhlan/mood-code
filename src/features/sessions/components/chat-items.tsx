@@ -1,12 +1,18 @@
-import { ChevronRightIcon, TerminalSquareIcon } from 'lucide-react'
-import { type ComponentProps, isValidElement, memo, type ReactNode } from 'react'
+import { ChevronRightIcon, FilePenIcon, ShieldQuestionIcon, TerminalSquareIcon, WrenchIcon } from 'lucide-react'
+import { type ComponentProps, isValidElement, memo, type ReactNode, useState } from 'react'
 import Markdown, { type Components, type ExtraProps } from 'react-markdown'
 import remarkBreaks from 'remark-breaks'
 import remarkGfm from 'remark-gfm'
 
+import { Button } from '@/components/ui/button'
+import { SkillChip } from '@/features/composer/components/skill-chip'
+import { skillSegments } from '@/features/composer/utils'
 import type { ChatItem } from '@/features/workspace/types'
 import { useHighlightedCode } from '@/hooks/use-highlighted-code'
+import type { ApprovalDecision, ApprovalKind } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
+
+import type { PendingApproval } from '../types'
 
 const REMARK_PLUGINS = [remarkGfm, remarkBreaks]
 
@@ -39,9 +45,11 @@ const MarkdownPre = ({ children, node: _node, ...props }: ComponentProps<'pre'> 
 
 const MARKDOWN_COMPONENTS: Components = { pre: MarkdownPre }
 
-type ChatItemViewProps = { item: Exclude<ChatItem, { kind: 'subSession' }> }
+const NO_SKILLS: ReadonlySet<string> = new Set()
 
-export const ChatItemView = memo(({ item }: ChatItemViewProps) => {
+type ChatItemViewProps = { item: Exclude<ChatItem, { kind: 'subSession' }>; skillNames?: ReadonlySet<string> }
+
+export const ChatItemView = memo(({ item, skillNames = NO_SKILLS }: ChatItemViewProps) => {
   switch (item.kind) {
     case 'user':
       return (
@@ -58,7 +66,13 @@ export const ChatItemView = memo(({ item }: ChatItemViewProps) => {
               ))}
             </div>
           ) : null}
-          {item.text ? <div className="whitespace-pre-wrap select-text">{item.text}</div> : null}
+          {item.text ? (
+            <div className="whitespace-pre-wrap select-text">
+              {skillSegments(item.text, skillNames).map((segment, index) =>
+                segment.kind === 'skill' ? <SkillChip key={index} name={segment.name} /> : segment.text
+              )}
+            </div>
+          ) : null}
         </div>
       )
     case 'assistant':
@@ -102,3 +116,75 @@ export const ChatItemView = memo(({ item }: ChatItemViewProps) => {
       )
   }
 })
+
+const APPROVAL_ICONS: Record<ApprovalKind, typeof WrenchIcon> = {
+  command: TerminalSquareIcon,
+  fileChange: FilePenIcon,
+  tool: WrenchIcon
+}
+
+const diffLineClass = (line: string) => {
+  if (line.startsWith('+')) return 'text-git-added'
+  if (line.startsWith('-')) return 'text-git-deleted'
+  return undefined
+}
+
+type ApprovalCardProps = {
+  approval: PendingApproval
+  onAnswer: (decision: ApprovalDecision) => Promise<void>
+}
+
+export const ApprovalCard = ({ approval, onAnswer }: ApprovalCardProps) => {
+  const [answering, setAnswering] = useState<ApprovalDecision | null>(null)
+
+  const handleAnswer = async (decision: ApprovalDecision) => {
+    setAnswering(decision)
+    await onAnswer(decision)
+    setAnswering(null)
+  }
+
+  const Icon = APPROVAL_ICONS[approval.kind]
+  const lines = approval.detail.split('\n')
+  return (
+    <div role="group" aria-label={`${approval.tool} needs approval`} className="rounded-lg border bg-card text-sm">
+      <div className="flex items-center gap-2 px-3 pt-2.5 pb-2">
+        <ShieldQuestionIcon className="size-4 shrink-0 text-muted-foreground" />
+        <span className="font-medium">Allow {approval.tool}?</span>
+        <Icon className="ml-auto size-3.5 shrink-0 text-muted-foreground" />
+      </div>
+      {approval.detail ? (
+        <pre className="mx-3 max-h-64 overflow-auto rounded-md border bg-muted/40 px-2 py-1.5 font-mono text-[11px] whitespace-pre-wrap select-text">
+          {approval.kind === 'command'
+            ? approval.detail
+            : lines.map((line, index) => (
+                <span key={index} className={cn('block min-h-lh', index === 0 ? 'font-medium' : diffLineClass(line))}>
+                  {line}
+                </span>
+              ))}
+        </pre>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-1.5 px-3 pt-2.5 pb-3">
+        <Button size="sm" disabled={answering !== null} onClick={() => void handleAnswer('once')}>
+          Allow once
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={answering !== null}
+          onClick={() => void handleAnswer('session')}
+        >
+          Allow for this session
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={answering !== null}
+          onClick={() => void handleAnswer('deny')}
+          className="text-muted-foreground hover:text-destructive"
+        >
+          Deny
+        </Button>
+      </div>
+    </div>
+  )
+}

@@ -8,12 +8,13 @@ use base64::Engine;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 
+use super::approval;
 use super::claude::{self, ClaudeProcess, Launch, Start};
 use super::codex::{self, CodexServer};
 use super::ledger::{Anchor, SharedLedger};
 use super::{
-    AccountRef, AgentKind, Catalog, EventSink, IDLE_CLOSE_AFTER, ImageInput, SessionEvent,
-    SessionInfo, SessionOptions, SinkSlot, is_safe_id, scratch_cwd,
+    AccountRef, AgentKind, ApprovalDecision, Catalog, EventSink, IDLE_CLOSE_AFTER, ImageInput,
+    SessionEvent, SessionInfo, SessionOptions, SinkSlot, is_safe_id, scratch_cwd,
 };
 use crate::error::{AppError, AppResult, blocking};
 
@@ -220,7 +221,8 @@ impl SessionHost {
             retire(&session, &mut state).await;
             state.cwd = request.cwd;
         }
-        apply_options(&mut state, request.options).await?;
+        let running = session.ledger.lock().is_running();
+        apply_options(&mut state, request.options, running).await?;
         session.ledger.lock().last_activity = Instant::now();
         self.ensure_live(&session, &mut state).await?;
         Ok(session.info(&state))
@@ -414,8 +416,16 @@ impl SessionHost {
                 "A turn is already running; wait for it or stop it first",
             ));
         }
-        self.ensure_live(&session, &mut state).await?;
         let options = state.options.clone();
+        if let Some(Live::Claude(process)) = &state.live
+            && process.launched_dirs() != options.extra_dirs.as_slice()
+        {
+            retire(&session, &mut state).await;
+        }
+        self.ensure_live(&session, &mut state).await?;
+        if let Some(Live::Claude(process)) = &mut state.live {
+            process.apply_options(&options).await?;
+        }
         match &state.live {
             Some(Live::Claude(process)) => {
                 {
@@ -478,6 +488,9 @@ impl SessionHost {
         let Some(mut turn_id) = session.ledger.lock().request_interrupt() else {
             return Ok(());
         };
+        for event in approval::deny_all(&session.ledger) {
+            session.sink.emit(event);
+        }
         match live {
             LiveRef::Claude(control) => control.interrupt().await,
             LiveRef::Codex { server, thread_id } => {
@@ -500,7 +513,32 @@ impl SessionHost {
     pub async fn set_options(&self, session_id: &str, options: SessionOptions) -> AppResult<()> {
         let session = self.session(session_id)?;
         let mut state = session.state.lock().await;
-        apply_options(&mut state, options).await
+        let running = session.ledger.lock().is_running();
+        apply_options(&mut state, options, running).await
+    }
+
+    pub fn answer_approval(
+        &self,
+        session_id: &str,
+        request_id: &str,
+        decision: ApprovalDecision,
+    ) -> AppResult<()> {
+        let session = self.session(session_id)?;
+        let pending = session
+            .ledger
+            .lock()
+            .approvals
+            .remove(request_id)
+            .ok_or_else(|| AppError::msg("The agent no longer waits for this answer"))?;
+        let remember = pending.answer(decision)?;
+        if let Some(rule) = remember {
+            session.ledger.lock().allowed.push(rule);
+        }
+        session.sink.emit(SessionEvent::ApprovalResolved {
+            request_id: request_id.to_string(),
+            decision: Some(decision),
+        });
+        Ok(())
     }
 
     pub async fn side_question(&self, session_id: &str, question: &str) -> AppResult<String> {
@@ -731,14 +769,32 @@ enum LiveRef {
     },
 }
 
-async fn apply_options(state: &mut SessionState, options: SessionOptions) -> AppResult<()> {
+// During a turn the options are only stored; `send` applies them, so they take effect from the next turn.
+async fn apply_options(
+    state: &mut SessionState,
+    options: SessionOptions,
+    running: bool,
+) -> AppResult<()> {
     if let Some(Live::Claude(process)) = &mut state.live
         && process.is_alive()
+        && !running
     {
         process.apply_options(&options).await?;
     }
     state.options = options;
     Ok(())
+}
+
+fn check_options(options: &SessionOptions) -> AppResult<()> {
+    if options
+        .extra_dirs
+        .iter()
+        .all(|dir| Path::new(dir).is_absolute())
+    {
+        Ok(())
+    } else {
+        Err(AppError::msg("Extra folders must be absolute paths"))
+    }
 }
 
 async fn retire(session: &Session, state: &mut SessionState) {
@@ -756,6 +812,9 @@ async fn retire(session: &Session, state: &mut SessionState) {
     match live {
         Live::Claude(process) => drop(process),
         Live::Codex { server, thread_id } => codex::unsubscribe(&server, &thread_id).await,
+    }
+    for event in approval::expire_all(&session.ledger) {
+        session.sink.emit(event);
     }
     if was_running {
         session.sink.emit(SessionEvent::TurnDone {
@@ -889,6 +948,7 @@ pub async fn session_open(
     {
         return Err(AppError::msg("The session to resume has an invalid id"));
     }
+    check_options(&request.options)?;
     host.open(request, channel_sink(on_event)).await
 }
 
@@ -917,7 +977,18 @@ pub async fn session_set_options(
     session_id: String,
     options: SessionOptions,
 ) -> AppResult<()> {
+    check_options(&options)?;
     host.set_options(&session_id, options).await
+}
+
+#[tauri::command]
+pub async fn agent_answer_approval(
+    host: State<'_, SessionHost>,
+    session_id: String,
+    request_id: String,
+    decision: ApprovalDecision,
+) -> AppResult<()> {
+    host.answer_approval(&session_id, &request_id, decision)
 }
 
 #[tauri::command]
@@ -1172,5 +1243,229 @@ mod tests {
         for event in events.lock().unwrap().iter() {
             println!("event: {event:?}");
         }
+    }
+
+    type Log = Arc<Mutex<Vec<SessionEvent>>>;
+
+    fn logging_sink() -> (Log, EventSink) {
+        let events: Log = Arc::default();
+        let log = events.clone();
+        (
+            events,
+            Arc::new(move |event| log.lock().unwrap().push(event)),
+        )
+    }
+
+    async fn wait_for(
+        events: &Log,
+        from: usize,
+        matches: impl Fn(&SessionEvent) -> bool,
+    ) -> SessionEvent {
+        for _ in 0..900 {
+            if let Some(event) = events.lock().unwrap()[from..]
+                .iter()
+                .find(|event| matches(event))
+            {
+                return event.clone();
+            }
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+        panic!("timed out; events: {:?}", &events.lock().unwrap()[from..]);
+    }
+
+    fn approvals_after(events: &Log, from: usize) -> Vec<SessionEvent> {
+        events.lock().unwrap()[from..]
+            .iter()
+            .filter(|event| matches!(event, SessionEvent::ApprovalRequested { .. }))
+            .cloned()
+            .collect()
+    }
+
+    async fn turn(host: &SessionHost, events: &Log, session: &str, prompt: &str) -> usize {
+        let from = events.lock().unwrap().len();
+        host.send(
+            session,
+            &new_uuid(),
+            prompt,
+            Vec::new(),
+            std::env::temp_dir(),
+        )
+        .await
+        .unwrap();
+        from
+    }
+
+    fn is_turn_done(event: &SessionEvent) -> bool {
+        matches!(event, SessionEvent::TurnDone { .. })
+    }
+
+    // LIVE_CWD=<scratch git repo> LIVE_OUTSIDE=<folder outside it holding note.txt>; uses Claude haiku.
+    #[test]
+    #[ignore = "spawns the real claude CLI"]
+    fn live_claude_approvals() {
+        let cwd = std::env::var("LIVE_CWD").unwrap();
+        let outside = std::env::var("LIVE_OUTSIDE").unwrap();
+        let (events, sink) = logging_sink();
+        tauri::async_runtime::block_on(async move {
+            let host = SessionHost::default();
+            let mut options = SessionOptions {
+                model: Some("haiku".into()),
+                access: super::super::Access::Supervised,
+                extra_dirs: vec![outside.clone()],
+                ..SessionOptions::default()
+            };
+            let account = AccountRef {
+                provider: AgentKind::Claude,
+                config_dir: None,
+            };
+            host.open(
+                OpenRequest {
+                    session_id: "c1".into(),
+                    account,
+                    cwd,
+                    resume_id: None,
+                    pending_start: None,
+                    options: options.clone(),
+                },
+                sink,
+            )
+            .await
+            .unwrap();
+            let run = "Use the Bash tool to run exactly this command and nothing else: touch approved-once.txt";
+
+            let from = turn(&host, &events, "c1", run).await;
+            let SessionEvent::ApprovalRequested {
+                request_id,
+                kind,
+                tool,
+                detail,
+            } = wait_for(&events, from, |event| {
+                matches!(event, SessionEvent::ApprovalRequested { .. })
+            })
+            .await
+            else {
+                unreachable!()
+            };
+            println!("asked: {kind:?} {tool} {detail}");
+            host.answer_approval("c1", &request_id, ApprovalDecision::Session)
+                .unwrap();
+            wait_for(&events, from, is_turn_done).await;
+
+            let from = turn(&host, &events, "c1", run).await;
+            wait_for(&events, from, is_turn_done).await;
+            println!(
+                "second run approvals (expect none): {:?}",
+                approvals_after(&events, from)
+            );
+
+            let from = turn(
+                &host,
+                &events,
+                "c1",
+                &format!(
+                    "Use the Read tool to read {outside}/note.txt and reply with its content only."
+                ),
+            )
+            .await;
+            println!(
+                "outside read: {:?}",
+                wait_for(&events, from, |event| matches!(
+                    event,
+                    SessionEvent::Text {
+                        parent_tool_use_id: None,
+                        ..
+                    }
+                ))
+                .await
+            );
+            wait_for(&events, from, is_turn_done).await;
+
+            let from = turn(
+                &host,
+                &events,
+                "c1",
+                "Use the Bash tool to run exactly: touch stopped.txt",
+            )
+            .await;
+            wait_for(&events, from, |event| {
+                matches!(event, SessionEvent::ApprovalRequested { .. })
+            })
+            .await;
+            host.interrupt("c1").await.unwrap();
+            println!(
+                "after stop: {:?}",
+                wait_for(&events, from, |event| matches!(
+                    event,
+                    SessionEvent::ApprovalResolved { .. }
+                ))
+                .await
+            );
+            println!("{:?}", wait_for(&events, from, is_turn_done).await);
+
+            options.access = super::super::Access::Auto;
+            host.set_options("c1", options).await.unwrap();
+            let from = turn(
+                &host,
+                &events,
+                "c1",
+                "Use the Bash tool to run exactly: touch auto-mode.txt",
+            )
+            .await;
+            wait_for(&events, from, is_turn_done).await;
+            println!("auto mode approvals: {:?}", approvals_after(&events, from));
+            host.close("c1").await.unwrap();
+        });
+    }
+
+    // LIVE_CWD=<scratch git repo holding a.txt>; uses Codex gpt-6-luna at low effort.
+    #[test]
+    #[ignore = "spawns a real codex app-server"]
+    fn live_codex_approvals() {
+        let cwd = std::env::var("LIVE_CWD").unwrap();
+        let (events, sink) = logging_sink();
+        tauri::async_runtime::block_on(async move {
+            let host = SessionHost::default();
+            host.open(
+                OpenRequest {
+                    session_id: "x1".into(),
+                    account: codex_account("default"),
+                    cwd,
+                    resume_id: None,
+                    pending_start: None,
+                    options: SessionOptions {
+                        model: Some("gpt-6-luna".into()),
+                        effort: Some("low".into()),
+                        access: super::super::Access::Supervised,
+                        ..SessionOptions::default()
+                    },
+                },
+                sink,
+            )
+            .await
+            .unwrap();
+            let from = turn(&host, &events, "x1", "Use the apply_patch tool now to add the line 'world' at the end of a.txt. Do not run any shell command first.").await;
+            let SessionEvent::ApprovalRequested {
+                request_id,
+                kind,
+                tool,
+                detail,
+            } = wait_for(&events, from, |event| {
+                matches!(event, SessionEvent::ApprovalRequested { .. })
+            })
+            .await
+            else {
+                unreachable!()
+            };
+            println!("asked: {kind:?} {tool}\n{detail}");
+            host.answer_approval("x1", &request_id, ApprovalDecision::Deny)
+                .unwrap();
+            wait_for(&events, from, is_turn_done).await;
+            for event in events.lock().unwrap()[from..].iter() {
+                if let SessionEvent::Text { text, .. } = event {
+                    println!("reply: {text}");
+                }
+            }
+            host.close("x1").await.unwrap();
+        });
     }
 }

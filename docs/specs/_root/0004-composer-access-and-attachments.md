@@ -1,7 +1,7 @@
 # 0004. Composer row: branch, four access levels with approvals, files and folders
 
 **Date**: 2026-12-07
-**Status**: Accepted
+**Status**: Implemented
 **UI**: yes
 
 ## Summary

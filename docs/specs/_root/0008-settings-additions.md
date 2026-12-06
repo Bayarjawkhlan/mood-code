@@ -1,7 +1,7 @@
 # 0008. Settings additions from T3 Code
 
 **Date**: 2026-12-07
-**Status**: Accepted
+**Status**: Implemented
 **UI**: yes
 
 ## Summary

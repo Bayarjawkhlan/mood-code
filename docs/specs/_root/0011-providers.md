@@ -1,7 +1,7 @@
 # 0011. Providers: Claude, Codex, OpenCode, Gemini and Muse Code
 
 **Date**: 2026-12-07
-**Status**: Accepted
+**Status**: Implemented
 **UI**: yes
 
 ## Summary

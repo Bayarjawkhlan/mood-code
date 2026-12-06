@@ -1,7 +1,7 @@
 # 0001. Session splits and the session context menu
 
 **Date**: 2026-12-07
-**Status**: Accepted
+**Status**: Implemented
 **UI**: yes
 
 ## Summary

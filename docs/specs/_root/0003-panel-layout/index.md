@@ -1,7 +1,7 @@
 # 0003. Panel layout: right sidebar, bottom panel under the editor, active project
 
 **Date**: 2026-12-07
-**Status**: Accepted
+**Status**: Implemented
 **UI**: yes
 
 ## Summary

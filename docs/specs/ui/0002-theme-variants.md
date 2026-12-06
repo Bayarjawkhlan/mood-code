@@ -1,7 +1,7 @@
 # 0002. Theme variants from the owner's Cursor theme
 
 **Date**: 2026-12-07
-**Status**: Accepted
+**Status**: Implemented
 **UI**: yes
 
 ## Summary

@@ -1,7 +1,7 @@
 # 0005. Git tab in the right sidebar
 
 **Date**: 2026-12-07
-**Status**: Accepted
+**Status**: Implemented
 **UI**: yes
 
 ## Summary

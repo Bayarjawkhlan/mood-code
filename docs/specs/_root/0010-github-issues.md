@@ -1,7 +1,7 @@
 # 0010. GitHub issues dialog
 
 **Date**: 2026-12-07
-**Status**: Accepted
+**Status**: Implemented
 **UI**: yes
 
 ## Summary

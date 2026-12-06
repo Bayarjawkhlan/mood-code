@@ -1,7 +1,7 @@
 # 0003. Final default keybindings
 
 **Date**: 2026-12-07
-**Status**: Accepted
+**Status**: Implemented
 **UI**: yes
 
 ## Summary

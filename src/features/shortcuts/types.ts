@@ -23,6 +23,8 @@ export type Command = {
   category: CommandCategory
   defaultKeys: KeyCombo | null
   when?: CommandContext
+  // Project script commands take their keys from the script, so Settings → Keybindings leaves them out.
+  rebindable?: false
   run: (context: CommandRun) => void
 }
 

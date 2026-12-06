@@ -103,7 +103,9 @@ export const KeybindingsSection = () => {
     })
   }
 
-  const visible = Object.values(commands).filter((command) => matchesQuery(command, overrides, query))
+  const visible = Object.values(commands).filter(
+    (command) => command.rebindable !== false && matchesQuery(command, overrides, query)
+  )
   const groups = groupByCategory(visible)
   return (
     <div className="flex flex-col gap-5">

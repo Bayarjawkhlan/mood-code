@@ -11,6 +11,7 @@ type TerminalStore = {
   addPane: (tabId: string, paneId: string) => void
   removePane: (paneId: string) => void
   setActiveTab: (tabId: string) => void
+  revealTab: (tabId: string) => void
   setActivePane: (tabId: string, paneId: string) => void
   renameTab: (tabId: string, title: string) => void
   showKey: (key: string | null) => void
@@ -61,6 +62,13 @@ export const useTerminals = create<TerminalStore>()((set) => ({
       return { tabs, activeTabId, activeByKey: remembered === tab.id ? rest : state.activeByKey }
     }),
   setActiveTab: (activeTabId) => set({ activeTabId }),
+  revealTab: (tabId) =>
+    set((state) => {
+      const tab = state.tabs.find((item) => item.id === tabId)
+      if (!tab) return state
+      if (tab.cwdKey === state.shownKey) return { activeTabId: tabId }
+      return { activeByKey: { ...state.activeByKey, [slot(tab.cwdKey)]: tabId } }
+    }),
   setActivePane: (tabId, paneId) =>
     set((state) => {
       const tab = state.tabs.find((item) => item.id === tabId)

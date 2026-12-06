@@ -1,4 +1,4 @@
-export const COMMAND_CATEGORIES = ['General', 'View', 'Editor', 'Session'] as const
+export const COMMAND_CATEGORIES = ['General', 'View', 'Editor', 'Session', 'Scripts'] as const
 
 // Display and canonical order follow macOS menus: ⌃⌥⇧⌘.
 export const MODIFIERS = [

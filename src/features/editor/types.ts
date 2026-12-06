@@ -5,3 +5,6 @@ export type DiffTab = { kind: 'diff'; id: string; path: string; name: string; ro
 export type EditorTab = FileTab | DiffTab
 
 export type DiffMode = 'split' | 'inline'
+
+// `line` is 1-based; `column` and `length` count UTF-16 code units within that line.
+export type EditorReveal = { line: number; column: number; length: number }

@@ -18,6 +18,8 @@ import { useTerminals } from './store'
 // Set from the shell integration's OSC 133 marks: A prompt, B input, C running, D done.
 type PromptState = 'unknown' | 'prompt' | 'input' | 'running' | 'done'
 
+export type PaneActivity = 'running' | 'idle' | 'exited'
+
 type Ghost = { typed: string; suffix: string; marker: IMarker; decoration: IDecoration | undefined }
 
 type Pane = {
@@ -39,6 +41,7 @@ type Pane = {
   // The last answer for a prefix; it also answers every longer prefix it still matches.
   lastSuggestion: { prefix: string; command: string | null } | null
   suggestRequest: number
+  onActivity: ((activity: PaneActivity) => void) | null
 }
 
 // xterm instances live outside React so a hidden panel keeps its shells and scrollback.
@@ -148,7 +151,8 @@ const createPane = (paneId: string, cwd: string | null) => {
     inputStart: null,
     ghost: null,
     lastSuggestion: null,
-    suggestRequest: 0
+    suggestRequest: 0,
+    onActivity: null
   }
   term.attachCustomKeyEventHandler((event) => handleKey(pane, event))
   term.parser.registerOscHandler(133, (data) => {
@@ -164,6 +168,7 @@ const createPane = (paneId: string, cwd: string | null) => {
     ipc.terminalResize(pane.ptyId, cols, rows).catch((error: unknown) => console.error('Terminal resize failed', error))
   })
   panes.set(paneId, pane)
+  return pane
 }
 
 const handleEvent = (paneId: string, event: TerminalEvent) => {
@@ -197,11 +202,13 @@ const handlePromptMark = (pane: Pane, data: string) => {
       return
     }
     case 'C':
+      pane.onActivity?.('running')
       pane.prompt = 'running'
       pane.lastSuggestion = null
       hideGhost(pane)
       return
     case 'D':
+      pane.onActivity?.('idle')
       pane.prompt = 'done'
       return
   }
@@ -370,6 +377,7 @@ const disposePane = (paneId: string) => {
   if (!pane) return
   panes.delete(paneId)
   pane.disposed = true
+  pane.onActivity?.('exited')
   pane.observer?.disconnect()
   pane.host.remove()
   pane.term.dispose()
@@ -396,6 +404,47 @@ export const newTerminal = (cwd: string | null) => {
     paneIds: [paneId],
     activePaneId: paneId
   })
+}
+
+const commandPane = (cwd: string, input: string, onActivity: (activity: PaneActivity, paneId: string) => void) => {
+  const paneId = crypto.randomUUID()
+  const pane = createPane(paneId, cwd)
+  // Typed before the shell's first prompt; the pty buffers it until the shell reads.
+  pane.pending = input
+  pane.onActivity = (activity) => onActivity(activity, paneId)
+  return paneId
+}
+
+export const openCommandTab = (
+  title: string,
+  cwd: string,
+  cwdKey: string,
+  input: string,
+  onActivity: (activity: PaneActivity, paneId: string) => void
+) => {
+  const paneId = commandPane(cwd, input, onActivity)
+  const tabId = crypto.randomUUID()
+  useTerminals.getState().addTab({ id: tabId, title, paneIds: [paneId], activePaneId: paneId }, cwdKey)
+  return { tabId, paneId }
+}
+
+export const replaceTabShell = (
+  tabId: string,
+  oldPaneId: string,
+  cwd: string,
+  input: string,
+  onActivity: (activity: PaneActivity, paneId: string) => void
+) => {
+  const paneId = commandPane(cwd, input, onActivity)
+  useTerminals.getState().addPane(tabId, paneId)
+  removePane(oldPaneId)
+  return paneId
+}
+
+export const sendToPane = (paneId: string, data: string) => {
+  const pane = panes.get(paneId)
+  if (pane) write(pane, data)
+  return pane !== undefined
 }
 
 export const splitTerminal = (tabId: string, cwd: string | null) => {

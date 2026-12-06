@@ -36,7 +36,7 @@ import { useWorkspace } from '@/features/workspace/store'
 import { ipc } from '@/lib/ipc'
 
 import { useEditor } from './store'
-import type { EditorTab } from './types'
+import type { EditorReveal, EditorTab } from './types'
 
 type Buffer = { state: EditorState; saved: string }
 
@@ -45,9 +45,26 @@ const buffers = new Map<string, Buffer>()
 // The view showing each tab's document, so format and save edit it in a transaction that keeps undo and cursor.
 const liveViews = new Map<string, EditorView>()
 
+let pendingReveal: (EditorReveal & { path: string }) | null = null
+
+const applyReveal = (view: EditorView, { line, column, length }: EditorReveal) => {
+  const { doc } = view.state
+  const target = doc.line(Math.min(Math.max(line, 1), doc.lines))
+  const from = Math.min(target.from + column, target.to)
+  const to = Math.min(from + length, target.to)
+  view.dispatch({ selection: { anchor: from, head: to }, effects: EditorView.scrollIntoView(from, { y: 'center' }) })
+  view.focus()
+}
+
 const trackView = (tabId: string) =>
   ViewPlugin.define((view) => {
     liveViews.set(tabId, view)
+    if (pendingReveal?.path === tabId) {
+      const reveal = pendingReveal
+      pendingReveal = null
+      // A plugin may not dispatch while the view is being set up.
+      requestAnimationFrame(() => applyReveal(view, reveal))
+    }
     return {
       destroy: () => {
         if (liveViews.get(tabId) === view) liveViews.delete(tabId)
@@ -283,6 +300,13 @@ export const rememberState = (path: string, state: EditorState) => {
 }
 
 export const dropBuffer = (path: string) => buffers.delete(path)
+
+export const revealInFile = (path: string, reveal: EditorReveal) => {
+  const view = liveViews.get(path)
+  useEditor.getState().openFile(path)
+  if (view) applyReveal(view, reveal)
+  else pendingReveal = { ...reveal, path }
+}
 
 // lang-rust tags `tokio::fs::read(` and the names a `use` line imports as plain variables.
 const STYLE_OVERRIDES: Partial<Record<string, ReturnType<typeof styleTags>>> = {

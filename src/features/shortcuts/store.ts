@@ -10,6 +10,7 @@ type ShortcutsStore = {
   recorder: Recorder
   paletteOpen: boolean
   register: (commands: ReadonlyArray<Command>) => void
+  unregister: (commandIds: ReadonlyArray<string>) => void
   setKeys: (commandId: string, combo: KeyCombo | null) => void
   resetKeys: (commandId: string) => void
   resetAll: () => void
@@ -30,6 +31,10 @@ export const useShortcuts = create<ShortcutsStore>()((set, get) => ({
   register: (commands) =>
     set((state) => ({
       commands: { ...state.commands, ...Object.fromEntries(commands.map((command) => [command.id, command])) }
+    })),
+  unregister: (commandIds) =>
+    set((state) => ({
+      commands: Object.fromEntries(Object.entries(state.commands).filter(([id]) => !commandIds.includes(id)))
     })),
   setKeys: (commandId, combo) => {
     const command = get().commands[commandId]

@@ -62,9 +62,9 @@ registerCommands([
   },
   {
     id: 'view.sourceControl',
-    title: 'Show source control',
+    title: 'Show Git tab',
     category: 'View',
-    defaultKeys: keys('Shift+Meta+KeyG'),
+    defaultKeys: keys('Ctrl+Shift+KeyG'),
     run: () => useLayout.getState().showRightSidebar('git')
   },
   {

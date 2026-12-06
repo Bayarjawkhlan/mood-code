@@ -1,7 +1,7 @@
 import { locationKeyOf, useWorkspace } from '@/features/workspace/store'
 
 import { MAX_SPLITS } from './constants'
-import { useSplits } from './store'
+import { pageKey, useSplits } from './store'
 import type { Split } from './types'
 
 export const focusSplit = (index: number) => {
@@ -15,17 +15,30 @@ export const focusSplit = (index: number) => {
   if (key !== null && key !== workspace.activeProjectKey) workspace.setActiveProjectKey(key)
 }
 
+const isScheduleChatShown = (sessionId: string) => {
+  const link = useWorkspace.getState().sessions.find((session) => session.id === sessionId)?.schedule
+  if (link?.role !== 'chat') return false
+  const { scheduleId } = link
+  return useSplits
+    .getState()
+    .splits.some((split) => split.page?.kind === 'schedule' && split.page.scheduleId === scheduleId)
+}
+
 // `viewingSessionId` is null while the session area shows a draft or nothing, so no split is on screen then.
 export const isSessionShown = (sessionId: string) =>
-  useWorkspace.getState().viewingSessionId !== null &&
-  useSplits.getState().splits.some((split) => split.sessionId === sessionId)
+  (useWorkspace.getState().viewingSessionId !== null &&
+    useSplits.getState().splits.some((split) => !split.page && split.sessionId === sessionId)) ||
+  isScheduleChatShown(sessionId)
 
-export const splitKey = (split: Split | undefined) => (split ? `${split.sessionId}/${split.subId ?? ''}` : null)
+export const splitKey = (split: Split | undefined) => {
+  if (!split) return null
+  return split.page ? pageKey(split.page) : `${split.sessionId}/${split.subId ?? ''}`
+}
 
 export const splitsLayout = (splits: Array<Split>) => Object.fromEntries(splits.map((split) => [split.id, split.size]))
 
 const canOpenInSplit = (splits: Array<Split>, sessionId: string) =>
-  splits.length < MAX_SPLITS && !splits.some((split) => split.sessionId === sessionId)
+  splits.length < MAX_SPLITS && !splits.some((split) => !split.page && split.sessionId === sessionId)
 
 export const useCanOpenInSplit = (sessionId: string) => useSplits((state) => canOpenInSplit(state.splits, sessionId))
 

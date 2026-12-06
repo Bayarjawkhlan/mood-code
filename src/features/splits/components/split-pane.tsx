@@ -1,3 +1,4 @@
+import { SchedulePane } from '@/features/schedules/components/schedule-pane'
 import { SessionChat } from '@/features/sessions/components/session-chat'
 import { SubSessionView } from '@/features/sessions/components/sub-session-view'
 
@@ -26,12 +27,15 @@ export const SplitPane = ({ split, index, isFocused, showFocus }: SplitPaneProps
     >
       <SplitHeader
         sessionId={split.sessionId}
+        page={split.page}
         isFocused={isFocused}
         showFocus={showFocus}
         onClose={() => close(index)}
       />
       <div className="min-h-0 flex-1">
-        {split.subId === null ? (
+        {split.page ? (
+          <SchedulePane page={split.page} />
+        ) : split.subId === null ? (
           <SessionChat key={split.sessionId} sessionId={split.sessionId} autoFocus={isFocused} />
         ) : (
           <SubSessionView

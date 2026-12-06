@@ -20,6 +20,8 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { SEND_WITH_OPTIONS } from '@/features/settings/constants'
+import { useSettings } from '@/features/settings/store'
 import { ipc } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 
@@ -70,6 +72,8 @@ export const Composer = ({
   onDictateStart,
   onDictateStop
 }: ComposerProps) => {
+  const sendWith = useSettings((state) => state.sendWith)
+
   const cardRef = useRef<HTMLDivElement>(null)
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
@@ -118,8 +122,12 @@ export const Composer = ({
             { key: 'Tab', run: acceptCompletion },
             {
               key: 'Enter',
-              run: (target) =>
-                isInsideCodeBlock(target.state) ? insertNewlineAndIndent(target) : continueMarkup(target) || submit()
+              run: (target) => {
+                if (isInsideCodeBlock(target.state)) return insertNewlineAndIndent(target)
+                if (continueMarkup(target)) return true
+                // With ⌘Enter to send, the session.send shortcut sends and Enter is a plain new line.
+                return useSettings.getState().sendWith === 'enter' ? submit() : insertNewline(target)
+              }
             },
             { key: 'Shift-Enter', run: insertNewline },
             { key: 'Backspace', run: (target) => unchipBackward(target) || deleteMarkupBackward(target) },
@@ -445,7 +453,9 @@ export const Composer = ({
                 <ArrowUpIcon />
               </Button>
             </TooltipTrigger>
-            <TooltipContent side="top">{isRunning ? 'Queue (Enter)' : 'Send (Enter)'}</TooltipContent>
+            <TooltipContent side="top">
+              {isRunning ? 'Queue' : 'Send'} ({SEND_WITH_OPTIONS.find((option) => option.id === sendWith)?.label})
+            </TooltipContent>
           </Tooltip>
         )}
       </div>

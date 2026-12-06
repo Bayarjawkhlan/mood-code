@@ -65,7 +65,7 @@ export type IssueDetail = {
   comments: Array<IssueComment>
 }
 
-export type AgentKind = 'claude' | 'codex'
+export type AgentKind = 'claude' | 'codex' | 'opencode' | 'gemini' | 'muse'
 export type Access = 'supervised' | 'autoEdits' | 'auto' | 'full'
 export type ApprovalKind = 'command' | 'fileChange' | 'tool'
 export type ApprovalDecision = 'once' | 'session' | 'deny'
@@ -90,8 +90,94 @@ export type RunRequest = {
 }
 
 // What session, catalog and usage calls take. `configDir` null is the CLI's default folder; any other value must be
-// passed back exactly as `accountInspect` returned it (the CLIs hash the string).
-export type AccountRef = { provider: AgentKind; configDir: string | null }
+// passed back exactly as returned (the CLIs hash the string). Refs without `instanceId` (saved before instances)
+// resolve to the instance with the same kind and folder.
+export type InstanceRef = { provider: AgentKind; configDir: string | null; instanceId?: string | null }
+export type AccountRef = InstanceRef
+
+// What a kind's sessions can do; the UI hides an operation its kind cannot do.
+export type ProviderCapabilities = {
+  fork: boolean
+  rewind: boolean
+  sideQuestion: boolean
+  images: boolean
+  effort: boolean
+  fast: boolean
+  ultracode: boolean
+  moveSession: boolean
+  usage: boolean
+  allowForSession: boolean
+}
+
+export type ProviderKindInfo = {
+  kind: AgentKind
+  label: string
+  program: string
+  installHint: string
+  // The variable a custom config folder sets, e.g. CLAUDE_CONFIG_DIR.
+  configEnv: string
+  defaultConfigDir: string | null
+  capabilities: ProviderCapabilities
+}
+
+// `value` is null for a secret; its value lives in the macOS keychain.
+export type ProviderEnvVar = { name: string; value: string | null; secret: boolean }
+// For a secret, `value` null keeps the value already saved.
+export type ProviderEnvVarInput = { name: string; value: string | null; secret: boolean }
+
+export type CustomModel = { id: string; displayName: string }
+// `order` lists model ids in the owner's order; models missing from it follow in the CLI's order.
+export type ModelPrefs = {
+  favorites: Array<string>
+  order: Array<string>
+  hidden: Array<string>
+  custom: Array<CustomModel>
+}
+
+export type ProviderInstance = {
+  // `<kind>:default`, `<kind>:<config folder>` (migrated accounts, same id as before) or `<kind>:<uuid>`.
+  id: string
+  kind: AgentKind
+  displayName: string
+  color: string | null
+  enabled: boolean
+  // Null runs the kind's program from PATH.
+  binaryPath: string | null
+  configDir: string | null
+  launchArgs: Array<string>
+  env: Array<ProviderEnvVar>
+  models: ModelPrefs
+  usageAccess: boolean
+}
+
+export type ProviderInstanceDraft = {
+  kind: AgentKind
+  displayName: string
+  color: string | null
+  enabled: boolean
+  binaryPath: string | null
+  configDir: string | null
+  launchArgs: Array<string>
+  usageAccess: boolean
+}
+
+export type ProviderInstanceState = 'authenticated' | 'notSignedIn' | 'notInstalled' | 'disabled'
+
+export type ProviderInstanceStatus = {
+  id: string
+  state: ProviderInstanceState
+  // The resolved binary, or null when it is not installed.
+  binary: string | null
+  version: string | null
+  signedIn: boolean
+  email: string | null
+  plan: string | null
+  // A shell command to run in a terminal tab; null when signed in.
+  signInCommand: string | null
+  installHint: string
+  // Unix milliseconds.
+  checkedAt: number
+}
 
 export type Account = AccountRef & {
   id: string
@@ -229,6 +315,24 @@ export type SearchMatch = { line: number; column: number; length: number; previe
 export type SearchFile = { path: string; matches: Array<SearchMatch> }
 export type SearchSummary = { files: number; matches: number; limited: boolean; cancelled: boolean }
 
+// Mirrors `scheduler::Repeat`; times are in the Mac's local time zone.
+export type Repeat =
+  | { type: 'manual' }
+  | { type: 'hourly'; minute: number }
+  | { type: 'daily'; hour: number; minute: number }
+  | { type: 'weekdays'; hour: number; minute: number }
+  | { type: 'weekly'; weekday: number; hour: number; minute: number }
+  | { type: 'custom'; cron: string }
+// `after` (Unix ms): due times at or before it are already handled.
+export type ScheduleEntry = { id: string; repeat: Repeat; enabled: boolean; after: number; running: boolean }
+export type ScheduleFireKind = 'run' | 'runLate' | 'skippedRunning'
+export type ScheduleFire = { scheduleId: string; dueAt: number; firedAt: number; kind: ScheduleFireKind }
+export type ScheduleFiles = { instructions: string; proposed: string | null }
+export type ImportableTask = { folder: string; name: string; description: string; instructions: string }
+
+// Mirrors QuitMode in src-tauri/src/menu.rs.
+export type QuitMode = 'immediately' | 'hold' | 'ask'
+
 export const ipc = {
   listDir: (path: string) => invoke<Array<DirEntry>>('list_dir', { path }),
   listFiles: (root: string) => invoke<Array<string>>('list_files', { root }),
@@ -304,6 +408,20 @@ export const ipc = {
     invoke<SessionInfo>('session_move_account', { sessionId, account }),
   sessionClose: (sessionId: string) => invoke<void>('session_close', { sessionId }),
   providerCatalog: (account: AccountRef) => invoke<Catalog>('provider_catalog', { account }),
+  providersKinds: () => invoke<Array<ProviderKindInfo>>('providers_kinds'),
+  providersList: () => invoke<Array<ProviderInstance>>('providers_list'),
+  // Runs each CLI's `--version` and reads its sign-in; `ids` null checks every instance.
+  providersDetect: (ids: Array<string> | null) => invoke<Array<ProviderInstanceStatus>>('providers_detect', { ids }),
+  providerCreate: (draft: ProviderInstanceDraft) => invoke<ProviderInstance>('provider_create', { draft }),
+  providerUpdate: (id: string, draft: ProviderInstanceDraft) =>
+    invoke<ProviderInstance>('provider_update', { id, draft }),
+  // Fails for the last instance of a kind.
+  providerDelete: (id: string) => invoke<void>('provider_delete', { id }),
+  // Replaces the whole list; secrets go to the keychain.
+  providerSetEnv: (id: string, vars: Array<ProviderEnvVarInput>) =>
+    invoke<ProviderInstance>('provider_set_env', { id, vars }),
+  providerSetModels: (id: string, models: ModelPrefs) =>
+    invoke<ProviderInstance>('provider_set_models', { id, models }),
   accountsDetect: () => invoke<Array<Account>>('accounts_detect'),
   accountInspect: (provider: AgentKind, configDir: string) =>
     invoke<Account>('account_inspect', { provider, configDir }),
@@ -359,5 +477,27 @@ export const ipc = {
     return invoke<void>('formatter_install', { tool, onProgress: channel })
   },
   onFsChanged: (handler: (paths: Array<string>) => void) =>
-    listen<Array<string>>('fs-changed', (event) => handler(event.payload))
+    listen<Array<string>>('fs-changed', (event) => handler(event.payload)),
+  powerKeepAwake: (on: boolean) => invoke<void>('power_keep_awake', { on }),
+  appSetQuitMode: (mode: QuitMode) => invoke<void>('app_set_quit_mode', { mode }),
+  appQuit: () => invoke<void>('app_quit'),
+  onQuitRequested: (handler: () => void) => listen('quit-requested', () => handler()),
+  onQuitHoldReleased: (handler: () => void) => listen('quit-hold-released', () => handler()),
+  schedulerSync: (entries: Array<ScheduleEntry>) => invoke<void>('scheduler_sync', { entries }),
+  // Rejects with a message when a custom cron pattern is invalid; empty for a manual repeat.
+  schedulePreview: (repeat: Repeat, count: number) => invoke<Array<number>>('schedule_preview', { repeat, count }),
+  // Creates the folder with an empty INSTRUCTIONS.md when missing and starts watching it.
+  scheduleDir: (scheduleId: string) => invoke<string>('schedule_dir', { scheduleId }),
+  scheduleFiles: (scheduleId: string) => invoke<ScheduleFiles>('schedule_files', { scheduleId }),
+  scheduleWriteInstructions: (scheduleId: string, text: string) =>
+    invoke<void>('schedule_write_instructions', { scheduleId, text }),
+  scheduleResolveProposal: (scheduleId: string, apply: boolean) =>
+    invoke<void>('schedule_resolve_proposal', { scheduleId, apply }),
+  scheduleRemove: (scheduleId: string) => invoke<void>('schedule_remove', { scheduleId }),
+  // Reads ~/.claude/scheduled-tasks/*/SKILL.md; never writes there.
+  scheduleImportList: () => invoke<Array<ImportableTask>>('schedule_import_list'),
+  onScheduleFired: (handler: (fire: ScheduleFire) => void) =>
+    listen<ScheduleFire>('schedule-fired', (event) => handler(event.payload)),
+  onScheduleFilesChanged: (handler: (scheduleId: string) => void) =>
+    listen<string>('schedule-files-changed', (event) => handler(event.payload))
 }

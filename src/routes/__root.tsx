@@ -10,7 +10,10 @@ import { useEditor } from '@/features/editor/store'
 import { useFiles } from '@/features/files/store'
 import { useGit } from '@/features/git/store'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
+import { startScheduler } from '@/features/schedules/utils'
+import { watchAutoSettle, watchKeepAwake } from '@/features/sessions/utils'
 import { SettingsDialog } from '@/features/settings/components/settings-dialog'
+import { QuitHandler } from '@/features/shell/components/quit-handler'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
 import { TitleRow } from '@/features/shell/components/title-row'
 import { TopBar } from '@/features/shell/components/top-bar'
@@ -56,6 +59,12 @@ function Page() {
   }, [])
 
   useEffect(() => watchTerminalFocus(), [])
+
+  useEffect(() => watchKeepAwake(), [])
+
+  useEffect(() => watchAutoSettle(), [])
+
+  useEffect(() => startScheduler(), [])
 
   useEffect(() => {
     applyZoom(zoom)
@@ -182,6 +191,7 @@ function Page() {
       <CommandPalette />
       <NewSessionPalette />
       <SettingsDialog />
+      <QuitHandler />
     </>
   )
 }

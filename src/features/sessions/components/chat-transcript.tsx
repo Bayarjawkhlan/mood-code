@@ -1,15 +1,16 @@
 import { GitForkIcon, PencilIcon } from 'lucide-react'
-import { memo, type ReactNode, useEffect, useState } from 'react'
+import { memo, type ReactNode, useEffect, useMemo, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useSettings } from '@/features/settings/store'
 import type { ChatItem, SubSession, UserItem } from '@/features/workspace/types'
 import { formatDuration } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 
 import { usePendingApprovals } from '../store'
-import { answerApproval, useSkillNames } from '../utils'
+import { answerApproval, filterTranscript, useSkillNames } from '../utils'
 import { ApprovalCard, ChatItemView } from './chat-items'
 import { SubSessionCard } from './sub-session-card'
 
@@ -31,10 +32,12 @@ export const ChatTranscript = ({
   onForkFrom
 }: ChatTranscriptProps) => {
   const skillNames = useSkillNames(sessionId)
+  const toolCalls = useSettings((state) => state.toolCalls)
 
+  const shown = useMemo(() => filterTranscript(items, toolCalls), [items, toolCalls])
   return (
     <>
-      {items.map((item) => (
+      {shown.map((item) => (
         <ChatRow
           key={item.id}
           sessionId={sessionId}

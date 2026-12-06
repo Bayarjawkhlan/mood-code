@@ -1,0 +1,311 @@
+import { FolderOpenIcon, ImageIcon, ShapesIcon, SparklesIcon } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
+
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
+import { revealInFinder } from '@/features/files/utils'
+import { ModelPicker } from '@/features/models/components/model-picker'
+import { useAccounts } from '@/features/models/store'
+import type { ModelChoice } from '@/features/models/types'
+import { ProjectScriptsSection } from '@/features/scripts/components/project-scripts-section'
+import { newSessionChoice } from '@/features/sessions/utils'
+import { ClearHistoryButton } from '@/features/terminal/components/clear-history-button'
+import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
+import { RemoveProjectDialog } from '@/features/workspace/components/remove-project-dialog'
+import { PROJECT_ICONS } from '@/features/workspace/constants'
+import { useWorkspace } from '@/features/workspace/store'
+import type { Project } from '@/features/workspace/types'
+import {
+  changeProjectImage,
+  chooseProjectIcon,
+  resetProjectImage,
+  setProjectArchived
+} from '@/features/workspace/utils'
+import type { Access } from '@/lib/ipc'
+import { cn } from '@/lib/utils'
+
+import { ACCESS_OPTIONS } from '../constants'
+import { useSettings } from '../store'
+import { SettingsRowFrame } from './settings-card'
+
+type ProjectPageProps = { project: Project; onBack: () => void }
+
+export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
+  const updateProject = useWorkspace((state) => state.updateProject)
+  const lastChoice = useAccounts((state) => state.lastChoice)
+  const defaultAccess = useSettings((state) => state.access)
+
+  const [isRemoving, setIsRemoving] = useState(false)
+
+  // The picker also saves its pick as the global last choice; a project default must leave that alone.
+  const handleModelChange = (choice: ModelChoice) => {
+    useAccounts.setState({ lastChoice })
+    updateProject(project.id, { sessionDefaults: { ...choice, access: defaults?.access ?? choice.access } })
+  }
+
+  const handleAccessChange = (value: string) => {
+    const access = ACCESS_OPTIONS.find((option) => option.id === value)?.id
+    if (access) updateProject(project.id, { sessionDefaults: { ...(defaults ?? newSessionChoice()), access } })
+  }
+
+  const defaults = project.sessionDefaults ?? null
+  const access: Access = defaults?.access ?? defaultAccess
+  const id = (name: string) => `project-${name}`
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex items-center gap-3 px-4">
+        <ProjectAvatar project={project} size="lg" />
+        <div className="flex min-w-0 flex-col">
+          <span className="truncate text-sm font-medium text-foreground">{project.name}</span>
+          <span className="truncate text-xs text-muted-foreground">{project.path}</span>
+        </div>
+      </div>
+
+      <Group title="Project">
+        <SettingsRowFrame id={id('name')} title="Name" description="Shown in the session list and the pickers.">
+          <ProjectNameInput key={project.id} id={id('name')} project={project} />
+        </SettingsRowFrame>
+        <SettingsRowFrame
+          id={id('icon')}
+          title="Icon"
+          description="Automatic uses the folder’s favicon or logo when it has one, else the initials."
+        >
+          <ProjectIconControl id={id('icon')} project={project} />
+        </SettingsRowFrame>
+        <SettingsRowFrame id={id('pin')} title="Pin" description="Keep it at the top of the project pickers.">
+          <Switch
+            id={id('pin')}
+            aria-describedby={`${id('pin')}-description`}
+            checked={project.pinned}
+            onCheckedChange={(pinned) => updateProject(project.id, { pinned })}
+          />
+        </SettingsRowFrame>
+        <SettingsRowFrame
+          id={id('archive')}
+          title="Archive"
+          description="Hide it from the pickers and the session list filter. Its sessions are kept."
+        >
+          <Switch
+            id={id('archive')}
+            aria-describedby={`${id('archive')}-description`}
+            checked={project.archived === true}
+            onCheckedChange={(archived) => setProjectArchived(project, archived)}
+          />
+        </SettingsRowFrame>
+      </Group>
+
+      <Group title="New sessions">
+        <SettingsRowFrame
+          id={id('model')}
+          title="Agent and model"
+          description={defaults ? 'New sessions in this project start here.' : 'Follows the last model you picked.'}
+        >
+          <div className="flex items-center gap-1">
+            {defaults ? (
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={() => updateProject(project.id, { sessionDefaults: null })}
+                className="text-muted-foreground"
+              >
+                Reset
+              </Button>
+            ) : null}
+            <ModelPicker value={defaults} onChange={handleModelChange} className="border" />
+          </div>
+        </SettingsRowFrame>
+        <SettingsRowFrame
+          id={id('access')}
+          title="Access level"
+          description={
+            defaults ? 'How much a new session’s agent may do without asking.' : 'Follows Settings → Agents.'
+          }
+        >
+          <Select value={access} onValueChange={handleAccessChange}>
+            <SelectTrigger
+              id={id('access')}
+              aria-describedby={`${id('access')}-description`}
+              className="w-44 text-[13px]"
+            >
+              <SelectValue>{ACCESS_OPTIONS.find((option) => option.id === access)?.label}</SelectValue>
+            </SelectTrigger>
+            <SelectContent position="popper" align="end" className="w-72">
+              <SelectGroup>
+                {ACCESS_OPTIONS.map((option) => (
+                  <SelectItem key={option.id} value={option.id} className="py-1.5">
+                    <span className="flex flex-col items-start gap-0.5">
+                      <span className="text-[13px]">{option.label}</span>
+                      <span className="text-xs text-muted-foreground">{option.description}</span>
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </SettingsRowFrame>
+      </Group>
+
+      <section className="flex flex-col gap-2">
+        <h3 className="px-4 text-xs font-medium text-muted-foreground">Scripts</h3>
+        <ProjectScriptsSection projectId={project.id} />
+      </section>
+
+      <Group title="Folder">
+        <SettingsRowFrame
+          id={id('folder')}
+          title="Location"
+          description={<span className="font-mono">{project.path}</span>}
+        >
+          <Button
+            id={id('folder')}
+            aria-describedby={`${id('folder')}-description`}
+            variant="outline"
+            size="sm"
+            onClick={() => revealInFinder(project.path)}
+          >
+            <FolderOpenIcon data-icon="inline-start" />
+            Reveal in Finder
+          </Button>
+        </SettingsRowFrame>
+        <SettingsRowFrame
+          id={id('history')}
+          title="Clear terminal history"
+          description="Forget the commands run in Mood Code’s terminals in this project."
+        >
+          <ClearHistoryButton
+            id={id('history')}
+            describedBy={`${id('history')}-description`}
+            scope={project.path}
+            projectName={project.name}
+          />
+        </SettingsRowFrame>
+      </Group>
+
+      <Group title="Danger zone">
+        <SettingsRowFrame
+          id={id('remove')}
+          title="Remove project"
+          description="Removes the project and its sessions from Mood Code. The folder and its files stay on disk."
+        >
+          <Button
+            id={id('remove')}
+            aria-describedby={`${id('remove')}-description`}
+            variant="destructive"
+            size="sm"
+            onClick={() => setIsRemoving(true)}
+          >
+            Remove…
+          </Button>
+        </SettingsRowFrame>
+      </Group>
+
+      <RemoveProjectDialog
+        project={isRemoving ? project : null}
+        onClose={() => setIsRemoving(false)}
+        onRemoved={onBack}
+      />
+    </div>
+  )
+}
+
+type GroupProps = { title: string; children: ReactNode }
+
+const Group = ({ title, children }: GroupProps) => (
+  <section className="flex flex-col gap-2">
+    <h3 className="px-4 text-xs font-medium text-muted-foreground">{title}</h3>
+    <div className="divide-y rounded-lg border bg-card">{children}</div>
+  </section>
+)
+
+type ProjectNameInputProps = { id: string; project: Project }
+
+const ProjectNameInput = ({ id, project }: ProjectNameInputProps) => {
+  const updateProject = useWorkspace((state) => state.updateProject)
+
+  const [name, setName] = useState(project.name)
+
+  const handleCommit = () => {
+    const trimmed = name.trim()
+    if (trimmed && trimmed !== project.name) updateProject(project.id, { name: trimmed })
+    else setName(project.name)
+  }
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') event.currentTarget.blur()
+    if (event.key === 'Escape' && name !== project.name) {
+      event.preventDefault()
+      event.stopPropagation()
+      setName(project.name)
+    }
+  }
+
+  return (
+    <Input
+      id={id}
+      aria-describedby={`${id}-description`}
+      value={name}
+      onChange={(event) => setName(event.target.value)}
+      onBlur={handleCommit}
+      onKeyDown={handleKeyDown}
+      spellCheck={false}
+      autoComplete="off"
+      className="w-52 md:text-[13px]"
+    />
+  )
+}
+
+type ProjectIconControlProps = { id: string; project: Project }
+
+const ProjectIconControl = ({ id, project }: ProjectIconControlProps) => {
+  const [isPicking, setIsPicking] = useState(false)
+
+  const handlePick = (icon: (typeof PROJECT_ICONS)[number]['id']) => {
+    chooseProjectIcon(project, icon)
+    setIsPicking(false)
+  }
+
+  return (
+    <div id={id} aria-describedby={`${id}-description`} className="flex items-center gap-1">
+      <Button variant="ghost" size="sm" onClick={() => void resetProjectImage(project)}>
+        <SparklesIcon data-icon="inline-start" />
+        Automatic
+      </Button>
+      <Popover open={isPicking} onOpenChange={setIsPicking}>
+        <PopoverTrigger asChild>
+          <Button variant="ghost" size="sm">
+            <ShapesIcon data-icon="inline-start" />
+            Choose icon
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="grid w-auto grid-cols-4 gap-1 p-2">
+          {PROJECT_ICONS.map((option) => {
+            const Icon = option.icon
+            return (
+              <button
+                key={option.id}
+                type="button"
+                title={option.label}
+                aria-label={option.label}
+                aria-pressed={project.icon === option.id}
+                onClick={() => handlePick(option.id)}
+                className={cn(
+                  'flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-ring',
+                  project.icon === option.id && 'bg-accent text-foreground'
+                )}
+              >
+                <Icon className="size-4" />
+              </button>
+            )
+          })}
+        </PopoverContent>
+      </Popover>
+      <Button variant="ghost" size="sm" onClick={() => void changeProjectImage(project)}>
+        <ImageIcon data-icon="inline-start" />
+        Choose file…
+      </Button>
+    </div>
+  )
+}

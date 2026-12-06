@@ -1,4 +1,5 @@
-import { ChevronRightIcon, FolderPlusIcon, SearchIcon, SquarePenIcon, XIcon } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { ChevronRightIcon, ClockIcon, FolderPlusIcon, SearchIcon, SquarePenIcon, XIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -44,6 +45,7 @@ export const SessionsView = ({ now }: SessionsViewProps) => {
 
   const query = search.trim().toLowerCase()
   const matches = (session: Session) =>
+    session.schedule?.role !== 'chat' &&
     (filter === null || (filter === NO_PROJECT ? session.projectId === null : session.projectId === filter)) &&
     (!query || session.title.toLowerCase().includes(query))
   const visible = sessions.filter(matches).sort((a, b) => listOrderAt(b) - listOrderAt(a))
@@ -76,6 +78,14 @@ export const SessionsView = ({ now }: SessionsViewProps) => {
           ) : null}
         </div>
         <ProjectFilter />
+        <Link
+          to="/sessions/schedules"
+          title="Schedules"
+          aria-label="Schedules"
+          className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+        >
+          <ClockIcon className="size-4" />
+        </Link>
         <button
           type="button"
           title={titleWithKeys('New session', newSessionKeys)}

@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import {
   Breadcrumb,
   BreadcrumbItem,
+  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator
@@ -12,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+import { useWorkspace } from '@/features/workspace/store'
 
 import { useSettings, useSettingsDialog } from '../store'
 import type { SettingsSection } from '../types'
@@ -24,6 +26,11 @@ export const SettingsDialog = () => {
   const section = useSettingsDialog((state) => state.section)
   const open = useSettingsDialog((state) => state.open)
   const close = useSettingsDialog((state) => state.close)
+  const openProject = useSettingsDialog((state) => state.openProject)
+  const projectId = useSettingsDialog((state) => state.projectId)
+  const projectName = useWorkspace(
+    (state) => state.projects.find((project) => project.id === projectId)?.name ?? null
+  )
   const settings = useSettings()
 
   const contentRef = useRef<HTMLDivElement>(null)
@@ -111,9 +118,25 @@ export const SettingsDialog = () => {
                 <BreadcrumbList className="text-[13px]">
                   <BreadcrumbItem>Settings</BreadcrumbItem>
                   <BreadcrumbSeparator>/</BreadcrumbSeparator>
-                  <BreadcrumbItem>
-                    <BreadcrumbPage>{isSearching ? 'Search' : current.label}</BreadcrumbPage>
-                  </BreadcrumbItem>
+                  {!isSearching && section === 'projects' && projectId !== null && projectName !== null ? (
+                    <>
+                      <BreadcrumbItem>
+                        <BreadcrumbLink asChild>
+                          <button type="button" onClick={() => openProject(null)}>
+                            {current.label}
+                          </button>
+                        </BreadcrumbLink>
+                      </BreadcrumbItem>
+                      <BreadcrumbSeparator>/</BreadcrumbSeparator>
+                      <BreadcrumbItem>
+                        <BreadcrumbPage className="max-w-64 truncate">{projectName}</BreadcrumbPage>
+                      </BreadcrumbItem>
+                    </>
+                  ) : (
+                    <BreadcrumbItem>
+                      <BreadcrumbPage>{isSearching ? 'Search' : current.label}</BreadcrumbPage>
+                    </BreadcrumbItem>
+                  )}
                 </BreadcrumbList>
               </Breadcrumb>
               {isSearching || current.rows.length === 0 ? null : (

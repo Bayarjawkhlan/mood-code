@@ -2,6 +2,8 @@ import { useNavigate } from '@tanstack/react-router'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
 
+import { deleteSession } from '@/features/sessions/utils'
+import { useSettings } from '@/features/settings/store'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, ProjectChoice, Session } from '@/features/workspace/types'
@@ -63,3 +65,8 @@ export const copyToClipboard = (text: string, label: string) =>
     () => toast.success(`${label} copied`),
     (error: unknown) => toast.error(`Could not copy: ${String(error)}`)
   )
+
+export const requestDeleteSession = (sessionId: string, openConfirm: () => void) => {
+  if (useSettings.getState().confirmDeleteSession) openConfirm()
+  else deleteSession(sessionId)
+}

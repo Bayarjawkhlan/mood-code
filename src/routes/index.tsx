@@ -20,6 +20,14 @@ export const Route = createFileRoute('/')({
   beforeLoad: ({ preload }) => {
     if (preload) return
     const split = takeStartupSplit()
+    if (split?.page?.kind === 'schedules') throw redirect({ to: '/sessions/schedules', replace: true })
+    if (split?.page?.kind === 'schedule') {
+      throw redirect({
+        to: '/sessions/schedules/$scheduleId',
+        params: { scheduleId: split.page.scheduleId },
+        replace: true
+      })
+    }
     if (split?.subId) {
       throw redirect({
         to: '/sessions/$sessionId/$subSessionId',
@@ -46,6 +54,12 @@ function Page() {
   const composerRef = useRef<ComposerHandle>(null)
   const [picked, setPicked] = useState<ModelChoice | null>(null)
 
+  // Switching projects drops the pick, so a project's own new session defaults apply.
+  const projectId = project?.id ?? null
+  useEffect(() => {
+    setPicked(null)
+  }, [projectId])
+
   // A session started from a GitHub issue opens here with its prompt typed in, not sent, on the default agent.
   useEffect(() => {
     if (!draftPrompt || draftPrompt.projectId !== project?.id) return
@@ -68,7 +82,10 @@ function Page() {
     return true
   }
 
-  const choice = picked ?? (lastChoice ? { ...lastChoice, access: defaultAccess } : newSessionChoice())
+  const choice =
+    picked ??
+    project?.sessionDefaults ??
+    (lastChoice ? { ...lastChoice, access: defaultAccess } : newSessionChoice())
   return (
     <div className="flex h-full flex-col items-center justify-center px-6 pb-[12vh]">
       <div className="flex w-full max-w-2xl flex-col gap-5">

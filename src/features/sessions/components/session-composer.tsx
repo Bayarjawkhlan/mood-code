@@ -7,6 +7,7 @@ import type { ComposerHandle, ComposerSubmission } from '@/features/composer/typ
 import { ModelPicker } from '@/features/models/components/model-picker'
 import { useAccounts } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
+import { useSettings } from '@/features/settings/store'
 import { type AgentKind, ipc } from '@/lib/ipc'
 
 import { SIDE_QUESTION_ENTRY } from '../constants'
@@ -44,6 +45,8 @@ export const SessionComposer = ({
   const hasAccount = useAccounts((state) => state.accounts.some((account) => account.id === choice.accountId))
   const loadCatalog = useAccounts((state) => state.loadCatalog)
 
+  const sendKey = useSettings((state) => (state.sendWith === 'enter' ? 'Enter' : '⌘Enter'))
+
   const dictation = useDictation()
 
   // Slash commands come from the account's catalog, which the picker would otherwise load only when opened.
@@ -66,7 +69,7 @@ export const SessionComposer = ({
         history={history}
         commands={commands}
         listFiles={listFiles}
-        placeholder={isRunning ? 'Queue a follow-up. Enter adds it to the list' : undefined}
+        placeholder={isRunning ? `Queue a follow-up. ${sendKey} adds it to the list` : undefined}
         dictationState={dictation.state}
         dictationProgress={dictation.progress}
         onDictateStart={dictation.start}

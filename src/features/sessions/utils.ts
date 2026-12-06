@@ -17,6 +17,7 @@ import { useAccounts } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { accountIdProvider, defaultAccountId } from '@/features/models/utils'
 import { useSettings } from '@/features/settings/store'
+import type { ToolCallsMode } from '@/features/settings/types'
 import { voiceLanguageTag } from '@/features/settings/utils'
 import { isSessionShown } from '@/features/splits/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
@@ -32,7 +33,7 @@ import type {
   TurnStatus,
   UserItem
 } from '@/features/workspace/types'
-import { formatDuration, titleFromPrompt } from '@/features/workspace/utils'
+import { formatDuration, lastActivityAt, sessionBucket, titleFromPrompt } from '@/features/workspace/utils'
 import {
   type AccountRef,
   type AgentKind,
@@ -379,6 +380,7 @@ const handleEvent = (sessionId: string, event: SessionEvent) => {
 }
 
 const resolveCwd = async (session: Session) => {
+  if (session.cwd) return session.cwd
   if (session.projectId !== null) {
     const project = useWorkspace.getState().projects.find((candidate) => candidate.id === session.projectId)
     if (!project) throw new Error('This session’s project was removed.')
@@ -581,9 +583,10 @@ export const startSession = (projectId: ProjectId | null, choice: ModelChoice, s
 }
 
 const sessionRoot = (session: Session) =>
-  session.projectId === null
+  session.cwd ??
+  (session.projectId === null
     ? session.scratchPath
-    : (useWorkspace.getState().projects.find((project) => project.id === session.projectId)?.path ?? null)
+    : (useWorkspace.getState().projects.find((project) => project.id === session.projectId)?.path ?? null))
 
 const addExtraDirs = (session: Session, dirs: Array<string>) => {
   const known = session.extraDirs ?? []
@@ -772,6 +775,8 @@ export const forkSession = async (sessionId: string, fromItemId: string | null) 
       id: forkId,
       scratchPath: source.projectId === null ? cwd : null,
       title: `${source.title} (fork)`,
+      // A fork is neither a schedule run nor its chat, so it shows in the list like any session.
+      schedule: undefined,
       externalId: info.providerSessionId,
       pendingStart: info.pendingStart,
       createdAt: now,
@@ -868,16 +873,21 @@ const isWindowFocused = () =>
     .isFocused()
     .catch(() => document.hasFocus())
 
+// Resolves to whether the window is focused, where the caller may show a toast as well.
+const notifySystem = async (title: string, body: string) => {
+  const { notifications } = useSettings.getState()
+  const isFocused = await isWindowFocused()
+  const wants = notifications === 'always' || (notifications === 'background' && !isFocused)
+  if (wants && (await canNotify())) sendNotification({ title, body })
+  return isFocused
+}
+
 const notifyTurnEnd = async (sessionId: string, status: Exclude<TurnStatus, 'stopped'>, error: string | null) => {
   const session = findSession(sessionId)
   if (!session) return
-  const { notifySystem, notifyToast } = useSettings.getState()
   const body = status === 'done' ? 'Finished' : (error?.split('\n')[0]?.trim() ?? '') || 'Failed'
-  if (!(await isWindowFocused())) {
-    if (notifySystem && (await canNotify())) sendNotification({ title: session.title, body })
-    return
-  }
-  if (!notifyToast || isSessionShown(sessionId)) return
+  const isFocused = await notifySystem(session.title, body)
+  if (!isFocused || !useSettings.getState().notifyToast || isSessionShown(sessionId)) return
   const show = status === 'done' ? toast.success : toast.error
   show(session.title, {
     description: body,
@@ -888,13 +898,9 @@ const notifyTurnEnd = async (sessionId: string, status: Exclude<TurnStatus, 'sto
 const notifyApproval = async (sessionId: string, tool: string) => {
   const session = findSession(sessionId)
   if (!session) return
-  const { notifySystem, notifyToast } = useSettings.getState()
   const body = `Needs approval: ${tool}`
-  if (!(await isWindowFocused())) {
-    if (notifySystem && (await canNotify())) sendNotification({ title: session.title, body })
-    return
-  }
-  if (!notifyToast || isSessionShown(sessionId)) return
+  const isFocused = await notifySystem(session.title, body)
+  if (!isFocused || !useSettings.getState().notifyToast || isSessionShown(sessionId)) return
   toast(session.title, { description: body, action: { label: 'Open', onClick: () => showSession?.(sessionId) } })
 }
 
@@ -951,4 +957,82 @@ export const useDictation = () => {
   }
 
   return { state, progress, start, stop }
+}
+
+// caffeinate runs in Rust while any turn does; the setting is read on every change, so turning it off releases at once.
+export const watchKeepAwake = () => {
+  let isOn = false
+  const sync = () => {
+    const wanted = useSettings.getState().keepAwake && useWorkspace.getState().sessions.some(isRunning)
+    if (wanted === isOn) return
+    isOn = wanted
+    ipc.powerKeepAwake(wanted).catch((error: unknown) => console.error('Could not change keeping the Mac awake', error))
+  }
+  sync()
+  const stopWorkspace = useWorkspace.subscribe(sync)
+  const stopSettings = useSettings.subscribe(sync)
+  return () => {
+    stopWorkspace()
+    stopSettings()
+    if (isOn) ipc.powerKeepAwake(false).catch(() => undefined)
+    isOn = false
+  }
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+const AUTO_SETTLE_INTERVAL_MS = 60 * 60 * 1000
+
+// Snoozed sessions and the one on screen are left alone: the user already chose when to come back to them.
+export const autoSettleSessions = (now: number) => {
+  const { autoSettle, autoSettleDays } = useSettings.getState()
+  if (!autoSettle) return
+  const { sessions, viewingSessionId, settleSessions } = useWorkspace.getState()
+  const cutoff = now - autoSettleDays * DAY_MS
+  const idle = sessions.filter(
+    (session) =>
+      sessionBucket(session, now) === 'active' &&
+      !isRunning(session) &&
+      session.id !== viewingSessionId &&
+      lastActivityAt(session) < cutoff
+  )
+  if (idle.length > 0) settleSessions(new Set(idle.map((session) => session.id)), now)
+}
+
+// At launch, hourly, and when the setting is turned on; changing the days waits for the next hour, so typing 14
+// never settles at 1 on the way.
+export const watchAutoSettle = () => {
+  autoSettleSessions(Date.now())
+  const timer = setInterval(() => autoSettleSessions(Date.now()), AUTO_SETTLE_INTERVAL_MS)
+  const stopSettings = useSettings.subscribe((state, previous) => {
+    if (state.autoSettle && !previous.autoSettle) autoSettleSessions(Date.now())
+  })
+  return () => {
+    clearInterval(timer)
+    stopSettings()
+  }
+}
+
+// Final answers only keeps each turn's last reply, plus error notices so a failed turn does not look empty.
+export const filterTranscript = (items: Array<ChatItem>, mode: ToolCallsMode): Array<ChatItem> => {
+  switch (mode) {
+    case 'all':
+      return items
+    case 'hideSuccessful':
+      return items.filter((item) => item.kind !== 'tool' || item.isError || item.output === null)
+    case 'finalOnly': {
+      const finalReplies = new Set<string>()
+      let lastReply: string | null = null
+      for (const item of items) {
+        if (item.kind === 'assistant') lastReply = item.id
+        if (item.kind !== 'user') continue
+        if (lastReply) finalReplies.add(lastReply)
+        lastReply = null
+      }
+      if (lastReply) finalReplies.add(lastReply)
+      return items.filter(
+        (item) =>
+          item.kind === 'user' || finalReplies.has(item.id) || (item.kind === 'notice' && item.tone === 'error')
+      )
+    }
+  }
 }

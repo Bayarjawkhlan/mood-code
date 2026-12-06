@@ -2,10 +2,12 @@ import {
   BellIcon,
   BotIcon,
   CodeXmlIcon,
+  FolderGit2Icon,
   GaugeIcon,
   GitBranchIcon,
   KeyboardIcon,
   LockIcon,
+  MessageSquareTextIcon,
   MicIcon,
   PaletteIcon,
   PencilIcon,
@@ -48,6 +50,54 @@ export const CHEAPEST_MODEL = { claude: 'haiku', codex: 'gpt-6-luna' } as const
 
 export const FONT_SIZES = [11, 12, 13, 14, 15, 16, 17, 18] as const
 
+// 14 is today's interface: the root font size scales by size / 14, so 13 px body text stays 13 px at the default.
+export const INTERFACE_FONT_SIZES = [12, 13, 14, 15, 16, 17, 18] as const
+
+// Mirrors --code-font-family in src/styles/globals.css.
+export const DEFAULT_CODE_FONT = "'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace"
+
+export const NOTIFICATION_OPTIONS = [
+  { id: 'off', label: 'Off' },
+  { id: 'background', label: 'When Mood Code is in the background' },
+  { id: 'always', label: 'Always' }
+] as const
+
+export const QUIT_OPTIONS = [
+  { id: 'immediately', label: 'Immediately' },
+  { id: 'hold', label: 'Hold ⌘Q' },
+  { id: 'ask', label: 'Ask' }
+] as const
+
+export const TIME_FORMAT_OPTIONS = [
+  { id: 'relative', label: 'Relative' },
+  { id: 'system', label: 'System clock' }
+] as const
+
+export const CHAT_WIDTH_OPTIONS = [
+  { id: 'narrow', label: 'Narrow', width: '640px' },
+  { id: 'comfortable', label: 'Comfortable', width: '760px' },
+  { id: 'wide', label: 'Wide', width: '960px' },
+  { id: 'full', label: 'Full', width: 'none' }
+] as const
+
+export const SEND_WITH_OPTIONS = [
+  { id: 'enter', label: 'Enter', hint: 'Shift+Enter for a new line' },
+  { id: 'modEnter', label: '⌘Enter', hint: 'Enter for a new line' }
+] as const
+
+export const TOOL_CALL_OPTIONS = [
+  { id: 'all', label: 'Show all' },
+  { id: 'hideSuccessful', label: 'Hide successful' },
+  { id: 'finalOnly', label: 'Final answers only' }
+] as const
+
+export const DIFF_LAYOUT_OPTIONS = [
+  { id: 'split', label: 'Side by side' },
+  { id: 'inline', label: 'Inline' }
+] as const
+
+export const AUTO_SETTLE_DAYS = { min: 1, max: 30 } as const
+
 // Ids match the `[data-theme]` blocks that scripts/themes/generate.ts writes to src/styles/themes.css.
 export const THEMES = [
   { id: 'theme', label: 'Theme' },
@@ -67,41 +117,94 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'general',
     label: 'General',
-    group: null,
+    group: 'Preferences',
     icon: BellIcon,
     rows: [
       {
-        field: 'notifySystem',
-        title: 'System notification',
-        description: 'Notify you when a session finishes, fails or needs your input while Mood Code is in the background.'
+        field: 'notifications',
+        title: 'Notifications',
+        description: 'A system notification when a session finishes, fails or needs your approval.'
       },
       {
         field: 'notifyToast',
         title: 'In-app toast',
         description: 'Show a toast when a session you are not looking at finishes.'
+      },
+      {
+        field: 'confirmDeleteSession',
+        title: 'Confirm before deleting a session',
+        description: 'Ask before a session and its sub-sessions are removed.'
+      },
+      {
+        field: 'confirmCloseTerminal',
+        title: 'Confirm before closing a busy terminal',
+        description: 'Ask before closing or killing a terminal whose command is still running.'
+      },
+      {
+        field: 'quitMode',
+        title: 'Quit with ⌘Q',
+        description: 'Holding ⌘Q for a second keeps a stray press from closing every running session.'
+      },
+      {
+        field: 'keepAwake',
+        title: 'Keep the Mac awake while agents work',
+        description: 'The Mac does not go to sleep while a turn is running. The display may still sleep.'
+      },
+      {
+        field: 'timeFormat',
+        title: 'Time format',
+        description: 'How the session list shows when a session was last active.'
       }
-    ]
+    ],
+    keywords: 'notifications confirm quit sleep awake caffeinate time clock'
   },
   {
     id: 'appearance',
     label: 'Appearance',
-    group: null,
+    group: 'Preferences',
     icon: PaletteIcon,
     rows: [
       {
         field: 'theme',
         title: 'Theme',
         description: 'Colours for the whole app: panels, editor, chat code and terminal. All four are dark.'
+      },
+      {
+        field: 'interfaceFontSize',
+        title: 'Interface font size',
+        description: 'Scales text and spacing across the app. 14 is the standard size.'
+      },
+      { field: 'chatWidth', title: 'Chat width', description: 'How wide the conversation and composer get.' }
+    ],
+    keywords: 'theme colours colors dark flat mix darker font size width'
+  },
+  {
+    id: 'chat',
+    label: 'Chat',
+    group: 'Preferences',
+    icon: MessageSquareTextIcon,
+    rows: [
+      { field: 'sendWith', title: 'Send with', description: 'The key that sends a message from the composer.' },
+      {
+        field: 'toolCalls',
+        title: 'Tool calls',
+        description:
+          'Final answers only keeps your prompts and the agent’s last reply of each turn, hiding tool calls and working notes.'
       }
     ],
-    keywords: 'theme colours colors dark flat mix darker'
+    keywords: 'send enter composer tools transcript'
   },
   {
     id: 'editor',
     label: 'Editor',
-    group: null,
+    group: 'Preferences',
     icon: CodeXmlIcon,
     rows: [
+      {
+        field: 'codeFontFamily',
+        title: 'Code font',
+        description: 'A CSS font family list for the editor, diffs and code in chat.'
+      },
       { field: 'editorFontSize', title: 'Font size', description: 'Text size in the code editor, in pixels.' },
       {
         field: 'editorWordWrap',
@@ -112,13 +215,66 @@ export const SETTINGS_SECTIONS = [
         field: 'formatOnSave',
         title: 'Format on save',
         description: "Format a file with the project's formatter, or Prettier, each time you save it."
+      },
+      { field: 'diffLayout', title: 'Diff layout', description: 'How a diff tab opens. Each tab can switch.' },
+      {
+        field: 'diffHideWhitespace',
+        title: 'Hide whitespace changes',
+        description: 'A newly opened diff tab leaves out changes that only touch spaces, tabs or line breaks.'
       }
-    ]
+    ],
+    keywords: 'font monospace diff whitespace'
+  },
+  {
+    id: 'terminal',
+    label: 'Terminal',
+    group: 'Preferences',
+    icon: SquareTerminalIcon,
+    rows: [
+      { field: 'terminalFontSize', title: 'Font size', description: 'Text size in the terminal, in pixels.' },
+      {
+        field: 'terminalShell',
+        title: 'Shell',
+        description:
+          'Full path of the shell new terminals start, as listed in /etc/shells, such as /bin/zsh. Leave empty for your login shell.'
+      },
+      {
+        field: 'terminalSuggestions',
+        title: 'Command suggestions',
+        description: 'While you type, show the last matching command you ran in this project in grey. → accepts it.'
+      }
+    ],
+    component: 'terminal',
+    keywords: 'history suggestions autosuggest clear commands zsh bash'
+  },
+  {
+    id: 'keybindings',
+    label: 'Keybindings',
+    group: 'Preferences',
+    icon: KeyboardIcon,
+    rows: [],
+    component: 'keybindings',
+    keywords: 'keyboard shortcuts keys hotkeys bindings command palette'
+  },
+  {
+    id: 'voice',
+    label: 'Voice',
+    group: 'Preferences',
+    icon: MicIcon,
+    rows: [
+      {
+        field: 'voiceLanguage',
+        title: 'Language',
+        description: 'The language you dictate in. Detecting it works, but naming it is faster and more accurate.'
+      }
+    ],
+    component: 'voice',
+    keywords: 'dictation microphone whisper model download'
   },
   {
     id: 'agents',
     label: 'Agents',
-    group: null,
+    group: 'Agents',
     icon: BotIcon,
     rows: [
       { field: 'defaultAgent', title: 'Default agent', description: 'The agent a new session starts with.' },
@@ -136,37 +292,48 @@ export const SETTINGS_SECTIONS = [
         field: 'codexModel',
         title: 'Codex model',
         description: 'Model name. Leave empty for the Codex CLI’s default.'
+      },
+      {
+        field: 'autoSettle',
+        title: 'Auto-settle inactive sessions',
+        description: 'Settle sessions with no activity and no running turn, at launch and every hour.'
+      },
+      {
+        field: 'autoSettleDays',
+        title: 'Settle after',
+        description: 'Days without activity before a session is settled.'
+      },
+      {
+        field: 'settleScheduleRuns',
+        title: 'Settle schedule runs automatically when they finish',
+        description: 'A finished schedule run moves to Settled; its schedule’s history still opens it.'
       }
-    ]
+    ],
+    keywords: 'settle inactive idle archive schedule'
   },
   {
+    // Keeps the `accounts` id that the usage popover opens; the Providers section replaces its body.
     id: 'accounts',
-    label: 'Accounts & usage',
-    group: null,
+    label: 'Providers',
+    group: 'Agents',
     icon: GaugeIcon,
     rows: [],
     component: 'accounts',
-    keywords: 'account usage limits plan sign in claude codex session weekly'
+    keywords: 'providers account usage limits plan sign in claude codex session weekly'
   },
   {
-    id: 'voice',
-    label: 'Voice',
-    group: null,
-    icon: MicIcon,
-    rows: [
-      {
-        field: 'voiceLanguage',
-        title: 'Language',
-        description: 'The language you dictate in. Detecting it works, but naming it is faster and more accurate.'
-      }
-    ],
-    component: 'voice',
-    keywords: 'dictation microphone whisper model download'
+    id: 'projects',
+    label: 'Projects',
+    group: 'Agents',
+    icon: FolderGit2Icon,
+    rows: [],
+    component: 'projects',
+    keywords: 'project rename icon image pin archive remove scripts defaults folder'
   },
   {
     id: 'sourceControl',
     label: 'Source control',
-    group: null,
+    group: 'Agents',
     icon: GitBranchIcon,
     rows: [
       {
@@ -196,37 +363,6 @@ export const SETTINGS_SECTIONS = [
         description: 'Passed to the model that writes commit messages. Leave empty for conventional commits.'
       }
     ]
-  },
-  {
-    id: 'terminal',
-    label: 'Terminal',
-    group: null,
-    icon: SquareTerminalIcon,
-    rows: [
-      { field: 'terminalFontSize', title: 'Font size', description: 'Text size in the terminal, in pixels.' },
-      {
-        field: 'terminalShell',
-        title: 'Shell',
-        description:
-          'Full path of the shell new terminals start, as listed in /etc/shells, such as /bin/zsh. Leave empty for your login shell.'
-      },
-      {
-        field: 'terminalSuggestions',
-        title: 'Command suggestions',
-        description: 'While you type, show the last matching command you ran in this project in grey. → accepts it.'
-      }
-    ],
-    component: 'terminal',
-    keywords: 'history suggestions autosuggest clear commands zsh bash'
-  },
-  {
-    id: 'keybindings',
-    label: 'Keybindings',
-    group: null,
-    icon: KeyboardIcon,
-    rows: [],
-    component: 'keybindings',
-    keywords: 'keyboard shortcuts keys hotkeys bindings command palette'
   }
 ] as const satisfies readonly SettingsSectionDef[]
 

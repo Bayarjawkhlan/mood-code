@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils'
 
+import { PROJECT_ICONS } from '../constants'
 import type { Project } from '../types'
 import { avatarHue, projectInitials, useProjectImageUrl } from '../utils'
 
@@ -24,16 +25,26 @@ export const ProjectAvatar = ({ project, size = 'sm', className }: ProjectAvatar
   if (!project) {
     return <span aria-hidden className={cn(base, 'border border-dashed border-muted-foreground/50')} />
   }
+  const hue = avatarHue(project.name)
+  const tint = { color: hue, backgroundColor: `color-mix(in oklab, ${hue} 20%, transparent)` }
+  const chosen = PROJECT_ICONS.find((option) => option.id === project.icon)
+  if (chosen) {
+    const Icon = chosen.icon
+    return (
+      <span aria-hidden className={base} style={tint}>
+        <Icon className="size-[70%]" strokeWidth={2} />
+      </span>
+    )
+  }
   if (imageUrl) {
     return <img src={imageUrl} alt="" draggable={false} className={cn(base, 'object-contain')} />
   }
-  const hue = avatarHue(project.name)
   const initials = projectInitials(project.name)
   return (
     <span
       aria-hidden
       className={cn(base, 'leading-none font-semibold')}
-      style={{ color: hue, backgroundColor: `color-mix(in oklab, ${hue} 20%, transparent)` }}
+      style={tint}
     >
       {initials}
     </span>

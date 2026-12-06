@@ -1,24 +1,31 @@
-import { MergeView, unifiedMergeView } from '@codemirror/merge'
+import { type DiffConfig, MergeView, unifiedMergeView } from '@codemirror/merge'
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
-import { Columns2Icon, RowsIcon } from 'lucide-react'
+import { Columns2Icon, PilcrowIcon, RowsIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
+import { Toggle } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useGit } from '@/features/git/store'
 import { useSettings } from '@/features/settings/store'
 
 import { useEditor } from '../store'
 import type { DiffMode, DiffTab } from '../types'
-import { diffExtensions, languageCompartment, loadDiffBuffer, loadLanguage, reloadDiffIfClean } from '../utils'
+import {
+  diffExtensions,
+  ignoringWhitespace,
+  languageCompartment,
+  loadDiffBuffer,
+  loadLanguage,
+  reloadDiffIfClean
+} from '../utils'
 
 const COLLAPSE = { margin: 3, minSize: 6 }
 
 type DiffEditorProps = { tab: DiffTab }
 
 export const DiffEditor = ({ tab }: DiffEditorProps) => {
-  const mode = useEditor((state) => state.diffMode)
-  const setDiffMode = useEditor((state) => state.setDiffMode)
+  const setDiffView = useEditor((state) => state.setDiffView)
   const fontSize = useSettings((state) => state.editorFontSize)
   const wordWrap = useSettings((state) => state.editorWordWrap)
   const gitStatus = useGit((state) => state.status)
@@ -28,7 +35,7 @@ export const DiffEditor = ({ tab }: DiffEditorProps) => {
   const [isDeleted, setIsDeleted] = useState(false)
   const [version, setVersion] = useState(0)
 
-  const { id, root, relativePath, path } = tab
+  const { id, root, relativePath, path, mode, hideWhitespace } = tab
 
   useEffect(() => {
     const host = hostRef.current
@@ -45,6 +52,7 @@ export const DiffEditor = ({ tab }: DiffEditorProps) => {
         const extensions = diffExtensions(id, fontSize, wordWrap)
         const original = buffer.original ?? ''
         const modified = buffer.modified ?? ''
+        const diffConfig: DiffConfig | undefined = hideWhitespace ? ignoringWhitespace : undefined
         let views: Array<EditorView>
         if (mode === 'split') {
           const merge = new MergeView({
@@ -52,7 +60,8 @@ export const DiffEditor = ({ tab }: DiffEditorProps) => {
             b: { doc: modified, extensions: extensions.modified },
             parent: host,
             gutter: true,
-            collapseUnchanged: COLLAPSE
+            collapseUnchanged: COLLAPSE,
+            diffConfig
           })
           views = [merge.a, merge.b]
           destroy = () => merge.destroy()
@@ -63,7 +72,13 @@ export const DiffEditor = ({ tab }: DiffEditorProps) => {
               doc: modified,
               extensions: [
                 extensions.modified,
-                unifiedMergeView({ original, gutter: true, mergeControls: false, collapseUnchanged: COLLAPSE })
+                unifiedMergeView({
+                  original,
+                  gutter: true,
+                  mergeControls: false,
+                  collapseUnchanged: COLLAPSE,
+                  diffConfig
+                })
               ]
             })
           })
@@ -83,7 +98,7 @@ export const DiffEditor = ({ tab }: DiffEditorProps) => {
       cancelled = true
       destroy?.()
     }
-  }, [id, root, relativePath, path, mode, fontSize, wordWrap, version])
+  }, [id, root, relativePath, path, mode, hideWhitespace, fontSize, wordWrap, version])
 
   // A commit, checkout or save elsewhere changes either side; reload unless the user has unsaved edits here.
   useEffect(() => {
@@ -97,7 +112,7 @@ export const DiffEditor = ({ tab }: DiffEditorProps) => {
   }, [id, root, relativePath, gitStatus])
 
   const handleModeChange = (value: string) => {
-    if (value === 'split' || value === 'inline') setDiffMode(value satisfies DiffMode)
+    if (value === 'split' || value === 'inline') setDiffView(id, { mode: value satisfies DiffMode })
   }
 
   return (
@@ -107,13 +122,22 @@ export const DiffEditor = ({ tab }: DiffEditorProps) => {
           {relativePath}
         </span>
         <span className="shrink-0">{isDeleted ? 'HEAD → deleted' : 'HEAD → working tree'}</span>
+        <Toggle
+          size="sm"
+          pressed={hideWhitespace}
+          onPressedChange={(pressed) => setDiffView(id, { hideWhitespace: pressed })}
+          aria-label="Hide whitespace changes"
+          title="Hide whitespace changes"
+          className="ml-auto h-6 px-1.5"
+        >
+          <PilcrowIcon className="size-3.5" />
+        </Toggle>
         <ToggleGroup
           type="single"
           size="sm"
           value={mode}
           onValueChange={handleModeChange}
           aria-label="Diff layout"
-          className="ml-auto"
         >
           <ToggleGroupItem value="split" aria-label="Side by side" title="Side by side" className="h-6 px-1.5">
             <Columns2Icon className="size-3.5" />

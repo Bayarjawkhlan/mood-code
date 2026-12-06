@@ -9,15 +9,20 @@ files or needs its own tests and features (planned: `pty`, `history`, `lsp`, `me
 - `process.rs`: `in_own_group` and `kill_group`, so a timed-out child is killed with everything it started.
 - `menu.rs`: the macOS app menu: the standard items without Close Window, so `⌘W` reaches the web view.
 - One module per domain, each owning its commands: `fs.rs` (list, read, atomic write, watch), `git.rs`,
-  `store.rs` (app state file and `data_dir`, which honours `MOOD_CODE_DATA_DIR`), and:
+  `store.rs` (app state file, `data_dir` and `user_dir` (~/.mood-code), both honouring `MOOD_CODE_DATA_DIR`), and:
   - `agents/`: long-lived CLI sessions (`SessionHost`, `session_*`, `provider_catalog`), one folder per provider;
     see [agents.md](agents.md).
   - `accounts.rs`: detecting accounts per provider and inspecting a config folder (signed in, email, plan).
+  - `providers.rs`: provider instances (`Providers`, `providers.json`, migrated from `state.json` accounts), their
+    detection (version, sign-in) and keychain-stored secret environment variables.
   - `usage.rs`: `usage_read` and the one `UsageWindow` type that session `usage` events also use.
   - `checkpoints.rs`: git checkpoints of the work tree before each turn, restored by "Revert files too".
   - `voice.rs`: Whisper model download and on-device transcription.
   - `projects.rs`: project icon lookup, image data URLs, per-session scratch folders.
   - `terminal.rs`: PTY shells for the terminal panel (`Terminals`), output streamed in batches over a channel.
+  - `scheduler.rs`: schedule timing (`Scheduler`, cron via `croner`), schedule folders under `user_dir`, and the
+    Claude desktop task import. It only emits `schedule-fired`; the web view starts the run as a normal session.
+  - `tray.rs`: the menu bar item and close-to-hide, so the hidden web view keeps schedules running.
 - Managed state is a small struct per domain (`RunsState`, `WatcherState`) registered with `.manage()`; never a global
   `static`.
 

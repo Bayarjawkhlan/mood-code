@@ -12,7 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SessionsRouteRouteImport } from './routes/sessions/route'
 import { Route as SessionsSessionIdRouteImport } from './routes/sessions/$sessionId'
+import { Route as SessionsSchedulesRouteImport } from './routes/sessions/schedules'
 import { Route as SessionsSessionIdSubSessionIdRouteImport } from './routes/sessions/$sessionId_.$subSessionId'
+import { Route as SessionsSchedulesScheduleIdRouteImport } from './routes/sessions/schedules_.$scheduleId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -29,10 +31,21 @@ const SessionsSessionIdRoute = SessionsSessionIdRouteImport.update({
   path: '/$sessionId',
   getParentRoute: () => SessionsRouteRoute,
 } as any)
+const SessionsSchedulesRoute = SessionsSchedulesRouteImport.update({
+  id: '/schedules',
+  path: '/schedules',
+  getParentRoute: () => SessionsRouteRoute,
+} as any)
 const SessionsSessionIdSubSessionIdRoute =
   SessionsSessionIdSubSessionIdRouteImport.update({
     id: '/$sessionId_/$subSessionId',
     path: '/$sessionId/$subSessionId',
+    getParentRoute: () => SessionsRouteRoute,
+  } as any)
+const SessionsSchedulesScheduleIdRoute =
+  SessionsSchedulesScheduleIdRouteImport.update({
+    id: '/schedules_/$scheduleId',
+    path: '/schedules/$scheduleId',
     getParentRoute: () => SessionsRouteRoute,
   } as any)
 
@@ -40,20 +53,26 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/sessions': typeof SessionsRouteRouteWithChildren
   '/sessions/$sessionId': typeof SessionsSessionIdRoute
+  '/sessions/schedules': typeof SessionsSchedulesRoute
   '/sessions/$sessionId/$subSessionId': typeof SessionsSessionIdSubSessionIdRoute
+  '/sessions/schedules/$scheduleId': typeof SessionsSchedulesScheduleIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/sessions': typeof SessionsRouteRouteWithChildren
   '/sessions/$sessionId': typeof SessionsSessionIdRoute
+  '/sessions/schedules': typeof SessionsSchedulesRoute
   '/sessions/$sessionId/$subSessionId': typeof SessionsSessionIdSubSessionIdRoute
+  '/sessions/schedules/$scheduleId': typeof SessionsSchedulesScheduleIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/sessions': typeof SessionsRouteRouteWithChildren
   '/sessions/$sessionId': typeof SessionsSessionIdRoute
+  '/sessions/schedules': typeof SessionsSchedulesRoute
   '/sessions/$sessionId_/$subSessionId': typeof SessionsSessionIdSubSessionIdRoute
+  '/sessions/schedules_/$scheduleId': typeof SessionsSchedulesScheduleIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -61,19 +80,25 @@ export interface FileRouteTypes {
     | '/'
     | '/sessions'
     | '/sessions/$sessionId'
+    | '/sessions/schedules'
     | '/sessions/$sessionId/$subSessionId'
+    | '/sessions/schedules/$scheduleId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/sessions'
     | '/sessions/$sessionId'
+    | '/sessions/schedules'
     | '/sessions/$sessionId/$subSessionId'
+    | '/sessions/schedules/$scheduleId'
   id:
     | '__root__'
     | '/'
     | '/sessions'
     | '/sessions/$sessionId'
+    | '/sessions/schedules'
     | '/sessions/$sessionId_/$subSessionId'
+    | '/sessions/schedules_/$scheduleId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -104,6 +129,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionsSessionIdRouteImport
       parentRoute: typeof SessionsRouteRoute
     }
+    '/sessions/schedules': {
+      id: '/sessions/schedules'
+      path: '/schedules'
+      fullPath: '/sessions/schedules'
+      preLoaderRoute: typeof SessionsSchedulesRouteImport
+      parentRoute: typeof SessionsRouteRoute
+    }
     '/sessions/$sessionId_/$subSessionId': {
       id: '/sessions/$sessionId_/$subSessionId'
       path: '/$sessionId/$subSessionId'
@@ -111,17 +143,28 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionsSessionIdSubSessionIdRouteImport
       parentRoute: typeof SessionsRouteRoute
     }
+    '/sessions/schedules_/$scheduleId': {
+      id: '/sessions/schedules_/$scheduleId'
+      path: '/schedules/$scheduleId'
+      fullPath: '/sessions/schedules/$scheduleId'
+      preLoaderRoute: typeof SessionsSchedulesScheduleIdRouteImport
+      parentRoute: typeof SessionsRouteRoute
+    }
   }
 }
 
 interface SessionsRouteRouteChildren {
   SessionsSessionIdRoute: typeof SessionsSessionIdRoute
+  SessionsSchedulesRoute: typeof SessionsSchedulesRoute
   SessionsSessionIdSubSessionIdRoute: typeof SessionsSessionIdSubSessionIdRoute
+  SessionsSchedulesScheduleIdRoute: typeof SessionsSchedulesScheduleIdRoute
 }
 
 const SessionsRouteRouteChildren: SessionsRouteRouteChildren = {
   SessionsSessionIdRoute: SessionsSessionIdRoute,
+  SessionsSchedulesRoute: SessionsSchedulesRoute,
   SessionsSessionIdSubSessionIdRoute: SessionsSessionIdSubSessionIdRoute,
+  SessionsSchedulesScheduleIdRoute: SessionsSchedulesScheduleIdRoute,
 }
 
 const SessionsRouteRouteWithChildren = SessionsRouteRoute._addFileChildren(

@@ -1,6 +1,10 @@
 # Glossary
 
-**Project**: a folder on disk the user added. Has a name, an optional image and a pinned flag.
+**Project**: a folder on disk the user added. Has a name, an image or chosen icon, a pinned flag and optional new
+session defaults (model, effort and access level), all set in Settings → Projects.
+
+**Archived project**: a project hidden from the project pickers and the session list filter; its sessions are kept.
+Restored from the Archived group in Settings → Projects.
 
 **No-project session**: a session not tied to a project; it works in its own scratch folder.
 
@@ -27,7 +31,8 @@ since then.
 
 **Snoozed**: a session hidden from the list until a chosen time.
 
-**Settled**: a session the user marked as done; kept, but listed apart from active sessions.
+**Settled**: a session the user marked as done, or that auto-settle found idle for the set number of days; kept, but
+listed apart from active sessions.
 
 **Usage**: how much of an account's rate-limit windows (5-hour session, weekly, weekly per model) is left, and when
 each resets.

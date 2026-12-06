@@ -4,15 +4,16 @@ import { parseChoice } from '@/features/models/utils'
 import { AGENT_OPTIONS, COMMIT_AGENT_OPTIONS, FONT_SIZES, THEMES } from '@/features/settings/constants'
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/store'
 import type { Settings, ThemeId } from '@/features/settings/types'
-import { parseAccess } from '@/features/settings/utils'
+import { parseAccess, parseSettingsAdditions } from '@/features/settings/utils'
 import { parseScript } from '@/features/scripts/utils'
 import { RIGHT_SIDEBAR_TABS } from '@/features/right-sidebar/constants'
 import type { RightSidebarTabId } from '@/features/right-sidebar/types'
 import { ZOOM_MAX, ZOOM_MIN } from '@/features/shell/constants'
 import { useLayout } from '@/features/shell/store'
 import { hydrateShortcuts, shortcutsSnapshot, useShortcuts } from '@/features/shortcuts/store'
+import { hydrateSchedules, schedulesSnapshot, useSchedules } from '@/features/schedules/store'
 import { hydrateSplits, splitsSnapshot, useSplits } from '@/features/splits/store'
-import { NO_PROJECT } from '@/features/workspace/constants'
+import { NO_PROJECT, PROJECT_ICONS } from '@/features/workspace/constants'
 import { locationKeyOf, useProjectIcons, useWorkspace } from '@/features/workspace/store'
 import type {
   ChatItem,
@@ -21,6 +22,7 @@ import type {
   ProjectId,
   PromptImage,
   QueuedPrompt,
+  ScheduleLink,
   Session,
   SubSession,
   TurnStatus
@@ -53,14 +55,16 @@ type PersistedState = {
   formatter: ReturnType<typeof formatterSnapshot>
   shortcuts: ReturnType<typeof shortcutsSnapshot>
   splits: ReturnType<typeof splitsSnapshot>
+  schedules: ReturnType<typeof schedulesSnapshot>
 }
 
-// The accounts, formatter, shortcuts and splits slices are validated by their own stores when hydrated.
-type LoadedState = Omit<PersistedState, 'accounts' | 'formatter' | 'shortcuts' | 'splits'> & {
+// The accounts, formatter, shortcuts, splits and schedules slices are validated by their own stores when hydrated.
+type LoadedState = Omit<PersistedState, 'accounts' | 'formatter' | 'shortcuts' | 'splits' | 'schedules'> & {
   accounts: unknown
   formatter: unknown
   shortcuts: unknown
   splits: unknown
+  schedules: unknown
 }
 
 type Parsed = { kind: 'empty' } | { kind: 'loaded'; state: LoadedState } | { kind: 'unreadable'; reason: string }
@@ -95,7 +99,10 @@ const parseProject = (raw: unknown): Project | null => {
     imageCheckedAt: numberOr(raw.imageCheckedAt, null),
     pinned: raw.pinned === true,
     lastUsedAt: numberOr(raw.lastUsedAt, null),
-    scripts: parseList(raw.scripts, parseScript)
+    scripts: parseList(raw.scripts, parseScript),
+    icon: oneOf(raw.icon, PROJECT_ICONS.map((icon) => icon.id), null),
+    archived: raw.archived === true,
+    sessionDefaults: parseChoice(raw.sessionDefaults)
   }
 }
 
@@ -194,11 +201,19 @@ const parseSession = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>):
     lastTurnStatus: interruptedAt === null ? oneOf(raw.lastTurnStatus, TURN_STATUSES, null) : 'stopped',
     choice: parseChoice(raw.choice),
     extraDirs: parseList(raw.extraDirs, (dir) => (typeof dir === 'string' && dir.startsWith('/') ? dir : null)),
+    ...(typeof raw.cwd === 'string' && raw.cwd.startsWith('/') ? { cwd: raw.cwd } : {}),
+    ...parseScheduleLink(raw.schedule),
     queue: parseList(raw.queue, parseQueued),
     unread: raw.unread === true,
     items: parseList(raw.items, parseItem),
     subSessions: parseList(raw.subSessions, parseSubSession)
   }
+}
+
+const parseScheduleLink = (raw: unknown): { schedule?: ScheduleLink } => {
+  if (!isRecord(raw) || typeof raw.scheduleId !== 'string') return {}
+  const role = oneOf(raw.role, ['run', 'chat'], null)
+  return role ? { schedule: { scheduleId: raw.scheduleId, role } } : {}
 }
 
 const parsePendingStart = (raw: unknown): PendingStart | null => {
@@ -230,6 +245,7 @@ const parseSettings = (raw: unknown): Settings => {
   }
   return {
     ...(settings as Settings),
+    ...parseSettingsAdditions(stored),
     defaultAgent: oneOf(stored.defaultAgent, AGENT_KINDS, DEFAULT_SETTINGS.defaultAgent),
     commitAgent: oneOf(
       stored.commitAgent,
@@ -310,7 +326,8 @@ const parseState = (raw: unknown): Parsed => {
       accounts: raw.accounts,
       formatter: raw.formatter,
       shortcuts: raw.shortcuts,
-      splits: raw.splits
+      splits: raw.splits,
+      schedules: raw.schedules
     }
   }
 }
@@ -337,7 +354,8 @@ const snapshot = (): PersistedState => {
     accounts: accountsSnapshot(),
     formatter: formatterSnapshot(),
     shortcuts: shortcutsSnapshot(),
-    splits: splitsSnapshot()
+    splits: splitsSnapshot(),
+    schedules: schedulesSnapshot()
   }
 }
 
@@ -396,6 +414,7 @@ export const hydrate = async (): Promise<string | null> => {
     hydrateAccounts(parsed.state.accounts)
     hydrateFormatter(parsed.state.formatter)
     hydrateShortcuts(parsed.state.shortcuts)
+    hydrateSchedules(parsed.state.schedules, workspace.sessions)
     hydrateSplits(parsed.state.splits, workspace.sessions)
   }
   void initAccounts()
@@ -412,6 +431,9 @@ export const hydrate = async (): Promise<string | null> => {
   useFormatter.subscribe(save)
   useShortcuts.subscribe((state, previous) => {
     if (state.overrides !== previous.overrides) save()
+  })
+  useSchedules.subscribe((state, previous) => {
+    if (state.schedules !== previous.schedules) save()
   })
   useSplits.subscribe((state, previous) => {
     if (state.splits !== previous.splits || state.focused !== previous.focused) save()

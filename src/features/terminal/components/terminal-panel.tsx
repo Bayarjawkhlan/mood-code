@@ -1,6 +1,16 @@
 import { Columns2Icon, EraserIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react'
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { useSettings } from '@/features/settings/store'
@@ -16,6 +26,8 @@ import {
   clearPane,
   closeTab,
   focusActivePane,
+  isPaneBusy,
+  isTabBusy,
   newTerminal,
   removePane,
   setTerminalFontSize,
@@ -23,13 +35,18 @@ import {
 } from '../utils'
 import { TerminalView } from './terminal-view'
 
+type CloseTarget = { kind: 'tab' | 'pane'; id: string }
+
+const closeTarget = (target: CloseTarget) => (target.kind === 'tab' ? closeTab(target.id) : removePane(target.id))
+
 type TabButtonProps = {
   tab: TerminalTab
   isActive: boolean
   onSelect: () => void
+  onClose: () => void
 }
 
-const TabButton = ({ tab, isActive, onSelect }: TabButtonProps) => {
+const TabButton = ({ tab, isActive, onSelect, onClose }: TabButtonProps) => {
   const renameTab = useTerminals((state) => state.renameTab)
 
   const [isRenaming, setIsRenaming] = useState(false)
@@ -79,7 +96,7 @@ const TabButton = ({ tab, isActive, onSelect }: TabButtonProps) => {
       <button
         type="button"
         aria-label={`Close ${tab.title}`}
-        onClick={() => closeTab(tab.id)}
+        onClick={onClose}
         className="flex size-5 items-center justify-center rounded outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring"
       >
         <XIcon className="size-3" />
@@ -108,6 +125,7 @@ export const TerminalPanel = () => {
   const key = location?.key ?? null
   const cwd = location?.root ?? null
   const shownRef = useRef<{ key: string | null; count: number } | null>(null)
+  const [confirming, setConfirming] = useState<CloseTarget | null>(null)
 
   const tabs = allTabs.filter((tab) => tab.cwdKey === key)
   const tabCount = tabs.length
@@ -127,6 +145,17 @@ export const TerminalPanel = () => {
   useEffect(() => {
     setTerminalFontSize(fontSize)
   }, [fontSize])
+
+  const handleClose = (target: CloseTarget) => {
+    const isBusy = target.kind === 'tab' ? isTabBusy(target.id) : isPaneBusy(target.id)
+    if (isBusy && useSettings.getState().confirmCloseTerminal) setConfirming(target)
+    else closeTarget(target)
+  }
+
+  const handleConfirmClose = () => {
+    if (confirming) closeTarget(confirming)
+    setConfirming(null)
+  }
 
   const handleSelectTab = (tabId: string) => {
     setActiveTab(tabId)
@@ -149,6 +178,7 @@ export const TerminalPanel = () => {
               tab={tab}
               isActive={tab.id === activeTabId}
               onSelect={() => handleSelectTab(tab.id)}
+              onClose={() => handleClose({ kind: 'tab', id: tab.id })}
             />
           ))}
         </div>
@@ -174,7 +204,7 @@ export const TerminalPanel = () => {
           <BarButton
             label="Kill terminal"
             disabled={!activeTab}
-            onClick={() => activeTab && removePane(activeTab.activePaneId)}
+            onClick={() => activeTab && handleClose({ kind: 'pane', id: activeTab.activePaneId })}
           >
             <Trash2Icon />
           </BarButton>
@@ -211,6 +241,20 @@ export const TerminalPanel = () => {
           </Button>
         </div>
       ) : null}
+      <AlertDialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Close this terminal?</AlertDialogTitle>
+            <AlertDialogDescription>A command is still running in it and will be stopped.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={handleConfirmClose}>
+              Close
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   )
 }

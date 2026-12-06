@@ -15,7 +15,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
@@ -40,6 +40,8 @@ rusqlite = { version = "0.43.0", features = ["bundled"] }
 grep-searcher = "0.1.18"
 grep-regex = "0.1.15"
 grep-matcher = "0.1.10"
+croner = "5.0.1"
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 
 [profile.release]
 codegen-units = 1
@@ -53,3 +55,6 @@ security-framework = "3.7.0"
 
 [target."cfg(unix)".dependencies]
 libc = "0.2.191"
+
+[dev-dependencies]
+chrono-tz = "0.10.4"

@@ -1,6 +1,16 @@
 export type FileTab = { kind: 'file'; id: string; path: string; name: string }
 
-export type DiffTab = { kind: 'diff'; id: string; path: string; name: string; root: string; relativePath: string }
+// `mode` and `hideWhitespace` start from Settings → Editor when the tab opens, then belong to the tab.
+export type DiffTab = {
+  kind: 'diff'
+  id: string
+  path: string
+  name: string
+  root: string
+  relativePath: string
+  mode: DiffMode
+  hideWhitespace: boolean
+}
 
 export type EditorTab = FileTab | DiffTab
 

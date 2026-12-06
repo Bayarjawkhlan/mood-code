@@ -20,6 +20,14 @@ pub fn data_dir(app: &AppHandle) -> AppResult<PathBuf> {
     }
 }
 
+// Folders the user opens and edits (schedules) live in ~/.mood-code; a test data dir moves them along with the rest.
+pub fn user_dir(app: &AppHandle) -> AppResult<PathBuf> {
+    match data_dir_override(std::env::var_os(DATA_DIR_ENV)) {
+        Some(dir) => Ok(dir),
+        None => Ok(app.path().home_dir()?.join(".mood-code")),
+    }
+}
+
 fn state_file(app: &AppHandle) -> AppResult<PathBuf> {
     let dir = data_dir(app)?;
     std::fs::create_dir_all(&dir)?;

@@ -29,7 +29,7 @@ export const SubSessionView = ({ sessionId, subSessionId }: SubSessionViewProps)
     <div className="flex h-full flex-col">
       <SessionHeader sessionId={session.id} subSessions={session.subSessions} subSessionId={subSession.id} />
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-3xl flex-col gap-3 px-4 pt-2 pb-6">
+        <div className="mx-auto flex max-w-(--chat-width) flex-col gap-3 px-4 pt-2 pb-6">
           <div className="flex flex-col gap-1 border-b pb-3">
             <div className="flex items-center gap-2 text-sm font-medium">
               {subSession.kind === 'side' ? 'Side question' : subSession.title}

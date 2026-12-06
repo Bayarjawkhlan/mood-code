@@ -456,6 +456,12 @@ export const splitTerminal = (tabId: string, cwd: string | null) => {
   useTerminals.getState().addPane(tabId, paneId)
 }
 
+// Known only in shells with the OSC 133 integration; others always read as idle.
+export const isPaneBusy = (paneId: string) => panes.get(paneId)?.prompt === 'running'
+
+export const isTabBusy = (tabId: string) =>
+  useTerminals.getState().tabs.find((item) => item.id === tabId)?.paneIds.some(isPaneBusy) ?? false
+
 export const closeTab = (tabId: string) => {
   const tab = useTerminals.getState().tabs.find((item) => item.id === tabId)
   tab?.paneIds.forEach(removePane)

@@ -32,6 +32,7 @@ type WorkspaceStore = {
   updateSession: (id: string, patch: Partial<Session>) => void
   changeSession: (id: string, change: (session: Session) => Session) => void
   deleteSession: (id: string) => void
+  settleSessions: (ids: ReadonlySet<string>, at: number) => void
 }
 
 export const newId = () => crypto.randomUUID()
@@ -159,6 +160,11 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
     set((state) => ({
       sessions: state.sessions.filter((session) => session.id !== id),
       lastSessionId: state.lastSessionId === id ? null : state.lastSessionId
+    })),
+  // Leaves `updatedAt` alone, unlike updateSession, so settling does not count as activity.
+  settleSessions: (ids, at) =>
+    set((state) => ({
+      sessions: state.sessions.map((session) => (ids.has(session.id) ? { ...session, settledAt: at } : session))
     }))
 }))
 

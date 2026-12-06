@@ -1,8 +1,9 @@
 import { create } from 'zustand'
 
 import { baseName, joinPath } from '@/features/files/utils'
+import { useSettings } from '@/features/settings/store'
 
-import type { DiffMode, EditorTab } from './types'
+import type { DiffTab, EditorTab } from './types'
 
 type EditorStore = {
   tabs: Array<EditorTab>
@@ -11,7 +12,6 @@ type EditorStore = {
   dirty: Record<string, boolean>
   closingId: string | null
   quickOpen: boolean
-  diffMode: DiffMode
   openFile: (path: string) => void
   openDiff: (root: string, relativePath: string) => void
   closeTab: (id: string) => void
@@ -20,7 +20,7 @@ type EditorStore = {
   setDirty: (id: string, isDirty: boolean) => void
   setClosing: (id: string | null) => void
   setQuickOpen: (open: boolean) => void
-  setDiffMode: (mode: DiffMode) => void
+  setDiffView: (id: string, view: Partial<Pick<DiffTab, 'mode' | 'hideWhitespace'>>) => void
 }
 
 const pathOf = (tabs: Array<EditorTab>, id: string | null) => tabs.find((tab) => tab.id === id)?.path ?? null
@@ -35,7 +35,6 @@ export const useEditor = create<EditorStore>()((set) => ({
   dirty: {},
   closingId: null,
   quickOpen: false,
-  diffMode: 'split',
   openFile: (path) => {
     set((state) => ({
       tabs: withTab(state.tabs, { kind: 'file', id: path, path, name: baseName(path) }),
@@ -46,8 +45,19 @@ export const useEditor = create<EditorStore>()((set) => ({
   openDiff: (root, relativePath) => {
     const path = joinPath(root, relativePath)
     const id = `diff:${path}`
+    const { diffLayout, diffHideWhitespace } = useSettings.getState()
+    const tab: DiffTab = {
+      kind: 'diff',
+      id,
+      path,
+      name: baseName(path),
+      root,
+      relativePath,
+      mode: diffLayout,
+      hideWhitespace: diffHideWhitespace
+    }
     set((state) => ({
-      tabs: withTab(state.tabs, { kind: 'diff', id, path, name: baseName(path), root, relativePath }),
+      tabs: withTab(state.tabs, tab),
       activeId: id,
       activePath: path
     }))
@@ -71,5 +81,8 @@ export const useEditor = create<EditorStore>()((set) => ({
     set((state) => (state.dirty[id] === isDirty ? state : { dirty: { ...state.dirty, [id]: isDirty } })),
   setClosing: (closingId) => set({ closingId }),
   setQuickOpen: (quickOpen) => set({ quickOpen }),
-  setDiffMode: (diffMode) => set({ diffMode })
+  setDiffView: (id, view) =>
+    set((state) => ({
+      tabs: state.tabs.map((tab) => (tab.kind === 'diff' && tab.id === id ? { ...tab, ...view } : tab))
+    }))
 }))

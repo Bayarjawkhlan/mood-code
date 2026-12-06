@@ -2,9 +2,11 @@ import type { ModelChoice } from '@/features/models/types'
 import type { ProjectScript } from '@/features/scripts/types'
 import type { AgentKind, PendingStart, SubagentStatus } from '@/lib/ipc'
 
-import type { NO_PROJECT, SNOOZE_OPTIONS } from './constants'
+import type { NO_PROJECT, PROJECT_ICONS, SNOOZE_OPTIONS } from './constants'
 
 export type ProjectId = string & { readonly __brand: 'ProjectId' }
+
+export type ProjectIconId = (typeof PROJECT_ICONS)[number]['id']
 
 export type Project = {
   id: ProjectId
@@ -16,6 +18,11 @@ export type Project = {
   pinned: boolean
   lastUsedAt: number | null
   scripts?: Array<ProjectScript>
+  // A chosen icon wins over `image`; missing on projects saved before Settings → Projects, like the two below.
+  icon?: ProjectIconId | null
+  archived?: boolean
+  // What a new session in this project starts with; null follows the last choice and Settings.
+  sessionDefaults?: ModelChoice | null
 }
 
 export type PromptImage = { name: string; mediaType: string; dataBase64: string }
@@ -62,6 +69,9 @@ export type SubSession = {
 
 export type QueuedPrompt = Prompt & { id: string }
 
+// A run is a session a schedule started; the chat is where the schedule's instructions are edited.
+export type ScheduleLink = { scheduleId: string; role: 'run' | 'chat' }
+
 export type TurnStatus = 'done' | 'failed' | 'stopped'
 
 export type Session = {
@@ -83,6 +93,9 @@ export type Session = {
   choice: ModelChoice | null
   // Attached folders outside the working folder; missing on sessions made before attachments.
   extraDirs?: Array<string>
+  // A fixed working folder that is neither a project nor a scratch folder (a schedule's folder).
+  cwd?: string
+  schedule?: ScheduleLink
   queue: Array<QueuedPrompt>
   unread: boolean
   items: Array<ChatItem>

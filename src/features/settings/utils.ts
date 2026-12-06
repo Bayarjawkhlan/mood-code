@@ -2,7 +2,22 @@ import { toast } from 'sonner'
 
 import type { Access, AgentKind } from '@/lib/ipc'
 
-import { ACCESS_OPTIONS, LEGACY_ACCESS, SETTINGS_SECTIONS, VOICE_LANGUAGE_CODES } from './constants'
+import {
+  ACCESS_OPTIONS,
+  AUTO_SETTLE_DAYS,
+  CHAT_WIDTH_OPTIONS,
+  DEFAULT_CODE_FONT,
+  DIFF_LAYOUT_OPTIONS,
+  INTERFACE_FONT_SIZES,
+  LEGACY_ACCESS,
+  NOTIFICATION_OPTIONS,
+  QUIT_OPTIONS,
+  SEND_WITH_OPTIONS,
+  SETTINGS_SECTIONS,
+  TIME_FORMAT_OPTIONS,
+  TOOL_CALL_OPTIONS,
+  VOICE_LANGUAGE_CODES
+} from './constants'
 import { DEFAULT_SETTINGS, useSettings } from './store'
 import type {
   CommitAgent,
@@ -92,4 +107,35 @@ export const formatMegabytes = (bytes: number) => `${Math.round(bytes / 1_000_00
 export const parseAccess = (value: unknown): Access | null => {
   const legacy = Object.entries(LEGACY_ACCESS).find(([old]) => old === value)?.[1]
   return legacy ?? ACCESS_OPTIONS.find((option) => option.id === value)?.id ?? null
+}
+
+const optionOr = <T extends string>(value: unknown, options: ReadonlyArray<{ id: T }>, fallback: T): T =>
+  options.find((option) => option.id === value)?.id ?? fallback
+
+export const clampSettleDays = (value: number) =>
+  Math.min(AUTO_SETTLE_DAYS.max, Math.max(AUTO_SETTLE_DAYS.min, Math.round(value)))
+
+// The settings from spec 0008, validated; `notifySystem` is the on/off switch that `notifications` replaced.
+export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
+  const { notifications, quitMode, timeFormat, chatWidth, sendWith, toolCalls, diffLayout } = DEFAULT_SETTINGS
+  const fontSize = INTERFACE_FONT_SIZES.find((size) => size === stored.interfaceFontSize)
+  const days = stored.autoSettleDays
+  const font = typeof stored.codeFontFamily === 'string' ? stored.codeFontFamily.trim() : ''
+  return {
+    notifications: optionOr(
+      stored.notifications,
+      NOTIFICATION_OPTIONS,
+      stored.notifySystem === false ? 'off' : notifications
+    ),
+    quitMode: optionOr(stored.quitMode, QUIT_OPTIONS, quitMode),
+    timeFormat: optionOr(stored.timeFormat, TIME_FORMAT_OPTIONS, timeFormat),
+    chatWidth: optionOr(stored.chatWidth, CHAT_WIDTH_OPTIONS, chatWidth),
+    sendWith: optionOr(stored.sendWith, SEND_WITH_OPTIONS, sendWith),
+    toolCalls: optionOr(stored.toolCalls, TOOL_CALL_OPTIONS, toolCalls),
+    diffLayout: optionOr(stored.diffLayout, DIFF_LAYOUT_OPTIONS, diffLayout),
+    interfaceFontSize: fontSize ?? DEFAULT_SETTINGS.interfaceFontSize,
+    autoSettleDays:
+      typeof days === 'number' && Number.isFinite(days) ? clampSettleDays(days) : DEFAULT_SETTINGS.autoSettleDays,
+    codeFontFamily: font || DEFAULT_CODE_FONT
+  } satisfies Partial<Settings>
 }

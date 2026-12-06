@@ -106,7 +106,7 @@ export const SessionChat = ({ sessionId, autoFocus }: SessionChatProps) => {
     <div className="flex h-full flex-col">
       <SessionHeader sessionId={sessionId} subSessions={subSessions} onFork={() => void handleFork(null)} />
       <div ref={scrollRef} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-3xl flex-col gap-3 px-4 pt-2 pb-6">
+        <div className="mx-auto flex max-w-(--chat-width) flex-col gap-3 px-4 pt-2 pb-6">
           <ChatTranscript
             sessionId={sessionId}
             items={items}
@@ -118,7 +118,7 @@ export const SessionChat = ({ sessionId, autoFocus }: SessionChatProps) => {
           {turnStartedAt !== null ? <WorkingIndicator startedAt={turnStartedAt} /> : null}
         </div>
       </div>
-      <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4">
+      <div className="mx-auto w-full max-w-(--chat-width) shrink-0 px-4 pb-4">
         <PromptQueue
           queue={queue}
           isRunning={isRunning}

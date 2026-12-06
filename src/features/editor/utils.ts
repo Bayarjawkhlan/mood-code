@@ -9,6 +9,7 @@ import {
   syntaxHighlighting
 } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
+import { type DiffConfig, diff } from '@codemirror/merge'
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search'
 import { Compartment, EditorState, type Extension } from '@codemirror/state'
 import {
@@ -416,6 +417,16 @@ export const saveDiff = async (id: string) => {
   } catch (error) {
     toast.error(`Could not save: ${String(error)}`)
   }
+}
+
+const withoutWhitespace = (text: string) => text.replace(/\s+/g, '')
+
+export const ignoringWhitespace: DiffConfig = {
+  override: (a, b) =>
+    diff(a, b).filter(
+      (change) =>
+        withoutWhitespace(a.slice(change.fromA, change.toA)) !== withoutWhitespace(b.slice(change.fromB, change.toB))
+    )
 }
 
 export const diffExtensions = (id: string, fontSize: number, wrap: boolean) => {

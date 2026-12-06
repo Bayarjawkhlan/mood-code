@@ -1,16 +1,6 @@
 import { CheckIcon, FolderPlusIcon, LayersIcon, PinIcon, SettingsIcon } from 'lucide-react'
 import { useState } from 'react'
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from '@/components/ui/alert-dialog'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import {
   DropdownMenu,
@@ -21,7 +11,9 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useSettingsDialog } from '@/features/settings/store'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
+import { RemoveProjectDialog } from '@/features/workspace/components/remove-project-dialog'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, ProjectChoice } from '@/features/workspace/types'
@@ -30,7 +22,6 @@ import {
   findProject,
   paletteProjects,
   pickProjectFolder,
-  removeProject,
   resetProjectImage
 } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
@@ -61,6 +52,11 @@ export const ProjectFilter = () => {
   const handleOpenChange = (open: boolean) => {
     setOpen(open)
     if (!open) setRenamingId(null)
+  }
+
+  const handleOpenSettings = (project: Project) => {
+    setOpen(false)
+    useSettingsDialog.getState().openProject(project.id)
   }
 
   const current = findProject(projects, filter)
@@ -121,6 +117,7 @@ export const ProjectFilter = () => {
                         onSelect={() => handleChoose(project.id)}
                         onRename={() => setRenamingId(project.id)}
                         onRemove={() => setRemoving(project)}
+                        onOpenSettings={() => handleOpenSettings(project)}
                       />
                     )
                   )}
@@ -149,9 +146,10 @@ type ProjectRowProps = {
   onSelect: () => void
   onRename: () => void
   onRemove: () => void
+  onOpenSettings: () => void
 }
 
-const ProjectRow = ({ project, isChecked, onSelect, onRename, onRemove }: ProjectRowProps) => {
+const ProjectRow = ({ project, isChecked, onSelect, onRename, onRemove, onOpenSettings }: ProjectRowProps) => {
   const updateProject = useWorkspace((state) => state.updateProject)
 
   const stop = (event: React.SyntheticEvent) => event.stopPropagation()
@@ -203,6 +201,10 @@ const ProjectRow = ({ project, isChecked, onSelect, onRename, onRemove }: Projec
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
+              <DropdownMenuItem onSelect={onOpenSettings}>Project settings…</DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
               <DropdownMenuItem variant="destructive" onSelect={onRemove}>
                 Remove
               </DropdownMenuItem>
@@ -247,34 +249,5 @@ const RenameRow = ({ project, onDone }: RenameRowProps) => {
         className="input-field h-6 min-w-0 flex-1 px-1.5 text-[13px]"
       />
     </div>
-  )
-}
-
-type RemoveProjectDialogProps = { project: Project | null; onClose: () => void }
-
-const RemoveProjectDialog = ({ project, onClose }: RemoveProjectDialogProps) => {
-  const sessionCount = useWorkspace(
-    (state) => state.sessions.filter((session) => project !== null && session.projectId === project.id).length
-  )
-
-  return (
-    <AlertDialog open={project !== null} onOpenChange={(open) => !open && onClose()}>
-      <AlertDialogContent size="sm">
-        <AlertDialogHeader>
-          <AlertDialogTitle>Remove {project?.name}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            {sessionCount === 0
-              ? 'The folder stays on disk.'
-              : `Its ${sessionCount} ${sessionCount === 1 ? 'session is' : 'sessions are'} removed from the list. The folder stays on disk.`}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={() => project && removeProject(project)}>
-            Remove
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   )
 }

@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate, useParams } from '@tanstack/react-router'
+import { createFileRoute, useMatch, useNavigate, useParams } from '@tanstack/react-router'
 import { Fragment, useEffect, useState } from 'react'
 import { type Layout, type LayoutChangedMeta, useGroupRef } from 'react-resizable-panels'
 
@@ -18,13 +18,17 @@ export const Route = createFileRoute('/sessions')({
 })
 
 function Page() {
-  const { sessionId, subSessionId } = useParams({ strict: false })
+  const { sessionId, subSessionId, scheduleId } = useParams({ strict: false })
+  const isSchedulesList = useMatch({ from: '/sessions/schedules', shouldThrow: false }) !== undefined
   const navigate = useNavigate()
 
   const splits = useSplits((state) => state.splits)
   const focused = useSplits((state) => state.focused)
   const resize = useSplits((state) => state.resize)
-  const focusedSessionId = useSplits((state) => state.splits[state.focused]?.sessionId ?? null)
+  const focusedSessionId = useSplits((state) => {
+    const split = state.splits[state.focused]
+    return split && !split.page ? split.sessionId : null
+  })
   const focusedKey = useSplits((state) => splitKey(state.splits[state.focused]))
   const idsKey = useSplits((state) => state.splits.map((split) => split.id).join())
   const focusedExists = useWorkspace((state) => state.sessions.some((session) => session.id === focusedSessionId))
@@ -40,13 +44,25 @@ function Page() {
   // The URL picks what the focused split shows; this must run before the store-to-URL effect below.
   useEffect(() => {
     if (sessionId !== undefined) useSplits.getState().show(sessionId, subSessionId ?? null)
-  }, [sessionId, subSessionId])
+    else if (scheduleId !== undefined) useSplits.getState().showPage({ kind: 'schedule', scheduleId })
+    else if (isSchedulesList) useSplits.getState().showPage({ kind: 'schedules' })
+  }, [sessionId, subSessionId, scheduleId, isSchedulesList])
 
   useEffect(() => {
     const { splits: current, focused: index } = useSplits.getState()
     const target = current[index]
     if (!target) {
       void navigate({ to: '/' })
+      return
+    }
+    if (target.page?.kind === 'schedules') {
+      if (!isSchedulesList) void navigate({ to: '/sessions/schedules' })
+      return
+    }
+    if (target.page?.kind === 'schedule') {
+      const pageId = target.page.scheduleId
+      if (pageId !== scheduleId)
+        void navigate({ to: '/sessions/schedules/$scheduleId', params: { scheduleId: pageId } })
       return
     }
     if (target.sessionId === sessionId && target.subId === (subSessionId ?? null)) return
@@ -58,7 +74,7 @@ function Page() {
         params: { sessionId: target.sessionId, subSessionId: target.subId }
       })
     }
-  }, [focusedKey, sessionId, subSessionId, navigate])
+  }, [focusedKey, sessionId, subSessionId, scheduleId, isSchedulesList, navigate])
 
   useEffect(() => {
     if (focusedSessionId !== null && focusedExists) openSession(focusedSessionId)

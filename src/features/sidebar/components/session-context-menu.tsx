@@ -23,7 +23,7 @@ import {
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
 import { forkSession } from '@/features/sessions/utils'
-import { useSettingsDialog } from '@/features/settings/store'
+import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { useSplits } from '@/features/splits/store'
 import { useCanOpenInSplit } from '@/features/splits/utils'
 import { SNOOZE_OPTIONS } from '@/features/workspace/constants'
@@ -32,7 +32,7 @@ import type { Session } from '@/features/workspace/types'
 import { snoozeUntil } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 
-import { copyToClipboard } from '../utils'
+import { copyToClipboard, requestDeleteSession } from '../utils'
 import { DeleteSessionDialog } from './delete-session-dialog'
 
 type SessionContextMenuProps = { session: Session; children: React.ReactNode }
@@ -47,7 +47,8 @@ export const SessionContextMenu = ({ session, children }: SessionContextMenuProp
   const updateSession = useWorkspace((state) => state.updateSession)
   const openInSplit = useSplits((state) => state.openInSplit)
   const canOpenInSplit = useCanOpenInSplit(session.id)
-  const openSettings = useSettingsDialog((state) => state.open)
+  const openProjectSettings = useSettingsDialog((state) => state.openProject)
+  const confirmsDelete = useSettings((state) => state.confirmDeleteSession)
 
   const [branch, setBranch] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -98,7 +99,10 @@ export const SessionContextMenu = ({ session, children }: SessionContextMenuProp
             <GitBranchIcon />
             Copy branch
           </ContextMenuItem>
-          <ContextMenuItem disabled={session.projectId === null} onSelect={() => openSettings()}>
+          <ContextMenuItem
+            disabled={session.projectId === null}
+            onSelect={() => session.projectId && openProjectSettings(session.projectId)}
+          >
             <Settings2Icon />
             Project settings…
           </ContextMenuItem>
@@ -128,9 +132,12 @@ export const SessionContextMenu = ({ session, children }: SessionContextMenuProp
             {isSettled ? 'Restore' : 'Settle'}
           </ContextMenuItem>
           <ContextMenuSeparator />
-          <ContextMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
+          <ContextMenuItem
+            variant="destructive"
+            onSelect={() => requestDeleteSession(session.id, () => setDeleting(true))}
+          >
             <Trash2Icon />
-            Delete session…
+            {confirmsDelete ? 'Delete session…' : 'Delete session'}
           </ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>

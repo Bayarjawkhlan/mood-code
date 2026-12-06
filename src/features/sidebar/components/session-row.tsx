@@ -10,16 +10,18 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
+import { ScheduleRunBadge } from '@/features/schedules/components/schedule-run-badge'
 import { AgentLogo } from '@/features/sessions/components/agent-logo'
 import { NeedsApprovalBadge } from '@/features/sessions/components/needs-approval-badge'
+import { useSettings } from '@/features/settings/store'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { SNOOZE_OPTIONS } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Session, SessionBucket } from '@/features/workspace/types'
-import { formatDuration, lastActivityAt, relativeTime, snoozeUntil } from '@/features/workspace/utils'
+import { activityTime, formatDuration, lastActivityAt, snoozeUntil } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 
-import { sessionRowLabel, showDateTitle } from '../utils'
+import { requestDeleteSession, sessionRowLabel, showDateTitle } from '../utils'
 import { DeleteSessionDialog } from './delete-session-dialog'
 import { SessionContextMenu } from './session-context-menu'
 
@@ -33,6 +35,7 @@ export const SessionRow = memo(({ session, now }: SessionRowProps) => {
 
   const project = useSessionProject(session)
   const updateSession = useWorkspace((state) => state.updateSession)
+  const timeFormat = useSettings((state) => state.timeFormat)
 
   const isActive = params.sessionId === session.id
   const isRunning = session.turnStartedAt !== null
@@ -56,11 +59,12 @@ export const SessionRow = memo(({ session, now }: SessionRowProps) => {
         <div className="pointer-events-none flex h-4 items-center gap-1.5 text-[11px] text-muted-foreground">
           <ProjectAvatar project={project} size="xs" />
           <span className="min-w-0 flex-1 truncate">{projectName}</span>
+          {session.schedule?.role === 'run' ? <ScheduleRunBadge scheduleId={session.schedule.scheduleId} /> : null}
           <span
             onPointerEnter={isRunning ? undefined : showDateTitle(activityAt)}
             className="pointer-events-auto relative shrink-0 tabular-nums"
           >
-            {isRunning ? 'now' : relativeTime(activityAt, now)}
+            {isRunning ? 'now' : activityTime(activityAt, now, timeFormat)}
           </span>
         </div>
         <div className="pointer-events-none flex items-center gap-1.5 text-[13px] leading-5 text-foreground">
@@ -168,6 +172,7 @@ export const ParkedRow = memo(({ session, bucket, now }: ParkedRowProps) => {
 
   const project = useSessionProject(session)
   const updateSession = useWorkspace((state) => state.updateSession)
+  const timeFormat = useSettings((state) => state.timeFormat)
 
   const [deleting, setDeleting] = useState(false)
 
@@ -190,8 +195,11 @@ export const ParkedRow = memo(({ session, bucket, now }: ParkedRowProps) => {
         />
         <ProjectAvatar project={project} size="xs" className="pointer-events-none" />
         <span className="pointer-events-none min-w-0 flex-1 truncate">{session.title}</span>
+        {session.schedule?.role === 'run' ? (
+          <ScheduleRunBadge scheduleId={session.schedule.scheduleId} className="pointer-events-none max-w-24" />
+        ) : null}
         <span className="shrink-0 text-[11px] tabular-nums group-focus-within/row:hidden group-hover/row:hidden">
-          {relativeTime(activityAt, now)}
+          {activityTime(activityAt, now, timeFormat)}
         </span>
         <div className="relative hidden shrink-0 items-center gap-0.5 group-focus-within/row:flex group-hover/row:flex">
           {bucket === 'settled' ? (
@@ -199,7 +207,7 @@ export const ParkedRow = memo(({ session, bucket, now }: ParkedRowProps) => {
               <RowAction label="Restore" onClick={() => updateSession(session.id, { settledAt: null })}>
                 <RotateCcwIcon />
               </RowAction>
-              <RowAction label="Delete" onClick={() => setDeleting(true)}>
+              <RowAction label="Delete" onClick={() => requestDeleteSession(session.id, () => setDeleting(true))}>
                 <Trash2Icon />
               </RowAction>
               <DeleteSessionDialog session={session} open={deleting} onOpenChange={setDeleting} />

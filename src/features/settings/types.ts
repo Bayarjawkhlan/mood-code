@@ -2,23 +2,63 @@ import type { LucideIcon } from 'lucide-react'
 
 import type { Access, AgentKind } from '@/lib/ipc'
 
-import type { COMMIT_AGENT_OPTIONS, SETTINGS_SECTIONS, THEMES } from './constants'
+import type {
+  CHAT_WIDTH_OPTIONS,
+  COMMIT_AGENT_OPTIONS,
+  DIFF_LAYOUT_OPTIONS,
+  NOTIFICATION_OPTIONS,
+  QUIT_OPTIONS,
+  SEND_WITH_OPTIONS,
+  SETTINGS_SECTIONS,
+  THEMES,
+  TIME_FORMAT_OPTIONS,
+  TOOL_CALL_OPTIONS
+} from './constants'
 
 export type ThemeId = (typeof THEMES)[number]['id']
+
+export type NotificationMode = (typeof NOTIFICATION_OPTIONS)[number]['id']
+
+export type QuitMode = (typeof QUIT_OPTIONS)[number]['id']
+
+export type TimeFormat = (typeof TIME_FORMAT_OPTIONS)[number]['id']
+
+export type ChatWidth = (typeof CHAT_WIDTH_OPTIONS)[number]['id']
+
+export type SendWith = (typeof SEND_WITH_OPTIONS)[number]['id']
+
+export type ToolCallsMode = (typeof TOOL_CALL_OPTIONS)[number]['id']
+
+export type DiffLayout = (typeof DIFF_LAYOUT_OPTIONS)[number]['id']
 
 export type CommitAgent = (typeof COMMIT_AGENT_OPTIONS)[number]['id']
 
 export type Settings = {
-  notifySystem: boolean
+  notifications: NotificationMode
   notifyToast: boolean
+  confirmDeleteSession: boolean
+  confirmCloseTerminal: boolean
+  quitMode: QuitMode
+  keepAwake: boolean
+  timeFormat: TimeFormat
   theme: ThemeId
+  interfaceFontSize: number
+  chatWidth: ChatWidth
+  sendWith: SendWith
+  toolCalls: ToolCallsMode
+  codeFontFamily: string
   editorFontSize: number
   editorWordWrap: boolean
   formatOnSave: boolean
+  diffLayout: DiffLayout
+  diffHideWhitespace: boolean
   defaultAgent: AgentKind
   access: Access
   claudeModel: string
   codexModel: string
+  autoSettle: boolean
+  autoSettleDays: number
+  settleScheduleRuns: boolean
   // 'system' follows the Mac's language, 'auto' lets Whisper detect it, anything else is an ISO 639-1 code.
   voiceLanguage: string
   commitEditFirst: boolean
@@ -52,6 +92,6 @@ export type SettingsSectionDef = {
   keywords?: string
 }
 
-export type SettingsSectionComponent = 'accounts' | 'voice' | 'keybindings' | 'terminal'
+export type SettingsSectionComponent = 'accounts' | 'voice' | 'keybindings' | 'terminal' | 'projects'
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']

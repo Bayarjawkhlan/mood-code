@@ -3,11 +3,21 @@ import { open } from '@tauri-apps/plugin-dialog'
 import { useEffect, useMemo } from 'react'
 import { toast } from 'sonner'
 
+import type { TimeFormat } from '@/features/settings/types'
 import { ipc } from '@/lib/ipc'
 
 import { AVATAR_HUES, NO_PROJECT } from './constants'
 import { useProjectIcons, useWorkspace } from './store'
-import type { ActiveLocation, Project, ProjectChoice, ProjectId, Session, SessionBucket, SnoozeOption } from './types'
+import type {
+  ActiveLocation,
+  Project,
+  ProjectChoice,
+  ProjectIconId,
+  ProjectId,
+  Session,
+  SessionBucket,
+  SnoozeOption
+} from './types'
 
 export const sessionBucket = (session: Session, now: number): SessionBucket => {
   if (session.settledAt !== null) return 'settled'
@@ -27,6 +37,14 @@ export const relativeTime = (timestamp: number, now: number) => {
   const hours = Math.floor(minutes / 60)
   if (hours < 24) return `${hours}h`
   return `${Math.floor(hours / 24)}d`
+}
+
+export const activityTime = (timestamp: number, now: number, format: TimeFormat) => {
+  if (format === 'relative') return relativeTime(timestamp, now)
+  const date = new Date(timestamp)
+  return date.toDateString() === new Date(now).toDateString()
+    ? date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+    : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
 export const formatDuration = (ms: number) => {
@@ -79,11 +97,16 @@ export const avatarHue = (name: string) => {
   return AVATAR_HUES[hash % AVATAR_HUES.length] ?? AVATAR_HUES[0]
 }
 
+// Archived projects stay out of every picker until restored in Settings → Projects.
 export const paletteProjects = (projects: Array<Project>) =>
-  [...projects].sort(
-    (a, b) =>
-      Number(b.pinned) - Number(a.pinned) || (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0) || a.name.localeCompare(b.name)
-  )
+  projects
+    .filter((project) => project.archived !== true)
+    .sort(
+      (a, b) =>
+        Number(b.pinned) - Number(a.pinned) ||
+        (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0) ||
+        a.name.localeCompare(b.name)
+    )
 
 export const findProject = (projects: Array<Project>, choice: ProjectChoice | null) =>
   choice === null || choice === NO_PROJECT ? null : (projects.find((project) => project.id === choice) ?? null)
@@ -189,8 +212,20 @@ export const pickProjectFolder = async () => {
   if (typeof selected !== 'string') return null
   const { project, isNew } = useWorkspace.getState().addProject(selected)
   if (isNew) void loadProjectIcon(project)
+  if (project.archived) useWorkspace.getState().updateProject(project.id, { archived: false })
   return project
 }
+
+export const setProjectArchived = (project: Project, archived: boolean) => {
+  const workspace = useWorkspace.getState()
+  workspace.updateProject(project.id, { archived })
+  if (!archived) return
+  if (workspace.projectFilter === project.id) workspace.setProjectFilter(null)
+  if (workspace.draftProject === project.id) workspace.setDraftProject(null)
+}
+
+export const chooseProjectIcon = (project: Project, icon: ProjectIconId) =>
+  useWorkspace.getState().updateProject(project.id, { icon })
 
 export const removeProject = (project: Project) => {
   useWorkspace.getState().removeProject(project.id)
@@ -209,14 +244,14 @@ export const changeProjectImage = async (project: Project) => {
   if (typeof selected !== 'string') return
   try {
     const image = await saveProjectImage(project.id, await ipc.imageDataUrl(selected))
-    useWorkspace.getState().updateProject(project.id, { image })
+    useWorkspace.getState().updateProject(project.id, { image, icon: null })
   } catch (error) {
     toast.error(String(error))
   }
 }
 
 export const resetProjectImage = async (project: Project) => {
-  useWorkspace.getState().updateProject(project.id, { image: null })
+  useWorkspace.getState().updateProject(project.id, { image: null, icon: null })
   try {
     await ipc.removeProjectIcon(project.id)
   } catch (error) {

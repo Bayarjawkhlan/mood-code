@@ -7,37 +7,51 @@ mod fs;
 mod git;
 mod history;
 mod issues;
-#[cfg(target_os = "macos")]
 mod menu;
+mod power;
 mod process;
 mod projects;
+mod providers;
+mod scheduler;
 mod search;
 pub mod shell_env;
 mod store;
 mod terminal;
+mod tray;
 mod usage;
 mod voice;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let providers = providers::Providers::default();
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .manage(agents::RunsState::default())
-        .manage(agents::SessionHost::default())
+        .manage(agents::SessionHost::new(providers.clone()))
+        .manage(providers.clone())
         .manage(fs::WatcherState::default())
         .manage(voice::VoiceState::default())
         .manage(terminal::Terminals::default())
         .manage(history::History::default())
         .manage(search::Searches::default())
+        .manage(power::KeepAwake::default())
+        .manage(menu::QuitState::default())
+        .manage(scheduler::Scheduler::default())
         .on_window_event(terminal::on_window_event)
-        .setup(|app| {
+        .on_window_event(tray::on_window_event)
+        .setup(move |app| {
+            providers.init(&store::data_dir(app.handle())?)?;
             agents::host::prune_stale_images(app.handle());
+            tray::setup(app.handle())?;
+            scheduler::start(app.handle());
             Ok(())
         });
     #[cfg(target_os = "macos")]
-    let builder = builder.menu(menu::app_menu);
+    let builder = builder
+        .menu(menu::app_menu)
+        .on_menu_event(menu::on_menu_event);
     builder
         .invoke_handler(tauri::generate_handler![
             fs::list_dir,
@@ -95,6 +109,14 @@ pub fn run() {
             agents::host::session_move_account,
             agents::host::session_close,
             agents::host::provider_catalog,
+            providers::providers_list,
+            providers::providers_kinds,
+            providers::providers_detect,
+            providers::provider_create,
+            providers::provider_update,
+            providers::provider_delete,
+            providers::provider_set_env,
+            providers::provider_set_models,
             accounts::accounts_detect,
             accounts::account_inspect,
             usage::usage_read,
@@ -112,7 +134,25 @@ pub fn run() {
             history::history_clear,
             search::search_start,
             search::search_cancel,
+            scheduler::scheduler_sync,
+            scheduler::schedule_preview,
+            scheduler::schedule_dir,
+            scheduler::schedule_files,
+            scheduler::schedule_write_instructions,
+            scheduler::schedule_resolve_proposal,
+            scheduler::schedule_remove,
+            scheduler::schedule_import_list,
+            power::power_keep_awake,
+            menu::app_set_quit_mode,
+            menu::app_quit,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                use tauri::Manager;
+                app.state::<agents::SessionHost>().kill_servers_now();
+            }
+            tray::on_run_event(app, event);
+        });
 }

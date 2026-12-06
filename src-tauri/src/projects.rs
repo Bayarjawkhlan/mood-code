@@ -63,7 +63,7 @@ fn data_url(path: &Path) -> AppResult<String> {
     Ok(format!("data:{mime};base64,{}", STANDARD.encode(bytes)))
 }
 
-fn is_store_id(id: &str) -> bool {
+pub(crate) fn is_store_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= MAX_STORE_ID_LEN
         && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')

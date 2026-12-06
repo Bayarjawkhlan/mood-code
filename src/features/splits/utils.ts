@@ -43,11 +43,20 @@ const canOpenInSplit = (splits: Array<Split>, sessionId: string) =>
 export const useCanOpenInSplit = (sessionId: string) => useSplits((state) => canOpenInSplit(state.splits, sessionId))
 
 let startupHandled = false
+let restoredKey: string | null = null
 
 // The app always launches on `/`; only the first route load reopens the saved splits.
 export const takeStartupSplit = () => {
   if (startupHandled) return null
   startupHandled = true
   const { splits, focused } = useSplits.getState()
-  return splits[focused] ?? null
+  const split = splits[focused]
+  restoredKey = splitKey(split)
+  return split ?? null
+}
+
+// True until the focused split first shows something else, so the split reopened at launch keeps the saved project.
+export const isRestoredFocus = (key: string | null) => {
+  if (key !== restoredKey) restoredKey = null
+  return key !== null && key === restoredKey
 }

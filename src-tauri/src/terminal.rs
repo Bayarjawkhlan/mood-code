@@ -139,6 +139,16 @@ fn integration_for(program: &str) -> Option<Integration> {
     }
 }
 
+// Tauri gives no resource dir when the binary's path holds a symlink (/tmp on macOS), and gives `../Resources` to
+// an unbundled binary outside a folder named `target`, though the build copied the resources next to the binary.
+fn integration_dir(candidates: [Option<PathBuf>; 3]) -> Option<PathBuf> {
+    candidates
+        .into_iter()
+        .flatten()
+        .map(|dir| dir.join("resources").join("shell"))
+        .find(|dir| dir.is_dir())
+}
+
 // Starts the shell as a login shell, through the integration files in `dir` when they exist for it.
 fn shell_args(
     command: &mut CommandBuilder,
@@ -344,11 +354,15 @@ pub async fn terminal_open(
 ) -> AppResult<u32> {
     check_shell_setting(shell.as_deref())?;
     let cwd = working_dir(cwd)?;
-    let integration_dir = app
-        .path()
-        .resource_dir()
+    let exe_dir = std::env::current_exe()
+        .and_then(|exe| exe.canonicalize())
         .ok()
-        .map(|dir| dir.join("resources").join("shell"));
+        .and_then(|exe| exe.parent().map(Path::to_path_buf));
+    let integration_dir = integration_dir([
+        app.path().resource_dir().ok(),
+        exe_dir.as_ref().map(|dir| dir.join("../Resources")),
+        exe_dir,
+    ]);
     let (mut command, integrated) =
         shell_command(shell.as_deref(), cwd, integration_dir.as_deref());
     let recorder = if integrated {
@@ -593,7 +607,7 @@ mod tests {
         assert_eq!(command.get_argv()[1..], [OsString::from("-l")]);
 
         let mut command = CommandBuilder::new("/bin/zsh");
-        let dir = integration_dir();
+        let dir = source_integration_dir();
         assert!(shell_args(
             &mut command,
             Some(Integration::Zsh),
@@ -613,7 +627,26 @@ mod tests {
         assert!(!shell_args(&mut command, None, Some(&dir), None));
     }
 
-    fn integration_dir() -> PathBuf {
+    #[test]
+    fn integration_files_are_found_beside_the_binary_when_resources_has_none() {
+        let empty = tempfile::tempdir().unwrap();
+        let beside = tempfile::tempdir().unwrap();
+        let shell = beside.path().join("resources").join("shell");
+        std::fs::create_dir_all(&shell).unwrap();
+
+        let found = integration_dir([None, Some(empty.path().into()), Some(beside.path().into())]);
+        assert_eq!(found, Some(shell.clone()));
+        assert_eq!(
+            integration_dir([Some(beside.path().into()), None, None]),
+            Some(shell)
+        );
+        assert_eq!(
+            integration_dir([None, Some(empty.path().into()), None]),
+            None
+        );
+    }
+
+    fn source_integration_dir() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/shell")
     }
 
@@ -631,7 +664,7 @@ mod tests {
             assert!(shell_args(
                 &mut command,
                 integration_for(program),
-                Some(&integration_dir()),
+                Some(&source_integration_dir()),
                 None
             ));
             command.cwd(cwd);
@@ -778,7 +811,7 @@ mod tests {
             output.contains("\x1b]133;D;127;test-nonce\x07"),
             "{output:?}"
         );
-        assert!(!integration_dir().join("zsh/.zsh_history").exists());
+        assert!(!source_integration_dir().join("zsh/.zsh_history").exists());
         assert_eq!(scopes, vec![root.clone(), "/".to_string()]);
         assert_recorded(&history, &root);
     }

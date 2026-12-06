@@ -31,10 +31,13 @@ export const ThemePicker = ({ id, describedBy }: ThemePickerProps) => {
             {/* The preview takes the variant's own variables, whatever theme the app shows. */}
             <span data-theme={item.id} aria-hidden className="flex h-14 w-full">
               <span className="w-1/3 bg-sidebar" />
-              <span className="flex flex-1 flex-col justify-center gap-1.5 bg-background px-2">
-                <span className="h-1 w-4/5 rounded-full bg-(--code-keyword)" />
-                <span className="h-1 w-1/2 rounded-full bg-(--code-string)" />
-                <span className="h-1 w-2/3 rounded-full bg-(--code-function)" />
+              <span className="flex flex-1 flex-col bg-background">
+                <span className="h-2.5 bg-titlebar" />
+                <span className="flex flex-1 flex-col justify-center gap-1.5 px-2">
+                  <span className="h-1 w-4/5 rounded-full bg-(--code-keyword)" />
+                  <span className="h-1 w-1/2 rounded-full bg-(--code-string)" />
+                  <span className="h-1 w-2/3 rounded-full bg-(--code-function)" />
+                </span>
               </span>
             </span>
           </span>

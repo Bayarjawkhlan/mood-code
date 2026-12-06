@@ -1,4 +1,4 @@
-import { type Ref, useEffect } from 'react'
+import { type Ref, useEffect, useRef, useState } from 'react'
 
 import { AccessPicker } from '@/features/composer/components/access-picker'
 import { BranchSwitcher } from '@/features/composer/components/branch-switcher'
@@ -10,7 +10,7 @@ import type { ModelChoice } from '@/features/models/types'
 import { useSettings } from '@/features/settings/store'
 import { type AgentKind, ipc } from '@/lib/ipc'
 
-import { SIDE_QUESTION_ENTRY } from '../constants'
+import { COMPACT_COMPOSER_PX, SIDE_QUESTION_ENTRY } from '../constants'
 import { choiceProvider, useDictation, useIsFolderBusy } from '../utils'
 
 type SessionComposerProps = {
@@ -50,6 +50,18 @@ export const SessionComposer = ({
   const sendKey = useSettings((state) => (state.sendWith === 'enter' ? 'Enter' : '⌘Enter'))
 
   const dictation = useDictation()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [isCompact, setIsCompact] = useState(false)
+
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root) return
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setIsCompact(entry.contentRect.width < COMPACT_COMPOSER_PX)
+    })
+    observer.observe(root)
+    return () => observer.disconnect()
+  }, [])
 
   // Slash commands come from the instance's catalog, which the picker would otherwise load only when opened.
   useEffect(() => {
@@ -62,7 +74,7 @@ export const SessionComposer = ({
   const commands = capabilities?.sideQuestion ? [SIDE_QUESTION_ENTRY, ...cliCommands] : cliCommands
   const listFiles = projectPath ? () => ipc.listFiles(projectPath) : undefined
   return (
-    <div className="flex flex-col">
+    <div ref={rootRef} className="flex min-w-0 flex-col">
       <Composer
         ref={composerRef}
         autoFocus={autoFocus}
@@ -83,12 +95,17 @@ export const SessionComposer = ({
             onChange={onChoiceChange}
             sessionProvider={sessionProvider}
             onStartNewSession={onStartNewSession}
+            isCompact={isCompact}
           />
         }
       />
       <div className="flex min-w-0 items-center justify-end gap-0.5 pt-1">
-        {projectPath ? <BranchSwitcher root={projectPath} isBusy={isFolderBusy} /> : null}
-        <AccessPicker value={choice.access} onChange={(access) => onChoiceChange({ ...choice, access })} />
+        {projectPath ? <BranchSwitcher root={projectPath} isBusy={isFolderBusy} isCompact={isCompact} /> : null}
+        <AccessPicker
+          value={choice.access}
+          onChange={(access) => onChoiceChange({ ...choice, access })}
+          isCompact={isCompact}
+        />
       </div>
     </div>
   )

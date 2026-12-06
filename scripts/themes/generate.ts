@@ -135,6 +135,7 @@ const TOKENS: readonly Token[] = [
   { name: '--sidebar-accent-foreground', resolve: ui('list.activeSelectionForeground') },
   { name: '--sidebar-border', resolve: ui('panel.border') },
   { name: '--sidebar-ring', resolve: ui('focusBorder'), lift: ring },
+  { name: '--titlebar', resolve: ui('titleBar.activeBackground') },
   'gap',
   { name: '--code-comment', resolve: scope('comment') },
   { name: '--code-keyword', resolve: scope('keyword') },

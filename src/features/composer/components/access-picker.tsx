@@ -18,9 +18,9 @@ import { ACCESS_OPTIONS } from '@/features/settings/constants'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { Access } from '@/lib/ipc'
 
-type AccessPickerProps = { value: Access; onChange: (access: Access) => void }
+type AccessPickerProps = { value: Access; onChange: (access: Access) => void; isCompact?: boolean }
 
-export const AccessPicker = ({ value, onChange }: AccessPickerProps) => {
+export const AccessPicker = ({ value, onChange, isCompact }: AccessPickerProps) => {
   const [isOpen, setIsOpen] = useState(false)
   const [isConfirmingFull, setIsConfirmingFull] = useState(false)
 
@@ -42,21 +42,35 @@ export const AccessPicker = ({ value, onChange }: AccessPickerProps) => {
 
   const current = ACCESS_OPTIONS.find((option) => option.id === value) ?? ACCESS_OPTIONS[1]
   const CurrentIcon = current.icon
+  const label = `Permissions: ${current.label}`
+  const trigger = (
+    <PopoverTrigger asChild>
+      <Button
+        variant="ghost"
+        size={isCompact ? 'icon-xs' : 'xs'}
+        aria-label={label}
+        className="text-muted-foreground hover:text-foreground"
+      >
+        <CurrentIcon />
+        {isCompact ? null : (
+          <>
+            {current.label}
+            <ChevronDownIcon className="opacity-60" />
+          </>
+        )}
+      </Button>
+    </PopoverTrigger>
+  )
   return (
     <>
       <Popover open={isOpen} onOpenChange={setIsOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            variant="ghost"
-            size="xs"
-            aria-label={`Permissions: ${current.label}`}
-            className="text-muted-foreground hover:text-foreground"
-          >
-            <CurrentIcon />
-            {current.label}
-            <ChevronDownIcon className="opacity-60" />
-          </Button>
-        </PopoverTrigger>
+        {isCompact ? (
+          <IconTooltip label={label} side="top">
+            {trigger}
+          </IconTooltip>
+        ) : (
+          trigger
+        )}
         <PopoverContent side="top" align="end" className="flex w-72 flex-col gap-2.5 p-3">
           <div className="text-xs font-medium text-muted-foreground">Permissions</div>
           <ToggleGroup

@@ -287,12 +287,15 @@ const parseLayout = (raw: unknown): PersistedState['layout'] => {
   const stored = isRecord(raw) ? raw : {}
   const defaults = useLayout.getState()
   const zoom = numberOr(stored.zoom, defaults.zoom)
+  const terminalOpen = typeof stored.terminalOpen === 'boolean' ? stored.terminalOpen : defaults.terminalOpen
+  const rightSidebarOpen =
+    typeof stored.rightSidebarOpen === 'boolean' ? stored.rightSidebarOpen : defaults.rightSidebarOpen
   return {
     sidebarOpen: typeof stored.sidebarOpen === 'boolean' ? stored.sidebarOpen : defaults.sidebarOpen,
-    rightSidebarOpen:
-      typeof stored.rightSidebarOpen === 'boolean' ? stored.rightSidebarOpen : defaults.rightSidebarOpen,
+    // The bottom panel opening at launch opens the right sidebar with it, as opening it any other way does.
+    rightSidebarOpen: rightSidebarOpen || terminalOpen,
     rightSidebarTab: oneOf(stored.rightSidebarTab, RIGHT_SIDEBAR_TAB_IDS, defaults.rightSidebarTab),
-    terminalOpen: typeof stored.terminalOpen === 'boolean' ? stored.terminalOpen : defaults.terminalOpen,
+    terminalOpen,
     terminalHeight: numberOr(stored.terminalHeight, defaults.terminalHeight),
     sidebarWidth: numberOr(stored.sidebarWidth, defaults.sidebarWidth),
     editorWidth: numberOr(stored.editorWidth, defaults.editorWidth),

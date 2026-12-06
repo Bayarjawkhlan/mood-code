@@ -13,9 +13,16 @@ export const SplitPane = ({ split, index, isFocused, showFocus }: SplitPaneProps
   const close = useSplits((state) => state.close)
 
   // Pressing × must not focus the split first: that would put its session in the URL just before it closes.
-  const handleFocus = (event: React.SyntheticEvent) => {
-    if (event.target instanceof Element && event.target.closest('[data-split-close]')) return
-    focusSplit(index)
+  const isClose = (event: React.SyntheticEvent) =>
+    event.target instanceof Element && event.target.closest('[data-split-close]') !== null
+
+  const handlePointerDown = (event: React.PointerEvent) => {
+    if (!isClose(event)) focusSplit(index)
+  }
+
+  // The composer focuses itself on load; only focus moving in from elsewhere may replace the picked project.
+  const handleFocus = (event: React.FocusEvent) => {
+    if (!isFocused && !isClose(event)) focusSplit(index)
   }
 
   return (
@@ -23,7 +30,7 @@ export const SplitPane = ({ split, index, isFocused, showFocus }: SplitPaneProps
       aria-label="Session split"
       data-shortcut-context="session"
       data-focused={isFocused || undefined}
-      onPointerDownCapture={handleFocus}
+      onPointerDownCapture={handlePointerDown}
       onFocusCapture={handleFocus}
       className="flex h-full min-w-0 flex-col"
     >

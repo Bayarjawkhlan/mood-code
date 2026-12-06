@@ -24,6 +24,9 @@ __mood_code_precmd_first() {
 __mood_code_precmd_last() {
   local code=$?
   [[ $PS1 == *$'\e]133;B\a'* ]] || PS1=$'%{\e]133;A\a%}'$PS1$'%{\e]133;B\a%}'
+  # zsh does not always keep RPROMPT and RPS1 in step, so the mark goes into whichever is set.
+  [[ -z $RPROMPT || $RPROMPT == *$'\e]633;R\a'* ]] || RPROMPT=$'%{\e]633;R\a%}'$RPROMPT
+  [[ -z $RPS1 || $RPS1 == *$'\e]633;R\a'* ]] || RPS1=$'%{\e]633;R\a%}'$RPS1
   return $code
 }
 

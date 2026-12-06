@@ -1,5 +1,5 @@
 import { open as openFolderDialog } from '@tauri-apps/plugin-dialog'
-import { CheckCircle2Icon, FolderOpenIcon, LogInIcon } from 'lucide-react'
+import { CheckCircle2Icon, CheckIcon, FolderOpenIcon, LogInIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -122,10 +122,24 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
         <DialogDescription asChild>
           <ol className="flex items-center gap-2 text-xs">
             {STEPS.map((entry, index) => (
-              <li key={entry.id} className="flex items-center gap-2">
+              <li
+                key={entry.id}
+                aria-current={index === stepIndex ? 'step' : undefined}
+                className="flex items-center gap-2"
+              >
                 {index > 0 ? <span className="h-px w-4 bg-border" aria-hidden /> : null}
-                <span className={cn(index === stepIndex ? 'text-foreground' : 'text-muted-foreground')}>
-                  {index + 1}. {entry.label}
+                <span
+                  aria-hidden
+                  className={cn(
+                    'flex size-5 items-center justify-center rounded-full border text-[11px] tabular-nums',
+                    index === stepIndex && 'border-primary bg-primary font-medium text-primary-foreground',
+                    index < stepIndex && 'border-muted-foreground/40 text-foreground'
+                  )}
+                >
+                  {index < stepIndex ? <CheckIcon className="size-3" /> : index + 1}
+                </span>
+                <span className={cn(index === stepIndex ? 'font-medium text-foreground' : 'text-muted-foreground')}>
+                  {entry.label}
                 </span>
               </li>
             ))}

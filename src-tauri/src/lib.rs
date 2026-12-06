@@ -21,6 +21,7 @@ mod terminal;
 mod tray;
 mod usage;
 mod voice;
+mod window;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -44,6 +45,7 @@ pub fn run() {
         .on_window_event(terminal::on_window_event)
         .on_window_event(tray::on_window_event)
         .setup(move |app| {
+            window::create_main(app.handle())?;
             providers.init(&store::data_dir(app.handle())?);
             agents::host::prune_stale_images(app.handle());
             tray::setup(app.handle())?;

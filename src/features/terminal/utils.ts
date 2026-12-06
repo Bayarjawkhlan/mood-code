@@ -40,6 +40,8 @@ type Pane = {
   scope: string | null
   prompt: PromptState
   inputStart: { marker: IMarker; x: number } | null
+  // Where zsh drew RPROMPT, so its text is not taken for typed input after the cursor.
+  rightPrompt: { marker: IMarker; x: number } | null
   ghost: Ghost | null
   // The last answer for a prefix; it also answers every longer prefix it still matches.
   lastSuggestion: { prefix: string; command: string | null } | null
@@ -129,6 +131,8 @@ const createPane = (paneId: string, cwd: string | null) => {
     lineHeight: 1.2,
     cursorBlink: true,
     scrollback: 10_000,
+    // The ghost suggestion is a decoration, which xterm still gates behind its proposed API.
+    allowProposedApi: true,
     // WCAG AA: xterm lightens any ANSI colour that would fall under 4.5:1 on its background.
     minimumContrastRatio: 4.5,
     theme: terminalTheme()
@@ -152,6 +156,7 @@ const createPane = (paneId: string, cwd: string | null) => {
     scope: null,
     prompt: 'unknown',
     inputStart: null,
+    rightPrompt: null,
     ghost: null,
     lastSuggestion: null,
     suggestRequest: 0,
@@ -160,6 +165,13 @@ const createPane = (paneId: string, cwd: string | null) => {
   term.attachCustomKeyEventHandler((event) => handleKey(pane, event))
   term.parser.registerOscHandler(133, (data) => {
     handlePromptMark(pane, data)
+    return true
+  })
+  term.parser.registerOscHandler(633, (data) => {
+    if (data !== 'R') return false
+    pane.rightPrompt?.marker.dispose()
+    const marker = term.registerMarker(0)
+    pane.rightPrompt = marker ? { marker, x: term.buffer.active.cursorX } : null
     return true
   })
   term.onWriteParsed(() => refreshSuggestion(pane))
@@ -232,8 +244,20 @@ const typedText = (pane: Pane) => {
     const end = y === cursorLine ? buffer.cursorX : term.cols
     text += line.translateToString(false, start, end)
   }
-  const rest = buffer.getLine(cursorLine)?.translateToString(true, buffer.cursorX) ?? ''
-  return rest.length > 0 ? null : text
+  const promptX = rightPromptX(pane)
+  const rest = buffer.getLine(cursorLine)?.translateToString(true, buffer.cursorX, promptX) ?? ''
+  // trimRight only drops cells past the line's last content, and RPROMPT is content, so the gap before it stays.
+  return (promptX === undefined ? rest : rest.trimEnd()).length > 0 ? null : text
+}
+
+// The column RPROMPT starts at on the cursor's row, when it is drawn there to the right of the cursor.
+const rightPromptX = (pane: Pane) => {
+  const { rightPrompt, term } = pane
+  const buffer = term.buffer.active
+  if (!rightPrompt || rightPrompt.marker.isDisposed || rightPrompt.marker.line !== buffer.baseY + buffer.cursorY) {
+    return undefined
+  }
+  return rightPrompt.x > buffer.cursorX ? rightPrompt.x : undefined
 }
 
 const hideGhost = (pane: Pane) => {
@@ -248,7 +272,7 @@ const showGhost = (pane: Pane, typed: string, command: string) => {
   const { term } = pane
   const suffix = command.slice(typed.length)
   const x = term.buffer.active.cursorX
-  const width = term.cols - x
+  const width = (rightPromptX(pane) ?? term.cols) - x
   const marker = term.registerMarker(0)
   if (!marker || width <= 0) return
   const decoration = term.registerDecoration({ marker, x, width })

@@ -7,11 +7,12 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useGit } from '@/features/git/store'
 import { checkoutBranch, createBranch } from '@/features/git/utils'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { type GitBranch, type GitBranches, ipc } from '@/lib/ipc'
 
-type BranchSwitcherProps = { root: string; isBusy: boolean }
+type BranchSwitcherProps = { root: string; isBusy: boolean; isCompact?: boolean }
 
-export const BranchSwitcher = ({ root, isBusy }: BranchSwitcherProps) => {
+export const BranchSwitcher = ({ root, isBusy, isCompact }: BranchSwitcherProps) => {
   const gitTabBranch = useGit((state) => state.status?.branch ?? null)
   const busy = useGit((state) => state.busy)
 
@@ -58,17 +59,22 @@ export const BranchSwitcher = ({ root, isBusy }: BranchSwitcherProps) => {
   const local = branches.branches.filter((branch) => !branch.isRemote)
   const name = search.trim()
   const canCreate = name !== '' && !local.some((branch) => branch.name === name)
+  const label = `Branch: ${branches.current ?? 'detached HEAD'}`
   const trigger = (
     <Button
       variant="ghost"
-      size="xs"
+      size={isCompact ? 'icon-xs' : 'xs'}
       disabled={isBusy || busy !== null}
-      aria-label={`Branch: ${branches.current ?? 'detached HEAD'}`}
+      aria-label={label}
       className="max-w-56 min-w-0 text-muted-foreground hover:text-foreground"
     >
       <GitBranchIcon />
-      <span className="truncate">{branches.current ?? 'Detached HEAD'}</span>
-      <ChevronDownIcon className="opacity-60" />
+      {isCompact ? null : (
+        <>
+          <span className="truncate">{branches.current ?? 'Detached HEAD'}</span>
+          <ChevronDownIcon className="opacity-60" />
+        </>
+      )}
     </Button>
   )
   if (isBusy) {
@@ -86,7 +92,13 @@ export const BranchSwitcher = ({ root, isBusy }: BranchSwitcherProps) => {
 
   return (
     <Popover open={isOpen} onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      {isCompact ? (
+        <IconTooltip label={label} side="top">
+          <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+        </IconTooltip>
+      ) : (
+        <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      )}
       <PopoverContent side="top" align="end" className="w-72 p-0">
         <Command className="bg-transparent">
           <CommandInput autoFocus value={search} onValueChange={setSearch} placeholder="Search or create a branch" />

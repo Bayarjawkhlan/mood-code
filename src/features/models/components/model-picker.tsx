@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { AgentLogo } from '@/features/sessions/components/agent-logo'
 import { useSettings, useSettingsDialog } from '@/features/settings/store'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { AgentKind, ProviderInstance } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 
@@ -23,6 +24,7 @@ type ModelPickerProps = {
   sessionProvider?: AgentKind
   onStartNewSession?: (choice: ModelChoice) => void
   disabled?: boolean
+  isCompact?: boolean
   className?: string
 }
 
@@ -32,6 +34,7 @@ export const ModelPicker = ({
   sessionProvider,
   onStartNewSession,
   disabled,
+  isCompact,
   className
 }: ModelPickerProps) => {
   const allInstances = useProviders((state) => state.instances)
@@ -152,24 +155,43 @@ export const ModelPicker = ({
   const blocker = fastBlocker(currentModel, currentCatalog, isDefaultModel)
   const currentCapabilities = currentInstance ? capabilities(currentInstance.kind) : null
 
+  const label = `Model: ${choiceLabel(current, currentCatalog?.models)}`
+  const showsLogoOnly = isCompact === true && currentInstance !== undefined
+  const trigger = (
+    <PopoverTrigger asChild>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        disabled={disabled}
+        aria-label={label}
+        data-model-picker
+        className={cn(
+          'h-7 gap-1.5 rounded-full px-2.5 text-[13px] font-normal text-muted-foreground',
+          showsLogoOnly && 'w-7 px-0',
+          className
+        )}
+      >
+        {currentInstance ? <AgentLogo agent={currentInstance.kind} /> : null}
+        {showsLogoOnly ? null : (
+          <>
+            <span className="truncate text-foreground">{choiceLabel(current, currentCatalog?.models)}</span>
+            {current?.fast ? <ZapIcon className="size-3 text-foreground" aria-label="Fast" /> : null}
+            <ChevronDownIcon className="size-3 opacity-60" />
+          </>
+        )}
+      </Button>
+    </PopoverTrigger>
+  )
   return (
     <Popover open={isOpen} onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={disabled}
-          aria-label={`Model: ${choiceLabel(current, currentCatalog?.models)}`}
-          data-model-picker
-          className={cn('h-7 gap-1.5 rounded-full px-2.5 text-[13px] font-normal text-muted-foreground', className)}
-        >
-          {currentInstance ? <AgentLogo agent={currentInstance.kind} /> : null}
-          <span className="truncate text-foreground">{choiceLabel(current, currentCatalog?.models)}</span>
-          {current?.fast ? <ZapIcon className="size-3 text-foreground" aria-label="Fast" /> : null}
-          <ChevronDownIcon className="size-3 opacity-60" />
-        </Button>
-      </PopoverTrigger>
+      {showsLogoOnly ? (
+        <IconTooltip label={label} side="top">
+          {trigger}
+        </IconTooltip>
+      ) : (
+        trigger
+      )}
       <PopoverContent
         side="top"
         align="end"

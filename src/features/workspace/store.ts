@@ -21,7 +21,7 @@ type WorkspaceStore = {
   removeProject: (id: string) => void
   setProjectFilter: (filter: ProjectChoice | null) => void
   setActiveProjectKey: (key: LocationKey | null) => void
-  openSession: (id: string) => void
+  openSession: (id: string, options?: { keepActiveProject?: boolean }) => void
   setDraftProject: (choice: ProjectChoice | null) => void
   setDraftOpen: (draftOpen: boolean) => void
   setPaletteOpen: (open: boolean) => void
@@ -94,13 +94,14 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
     }),
   setProjectFilter: (projectFilter) => set({ projectFilter }),
   setActiveProjectKey: (activeProjectKey) => set({ activeProjectKey }),
-  openSession: (id) =>
+  openSession: (id, options) =>
     set((state) => {
       const session = state.sessions.find((candidate) => candidate.id === id)
       const sessions = session?.unread
         ? state.sessions.map((candidate) => (candidate.id === id ? { ...candidate, unread: false } : candidate))
         : state.sessions
-      const focus = { draftOpen: false, activeProjectKey: session ? locationKeyOf(session) : state.activeProjectKey }
+      const follows = session !== undefined && !options?.keepActiveProject
+      const focus = { draftOpen: false, activeProjectKey: follows ? locationKeyOf(session) : state.activeProjectKey }
       if (state.lastSessionId === id) return { sessions, ...focus }
       return { sessions, ...focus, lastSessionId: id, projects: markUsed(state.projects, session?.projectId ?? null) }
     }),

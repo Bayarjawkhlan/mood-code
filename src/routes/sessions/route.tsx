@@ -7,7 +7,7 @@ import { useSessionNavigator } from '@/features/sessions/utils'
 import { SplitPane } from '@/features/splits/components/split-pane'
 import { MIN_SPLIT_WIDTH } from '@/features/splits/constants'
 import { useSplits } from '@/features/splits/store'
-import { splitKey, splitsLayout, takeStartupSplit } from '@/features/splits/utils'
+import { isRestoredFocus, splitKey, splitsLayout, takeStartupSplit } from '@/features/splits/utils'
 import { useWorkspace } from '@/features/workspace/store'
 
 export const Route = createFileRoute('/sessions')({
@@ -77,8 +77,9 @@ function Page() {
   }, [focusedKey, sessionId, subSessionId, scheduleId, isSchedulesList, navigate])
 
   useEffect(() => {
-    if (focusedSessionId !== null && focusedExists) openSession(focusedSessionId)
-  }, [focusedSessionId, focusedExists, openSession])
+    if (focusedSessionId === null || !focusedExists) return
+    openSession(focusedSessionId, { keepActiveProject: isRestoredFocus(focusedKey) })
+  }, [focusedSessionId, focusedKey, focusedExists, openSession])
 
   useEffect(() => {
     setViewingSession(focusedSessionId)

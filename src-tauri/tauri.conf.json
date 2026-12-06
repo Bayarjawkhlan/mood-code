@@ -12,6 +12,8 @@
   "app": {
     "windows": [
       {
+        "label": "main",
+        "create": false,
         "title": "Mood Code",
         "width": 1440,
         "height": 900,
@@ -21,7 +23,7 @@
         "hiddenTitle": true,
         "trafficLightPosition": { "x": 16, "y": 24 },
         "dragDropEnabled": true,
-        "backgroundColor": "#21252b",
+        "backgroundColor": "#282c34",
         "backgroundThrottling": "disabled"
       }
     ],

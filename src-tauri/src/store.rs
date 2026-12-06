@@ -28,7 +28,7 @@ pub fn user_dir(app: &AppHandle) -> AppResult<PathBuf> {
     }
 }
 
-fn state_file(app: &AppHandle) -> AppResult<PathBuf> {
+pub fn state_file(app: &AppHandle) -> AppResult<PathBuf> {
     let dir = data_dir(app)?;
     std::fs::create_dir_all(&dir)?;
     Ok(dir.join("state.json"))
@@ -37,12 +37,15 @@ fn state_file(app: &AppHandle) -> AppResult<PathBuf> {
 #[tauri::command]
 pub async fn load_state(app: AppHandle) -> AppResult<Option<serde_json::Value>> {
     let path = state_file(&app)?;
-    blocking(move || match std::fs::read(&path) {
+    blocking(move || read_state(&path)).await
+}
+
+pub fn read_state(path: &Path) -> AppResult<Option<serde_json::Value>> {
+    match std::fs::read(path) {
         Ok(bytes) => Ok(Some(serde_json::from_slice(&bytes)?)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error.into()),
-    })
-    .await
+    }
 }
 
 #[tauri::command]

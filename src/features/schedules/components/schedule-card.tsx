@@ -9,6 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { cn } from '@/lib/utils'
 
 import type { Schedule } from '../types'
@@ -38,11 +39,13 @@ export const ScheduleCard = ({ schedule }: ScheduleCardProps) => {
           {schedule.name}
         </span>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button type="button" aria-label="Schedule actions" className="icon-action pointer-events-auto relative">
-              <EllipsisIcon />
-            </button>
-          </DropdownMenuTrigger>
+          <IconTooltip label="Schedule actions">
+            <DropdownMenuTrigger asChild>
+              <button type="button" aria-label="Schedule actions" className="icon-action pointer-events-auto relative">
+                <EllipsisIcon />
+              </button>
+            </DropdownMenuTrigger>
+          </IconTooltip>
           <DropdownMenuContent align="end" className="min-w-40">
             <DropdownMenuItem onSelect={() => void runNow(schedule.id)}>
               <PlayIcon />

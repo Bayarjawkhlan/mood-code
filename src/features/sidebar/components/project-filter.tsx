@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useSettingsDialog } from '@/features/settings/store'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { RemoveProjectDialog } from '@/features/workspace/components/remove-project-dialog'
 import { NO_PROJECT } from '@/features/workspace/constants'
@@ -65,20 +66,21 @@ export const ProjectFilter = () => {
   return (
     <>
       <Popover open={isOpen} onOpenChange={handleOpenChange}>
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            title={`Showing: ${label}`}
-            aria-label={`Filter by project, showing ${label}`}
-            className="flex size-7 shrink-0 items-center justify-center rounded-md hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent"
-          >
-            {filter === null ? (
-              <LayersIcon className="size-3.5 text-muted-foreground" />
-            ) : (
-              <ProjectAvatar project={current} size="sm" />
-            )}
-          </button>
-        </PopoverTrigger>
+        <IconTooltip label={`Showing: ${label}`}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label={`Filter by project, showing ${label}`}
+              className="flex size-7 shrink-0 items-center justify-center rounded-md hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent"
+            >
+              {filter === null ? (
+                <LayersIcon className="size-3.5 text-muted-foreground" />
+              ) : (
+                <ProjectAvatar project={current} size="sm" />
+              )}
+            </button>
+          </PopoverTrigger>
+        </IconTooltip>
         <PopoverContent align="start" className="w-72 p-0">
           <Command defaultValue={filterItemValue(filter, current)}>
             <CommandInput placeholder="Filter projects…" />
@@ -171,28 +173,31 @@ const ProjectRow = ({ project, isChecked, onSelect, onRename, onRemove, onOpenSe
         onKeyDown={stop}
         role="presentation"
       >
-        <button
-          type="button"
-          aria-label={project.pinned ? `Unpin ${project.name}` : `Pin ${project.name}`}
-          title={project.pinned ? 'Unpin' : 'Pin to top'}
-          onClick={() => updateProject(project.id, { pinned: !project.pinned })}
-          className={cn(
-            'icon-action',
-            !project.pinned && 'hidden group-hover/project:flex group-data-selected/project:flex'
-          )}
-        >
-          <PinIcon className={cn(project.pinned && 'fill-current')} />
-        </button>
+        <IconTooltip label={project.pinned ? 'Unpin' : 'Pin to top'} side="right">
+          <button
+            type="button"
+            aria-label={project.pinned ? `Unpin ${project.name}` : `Pin ${project.name}`}
+            onClick={() => updateProject(project.id, { pinned: !project.pinned })}
+            className={cn(
+              'icon-action',
+              !project.pinned && 'hidden group-hover/project:flex group-data-selected/project:flex'
+            )}
+          >
+            <PinIcon className={cn(project.pinned && 'fill-current')} />
+          </button>
+        </IconTooltip>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label={`${project.name} settings`}
-              className="icon-action hidden group-hover/project:flex group-data-selected/project:flex data-[state=open]:flex"
-            >
-              <SettingsIcon />
-            </button>
-          </DropdownMenuTrigger>
+          <IconTooltip label="Project options" side="right">
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label={`${project.name} settings`}
+                className="icon-action hidden group-hover/project:flex group-data-selected/project:flex data-[state=open]:flex"
+              >
+                <SettingsIcon />
+              </button>
+            </DropdownMenuTrigger>
+          </IconTooltip>
           <DropdownMenuContent align="start" side="right" className="min-w-44">
             <DropdownMenuGroup>
               <DropdownMenuItem onSelect={onRename}>Rename</DropdownMenuItem>

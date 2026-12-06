@@ -179,7 +179,12 @@ const syncScriptCommands = () => {
     title: `Run ${script.name}`,
     category: 'Scripts',
     defaultKeys: script.shortcut,
+    when: 'always',
     rebindable: false,
+    clearKeys: () =>
+      setScripts(project.id, (scripts) =>
+        scripts.map((item) => (item.id === script.id ? { ...item, shortcut: null } : item))
+      ),
     run: () => runScript(project, script)
   }))
   shortcuts.register(commands)

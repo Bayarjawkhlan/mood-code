@@ -10,12 +10,13 @@ import {
 } from '@/components/ui/context-menu'
 import { Spinner } from '@/components/ui/spinner'
 import { ComboKeys } from '@/features/shortcuts/components/combo-keys'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { Project } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
 
 import { useScripts } from '../store'
 import type { ProjectScript } from '../types'
-import { deleteScript, runScript, scriptIcon, stopScript } from '../utils'
+import { deleteScript, runScript, scriptCommandId, scriptIcon, stopScript } from '../utils'
 import { ScriptDialog } from './script-dialog'
 
 type ScriptRowProps = { project: Project; script: ProjectScript; canRun: boolean; onEdit: () => void }
@@ -43,37 +44,40 @@ const ScriptRow = ({ project, script, canRun, onEdit }: ScriptRowProps) => {
           {script.shortcut ? (
             <ComboKeys combo={script.shortcut} className="shrink-0 bg-transparent text-muted-foreground" />
           ) : null}
-          <button
-            type="button"
-            aria-label={`Edit ${script.name}`}
-            title="Edit"
-            onClick={onEdit}
-            className="icon-action size-6! focus-ring opacity-0 group-hover/script:opacity-100 focus-visible:opacity-100"
-          >
-            <PencilIcon />
-          </button>
+          <IconTooltip label="Edit">
+            <button
+              type="button"
+              aria-label={`Edit ${script.name}`}
+              onClick={onEdit}
+              className="icon-action size-6! focus-ring opacity-0 group-hover/script:opacity-100 focus-visible:opacity-100"
+            >
+              <PencilIcon />
+            </button>
+          </IconTooltip>
           {canRun ? (
             isActive ? (
-              <button
-                type="button"
-                aria-label={status === 'stopping' ? `Stopping ${script.name}` : `Stop ${script.name}`}
-                title="Stop"
-                disabled={status === 'stopping'}
-                onClick={handleStop}
-                className="icon-action size-6! focus-ring text-foreground"
-              >
-                {status === 'stopping' ? <Spinner className="size-3.5" /> : <SquareIcon className="fill-current" />}
-              </button>
+              <IconTooltip label={status === 'stopping' ? 'Stopping' : 'Stop'}>
+                <button
+                  type="button"
+                  aria-label={status === 'stopping' ? `Stopping ${script.name}` : `Stop ${script.name}`}
+                  disabled={status === 'stopping'}
+                  onClick={handleStop}
+                  className="icon-action size-6! focus-ring text-foreground"
+                >
+                  {status === 'stopping' ? <Spinner className="size-3.5" /> : <SquareIcon className="fill-current" />}
+                </button>
+              </IconTooltip>
             ) : (
-              <button
-                type="button"
-                aria-label={`Run ${script.name}`}
-                title="Run"
-                onClick={handleRun}
-                className="icon-action size-6! focus-ring"
-              >
-                <PlayIcon className="fill-current" />
-              </button>
+              <IconTooltip label="Run" command={scriptCommandId(script.id)}>
+                <button
+                  type="button"
+                  aria-label={`Run ${script.name}`}
+                  onClick={handleRun}
+                  className="icon-action size-6! focus-ring"
+                >
+                  <PlayIcon className="fill-current" />
+                </button>
+              </IconTooltip>
             )
           ) : null}
         </li>

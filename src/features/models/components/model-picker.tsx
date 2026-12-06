@@ -161,6 +161,7 @@ export const ModelPicker = ({
           size="sm"
           disabled={disabled}
           aria-label={`Model: ${choiceLabel(current, currentCatalog?.models)}`}
+          data-model-picker
           className={cn('h-7 gap-1.5 rounded-full px-2.5 text-[13px] font-normal text-muted-foreground', className)}
         >
           {currentInstance ? <AgentLogo agent={currentInstance.kind} /> : null}
@@ -178,6 +179,7 @@ export const ModelPicker = ({
           searchRef.current?.focus()
         }}
         onKeyDown={handleKeyDown}
+        data-shortcut-context="palette"
         className="w-[640px] max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0 text-[13px]"
       >
         {instances.length === 0 || !current ? (

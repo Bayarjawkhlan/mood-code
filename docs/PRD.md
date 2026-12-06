@@ -14,17 +14,18 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Look**: one One Dark theme for the app, the editor and chat code blocks; no theme or light/dark switch. Custom
   title bar: traffic lights, sidebar toggle, app mark and back/forward in the sidebar's top row; a top bar over the
   main area with `project / session title` and toggles for the sidebar and editor panel.
-- **Layout**: resizable sidebar, session detail and code editor; the editor panel hides when no tab is open (⌘⌥B
-  toggles it).
+- **Layout**: resizable sidebar, session detail and code editor; the editor panel hides when no tab is open. ⌘B
+  toggles the right sidebar, ⌥⌘B the left one, ⌘J the bottom panel.
 - **Sidebar**: Sessions, Files and Source control views; Files and Source control follow the selected session's
   project.
 - **Projects**: add a folder with the system picker; each project gets an avatar from its own favicon or logo, or
   initials. A project filter popover (search, pin, rename, change image, reveal, remove) narrows the session list.
 - **Sessions**: one flat list, newest activity first, with project avatar, time, title, run status and agent logo.
-  ⌘N opens a new-session palette (projects pinned then recent, ⌘1–⌘9, "No project" with ⌥⌘N); a no-project session
-  runs in a scratch folder. Start a Claude or Codex session; send prompts; see replies (Markdown with highlighted
-  code), tool calls with their output, errors and cost; stop a run; follow-up prompts resume the same CLI
-  conversation. Snooze or settle a session; Snoozed and Settled sit at the end of the list.
+  ⌘N opens a new-session palette (projects pinned then recent, ⌘1–⌘9, "No project" with ⇧⌘N); outside a palette
+  ⌘1–⌘9 show the first nine sessions of the list. A no-project session runs in a scratch folder. Start a Claude or
+  Codex session; send prompts; see replies (Markdown with highlighted code), tool calls with their output, errors and
+  cost; stop a run; follow-up prompts resume the same CLI conversation. Snooze or settle a session; Snoozed and
+  Settled sit at the end of the list.
 - **Access level** per run: read only, edit files, or full access, mapped to each CLI's own permission switch.
 - **Files**: lazy file tree with Material Icon Theme icons, indent guides, git colours (ignored files dimmed) and
   sticky ancestor folders while scrolling; live refresh from a file watcher.
@@ -32,6 +33,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   multi-cursor, bracket matching, folding; grammars load on demand per language; clean buffers reload when the file
   changes on disk (for example after an agent edit).
 - **Source control**: current branch and changed files (git status); click to open.
+- **Shortcuts**: one registry of commands with Cursor's keys where Cursor has the action, else T3 Code's, else our
+  own (spec `ui/0003`); keys act by focus (terminal, then editor, then app), are rebindable in Settings → Keybindings,
+  and every icon-only button shows its name and current keys in a tooltip.
 - **Settings**: a ⌘, dialog with Editor (font size, word wrap) and Agents (default agent, access level, model per
   agent) sections, search and Restore defaults. Everything persists between launches.
 

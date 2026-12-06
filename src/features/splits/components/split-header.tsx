@@ -2,6 +2,7 @@ import { ClockIcon, XIcon } from 'lucide-react'
 
 import { useSchedules } from '@/features/schedules/store'
 import { NeedsApprovalBadge } from '@/features/sessions/components/needs-approval-badge'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import { cn } from '@/lib/utils'
@@ -44,16 +45,17 @@ export const SplitHeader = ({ sessionId, page, isFocused, showFocus, onClose }: 
         {title ?? 'Session not found'}
       </span>
       <NeedsApprovalBadge sessionId={sessionId} />
-      <button
-        type="button"
-        data-split-close
-        aria-label="Close split"
-        title="Close split"
-        onClick={onClose}
-        className="icon-action"
-      >
-        <XIcon />
-      </button>
+      <IconTooltip label="Close split">
+        <button
+          type="button"
+          data-split-close
+          aria-label="Close split"
+          onClick={onClose}
+          className="icon-action"
+        >
+          <XIcon />
+        </button>
+      </IconTooltip>
     </div>
   )
 }

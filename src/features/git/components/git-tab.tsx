@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { IssuesButton } from '@/features/issues/components/issues-button'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { ActiveLocation } from '@/features/workspace/types'
 
 import { useGit } from '../store'
@@ -43,19 +43,16 @@ export const GitTab = ({ location }: { location: ActiveLocation }) => {
           Source control
         </span>
         <IssuesButton location={location} />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              aria-label="Refresh"
-              onClick={() => refreshAll(root)}
-              className="icon-action size-6! focus-ring"
-            >
-              <RefreshCwIcon />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">Refresh</TooltipContent>
-        </Tooltip>
+        <IconTooltip label="Refresh">
+          <button
+            type="button"
+            aria-label="Refresh"
+            onClick={() => refreshAll(root)}
+            className="icon-action size-6! focus-ring"
+          >
+            <RefreshCwIcon />
+          </button>
+        </IconTooltip>
       </div>
       {!isLoaded ? (
         <p className="p-3 text-xs text-muted-foreground">Loading git status…</p>

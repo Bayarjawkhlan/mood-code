@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { cn } from '@/lib/utils'
 
 type SignInCommandProps = { command: string; className?: string }
@@ -26,16 +27,18 @@ export const SignInCommand = ({ command, className }: SignInCommandProps) => {
       <code className="min-w-0 flex-1 truncate font-mono text-xs text-foreground" title={command}>
         {command}
       </code>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        aria-label={isCopied ? 'Copied' : 'Copy command'}
-        onClick={() => void handleCopy()}
-        className="text-muted-foreground hover:text-foreground"
-      >
-        {isCopied ? <CheckIcon /> : <CopyIcon />}
-      </Button>
+      <IconTooltip label={isCopied ? 'Copied' : 'Copy command'}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={isCopied ? 'Copied' : 'Copy command'}
+          onClick={() => void handleCopy()}
+          className="text-muted-foreground hover:text-foreground"
+        >
+          {isCopied ? <CheckIcon /> : <CopyIcon />}
+        </Button>
+      </IconTooltip>
     </div>
   )
 }

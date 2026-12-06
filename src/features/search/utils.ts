@@ -111,6 +111,7 @@ registerCommands([
     title: 'Search in files',
     category: 'View',
     defaultKeys: keys('Shift+Meta+KeyF'),
+    when: 'always',
     run: ({ target }) => {
       useSearch.getState().requestFocus(editorSelection(target))
       useLayout.getState().showRightSidebar('search')

@@ -1,8 +1,8 @@
 import { create } from 'zustand'
 
-import { RESERVED_COMBOS } from './constants'
+import { DEFAULTS_VERSION, RESERVED_COMBOS } from './constants'
 import type { Command, KeyCombo, KeyOverrides, Recorder, ShortcutsSnapshot } from './types'
-import { findConflict, isTypingSafe, keysOf, parseCombo, withKeys } from './utils'
+import { findConflict, isTypingSafe, keysOf, migrateOverrides, parseCombo, withKeys } from './utils'
 
 type ShortcutsStore = {
   commands: Record<string, Command>
@@ -29,9 +29,17 @@ export const useShortcuts = create<ShortcutsStore>()((set, get) => ({
   recorder: IDLE,
   paletteOpen: false,
   register: (commands) =>
-    set((state) => ({
-      commands: { ...state.commands, ...Object.fromEntries(commands.map((command) => [command.id, command])) }
-    })),
+    set((state) => {
+      // Script commands take their keys from the script; an old override would leave the shown shortcut dead.
+      const fixed = new Set(commands.filter((command) => command.rebindable === false).map((command) => command.id))
+      const overrides = Object.keys(state.overrides).some((id) => fixed.has(id))
+        ? Object.fromEntries(Object.entries(state.overrides).filter(([id]) => !fixed.has(id)))
+        : state.overrides
+      return {
+        commands: { ...state.commands, ...Object.fromEntries(commands.map((command) => [command.id, command])) },
+        overrides
+      }
+    }),
   unregister: (commandIds) =>
     set((state) => ({
       commands: Object.fromEntries(Object.entries(state.commands).filter(([id]) => !commandIds.includes(id)))
@@ -68,10 +76,9 @@ export const useShortcuts = create<ShortcutsStore>()((set, get) => ({
     const command = commands[recorder.commandId]
     const other = commands[recorder.otherId]
     if (!command || !other) return set({ recorder: IDLE })
-    set((state) => ({
-      overrides: withKeys(withKeys(state.overrides, other, null), command, recorder.combo),
-      recorder: IDLE
-    }))
+    const cleared = other.clearKeys ? get().overrides : withKeys(get().overrides, other, null)
+    other.clearKeys?.()
+    set({ overrides: withKeys(cleared, command, recorder.combo), recorder: IDLE })
   },
   setPaletteOpen: (paletteOpen) => set({ paletteOpen })
 }))
@@ -84,16 +91,21 @@ export const useCommandKeys = (commandId: string | undefined) =>
     return command ? keysOf(command, state.overrides) : null
   })
 
-export const shortcutsSnapshot = (): ShortcutsSnapshot => ({ overrides: useShortcuts.getState().overrides })
+export const shortcutsSnapshot = (): ShortcutsSnapshot => ({
+  overrides: useShortcuts.getState().overrides,
+  defaultsVersion: DEFAULTS_VERSION
+})
 
 export const hydrateShortcuts = (data: unknown) => {
   if (typeof data !== 'object' || data === null || !('overrides' in data)) return
   const { overrides } = data
   if (typeof overrides !== 'object' || overrides === null) return
+  const version = 'defaultsVersion' in data && typeof data.defaultsVersion === 'number' ? data.defaultsVersion : 0
+  const { commands } = useShortcuts.getState()
   const parsed: KeyOverrides = {}
   for (const [commandId, value] of Object.entries(overrides)) {
     const combo = value === null ? null : parseCombo(value)
-    if (value === null || combo) parsed[commandId] = combo
+    if ((value === null || combo) && commands[commandId]?.rebindable !== false) parsed[commandId] = combo
   }
-  useShortcuts.setState({ overrides: parsed })
+  useShortcuts.setState({ overrides: migrateOverrides(parsed, version) })
 }

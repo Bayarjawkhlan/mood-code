@@ -18,10 +18,11 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
 - Saving writes through `ipc.writeFile` (atomic in Rust), formatting first when format on save is on.
 - Every shortcut is a command in the registry (`features/shortcuts`), never a CodeMirror or window key binding.
   A feature registers its commands with `registerCommands`; `<ShortcutHandler />` dispatches them from one
-  capture-phase listener, and Settings → Keybindings rebinds them. Editor keys (`⌘S`, `⇧⌥F`) use
-  `when: 'editor'`, which matches focus inside `[data-shortcut-context="editor"]`. `⌘W` is global: it closes the
-  active tab from anywhere while the panel shows, and the app menu (`src-tauri/src/menu.rs`) has no Close Window
-  item, so `⌘W` never closes the window.
+  capture-phase listener, and Settings → Keybindings rebinds them. Every command has a `when`
+  (`always | terminal | editor | composer | session`); editor keys (`⌘S`, `⇧⌥F`, `⌘W`, `⌘F`) use `when: 'editor'`,
+  which matches focus inside `[data-shortcut-context="editor"]`. A key bound in two contexts acts by focus: `⌘W`
+  kills the terminal in the terminal and closes the tab in the editor. The app menu (`src-tauri/src/menu.rs`) has no
+  Close Window item, so `⌘W` never closes the window. The defaults are spec `docs/specs/ui/0003-final-keybindings.md`.
 - Closing a dirty tab asks Save, Don't save or Cancel in an in-app dialog. `window.confirm`, `alert` and `prompt`
   return at once in WKWebView, so the app never uses them.
 - When a file changes on disk (`fs-changed` event) and its buffer is clean, it reloads; a dirty buffer is left alone.

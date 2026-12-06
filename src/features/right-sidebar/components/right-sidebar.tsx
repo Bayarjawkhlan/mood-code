@@ -2,6 +2,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/u
 import { FormatterAlert } from '@/features/formatter/components/formatter-alert'
 import { PanelToggles } from '@/features/shell/components/panel-toggles'
 import { useLayout } from '@/features/shell/store'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useActiveLocation } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 
@@ -27,20 +28,21 @@ export const RightSidebar = () => {
       {location?.project ? <FormatterAlert key={location.project.id} project={location.project} /> : null}
       <div role="tablist" aria-label="Project views" className="flex h-9 shrink-0 items-center gap-0.5 border-b px-1.5">
         {RIGHT_SIDEBAR_TABS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={item.id === active.id}
-            onClick={() => setTab(item.id)}
-            className={cn(
-              'focus-ring flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground',
-              item.id === active.id && 'bg-sidebar-accent text-foreground'
-            )}
-          >
-            <item.icon className="size-3.5" />
-            {item.label}
-          </button>
+          <IconTooltip key={item.id} label={item.label} command={item.command}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={item.id === active.id}
+              onClick={() => setTab(item.id)}
+              className={cn(
+                'focus-ring flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground',
+                item.id === active.id && 'bg-sidebar-accent text-foreground'
+              )}
+            >
+              <item.icon className="size-3.5" />
+              {item.label}
+            </button>
+          </IconTooltip>
         ))}
       </div>
       <div role="tabpanel" aria-label={active.label} className="flex min-h-0 flex-1 flex-col">

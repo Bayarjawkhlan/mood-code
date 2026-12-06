@@ -16,6 +16,7 @@ import {
   matchesQuery,
   speakCombo
 } from '../utils'
+import { KeyConflicts } from './key-conflicts'
 import { KeybindingRow } from './keybinding-row'
 
 const isPlain = (event: KeyboardEvent) => !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey
@@ -139,6 +140,8 @@ export const KeybindingsSection = () => {
       <p className="px-1 text-xs text-muted-foreground">
         Click a shortcut, then press the new keys. Escape cancels, Backspace removes the shortcut.
       </p>
+
+      <KeyConflicts onAnnounce={setAnnouncement} />
 
       {groups.length > 0 ? (
         groups.map((group) => (

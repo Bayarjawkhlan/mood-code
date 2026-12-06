@@ -2,7 +2,7 @@ import { MicIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { cn } from '@/lib/utils'
 
 import type { DictationState } from '../types'
@@ -26,45 +26,42 @@ export const DictationButton = ({ state, progress, onClick }: DictationButtonPro
   }[state]
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={label}
-          aria-pressed={state === 'recording'}
-          disabled={state === 'downloading' || state === 'transcribing'}
-          onClick={onClick}
-          className={cn(
-            'rounded-full text-muted-foreground hover:text-foreground disabled:opacity-100',
-            state === 'recording' && 'bg-destructive/15 text-destructive hover:bg-destructive/25 hover:text-destructive'
-          )}
-        >
-          {state === 'downloading' ? (
-            <svg viewBox="0 0 24 24" className="size-4.5 -rotate-90" aria-hidden>
-              <circle cx="12" cy="12" r={RING_RADIUS} fill="none" stroke="var(--border)" strokeWidth="2.5" />
-              <circle
-                cx="12"
-                cy="12"
-                r={RING_RADIUS}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeDasharray={RING_LENGTH}
-                strokeDashoffset={RING_LENGTH * (1 - percent / 100)}
-                className="transition-[stroke-dashoffset] duration-300"
-              />
-            </svg>
-          ) : state === 'transcribing' ? (
-            <Spinner />
-          ) : (
-            <MicIcon className={cn(state === 'recording' && 'animate-pulse')} />
-          )}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="top">{label}</TooltipContent>
-    </Tooltip>
+    <IconTooltip label={label} command="session.dictate" side="top">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={label}
+        aria-pressed={state === 'recording'}
+        disabled={state === 'downloading' || state === 'transcribing'}
+        onClick={onClick}
+        className={cn(
+          'rounded-full text-muted-foreground hover:text-foreground disabled:opacity-100',
+          state === 'recording' && 'bg-destructive/15 text-destructive hover:bg-destructive/25 hover:text-destructive'
+        )}
+      >
+        {state === 'downloading' ? (
+          <svg viewBox="0 0 24 24" className="size-4.5 -rotate-90" aria-hidden>
+            <circle cx="12" cy="12" r={RING_RADIUS} fill="none" stroke="var(--border)" strokeWidth="2.5" />
+            <circle
+              cx="12"
+              cy="12"
+              r={RING_RADIUS}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeDasharray={RING_LENGTH}
+              strokeDashoffset={RING_LENGTH * (1 - percent / 100)}
+              className="transition-[stroke-dashoffset] duration-300"
+            />
+          </svg>
+        ) : state === 'transcribing' ? (
+          <Spinner />
+        ) : (
+          <MicIcon className={cn(state === 'recording' && 'animate-pulse')} />
+        )}
+      </Button>
+    </IconTooltip>
   )
 }

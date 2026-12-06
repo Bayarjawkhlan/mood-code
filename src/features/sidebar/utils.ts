@@ -6,10 +6,27 @@ import { deleteSession } from '@/features/sessions/utils'
 import { useSettings } from '@/features/settings/store'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
-import type { Project, ProjectChoice, Session } from '@/features/workspace/types'
-import { formatDateTime, lastActivityAt, relativeTime } from '@/features/workspace/utils'
+import type { Project, ProjectChoice, Session, SessionBucket } from '@/features/workspace/types'
+import { formatDateTime, lastActivityAt, listOrderAt, relativeTime, sessionBucket } from '@/features/workspace/utils'
 
 import { ALL_PROJECTS_VALUE, NO_PROJECT_VALUE } from './constants'
+
+export const sessionsByBucket = (
+  sessions: Array<Session>,
+  filter: ProjectChoice | null,
+  search: string,
+  now: number
+): Record<SessionBucket, Array<Session>> => {
+  const query = search.trim().toLowerCase()
+  const matches = (session: Session) =>
+    session.schedule?.role !== 'chat' &&
+    (filter === null || (filter === NO_PROJECT ? session.projectId === null : session.projectId === filter)) &&
+    (!query || session.title.toLowerCase().includes(query))
+  const visible = sessions.filter(matches).sort((a, b) => listOrderAt(b) - listOrderAt(a))
+  const byBucket: Record<SessionBucket, Array<Session>> = { active: [], snoozed: [], settled: [] }
+  for (const session of visible) byBucket[sessionBucket(session, now)].push(session)
+  return byBucket
+}
 
 export const projectItemValue = (project: Project) => `${project.name} ${project.path} ${project.id}`
 

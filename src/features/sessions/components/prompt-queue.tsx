@@ -2,7 +2,7 @@ import { CornerDownLeftIcon, GripVerticalIcon, ImageIcon, PencilIcon, XIcon } fr
 import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { QueuedPrompt } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
 
@@ -96,18 +96,19 @@ export const PromptQueue = ({ queue, isRunning, onEdit, onRemove, onMove, onSend
                 'before:absolute before:inset-x-1 before:-top-px before:h-0.5 before:rounded-full before:bg-ring'
             )}
           >
-            <button
-              type="button"
-              aria-label="Drag to reorder"
-              title="Drag to reorder"
-              onPointerDown={(event) => handleGripDown(event, item.id)}
-              onPointerMove={handleGripMove}
-              onPointerUp={handleGripUp}
-              onPointerCancel={() => setDrag(null)}
-              className="mt-1 flex size-5 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground/60 hover:text-foreground active:cursor-grabbing"
-            >
-              <GripVerticalIcon className="size-3.5" />
-            </button>
+            <IconTooltip label="Drag to reorder" side="left">
+              <button
+                type="button"
+                aria-label="Drag to reorder"
+                onPointerDown={(event) => handleGripDown(event, item.id)}
+                onPointerMove={handleGripMove}
+                onPointerUp={handleGripUp}
+                onPointerCancel={() => setDrag(null)}
+                className="mt-1 flex size-5 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground/60 hover:text-foreground active:cursor-grabbing"
+              >
+                <GripVerticalIcon className="size-3.5" />
+              </button>
+            </IconTooltip>
             {editing?.item.id === item.id ? (
               <textarea
                 autoFocus
@@ -146,36 +147,30 @@ export const PromptQueue = ({ queue, isRunning, onEdit, onRemove, onMove, onSend
                 <CornerDownLeftIcon />
                 Send now
               </Button>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label="Edit"
-                    onClick={() => setEditing({ item, text: item.text })}
-                    className="text-muted-foreground hover:text-foreground"
-                  >
-                    <PencilIcon />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Edit</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label="Remove from queue"
-                    onClick={() => onRemove(item.id)}
-                    className="text-muted-foreground hover:text-destructive"
-                  >
-                    <XIcon />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Remove</TooltipContent>
-              </Tooltip>
+              <IconTooltip label="Edit" side="top">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="Edit"
+                  onClick={() => setEditing({ item, text: item.text })}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  <PencilIcon />
+                </Button>
+              </IconTooltip>
+              <IconTooltip label="Remove" side="top">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="Remove from queue"
+                  onClick={() => onRemove(item.id)}
+                  className="text-muted-foreground hover:text-destructive"
+                >
+                  <XIcon />
+                </Button>
+              </IconTooltip>
             </div>
           </li>
         ))}

@@ -17,7 +17,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Spinner } from '@/components/ui/spinner'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useProviders } from '@/features/models/store'
 import {
   errorMessage,
@@ -27,6 +26,7 @@ import {
   toggleFavoritePref,
   toggleHiddenPref
 } from '@/features/models/utils'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { ModelPrefs, ProviderCapabilities, ProviderInstance, ProviderInstanceStatus } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 
@@ -41,21 +41,18 @@ type ProviderModelsProps = {
 type IconActionProps = { label: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }
 
 const IconAction = ({ label, disabled, onClick, children }: IconActionProps) => (
-  <Tooltip>
-    <TooltipTrigger asChild>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label={label}
-        disabled={disabled}
-        onClick={onClick}
-        className="text-muted-foreground hover:text-foreground"
-      >
-        {children}
-      </Button>
-    </TooltipTrigger>
-    <TooltipContent side="top">{label}</TooltipContent>
-  </Tooltip>
+  <IconTooltip label={label} side="top">
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="text-muted-foreground hover:text-foreground"
+    >
+      {children}
+    </Button>
+  </IconTooltip>
 )
 
 export const ProviderModels = ({ instance, status, capabilities }: ProviderModelsProps) => {

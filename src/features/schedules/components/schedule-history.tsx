@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 
 import { useNeedsApproval } from '@/features/sessions/store'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useWorkspace } from '@/features/workspace/store'
 import { cn } from '@/lib/utils'
 
@@ -68,15 +69,16 @@ const HistoryRow = ({ scheduleId, run, now }: HistoryRowProps) => {
         <span className="flex min-w-0 flex-1 items-center gap-2">{content}</span>
       )}
       {sessionExists && run.status !== 'running' && run.status !== 'skipped' ? (
-        <button
-          type="button"
-          aria-label="Improve from this run"
-          title="Improve from this run"
-          onClick={() => void improveFromRun(scheduleId, run.id)}
-          className="icon-action hidden shrink-0 group-focus-within/run:flex group-hover/run:flex"
-        >
-          <SparklesIcon />
-        </button>
+        <IconTooltip label="Improve from this run">
+          <button
+            type="button"
+            aria-label="Improve from this run"
+            onClick={() => void improveFromRun(scheduleId, run.id)}
+            className="icon-action hidden shrink-0 group-focus-within/run:flex group-hover/run:flex"
+          >
+            <SparklesIcon />
+          </button>
+        </IconTooltip>
       ) : null}
     </li>
   )

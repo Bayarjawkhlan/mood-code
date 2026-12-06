@@ -3,6 +3,7 @@ import { CodeIcon, XIcon } from 'lucide-react'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { FileIcon } from '@/features/files/components/file-icon'
 import { ComboKeys } from '@/features/shortcuts/components/combo-keys'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useCommandKeys } from '@/features/shortcuts/store'
 import { cn } from '@/lib/utils'
 
@@ -44,15 +45,17 @@ export const EditorPanel = () => {
                 <FileIcon name={tab.name} className="size-3.5" />
                 {tabLabel(tab)}
               </button>
-              <button
-                type="button"
-                aria-label={`Close ${tabLabel(tab)}`}
-                onClick={() => handleClose(tab)}
-                className="flex size-5 items-center justify-center rounded hover:bg-accent"
-              >
-                {dirty[tab.id] ? <span className="size-2 rounded-full bg-foreground group-hover:hidden" /> : null}
-                <XIcon className={cn('size-3', dirty[tab.id] && 'hidden group-hover:block')} />
-              </button>
+              <IconTooltip label="Close tab" command="editor.closeTab">
+                <button
+                  type="button"
+                  aria-label={`Close ${tabLabel(tab)}`}
+                  onClick={() => handleClose(tab)}
+                  className="flex size-5 items-center justify-center rounded hover:bg-accent"
+                >
+                  {dirty[tab.id] ? <span className="size-2 rounded-full bg-foreground group-hover:hidden" /> : null}
+                  <XIcon className={cn('size-3', dirty[tab.id] && 'hidden group-hover:block')} />
+                </button>
+              </IconTooltip>
             </div>
           ))}
         </div>

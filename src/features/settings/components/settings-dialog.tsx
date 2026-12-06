@@ -13,6 +13,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { keys } from '@/features/shortcuts/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import { cn } from '@/lib/utils'
 
@@ -21,6 +23,8 @@ import type { SettingsSection } from '../types'
 import { getSection, isSectionDefault, restoreSectionDefaults, searchRows } from '../utils'
 import { SettingsNav } from './settings-nav'
 import { SettingsSectionBody } from './settings-section-body'
+
+const ESCAPE = keys('Escape')
 
 export const SettingsDialog = () => {
   const isOpen = useSettingsDialog((state) => state.isOpen)
@@ -152,11 +156,13 @@ export const SettingsDialog = () => {
                   Restore defaults
                 </Button>
               )}
-              <DialogClose asChild>
-                <Button variant="ghost" size="icon-sm" aria-label="Close settings">
-                  <XIcon />
-                </Button>
-              </DialogClose>
+              <IconTooltip label="Close settings" combo={ESCAPE}>
+                <DialogClose asChild>
+                  <Button variant="ghost" size="icon-sm" aria-label="Close settings">
+                    <XIcon />
+                  </Button>
+                </DialogClose>
+              </IconTooltip>
             </header>
 
             <div className="min-h-0 flex-1 overflow-y-auto">

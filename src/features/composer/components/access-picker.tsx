@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ACCESS_OPTIONS } from '@/features/settings/constants'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { Access } from '@/lib/ipc'
 
 type AccessPickerProps = { value: Access; onChange: (access: Access) => void }
@@ -42,15 +43,15 @@ export const AccessPicker = ({ value, onChange }: AccessPickerProps) => {
           className="grid w-full grid-cols-4 rounded-md bg-muted/50 p-0.5"
         >
           {ACCESS_OPTIONS.map((option) => (
-            <ToggleGroupItem
-              key={option.id}
-              value={option.id}
-              aria-label={option.label}
-              title={option.label}
-              className="h-7 w-full rounded-[5px]! text-muted-foreground data-[state=on]:bg-foreground/12 data-[state=on]:text-foreground"
-            >
-              <option.icon className="size-3.5" />
-            </ToggleGroupItem>
+            <IconTooltip key={option.id} label={option.label}>
+              <ToggleGroupItem
+                value={option.id}
+                aria-label={option.label}
+                className="h-7 w-full rounded-[5px]! text-muted-foreground data-[state=on]:bg-foreground/12 data-[state=on]:text-foreground"
+              >
+                <option.icon className="size-3.5" />
+              </ToggleGroupItem>
+            </IconTooltip>
           ))}
         </ToggleGroup>
         <div className="flex flex-col gap-0.5">

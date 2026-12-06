@@ -15,6 +15,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/in
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { IssueLabel, IssueSort, IssueStateFilter } from '@/lib/ipc'
 
 import { SORT_OPTIONS, STATE_OPTIONS } from '../constants'
@@ -153,17 +154,18 @@ export const IssuesToolbar = ({
           </Command>
         </PopoverContent>
       </Popover>
-      <Button
-        size="icon-sm"
-        variant="ghost"
-        aria-label="Refresh issues"
-        title="Refresh"
-        disabled={isLoading}
-        onClick={onRefresh}
-        className="ml-auto"
-      >
-        <RefreshCwIcon className={isLoading ? 'animate-spin' : undefined} />
-      </Button>
+      <IconTooltip label="Refresh">
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label="Refresh issues"
+          disabled={isLoading}
+          onClick={onRefresh}
+          className="ml-auto"
+        >
+          <RefreshCwIcon className={isLoading ? 'animate-spin' : undefined} />
+        </Button>
+      </IconTooltip>
     </div>
   )
 }

@@ -13,6 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { cn } from '@/lib/utils'
 
 import { useGit } from '../store'
@@ -78,16 +79,18 @@ export const GitActions = ({ root }: { root: string }) => {
           <span className="truncate">{isShipping ? (busy.step ?? 'Working…') : 'Commit & push'}</span>
         </button>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label="More push actions"
-              disabled={busy !== null}
-              className="focus-ring flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground disabled:opacity-50 aria-expanded:bg-sidebar-accent"
-            >
-              <ChevronDownIcon className="size-3.5" />
-            </button>
-          </DropdownMenuTrigger>
+          <IconTooltip label="More push actions">
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label="More push actions"
+                disabled={busy !== null}
+                className="focus-ring flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground disabled:opacity-50 aria-expanded:bg-sidebar-accent"
+              >
+                <ChevronDownIcon className="size-3.5" />
+              </button>
+            </DropdownMenuTrigger>
+          </IconTooltip>
           <DropdownMenuContent align="end" className="min-w-48">
             <DropdownMenuItem onSelect={() => startCommit(root, 'commit')}>
               <GitCommitHorizontalIcon />

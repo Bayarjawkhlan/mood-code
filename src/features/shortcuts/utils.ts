@@ -1,5 +1,14 @@
-import { COMMAND_CATEGORIES, MODIFIERS, NAMED_KEYS } from './constants'
-import type { Command, CommandCategory, CommandContext, KeyCombo, KeyOverrides, RecordHint } from './types'
+import { COMMAND_CATEGORIES, MODIFIERS, NAMED_KEYS, OLD_DEFAULTS } from './constants'
+import type {
+  Command,
+  CommandCategory,
+  CommandWhen,
+  FocusContext,
+  KeyCombo,
+  KeyConflict,
+  KeyOverrides,
+  RecordHint
+} from './types'
 
 const FUNCTION_KEY = /^F([1-9]|1[0-9])$/
 const CHARACTER_KEY = /^(Key[A-Z]|Digit[0-9])$/
@@ -49,9 +58,6 @@ export const formatCombo = (combo: KeyCombo) => {
   return modifiers.map((modifier) => modifier.symbol).join('') + codeLabel(code)
 }
 
-export const titleWithKeys = (label: string, combo: KeyCombo | null) =>
-  combo ? `${label} (${formatCombo(combo)})` : label
-
 export const speakCombo = (combo: KeyCombo) => {
   const { code, modifiers } = split(combo)
   return [...modifiers.map((modifier) => modifier.spoken), NAMED_KEYS[code]?.spoken ?? codeLabel(code)].join(' ')
@@ -63,15 +69,23 @@ export const isTypingSafe = (combo: KeyCombo) => {
   return FUNCTION_KEY.test(code) || modifiers.some((modifier) => modifier.name !== 'Shift')
 }
 
-export const contextOf = (target: EventTarget | null): CommandContext => {
-  if (!(target instanceof Element)) return 'global'
-  if (target.closest('[data-composer-input]')) return 'composer'
-  if (target.closest('[data-shortcut-context="editor"]')) return 'editor'
-  return 'global'
+const FOCUS_SELECTORS: ReadonlyArray<[FocusContext, string]> = [
+  ['palette', '[cmdk-root], [data-shortcut-context="palette"]'],
+  ['terminal', '[data-terminal-panel]'],
+  ['editor', '[data-shortcut-context="editor"]'],
+  ['composer', '[data-composer-input]'],
+  ['session', '[data-shortcut-context="session"]']
+]
+
+// With nothing focused (a click on plain text leaves focus on <body>) the focused split still counts as the session.
+export const focusChain = (target: EventTarget | null): Array<FocusContext> => {
+  if (!(target instanceof Element) || target === document.body) return ['session']
+  const chain = FOCUS_SELECTORS.filter(([, selector]) => target.closest(selector)).map(([context]) => context)
+  return chain.includes('composer') && !chain.includes('session') ? [...chain, 'session'] : chain
 }
 
 export const keysOf = (command: Command, overrides: KeyOverrides) =>
-  command.id in overrides ? (overrides[command.id] ?? null) : command.defaultKeys
+  command.rebindable !== false && command.id in overrides ? (overrides[command.id] ?? null) : command.defaultKeys
 
 export const isOverridden = (command: Command, overrides: KeyOverrides) => command.id in overrides
 
@@ -80,36 +94,80 @@ export const withKeys = (overrides: KeyOverrides, command: Command, combo: KeyCo
   return combo === command.defaultKeys ? rest : { ...rest, [command.id]: combo }
 }
 
-// A command bound to a context wins over a global one on the same keys.
+// The command of the innermost focused context wins; an `always` command answers everywhere else.
 export const commandForKeys = (
   commands: ReadonlyArray<Command>,
   overrides: KeyOverrides,
   combo: KeyCombo,
-  context: CommandContext
+  chain: ReadonlyArray<FocusContext>
 ) => {
-  const matches = commands.filter((command) => keysOf(command, overrides) === combo)
-  return (
-    matches.find((command) => command.when === context && context !== 'global') ??
-    matches.find((command) => (command.when ?? 'global') === 'global')
+  const matches = commands.filter(
+    (command) => keysOf(command, overrides) === combo && !(command.unless && chain.includes(command.unless))
   )
+  for (const context of chain) {
+    const match = matches.find((command) => command.when === context)
+    if (match) return match
+  }
+  return matches.find((command) => command.when === 'always')
 }
+
+const isSessionPart = (when: CommandWhen) => when === 'composer' || when === 'session'
+
+// Two contexts overlap when focus can be in both at once: `always` covers all, the composer sits in a session.
+const overlaps = (a: CommandWhen, b: CommandWhen) =>
+  a === b || a === 'always' || b === 'always' || (isSessionPart(a) && isSessionPart(b))
 
 export const findConflict = (
   commands: ReadonlyArray<Command>,
   overrides: KeyOverrides,
   commandId: string,
   combo: KeyCombo
-) => commands.find((command) => command.id !== commandId && keysOf(command, overrides) === combo)
+) => {
+  const when = commands.find((command) => command.id === commandId)?.when ?? 'always'
+  return commands.find(
+    (command) => command.id !== commandId && keysOf(command, overrides) === combo && overlaps(command.when, when)
+  )
+}
 
-export const contextLabel = (context: CommandContext | undefined) => {
-  switch (context) {
-    case undefined:
-    case 'global':
+export const listConflicts = (commands: ReadonlyArray<Command>, overrides: KeyOverrides): Array<KeyConflict> => {
+  const byCombo = new Map<KeyCombo, Array<Command>>()
+  for (const command of commands) {
+    const combo = keysOf(command, overrides)
+    if (combo) byCombo.set(combo, [...(byCombo.get(combo) ?? []), command])
+  }
+  return [...byCombo].flatMap(([combo, bound]) => {
+    const clashing = bound.filter((command) =>
+      bound.some((other) => other !== command && overlaps(command.when, other.when))
+    )
+    return clashing.length > 1 ? [{ combo, commands: clashing }] : []
+  })
+}
+
+// Drops saved bindings that equal a default changed since the snapshot was written, so they follow the new default.
+export const migrateOverrides = (overrides: KeyOverrides, savedVersion: number) => {
+  const migrated = { ...overrides }
+  for (const [version, oldDefaults] of Object.entries(OLD_DEFAULTS)) {
+    if (Number(version) <= savedVersion) continue
+    for (const [commandId, combos] of Object.entries(oldDefaults)) {
+      const combo = migrated[commandId]
+      if (combo && combos.includes(combo)) delete migrated[commandId]
+    }
+  }
+  return migrated
+}
+
+export const contextLabel = (when: CommandWhen) => {
+  switch (when) {
+    case 'always':
       return null
+    case 'terminal':
+      return 'In the terminal'
     case 'editor':
       return 'In the editor'
     case 'composer':
       return 'In the message box'
+    case 'session':
+      return 'In a session'
   }
 }
 

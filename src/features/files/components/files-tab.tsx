@@ -1,6 +1,7 @@
 import { FilePlusIcon, FolderPlusIcon, ListCollapseIcon, RefreshCwIcon } from 'lucide-react'
 
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { ActiveLocation } from '@/features/workspace/types'
 
 import { useFiles } from '../store'
@@ -10,9 +11,11 @@ import { FileTree } from './file-tree'
 type HeaderButtonProps = { label: string; onClick: () => void; children: React.ReactNode }
 
 const HeaderButton = ({ label, onClick, children }: HeaderButtonProps) => (
-  <button type="button" title={label} aria-label={label} onClick={onClick} className="icon-action size-6! focus-ring">
-    {children}
-  </button>
+  <IconTooltip label={label}>
+    <button type="button" aria-label={label} onClick={onClick} className="icon-action size-6! focus-ring">
+      {children}
+    </button>
+  </IconTooltip>
 )
 
 export const FilesTab = ({ location }: { location: ActiveLocation }) => {

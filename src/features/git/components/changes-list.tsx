@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { useEditor } from '@/features/editor/store'
 import { baseName } from '@/features/files/utils'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 
 import { useGit } from '../store'
 import type { ChangedFile, ChangeGroup } from '../types'
@@ -46,18 +47,19 @@ export const ChangesList = ({ root }: { root: string }) => {
               {groups[group].length}
             </span>
             {groups[group].length > 0 ? (
-              <button
-                type="button"
-                aria-label={group === 'staged' ? 'Unstage all' : 'Stage all'}
-                title={group === 'staged' ? 'Unstage all' : 'Stage all'}
-                onClick={() => {
-                  const paths = groups[group].map((file) => file.path)
-                  void (group === 'staged' ? unstagePaths(root, paths) : stagePaths(root, paths))
-                }}
-                className="icon-action focus-ring ml-auto"
-              >
-                {group === 'staged' ? <MinusIcon /> : <PlusIcon />}
-              </button>
+              <IconTooltip label={group === 'staged' ? 'Unstage all' : 'Stage all'}>
+                <button
+                  type="button"
+                  aria-label={group === 'staged' ? 'Unstage all' : 'Stage all'}
+                  onClick={() => {
+                    const paths = groups[group].map((file) => file.path)
+                    void (group === 'staged' ? unstagePaths(root, paths) : stagePaths(root, paths))
+                  }}
+                  className="icon-action focus-ring ml-auto"
+                >
+                  {group === 'staged' ? <MinusIcon /> : <PlusIcon />}
+                </button>
+              </IconTooltip>
             ) : null}
           </div>
           {groups[group].length === 0 ? (

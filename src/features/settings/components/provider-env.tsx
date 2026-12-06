@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Toggle } from '@/components/ui/toggle'
 import { useProviders } from '@/features/models/store'
 import { errorMessage } from '@/features/models/utils'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { ProviderInstance } from '@/lib/ipc'
 
 import { DetailSection } from './detail-section'
@@ -127,25 +128,28 @@ export const ProviderEnv = ({ instance }: ProviderEnvProps) => {
               onChange={(event) => change(row.key, { value: event.target.value })}
               className="h-8 min-w-0 flex-1 font-mono md:text-[13px]"
             />
-            <Toggle
-              size="sm"
-              pressed={row.secret}
-              aria-label="Secret"
-              title={row.secret ? 'Secret: kept in the keychain' : 'Not secret: kept in the settings file'}
-              onPressedChange={(secret) => change(row.key, { secret, hasSavedSecret: secret && row.hasSavedSecret })}
-              className="text-muted-foreground"
-            >
-              {row.secret ? <LockIcon /> : <LockOpenIcon />}
-            </Toggle>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Remove ${row.name || 'variable'}`}
-              onClick={() => handleRemove(row.key)}
-              className="text-muted-foreground hover:text-destructive"
-            >
-              <XIcon />
-            </Button>
+            <IconTooltip label={row.secret ? 'Secret: kept in the keychain' : 'Not secret: kept in the settings file'}>
+              <Toggle
+                size="sm"
+                pressed={row.secret}
+                aria-label="Secret"
+                onPressedChange={(secret) => change(row.key, { secret, hasSavedSecret: secret && row.hasSavedSecret })}
+                className="text-muted-foreground"
+              >
+                {row.secret ? <LockIcon /> : <LockOpenIcon />}
+              </Toggle>
+            </IconTooltip>
+            <IconTooltip label="Remove">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Remove ${row.name || 'variable'}`}
+                onClick={() => handleRemove(row.key)}
+                className="text-muted-foreground hover:text-destructive"
+              >
+                <XIcon />
+              </Button>
+            </IconTooltip>
           </div>
         ))
       )}

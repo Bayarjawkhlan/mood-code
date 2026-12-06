@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { type IssueDetail as Issue, ipc } from '@/lib/ipc'
 
 import { ISSUE_STATE_LABELS } from '../constants'
@@ -56,9 +57,11 @@ export const IssueDetail = ({ root, number, canStart, onStart, onClose }: IssueD
           <ExternalLinkIcon />
           Open on GitHub
         </Button>
-        <Button size="icon-sm" variant="ghost" aria-label="Close issue" className="ml-auto" onClick={onClose}>
-          <XIcon />
-        </Button>
+        <IconTooltip label="Close issue">
+          <Button size="icon-sm" variant="ghost" aria-label="Close issue" className="ml-auto" onClick={onClose}>
+            <XIcon />
+          </Button>
+        </IconTooltip>
       </div>
       <ScrollArea className="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!">
         {current.status === 'loading' ? (

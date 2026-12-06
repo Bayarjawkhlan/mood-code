@@ -5,6 +5,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/in
 import { Spinner } from '@/components/ui/spinner'
 import { Toggle } from '@/components/ui/toggle'
 import type { RightSidebarTabProps } from '@/features/right-sidebar/types'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { cn } from '@/lib/utils'
 
 import { SEARCH_DEBOUNCE_MS, SEARCH_TOGGLES } from '../constants'
@@ -74,30 +75,31 @@ export const SearchTab = ({ location }: RightSidebarTabProps) => {
             />
             <InputGroupAddon align="inline-end" className="gap-0.5 py-0">
               {SEARCH_TOGGLES.map((toggle) => (
-                <Toggle
-                  key={toggle.id}
-                  size="sm"
-                  title={toggle.label}
-                  aria-label={toggle.label}
-                  pressed={options[toggle.id]}
-                  onPressedChange={() => toggleOption(toggle.id)}
-                  className={TOGGLE_CLASS}
-                >
-                  <toggle.icon />
-                </Toggle>
+                <IconTooltip key={toggle.id} label={toggle.label}>
+                  <Toggle
+                    size="sm"
+                    aria-label={toggle.label}
+                    pressed={options[toggle.id]}
+                    onPressedChange={() => toggleOption(toggle.id)}
+                    className={TOGGLE_CLASS}
+                  >
+                    <toggle.icon />
+                  </Toggle>
+                </IconTooltip>
               ))}
             </InputGroupAddon>
           </InputGroup>
-          <Toggle
-            size="sm"
-            title="Files to include and exclude"
-            aria-label="Files to include and exclude"
-            pressed={showFilters}
-            onPressedChange={setShowFilters}
-            className={cn(TOGGLE_CLASS, 'size-6 min-w-6')}
-          >
-            <EllipsisIcon />
-          </Toggle>
+          <IconTooltip label="Files to include and exclude">
+            <Toggle
+              size="sm"
+              aria-label="Files to include and exclude"
+              pressed={showFilters}
+              onPressedChange={setShowFilters}
+              className={cn(TOGGLE_CLASS, 'size-6 min-w-6')}
+            >
+              <EllipsisIcon />
+            </Toggle>
+          </IconTooltip>
         </div>
         {isInvalid ? (
           <p id="search-error" role="alert" className="px-0.5 text-[12px] break-words text-destructive">
@@ -136,15 +138,16 @@ export const SearchTab = ({ location }: RightSidebarTabProps) => {
         {status === 'searching' ? <Spinner className="size-3" /> : null}
         <span className="flex-1" />
         {query ? (
-          <button
-            type="button"
-            title="Search again"
-            aria-label="Search again"
-            onClick={() => void startSearch(root)}
-            className="icon-action size-6! focus-ring"
-          >
-            <RefreshCwIcon />
-          </button>
+          <IconTooltip label="Search again">
+            <button
+              type="button"
+              aria-label="Search again"
+              onClick={() => void startSearch(root)}
+              className="icon-action size-6! focus-ring"
+            >
+              <RefreshCwIcon />
+            </button>
+          </IconTooltip>
         ) : null}
       </div>
       <SearchResults root={root} />

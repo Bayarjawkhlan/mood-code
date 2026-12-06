@@ -8,6 +8,7 @@ import { Toggle } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useGit } from '@/features/git/store'
 import { useSettings } from '@/features/settings/store'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 
 import { useEditor } from '../store'
 import type { DiffMode, DiffTab } from '../types'
@@ -122,16 +123,17 @@ export const DiffEditor = ({ tab }: DiffEditorProps) => {
           {relativePath}
         </span>
         <span className="shrink-0">{isDeleted ? 'HEAD → deleted' : 'HEAD → working tree'}</span>
-        <Toggle
-          size="sm"
-          pressed={hideWhitespace}
-          onPressedChange={(pressed) => setDiffView(id, { hideWhitespace: pressed })}
-          aria-label="Hide whitespace changes"
-          title="Hide whitespace changes"
-          className="ml-auto h-6 px-1.5"
-        >
-          <PilcrowIcon className="size-3.5" />
-        </Toggle>
+        <IconTooltip label="Hide whitespace changes">
+          <Toggle
+            size="sm"
+            pressed={hideWhitespace}
+            onPressedChange={(pressed) => setDiffView(id, { hideWhitespace: pressed })}
+            aria-label="Hide whitespace changes"
+            className="ml-auto h-6 px-1.5"
+          >
+            <PilcrowIcon className="size-3.5" />
+          </Toggle>
+        </IconTooltip>
         <ToggleGroup
           type="single"
           size="sm"
@@ -139,12 +141,16 @@ export const DiffEditor = ({ tab }: DiffEditorProps) => {
           onValueChange={handleModeChange}
           aria-label="Diff layout"
         >
-          <ToggleGroupItem value="split" aria-label="Side by side" title="Side by side" className="h-6 px-1.5">
-            <Columns2Icon className="size-3.5" />
-          </ToggleGroupItem>
-          <ToggleGroupItem value="inline" aria-label="Inline" title="Inline" className="h-6 px-1.5">
-            <RowsIcon className="size-3.5" />
-          </ToggleGroupItem>
+          <IconTooltip label="Side by side">
+            <ToggleGroupItem value="split" aria-label="Side by side" className="h-6 px-1.5">
+              <Columns2Icon className="size-3.5" />
+            </ToggleGroupItem>
+          </IconTooltip>
+          <IconTooltip label="Inline">
+            <ToggleGroupItem value="inline" aria-label="Inline" className="h-6 px-1.5">
+              <RowsIcon className="size-3.5" />
+            </ToggleGroupItem>
+          </IconTooltip>
         </ToggleGroup>
       </div>
       <div className="relative min-h-0 flex-1 select-text">

@@ -5,7 +5,7 @@ import { ButtonGroup } from '@/components/ui/button-group'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 
 import { useGit } from '../store'
 import { amendLastCommit, generateIntoBox, startCommit } from '../utils'
@@ -36,20 +36,17 @@ export const CommitBox = ({ root }: { root: string }) => {
           spellCheck={false}
           className="max-h-48 min-h-16 resize-none pr-8 text-xs md:text-xs"
         />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              aria-label="Generate commit message"
-              disabled={busy !== null}
-              onClick={() => void generateIntoBox(root)}
-              className="icon-action focus-ring absolute top-1.5 right-1.5 size-6! disabled:opacity-50"
-            >
-              {isGenerating ? <Spinner /> : <SparklesIcon />}
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="left">Generate commit message</TooltipContent>
-        </Tooltip>
+        <IconTooltip label="Generate commit message" side="left">
+          <button
+            type="button"
+            aria-label="Generate commit message"
+            disabled={busy !== null}
+            onClick={() => void generateIntoBox(root)}
+            className="icon-action focus-ring absolute top-1.5 right-1.5 size-6! disabled:opacity-50"
+          >
+            {isGenerating ? <Spinner /> : <SparklesIcon />}
+          </button>
+        </IconTooltip>
       </div>
       <ButtonGroup className="w-full">
         <Button size="sm" className="flex-1" disabled={busy !== null} onClick={() => startCommit(root, 'commit')}>
@@ -57,11 +54,13 @@ export const CommitBox = ({ root }: { root: string }) => {
           {isCommitting ? (busy.step ?? 'Committing…') : 'Commit'}
         </Button>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button size="icon-sm" aria-label="More commit actions" disabled={busy !== null}>
-              <ChevronDownIcon />
-            </Button>
-          </DropdownMenuTrigger>
+          <IconTooltip label="More commit actions">
+            <DropdownMenuTrigger asChild>
+              <Button size="icon-sm" aria-label="More commit actions" disabled={busy !== null}>
+                <ChevronDownIcon />
+              </Button>
+            </DropdownMenuTrigger>
+          </IconTooltip>
           <DropdownMenuContent align="end" className="min-w-48">
             <DropdownMenuItem onSelect={() => startCommit(root, 'commit')}>
               <GitCommitHorizontalIcon />

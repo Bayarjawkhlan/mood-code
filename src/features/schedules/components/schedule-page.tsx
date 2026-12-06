@@ -18,6 +18,7 @@ import { useProviders } from '@/features/models/store'
 import { choiceLabel } from '@/features/models/utils'
 import { SessionChat } from '@/features/sessions/components/session-chat'
 import { ACCESS_OPTIONS } from '@/features/settings/constants'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { cn } from '@/lib/utils'
 
 import { useSchedules } from '../store'
@@ -83,18 +84,21 @@ export const SchedulePage = ({ scheduleId }: SchedulePageProps) => {
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
-        <button type="button" aria-label="Edit" title="Edit" onClick={() => setIsEditing(true)} className="icon-action">
-          <PencilIcon />
-        </button>
-        <button
-          type="button"
-          aria-label="Delete"
-          title="Delete"
-          onClick={() => setIsDeleting(true)}
-          className="icon-action"
-        >
-          <Trash2Icon />
-        </button>
+        <IconTooltip label="Edit">
+          <button type="button" aria-label="Edit" onClick={() => setIsEditing(true)} className="icon-action">
+            <PencilIcon />
+          </button>
+        </IconTooltip>
+        <IconTooltip label="Delete">
+          <button
+            type="button"
+            aria-label="Delete"
+            onClick={() => setIsDeleting(true)}
+            className="icon-action"
+          >
+            <Trash2Icon />
+          </button>
+        </IconTooltip>
         <Button size="sm" onClick={() => void runNow(schedule.id)}>
           <PlayIcon />
           Run now

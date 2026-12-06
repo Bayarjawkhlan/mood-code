@@ -19,9 +19,9 @@ import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { SEND_WITH_OPTIONS } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { keys } from '@/features/shortcuts/utils'
 import { ipc } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 
@@ -37,7 +37,7 @@ import {
   mentionHighlight,
   mentionSource,
   readImageFiles,
-  registerComposerSubmit,
+  registerComposer,
   recallAnnotation,
   renderCompletionDescription,
   replaceDoc,
@@ -51,6 +51,8 @@ import { DictationButton } from './dictation-button'
 import { ImageThumbnails } from './image-thumbnails'
 
 const FILE_LIST_TTL_MS = 15_000
+
+const ENTER = keys('Enter')
 
 const continueMarkup = insertNewlineContinueMarkupCommand({ nonTightLists: false })
 
@@ -84,6 +86,7 @@ export const Composer = ({
   const imagesRef = useRef<Array<ComposerImage>>([])
   const attachmentsRef = useRef<Array<ComposerAttachment>>([])
   const latest = useRef({ onSubmit, onChange, listFiles, commands, promptHistory })
+  const dictateRef = useRef(() => {})
   const [images, setImages] = useState<Array<ComposerImage>>([])
   const [attachments, setAttachments] = useState<Array<ComposerAttachment>>([])
   const [hasText, setHasText] = useState(false)
@@ -91,6 +94,7 @@ export const Composer = ({
 
   useLayoutEffect(() => {
     latest.current = { onSubmit, onChange, listFiles, commands, promptHistory }
+    dictateRef.current = () => void handleDictate()
     imagesRef.current = images
     attachmentsRef.current = attachments
   })
@@ -149,10 +153,10 @@ export const Composer = ({
       })
     })
     viewRef.current = view
-    const unregisterSubmit = registerComposerSubmit(view.contentDOM, submit)
+    const unregister = registerComposer(view.contentDOM, { submit, dictate: () => dictateRef.current() })
     if (autoFocus) view.focus()
     return () => {
-      unregisterSubmit()
+      unregister()
       view.destroy()
       viewRef.current = null
     }
@@ -387,22 +391,19 @@ export const Composer = ({
       <div ref={hostRef} onMouseDown={handleCardMouseDown} className="min-w-0 px-4 pt-3 pb-1 select-text" />
       <div onMouseDown={handleCardMouseDown} className="flex items-center gap-1 px-2 pt-1 pb-2">
         <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Attach"
-                  className="rounded-full text-muted-foreground hover:text-foreground"
-                >
-                  <PaperclipIcon />
-                </Button>
-              </DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent side="top">Attach files or a folder</TooltipContent>
-          </Tooltip>
+          <IconTooltip label="Attach files or a folder" side="top">
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Attach"
+                className="rounded-full text-muted-foreground hover:text-foreground"
+              >
+                <PaperclipIcon />
+              </Button>
+            </DropdownMenuTrigger>
+          </IconTooltip>
           <DropdownMenuContent side="top" align="start" onCloseAutoFocus={(event) => event.preventDefault()}>
             <DropdownMenuItem onSelect={() => void handlePick('files')}>
               <FileIcon />
@@ -424,24 +425,27 @@ export const Composer = ({
           />
         )}
         {showStop ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon-sm"
-                aria-label="Stop"
-                onClick={onStop}
-                className="rounded-full"
-              >
-                <SquareIcon className="size-3 fill-current" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="top">Stop</TooltipContent>
-          </Tooltip>
+          <IconTooltip label="Stop" command="session.stop" side="top">
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon-sm"
+              aria-label="Stop"
+              onClick={onStop}
+              className="rounded-full"
+            >
+              <SquareIcon className="size-3 fill-current" />
+            </Button>
+          </IconTooltip>
         ) : (
-          <Tooltip>
-            <TooltipTrigger asChild>
+          <IconTooltip
+            label={isRunning ? 'Queue' : 'Send'}
+            command={sendWith === 'modEnter' ? 'session.send' : undefined}
+            combo={sendWith === 'enter' ? ENTER : undefined}
+            side="top"
+          >
+            {/* A disabled button fires no pointer events, so the wrapper keeps the tooltip working. */}
+            <span className="inline-flex">
               <Button
                 type="button"
                 size="icon-sm"
@@ -452,11 +456,8 @@ export const Composer = ({
               >
                 <ArrowUpIcon />
               </Button>
-            </TooltipTrigger>
-            <TooltipContent side="top">
-              {isRunning ? 'Queue' : 'Send'} ({SEND_WITH_OPTIONS.find((option) => option.id === sendWith)?.label})
-            </TooltipContent>
-          </Tooltip>
+            </span>
+          </IconTooltip>
         )}
       </div>
     </div>

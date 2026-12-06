@@ -8,3 +8,5 @@ export type TerminalTab = {
 
 // `cwdKey` is the active project key (project id or scratch folder) the tab started in; null outside any.
 export type ProjectTerminalTab = TerminalTab & { cwdKey: string | null }
+
+export type CloseTarget = { kind: 'tab' | 'pane'; id: string }

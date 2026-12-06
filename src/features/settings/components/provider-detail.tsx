@@ -15,13 +15,13 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { SignInCommand } from '@/features/models/components/sign-in-command'
 import { signInInTerminal, useProviders } from '@/features/models/store'
 import type { InstanceUsage } from '@/features/models/types'
 import { errorMessage, formatAge, formatArgs, parseArgs, providerLabel, statusLine } from '@/features/models/utils'
 import { AgentLogo } from '@/features/sessions/components/agent-logo'
 import { sessionChoice } from '@/features/sessions/utils'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ProviderInstance, ProviderInstanceDraft, ProviderInstanceStatus } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
@@ -128,21 +128,18 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
         <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
           {isDetecting ? 'Checking…' : status ? `Checked ${formatAge(status.checkedAt, now)}` : null}
         </span>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Check again"
-              disabled={isDetecting}
-              onClick={() => void handleRefresh()}
-              className="text-muted-foreground"
-            >
-              <RefreshCwIcon className={cn(isDetecting && 'animate-spin')} />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top">Check the version and sign-in again</TooltipContent>
-        </Tooltip>
+        <IconTooltip label="Check the version and sign-in again" side="top">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Check again"
+            disabled={isDetecting}
+            onClick={() => void handleRefresh()}
+            className="text-muted-foreground"
+          >
+            <RefreshCwIcon className={cn(isDetecting && 'animate-spin')} />
+          </Button>
+        </IconTooltip>
       </header>
 
       <div className="flex min-h-0 flex-col gap-6 overflow-y-auto p-4">
@@ -280,15 +277,17 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
                 className="w-56 font-mono"
                 onCommit={(value) => save({ configDir: value.trim() === '' ? null : value })}
               />
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Choose a folder"
-                onClick={() => void handlePickFolder()}
-                className="text-muted-foreground"
-              >
-                <FolderOpenIcon />
-              </Button>
+              <IconTooltip label="Choose a folder">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Choose a folder"
+                  onClick={() => void handlePickFolder()}
+                  className="text-muted-foreground"
+                >
+                  <FolderOpenIcon />
+                </Button>
+              </IconTooltip>
             </span>
           </SettingsRowFrame>
           <SettingsRowFrame

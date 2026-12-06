@@ -21,6 +21,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ComboKeys } from '@/features/shortcuts/components/combo-keys'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useShortcuts } from '@/features/shortcuts/store'
 import type { KeyCombo } from '@/features/shortcuts/types'
 import { comboFromEvent, heldModifiers, speakCombo } from '@/features/shortcuts/utils'
@@ -105,12 +106,14 @@ export const ScriptDialog = ({ projectId, script, onClose }: ScriptDialogProps) 
             <Label htmlFor="script-name">Name</Label>
             <div className="flex gap-1.5">
               <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button type="button" variant="outline" className="h-8 gap-1 px-2" aria-label="Icon">
-                    <Icon />
-                    <ChevronDownIcon className="size-3 text-muted-foreground" />
-                  </Button>
-                </DropdownMenuTrigger>
+                <IconTooltip label="Choose icon">
+                  <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="outline" className="h-8 gap-1 px-2" aria-label="Icon">
+                      <Icon />
+                      <ChevronDownIcon className="size-3 text-muted-foreground" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                </IconTooltip>
                 <DropdownMenuContent align="start">
                   <DropdownMenuRadioGroup value={icon} onValueChange={(value) => setIcon(value as ScriptIconId)}>
                     {SCRIPT_ICONS.map((item) => (

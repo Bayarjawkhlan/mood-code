@@ -10,7 +10,7 @@ import {
 } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import { type DiffConfig, diff } from '@codemirror/merge'
-import { highlightSelectionMatches, searchKeymap } from '@codemirror/search'
+import { highlightSelectionMatches, openSearchPanel, searchKeymap } from '@codemirror/search'
 import { Compartment, EditorState, type Extension } from '@codemirror/state'
 import {
   crosshairCursor,
@@ -262,7 +262,8 @@ const editingExtensions = (tabId: string, onChange: (state: EditorState) => void
   keymap.of([
     ...closeBracketsKeymap,
     ...defaultKeymap,
-    ...searchKeymap,
+    // ⌘F is the registry's `editor.find`, so a rebinding moves it.
+    ...searchKeymap.filter((binding) => binding.key !== 'Mod-f'),
     ...historyKeymap,
     ...foldKeymap,
     ...completionKeymap,
@@ -497,6 +498,7 @@ registerCommands([
     title: 'Go to file',
     category: 'General',
     defaultKeys: keys('Meta+KeyP'),
+    when: 'always',
     run: () => {
       useShortcuts.getState().setPaletteOpen(false)
       useEditor.getState().setQuickOpen(true)
@@ -523,7 +525,30 @@ registerCommands([
     title: 'Close tab',
     category: 'Editor',
     defaultKeys: keys('Meta+KeyW'),
+    when: 'editor',
     run: withActiveTab(closeEditorTab)
+  },
+  {
+    id: 'editor.reopenClosedTab',
+    title: 'Reopen closed tab',
+    category: 'Editor',
+    defaultKeys: keys('Shift+Meta+KeyT'),
+    when: 'always',
+    run: () => useEditor.getState().reopenClosed()
+  },
+  {
+    id: 'editor.find',
+    title: 'Find in file',
+    category: 'Editor',
+    defaultKeys: keys('Meta+KeyF'),
+    when: 'editor',
+    run: ({ target }) => {
+      const host =
+        target?.closest<HTMLElement>('.cm-editor') ??
+        document.querySelector<HTMLElement>('[data-shortcut-context="editor"] .cm-editor')
+      const view = host ? EditorView.findFromDOM(host) : null
+      if (view) openSearchPanel(view)
+    }
   },
   {
     id: 'editor.previousTab',

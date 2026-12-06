@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
 import { Spinner } from '@/components/ui/spinner'
 import { AgentLogo } from '@/features/sessions/components/agent-logo'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { ProviderInstance, ProviderInstanceStatus } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 
@@ -143,21 +144,23 @@ export const PickerModels = ({
                   {row.needsNewSession ? (
                     <span className="hidden text-xs group-data-selected:inline">Start a new session with this model</span>
                   ) : (
-                    <button
-                      type="button"
-                      aria-label={isFavorite ? `Remove ${row.model.displayName} from favorites` : `Add ${row.model.displayName} to favorites`}
-                      aria-pressed={isFavorite}
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        onToggleFavorite(row)
-                      }}
-                      className={cn(
-                        'pointer-events-auto flex size-5 items-center justify-center rounded text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100',
-                        isFavorite && 'text-amber-400 opacity-100 hover:text-amber-300'
-                      )}
-                    >
-                      <StarIcon className="pointer-events-none size-3.5" fill={isFavorite ? 'currentColor' : 'none'} />
-                    </button>
+                    <IconTooltip label={isFavorite ? 'Remove from favorites' : 'Add to favorites'} side="left">
+                      <button
+                        type="button"
+                        aria-label={isFavorite ? `Remove ${row.model.displayName} from favorites` : `Add ${row.model.displayName} to favorites`}
+                        aria-pressed={isFavorite}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          onToggleFavorite(row)
+                        }}
+                        className={cn(
+                          'pointer-events-auto flex size-5 items-center justify-center rounded text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100',
+                          isFavorite && 'text-amber-400 opacity-100 hover:text-amber-300'
+                        )}
+                      >
+                        <StarIcon className="pointer-events-none size-3.5" fill={isFavorite ? 'currentColor' : 'none'} />
+                      </button>
+                    </IconTooltip>
                   )}
                   {index < MODEL_SHORTCUT_COUNT ? (
                     <CommandShortcut className="ml-0 rounded bg-muted px-1 py-0.5 text-[11px] tracking-normal">

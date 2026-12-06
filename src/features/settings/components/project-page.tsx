@@ -13,6 +13,7 @@ import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { ProjectScriptsSection } from '@/features/scripts/components/project-scripts-section'
 import { newSessionChoice } from '@/features/sessions/utils'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { ClearHistoryButton } from '@/features/terminal/components/clear-history-button'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { RemoveProjectDialog } from '@/features/workspace/components/remove-project-dialog'
@@ -287,20 +288,20 @@ const ProjectIconControl = ({ id, project }: ProjectIconControlProps) => {
           {PROJECT_ICONS.map((option) => {
             const Icon = option.icon
             return (
-              <button
-                key={option.id}
-                type="button"
-                title={option.label}
-                aria-label={option.label}
-                aria-pressed={project.icon === option.id}
-                onClick={() => handlePick(option.id)}
-                className={cn(
-                  'flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-ring',
-                  project.icon === option.id && 'bg-accent text-foreground'
-                )}
-              >
-                <Icon className="size-4" />
-              </button>
+              <IconTooltip key={option.id} label={option.label}>
+                <button
+                  type="button"
+                  aria-label={option.label}
+                  aria-pressed={project.icon === option.id}
+                  onClick={() => handlePick(option.id)}
+                  className={cn(
+                    'flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-ring',
+                    project.icon === option.id && 'bg-accent text-foreground'
+                  )}
+                >
+                  <Icon className="size-4" />
+                </button>
+              </IconTooltip>
             )
           })}
         </PopoverContent>

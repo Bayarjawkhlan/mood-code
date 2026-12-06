@@ -14,6 +14,7 @@ import { ScheduleRunBadge } from '@/features/schedules/components/schedule-run-b
 import { AgentLogo } from '@/features/sessions/components/agent-logo'
 import { NeedsApprovalBadge } from '@/features/sessions/components/needs-approval-badge'
 import { useSettings } from '@/features/settings/store'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { SNOOZE_OPTIONS } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
@@ -88,16 +89,13 @@ export const SessionRow = memo(({ session, now }: SessionRowProps) => {
           />
           <div className="pointer-events-auto relative hidden shrink-0 items-center gap-0.5 group-focus-within/row:flex group-hover/row:flex group-has-data-[state=open]/row:flex">
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Snooze"
-                  title="Snooze"
-                  className="icon-action size-4! [&>svg]:size-3!"
-                >
-                  <AlarmClockIcon />
-                </button>
-              </DropdownMenuTrigger>
+              <IconTooltip label="Snooze">
+                <DropdownMenuTrigger asChild>
+                  <button type="button" aria-label="Snooze" className="icon-action size-4! [&>svg]:size-3!">
+                    <AlarmClockIcon />
+                  </button>
+                </DropdownMenuTrigger>
+              </IconTooltip>
               <DropdownMenuContent align="end" className="min-w-44">
                 <DropdownMenuGroup>
                   <DropdownMenuLabel>Snooze</DropdownMenuLabel>
@@ -112,15 +110,16 @@ export const SessionRow = memo(({ session, now }: SessionRowProps) => {
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
-            <button
-              type="button"
-              aria-label="Settle"
-              title="Settle"
-              onClick={() => updateSession(session.id, { settledAt: Date.now() })}
-              className="icon-action size-4! [&>svg]:size-3!"
-            >
-              <CheckIcon />
-            </button>
+            <IconTooltip label="Settle">
+              <button
+                type="button"
+                aria-label="Settle"
+                onClick={() => updateSession(session.id, { settledAt: Date.now() })}
+                className="icon-action size-4! [&>svg]:size-3!"
+              >
+                <CheckIcon />
+              </button>
+            </IconTooltip>
           </div>
         </div>
       </div>
@@ -226,7 +225,9 @@ export const ParkedRow = memo(({ session, bucket, now }: ParkedRowProps) => {
 type RowActionProps = { label: string; onClick: () => void; children: React.ReactNode }
 
 const RowAction = ({ label, onClick, children }: RowActionProps) => (
-  <button type="button" aria-label={label} title={label} onClick={onClick} className="icon-action">
-    {children}
-  </button>
+  <IconTooltip label={label}>
+    <button type="button" aria-label={label} onClick={onClick} className="icon-action">
+      {children}
+    </button>
+  </IconTooltip>
 )

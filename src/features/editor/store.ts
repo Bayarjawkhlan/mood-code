@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { baseName, joinPath } from '@/features/files/utils'
 import { useSettings } from '@/features/settings/store'
 
+import { MAX_CLOSED_TABS } from './constants'
 import type { DiffTab, EditorTab } from './types'
 
 type EditorStore = {
@@ -11,11 +12,14 @@ type EditorStore = {
   activePath: string | null
   dirty: Record<string, boolean>
   closingId: string | null
+  // Most recently closed last, for reopening.
+  closed: Array<EditorTab>
   quickOpen: boolean
   openFile: (path: string) => void
   openDiff: (root: string, relativePath: string) => void
   closeTab: (id: string) => void
   closeAll: () => void
+  reopenClosed: () => void
   setActive: (id: string) => void
   setDirty: (id: string, isDirty: boolean) => void
   setClosing: (id: string | null) => void
@@ -34,6 +38,7 @@ export const useEditor = create<EditorStore>()((set) => ({
   activePath: null,
   dirty: {},
   closingId: null,
+  closed: [],
   quickOpen: false,
   openFile: (path) => {
     set((state) => ({
@@ -70,7 +75,18 @@ export const useEditor = create<EditorStore>()((set) => ({
       const { [id]: _closed, ...dirty } = state.dirty
       const activeId = state.activeId === id ? (neighbour?.id ?? null) : state.activeId
       const closingId = state.closingId === id ? null : state.closingId
-      return { tabs, dirty, closingId, activeId, activePath: pathOf(tabs, activeId) }
+      const tab = state.tabs[index]
+      const reopenable = state.closed.filter((item) => item.id !== id)
+      const closed = tab ? [...reopenable, tab].slice(-MAX_CLOSED_TABS) : state.closed
+      return { tabs, dirty, closingId, closed, activeId, activePath: pathOf(tabs, activeId) }
+    })
+  },
+  reopenClosed: () => {
+    set((state) => {
+      const tab = state.closed.at(-1)
+      if (!tab) return state
+      const closed = state.closed.slice(0, -1)
+      return { tabs: withTab(state.tabs, tab), closed, activeId: tab.id, activePath: tab.path }
     })
   },
   closeAll: () => {

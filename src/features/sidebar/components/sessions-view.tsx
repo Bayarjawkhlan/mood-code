@@ -6,16 +6,16 @@ import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { ComboKeys } from '@/features/shortcuts/components/combo-keys'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useCommandKeys } from '@/features/shortcuts/store'
-import { titleWithKeys } from '@/features/shortcuts/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
-import type { ProjectChoice, Session, SessionBucket } from '@/features/workspace/types'
-import { findProject, listOrderAt, pickProjectFolder, sessionBucket } from '@/features/workspace/utils'
+import type { ProjectChoice, SessionBucket } from '@/features/workspace/types'
+import { findProject, pickProjectFolder } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 
 import { PARKED_PAGE_SIZE } from '../constants'
-import { useStartDraft } from '../utils'
+import { sessionsByBucket, useStartDraft } from '../utils'
 import { ProjectFilter } from './project-filter'
 import { ParkedRow, SessionRow } from './session-row'
 
@@ -33,7 +33,6 @@ export const SessionsView = ({ now }: SessionsViewProps) => {
   const setSearch = useWorkspace((state) => state.setSearch)
   const setFilter = useWorkspace((state) => state.setProjectFilter)
   const setPaletteOpen = useWorkspace((state) => state.setPaletteOpen)
-  const newSessionKeys = useCommandKeys('session.new')
 
   const [expanded, setExpanded] = useState<Record<ParkedBucket, boolean>>({ snoozed: false, settled: false })
   const [showAll, setShowAll] = useState<Record<ParkedBucket, boolean>>({ snoozed: false, settled: false })
@@ -44,13 +43,7 @@ export const SessionsView = ({ now }: SessionsViewProps) => {
   }
 
   const query = search.trim().toLowerCase()
-  const matches = (session: Session) =>
-    session.schedule?.role !== 'chat' &&
-    (filter === null || (filter === NO_PROJECT ? session.projectId === null : session.projectId === filter)) &&
-    (!query || session.title.toLowerCase().includes(query))
-  const visible = sessions.filter(matches).sort((a, b) => listOrderAt(b) - listOrderAt(a))
-  const byBucket: Record<SessionBucket, Array<Session>> = { active: [], snoozed: [], settled: [] }
-  for (const session of visible) byBucket[sessionBucket(session, now)].push(session)
+  const byBucket = sessionsByBucket(sessions, filter, search, now)
   const parked = (['snoozed', 'settled'] as const).filter((bucket) => byBucket[bucket].length > 0)
   const filterName = filter === NO_PROJECT ? null : findProject(projects, filter)?.name
   return (
@@ -67,34 +60,38 @@ export const SessionsView = ({ now }: SessionsViewProps) => {
             className="input-field h-7 w-full pr-6 pl-7 text-[13px]"
           />
           {search ? (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => setSearch('')}
-              className="icon-action absolute top-1/2 right-1 -translate-y-1/2"
-            >
-              <XIcon />
-            </button>
+            <IconTooltip label="Clear search">
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearch('')}
+                className="icon-action absolute top-1/2 right-1 -translate-y-1/2"
+              >
+                <XIcon />
+              </button>
+            </IconTooltip>
           ) : null}
         </div>
         <ProjectFilter />
-        <Link
-          to="/sessions/schedules"
-          title="Schedules"
-          aria-label="Schedules"
-          className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
-        >
-          <ClockIcon className="size-4" />
-        </Link>
-        <button
-          type="button"
-          title={titleWithKeys('New session', newSessionKeys)}
-          aria-label="New session"
-          onClick={() => setPaletteOpen(true)}
-          className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
-        >
-          <SquarePenIcon className="size-4" />
-        </button>
+        <IconTooltip label="Schedules">
+          <Link
+            to="/sessions/schedules"
+            aria-label="Schedules"
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+          >
+            <ClockIcon className="size-4" />
+          </Link>
+        </IconTooltip>
+        <IconTooltip label="New session" command="session.new">
+          <button
+            type="button"
+            aria-label="New session"
+            onClick={() => setPaletteOpen(true)}
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+          >
+            <SquarePenIcon className="size-4" />
+          </button>
+        </IconTooltip>
       </div>
 
       <ScrollArea className="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!">

@@ -1,7 +1,7 @@
 import { CircleDotIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { ActiveLocation } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
 
@@ -32,22 +32,19 @@ export const IssuesButton = ({ location }: { location: ActiveLocation }) => {
   const tooltip = repo ? 'Issues' : isKnown ? 'Issues: this project has no GitHub remote' : 'Issues'
   return (
     <>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span tabIndex={repo ? -1 : 0} className="inline-flex rounded focus-ring">
-            <button
-              type="button"
-              aria-label="Issues"
-              disabled={!repo}
-              onClick={() => setIsOpen(true)}
-              className="icon-action size-6! focus-ring disabled:pointer-events-none disabled:opacity-50"
-            >
-              <CircleDotIcon />
-            </button>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">{tooltip}</TooltipContent>
-      </Tooltip>
+      <IconTooltip label={tooltip}>
+        <span tabIndex={repo ? -1 : 0} className="inline-flex rounded focus-ring">
+          <button
+            type="button"
+            aria-label="Issues"
+            disabled={!repo}
+            onClick={() => setIsOpen(true)}
+            className="icon-action size-6! focus-ring disabled:pointer-events-none disabled:opacity-50"
+          >
+            <CircleDotIcon />
+          </button>
+        </span>
+      </IconTooltip>
       {repo && isOpen ? (
         <IssuesDialog root={location.root} repo={repo} project={location.project} onClose={() => setIsOpen(false)} />
       ) : null}

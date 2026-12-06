@@ -28,10 +28,10 @@ export const TitleRowContent = ({ className }: { className?: string }) => {
         <span className="truncate font-medium text-foreground">Mood Code</span>
       </span>
       <span className="ml-auto flex shrink-0 items-center">
-        <BarButton label="Back" disabled={!history.canGoBack} onClick={history.back}>
+        <BarButton label="Back" command="view.back" disabled={!history.canGoBack} onClick={history.back}>
           <ArrowLeftIcon />
         </BarButton>
-        <BarButton label="Forward" disabled={!history.canGoForward} onClick={history.forward}>
+        <BarButton label="Forward" command="view.forward" disabled={!history.canGoForward} onClick={history.forward}>
           <ArrowRightIcon />
         </BarButton>
       </span>

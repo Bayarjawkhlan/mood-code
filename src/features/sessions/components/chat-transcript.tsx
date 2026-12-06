@@ -3,10 +3,10 @@ import { memo, type ReactNode, useEffect, useMemo, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { MemoryChatLine } from '@/features/memory/components/memory-chat-line'
 import { useCapabilities } from '@/features/models/store'
 import { useSettings } from '@/features/settings/store'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { ChatItem, SubSession, UserItem } from '@/features/workspace/types'
 import { formatDuration } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
@@ -153,24 +153,21 @@ const MessageActions = ({ align, children: [message, ...actions] }: MessageActio
 type ActionButtonProps = { label: string; blocked: string | null; onClick: () => void; children: ReactNode }
 
 const ActionButton = ({ label, blocked, onClick, children }: ActionButtonProps) => (
-  <Tooltip>
-    <TooltipTrigger asChild>
-      <span className="inline-flex">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={label}
-          disabled={blocked !== null}
-          onClick={onClick}
-          className="text-muted-foreground hover:text-foreground"
-        >
-          {children}
-        </Button>
-      </span>
-    </TooltipTrigger>
-    <TooltipContent>{blocked ?? label}</TooltipContent>
-  </Tooltip>
+  <IconTooltip label={blocked ?? label} side="top">
+    <span className="inline-flex">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        aria-label={label}
+        disabled={blocked !== null}
+        onClick={onClick}
+        className="text-muted-foreground hover:text-foreground"
+      >
+        {children}
+      </Button>
+    </span>
+  </IconTooltip>
 )
 
 type WorkingIndicatorProps = { startedAt: number }

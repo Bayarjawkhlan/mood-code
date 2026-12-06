@@ -1,12 +1,14 @@
 import { create } from 'zustand'
 
-import type { ProjectTerminalTab, TerminalTab } from './types'
+import type { CloseTarget, ProjectTerminalTab, TerminalTab } from './types'
 
 type TerminalStore = {
   tabs: Array<ProjectTerminalTab>
   activeTabId: string | null
   shownKey: string | null
   activeByKey: Record<string, string>
+  // A busy shell waiting for the user to confirm it may be closed.
+  confirmClose: CloseTarget | null
   addTab: (tab: TerminalTab, cwdKey?: string | null) => void
   addPane: (tabId: string, paneId: string) => void
   removePane: (paneId: string) => void
@@ -15,6 +17,7 @@ type TerminalStore = {
   setActivePane: (tabId: string, paneId: string) => void
   renameTab: (tabId: string, title: string) => void
   showKey: (key: string | null) => void
+  setConfirmClose: (target: CloseTarget | null) => void
 }
 
 const slot = (key: string | null) => key ?? ''
@@ -30,6 +33,7 @@ export const useTerminals = create<TerminalStore>()((set) => ({
   activeTabId: null,
   shownKey: null,
   activeByKey: {},
+  confirmClose: null,
   addTab: (tab, cwdKey) =>
     set((state) => {
       const key = cwdKey === undefined ? state.shownKey : cwdKey
@@ -91,5 +95,6 @@ export const useTerminals = create<TerminalStore>()((set) => ({
       const visible = state.tabs.filter((tab) => tab.cwdKey === key)
       const remembered = visible.find((tab) => tab.id === activeByKey[slot(key)])
       return { shownKey: key, activeByKey, activeTabId: (remembered ?? visible.at(-1) ?? null)?.id ?? null }
-    })
+    }),
+  setConfirmClose: (confirmClose) => set({ confirmClose })
 }))

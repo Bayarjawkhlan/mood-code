@@ -1,13 +1,13 @@
 import { RotateCcwIcon, TriangleAlertIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
 import { useShortcuts } from '../store'
 import type { Command } from '../types'
 import { contextLabel, formatCombo, hintText, isOverridden, keysButtonFor, keysOf, speakCombo } from '../utils'
 import { ComboKeys } from './combo-keys'
+import { IconTooltip } from './icon-button'
 
 type KeybindingRowProps = {
   command: Command
@@ -78,20 +78,17 @@ export const KeybindingRow = ({ command, held, onAnnounce }: KeybindingRowProps)
           {context ? <span className="text-xs leading-4 text-muted-foreground">{context}</span> : null}
         </div>
         {isOverridden(command, overrides) ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Reset ${command.title} to ${command.defaultKeys ? speakCombo(command.defaultKeys) : 'no shortcut'}`}
-                onClick={handleReset}
-                className="text-muted-foreground hover:text-foreground"
-              >
-                <RotateCcwIcon />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">Reset to {defaultLabel}</TooltipContent>
-          </Tooltip>
+          <IconTooltip label={`Reset to ${defaultLabel}`}>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Reset ${command.title} to ${command.defaultKeys ? speakCombo(command.defaultKeys) : 'no shortcut'}`}
+              onClick={handleReset}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <RotateCcwIcon />
+            </Button>
+          </IconTooltip>
         ) : null}
         <button
           type="button"

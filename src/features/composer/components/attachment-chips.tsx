@@ -8,6 +8,7 @@ import {
   AttachmentMedia,
   AttachmentTitle
 } from '@/components/ui/attachment'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 
 import type { ComposerAttachment } from '../types'
 
@@ -23,9 +24,11 @@ export const AttachmentChips = ({ attachments, onRemove }: AttachmentChipsProps)
             <AttachmentTitle className="font-normal">{attachment.name}</AttachmentTitle>
           </AttachmentContent>
           <AttachmentActions>
-            <AttachmentAction aria-label={`Remove ${attachment.name}`} onClick={() => onRemove(attachment.path)}>
-              <XIcon />
-            </AttachmentAction>
+            <IconTooltip label="Remove" side="top">
+              <AttachmentAction aria-label={`Remove ${attachment.name}`} onClick={() => onRemove(attachment.path)}>
+                <XIcon />
+              </AttachmentAction>
+            </IconTooltip>
           </AttachmentActions>
         </Attachment>
       </li>

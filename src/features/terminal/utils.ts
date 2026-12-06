@@ -8,12 +8,15 @@ import { toast } from 'sonner'
 
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
+import { registerCommands } from '@/features/shortcuts/store'
+import { keys } from '@/features/shortcuts/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import { findProject, useActiveSessionId } from '@/features/workspace/utils'
 import { ipc, type TerminalEvent } from '@/lib/ipc'
 
 import { ANSI_COLOURS, DEFAULT_TERMINAL_FONT_SIZE, MAX_PANES_PER_TAB, TERMINAL_PANEL_ATTRIBUTE } from './constants'
 import { useTerminals } from './store'
+import type { CloseTarget } from './types'
 
 // Set from the shell integration's OSC 133 marks: A prompt, B input, C running, D done.
 type PromptState = 'unknown' | 'prompt' | 'input' | 'running' | 'done'
@@ -393,17 +396,15 @@ export const removePane = (paneId: string) => {
   else focusActivePane()
 }
 
-export const newTerminal = (cwd: string | null) => {
+export const newTerminal = (cwd: string | null, cwdKey?: string | null) => {
   tabCounter += 1
   const paneId = crypto.randomUUID()
   createPane(paneId, cwd)
   focusTarget = paneId
-  useTerminals.getState().addTab({
-    id: crypto.randomUUID(),
-    title: `Terminal ${tabCounter}`,
-    paneIds: [paneId],
-    activePaneId: paneId
-  })
+  useTerminals.getState().addTab(
+    { id: crypto.randomUUID(), title: `Terminal ${tabCounter}`, paneIds: [paneId], activePaneId: paneId },
+    cwdKey
+  )
 }
 
 const commandPane = (cwd: string | null, input: string, onActivity: (activity: PaneActivity, paneId: string) => void) => {
@@ -467,6 +468,20 @@ export const closeTab = (tabId: string) => {
   tab?.paneIds.forEach(removePane)
 }
 
+const closeTarget = (target: CloseTarget) => (target.kind === 'tab' ? closeTab(target.id) : removePane(target.id))
+
+export const askToClose = (target: CloseTarget) => {
+  const isBusy = target.kind === 'tab' ? isTabBusy(target.id) : isPaneBusy(target.id)
+  if (isBusy && useSettings.getState().confirmCloseTerminal) useTerminals.getState().setConfirmClose(target)
+  else closeTarget(target)
+}
+
+export const confirmClose = () => {
+  const { confirmClose: target, setConfirmClose } = useTerminals.getState()
+  if (target) closeTarget(target)
+  setConfirmClose(null)
+}
+
 export const clearPane = (paneId: string) => {
   const pane = panes.get(paneId)
   pane?.term.clear()
@@ -521,3 +536,92 @@ export const useTerminalCwd = () => {
     return state.projects.find((project) => project.id === session.projectId)?.path ?? null
   })
 }
+
+const activeRoot = () => {
+  const { projects, activeProjectKey } = useWorkspace.getState()
+  if (activeProjectKey === null) return null
+  return projects.find((project) => project.id === activeProjectKey)?.path ?? activeProjectKey
+}
+
+const shownTabs = () => {
+  const { tabs, shownKey } = useTerminals.getState()
+  return tabs.filter((tab) => tab.cwdKey === shownKey)
+}
+
+const activeTab = () => shownTabs().find((tab) => tab.id === useTerminals.getState().activeTabId)
+
+const cycleTerminal = (step: 1 | -1) => {
+  const tabs = shownTabs()
+  const index = tabs.findIndex((tab) => tab.id === useTerminals.getState().activeTabId)
+  const next = tabs.at((index + step) % tabs.length)
+  if (!next) return
+  useTerminals.getState().setActiveTab(next.id)
+  focusActivePane()
+}
+
+registerCommands([
+  {
+    id: 'terminal.toggle',
+    title: 'Toggle terminal',
+    category: 'Terminal',
+    defaultKeys: keys('Ctrl+Backquote'),
+    when: 'always',
+    inShell: true,
+    run: ({ target }) => {
+      const layout = useLayout.getState()
+      if (!layout.terminalOpen) layout.setTerminalOpen(true)
+      else if (target?.closest(`[${TERMINAL_PANEL_ATTRIBUTE}]`)) layout.setTerminalOpen(false)
+      else focusActivePane()
+    }
+  },
+  {
+    id: 'terminal.new',
+    title: 'New terminal',
+    category: 'Terminal',
+    defaultKeys: keys('Ctrl+Shift+Backquote'),
+    when: 'always',
+    inShell: true,
+    run: () => {
+      newTerminal(activeRoot(), useWorkspace.getState().activeProjectKey)
+      useLayout.getState().setTerminalOpen(true)
+    }
+  },
+  {
+    id: 'terminal.split',
+    title: 'Split terminal',
+    category: 'Terminal',
+    defaultKeys: keys('Meta+Backslash'),
+    when: 'terminal',
+    run: () => {
+      const tab = activeTab()
+      if (tab) splitTerminal(tab.id, activeRoot())
+    }
+  },
+  {
+    id: 'terminal.kill',
+    title: 'Kill terminal',
+    category: 'Terminal',
+    defaultKeys: keys('Meta+KeyW'),
+    when: 'terminal',
+    run: () => {
+      const tab = activeTab()
+      if (tab) askToClose({ kind: 'pane', id: tab.activePaneId })
+    }
+  },
+  {
+    id: 'terminal.previous',
+    title: 'Previous terminal',
+    category: 'Terminal',
+    defaultKeys: keys('Shift+Meta+BracketLeft'),
+    when: 'terminal',
+    run: () => cycleTerminal(-1)
+  },
+  {
+    id: 'terminal.next',
+    title: 'Next terminal',
+    category: 'Terminal',
+    defaultKeys: keys('Shift+Meta+BracketRight'),
+    when: 'terminal',
+    run: () => cycleTerminal(1)
+  }
+])

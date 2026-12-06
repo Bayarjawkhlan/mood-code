@@ -2,6 +2,7 @@ import { MinusIcon, PlusIcon, Undo2Icon } from 'lucide-react'
 
 import { FileIcon } from '@/features/files/components/file-icon'
 import { baseName } from '@/features/files/utils'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { cn } from '@/lib/utils'
 
 import { CHANGE_TEXT } from '../constants'
@@ -36,35 +37,38 @@ export const ChangeRow = ({ file, group, onOpen, onStage, onUnstage, onDiscard }
       <span className="hidden shrink-0 items-center gap-0.5 pl-1 group-focus-within:flex group-hover:flex">
         {group === 'unstaged' ? (
           <>
-            <button
-              type="button"
-              aria-label={`Discard changes to ${name}`}
-              title="Discard changes"
-              onClick={onDiscard}
-              className="icon-action focus-ring"
-            >
-              <Undo2Icon />
-            </button>
-            <button
-              type="button"
-              aria-label={`Stage ${name}`}
-              title="Stage"
-              onClick={onStage}
-              className="icon-action focus-ring"
-            >
-              <PlusIcon />
-            </button>
+            <IconTooltip label="Discard changes">
+              <button
+                type="button"
+                aria-label={`Discard changes to ${name}`}
+                onClick={onDiscard}
+                className="icon-action focus-ring"
+              >
+                <Undo2Icon />
+              </button>
+            </IconTooltip>
+            <IconTooltip label="Stage">
+              <button
+                type="button"
+                aria-label={`Stage ${name}`}
+                onClick={onStage}
+                className="icon-action focus-ring"
+              >
+                <PlusIcon />
+              </button>
+            </IconTooltip>
           </>
         ) : (
-          <button
-            type="button"
-            aria-label={`Unstage ${name}`}
-            title="Unstage"
-            onClick={onUnstage}
-            className="icon-action focus-ring"
-          >
-            <MinusIcon />
-          </button>
+          <IconTooltip label="Unstage">
+            <button
+              type="button"
+              aria-label={`Unstage ${name}`}
+              onClick={onUnstage}
+              className="icon-action focus-ring"
+            >
+              <MinusIcon />
+            </button>
+          </IconTooltip>
         )}
       </span>
       <span

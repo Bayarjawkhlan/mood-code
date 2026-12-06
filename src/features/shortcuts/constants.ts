@@ -1,4 +1,20 @@
-export const COMMAND_CATEGORIES = ['General', 'View', 'Editor', 'Session', 'Scripts'] as const
+export const COMMAND_CATEGORIES = ['General', 'View', 'Session', 'Editor', 'Terminal', 'Scripts'] as const
+
+export const SESSION_JUMP_COUNT = 9
+
+export const COMMAND_WHENS = ['always', 'terminal', 'editor', 'composer', 'session'] as const
+
+// Bump with a new entry in OLD_DEFAULTS whenever a default changes.
+export const DEFAULTS_VERSION = 1
+
+// A saved binding equal to a command's old default is dropped on load, so the user gets the new default.
+export const OLD_DEFAULTS: Record<number, Record<string, ReadonlyArray<string>>> = {
+  1: {
+    'view.toggleSidebar': ['Meta+KeyB'],
+    'view.sourceControl': ['Shift+Meta+KeyG'],
+    'session.newWithoutProject': ['Alt+Meta+KeyN']
+  }
+}
 
 // Display and canonical order follow macOS menus: ⌃⌥⇧⌘.
 export const MODIFIERS = [

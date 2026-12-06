@@ -19,6 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { SubSession } from '@/features/workspace/types'
 
 import { SubSessionStatusBadge } from './sub-session-status'
@@ -86,11 +87,13 @@ export const SessionHeader = ({ sessionId, subSessions, subSessionId, onFork }: 
       <div className="flex-1" />
       {onFork ? (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-xs" aria-label="Session actions" className="text-muted-foreground">
-              <MoreHorizontalIcon />
-            </Button>
-          </DropdownMenuTrigger>
+          <IconTooltip label="Session actions">
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-xs" aria-label="Session actions" className="text-muted-foreground">
+                <MoreHorizontalIcon />
+              </Button>
+            </DropdownMenuTrigger>
+          </IconTooltip>
           <DropdownMenuContent align="end" className="min-w-44">
             <DropdownMenuItem onSelect={onFork}>
               <GitForkIcon />

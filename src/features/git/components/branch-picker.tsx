@@ -4,6 +4,7 @@ import { type FormEvent, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Input } from '@/components/ui/input'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { GitBranch } from '@/lib/ipc'
 
 import { useGit } from '../store'
@@ -35,15 +36,17 @@ export const BranchPicker = ({ root, onDone }: BranchPickerProps) => {
     return (
       <form onSubmit={handleCreate} className="flex flex-col gap-2 p-1">
         <div className="flex items-center gap-1.5 text-xs font-medium">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label="Back to branches"
-            onClick={() => setNewName(null)}
-          >
-            <ArrowLeftIcon />
-          </Button>
+          <IconTooltip label="Back to branches">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Back to branches"
+              onClick={() => setNewName(null)}
+            >
+              <ArrowLeftIcon />
+            </Button>
+          </IconTooltip>
           New branch from {branches?.current ?? 'HEAD'}
         </div>
         <Input

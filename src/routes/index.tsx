@@ -15,9 +15,8 @@ import {
   useSessionNavigator
 } from '@/features/sessions/utils'
 import { useSettings } from '@/features/settings/store'
-import { useCommandKeys } from '@/features/shortcuts/store'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { takeStartupSplit } from '@/features/splits/utils'
-import { titleWithKeys } from '@/features/shortcuts/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import { useDraftProject } from '@/features/workspace/utils'
@@ -50,7 +49,6 @@ function Page() {
   const navigate = useNavigate()
 
   const setPaletteOpen = useWorkspace((state) => state.setPaletteOpen)
-  const newSessionKeys = useCommandKeys('session.new')
   const lastChoice = useProviders((state) => state.lastChoice)
   const instances = useProviders((state) => state.instances)
   const defaultAccess = useSettings((state) => state.access)
@@ -95,23 +93,22 @@ function Page() {
   )
   return (
     <div className="flex h-full flex-col items-center justify-center px-6 pb-[12vh]">
-      <div className="flex w-full max-w-2xl flex-col gap-5">
+      <div data-shortcut-context="session" className="flex w-full max-w-2xl flex-col gap-5">
         <h1 className="flex flex-wrap items-center justify-center gap-x-1.5 text-center text-xl leading-9 font-medium tracking-tight text-muted-foreground">
           {project ? (
             <>
               <span>What should we build in</span>
               <span className="group/project relative inline-flex max-w-[min(28rem,100%)] min-w-0 items-center">
-                <button
-                  type="button"
-                  title={titleWithKeys('Change project', newSessionKeys)}
-                  onClick={() => setPaletteOpen(true)}
-                  className="inline-flex min-w-0 items-center gap-1.5 rounded-md pr-0.5 pl-1 text-foreground hover:bg-accent"
-                >
-                  <ProjectAvatar project={project} size="md" />
-                  <span title={project.path} className="truncate font-semibold">
-                    {project.name}
-                  </span>
-                </button>
+                <IconTooltip label="Change project" command="session.new">
+                  <button
+                    type="button"
+                    onClick={() => setPaletteOpen(true)}
+                    className="inline-flex min-w-0 items-center gap-1.5 rounded-md pr-0.5 pl-1 text-foreground hover:bg-accent"
+                  >
+                    <ProjectAvatar project={project} size="md" />
+                    <span className="truncate font-semibold">{project.name}</span>
+                  </button>
+                </IconTooltip>
                 <span className="shrink-0">?</span>
                 <ChevronDownIcon
                   aria-hidden
@@ -122,16 +119,17 @@ function Page() {
           ) : (
             <>
               <span>What should we build?</span>
-              <button
-                type="button"
-                title={titleWithKeys('Change project', newSessionKeys)}
-                onClick={() => setPaletteOpen(true)}
-                className="inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-[13px] font-medium tracking-normal text-foreground hover:bg-accent"
-              >
-                <ProjectAvatar project={null} size="sm" />
-                No project
-                <ChevronDownIcon className="size-3.5 text-muted-foreground" />
-              </button>
+              <IconTooltip label="Change project" command="session.new">
+                <button
+                  type="button"
+                  onClick={() => setPaletteOpen(true)}
+                  className="inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-[13px] font-medium tracking-normal text-foreground hover:bg-accent"
+                >
+                  <ProjectAvatar project={null} size="sm" />
+                  No project
+                  <ChevronDownIcon className="size-3.5 text-muted-foreground" />
+                </button>
+              </IconTooltip>
             </>
           )}
         </h1>

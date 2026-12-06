@@ -16,6 +16,8 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/componen
 import { useSettings } from '@/features/settings/store'
 import { BarButton } from '@/features/shell/components/bar-button'
 import { useLayout } from '@/features/shell/store'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { keys } from '@/features/shortcuts/utils'
 import { useActiveLocation } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 
@@ -23,21 +25,15 @@ import { DEFAULT_TERMINAL_FONT_SIZE, MAX_PANES_PER_TAB } from '../constants'
 import { useTerminals } from '../store'
 import type { TerminalTab } from '../types'
 import {
+  askToClose,
   clearPane,
-  closeTab,
+  confirmClose,
   focusActivePane,
-  isPaneBusy,
-  isTabBusy,
   newTerminal,
-  removePane,
   setTerminalFontSize,
   splitTerminal
 } from '../utils'
 import { TerminalView } from './terminal-view'
-
-type CloseTarget = { kind: 'tab' | 'pane'; id: string }
-
-const closeTarget = (target: CloseTarget) => (target.kind === 'tab' ? closeTab(target.id) : removePane(target.id))
 
 type TabButtonProps = {
   tab: TerminalTab
@@ -93,14 +89,16 @@ const TabButton = ({ tab, isActive, onSelect, onClose }: TabButtonProps) => {
           {tab.paneIds.length > 1 ? <Columns2Icon aria-label="split" className="size-3" /> : null}
         </button>
       )}
-      <button
-        type="button"
-        aria-label={`Close ${tab.title}`}
-        onClick={onClose}
-        className="flex size-5 items-center justify-center rounded outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring"
-      >
-        <XIcon className="size-3" />
-      </button>
+      <IconTooltip label={`Close ${tab.title}`}>
+        <button
+          type="button"
+          aria-label={`Close ${tab.title}`}
+          onClick={onClose}
+          className="flex size-5 items-center justify-center rounded outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring"
+        >
+          <XIcon className="size-3" />
+        </button>
+      </IconTooltip>
     </div>
   )
 }
@@ -117,6 +115,8 @@ export const TerminalPanel = () => {
   const activeTabId = useTerminals((state) => state.activeTabId)
   const setActiveTab = useTerminals((state) => state.setActiveTab)
   const showKey = useTerminals((state) => state.showKey)
+  const confirming = useTerminals((state) => state.confirmClose)
+  const setConfirming = useTerminals((state) => state.setConfirmClose)
   const toggleTerminal = useLayout((state) => state.toggleTerminal)
   const setTerminalOpen = useLayout((state) => state.setTerminalOpen)
   const fontSize = useSettings((state) => state.terminalFontSize) ?? DEFAULT_TERMINAL_FONT_SIZE
@@ -125,7 +125,6 @@ export const TerminalPanel = () => {
   const key = location?.key ?? null
   const cwd = location?.root ?? null
   const shownRef = useRef<{ key: string | null; count: number } | null>(null)
-  const [confirming, setConfirming] = useState<CloseTarget | null>(null)
 
   const tabs = allTabs.filter((tab) => tab.cwdKey === key)
   const tabCount = tabs.length
@@ -145,17 +144,6 @@ export const TerminalPanel = () => {
   useEffect(() => {
     setTerminalFontSize(fontSize)
   }, [fontSize])
-
-  const handleClose = (target: CloseTarget) => {
-    const isBusy = target.kind === 'tab' ? isTabBusy(target.id) : isPaneBusy(target.id)
-    if (isBusy && useSettings.getState().confirmCloseTerminal) setConfirming(target)
-    else closeTarget(target)
-  }
-
-  const handleConfirmClose = () => {
-    if (confirming) closeTarget(confirming)
-    setConfirming(null)
-  }
 
   const handleSelectTab = (tabId: string) => {
     setActiveTab(tabId)
@@ -178,16 +166,17 @@ export const TerminalPanel = () => {
               tab={tab}
               isActive={tab.id === activeTabId}
               onSelect={() => handleSelectTab(tab.id)}
-              onClose={() => handleClose({ kind: 'tab', id: tab.id })}
+              onClose={() => askToClose({ kind: 'tab', id: tab.id })}
             />
           ))}
         </div>
         <div className="flex shrink-0 items-center gap-0.5 px-1">
-          <BarButton label="New terminal" onClick={() => newTerminal(cwd)}>
+          <BarButton label="New terminal" command="terminal.new" onClick={() => newTerminal(cwd)}>
             <PlusIcon />
           </BarButton>
           <BarButton
             label="Split terminal"
+            command="terminal.split"
             disabled={!activeTab || activeTab.paneIds.length >= MAX_PANES_PER_TAB}
             onClick={() => activeTab && splitTerminal(activeTab.id, cwd)}
           >
@@ -195,7 +184,7 @@ export const TerminalPanel = () => {
           </BarButton>
           <BarButton
             label="Clear terminal"
-            shortcut="⌘K"
+            combo={keys('Meta+KeyK')}
             disabled={!activeTab}
             onClick={() => activeTab && clearPane(activeTab.activePaneId)}
           >
@@ -203,8 +192,9 @@ export const TerminalPanel = () => {
           </BarButton>
           <BarButton
             label="Kill terminal"
+            command="terminal.kill"
             disabled={!activeTab}
-            onClick={() => activeTab && handleClose({ kind: 'pane', id: activeTab.activePaneId })}
+            onClick={() => activeTab && askToClose({ kind: 'pane', id: activeTab.activePaneId })}
           >
             <Trash2Icon />
           </BarButton>
@@ -249,7 +239,7 @@ export const TerminalPanel = () => {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={handleConfirmClose}>
+            <AlertDialogAction variant="destructive" onClick={confirmClose}>
               Close
             </AlertDialogAction>
           </AlertDialogFooter>

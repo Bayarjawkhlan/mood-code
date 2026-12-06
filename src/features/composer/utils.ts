@@ -469,18 +469,23 @@ export const useMicrophoneCapture = () => {
   return { isRecording, start, stop, cancel }
 }
 
-// Each mounted composer's submit, by its input element, so the shortcut registry can send from whichever is focused.
-const submitters = new WeakMap<Element, () => void>()
+// Each mounted composer's actions, by its input element, so the shortcut registry can act on whichever is focused.
+type ComposerActions = { submit: () => void; dictate: () => void }
 
-export const registerComposerSubmit = (input: Element, submit: () => void) => {
-  submitters.set(input, submit)
+const composers = new WeakMap<Element, ComposerActions>()
+
+export const registerComposer = (input: Element, actions: ComposerActions) => {
+  composers.set(input, actions)
   return () => {
-    submitters.delete(input)
+    composers.delete(input)
   }
 }
 
-export const submitComposerAt = (target: Element | null) => {
+const composerAt = (target: Element | null) => {
   const input = target?.closest('[data-composer-input]') ?? document.querySelector('[data-composer-input]')
-  const submit = input ? submitters.get(input) : undefined
-  submit?.()
+  return input ? composers.get(input) : undefined
 }
+
+export const submitComposerAt = (target: Element | null) => composerAt(target)?.submit()
+
+export const dictateAt = (target: Element | null) => composerAt(target)?.dictate()

@@ -21,6 +21,8 @@ export const SplitPane = ({ split, index, isFocused, showFocus }: SplitPaneProps
   return (
     <section
       aria-label="Session split"
+      data-shortcut-context="session"
+      data-focused={isFocused || undefined}
       onPointerDownCapture={handleFocus}
       onFocusCapture={handleFocus}
       className="flex h-full min-w-0 flex-col"

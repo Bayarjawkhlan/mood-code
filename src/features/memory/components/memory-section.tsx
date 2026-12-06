@@ -9,6 +9,7 @@ import { revealInFinder } from '@/features/files/utils'
 import { useProviders } from '@/features/models/store'
 import { CHEAPEST_MODEL } from '@/features/settings/constants'
 import { SettingsRowFrame } from '@/features/settings/components/settings-card'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useWorkspace } from '@/features/workspace/store'
 import { ipc, type MemoryNote } from '@/lib/ipc'
 
@@ -258,23 +259,27 @@ const MemoryNotes = ({ vaultPath }: MemoryNotesProps) => {
                       {note.date ? ` · ${note.date}` : ''}
                     </span>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Edit ${note.label}`}
-                    onClick={() => openNote(note)}
-                  >
-                    <PencilIcon />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Delete ${note.label}`}
-                    onClick={() => void deleteNote(note, refresh)}
-                    className="text-muted-foreground hover:text-destructive"
-                  >
-                    <Trash2Icon />
-                  </Button>
+                  <IconTooltip label="Edit">
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Edit ${note.label}`}
+                      onClick={() => openNote(note)}
+                    >
+                      <PencilIcon />
+                    </Button>
+                  </IconTooltip>
+                  <IconTooltip label="Delete">
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Delete ${note.label}`}
+                      onClick={() => void deleteNote(note, refresh)}
+                      className="text-muted-foreground hover:text-destructive"
+                    >
+                      <Trash2Icon />
+                    </Button>
+                  </IconTooltip>
                 </li>
               ))}
             </ul>

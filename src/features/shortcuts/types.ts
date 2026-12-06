@@ -1,6 +1,6 @@
 import type { useNavigate } from '@tanstack/react-router'
 
-import type { COMMAND_CATEGORIES, MODIFIERS } from './constants'
+import type { COMMAND_CATEGORIES, COMMAND_WHENS, MODIFIERS } from './constants'
 
 // Canonical form: modifiers in ⌃⌥⇧⌘ order, then the physical key code, joined by "+" ("Shift+Meta+KeyP").
 export type KeyCombo = string & { readonly __brand: 'KeyCombo' }
@@ -9,7 +9,10 @@ export type Modifier = (typeof MODIFIERS)[number]['name']
 
 export type CommandCategory = (typeof COMMAND_CATEGORIES)[number]
 
-export type CommandContext = 'global' | 'editor' | 'composer'
+export type CommandWhen = (typeof COMMAND_WHENS)[number]
+
+// Where focus is, most specific first: the composer sits inside a session.
+export type FocusContext = Exclude<CommandWhen, 'always'> | 'palette'
 
 export type CommandRun = {
   // The element focused when the keys were pressed, or before the palette opened.
@@ -22,9 +25,15 @@ export type Command = {
   title: string
   category: CommandCategory
   defaultKeys: KeyCombo | null
-  when?: CommandContext
-  // Project script commands take their keys from the script, so Settings → Keybindings leaves them out.
+  when: CommandWhen
+  // The keys stand down here and reach the focused element (a palette's own ⌘1–⌘9, for example).
+  unless?: FocusContext
+  // ⌃ and ⌥ chords typed in a shell are the shell's own unless the command claims them.
+  inShell?: true
+  // Project script commands take their keys from the script, so Settings → Keybindings leaves them out and a
+  // conflict replaced there clears the script's own shortcut.
   rebindable?: false
+  clearKeys?: () => void
   run: (context: CommandRun) => void
 }
 
@@ -38,4 +47,6 @@ export type Recorder =
   | { kind: 'recording'; commandId: string; hint: RecordHint | null }
   | { kind: 'conflict'; commandId: string; combo: KeyCombo; otherId: string }
 
-export type ShortcutsSnapshot = { overrides: KeyOverrides }
+export type ShortcutsSnapshot = { overrides: KeyOverrides; defaultsVersion: number }
+
+export type KeyConflict = { combo: KeyCombo; commands: Array<Command> }

@@ -3,7 +3,7 @@ import '@xterm/xterm/css/xterm.css'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
-import { type ITheme, Terminal } from '@xterm/xterm'
+import { type IDecoration, type IMarker, type ITheme, Terminal } from '@xterm/xterm'
 import { toast } from 'sonner'
 
 import { useSettings } from '@/features/settings/store'
@@ -14,6 +14,11 @@ import { ipc, type TerminalEvent } from '@/lib/ipc'
 
 import { ANSI_COLOURS, DEFAULT_TERMINAL_FONT_SIZE, MAX_PANES_PER_TAB, TERMINAL_PANEL_ATTRIBUTE } from './constants'
 import { useTerminals } from './store'
+
+// Set from the shell integration's OSC 133 marks: A prompt, B input, C running, D done.
+type PromptState = 'unknown' | 'prompt' | 'input' | 'running' | 'done'
+
+type Ghost = { typed: string; suffix: string; marker: IMarker; decoration: IDecoration | undefined }
 
 type Pane = {
   term: Terminal
@@ -27,6 +32,13 @@ type Pane = {
   started: boolean
   disposed: boolean
   observer: ResizeObserver | null
+  scope: string | null
+  prompt: PromptState
+  inputStart: { marker: IMarker; x: number } | null
+  ghost: Ghost | null
+  // The last answer for a prefix; it also answers every longer prefix it still matches.
+  lastSuggestion: { prefix: string; command: string | null } | null
+  suggestRequest: number
 }
 
 // xterm instances live outside React so a hidden panel keeps its shells and scrollback.
@@ -49,6 +61,14 @@ const terminalTheme = (): ITheme => {
   return theme
 }
 
+useSettings.subscribe((state, previous) => {
+  if (state.theme === previous.theme) return
+  const theme = terminalTheme()
+  panes.forEach((pane) => {
+    pane.term.options.theme = theme
+  })
+})
+
 const fontSize = () => useSettings.getState().terminalFontSize ?? DEFAULT_TERMINAL_FONT_SIZE
 
 const decode = (base64: string) => Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
@@ -68,7 +88,22 @@ const META_SEQUENCES: Record<string, string> = {
   Backspace: '\x15'
 }
 
+const acceptedText = (event: KeyboardEvent, suffix: string) => {
+  if (event.metaKey || event.shiftKey) return null
+  if (event.key === 'ArrowRight' && !event.ctrlKey && !event.altKey) return suffix
+  if (event.key === 'ArrowRight' && event.altKey && !event.ctrlKey) return suffix.match(/^\s*\S+/)?.[0] ?? suffix
+  if (event.code === 'KeyF' && event.ctrlKey && !event.altKey) return suffix
+  return null
+}
+
 const handleKey = (pane: Pane, event: KeyboardEvent) => {
+  const accepted = event.type === 'keydown' && pane.ghost ? acceptedText(event, pane.ghost.suffix) : null
+  if (accepted !== null) {
+    event.preventDefault()
+    write(pane, accepted)
+    hideGhost(pane)
+    return false
+  }
   if (event.type !== 'keydown' || !event.metaKey || event.ctrlKey) return true
   if (event.altKey || event.shiftKey) return false
   const sequence = META_SEQUENCES[event.key]
@@ -107,11 +142,24 @@ const createPane = (paneId: string, cwd: string | null) => {
     opened: false,
     started: false,
     disposed: false,
-    observer: null
+    observer: null,
+    scope: null,
+    prompt: 'unknown',
+    inputStart: null,
+    ghost: null,
+    lastSuggestion: null,
+    suggestRequest: 0
   }
   term.attachCustomKeyEventHandler((event) => handleKey(pane, event))
+  term.parser.registerOscHandler(133, (data) => {
+    handlePromptMark(pane, data)
+    return true
+  })
+  term.onWriteParsed(() => refreshSuggestion(pane))
+  term.buffer.onBufferChange(() => hideGhost(pane))
   term.onData((data) => write(pane, data))
   term.onResize(({ cols, rows }) => {
+    hideGhost(pane)
     if (pane.ptyId === null) return
     ipc.terminalResize(pane.ptyId, cols, rows).catch((error: unknown) => console.error('Terminal resize failed', error))
   })
@@ -125,17 +173,137 @@ const handleEvent = (paneId: string, event: TerminalEvent) => {
     case 'data':
       pane.term.write(decode(event.data))
       return
+    case 'scope':
+      pane.scope = event.scope
+      pane.lastSuggestion = null
+      return
     case 'exit':
       removePane(paneId)
       return
   }
 }
 
+const handlePromptMark = (pane: Pane, data: string) => {
+  switch (data.split(';')[0]) {
+    case 'A':
+      pane.prompt = 'prompt'
+      return
+    case 'B': {
+      // The handler runs mid-parse, so the cursor is exactly where the typed text will start.
+      pane.inputStart?.marker.dispose()
+      const marker = pane.term.registerMarker(0)
+      pane.inputStart = marker ? { marker, x: pane.term.buffer.active.cursorX } : null
+      pane.prompt = 'input'
+      return
+    }
+    case 'C':
+      pane.prompt = 'running'
+      pane.lastSuggestion = null
+      hideGhost(pane)
+      return
+    case 'D':
+      pane.prompt = 'done'
+      return
+  }
+}
+
+const typedText = (pane: Pane) => {
+  const { term, inputStart } = pane
+  const buffer = term.buffer.active
+  if (!inputStart || inputStart.marker.isDisposed || inputStart.marker.line < 0) return null
+  const cursorLine = buffer.baseY + buffer.cursorY
+  if (cursorLine < inputStart.marker.line) return null
+  let text = ''
+  // Rows past the first are not checked for isWrapped: zsh wraps with ` \r\e[K`, and that erase clears the flag.
+  for (let y = inputStart.marker.line; y <= cursorLine; y++) {
+    const line = buffer.getLine(y)
+    if (!line) return null
+    const start = y === inputStart.marker.line ? inputStart.x : 0
+    const end = y === cursorLine ? buffer.cursorX : term.cols
+    text += line.translateToString(false, start, end)
+  }
+  const rest = buffer.getLine(cursorLine)?.translateToString(true, buffer.cursorX) ?? ''
+  return rest.length > 0 ? null : text
+}
+
+const hideGhost = (pane: Pane) => {
+  if (!pane.ghost) return
+  pane.ghost.decoration?.dispose()
+  pane.ghost.marker.dispose()
+  pane.ghost = null
+}
+
+const showGhost = (pane: Pane, typed: string, command: string) => {
+  hideGhost(pane)
+  const { term } = pane
+  const suffix = command.slice(typed.length)
+  const x = term.buffer.active.cursorX
+  const width = term.cols - x
+  const marker = term.registerMarker(0)
+  if (!marker || width <= 0) return
+  const decoration = term.registerDecoration({ marker, x, width })
+  decoration?.onRender((element) => {
+    element.textContent = suffix
+    element.setAttribute('aria-hidden', 'true')
+    Object.assign(element.style, {
+      color: 'var(--muted-foreground)',
+      fontFamily: term.options.fontFamily,
+      fontSize: `${term.options.fontSize}px`,
+      lineHeight: element.style.height,
+      whiteSpace: 'pre',
+      overflow: 'hidden',
+      pointerEvents: 'none'
+    })
+  })
+  pane.ghost = { typed, suffix, marker, decoration }
+}
+
+const refreshSuggestion = (pane: Pane) => {
+  const isAtPrompt = pane.prompt === 'input' && pane.term.buffer.active.type === 'normal'
+  const typed = isAtPrompt && pane.scope && useSettings.getState().terminalSuggestions ? typedText(pane) : null
+  if (pane.ghost?.typed === typed && typed !== null) return
+  hideGhost(pane)
+  if (!typed || !pane.scope) return
+  const cached = pane.lastSuggestion
+  if (cached && typed.startsWith(cached.prefix)) {
+    if (cached.command === null) return
+    if (cached.command.startsWith(typed) && cached.command.length > typed.length) {
+      showGhost(pane, typed, cached.command)
+      return
+    }
+  }
+  const request = ++pane.suggestRequest
+  const scope = pane.scope
+  ipc
+    .historySuggest(scope, typed)
+    .then((command) => {
+      if (request !== pane.suggestRequest || pane.disposed || pane.scope !== scope) return
+      pane.lastSuggestion = { prefix: typed, command }
+      if (command !== null && typedText(pane) === typed) showGhost(pane, typed, command)
+    })
+    .catch((error: unknown) => console.error('Terminal suggestion failed', error))
+}
+
+export const clearTerminalHistory = async (scope: string | null) => {
+  try {
+    await ipc.historyClear(scope)
+  } catch (error) {
+    toast.error('Could not clear the terminal history', { description: String(error) })
+    return
+  }
+  panes.forEach((pane) => {
+    pane.lastSuggestion = null
+    hideGhost(pane)
+  })
+  toast.success('Terminal history cleared')
+}
+
 const startShell = async (paneId: string, pane: Pane) => {
   pane.started = true
   const shell = useSettings.getState().terminalShell ?? null
+  const projectRoots = useWorkspace.getState().projects.map((project) => project.path)
   try {
-    const ptyId = await ipc.terminalOpen(pane.cwd, shell, pane.term.cols, pane.term.rows, (event) =>
+    const ptyId = await ipc.terminalOpen(pane.cwd, shell, projectRoots, pane.term.cols, pane.term.rows, (event) =>
       handleEvent(paneId, event)
     )
     if (pane.disposed) {

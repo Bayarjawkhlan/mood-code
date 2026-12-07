@@ -1,13 +1,28 @@
 import { Kbd } from '@/components/ui/kbd'
 
-import type { KeyCombo } from '../types'
-import { formatCombo, speakCombo } from '../utils'
+import type { KeyBinding } from '../types'
+import { formatStep, speakCombo, stepsOf } from '../utils'
 
-type ComboKeysProps = { combo: KeyCombo; className?: string }
+type ComboKeysProps = { combo: KeyBinding; className?: string }
 
-export const ComboKeys = ({ combo, className }: ComboKeysProps) => (
-  <Kbd className={className}>
-    <span aria-hidden>{formatCombo(combo)}</span>
-    <span className="sr-only">{speakCombo(combo)}</span>
-  </Kbd>
-)
+export const ComboKeys = ({ combo, className }: ComboKeysProps) => {
+  const steps = stepsOf(combo)
+  if (steps.length === 1) {
+    return (
+      <Kbd className={className}>
+        <span aria-hidden>{formatStep(steps[0])}</span>
+        <span className="sr-only">{speakCombo(combo)}</span>
+      </Kbd>
+    )
+  }
+  return (
+    <span className="inline-flex items-center gap-1">
+      {steps.map((step, index) => (
+        <Kbd key={index} aria-hidden className={className}>
+          {formatStep(step)}
+        </Kbd>
+      ))}
+      <span className="sr-only">{speakCombo(combo)}</span>
+    </span>
+  )
+}

@@ -69,7 +69,8 @@ VS Code / Cursor macOS defaults plus the owner's `~/Library/Application Support/
   Fork, Open in split, Add project, Show scripts, Show keyboard shortcuts, Report an issue, Close saved tabs, Close all
   tabs and Split editor left have no default key; Close saved and Close all get ⌘R U / ⌘R W once two-step keys land.
 - **AC-2 Context**: A key bound in two contexts (⌘W, ⌘\\, ⌘⇧[ ]) acts by focus: terminal, then editor, then session, then app.
-  The registry gains a `when` field with `terminal | editor | composer | session | always`.
+  The registry gains a `when` field with `terminal | editor | composer | session | always`. A binding may have two
+  steps (`"Meta+KeyR KeyW"`); their first step is resolved by the same focus rule (spec `ui/0005`).
 - **AC-3 Menu**: The web view builds the macOS menu bar from the registry (`features/menu-bar`) and sends it with
   `menu_set`; it is rebuilt when a binding changes, so the shown keys are always the current ones. Until then the
   built-in menu from `menu.rs` stays. Menus: app (Settings…), File, Edit, Selection, View, Go, Session, Terminal,
@@ -80,7 +81,8 @@ VS Code / Cursor macOS defaults plus the owner's `~/Library/Application Support/
   and Go → Previous / Next Tab own ⌘⇧[ ], so focus picks the command, and the other items run their own command
   directly. Only ⌘ chords that text fields leave alone, and chords a command claims in a shell, go on the menu:
   ⌃⇧G, ⌃- / ⌃⇧-, ⇧⌥F and the ⌥↑ ⌥↓ line moves show no keys there and still work in the web view. Script shortcuts
-  are not in the menu.
+  are not in the menu. A two-step binding (⌘R then W, spec `ui/0005`) shows in the item's title, `Close All [⌘R W]`,
+  with no accelerator, and the item runs its command directly. In development builds Reload is ⌘⇧R.
 - **AC-4 Migration**: A user binding that equals the old default of the same command is reset to the new default;
   any other user binding stays. Conflicts created by the new defaults are listed in Settings → Keybindings.
 - **AC-6 Tooltips**: Every icon-only button (no visible label) has a tooltip with its name and, when the action has a

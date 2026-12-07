@@ -4,6 +4,7 @@ import type {
   CommandCategory,
   CommandWhen,
   FocusContext,
+  KeyBinding,
   KeyCombo,
   KeyConflict,
   KeyOverrides,
@@ -33,11 +34,23 @@ export const parseCombo = (value: unknown): KeyCombo | null => {
   return isCanonical ? (value as KeyCombo) : null
 }
 
-export const keys = (value: string): KeyCombo => {
-  const combo = parseCombo(value)
-  if (!combo) throw new Error(`Invalid key combination: ${value}`)
-  return combo
+export const parseBinding = (value: unknown): KeyBinding | null => {
+  if (typeof value !== 'string') return null
+  const steps = value.split(' ')
+  return steps.length <= 2 && steps.every((step) => parseCombo(step)) ? (value as KeyBinding) : null
 }
+
+export const keys = (value: string): KeyBinding => {
+  const binding = parseBinding(value)
+  if (!binding) throw new Error(`Invalid key binding: ${value}`)
+  return binding
+}
+
+export const stepsOf = (binding: KeyBinding) => binding.split(' ') as [KeyCombo] | [KeyCombo, KeyCombo]
+
+export const singleStep = (binding: KeyBinding) => (binding.includes(' ') ? null : (binding as KeyCombo))
+
+export const thenStep = (first: KeyCombo, second: KeyCombo) => `${first} ${second}` as KeyBinding
 
 // Matched on `event.code`: with ⌥ held, macOS changes `event.key` (⌥B gives "∫"), and ⇧ turns "[" into "{".
 export const comboFromEvent = (event: KeyboardEvent): KeyCombo | null => {
@@ -53,19 +66,24 @@ export const heldModifiers = (event: KeyboardEvent) =>
 
 const codeLabel = (code: string) => NAMED_KEYS[code]?.label ?? code.replace(/^(Key|Digit)/, '')
 
-export const formatCombo = (combo: KeyCombo) => {
+export const formatStep = (combo: KeyCombo) => {
   const { code, modifiers } = split(combo)
   return modifiers.map((modifier) => modifier.symbol).join('') + codeLabel(code)
 }
 
-export const speakCombo = (combo: KeyCombo) => {
+const speakStep = (combo: KeyCombo) => {
   const { code, modifiers } = split(combo)
   return [...modifiers.map((modifier) => modifier.spoken), NAMED_KEYS[code]?.spoken ?? codeLabel(code)].join(' ')
 }
 
+export const formatCombo = (binding: KeyBinding) => stepsOf(binding).map(formatStep).join(' ')
+
+export const speakCombo = (binding: KeyBinding) => stepsOf(binding).map(speakStep).join(', then ')
+
 // Without ⌘, ⌃ or ⌥ a shortcut would fire while typing; function keys type nothing, so they may stand alone.
-export const isTypingSafe = (combo: KeyCombo) => {
-  const { code, modifiers } = split(combo)
+// A second step only follows a first, so it may be a plain key.
+export const isTypingSafe = (binding: KeyBinding) => {
+  const { code, modifiers } = split(stepsOf(binding)[0])
   return FUNCTION_KEY.test(code) || modifiers.some((modifier) => modifier.name !== 'Shift')
 }
 
@@ -89,21 +107,28 @@ export const keysOf = (command: Command, overrides: KeyOverrides) =>
 
 export const isOverridden = (command: Command, overrides: KeyOverrides) => command.id in overrides
 
-export const withKeys = (overrides: KeyOverrides, command: Command, combo: KeyCombo | null): KeyOverrides => {
+export const withKeys = (overrides: KeyOverrides, command: Command, combo: KeyBinding | null): KeyOverrides => {
   const { [command.id]: _previous, ...rest } = overrides
   return combo === command.defaultKeys ? rest : { ...rest, [command.id]: combo }
 }
 
+const startsWith = (binding: KeyBinding | null, typed: KeyBinding) =>
+  binding !== null && (binding === typed || binding.startsWith(`${typed} `))
+
+// The command whose binding begins with the typed keys; when its binding is longer, the typed keys are a prefix.
 // The command of the innermost focused context wins; an `always` command answers everywhere else. Within a context
 // the user's own binding beats a default it collides with, so a new default never takes over a key the user chose.
 export const commandForKeys = (
   commands: ReadonlyArray<Command>,
   overrides: KeyOverrides,
-  combo: KeyCombo,
+  typed: KeyBinding,
   chain: ReadonlyArray<FocusContext>
 ) => {
   const matches = commands
-    .filter((command) => keysOf(command, overrides) === combo && !(command.unless && chain.includes(command.unless)))
+    .filter(
+      (command) =>
+        startsWith(keysOf(command, overrides), typed) && !(command.unless && chain.includes(command.unless))
+    )
     .sort((a, b) => Number(isOverridden(b, overrides)) - Number(isOverridden(a, overrides)))
   for (const context of chain) {
     const match = matches.find((command) => command.when === context)
@@ -118,29 +143,43 @@ const isSessionPart = (when: CommandWhen) => when === 'composer' || when === 'se
 const overlaps = (a: CommandWhen, b: CommandWhen) =>
   a === b || a === 'always' || b === 'always' || (isSessionPart(a) && isSessionPart(b))
 
+// Equal bindings clash, and so does a binding that is another's first step: the longer one could never be typed.
+const keysClash = (a: KeyBinding | null, b: KeyBinding | null) =>
+  a !== null && b !== null && (startsWith(a, b) || startsWith(b, a))
+
 export const findConflict = (
   commands: ReadonlyArray<Command>,
   overrides: KeyOverrides,
   commandId: string,
-  combo: KeyCombo
+  binding: KeyBinding
 ) => {
   const when = commands.find((command) => command.id === commandId)?.when ?? 'always'
   return commands.find(
-    (command) => command.id !== commandId && keysOf(command, overrides) === combo && overlaps(command.when, when)
+    (command) =>
+      command.id !== commandId && keysClash(keysOf(command, overrides), binding) && overlaps(command.when, when)
   )
 }
 
+// One entry per binding: the commands bound to it, and the two-step ones it is the first step of, that clash in an
+// overlapping context. Two-step bindings that only share a first step are fine.
 export const listConflicts = (commands: ReadonlyArray<Command>, overrides: KeyOverrides): Array<KeyConflict> => {
-  const byCombo = new Map<KeyCombo, Array<Command>>()
-  for (const command of commands) {
-    const combo = keysOf(command, overrides)
-    if (combo) byCombo.set(combo, [...(byCombo.get(combo) ?? []), command])
-  }
-  return [...byCombo].flatMap(([combo, bound]) => {
-    const clashing = bound.filter((command) =>
-      bound.some((other) => other !== command && overlaps(command.when, other.when))
+  const bound = commands.flatMap((command) => {
+    const binding = keysOf(command, overrides)
+    return binding ? [{ command, binding }] : []
+  })
+  const bindings = [...new Set(bound.map((entry) => entry.binding))]
+  return bindings.flatMap((combo) => {
+    const members = bound.filter((entry) => startsWith(entry.binding, combo))
+    const clashing = members.filter((entry) =>
+      members.some(
+        (other) =>
+          other !== entry &&
+          (entry.binding === combo || other.binding === combo) &&
+          keysClash(entry.binding, other.binding) &&
+          overlaps(entry.command.when, other.command.when)
+      )
     )
-    return clashing.length > 1 ? [{ combo, commands: clashing }] : []
+    return clashing.length > 1 ? [{ combo, commands: clashing.map((entry) => entry.command) }] : []
   })
 }
 

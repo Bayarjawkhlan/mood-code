@@ -5,7 +5,16 @@ import { cn } from '@/lib/utils'
 
 import { useShortcuts } from '../store'
 import type { Command } from '../types'
-import { contextLabel, formatCombo, hintText, isOverridden, keysButtonFor, keysOf, speakCombo } from '../utils'
+import {
+  contextLabel,
+  formatCombo,
+  formatStep,
+  hintText,
+  isOverridden,
+  keysButtonFor,
+  keysOf,
+  speakCombo
+} from '../utils'
 import { ComboKeys } from './combo-keys'
 import { IconTooltip } from './icon-button'
 
@@ -70,6 +79,9 @@ export const KeybindingRow = ({ command, held, onAnnounce }: KeybindingRowProps)
   const defaultLabel = command.defaultKeys ? formatCombo(command.defaultKeys) : 'no shortcut'
   const conflictWith = recorder.kind === 'conflict' && isMine ? commands[recorder.otherId] : undefined
   const hint = isRecording && recorder.kind === 'recording' ? recorder.hint : null
+  const firstStep = isRecording && recorder.kind === 'recording' ? recorder.firstStep : null
+  const otherKeys = conflictWith ? keysOf(conflictWith, overrides) : null
+  const recordingLabel = firstStep ? `${formatStep(firstStep)} …` : held ? `${held}…` : 'Press keys…'
   return (
     <div className="flex flex-col">
       <div className="flex min-h-12 items-center gap-3 px-4 py-2">
@@ -106,7 +118,7 @@ export const KeybindingRow = ({ command, held, onAnnounce }: KeybindingRowProps)
           )}
         >
           {isRecording ? (
-            <span className="px-1">{held ? `${held}…` : 'Press keys…'}</span>
+            <span className="px-1">{recordingLabel}</span>
           ) : combo ? (
             <ComboKeys combo={combo} className="bg-transparent text-foreground" />
           ) : (
@@ -126,7 +138,9 @@ export const KeybindingRow = ({ command, held, onAnnounce }: KeybindingRowProps)
         <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 text-xs text-foreground">
           <TriangleAlertIcon className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1">
-            {formatCombo(recorder.combo)} is already the shortcut for{' '}
+            {otherKeys && otherKeys !== recorder.combo
+              ? `${formatCombo(recorder.combo)} overlaps ${formatCombo(otherKeys)}, the shortcut for `
+              : `${formatCombo(recorder.combo)} is already the shortcut for `}
             <span className="font-medium">{conflictWith?.title ?? 'another command'}</span>. Replace it and that command
             will have none.
           </span>

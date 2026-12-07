@@ -1,25 +1,37 @@
 import { create } from 'zustand'
 
 import { DEFAULTS_VERSION, RESERVED_COMBOS } from './constants'
-import type { Command, KeyCombo, KeyOverrides, Recorder, ShortcutsSnapshot } from './types'
-import { findConflict, isTypingSafe, keysOf, migrateOverrides, overrideConflicts, parseCombo, withKeys } from './utils'
+import type { Command, KeyBinding, KeyCombo, KeyOverrides, Recorder, ShortcutsSnapshot } from './types'
+import {
+  findConflict,
+  isTypingSafe,
+  keysOf,
+  migrateOverrides,
+  overrideConflicts,
+  parseBinding,
+  thenStep,
+  withKeys
+} from './utils'
 
 type ShortcutsStore = {
   commands: Record<string, Command>
   overrides: KeyOverrides
   recorder: Recorder
+  pendingKeys: KeyCombo | null
   paletteOpen: boolean
   // Set on load when new defaults collide with the user's own bindings; cleared once the user has been told.
   hasUpgradeConflicts: boolean
   register: (commands: ReadonlyArray<Command>) => void
   unregister: (commandIds: ReadonlyArray<string>) => void
-  setKeys: (commandId: string, combo: KeyCombo | null) => void
+  setKeys: (commandId: string, combo: KeyBinding | null) => void
   resetKeys: (commandId: string) => void
   resetAll: () => void
   startRecording: (commandId: string) => void
   cancelRecording: () => void
   recordKeys: (combo: KeyCombo) => void
+  finishRecording: () => void
   replaceConflict: () => void
+  setPendingKeys: (pendingKeys: KeyCombo | null) => void
   setPaletteOpen: (paletteOpen: boolean) => void
   clearUpgradeConflicts: () => void
 }
@@ -30,6 +42,7 @@ export const useShortcuts = create<ShortcutsStore>()((set, get) => ({
   commands: {},
   overrides: {},
   recorder: IDLE,
+  pendingKeys: null,
   paletteOpen: false,
   hasUpgradeConflicts: false,
   register: (commands) =>
@@ -62,17 +75,21 @@ export const useShortcuts = create<ShortcutsStore>()((set, get) => ({
     set({ overrides: withKeys(overrides, command, combo), recorder: IDLE })
   },
   resetAll: () => set({ overrides: {}, recorder: IDLE }),
-  startRecording: (commandId) => set({ recorder: { kind: 'recording', commandId, hint: null } }),
+  startRecording: (commandId) =>
+    set({ recorder: { kind: 'recording', commandId, hint: null, firstStep: null }, pendingKeys: null }),
   cancelRecording: () => set({ recorder: IDLE }),
   recordKeys: (combo) => {
-    const { recorder, commands, overrides, setKeys } = get()
+    const { recorder } = get()
     if (recorder.kind !== 'recording') return
+    if (recorder.firstStep) return commitRecording(recorder.commandId, thenStep(recorder.firstStep, combo))
     const action = RESERVED_COMBOS[combo]
     if (action) return set({ recorder: { ...recorder, hint: { kind: 'reserved', combo, action } } })
     if (!isTypingSafe(combo)) return set({ recorder: { ...recorder, hint: { kind: 'noModifier', combo } } })
-    const other = findConflict(Object.values(commands), overrides, recorder.commandId, combo)
-    if (other) return set({ recorder: { kind: 'conflict', commandId: recorder.commandId, combo, otherId: other.id } })
-    setKeys(recorder.commandId, combo)
+    set({ recorder: { ...recorder, hint: null, firstStep: combo } })
+  },
+  finishRecording: () => {
+    const { recorder } = get()
+    if (recorder.kind === 'recording' && recorder.firstStep) commitRecording(recorder.commandId, recorder.firstStep)
   },
   replaceConflict: () => {
     const { recorder, commands } = get()
@@ -84,9 +101,17 @@ export const useShortcuts = create<ShortcutsStore>()((set, get) => ({
     other.clearKeys?.()
     set({ overrides: withKeys(cleared, command, recorder.combo), recorder: IDLE })
   },
+  setPendingKeys: (pendingKeys) => set({ pendingKeys }),
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
   clearUpgradeConflicts: () => set({ hasUpgradeConflicts: false })
 }))
+
+const commitRecording = (commandId: string, binding: KeyBinding) => {
+  const { commands, overrides, setKeys } = useShortcuts.getState()
+  const other = findConflict(Object.values(commands), overrides, commandId, binding)
+  if (!other) return setKeys(commandId, binding)
+  useShortcuts.setState({ recorder: { kind: 'conflict', commandId, combo: binding, otherId: other.id } })
+}
 
 export const registerCommands = (commands: ReadonlyArray<Command>) => useShortcuts.getState().register(commands)
 
@@ -109,7 +134,7 @@ export const hydrateShortcuts = (data: unknown) => {
   const { commands } = useShortcuts.getState()
   const parsed: KeyOverrides = {}
   for (const [commandId, value] of Object.entries(overrides)) {
-    const combo = value === null ? null : parseCombo(value)
+    const combo = value === null ? null : parseBinding(value)
     if ((value === null || combo) && commands[commandId]?.rebindable !== false) parsed[commandId] = combo
   }
   const migrated = migrateOverrides(parsed, version)

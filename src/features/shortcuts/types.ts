@@ -2,8 +2,11 @@ import type { useNavigate } from '@tanstack/react-router'
 
 import type { COMMAND_CATEGORIES, COMMAND_WHENS, MODIFIERS } from './constants'
 
+// One or two steps joined by a space ("Meta+KeyR KeyW"); a single combo is a one-step binding.
+export type KeyBinding = string & { readonly __binding: true }
+
 // Canonical form: modifiers in ⌃⌥⇧⌘ order, then the physical key code, joined by "+" ("Shift+Meta+KeyP").
-export type KeyCombo = string & { readonly __brand: 'KeyCombo' }
+export type KeyCombo = KeyBinding & { readonly __combo: true }
 
 export type Modifier = (typeof MODIFIERS)[number]['name']
 
@@ -24,7 +27,7 @@ export type Command = {
   id: string
   title: string
   category: CommandCategory
-  defaultKeys: KeyCombo | null
+  defaultKeys: KeyBinding | null
   when: CommandWhen
   // The keys stand down here and reach the focused element (a palette's own ⌘1–⌘9, for example).
   unless?: FocusContext
@@ -38,15 +41,15 @@ export type Command = {
 }
 
 // A command id absent here uses its default keys; null means the user removed its shortcut.
-export type KeyOverrides = Record<string, KeyCombo | null>
+export type KeyOverrides = Record<string, KeyBinding | null>
 
 export type RecordHint = { kind: 'reserved'; combo: KeyCombo; action: string } | { kind: 'noModifier'; combo: KeyCombo }
 
 export type Recorder =
   | { kind: 'idle' }
-  | { kind: 'recording'; commandId: string; hint: RecordHint | null }
-  | { kind: 'conflict'; commandId: string; combo: KeyCombo; otherId: string }
+  | { kind: 'recording'; commandId: string; hint: RecordHint | null; firstStep: KeyCombo | null }
+  | { kind: 'conflict'; commandId: string; combo: KeyBinding; otherId: string }
 
 export type ShortcutsSnapshot = { overrides: KeyOverrides; defaultsVersion: number }
 
-export type KeyConflict = { combo: KeyCombo; commands: Array<Command> }
+export type KeyConflict = { combo: KeyBinding; commands: Array<Command> }

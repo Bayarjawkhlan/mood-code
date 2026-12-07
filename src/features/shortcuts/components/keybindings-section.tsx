@@ -6,7 +6,9 @@ import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 
+import { SECOND_STEP_MS } from '../constants'
 import { useShortcuts } from '../store'
+import type { KeyBinding } from '../types'
 import {
   comboFromEvent,
   groupByCategory,
@@ -14,7 +16,8 @@ import {
   hintText,
   keysButtonFor,
   matchesQuery,
-  speakCombo
+  speakCombo,
+  thenStep
 } from '../utils'
 import { KeyConflicts } from './key-conflicts'
 import { KeybindingRow } from './keybinding-row'
@@ -42,6 +45,13 @@ export const KeybindingsSection = () => {
   useEffect(() => {
     if (recorderKind === 'idle') return
     const titleOf = (commandId: string) => useShortcuts.getState().commands[commandId]?.title ?? 'This command'
+    let secondStepTimer: ReturnType<typeof setTimeout> | undefined
+
+    const announceResult = (title: string, binding: KeyBinding) => {
+      const { recorder } = useShortcuts.getState()
+      if (recorder.kind === 'idle') setAnnouncement(`${title} is now ${speakCombo(binding)}`)
+      if (recorder.kind === 'recording' && recorder.hint) setAnnouncement(hintText(recorder.hint, speakCombo))
+    }
 
     const handleKeyDown = (event: KeyboardEvent) => {
       const state = useShortcuts.getState()
@@ -77,16 +87,24 @@ export const KeybindingsSection = () => {
         setHeld(heldModifiers(event))
         return
       }
+      clearTimeout(secondStepTimer)
+      const firstStep = recorder.firstStep
       state.recordKeys(combo)
+      if (firstStep) return announceResult(title, thenStep(firstStep, combo))
       const next = useShortcuts.getState().recorder
-      if (next.kind === 'idle') setAnnouncement(`${title} is now ${speakCombo(combo)}`)
-      if (next.kind === 'recording' && next.hint) setAnnouncement(hintText(next.hint, speakCombo))
+      if (next.kind !== 'recording' || !next.firstStep) return announceResult(title, combo)
+      setAnnouncement(`${speakCombo(combo)}. Press a second key now for a two-step shortcut.`)
+      secondStepTimer = setTimeout(() => {
+        useShortcuts.getState().finishRecording()
+        announceResult(title, combo)
+      }, SECOND_STEP_MS)
     }
     const handleKeyUp = (event: KeyboardEvent) => setHeld(heldModifiers(event))
 
     window.addEventListener('keydown', handleKeyDown, true)
     window.addEventListener('keyup', handleKeyUp, true)
     return () => {
+      clearTimeout(secondStepTimer)
       window.removeEventListener('keydown', handleKeyDown, true)
       window.removeEventListener('keyup', handleKeyUp, true)
       setHeld('')
@@ -138,7 +156,8 @@ export const KeybindingsSection = () => {
       </div>
 
       <p className="px-1 text-xs text-muted-foreground">
-        Click a shortcut, then press the new keys. Escape cancels, Backspace removes the shortcut.
+        Click a shortcut, then press the new keys. For a two-step shortcut, press the second key within a second. Escape
+        cancels, Backspace removes the shortcut.
       </p>
 
       <KeyConflicts onAnnounce={setAnnouncement} />

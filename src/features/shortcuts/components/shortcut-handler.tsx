@@ -9,13 +9,22 @@ import { isInTerminal } from '@/features/terminal/utils'
 // Registers the app-wide commands; without this import they never reach the registry.
 import '../commands'
 import { useShortcuts } from '../store'
-import { comboFromEvent, commandForKeys, focusChain } from '../utils'
+import { comboFromEvent, commandForKeys, focusChain, keysOf, thenStep } from '../utils'
+import { PendingKeysHint } from './pending-keys-hint'
+
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn'])
+
+const swallow = (event: KeyboardEvent) => {
+  event.preventDefault()
+  event.stopPropagation()
+}
 
 export const ShortcutHandler = () => {
   const navigate = useNavigate()
 
   const hasUpgradeConflicts = useShortcuts((state) => state.hasUpgradeConflicts)
   const clearUpgradeConflicts = useShortcuts((state) => state.clearUpgradeConflicts)
+  const pendingKeys = useShortcuts((state) => state.pendingKeys)
 
   // Deferred like the startup notice: a toast raised before the Toaster subscribes is dropped.
   useEffect(() => {
@@ -35,22 +44,45 @@ export const ShortcutHandler = () => {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      const { recorder, commands, overrides } = useShortcuts.getState()
+      const { recorder, commands, overrides, pendingKeys, setPendingKeys } = useShortcuts.getState()
       if (recorder.kind === 'recording' || event.isComposing) return
+      const target = event.target instanceof Element ? event.target : null
+      if (pendingKeys) {
+        if (MODIFIER_KEYS.has(event.key)) return
+        swallow(event)
+        if (event.repeat) return
+        setPendingKeys(null)
+        const second = comboFromEvent(event)
+        if (!second || second === 'Escape') return
+        const typed = thenStep(pendingKeys, second)
+        const command = commandForKeys(Object.values(commands), overrides, typed, focusChain(event.target))
+        if (command && keysOf(command, overrides) === typed) command.run({ target, navigate })
+        return
+      }
       const combo = comboFromEvent(event)
       if (!combo) return
       const command = commandForKeys(Object.values(commands), overrides, combo, focusChain(event.target))
       if (!command) return
       // In a shell only ⌘ chords belong to the app; ⌃ and ⌥ chords are the shell's own keys.
       if (!event.metaKey && !command.inShell && isInTerminal(event.target)) return
-      event.preventDefault()
-      event.stopPropagation()
-      if (!event.repeat) command.run({ target: event.target instanceof Element ? event.target : null, navigate })
+      swallow(event)
+      if (event.repeat) return
+      if (keysOf(command, overrides) === combo) command.run({ target, navigate })
+      else setPendingKeys(combo)
+    }
+    const cancelPending = () => {
+      if (useShortcuts.getState().pendingKeys) useShortcuts.getState().setPendingKeys(null)
     }
     // Capture phase: CodeMirror, xterm and bubble-phase listeners never see keys that are commands.
     window.addEventListener('keydown', handleKeyDown, true)
-    return () => window.removeEventListener('keydown', handleKeyDown, true)
+    window.addEventListener('blur', cancelPending)
+    window.addEventListener('pointerdown', cancelPending, true)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, true)
+      window.removeEventListener('blur', cancelPending)
+      window.removeEventListener('pointerdown', cancelPending, true)
+    }
   }, [navigate])
 
-  return null
+  return pendingKeys ? <PendingKeysHint combo={pendingKeys} /> : null
 }

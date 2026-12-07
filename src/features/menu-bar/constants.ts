@@ -175,7 +175,7 @@ export const NATIVE_COMBOS: ReadonlyArray<string> = [
   'Meta+KeyA',
   'Meta+KeyM',
   'Ctrl+Meta+KeyF',
-  ...(import.meta.env.DEV ? ['Meta+KeyR', 'Alt+Meta+KeyI'] : [])
+  ...(import.meta.env.DEV ? ['Shift+Meta+KeyR', 'Alt+Meta+KeyI'] : [])
 ]
 
 // `key` and the legacy `keyCode` of each named key on a US layout; xterm and CodeMirror still read `keyCode`.

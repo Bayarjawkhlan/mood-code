@@ -266,7 +266,7 @@ fn debug_item<R: Runtime>(
     item: NativeItem,
 ) -> tauri::Result<Option<Box<dyn IsMenuItem<R>>>> {
     let (id, title, accelerator) = match item {
-        NativeItem::Reload => (RELOAD_ID, "Reload", "CmdOrCtrl+R"),
+        NativeItem::Reload => (RELOAD_ID, "Reload", "Shift+CmdOrCtrl+R"),
         _ => (DEVTOOLS_ID, "Toggle Developer Tools", "Alt+CmdOrCtrl+I"),
     };
     Ok(Some(Box::new(MenuItem::with_id(

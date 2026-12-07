@@ -48,7 +48,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   font size; ⌘+ / ⌘- / ⌘0 zoom.
 - **Shortcuts**: one registry of commands with Cursor's keys where Cursor has the action, else T3 Code's, else our
   own (spec `ui/0003`); keys act by focus (terminal, then editor, then app), are rebindable in Settings → Keybindings,
-  and every icon-only button shows its name and current keys in a tooltip.
+  and every icon-only button shows its name and current keys in a tooltip. A shortcut can be two steps, VS Code style
+  (⌘R then W, spec `ui/0005`): a corner hint waits for the second key, Escape cancels, and the menu bar shows such
+  keys in the item title.
 - **Settings**: grouped Preferences (General, Appearance, Chat, Editor, Terminal, Keybindings, Voice) and Agents
   (Agents, Providers, Projects, Memory, Source control); notifications, confirmations, hold ⌘Q to quit, keep the Mac
   awake while agents work, auto-settle; a Projects page per project (icon, pin, archive, defaults, scripts, terminal

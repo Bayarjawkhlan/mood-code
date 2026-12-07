@@ -2,7 +2,7 @@ import type { useNavigate } from '@tanstack/react-router'
 
 import { useShortcuts } from '@/features/shortcuts/store'
 import type { Command, KeyCombo, KeyOverrides } from '@/features/shortcuts/types'
-import { focusChain, keysOf } from '@/features/shortcuts/utils'
+import { focusChain, formatCombo, keysOf, singleStep } from '@/features/shortcuts/utils'
 import { ipc, type MenuCommand, type MenuEntry, type MenuSpec } from '@/lib/ipc'
 
 import { APP_MENU_ITEMS, KEY_EVENT_VALUES, MENUS, NATIVE_COMBOS } from './constants'
@@ -15,6 +15,12 @@ const EDITING_KEY = /^(Arrow(Up|Down|Left|Right)|Backspace|Delete|Home|End|PageU
 const isMenuSafe = (command: Command, combo: KeyCombo) =>
   (combo.includes('Meta') && !EDITING_KEY.test(combo.split('+').at(-1) ?? '')) || command.inShell === true
 
+// A macOS accelerator is one combination, so a two-step binding goes in the title instead: "Close All [⌘R W]".
+const titleWithSteps = (title: string, command: Command | undefined, overrides: KeyOverrides) => {
+  const binding = command ? keysOf(command, overrides) : null
+  return binding && !singleStep(binding) ? `${title} [${formatCombo(binding)}]` : title
+}
+
 // A key shared by several items goes on the first one only. It replays the key, so focus still picks the command;
 // the others run their own command directly.
 const buildMenu = (commands: Record<string, Command>, overrides: KeyOverrides) => {
@@ -24,7 +30,8 @@ const buildMenu = (commands: Record<string, Command>, overrides: KeyOverrides) =
   const menuKeys = (commandIds: ReadonlyArray<string>) => {
     for (const id of commandIds) {
       const command = commands[id]
-      const combo = command ? keysOf(command, overrides) : null
+      const binding = command ? keysOf(command, overrides) : null
+      const combo = binding && singleStep(binding)
       if (command && combo && isMenuSafe(command, combo) && !taken.has(combo)) {
         taken.add(combo)
         return combo
@@ -49,7 +56,9 @@ const buildMenu = (commands: Record<string, Command>, overrides: KeyOverrides) =
           const id = `${path}/${item.title}`
           const accelerator = menuKeys(commandIds)
           actions.set(id, accelerator ? { kind: 'keys', combo: accelerator } : { kind: 'run', commandIds })
-          return [{ type: 'command', id, title: item.title, accelerator }]
+          const title =
+            item.kind === 'command' ? titleWithSteps(item.title, commands[item.command], overrides) : item.title
+          return [{ type: 'command', id, title, accelerator }]
         }
       }
     })

@@ -5,7 +5,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils'
 
 import { useCommandKeys } from '../store'
-import type { KeyCombo } from '../types'
+import type { KeyBinding } from '../types'
 import { ComboKeys } from './combo-keys'
 
 type TooltipSide = ComponentProps<typeof TooltipContent>['side']
@@ -15,7 +15,7 @@ type IconTooltipProps = {
   // A registered command id; the tooltip shows its current keys, so it follows a rebinding.
   command?: string
   // Keys handled outside the registry (⌘K in a shell, for example).
-  combo?: KeyCombo
+  combo?: KeyBinding
   side?: TooltipSide
   children: ReactElement
 }
@@ -38,7 +38,7 @@ export const IconTooltip = ({ label, command, combo, side = 'bottom', children }
 type IconButtonProps = Omit<ComponentProps<typeof Button>, 'children'> & {
   label: string
   command?: string
-  combo?: KeyCombo
+  combo?: KeyBinding
   side?: TooltipSide
   isActive?: boolean
   children: ReactNode

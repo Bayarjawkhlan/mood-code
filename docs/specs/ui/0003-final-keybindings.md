@@ -49,7 +49,7 @@ VS Code / Cursor macOS defaults plus the owner's `~/Library/Application Support/
 | Split editor right / left (spec `ui/0004`) | ⌘\\ / none | editor |
 | Close tab | ⌘W | editor |
 | Close other tabs (in the tab's editor group) | ⌥⌘T | editor |
-| Close saved tabs / close all tabs (in the tab's editor group) | none | editor |
+| Close saved tabs / close all tabs (in the tab's editor group) | ⌘R U / ⌘R W | editor |
 | Copy path / copy relative path (active tab) | ⌥⌘C / ⌥⇧⌘C | editor |
 | Reveal in Finder (active tab) | ⌥⌘R | editor |
 | Close split | ⌘W | session |
@@ -66,8 +66,8 @@ VS Code / Cursor macOS defaults plus the owner's `~/Library/Application Support/
 | Select all occurrences | ⌘⇧L | editor |
 
   The selection keys are CodeMirror's own, so the editor behaves as before. Settle session, Snooze, Delete session,
-  Fork, Open in split, Add project, Show scripts, Show keyboard shortcuts, Report an issue, Close saved tabs, Close all
-  tabs and Split editor left have no default key; Close saved and Close all get ⌘R U / ⌘R W once two-step keys land.
+  Fork, Open in split, Add project, Show scripts, Show keyboard shortcuts, Report an issue and Split editor left have no
+  default key.
 - **AC-2 Context**: A key bound in two contexts (⌘W, ⌘\\, ⌘⇧[ ]) acts by focus: terminal, then editor, then session, then app.
   The registry gains a `when` field with `terminal | editor | composer | session | always`. A binding may have two
   steps (`"Meta+KeyR KeyW"`); their first step is resolved by the same focus rule (spec `ui/0005`).

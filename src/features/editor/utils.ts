@@ -901,8 +901,8 @@ registerCommands([
   tabCommand('editor.closeTab', 'Close tab', 'Meta+KeyW', (_tab, ref) => closeTab(ref)),
   tabCommand('editor.closeOthers', 'Close other tabs', 'Alt+Meta+KeyT', (_tab, ref) => closeOthers(ref)),
   // ⌘R U and ⌘R W join these once two-step keys exist.
-  tabCommand('editor.closeSaved', 'Close saved tabs', null, (_tab, ref) => closeSaved(ref.groupId)),
-  tabCommand('editor.closeAll', 'Close all tabs', null, (_tab, ref) => closeAll(ref.groupId)),
+  tabCommand('editor.closeSaved', 'Close saved tabs', 'Meta+KeyR KeyU', (_tab, ref) => closeSaved(ref.groupId)),
+  tabCommand('editor.closeAll', 'Close all tabs', 'Meta+KeyR KeyW', (_tab, ref) => closeAll(ref.groupId)),
   tabCommand('editor.copyPath', 'Copy path', 'Alt+Meta+KeyC', copyPath),
   tabCommand('editor.copyRelativePath', 'Copy relative path', 'Alt+Shift+Meta+KeyC', copyRelativePath),
   tabCommand('editor.revealInFinder', 'Reveal in Finder', 'Alt+Meta+KeyR', revealTab),

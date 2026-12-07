@@ -16,8 +16,8 @@ right edge to make a new group.
 Owner's decisions of 2026-12-07, taken from Grok Build's editor. Term: **Editor group** in `GLOSSARY.md` (never
 "split", which is a session view). Today the editor panel (`src/features/editor/`) has one tab row and one CodeMirror
 `EditorView` that swaps one `EditorState` per tab; the store holds a flat tab list. Spec `ui/0003` lists the editor
-keys and already reserves ⌘\\ for "Split editor". Another builder adds two-step keys in parallel; ⌘R U (Close Saved)
-and ⌘R W (Close All) are bound after both land.
+keys and already reserves ⌘\\ for "Split editor". Close Saved is ⌘R U and Close All ⌘R W, two-step keys from spec
+`ui/0005`.
 
 ## Requirements
 
@@ -32,7 +32,7 @@ and ⌘R W (Close All) are bound after both land.
   ⌥⌘R, separator, Split Left, Split Right ⌘\\. Each item shows the command's current keys. The close items act on the
   clicked tab's editor group.
 - **AC-4 Commands**: Every menu item is a registry command (`when: 'editor'`, category Editor, rebindable) with the
-  default keys of AC-3; Close Saved, Close All and Split Left have none. From the keyboard they act on the active tab
+  default keys of AC-3; Close Saved is ⌘R U, Close All ⌘R W (spec `ui/0005`); Split Left has none. From the keyboard they act on the active tab
   of the editor group used last. The macOS menu gains Close Others, Close Saved, Close All, Copy Path, Copy Relative
   Path and Reveal in Finder under File, and Split Editor Left / Right under View.
 - **AC-5 Close Saved**: closes every tab of the group with no unsaved changes and never asks.

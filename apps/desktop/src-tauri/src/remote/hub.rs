@@ -1,19 +1,44 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 
+use mood_protocol::cipher::MAX_PLAINTEXT_BYTES;
 use mood_protocol::envelope::close_code;
-use mood_protocol::{Envelope, Event};
+use mood_protocol::{Body, Envelope, ErrorCode, Event, Outcome, ProtocolError};
 use tokio::sync::{mpsc, watch};
 
 use super::net::PeerKind;
 
 pub type ConnId = u64;
 pub const QUEUE_LEN: usize = 256;
+// On top of QUEUE_LEN: 256 transcript pages near the frame limit would otherwise sit in memory for one slow phone.
+pub const MAX_QUEUED_BYTES: usize = 16 * 1024 * 1024;
+pub const MAX_WATCHED: usize = 64;
+
+pub type Frame = Arc<[u8]>;
 
 pub enum Outgoing {
-    Envelope(Box<Envelope>),
+    Frame(Frame),
     Close(u16),
+}
+
+// A reply too large for one frame becomes a tooLarge error for the same request, so the phone is not left waiting.
+pub fn encode(envelope: &Envelope) -> Option<Frame> {
+    let json = serde_json::to_vec(envelope).ok()?;
+    if json.len() <= MAX_PLAINTEXT_BYTES {
+        return Some(json.into());
+    }
+    let Body::Reply { id, .. } = &envelope.body else {
+        eprintln!("A mobile event was too large to send and was dropped.");
+        return None;
+    };
+    let error = ProtocolError::new(
+        ErrorCode::TooLarge,
+        "The answer was too large to send to the phone.",
+    );
+    serde_json::to_vec(&Envelope::reply(id.clone(), Outcome::Error { error }))
+        .ok()
+        .map(Into::into)
 }
 
 pub struct ConnHandle {
@@ -21,6 +46,7 @@ pub struct ConnHandle {
     pub peer: PeerKind,
     tx: mpsc::Sender<Outgoing>,
     close: watch::Sender<Option<u16>>,
+    queued: Arc<AtomicUsize>,
     watched: HashSet<String>,
     terminals: HashSet<u32>,
 }
@@ -31,18 +57,20 @@ impl ConnHandle {
         peer: PeerKind,
         tx: mpsc::Sender<Outgoing>,
         close: watch::Sender<Option<u16>>,
+        queued: Arc<AtomicUsize>,
     ) -> Self {
         Self {
             device_id,
             peer,
             tx,
             close,
+            queued,
             watched: HashSet::new(),
             terminals: HashSet::new(),
         }
     }
 
-    fn close_now(&self, code: u16) {
+    pub fn close_now(&self, code: u16) {
         let _ = self.close.send(Some(code));
     }
 
@@ -53,14 +81,22 @@ impl ConnHandle {
         }
     }
 
-    fn push(&self, envelope: Envelope) -> bool {
-        match self.tx.try_send(Outgoing::Envelope(Box::new(envelope))) {
+    fn push(&self, frame: Frame) -> bool {
+        let size = frame.len();
+        if self.queued.fetch_add(size, Ordering::AcqRel) + size > MAX_QUEUED_BYTES {
+            self.queued.fetch_sub(size, Ordering::AcqRel);
+            self.close_now(close_code::TOO_SLOW);
+            return false;
+        }
+        match self.tx.try_send(Outgoing::Frame(frame)) {
             Ok(()) => true,
-            Err(mpsc::error::TrySendError::Full(_)) => {
-                self.close_now(close_code::TOO_SLOW);
+            Err(error) => {
+                self.queued.fetch_sub(size, Ordering::AcqRel);
+                if matches!(error, mpsc::error::TrySendError::Full(_)) {
+                    self.close_now(close_code::TOO_SLOW);
+                }
                 false
             }
-            Err(mpsc::error::TrySendError::Closed(_)) => false,
         }
     }
 }
@@ -110,26 +146,30 @@ impl Hub {
     }
 
     pub fn send(&self, id: ConnId, envelope: Envelope) {
+        let Some(frame) = encode(&envelope) else {
+            return;
+        };
         let Some(mut conns) = self.conns() else {
             return;
         };
-        let full = conns.get(&id).is_some_and(|conn| !conn.push(envelope));
-        if full && conns.get(&id).is_some_and(|conn| conn.tx.capacity() == 0) {
+        if conns.get(&id).is_some_and(|conn| !conn.push(frame)) {
             conns.remove(&id);
         }
     }
 
     fn send_where(&self, event: &Event, keep: impl Fn(&ConnHandle) -> bool) {
+        let Some(frame) = encode(&Envelope::event(event.clone())) else {
+            return;
+        };
         let Some(mut conns) = self.conns() else {
             return;
         };
-        let mut slow = Vec::new();
-        for (id, conn) in conns.iter() {
-            if keep(conn) && !conn.push(Envelope::event(event.clone())) && conn.tx.capacity() == 0 {
-                slow.push(*id);
-            }
-        }
-        for id in slow {
+        let dropped: Vec<ConnId> = conns
+            .iter()
+            .filter(|(_, conn)| keep(conn) && !conn.push(Arc::clone(&frame)))
+            .map(|(id, _)| *id)
+            .collect();
+        for id in dropped {
             conns.remove(&id);
         }
     }
@@ -142,14 +182,24 @@ impl Hub {
         self.send_where(event, |conn| conn.watched.contains(thread_id));
     }
 
-    pub fn set_watch(&self, id: ConnId, thread_id: &str, on: bool) {
-        if let Some(conn) = self.conns().as_mut().and_then(|conns| conns.get_mut(&id)) {
-            if on {
-                conn.watched.insert(thread_id.to_owned());
-            } else {
-                conn.watched.remove(thread_id);
-            }
+    // None when the connection already watches MAX_WATCHED threads; otherwise whether the set changed.
+    pub fn watch(&self, id: ConnId, thread_id: &str) -> Option<bool> {
+        let mut conns = self.conns()?;
+        let conn = conns.get_mut(&id)?;
+        if conn.watched.contains(thread_id) {
+            return Some(false);
         }
+        if conn.watched.len() >= MAX_WATCHED {
+            return None;
+        }
+        Some(conn.watched.insert(thread_id.to_owned()))
+    }
+
+    pub fn unwatch(&self, id: ConnId, thread_id: &str) -> bool {
+        self.conns()
+            .as_mut()
+            .and_then(|conns| conns.get_mut(&id))
+            .is_some_and(|conn| conn.watched.remove(thread_id))
     }
 
     pub fn watch_set(&self) -> Vec<String> {
@@ -225,10 +275,11 @@ impl Hub {
             .filter(|(_, conn)| matches(conn))
             .map(|(id, _)| *id)
             .collect();
+        let notice = notice.and_then(|event| encode(&Envelope::event(event.clone())));
         for id in &ids {
             if let Some(conn) = conns.remove(id) {
-                if let Some(event) = notice {
-                    conn.push(Envelope::event(event.clone()));
+                if let Some(frame) = &notice {
+                    conn.push(Arc::clone(frame));
                 }
                 conn.close_after_queue(code);
             }
@@ -250,8 +301,9 @@ mod tests {
     ) {
         let (tx, rx) = mpsc::channel(QUEUE_LEN);
         let (close, close_rx) = watch::channel(None);
+        let queued = Arc::new(AtomicUsize::new(0));
         (
-            ConnHandle::new(device.into(), PeerKind::Local, tx, close),
+            ConnHandle::new(device.into(), PeerKind::Local, tx, close, queued),
             rx,
             close_rx,
         )
@@ -290,7 +342,7 @@ mod tests {
         let (other, mut rx2, _c2) = conn("d2");
         hub.register(1, watching);
         hub.register(2, other);
-        hub.set_watch(1, "t1", true);
+        assert_eq!(hub.watch(1, "t1"), Some(true));
         assert_eq!(hub.watch_set(), vec!["t1".to_string()]);
         let event = Event::ThreadRemoved {
             thread_id: "t1".into(),
@@ -310,11 +362,72 @@ mod tests {
             hub.close_device("d1", close_code::REVOKED, Some(&notice)),
             1
         );
-        assert!(matches!(rx.try_recv(), Ok(Outgoing::Envelope(_))));
+        assert!(matches!(rx.try_recv(), Ok(Outgoing::Frame(_))));
         assert!(matches!(
             rx.try_recv(),
             Ok(Outgoing::Close(close_code::REVOKED))
         ));
         assert_eq!(hub.count(), 0);
+    }
+
+    #[test]
+    fn queued_bytes_are_capped_too() {
+        let hub = Hub::default();
+        let (handle, _rx, close) = conn("d1");
+        hub.register(1, handle);
+        let big = Event::TerminalOutput {
+            terminal_id: "1".into(),
+            data: "x".repeat(1024 * 1024),
+        };
+        for _ in 0..15 {
+            hub.broadcast(&big);
+        }
+        assert_eq!(*close.borrow(), None);
+        hub.broadcast(&big);
+        hub.broadcast(&big);
+        assert_eq!(*close.borrow(), Some(close_code::TOO_SLOW));
+        assert_eq!(hub.count(), 0);
+    }
+
+    #[test]
+    fn a_reply_too_large_for_a_frame_becomes_too_large() {
+        let huge = Event::TerminalOutput {
+            terminal_id: "1".into(),
+            data: "x".repeat(MAX_PLAINTEXT_BYTES),
+        };
+        assert!(encode(&Envelope::event(huge)).is_none());
+        let reply = Envelope::reply(
+            "r7",
+            Outcome::Ok {
+                result: Box::new(mood_protocol::CommandResult::TerminalOpen {
+                    terminal_id: "x".repeat(MAX_PLAINTEXT_BYTES),
+                }),
+            },
+        );
+        let frame = encode(&reply).unwrap();
+        let back: Envelope = serde_json::from_slice(&frame).unwrap();
+        let Body::Reply {
+            id,
+            outcome: Outcome::Error { error },
+        } = back.body
+        else {
+            panic!("expected an error reply");
+        };
+        assert_eq!(id, "r7");
+        assert_eq!(error.code, ErrorCode::TooLarge);
+    }
+
+    #[test]
+    fn a_connection_watches_at_most_the_cap() {
+        let hub = Hub::default();
+        let (handle, _rx, _close) = conn("d1");
+        hub.register(1, handle);
+        for index in 0..MAX_WATCHED {
+            assert_eq!(hub.watch(1, &format!("t{index}")), Some(true));
+        }
+        assert_eq!(hub.watch(1, "t0"), Some(false));
+        assert_eq!(hub.watch(1, "one-more"), None);
+        assert!(hub.unwatch(1, "t0"));
+        assert_eq!(hub.watch(1, "one-more"), Some(true));
     }
 }

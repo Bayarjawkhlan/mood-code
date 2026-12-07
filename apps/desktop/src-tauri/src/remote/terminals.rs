@@ -125,14 +125,21 @@ mod tests {
         let (close, _) = watch::channel(None);
         hub.register(
             id,
-            ConnHandle::new(format!("d{id}"), PeerKind::Local, tx, close),
+            ConnHandle::new(
+                format!("d{id}"),
+                PeerKind::Local,
+                tx,
+                close,
+                Default::default(),
+            ),
         );
         rx
     }
 
     fn outputs(rx: &mut mpsc::Receiver<Outgoing>) -> Vec<String> {
         let mut found = Vec::new();
-        while let Ok(Outgoing::Envelope(envelope)) = rx.try_recv() {
+        while let Ok(Outgoing::Frame(frame)) = rx.try_recv() {
+            let envelope: mood_protocol::Envelope = serde_json::from_slice(&frame).unwrap();
             if let mood_protocol::envelope::Body::Event { event } = envelope.body
                 && let Event::TerminalOutput { data, .. } = event
             {
@@ -208,9 +215,10 @@ mod tests {
         mirror.subscribe(&hub, 1, 3);
         mirror.exited(&hub, 3, Some(0));
         assert!(!hub.has_terminal_watchers(3));
-        let Ok(Outgoing::Envelope(envelope)) = rx.try_recv() else {
+        let Ok(Outgoing::Frame(frame)) = rx.try_recv() else {
             panic!("no exit event");
         };
+        let envelope: mood_protocol::Envelope = serde_json::from_slice(&frame).unwrap();
         assert!(matches!(
             envelope.body,
             mood_protocol::envelope::Body::Event {

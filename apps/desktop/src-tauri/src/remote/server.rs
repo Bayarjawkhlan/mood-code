@@ -45,6 +45,9 @@ const MAX_IN_FLIGHT: usize = 32;
 const MAX_PER_SECOND: u32 = 20;
 const MAX_NAME_CHARS: usize = 64;
 const MAX_PLATFORM_CHARS: usize = 32;
+// A phone that stops reading would block a send forever and hold its queue in memory.
+const SEND_TIMEOUT: Duration = Duration::from_secs(10);
+const WRITER_GRACE: Duration = Duration::from_secs(5);
 const NOT_PAIRED: &str = "This phone is not paired with this computer.";
 
 type Socket = WebSocketStream<Budgeted<TcpStream>>;
@@ -64,7 +67,44 @@ impl Running {
 #[derive(Default)]
 pub struct Gate {
     unauthenticated: Arc<AtomicUsize>,
-    attempts: std::sync::Mutex<HashMap<IpAddr, VecDeque<Instant>>>,
+    attempts: std::sync::Mutex<Attempts>,
+}
+
+#[derive(Default)]
+struct Attempts {
+    by_ip: HashMap<IpAddr, VecDeque<Instant>>,
+    swept_at: Option<Instant>,
+}
+
+impl Attempts {
+    fn recent(&mut self, ip: IpAddr, now: Instant) -> usize {
+        let Some(times) = self.by_ip.get_mut(&ip) else {
+            return 0;
+        };
+        while times
+            .front()
+            .is_some_and(|first| now.duration_since(*first) >= HANDSHAKE_WINDOW)
+        {
+            times.pop_front();
+        }
+        times.len()
+    }
+
+    // At most once a window, so the accept loop never scans the whole map per connection.
+    fn sweep(&mut self, now: Instant) {
+        if self
+            .swept_at
+            .is_some_and(|swept| now.duration_since(swept) < HANDSHAKE_WINDOW)
+        {
+            return;
+        }
+        self.swept_at = Some(now);
+        self.by_ip.retain(|_, times| {
+            times
+                .back()
+                .is_some_and(|last| now.duration_since(*last) < HANDSHAKE_WINDOW)
+        });
+    }
 }
 
 pub struct Permit(Arc<AtomicUsize>);
@@ -76,36 +116,20 @@ impl Drop for Permit {
 }
 
 impl Gate {
+    // An address is charged an attempt only once it gets a socket slot.
     fn admit(&self, ip: IpAddr, now: Instant) -> Option<Permit> {
-        {
-            let mut attempts = self.attempts.lock().ok()?;
-            if attempts.len() > 1024 {
-                attempts.retain(|_, times| {
-                    times
-                        .back()
-                        .is_some_and(|last| now.duration_since(*last) < HANDSHAKE_WINDOW)
-                });
-            }
-            let times = attempts.entry(ip).or_default();
-            while times
-                .front()
-                .is_some_and(|first| now.duration_since(*first) >= HANDSHAKE_WINDOW)
-            {
-                times.pop_front();
-            }
-            if times.len() >= HANDSHAKES_PER_IP {
-                return None;
-            }
-            times.push_back(now);
+        let mut attempts = self.attempts.lock().ok()?;
+        attempts.sweep(now);
+        if attempts.recent(ip, now) >= HANDSHAKES_PER_IP {
+            return None;
         }
-        let taken = self
-            .unauthenticated
+        self.unauthenticated
             .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
                 (count < MAX_UNAUTHENTICATED).then_some(count + 1)
-            });
-        taken
-            .ok()
-            .map(|_| Permit(Arc::clone(&self.unauthenticated)))
+            })
+            .ok()?;
+        attempts.by_ip.entry(ip).or_default().push_back(now);
+        Some(Permit(Arc::clone(&self.unauthenticated)))
     }
 }
 
@@ -180,7 +204,7 @@ async fn accept_loop(remote: Remote, listener: TcpListener, mut stopped: watch::
                     continue;
                 };
                 let _ = stream.set_nodelay(true);
-                tokio::spawn(serve(remote.clone(), stream, peer, permit));
+                tokio::spawn(serve(remote.clone(), stream, peer, permit, stopped.clone()));
             }
         }
     }
@@ -212,17 +236,42 @@ async fn next_data(ws: &mut Socket, deadline: Instant) -> Option<Message> {
     }
 }
 
+// Format characters (Unicode Cf, bidi overrides and isolates included) can make a name read as another in Allow.
+fn is_hidden(char: char) -> bool {
+    char.is_control()
+        || matches!(
+            char as u32,
+            0xAD | 0x600..=0x605
+                | 0x61C
+                | 0x6DD
+                | 0x70F
+                | 0x890..=0x891
+                | 0x8E2
+                | 0x180E
+                | 0x200B..=0x200F
+                | 0x2028..=0x202E
+                | 0x2060..=0x2064
+                | 0x2066..=0x206F
+                | 0xFEFF
+                | 0xFFF9..=0xFFFB
+                | 0x110BD
+                | 0x110CD
+                | 0x13430..=0x1343F
+                | 0x1BCA0..=0x1BCA3
+                | 0x1D173..=0x1D17A
+                | 0xE0001
+                | 0xE0020..=0xE007F
+        )
+}
+
 fn clip(text: &str, max: usize) -> String {
-    let trimmed: String = text
-        .trim()
-        .chars()
-        .filter(|char| !char.is_control())
-        .take(max)
-        .collect();
-    if trimmed.is_empty() {
+    let visible: String = text.chars().filter(|char| !is_hidden(*char)).collect();
+    let clipped: String = visible.trim().chars().take(max).collect();
+    let clipped = clipped.trim_end();
+    if clipped.is_empty() {
         "Phone".into()
     } else {
-        trimmed
+        clipped.to_owned()
     }
 }
 
@@ -251,7 +300,13 @@ fn accept_hs1(
     opened.accept(key, random_secret()?, acceptance)
 }
 
-async fn serve(remote: Remote, stream: TcpStream, peer: SocketAddr, permit: Permit) {
+async fn serve(
+    remote: Remote,
+    stream: TcpStream,
+    peer: SocketAddr,
+    permit: Permit,
+    stopped: watch::Receiver<bool>,
+) {
     let deadline = Instant::now() + HANDSHAKE_DEADLINE;
     let budget = Arc::new(AtomicUsize::new(PRE_AUTH_BYTES));
     let config = WebSocketConfig::default()
@@ -301,6 +356,8 @@ async fn serve(remote: Remote, stream: TcpStream, peer: SocketAddr, permit: Perm
         .await;
         return;
     }
+    // Reset pairing key and stopping the server both bump it, so a phone allowed just before either never gets in.
+    let generation = remote.generation();
 
     let mut deadline = deadline;
     let (admitted, hs2, keys) = match received.mode() {
@@ -421,6 +478,15 @@ async fn serve(remote: Remote, stream: TcpStream, peer: SocketAddr, permit: Perm
         return;
     };
 
+    if *stopped.borrow() || remote.generation() != generation {
+        let code = if *stopped.borrow() {
+            close_code::GOING_AWAY
+        } else {
+            close_code::REVOKED
+        };
+        refuse(&mut ws, None, code).await;
+        return;
+    }
     match admitted {
         Admitted::Known { .. } => {
             if remote.device_key(&device_id).is_none() {
@@ -429,15 +495,13 @@ async fn serve(remote: Remote, stream: TcpStream, peer: SocketAddr, permit: Perm
             }
         }
         Admitted::Pairing { device, .. } => {
-            if remote
-                .add_device(
-                    &device_id,
-                    device.name.clone(),
-                    device.platform,
-                    device.public_key,
-                )
-                .is_err()
-            {
+            let saving = remote.clone();
+            let (id, name) = (device_id.clone(), device.name.clone());
+            let saved = crate::error::blocking(move || {
+                saving.add_device(&id, name, device.platform, device.public_key, generation)
+            })
+            .await;
+            if saved.is_err() {
                 refuse(&mut ws, None, 1011).await;
                 return;
             }
@@ -459,16 +523,20 @@ async fn serve(remote: Remote, stream: TcpStream, peer: SocketAddr, permit: Perm
     if ws.send(Message::binary(sealed)).await.is_err() {
         return;
     }
-    run_session(
-        remote,
-        ws,
-        sealer,
-        opener,
+    let session = SessionStart {
         device_id,
-        peer_kind(peer.ip()),
+        peer: peer_kind(peer.ip()),
         version,
-    )
-    .await;
+        generation,
+    };
+    run_session(remote, ws, sealer, opener, session, stopped).await;
+}
+
+struct SessionStart {
+    device_id: String,
+    peer: PeerKind,
+    version: u16,
+    generation: u64,
 }
 
 async fn run_session(
@@ -476,22 +544,45 @@ async fn run_session(
     ws: Socket,
     sealer: Sealer,
     opener: Opener,
-    device_id: String,
-    peer: PeerKind,
-    version: u16,
+    start: SessionStart,
+    mut stopped: watch::Receiver<bool>,
 ) {
+    let SessionStart {
+        device_id,
+        peer,
+        version,
+        generation,
+    } = start;
     let (sink, stream) = ws.split();
     let (tx, rx) = mpsc::channel(QUEUE_LEN);
     let (close, closed) = watch::channel(None);
+    let queued = Arc::new(AtomicUsize::new(0));
     let conn = remote.0.hub.next_id();
     remote.0.hub.register(
         conn,
-        ConnHandle::new(device_id.clone(), peer, tx, close.clone()),
+        ConnHandle::new(
+            device_id.clone(),
+            peer,
+            tx,
+            close.clone(),
+            Arc::clone(&queued),
+        ),
     );
+    // A stop or reset between the hello check and register would otherwise miss this connection.
+    if *stopped.borrow() || remote.generation() != generation {
+        let _ = close.send(Some(close_code::GOING_AWAY));
+    }
     remote.connections_changed();
     remote.touch(&device_id, true);
     let last_pong = Arc::new(AtomicU64::new(now_millis()));
-    let writer = tokio::spawn(write_loop(sink, sealer, rx, closed, Arc::clone(&last_pong)));
+    let mut writer = tokio::spawn(write_loop(
+        sink,
+        sealer,
+        rx,
+        closed,
+        queued,
+        Arc::clone(&last_pong),
+    ));
     let session = Session {
         remote: remote.clone(),
         conn,
@@ -499,10 +590,25 @@ async fn run_session(
         version,
         in_flight: Arc::new(AtomicUsize::new(0)),
         window: (Instant::now(), 0),
-        close,
+        close: close.clone(),
     };
-    read_loop(session, stream, opener, last_pong).await;
-    let _ = writer.await;
+    // The writer ending (a send that timed out, a close it sent) drops the reader, and so the socket.
+    let writer_done = tokio::select! {
+        ended = read_loop(session, stream, opener, last_pong) => {
+            if let Some(code) = ended {
+                let _ = close.send(Some(code));
+            }
+            false
+        }
+        _ = &mut writer => true,
+        _ = stopped.wait_for(|stop| *stop) => {
+            let _ = close.send(Some(close_code::GOING_AWAY));
+            false
+        }
+    };
+    if !writer_done && timeout(WRITER_GRACE, &mut writer).await.is_err() {
+        writer.abort();
+    }
     if remote.0.hub.remove(conn) {
         remote.connections_changed();
     }
@@ -511,29 +617,47 @@ async fn run_session(
     remote.connections_changed();
 }
 
+// Err(Some(code)) is a close to send; Err(None) means the socket is dead or stalled past the deadline.
+async fn send_bounded<S: futures_util::Sink<Message> + Unpin>(
+    sink: &mut S,
+    message: Message,
+    closed: &mut watch::Receiver<Option<u16>>,
+    deadline: Duration,
+) -> Result<(), Option<u16>> {
+    tokio::select! {
+        changed = closed.changed() => match changed {
+            Ok(()) => Err(Some((*closed.borrow()).unwrap_or(close_code::GOING_AWAY))),
+            Err(_) => Err(Some(close_code::GOING_AWAY)),
+        },
+        sent = timeout(deadline, sink.send(message)) => match sent {
+            Ok(Ok(())) => Ok(()),
+            _ => Err(None),
+        },
+    }
+}
+
 async fn write_loop(
     mut sink: SplitSink<Socket, Message>,
     mut sealer: Sealer,
     mut rx: mpsc::Receiver<Outgoing>,
     mut closed: watch::Receiver<Option<u16>>,
+    queued: Arc<AtomicUsize>,
     last_pong: Arc<AtomicU64>,
 ) {
     let mut ping = tokio::time::interval_at(Instant::now() + PING_EVERY, PING_EVERY);
     let close_code = loop {
-        tokio::select! {
+        let message = tokio::select! {
             biased;
             changed = closed.changed() => {
                 if changed.is_err() { break close_code::GOING_AWAY }
                 if let Some(code) = *closed.borrow() { break code }
+                continue;
             }
             outgoing = rx.recv() => match outgoing {
-                Some(Outgoing::Envelope(envelope)) => {
-                    let Ok(json) = serde_json::to_vec(&envelope) else { continue };
-                    let Ok(sealed) = sealer.seal(&json) else {
-                        eprintln!("A mobile frame was too large to send and was dropped.");
-                        continue;
-                    };
-                    if sink.send(Message::binary(sealed)).await.is_err() { return }
+                Some(Outgoing::Frame(json)) => {
+                    queued.fetch_sub(json.len(), Ordering::AcqRel);
+                    let Ok(sealed) = sealer.seal(&json) else { break close_code::GOING_AWAY };
+                    Message::binary(sealed)
                 }
                 Some(Outgoing::Close(code)) => break code,
                 None => break close_code::GOING_AWAY,
@@ -541,12 +665,17 @@ async fn write_loop(
             _ = ping.tick() => {
                 let silent = now_millis().saturating_sub(last_pong.load(Ordering::Acquire));
                 if silent > PONG_TIMEOUT.as_millis() as u64 { break close_code::TOO_SLOW }
-                if sink.send(Message::Ping(Vec::new().into())).await.is_err() { return }
+                Message::Ping(Vec::new().into())
             }
+        };
+        match send_bounded(&mut sink, message, &mut closed, SEND_TIMEOUT).await {
+            Ok(()) => {}
+            Err(Some(code)) => break code,
+            Err(None) => return,
         }
     };
     let _ = timeout(Duration::from_secs(2), sink.send(close_frame(close_code))).await;
-    let _ = sink.close().await;
+    let _ = timeout(Duration::from_secs(1), sink.close()).await;
 }
 
 pub struct Session {
@@ -604,12 +733,12 @@ async fn read_loop(
     mut stream: SplitStream<Socket>,
     mut opener: Opener,
     last_pong: Arc<AtomicU64>,
-) {
+) -> Option<u16> {
     let mut close_wait = session.close.subscribe();
     loop {
         let message = tokio::select! {
             message = stream.next() => message,
-            _ = close_wait.changed() => break,
+            _ = close_wait.changed() => return None,
         };
         let frame = match message {
             Some(Ok(Message::Binary(frame))) => frame,
@@ -620,18 +749,18 @@ async fn read_loop(
             Some(Ok(Message::Ping(_) | Message::Frame(_))) => continue,
             Some(Ok(Message::Text(_))) => {
                 session.close(close_code::BAD_FRAME);
-                break;
+                return None;
             }
-            _ => break,
+            _ => return Some(close_code::GOING_AWAY),
         };
         last_pong.store(now_millis(), Ordering::Release);
         let Ok(plain) = opener.open(&frame) else {
             session.close(close_code::BAD_FRAME);
-            break;
+            return None;
         };
         let Ok(value) = serde_json::from_slice::<serde_json::Value>(&plain) else {
             session.close(close_code::BAD_FRAME);
-            break;
+            return None;
         };
         let envelope = match serde_json::from_value::<Envelope>(value.clone()) {
             Ok(envelope) => envelope,
@@ -655,7 +784,7 @@ async fn read_loop(
         }
         if session.remote.device_key(&session.device_id).is_none() {
             session.remote.close_device(&session.device_id);
-            break;
+            return None;
         }
         if session.over_rate() {
             session.reply_error(id, ErrorCode::RateLimited, "Too many requests; slow down.");
@@ -702,30 +831,38 @@ mod tests {
         remote: Remote,
         port: u16,
         key: Arc<StaticSecret>,
+        running: Running,
         _dir: tempfile::TempDir,
     }
 
-    async fn desktop(require_confirm: bool) -> Desktop {
+    fn allow_every_phone(remote: Remote) {
+        tokio::spawn(async move {
+            loop {
+                if let Some(request) = remote.0.pairing.status(now_millis()).request {
+                    remote.0.pairing.answer(&request.request_id, true);
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        });
+    }
+
+    async fn desktop(answer_by_hand: bool) -> Desktop {
         let dir = tempfile::tempdir().unwrap();
         let remote = Remote::default();
         remote.load(dir.path().to_path_buf());
-        remote
-            .update_config(|config| {
-                config.require_confirm = require_confirm;
-                Ok(())
-            })
-            .unwrap();
+        if !answer_by_hand {
+            allow_every_phone(remote.clone());
+        }
         let key = Arc::new(StaticSecret::from([7; 32]));
         *remote.0.key.lock().unwrap() = Some(Arc::clone(&key));
         let running = start(remote.clone(), IpAddr::from([127, 0, 0, 1]), 0)
             .await
             .unwrap();
-        let port = running.port;
-        std::mem::forget(running);
         Desktop {
             remote,
-            port,
+            port: running.port,
             key,
+            running,
             _dir: dir,
         }
     }
@@ -1125,6 +1262,202 @@ mod tests {
         }
         assert!(gate.admit(ip, now).is_none());
         assert!(gate.admit(ip, now + HANDSHAKE_WINDOW).is_some());
+    }
+
+    #[test]
+    fn a_refused_socket_costs_no_attempt_and_old_addresses_are_swept() {
+        let gate = Gate::default();
+        let now = Instant::now();
+        let permits: Vec<Permit> = (0..MAX_UNAUTHENTICATED)
+            .map(|index| {
+                gate.admit(IpAddr::from([10, 0, 0, index as u8]), now)
+                    .unwrap()
+            })
+            .collect();
+        let ip = IpAddr::from([10, 0, 3, 3]);
+        for _ in 0..HANDSHAKES_PER_IP * 2 {
+            assert!(gate.admit(ip, now).is_none());
+        }
+        drop(permits);
+        for _ in 0..HANDSHAKES_PER_IP {
+            drop(gate.admit(ip, now).unwrap());
+        }
+        assert_eq!(
+            gate.attempts.lock().unwrap().by_ip.len(),
+            MAX_UNAUTHENTICATED + 1
+        );
+        drop(gate.admit(IpAddr::from([10, 9, 9, 9]), now + HANDSHAKE_WINDOW));
+        assert_eq!(gate.attempts.lock().unwrap().by_ip.len(), 1);
+    }
+
+    #[test]
+    fn device_names_lose_format_and_control_characters() {
+        assert_eq!(clip("  Pho\u{202E}ne\u{200B}\n ", 64), "Phone");
+        assert_eq!(clip("\u{2066}\u{2069}\u{FEFF}", 64), "Phone");
+        assert_eq!(clip("evil\u{202E}gpj.exe", 64), "evilgpj.exe");
+        assert_eq!(clip("Ana\u{2019}s iPhone", 64), "Ana\u{2019}s iPhone");
+        assert_eq!(clip(&"a".repeat(100), 64).len(), 64);
+    }
+
+    struct Stalled;
+
+    impl futures_util::Sink<Message> for Stalled {
+        type Error = ();
+
+        fn poll_ready(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Result<(), ()>> {
+            Poll::Pending
+        }
+
+        fn start_send(self: Pin<&mut Self>, _: Message) -> Result<(), ()> {
+            Ok(())
+        }
+
+        fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Result<(), ()>> {
+            Poll::Pending
+        }
+
+        fn poll_close(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Result<(), ()>> {
+            Poll::Pending
+        }
+    }
+
+    #[tokio::test]
+    async fn a_stalled_send_gives_up_at_the_deadline_or_on_close() {
+        let (close, mut closed) = watch::channel(None);
+        let deadline = Duration::from_millis(50);
+        let sent = send_bounded(&mut Stalled, Message::text("x"), &mut closed, deadline).await;
+        assert_eq!(sent, Err(None));
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+            let _ = close.send(Some(close_code::REVOKED));
+        });
+        let long = Duration::from_secs(30);
+        let sent = send_bounded(&mut Stalled, Message::text("x"), &mut closed, long).await;
+        assert_eq!(sent, Err(Some(close_code::REVOKED)));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn stopping_the_server_closes_a_live_session() {
+        let desktop = desktop(false).await;
+        let mut phone = paired_phone(&desktop, random_secret().unwrap()).await;
+        assert!(matches!(
+            request(&mut phone, Command::Ping).await,
+            Outcome::Ok { .. }
+        ));
+        desktop.running.stop();
+        assert_eq!(
+            close_code_of(&mut phone.ws).await,
+            Some(close_code::GOING_AWAY)
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn stopping_while_a_phone_waits_for_allow_refuses_it() {
+        let desktop = Arc::new(desktop(true).await);
+        let mode = pair_mode(&desktop);
+        let waiting = Arc::clone(&desktop);
+        let phone = tokio::spawn(async move {
+            handshake(&waiting, random_secret().unwrap(), mode)
+                .await
+                .is_err()
+        });
+        for _ in 0..100 {
+            if desktop
+                .remote
+                .0
+                .pairing
+                .status(now_millis())
+                .request
+                .is_some()
+            {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        desktop.remote.stop_server(&desktop.running);
+        assert!(
+            phone.await.unwrap(),
+            "a phone got hs2 after the server stopped"
+        );
+        assert!(desktop.remote.config().unwrap().devices.is_empty());
+        assert!(
+            desktop
+                .remote
+                .0
+                .pairing
+                .status(now_millis())
+                .request
+                .is_none()
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_phone_allowed_before_a_reset_cannot_say_hello_after_it() {
+        let desktop = desktop(false).await;
+        let mode = pair_mode(&desktop);
+        let (ws, state, hs2) = handshake(&desktop, random_secret().unwrap(), mode)
+            .await
+            .ok()
+            .unwrap();
+        desktop.remote.bump_generation();
+        let (accepted, keys) = state.finish(hs2.as_bytes()).unwrap();
+        let (mut sealer, _) = keys.into_device_ciphers();
+        let mut ws = ws;
+        let frame = sealer.seal(&hello(&accepted.device_id)).unwrap();
+        ws.send(Message::binary(frame)).await.unwrap();
+        assert_eq!(close_code_of(&mut ws).await, Some(close_code::REVOKED));
+        assert!(desktop.remote.config().unwrap().devices.is_empty());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_phone_that_stops_reading_is_dropped_and_its_socket_closed() {
+        let desktop = desktop(false).await;
+        let mut phone = paired_phone(&desktop, random_secret().unwrap()).await;
+        let big = Event::TerminalOutput {
+            terminal_id: "1".into(),
+            data: "x".repeat(1024 * 1024),
+        };
+        for _ in 0..64 {
+            desktop.remote.0.hub.broadcast(&big);
+        }
+        assert_eq!(desktop.remote.0.hub.count(), 0);
+        let ended = timeout(Duration::from_secs(20), async {
+            while let Some(Ok(_)) = phone.ws.next().await {}
+        })
+        .await;
+        assert!(ended.is_ok(), "the server kept the socket open");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_watch_set_has_limits() {
+        let desktop = desktop(false).await;
+        let mut phone = paired_phone(&desktop, random_secret().unwrap()).await;
+        let long = request(
+            &mut phone,
+            Command::WatchThread {
+                thread_id: "t".repeat(129),
+            },
+        )
+        .await;
+        assert!(matches!(long, Outcome::Error { error } if error.code == ErrorCode::BadRequest));
+        for index in 0..crate::remote::hub::MAX_WATCHED {
+            let watch = Command::WatchThread {
+                thread_id: format!("t{index}"),
+            };
+            assert!(matches!(
+                request(&mut phone, watch).await,
+                Outcome::Ok { .. }
+            ));
+            tokio::time::sleep(Duration::from_millis(60)).await;
+        }
+        let over = request(
+            &mut phone,
+            Command::WatchThread {
+                thread_id: "one-more".into(),
+            },
+        )
+        .await;
+        assert!(matches!(over, Outcome::Error { error } if error.code == ErrorCode::BadRequest));
     }
 
     #[test]

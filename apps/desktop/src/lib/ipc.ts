@@ -504,7 +504,6 @@ export type RemoteStatus = {
   port: number
   listen: RemoteListenMode
   customAddresses: Array<string>
-  requireConfirm: boolean
   server: RemoteServerState
   addresses: Array<RemoteAddress>
   machineName: string
@@ -513,7 +512,7 @@ export type RemoteStatus = {
   dispatcher: boolean
 }
 export type RemoteConfigPatch = Partial<
-  Pick<RemoteStatus, 'enabled' | 'port' | 'listen' | 'customAddresses' | 'requireConfirm'>
+  Pick<RemoteStatus, 'enabled' | 'port' | 'listen' | 'customAddresses'>
 >
 export type RemotePairStart = { link: string; svg: string; expiresAt: number }
 export type RemoteBridgeMessage =

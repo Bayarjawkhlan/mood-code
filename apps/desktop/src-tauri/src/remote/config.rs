@@ -39,7 +39,6 @@ pub struct RemoteConfig {
     pub port: u16,
     pub listen: ListenMode,
     pub custom_addresses: Vec<String>,
-    pub require_confirm: bool,
     pub devices: Vec<PairedDevice>,
 }
 
@@ -51,7 +50,6 @@ impl Default for RemoteConfig {
             port: DEFAULT_PORT,
             listen: ListenMode::All,
             custom_addresses: Vec::new(),
-            require_confirm: true,
             devices: Vec::new(),
         }
     }
@@ -70,7 +68,6 @@ pub struct ConfigPatch {
     pub port: Option<u16>,
     pub listen: Option<ListenMode>,
     pub custom_addresses: Option<Vec<String>>,
-    pub require_confirm: Option<bool>,
 }
 
 pub fn parse(bytes: &[u8]) -> AppResult<RemoteConfig> {
@@ -168,9 +165,6 @@ pub fn apply(config: &mut RemoteConfig, patch: ConfigPatch) -> AppResult<()> {
     if let Some(listen) = patch.listen {
         config.listen = listen;
     }
-    if let Some(require_confirm) = patch.require_confirm {
-        config.require_confirm = require_confirm;
-    }
     Ok(())
 }
 
@@ -184,7 +178,6 @@ mod tests {
         assert_eq!(config, RemoteConfig::default());
         assert!(!config.enabled);
         assert_eq!(config.port, DEFAULT_PORT);
-        assert!(config.require_confirm);
     }
 
     #[test]

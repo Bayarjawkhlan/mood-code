@@ -9,12 +9,15 @@ use serde::Serialize;
 use tauri::Manager;
 use tauri::ipc::Channel;
 
-use super::hub::ConnId;
+use super::hub::{ConnId, MAX_WATCHED};
 use super::server::Session;
 use super::{Remote, now_millis};
 use crate::terminal::Terminals;
 
 const DISPATCH_TIMEOUT: Duration = Duration::from_secs(10);
+const MAX_THREAD_ID_BYTES: usize = 128;
+// Agent CLIs read a leading slash as a command (/model, /permissions); v1 never lets a phone change either.
+const SLASH_REFUSED: &str = "Slash commands aren't available from a phone";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(
@@ -139,13 +142,31 @@ pub async fn handle_request(session: &Session, id: String, command: Command) {
             },
         ),
         Command::WatchThread { thread_id } => {
-            remote.0.hub.set_watch(session.conn, &thread_id, true);
-            remote.send_watch_set();
-            session.reply_ok(id, CommandResult::WatchThread);
+            if thread_id.len() > MAX_THREAD_ID_BYTES {
+                return session.reply_error(
+                    id,
+                    ErrorCode::BadRequest,
+                    "That thread id is too long.",
+                );
+            }
+            match remote.0.hub.watch(session.conn, &thread_id) {
+                None => session.reply_error(
+                    id,
+                    ErrorCode::BadRequest,
+                    format!("A phone can watch at most {MAX_WATCHED} threads at once."),
+                ),
+                Some(changed) => {
+                    if changed {
+                        remote.send_watch_set();
+                    }
+                    session.reply_ok(id, CommandResult::WatchThread);
+                }
+            }
         }
         Command::UnwatchThread { thread_id } => {
-            remote.0.hub.set_watch(session.conn, &thread_id, false);
-            remote.send_watch_set();
+            if remote.0.hub.unwatch(session.conn, &thread_id) {
+                remote.send_watch_set();
+            }
             session.reply_ok(id, CommandResult::UnwatchThread);
         }
         Command::TerminalInput { terminal_id, data } => {
@@ -185,7 +206,19 @@ pub async fn handle_request(session: &Session, id: String, command: Command) {
             ErrorCode::UnknownCommand,
             "This computer does not know that command; update Mood Code.",
         ),
+        command if is_slash_prompt(&command) => {
+            session.reply_error(id, ErrorCode::BadRequest, SLASH_REFUSED);
+        }
         command => dispatch(session, id, command),
+    }
+}
+
+fn is_slash_prompt(command: &Command) -> bool {
+    match command {
+        Command::SendPrompt { text, .. } | Command::StartThread { text, .. } => {
+            text.trim_start().starts_with('/')
+        }
+        _ => false,
     }
 }
 
@@ -303,4 +336,26 @@ pub fn capabilities() -> Vec<String> {
         .into_iter()
         .map(String::from)
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prompts_that_start_with_a_slash_are_refused() {
+        let prompt = |text: &str| Command::SendPrompt {
+            thread_id: "t1".into(),
+            text: text.into(),
+        };
+        assert!(is_slash_prompt(&prompt("/model opus")));
+        assert!(is_slash_prompt(&prompt(" \n\t/permissions")));
+        assert!(is_slash_prompt(&Command::StartThread {
+            project_id: "p1".into(),
+            text: "/init".into(),
+        }));
+        assert!(!is_slash_prompt(&prompt("fix src/main.rs")));
+        assert!(!is_slash_prompt(&prompt("why does a/b fail?")));
+        assert!(!is_slash_prompt(&Command::Ping));
+    }
 }

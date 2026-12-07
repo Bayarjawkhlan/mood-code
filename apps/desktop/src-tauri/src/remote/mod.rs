@@ -11,6 +11,7 @@ mod terminals;
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -71,7 +72,6 @@ pub struct RemoteStatus {
     port: u16,
     listen: ListenMode,
     custom_addresses: Vec<String>,
-    require_confirm: bool,
     server: ServerState,
     addresses: Vec<NetAddress>,
     machine_name: String,
@@ -85,6 +85,9 @@ struct Inner {
     app: OnceLock<AppHandle>,
     data_dir: OnceLock<PathBuf>,
     config: Mutex<RemoteConfig>,
+    // Held across a whole read, change and save of remote.json, so `config` is never locked during an fsync.
+    saving: Mutex<()>,
+    generation: AtomicU64,
     key: Mutex<Option<Arc<StaticSecret>>>,
     state: Mutex<Option<ServerState>>,
     lifecycle: Lifecycle,
@@ -159,12 +162,20 @@ impl Remote {
         change: impl FnOnce(&mut RemoteConfig) -> AppResult<()>,
     ) -> AppResult<RemoteConfig> {
         let data_dir = self.data_dir()?.clone();
-        let mut config = lock(&self.0.config)?;
-        let mut next = config.clone();
+        let _saving = lock(&self.0.saving)?;
+        let mut next = self.config()?;
         change(&mut next)?;
         config::save(&data_dir, &next)?;
-        *config = next.clone();
+        *lock(&self.0.config)? = next.clone();
         Ok(next)
+    }
+
+    fn generation(&self) -> u64 {
+        self.0.generation.load(Ordering::Acquire)
+    }
+
+    fn bump_generation(&self) {
+        self.0.generation.fetch_add(1, Ordering::AcqRel);
     }
 
     fn server_state(&self) -> ServerState {
@@ -214,9 +225,13 @@ impl Remote {
         name: String,
         platform: String,
         public_key: String,
+        generation: u64,
     ) -> AppResult<()> {
         let now = now_millis();
         self.update_config(|config| {
+            if self.generation() != generation {
+                return Err(AppError::msg("The pairing key was reset."));
+            }
             config.devices.push(PairedDevice {
                 id: id.to_owned(),
                 name,
@@ -232,9 +247,6 @@ impl Remote {
     }
 
     async fn approve_pairing(&self, name: &str, platform: &str, device: &PublicKey) -> bool {
-        if !self.config().is_ok_and(|config| config.require_confirm) {
-            return true;
-        }
         let request_id = uuid::Uuid::new_v4().to_string();
         let Some(answer) = self.0.pairing.ask(
             request_id.clone(),
@@ -344,8 +356,7 @@ impl Remote {
             return;
         }
         if let Some(current) = running.take() {
-            current.stop();
-            self.0.hub.close_all(close_code::GOING_AWAY, None);
+            self.stop_server(&current);
         }
         let state = match wanted {
             None => ServerState::Off,
@@ -366,6 +377,14 @@ impl Remote {
         };
         self.set_server_state(state);
         self.connections_changed();
+    }
+
+    // Live sessions and a phone waiting on Allow end too, not only the accept loop.
+    fn stop_server(&self, running: &server::Running) {
+        self.bump_generation();
+        self.0.pairing.cancel();
+        running.stop();
+        self.0.hub.close_all(close_code::GOING_AWAY, None);
     }
 
     async fn start_server(&self, ip: IpAddr, port: u16) -> std::io::Result<server::Running> {
@@ -464,6 +483,7 @@ impl Remote {
     }
 
     fn reset_key(&self) -> AppResult<()> {
+        self.bump_generation();
         let store = keys::store_for(self.data_dir()?);
         let key = keys::replace(&store)?;
         *lock(&self.0.key)? = Some(Arc::new(key));
@@ -503,7 +523,6 @@ impl Remote {
             port: config.port,
             listen: config.listen,
             custom_addresses: config.custom_addresses,
-            require_confirm: config.require_confirm,
             server: self.server_state(),
             addresses: net::addresses(),
             machine_name: machine_name(),

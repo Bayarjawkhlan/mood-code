@@ -10,6 +10,7 @@
     "dev:web": "pnpm --filter @mood-code/web --fail-if-no-match run dev",
     "dev:mobile": "pnpm --filter @mood-code/mobile --fail-if-no-match run dev",
     "build": "pnpm --recursive run build",
-    "check-types": "pnpm --recursive run check-types"
+    "check-types": "pnpm --recursive run check-types",
+    "release": "node scripts/release.ts"
   }
 }

@@ -1,0 +1,131 @@
+import { Columns2Icon, PencilIcon, XIcon } from 'lucide-react'
+import { type KeyboardEvent, useRef, useState } from 'react'
+
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
+  ContextMenuTrigger
+} from '@/components/ui/context-menu'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { useCommandKeys } from '@/features/shortcuts/store'
+import { formatCombo } from '@/features/shortcuts/utils'
+import { cn } from '@/lib/utils'
+
+import { MAX_PANES_PER_TAB, MAX_TERMINAL_TITLE_LENGTH } from '../constants'
+import type { TerminalTab as Tab } from '../types'
+import { renameTerminal } from '../utils'
+
+type TerminalTabProps = {
+  tab: Tab
+  title: string
+  isActive: boolean
+  onSelect: () => void
+  onSplit: () => void
+  onClose: () => void
+}
+
+export const TerminalTab = ({ tab, title, isActive, onSelect, onSplit, onClose }: TerminalTabProps) => {
+  const splitKeys = useCommandKeys('terminal.split')
+
+  const renameRequested = useRef(false)
+  const [isRenaming, setIsRenaming] = useState(false)
+
+  const handleCommit = (value: string) => {
+    if (value.trim() !== title) renameTerminal(tab.id, value)
+    setIsRenaming(false)
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      event.currentTarget.blur()
+    } else if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      // Restoring the shown name makes the blur that follows save nothing.
+      event.currentTarget.value = title
+      event.currentTarget.blur()
+    }
+  }
+
+  // Radix hands focus back to the trigger as the menu closes, which would blur a field opened any earlier.
+  const handleMenuCloseFocus = (event: Event) => {
+    if (!renameRequested.current) return
+    renameRequested.current = false
+    event.preventDefault()
+    setIsRenaming(true)
+  }
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <div
+          className={cn(
+            'group flex shrink-0 items-center gap-1 border-r pr-1 pl-3 text-muted-foreground',
+            isActive && 'bg-background text-foreground'
+          )}
+        >
+          {isRenaming ? (
+            <input
+              aria-label="Terminal name"
+              defaultValue={title}
+              maxLength={MAX_TERMINAL_TITLE_LENGTH}
+              placeholder="Terminal"
+              autoFocus
+              onFocus={(event) => event.currentTarget.select()}
+              onBlur={(event) => handleCommit(event.currentTarget.value)}
+              onKeyDown={handleKeyDown}
+              className="h-6 w-32 rounded border bg-input-background px-1.5 text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            />
+          ) : (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              title="Double-click to rename"
+              onClick={onSelect}
+              onDoubleClick={() => setIsRenaming(true)}
+              className="flex h-6 items-center gap-1.5 rounded px-0.5 whitespace-nowrap outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              {title}
+              {tab.paneIds.length > 1 ? <Columns2Icon aria-label="split" className="size-3" /> : null}
+            </button>
+          )}
+          <IconTooltip label={`Close ${title}`}>
+            <button
+              type="button"
+              aria-label={`Close ${title}`}
+              onClick={onClose}
+              className="flex size-5 items-center justify-center rounded outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              <XIcon className="size-3" />
+            </button>
+          </IconTooltip>
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="min-w-48" onCloseAutoFocus={handleMenuCloseFocus}>
+        <ContextMenuItem
+          onSelect={() => {
+            renameRequested.current = true
+          }}
+        >
+          <PencilIcon />
+          Rename
+        </ContextMenuItem>
+        <ContextMenuItem disabled={tab.paneIds.length >= MAX_PANES_PER_TAB} onSelect={onSplit}>
+          <Columns2Icon />
+          Split Terminal
+          {splitKeys ? <ContextMenuShortcut>{formatCombo(splitKeys)}</ContextMenuShortcut> : null}
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem variant="destructive" onSelect={onClose}>
+          <XIcon />
+          Close Terminal
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}

@@ -7,6 +7,7 @@ import type { Command, KeyCombo } from '@/features/shortcuts/types'
 import { formatCombo, isTypingSafe, keysOf, parseCombo } from '@/features/shortcuts/utils'
 import { useTerminals } from '@/features/terminal/store'
 import {
+  commandInput,
   openCommandTab,
   type PaneActivity,
   removePane,
@@ -75,8 +76,6 @@ const waitForIdle = (paneId: string) =>
     idleWaiters.set(paneId, finish)
   })
 
-const shellInput = (command: string) => `${command.replace(/\r?\n/g, '\r')}\r`
-
 const activityHandler = (scriptId: string) => (activity: PaneActivity, paneId: string) => {
   const scripts = useScripts.getState()
   switch (activity) {
@@ -102,11 +101,11 @@ const restartScript = async (project: Project, script: ProjectScript, run: Scrip
   const isIdle = await waitForIdle(run.paneId)
   if (!isCurrentRun(script.id, run)) return
   if (isIdle) {
-    sendToPane(run.paneId, shellInput(script.command))
+    sendToPane(run.paneId, commandInput(script.command))
     useScripts.getState().setStatus(script.id, run.paneId, 'running')
     return
   }
-  const input = shellInput(script.command)
+  const input = commandInput(script.command)
   const paneId = replaceTabShell(run.tabId, run.paneId, project.path, input, activityHandler(script.id))
   useScripts.getState().setRun(script.id, { tabId: run.tabId, paneId, status: 'running' })
 }
@@ -116,7 +115,7 @@ export const runScript = (project: Project, script: ProjectScript) => {
   if (run && useTerminals.getState().tabs.some((tab) => tab.id === run.tabId)) {
     useTerminals.getState().revealTab(run.tabId)
     if (run.status === 'idle') {
-      sendToPane(run.paneId, shellInput(script.command))
+      sendToPane(run.paneId, commandInput(script.command))
       useScripts.getState().setStatus(script.id, run.paneId, 'running')
     } else {
       void restartScript(project, script, run)
@@ -126,7 +125,7 @@ export const runScript = (project: Project, script: ProjectScript) => {
       script.name,
       project.path,
       project.id,
-      shellInput(script.command),
+      commandInput(script.command),
       activityHandler(script.id)
     )
     useScripts.getState().setRun(script.id, { tabId, paneId, status: 'running' })

@@ -15,7 +15,7 @@ type TerminalStore = {
   setActiveTab: (tabId: string) => void
   revealTab: (tabId: string) => void
   setActivePane: (tabId: string, paneId: string) => void
-  renameTab: (tabId: string, title: string) => void
+  renameTab: (tabId: string, customTitle: string | null) => void
   showKey: (key: string | null) => void
   setConfirmClose: (target: CloseTarget | null) => void
 }
@@ -81,9 +81,9 @@ export const useTerminals = create<TerminalStore>()((set) => ({
         tabs: state.tabs.map((item) => (item === tab ? { ...tab, activePaneId: paneId } : item))
       }
     }),
-  renameTab: (tabId, title) =>
+  renameTab: (tabId, customTitle) =>
     set((state) => ({
-      tabs: state.tabs.map((tab) => (tab.id === tabId ? { ...tab, title } : tab))
+      tabs: state.tabs.map((tab) => (tab.id === tabId ? { ...tab, customTitle } : tab))
     })),
   showKey: (key) =>
     set((state) => {

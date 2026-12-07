@@ -1,5 +1,5 @@
 import { Columns2Icon, EraserIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react'
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 
 import {
   AlertDialog,
@@ -16,14 +16,11 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/componen
 import { useSettings } from '@/features/settings/store'
 import { BarButton } from '@/features/shell/components/bar-button'
 import { useLayout } from '@/features/shell/store'
-import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { keys } from '@/features/shortcuts/utils'
 import { useActiveLocation } from '@/features/workspace/utils'
-import { cn } from '@/lib/utils'
 
 import { DEFAULT_TERMINAL_FONT_SIZE, MAX_PANES_PER_TAB } from '../constants'
 import { useTerminals } from '../store'
-import type { TerminalTab } from '../types'
 import {
   askToClose,
   clearPane,
@@ -31,77 +28,11 @@ import {
   focusActivePane,
   newTerminal,
   setTerminalFontSize,
-  splitTerminal
+  splitTerminal,
+  terminalTitles
 } from '../utils'
+import { TerminalTab } from './terminal-tab'
 import { TerminalView } from './terminal-view'
-
-type TabButtonProps = {
-  tab: TerminalTab
-  isActive: boolean
-  onSelect: () => void
-  onClose: () => void
-}
-
-const TabButton = ({ tab, isActive, onSelect, onClose }: TabButtonProps) => {
-  const renameTab = useTerminals((state) => state.renameTab)
-
-  const [isRenaming, setIsRenaming] = useState(false)
-
-  const handleCommit = (value: string) => {
-    const title = value.trim()
-    if (title) renameTab(tab.id, title)
-    setIsRenaming(false)
-  }
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') handleCommit(event.currentTarget.value)
-    else if (event.key === 'Escape') setIsRenaming(false)
-  }
-
-  return (
-    <div
-      className={cn(
-        'group flex shrink-0 items-center gap-1 border-r pr-1 pl-3 text-muted-foreground',
-        isActive && 'bg-background text-foreground'
-      )}
-    >
-      {isRenaming ? (
-        <input
-          aria-label="Terminal name"
-          defaultValue={tab.title}
-          autoFocus
-          onFocus={(event) => event.currentTarget.select()}
-          onBlur={(event) => handleCommit(event.currentTarget.value)}
-          onKeyDown={handleKeyDown}
-          className="h-6 w-28 rounded border bg-input-background px-1.5 text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring"
-        />
-      ) : (
-        <button
-          type="button"
-          role="tab"
-          aria-selected={isActive}
-          title="Double-click to rename"
-          onClick={onSelect}
-          onDoubleClick={() => setIsRenaming(true)}
-          className="flex h-6 items-center gap-1.5 rounded px-0.5 outline-none focus-visible:ring-1 focus-visible:ring-ring"
-        >
-          {tab.title}
-          {tab.paneIds.length > 1 ? <Columns2Icon aria-label="split" className="size-3" /> : null}
-        </button>
-      )}
-      <IconTooltip label={`Close ${tab.title}`}>
-        <button
-          type="button"
-          aria-label={`Close ${tab.title}`}
-          onClick={onClose}
-          className="flex size-5 items-center justify-center rounded outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring"
-        >
-          <XIcon className="size-3" />
-        </button>
-      </IconTooltip>
-    </div>
-  )
-}
 
 const PaneSlot = ({ index, children }: { index: number; children: ReactNode }) => (
   <>
@@ -150,6 +81,16 @@ export const TerminalPanel = () => {
     focusActivePane()
   }
 
+  const handleSplitTab = (tabId: string) => {
+    setActiveTab(tabId)
+    splitTerminal(tabId, cwd)
+  }
+
+  const titles = terminalTitles(allTabs)
+  const confirmingTab = allTabs.find((tab) =>
+    confirming?.kind === 'tab' ? tab.id === confirming.id : confirming && tab.paneIds.includes(confirming.id)
+  )
+  const confirmingTitle = confirmingTab ? titles.get(confirmingTab.id) : undefined
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null
   const isSplit = (activeTab?.paneIds.length ?? 0) > 1
   return (
@@ -161,11 +102,13 @@ export const TerminalPanel = () => {
           className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none]"
         >
           {tabs.map((tab) => (
-            <TabButton
+            <TerminalTab
               key={tab.id}
               tab={tab}
+              title={titles.get(tab.id) ?? 'Terminal'}
               isActive={tab.id === activeTabId}
               onSelect={() => handleSelectTab(tab.id)}
+              onSplit={() => handleSplitTab(tab.id)}
               onClose={() => askToClose({ kind: 'tab', id: tab.id })}
             />
           ))}
@@ -234,7 +177,9 @@ export const TerminalPanel = () => {
       <AlertDialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
         <AlertDialogContent size="sm">
           <AlertDialogHeader>
-            <AlertDialogTitle>Close this terminal?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {confirmingTitle ? `Close ${confirmingTitle}?` : 'Close this terminal?'}
+            </AlertDialogTitle>
             <AlertDialogDescription>A command is still running in it and will be stopped.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

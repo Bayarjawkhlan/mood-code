@@ -4,6 +4,8 @@ export const MAX_PANES_PER_TAB = 2
 
 export const TERMINAL_PANEL_ATTRIBUTE = 'data-terminal-panel'
 
+export const MAX_TERMINAL_TITLE_LENGTH = 40
+
 export const ANSI_COLOURS = [
   ['black', '--ansi-black'],
   ['red', '--ansi-red'],

@@ -38,8 +38,10 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Schedules**: own scheduler with a menu bar icon (closing the window keeps them running); each schedule is a page
   like a session with a chat that edits its `INSTRUCTIONS.md`; runs are sessions; "Improve from this run" proposes a
   diff to apply or discard; Claude desktop scheduled tasks import paused.
-- **Terminal**: PTY tabs per project; Warp-style ghost suggestions from a per-project SQLite history (5,000 commands
-  per project) through zsh and bash shell integration.
+- **Terminal**: PTY tabs per project, numbered Terminal 1, 2, 3 within the project and renumbered as tabs close;
+  rename by double-click or the tab's right-click menu (an empty name brings the number back); a tab opened to run
+  one command (a project script) is named after it (spec `ui/0007`). Warp-style ghost suggestions from a per-project
+  SQLite history (5,000 commands per project) through zsh and bash shell integration.
 - **Editor**: CodeMirror 6 tabs, atomic save, ⌘P, ⌘F, diff tabs. Two editor groups side by side (Split Left / Right
   copies a tab; both copies edit one document), tabs dragged to reorder, to the other group or to an edge to split, and
   a tab menu: close others / saved / all, copy path and relative path, reveal in Finder (spec `ui/0004`). Format on

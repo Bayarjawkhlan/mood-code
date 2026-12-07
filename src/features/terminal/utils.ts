@@ -14,9 +14,15 @@ import { useWorkspace } from '@/features/workspace/store'
 import { findProject, useActiveSessionId } from '@/features/workspace/utils'
 import { ipc, type TerminalEvent } from '@/lib/ipc'
 
-import { ANSI_COLOURS, DEFAULT_TERMINAL_FONT_SIZE, MAX_PANES_PER_TAB, TERMINAL_PANEL_ATTRIBUTE } from './constants'
+import {
+  ANSI_COLOURS,
+  DEFAULT_TERMINAL_FONT_SIZE,
+  MAX_PANES_PER_TAB,
+  MAX_TERMINAL_TITLE_LENGTH,
+  TERMINAL_PANEL_ATTRIBUTE
+} from './constants'
 import { useTerminals } from './store'
-import type { CloseTarget } from './types'
+import type { CloseTarget, ProjectTerminalTab, TerminalRun } from './types'
 
 // Set from the shell integration's OSC 133 marks: A prompt, B input, C running, D done.
 type PromptState = 'unknown' | 'prompt' | 'input' | 'running' | 'done'
@@ -51,7 +57,6 @@ type Pane = {
 
 // xterm instances live outside React so a hidden panel keeps its shells and scrollback.
 const panes = new Map<string, Pane>()
-let tabCounter = 0
 let focusTarget: string | 'active' | null = null
 let focusBeforeOpen: HTMLElement | null = null
 
@@ -420,24 +425,72 @@ export const removePane = (paneId: string) => {
   else focusActivePane()
 }
 
-export const newTerminal = (cwd: string | null, cwdKey?: string | null) => {
-  tabCounter += 1
-  const paneId = crypto.randomUUID()
-  createPane(paneId, cwd)
-  focusTarget = paneId
-  useTerminals.getState().addTab(
-    { id: crypto.randomUUID(), title: `Terminal ${tabCounter}`, paneIds: [paneId], activePaneId: paneId },
-    cwdKey
-  )
+const clip = (text: string) =>
+  text.length > MAX_TERMINAL_TITLE_LENGTH ? `${text.slice(0, MAX_TERMINAL_TITLE_LENGTH - 1).trimEnd()}…` : text
+
+const commandTitle = (text: string) => {
+  const line = text
+    .split(/\r?\n/)
+    .map((item) => item.trim())
+    .find((item) => item.length > 0)
+  return line === undefined ? 'Command' : clip(line)
 }
 
-const commandPane = (cwd: string | null, input: string, onActivity: (activity: PaneActivity, paneId: string) => void) => {
+export const commandInput = (command: string) => `${command.replace(/\r?\n/g, '\r')}\r`
+
+// Store order is tab order, so "Terminal N" is the tab's place among its project's unnamed plain tabs.
+export const terminalTitles = (tabs: ReadonlyArray<ProjectTerminalTab>) => {
+  const counts = new Map<string | null, number>()
+  const titles = new Map<string, string>()
+  for (const tab of tabs) {
+    const fixed = tab.customTitle ?? tab.commandTitle
+    if (fixed !== null) {
+      titles.set(tab.id, fixed)
+      continue
+    }
+    const number = (counts.get(tab.cwdKey) ?? 0) + 1
+    counts.set(tab.cwdKey, number)
+    titles.set(tab.id, `Terminal ${number}`)
+  }
+  return titles
+}
+
+export const renameTerminal = (tabId: string, text: string) => {
+  const title = text.trim().slice(0, MAX_TERMINAL_TITLE_LENGTH).trimEnd()
+  useTerminals.getState().renameTab(tabId, title.length > 0 ? title : null)
+}
+
+const addTerminalTab = (paneId: string, cwdKey: string | null | undefined, title: string | null) => {
+  const tabId = crypto.randomUUID()
+  useTerminals
+    .getState()
+    .addTab({ id: tabId, customTitle: null, commandTitle: title, paneIds: [paneId], activePaneId: paneId }, cwdKey)
+  return { tabId, paneId }
+}
+
+const commandPane = (
+  cwd: string | null,
+  input: string,
+  onActivity?: (activity: PaneActivity, paneId: string) => void
+) => {
   const paneId = crypto.randomUUID()
   const pane = createPane(paneId, cwd)
   // Typed before the shell's first prompt; the pty buffers it until the shell reads.
   pane.pending = input
-  pane.onActivity = (activity) => onActivity(activity, paneId)
+  if (onActivity) pane.onActivity = (activity) => onActivity(activity, paneId)
   return paneId
+}
+
+// With `run`, the shell types the command once it starts and the tab is named after it, outside the numbering.
+export const newTerminal = (cwd: string | null, cwdKey?: string | null, run?: TerminalRun) => {
+  if (run) {
+    const paneId = commandPane(cwd, commandInput(run.command))
+    return addTerminalTab(paneId, cwdKey, commandTitle(run.title ?? run.command))
+  }
+  const paneId = crypto.randomUUID()
+  createPane(paneId, cwd)
+  focusTarget = paneId
+  return addTerminalTab(paneId, cwdKey, null)
 }
 
 export const openCommandTab = (
@@ -445,13 +498,8 @@ export const openCommandTab = (
   cwd: string | null,
   cwdKey: string | null,
   input: string,
-  onActivity: (activity: PaneActivity, paneId: string) => void
-) => {
-  const paneId = commandPane(cwd, input, onActivity)
-  const tabId = crypto.randomUUID()
-  useTerminals.getState().addTab({ id: tabId, title, paneIds: [paneId], activePaneId: paneId }, cwdKey)
-  return { tabId, paneId }
-}
+  onActivity?: (activity: PaneActivity, paneId: string) => void
+) => addTerminalTab(commandPane(cwd, input, onActivity), cwdKey, commandTitle(title))
 
 export const replaceTabShell = (
   tabId: string,

@@ -6,11 +6,13 @@ use std::time::Duration;
 use mood_protocol::capability;
 use mood_protocol::{Command, CommandResult, ErrorCode, Event, Outcome};
 use serde::Serialize;
+use tauri::Manager;
 use tauri::ipc::Channel;
 
 use super::hub::ConnId;
 use super::server::Session;
 use super::{Remote, now_millis};
+use crate::terminal::Terminals;
 
 const DISPATCH_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -146,6 +148,38 @@ pub async fn handle_request(session: &Session, id: String, command: Command) {
             remote.send_watch_set();
             session.reply_ok(id, CommandResult::UnwatchThread);
         }
+        Command::TerminalInput { terminal_id, data } => {
+            let Some(terminal) = live_terminal(session, &id, &terminal_id) else {
+                return;
+            };
+            remote
+                .0
+                .mirror
+                .subscribe(&remote.0.hub, session.conn, terminal);
+            match terminals(remote) {
+                Some(terminals) if terminals.write(terminal, data).await.is_ok() => {
+                    session.reply_ok(id, CommandResult::TerminalInput);
+                }
+                _ => gone(session, id),
+            }
+        }
+        Command::TerminalResize {
+            terminal_id,
+            cols,
+            rows,
+        } => {
+            let Some(terminal) = live_terminal(session, &id, &terminal_id) else {
+                return;
+            };
+            remote
+                .0
+                .mirror
+                .subscribe(&remote.0.hub, session.conn, terminal);
+            match terminals(remote).map(|terminals| terminals.resize_to(terminal, cols, rows)) {
+                Some(Ok(())) => session.reply_ok(id, CommandResult::TerminalResize),
+                _ => gone(session, id),
+            }
+        }
         Command::Unknown => session.reply_error(
             id,
             ErrorCode::UnknownCommand,
@@ -153,6 +187,29 @@ pub async fn handle_request(session: &Session, id: String, command: Command) {
         ),
         command => dispatch(session, id, command),
     }
+}
+
+fn terminals(remote: &Remote) -> Option<tauri::State<'_, Terminals>> {
+    remote.0.app.get().map(|app| app.state::<Terminals>())
+}
+
+fn gone(session: &Session, id: String) {
+    session.reply_error(
+        id,
+        ErrorCode::NotFound,
+        "That terminal is no longer running.",
+    );
+}
+
+// Typing into or resizing a terminal also attaches the phone to its output, so it can join one the desktop opened.
+fn live_terminal(session: &Session, id: &str, terminal_id: &str) -> Option<u32> {
+    let terminal = terminal_id.parse::<u32>().ok().filter(|terminal| {
+        terminals(&session.remote).is_some_and(|terminals| terminals.is_open(*terminal))
+    });
+    if terminal.is_none() {
+        gone(session, id.to_owned());
+    }
+    terminal
 }
 
 fn dispatch(session: &Session, id: String, command: Command) {
@@ -213,7 +270,10 @@ pub fn reply(remote: &Remote, dispatch_id: u64, outcome: Outcome) {
         && let CommandResult::TerminalOpen { terminal_id } = result.as_ref()
         && let Ok(terminal) = terminal_id.parse::<u32>()
     {
-        remote.0.hub.subscribe_terminal(dispatch.conn, terminal);
+        remote
+            .0
+            .mirror
+            .subscribe(&remote.0.hub, dispatch.conn, terminal);
     }
     remote.0.hub.send(
         dispatch.conn,

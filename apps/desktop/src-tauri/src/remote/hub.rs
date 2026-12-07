@@ -165,9 +165,30 @@ impl Hub {
             .unwrap_or_default()
     }
 
-    pub fn subscribe_terminal(&self, id: ConnId, terminal: u32) {
-        if let Some(conn) = self.conns().as_mut().and_then(|conns| conns.get_mut(&id)) {
-            conn.terminals.insert(terminal);
+    pub fn subscribe_terminal(&self, id: ConnId, terminal: u32) -> bool {
+        self.conns()
+            .as_mut()
+            .and_then(|conns| conns.get_mut(&id))
+            .is_some_and(|conn| conn.terminals.insert(terminal))
+    }
+
+    pub fn has_terminal_watchers(&self, terminal: u32) -> bool {
+        self.conns().is_some_and(|conns| {
+            conns
+                .values()
+                .any(|conn| conn.terminals.contains(&terminal))
+        })
+    }
+
+    pub fn send_to_terminal(&self, terminal: u32, event: &Event) {
+        self.send_where(event, |conn| conn.terminals.contains(&terminal));
+    }
+
+    pub fn forget_terminal(&self, terminal: u32) {
+        if let Some(mut conns) = self.conns() {
+            for conn in conns.values_mut() {
+                conn.terminals.remove(&terminal);
+            }
         }
     }
 

@@ -2,6 +2,8 @@
 export const PUBLISH_INTERVAL_MS = 150
 // Every 3 s the publisher also runs unprompted, so a snooze that ends is published.
 export const SNOOZE_RECHECK_TICKS = 20
+// Streaming moves a running thread's activity time and preview on every tick; the list needs neither that often.
+export const RUNNING_SUMMARY_INTERVAL_MS = 2_000
 
 export const PREVIEW_MAX_CHARS = 160
 export const TOOL_DETAIL_MAX_BYTES = 2 * 1024

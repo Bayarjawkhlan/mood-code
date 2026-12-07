@@ -13,7 +13,7 @@ export type PublishedTranscript = {
 }
 
 export type Published = {
-  threads: Map<string, { thread: Thread; summary: ThreadSummary }>
+  threads: Map<string, { thread: Thread; summary: ThreadSummary; sentAt: number }>
   approvals: Map<string, ReadonlyArray<PendingApproval>>
   transcripts: Map<TranscriptKey, PublishedTranscript>
 }

@@ -24,6 +24,7 @@ import {
   stopTurn,
   submitPrompt
 } from '@/features/threads/utils'
+import { closePtyTerminal, openPhoneTerminal, phoneTerminals } from '@/features/terminal/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, Project, SubThread, Thread } from '@/features/workspace/types'
 import {
@@ -43,6 +44,7 @@ import {
   APPROVAL_DETAIL_MAX_BYTES,
   PREVIEW_MAX_CHARS,
   PUBLISH_INTERVAL_MS,
+  RUNNING_SUMMARY_INTERVAL_MS,
   SNOOZE_RECHECK_TICKS,
   TOOL_DETAIL_MAX_BYTES,
   TOOL_OUTPUT_MAX_BYTES,
@@ -214,6 +216,11 @@ export const emptyPublished = (): Published => ({ threads: new Map(), approvals:
 
 const sameView = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
+const streamingOnly = (sent: ThreadSummary, summary: ThreadSummary, sinceSent: number) =>
+  summary.status === 'running' &&
+  sinceSent < RUNNING_SUMMARY_INTERVAL_MS &&
+  sameView({ ...sent, lastActivityAt: 0, preview: '' }, { ...summary, lastActivityAt: 0, preview: '' })
+
 const transcriptEvents = (
   threadId: string,
   subThreadId: string | null,
@@ -306,9 +313,15 @@ export const diffPublished = (
       next.threads.set(thread.id, before)
     } else {
       const summary = toThreadSummary(thread, pending, now)
-      next.threads.set(thread.id, { thread, summary })
-      if (!before) listEvents.push({ type: 'threadCreated', thread: summary })
-      else if (!sameView(before.summary, summary)) listEvents.push({ type: 'threadUpdated', thread: summary })
+      if (!before) {
+        next.threads.set(thread.id, { thread, summary, sentAt: now })
+        listEvents.push({ type: 'threadCreated', thread: summary })
+      } else if (sameView(before.summary, summary) || streamingOnly(before.summary, summary, now - before.sentAt)) {
+        next.threads.set(thread.id, { ...before, thread })
+      } else {
+        next.threads.set(thread.id, { thread, summary, sentAt: now })
+        listEvents.push({ type: 'threadUpdated', thread: summary })
+      }
       if (before && before.thread.turnStartedAt !== null && thread.turnStartedAt === null) {
         endedEvents.push({
           type: 'turnEnded',
@@ -367,6 +380,10 @@ const liveThread = (threadId: string) =>
   useWorkspace.getState().threads.find((thread) => thread.id === threadId && thread.archivedAt === null)
 
 const noThread = (threadId: string) => failure('notFound', `No thread ${threadId}`)
+const noProject = (projectId: string) => failure('notFound', `No project ${projectId}`)
+
+const projectOf = (projectId: string) =>
+  useWorkspace.getState().projects.find((candidate) => candidate.id === projectId)
 
 const pendingOf = (threadId: string) => useApprovals.getState().byThread[threadId] ?? NO_APPROVALS
 
@@ -441,8 +458,8 @@ const handleCommand = async (command: Command): Promise<Outcome> => {
       return ok({ type: 'sendPrompt', disposition })
     }
     case 'startThread': {
-      const project = useWorkspace.getState().projects.find((candidate) => candidate.id === command.projectId)
-      if (!project) return failure('notFound', `No project ${command.projectId}`)
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
       if (command.text.trim() === '') return failure('badRequest', 'The prompt is empty.')
       const choice = projectThreadChoice(project, Date.now())
       const thread = startThread(project.id, choice, { text: command.text, images: [], attachments: [] })
@@ -479,13 +496,37 @@ const handleCommand = async (command: Command): Promise<Outcome> => {
       settleThread(command.threadId, command.settled)
       return ok({ type: 'settle' })
     }
-    case 'terminalList':
-    case 'terminalOpen':
+    case 'terminalList': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      return ok({ type: 'terminalList', terminals: phoneTerminals(project.id) })
+    }
+    case 'terminalOpen': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      const ptyId = await openPhoneTerminal(project.path, project.id, command.cols, command.rows)
+      if (ptyId === null) return failure('internal', 'The terminal could not start.')
+      return ok({ type: 'terminalOpen', terminalId: String(ptyId) })
+    }
+    case 'terminalClose': {
+      const ptyId = Number(command.terminalId)
+      if (!Number.isInteger(ptyId) || !closePtyTerminal(ptyId)) {
+        return failure('notFound', 'That terminal is no longer running.')
+      }
+      return ok({ type: 'terminalClose' })
+    }
+    case 'fileList': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      return ipc.remoteFileList(project.path, command.path)
+    }
+    case 'fileRead': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      return ipc.remoteFileRead(project.path, command.path, command.maxBytes ?? null)
+    }
     case 'terminalInput':
     case 'terminalResize':
-    case 'terminalClose':
-    case 'fileList':
-    case 'fileRead':
     case 'hello':
     case 'ping':
     case 'watchThread':

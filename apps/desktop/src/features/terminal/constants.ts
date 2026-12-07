@@ -6,6 +6,9 @@ export const TERMINAL_PANEL_ATTRIBUTE = 'data-terminal-panel'
 
 export const MAX_TERMINAL_TITLE_LENGTH = 40
 
+export const MAX_PHONE_COLUMNS = 500
+export const MAX_PHONE_ROWS = 200
+
 export const ANSI_COLOURS = [
   ['black', '--ansi-black'],
   ['red', '--ansi-red'],

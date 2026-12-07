@@ -38,6 +38,18 @@ pub enum TerminalEvent {
 
 type Sink = Box<dyn Fn(TerminalEvent) + Send>;
 
+pub enum Mirrored<'a> {
+    Output(&'a [u8]),
+    Exited(Option<u32>),
+}
+
+pub type Observer = Arc<dyn Fn(u32, Mirrored<'_>) + Send + Sync>;
+type ObserverSlot = Arc<Mutex<Option<Observer>>>;
+
+fn observer(slot: &ObserverSlot) -> Option<Observer> {
+    slot.lock().ok().and_then(|observer| observer.clone())
+}
+
 struct Terminal {
     master: Box<dyn MasterPty + Send>,
     writer: Arc<Mutex<Box<dyn Write + Send>>>,
@@ -56,6 +68,7 @@ type TerminalMap = Arc<Mutex<HashMap<u32, Terminal>>>;
 pub struct Terminals {
     terminals: TerminalMap,
     next_id: AtomicU32,
+    observer: ObserverSlot,
 }
 
 fn lock(map: &TerminalMap) -> AppResult<MutexGuard<'_, HashMap<u32, Terminal>>> {
@@ -225,7 +238,12 @@ fn spawn_reader(mut reader: Box<dyn Read + Send>, chunks: mpsc::Sender<Vec<u8>>)
     });
 }
 
-fn forward_batches(chunks: &mpsc::Receiver<Vec<u8>>, sink: &Sink, mut recorder: Option<Recorder>) {
+fn forward_batches(
+    chunks: &mpsc::Receiver<Vec<u8>>,
+    sink: &Sink,
+    mut recorder: Option<Recorder>,
+    mirror: impl Fn(&[u8]),
+) {
     while let Ok(first) = chunks.recv() {
         let mut batch = first;
         let deadline = Instant::now() + BATCH_WINDOW;
@@ -242,6 +260,7 @@ fn forward_batches(chunks: &mpsc::Receiver<Vec<u8>>, sink: &Sink, mut recorder: 
             }
         }
         let scope = recorder.as_mut().and_then(|recorder| recorder.feed(&batch));
+        mirror(&batch);
         sink(encode(&batch));
         if let Some(scope) = scope {
             sink(TerminalEvent::Scope { scope });
@@ -291,15 +310,51 @@ impl Terminals {
         let (chunks_tx, chunks_rx) = mpsc::channel();
         spawn_reader(reader, chunks_tx);
         let terminals = Arc::clone(&self.terminals);
+        let slot = Arc::clone(&self.observer);
         thread::spawn(move || {
-            forward_batches(&chunks_rx, &sink, recorder);
+            forward_batches(&chunks_rx, &sink, recorder, |bytes| {
+                if let Some(observer) = observer(&slot) {
+                    observer(id, Mirrored::Output(bytes));
+                }
+            });
             let code = child.wait().ok().map(|status| status.exit_code());
             if let Ok(mut map) = terminals.lock() {
                 map.remove(&id);
             }
+            if let Some(observer) = observer(&slot) {
+                observer(id, Mirrored::Exited(code));
+            }
             sink(TerminalEvent::Exit { code });
         });
         Ok(id)
+    }
+
+    pub fn observe(&self, observer: Observer) {
+        if let Ok(mut slot) = self.observer.lock() {
+            *slot = Some(observer);
+        }
+    }
+
+    pub fn is_open(&self, id: u32) -> bool {
+        lock(&self.terminals).is_ok_and(|map| map.contains_key(&id))
+    }
+
+    pub async fn write(&self, id: u32, data: String) -> AppResult<()> {
+        let writer = self.writer(id)?;
+        // A full pty buffer blocks the write until the program reads, so it stays off the async runtime.
+        blocking(move || {
+            let mut writer = writer
+                .lock()
+                .map_err(|_| AppError::msg("The terminal is unavailable."))?;
+            writer.write_all(data.as_bytes())?;
+            writer.flush()?;
+            Ok(())
+        })
+        .await
+    }
+
+    pub fn resize_to(&self, id: u32, cols: u16, rows: u16) -> AppResult<()> {
+        self.resize(id, pty_size(cols, rows))
     }
 
     fn writer(&self, id: u32) -> AppResult<Arc<Mutex<Box<dyn Write + Send>>>> {
@@ -386,17 +441,7 @@ pub async fn terminal_open(
 
 #[tauri::command]
 pub async fn terminal_write(state: State<'_, Terminals>, id: u32, data: String) -> AppResult<()> {
-    let writer = state.writer(id)?;
-    // A full pty buffer blocks the write until the program reads, so it stays off the async runtime.
-    blocking(move || {
-        let mut writer = writer
-            .lock()
-            .map_err(|_| AppError::msg("The terminal is unavailable."))?;
-        writer.write_all(data.as_bytes())?;
-        writer.flush()?;
-        Ok(())
-    })
-    .await
+    state.write(id, data).await
 }
 
 #[tauri::command]

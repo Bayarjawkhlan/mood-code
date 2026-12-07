@@ -18,6 +18,8 @@ import {
   ANSI_COLOURS,
   DEFAULT_TERMINAL_FONT_SIZE,
   MAX_PANES_PER_TAB,
+  MAX_PHONE_COLUMNS,
+  MAX_PHONE_ROWS,
   MAX_TERMINAL_TITLE_LENGTH,
   TERMINAL_PANEL_ATTRIBUTE
 } from './constants'
@@ -498,6 +500,47 @@ export const newTerminal = (cwd: string | null, cwdKey?: string | null, run?: Te
   createPane(paneId, cwd)
   focusTarget = paneId
   return addTerminalTab(paneId, cwdKey, null)
+}
+
+// A hidden panel never sizes its panes, and a pane starts its shell on its first size, so a phone's starts here.
+export const openPhoneTerminal = async (cwd: string, cwdKey: string, cols: number, rows: number) => {
+  const paneId = crypto.randomUUID()
+  const pane = createPane(paneId, cwd)
+  pane.term.resize(Math.min(Math.max(cols, 2), MAX_PHONE_COLUMNS), Math.min(Math.max(rows, 1), MAX_PHONE_ROWS))
+  addTerminalTab(paneId, cwdKey, null)
+  await startShell(paneId, pane)
+  return pane.ptyId
+}
+
+export const phoneTerminals = (cwdKey: string) => {
+  const { tabs } = useTerminals.getState()
+  const titles = terminalTitles(tabs)
+  return tabs
+    .filter((tab) => tab.cwdKey === cwdKey)
+    .flatMap((tab) =>
+      tab.paneIds.flatMap((paneId, index) => {
+        const pane = panes.get(paneId)
+        if (!pane || pane.ptyId === null) return []
+        const title = titles.get(tab.id) ?? 'Terminal'
+        return [
+          {
+            terminalId: String(pane.ptyId),
+            title: tab.paneIds.length > 1 ? `${title} (${index + 1})` : title,
+            cols: pane.term.cols,
+            rows: pane.term.rows
+          }
+        ]
+      })
+    )
+}
+
+export const closePtyTerminal = (ptyId: number) => {
+  for (const [paneId, pane] of panes) {
+    if (pane.ptyId !== ptyId) continue
+    removePane(paneId)
+    return true
+  }
+  return false
 }
 
 // Before the panel has first shown, `shownKey` is null and a tab filed under it would stay hidden.

@@ -327,7 +327,10 @@ mod tests {
 
     #[test]
     fn the_fingerprint_is_eight_base32_characters_of_sha256() {
+        // RFC 4648 base32, as Python's base64.b32encode and keyFingerprint in apps/mobile compute it.
         assert_eq!(fingerprint(&[0; 32]), "MZUHVLPY");
+        let counting: Vec<u8> = (0..32).collect();
+        assert_eq!(fingerprint(&counting), "MMG42KLG");
     }
 
     #[test]

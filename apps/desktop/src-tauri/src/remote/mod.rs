@@ -1,14 +1,16 @@
 mod bridge;
 mod config;
+mod files;
 mod hub;
 mod keys;
 mod net;
 mod pairing;
 mod server;
+mod terminals;
 
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -17,9 +19,10 @@ use mood_protocol::handshake::{PublicKey, StaticSecret, encode};
 use mood_protocol::{CommandResult, Event, Outcome};
 use serde::Serialize;
 use tauri::ipc::Channel;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::error::{AppError, AppResult, blocking};
+use crate::terminal::{Mirrored, Terminals};
 use bridge::{Bridge, BridgeMessage};
 use config::{ConfigPatch, ListenMode, PairedDevice, RemoteConfig};
 use hub::Hub;
@@ -89,6 +92,7 @@ struct Inner {
     bridge: Bridge,
     pairing: Pairing,
     gate: Gate,
+    mirror: terminals::Mirror,
     seen: Mutex<HashMap<String, u64>>,
 }
 
@@ -118,6 +122,12 @@ impl Remote {
     pub fn init(&self, app: &AppHandle, data_dir: PathBuf) {
         let _ = self.0.app.set(app.clone());
         self.load(data_dir);
+        let mirror = self.clone();
+        app.state::<Terminals>()
+            .observe(Arc::new(move |terminal, event| match event {
+                Mirrored::Output(bytes) => mirror.0.mirror.output(&mirror.0.hub, terminal, bytes),
+                Mirrored::Exited(code) => mirror.0.mirror.exited(&mirror.0.hub, terminal, code),
+            }));
         let remote = self.clone();
         tauri::async_runtime::spawn(async move {
             remote.apply_server().await;
@@ -584,6 +594,29 @@ pub async fn remote_reply(
 }
 
 #[tauri::command]
+pub async fn remote_file_list(root: String, path: String) -> AppResult<Outcome> {
+    blocking(move || Ok(outcome(files::list(Path::new(&root), &path)))).await
+}
+
+#[tauri::command]
+pub async fn remote_file_read(
+    root: String,
+    path: String,
+    max_bytes: Option<u32>,
+) -> AppResult<Outcome> {
+    blocking(move || Ok(outcome(files::read(Path::new(&root), &path, max_bytes)))).await
+}
+
+fn outcome(result: Result<CommandResult, mood_protocol::ProtocolError>) -> Outcome {
+    match result {
+        Ok(result) => Outcome::Ok {
+            result: Box::new(result),
+        },
+        Err(error) => Outcome::Error { error },
+    }
+}
+
+#[tauri::command]
 pub async fn remote_publish(remote: State<'_, Remote>, events: Vec<Event>) -> AppResult<()> {
     bridge::publish(&remote, events);
     Ok(())
@@ -593,7 +626,6 @@ pub fn on_page_load<R: tauri::Runtime>(
     webview: &tauri::Webview<R>,
     payload: &tauri::webview::PageLoadPayload<'_>,
 ) {
-    use tauri::Manager;
     if payload.event() == tauri::webview::PageLoadEvent::Started {
         webview.state::<Remote>().page_loading();
     }

@@ -754,5 +754,8 @@ export const ipc = {
   },
   remoteReply: (dispatchId: number, outcome: Outcome) => invoke<void>('remote_reply', { dispatchId, outcome }),
   remotePublish: (events: Array<RemoteEvent>) => invoke<void>('remote_publish', { events }),
+  remoteFileList: (root: string, path: string) => invoke<Outcome>('remote_file_list', { root, path }),
+  remoteFileRead: (root: string, path: string, maxBytes: number | null) =>
+    invoke<Outcome>('remote_file_read', { root, path, maxBytes }),
   onRemoteChanged: (handler: () => void) => listen('remote-changed', () => handler())
 }

@@ -15,7 +15,9 @@ pnpm install
 pnpm app          # tauri dev
 ```
 
-Checks: `pnpm check-types`, `pnpm build`, and `cargo test` / `cargo clippy` in `src-tauri/`.
+Checks: `pnpm check-types`, `pnpm build`, and `cargo test` / `cargo clippy` in `apps/desktop/src-tauri/`.
+
+The repo is a pnpm workspace. The desktop app lives in `apps/desktop/`; run the scripts above from the repo root.
 
 ## Development
 

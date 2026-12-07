@@ -1,16 +1,21 @@
 # Mood Code
 
 A Tauri 2 desktop app: an agent harness (Claude Code and Codex CLIs), a Zed-like code editor and, later, a terminal,
-in one window. The frontend is a React 19 + TanStack Router single-page app in `src/`; the Rust backend is in
-`src-tauri/`. What the product is and where it is going: [docs/PRD.md](docs/PRD.md).
+in one window. The repo is a pnpm workspace; the desktop app is the `@mood-code/desktop` package in `apps/desktop/`.
+Its frontend is a React 19 + TanStack Router single-page app in `apps/desktop/src/`; the Rust backend is in
+`apps/desktop/src-tauri/`. What the product is and where it is going: [docs/PRD.md](docs/PRD.md).
+
+Paths in `docs/rules/` and `docs/specs/` are relative to `apps/desktop/` unless they start at the repo root (`docs/`,
+`.agents/`, `apps/`).
 
 ## Always apply
 
-- `pnpm` only, never npm, yarn or bun. Rust crates through `cargo add` in `src-tauri/`.
-- Before calling work done: `pnpm check-types`, `pnpm build`, and `cargo test` + `cargo clippy` in `src-tauri/` when
-  Rust changed.
+- `pnpm` only, never npm, yarn or bun. Run `pnpm app`, `pnpm check-types`, `pnpm build` and `pnpm themes` from the
+  repo root. Rust crates through `cargo add` in `apps/desktop/src-tauri/`.
+- Before calling work done: `pnpm check-types`, `pnpm build`, and `cargo test` + `cargo clippy` in
+  `apps/desktop/src-tauri/` when Rust changed.
 - The frontend never touches the file system, processes or the network directly. Everything goes through a Rust
-  command wrapped in `src/lib/ipc.ts`.
+  command wrapped in `apps/desktop/src/lib/ipc.ts`.
 
 ## Read for every task
 

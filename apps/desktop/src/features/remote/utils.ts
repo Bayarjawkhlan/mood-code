@@ -47,7 +47,8 @@ import {
   type RemoteConfigPatch,
   type RemoteDevice,
   type RemotePeer,
-  type RemoteServerState
+  type RemoteServerState,
+  type RemoteStatus
 } from '@/lib/ipc'
 
 import {
@@ -663,11 +664,25 @@ const handleBridgeMessage = (message: RemoteBridgeMessage) => {
   }
 }
 
+const greeted = new Set<string>()
+
+// Once per phone per launch, so a phone that reconnects on and off does not toast every time.
+const greetPhones = (status: RemoteStatus | null) => {
+  for (const device of status?.devices ?? []) {
+    if (device.connection === null || greeted.has(device.id)) continue
+    greeted.add(device.id)
+    toast(`${device.name} connected`)
+  }
+}
+
 export const watchRemote = () => {
   ipc.remoteAttach(handleBridgeMessage).catch((error: unknown) => console.error('Remote attach failed', error))
   const unlisten = ipc.onRemoteChanged(() => void useRemote.getState().refresh())
+  const stopGreeting = useRemote.subscribe((state) => greetPhones(state.status))
+  void useRemote.getState().refresh()
   return () => {
     stopPublisher()
+    stopGreeting()
     void unlisten.then((stop) => stop())
   }
 }

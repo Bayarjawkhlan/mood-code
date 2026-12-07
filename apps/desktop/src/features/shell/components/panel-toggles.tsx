@@ -1,5 +1,6 @@
 import { PanelBottomIcon, PanelRightIcon, SettingsIcon } from 'lucide-react'
 
+import { RemoteIndicator } from '@/features/remote/components/remote-indicator'
 import { useSettingsDialog } from '@/features/settings/store'
 import { SimulatorButton } from '@/features/simulators/components/simulator-button'
 import { cn } from '@/lib/utils'
@@ -32,6 +33,7 @@ export const PanelToggles = ({ className }: { className?: string }) => {
       >
         <PanelRightIcon />
       </BarButton>
+      <RemoteIndicator />
       <SimulatorButton />
       <UsagePopover />
       <BarButton label="Settings" command="general.settings" onClick={() => useSettingsDialog.getState().open()}>

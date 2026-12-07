@@ -46,6 +46,7 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
   `docs/specs/ui/0005-two-step-keys.md`). The defaults are spec `docs/specs/ui/0003-final-keybindings.md`.
 - Closing the last copy of a dirty tab asks Save, Don't save or Cancel in an in-app dialog. `window.confirm`, `alert`
   and `prompt` return at once in WKWebView, so the app never uses them.
-- When a file changes on disk (`fs-changed` event) and its buffer is clean, it reloads; a dirty buffer is left alone.
-  The panel holds the one listener, so a file shown in both groups reloads once.
+- When a file changes on disk (`fs-changed` event) and its buffer is clean, it reloads as one minimal change kept out
+  of undo history, so selections and scroll stay; a dirty buffer is left alone. The panel holds the one listener, so
+  a file shown in both groups reloads once. A diff buffer carries a `revision`; every view of it rebuilds when it moves.
 - Planned: LSP diagnostics and hover through a Rust language-server host. See `docs/PRD.md`.

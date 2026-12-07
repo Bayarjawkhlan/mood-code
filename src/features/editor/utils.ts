@@ -34,6 +34,7 @@ import {
   Compartment,
   EditorState,
   type Extension,
+  Text,
   Transaction
 } from '@codemirror/state'
 import {
@@ -81,7 +82,7 @@ import type { CloseRequest, DragTarget, EditorReveal, EditorTab, TabDrag, TabRef
 // set while the group's view shows the slot; `state` is stale until the view lets go of it.
 type Slot = { state: EditorState; view: EditorView | null }
 
-type Buffer = { saved: string; slots: Map<string, Slot> }
+type Buffer = { saved: Text; slots: Map<string, Slot> }
 
 const buffers = new Map<string, Buffer>()
 
@@ -99,6 +100,12 @@ const forwarded = (changes: ChangeSet) => ({
 })
 
 const isForwarded = (update: ViewUpdate) => update.transactions.some((transaction) => transaction.annotation(synced))
+
+// CodeMirror splits lines on \r\n, \r and \n and joins them with \n, so text from disk is compared in that form.
+const docText = (text: string) => Text.of(text.split(/\r\n?|\n/))
+
+// `Text.eq` skips the subtrees an edit left shared, so this stays cheap on every keystroke.
+const isUnsaved = (doc: Text | undefined | null, saved: Text) => !doc?.eq(saved)
 
 const stateOf = (slot: Slot) => slot.view?.state ?? slot.state
 
@@ -263,16 +270,17 @@ export const wrapExtension = (wrap: boolean): Extension => (wrap ? EditorView.li
 const currentText = (docId: string) => {
   const file = buffers.get(docId)
   if (file) return docOf(file)?.toString() ?? null
-  return firstLiveView(docId)?.state.doc.toString() ?? diffBuffers.get(docId)?.modified ?? null
+  return firstLiveView(docId)?.state.doc.toString() ?? diffBuffers.get(docId)?.modified?.toString() ?? null
 }
 
 // A change from outside the views (format, reload) goes into one live view, whose listener forwards it to the others.
-const applyToFile = (path: string, buffer: Buffer, changes: ChangeSpec) => {
+const applyToFile = (path: string, buffer: Buffer, changes: ChangeSpec, isUndoable: boolean) => {
+  const annotations = isUndoable ? [] : [Transaction.addToHistory.of(false)]
   const slots = [...buffer.slots.values()]
   const live = slots.find((slot) => slot.view)
-  if (live?.view) return live.view.dispatch({ changes })
-  for (const slot of slots) slot.state = slot.state.update({ changes }).state
-  useEditor.getState().setDirty(path, docOf(buffer)?.toString() !== buffer.saved)
+  if (live?.view) return live.view.dispatch({ changes, annotations })
+  for (const slot of slots) slot.state = slot.state.update({ changes, annotations }).state
+  useEditor.getState().setDirty(path, isUnsaved(docOf(buffer), buffer.saved))
 }
 
 const changeBetween = (before: string, after: string) => {
@@ -289,14 +297,14 @@ const replaceText = (tabId: string, text: string) => {
   if (current === null || current === text) return
   const changes = changeBetween(current, text)
   const file = buffers.get(tabId)
-  if (file) return applyToFile(tabId, file, changes)
+  if (file) return applyToFile(tabId, file, changes, true)
   const view = firstLiveView(tabId)
   const diff = diffBuffers.get(tabId)
   if (view) {
     view.dispatch({ changes })
   } else if (diff) {
-    diff.modified = text
-    useEditor.getState().setDirty(tabId, text !== diff.saved)
+    diff.modified = docText(text)
+    useEditor.getState().setDirty(tabId, isDiffUnsaved(diff))
   }
 }
 
@@ -347,12 +355,13 @@ export const saveFile = async (path: string) => {
   const buffer = buffers.get(path)
   if (!buffer) return
   if (useSettings.getState().formatOnSave) await formatTab(path)
-  const text = docOf(buffer)?.toString()
-  if (text === undefined) return
+  const written = docOf(buffer)
+  if (!written) return
   try {
-    await ipc.writeFile(path, text)
-    buffer.saved = text
-    useEditor.getState().setDirty(path, false)
+    await ipc.writeFile(path, written.toString())
+    buffer.saved = written
+    // Typing during the write is not on disk, so it stays unsaved.
+    useEditor.getState().setDirty(path, isUnsaved(docOf(buffer), written))
   } catch (error) {
     toast.error(`Could not save: ${String(error)}`)
   }
@@ -411,7 +420,7 @@ const baseExtensions = (path: string, fontSize: number, wrap: boolean): Extensio
     if (!isForwarded(update)) {
       for (const slot of slots) if (slot !== source) applyToSlot(slot, update.changes)
     }
-    useEditor.getState().setDirty(path, update.state.doc.toString() !== buffer.saved)
+    useEditor.getState().setDirty(path, isUnsaved(update.state.doc, buffer.saved))
   })
 ]
 
@@ -428,7 +437,7 @@ export const loadBuffer = async (path: string, groupId: string, fontSize: number
   if (!buffer) {
     const text = await ipc.readFile(path)
     if (!isOpenIn(groupId, path)) return null
-    buffer = buffers.get(path) ?? { saved: text, slots: new Map() }
+    buffer = buffers.get(path) ?? { saved: docText(text), slots: new Map() }
     buffers.set(path, buffer)
   }
   const existing = buffer.slots.get(groupId)
@@ -516,19 +525,40 @@ export const reloadIfClean = async (path: string) => {
   } catch {
     return
   }
+  const disk = docText(text)
   const doc = docOf(buffer)
-  if (text === buffer.saved || !doc || useEditor.getState().dirty[path]) return
-  buffer.saved = text
-  applyToFile(path, buffer, { from: 0, to: doc.length, insert: text })
-  useEditor.getState().setDirty(path, false)
+  if (disk.eq(buffer.saved) || !doc || useEditor.getState().dirty[path]) return
+  buffer.saved = disk
+  // Only the changed range is replaced, so selections and scroll stay; a reload is not an edit to undo.
+  applyToFile(path, buffer, changeBetween(doc.toString(), disk.toString()), false)
 }
 
 export const isOpenBuffer = (path: string) => buffers.has(path)
 
-// `modified` is null when the file was deleted from the work tree; such a diff is read-only.
-type DiffBuffer = { path: string; original: string | null; modified: string | null; saved: string | null }
+// `modified` is null when the file was deleted from the work tree; such a diff is read-only. Every view of the diff
+// rebuilds from the buffer when `revision` moves, so copies in both groups never hold different text.
+type DiffBuffer = {
+  path: string
+  original: string | null
+  modified: Text | null
+  saved: Text | null
+  revision: number
+}
 
 const diffBuffers = new Map<string, DiffBuffer>()
+
+const diffListeners = new Set<() => void>()
+
+export const subscribeDiffs = (listener: () => void) => {
+  diffListeners.add(listener)
+  return () => {
+    diffListeners.delete(listener)
+  }
+}
+
+export const diffRevision = (id: string) => diffBuffers.get(id)?.revision ?? 0
+
+const isDiffUnsaved = ({ modified, saved }: DiffBuffer) => modified !== null && (saved === null || !modified.eq(saved))
 
 const tint = (token: string, percent: number) => `color-mix(in srgb, var(${token}) ${percent}%, transparent)`
 
@@ -568,7 +598,10 @@ export const loadDiffBuffer = async (id: string, root: string, relativePath: str
   const existing = diffBuffers.get(id)
   if (existing) return existing
   const versions = await ipc.gitFileVersions(root, relativePath)
-  const buffer: DiffBuffer = { path, ...versions, saved: versions.modified }
+  const raced = diffBuffers.get(id)
+  if (raced) return raced
+  const modified = versions.modified === null ? null : docText(versions.modified)
+  const buffer: DiffBuffer = { path, original: versions.original, modified, saved: modified, revision: 0 }
   diffBuffers.set(id, buffer)
   return buffer
 }
@@ -577,11 +610,12 @@ export const saveDiff = async (id: string) => {
   const buffer = diffBuffers.get(id)
   if (!buffer || buffer.modified === null) return
   if (useSettings.getState().formatOnSave) await formatTab(id)
-  const text = buffer.modified
+  const written = buffer.modified
+  if (written === null) return
   try {
-    await ipc.writeFile(buffer.path, text)
-    buffer.saved = text
-    useEditor.getState().setDirty(id, false)
+    await ipc.writeFile(buffer.path, written.toString())
+    buffer.saved = written
+    useEditor.getState().setDirty(id, isDiffUnsaved(buffer))
   } catch (error) {
     toast.error(`Could not save: ${String(error)}`)
   }
@@ -604,8 +638,8 @@ export const diffExtensions = (id: string, fontSize: number, wrap: boolean) => {
   const modified: Extension = [
     viewExtensions(fontSize, wrap),
     editingExtensions(id, (update) => {
-      buffer.modified = update.state.doc.toString()
-      useEditor.getState().setDirty(id, buffer.modified !== buffer.saved)
+      buffer.modified = update.state.doc
+      useEditor.getState().setDirty(id, isDiffUnsaved(buffer))
       if (isForwarded(update)) return
       for (const view of liveViews.get(id) ?? []) if (view !== update.view) view.dispatch(forwarded(update.changes))
     }),
@@ -616,16 +650,18 @@ export const diffExtensions = (id: string, fontSize: number, wrap: boolean) => {
 
 export const reloadDiffIfClean = async (id: string, root: string, relativePath: string) => {
   const buffer = diffBuffers.get(id)
-  if (!buffer || useEditor.getState().dirty[id]) return false
+  if (!buffer || useEditor.getState().dirty[id]) return
   let versions: { original: string | null; modified: string | null }
   try {
     versions = await ipc.gitFileVersions(root, relativePath)
   } catch {
-    return false
+    return
   }
-  if (versions.original === buffer.original && versions.modified === buffer.saved) return false
-  Object.assign(buffer, versions, { saved: versions.modified })
-  return true
+  const modified = versions.modified === null ? null : docText(versions.modified)
+  const isSameSaved = modified === null ? buffer.saved === null : buffer.saved?.eq(modified) === true
+  if ((versions.original === buffer.original && isSameSaved) || useEditor.getState().dirty[id]) return
+  Object.assign(buffer, { original: versions.original, modified, saved: modified, revision: buffer.revision + 1 })
+  for (const listener of diffListeners) listener()
 }
 
 const saveTab = (tab: EditorTab) => (tab.kind === 'diff' ? saveDiff(tab.id) : saveFile(tab.path))
@@ -670,12 +706,13 @@ export const discardAndClose = (request: CloseRequest) => {
   useEditor.getState().removeTabs(request.targets)
 }
 
-// A save that fails leaves its tab open.
+// A save that fails, or typing during it, leaves its tab open. A dirty copy the dialog never asked about still closes.
 export const saveAndClose = async (request: CloseRequest) => {
   useEditor.getState().setClosing(null)
   await Promise.all(request.unsaved.map(saveTab))
   const { dirty, removeTabs } = useEditor.getState()
-  removeTabs(request.targets.filter((target) => !dirty[target.tabId]))
+  const asked = new Set(request.unsaved.map((tab) => tab.id))
+  removeTabs(request.targets.filter((target) => !(asked.has(target.tabId) && dirty[target.tabId])))
 }
 
 export const closeTab = (ref: TabRef) => requestClose([ref])

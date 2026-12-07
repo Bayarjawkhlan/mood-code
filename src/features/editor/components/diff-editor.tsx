@@ -2,7 +2,7 @@ import { type DiffConfig, MergeView, unifiedMergeView } from '@codemirror/merge'
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { Columns2Icon, PilcrowIcon, RowsIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { Toggle } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -14,11 +14,13 @@ import { useEditor } from '../store'
 import type { DiffMode, DiffTab } from '../types'
 import {
   diffExtensions,
+  diffRevision,
   ignoringWhitespace,
   languageCompartment,
   loadDiffBuffer,
   loadLanguage,
-  reloadDiffIfClean
+  reloadDiffIfClean,
+  subscribeDiffs
 } from '../utils'
 
 const COLLAPSE = { margin: 3, minSize: 6 }
@@ -34,9 +36,10 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
   const hostRef = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
   const [isDeleted, setIsDeleted] = useState(false)
-  const [version, setVersion] = useState(0)
 
   const { id, root, relativePath, path, mode, hideWhitespace } = tab
+
+  const revision = useSyncExternalStore(subscribeDiffs, () => diffRevision(id))
 
   useEffect(() => {
     const host = hostRef.current
@@ -99,17 +102,11 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
       cancelled = true
       destroy?.()
     }
-  }, [groupId, id, root, relativePath, path, mode, hideWhitespace, fontSize, wordWrap, version])
+  }, [groupId, id, root, relativePath, path, mode, hideWhitespace, fontSize, wordWrap, revision])
 
   // A commit, checkout or save elsewhere changes either side; reload unless the user has unsaved edits here.
   useEffect(() => {
-    let cancelled = false
-    void reloadDiffIfClean(id, root, relativePath).then((changed) => {
-      if (changed && !cancelled) setVersion((value) => value + 1)
-    })
-    return () => {
-      cancelled = true
-    }
+    void reloadDiffIfClean(id, root, relativePath)
   }, [id, root, relativePath, gitStatus])
 
   const handleModeChange = (value: string) => {

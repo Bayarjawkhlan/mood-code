@@ -1,0 +1,6 @@
+.expo/
+expo-env.d.ts
+dist/
+ios/
+android/
+src/features/terminal/xterm-assets.generated.ts

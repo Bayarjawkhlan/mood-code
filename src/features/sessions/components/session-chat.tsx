@@ -27,6 +27,7 @@ import {
 } from '../utils'
 import { ChatTranscript, WorkingIndicator } from './chat-transcript'
 import { EditFromHereDialog } from './edit-from-here-dialog'
+import { ParkedNotice } from './parked-notice'
 import { PromptQueue } from './prompt-queue'
 import { SessionComposer } from './session-composer'
 import { SessionHeader } from './session-header'
@@ -124,6 +125,7 @@ export const SessionChat = ({ sessionId, autoFocus }: SessionChatProps) => {
         </div>
       </div>
       <div className="mx-auto w-full max-w-(--chat-width) shrink-0 px-4 pb-4">
+        <ParkedNotice sessionId={sessionId} />
         <PromptQueue
           queue={queue}
           isRunning={isRunning}

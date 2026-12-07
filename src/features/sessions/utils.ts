@@ -657,6 +657,7 @@ export const submitPrompt = (sessionId: string, submission: ComposerSubmission) 
     }
     return askSideQuestion(sessionId, question)
   }
+  unparkSession(sessionId)
   const known = session.extraDirs ?? []
   const dirs = [...new Set(outsideDirs(submission.attachments, root))].filter((dir) => !known.includes(dir))
   if (dirs.length === 0) {
@@ -665,6 +666,12 @@ export const submitPrompt = (sessionId: string, submission: ComposerSubmission) 
   }
   void grantThenSend(sessionId, dirs, prompt)
   return true
+}
+
+export const unparkSession = (sessionId: string) => {
+  const session = findSession(sessionId)
+  if (session && (session.settledAt !== null || session.snoozedUntil !== null))
+    useWorkspace.getState().updateSession(sessionId, { settledAt: null, snoozedUntil: null })
 }
 
 const sendOrQueue = (sessionId: string, prompt: Prompt) => {

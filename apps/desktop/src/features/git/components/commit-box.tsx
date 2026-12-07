@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ChevronDownIcon, CloudUploadIcon, GitCommitHorizontalIcon, PencilLineIcon, SparklesIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -11,6 +12,7 @@ import { useGit } from '../store'
 import { amendLastCommit, generateIntoBox, startCommit } from '../utils'
 
 export const CommitBox = ({ root }: { root: string }) => {
+  const { t } = useLingui()
   const message = useGit((state) => state.messages[root] ?? '')
   const setMessage = useGit((state) => state.setMessage)
   const busy = useGit((state) => state.busy)
@@ -22,6 +24,7 @@ export const CommitBox = ({ root }: { root: string }) => {
     startCommit(root, 'commit')
   }
 
+  const placeholder = branch ? t`Message (⌘↵ to commit on "${branch}")` : t`Message (⌘↵ to commit)`
   const isCommitting = busy?.action === 'commit' || busy?.action === 'amend'
   const isGenerating = busy?.action === 'generate'
   return (
@@ -31,15 +34,15 @@ export const CommitBox = ({ root }: { root: string }) => {
           value={message}
           onChange={(event) => setMessage(root, event.target.value)}
           onKeyDown={handleKeyDown}
-          aria-label="Commit message"
-          placeholder={branch ? `Message (⌘↵ to commit on "${branch}")` : 'Message (⌘↵ to commit)'}
+          aria-label={t`Commit message`}
+          placeholder={placeholder}
           spellCheck={false}
           className="max-h-48 min-h-16 resize-none pr-8 text-xs md:text-xs"
         />
-        <IconTooltip label="Generate commit message" side="left">
+        <IconTooltip label={t`Generate commit message`} side="left">
           <button
             type="button"
-            aria-label="Generate commit message"
+            aria-label={t`Generate commit message`}
             disabled={busy !== null}
             onClick={() => void generateIntoBox(root)}
             className="icon-action focus-ring absolute top-1.5 right-1.5 size-6! disabled:opacity-50"
@@ -51,12 +54,12 @@ export const CommitBox = ({ root }: { root: string }) => {
       <ButtonGroup className="w-full">
         <Button size="sm" className="flex-1" disabled={busy !== null} onClick={() => startCommit(root, 'commit')}>
           {isCommitting ? <Spinner /> : <GitCommitHorizontalIcon />}
-          {isCommitting ? (busy.step ?? 'Committing…') : 'Commit'}
+          {isCommitting ? (busy.step ?? t`Committing…`) : t`Commit`}
         </Button>
         <DropdownMenu>
-          <IconTooltip label="More commit actions">
+          <IconTooltip label={t`More commit actions`}>
             <DropdownMenuTrigger asChild>
-              <Button size="icon-sm" aria-label="More commit actions" disabled={busy !== null}>
+              <Button size="icon-sm" aria-label={t`More commit actions`} disabled={busy !== null}>
                 <ChevronDownIcon />
               </Button>
             </DropdownMenuTrigger>
@@ -64,15 +67,15 @@ export const CommitBox = ({ root }: { root: string }) => {
           <DropdownMenuContent align="end" className="min-w-48">
             <DropdownMenuItem onSelect={() => startCommit(root, 'commit')}>
               <GitCommitHorizontalIcon />
-              Commit
+              <Trans>Commit</Trans>
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => startCommit(root, 'commitPush')}>
               <CloudUploadIcon />
-              Commit & push
+              <Trans>Commit & push</Trans>
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => void amendLastCommit(root)}>
               <PencilLineIcon />
-              Amend last commit
+              <Trans>Amend last commit</Trans>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

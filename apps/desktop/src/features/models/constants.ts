@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+
 import type { AgentKind } from '@/lib/ipc'
 
 export const PROVIDERS = [
@@ -16,14 +19,14 @@ export const PROVIDER_ACCENTS: Record<AgentKind, string> = {
   muse: '#a78bfa'
 }
 
-export const EFFORT_LABELS: Record<string, string> = {
-  none: 'None',
-  minimal: 'Minimal',
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
-  xhigh: 'Extra High',
-  max: 'Max'
+export const EFFORT_LABELS: Record<string, MessageDescriptor> = {
+  none: msg`None`,
+  minimal: msg`Minimal`,
+  low: msg`Low`,
+  medium: msg`Medium`,
+  high: msg`High`,
+  xhigh: msg`Extra High`,
+  max: msg`Max`
 }
 
 export const WINDOW_LENGTHS_MS = {

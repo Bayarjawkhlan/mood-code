@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import {
   ChevronDownIcon,
   CloudUploadIcon,
@@ -16,6 +17,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { GITHUB_OFF } from '@/features/source-control/constants'
+import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 import { useGit } from '../store'
@@ -27,13 +29,9 @@ const ROW =
 
 const SHIP_ACTIONS = new Set(['commitPush', 'push', 'createPr'])
 
-const GH_HINT = {
-  off: GITHUB_OFF,
-  missing: 'Install the GitHub CLI (brew install gh) to create pull requests',
-  signedOut: 'Sign in to the GitHub CLI (gh auth login) to create pull requests'
-}
-
 export const GitActions = ({ root, className }: { root: string; className?: string }) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
   const status = useGit((state) => state.status)
   const summary = useGit((state) => state.summary)
   const branches = useGit((state) => state.branches)
@@ -47,12 +45,14 @@ export const GitActions = ({ root, className }: { root: string; className?: stri
   const current = branches?.branches.find((item) => !item.isRemote && item.name === branch)
   const isShipping = busy !== null && SHIP_ACTIONS.has(busy.action)
   const ghHint = !isGithubOn
-    ? GH_HINT.off
+    ? translate(GITHUB_OFF)
     : gh === null || !gh.installed
-      ? GH_HINT.missing
+      ? t`Install the GitHub CLI (brew install gh) to create pull requests`
       : gh.authenticated
         ? null
-        : GH_HINT.signedOut
+        : t`Sign in to the GitHub CLI (gh auth login) to create pull requests`
+  const branchName = branch ?? t`detached HEAD`
+  const base = summary?.base ?? ''
   return (
     <div className={cn('flex flex-col rounded-lg border bg-background/40 p-1', className)}>
       <Popover open={isPickerOpen} onOpenChange={setIsPickerOpen}>
@@ -61,10 +61,10 @@ export const GitActions = ({ root, className }: { root: string; className?: stri
             type="button"
             className={ROW}
             disabled={busy !== null}
-            aria-label={`Branch: ${branch ?? 'detached HEAD'}`}
+            aria-label={t`Branch: ${branchName}`}
           >
             {busy?.action === 'checkout' || busy?.action === 'branch' ? <Spinner /> : <GitBranchIcon />}
-            <span className="min-w-0 flex-1 truncate">{branch ?? 'Detached HEAD'}</span>
+            <span className="min-w-0 flex-1 truncate">{branch ?? t`Detached HEAD`}</span>
             {current && (current.ahead > 0 || current.behind > 0) ? (
               <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
                 {current.ahead > 0 ? `↑${current.ahead}` : ''}
@@ -86,14 +86,14 @@ export const GitActions = ({ root, className }: { root: string; className?: stri
           onClick={() => startCommit(root, 'commitPush')}
         >
           {isShipping ? <Spinner /> : <CloudUploadIcon />}
-          <span className="truncate">{isShipping ? (busy.step ?? 'Working…') : 'Commit & push'}</span>
+          <span className="truncate">{isShipping ? (busy.step ?? t`Working…`) : t`Commit & push`}</span>
         </button>
         <DropdownMenu>
-          <IconTooltip label="More push actions">
+          <IconTooltip label={t`More push actions`}>
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                aria-label="More push actions"
+                aria-label={t`More push actions`}
                 disabled={busy !== null}
                 className="focus-ring flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground disabled:opacity-50 aria-expanded:bg-sidebar-accent"
               >
@@ -104,11 +104,11 @@ export const GitActions = ({ root, className }: { root: string; className?: stri
           <DropdownMenuContent align="end" className="min-w-48">
             <DropdownMenuItem onSelect={() => startCommit(root, 'commit')}>
               <GitCommitHorizontalIcon />
-              Commit
+              <Trans>Commit</Trans>
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => void pushOnly(root)}>
               <UploadIcon />
-              Push
+              <Trans>Push</Trans>
             </DropdownMenuItem>
             {ghHint ? (
               <Tooltip>
@@ -116,7 +116,7 @@ export const GitActions = ({ root, className }: { root: string; className?: stri
                   <div>
                     <DropdownMenuItem disabled>
                       <GitPullRequestIcon />
-                      Create PR
+                      <Trans>Create PR</Trans>
                     </DropdownMenuItem>
                   </div>
                 </TooltipTrigger>
@@ -125,7 +125,7 @@ export const GitActions = ({ root, className }: { root: string; className?: stri
             ) : (
               <DropdownMenuItem onSelect={() => startCommit(root, 'createPr')}>
                 <GitPullRequestIcon />
-                Create PR
+                <Trans>Create PR</Trans>
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>
@@ -134,7 +134,7 @@ export const GitActions = ({ root, className }: { root: string; className?: stri
       <div className={cn(ROW, 'hover:bg-transparent')}>
         <FileDiffIcon />
         <span className="min-w-0 flex-1 truncate">
-          {summary === null ? 'Changes' : summary.base ? `Changes vs ${summary.base}` : 'Uncommitted changes'}
+          {summary === null ? t`Changes` : summary.base ? t`Changes vs ${base}` : t`Uncommitted changes`}
         </span>
         {summary ? (
           <span className="flex shrink-0 gap-1.5 font-mono text-xs tabular-nums">

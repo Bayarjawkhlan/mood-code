@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
@@ -6,6 +7,7 @@ import { useProviders } from '@/features/models/store'
 import { refOf } from '@/features/models/utils'
 import { useSettings } from '@/features/settings/store'
 import { commitInstanceOf, commitProvider } from '@/features/settings/utils'
+import { i18n } from '@/lib/i18n'
 import { type InstanceRef, type GitBranch, type GitCommitResult, type GitStatus, ipc } from '@/lib/ipc'
 
 import { useGit } from './store'
@@ -57,7 +59,7 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 const firstLine = (text: string) => text.split('\n')[0] ?? text
 
-export const formatCount = (value: number) => value.toLocaleString('en-US')
+export const formatCount = (value: number) => value.toLocaleString(i18n.locale)
 
 export const refreshAll = (root: string) => {
   void useGit.getState().refresh(root)
@@ -72,23 +74,23 @@ export const useGitOverview = (root: string | null) => {
   }, [root, status])
 }
 
-const runFileAction = async (root: string, verb: string, action: () => Promise<void>) => {
+const runFileAction = async (root: string, failure: string, action: () => Promise<void>) => {
   try {
     await action()
   } catch (error) {
-    toast.error(`Could not ${verb}`, { description: errorText(error) })
+    toast.error(failure, { description: errorText(error) })
   }
   refreshAll(root)
 }
 
 export const stagePaths = (root: string, paths: Array<string>) =>
-  runFileAction(root, 'stage', () => ipc.gitStage(root, paths))
+  runFileAction(root, t`Could not stage`, () => ipc.gitStage(root, paths))
 
 export const unstagePaths = (root: string, paths: Array<string>) =>
-  runFileAction(root, 'unstage', () => ipc.gitUnstage(root, paths))
+  runFileAction(root, t`Could not unstage`, () => ipc.gitUnstage(root, paths))
 
 export const discardPaths = (root: string, paths: Array<string>) =>
-  runFileAction(root, 'discard changes', () => ipc.gitDiscard(root, paths))
+  runFileAction(root, t`Could not discard changes`, () => ipc.gitDiscard(root, paths))
 
 type Step = (text: string) => void
 
@@ -154,37 +156,40 @@ const unusedBranchName = (name: string, branches: Array<GitBranch>) => {
 }
 
 const ship = async (root: string, plan: CommitPlan, step: Step, commit: GitCommitResult | null) => {
-  const committed = commit ? `Committed ${commit.hash}` : null
-  step('Pushing…')
+  const hash = commit?.hash ?? ''
+  step(t`Pushing…`)
   let pushed: Awaited<ReturnType<typeof ipc.gitPush>>
   try {
     pushed = await ipc.gitPush(root)
   } catch (error) {
-    throw new Error(committed ? `${committed}, but the push failed: ${errorText(error)}` : errorText(error))
+    const reason = errorText(error)
+    throw new Error(commit ? t`Committed ${hash}, but the push failed: ${reason}` : reason)
   }
   const target = `${pushed.remote}/${pushed.branch}`
   if (plan !== 'createPr') {
-    toast.success(committed ? `${committed} and pushed to ${target}` : `Pushed to ${target}`, {
-      description: commit?.summary ?? (pushed.setUpstream ? 'Set as the upstream branch.' : undefined)
+    toast.success(commit ? t`Committed ${hash} and pushed to ${target}` : t`Pushed to ${target}`, {
+      description: commit?.summary ?? (pushed.setUpstream ? t`Set as the upstream branch.` : undefined)
     })
     return
   }
-  step('Opening pull request…')
+  step(t`Opening pull request…`)
   let url: string
   try {
     url = await ipc.ghPrCreate(root)
   } catch (error) {
-    throw new Error(`Pushed to ${target}, but gh could not open the pull request: ${errorText(error)}`)
+    const reason = errorText(error)
+    throw new Error(t`Pushed to ${target}, but gh could not open the pull request: ${reason}`)
   }
   await openUrl(url)
-  toast.success('Pull request opened', { description: url })
+  toast.success(t`Pull request opened`, { description: url })
 }
 
 const commitAndShip = async (root: string, message: string, plan: CommitPlan, stageAll: boolean, step: Step) => {
-  step('Committing…')
+  step(t`Committing…`)
   const commit = await ipc.gitCommit(root, message, stageAll, false)
   if (plan === 'commit') {
-    toast.success(`Committed ${commit.hash}`, { description: commit.summary })
+    const { hash } = commit
+    toast.success(t`Committed ${hash}`, { description: commit.summary })
     return
   }
   await ship(root, plan, step, commit)
@@ -196,7 +201,7 @@ const runCommit = (root: string, plan: CommitPlan, onFeatureBranch: boolean) =>
     const status = await ipc.gitStatus(root)
     if (status.files.length === 0) {
       if (plan === 'commit') {
-        toast.info('Nothing to commit', { description: 'The working tree is clean.' })
+        toast.info(t`Nothing to commit`, { description: t`The working tree is clean.` })
         return
       }
       await ship(root, plan, step, null)
@@ -205,15 +210,15 @@ const runCommit = (root: string, plan: CommitPlan, onFeatureBranch: boolean) =>
     const typed = (useGit.getState().messages[root] ?? '').trim()
     let message = typed
     if (message === '') {
-      step('Writing message…')
+      step(t`Writing message…`)
       message = await generateMessage(root)
     }
     if (onFeatureBranch) {
-      step('Creating branch…')
+      step(t`Creating branch…`)
       const branches = await ipc.gitBranches(root)
       const name = unusedBranchName(featureBranchName(message), branches.branches)
       await ipc.gitCreateBranch(root, name, true)
-      toast.success(`Switched to a new branch ${name}`)
+      toast.success(t`Switched to a new branch ${name}`)
     }
     if (typed === '' && useSettings.getState().commitEditFirst) {
       useGit.getState().setDraft({ plan, message })
@@ -256,12 +261,13 @@ export const amendLastCommit = (root: string) =>
     const typed = (useGit.getState().messages[root] ?? '').trim()
     const status = await ipc.gitStatus(root)
     if (typed === '' && !hasStagedChanges(status)) {
-      toast.info('Nothing to amend', { description: 'Stage changes or type a new message first.' })
+      toast.info(t`Nothing to amend`, { description: t`Stage changes or type a new message first.` })
       return
     }
-    step('Amending…')
+    step(t`Amending…`)
     const commit = await ipc.gitCommit(root, typed, false, true)
-    toast.success(`Amended ${commit.hash}`, { description: commit.summary })
+    const { hash } = commit
+    toast.success(t`Amended ${hash}`, { description: commit.summary })
     if (typed !== '') useGit.getState().setMessage(root, '')
   })
 
@@ -270,7 +276,7 @@ export const pushOnly = (root: string) => runAction(root, 'push', (step) => ship
 export const initRepository = (root: string) =>
   runAction(root, 'init', async () => {
     await ipc.gitInit(root)
-    toast.success('Initialized a git repository')
+    toast.success(t`Initialized a git repository`)
   })
 
 // A remote branch checks out as the local branch of the same name, which git creates to track it.
@@ -281,12 +287,12 @@ export const checkoutBranch = (root: string, branch: GitBranch) => {
   const name = localName(branch)
   return runAction(root, 'checkout', async () => {
     await ipc.gitCheckout(root, name)
-    toast.success(`Switched to ${name}`)
+    toast.success(t`Switched to ${name}`)
   })
 }
 
 export const createBranch = (root: string, name: string) =>
   runAction(root, 'branch', async () => {
     await ipc.gitCreateBranch(root, name, true)
-    toast.success(`Created and switched to ${name}`)
+    toast.success(t`Created and switched to ${name}`)
   })

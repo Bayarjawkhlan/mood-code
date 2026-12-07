@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { FolderOpenIcon, PencilIcon, SearchIcon, Trash2Icon } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -28,6 +29,7 @@ const DEFAULT_INSTANCE = 'default'
 const CHEAPEST = 'cheapest'
 
 export const MemorySection = () => {
+  const { t } = useLingui()
   const isEnabled = useMemory((state) => state.enabled)
   const vaultDir = useMemory((state) => state.vaultDir)
   const update = useMemory((state) => state.update)
@@ -59,8 +61,8 @@ export const MemorySection = () => {
       <div className="divide-y rounded-lg border bg-card">
         <SettingsRowFrame
           id="memory-enabled"
-          title="Use Mood Code memory"
-          description="Threads start with the labels of saved notes and get tools to read them; a cheap model saves what stays useful. Turn it off if you keep your own memory."
+          title={t`Use Mood Code memory`}
+          description={t`Threads start with the labels of saved notes and get tools to read them; a cheap model saves what stays useful. Turn it off if you keep your own memory.`}
         >
           <Switch
             id="memory-enabled"
@@ -71,13 +73,13 @@ export const MemorySection = () => {
         </SettingsRowFrame>
         <SettingsRowFrame
           id="memory-vault"
-          title="Vault location"
+          title={t`Vault location`}
           description={<span className="font-mono break-all">{vaultPath ?? '…'}</span>}
         >
           <div className="flex items-center gap-1">
             {vaultDir !== null ? (
               <Button variant="ghost" size="sm" onClick={() => update({ vaultDir: null })}>
-                Default
+                <Trans>Default</Trans>
               </Button>
             ) : null}
             <Button
@@ -87,21 +89,25 @@ export const MemorySection = () => {
               onClick={() => vaultPath && revealInFinder(vaultPath)}
             >
               <FolderOpenIcon data-icon="inline-start" />
-              Reveal
+              <Trans>Reveal</Trans>
             </Button>
             <Button id="memory-vault" variant="outline" size="sm" onClick={() => void handleChangeVault()}>
-              Change…
+              <Trans>Change…</Trans>
             </Button>
           </div>
         </SettingsRowFrame>
         <SettingsRowFrame
           id="memory-curator"
-          title="Curator"
-          description="The provider that decides, after a thread has been idle for 10 minutes or is settled, what is worth keeping."
+          title={t`Curator`}
+          description={t`The provider that decides, after a thread has been idle for 10 minutes or is settled, what is worth keeping.`}
         >
           <CuratorInstanceSelect id="memory-curator" />
         </SettingsRowFrame>
-        <SettingsRowFrame id="memory-curator-model" title="Curator model" description="Cheapest is fast and low-cost.">
+        <SettingsRowFrame
+          id="memory-curator-model"
+          title={t`Curator model`}
+          description={t`Cheapest is fast and low-cost.`}
+        >
           <CuratorModelSelect id="memory-curator-model" />
         </SettingsRowFrame>
       </div>
@@ -133,7 +139,7 @@ const CuratorInstanceSelect = ({ id }: SelectProps) => {
       <SelectContent position="popper" align="end">
         <SelectGroup>
           <SelectItem value={DEFAULT_INSTANCE} className="text-[13px]">
-            Default Claude
+            <Trans>Default Claude</Trans>
           </SelectItem>
           {choices.map((instance) => (
             <SelectItem key={instance.id} value={instance.id} className="text-[13px]">
@@ -167,6 +173,7 @@ const CuratorModelSelect = ({ id }: SelectProps) => {
 
   const models = (instanceId ? catalogs[instanceId]?.models : undefined) ?? []
   const kind = instance && isCuratorKind(instance.kind) ? instance.kind : 'claude'
+  const cheapest = CHEAPEST_MODEL[kind]
   const isListed = curatorModel === '' || models.some((model) => model.id === curatorModel)
   return (
     <Select
@@ -179,7 +186,7 @@ const CuratorModelSelect = ({ id }: SelectProps) => {
       <SelectContent position="popper" align="end" className="max-h-80">
         <SelectGroup>
           <SelectItem value={CHEAPEST} className="text-[13px]">
-            Cheapest ({CHEAPEST_MODEL[kind]})
+            <Trans>Cheapest ({cheapest})</Trans>
           </SelectItem>
           {isListed ? null : (
             <SelectItem value={curatorModel} className="text-[13px]">
@@ -200,6 +207,7 @@ const CuratorModelSelect = ({ id }: SelectProps) => {
 type MemoryNotesProps = { vaultPath: string | null }
 
 const MemoryNotes = ({ vaultPath }: MemoryNotesProps) => {
+  const { t } = useLingui()
   const projects = useWorkspace((state) => state.projects)
   const query = useMemory((state) => state.noteQuery)
   const setQuery = useMemory((state) => state.setNoteQuery)
@@ -228,12 +236,14 @@ const MemoryNotes = ({ vaultPath }: MemoryNotesProps) => {
   return (
     <section className="flex flex-col gap-2">
       <div className="flex items-center gap-2 px-4">
-        <h3 className="flex-1 text-xs font-medium text-muted-foreground">Notes</h3>
+        <h3 className="flex-1 text-xs font-medium text-muted-foreground">
+          <Trans>Notes</Trans>
+        </h3>
         <div className="relative w-64">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
-            aria-label="Search memory notes"
-            placeholder="Search notes"
+            aria-label={t`Search memory notes`}
+            placeholder={t`Search notes`}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             spellCheck={false}
@@ -245,46 +255,49 @@ const MemoryNotes = ({ vaultPath }: MemoryNotesProps) => {
       {notes === null ? null : groups.length === 0 ? (
         <div className="rounded-lg border bg-card px-4 py-6 text-center text-xs text-muted-foreground">
           {notes.length === 0
-            ? 'Nothing saved yet. The curator adds notes after threads go idle, or ask an agent to remember something.'
-            : 'No notes match.'}
+            ? t`Nothing saved yet. The curator adds notes after threads go idle, or ask an agent to remember something.`
+            : t`No notes match.`}
         </div>
       ) : (
         groups.map(([scope, scopeNotes]) => (
           <div key={scope} className="flex flex-col gap-1">
             <h4 className="px-4 pt-1 text-xs text-muted-foreground">{scopeLabel(scope, projectNames)}</h4>
             <ul className="divide-y rounded-lg border bg-card">
-              {scopeNotes.map((note) => (
-                <li key={note.path} className="flex items-center gap-3 px-4 py-2">
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-[13px] text-foreground">{note.label}</span>
-                    <span className="truncate font-mono text-[11px] text-muted-foreground">
-                      {note.path}
-                      {note.date ? ` · ${note.date}` : ''}
-                    </span>
-                  </div>
-                  <IconTooltip label="Edit">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Edit ${note.label}`}
-                      onClick={() => openNote(note)}
-                    >
-                      <PencilIcon />
-                    </Button>
-                  </IconTooltip>
-                  <IconTooltip label="Delete">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Delete ${note.label}`}
-                      onClick={() => void deleteNote(note, refresh)}
-                      className="text-muted-foreground hover:text-destructive"
-                    >
-                      <Trash2Icon />
-                    </Button>
-                  </IconTooltip>
-                </li>
-              ))}
+              {scopeNotes.map((note) => {
+                const { label } = note
+                return (
+                  <li key={note.path} className="flex items-center gap-3 px-4 py-2">
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-[13px] text-foreground">{note.label}</span>
+                      <span className="truncate font-mono text-[11px] text-muted-foreground">
+                        {note.path}
+                        {note.date ? ` · ${note.date}` : ''}
+                      </span>
+                    </div>
+                    <IconTooltip label={t`Edit`}>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t`Edit ${label}`}
+                        onClick={() => openNote(note)}
+                      >
+                        <PencilIcon />
+                      </Button>
+                    </IconTooltip>
+                    <IconTooltip label={t`Delete`}>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t`Delete ${label}`}
+                        onClick={() => void deleteNote(note, refresh)}
+                        className="text-muted-foreground hover:text-destructive"
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    </IconTooltip>
+                  </li>
+                )
+              })}
             </ul>
           </div>
         ))

@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -30,6 +31,7 @@ const SKELETON_ROWS = 8
 type IssuesDialogProps = { root: string; repo: string; project: Project | null; onClose: () => void }
 
 export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps) => {
+  const { t } = useLingui()
   const loadGh = useGit((state) => state.loadGh)
   const startDraft = useStartDraft()
 
@@ -136,12 +138,14 @@ export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps
 
   const problem = gh === null ? null : ghProblem(gh)
   const current = list?.key === queryKey ? list : null
+  const shown = current?.status === 'ready' ? current.issues.length : 0
+  const total = current?.status === 'ready' ? current.total : 0
   return (
     <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
       <DialogContent className="flex h-[90vh] w-[90vw] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none">
         <div className="flex shrink-0 items-center border-b px-4 py-3 pr-12">
-          <DialogTitle className="truncate text-sm font-semibold">Issues · {repo}</DialogTitle>
-          <DialogDescription className="sr-only">GitHub issues of {repo}</DialogDescription>
+          <DialogTitle className="truncate text-sm font-semibold">{t`Issues · ${repo}`}</DialogTitle>
+          <DialogDescription className="sr-only">{t`GitHub issues of ${repo}`}</DialogDescription>
         </div>
         {gh === null ? (
           <div className="flex flex-1 items-center justify-center">
@@ -163,7 +167,7 @@ export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps
             <div className="flex min-h-0 flex-1">
               <ScrollArea className="min-h-0 min-w-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!">
                 {current === null ? (
-                  <ul aria-label="Loading issues" aria-busy>
+                  <ul aria-label={t`Loading issues`} aria-busy>
                     {Array.from({ length: SKELETON_ROWS }, (_, index) => (
                       <li key={index} className="flex items-start gap-2.5 border-b px-4 py-3">
                         <Skeleton className="size-4 rounded-full" />
@@ -177,10 +181,12 @@ export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps
                 ) : current.status === 'failed' ? (
                   <p className="p-4 text-sm text-destructive select-text">{current.message}</p>
                 ) : current.issues.length === 0 ? (
-                  <p className="p-4 text-sm text-muted-foreground">No issues under these filters.</p>
+                  <p className="p-4 text-sm text-muted-foreground">
+                    <Trans>No issues under these filters.</Trans>
+                  </p>
                 ) : (
                   <>
-                    <ul aria-label="Issues">
+                    <ul aria-label={t`Issues`}>
                       {current.issues.map((issue) => (
                         <IssueRow
                           key={issue.number}
@@ -193,12 +199,12 @@ export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps
                     </ul>
                     <div className="flex items-center justify-center gap-3 p-3 text-xs text-muted-foreground">
                       <span className="tabular-nums">
-                        {current.issues.length} of {current.total}
+                        {t`${shown} of ${total}`}
                       </span>
                       {current.nextCursor ? (
                         <Button size="sm" variant="outline" disabled={current.isLoadingMore} onClick={handleLoadMore}>
                           {current.isLoadingMore ? <Spinner /> : null}
-                          Load more
+                          <Trans>Load more</Trans>
                         </Button>
                       ) : null}
                     </div>

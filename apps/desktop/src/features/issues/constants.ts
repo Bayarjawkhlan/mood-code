@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+
 import type { IssueState } from '@/lib/ipc'
 
 import type { IssueFilters } from './types'
@@ -5,16 +8,16 @@ import type { IssueFilters } from './types'
 export const SEARCH_DEBOUNCE_MS = 300
 
 export const SORT_OPTIONS = [
-  { id: 'newest', label: 'Newest' },
-  { id: 'oldest', label: 'Oldest' },
-  { id: 'updated', label: 'Recently updated' },
-  { id: 'comments', label: 'Most commented' }
+  { id: 'newest', label: msg`Newest` },
+  { id: 'oldest', label: msg`Oldest` },
+  { id: 'updated', label: msg`Recently updated` },
+  { id: 'comments', label: msg`Most commented` }
 ] as const
 
 export const STATE_OPTIONS = [
-  { id: 'open', label: 'Open' },
-  { id: 'closed', label: 'Closed' },
-  { id: 'all', label: 'All' }
+  { id: 'open', label: msg`Open` },
+  { id: 'closed', label: msg`Closed` },
+  { id: 'all', label: msg`All` }
 ] as const
 
 export const DEFAULT_FILTERS: IssueFilters = {
@@ -27,12 +30,12 @@ export const DEFAULT_FILTERS: IssueFilters = {
 }
 
 export const GH_SETUP = {
-  missing: { title: 'The GitHub CLI is not installed', command: 'brew install gh' },
-  signedOut: { title: 'The GitHub CLI is not signed in', command: 'gh auth login' }
+  missing: { title: msg`The GitHub CLI is not installed`, command: 'brew install gh' },
+  signedOut: { title: msg`The GitHub CLI is not signed in`, command: 'gh auth login' }
 } as const
 
-export const ISSUE_STATE_LABELS: Record<IssueState, string> = {
-  open: 'Open',
-  completed: 'Closed',
-  notPlanned: 'Closed as not planned'
+export const ISSUE_STATE_LABELS: Record<IssueState, MessageDescriptor> = {
+  open: msg`Open`,
+  completed: msg`Closed`,
+  notPlanned: msg`Closed as not planned`
 }

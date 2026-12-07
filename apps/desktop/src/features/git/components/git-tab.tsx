@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { FolderGit2Icon, RefreshCwIcon } from 'lucide-react'
 import { useEffect } from 'react'
 
@@ -18,6 +19,7 @@ import { CommitBox } from './commit-box'
 import { GitActions } from './git-actions'
 
 export const GitTab = ({ location }: { location: ActiveLocation }) => {
+  const { t } = useLingui()
   const statusRoot = useGit((state) => state.root)
   const status = useGit((state) => state.status)
   const busy = useGit((state) => state.busy)
@@ -37,13 +39,13 @@ export const GitTab = ({ location }: { location: ActiveLocation }) => {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-7 shrink-0 items-center gap-1 pr-1.5 pl-3">
         <span className="min-w-0 flex-1 truncate text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-          Source control
+          <Trans>Source control</Trans>
         </span>
         <IssuesButton location={location} />
-        <IconTooltip label="Refresh">
+        <IconTooltip label={t`Refresh`}>
           <button
             type="button"
-            aria-label="Refresh"
+            aria-label={t`Refresh`}
             onClick={() => refreshAll(root)}
             className="icon-action size-6! focus-ring"
           >
@@ -54,19 +56,23 @@ export const GitTab = ({ location }: { location: ActiveLocation }) => {
       {git?.type === 'missing' ? (
         <GitMissingAlert git={git} />
       ) : !isLoaded ? (
-        <p className="p-3 text-xs text-muted-foreground">{git === null ? 'Checking git…' : 'Loading git status…'}</p>
+        <p className="p-3 text-xs text-muted-foreground">
+          {git === null ? t`Checking git…` : t`Loading git status…`}
+        </p>
       ) : !status.isRepo ? (
         <Empty className="flex-1 justify-start gap-2 p-4 pt-8">
           <EmptyHeader>
-            <EmptyTitle className="text-[13px]">This folder is not a git repository</EmptyTitle>
+            <EmptyTitle className="text-[13px]">
+              <Trans>This folder is not a git repository</Trans>
+            </EmptyTitle>
             <EmptyDescription className="text-[12px]">
-              Initialize one to track changes, commit and push from here.
+              <Trans>Initialize one to track changes, commit and push from here.</Trans>
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
             <Button size="sm" disabled={busy !== null} onClick={() => void initRepository(root)}>
               {busy?.action === 'init' ? <Spinner /> : <FolderGit2Icon />}
-              Initialize repository
+              <Trans>Initialize repository</Trans>
             </Button>
           </EmptyContent>
         </Empty>

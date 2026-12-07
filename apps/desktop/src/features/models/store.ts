@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { create } from 'zustand'
 
@@ -305,9 +306,10 @@ const watchSignIn = (instance: ProviderInstance) => {
       .catch(() => [])
     if (isSignedIn(status)) {
       watching.delete(instance.id)
-      toast.success(`${instance.displayName} is signed in`, {
+      const { displayName } = instance
+      toast.success(t`${displayName} is signed in`, {
         description: status?.email ?? undefined,
-        action: { label: 'Open Providers', onClick: () => useSettingsDialog.getState().open('accounts') }
+        action: { label: t`Open Providers`, onClick: () => useSettingsDialog.getState().open('accounts') }
       })
       return
     }
@@ -318,8 +320,9 @@ const watchSignIn = (instance: ProviderInstance) => {
 
 // The settings dialog closes so the terminal tab can take the keyboard; the sign-in is checked in the background.
 export const signInInTerminal = (instance: ProviderInstance, command: string) => {
+  const { displayName } = instance
   openCommandTab(
-    `Sign in · ${instance.displayName}`,
+    t`Sign in · ${displayName}`,
     null,
     commandTabKey(),
     `${command}\r`,

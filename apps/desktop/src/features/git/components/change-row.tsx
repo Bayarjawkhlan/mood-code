@@ -1,11 +1,13 @@
+import { useLingui } from '@lingui/react/macro'
 import { MinusIcon, PlusIcon, Undo2Icon } from 'lucide-react'
 
 import { FileIcon } from '@/features/files/components/file-icon'
 import { baseName } from '@/features/files/utils'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
-import { CHANGE_TEXT } from '../constants'
+import { CHANGE_LABELS, CHANGE_TEXT } from '../constants'
 import type { ChangedFile, ChangeGroup } from '../types'
 
 type ChangeRowProps = {
@@ -18,13 +20,16 @@ type ChangeRowProps = {
 }
 
 export const ChangeRow = ({ file, group, onOpen, onStage, onUnstage, onDiscard }: ChangeRowProps) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
   const name = baseName(file.path)
+  const { path } = file
   const folder = file.path.slice(0, Math.max(0, file.path.length - name.length - 1))
   return (
     <li className="group relative flex h-[22px] items-center rounded hover:bg-sidebar-accent focus-within:bg-sidebar-accent">
       <button
         type="button"
-        title={`${file.path} (open diff)`}
+        title={t`${path} (open diff)`}
         onClick={onOpen}
         className="focus-ring flex h-full min-w-0 flex-1 items-center gap-1.5 rounded pl-1 text-left text-xs"
       >
@@ -37,20 +42,20 @@ export const ChangeRow = ({ file, group, onOpen, onStage, onUnstage, onDiscard }
       <span className="hidden shrink-0 items-center gap-0.5 pl-1 group-focus-within:flex group-hover:flex">
         {group === 'unstaged' ? (
           <>
-            <IconTooltip label="Discard changes">
+            <IconTooltip label={t`Discard changes`}>
               <button
                 type="button"
-                aria-label={`Discard changes to ${name}`}
+                aria-label={t`Discard changes to ${name}`}
                 onClick={onDiscard}
                 className="icon-action focus-ring"
               >
                 <Undo2Icon />
               </button>
             </IconTooltip>
-            <IconTooltip label="Stage">
+            <IconTooltip label={t`Stage`}>
               <button
                 type="button"
-                aria-label={`Stage ${name}`}
+                aria-label={t`Stage ${name}`}
                 onClick={onStage}
                 className="icon-action focus-ring"
               >
@@ -59,10 +64,10 @@ export const ChangeRow = ({ file, group, onOpen, onStage, onUnstage, onDiscard }
             </IconTooltip>
           </>
         ) : (
-          <IconTooltip label="Unstage">
+          <IconTooltip label={t`Unstage`}>
             <button
               type="button"
-              aria-label={`Unstage ${name}`}
+              aria-label={t`Unstage ${name}`}
               onClick={onUnstage}
               className="icon-action focus-ring"
             >
@@ -72,7 +77,7 @@ export const ChangeRow = ({ file, group, onOpen, onStage, onUnstage, onDiscard }
         )}
       </span>
       <span
-        aria-label={file.change}
+        aria-label={translate(CHANGE_LABELS[file.change])}
         className={cn('w-4 shrink-0 pr-1 text-center font-mono text-[11px] font-medium', CHANGE_TEXT[file.change])}
       >
         {file.letter}

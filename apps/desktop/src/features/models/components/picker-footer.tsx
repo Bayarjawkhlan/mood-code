@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { CodeIcon, ZapIcon } from 'lucide-react'
 
 import { Toggle } from '@/components/ui/toggle'
@@ -23,6 +24,7 @@ export const PickerFooter = ({
   onFastChange,
   onUltracodeChange
 }: PickerFooterProps) => {
+  const { t } = useLingui()
   const speed = (
     <ToggleGroup
       type="single"
@@ -33,15 +35,15 @@ export const PickerFooter = ({
         if (value) onFastChange(value === 'fast')
       }}
       disabled={fastBlocker !== null}
-      aria-label="Speed"
+      aria-label={t`Speed`}
       className="rounded-md bg-muted/50 p-0.5"
     >
       <ToggleGroupItem value="standard" className="h-6 rounded-[5px]! px-2 text-xs text-muted-foreground data-[state=on]:bg-foreground/12 data-[state=on]:text-foreground">
-        Standard
+        <Trans>Standard</Trans>
       </ToggleGroupItem>
       <ToggleGroupItem value="fast" className="h-6 rounded-[5px]! px-2 text-xs text-muted-foreground data-[state=on]:bg-foreground/12 data-[state=on]:text-foreground">
         <ZapIcon className="size-3" />
-        Fast
+        <Trans>Fast</Trans>
       </ToggleGroupItem>
     </ToggleGroup>
   )
@@ -75,7 +77,7 @@ export const PickerFooter = ({
               Ultracode
             </Toggle>
           </TooltipTrigger>
-          <TooltipContent side="top">Claude's Ultracode mode for this thread</TooltipContent>
+          <TooltipContent side="top">{t`Claude's Ultracode mode for this thread`}</TooltipContent>
         </Tooltip>
       ) : null}
     </div>

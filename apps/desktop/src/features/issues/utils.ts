@@ -1,3 +1,6 @@
+import { t } from '@lingui/core/macro'
+
+import { formatDateTime, timeAgo as ageOf } from '@/lib/dates'
 import type { GhStatus, IssueDetail } from '@/lib/ipc'
 
 import type { GhProblem } from './types'
@@ -27,15 +30,11 @@ export const labelStyle = (color: string) => {
 export const timeAgo = (iso: string, now: number) => {
   const minutes = Math.floor((now - Date.parse(iso)) / 60_000)
   if (Number.isNaN(minutes)) return ''
-  if (minutes < 1) return 'just now'
-  if (minutes < 60) return `${minutes}m ago`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours}h ago`
-  const days = Math.floor(hours / 24)
-  if (days < 30) return `${days}d ago`
+  const days = Math.floor(minutes / 60 / 24)
+  if (days < 30) return ageOf(Date.parse(iso), now)
   const months = Math.floor(days / 30)
-  return months < 12 ? `${months}mo ago` : `${Math.floor(months / 12)}y ago`
+  const years = Math.floor(months / 12)
+  return months < 12 ? t`${months}mo ago` : t`${years}y ago`
 }
 
-export const formatDate = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+export const formatDate = (iso: string) => formatDateTime(Date.parse(iso))

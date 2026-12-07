@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ChevronDownIcon, ZapIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
@@ -37,6 +38,7 @@ export const ModelPicker = ({
   isCompact,
   className
 }: ModelPickerProps) => {
+  const { t } = useLingui()
   const allInstances = useProviders((state) => state.instances)
   const kinds = useProviders((state) => state.kinds)
   const statuses = useProviders((state) => state.statuses)
@@ -155,7 +157,8 @@ export const ModelPicker = ({
   const blocker = fastBlocker(currentModel, currentCatalog, isDefaultModel)
   const currentCapabilities = currentInstance ? capabilities(currentInstance.kind) : null
 
-  const label = `Model: ${choiceLabel(current, currentCatalog?.models)}`
+  const choiceName = choiceLabel(current, currentCatalog?.models)
+  const label = t`Model: ${choiceName}`
   const showsLogoOnly = isCompact === true && currentInstance !== undefined
   const trigger = (
     <PopoverTrigger asChild>
@@ -175,8 +178,8 @@ export const ModelPicker = ({
         {currentInstance ? <AgentLogo agent={currentInstance.kind} /> : null}
         {showsLogoOnly ? null : (
           <>
-            <span className="truncate text-foreground">{choiceLabel(current, currentCatalog?.models)}</span>
-            {current?.fast ? <ZapIcon className="size-3 text-foreground" aria-label="Fast" /> : null}
+            <span className="truncate text-foreground">{choiceName}</span>
+            {current?.fast ? <ZapIcon className="size-3 text-foreground" aria-label={t`Fast`} /> : null}
             <ChevronDownIcon className="size-3 opacity-60" />
           </>
         )}
@@ -207,10 +210,10 @@ export const ModelPicker = ({
         {instances.length === 0 || !current ? (
           <div className="flex flex-col items-start gap-2 px-4 py-6">
             <span className="text-foreground">
-              {instances.length === 0 ? 'No provider is turned on.' : 'No provider of this agent is turned on.'}
+              {instances.length === 0 ? t`No provider is turned on.` : t`No provider of this agent is turned on.`}
             </span>
             <Button variant="outline" size="sm" onClick={handleOpenProviders}>
-              Open Settings → Providers
+              <Trans>Open Settings → Providers</Trans>
             </Button>
           </div>
         ) : (

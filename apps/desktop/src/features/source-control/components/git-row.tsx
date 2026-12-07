@@ -1,4 +1,7 @@
+import { Trans, useLingui } from '@lingui/react/macro'
+
 import { Badge } from '@/components/ui/badge'
+import { useTranslate } from '@/lib/i18n'
 
 import { GIT_MISSING_TEXT } from '../constants'
 import { useSourceControl } from '../store'
@@ -6,7 +9,13 @@ import { GitInstallActions } from './git-install-actions'
 import { ScmMark } from './scm-mark'
 
 export const GitRow = () => {
+  const { t } = useLingui()
+  const translate = useTranslate()
   const git = useSourceControl((state) => state.git)
+  const path = git?.type === 'ready' ? git.path : ''
+  const missing = git?.type === 'missing' ? GIT_MISSING_TEXT[git.reason] : null
+  const title = missing ? translate(missing.title) : ''
+  const detail = git?.type === 'missing' ? (git.detail ?? translate(GIT_MISSING_TEXT[git.reason].description)) : ''
 
   return (
     <div className="flex flex-col gap-2 px-4 py-3">
@@ -19,16 +28,12 @@ export const GitRow = () => {
           ) : null}
           {git?.type === 'missing' ? (
             <Badge variant="outline" className="text-[11px] text-muted-foreground">
-              Missing
+              <Trans>Missing</Trans>
             </Badge>
           ) : null}
         </div>
         <div className="text-xs leading-5 text-pretty text-muted-foreground">
-          {git === null
-            ? 'Checking…'
-            : git.type === 'ready'
-              ? `Available · ${git.path}`
-              : `${GIT_MISSING_TEXT[git.reason].title}. ${git.detail ?? GIT_MISSING_TEXT[git.reason].description}`}
+          {git === null ? t`Checking…` : git.type === 'ready' ? t`Available · ${path}` : t`${title}. ${detail}`}
         </div>
       </div>
       {git?.type === 'missing' ? <GitInstallActions git={git} /> : null}

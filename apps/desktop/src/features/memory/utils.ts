@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { open } from '@tauri-apps/plugin-dialog'
 import { toast } from 'sonner'
 
@@ -7,6 +8,7 @@ import { refOf } from '@/features/models/utils'
 import { useSettingsDialog } from '@/features/settings/store'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, Project, Thread } from '@/features/workspace/types'
+import { translate } from '@/lib/i18n'
 import { type CurateRequest, ipc, type MemoryChange, type MemoryNote, type MemoryRequest } from '@/lib/ipc'
 
 import {
@@ -66,13 +68,14 @@ const transcriptOf = (items: ReadonlyArray<ChatItem>) => {
 }
 
 export const memoryLine = (change: MemoryChange) => {
+  const { label } = change
   switch (change.kind) {
     case 'added':
-      return `Saved to memory: ${change.label}`
+      return t`Saved to memory: ${label}`
     case 'updated':
-      return `Updated memory: ${change.label}`
+      return t`Updated memory: ${label}`
     case 'removed':
-      return `Removed from memory: ${change.label}`
+      return t`Removed from memory: ${label}`
   }
 }
 
@@ -127,7 +130,10 @@ const curateNext = async (now: number) => {
 const configureVault = (vaultDir: string | null) =>
   ipc
     .memoryConfigure(vaultDir)
-    .catch((error: unknown) => toast.error(`Could not use that vault folder: ${errorText(error)}`))
+    .catch((error: unknown) => {
+      const reason = errorText(error)
+      toast.error(t`Could not use that vault folder: ${reason}`)
+    })
 
 export const watchMemory = () => {
   void configureVault(useMemory.getState().vaultDir)
@@ -157,7 +163,8 @@ export const undoMemoryChange = async (threadId: string, itemId: string) => {
   try {
     await ipc.memoryUndo(item.change.undo)
   } catch (error) {
-    toast.error(`Could not undo: ${errorText(error)}`)
+    const reason = errorText(error)
+    toast.error(t`Could not undo: ${reason}`)
     return
   }
   useWorkspace.getState().changeThread(threadId, (thread) => ({
@@ -172,7 +179,7 @@ export const chooseVaultFolder = async (current: string | null) => {
   const selected = await open({
     directory: true,
     multiple: false,
-    title: 'Memory vault folder',
+    title: t`Memory vault folder`,
     ...(current ? { defaultPath: current } : {})
   })
   return typeof selected === 'string' ? selected : null
@@ -187,25 +194,30 @@ export const deleteNote = async (note: MemoryNote, onChanged: () => void) => {
   try {
     const change = await ipc.memoryDelete(note.path)
     onChanged()
-    toast(`Deleted “${note.label}”`, {
+    const { label } = note
+    toast(t`Deleted “${label}”`, {
       // The open dialog sets pointer-events: none on <body>, which the toaster inherits.
       className: 'pointer-events-auto',
       action: {
-        label: 'Undo',
+        label: t`Undo`,
         onClick: () =>
           void ipc
             .memoryUndo(change.undo)
             .then(onChanged)
-            .catch((error: unknown) => toast.error(`Could not undo: ${errorText(error)}`))
+            .catch((error: unknown) => {
+              const reason = errorText(error)
+              toast.error(t`Could not undo: ${reason}`)
+            })
       }
     })
   } catch (error) {
-    toast.error(`Could not delete the note: ${errorText(error)}`)
+    const reason = errorText(error)
+    toast.error(t`Could not delete the note: ${reason}`)
   }
 }
 
 export const scopeLabel = (scope: string, projectNames: ReadonlyMap<string, string>) =>
-  scope === 'me' || scope === 'notes' ? SCOPE_LABELS[scope] : (projectNames.get(scope) ?? scope)
+  scope === 'me' || scope === 'notes' ? translate(SCOPE_LABELS[scope]) : (projectNames.get(scope) ?? scope)
 
 // Folder names come from Rust: two projects with the same folder name get `name` and `name-2`.
 export const loadProjectNames = async (projects: ReadonlyArray<Project>) => {
@@ -221,11 +233,13 @@ export const loadProjectNames = async (projects: ReadonlyArray<Project>) => {
 export const showProjectNotes = async (project: Project) => {
   try {
     const folder = (await ipc.memoryProjectFolders([project.path]))[project.path]
-    if (!folder) toast.info(`No notes for ${project.name} yet`)
+    const { name } = project
+    if (!folder) toast.info(t`No notes for ${name} yet`)
     useMemory.getState().setNoteQuery(folder ? `${folder}/` : '')
     useSettingsDialog.getState().open('memory')
   } catch (error) {
-    toast.error(`Could not open the project's notes: ${errorText(error)}`)
+    const reason = errorText(error)
+    toast.error(t`Could not open the project's notes: ${reason}`)
   }
 }
 

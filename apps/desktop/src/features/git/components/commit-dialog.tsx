@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -11,6 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { Kbd } from '@/components/ui/kbd'
 import { Textarea } from '@/components/ui/textarea'
+import { useTranslate } from '@/lib/i18n'
 
 import { PLAN_LABELS } from '../constants'
 import { useGit } from '../store'
@@ -30,6 +32,8 @@ export const CommitDialog = ({ root }: CommitDialogProps) => {
 type CommitDialogBodyProps = { root: string; draft: CommitDraft; onClose: () => void }
 
 const CommitDialogBody = ({ root, draft, onClose }: CommitDialogBodyProps) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
   const [message, setMessage] = useState(draft.message)
 
   const handleSubmit = () => {
@@ -41,8 +45,12 @@ const CommitDialogBody = ({ root, draft, onClose }: CommitDialogBodyProps) => {
     <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Commit message</DialogTitle>
-          <DialogDescription>Written from your changes. Edit it before committing.</DialogDescription>
+          <DialogTitle>
+            <Trans>Commit message</Trans>
+          </DialogTitle>
+          <DialogDescription>
+            <Trans>Written from your changes. Edit it before committing.</Trans>
+          </DialogDescription>
         </DialogHeader>
         <Textarea
           autoFocus
@@ -54,16 +62,16 @@ const CommitDialogBody = ({ root, draft, onClose }: CommitDialogBodyProps) => {
               handleSubmit()
             }
           }}
-          aria-label="Commit message"
-          placeholder="feat(scope): what changed"
+          aria-label={t`Commit message`}
+          placeholder={t`feat(scope): what changed`}
           className="min-h-32 font-mono text-xs"
         />
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            <Trans>Cancel</Trans>
           </Button>
           <Button onClick={handleSubmit} disabled={!canSubmit}>
-            {PLAN_LABELS[draft.plan]}
+            {translate(PLAN_LABELS[draft.plan])}
             <Kbd className="bg-primary-foreground/15 text-primary-foreground">⌘↵</Kbd>
           </Button>
         </DialogFooter>

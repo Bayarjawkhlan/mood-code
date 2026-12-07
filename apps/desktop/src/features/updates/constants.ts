@@ -1,3 +1,5 @@
+import { msg } from '@lingui/core/macro'
+
 import { ISSUES_URL } from '@/features/shortcuts/constants'
 
 export const REPO_URL = 'https://github.com/Bayarjawkhlan/mood-code'
@@ -11,9 +13,9 @@ export const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
 export const MIN_CHECK_GAP_MS = 60 * 60 * 1000
 
 export const aboutLinks = (version: string) => [
-  { label: 'Website', url: SITE_URL },
+  { label: msg`Website`, url: SITE_URL },
   { label: 'GitHub', url: REPO_URL },
-  { label: 'Release notes', url: `${REPO_URL}/releases/tag/v${version}` },
-  { label: 'Licenses', url: `${SITE_URL}/licenses` },
-  { label: 'Report an issue', url: ISSUES_URL }
+  { label: msg`Release notes`, url: `${REPO_URL}/releases/tag/v${version}` },
+  { label: msg`Licenses`, url: `${SITE_URL}/licenses` },
+  { label: msg`Report an issue`, url: ISSUES_URL }
 ]

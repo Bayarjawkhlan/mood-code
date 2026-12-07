@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { CheckIcon, RotateCwIcon, StarIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -46,11 +47,16 @@ export const PickerModels = ({
   onToggleFavorite,
   onRetry
 }: PickerModelsProps) => {
+  const { t } = useLingui()
   const renderStatus = () => {
     if (tab.kind === 'favorites') {
-      return rows.length === 0 ? <Message>No favorites yet. Star a model to keep it here.</Message> : null
+      return rows.length === 0 ? <Message>
+          <Trans>No favorites yet. Star a model to keep it here.</Trans>
+        </Message> : null
     }
     if (!tabInstance) return null
+    const name = tabInstance.displayName
+    const summary = tabStatus ? instanceSummary(tabInstance, tabStatus) : ''
     const retry = (label: string) => (
       <Button variant="outline" size="sm" className="self-start" onClick={() => onRetry(tabInstance)}>
         <RotateCwIcon data-icon="inline-start" />
@@ -62,7 +68,7 @@ export const PickerModels = ({
         <Message>
           <span className="flex items-center gap-2">
             <Spinner className="size-3.5" />
-            Checking {tabInstance.displayName}…
+            <Trans>Checking {name}…</Trans>
           </span>
         </Message>
       )
@@ -70,29 +76,39 @@ export const PickerModels = ({
     if (tabStatus.state === 'notInstalled') {
       return (
         <Message>
-          <span className="text-foreground">{tabInstance.displayName} is not installed.</span>
-          <span>Install it in a terminal, then check again.</span>
+          <span className="text-foreground">
+            <Trans>{name} is not installed.</Trans>
+          </span>
+          <span>
+            <Trans>Install it in a terminal, then check again.</Trans>
+          </span>
           <SignInCommand command={tabStatus.installHint} />
-          {retry('Check again')}
+          {retry(t`Check again`)}
         </Message>
       )
     }
     if (tabStatus.state !== 'authenticated') {
       return (
         <Message>
-          <span className="text-foreground">{instanceSummary(tabInstance, tabStatus)} is not signed in.</span>
-          <span>Run this in a terminal, then check again.</span>
+          <span className="text-foreground">
+            <Trans>{summary} is not signed in.</Trans>
+          </span>
+          <span>
+            <Trans>Run this in a terminal, then check again.</Trans>
+          </span>
           {tabStatus.signInCommand ? <SignInCommand command={tabStatus.signInCommand} /> : null}
-          {retry('Check again')}
+          {retry(t`Check again`)}
         </Message>
       )
     }
     if (catalogLoad?.status === 'failed') {
       return (
         <Message>
-          <span className="text-foreground">Could not load the model list.</span>
+          <span className="text-foreground">
+            <Trans>Could not load the model list.</Trans>
+          </span>
           <span className="break-words">{catalogLoad.message}</span>
-          {retry('Try again')}
+          {retry(t`Try again`)}
         </Message>
       )
     }
@@ -101,13 +117,15 @@ export const PickerModels = ({
         <Message>
           <span className="flex items-center gap-2">
             <Spinner className="size-3.5" />
-            Asking the CLI for its models…
+            <Trans>Asking the CLI for its models…</Trans>
           </span>
         </Message>
       )
     }
     return rows.length === 0 ? (
-      <Message>No models to show. Hidden models come back in Settings → Providers.</Message>
+      <Message>
+        <Trans>No models to show. Hidden models come back in Settings → Providers.</Trans>
+      </Message>
     ) : null
   }
 
@@ -115,13 +133,16 @@ export const PickerModels = ({
 
   return (
     <Command className="rounded-none! bg-transparent p-0" loop>
-      <CommandInput ref={searchRef} placeholder="Search models…" className="md:text-[13px]" />
+      <CommandInput ref={searchRef} placeholder={t`Search models…`} className="md:text-[13px]" />
       {status ?? (
         <CommandList className="max-h-none min-h-0 flex-1 p-1">
-          <CommandEmpty className="py-6 text-[13px] text-muted-foreground">No models match.</CommandEmpty>
+          <CommandEmpty className="py-6 text-[13px] text-muted-foreground">
+            <Trans>No models match.</Trans>
+          </CommandEmpty>
           {rows.map((row, index) => {
             const isSelected = current?.instanceId === row.instance.id && current.model === row.model.id
             const isFavorite = row.instance.models.favorites.includes(row.model.id)
+            const modelName = row.model.displayName
             const isDisabled = row.needsNewThread && !canStartNewThread
             return (
               <CommandItem
@@ -142,12 +163,16 @@ export const PickerModels = ({
                 ) : null}
                 <span className="ml-auto flex shrink-0 items-center gap-1.5">
                   {row.needsNewThread ? (
-                    <span className="hidden text-xs group-data-selected:inline">Start a new thread with this model</span>
+                    <span className="hidden text-xs group-data-selected:inline">
+                      <Trans>Start a new thread with this model</Trans>
+                    </span>
                   ) : (
-                    <IconTooltip label={isFavorite ? 'Remove from favorites' : 'Add to favorites'} side="left">
+                    <IconTooltip label={isFavorite ? t`Remove from favorites` : t`Add to favorites`} side="left">
                       <button
                         type="button"
-                        aria-label={isFavorite ? `Remove ${row.model.displayName} from favorites` : `Add ${row.model.displayName} to favorites`}
+                        aria-label={
+                          isFavorite ? t`Remove ${modelName} from favorites` : t`Add ${modelName} to favorites`
+                        }
                         aria-pressed={isFavorite}
                         onClick={(event) => {
                           event.stopPropagation()

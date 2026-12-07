@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { RefreshCwIcon } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
 
@@ -37,17 +38,18 @@ const BitbucketRow = () => (
         <ScmMark icon="bitbucket" tone="off" />
         <span className="font-medium text-foreground">Bitbucket</span>
         <Badge variant="secondary" className="text-[11px]">
-          Coming soon
+          <Trans>Coming soon</Trans>
         </Badge>
       </div>
       <div className="text-xs leading-5 text-muted-foreground">
-        Bitbucket has no official command-line tool, so Mood Code cannot sign in to it yet.
+        <Trans>Bitbucket has no official command-line tool, so Mood Code cannot sign in to it yet.</Trans>
       </div>
     </div>
   </div>
 )
 
 export const SourceControlSection = ({ rows }: { rows: readonly SettingsRowDef[] }) => {
+  const { t } = useLingui()
   const loadGit = useSourceControl((state) => state.loadGit)
 
   const [isScanning, setIsScanning] = useState(false)
@@ -65,13 +67,13 @@ export const SourceControlSection = ({ rows }: { rows: readonly SettingsRowDef[]
   return (
     <div className="flex flex-col gap-8">
       <Group
-        title="Version control"
+        title={t`Version control`}
         action={
-          <IconTooltip label="Check again">
+          <IconTooltip label={t`Check again`}>
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Check again"
+              aria-label={t`Check again`}
               disabled={isScanning}
               onClick={() => void scan()}
               className="text-muted-foreground"
@@ -87,8 +89,8 @@ export const SourceControlSection = ({ rows }: { rows: readonly SettingsRowDef[]
       </Group>
 
       <Group
-        title="Source control providers"
-        description="The command-line tool Mood Code uses for each host. Switching on a missing one installs it first."
+        title={t`Source control providers`}
+        description={t`The command-line tool Mood Code uses for each host. Switching on a missing one installs it first.`}
       >
         <div className="divide-y rounded-lg border bg-card">
           {SCM_ROWS.map((row) =>
@@ -97,7 +99,7 @@ export const SourceControlSection = ({ rows }: { rows: readonly SettingsRowDef[]
         </div>
       </Group>
 
-      <Group title="Commits">
+      <Group title={t`Commits`}>
         <SettingsCard rows={rows} />
       </Group>
     </div>

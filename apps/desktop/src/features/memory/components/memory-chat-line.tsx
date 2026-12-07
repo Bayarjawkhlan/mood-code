@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { BrainIcon } from 'lucide-react'
 import { useState } from 'react'
 
@@ -10,6 +11,7 @@ import { memoryLine, undoMemoryChange } from '../utils'
 type MemoryChatLineProps = { threadId: string; item: Extract<ChatItem, { kind: 'memory' }> }
 
 export const MemoryChatLine = ({ threadId, item }: MemoryChatLineProps) => {
+  useLingui()
   const [isUndoing, setIsUndoing] = useState(false)
 
   const handleUndo = async () => {
@@ -25,7 +27,9 @@ export const MemoryChatLine = ({ threadId, item }: MemoryChatLineProps) => {
         {memoryLine(item.change)}
       </span>
       {item.undone ? (
-        <span className="shrink-0">Undone</span>
+        <span className="shrink-0">
+          <Trans>Undone</Trans>
+        </span>
       ) : (
         <Button
           variant="ghost"
@@ -34,7 +38,7 @@ export const MemoryChatLine = ({ threadId, item }: MemoryChatLineProps) => {
           onClick={() => void handleUndo()}
           className="shrink-0 text-muted-foreground"
         >
-          Undo
+          <Trans>Undo</Trans>
         </Button>
       )}
     </div>

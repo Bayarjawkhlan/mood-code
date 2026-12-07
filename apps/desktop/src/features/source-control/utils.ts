@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { toast } from 'sonner'
 
@@ -60,7 +61,7 @@ const watchInstall = (target: InstallTarget, limitMs: number, check: (commandEnd
   const timer = window.setInterval(() => {
     if (Date.now() - startedAt > limitMs) {
       stopWatching(target)
-      toast.error('Stopped waiting for the install', { description: 'Check the terminal tab, then use Check again.' })
+      toast.error(t`Stopped waiting for the install`, { description: t`Check the terminal tab, then use Check again.` })
       return
     }
     void check(false)
@@ -94,8 +95,8 @@ export const installProvider = (provider: ScmProvider) => {
   const status = useSourceControl.getState().providers[provider]
   if (!status?.install) {
     void openUrl(PROVIDER_INFO[provider].download)
-    toast(`Install ${name}’s command-line tool, then switch it on`, {
-      description: 'Homebrew was not found, so its download page opened.'
+    toast(t`Install ${name}’s command-line tool, then switch it on`, {
+      description: t`Homebrew was not found, so its download page opened.`
     })
     return
   }
@@ -105,18 +106,19 @@ export const installProvider = (provider: ScmProvider) => {
     if (next && isUsable(next)) {
       stopWatching(provider)
       setEnabled(provider, true)
-      toast.success(next.version ? `${name} ${next.version} is installed` : `${name} is installed`, {
-        description: next.state.type === 'signedOut' ? 'Sign in to use it.' : undefined
+      const { version } = next
+      toast.success(version ? t`${name} ${version} is installed` : t`${name} is installed`, {
+        description: next.state.type === 'signedOut' ? t`Sign in to use it.` : undefined
       })
       return
     }
     if (commandEnded) {
       stopWatching(provider)
-      toast.error(`${name} was not installed`, { description: 'The terminal tab shows what went wrong.' })
+      toast.error(t`${name} was not installed`, { description: t`The terminal tab shows what went wrong.` })
     }
   }
   const onActivity = watchInstall(provider, PROVIDER_INSTALL_LIMIT_MS, check)
-  const tabId = runInTerminal(`Install ${name}`, status.install, onActivity)
+  const tabId = runInTerminal(t`Install ${name}`, status.install, onActivity)
   useSourceControl.getState().setInstalling(provider, tabId)
 }
 
@@ -137,7 +139,8 @@ export const signInProvider = (provider: ScmProvider) => {
   const status = useSourceControl.getState().providers[provider]
   if (!status) return
   let sawRunning = false
-  runInTerminal(`Sign in to ${PROVIDER_INFO[provider].name}`, status.signIn, (activity) => {
+  const { name } = PROVIDER_INFO[provider]
+  runInTerminal(t`Sign in to ${name}`, status.signIn, (activity) => {
     if (activity === 'running') sawRunning = true
     if (activity === 'exited' || (activity === 'idle' && sawRunning)) void loadProvider(provider)
   })
@@ -156,13 +159,16 @@ export const checkGitAgain = async () => {
 export const installGit = (command: string) => {
   const check = async () => {
     const git = await checkGitAgain()
-    if (git.type === 'ready') toast.success(`Git ${git.version} is ready`)
+    if (git.type === 'ready') {
+      const { version } = git
+      toast.success(t`Git ${version} is ready`)
+    }
   }
   // `xcode-select --install` returns as soon as Apple's installer opens, so the command's end proves nothing.
   watchInstall('git', GIT_INSTALL_LIMIT_MS, () => check())
-  const tabId = runInTerminal('Install Git', command)
+  const tabId = runInTerminal(t`Install Git`, command)
   useSourceControl.getState().setInstalling('git', tabId)
 }
 
 export const openGitDownload = (url: string) =>
-  openUrl(url).catch((error: unknown) => toast.error('Could not open the page', { description: errorText(error) }))
+  openUrl(url).catch((error: unknown) => toast.error(t`Could not open the page`, { description: errorText(error) }))

@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ArrowLeftIcon, CheckIcon, CloudIcon, GitBranchIcon, GitBranchPlusIcon } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 
@@ -13,6 +14,7 @@ import { checkoutBranch, createBranch, localName } from '../utils'
 type BranchPickerProps = { root: string; onDone: () => void }
 
 export const BranchPicker = ({ root, onDone }: BranchPickerProps) => {
+  const { t } = useLingui()
   const branches = useGit((state) => state.branches)
   const busy = useGit((state) => state.busy)
 
@@ -32,34 +34,35 @@ export const BranchPicker = ({ root, onDone }: BranchPickerProps) => {
     void createBranch(root, name)
   }
 
+  const base = branches?.current ?? 'HEAD'
   if (newName !== null) {
     return (
       <form onSubmit={handleCreate} className="flex flex-col gap-2 p-1">
         <div className="flex items-center gap-1.5 text-xs font-medium">
-          <IconTooltip label="Back to branches">
+          <IconTooltip label={t`Back to branches`}>
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="Back to branches"
+              aria-label={t`Back to branches`}
               onClick={() => setNewName(null)}
             >
               <ArrowLeftIcon />
             </Button>
           </IconTooltip>
-          New branch from {branches?.current ?? 'HEAD'}
+          <Trans>New branch from {base}</Trans>
         </div>
         <Input
           autoFocus
           value={newName}
           onChange={(event) => setNewName(event.target.value)}
           placeholder="feat/my-change"
-          aria-label="Branch name"
+          aria-label={t`Branch name`}
           className="h-8"
         />
         <Button type="submit" size="sm" disabled={!newName.trim() || busy !== null}>
           <GitBranchPlusIcon />
-          Create and switch
+          <Trans>Create and switch</Trans>
         </Button>
       </form>
     )
@@ -72,17 +75,19 @@ export const BranchPicker = ({ root, onDone }: BranchPickerProps) => {
   const remote = branches?.branches.filter((branch) => branch.isRemote && !localNames.has(localName(branch))) ?? []
   return (
     <Command className="bg-transparent">
-      <CommandInput autoFocus value={search} onValueChange={setSearch} placeholder="Search branches" />
+      <CommandInput autoFocus value={search} onValueChange={setSearch} placeholder={t`Search branches`} />
       <CommandList className="max-h-72">
-        <CommandEmpty>No branch matches.</CommandEmpty>
+        <CommandEmpty>
+          <Trans>No branch matches.</Trans>
+        </CommandEmpty>
         <CommandGroup>
           <CommandItem value={`create ${search}`} onSelect={() => setNewName(search)}>
             <GitBranchPlusIcon />
-            Create branch{search ? ` "${search}"` : '…'}
+            {search ? t`Create branch "${search}"` : t`Create branch…`}
           </CommandItem>
         </CommandGroup>
         {local.length > 0 ? (
-          <CommandGroup heading="Local">
+          <CommandGroup heading={t`Local`}>
             {local.map((branch) => (
               <CommandItem
                 key={branch.name}
@@ -104,7 +109,7 @@ export const BranchPicker = ({ root, onDone }: BranchPickerProps) => {
           </CommandGroup>
         ) : null}
         {remote.length > 0 ? (
-          <CommandGroup heading="Remote">
+          <CommandGroup heading={t`Remote`}>
             {remote.map((branch) => (
               <CommandItem
                 key={branch.name}

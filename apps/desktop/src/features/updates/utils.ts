@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 
 import { useSettings, useSettingsDialog } from '@/features/settings/store'
@@ -38,12 +39,13 @@ const announce = (update: UpdateInfo) => {
   const { skippedUpdateVersion, update: save } = useSettings.getState()
   if (skippedUpdateVersion === update.version) return
   save({ skippedUpdateVersion: update.version })
-  toast(`Mood Code ${update.version} is available`, {
+  const { version } = update
+  toast(t`Mood Code ${version} is available`, {
     id: 'update-available',
     duration: 15_000,
     // The open settings dialog sets pointer-events: none on <body>, which the toaster inherits.
     className: 'pointer-events-auto',
-    action: { label: 'View', onClick: () => useSettingsDialog.getState().open('about') }
+    action: { label: t`View`, onClick: () => useSettingsDialog.getState().open('about') }
   })
 }
 

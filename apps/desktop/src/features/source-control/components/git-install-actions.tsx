@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { DownloadIcon, ExternalLinkIcon, RotateCwIcon, SquareTerminalIcon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -5,6 +6,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import type { GitTool } from '@/lib/ipc'
+import { translate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 import { GIT_INSTALL, GIT_MISSING_TEXT } from '../constants'
@@ -14,6 +16,7 @@ import { checkGitAgain, installGit, openGitDownload, showInstallTerminal } from 
 type GitInstallActionsProps = { git: Extract<GitTool, { type: 'missing' }>; size?: 'xs' | 'sm'; className?: string }
 
 export const GitInstallActions = ({ git, size = 'sm', className }: GitInstallActionsProps) => {
+  const { t } = useLingui()
   const isInstalling = useSourceControl((state) => state.installing.git !== undefined)
 
   const [isChecking, setIsChecking] = useState(false)
@@ -22,8 +25,10 @@ export const GitInstallActions = ({ git, size = 'sm', className }: GitInstallAct
     setIsChecking(true)
     const next = await checkGitAgain()
     setIsChecking(false)
-    if (next.type === 'ready') toast.success(`Git ${next.version} is ready`)
-    else toast.error(GIT_MISSING_TEXT[next.reason].title, { description: next.detail ?? undefined })
+    if (next.type === 'ready') {
+      const { version } = next
+      toast.success(t`Git ${version} is ready`)
+    } else toast.error(translate(GIT_MISSING_TEXT[next.reason].title), { description: next.detail ?? undefined })
   }
 
   const canInstall = git.reason !== 'broken'
@@ -35,11 +40,11 @@ export const GitInstallActions = ({ git, size = 'sm', className }: GitInstallAct
         <>
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
             <Spinner className="size-3.5" />
-            Installing…
+            <Trans>Installing…</Trans>
           </span>
           <Button variant="ghost" size={size} onClick={() => showInstallTerminal('git')}>
             <SquareTerminalIcon data-icon="inline-start" />
-            Show terminal
+            <Trans>Show terminal</Trans>
           </Button>
         </>
       ) : (
@@ -47,7 +52,7 @@ export const GitInstallActions = ({ git, size = 'sm', className }: GitInstallAct
           {offersTools ? (
             <Button size={size} onClick={() => installGit(GIT_INSTALL.commandLineTools)}>
               <DownloadIcon data-icon="inline-start" />
-              Install
+              <Trans>Install</Trans>
             </Button>
           ) : null}
           {offersHomebrew ? (
@@ -57,20 +62,20 @@ export const GitInstallActions = ({ git, size = 'sm', className }: GitInstallAct
               onClick={() => installGit(GIT_INSTALL.homebrew)}
             >
               {offersTools ? null : <DownloadIcon data-icon="inline-start" />}
-              {offersTools ? 'Install with Homebrew' : 'Install'}
+              {offersTools ? <Trans>Install with Homebrew</Trans> : <Trans>Install</Trans>}
             </Button>
           ) : null}
           {canInstall && !offersTools && !offersHomebrew ? (
             <Button size={size} onClick={() => void openGitDownload(GIT_INSTALL.download)}>
               <ExternalLinkIcon data-icon="inline-start" />
-              Get Git
+              <Trans>Get Git</Trans>
             </Button>
           ) : null}
         </>
       )}
       <Button variant="ghost" size={size} disabled={isChecking} onClick={() => void handleCheck()}>
         {isChecking ? <Spinner data-icon="inline-start" /> : <RotateCwIcon data-icon="inline-start" />}
-        Check again
+        <Trans>Check again</Trans>
       </Button>
     </div>
   )

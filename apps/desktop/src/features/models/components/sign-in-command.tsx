@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { CheckIcon, CopyIcon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -9,6 +10,7 @@ import { cn } from '@/lib/utils'
 type SignInCommandProps = { command: string; className?: string }
 
 export const SignInCommand = ({ command, className }: SignInCommandProps) => {
+  const { t } = useLingui()
   const [isCopied, setIsCopied] = useState(false)
 
   const handleCopy = async () => {
@@ -18,7 +20,7 @@ export const SignInCommand = ({ command, className }: SignInCommandProps) => {
       window.setTimeout(() => setIsCopied(false), 1500)
     } catch (error) {
       console.error('Could not copy the sign-in command', error)
-      toast.error('Could not copy the command')
+      toast.error(t`Could not copy the command`)
     }
   }
 
@@ -27,12 +29,12 @@ export const SignInCommand = ({ command, className }: SignInCommandProps) => {
       <code className="min-w-0 flex-1 truncate font-mono text-xs text-foreground" title={command}>
         {command}
       </code>
-      <IconTooltip label={isCopied ? 'Copied' : 'Copy command'}>
+      <IconTooltip label={isCopied ? t`Copied` : t`Copy command`}>
         <Button
           type="button"
           variant="ghost"
           size="icon-xs"
-          aria-label={isCopied ? 'Copied' : 'Copy command'}
+          aria-label={isCopied ? t`Copied` : t`Copy command`}
           onClick={() => void handleCopy()}
           className="text-muted-foreground hover:text-foreground"
         >

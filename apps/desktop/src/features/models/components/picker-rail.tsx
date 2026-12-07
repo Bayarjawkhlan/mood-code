@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { StarIcon } from 'lucide-react'
 
 import { AgentLogo } from '@/features/threads/components/agent-logo'
@@ -20,21 +21,22 @@ const RAIL_BUTTON =
   'relative flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground focus-ring hover:bg-muted hover:text-foreground'
 
 export const PickerRail = ({ tab, instances, statuses, needsNewThread, onTabChange }: PickerRailProps) => {
+  const { t } = useLingui()
   const badges = instanceBadges(instances)
 
   return (
     <div
       role="tablist"
       aria-orientation="vertical"
-      aria-label="Providers"
+      aria-label={t`Providers`}
       className="flex min-h-0 flex-col items-center gap-1 overflow-y-auto border-r bg-sidebar/60 py-2"
     >
-      <IconTooltip label="Favorites" side="right">
+      <IconTooltip label={t`Favorites`} side="right">
         <button
           type="button"
           role="tab"
           aria-selected={tab.kind === 'favorites'}
-          aria-label="Favorites"
+          aria-label={t`Favorites`}
           onClick={() => onTabChange({ kind: 'favorites' })}
           className={cn(RAIL_BUTTON, tab.kind === 'favorites' && 'bg-muted text-foreground')}
         >
@@ -48,7 +50,8 @@ export const PickerRail = ({ tab, instances, statuses, needsNewThread, onTabChan
         const isActive = tab.kind === 'instance' && tab.instanceId === instance.id
         const status = statuses[instance.id]
         const signedIn = isSignedIn(status)
-        const label = `${instanceSummary(instance, status)}${signedIn || !status ? '' : ' · not signed in'}`
+        const summary = instanceSummary(instance, status)
+        const label = signedIn || !status ? summary : t`${summary} · not signed in`
         const badge = badges[instance.id]
         return (
           <IconTooltip key={instance.id} label={label} side="right">

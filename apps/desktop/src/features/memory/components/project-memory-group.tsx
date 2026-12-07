@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { BrainIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -11,6 +12,7 @@ import { showProjectNotes } from '../utils'
 type ProjectMemoryGroupProps = { project: Project }
 
 export const ProjectMemoryGroup = ({ project }: ProjectMemoryGroupProps) => {
+  const { t } = useLingui()
   const isEnabled = useMemory((state) => state.enabled)
   const isProjectOn = useMemory((state) => !state.disabledProjects.includes(project.id))
   const setProjectEnabled = useMemory((state) => state.setProjectEnabled)
@@ -20,15 +22,17 @@ export const ProjectMemoryGroup = ({ project }: ProjectMemoryGroupProps) => {
   const id = `project-memory-${project.id}`
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="px-4 text-xs font-medium text-muted-foreground">Memory</h3>
+      <h3 className="px-4 text-xs font-medium text-muted-foreground">
+        <Trans>Memory</Trans>
+      </h3>
       <div className="divide-y rounded-lg border bg-card">
         <SettingsRowFrame
           id={id}
-          title="Use memory in this project"
+          title={t`Use memory in this project`}
           description={
             isEnabled
-              ? 'Threads here get the memory labels and tools, and the curator may save notes about this project.'
-              : 'Memory is off for every project in Settings → Memory.'
+              ? t`Threads here get the memory labels and tools, and the curator may save notes about this project.`
+              : t`Memory is off for every project in Settings → Memory.`
           }
         >
           <Switch
@@ -41,12 +45,12 @@ export const ProjectMemoryGroup = ({ project }: ProjectMemoryGroupProps) => {
         </SettingsRowFrame>
         <SettingsRowFrame
           id={`${id}-notes`}
-          title="Project notes"
-          description="What the memory vault keeps about this project."
+          title={t`Project notes`}
+          description={t`What the memory vault keeps about this project.`}
         >
           <Button id={`${id}-notes`} variant="outline" size="sm" onClick={handleShowNotes}>
             <BrainIcon data-icon="inline-start" />
-            Show its memory
+            <Trans>Show its memory</Trans>
           </Button>
         </SettingsRowFrame>
       </div>

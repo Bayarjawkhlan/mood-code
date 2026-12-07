@@ -1,4 +1,7 @@
+import { t } from '@lingui/core/macro'
+
 import { parseAccess } from '@/features/settings/utils'
+import { translate } from '@/lib/i18n'
 import type {
   AgentKind,
   Catalog,
@@ -151,9 +154,11 @@ export const choiceForModel = (
 
 export const fastBlocker = (model: CatalogModel | undefined, catalog: Catalog | undefined, isDefault: boolean) => {
   if (catalog?.fastUnavailable) return catalog.fastUnavailable
-  if (isDefault) return 'Pick a model to use fast mode.'
-  if (!model) return 'Fast mode is unknown until the model list loads.'
-  return model.supportsFast ? null : `${model.displayName} has no fast mode.`
+  if (isDefault) return t`Pick a model to use fast mode.`
+  if (!model) return t`Fast mode is unknown until the model list loads.`
+  if (model.supportsFast) return null
+  const name = model.displayName
+  return t`${name} has no fast mode.`
 }
 
 export const providerLabel = (provider: AgentKind) =>
@@ -161,13 +166,16 @@ export const providerLabel = (provider: AgentKind) =>
 
 const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1)
 
-export const effortLabel = (effort: string) => EFFORT_LABELS[effort] ?? capitalize(effort)
+export const effortLabel = (effort: string) => {
+  const label = EFFORT_LABELS[effort]
+  return label ? translate(label) : capitalize(effort)
+}
 
 export const choiceLabel = (choice: ModelChoice | null, models: ReadonlyArray<CatalogModel> | undefined) => {
-  if (!choice) return 'Choose a model'
+  if (!choice) return t`Choose a model`
   const { model, effort } = choice
   const name =
-    model === null ? 'Default' : (models?.find((entry) => entry.id === model)?.displayName ?? capitalize(model))
+    model === null ? t`Default` : (models?.find((entry) => entry.id === model)?.displayName ?? capitalize(model))
   return effort ? `${name} ${effortLabel(effort)}` : name
 }
 
@@ -175,16 +183,18 @@ export const instanceSummary = (instance: ProviderInstance, status: ProviderInst
   [status?.email ?? instance.displayName, status?.plan ?? null].filter((part) => part !== null).join(' · ')
 
 export const statusLine = (status: ProviderInstanceStatus | undefined) => {
-  if (!status) return 'Checking…'
+  if (!status) return t`Checking…`
   switch (status.state) {
-    case 'authenticated':
-      return status.plan ? `Authenticated · ${status.plan}` : 'Authenticated'
+    case 'authenticated': {
+      const { plan } = status
+      return plan ? t`Authenticated · ${plan}` : t`Authenticated`
+    }
     case 'notSignedIn':
-      return 'Not signed in'
+      return t`Not signed in`
     case 'notInstalled':
-      return 'Not installed'
+      return t`Not installed`
     case 'disabled':
-      return 'Disabled'
+      return t`Disabled`
   }
 }
 
@@ -219,11 +229,13 @@ export const formatArgs = (args: ReadonlyArray<string>) =>
 export const windowTitle = (window: UsageWindow) => {
   switch (window.kind) {
     case 'fiveHour':
-      return '5-hour'
+      return t`5-hour`
     case 'weekly':
-      return 'Weekly'
-    case 'weeklyModel':
-      return `Weekly · ${window.label}`
+      return t`Weekly`
+    case 'weeklyModel': {
+      const { label } = window
+      return t`Weekly · ${label}`
+    }
     case 'other':
       return window.label
   }
@@ -246,17 +258,20 @@ export const percentLeft = (window: UsageWindow) =>
 
 export const formatDuration = (ms: number) => {
   const minutes = Math.max(0, Math.round(ms / 60_000))
-  if (minutes < 1) return 'now'
-  if (minutes < 60) return `${minutes}m`
+  if (minutes < 1) return t`now`
+  if (minutes < 60) return t`${minutes}m`
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return minutes % 60 === 0 ? `${hours}h` : `${hours}h ${minutes % 60}m`
+  const restMinutes = minutes % 60
+  if (hours < 24) return restMinutes === 0 ? t`${hours}h` : t`${hours}h ${restMinutes}m`
   const days = Math.floor(hours / 24)
-  return hours % 24 === 0 ? `${days}d` : `${days}d ${hours % 24}h`
+  const restHours = hours % 24
+  return restHours === 0 ? t`${days}d` : t`${days}d ${restHours}h`
 }
 
 export const formatAge = (fetchedAt: number, now: number) => {
   const ms = now - fetchedAt
-  return ms < 60_000 ? 'just now' : `${formatDuration(ms)} ago`
+  const duration = formatDuration(ms)
+  return ms < 60_000 ? t`just now` : t`${duration} ago`
 }
 
 export const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error))

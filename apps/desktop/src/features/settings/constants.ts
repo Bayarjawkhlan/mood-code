@@ -14,6 +14,7 @@ import {
   MessageSquareTextIcon,
   MessagesSquareIcon,
   MicIcon,
+  MonitorSmartphoneIcon,
   PaletteIcon,
   PencilIcon,
   ShieldCheckIcon,
@@ -612,6 +613,16 @@ export const SETTINGS_SECTIONS = [
     component: 'simulators',
     keywords:
       'simulators simulator emulators emulator mobile ios iphone ipad android avd virtual device xcode simctl adb sdk boot shut down erase cold boot'
+  },
+  {
+    id: 'devices',
+    label: 'Devices',
+    group: 'Mood Code',
+    icon: MonitorSmartphoneIcon,
+    rows: [],
+    component: 'devices',
+    keywords:
+      'devices phone phones mobile remote pair pairing paired qr code scan revoke unpair tailscale lan wifi network port listen address connect connection key reset'
   },
   {
     id: 'about',

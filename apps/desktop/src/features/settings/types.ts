@@ -156,6 +156,7 @@ export type SettingsSectionComponent =
   | 'formatters'
   | 'sourceControl'
   | 'simulators'
+  | 'devices'
   | 'usage'
   | 'about'
 

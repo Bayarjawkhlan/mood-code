@@ -1,3 +1,5 @@
+import { openUrl } from '@tauri-apps/plugin-opener'
+import { toast } from 'sonner'
 import type {
   ApprovalView,
   ChatItemView,
@@ -32,20 +34,30 @@ import {
   listOrderAt,
   projectColor,
   projectShortName,
+  relativeTime,
   runningSubagents,
   settleThread,
   snoozeChoices,
   snoozeChoiceUntil,
   snoozeThread
 } from '@/features/workspace/utils'
-import { ipc, type RemoteBridgeMessage } from '@/lib/ipc'
+import {
+  ipc,
+  type RemoteBridgeMessage,
+  type RemoteConfigPatch,
+  type RemoteDevice,
+  type RemotePeer,
+  type RemoteServerState
+} from '@/lib/ipc'
 
 import {
   APPROVAL_DETAIL_MAX_BYTES,
   PREVIEW_MAX_CHARS,
+  PEER_LABELS,
   PUBLISH_INTERVAL_MS,
   RUNNING_SUMMARY_INTERVAL_MS,
   SNOOZE_RECHECK_TICKS,
+  TAILSCALE_URL,
   TOOL_DETAIL_MAX_BYTES,
   TOOL_OUTPUT_MAX_BYTES,
   TRANSCRIPT_PAGE_MAX_BYTES
@@ -621,4 +633,96 @@ export const watchRemote = () => {
     stopPublisher()
     void unlisten.then((stop) => stop())
   }
+}
+
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+export const configureRemote = async (patch: RemoteConfigPatch) => {
+  try {
+    useRemote.getState().setStatus(await ipc.remoteConfigure(patch))
+    return true
+  } catch (error) {
+    toast.error('Could not change mobile connections', { description: errorText(error) })
+    return false
+  }
+}
+
+export const startPairing = async () => {
+  try {
+    return await ipc.remotePairStart()
+  } catch (error) {
+    toast.error('Could not start pairing', { description: errorText(error) })
+    return null
+  }
+}
+
+export const cancelPairing = () =>
+  ipc.remotePairCancel().catch((error: unknown) => console.error('Cancelling pairing failed', error))
+
+export const answerPairing = async (requestId: string, allow: boolean) => {
+  try {
+    if (!(await ipc.remotePairAnswer(requestId, allow)) && allow) {
+      toast.error('The phone stopped waiting', { description: 'Scan the code again on the phone.' })
+    }
+  } catch (error) {
+    toast.error('Could not answer the phone', { description: errorText(error) })
+  }
+}
+
+export const revokeDevice = async (deviceId: string, name: string) => {
+  try {
+    await ipc.remoteRevoke(deviceId)
+    toast.success(`${name} can no longer connect`)
+  } catch (error) {
+    toast.error('Could not revoke the device', { description: errorText(error) })
+  }
+}
+
+export const resetPairingKey = async () => {
+  try {
+    await ipc.remoteResetKey()
+    toast.success('Pairing key reset', { description: 'Every phone has to pair again.' })
+  } catch (error) {
+    toast.error('Could not reset the pairing key', { description: errorText(error) })
+  }
+}
+
+export const copyPairLink = (link: string) =>
+  navigator.clipboard.writeText(link).then(
+    () => toast.success('Pairing link copied'),
+    (error: unknown) => toast.error('Could not copy the link', { description: errorText(error) })
+  )
+
+export const openTailscale = () =>
+  openUrl(TAILSCALE_URL).catch((error: unknown) =>
+    toast.error('Could not open the page', { description: errorText(error) })
+  )
+
+export const cleanAddress = (text: string) => text.trim().toLowerCase()
+
+export const serverText = (server: RemoteServerState) => {
+  switch (server.state) {
+    case 'off':
+      return null
+    case 'listening':
+      return `Listening on port ${server.port}.`
+    case 'portInUse':
+      return `Port in use: another app already listens on ${server.port}. Pick another port.`
+    case 'error':
+      return server.message
+  }
+}
+
+export const countdown = (ms: number) => {
+  const seconds = Math.max(0, Math.ceil(ms / 1000))
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
+export const peerLabel = (peer: RemotePeer) => PEER_LABELS[peer]
+
+export const lastSeenText = (device: RemoteDevice, now: number) => {
+  if (device.connection !== null) return null
+  if (device.lastSeenAt === null) return 'never connected'
+  const ago = relativeTime(device.lastSeenAt, now)
+  return ago === 'now' ? 'last seen just now' : `last seen ${ago} ago`
 }

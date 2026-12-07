@@ -531,6 +531,7 @@ pub async fn remote_configure(
     let saved = remote.clone();
     blocking(move || saved.update_config(|config| config::apply(config, patch))).await?;
     remote.apply_server().await;
+    remote.changed();
     remote.status()
 }
 

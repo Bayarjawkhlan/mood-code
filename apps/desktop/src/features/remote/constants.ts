@@ -15,3 +15,18 @@ export const TRANSCRIPT_PAGE_MAX_BYTES = 1024 * 1024
 export const ADDRESS_REFRESH_MS = 30_000
 
 export const TAILSCALE_URL = 'https://tailscale.com/download'
+
+export const DEFAULT_PORT = 47321
+
+// Mirrors MAX_CUSTOM_ADDRESSES in src-tauri/src/remote/config.rs.
+export const MAX_CUSTOM_ADDRESSES = 8
+
+export const LISTEN_OPTIONS = [
+  { id: 'all', label: 'All networks' },
+  { id: 'tailscale', label: 'Tailscale only' }
+] as const
+
+export const PEER_LABELS = { lan: 'LAN', tailscale: 'Tailscale', local: 'This Mac', other: 'Internet' } as const
+
+// After Allow the phone still has to finish the handshake and say hello; past this the dialog shows a new code.
+export const ALLOWED_WAIT_MS = 15_000

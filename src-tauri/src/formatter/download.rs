@@ -1,5 +1,6 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -9,6 +10,18 @@ use super::builtin::Tool;
 use crate::error::{AppError, AppResult, blocking};
 
 const PROGRESS_STEP: u64 = 256 * 1024;
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+const STALL_TIMEOUT: Duration = Duration::from_secs(30);
+const MAX_REDIRECTS: usize = 5;
+
+// GitHub release assets redirect to its asset CDN; PyPI files are served directly.
+const DOWNLOAD_HOSTS: &[&str] = &[
+    "github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+    "pypi.org",
+    "files.pythonhosted.org",
+];
 
 #[derive(Debug, Clone, Copy)]
 pub enum Archive {
@@ -175,6 +188,38 @@ fn mismatch(release: &Release) -> AppError {
     ))
 }
 
+fn is_download_host(url: &reqwest::Url) -> bool {
+    url.scheme() == "https"
+        && url
+            .host_str()
+            .is_some_and(|host| DOWNLOAD_HOSTS.contains(&host))
+}
+
+fn redirect_policy() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() >= MAX_REDIRECTS {
+            attempt.error("too many redirects")
+        } else if is_download_host(attempt.url()) {
+            attempt.follow()
+        } else {
+            let message = format!(
+                "redirected to {}, which is not an official source",
+                attempt.url()
+            );
+            attempt.error(message)
+        }
+    })
+}
+
+fn client() -> reqwest::Result<reqwest::Client> {
+    reqwest::Client::builder()
+        .connect_timeout(CONNECT_TIMEOUT)
+        .read_timeout(STALL_TIMEOUT)
+        .redirect(redirect_policy())
+        .https_only(true)
+        .build()
+}
+
 async fn fetch(
     release: &Release,
     archive: &Path,
@@ -186,7 +231,10 @@ async fn fetch(
             release.tool.name()
         ))
     };
-    let mut response = reqwest::get(release.url)
+    let mut response = client()
+        .map_err(network)?
+        .get(release.url)
+        .send()
         .await
         .and_then(reqwest::Response::error_for_status)
         .map_err(network)?;
@@ -251,17 +299,25 @@ fn extract(archive: &Path, kind: Archive, target: &Path) -> AppResult<()> {
     Ok(())
 }
 
-// Unpacks into a staging folder and moves it into place whole, so a half-written binary is never found.
+// Unpacks into a staging folder and moves it into place whole, so a half-written binary is never found. The working
+// version is set aside, not deleted, until the new one is in place.
 fn install_archive(managed: &Path, release: &Release, archive: &Path) -> AppResult<PathBuf> {
     let dir = tool_dir(managed, release);
     let staging = dir.join(format!(".staging-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&staging)?;
+    let version = dir.join(release.version);
+    let aside = dir.join(format!(".previous-{}", uuid::Uuid::new_v4()));
     let result = extract(archive, release.archive, &staging.join(release.binary)).and_then(|()| {
-        let version = dir.join(release.version);
-        if version.exists() {
-            std::fs::remove_dir_all(&version)?;
+        let had_version = version.exists();
+        if had_version {
+            std::fs::rename(&version, &aside)?;
         }
-        std::fs::rename(&staging, &version)?;
+        if let Err(error) = std::fs::rename(&staging, &version) {
+            if had_version {
+                let _ = std::fs::rename(&aside, &version);
+            }
+            return Err(error.into());
+        }
         Ok(())
     });
     if result.is_err() {
@@ -431,6 +487,45 @@ mod tests {
         )
         .unwrap();
         assert_eq!(std::fs::read(&target).unwrap(), b"clang-bin");
+    }
+
+    #[test]
+    fn a_failed_install_keeps_the_installed_version() {
+        let temp = tempfile::tempdir().unwrap();
+        let managed = temp.path().join("formatters");
+        let release = fake(b"new", Archive::Binary);
+        std::fs::create_dir_all(managed.join("shfmt/1.0.0")).unwrap();
+        std::fs::write(managed.join("shfmt/1.0.0/shfmt"), b"old").unwrap();
+        let archive = temp.path().join("download");
+        std::fs::write(&archive, b"new").unwrap();
+        let path = install_archive(&managed, &release, &archive).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"new");
+        assert_eq!(std::fs::read_dir(managed.join("shfmt")).unwrap().count(), 1);
+
+        let bad = fake(b"x", Archive::TarGz("pkg/shfmt"));
+        assert!(install_archive(&managed, &bad, &archive).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"new");
+        assert_eq!(std::fs::read_dir(managed.join("shfmt")).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn downloads_follow_only_https_redirects_to_official_hosts() {
+        let allowed = |url: &str| is_download_host(&reqwest::Url::parse(url).unwrap());
+        assert!(allowed(
+            "https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt"
+        ));
+        assert!(allowed(
+            "https://release-assets.githubusercontent.com/github-production-release-asset/1/2"
+        ));
+        assert!(allowed("https://objects.githubusercontent.com/x"));
+        assert!(allowed("https://files.pythonhosted.org/packages/x.whl"));
+        assert!(!allowed("http://github.com/mvdan/sh"));
+        assert!(!allowed("https://github.com.evil.example/x"));
+        assert!(!allowed("https://evil.example/github.com"));
+        assert!(!allowed("https://user@example.com/"));
+        for release in RELEASES {
+            assert!(allowed(release.url), "{}", release.url);
+        }
     }
 
     #[tokio::test]

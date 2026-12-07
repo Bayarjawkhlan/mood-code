@@ -39,7 +39,8 @@ covered three languages, ran third-party scripts, and gave no way to choose or s
   alert in the right sidebar offers **Install <tool> (<size>)**; Settings → Formatters has the same button. Each
   Install button shows the download size.
 - **AC-4 Uninstall**: only downloaded tools have Uninstall. It asks first and deletes only
-  `<data dir>/formatters/<tool>/`. System tools are never removed or changed.
+  `<data dir>/formatters/<tool>/`, and is refused while that tool is downloading. System tools are never removed or
+  changed.
 - **AC-5 Own copy first**: once Mood Code's copy of a downloadable tool is installed it is used even when the same
   tool is on the PATH; until then the system one is used.
 - **AC-6 Toolchain formatters**: rustfmt, gofmt, swift-format (standalone, or Xcode 16+'s through `xcrun`), CSharpier
@@ -56,8 +57,9 @@ covered three languages, ran third-party scripts, and gave no way to choose or s
   in every project and persist in the settings slice of `state.json`.
 - **AC-10 Custom command contract**: the command gets the file's text on stdin and prints the formatted text on
   stdout. `{file}` passes the file path, never spliced into the shell string: the path travels in the environment
-  variable `MOOD_CODE_FILE` and `{file}` becomes a quoted reference to it. The command runs in the project root (the
-  file's folder outside a project) with a 20 s timeout. A failure or empty output toasts the command's stderr and
+  variable `MOOD_CODE_FILE` and `{file}` becomes a reference to it quoted for where it stands (bare, inside `"…"` or
+  inside `'…'`). The command runs in the project root (the file's folder outside a project) with a 20 s timeout. A
+  failure, empty output or more than 32 MB of output (any formatter) toasts the command's stderr or the reason and
   leaves the text unchanged.
 - **AC-11 Priority**: for a file, the project's own formatter (Prettier or Biome, when switched on), then the first
   enabled custom formatter whose types match, then the built-in for its language (when switched on), else none.
@@ -66,7 +68,8 @@ covered three languages, ran third-party scripts, and gave no way to choose or s
 
 Resolution stays in Rust (`formatter/`), stateless: each `format_resolve` / `format_text` call carries the user's
 formatter settings (custom list, switched-off tools, project switch). The bundled Prettier still runs in the web view.
-Downloads are plain HTTPS GETs with `reqwest`, hashed while streaming, extracted with the `flate2`, `tar` and `zip`
+Downloads are plain HTTPS GETs with `reqwest` (connect and stall timeouts; redirects only over https to GitHub's and
+PyPI's own hosts), hashed while streaming, extracted with the `flate2`, `tar` and `zip`
 crates, then moved into place in one rename.
 
 ## Feature design

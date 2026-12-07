@@ -3,7 +3,7 @@ mod custom;
 mod download;
 pub mod prettier;
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Mutex;
@@ -12,7 +12,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 
 use crate::error::{AppError, AppResult, blocking};
@@ -28,6 +28,9 @@ use prettier::ProjectFormatter;
 const FORMAT_TIMEOUT: Duration = Duration::from_secs(10);
 const CUSTOM_TIMEOUT: Duration = Duration::from_secs(20);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
+// macOS checks a freshly downloaded binary on its first run, which can take far longer than a normal probe.
+const FIRST_RUN_TIMEOUT: Duration = Duration::from_secs(60);
+const MAX_OUTPUT_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_ERROR_CHARS: usize = 300;
 
 #[derive(Deserialize, Clone, Debug, Default)]
@@ -182,6 +185,24 @@ struct Run<'a> {
     succeeded: &'a (dyn Fn(Option<i32>) -> bool + Sync),
 }
 
+enum Unread {
+    TooLarge,
+    Io(std::io::Error),
+}
+
+async fn read_capped(reader: impl AsyncRead + Unpin) -> Result<Vec<u8>, Unread> {
+    let mut bytes = Vec::new();
+    reader
+        .take(MAX_OUTPUT_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .await
+        .map_err(Unread::Io)?;
+    if bytes.len() as u64 > MAX_OUTPUT_BYTES {
+        return Err(Unread::TooLarge);
+    }
+    Ok(bytes)
+}
+
 async fn run(mut command: Command, run: Run<'_>, text: String) -> Result<String, FormatError> {
     let name = run.name.clone();
     let failed = |message: String| FormatError::Failed {
@@ -197,17 +218,33 @@ async fn run(mut command: Command, run: Run<'_>, text: String) -> Result<String,
         .spawn()
         .map_err(|error| failed(format!("Could not start the formatter: {error}")))?;
     let pid = child.id();
-    let mut stdin = child
-        .stdin
-        .take()
-        .ok_or_else(|| failed("Could not write to the formatter".into()))?;
+    let (Some(mut stdin), Some(stdout), Some(stderr)) =
+        (child.stdin.take(), child.stdout.take(), child.stderr.take())
+    else {
+        return Err(failed("Could not connect to the formatter".into()));
+    };
     let is_blank = text.trim().is_empty();
     // Written concurrently with reading, so a large file cannot fill both pipes and deadlock.
     let writer = tokio::spawn(async move {
         let _ = stdin.write_all(text.as_bytes()).await;
     });
-    let output = match tokio::time::timeout(run.timeout, child.wait_with_output()).await {
-        Ok(output) => output.map_err(|error| failed(error.to_string()))?,
+    let collect = async {
+        let (stdout, stderr) = tokio::try_join!(read_capped(stdout), read_capped(stderr))?;
+        let status = child.wait().await.map_err(Unread::Io)?;
+        Ok::<_, Unread>((status, stdout, stderr))
+    };
+    let (status, stdout, stderr) = match tokio::time::timeout(run.timeout, collect).await {
+        Ok(Ok(output)) => output,
+        Ok(Err(unread)) => {
+            process::kill_group(pid);
+            return Err(failed(match unread {
+                Unread::TooLarge => format!(
+                    "The formatter printed more than {} MB, so it was stopped.",
+                    MAX_OUTPUT_BYTES / 1024 / 1024
+                ),
+                Unread::Io(error) => error.to_string(),
+            }));
+        }
         Err(_) => {
             process::kill_group(pid);
             return Err(FormatError::TimedOut {
@@ -217,25 +254,24 @@ async fn run(mut command: Command, run: Run<'_>, text: String) -> Result<String,
         }
     };
     let _ = writer.await;
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    if !(run.succeeded)(output.status.code()) {
+    let stderr = String::from_utf8_lossy(&stderr);
+    if !(run.succeeded)(status.code()) {
         let printed = if run.is_custom {
             Some(truncate(stderr.trim().to_owned())).filter(|message| !message.is_empty())
         } else {
-            [stderr.as_ref(), &String::from_utf8_lossy(&output.stdout)]
+            [stderr.as_ref(), &String::from_utf8_lossy(&stdout)]
                 .into_iter()
                 .map(|text| failure_message(text, run.path))
                 .find(|message| !message.is_empty())
         };
-        let code = output
-            .status
+        let code = status
             .code()
             .map_or("a signal".into(), |code| format!("code {code}"));
         return Err(failed(
             printed.unwrap_or_else(|| format!("The formatter exited with {code}")),
         ));
     }
-    if output.stdout.is_empty() && !is_blank {
+    if stdout.is_empty() && !is_blank {
         let detail = truncate(stderr.trim().to_owned());
         return Err(failed(if detail.is_empty() {
             "The formatter printed nothing, so the file was left as it was.".into()
@@ -243,11 +279,18 @@ async fn run(mut command: Command, run: Run<'_>, text: String) -> Result<String,
             detail
         }));
     }
-    String::from_utf8(output.stdout)
+    String::from_utf8(stdout)
         .map_err(|_| failed("The formatter returned text that is not UTF-8".into()))
 }
 
-async fn probe(program: &Path, args: &[&str]) -> Option<String> {
+#[derive(Debug, PartialEq)]
+enum Probe {
+    Printed(String),
+    Failed,
+    TimedOut,
+}
+
+async fn run_probe(program: &Path, args: &[&str], timeout: Duration) -> Probe {
     let mut command = Command::new(program);
     command
         .args(args)
@@ -255,16 +298,21 @@ async fn probe(program: &Path, args: &[&str]) -> Option<String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
-    let output = tokio::time::timeout(PROBE_TIMEOUT, command.output())
-        .await
-        .ok()?
-        .ok()?;
-    if !output.status.success() {
-        return None;
-    }
+    let output = match tokio::time::timeout(timeout, command.output()).await {
+        Ok(Ok(output)) if output.status.success() => output,
+        Ok(_) => return Probe::Failed,
+        Err(_) => return Probe::TimedOut,
+    };
     let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
     text.push_str(&String::from_utf8_lossy(&output.stderr));
-    Some(text)
+    Probe::Printed(text)
+}
+
+async fn probe(program: &Path, args: &[&str]) -> Option<String> {
+    match run_probe(program, args, PROBE_TIMEOUT).await {
+        Probe::Printed(text) => Some(text),
+        Probe::Failed | Probe::TimedOut => None,
+    }
 }
 
 async fn format_with(
@@ -417,6 +465,17 @@ fn missing(tool: Tool) -> FormatError {
 }
 
 async fn tool_status(tool: Tool, found: Option<builtin::Found>) -> ToolStatus {
+    let banner = match &found {
+        Some(found) => {
+            let (program, args) = builtin::version_command(tool, &found.path);
+            probe(&program, &args).await
+        }
+        None => None,
+    };
+    status_of(tool, found, banner)
+}
+
+fn status_of(tool: Tool, found: Option<builtin::Found>, banner: Option<String>) -> ToolStatus {
     let download = download_info(tool);
     let mut status = ToolStatus {
         tool,
@@ -430,8 +489,6 @@ async fn tool_status(tool: Tool, found: Option<builtin::Found>) -> ToolStatus {
     let Some(found) = found else {
         return status;
     };
-    let (program, args) = builtin::version_command(tool, &found.path);
-    let banner = probe(&program, &args).await;
     if tool == Tool::Rustfmt && banner.is_none() {
         return status;
     }
@@ -484,8 +541,14 @@ pub async fn formatters_status(
     })
 }
 
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Busy {
+    Downloading,
+    Uninstalling,
+}
+
 #[derive(Default)]
-pub struct FormatterDownloads(Mutex<HashSet<Tool>>);
+pub struct FormatterDownloads(Mutex<HashMap<Tool, Busy>>);
 
 struct DownloadGuard<'a>(&'a FormatterDownloads, Tool);
 
@@ -494,6 +557,26 @@ impl Drop for DownloadGuard<'_> {
         if let Ok(mut running) = self.0.0.lock() {
             running.remove(&self.1);
         }
+    }
+}
+
+impl FormatterDownloads {
+    fn claim(&self, tool: Tool, work: Busy) -> AppResult<DownloadGuard<'_>> {
+        let mut running = self
+            .0
+            .lock()
+            .map_err(|_| AppError::msg("The download list is unavailable. Restart Mood Code."))?;
+        if let Some(busy) = running.get(&tool) {
+            return Err(AppError::msg(match busy {
+                Busy::Downloading => format!(
+                    "{} is downloading. Try again when it finishes.",
+                    tool.name()
+                ),
+                Busy::Uninstalling => format!("{} is being uninstalled.", tool.name()),
+            }));
+        }
+        running.insert(tool, work);
+        Ok(DownloadGuard(self, tool))
     }
 }
 
@@ -521,42 +604,39 @@ pub async fn formatter_download(
 ) -> AppResult<ToolStatus> {
     let release = downloadable(tool)?;
     let managed = managed_dir(&app)?;
-    {
-        let mut running = downloads
-            .0
-            .lock()
-            .map_err(|_| AppError::msg("The download list is unavailable. Restart Mood Code."))?;
-        if !running.insert(tool) {
-            return Err(AppError::msg(format!(
-                "{} is already downloading.",
-                tool.name()
-            )));
-        }
-    }
-    let _guard = DownloadGuard(&downloads, tool);
+    let _guard = downloads.claim(tool, Busy::Downloading)?;
     let path = download::install(&managed, release, |progress| {
         let _ = on_progress.send(progress);
     })
     .await?;
+    let (program, args) = builtin::version_command(tool, &path);
     let found = builtin::Found {
         path,
         source: Source::Managed,
     };
-    let status = tool_status(tool, Some(found)).await;
-    if status.version.is_none() {
-        download::uninstall(&managed, release).await?;
-        return Err(AppError::msg(format!(
-            "{} downloaded, but macOS would not run it, so it was removed.",
-            tool.name()
-        )));
+    // A probe that is only slow keeps the install; the next status check reads the version.
+    match run_probe(&program, &args, FIRST_RUN_TIMEOUT).await {
+        Probe::Printed(banner) => Ok(status_of(tool, Some(found), Some(banner))),
+        Probe::TimedOut => Ok(status_of(tool, Some(found), None)),
+        Probe::Failed => {
+            download::uninstall(&managed, release).await?;
+            Err(AppError::msg(format!(
+                "{} downloaded, but macOS would not run it, so it was removed.",
+                tool.name()
+            )))
+        }
     }
-    Ok(status)
 }
 
 #[tauri::command]
-pub async fn formatter_uninstall(app: AppHandle, tool: Tool) -> AppResult<ToolStatus> {
+pub async fn formatter_uninstall(
+    app: AppHandle,
+    downloads: State<'_, FormatterDownloads>,
+    tool: Tool,
+) -> AppResult<ToolStatus> {
     let release = downloadable(tool)?;
     let managed = managed_dir(&app)?;
+    let _guard = downloads.claim(tool, Busy::Uninstalling)?;
     download::uninstall(&managed, release).await?;
     let locator = Locator::new(managed);
     let found = blocking(move || Ok(locator.locate(tool))).await?;
@@ -841,6 +921,67 @@ pub(crate) mod tests {
             unsafe { libc::kill(grandchild, 0) != 0 }
         });
         assert!(gone, "sleep {grandchild} outlived the timeout");
+    }
+
+    #[tokio::test]
+    async fn endless_output_stops_the_formatter_before_the_timeout() {
+        let project = Project::new();
+        let path = project.root().join("a.txt");
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", "yes"]);
+        let settings = Run {
+            name: "Loud".into(),
+            path: &path,
+            timeout: Duration::from_secs(60),
+            is_custom: true,
+            succeeded: &|code| code == Some(0),
+        };
+        let started = std::time::Instant::now();
+        let result = run(command, settings, "x".into()).await;
+        assert!(started.elapsed() < Duration::from_secs(30));
+        match result {
+            Err(FormatError::Failed { message, .. }) => {
+                assert!(message.contains("32 MB"), "{message}")
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn probes_tell_a_slow_tool_from_a_broken_one() {
+        let project = Project::new();
+        let tool = |relative: &str, body: &str| {
+            use std::os::unix::fs::PermissionsExt;
+            let path = project.write(relative, body);
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            path
+        };
+        let good = tool("good", "#!/bin/sh\necho 'tool 1.2.3'\n");
+        let bad = tool("bad", "#!/bin/sh\nexit 3\n");
+        let slow = tool("slow", "#!/bin/sh\nsleep 5\n");
+        let (long, short) = (Duration::from_secs(10), Duration::from_millis(300));
+        assert_eq!(
+            run_probe(&good, &["--version"], long).await,
+            Probe::Printed("tool 1.2.3\n".into())
+        );
+        assert_eq!(run_probe(&bad, &[], long).await, Probe::Failed);
+        assert_eq!(
+            run_probe(&project.root().join("none"), &[], long).await,
+            Probe::Failed
+        );
+        assert_eq!(run_probe(&slow, &[], short).await, Probe::TimedOut);
+    }
+
+    #[test]
+    fn a_tool_cannot_be_uninstalled_while_it_downloads() {
+        let downloads = FormatterDownloads::default();
+        let download = downloads.claim(Tool::Shfmt, Busy::Downloading).unwrap();
+        assert!(downloads.claim(Tool::Shfmt, Busy::Uninstalling).is_err());
+        assert!(downloads.claim(Tool::Shfmt, Busy::Downloading).is_err());
+        let other = downloads.claim(Tool::Ruff, Busy::Uninstalling).unwrap();
+        drop(download);
+        assert!(downloads.claim(Tool::Shfmt, Busy::Uninstalling).is_ok());
+        drop(other);
     }
 
     #[tokio::test]

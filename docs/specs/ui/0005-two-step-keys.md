@@ -38,7 +38,8 @@ loading unchanged.
 - **AC-5 Run**: The next key, when it completes an active binding, runs that command with the focused element as
   target.
 - **AC-6 Cancel**: Escape, or any key that completes no active binding, cancels; that key is swallowed. Bare modifier
-  presses (⇧, ⌃, ⌥, ⌘ alone) keep waiting. Losing window focus or a mouse press cancels.
+  presses (⇧, ⌃, ⌥, ⌘ alone) keep waiting. Losing window focus, a mouse press, or choosing a macOS menu item (by
+  click or by its key) cancels; the menu item then runs.
 - **AC-7 Menu**: A menu item whose command has a two-step binding shows it in its title (`Close All [⌘R W]`) with no
   accelerator; choosing the item runs the command directly. Single-step items are unchanged.
 - **AC-8 Recorder**: In Settings → Keybindings, after a first combination the recorder waits about one second

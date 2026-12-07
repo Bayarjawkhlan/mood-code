@@ -115,6 +115,8 @@ const runMenuCommand = (
   actions: ReadonlyMap<string, MenuAction>,
   navigate: ReturnType<typeof useNavigate>
 ) => {
+  // A menu click never reaches the web view, so it would leave a pending first step waiting to eat the next key.
+  if (useShortcuts.getState().pendingKeys) useShortcuts.getState().setPendingKeys(null)
   const action = actions.get(id)
   if (!action) return
   const target = document.activeElement ?? document.body

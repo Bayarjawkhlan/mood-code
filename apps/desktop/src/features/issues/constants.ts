@@ -15,7 +15,7 @@ export const SORT_OPTIONS = [
 ] as const
 
 export const STATE_OPTIONS = [
-  { id: 'open', label: msg`Open` },
+  { id: 'open', label: msg({ message: 'Open', context: 'issue state' }) },
   { id: 'closed', label: msg`Closed` },
   { id: 'all', label: msg`All` }
 ] as const
@@ -35,7 +35,7 @@ export const GH_SETUP = {
 } as const
 
 export const ISSUE_STATE_LABELS: Record<IssueState, MessageDescriptor> = {
-  open: msg`Open`,
+  open: msg({ message: 'Open', context: 'issue state' }),
   completed: msg`Closed`,
   notPlanned: msg`Closed as not planned`
 }

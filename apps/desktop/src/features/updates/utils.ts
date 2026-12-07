@@ -45,7 +45,7 @@ const announce = (update: UpdateInfo) => {
     duration: 15_000,
     // The open settings dialog sets pointer-events: none on <body>, which the toaster inherits.
     className: 'pointer-events-auto',
-    action: { label: t`View`, onClick: () => useSettingsDialog.getState().open('about') }
+    action: { label: t({ message: 'View', context: 'button' }), onClick: () => useSettingsDialog.getState().open('about') }
   })
 }
 

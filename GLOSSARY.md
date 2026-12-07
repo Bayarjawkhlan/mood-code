@@ -92,6 +92,10 @@ switching on a missing one installs its tool first. Not to be confused with an a
 that needs the Command Line Tools, or when it fails to start; git features are then off and the Git tab offers to
 install it.
 
+**Simulator**: an iOS simulator (Xcode's `simctl`) or an Android virtual device (the SDK's `emulator`) that Mood Code
+lists in Settings → Simulators and opens in its own window, Simulator.app's or the emulator's, never in Mood Code's.
+Not a **Device**: that word is kept for pairing a real phone.
+
 **Formatter**: a tool that rewrites a file's layout on save or on Format Document. Each language has one built-in
 formatter; a project's own formatter (its Prettier or Biome) wins over it.
 

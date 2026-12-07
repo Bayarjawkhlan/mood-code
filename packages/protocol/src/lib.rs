@@ -4,8 +4,15 @@ pub mod errors;
 pub mod events;
 pub mod views;
 
+#[cfg(feature = "crypto")]
+pub mod cipher;
+#[cfg(feature = "crypto")]
+pub mod handshake;
+
 #[cfg(test)]
 mod fixtures;
+#[cfg(all(test, feature = "crypto"))]
+mod vectors;
 
 pub use commands::{ApprovalDecision, Command, CommandResult, Disposition};
 pub use envelope::{Body, Envelope, HandshakeFrame, Outcome};

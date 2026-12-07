@@ -97,10 +97,16 @@ pub enum ChatItemView {
         id: String,
         text: String,
         image_count: u32,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        text_truncated: bool,
     },
     Assistant {
         id: String,
         text: String,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        text_truncated: bool,
     },
     Tool {
         id: String,

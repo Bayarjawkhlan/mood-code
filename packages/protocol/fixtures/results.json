@@ -102,7 +102,7 @@
     "type": "getTranscript",
     "items": [
       { "kind": "user", "id": "item-1", "text": "Fix the flaky login test", "imageCount": 1 },
-      { "kind": "assistant", "id": "item-2", "text": "Looking at the test first." },
+      { "kind": "assistant", "id": "item-2", "text": "Looking at the test first.", "textTruncated": true },
       {
         "kind": "tool",
         "id": "item-3",

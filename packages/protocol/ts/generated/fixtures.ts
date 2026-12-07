@@ -254,7 +254,8 @@ export const results = [
       {
         "kind": "assistant",
         "id": "item-2",
-        "text": "Looking at the test first."
+        "text": "Looking at the test first.",
+        "textTruncated": true
       },
       {
         "kind": "tool",

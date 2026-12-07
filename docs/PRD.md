@@ -11,7 +11,7 @@ An open-source, desktop-only app (not monetised) that puts three tools in one li
 Problem: developers run an agent harness and a separate editor side by side, usually two Electron apps and two
 Chromium runtimes. One Tauri app cuts that memory.
 
-## What works today (specs 0002–0016, 0018–0020, ui/0001–0008, 2026-12-07)
+## What works today (specs 0002–0016, 0018–0020, 0022, ui/0001–0008, 2026-12-07)
 
 - **Layout**: left sidebar (threads only) | up to three thread splits | editor area with the bottom panel
   (terminal) under it | full-height right sidebar. The editor area fills when no thread is open; threads fill when
@@ -103,6 +103,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   confirm. The top bar's phone button, the command **Open simulator…** and **Window → Open Simulator…** open a
   searchable picker; a picked device boots in its own window (Simulator.app, Device Hub from Xcode 27, or the
   emulator's window), never in Mood Code's. Switches: the top-bar button, and cold boot for Android emulators.
+- **About and updates** (spec `_root/0022`): Settings → About shows the version, build, Tauri and webview versions
+  and links, and checks GitHub releases for a signed update (at launch, every 6 hours, or **Check for Updates…**),
+  downloads it with progress and restarts into it. `pnpm release` tags a version; a workflow builds draft releases for
+  macOS, Windows and Linux ([release.md](release.md)).
 
 ## Planned, in order
 

@@ -1,7 +1,7 @@
 # 0022. About page, in-app updates and the release pipeline
 
 **Date**: 2026-12-07
-**Status**: Proposed
+**Status**: Implemented
 **UI**: yes
 
 ## Summary

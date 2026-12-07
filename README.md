@@ -29,4 +29,4 @@ never touched, for example `MOOD_CODE_DATA_DIR=/tmp/mood-dev pnpm app`.
 ## Docs
 
 Start at [AGENTS.md](AGENTS.md). Product: [docs/PRD.md](docs/PRD.md). Rules: `docs/rules/`. Decisions: `docs/adr/`.
-Plans: `docs/specs/`.
+Plans: `docs/specs/`. Cutting a release and the updater: [docs/release.md](docs/release.md).

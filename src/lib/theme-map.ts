@@ -10,7 +10,6 @@ export type Theme = ThemeSource & { scheme: Scheme }
 
 export type Resolve = (theme: Theme) => string
 
-// A colour that must keep `min`:1 against every listed surface of the same theme.
 type Lift = { min: number; on: readonly string[] }
 
 type Token = { name: string; resolve: Resolve; lift?: Lift } | 'gap'
@@ -20,7 +19,7 @@ export type Mapping = {
   lifts?: Readonly<Record<string, string>>
 }
 
-export type Lifted = { name: string; from: string; fromRatio: number; to: string; toRatio: number }
+export type Lifted = { name: string; from: string; fromRatio: number; to: string; toRatio: number; min: number }
 
 type Rgb = [number, number, number]
 
@@ -41,7 +40,6 @@ export const parseHex = (hex: string): { rgb: Rgb; alpha: number } => {
 const toHex = (rgb: Rgb) =>
   `#${rgb.map((value) => Math.round(Math.min(255, Math.max(0, value))).toString(16).padStart(2, '0')).join('')}`
 
-// `#abc` and `#abcd` become six and eight digits, so a colour input and the stored value agree.
 export const normalizeHex = (hex: string) => {
   const digits = hex.replace('#', '').toLowerCase()
   return `#${digits.length <= 4 ? [...digits].map((digit) => digit + digit).join('') : digits}`
@@ -72,7 +70,7 @@ export const contrast = (a: string, b: string) => {
   return ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05)
 }
 
-// T3 Code writes its palettes as `oklch(L C H)`; Björn Ottosson's OKLab to linear sRGB, then gamma and clamping.
+// Björn Ottosson's OKLab to linear sRGB matrices.
 const oklchToHex = (l: number, c: number, h: number) => {
   const [a, b] = [c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)]
   const [L, M, S] = [
@@ -90,7 +88,6 @@ const oklchToHex = (l: number, c: number, h: number) => {
   return toHex(linear.map(gamma) as Rgb)
 }
 
-// Hex as is, `oklch(...)` converted; anything else (named colours, `rgb()`) is not a colour here.
 export const parseColor = (value: unknown): string | null => {
   if (isHex(value)) return normalizeHex(value)
   if (typeof value !== 'string') return null
@@ -100,14 +97,43 @@ export const parseColor = (value: unknown): string | null => {
   return oklchToHex(lightness, Number(match[3]), Number(match[4]))
 }
 
-export const stripJsonc = (text: string) =>
-  text
-    .replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (_match, string: string | undefined) => string ?? '')
-    .replace(/,(\s*[}\]])/g, '$1')
+const WHITESPACE = new Set([' ', '\t', '\n', '\r'])
+
+// One pass on purpose: a regex here backtracks quadratically on unterminated comments. Mirrored in themes.rs.
+export const stripJsonc = (text: string) => {
+  const out: string[] = []
+  let comma = -1
+  let index = 0
+  while (index < text.length) {
+    const char = text.charAt(index)
+    const next = text.charAt(index + 1)
+    if (char === '"') {
+      let end = index + 1
+      while (end < text.length && text.charAt(end) !== '"') end += text.charAt(end) === '\\' ? 2 : 1
+      out.push(text.slice(index, end + 1))
+      comma = -1
+      index = end + 1
+    } else if (char === '/' && next === '/') {
+      const end = text.indexOf('\n', index)
+      index = end === -1 ? text.length : end
+    } else if (char === '/' && next === '*') {
+      const end = text.indexOf('*/', index + 2)
+      if (end === -1) throw new Error('A block comment is never closed')
+      index = end + 2
+    } else {
+      if ((char === '}' || char === ']') && comma !== -1) out[comma] = ''
+      if (char === ',') comma = out.length
+      else if (!WHITESPACE.has(char)) comma = -1
+      out.push(char)
+      index += 1
+    }
+  }
+  return out.join('')
+}
 
 export const parseJsonc = (text: string): unknown => JSON.parse(stripJsonc(text.replace(/^\uFEFF/, '')))
 
-// POSIX-style join of a path relative to the file that names it; `null` when it climbs above the root.
+// Mirrored in themes.rs, which picks the package files to send by the same rules.
 export const joinRelative = (fromFile: string, relative: string): string | null => {
   const segments = fromFile.split('/').slice(0, -1)
   for (const segment of relative.replaceAll('\\', '/').split('/')) {
@@ -152,7 +178,7 @@ export const loadTheme = (path: string, reader: Reader, seen: readonly string[] 
   return { colors: { ...base.colors, ...colors }, tokenColors: [...base.tokenColors, ...tokenColors] }
 }
 
-// Keeps only string colours and rules with a usable shape, so a hostile file cannot reach CSS with anything else.
+// Security boundary: nothing but hex values and well-shaped rules may reach CSS from an imported file.
 export const themeSource = (file: Record<string, unknown>): ThemeSource => {
   const colors: Record<string, string> = {}
   if (isRecord(file.colors)) {
@@ -224,7 +250,7 @@ export const DEFAULTS: Readonly<Record<string, Record<Scheme, string>>> = {
   'terminal.ansiBrightWhite': { dark: '#e5e5e5', light: '#a5a5a5' }
 }
 
-// The first key the theme sets wins; a fully transparent value counts as unset (Dark Modern's secondary button).
+// A fully transparent value counts as unset (Dark Modern's secondary button).
 export const ui =
   (...keys: string[]): Resolve =>
   (theme) => {
@@ -234,8 +260,7 @@ export const ui =
     return normalizeHex(value)
   }
 
-// TextMate matching as in VS Code: a rule selector matches the scope itself or a parent (`constant` matches
-// `constant.numeric`); the longest selector wins, then the later rule. fontStyle-only and descendant rules are skipped.
+// Must match VS Code: the longest matching selector wins, then the later rule. Descendant selectors are skipped.
 export const scope =
   (name: string, fallback?: Resolve): Resolve =>
   (theme) => {
@@ -276,7 +301,6 @@ const text = { min: 4.5, on: SELECTED_ROW_SURFACES }
 
 const ring = { min: 3, on: FOCUS_SURFACES }
 
-// R1 (spec 0016): a selection must stand out from the editor; the text on it must stay readable.
 export const SELECTION_MIN = 1.8
 
 export const SELECTION_TEXT_MIN = 3
@@ -371,7 +395,6 @@ const TOKENS: readonly Token[] = [
   }))
 ]
 
-// The token list split at its gaps: interface, code and editor, git, terminal.
 export const TOKEN_GROUPS: readonly (readonly string[])[] = TOKENS.reduce<string[][]>(
   (groups, token) => {
     if (token === 'gap') groups.push([])
@@ -405,11 +428,15 @@ export const mapTheme = (theme: Theme, mapping: Mapping = {}) => {
     if (fromRatio >= min) continue
     const pinned = mapping.lifts?.[token.name]
     const steps = Array.from({ length: 100 }, (_, step) => mix(own, target, (step + 1) / 100))
-    const to = pinned ?? steps.find((candidate) => worstOn(candidate, on) >= min)
-    const toRatio = to ? worstOn(to, on) : 0
-    if (!to || toRatio < min) throw new Error(`${token.name} cannot be lifted to ${min}:1`)
+    // Surfaces on both sides of the colour (a light row in a dark theme) can make `min` unreachable; take the best.
+    const best = () =>
+      [own, ...steps, '#000000', '#ffffff'].reduce((winner, candidate) =>
+        worstOn(candidate, on) > worstOn(winner, on) ? candidate : winner
+      )
+    const to = pinned ?? steps.find((candidate) => worstOn(candidate, on) >= min) ?? best()
+    if (to === own) continue
     values.set(token.name, to)
-    lifted.push({ name: token.name, from: own, fromRatio, to, toRatio })
+    lifted.push({ name: token.name, from: own, fromRatio, to, toRatio: worstOn(to, on), min })
   }
   return { values, lifted }
 }
@@ -424,7 +451,6 @@ export const themeBlock = (selector: string, scheme: Scheme, values: ReadonlyMap
   return `${selector} {\n  color-scheme: ${scheme};\n\n${groups.map((lines) => lines.join('\n')).join('\n\n')}\n}`
 }
 
-// T3 Code's palette roles (packages/shared/src/themePalettes.ts) as the VS Code keys the mapping reads.
 const T3_ROLES: Readonly<Record<string, string>> = {
   'editor.background': 'canvas',
   'editor.foreground': 'text',
@@ -452,7 +478,6 @@ const T3_ROLES: Readonly<Record<string, string>> = {
 export const isT3Palette = (value: unknown): value is Record<string, unknown> =>
   isRecord(value) && ['canvas', 'text', 'sidebar'].every((role) => typeof value[role] === 'string')
 
-// T3 Code themes carry no code colours; `syntax` supplies them (Dark Modern or Light Modern).
 export const t3PaletteTheme = (palette: Record<string, unknown>, syntax: ThemeSource): ThemeSource => {
   const colors: Record<string, string> = {}
   for (const [key, role] of Object.entries(T3_ROLES)) {
@@ -462,14 +487,12 @@ export const t3PaletteTheme = (palette: Record<string, unknown>, syntax: ThemeSo
   return { colors, tokenColors: syntax.tokenColors }
 }
 
-// VS Code's `uiTheme` and a theme file's `type`.
 export const schemeOf = (kind: unknown): Scheme | null => {
   if (kind === 'vs' || kind === 'light' || kind === 'hc-light') return 'light'
   if (kind === 'vs-dark' || kind === 'dark' || kind === 'hc-black') return 'dark'
   return null
 }
 
-// A theme that names no scheme is light when its editor background is.
 export const guessScheme = (source: ThemeSource): Scheme => {
   const background = source.colors['editor.background']
   return background && luminance(flatten(background, '#808080')) > 0.4 ? 'light' : 'dark'

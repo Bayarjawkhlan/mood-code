@@ -78,6 +78,8 @@ const VARIANTS: readonly Variant[] = [
 
 const variants = VARIANTS.map((variant) => {
   const built = mapTheme({ scheme: variant.scheme, ...variant.load() }, variant)
+  for (const { name, toRatio, min } of built.lifted)
+    if (toRatio < min) throw new Error(`${variant.id}: ${name} reaches only ${toRatio.toFixed(2)}:1, under ${min}:1`)
   const readable = selectionTextContrast(built.values)
   if (readable < SELECTION_TEXT_MIN)
     throw new Error(`${variant.id}: text on the selection is ${readable.toFixed(2)}:1, under ${SELECTION_TEXT_MIN}:1`)

@@ -17,6 +17,8 @@ export type UserTheme = {
 
 export type ThemeDraft = Omit<UserTheme, 'id'>
 
+export type PackageThemes = { drafts: Array<ThemeDraft>; failures: Array<string> }
+
 export type ThemeSortId = (typeof THEME_SORTS)[number]['id']
 
 export type ThemeEditorTarget = { mode: 'create'; base: string } | { mode: 'edit'; id: string }

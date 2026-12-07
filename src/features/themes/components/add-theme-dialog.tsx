@@ -1,6 +1,6 @@
 import { open as openFileDialog } from '@tauri-apps/plugin-dialog'
 import { CheckIcon, DownloadIcon, PackageIcon, PlusIcon, SearchIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -61,6 +61,15 @@ const AddTheme = ({ onClose }: { onClose: () => void }) => {
   const [json, setJson] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [isImporting, setIsImporting] = useState(false)
+  // An install or import that finishes after the dialog closed must not add or switch themes.
+  const isOpen = useRef(true)
+
+  useEffect(() => {
+    isOpen.current = true
+    return () => {
+      isOpen.current = false
+    }
+  }, [])
 
   useEffect(() => {
     const text = query.trim()
@@ -90,9 +99,14 @@ const AddTheme = ({ onClose }: { onClose: () => void }) => {
     setInstalling(extension.id)
     setError(null)
     try {
-      const drafts = themesFromPackage(await ipc.themesInstall(extension.namespace, extension.name))
-      added(drafts)
-      setInstalled((previous) => new Set(previous).add(extension.id))
+      const pkg = await ipc.themesInstall(extension.namespace, extension.name)
+      if (!isOpen.current) return
+      const { drafts, failures } = themesFromPackage(pkg)
+      if (drafts.length > 0) {
+        added(drafts)
+        setInstalled((previous) => new Set(previous).add(extension.id))
+      }
+      if (failures.length > 0) setError(`${extension.displayName}: could not read ${failures.join('; ')}`)
     } catch (reason) {
       setError(`${extension.displayName}: ${errorText(reason)}`)
     } finally {
@@ -106,7 +120,9 @@ const AddTheme = ({ onClose }: { onClose: () => void }) => {
     try {
       const source = text.trim()
       const body = /^https:\/\//i.test(source) ? await ipc.themesFetchUrl(source) : source
-      added(await themesFromText(body))
+      const drafts = await themesFromText(body)
+      if (!isOpen.current) return
+      added(drafts)
       onClose()
     } catch (reason) {
       setError(errorText(reason))

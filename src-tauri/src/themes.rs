@@ -1,5 +1,6 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs};
 use std::time::Duration;
 
 use base64::Engine;
@@ -36,6 +37,7 @@ const MAX_PACKAGE_TEXT_BYTES: usize = 16 * 1024 * 1024;
 const MAX_ZIP_ENTRIES: usize = 5_000;
 const MAX_THEMES: usize = 40;
 const TEXT_EXTENSIONS: [&str; 5] = [".json", ".jsonc", ".tmtheme", ".plist", ".xml"];
+const MANIFEST: &str = "extension/package.json";
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -66,7 +68,6 @@ pub struct ThemePackage {
     display_name: String,
     version: String,
     themes: Vec<ThemeContribution>,
-    // Theme-shaped text files of the package by their path in the VSIX (`extension/themes/x.json`).
     files: BTreeMap<String, String>,
 }
 
@@ -74,14 +75,120 @@ fn network(error: reqwest::Error) -> AppError {
     AppError::msg(format!("Could not reach Open VSX: {error}"))
 }
 
-fn client(timeout: Duration) -> AppResult<reqwest::Client> {
+fn builder(timeout: Duration) -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))
         .timeout(timeout)
         .https_only(true)
         .user_agent("Mood Code")
+}
+
+fn client(timeout: Duration) -> AppResult<reqwest::Client> {
+    builder(timeout).build().map_err(network)
+}
+
+// A proxy would resolve the host itself and bypass `PublicResolver`, so URL imports connect directly.
+fn url_client(timeout: Duration) -> AppResult<reqwest::Client> {
+    builder(timeout)
+        .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
+        .dns_resolver(PublicResolver)
         .build()
         .map_err(network)
+}
+
+fn is_public_v4(ip: Ipv4Addr) -> bool {
+    let [first, second, ..] = ip.octets();
+    !(ip.is_loopback()
+        || ip.is_private()
+        || ip.is_link_local()
+        || ip.is_unspecified()
+        || ip.is_broadcast()
+        || ip.is_multicast()
+        || first == 0
+        || (first == 100 && (64..128).contains(&second)))
+}
+
+fn is_public_v6(ip: Ipv6Addr) -> bool {
+    if let Some(v4) = ip.to_ipv4_mapped() {
+        return is_public_v4(v4);
+    }
+    !(ip.is_loopback()
+        || ip.is_unspecified()
+        || ip.is_unique_local()
+        || ip.is_unicast_link_local()
+        || ip.is_multicast())
+}
+
+fn is_public(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(ip) => is_public_v4(ip),
+        IpAddr::V6(ip) => is_public_v6(ip),
+    }
+}
+
+fn public_addrs(addrs: impl IntoIterator<Item = SocketAddr>) -> Vec<SocketAddr> {
+    addrs
+        .into_iter()
+        .filter(|addr| is_public(addr.ip()))
+        .collect()
+}
+
+// Checks addresses after lookup, so a public name that resolves to a private address (DNS rebinding) is refused.
+struct PublicResolver;
+
+impl reqwest::dns::Resolve for PublicResolver {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let host = name.as_str().to_owned();
+        Box::pin(async move {
+            let found = tauri::async_runtime::spawn_blocking(move || {
+                (host.as_str(), 0).to_socket_addrs().map(Vec::from_iter)
+            })
+            .await
+            .map_err(|error| std::io::Error::other(error.to_string()))??;
+            let public = public_addrs(found);
+            if public.is_empty() {
+                return Err(std::io::Error::other("that host is on a private network").into());
+            }
+            Ok(Box::new(public.into_iter()) as reqwest::dns::Addrs)
+        })
+    }
+}
+
+fn import_url(url: &str) -> AppResult<reqwest::Url> {
+    let parsed = reqwest::Url::parse(url.trim())
+        .ok()
+        .filter(|url| url.scheme() == "https")
+        .ok_or_else(|| AppError::msg("Paste an https:// link to a theme .json file."))?;
+    let host = parsed.host_str().unwrap_or_default();
+    let unbracketed = host.trim_start_matches('[').trim_end_matches(']');
+    let public = match unbracketed.parse::<IpAddr>() {
+        Ok(ip) => is_public(ip),
+        Err(_) => {
+            let domain = host.trim_end_matches('.').to_ascii_lowercase();
+            !domain.is_empty() && domain != "localhost" && !domain.ends_with(".localhost")
+        }
+    };
+    if !public {
+        return Err(AppError::msg(
+            "Mood Code only imports themes from public https links, not from this computer or a private network.",
+        ));
+    }
+    Ok(parsed)
+}
+
+// reqwest's own message stops at "error sending request"; the reason is at the end of its source chain.
+fn cause(error: &reqwest::Error) -> String {
+    let mut root: &dyn std::error::Error = error;
+    while let Some(inner) = root.source() {
+        root = inner;
+    }
+    let (outer, inner) = (error.to_string(), root.to_string());
+    if outer == inner {
+        outer
+    } else {
+        format!("{outer}: {inner}")
+    }
 }
 
 async fn get(client: &reqwest::Client, url: &str, cap: usize, what: &str) -> AppResult<Vec<u8>> {
@@ -90,7 +197,12 @@ async fn get(client: &reqwest::Client, url: &str, cap: usize, what: &str) -> App
         .send()
         .await
         .and_then(reqwest::Response::error_for_status)
-        .map_err(|error| AppError::msg(format!("Could not download {what}: {error}")))?;
+        .map_err(|error| AppError::msg(format!("Could not download {what}: {}", cause(&error))))?;
+    if response.status().is_redirection() {
+        return Err(AppError::msg(format!(
+            "The link to the {what} redirects elsewhere. Paste the final https:// link instead."
+        )));
+    }
     let too_large = || AppError::msg(format!("The {what} is larger than Mood Code accepts."));
     if response
         .content_length()
@@ -135,6 +247,8 @@ fn open_vsx_url(value: &Value, key: &str) -> Option<String> {
 
 fn is_identifier(value: &str) -> bool {
     !value.is_empty()
+        && value != "."
+        && value != ".."
         && value.len() <= 128
         && value
             .chars()
@@ -329,6 +443,105 @@ fn package_files(bytes: Vec<u8>) -> AppResult<BTreeMap<String, String>> {
     Ok(files)
 }
 
+// The same JSONC rules as `stripJsonc` in `src/lib/theme-map.ts`, so both sides read a theme file alike.
+fn strip_jsonc(text: &str) -> Option<String> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut comma = None;
+    let mut index = 0;
+    while index < bytes.len() {
+        match (bytes[index], bytes.get(index + 1)) {
+            (b'"', _) => {
+                let mut end = index + 1;
+                while end < bytes.len() && bytes[end] != b'"' {
+                    end += if bytes[end] == b'\\' { 2 } else { 1 };
+                }
+                let end = (end + 1).min(bytes.len());
+                out.extend_from_slice(&bytes[index..end]);
+                comma = None;
+                index = end;
+            }
+            (b'/', Some(b'/')) => {
+                index = bytes[index..]
+                    .iter()
+                    .position(|byte| *byte == b'\n')
+                    .map_or(bytes.len(), |offset| index + offset);
+            }
+            (b'/', Some(b'*')) => {
+                let offset = bytes[index + 2..]
+                    .windows(2)
+                    .position(|pair| pair == b"*/")?;
+                index += offset + 4;
+            }
+            (byte, _) => {
+                if matches!(byte, b'}' | b']')
+                    && let Some(at) = comma.take()
+                {
+                    out[at] = b' ';
+                }
+                if byte == b',' {
+                    comma = Some(out.len());
+                } else if !byte.is_ascii_whitespace() {
+                    comma = None;
+                }
+                out.push(byte);
+                index += 1;
+            }
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+// The same rules as `joinRelative` in `src/lib/theme-map.ts`.
+fn join_relative(from_file: &str, relative: &str) -> Option<String> {
+    let mut segments: Vec<&str> = from_file.split('/').collect();
+    segments.pop();
+    let relative = relative.replace('\\', "/");
+    for segment in relative.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                segments.pop()?;
+            }
+            _ => segments.push(segment),
+        }
+    }
+    Some(segments.join("/"))
+}
+
+fn theme_references(path: &str, text: &str) -> Vec<String> {
+    let Some(file) = strip_jsonc(text).and_then(|text| serde_json::from_str::<Value>(&text).ok())
+    else {
+        return Vec::new();
+    };
+    ["include", "tokenColors"]
+        .iter()
+        .filter_map(|key| join_relative(path, file.get(key)?.as_str()?))
+        .collect()
+}
+
+fn referenced_files(
+    mut files: BTreeMap<String, String>,
+    themes: &[ThemeContribution],
+) -> BTreeMap<String, String> {
+    let mut pending: Vec<String> = themes
+        .iter()
+        .filter_map(|theme| join_relative(MANIFEST, &theme.path))
+        .collect();
+    let mut seen = BTreeSet::new();
+    let mut kept = BTreeMap::new();
+    while let Some(path) = pending.pop() {
+        if !seen.insert(path.clone()) {
+            continue;
+        }
+        if let Some(text) = files.remove(&path) {
+            pending.extend(theme_references(&path, &text));
+            kept.insert(path, text);
+        }
+    }
+    kept
+}
+
 fn contributions(manifest: &Value) -> AppResult<Vec<ThemeContribution>> {
     let themes = manifest
         .pointer("/contributes/themes")
@@ -379,10 +592,14 @@ pub async fn themes_install(namespace: String, name: String) -> AppResult<ThemeP
     };
     let version = text(&detail, "version");
     let bytes = get(&client, &download, MAX_VSIX_BYTES, "theme extension").await?;
-    verify(&bytes, &get(&client, &checksum, 256, "checksum").await?)?;
-    let files = blocking(move || package_files(bytes)).await?;
+    let checksum = get(&client, &checksum, 256, "checksum").await?;
+    let files = blocking(move || {
+        verify(&bytes, &checksum)?;
+        package_files(bytes)
+    })
+    .await?;
     let manifest: Value = files
-        .get("extension/package.json")
+        .get(MANIFEST)
         .and_then(|text| serde_json::from_str(text).ok())
         .ok_or_else(|| AppError::msg("That extension package has no readable manifest."))?;
     let id = format!("{namespace}.{name}");
@@ -404,22 +621,20 @@ pub async fn themes_install(namespace: String, name: String) -> AppResult<ThemeP
     let display_name = Some(text(&detail, "displayName"))
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| name.clone());
+    let themes = contributions(&manifest)?;
     Ok(ThemePackage {
-        themes: contributions(&manifest)?,
+        files: referenced_files(files, &themes),
+        themes,
         id,
         display_name,
         version,
-        files,
     })
 }
 
 #[tauri::command]
 pub async fn themes_fetch_url(url: String) -> AppResult<String> {
-    let parsed = reqwest::Url::parse(url.trim())
-        .ok()
-        .filter(|url| url.scheme() == "https" && url.host_str().is_some())
-        .ok_or_else(|| AppError::msg("Paste an https:// link to a theme .json file."))?;
-    let client = client(Duration::from_secs(30))?;
+    let parsed = import_url(&url)?;
+    let client = url_client(Duration::from_secs(30))?;
     let bytes = get(&client, parsed.as_str(), MAX_FILE_BYTES, "theme file").await?;
     String::from_utf8(strip_bom(&bytes).to_vec())
         .map_err(|_| AppError::msg("That link is not a text file."))
@@ -462,6 +677,121 @@ mod tests {
         assert!(open_vsx_url(&detail("https://example.com/x.vsix"), "download").is_none());
         assert!(detail_url("enkia", "tokyo-night").is_ok());
         assert!(detail_url("../x", "y").is_err());
+        assert!(detail_url("..", "y").is_err());
+        assert!(detail_url("x", ".").is_err());
+        assert!(detail_url("x", "a.b").is_ok());
+    }
+
+    #[test]
+    fn url_imports_refuse_local_and_private_hosts() {
+        for url in [
+            "https://example.com/theme.json",
+            "https://8.8.8.8/theme.json",
+            "https://[2606:4700::1111]/theme.json",
+        ] {
+            assert!(import_url(url).is_ok(), "{url}");
+        }
+        for url in [
+            "http://example.com/theme.json",
+            "https://localhost/theme.json",
+            "https://LOCALHOST./theme.json",
+            "https://api.localhost/theme.json",
+            "https://127.0.0.1/theme.json",
+            "https://2130706433/theme.json",
+            "https://10.0.0.8/theme.json",
+            "https://172.16.4.1/theme.json",
+            "https://192.168.1.1/theme.json",
+            "https://169.254.169.254/latest",
+            "https://100.64.0.1/theme.json",
+            "https://0.0.0.0/theme.json",
+            "https://[::1]/theme.json",
+            "https://[::]/theme.json",
+            "https://[fd00::1]/theme.json",
+            "https://[fe80::1]/theme.json",
+            "https://[::ffff:127.0.0.1]/theme.json",
+        ] {
+            assert!(import_url(url).is_err(), "{url}");
+        }
+    }
+
+    #[test]
+    fn resolved_addresses_keep_only_public_ones() {
+        let addr = |text: &str| text.parse::<SocketAddr>().unwrap();
+        let found = public_addrs([
+            addr("93.184.215.14:443"),
+            addr("127.0.0.1:443"),
+            addr("192.168.0.2:443"),
+            addr("100.127.255.255:443"),
+            addr("[fc00::1]:443"),
+            addr("[2606:4700::1111]:443"),
+        ]);
+        assert_eq!(
+            found,
+            vec![addr("93.184.215.14:443"), addr("[2606:4700::1111]:443")]
+        );
+        assert!(is_public_v4(Ipv4Addr::new(100, 128, 0, 1)));
+    }
+
+    #[test]
+    fn the_resolver_refuses_names_that_resolve_to_this_computer() {
+        let name = "localhost".parse::<reqwest::dns::Name>().unwrap();
+        let resolved =
+            tauri::async_runtime::block_on(reqwest::dns::Resolve::resolve(&PublicResolver, name));
+        let error = resolved.err().map(|error| error.to_string());
+        assert_eq!(error.as_deref(), Some("that host is on a private network"));
+    }
+
+    #[test]
+    fn jsonc_strips_comments_and_trailing_commas_outside_strings() {
+        let text = "{ // note\n \"a\": \"x, } // y /* z\", /* c */ \"b\": [1, 2,], }";
+        let value: Value = serde_json::from_str(&strip_jsonc(text).unwrap()).unwrap();
+        assert_eq!(
+            value,
+            serde_json::json!({ "a": "x, } // y /* z", "b": [1, 2] })
+        );
+        assert!(strip_jsonc("{ /* open").is_none());
+        assert_eq!(strip_jsonc("\"a\\\"b\"").unwrap(), "\"a\\\"b\"");
+    }
+
+    #[test]
+    fn packages_return_only_the_files_their_themes_reference() {
+        let files: BTreeMap<String, String> = [
+            (MANIFEST, "{}"),
+            (
+                "extension/themes/night.json",
+                "{ // base\n \"include\": \"./base.json\", \"tokenColors\": \"../syntax/night.tmTheme\", }",
+            ),
+            (
+                "extension/themes/base.json",
+                "{ \"include\": \"./night.json\" }",
+            ),
+            ("extension/syntax/night.tmTheme", "<plist/>"),
+            ("extension/themes/unused.json", "{}"),
+            ("extension/secret.json", "{}"),
+        ]
+        .into_iter()
+        .map(|(path, text)| (path.to_owned(), text.to_owned()))
+        .collect();
+        let themes = [
+            ThemeContribution {
+                label: None,
+                ui_theme: None,
+                path: "./themes/night.json".to_owned(),
+            },
+            ThemeContribution {
+                label: None,
+                ui_theme: None,
+                path: "../../outside.json".to_owned(),
+            },
+        ];
+        assert_eq!(
+            referenced_files(files, &themes).keys().collect::<Vec<_>>(),
+            vec![
+                "extension/syntax/night.tmTheme",
+                "extension/themes/base.json",
+                "extension/themes/night.json",
+            ]
+        );
     }
 
     #[test]

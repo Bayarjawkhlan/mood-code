@@ -20,7 +20,7 @@ import {
 } from '@/lib/theme-map'
 
 import { MAX_THEME_LABEL, USER_THEMES_STYLE_ID } from './constants'
-import type { ThemeDraft, UserTheme } from './types'
+import type { PackageThemes, ThemeDraft, UserTheme } from './types'
 
 type Json = Record<string, unknown>
 
@@ -150,32 +150,35 @@ const parseTmTheme = (xml: string): TokenColor[] => {
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-export const themesFromPackage = (pkg: ThemePackage): Array<ThemeDraft> => {
+export const themesFromPackage = (pkg: ThemePackage): PackageThemes => {
   const read = (path: string) => {
     const text = pkg.files[path]
     if (text === undefined) throw new Error(`${path} is missing from the extension`)
     return text
   }
   const reader = { read, readTokenColors: (path: string) => parseTmTheme(read(path)) }
-  return pkg.themes.map((contribution) => {
+  const drafts: Array<ThemeDraft> = []
+  const failures: Array<string> = []
+  for (const contribution of pkg.themes) {
     const path = joinRelative('extension/package.json', contribution.path)
-    if (!path) throw new Error(`${contribution.path} points outside the extension`)
     try {
+      if (!path) throw new Error('it points outside the extension')
       const source = loadTheme(path, reader)
       const file = parseJsonc(read(path))
       const scheme =
         schemeOf(contribution.uiTheme) ?? schemeOf(isRecord(file) ? file.type : null) ?? guessScheme(source)
-      return {
+      drafts.push({
         label: cleanLabel(contribution.label, pkg.displayName),
         scheme,
         tokens: tokensFrom(source, scheme),
         origin: `Open VSX: ${pkg.id} ${pkg.version}`,
         collection: pkg.id
-      }
+      })
     } catch (error) {
-      throw new Error(`Could not read ${contribution.label ?? path}: ${errorText(error)}`)
+      failures.push(`${contribution.label ?? contribution.path} (${errorText(error)})`)
     }
-  })
+  }
+  return { drafts, failures }
 }
 
 const SINGLE_FILE = 'theme.json'

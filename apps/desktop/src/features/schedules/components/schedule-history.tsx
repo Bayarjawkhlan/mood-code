@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import {
   CircleCheckIcon,
@@ -12,6 +13,7 @@ import {
 import { useNeedsApproval } from '@/features/threads/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useWorkspace } from '@/features/workspace/store'
+import { useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 
 import type { Schedule, ScheduleRun } from '../types'
@@ -20,12 +22,17 @@ import { formatWhen, improveFromRun, runStatusLabel } from '../utils'
 type ScheduleHistoryProps = { schedule: Schedule; className?: string }
 
 export const ScheduleHistory = ({ schedule, className }: ScheduleHistoryProps) => {
+  const { t } = useLingui()
   const now = Date.now()
   return (
-    <section aria-label="History" className={cn('flex min-h-0 flex-col', className)}>
-      <h2 className="px-3 pt-3 pb-1.5 text-xs font-medium text-muted-foreground">History</h2>
+    <section aria-label={t`History`} className={cn('flex min-h-0 flex-col', className)}>
+      <h2 className="px-3 pt-3 pb-1.5 text-xs font-medium text-muted-foreground">
+        <Trans>History</Trans>
+      </h2>
       {schedule.history.length === 0 ? (
-        <p className="px-3 text-xs text-muted-foreground">No runs yet.</p>
+        <p className="px-3 text-xs text-muted-foreground">
+          <Trans>No runs yet.</Trans>
+        </p>
       ) : (
         <ol className="flex min-h-0 flex-col overflow-y-auto px-1.5 pb-2">
           {schedule.history.map((run) => (
@@ -40,11 +47,15 @@ export const ScheduleHistory = ({ schedule, className }: ScheduleHistoryProps) =
 type HistoryRowProps = { scheduleId: string; run: ScheduleRun; now: number }
 
 const HistoryRow = ({ scheduleId, run, now }: HistoryRowProps) => {
+  const { t } = useLingui()
+  useDateFormat()
   const threadExists = useWorkspace((state) => state.threads.some((thread) => thread.id === run.threadId))
   const needsApproval = useNeedsApproval(run.threadId ?? '')
 
   const label = runStatusLabel(run, needsApproval)
-  const detail = [run.late ? 'Ran late' : null, run.status === 'failed' ? run.reason : null].filter(Boolean).join(' · ')
+  const detail = [run.late ? t`Ran late` : null, run.status === 'failed' ? run.reason : null]
+    .filter(Boolean)
+    .join(' · ')
   const content = (
     <>
       <RunStatusIcon run={run} needsApproval={needsApproval} />
@@ -60,7 +71,7 @@ const HistoryRow = ({ scheduleId, run, now }: HistoryRowProps) => {
         <Link
           to="/threads/$threadId"
           params={{ threadId: run.threadId }}
-          title="Open the run’s thread"
+          title={t`Open the run’s thread`}
           className="flex min-w-0 flex-1 items-center gap-2 rounded focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
         >
           {content}
@@ -69,10 +80,10 @@ const HistoryRow = ({ scheduleId, run, now }: HistoryRowProps) => {
         <span className="flex min-w-0 flex-1 items-center gap-2">{content}</span>
       )}
       {threadExists && run.status !== 'running' && run.status !== 'skipped' ? (
-        <IconTooltip label="Improve from this run">
+        <IconTooltip label={t`Improve from this run`}>
           <button
             type="button"
-            aria-label="Improve from this run"
+            aria-label={t`Improve from this run`}
             onClick={() => void improveFromRun(scheduleId, run.id)}
             className="icon-action hidden shrink-0 group-focus-within/run:flex group-hover/run:flex"
           >

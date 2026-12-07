@@ -1,3 +1,4 @@
+import { msg, t } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { toast } from 'sonner'
 
@@ -5,12 +6,12 @@ import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { registerCommands } from '@/features/shortcuts/store'
 import { commandTabKey, openCommandTab } from '@/features/terminal/utils'
+import { translate } from '@/lib/i18n'
 import { ipc, type SimDevice, type SimPlatform, type SimulatorTools } from '@/lib/ipc'
 
 import {
   DEVICE_HUB_HINT,
   IOS_RUNTIME_INSTALL,
-  PLATFORM_INFO,
   PLATFORMS,
   REFRESH_AFTER_MS,
   RUNNING_STATES,
@@ -102,44 +103,50 @@ const withBusy = async (device: SimDevice, action: DeviceAction, run: () => Prom
 
 export const openDevice = (device: SimDevice) =>
   withBusy(device, 'opening', async () => {
-    const toastId = toast.loading(`Opening ${device.name}…`)
+    const { name } = device
+    const toastId = toast.loading(t`Opening ${name}…`)
     try {
       const coldBoot = device.platform === 'android' && useSettings.getState().simulatorColdBoot
       const outcome = await ipc.simulatorOpen(device.platform, device.id, coldBoot)
       switch (outcome) {
         case 'alreadyRunning':
-          toast(`${device.name} is already running`, { id: toastId, description: 'Its emulator window is open.' })
+          toast(t`${name} is already running`, { id: toastId, description: t`Its emulator window is open.` })
           break
         case 'openedInDeviceHub':
-          toast.success(`${device.name} is booted`, { id: toastId, description: DEVICE_HUB_HINT })
+          toast.success(t`${name} is booted`, { id: toastId, description: translate(DEVICE_HUB_HINT) })
           break
         case 'opened':
-          toast.success(`${device.name} is open`, {
+          toast.success(t`${name} is open`, {
             id: toastId,
-            description: `In ${PLATFORM_INFO[device.platform].window}. Booting can take a moment.`
+            description:
+              device.platform === 'ios'
+                ? t`In Simulator. Booting can take a moment.`
+                : t`In its emulator window. Booting can take a moment.`
           })
       }
     } catch (error) {
-      toast.error(`Could not open ${device.name}`, { id: toastId, description: errorText(error) })
+      toast.error(t`Could not open ${name}`, { id: toastId, description: errorText(error) })
     }
   })
 
 export const shutDownDevice = (device: SimDevice) =>
   withBusy(device, 'shuttingDown', async () => {
+    const { name } = device
     try {
       await ipc.simulatorShutdown(device.platform, device.id)
     } catch (error) {
-      toast.error(`Could not shut down ${device.name}`, { description: errorText(error) })
+      toast.error(t`Could not shut down ${name}`, { description: errorText(error) })
     }
   })
 
 export const eraseDevice = (device: SimDevice) =>
   withBusy(device, 'erasing', async () => {
+    const { name } = device
     try {
       await ipc.simulatorErase(device.id)
-      toast.success(`${device.name} is erased`)
+      toast.success(t`${name} is erased`)
     } catch (error) {
-      toast.error(`Could not erase ${device.name}`, { description: errorText(error) })
+      toast.error(t`Could not erase ${name}`, { description: errorText(error) })
     }
   })
 
@@ -148,22 +155,31 @@ export const groupDevices = (devices: Array<SimDevice>, platform: SimPlatform): 
   const rest = devices.filter((device) => !isRunning(device))
   const groups: Array<RuntimeGroup> = []
   if (platform === 'android') {
-    if (rest.length > 0) groups.push({ title: null, devices: rest, isOpen: true })
+    if (rest.length > 0) groups.push({ key: 'all', title: null, devices: rest, isOpen: true, isRunning: false })
   } else {
     const families = new Set<string>()
     for (const device of rest) {
-      const title = device.runtime ?? 'Other'
-      const group = groups.find((item) => item.title === title)
+      const { runtime } = device
+      const key = runtime ?? 'other'
+      const group = groups.find((item) => item.key === key)
       if (group) {
         group.devices.push(device)
         continue
       }
-      const family = title.split(' ')[0] ?? title
-      groups.push({ title, devices: [device], isOpen: !families.has(family) })
+      const family = key.split(' ')[0] ?? key
+      groups.push({
+        key,
+        title: runtime ?? msg`Other`,
+        devices: [device],
+        isOpen: !families.has(family),
+        isRunning: false
+      })
       families.add(family)
     }
   }
-  return running.length > 0 ? [{ title: 'Running', devices: running, isOpen: true }, ...groups] : groups
+  return running.length > 0
+    ? [{ key: 'running', title: msg`Running`, devices: running, isOpen: true, isRunning: true }, ...groups]
+    : groups
 }
 
 const runInTerminal = (title: string, command: string) => {
@@ -177,12 +193,12 @@ const runInTerminal = (title: string, command: string) => {
   useSimulators.getState().setPickerOpen(false)
 }
 
-export const installAndroidStudio = (command: string) => runInTerminal('Install Android Studio', command)
+export const installAndroidStudio = (command: string) => runInTerminal(t`Install Android Studio`, command)
 
-export const installIosRuntime = () => runInTerminal('Get iOS runtime', IOS_RUNTIME_INSTALL)
+export const installIosRuntime = () => runInTerminal(t`Get iOS runtime`, IOS_RUNTIME_INSTALL)
 
 export const openLink = (url: string) =>
-  openUrl(url).catch((error: unknown) => toast.error('Could not open the page', { description: errorText(error) }))
+  openUrl(url).catch((error: unknown) => toast.error(t`Could not open the page`, { description: errorText(error) }))
 
 export const openSimulatorPicker = () => {
   useSimulators.getState().setPickerOpen(true)
@@ -197,7 +213,7 @@ export const openSimulatorSettings = () => {
 registerCommands([
   {
     id: 'simulators.open',
-    title: 'Open simulator…',
+    title: msg`Open simulator…`,
     category: 'General',
     defaultKeys: null,
     when: 'always',

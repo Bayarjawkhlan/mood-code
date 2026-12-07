@@ -1,3 +1,4 @@
+import { plural, t } from '@lingui/core/macro'
 import { open } from '@tauri-apps/plugin-dialog'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -26,6 +27,7 @@ import {
   type ScheduleFire,
   type ScheduleFiles
 } from '@/lib/ipc'
+import { formatClock, formatDate, WEEKDAY_DAY } from '@/lib/dates'
 
 import {
   APPROVAL_TIMEOUT_MS,
@@ -36,11 +38,10 @@ import {
   PREVIEW_REFRESH_MS,
   PROPOSAL_RULE,
   SYNC_DELAY_MS,
-  TRANSCRIPT_LIMIT,
-  WEEKDAYS
+  TRANSCRIPT_LIMIT
 } from './constants'
 import { useSchedules } from './store'
-import type { DiffLine, RepeatKind, RunStatus, Schedule, ScheduleDraft, ScheduleRun } from './types'
+import type { DiffLine, RepeatKind, Schedule, ScheduleDraft, ScheduleRun } from './types'
 
 const findSchedule = (id: string) => useSchedules.getState().schedules.find((schedule) => schedule.id === id)
 
@@ -49,72 +50,85 @@ const findThread = (id: string | null) =>
 
 // Labels
 
-export const formatClock = (hour: number, minute: number) =>
-  new Date(2000, 0, 1, hour, minute).toLocaleTimeString(undefined, {
-    hour: 'numeric',
-    minute: '2-digit'
-  })
+const clockLabel = (hour: number, minute: number) => formatClock(new Date(2000, 0, 1, hour, minute))
+
+// 2023-01-01 was a Sunday, so cron day N of that week is 2023-01-(1 + N).
+export const weekdayName = (day: number) => formatDate(new Date(2023, 0, 1 + day), { weekday: 'long' })
 
 export const repeatLabel = (repeat: Repeat) => {
   switch (repeat.type) {
     case 'manual':
-      return 'Manual'
-    case 'hourly':
-      return `Hourly at :${String(repeat.minute).padStart(2, '0')}`
-    case 'daily':
-      return `Daily at ${formatClock(repeat.hour, repeat.minute)}`
-    case 'weekdays':
-      return `Weekdays at ${formatClock(repeat.hour, repeat.minute)}`
-    case 'weekly':
-      return `${WEEKDAYS[repeat.weekday] ?? 'Weekly'}s at ${formatClock(repeat.hour, repeat.minute)}`
-    case 'custom':
-      return `Custom (${repeat.cron})`
+      return t`Manual`
+    case 'hourly': {
+      const minute = String(repeat.minute).padStart(2, '0')
+      return t`Hourly at :${minute}`
+    }
+    case 'daily': {
+      const time = clockLabel(repeat.hour, repeat.minute)
+      return t`Daily at ${time}`
+    }
+    case 'weekdays': {
+      const time = clockLabel(repeat.hour, repeat.minute)
+      return t`Weekdays at ${time}`
+    }
+    case 'weekly': {
+      const time = clockLabel(repeat.hour, repeat.minute)
+      if (repeat.weekday < 0 || repeat.weekday > 6) return t`Weekly at ${time}`
+      const weekday = weekdayName(repeat.weekday)
+      return t`${weekday}s at ${time}`
+    }
+    case 'custom': {
+      const cron = repeat.cron
+      return t`Custom (${cron})`
+    }
   }
 }
 
-export const scheduleStatusLabel = (schedule: Schedule) =>
-  schedule.enabled ? `Active · ${repeatLabel(schedule.repeat)}` : 'Paused'
+export const scheduleStatusLabel = (schedule: Schedule) => {
+  if (!schedule.enabled) return t`Paused`
+  const repeat = repeatLabel(schedule.repeat)
+  return t`Active · ${repeat}`
+}
 
 const startOfDay = (time: number) => new Date(time).setHours(0, 0, 0, 0)
 
 export const formatWhen = (time: number, now: number) => {
-  const clock = new Date(time).toLocaleTimeString(undefined, {
-    hour: 'numeric',
-    minute: '2-digit'
-  })
+  const clock = formatClock(time)
   const days = Math.round((startOfDay(time) - startOfDay(now)) / 86_400_000)
-  if (days === 0) return `today at ${clock}`
-  if (days === 1) return `tomorrow at ${clock}`
-  if (days === -1) return `yesterday at ${clock}`
-  const date = new Date(time).toLocaleDateString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric'
-  })
-  return `${date} at ${clock}`
+  if (days === 0) return t`today at ${clock}`
+  if (days === 1) return t`tomorrow at ${clock}`
+  if (days === -1) return t`yesterday at ${clock}`
+  const date = formatDate(time, WEEKDAY_DAY)
+  return t`${date} at ${clock}`
 }
 
 export const timeZoneName = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 export const runStatusLabel = (run: ScheduleRun, needsApproval: boolean) => {
-  if (run.status === 'running' && needsApproval) return 'Needs approval'
-  const labels: Record<RunStatus, string> = {
-    running: 'Running',
-    done: 'Done',
-    failed: 'Failed',
-    stopped: 'Stopped',
-    skipped: `Skipped (${run.reason ?? 'still running'})`
+  if (run.status === 'running' && needsApproval) return t`Needs approval`
+  switch (run.status) {
+    case 'running':
+      return t`Running`
+    case 'done':
+      return t`Done`
+    case 'failed':
+      return t`Failed`
+    case 'stopped':
+      return t`Stopped`
+    case 'skipped': {
+      const reason = run.reason ?? t`still running`
+      return t`Skipped (${reason})`
+    }
   }
-  return labels[run.status]
 }
 
-export const folderLabel = (folder: string | null) => folder ?? 'None (a new scratch folder each run)'
+export const folderLabel = (folder: string | null) => folder ?? t`None (a new scratch folder each run)`
 
 export const pickFolder = async () => {
   const selected = await open({
     directory: true,
     multiple: false,
-    title: 'Folder the schedule runs in'
+    title: t`Folder the schedule runs in`
   })
   return typeof selected === 'string' ? selected : null
 }
@@ -248,6 +262,11 @@ const runPrompt = (schedule: Schedule, dueAt: number, late: boolean, instruction
 
 type RunRequest = { dueAt: number; late: boolean }
 
+export const instructionsError = (error: unknown) => {
+  const detail = String(error)
+  return t`Could not read the instructions: ${detail}`
+}
+
 const failRun = (schedule: Schedule, request: RunRequest, reason: string) => {
   const now = Date.now()
   useSchedules.getState().addRun(schedule.id, {
@@ -260,7 +279,8 @@ const failRun = (schedule: Schedule, request: RunRequest, reason: string) => {
     late: request.late,
     reason
   })
-  toast.error(`${schedule.name}: ${reason}`)
+  const { name } = schedule
+  toast.error(t`${name}: ${reason}`)
 }
 
 const startRun = async (scheduleId: string, request: RunRequest) => {
@@ -270,21 +290,22 @@ const startRun = async (scheduleId: string, request: RunRequest) => {
   try {
     instructions = (await ipc.scheduleFiles(scheduleId)).instructions.trim()
   } catch (error) {
-    failRun(schedule, request, `Could not read the instructions: ${String(error)}`)
+    failRun(schedule, request, instructionsError(error))
     return null
   }
   if (!instructions) {
-    failRun(schedule, request, 'The instructions are empty')
+    failRun(schedule, request, t`The instructions are empty`)
     return null
   }
   const { instances } = useProviders.getState()
   const instance = instances.find((entry) => entry.id === schedule.choice.instanceId)
   if (!instance && instances.length > 0) {
-    failRun(schedule, request, 'Its provider instance was deleted; edit the schedule to pick another')
+    failRun(schedule, request, t`Its provider instance was deleted; edit the schedule to pick another`)
     return null
   }
   if (instance?.enabled === false) {
-    failRun(schedule, request, `${instance.displayName} is turned off in Settings → Providers`)
+    const { displayName } = instance
+    failRun(schedule, request, t`${displayName} is turned off in Settings → Providers`)
     return null
   }
   const workspace = useWorkspace.getState()
@@ -317,7 +338,7 @@ export const runNow = async (scheduleId: string) => {
   const schedule = findSchedule(scheduleId)
   if (!schedule) return null
   if (schedule.history.some((run) => run.status === 'running')) {
-    toast.error('The previous run is still going')
+    toast.error(t`The previous run is still going`)
     return null
   }
   return startRun(scheduleId, { dueAt: Date.now(), late: false })
@@ -338,7 +359,7 @@ const handleFire = (fire: ScheduleFire) => {
       endedAt: fire.firedAt,
       status: 'skipped',
       late: false,
-      reason: 'still running'
+      reason: t`still running`
     })
     return
   }
@@ -387,7 +408,7 @@ const checkRuns = (threads: Array<Thread>) => {
       useSchedules.getState().updateRun(scheduleId, run.id, {
         status: 'failed',
         endedAt: Date.now(),
-        reason: 'its thread was deleted'
+        reason: t`its thread was deleted`
       })
       continue
     }
@@ -407,7 +428,11 @@ const timeOutApproval = (threadId: string) => {
   }
   stopTurn(threadId)
   const minutes = APPROVAL_TIMEOUT_MS / 60_000
-  finishRun(entry.scheduleId, entry.run, thread, `no one answered an approval within ${minutes} minutes`)
+  const reason = plural(minutes, {
+    one: 'no one answered an approval within # minute',
+    other: 'no one answered an approval within # minutes'
+  })
+  finishRun(entry.scheduleId, entry.run, thread, reason)
 }
 
 // No one may be at the computer during a run, so a wait for approval has a deadline.
@@ -521,7 +546,8 @@ export const deleteSchedule = async (id: string) => {
   try {
     await ipc.scheduleRemove(id)
   } catch (error) {
-    toast.error(`Could not remove the schedule folder: ${String(error)}`)
+    const detail = String(error)
+    toast.error(t`Could not remove the schedule folder: ${detail}`)
   }
 }
 
@@ -543,7 +569,9 @@ export const importTasks = async (tasks: Array<ImportableTask>) => {
       )
       imported++
     } catch (error) {
-      toast.error(`Could not import ${task.name}: ${String(error)}`)
+      const { name } = task
+      const detail = String(error)
+      toast.error(t`Could not import ${name}: ${detail}`)
     }
   }
   return imported
@@ -560,7 +588,8 @@ export const ensureChatThread = async (scheduleId: string) => {
   if (!latest) return null
   if (findThread(latest.chatThreadId)) return latest.chatThreadId
   const choice: ModelChoice = { ...latest.choice, access: 'autoEdits' }
-  const thread = newThreadRecord(choice, null, `${latest.name} instructions`, { scheduleId, role: 'chat' }, dir)
+  const { name } = latest
+  const thread = newThreadRecord(choice, null, t`${name} instructions`, { scheduleId, role: 'chat' }, dir)
   useWorkspace.getState().addThread(thread)
   useSchedules.getState().update(scheduleId, { chatThreadId: thread.id })
   return thread.id
@@ -592,7 +621,7 @@ export const improveFromRun = async (scheduleId: string, runId: string) => {
   const run = findSchedule(scheduleId)?.history.find((candidate) => candidate.id === runId)
   const thread = findThread(run?.threadId ?? null)
   if (!thread) {
-    toast.error('That run’s thread no longer exists')
+    toast.error(t`That run’s thread no longer exists`)
     return
   }
   try {
@@ -601,7 +630,8 @@ export const improveFromRun = async (scheduleId: string, runId: string) => {
     const text = `${IMPROVE_PROMPT} ${PROPOSAL_RULE}\n\nThe run’s transcript (its last ${TRANSCRIPT_LIMIT.toLocaleString()} characters):\n\n<transcript>\n${transcriptText(thread.items)}\n</transcript>`
     submitPrompt(chatId, { text, images: [], attachments: [] })
   } catch (error) {
-    toast.error(`Could not ask for improvements: ${String(error)}`)
+    const detail = String(error)
+    toast.error(t`Could not ask for improvements: ${detail}`)
   }
 }
 
@@ -610,7 +640,8 @@ export const resolveProposal = async (scheduleId: string, apply: boolean) => {
     await ipc.scheduleResolveProposal(scheduleId, apply)
     useSchedules.getState().bumpFiles(scheduleId)
   } catch (error) {
-    toast.error(`Could not ${apply ? 'apply' : 'discard'} the proposal: ${String(error)}`)
+    const detail = String(error)
+    toast.error(apply ? t`Could not apply the proposal: ${detail}` : t`Could not discard the proposal: ${detail}`)
   }
 }
 

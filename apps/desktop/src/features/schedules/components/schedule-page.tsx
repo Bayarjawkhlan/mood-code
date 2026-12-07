@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { ChevronRightIcon, PencilIcon, PlayIcon, Trash2Icon } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -19,8 +20,9 @@ import { choiceLabel } from '@/features/models/utils'
 import { ThreadChat } from '@/features/threads/components/thread-chat'
 import { ACCESS_OPTIONS } from '@/features/settings/constants'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { useDateFormat } from '@/lib/dates'
+import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-import { i18n } from '@/lib/i18n'
 
 import { useSchedules } from '../store'
 import type { Schedule } from '../types'
@@ -43,6 +45,7 @@ import { ScheduleHistory } from './schedule-history'
 type SchedulePageProps = { scheduleId: string }
 
 export const SchedulePage = ({ scheduleId }: SchedulePageProps) => {
+  const { t } = useLingui()
   const schedule = useSchedules((state) => state.schedules.find((candidate) => candidate.id === scheduleId))
   const update = useSchedules((state) => state.update)
 
@@ -58,14 +61,17 @@ export const SchedulePage = ({ scheduleId }: SchedulePageProps) => {
   const exists = schedule !== undefined
   useEffect(() => {
     if (!exists) return
-    ensureChatThread(scheduleId).catch((error: unknown) =>
-      toast.error(`Could not open the schedule’s chat: ${String(error)}`)
-    )
-  }, [exists, scheduleId])
+    ensureChatThread(scheduleId).catch((error: unknown) => {
+      const detail = String(error)
+      toast.error(t`Could not open the schedule’s chat: ${detail}`)
+    })
+  }, [exists, scheduleId, t])
 
   if (!schedule) {
     return (
-      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Schedule not found.</div>
+      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+        <Trans>Schedule not found.</Trans>
+      </div>
     )
   }
 
@@ -76,7 +82,9 @@ export const SchedulePage = ({ scheduleId }: SchedulePageProps) => {
           <BreadcrumbList className="flex-nowrap">
             <BreadcrumbItem>
               <BreadcrumbLink asChild>
-                <Link to="/threads/schedules">Schedules</Link>
+                <Link to="/threads/schedules">
+                  <Trans>Schedules</Trans>
+                </Link>
               </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
@@ -85,24 +93,19 @@ export const SchedulePage = ({ scheduleId }: SchedulePageProps) => {
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
-        <IconTooltip label="Edit">
-          <button type="button" aria-label="Edit" onClick={() => setIsEditing(true)} className="icon-action">
+        <IconTooltip label={t`Edit`}>
+          <button type="button" aria-label={t`Edit`} onClick={() => setIsEditing(true)} className="icon-action">
             <PencilIcon />
           </button>
         </IconTooltip>
-        <IconTooltip label="Delete">
-          <button
-            type="button"
-            aria-label="Delete"
-            onClick={() => setIsDeleting(true)}
-            className="icon-action"
-          >
+        <IconTooltip label={t`Delete`}>
+          <button type="button" aria-label={t`Delete`} onClick={() => setIsDeleting(true)} className="icon-action">
             <Trash2Icon />
           </button>
         </IconTooltip>
         <Button size="sm" onClick={() => void runNow(schedule.id)}>
           <PlayIcon />
-          Run now
+          <Trans>Run now</Trans>
         </Button>
       </header>
       <div className="flex min-h-0 flex-1">
@@ -112,11 +115,11 @@ export const SchedulePage = ({ scheduleId }: SchedulePageProps) => {
             <Collapsible className="flex flex-col gap-1.5">
               <CollapsibleTrigger className="group/instructions flex items-center gap-1 self-start text-xs font-medium text-muted-foreground hover:text-foreground">
                 <ChevronRightIcon className="size-3.5 transition-transform group-data-[state=open]/instructions:rotate-90" />
-                Instructions
+                <Trans>Instructions</Trans>
               </CollapsibleTrigger>
               <CollapsibleContent>
                 <pre className="max-h-96 overflow-auto rounded-md border bg-muted/30 p-3 font-mono text-xs leading-5 whitespace-pre-wrap">
-                  {files === null ? 'Loading…' : files.instructions.trim() || 'No instructions yet.'}
+                  {files === null ? t`Loading…` : files.instructions.trim() || t`No instructions yet.`}
                 </pre>
               </CollapsibleContent>
             </Collapsible>
@@ -147,6 +150,10 @@ export const SchedulePage = ({ scheduleId }: SchedulePageProps) => {
 type ScheduleSummaryProps = { schedule: Schedule }
 
 const ScheduleSummary = ({ schedule }: ScheduleSummaryProps) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
+  useDateFormat()
+
   const instance = useProviders((state) =>
     state.instances.find((candidate) => candidate.id === schedule.choice.instanceId)
   )
@@ -156,13 +163,21 @@ const ScheduleSummary = ({ schedule }: ScheduleSummaryProps) => {
 
   const access = ACCESS_OPTIONS.find((option) => option.id === schedule.choice.access)
   const nextRun = preview.times[0]
+  const when = nextRun === undefined ? '' : formatWhen(nextRun, Date.now())
   const nextLabel = !schedule.enabled
-    ? 'Paused; nothing runs until you resume it.'
+    ? t`Paused; nothing runs until you resume it.`
     : schedule.repeat.type === 'manual'
-      ? 'Runs only when you press Run now.'
+      ? t`Runs only when you press Run now.`
       : nextRun === undefined
         ? (preview.error ?? '…')
-        : `Next run: ${formatWhen(nextRun, Date.now())}`
+        : t`Next run: ${when}`
+  const zone = timeZoneName()
+  const displayName = instance?.displayName ?? ''
+  const agentName = !instance
+    ? t`Unknown provider`
+    : instance.enabled === false
+      ? t`${displayName} (turned off)`
+      : displayName
   return (
     <div className="flex flex-col gap-3">
       <p className="text-[13px] text-muted-foreground">{schedule.description}</p>
@@ -170,32 +185,39 @@ const ScheduleSummary = ({ schedule }: ScheduleSummaryProps) => {
         <Switch
           checked={schedule.enabled}
           onCheckedChange={(checked) => setScheduleEnabled(schedule.id, checked)}
-          aria-label="Active"
+          aria-label={t`Active`}
         />
         <span className={cn(!schedule.enabled && 'text-muted-foreground')}>
-          {schedule.enabled ? 'Active' : 'Paused'}
+          {schedule.enabled ? <Trans>Active</Trans> : <Trans>Paused</Trans>}
         </span>
         <span className="text-muted-foreground">· {nextLabel}</span>
       </label>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]">
-        <dt className="text-muted-foreground">Folder</dt>
+        <dt className="text-muted-foreground">
+          <Trans>Folder</Trans>
+        </dt>
         <dd className="min-w-0 truncate" title={schedule.folder ?? undefined}>
           {folderLabel(schedule.folder)}
         </dd>
-        <dt className="text-muted-foreground">Repeat</dt>
+        <dt className="text-muted-foreground">
+          <Trans>Repeat</Trans>
+        </dt>
         <dd>
           {repeatLabel(schedule.repeat)}
           {schedule.repeat.type === 'manual' ? null : (
-            <span className="text-muted-foreground"> ({timeZoneName()})</span>
+            <span className="text-muted-foreground"> ({zone})</span>
           )}
         </dd>
-        <dt className="text-muted-foreground">Agent</dt>
+        <dt className="text-muted-foreground">
+          <Trans>Agent</Trans>
+        </dt>
         <dd className="min-w-0 truncate">
-          {instance?.displayName ?? 'Unknown provider'}
-          {instance?.enabled === false ? ' (turned off)' : ''} · {choiceLabel(schedule.choice, models)}
+          {agentName} · {choiceLabel(schedule.choice, models)}
         </dd>
-        <dt className="text-muted-foreground">Access</dt>
-        <dd>{access ? i18n._(access.label) : schedule.choice.access}</dd>
+        <dt className="text-muted-foreground">
+          <Trans>Access</Trans>
+        </dt>
+        <dd>{access ? translate(access.label) : schedule.choice.access}</dd>
       </dl>
       <label className="flex items-center gap-2 text-[13px]">
         <Switch
@@ -203,7 +225,7 @@ const ScheduleSummary = ({ schedule }: ScheduleSummaryProps) => {
           checked={schedule.suggestImprovements}
           onCheckedChange={(checked) => update(schedule.id, { suggestImprovements: checked })}
         />
-        Suggest improvements after each run
+        <Trans>Suggest improvements after each run</Trans>
       </label>
     </div>
   )

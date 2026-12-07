@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { PencilIcon, PlayIcon, PlusIcon, RotateCwIcon, SquareIcon, Trash2Icon } from 'lucide-react'
 import { useState } from 'react'
 
@@ -22,6 +23,7 @@ import { ScriptDialog } from './script-dialog'
 type ScriptRowProps = { project: Project; script: ProjectScript; canRun: boolean; onEdit: () => void }
 
 const ScriptRow = ({ project, script, canRun, onEdit }: ScriptRowProps) => {
+  const { t } = useLingui()
   const status = useScripts((state) => state.runs[script.id]?.status ?? null)
 
   const handleRun = () => runScript(project, script)
@@ -30,6 +32,7 @@ const ScriptRow = ({ project, script, canRun, onEdit }: ScriptRowProps) => {
 
   const isActive = status === 'running' || status === 'stopping'
   const Icon = scriptIcon(script.icon)
+  const { name } = script
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
@@ -44,10 +47,10 @@ const ScriptRow = ({ project, script, canRun, onEdit }: ScriptRowProps) => {
           {script.shortcut ? (
             <ComboKeys combo={script.shortcut} className="shrink-0 bg-transparent text-muted-foreground" />
           ) : null}
-          <IconTooltip label="Edit">
+          <IconTooltip label={t`Edit`}>
             <button
               type="button"
-              aria-label={`Edit ${script.name}`}
+              aria-label={t`Edit ${name}`}
               onClick={onEdit}
               className="icon-action size-6! focus-ring opacity-0 group-hover/script:opacity-100 focus-visible:opacity-100"
             >
@@ -56,10 +59,10 @@ const ScriptRow = ({ project, script, canRun, onEdit }: ScriptRowProps) => {
           </IconTooltip>
           {canRun ? (
             isActive ? (
-              <IconTooltip label={status === 'stopping' ? 'Stopping' : 'Stop'}>
+              <IconTooltip label={status === 'stopping' ? t`Stopping` : t`Stop`}>
                 <button
                   type="button"
-                  aria-label={status === 'stopping' ? `Stopping ${script.name}` : `Stop ${script.name}`}
+                  aria-label={status === 'stopping' ? t`Stopping ${name}` : t`Stop ${name}`}
                   disabled={status === 'stopping'}
                   onClick={handleStop}
                   className="icon-action size-6! focus-ring text-foreground"
@@ -68,10 +71,10 @@ const ScriptRow = ({ project, script, canRun, onEdit }: ScriptRowProps) => {
                 </button>
               </IconTooltip>
             ) : (
-              <IconTooltip label="Run" command={scriptCommandId(script.id)}>
+              <IconTooltip label={t`Run`} command={scriptCommandId(script.id)}>
                 <button
                   type="button"
-                  aria-label={`Run ${script.name}`}
+                  aria-label={t`Run ${name}`}
                   onClick={handleRun}
                   className="icon-action size-6! focus-ring"
                 >
@@ -87,12 +90,12 @@ const ScriptRow = ({ project, script, canRun, onEdit }: ScriptRowProps) => {
           <>
             <ContextMenuItem onSelect={handleRun}>
               {isActive ? <RotateCwIcon /> : <PlayIcon />}
-              {isActive ? 'Restart' : 'Run'}
+              {isActive ? <Trans>Restart</Trans> : <Trans>Run</Trans>}
             </ContextMenuItem>
             {isActive ? (
               <ContextMenuItem onSelect={handleStop}>
                 <SquareIcon />
-                Stop
+                <Trans>Stop</Trans>
               </ContextMenuItem>
             ) : null}
             <ContextMenuSeparator />
@@ -100,11 +103,11 @@ const ScriptRow = ({ project, script, canRun, onEdit }: ScriptRowProps) => {
         ) : null}
         <ContextMenuItem onSelect={onEdit}>
           <PencilIcon />
-          Edit…
+          <Trans>Edit…</Trans>
         </ContextMenuItem>
         <ContextMenuItem variant="destructive" onSelect={() => deleteScript(project.id, script)}>
           <Trash2Icon />
-          Delete
+          <Trans>Delete</Trans>
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
@@ -116,22 +119,28 @@ type Editing = { script: ProjectScript | null }
 type ScriptListProps = { project: Project; canRun: boolean }
 
 export const ScriptList = ({ project, canRun }: ScriptListProps) => {
+  const { t } = useLingui()
   const [editing, setEditing] = useState<Editing | null>(null)
 
   const scripts = project.scripts ?? []
+  const { name } = project
   return (
     <>
       {scripts.length === 0 ? (
         <div className="flex flex-col gap-1 px-2 py-3 text-[12px] text-muted-foreground">
-          <p className="text-[13px] text-foreground">No scripts yet</p>
+          <p className="text-[13px] text-foreground">
+            <Trans>No scripts yet</Trans>
+          </p>
           <p>
-            Save the commands you run often in {project.name}, like <code className="font-mono">pnpm dev</code> or{' '}
-            <code className="font-mono">cargo test</code>. Each runs in a terminal tab of its own, with one click or a
-            shortcut.
+            <Trans>
+              Save the commands you run often in {name}, like <code className="font-mono">pnpm dev</code> or{' '}
+              <code className="font-mono">cargo test</code>. Each runs in a terminal tab of its own, with one click or a
+              shortcut.
+            </Trans>
           </p>
         </div>
       ) : (
-        <ul aria-label={`Scripts of ${project.name}`} className="flex flex-col gap-0.5">
+        <ul aria-label={t`Scripts of ${name}`} className="flex flex-col gap-0.5">
           {scripts.map((script) => (
             <ScriptRow
               key={script.id}
@@ -149,7 +158,7 @@ export const ScriptList = ({ project, canRun }: ScriptListProps) => {
         className="flex h-8 items-center gap-2 rounded-md px-2 text-[13px] text-muted-foreground focus-ring hover:bg-sidebar-accent hover:text-foreground"
       >
         <PlusIcon className="size-4" />
-        Add project script
+        <Trans>Add project script</Trans>
       </button>
       {editing ? (
         <ScriptDialog projectId={project.id} script={editing.script} onClose={() => setEditing(null)} />

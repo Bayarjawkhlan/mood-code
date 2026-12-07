@@ -1,13 +1,14 @@
+import { msg } from '@lingui/core/macro'
 import { BugIcon, FlaskConicalIcon, HammerIcon, PackageIcon, PlayIcon, ServerIcon, WrenchIcon } from 'lucide-react'
 
 export const SCRIPT_ICONS = [
-  { id: 'play', label: 'Play', icon: PlayIcon },
-  { id: 'test', label: 'Test', icon: FlaskConicalIcon },
-  { id: 'build', label: 'Build', icon: HammerIcon },
-  { id: 'debug', label: 'Debug', icon: BugIcon },
-  { id: 'server', label: 'Server', icon: ServerIcon },
-  { id: 'wrench', label: 'Wrench', icon: WrenchIcon },
-  { id: 'package', label: 'Package', icon: PackageIcon }
+  { id: 'play', label: msg`Play`, icon: PlayIcon },
+  { id: 'test', label: msg`Test`, icon: FlaskConicalIcon },
+  { id: 'build', label: msg`Build`, icon: HammerIcon },
+  { id: 'debug', label: msg`Debug`, icon: BugIcon },
+  { id: 'server', label: msg`Server`, icon: ServerIcon },
+  { id: 'wrench', label: msg`Wrench`, icon: WrenchIcon },
+  { id: 'package', label: msg`Package`, icon: PackageIcon }
 ] as const
 
 export const STOP_GRACE_MS = 3000

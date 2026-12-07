@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { FolderOpenIcon } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -23,7 +24,14 @@ import { ipc, type Repeat } from '@/lib/ipc'
 
 import { DEFAULT_TIME } from '../constants'
 import type { Schedule } from '../types'
-import { createSchedule, defaultScheduleChoice, pickFolder, saveSchedule, useRepeatPreview } from '../utils'
+import {
+  createSchedule,
+  defaultScheduleChoice,
+  instructionsError,
+  pickFolder,
+  saveSchedule,
+  useRepeatPreview
+} from '../utils'
 import { RepeatField } from './repeat-field'
 
 const NO_FOLDER = 'none'
@@ -35,6 +43,7 @@ type ScheduleDialogProps = {
 }
 
 export const ScheduleDialog = ({ schedule, onClose, onCreated }: ScheduleDialogProps) => {
+  const { t } = useLingui()
   const projects = useWorkspace((state) => state.projects)
 
   const [name, setName] = useState(schedule?.name ?? '')
@@ -55,7 +64,7 @@ export const ScheduleDialog = ({ schedule, onClose, onCreated }: ScheduleDialogP
         if (!cancelled) setInstructions(files.instructions)
       })
       .catch((error: unknown) => {
-        toast.error(`Could not read the instructions: ${String(error)}`)
+        toast.error(instructionsError(error))
         if (!cancelled) setInstructions('')
       })
     return () => {
@@ -88,7 +97,8 @@ export const ScheduleDialog = ({ schedule, onClose, onCreated }: ScheduleDialogP
       }
       onClose()
     } catch (error) {
-      toast.error(`Could not save the schedule: ${String(error)}`)
+      const detail = String(error)
+      toast.error(t`Could not save the schedule: ${detail}`)
       setIsSaving(false)
     }
   }
@@ -106,42 +116,52 @@ export const ScheduleDialog = ({ schedule, onClose, onCreated }: ScheduleDialogP
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <form onSubmit={(event) => void handleSubmit(event)} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>{schedule ? 'Edit schedule' : 'New schedule'}</DialogTitle>
+            <DialogTitle>{schedule ? <Trans>Edit schedule</Trans> : <Trans>New schedule</Trans>}</DialogTitle>
             <DialogDescription>
-              An agent runs the instructions on its own at the set times, as a new thread each time.
+              <Trans>
+                An agent runs the instructions on its own at the set times, as a new thread each time.
+              </Trans>
             </DialogDescription>
           </DialogHeader>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="schedule-name">Name</Label>
+            <Label htmlFor="schedule-name">
+              <Trans>Name</Trans>
+            </Label>
             <Input
               id="schedule-name"
               autoFocus
               required
               value={name}
-              placeholder="Morning inbox summary"
+              placeholder={t`Morning inbox summary`}
               onChange={(event) => setName(event.target.value)}
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="schedule-description">Description</Label>
+            <Label htmlFor="schedule-description">
+              <Trans>Description</Trans>
+            </Label>
             <Input
               id="schedule-description"
               required
               value={description}
-              placeholder="What this schedule is for"
+              placeholder={t`What this schedule is for`}
               onChange={(event) => setDescription(event.target.value)}
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="schedule-instructions">Instructions</Label>
+            <Label htmlFor="schedule-instructions">
+              <Trans>Instructions</Trans>
+            </Label>
             <Textarea
               id="schedule-instructions"
               value={instructions ?? ''}
               disabled={instructions === null}
-              placeholder={instructions === null ? 'Loading…' : 'What the agent should do on each run, in Markdown.'}
+              placeholder={
+                instructions === null ? t`Loading…` : t`What the agent should do on each run, in Markdown.`
+              }
               spellCheck={false}
               onChange={(event) => setInstructions(event.target.value)}
               className="min-h-48 font-mono text-xs"
@@ -149,7 +169,9 @@ export const ScheduleDialog = ({ schedule, onClose, onCreated }: ScheduleDialogP
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="schedule-folder">Folder</Label>
+            <Label htmlFor="schedule-folder">
+              <Trans>Folder</Trans>
+            </Label>
             <div className="flex gap-1.5">
               <Select
                 value={folder ?? NO_FOLDER}
@@ -161,7 +183,7 @@ export const ScheduleDialog = ({ schedule, onClose, onCreated }: ScheduleDialogP
                 <SelectContent position="popper" align="start">
                   <SelectGroup>
                     <SelectItem value={NO_FOLDER} className="text-[13px]">
-                      None (a new scratch folder each run)
+                      <Trans>None (a new scratch folder each run)</Trans>
                     </SelectItem>
                     {folderOptions.map((option) => (
                       <SelectItem key={option.path} value={option.path} title={option.path} className="text-[13px]">
@@ -173,13 +195,15 @@ export const ScheduleDialog = ({ schedule, onClose, onCreated }: ScheduleDialogP
               </Select>
               <Button type="button" variant="outline" onClick={() => void handlePickFolder()}>
                 <FolderOpenIcon />
-                Choose…
+                <Trans>Choose…</Trans>
               </Button>
             </div>
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label>Agent, model and access</Label>
+            <Label>
+              <Trans>Agent, model and access</Trans>
+            </Label>
             <div className="flex flex-wrap items-center gap-1 rounded-md border px-1 py-0.5">
               <ModelPicker value={choice} onChange={(next) => setChoice({ ...next, access: choice.access })} />
               <AccessPicker value={choice.access} onChange={(access) => setChoice({ ...choice, access })} />
@@ -187,16 +211,18 @@ export const ScheduleDialog = ({ schedule, onClose, onCreated }: ScheduleDialogP
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="schedule-repeat">Repeat</Label>
+            <Label htmlFor="schedule-repeat">
+              <Trans>Repeat</Trans>
+            </Label>
             <RepeatField value={repeat} preview={preview} onChange={setRepeat} />
           </div>
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
+              <Trans>Cancel</Trans>
             </Button>
             <Button type="submit" disabled={!canSave}>
-              Save
+              <Trans>Save</Trans>
             </Button>
           </DialogFooter>
         </form>

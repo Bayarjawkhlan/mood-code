@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ChevronDownIcon, TriangleAlertIcon } from 'lucide-react'
 import { type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useState } from 'react'
 
@@ -25,6 +26,7 @@ import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useShortcuts } from '@/features/shortcuts/store'
 import type { KeyCombo } from '@/features/shortcuts/types'
 import { comboFromEvent, heldModifiers, speakCombo } from '@/features/shortcuts/utils'
+import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 import { SCRIPT_ICONS, SCRIPT_RECORDER_ID } from '../constants'
@@ -36,6 +38,9 @@ type ScriptDialogProps = { projectId: string; script: ProjectScript | null; onCl
 const isPlain = (event: KeyboardEvent) => !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey
 
 export const ScriptDialog = ({ projectId, script, onClose }: ScriptDialogProps) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
+
   const [name, setName] = useState(script?.name ?? '')
   const [icon, setIcon] = useState<ScriptIconId>(script?.icon ?? 'play')
   const [command, setCommand] = useState(script?.command ?? '')
@@ -91,24 +96,29 @@ export const ScriptDialog = ({ projectId, script, onClose }: ScriptDialogProps) 
   const problem = shortcut ? shortcutProblem(shortcut, projectId, script?.id ?? null) : null
   const canSave = name.trim() !== '' && command.trim() !== '' && problem === null
   const Icon = scriptIcon(icon)
+  const spoken = shortcut ? speakCombo(shortcut) : ''
   return (
     <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
       <DialogContent className="sm:max-w-md">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>{script ? 'Edit project script' : 'Add project script'}</DialogTitle>
+            <DialogTitle>{script ? <Trans>Edit project script</Trans> : <Trans>Add project script</Trans>}</DialogTitle>
             <DialogDescription>
-              Runs in a terminal tab of its own, in the project folder. Saved in Mood Code, not in the repository.
+              <Trans>
+                Runs in a terminal tab of its own, in the project folder. Saved in Mood Code, not in the repository.
+              </Trans>
             </DialogDescription>
           </DialogHeader>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="script-name">Name</Label>
+            <Label htmlFor="script-name">
+              <Trans>Name</Trans>
+            </Label>
             <div className="flex gap-1.5">
               <DropdownMenu>
-                <IconTooltip label="Choose icon">
+                <IconTooltip label={t`Choose icon`}>
                   <DropdownMenuTrigger asChild>
-                    <Button type="button" variant="outline" className="h-8 gap-1 px-2" aria-label="Icon">
+                    <Button type="button" variant="outline" className="h-8 gap-1 px-2" aria-label={t`Icon`}>
                       <Icon />
                       <ChevronDownIcon className="size-3 text-muted-foreground" />
                     </Button>
@@ -119,7 +129,7 @@ export const ScriptDialog = ({ projectId, script, onClose }: ScriptDialogProps) 
                     {SCRIPT_ICONS.map((item) => (
                       <DropdownMenuRadioItem key={item.id} value={item.id}>
                         <item.icon />
-                        {item.label}
+                        {translate(item.label)}
                       </DropdownMenuRadioItem>
                     ))}
                   </DropdownMenuRadioGroup>
@@ -138,14 +148,18 @@ export const ScriptDialog = ({ projectId, script, onClose }: ScriptDialogProps) 
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="script-shortcut">Shortcut</Label>
+            <Label htmlFor="script-shortcut">
+              <Trans>Shortcut</Trans>
+            </Label>
             <button
               id="script-shortcut"
               type="button"
               aria-label={
                 isRecording
-                  ? 'Recording a shortcut. Press the keys, Escape cancels, Backspace removes it.'
-                  : `Shortcut, now ${shortcut ? speakCombo(shortcut) : 'none'}. Press to record.`
+                  ? t`Recording a shortcut. Press the keys, Escape cancels, Backspace removes it.`
+                  : shortcut
+                    ? t`Shortcut, now ${spoken}. Press to record.`
+                    : t`Shortcut, now none. Press to record.`
               }
               onClick={() => setIsRecording((recording) => !recording)}
               onBlur={() => setIsRecording(false)}
@@ -156,11 +170,13 @@ export const ScriptDialog = ({ projectId, script, onClose }: ScriptDialogProps) 
               )}
             >
               {isRecording ? (
-                <span>{held ? `${held}…` : 'Press keys… (Backspace clears)'}</span>
+                <span>{held ? `${held}…` : t`Press keys… (Backspace clears)`}</span>
               ) : shortcut ? (
                 <ComboKeys combo={shortcut} className="bg-transparent text-foreground" />
               ) : (
-                <span>None. Click to record</span>
+                <span>
+                  <Trans>None. Click to record</Trans>
+                </span>
               )}
             </button>
             {problem ? (
@@ -172,7 +188,9 @@ export const ScriptDialog = ({ projectId, script, onClose }: ScriptDialogProps) 
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="script-command">Command</Label>
+            <Label htmlFor="script-command">
+              <Trans>Command</Trans>
+            </Label>
             <Textarea
               id="script-command"
               value={command}
@@ -186,10 +204,10 @@ export const ScriptDialog = ({ projectId, script, onClose }: ScriptDialogProps) 
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
+              <Trans>Cancel</Trans>
             </Button>
             <Button type="submit" disabled={!canSave}>
-              Save
+              <Trans>Save</Trans>
             </Button>
           </DialogFooter>
         </form>

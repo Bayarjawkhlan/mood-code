@@ -1,3 +1,4 @@
+import { useTranslate } from '@/lib/i18n'
 import type { SimDevice } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 
@@ -6,8 +7,10 @@ import { KIND_ICON, STATE_LABEL } from '../constants'
 type DeviceLabelProps = { device: SimDevice; showRuntime: boolean; className?: string }
 
 export const DeviceLabel = ({ device, showRuntime, className }: DeviceLabelProps) => {
+  const translate = useTranslate()
   const Icon = KIND_ICON[device.kind]
-  const state = STATE_LABEL[device.state]
+  const stateLabel = STATE_LABEL[device.state]
+  const state = stateLabel ? translate(stateLabel) : null
   return (
     <span className={cn('flex min-w-0 items-center gap-2.5 text-[13px]', className)}>
       <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />

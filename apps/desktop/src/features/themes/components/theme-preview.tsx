@@ -1,3 +1,5 @@
+import { Trans } from '@lingui/react/macro'
+
 import { cn } from '@/lib/utils'
 
 type ThemePreviewProps = { themeId: string; className?: string }
@@ -58,7 +60,9 @@ export const ThemePreview = ({ themeId, className }: ThemePreviewProps) => (
             {file.name}
           </span>
         ))}
-        <span className="mt-auto rounded bg-muted px-1.5 py-0.5 text-muted-foreground">Hovered row</span>
+        <span className="mt-auto rounded bg-muted px-1.5 py-0.5 text-muted-foreground">
+          <Trans>Hovered row</Trans>
+        </span>
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="grid grid-cols-[1.5rem_1fr] py-1.5 font-mono leading-5">
@@ -103,15 +107,27 @@ export const ThemePreview = ({ themeId, className }: ThemePreviewProps) => (
           </span>
         </div>
         <div className="mx-2 flex flex-col gap-1.5 rounded-md border bg-card p-2 text-card-foreground">
-          <span>Card text</span>
-          <span className="text-muted-foreground">Muted description text</span>
+          <span>
+            <Trans>Card text</Trans>
+          </span>
+          <span className="text-muted-foreground">
+            <Trans>Muted description text</Trans>
+          </span>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="rounded bg-primary px-1.5 py-0.5 text-primary-foreground">Primary</span>
-            <span className="rounded bg-secondary px-1.5 py-0.5 text-secondary-foreground">Secondary</span>
-            <span className="rounded bg-destructive/15 px-1.5 py-0.5 text-destructive">Delete</span>
-            <span className="rounded bg-accent px-1.5 py-0.5 text-accent-foreground">Accent</span>
+            <span className="rounded bg-primary px-1.5 py-0.5 text-primary-foreground">
+              <Trans>Primary</Trans>
+            </span>
+            <span className="rounded bg-secondary px-1.5 py-0.5 text-secondary-foreground">
+              <Trans>Secondary</Trans>
+            </span>
+            <span className="rounded bg-destructive/15 px-1.5 py-0.5 text-destructive">
+              <Trans>Delete</Trans>
+            </span>
+            <span className="rounded bg-accent px-1.5 py-0.5 text-accent-foreground">
+              <Trans>Accent</Trans>
+            </span>
             <span className="rounded border border-input bg-(--input-background) px-1.5 py-0.5 text-muted-foreground ring-2 ring-ring">
-              Focused input
+              <Trans>Focused input</Trans>
             </span>
           </div>
         </div>

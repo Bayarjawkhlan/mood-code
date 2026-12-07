@@ -1,14 +1,16 @@
+import { msg } from '@lingui/core/macro'
+
 export const REPEAT_KINDS = [
-  { id: 'manual', label: 'Manual' },
-  { id: 'hourly', label: 'Hourly' },
-  { id: 'daily', label: 'Daily' },
-  { id: 'weekdays', label: 'Weekdays' },
-  { id: 'weekly', label: 'Weekly' },
-  { id: 'custom', label: 'Custom' }
+  { id: 'manual', label: msg`Manual` },
+  { id: 'hourly', label: msg`Hourly` },
+  { id: 'daily', label: msg`Daily` },
+  { id: 'weekdays', label: msg`Weekdays` },
+  { id: 'weekly', label: msg`Weekly` },
+  { id: 'custom', label: msg`Custom` }
 ] as const
 
-// Index is the cron day of week: 0 is Sunday.
-export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const
+// The cron day of week: 0 is Sunday.
+export const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const
 
 export const DEFAULT_TIME = { hour: 8, minute: 0 }
 

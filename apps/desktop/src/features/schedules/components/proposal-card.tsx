@@ -1,3 +1,5 @@
+import { Trans, useLingui } from '@lingui/react/macro'
+
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -18,17 +20,20 @@ type ProposalCardProps = {
 }
 
 export const ProposalCard = ({ scheduleId, current, proposed }: ProposalCardProps) => {
+  const { t } = useLingui()
   const lines = lineDiff(current.trimEnd(), proposed.trimEnd())
   return (
-    <section aria-label="Proposed instructions" className="flex flex-col gap-2 rounded-lg border bg-card p-3">
+    <section aria-label={t`Proposed instructions`} className="flex flex-col gap-2 rounded-lg border bg-card p-3">
       <div className="flex items-center gap-2">
-        <h2 className="text-[13px] font-medium">Proposed changes to the instructions</h2>
+        <h2 className="text-[13px] font-medium">
+          <Trans>Proposed changes to the instructions</Trans>
+        </h2>
         <div className="ml-auto flex gap-1.5">
           <Button size="sm" variant="ghost" onClick={() => void resolveProposal(scheduleId, false)}>
-            Discard
+            <Trans>Discard</Trans>
           </Button>
           <Button size="sm" onClick={() => void resolveProposal(scheduleId, true)}>
-            Apply
+            <Trans>Apply</Trans>
           </Button>
         </div>
       </div>

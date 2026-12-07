@@ -1,8 +1,10 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { DownloadIcon, ExternalLinkIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 import { IOS_MISSING_TEXT, LINKS } from '../constants'
@@ -10,14 +12,6 @@ import { useSimulators } from '../store'
 import { installAndroidStudio, openLink } from '../utils'
 
 type Tone = 'ready' | 'attention' | 'off'
-
-const XCODE_HINT = 'Install Xcode from the App Store and open it once to add its simulators.'
-
-const NO_ADB =
-  'adb not found: device states and Shut down are unavailable. Install the SDK’s Platform Tools in Android Studio.'
-
-const NO_EMULATOR =
-  'The Android emulator was not found. Install Android Studio, then create a virtual device in its Device Manager.'
 
 type ToolRowProps = {
   name: string
@@ -49,7 +43,7 @@ const ToolRow = ({ name, tone, versions, isMissing, description, action }: ToolR
         ))}
         {isMissing ? (
           <Badge variant="outline" className="text-[11px] text-muted-foreground">
-            Missing
+            <Trans>Missing</Trans>
           </Badge>
         ) : null}
       </div>
@@ -64,19 +58,24 @@ const Command = ({ text }: { text: string }) => (
 )
 
 export const XcodeRow = () => {
+  const { t } = useLingui()
+  const translate = useTranslate()
   const ios = useSimulators((state) => state.tools?.ios ?? null)
 
   if (ios?.type === 'unsupported') return null
 
-  if (ios === null) return <ToolRow name="Xcode" tone="off" versions={[]} isMissing={false} description="Checking…" />
+  if (ios === null) {
+    return <ToolRow name="Xcode" tone="off" versions={[]} isMissing={false} description={t`Checking…`} />
+  }
   if (ios.type === 'ready') {
+    const { developerDir } = ios
     return (
       <ToolRow
         name="Xcode"
         tone="ready"
         versions={ios.xcode ? [ios.xcode] : []}
         isMissing={false}
-        description={`simctl available · ${ios.developerDir}`}
+        description={t`simctl available · ${developerDir}`}
       />
     )
   }
@@ -86,11 +85,17 @@ export const XcodeRow = () => {
       tone="attention"
       versions={[]}
       isMissing
-      description={`${IOS_MISSING_TEXT[ios.reason]}${ios.detail ? ` ${ios.detail}` : ''} ${XCODE_HINT}`}
+      description={[
+        translate(IOS_MISSING_TEXT[ios.reason]),
+        ios.detail,
+        t`Install Xcode from the App Store and open it once to add its simulators.`
+      ]
+        .filter(Boolean)
+        .join(' ')}
       action={
         <Button variant="outline" size="sm" onClick={() => void openLink(LINKS.xcode)}>
           <ExternalLinkIcon data-icon="inline-start" />
-          Get Xcode
+          <Trans>Get Xcode</Trans>
         </Button>
       }
     />
@@ -98,10 +103,11 @@ export const XcodeRow = () => {
 }
 
 export const AndroidRow = () => {
+  const { t } = useLingui()
   const android = useSimulators((state) => state.tools?.android ?? null)
 
   if (android === null) {
-    return <ToolRow name="Android SDK" tone="off" versions={[]} isMissing={false} description="Checking…" />
+    return <ToolRow name="Android SDK" tone="off" versions={[]} isMissing={false} description={t`Checking…`} />
   }
   if (android.type === 'ready') {
     const versions = [
@@ -114,7 +120,11 @@ export const AndroidRow = () => {
         tone={android.adb ? 'ready' : 'attention'}
         versions={versions}
         isMissing={false}
-        description={android.adb ? (android.sdk ?? 'emulator found on the PATH') : NO_ADB}
+        description={
+          android.adb
+            ? (android.sdk ?? t`emulator found on the PATH`)
+            : t`adb not found: device states and Shut down are unavailable. Install the SDK’s Platform Tools in Android Studio.`
+        }
       />
     )
   }
@@ -127,24 +137,24 @@ export const AndroidRow = () => {
       isMissing
       description={
         install ? (
-          <>
+          <Trans>
             The Android emulator was not found. Install runs <Command text={install} />, then open Android Studio once
             to download the SDK and create a virtual device in Device Manager.
-          </>
+          </Trans>
         ) : (
-          NO_EMULATOR
+          t`The Android emulator was not found. Install Android Studio, then create a virtual device in its Device Manager.`
         )
       }
       action={
         install ? (
           <Button variant="outline" size="sm" onClick={() => installAndroidStudio(install)}>
             <DownloadIcon data-icon="inline-start" />
-            Install
+            <Trans>Install</Trans>
           </Button>
         ) : (
           <Button variant="outline" size="sm" onClick={() => void openLink(LINKS.androidStudio)}>
             <ExternalLinkIcon data-icon="inline-start" />
-            Get Android Studio
+            <Trans>Get Android Studio</Trans>
           </Button>
         )
       }

@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 
 import { useLayout } from '@/features/shell/store'
@@ -16,6 +17,7 @@ import {
 } from '@/features/terminal/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
+import { translate } from '@/lib/i18n'
 
 import { SCRIPT_COMMAND_PREFIX, SCRIPT_ICONS, STOP_GRACE_MS } from './constants'
 import { useScripts } from './store'
@@ -55,9 +57,10 @@ export const saveScript = (projectId: string, scriptId: string | null, draft: Sc
 export const deleteScript = (projectId: string, script: ProjectScript) => {
   const before = findProject(projectId)?.scripts ?? []
   setScripts(projectId, (scripts) => scripts.filter((item) => item.id !== script.id))
-  toast(`Deleted ${script.name}`, {
+  const { name } = script
+  toast(t`Deleted ${name}`, {
     className: 'pointer-events-auto',
-    action: { label: 'Undo', onClick: () => setScripts(projectId, () => before) }
+    action: { label: t`Undo`, onClick: () => setScripts(projectId, () => before) }
   })
 }
 
@@ -145,17 +148,25 @@ export const stopScript = async (scriptId: string) => {
 export const scriptCommandId = (scriptId: string) => `${SCRIPT_COMMAND_PREFIX}${scriptId}`
 
 export const shortcutProblem = (combo: KeyCombo, projectId: string, scriptId: string | null) => {
-  const label = formatCombo(combo)
+  const keys = formatCombo(combo)
   const reserved = RESERVED_COMBOS[combo]
-  if (reserved) return `${label} is ${reserved} on macOS. Pick another combination.`
-  if (!isTypingSafe(combo)) return `${label} would fire while you type. Add ⌘, ⌃ or ⌥.`
+  if (reserved) {
+    const action = translate(reserved)
+    return t`${keys} is ${action} on macOS. Pick another combination.`
+  }
+  if (!isTypingSafe(combo)) return t`${keys} would fire while you type. Add ⌘, ⌃ or ⌥.`
   const { commands, overrides } = useShortcuts.getState()
   const other = Object.values(commands).find(
     (command) => !command.id.startsWith(SCRIPT_COMMAND_PREFIX) && keysOf(command, overrides) === combo
   )
-  if (other) return `${label} is already the shortcut for ${other.title}.`
+  if (other) {
+    const otherTitle = translate(other.title)
+    return t`${keys} is already the shortcut for ${otherTitle}.`
+  }
   const sibling = findProject(projectId)?.scripts?.find((script) => script.id !== scriptId && script.shortcut === combo)
-  return sibling ? `${label} already runs ${sibling.name}.` : null
+  if (!sibling) return null
+  const { name } = sibling
+  return t`${keys} already runs ${name}.`
 }
 
 let synced: { projectId: string | null; scripts: Array<ProjectScript> | undefined } = {
@@ -173,19 +184,22 @@ const syncScriptCommands = () => {
   synced = { projectId: project?.id ?? null, scripts: project?.scripts }
   if (previous.length > 0) shortcuts.unregister(previous)
   if (!project?.scripts?.length) return
-  const commands: Array<Command> = project.scripts.map((script) => ({
-    id: scriptCommandId(script.id),
-    title: `Run ${script.name}`,
-    category: 'Scripts',
-    defaultKeys: script.shortcut,
-    when: 'always',
-    rebindable: false,
-    clearKeys: () =>
-      setScripts(project.id, (scripts) =>
-        scripts.map((item) => (item.id === script.id ? { ...item, shortcut: null } : item))
-      ),
-    run: () => runScript(project, script)
-  }))
+  const commands = project.scripts.map((script): Command => {
+    const { name } = script
+    return {
+      id: scriptCommandId(script.id),
+      title: t`Run ${name}`,
+      category: 'Scripts',
+      defaultKeys: script.shortcut,
+      when: 'always',
+      rebindable: false,
+      clearKeys: () =>
+        setScripts(project.id, (scripts) =>
+          scripts.map((item) => (item.id === script.id ? { ...item, shortcut: null } : item))
+        ),
+      run: () => runScript(project, script)
+    }
+  })
   shortcuts.register(commands)
 }
 

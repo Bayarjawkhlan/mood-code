@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { MoonIcon, SunIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
@@ -15,6 +16,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrig
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { THEMES } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
+import { useTranslate } from '@/lib/i18n'
 import { isHex, normalizeHex, type Scheme, TOKEN_GROUPS } from '@/lib/theme-map'
 
 import { DRAFT_STYLE_ID, DRAFT_THEME_ID, MAX_THEME_LABEL, TOKEN_GROUP_LABELS } from '../constants'
@@ -60,6 +62,8 @@ const draftFrom = (target: ThemeEditorTarget): Draft => {
 }
 
 const ThemeEditor = ({ target, onClose }: { target: ThemeEditorTarget; onClose: () => void }) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
   const userThemes = useSettings((state) => state.userThemes)
 
   const [base, setBase] = useState(target.mode === 'create' ? target.base : null)
@@ -93,7 +97,8 @@ const ThemeEditor = ({ target, onClose }: { target: ThemeEditorTarget; onClose: 
 
   const handleSave = () => {
     const existing = target.mode === 'edit' ? userThemes.find((theme) => theme.id === target.id) : undefined
-    const origin = base ? `Based on ${themeLabel(base, userThemes)}` : (existing?.origin ?? null)
+    const basis = base ? themeLabel(base, userThemes) : ''
+    const origin = base ? t`Based on ${basis}` : (existing?.origin ?? null)
     // An edited import keeps its origin but leaves its collection, so reinstalling the extension cannot undo the edit.
     saveTheme(
       { label: draft.label.trim() || 'Untitled theme', scheme: draft.scheme, tokens: draft.tokens, origin, collection: null },
@@ -105,16 +110,18 @@ const ThemeEditor = ({ target, onClose }: { target: ThemeEditorTarget; onClose: 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{target.mode === 'edit' ? 'Edit theme' : 'Create theme'}</DialogTitle>
+        <DialogTitle>{target.mode === 'edit' ? <Trans>Edit theme</Trans> : <Trans>Create theme</Trans>}</DialogTitle>
         <DialogDescription>
-          Every colour of the app, the editor, the git status and the terminal. The preview follows each change.
+          <Trans>
+            Every colour of the app, the editor, the git status and the terminal. The preview follows each change.
+          </Trans>
         </DialogDescription>
       </DialogHeader>
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_24rem] gap-4">
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto pr-1">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
             <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">
-              Name
+              <Trans>Name</Trans>
               <Input
                 value={draft.label}
                 maxLength={MAX_THEME_LABEL}
@@ -123,7 +130,7 @@ const ThemeEditor = ({ target, onClose }: { target: ThemeEditorTarget; onClose: 
               />
             </label>
             <div className="flex flex-col gap-1.5 text-xs text-muted-foreground">
-              Scheme
+              <Trans>Scheme</Trans>
               <ToggleGroup
                 type="single"
                 variant="outline"
@@ -132,27 +139,29 @@ const ThemeEditor = ({ target, onClose }: { target: ThemeEditorTarget; onClose: 
                 onValueChange={(value) => {
                   if (value === 'dark' || value === 'light') setDraft((previous) => ({ ...previous, scheme: value }))
                 }}
-                aria-label="Scheme"
+                aria-label={t`Scheme`}
               >
                 <ToggleGroupItem value="dark" className="gap-1 px-2.5 text-[13px]">
-                  <MoonIcon /> Dark
+                  <MoonIcon /> <Trans>Dark</Trans>
                 </ToggleGroupItem>
                 <ToggleGroupItem value="light" className="gap-1 px-2.5 text-[13px]">
-                  <SunIcon /> Light
+                  <SunIcon /> <Trans>Light</Trans>
                 </ToggleGroupItem>
               </ToggleGroup>
             </div>
           </div>
           {base !== null ? (
             <div className="flex flex-col gap-1.5 text-xs text-muted-foreground">
-              Start from
+              <Trans>Start from</Trans>
               <Select value={base} onValueChange={handleBase}>
-                <SelectTrigger className="w-full text-[13px]" aria-label="Start from">
+                <SelectTrigger className="w-full text-[13px]" aria-label={t`Start from`}>
                   <SelectValue>{themeLabel(base, userThemes)}</SelectValue>
                 </SelectTrigger>
                 <SelectContent position="popper" className="max-h-80">
                   <SelectGroup>
-                    <SelectLabel>Built in</SelectLabel>
+                    <SelectLabel>
+                      <Trans>Built in</Trans>
+                    </SelectLabel>
                     {THEMES.map((theme) => (
                       <SelectItem key={theme.id} value={theme.id} className="text-[13px]">
                         {theme.label}
@@ -161,7 +170,9 @@ const ThemeEditor = ({ target, onClose }: { target: ThemeEditorTarget; onClose: 
                   </SelectGroup>
                   {userThemes.length > 0 ? (
                     <SelectGroup>
-                      <SelectLabel>Custom</SelectLabel>
+                      <SelectLabel>
+                        <Trans>Custom</Trans>
+                      </SelectLabel>
                       {userThemes.map((theme) => (
                         <SelectItem key={theme.id} value={theme.id} className="text-[13px]">
                           {theme.label}
@@ -173,46 +184,52 @@ const ThemeEditor = ({ target, onClose }: { target: ThemeEditorTarget; onClose: 
               </Select>
             </div>
           ) : null}
-          {TOKEN_GROUPS.map((group, index) => (
-            <section key={TOKEN_GROUP_LABELS[index]} className="flex flex-col gap-2">
-              <h3 className="text-xs font-medium text-foreground">{TOKEN_GROUP_LABELS[index]}</h3>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
-                {group.map((name) => {
-                  const value = draft.tokens[name] ?? '#000000'
-                  return (
-                    <div key={name} className="flex min-w-0 items-center gap-2">
-                      <input
-                        type="color"
-                        aria-label={`${tokenLabel(name)} colour`}
-                        value={value.slice(0, 7)}
-                        onChange={(event) => handleColor(name, event.target.value)}
-                        className="size-6 shrink-0 cursor-pointer rounded border border-border bg-transparent p-0 focus-ring [&::-webkit-color-swatch]:rounded-[3px] [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch-wrapper]:p-0.5"
-                      />
-                      <span title={name} className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                        {tokenLabel(name)}
-                      </span>
-                      <Input
-                        aria-label={`${tokenLabel(name)} hex`}
-                        value={texts[name] ?? value}
-                        onChange={(event) => handleText(name, event.target.value)}
-                        onBlur={() => setTexts(({ [name]: _dropped, ...rest }) => rest)}
-                        spellCheck={false}
-                        className="h-7 w-24 shrink-0 px-1.5 font-mono text-xs md:text-xs"
-                      />
-                    </div>
-                  )
-                })}
-              </div>
-            </section>
-          ))}
+          {TOKEN_GROUPS.map((group, index) => {
+            const heading = TOKEN_GROUP_LABELS[index]
+            return (
+              <section key={heading?.id ?? index} className="flex flex-col gap-2">
+                <h3 className="text-xs font-medium text-foreground">{heading ? translate(heading) : null}</h3>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+                  {group.map((name) => {
+                    const value = draft.tokens[name] ?? '#000000'
+                    const label = tokenLabel(name)
+                    return (
+                      <div key={name} className="flex min-w-0 items-center gap-2">
+                        <input
+                          type="color"
+                          aria-label={t`${label} colour`}
+                          value={value.slice(0, 7)}
+                          onChange={(event) => handleColor(name, event.target.value)}
+                          className="size-6 shrink-0 cursor-pointer rounded border border-border bg-transparent p-0 focus-ring [&::-webkit-color-swatch]:rounded-[3px] [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch-wrapper]:p-0.5"
+                        />
+                        <span title={name} className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                          {label}
+                        </span>
+                        <Input
+                          aria-label={t`${label} hex`}
+                          value={texts[name] ?? value}
+                          onChange={(event) => handleText(name, event.target.value)}
+                          onBlur={() => setTexts(({ [name]: _dropped, ...rest }) => rest)}
+                          spellCheck={false}
+                          className="h-7 w-24 shrink-0 px-1.5 font-mono text-xs md:text-xs"
+                        />
+                      </div>
+                    )
+                  })}
+                </div>
+              </section>
+            )
+          })}
         </div>
         <ThemePreview themeId={DRAFT_THEME_ID} className="h-full" />
       </div>
       <DialogFooter>
         <Button variant="ghost" onClick={onClose}>
-          Cancel
+          <Trans>Cancel</Trans>
         </Button>
-        <Button onClick={handleSave}>{target.mode === 'edit' ? 'Save theme' : 'Create theme'}</Button>
+        <Button onClick={handleSave}>
+          {target.mode === 'edit' ? <Trans>Save theme</Trans> : <Trans>Create theme</Trans>}
+        </Button>
       </DialogFooter>
     </>
   )

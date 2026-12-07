@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { RefreshCwIcon } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
 
@@ -6,6 +7,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { SettingsCard } from '@/features/settings/components/settings-card'
 import type { SettingsRowDef } from '@/features/settings/types'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { useTranslate } from '@/lib/i18n'
 
 import { PLATFORM_INFO, PLATFORMS } from '../constants'
 import { useSimulators } from '../store'
@@ -13,7 +15,7 @@ import { isPlatformShown, loadSimulators } from '../utils'
 import { DeviceList } from './device-list'
 import { AndroidRow, XcodeRow } from './tool-rows'
 
-type GroupProps = { title: string; description?: string; action?: ReactNode; children: ReactNode }
+type GroupProps = { title: ReactNode; description?: ReactNode; action?: ReactNode; children: ReactNode }
 
 const Group = ({ title, description, action, children }: GroupProps) => (
   <div className="flex flex-col gap-3">
@@ -29,6 +31,8 @@ const Group = ({ title, description, action, children }: GroupProps) => (
 )
 
 export const SimulatorsSection = ({ rows }: { rows: readonly SettingsRowDef[] }) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
   const tools = useSimulators((state) => state.tools)
 
   const [isScanning, setIsScanning] = useState(false)
@@ -46,14 +50,19 @@ export const SimulatorsSection = ({ rows }: { rows: readonly SettingsRowDef[] })
   return (
     <div className="flex flex-col gap-8">
       <Group
-        title="Tools"
-        description="A device opens in its own window: Simulator (Device Hub from Xcode 27) for iOS, the emulator’s for Android."
+        title={<Trans>Tools</Trans>}
+        description={
+          <Trans>
+            A device opens in its own window: Simulator (Device Hub from Xcode 27) for iOS, the emulator’s for
+            Android.
+          </Trans>
+        }
         action={
-          <IconTooltip label="Check again">
+          <IconTooltip label={t`Check again`}>
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Check again"
+              aria-label={t`Check again`}
               disabled={isScanning}
               onClick={() => void scan()}
               className="text-muted-foreground"
@@ -70,14 +79,14 @@ export const SimulatorsSection = ({ rows }: { rows: readonly SettingsRowDef[] })
       </Group>
 
       {PLATFORMS.filter((platform) => isPlatformShown(tools, platform)).map((platform) => (
-        <Group key={platform} title={PLATFORM_INFO[platform].title}>
+        <Group key={platform} title={translate(PLATFORM_INFO[platform].title)}>
           <div className="divide-y overflow-hidden rounded-lg border bg-card">
             <DeviceList platform={platform} />
           </div>
         </Group>
       ))}
 
-      <Group title="Options">
+      <Group title={<Trans>Options</Trans>}>
         <SettingsCard rows={rows} />
       </Group>
     </div>

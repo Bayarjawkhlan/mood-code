@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { useNavigate } from '@tanstack/react-router'
 import { ClockIcon, DownloadIcon, PlusIcon } from 'lucide-react'
 import { useState } from 'react'
@@ -21,15 +22,17 @@ export const SchedulesView = () => {
   return (
     <div className="flex h-full min-w-0 flex-col">
       <header className="flex h-11 shrink-0 items-center gap-2 border-b px-4">
-        <h1 className="text-sm font-medium">Schedules</h1>
+        <h1 className="text-sm font-medium">
+          <Trans>Schedules</Trans>
+        </h1>
         <div className="ml-auto flex items-center gap-1.5">
           <Button variant="ghost" size="sm" onClick={() => setIsImporting(true)}>
             <DownloadIcon />
-            Import from Claude desktop
+            <Trans>Import from Claude desktop</Trans>
           </Button>
           <Button size="sm" onClick={() => setIsCreating(true)}>
             <PlusIcon />
-            New schedule
+            <Trans>New schedule</Trans>
           </Button>
         </div>
       </header>
@@ -40,16 +43,20 @@ export const SchedulesView = () => {
               <EmptyMedia variant="icon">
                 <ClockIcon />
               </EmptyMedia>
-              <EmptyTitle>No schedules yet</EmptyTitle>
+              <EmptyTitle>
+                <Trans>No schedules yet</Trans>
+              </EmptyTitle>
               <EmptyDescription>
-                A schedule runs an agent on its own at set times, like a morning summary or a nightly check. Each run is
-                a thread you can open.
+                <Trans>
+                  A schedule runs an agent on its own at set times, like a morning summary or a nightly check. Each run
+                  is a thread you can open.
+                </Trans>
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
               <Button size="sm" onClick={() => setIsCreating(true)}>
                 <PlusIcon />
-                New schedule
+                <Trans>New schedule</Trans>
               </Button>
             </EmptyContent>
           </Empty>

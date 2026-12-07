@@ -1,3 +1,4 @@
+import type { Label } from '@/lib/i18n'
 import type { SimDevice, SimPlatform } from '@/lib/ipc'
 
 export type DeviceKey = `${SimPlatform}:${string}`
@@ -12,4 +13,10 @@ export type DeviceList =
 export type DeviceAction = 'opening' | 'shuttingDown' | 'erasing'
 
 // A null title is Android's one untitled list.
-export type RuntimeGroup = { title: string | null; devices: Array<SimDevice>; isOpen: boolean }
+export type RuntimeGroup = {
+  key: string
+  title: Label | null
+  devices: Array<SimDevice>
+  isOpen: boolean
+  isRunning: boolean
+}

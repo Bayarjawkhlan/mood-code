@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+
 import { THEMES } from '@/features/settings/constants'
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/store'
 import type { ThemePackage } from '@/lib/ipc'
@@ -132,7 +134,9 @@ const parseTmTheme = (xml: string): TokenColor[] => {
   const document = new DOMParser().parseFromString(xml, 'application/xml')
   const root = document.querySelector('parsererror') ? null : document.documentElement.firstElementChild
   const theme = root ? plistValue(root) : null
-  if (!isRecord(theme) || !Array.isArray(theme.settings)) throw new Error('A token colour file is not a TextMate theme')
+  if (!isRecord(theme) || !Array.isArray(theme.settings)) {
+    throw new Error(t`A token colour file is not a TextMate theme`)
+  }
   return theme.settings.flatMap((rule): TokenColor[] => {
     if (!isRecord(rule) || !isRecord(rule.settings)) return []
     const { foreground, background } = rule.settings
@@ -153,7 +157,7 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 export const themesFromPackage = (pkg: ThemePackage): PackageThemes => {
   const read = (path: string) => {
     const text = pkg.files[path]
-    if (text === undefined) throw new Error(`${path} is missing from the extension`)
+    if (text === undefined) throw new Error(t`${path} is missing from the extension`)
     return text
   }
   const reader = { read, readTokenColors: (path: string) => parseTmTheme(read(path)) }
@@ -162,7 +166,7 @@ export const themesFromPackage = (pkg: ThemePackage): PackageThemes => {
   for (const contribution of pkg.themes) {
     const path = joinRelative('extension/package.json', contribution.path)
     try {
-      if (!path) throw new Error('it points outside the extension')
+      if (!path) throw new Error(t`it points outside the extension`)
       const source = loadTheme(path, reader)
       const file = parseJsonc(read(path))
       const scheme =
@@ -175,7 +179,9 @@ export const themesFromPackage = (pkg: ThemePackage): PackageThemes => {
         collection: pkg.id
       })
     } catch (error) {
-      failures.push(`${contribution.label ?? contribution.path} (${errorText(error)})`)
+      const name = contribution.label ?? contribution.path
+      const reason = errorText(error)
+      failures.push(t`${name} (${reason})`)
     }
   }
   return { drafts, failures }
@@ -183,23 +189,29 @@ export const themesFromPackage = (pkg: ThemePackage): PackageThemes => {
 
 const SINGLE_FILE = 'theme.json'
 
-const INCLUDE_HINT =
-  'This theme keeps part of itself in another file. Install its extension from Open VSX, or paste a theme that is one file.'
+const includeHint = () =>
+  t`This theme keeps part of itself in another file. Install its extension from Open VSX, or paste a theme that is one file.`
 
 const fromVsCode = (text: string, name: unknown, type: unknown): ThemeDraft => {
   let source: ThemeSource
   try {
     source = loadTheme(SINGLE_FILE, {
       read: (path) => {
-        if (path !== SINGLE_FILE) throw new Error(INCLUDE_HINT)
+        if (path !== SINGLE_FILE) throw new Error(includeHint())
         return text
       }
     })
   } catch (error) {
-    throw new Error(errorText(error).includes('another format') ? INCLUDE_HINT : errorText(error))
+    throw new Error(errorText(error).includes('another format') ? includeHint() : errorText(error))
   }
   const scheme = schemeOf(type) ?? guessScheme(source)
-  return { label: cleanLabel(name, 'Imported theme'), scheme, tokens: tokensFrom(source, scheme), origin: 'Imported', collection: null }
+  return {
+    label: cleanLabel(name, 'Imported theme'),
+    scheme,
+    tokens: tokensFrom(source, scheme),
+    origin: t`Imported`,
+    collection: null
+  }
 }
 
 const fromT3 = async (file: Json): Promise<Array<ThemeDraft>> => {
@@ -207,7 +219,7 @@ const fromT3 = async (file: Json): Promise<Array<ThemeDraft>> => {
   const reader = {
     read: (path: string) => {
       const text = SYNTAX_FILES[path]
-      if (text === undefined) throw new Error(`Missing ${path}`)
+      if (text === undefined) throw new Error(t`Missing ${path}`)
       return text
     }
   }
@@ -224,7 +236,7 @@ const fromT3 = async (file: Json): Promise<Array<ThemeDraft>> => {
       label: palettes.length > 1 ? `${name} ${scheme === 'dark' ? 'Dark' : 'Light'}` : name,
       scheme,
       tokens: tokensFrom(source, scheme),
-      origin: 'Imported from T3 Code',
+      origin: t`Imported from T3 Code`,
       collection: null
     }
   })
@@ -236,20 +248,21 @@ export const themesFromText = async (text: string): Promise<Array<ThemeDraft>> =
   try {
     value = parseJsonc(text)
   } catch {
-    throw new Error('That is not valid JSON.')
+    throw new Error(t`That is not valid JSON.`)
   }
-  if (!isRecord(value)) throw new Error('That JSON is not a theme.')
+  if (!isRecord(value)) throw new Error(t`That JSON is not a theme.`)
   if (isRecord(value.tokens)) {
     const tokens = cleanTokens(value.tokens)
     const scheme = schemeOf(value.scheme)
-    if (!scheme || !tokens['--background']) throw new Error('That Mood Code theme has no scheme or background.')
-    return [{ label: cleanLabel(value.label, 'Imported theme'), scheme, tokens, origin: 'Imported', collection: null }]
+    if (!scheme || !tokens['--background']) throw new Error(t`That Mood Code theme has no scheme or background.`)
+    const label = cleanLabel(value.label, 'Imported theme')
+    return [{ label, scheme, tokens, origin: t`Imported`, collection: null }]
   }
   if (isT3Palette(value.colors)) return fromT3(value)
   if (isRecord(value.colors) || Array.isArray(value.tokenColors) || typeof value.include === 'string') {
     return [fromVsCode(text, value.name ?? value.displayName, value.type)]
   }
-  throw new Error('That JSON is not a VS Code, T3 Code or Mood Code theme.')
+  throw new Error(t`That JSON is not a VS Code, T3 Code or Mood Code theme.`)
 }
 
 export const exportTheme = (theme: UserTheme) =>
@@ -292,7 +305,8 @@ export const duplicateTheme = (id: string) => {
   const source = userThemes.find((theme) => theme.id === id)
   if (!source) return
   const copy = { ...source, id: newThemeId(userThemes), label: `${source.label} copy`.slice(0, MAX_THEME_LABEL) }
-  update({ userThemes: [...userThemes, { ...copy, origin: `Based on ${source.label}`, collection: null }] })
+  const basis = source.label
+  update({ userThemes: [...userThemes, { ...copy, origin: t`Based on ${basis}`, collection: null }] })
 }
 
 export const deleteTheme = (id: string) => {

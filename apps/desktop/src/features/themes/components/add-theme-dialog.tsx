@@ -1,3 +1,5 @@
+import { plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { open as openFileDialog } from '@tauri-apps/plugin-dialog'
 import { CheckIcon, DownloadIcon, PackageIcon, PlusIcon, SearchIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -16,6 +18,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
+import { i18n, useTranslate } from '@/lib/i18n'
 import { ipc, type ThemeExtension } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 
@@ -41,18 +44,23 @@ type Search =
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
+const JSON_SAMPLE = '{\n  "name": "Aurora",\n  "type": "dark",\n  "colors": { … },\n  "tokenColors": [ … ]\n}'
 
 const added = (drafts: ReadonlyArray<ThemeDraft>) => {
   addThemes(drafts)
   const names = drafts.map((draft) => draft.label)
-  toast.success(names.length === 1 ? `Added ${names[0]}` : `Added ${names.length} themes: ${names.join(', ')}`, {
+  const [first = ''] = names
+  const list = names.join(', ')
+  const count = names.length
+  toast.success(plural(count, { one: `Added ${first}`, other: `Added # themes: ${list}` }), {
     // The open dialog sets pointer-events: none on <body>, which the toaster inherits.
     className: 'pointer-events-auto'
   })
 }
 
 const AddTheme = ({ onClose }: { onClose: () => void }) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<ThemeSortId>('downloadCount')
   const [search, setSearch] = useState<Search>({ kind: 'idle' })
@@ -106,9 +114,15 @@ const AddTheme = ({ onClose }: { onClose: () => void }) => {
         added(drafts)
         setInstalled((previous) => new Set(previous).add(extension.id))
       }
-      if (failures.length > 0) setError(`${extension.displayName}: could not read ${failures.join('; ')}`)
+      if (failures.length > 0) {
+        const { displayName } = extension
+        const failed = failures.join('; ')
+        setError(t`${displayName}: could not read ${failed}`)
+      }
     } catch (reason) {
-      setError(`${extension.displayName}: ${errorText(reason)}`)
+      const { displayName } = extension
+      const detail = errorText(reason)
+      setError(t`${displayName}: ${detail}`)
     } finally {
       setInstalling(null)
     }
@@ -132,7 +146,7 @@ const AddTheme = ({ onClose }: { onClose: () => void }) => {
   }
 
   const handleChooseFile = async () => {
-    const path = await openFileDialog({ multiple: false, filters: [{ name: 'Theme', extensions: ['json', 'jsonc'] }] })
+    const path = await openFileDialog({ multiple: false, filters: [{ name: t`Theme`, extensions: ['json', 'jsonc'] }] })
     if (typeof path !== 'string') return
     try {
       await handleImport(await ipc.readFile(path))
@@ -144,31 +158,39 @@ const AddTheme = ({ onClose }: { onClose: () => void }) => {
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Add a theme</DialogTitle>
+        <DialogTitle>
+          <Trans>Add a theme</Trans>
+        </DialogTitle>
         <DialogDescription className="sr-only">
-          Search Open VSX for a VS Code colour theme, or import a theme file, JSON or link.
+          <Trans>Search Open VSX for a VS Code colour theme, or import a theme file, JSON or link.</Trans>
         </DialogDescription>
       </DialogHeader>
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto">
         <section className="flex flex-col gap-2">
           <div>
-            <h3 className="text-[13px] font-medium">Search community themes</h3>
-            <p className="text-xs text-muted-foreground">Find open-source VS Code themes on Open VSX.</p>
+            <h3 className="text-[13px] font-medium">
+              <Trans>Search community themes</Trans>
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              <Trans>Find open-source VS Code themes on Open VSX.</Trans>
+            </p>
           </div>
           <div className="relative">
             <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search themes…"
-              aria-label="Search Open VSX themes"
+              placeholder={t`Search themes…`}
+              aria-label={t`Search Open VSX themes`}
               spellCheck={false}
               autoFocus
               className="pl-8 md:text-[13px]"
             />
           </div>
           <div className="flex items-center gap-1 text-xs">
-            <span className="mr-1 text-muted-foreground">Popular</span>
+            <span className="mr-1 text-muted-foreground">
+              <Trans>Popular</Trans>
+            </span>
             {POPULAR_THEME_SEARCHES.map((name) => (
               <Button key={name} variant="ghost" size="xs" onClick={() => setQuery(name)} className="text-xs">
                 {name}
@@ -176,16 +198,18 @@ const AddTheme = ({ onClose }: { onClose: () => void }) => {
             ))}
             {search.kind !== 'idle' ? (
               <div className="ml-auto flex items-center gap-2">
-                <span className="text-muted-foreground">Sort</span>
+                <span className="text-muted-foreground">
+                  <Trans>Sort</Trans>
+                </span>
                 <Select value={sort} onValueChange={(value) => setSort(value as ThemeSortId)}>
-                  <SelectTrigger size="sm" className="w-40 text-xs" aria-label="Sort">
+                  <SelectTrigger size="sm" className="w-40 text-xs" aria-label={t`Sort`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent position="popper" align="end">
                     <SelectGroup>
                       {THEME_SORTS.map((option) => (
                         <SelectItem key={option.id} value={option.id} className="text-xs">
-                          {option.label}
+                          {translate(option.label)}
                         </SelectItem>
                       ))}
                     </SelectGroup>
@@ -198,27 +222,31 @@ const AddTheme = ({ onClose }: { onClose: () => void }) => {
         </section>
         <div className="flex items-center gap-3 text-[11px] tracking-wide text-muted-foreground uppercase">
           <span className="h-px flex-1 bg-border" />
-          or import a file
+          <Trans>or import a file</Trans>
           <span className="h-px flex-1 bg-border" />
         </div>
         <section className="flex items-center gap-3 rounded-lg border border-dashed px-3 py-2.5">
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[13px]">Theme file</span>
-            <span className="text-xs text-muted-foreground">A VS Code, T3 Code or Mood Code theme .json</span>
+            <span className="text-[13px]">
+              <Trans>Theme file</Trans>
+            </span>
+            <span className="text-xs text-muted-foreground">
+              <Trans>A VS Code, T3 Code or Mood Code theme .json</Trans>
+            </span>
           </div>
           <Button variant="outline" size="sm" onClick={() => void handleChooseFile()} disabled={isImporting}>
-            <DownloadIcon /> Choose file
+            <DownloadIcon /> <Trans>Choose file</Trans>
           </Button>
         </section>
         <section className="flex flex-col gap-1.5">
           <label htmlFor="theme-json" className="text-[13px]">
-            Theme JSON or link
+            <Trans>Theme JSON or link</Trans>
           </label>
           <Textarea
             id="theme-json"
             value={json}
             onChange={(event) => setJson(event.target.value)}
-            placeholder={'{\n  "name": "Aurora",\n  "type": "dark",\n  "colors": { … },\n  "tokenColors": [ … ]\n}\n\nor https://…/theme.json'}
+            placeholder={`${JSON_SAMPLE}\n\n${t`or https://…/theme.json`}`}
             spellCheck={false}
             rows={6}
             className="min-h-32 resize-y font-mono text-xs md:text-xs"
@@ -232,10 +260,10 @@ const AddTheme = ({ onClose }: { onClose: () => void }) => {
       </div>
       <DialogFooter>
         <Button variant="ghost" onClick={onClose}>
-          Cancel
+          <Trans>Cancel</Trans>
         </Button>
         <Button onClick={() => void handleImport(json)} disabled={!json.trim() || isImporting}>
-          {isImporting ? <Spinner /> : <PlusIcon />} Add theme
+          {isImporting ? <Spinner /> : <PlusIcon />} <Trans>Add theme</Trans>
         </Button>
       </DialogFooter>
     </>
@@ -250,50 +278,62 @@ type SearchResultsProps = {
 }
 
 const SearchResults = ({ search, installing, installed, onInstall }: SearchResultsProps) => {
+  useLingui()
+  const compact = new Intl.NumberFormat(i18n.locale, { notation: 'compact', maximumFractionDigits: 1 })
   switch (search.kind) {
     case 'idle':
       return null
     case 'loading':
       return (
         <div className="flex items-center gap-2 py-6 text-xs text-muted-foreground">
-          <Spinner /> Searching Open VSX…
+          <Spinner /> <Trans>Searching Open VSX…</Trans>
         </div>
       )
     case 'failed':
       return <p className="py-2 text-xs text-destructive">{search.message}</p>
     case 'done':
       if (search.results.length === 0)
-        return <p className="py-4 text-xs text-muted-foreground">No colour themes with an open licence match.</p>
+        return (
+          <p className="py-4 text-xs text-muted-foreground">
+            <Trans>No colour themes with an open licence match.</Trans>
+          </p>
+        )
       return (
         <div className="grid grid-cols-2 gap-2">
-          {search.results.map((extension) => (
-            <article key={extension.id} className="flex flex-col gap-2 rounded-lg border bg-card p-2.5">
-              <div className="flex min-w-0 items-center gap-2.5">
-                {extension.icon ? (
-                  <img src={extension.icon} alt="" className="size-8 shrink-0 rounded" />
-                ) : (
-                  <PackageIcon className="size-8 shrink-0 rounded bg-muted p-1.5 text-muted-foreground" />
-                )}
-                <div className="flex min-w-0 flex-col">
-                  <span className="truncate text-[13px] font-medium">{extension.displayName}</span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {extension.namespace} · {compact.format(extension.downloads)} downloads · {extension.license}
-                  </span>
+          {search.results.map((extension) => {
+            const { namespace, license } = extension
+            const downloads = compact.format(extension.downloads)
+            return (
+              <article key={extension.id} className="flex flex-col gap-2 rounded-lg border bg-card p-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {extension.icon ? (
+                    <img src={extension.icon} alt="" className="size-8 shrink-0 rounded" />
+                  ) : (
+                    <PackageIcon className="size-8 shrink-0 rounded bg-muted p-1.5 text-muted-foreground" />
+                  )}
+                  <div className="flex min-w-0 flex-col">
+                    <span className="truncate text-[13px] font-medium">{extension.displayName}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      <Trans>
+                        {namespace} · {downloads} downloads · {license}
+                      </Trans>
+                    </span>
+                  </div>
                 </div>
-              </div>
-              <p className="line-clamp-2 min-h-8 text-xs text-muted-foreground">{extension.description}</p>
-              <Button
-                variant="outline"
-                size="xs"
-                className={cn('self-end', installed.has(extension.id) && 'text-muted-foreground')}
-                disabled={installing !== null}
-                onClick={() => onInstall(extension)}
-              >
-                {installing === extension.id ? <Spinner /> : installed.has(extension.id) ? <CheckIcon /> : <DownloadIcon />}
-                {installed.has(extension.id) ? 'Installed' : 'Install'}
-              </Button>
-            </article>
-          ))}
+                <p className="line-clamp-2 min-h-8 text-xs text-muted-foreground">{extension.description}</p>
+                <Button
+                  variant="outline"
+                  size="xs"
+                  className={cn('self-end', installed.has(extension.id) && 'text-muted-foreground')}
+                  disabled={installing !== null}
+                  onClick={() => onInstall(extension)}
+                >
+                  {installing === extension.id ? <Spinner /> : installed.has(extension.id) ? <CheckIcon /> : <DownloadIcon />}
+                  {installed.has(extension.id) ? <Trans>Installed</Trans> : <Trans>Install</Trans>}
+                </Button>
+              </article>
+            )
+          })}
         </div>
       )
   }

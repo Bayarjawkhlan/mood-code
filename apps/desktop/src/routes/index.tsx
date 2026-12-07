@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { ChevronDownIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -40,6 +41,7 @@ export const Route = createFileRoute('/')({
 })
 
 function Page() {
+  const { t } = useLingui()
   const navigate = useNavigate()
 
   const setPaletteOpen = useWorkspace((state) => state.setPaletteOpen)
@@ -94,9 +96,11 @@ function Page() {
         <h1 className="flex flex-wrap items-center justify-center gap-x-1.5 text-center text-xl leading-9 font-medium tracking-tight text-muted-foreground">
           {project ? (
             <>
-              <span>What should we build in</span>
+              <span>
+                <Trans context="home heading, before the project">What should we build in</Trans>
+              </span>
               <span className="group/project relative inline-flex max-w-[min(28rem,100%)] min-w-0 items-center">
-                <IconTooltip label="Change project" command="thread.new">
+                <IconTooltip label={t`Change project`} command="thread.new">
                   <button
                     type="button"
                     onClick={() => setPaletteOpen(true)}
@@ -106,7 +110,9 @@ function Page() {
                     <span className="truncate font-semibold">{project.name}</span>
                   </button>
                 </IconTooltip>
-                <span className="shrink-0">?</span>
+                <span className="shrink-0">
+                  <Trans context="home heading, after the project">?</Trans>
+                </span>
                 <ChevronDownIcon
                   aria-hidden
                   className="pointer-events-none absolute left-full ml-1 size-3.5 opacity-0 transition-opacity group-focus-within/project:opacity-60 group-hover/project:opacity-60"
@@ -115,15 +121,17 @@ function Page() {
             </>
           ) : (
             <>
-              <span>What should we build?</span>
-              <IconTooltip label="Change project" command="thread.new">
+              <span>
+                <Trans>What should we build?</Trans>
+              </span>
+              <IconTooltip label={t`Change project`} command="thread.new">
                 <button
                   type="button"
                   onClick={() => setPaletteOpen(true)}
                   className="inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-[13px] font-medium tracking-normal text-foreground hover:bg-accent"
                 >
                   <ProjectAvatar project={null} size="sm" />
-                  No project
+                  <Trans>No project</Trans>
                   <ChevronDownIcon className="size-3.5 text-muted-foreground" />
                 </button>
               </IconTooltip>
@@ -140,12 +148,12 @@ function Page() {
         />
         {fallback ? (
           <p className="text-center text-xs text-muted-foreground">
-            The default model’s account is out of usage, so this thread starts on the fallback model.
+            <Trans>The default model’s account is out of usage, so this thread starts on the fallback model.</Trans>
           </p>
         ) : null}
         {project ? null : (
           <p className="text-center text-xs text-muted-foreground">
-            The agent works in an empty scratch folder made for this thread.
+            <Trans>The agent works in an empty scratch folder made for this thread.</Trans>
           </p>
         )}
       </div>

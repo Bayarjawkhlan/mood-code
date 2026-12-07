@@ -1,12 +1,14 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { GlassesIcon, type LucideIcon, SmartphoneIcon, TabletIcon, TvIcon, WatchIcon } from 'lucide-react'
 
 import type { IosMissingReason, SimDeviceKind, SimDeviceState, SimPlatform } from '@/lib/ipc'
 
 export const PLATFORMS = ['ios', 'android'] as const satisfies ReadonlyArray<SimPlatform>
 
-export const PLATFORM_INFO: Record<SimPlatform, { title: string; noun: string; window: string }> = {
-  ios: { title: 'iOS simulators', noun: 'simulator', window: 'Simulator' },
-  android: { title: 'Android emulators', noun: 'emulator', window: 'its emulator window' }
+export const PLATFORM_INFO: Record<SimPlatform, { title: MessageDescriptor }> = {
+  ios: { title: msg`iOS simulators` },
+  android: { title: msg`Android emulators` }
 }
 
 export const KIND_ICON: Record<SimDeviceKind, LucideIcon> = {
@@ -18,20 +20,20 @@ export const KIND_ICON: Record<SimDeviceKind, LucideIcon> = {
 }
 
 // Shut down shows no badge: it is the usual state.
-export const STATE_LABEL: Record<SimDeviceState, string | null> = {
+export const STATE_LABEL: Record<SimDeviceState, MessageDescriptor | null> = {
   shutdown: null,
-  booting: 'Booting',
-  booted: 'Booted',
-  shuttingDown: 'Shutting down',
+  booting: msg`Booting`,
+  booted: msg`Booted`,
+  shuttingDown: msg`Shutting down`,
   unknown: null
 }
 
 export const RUNNING_STATES: ReadonlyArray<SimDeviceState> = ['booting', 'booted', 'shuttingDown']
 
-export const IOS_MISSING_TEXT: Record<IosMissingReason, string> = {
-  noDeveloperTools: 'Xcode is not installed.',
-  commandLineToolsOnly: 'Only Apple’s Command Line Tools are installed, and they have no simulators.',
-  broken: 'Xcode’s simctl does not run.'
+export const IOS_MISSING_TEXT: Record<IosMissingReason, MessageDescriptor> = {
+  noDeveloperTools: msg`Xcode is not installed.`,
+  commandLineToolsOnly: msg`Only Apple’s Command Line Tools are installed, and they have no simulators.`,
+  broken: msg`Xcode’s simctl does not run.`
 }
 
 export const LINKS = {
@@ -40,7 +42,7 @@ export const LINKS = {
 }
 
 // Device Hub (Xcode 27) opens on its last selection and has no documented way to show another device.
-export const DEVICE_HUB_HINT = 'Device Hub is open. Pick it under Available in its sidebar to see its screen.'
+export const DEVICE_HUB_HINT = msg`Device Hub is open. Pick it under Available in its sidebar to see its screen.`
 
 export const IOS_RUNTIME_INSTALL = 'xcodebuild -downloadPlatform iOS'
 

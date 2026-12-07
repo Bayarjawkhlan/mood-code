@@ -1,3 +1,5 @@
+import { Trans } from '@lingui/react/macro'
+
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import type { RightSidebarTabProps } from '@/features/right-sidebar/types'
@@ -14,9 +16,11 @@ export const ScriptsTab = ({ location }: RightSidebarTabProps) =>
   ) : (
     <Empty className="flex-1 justify-start gap-2 p-4 pt-8">
       <EmptyHeader>
-        <EmptyTitle className="text-[13px]">Scripts belong to a project</EmptyTitle>
+        <EmptyTitle className="text-[13px]">
+          <Trans>Scripts belong to a project</Trans>
+        </EmptyTitle>
         <EmptyDescription className="text-[12px]">
-          This thread runs in a scratch folder. Pick a project above to see and run its scripts.
+          <Trans>This thread runs in a scratch folder. Pick a project above to see and run its scripts.</Trans>
         </EmptyDescription>
       </EmptyHeader>
     </Empty>

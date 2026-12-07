@@ -32,8 +32,10 @@ pub enum HandshakeError {
     UnexpectedFrame(&'static str),
     #[error("handshake box did not decrypt")]
     Rejected,
-    #[error("pair mode needs a token and its secret, connect mode takes neither")]
+    #[error("handshake mode disagrees with the token, secret or acceptance given")]
     ModeMismatch,
+    #[error("device is not paired with this desktop")]
+    UnknownDevice,
     #[error("key exchange produced a non-contributory shared secret")]
     WeakKey,
     #[error("desktop refused the handshake ({:?}): {}", .0.code, .0.message)]
@@ -67,7 +69,7 @@ pub fn decode<const N: usize>(text: &str) -> Result<[u8; N]> {
     })
 }
 
-fn decode_vec(text: &str) -> Result<Vec<u8>> {
+pub(crate) fn decode_vec(text: &str) -> Result<Vec<u8>> {
     URL_SAFE_NO_PAD
         .decode(text)
         .map_err(|error| HandshakeError::Malformed(error.to_string()))
@@ -81,15 +83,21 @@ pub(crate) fn sha512(parts: &[&[u8]]) -> [u8; 64] {
     hasher.finalize().into()
 }
 
-pub(crate) fn kdf(label: &[u8], inputs: &[&[u8]]) -> Zeroizing<[u8; 32]> {
+fn sha512_secret(parts: &[&[u8]]) -> Zeroizing<[u8; 64]> {
     let mut hasher = Sha512::new();
-    hasher.update(label);
-    hasher.update([0u8]);
-    for input in inputs {
-        hasher.update(input);
+    for part in parts {
+        hasher.update(part);
     }
     let mut digest = Zeroizing::new([0u8; 64]);
-    digest.copy_from_slice(&hasher.finalize());
+    hasher.finalize_into((&mut *digest).into());
+    digest
+}
+
+pub(crate) fn kdf(label: &[u8], inputs: &[&[u8]]) -> Zeroizing<[u8; 32]> {
+    let mut parts = Vec::with_capacity(inputs.len() + 2);
+    parts.extend_from_slice(&[label, &[0u8][..]]);
+    parts.extend_from_slice(inputs);
+    let digest = sha512_secret(&parts);
     let mut key = Zeroizing::new([0u8; 32]);
     key.copy_from_slice(&digest[..32]);
     key
@@ -100,7 +108,9 @@ pub(crate) fn dh(secret: &StaticSecret, public: &PublicKey) -> Result<SharedKey>
     if !shared.was_contributory() {
         return Err(HandshakeError::WeakKey);
     }
-    Ok(Zeroizing::new(shared.to_bytes()))
+    let mut bytes = Zeroizing::new([0u8; 32]);
+    bytes.copy_from_slice(shared.as_bytes());
+    Ok(bytes)
 }
 
 pub(crate) type SharedKey = Zeroizing<[u8; 32]>;
@@ -112,30 +122,31 @@ pub(crate) fn derive_k1(dh_c_d: &SharedKey, psk: Option<&[u8; 32]>) -> Zeroizing
     }
 }
 
+// d and D are the desktop's ephemeral and static keys, c and C the device's.
+pub(crate) struct K2Inputs<'a> {
+    pub dh_d_c: &'a SharedKey,
+    pub dh_big_d_c: &'a SharedKey,
+    pub dh_d_big_c: &'a SharedKey,
+    pub dh_big_d_big_c: &'a SharedKey,
+}
+
 pub(crate) fn derive_k2(
-    dh_d_c: &SharedKey,
-    dh_big_d_c: &SharedKey,
-    dh_d_big_c: &SharedKey,
+    inputs: K2Inputs<'_>,
     psk: Option<&[u8; 32]>,
     hs1: &[u8],
 ) -> Zeroizing<[u8; 32]> {
     let hs1_hash = sha512(&[hs1]);
-    match psk {
-        Some(psk) => kdf(
-            LABEL_K2,
-            &[
-                &dh_d_c[..],
-                &dh_big_d_c[..],
-                &dh_d_big_c[..],
-                psk,
-                &hs1_hash,
-            ],
-        ),
-        None => kdf(
-            LABEL_K2,
-            &[&dh_d_c[..], &dh_big_d_c[..], &dh_d_big_c[..], &hs1_hash],
-        ),
+    let mut parts: Vec<&[u8]> = vec![
+        &inputs.dh_d_c[..],
+        &inputs.dh_big_d_c[..],
+        &inputs.dh_d_big_c[..],
+        &inputs.dh_big_d_big_c[..],
+    ];
+    if let Some(psk) = psk {
+        parts.push(psk);
     }
+    parts.push(&hs1_hash);
+    kdf(LABEL_K2, &parts)
 }
 
 pub struct TransportKeys {
@@ -146,12 +157,11 @@ pub struct TransportKeys {
 impl TransportKeys {
     fn derive(k2: &[u8; 32], hs1: &[u8], hs2: &[u8]) -> Self {
         let transcript = sha512(&[hs1, hs2]);
-        let mut digest = Zeroizing::new(sha512(&[LABEL_TRANSPORT, k2, &transcript]));
+        let digest = sha512_secret(&[LABEL_TRANSPORT, k2, &transcript]);
         let mut device_to_desktop = Zeroizing::new([0u8; 32]);
         let mut desktop_to_device = Zeroizing::new([0u8; 32]);
         device_to_desktop.copy_from_slice(&digest[..32]);
         desktop_to_device.copy_from_slice(&digest[32..]);
-        digest.as_mut().fill(0);
         Self {
             device_to_desktop,
             desktop_to_device,
@@ -323,9 +333,12 @@ impl DeviceHandshake {
         };
         let desktop_ephemeral = PublicKey::from(decode::<32>(&hs2.e)?);
         let k2 = derive_k2(
-            &dh(&self.ephemeral, &desktop_ephemeral)?,
-            &dh(&self.ephemeral, &self.desktop)?,
-            &dh(&self.device, &desktop_ephemeral)?,
+            K2Inputs {
+                dh_d_c: &dh(&self.ephemeral, &desktop_ephemeral)?,
+                dh_big_d_c: &dh(&self.ephemeral, &self.desktop)?,
+                dh_d_big_c: &dh(&self.device, &desktop_ephemeral)?,
+                dh_big_d_big_c: &dh(&self.device, &self.desktop)?,
+            },
             self.psk.as_deref(),
             &self.hs1,
         );
@@ -426,6 +439,16 @@ impl Hs1Payload {
     }
 }
 
+pub enum Acceptance<'a> {
+    Pair {
+        device_id: &'a str,
+    },
+    // `None` when no device has the payload's id: both failures give the same error.
+    Connect {
+        stored_device: Option<&'a PublicKey>,
+    },
+}
+
 pub struct OpenedHs1 {
     raw: Vec<u8>,
     device_ephemeral: PublicKey,
@@ -439,7 +462,6 @@ impl OpenedHs1 {
         &self.payload
     }
 
-    // When connecting, the desktop must compare this with the key it stored for the device before accepting.
     pub fn device_public_key(&self) -> &PublicKey {
         &self.device
     }
@@ -448,22 +470,31 @@ impl OpenedHs1 {
         self,
         desktop: &StaticSecret,
         ephemeral: StaticSecret,
-        device_id: &str,
+        acceptance: Acceptance<'_>,
     ) -> Result<(Vec<u8>, TransportKeys)> {
+        let device_id = match (&self.payload, acceptance) {
+            (Hs1Payload::Pair(_), Acceptance::Pair { device_id }) => device_id.to_owned(),
+            (Hs1Payload::Connect(payload), Acceptance::Connect { stored_device }) => {
+                match stored_device {
+                    Some(stored) if stored.as_bytes() == self.device.as_bytes() => {
+                        payload.device_id.clone()
+                    }
+                    _ => return Err(HandshakeError::UnknownDevice),
+                }
+            }
+            _ => return Err(HandshakeError::ModeMismatch),
+        };
         let k2 = derive_k2(
-            &dh(&ephemeral, &self.device_ephemeral)?,
-            &dh(desktop, &self.device_ephemeral)?,
-            &dh(&ephemeral, &self.device)?,
+            K2Inputs {
+                dh_d_c: &dh(&ephemeral, &self.device_ephemeral)?,
+                dh_big_d_c: &dh(desktop, &self.device_ephemeral)?,
+                dh_d_big_c: &dh(&ephemeral, &self.device)?,
+                dh_big_d_big_c: &dh(desktop, &self.device)?,
+            },
             self.psk.as_deref(),
             &self.raw,
         );
-        let sealed = seal_with(
-            &k2,
-            0,
-            &to_json(&AcceptPayload {
-                device_id: device_id.to_owned(),
-            }),
-        );
+        let sealed = seal_with(&k2, 0, &to_json(&AcceptPayload { device_id }));
         let hs2 = to_json(&HandshakeFrame::Hs2(Hs2 {
             e: encode(PublicKey::from(&ephemeral).as_bytes()),
             sealed: encode(&sealed),
@@ -471,6 +502,34 @@ impl OpenedHs1 {
         let keys = TransportKeys::derive(&k2, &self.raw, &hs2);
         Ok((hs2, keys))
     }
+}
+
+// The X25519 points of order 1, 2, 4 and 8, canonical and with the ignored top bit set.
+#[cfg(test)]
+pub(crate) const SMALL_ORDER_POINTS: [&str; 14] = [
+    "0000000000000000000000000000000000000000000000000000000000000000",
+    "0100000000000000000000000000000000000000000000000000000000000000",
+    "e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800",
+    "5f9c95bca3508c24b1d0b1559c83ef5b04445cc4581c8e86d8224eddd09f1157",
+    "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "0000000000000000000000000000000000000000000000000000000000000080",
+    "0100000000000000000000000000000000000000000000000000000000000080",
+    "e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b880",
+    "5f9c95bca3508c24b1d0b1559c83ef5b04445cc4581c8e86d8224eddd09f11d7",
+    "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+];
+
+#[cfg(test)]
+pub(crate) fn from_hex(hex: &str) -> [u8; 32] {
+    let mut out = [0u8; 32];
+    for (index, byte) in out.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&hex[index * 2..index * 2 + 2], 16).unwrap();
+    }
+    out
 }
 
 #[cfg(test)]
@@ -488,6 +547,12 @@ mod tests {
             pair_secret: Zeroizing::new([4; PAIR_SECRET_BYTES]),
             device_name: "Pixel 9".into(),
             platform: "android".into(),
+        }
+    }
+
+    fn stored(key: &PublicKey) -> Acceptance<'_> {
+        Acceptance::Connect {
+            stored_device: Some(key),
         }
     }
 
@@ -534,7 +599,15 @@ mod tests {
         };
         assert_eq!(payload.device_name, "Pixel 9");
         assert_eq!(opened.device_public_key(), &PublicKey::from(&secret(2)));
-        let (hs2, desktop_keys) = opened.accept(&desktop, secret(6), "dev-new").unwrap();
+        let (hs2, desktop_keys) = opened
+            .accept(
+                &desktop,
+                secret(6),
+                Acceptance::Pair {
+                    device_id: "dev-new",
+                },
+            )
+            .unwrap();
 
         let (accepted, device_keys) = device.finish(&hs2).unwrap();
         assert_eq!(accepted.device_id, "dev-new");
@@ -563,29 +636,83 @@ mod tests {
         };
         assert_eq!(payload.device_id, "dev-1");
         assert_eq!(opened.device_public_key(), &stored_device_pk);
-        let (hs2, desktop_keys) = opened.accept(&desktop, secret(6), "dev-1").unwrap();
+        let (hs2, desktop_keys) = opened
+            .accept(&desktop, secret(6), stored(&stored_device_pk))
+            .unwrap();
 
-        let (_, device_keys) = device.finish(&hs2).unwrap();
+        let (accepted, device_keys) = device.finish(&hs2).unwrap();
+        assert_eq!(accepted.device_id, "dev-1");
         assert_channels_work(device_keys, desktop_keys);
     }
 
-    #[test]
-    fn wrong_device_key_on_connect_shows_in_the_payload() {
-        let desktop = secret(1);
-        let stored_device_pk = PublicKey::from(&secret(2));
+    fn opened_connect(desktop: &StaticSecret, device: StaticSecret) -> OpenedHs1 {
         let (hs1, _) = device_hs1(
-            &PublicKey::from(&desktop),
-            secret(9),
+            &PublicKey::from(desktop),
+            device,
             secret(5),
             PROTOCOL_VERSION,
             connect_mode(),
         )
         .unwrap();
+        ReceivedHs1::parse(&hs1)
+            .unwrap()
+            .open(desktop, None)
+            .unwrap()
+    }
+
+    #[test]
+    fn unknown_device_and_wrong_key_give_the_same_error() {
+        let desktop = secret(1);
+        let stored_device_pk = PublicKey::from(&secret(2));
+        let wrong_key = opened_connect(&desktop, secret(9))
+            .accept(&desktop, secret(6), stored(&stored_device_pk))
+            .err()
+            .unwrap();
+        let unknown = opened_connect(&desktop, secret(2))
+            .accept(
+                &desktop,
+                secret(6),
+                Acceptance::Connect {
+                    stored_device: None,
+                },
+            )
+            .err()
+            .unwrap();
+        assert!(matches!(wrong_key, HandshakeError::UnknownDevice));
+        assert!(matches!(unknown, HandshakeError::UnknownDevice));
+        assert_eq!(wrong_key.to_string(), unknown.to_string());
+    }
+
+    #[test]
+    fn acceptance_must_match_the_mode() {
+        let desktop = secret(1);
+        let pairing_a_connect = opened_connect(&desktop, secret(2)).accept(
+            &desktop,
+            secret(6),
+            Acceptance::Pair { device_id: "dev-9" },
+        );
+        assert!(matches!(
+            pairing_a_connect,
+            Err(HandshakeError::ModeMismatch)
+        ));
+
+        let (hs1, _) = device_hs1(
+            &PublicKey::from(&desktop),
+            secret(2),
+            secret(5),
+            PROTOCOL_VERSION,
+            pair_mode(),
+        )
+        .unwrap();
         let opened = ReceivedHs1::parse(&hs1)
             .unwrap()
-            .open(&desktop, None)
+            .open(&desktop, Some(&Zeroizing::new([4; PAIR_SECRET_BYTES])))
             .unwrap();
-        assert_ne!(opened.device_public_key(), &stored_device_pk);
+        let device_pk = PublicKey::from(&secret(2));
+        assert!(matches!(
+            opened.accept(&desktop, secret(6), stored(&device_pk)),
+            Err(HandshakeError::ModeMismatch)
+        ));
     }
 
     #[test]
@@ -606,7 +733,9 @@ mod tests {
             .open(&desktop, None)
             .unwrap();
         assert_eq!(opened.device_public_key(), &stored_device_pk);
-        let (hs2, _) = opened.accept(&desktop, secret(6), "dev-1").unwrap();
+        let (hs2, _) = opened
+            .accept(&desktop, secret(6), stored(&stored_device_pk))
+            .unwrap();
         assert!(matches!(
             impostor.finish(&hs2),
             Err(HandshakeError::Rejected)
@@ -669,7 +798,7 @@ mod tests {
         let (hs2, _) = received
             .open(&desktop, None)
             .unwrap()
-            .accept(&desktop, secret(6), "dev-1")
+            .accept(&desktop, secret(6), stored(&PublicKey::from(&secret(2))))
             .unwrap();
         assert!(matches!(device.finish(&hs2), Err(HandshakeError::Rejected)));
     }
@@ -689,7 +818,9 @@ mod tests {
             .unwrap()
             .open(&desktop, None)
             .unwrap();
-        let (hs2, desktop_keys) = opened.accept(&desktop, secret(6), "dev-1").unwrap();
+        let (hs2, desktop_keys) = opened
+            .accept(&desktop, secret(6), stored(&PublicKey::from(&secret(2))))
+            .unwrap();
         let (_, device_keys) = device.finish(&hs2).unwrap();
         let (mut sealer, _) = device_keys.into_device_ciphers();
         let (_, mut opener) = desktop_keys.into_desktop_ciphers();
@@ -754,11 +885,74 @@ mod tests {
         assert!(is_supported_version(PROTOCOL_VERSION));
     }
 
+    fn small_order_points() -> Vec<PublicKey> {
+        SMALL_ORDER_POINTS
+            .iter()
+            .map(|hex| PublicKey::from(from_hex(hex)))
+            .collect()
+    }
+
+    fn weak(result: Result<impl Sized>) -> bool {
+        matches!(result, Err(HandshakeError::WeakKey))
+    }
+
     #[test]
-    fn low_order_points_are_refused() {
-        assert!(matches!(
-            dh(&secret(1), &PublicKey::from([0; 32])),
-            Err(HandshakeError::WeakKey)
-        ));
+    fn small_order_points_are_refused_by_dh() {
+        assert_eq!(SMALL_ORDER_POINTS.len(), 14);
+        for point in small_order_points() {
+            assert!(weak(dh(&secret(1), &point)), "{:?}", point.as_bytes());
+        }
+    }
+
+    #[test]
+    fn small_order_points_are_refused_in_every_handshake_slot() {
+        let desktop = secret(1);
+        let desktop_pk = PublicKey::from(&desktop);
+        let start = |desktop_pk: &PublicKey, device_pk: &PublicKey| {
+            build_hs1(
+                desktop_pk,
+                secret(2),
+                device_pk,
+                secret(5),
+                PROTOCOL_VERSION,
+                pair_mode(),
+            )
+        };
+        let psk = Zeroizing::new([4; PAIR_SECRET_BYTES]);
+        for point in small_order_points() {
+            let encoded = encode(point.as_bytes());
+
+            assert!(weak(start(&point, &PublicKey::from(&secret(2)))));
+
+            let (hs1, device) = start(&desktop_pk, &PublicKey::from(&secret(2))).unwrap();
+            let mut frame: Hs1 = match serde_json::from_slice(&hs1).unwrap() {
+                HandshakeFrame::Hs1(frame) => frame,
+                _ => unreachable!(),
+            };
+            frame.e = encoded.clone();
+            let altered = to_json(&HandshakeFrame::Hs1(frame));
+            assert!(weak(
+                ReceivedHs1::parse(&altered)
+                    .unwrap()
+                    .open(&desktop, Some(&psk))
+            ));
+
+            let hs2 = to_json(&HandshakeFrame::Hs2(Hs2 {
+                e: encoded,
+                sealed: encode(&[0; 40]),
+            }));
+            assert!(weak(device.finish(&hs2)));
+
+            let (hs1, _) = start(&desktop_pk, &point).unwrap();
+            let opened = ReceivedHs1::parse(&hs1)
+                .unwrap()
+                .open(&desktop, Some(&psk))
+                .unwrap();
+            assert!(weak(opened.accept(
+                &desktop,
+                secret(6),
+                Acceptance::Pair { device_id: "dev-1" }
+            )));
+        }
     }
 }

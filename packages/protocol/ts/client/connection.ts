@@ -8,7 +8,8 @@ import {
   type KeyPair,
   type RandomBytes
 } from './crypto.ts'
-import { utf8Decode, utf8Encode } from './encoding.ts'
+import { utf8Decode, utf8Encode, wipe } from './encoding.ts'
+import { parseEnvelope } from './envelope.ts'
 import { ConnectionClosedError, HandshakeError } from './errors.ts'
 
 export type SocketEvent = { readonly data?: unknown; readonly code?: number; readonly reason?: string }
@@ -27,6 +28,17 @@ export type WebSocketLike = {
 
 function socketEvent(event: unknown): SocketEvent {
   return typeof event === 'object' && event !== null ? (event as SocketEvent) : {}
+}
+
+function asError(error: unknown): Error {
+  return error instanceof Error ? error : new Error(String(error))
+}
+
+// A WebSocket close reason may hold at most 123 bytes of UTF-8.
+function closeReason(message: string): string {
+  let reason = message.slice(0, 120)
+  while (utf8Encode(reason).length > 123) reason = reason.slice(0, -1)
+  return reason
 }
 
 const CONNECTING = 0
@@ -76,49 +88,62 @@ export function openSecureChannel(socket: WebSocketLike, options: HandshakeOptio
       if (failed || channel) return
       failed = true
       clearTimeout(timer)
+      handshake?.discard()
+      handshake = null
       socket.removeEventListener('open', start)
       socket.removeEventListener('message', onMessage)
       socket.removeEventListener('close', onClose)
-      if (closeCode !== undefined) socket.close(closeCode, error.message.slice(0, 120))
+      if (closeCode !== undefined) socket.close(closeCode, closeReason(error.message))
       reject(error)
     }
 
     function start() {
+      let ephemeral: KeyPair | null = null
       try {
+        ephemeral = generateKeyPair(options.randomBytes ?? systemRandomBytes)
         handshake = deviceHs1({
           desktopPublicKey: options.desktopPublicKey,
           deviceKey: options.deviceKey,
-          ephemeral: generateKeyPair(options.randomBytes ?? systemRandomBytes),
+          ephemeral,
           mode: options.mode,
           protocolVersion: options.protocolVersion
         })
         socket.send(handshake.hs1)
       } catch (error) {
-        fail(error instanceof Error ? error : new Error(String(error)), CLOSE_CODES.badFrame)
+        fail(asError(error), CLOSE_CODES.badFrame)
+      } finally {
+        wipe(ephemeral?.secretKey)
       }
     }
 
-    function onMessage(raw: unknown) {
-      if (channel) return channel.receive(socketEvent(raw).data)
+    function finishHandshake(data: unknown) {
       if (failed || !handshake) return
-      const data = socketEvent(raw).data
+      const pending = handshake
+      handshake = null
       if (typeof data !== 'string') {
         return fail(new HandshakeError('unexpectedFrame', 'expected a text handshake frame'), CLOSE_CODES.badFrame)
       }
-      let result: ReturnType<typeof handshake.finish>
+      let result: ReturnType<typeof pending.finish>
       try {
-        result = handshake.finish(data)
+        result = pending.finish(data)
       } catch (error) {
         const refused = error instanceof HandshakeError && error.failure === 'refused'
-        return fail(
-          error instanceof Error ? error : new Error(String(error)),
-          refused ? undefined : CLOSE_CODES.badFrame
-        )
+        return fail(asError(error), refused ? undefined : CLOSE_CODES.badFrame)
       }
       clearTimeout(timer)
       socket.removeEventListener('open', start)
       channel = createChannel(socket, result.deviceId, deviceCiphers(result.keys))
       resolve(channel.api)
+    }
+
+    function onMessage(raw: unknown) {
+      const data = socketEvent(raw).data
+      if (channel) return channel.receive(data)
+      try {
+        finishHandshake(data)
+      } catch (error) {
+        fail(asError(error), CLOSE_CODES.badFrame)
+      }
     }
 
     function onClose(raw: unknown) {
@@ -156,24 +181,34 @@ function createChannel(
     handlers?.closed(code, reason)
   }
 
-  const abort = (reason: string) => {
+  const abort = (message: string) => {
+    const reason = closeReason(message)
     socket.close(CLOSE_CODES.badFrame, reason)
     finish(CLOSE_CODES.badFrame, reason)
+  }
+
+  const receive = (data: unknown) => {
+    const frame = frameBytes(data)
+    if (!frame || frame.length > MAX_FRAME_BYTES) return abort('expected a binary frame within the size limit')
+    let plaintext: Uint8Array
+    try {
+      plaintext = ciphers.opener.open(frame)
+    } catch {
+      return abort('frame did not decrypt')
+    }
+    const envelope = parseEnvelope(utf8Decode(plaintext))
+    if (handlers) handlers.envelope(envelope)
+    else pending.push(envelope)
   }
 
   return {
     receive(data) {
       if (closed) return
-      const frame = frameBytes(data)
-      if (!frame || frame.length > MAX_FRAME_BYTES) return abort('expected a binary frame within the size limit')
-      let envelope: Envelope
       try {
-        envelope = JSON.parse(utf8Decode(ciphers.opener.open(frame))) as Envelope
-      } catch {
-        return abort('frame did not decrypt')
+        receive(data)
+      } catch (error) {
+        abort(asError(error).message)
       }
-      if (handlers) handlers.envelope(envelope)
-      else pending.push(envelope)
     },
     closed: finish,
     api: {

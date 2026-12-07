@@ -22,6 +22,7 @@ import {
   PAIR_SECRET_BYTES,
   TAG_BYTES,
   TOKEN_ID_BYTES,
+  checkedRandomBytes,
   createOpener,
   createSealer,
   deriveK1,
@@ -37,6 +38,7 @@ import {
   toBase64Url,
   utf8Decode,
   utf8Encode,
+  type Acceptance,
   type DeviceMode
 } from '../client/index.ts'
 
@@ -74,9 +76,17 @@ type VectorCase = {
 const vectors = JSON.parse(readFileSync(new URL('../../test-vectors/mcr1.json', import.meta.url), 'utf8')) as {
   constants: Record<string, unknown>
   cases: Array<VectorCase>
+  smallOrderPoints: Array<string>
+  base64url: { valid: Array<{ text: string; hex: string }>; invalid: Array<string> }
 }
 
 const b = fromBase64Url
+
+function acceptanceFor(vector: VectorCase): Acceptance {
+  return vector.mode === 'pair'
+    ? { mode: 'pair', deviceId: vector.deviceId }
+    : { mode: 'connect', storedPublicKey: b(vector.devicePublic) }
+}
 
 function modeFor(vector: VectorCase): DeviceMode {
   if (vector.mode === 'connect') return { kind: 'connect', deviceId: vector.deviceId }
@@ -147,9 +157,12 @@ for (const vector of vectors.cases) {
     test('intermediate keys match', () => {
       assert.equal(toBase64Url(deriveK1(dh(deviceEphemeral.secretKey, desktop.publicKey), psk)), vector.k1)
       const k2 = deriveK2(
-        dh(desktopEphemeral.secretKey, deviceEphemeral.publicKey),
-        dh(desktop.secretKey, deviceEphemeral.publicKey),
-        dh(desktopEphemeral.secretKey, device.publicKey),
+        {
+          dhDC: dh(desktopEphemeral.secretKey, deviceEphemeral.publicKey),
+          dhBigDC: dh(desktop.secretKey, deviceEphemeral.publicKey),
+          dhDBigC: dh(desktopEphemeral.secretKey, device.publicKey),
+          dhBigDBigC: dh(desktop.secretKey, device.publicKey)
+        },
         psk,
         utf8Encode(vector.hs1)
       )
@@ -161,7 +174,7 @@ for (const vector of vectors.cases) {
       assert.equal(opened.payload.mode, vector.mode)
       assert.deepEqual(opened.devicePublicKey, device.publicKey)
       if (opened.payload.mode === 'pair') assert.equal(opened.payload.deviceName, vector.deviceName)
-      const { hs2, keys } = opened.accept(desktop, desktopEphemeral, vector.deviceId)
+      const { hs2, keys } = opened.accept(desktop, desktopEphemeral, acceptanceFor(vector))
       assert.equal(hs2, vector.hs2)
       assert.equal(toBase64Url(keys.deviceToDesktop), vector.deviceToDesktop)
     })
@@ -224,10 +237,150 @@ test('a changed protocolVersion in hs1 breaks the keys', () => {
   const { hs2 } = openHs1(parseHs1(altered), desktop, null).accept(
     desktop,
     keyPairFromSecret(b(vector.desktopEphemeralSecret)),
-    vector.deviceId
+    acceptanceFor(vector)
   )
   assert.throws(
     () => handshake.finish(hs2),
     (error) => error instanceof HandshakeError && error.failure === 'rejected'
   )
+})
+
+const isFailure = (failure: HandshakeError['failure']) => (error: unknown) =>
+  error instanceof HandshakeError && error.failure === failure
+
+const connectVector = vectors.cases.find((entry) => entry.mode === 'connect')
+const pairVector = vectors.cases.find((entry) => entry.mode === 'pair')
+assert.ok(connectVector && pairVector)
+
+test('base64url decoding is canonical, as in Rust', () => {
+  assert.ok(vectors.base64url.invalid.length >= 10)
+  for (const { text, hex } of vectors.base64url.valid) {
+    assert.equal(Buffer.from(fromBase64Url(text)).toString('hex'), hex)
+    assert.equal(toBase64Url(fromBase64Url(text)), text)
+  }
+  for (const text of vectors.base64url.invalid) assert.throws(() => fromBase64Url(text), Error, JSON.stringify(text))
+})
+
+describe('small-order points', () => {
+  const points = vectors.smallOrderPoints.map((point) => b(point))
+  const desktop = keyPairFromSecret(b(pairVector.desktopSecret))
+  const device = keyPairFromSecret(b(pairVector.deviceSecret))
+  const ephemeral = () => keyPairFromSecret(b(pairVector.deviceEphemeralSecret))
+  const mode = modeFor(pairVector)
+  const psk = b(pairVector.pairSecret ?? '')
+
+  test('every listed point is refused by dh', () => {
+    assert.equal(points.length, 14)
+    for (const point of points) assert.throws(() => dh(device.secretKey, point), isFailure('weakKey'))
+  })
+
+  test('every handshake slot refuses them', () => {
+    for (const point of points) {
+      assert.throws(
+        () => deviceHs1({ desktopPublicKey: point, deviceKey: device, ephemeral: ephemeral(), mode }),
+        isFailure('weakKey')
+      )
+
+      const handshake = deviceHs1({
+        desktopPublicKey: desktop.publicKey,
+        deviceKey: device,
+        ephemeral: ephemeral(),
+        mode
+      })
+      const frame = JSON.parse(handshake.hs1) as Record<string, unknown>
+      const altered = JSON.stringify({ ...frame, e: toBase64Url(point) })
+      assert.throws(() => openHs1(parseHs1(altered), desktop, psk), isFailure('weakKey'))
+
+      const hs2 = JSON.stringify({ kind: 'hs2', e: toBase64Url(point), box: toBase64Url(new Uint8Array(40)) })
+      assert.throws(() => handshake.finish(hs2), isFailure('weakKey'))
+
+      const claimed = deviceHs1({
+        desktopPublicKey: desktop.publicKey,
+        deviceKey: { publicKey: point, secretKey: device.secretKey },
+        ephemeral: ephemeral(),
+        mode
+      })
+      const opened = openHs1(parseHs1(claimed.hs1), desktop, psk)
+      assert.throws(
+        () =>
+          opened.accept(desktop, keyPairFromSecret(b(pairVector.desktopEphemeralSecret)), acceptanceFor(pairVector)),
+        isFailure('weakKey')
+      )
+    }
+  })
+})
+
+describe('accept checks identity inside', () => {
+  const desktop = keyPairFromSecret(b(connectVector.desktopSecret))
+  const desktopEphemeral = () => keyPairFromSecret(b(connectVector.desktopEphemeralSecret))
+  const opened = () => openHs1(parseHs1(connectVector.hs1), desktop, null)
+
+  test('an unknown device and a wrong key give the same error', () => {
+    const errors = [null, keyPairFromSecret(new Uint8Array(32).fill(9)).publicKey].map((storedPublicKey) => {
+      try {
+        opened().accept(desktop, desktopEphemeral(), { mode: 'connect', storedPublicKey })
+      } catch (error) {
+        return error
+      }
+      assert.fail('accept should throw')
+    })
+    for (const error of errors) assert.ok(isFailure('unknownDevice')(error))
+    assert.equal(String(errors[0]), String(errors[1]))
+  })
+
+  test('the acceptance must match the mode', () => {
+    assert.throws(
+      () => opened().accept(desktop, desktopEphemeral(), { mode: 'pair', deviceId: 'dev-9' }),
+      isFailure('modeMismatch')
+    )
+  })
+
+  test('accept works once', () => {
+    const once = opened()
+    once.accept(desktop, desktopEphemeral(), acceptanceFor(connectVector))
+    assert.throws(
+      () => once.accept(desktop, desktopEphemeral(), acceptanceFor(connectVector)),
+      isFailure('unexpectedFrame')
+    )
+  })
+})
+
+describe('input checks', () => {
+  const desktop = keyPairFromSecret(b(pairVector.desktopSecret))
+  const device = keyPairFromSecret(b(pairVector.deviceSecret))
+  const ephemeral = keyPairFromSecret(b(pairVector.deviceEphemeralSecret))
+  const pair = modeFor(pairVector)
+  const start = (overrides: Partial<Parameters<typeof deviceHs1>[0]>) => () =>
+    deviceHs1({ desktopPublicKey: desktop.publicKey, deviceKey: device, ephemeral, mode: pair, ...overrides })
+
+  test('key, token and secret lengths are enforced', () => {
+    assert.throws(start({ desktopPublicKey: new Uint8Array(31) }), TypeError)
+    assert.throws(start({ deviceKey: { publicKey: device.publicKey, secretKey: new Uint8Array(33) } }), TypeError)
+    assert.throws(start({ ephemeral: { publicKey: new Uint8Array(0), secretKey: ephemeral.secretKey } }), TypeError)
+    if (pair.kind !== 'pair') assert.fail('expected a pair vector')
+    assert.throws(start({ mode: { ...pair, tokenId: new Uint8Array(15) } }), TypeError)
+    assert.throws(start({ mode: { ...pair, pairSecret: new Uint8Array(31) } }), TypeError)
+    assert.throws(() => openHs1(parseHs1(pairVector.hs1), desktop, new Uint8Array(16)), TypeError)
+    assert.throws(() => keyPairFromSecret(new Uint8Array(31)), TypeError)
+  })
+
+  test('randomBytes must return exactly the bytes asked for', () => {
+    assert.throws(() => checkedRandomBytes(() => new Uint8Array(15), 16), TypeError)
+    assert.throws(() => checkedRandomBytes(() => Array(16).fill(0) as unknown as Uint8Array, 16), TypeError)
+    assert.equal(checkedRandomBytes((length) => new Uint8Array(length), 16).length, 16)
+  })
+
+  test('finish works once and leaves the caller keys alone', () => {
+    const secretCopy = device.secretKey.slice()
+    const handshake = start({})()
+    handshake.finish(pairVector.hs2)
+    assert.throws(() => handshake.finish(pairVector.hs2), isFailure('unexpectedFrame'))
+    assert.deepEqual(device.secretKey, secretCopy)
+  })
+
+  test('a discarded handshake cannot finish', () => {
+    const handshake = start({})()
+    handshake.discard()
+    assert.throws(() => handshake.finish(pairVector.hs2), isFailure('unexpectedFrame'))
+  })
 })

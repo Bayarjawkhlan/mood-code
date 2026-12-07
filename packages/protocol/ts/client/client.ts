@@ -8,7 +8,7 @@ import {
   type ProtocolError,
   type ResultFor
 } from '../index.ts'
-import { systemRandomBytes, type RandomBytes } from './crypto.ts'
+import { checkedRandomBytes, systemRandomBytes, type RandomBytes } from './crypto.ts'
 import { openSecureChannel, type HandshakeOptions, type SecureChannel, type WebSocketLike } from './connection.ts'
 import { ConnectionClosedError, RequestError } from './errors.ts'
 
@@ -21,6 +21,7 @@ export type ProtocolClient = {
   request: <C extends Command>(command: C, options?: RequestOptions) => Promise<ResultFor<C['type']>>
   on: <T extends EventType>(type: T, listener: (event: EventOf<T>) => void) => () => void
   onEvent: (listener: (event: Event) => void) => () => void
+  // The code and reason are plaintext and advisory; forget a desktop only on the encrypted deviceRevoked event.
   onClose: (listener: (code: number, reason: string) => void) => () => void
   close: (code?: number, reason?: string) => void
 }
@@ -33,7 +34,7 @@ type Pending = {
 }
 
 export function requestId(randomBytes: RandomBytes): string {
-  const bytes = randomBytes(16)
+  const bytes = checkedRandomBytes(randomBytes, 16)
   bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40
   bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')

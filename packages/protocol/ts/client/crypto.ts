@@ -14,7 +14,8 @@ import {
   type Hs2,
   type PairPayload
 } from '../index.ts'
-import { concatBytes, fromBase64Url, toBase64Url, utf8Decode, utf8Encode } from './encoding.ts'
+import { bytesEqual, concatBytes, fromBase64Url, toBase64Url, utf8Decode, utf8Encode, wipe } from './encoding.ts'
+import { isRecord } from './envelope.ts'
 import { CipherError, HandshakeError } from './errors.ts'
 
 export const LABEL_K1 = 'mcr1/k1'
@@ -22,6 +23,7 @@ export const LABEL_K2 = 'mcr1/k2'
 export const LABEL_TRANSPORT = 'mcr1/session'
 export const TOKEN_ID_BYTES = 16
 export const PAIR_SECRET_BYTES = 32
+export const KEY_BYTES = 32
 export const TAG_BYTES = 16
 export const MAX_PLAINTEXT_BYTES = MAX_FRAME_BYTES - TAG_BYTES
 
@@ -39,20 +41,47 @@ export function systemRandomBytes(length: number): Uint8Array {
   return crypto.getRandomValues(new Uint8Array(length))
 }
 
+export function assertBytes(value: unknown, length: number, name: string): asserts value is Uint8Array {
+  if (!(value instanceof Uint8Array) || value.length !== length)
+    throw new TypeError(`${name} must be a Uint8Array of ${length} bytes`)
+}
+
+export function assertKeyPair(pair: KeyPair, name: string): void {
+  assertBytes(pair.publicKey, KEY_BYTES, `${name}.publicKey`)
+  assertBytes(pair.secretKey, KEY_BYTES, `${name}.secretKey`)
+}
+
+export function checkedRandomBytes(randomBytes: RandomBytes, length: number): Uint8Array {
+  const bytes = randomBytes(length)
+  assertBytes(bytes, length, `randomBytes(${length})`)
+  return bytes
+}
+
 export function keyPairFromSecret(secretKey: Uint8Array): KeyPair {
+  assertBytes(secretKey, KEY_BYTES, 'secretKey')
   return { publicKey: nacl.scalarMult.base(secretKey), secretKey }
 }
 
 export function generateKeyPair(randomBytes: RandomBytes = systemRandomBytes): KeyPair {
-  return keyPairFromSecret(randomBytes(32))
+  return keyPairFromSecret(checkedRandomBytes(randomBytes, KEY_BYTES))
 }
 
 export function sha512(...parts: Array<Uint8Array>): Uint8Array {
   return nacl.hash(concatBytes(...parts))
 }
 
+function secretSha512(...parts: Array<Uint8Array>): Uint8Array {
+  const material = concatBytes(...parts)
+  const digest = nacl.hash(material)
+  wipe(material)
+  return digest
+}
+
 export function kdf(label: string, ...inputs: Array<Uint8Array>): Uint8Array {
-  return sha512(utf8Encode(label), new Uint8Array([0]), ...inputs).slice(0, 32)
+  const digest = secretSha512(utf8Encode(label), new Uint8Array([0]), ...inputs)
+  const key = digest.slice(0, 32)
+  wipe(digest)
+  return key
 }
 
 export function dh(secretKey: Uint8Array, publicKey: Uint8Array): Uint8Array {
@@ -128,22 +157,41 @@ export function deriveK1(dhDeviceEphemeralDesktop: Uint8Array, psk: Uint8Array |
   return psk ? kdf(LABEL_K1, dhDeviceEphemeralDesktop, psk) : kdf(LABEL_K1, dhDeviceEphemeralDesktop)
 }
 
-export function deriveK2(
-  dhEphemerals: Uint8Array,
-  dhDesktopStatic: Uint8Array,
-  dhDeviceStatic: Uint8Array,
+// d and D are the desktop's ephemeral and static keys, c and C the device's.
+export type K2Inputs = { dhDC: Uint8Array; dhBigDC: Uint8Array; dhDBigC: Uint8Array; dhBigDBigC: Uint8Array }
+
+export function deriveK2(inputs: K2Inputs, psk: Uint8Array | null, hs1: Uint8Array): Uint8Array {
+  const shared = [inputs.dhDC, inputs.dhBigDC, inputs.dhDBigC, inputs.dhBigDBigC]
+  return kdf(LABEL_K2, ...shared, ...(psk ? [psk] : []), sha512(hs1))
+}
+
+type DhPair = readonly [secretKey: Uint8Array, publicKey: Uint8Array]
+
+function k2FromKeys(
+  pairs: { dc: DhPair; bigDC: DhPair; dBigC: DhPair; bigDBigC: DhPair },
   psk: Uint8Array | null,
   hs1: Uint8Array
 ): Uint8Array {
-  const inputs = psk
-    ? [dhEphemerals, dhDesktopStatic, dhDeviceStatic, psk, sha512(hs1)]
-    : [dhEphemerals, dhDesktopStatic, dhDeviceStatic, sha512(hs1)]
-  return kdf(LABEL_K2, ...inputs)
+  let dhDC: Uint8Array | null = null
+  let dhBigDC: Uint8Array | null = null
+  let dhDBigC: Uint8Array | null = null
+  let dhBigDBigC: Uint8Array | null = null
+  try {
+    dhDC = dh(...pairs.dc)
+    dhBigDC = dh(...pairs.bigDC)
+    dhDBigC = dh(...pairs.dBigC)
+    dhBigDBigC = dh(...pairs.bigDBigC)
+    return deriveK2({ dhDC, dhBigDC, dhDBigC, dhBigDBigC }, psk, hs1)
+  } finally {
+    wipe(dhDC, dhBigDC, dhDBigC, dhBigDBigC)
+  }
 }
 
 function deriveTransportKeys(k2: Uint8Array, hs1: Uint8Array, hs2: Uint8Array): TransportKeys {
-  const digest = sha512(utf8Encode(LABEL_TRANSPORT), k2, sha512(hs1, hs2))
-  return { deviceToDesktop: digest.slice(0, 32), desktopToDevice: digest.slice(32) }
+  const digest = secretSha512(utf8Encode(LABEL_TRANSPORT), k2, sha512(hs1, hs2))
+  const keys = { deviceToDesktop: digest.slice(0, 32), desktopToDevice: digest.slice(32) }
+  wipe(digest)
+  return keys
 }
 
 function decodeKey(text: string, length = 32): Uint8Array {
@@ -163,10 +211,6 @@ function decodeBox(text: string): Uint8Array {
   } catch (error) {
     throw new HandshakeError('malformed', String(error))
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function field<T extends 'string' | 'number'>(
@@ -258,7 +302,9 @@ export type DeviceMode =
 
 export type DeviceHandshake = {
   hs1: string
+  // One use: the secrets it holds are wiped when it returns or throws, or on discard.
   finish: (hs2: string) => { deviceId: string; keys: TransportKeys }
+  discard: () => void
 }
 
 export type DeviceHandshakeOptions = {
@@ -269,49 +315,94 @@ export type DeviceHandshakeOptions = {
   protocolVersion?: number
 }
 
+type DeviceSecrets = { device: Uint8Array; ephemeral: Uint8Array; psk: Uint8Array | null }
+
 // Key order matches the Rust structs so the MCR1 test vectors compare byte for byte.
 export function deviceHs1(options: DeviceHandshakeOptions): DeviceHandshake {
-  const { desktopPublicKey, deviceKey, ephemeral, mode } = options
-  const protocolVersion = options.protocolVersion ?? PROTOCOL_VERSION
-  const devicePk = toBase64Url(deviceKey.publicKey)
-  const psk = mode.kind === 'pair' ? mode.pairSecret : null
-  const payload: ConnectPayload | PairPayload =
-    mode.kind === 'connect'
-      ? { deviceId: mode.deviceId, devicePk }
-      : { devicePk, deviceName: mode.deviceName, platform: mode.platform }
-  const k1 = deriveK1(dh(ephemeral.secretKey, desktopPublicKey), psk)
-  const handshakeMode: HandshakeMode = mode.kind
-  const frame: HandshakeFrame = {
-    kind: 'hs1',
-    protocolVersion,
-    mode: handshakeMode,
-    ...(mode.kind === 'pair' ? { tokenId: toBase64Url(mode.tokenId) } : {}),
-    e: toBase64Url(ephemeral.publicKey),
-    box: toBase64Url(sealWith(k1, 0, utf8Encode(JSON.stringify(payload))))
+  const { desktopPublicKey, mode } = options
+  assertBytes(desktopPublicKey, KEY_BYTES, 'desktopPublicKey')
+  assertKeyPair(options.deviceKey, 'deviceKey')
+  assertKeyPair(options.ephemeral, 'ephemeral')
+  if (mode.kind === 'pair') {
+    assertBytes(mode.tokenId, TOKEN_ID_BYTES, 'tokenId')
+    assertBytes(mode.pairSecret, PAIR_SECRET_BYTES, 'pairSecret')
   }
-  const hs1 = JSON.stringify(frame)
-  const hs1Bytes = utf8Encode(hs1)
-  if (hs1Bytes.length > MAX_HANDSHAKE_FRAME_BYTES) throw new HandshakeError('tooLarge', 'hs1 is too large')
+  const protocolVersion = options.protocolVersion ?? PROTOCOL_VERSION
+  const devicePublicKey = options.deviceKey.publicKey.slice()
+  const ephemeralPublicKey = options.ephemeral.publicKey.slice()
+  let secrets: DeviceSecrets | null = {
+    device: options.deviceKey.secretKey.slice(),
+    ephemeral: options.ephemeral.secretKey.slice(),
+    psk: mode.kind === 'pair' ? mode.pairSecret.slice() : null
+  }
+  const release = () => {
+    if (secrets) wipe(secrets.device, secrets.ephemeral, secrets.psk)
+    secrets = null
+  }
+
+  let hs1: string
+  let hs1Bytes: Uint8Array
+  try {
+    const devicePk = toBase64Url(devicePublicKey)
+    const payload: ConnectPayload | PairPayload =
+      mode.kind === 'connect'
+        ? { deviceId: mode.deviceId, devicePk }
+        : { devicePk, deviceName: mode.deviceName, platform: mode.platform }
+    const shared = dh(secrets.ephemeral, desktopPublicKey)
+    const k1 = deriveK1(shared, secrets.psk)
+    wipe(shared)
+    const sealed = sealWith(k1, 0, utf8Encode(JSON.stringify(payload)))
+    wipe(k1)
+    const handshakeMode: HandshakeMode = mode.kind
+    const frame: HandshakeFrame = {
+      kind: 'hs1',
+      protocolVersion,
+      mode: handshakeMode,
+      ...(mode.kind === 'pair' ? { tokenId: toBase64Url(mode.tokenId) } : {}),
+      e: toBase64Url(ephemeralPublicKey),
+      box: toBase64Url(sealed)
+    }
+    hs1 = JSON.stringify(frame)
+    hs1Bytes = utf8Encode(hs1)
+    if (hs1Bytes.length > MAX_HANDSHAKE_FRAME_BYTES) throw new HandshakeError('tooLarge', 'hs1 is too large')
+  } catch (error) {
+    release()
+    throw error
+  }
 
   return {
     hs1,
     finish(raw) {
-      const reply = parseHandshakeFrame(raw)
-      if (reply.kind === 'hsError') throw new HandshakeError('refused', reply.message, reply)
-      if (reply.kind !== 'hs2') throw new HandshakeError('unexpectedFrame', 'expected hs2')
-      const desktopEphemeral = decodeKey(reply.e)
-      const k2 = deriveK2(
-        dh(ephemeral.secretKey, desktopEphemeral),
-        dh(ephemeral.secretKey, desktopPublicKey),
-        dh(deviceKey.secretKey, desktopEphemeral),
-        psk,
-        hs1Bytes
-      )
-      const plaintext = openWith(k2, 0, decodeBox(reply.box))
-      if (!plaintext) throw new HandshakeError('rejected', 'hs2 did not decrypt')
-      const accepted: AcceptPayload = { deviceId: field(parsePayload(plaintext), 'deviceId', 'string') }
-      return { deviceId: accepted.deviceId, keys: deriveTransportKeys(k2, hs1Bytes, utf8Encode(raw)) }
-    }
+      const held = secrets
+      if (!held) throw new HandshakeError('unexpectedFrame', 'the handshake already finished')
+      try {
+        const reply = parseHandshakeFrame(raw)
+        if (reply.kind === 'hsError') throw new HandshakeError('refused', reply.message, reply)
+        if (reply.kind !== 'hs2') throw new HandshakeError('unexpectedFrame', 'expected hs2')
+        const desktopEphemeral = decodeKey(reply.e)
+        const k2 = k2FromKeys(
+          {
+            dc: [held.ephemeral, desktopEphemeral],
+            bigDC: [held.ephemeral, desktopPublicKey],
+            dBigC: [held.device, desktopEphemeral],
+            bigDBigC: [held.device, desktopPublicKey]
+          },
+          held.psk,
+          hs1Bytes
+        )
+        try {
+          const plaintext = openWith(k2, 0, decodeBox(reply.box))
+          if (!plaintext) throw new HandshakeError('rejected', 'hs2 did not decrypt')
+          const accepted: AcceptPayload = { deviceId: field(parsePayload(plaintext), 'deviceId', 'string') }
+          return { deviceId: accepted.deviceId, keys: deriveTransportKeys(k2, hs1Bytes, utf8Encode(raw)) }
+        } finally {
+          wipe(k2)
+        }
+      } finally {
+        release()
+      }
+    },
+    discard: release
   }
 }
 
@@ -333,19 +424,26 @@ export function parseHs1(raw: string): ReceivedHs1 {
 
 export type Hs1Payload = ({ mode: 'connect' } & ConnectPayload) | ({ mode: 'pair' } & PairPayload)
 
+// `storedPublicKey` is null when no device has the payload's id: both failures give the same error.
+export type Acceptance = { mode: 'pair'; deviceId: string } | { mode: 'connect'; storedPublicKey: Uint8Array | null }
+
 export type OpenedHs1 = {
   payload: Hs1Payload
-  // When connecting, the desktop must compare this with the key it stored for the device before accepting.
   devicePublicKey: Uint8Array
-  accept: (desktopKey: KeyPair, ephemeral: KeyPair, deviceId: string) => { hs2: string; keys: TransportKeys }
+  accept: (desktopKey: KeyPair, ephemeral: KeyPair, acceptance: Acceptance) => { hs2: string; keys: TransportKeys }
 }
 
 export function openHs1(received: ReceivedHs1, desktopKey: KeyPair, pairSecret: Uint8Array | null): OpenedHs1 {
   const { frame, deviceEphemeral } = received
+  assertKeyPair(desktopKey, 'desktopKey')
+  if (pairSecret !== null) assertBytes(pairSecret, PAIR_SECRET_BYTES, 'pairSecret')
   if ((frame.mode === 'pair') !== (pairSecret !== null))
     throw new HandshakeError('modeMismatch', 'mode and secret disagree')
-  const k1 = deriveK1(dh(desktopKey.secretKey, deviceEphemeral), pairSecret)
+  const shared = dh(desktopKey.secretKey, deviceEphemeral)
+  const k1 = deriveK1(shared, pairSecret)
+  wipe(shared)
   const plaintext = openWith(k1, 0, decodeBox(frame.box))
+  wipe(k1)
   if (!plaintext) throw new HandshakeError('rejected', 'hs1 did not decrypt')
   const record = parsePayload(plaintext)
   const payload: Hs1Payload =
@@ -363,26 +461,53 @@ export function openHs1(received: ReceivedHs1, desktopKey: KeyPair, pairSecret: 
         }
   const devicePublicKey = decodeKey(payload.devicePk)
   const hs1Bytes = utf8Encode(received.raw)
+  let psk = pairSecret?.slice() ?? null
+  let accepted = false
 
   return {
     payload,
     devicePublicKey,
-    accept(acceptingKey, ephemeral, deviceId) {
-      const k2 = deriveK2(
-        dh(ephemeral.secretKey, deviceEphemeral),
-        dh(acceptingKey.secretKey, deviceEphemeral),
-        dh(ephemeral.secretKey, devicePublicKey),
-        pairSecret,
-        hs1Bytes
-      )
-      const accepted: AcceptPayload = { deviceId }
-      const reply: Hs2 & { kind: 'hs2' } = {
-        kind: 'hs2',
-        e: toBase64Url(ephemeral.publicKey),
-        box: toBase64Url(sealWith(k2, 0, utf8Encode(JSON.stringify(accepted))))
+    accept(acceptingKey, ephemeral, acceptance) {
+      if (accepted) throw new HandshakeError('unexpectedFrame', 'hs1 was already accepted')
+      accepted = true
+      try {
+        assertKeyPair(acceptingKey, 'desktopKey')
+        assertKeyPair(ephemeral, 'ephemeral')
+        if (acceptance.mode !== payload.mode) throw new HandshakeError('modeMismatch', 'acceptance and mode disagree')
+        let deviceId: string
+        if (acceptance.mode === 'pair') deviceId = acceptance.deviceId
+        else if (
+          payload.mode === 'connect' &&
+          acceptance.storedPublicKey !== null &&
+          bytesEqual(acceptance.storedPublicKey, devicePublicKey)
+        )
+          deviceId = payload.deviceId
+        else throw new HandshakeError('unknownDevice', 'device is not paired with this desktop')
+        const k2 = k2FromKeys(
+          {
+            dc: [ephemeral.secretKey, deviceEphemeral],
+            bigDC: [acceptingKey.secretKey, deviceEphemeral],
+            dBigC: [ephemeral.secretKey, devicePublicKey],
+            bigDBigC: [acceptingKey.secretKey, devicePublicKey]
+          },
+          psk,
+          hs1Bytes
+        )
+        try {
+          const reply: Hs2 & { kind: 'hs2' } = {
+            kind: 'hs2',
+            e: toBase64Url(ephemeral.publicKey),
+            box: toBase64Url(sealWith(k2, 0, utf8Encode(JSON.stringify({ deviceId } satisfies AcceptPayload))))
+          }
+          const hs2 = JSON.stringify(reply)
+          return { hs2, keys: deriveTransportKeys(k2, hs1Bytes, utf8Encode(hs2)) }
+        } finally {
+          wipe(k2)
+        }
+      } finally {
+        wipe(psk)
+        psk = null
       }
-      const hs2 = JSON.stringify(reply)
-      return { hs2, keys: deriveTransportKeys(k2, hs1Bytes, utf8Encode(hs2)) }
     }
   }
 }

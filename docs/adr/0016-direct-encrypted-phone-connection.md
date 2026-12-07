@@ -49,3 +49,18 @@ execution on the Mac.
 - A stolen, unlocked phone controls the agents until it is revoked on the desktop.
 - Port forwarding exposes the port to internet scans; encryption protects the content, not the availability.
 - The desktop window must stay alive (it does, hidden in the tray) for commands to run.
+
+## Review (2026-12-07)
+
+A security review of the handshake led to these changes in `packages/protocol`, before anything shipped:
+
+- `k2` also mixes in the static-static term `DH(D,C)`, so hs2 depends on both long-term keys directly. Wire change.
+- `OpenedHs1::accept` takes an `Acceptance`: in connect mode the stored key for the payload's device id, compared
+  inside; an unknown id and a wrong key give the same error.
+- A `deviceRevoked` event tells a phone, encrypted, that it was revoked before the desktop closes with 4403. Close
+  codes and `hsError` are plaintext and advisory: a phone never forgets a desktop or downgrades because of them.
+- The TypeScript client rejects non-canonical base64url, checks key, token, secret and random-source lengths,
+  validates the shape of every decrypted envelope and closes the connection when a frame fails or a listener throws.
+- Both sides wipe intermediate key material; `sha2` zeroizes its state.
+- Tests in both languages and the shared vectors cover the 14 X25519 small-order points in every handshake slot.
+- The package README lists what the desktop server must do around the handshake.

@@ -9,7 +9,7 @@ import {
   type ProtocolError
 } from '../../index.ts'
 import {
-  bytesEqual,
+  HandshakeError,
   desktopCiphers,
   generateKeyPair,
   hsErrorFrame,
@@ -21,6 +21,7 @@ import {
   unsupportedVersionFrame,
   utf8Decode,
   utf8Encode,
+  type Acceptance,
   type KeyPair
 } from '../../client/index.ts'
 import type { DesktopEnd } from './memory-socket.ts'
@@ -100,20 +101,23 @@ export function serveFakeDesktop(socket: DesktopEnd, state: FakeDesktopState, ev
       }
     }
     const opened = openHs1(received, state.key, pairSecret)
-    let deviceId: string
-    if (opened.payload.mode === 'pair') {
-      deviceId = `dev-${++state.paired}`
-      state.devices.set(deviceId, opened.devicePublicKey)
-    } else {
-      deviceId = opened.payload.deviceId
-      const stored = state.devices.get(deviceId)
-      if (!stored || !bytesEqual(stored, opened.devicePublicKey)) {
-        socket.send(hsErrorFrame('notFound', 'unknown device'))
-        socket.close(CLOSE_CODES.revoked)
-        return
-      }
+    const acceptance: Acceptance =
+      opened.payload.mode === 'pair'
+        ? { mode: 'pair', deviceId: `dev-${state.paired + 1}` }
+        : { mode: 'connect', storedPublicKey: state.devices.get(opened.payload.deviceId) ?? null }
+    let accepted: ReturnType<typeof opened.accept>
+    try {
+      accepted = opened.accept(state.key, generateKeyPair(), acceptance)
+    } catch (error) {
+      if (!(error instanceof HandshakeError) || error.failure !== 'unknownDevice') throw error
+      socket.send(hsErrorFrame('notFound', 'unknown device'))
+      socket.close(CLOSE_CODES.revoked)
+      return
     }
-    const accepted = opened.accept(state.key, generateKeyPair(), deviceId)
+    if (acceptance.mode === 'pair') {
+      state.paired++
+      state.devices.set(acceptance.deviceId, opened.devicePublicKey)
+    }
     ciphers = desktopCiphers(accepted.keys)
     socket.send(accepted.hs2)
   }
@@ -162,6 +166,20 @@ export function serveFakeDesktop(socket: DesktopEnd, state: FakeDesktopState, ev
       socket.close(CLOSE_CODES.badFrame)
     }
   })
+
+  return {
+    revoke(reason?: string) {
+      send({
+        protocolVersion: PROTOCOL_VERSION,
+        kind: 'event',
+        event: { type: 'deviceRevoked', ...(reason ? { reason } : {}) }
+      })
+      socket.close(CLOSE_CODES.revoked, 'revoked')
+    },
+    sendRaw(plaintext: string) {
+      if (ciphers) socket.send(ciphers.sealer.seal(utf8Encode(plaintext)))
+    }
+  }
 }
 
 export function issuePairToken(state: FakeDesktopState) {

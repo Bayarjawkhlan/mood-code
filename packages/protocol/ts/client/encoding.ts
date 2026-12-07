@@ -11,13 +11,15 @@ export function toBase64Url(bytes: Uint8Array): string {
   return out
 }
 
+// Canonical only, like Rust's base64 URL_SAFE_NO_PAD: no padding, no stray characters, zero trailing bits.
 export function fromBase64Url(text: string): Uint8Array {
   if (text.length % 4 === 1) throw new Error('invalid base64url length')
   const out = new Uint8Array(Math.floor((text.length * 6) / 8))
   let buffer = 0
   let bits = 0
   let index = 0
-  for (const char of text) {
+  for (let i = 0; i < text.length; i++) {
+    const char = text.charAt(i)
     const value = LOOKUP.get(char)
     if (value === undefined) throw new Error(`invalid base64url character ${JSON.stringify(char)}`)
     buffer = ((buffer << 6) | value) & 0xffffff
@@ -27,6 +29,7 @@ export function fromBase64Url(text: string): Uint8Array {
       out[index++] = (buffer >> bits) & 0xff
     }
   }
+  if ((buffer & ((1 << bits) - 1)) !== 0) throw new Error('invalid base64url: trailing bits are not zero')
   return out
 }
 
@@ -74,4 +77,8 @@ export function concatBytes(...parts: Array<Uint8Array>): Uint8Array {
 
 export function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((byte, index) => byte === b[index])
+}
+
+export function wipe(...arrays: Array<Uint8Array | null | undefined>): void {
+  for (const array of arrays) array?.fill(0)
 }

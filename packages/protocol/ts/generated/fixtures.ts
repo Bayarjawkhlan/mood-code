@@ -533,6 +533,13 @@ export const events = [
     "type": "terminalExited",
     "terminalId": "term-1",
     "code": 0
+  },
+  {
+    "type": "deviceRevoked",
+    "reason": "Removed on the desktop"
+  },
+  {
+    "type": "deviceRevoked"
   }
 ] satisfies Array<Event>
 

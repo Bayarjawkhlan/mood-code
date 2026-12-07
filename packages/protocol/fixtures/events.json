@@ -78,5 +78,7 @@
     "threadId": "thr-1"
   },
   { "type": "terminalOutput", "terminalId": "term-1", "data": "total 48\r\ndrwxr-xr-x  12 me  staff  384 .\r\n" },
-  { "type": "terminalExited", "terminalId": "term-1", "code": 0 }
+  { "type": "terminalExited", "terminalId": "term-1", "code": 0 },
+  { "type": "deviceRevoked", "reason": "Removed on the desktop" },
+  { "type": "deviceRevoked" }
 ]

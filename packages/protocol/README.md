@@ -28,9 +28,51 @@ so `tsc` fails when they drift from the generated types, and a node test checks 
 ## Test vectors
 
 `cargo test --features crypto` runs `write_vectors`, which writes `test-vectors/mcr1.json` from fixed keys: hs1, hs2,
-k1, k2, both transport keys and sealed frames for a connect and a pair handshake. The file is deterministic and
+k1, k2, both transport keys and sealed frames for a connect and a pair handshake, the 14 X25519 small-order points
+every handshake slot must refuse, and base64url strings Rust accepts and rejects. The file is deterministic and
 committed. `pnpm --filter @mood-code/protocol test` checks the TypeScript client against it byte for byte, in both
 roles, then runs a full handshake and encrypted requests against an in-memory fake desktop.
+
+## Key schedule
+
+With `d`, `D` the desktop's ephemeral and static keys and `c`, `C` the device's:
+
+- `k1 = KDF("mcr1/k1", DH(c,D) [‖ psk])` seals the hs1 payload.
+- `k2 = KDF("mcr1/k2", DH(d,c) ‖ DH(D,c) ‖ DH(d,C) ‖ DH(D,C) [‖ psk] ‖ SHA-512(hs1))` seals hs2.
+- The transport keys are `SHA-512("mcr1/session" ‖ k2 ‖ SHA-512(hs1 ‖ hs2))`: the first half device → desktop, the
+  second desktop → device.
+
+`KDF(label, x)` is the first 32 bytes of `SHA-512(label ‖ 0x00 ‖ x)`; `psk` is the pairing secret, in pair mode only.
+Every DH output that is all zeros (a small-order point) aborts the handshake.
+
+## Plaintext signals are advisory
+
+WebSocket close codes (4403 included) and `hsError` frames travel in plaintext, so anyone on the path can forge them.
+A client shows them, retries later, and never forgets a desktop, drops its keys or falls back to an older protocol
+because of one. A desktop that revokes a phone first sends the encrypted `deviceRevoked` event, then closes with
+4403; only that event means the phone was revoked.
+
+## What the desktop server must do
+
+The crate gives pure functions; the server around them owns these rules:
+
+- **Compare the stored key per device id.** Look up the device id from the connect payload and pass its stored key to
+  `OpenedHs1::accept` as `Acceptance::Connect { stored_device }`, `None` when the id is unknown. Answer both failures
+  the same way.
+- **Unauthenticated until `hello`.** Before the first `hello` decrypts and checks out, the connection only accepts
+  `hello`: no other command, no event subscription, no thread data.
+- **A fresh ephemeral key per hs1.** Generate a new `StaticSecret` for every `accept`; never reuse or cache one.
+- **Single-use pairing tokens with an expiry.** Remove a token the moment an hs1 names it, whatever happens next, and
+  refuse tokens older than 5 minutes.
+- **Re-check revocation on every dispatch.** A device revoked mid-connection loses access on its next command, not on
+  its next connection.
+- **Send revocation encrypted.** Send `deviceRevoked` on the open channel, then close with 4403.
+- **Pre-auth caps and a rate limit.** Cap handshake frame size (`MAX_HANDSHAKE_FRAME_BYTES`), time out handshakes,
+  limit concurrent unauthenticated connections and rate-limit handshakes per source address.
+- **Never auto-downgrade.** Answer an unsupported version with `unsupportedVersion` and its range; never retry or
+  accept an older protocol on the phone's behalf.
+- **Never log secrets.** No keys, pairing secrets, tokens, QR links, DH outputs or decrypted payloads in logs or
+  errors.
 
 ## Checks
 

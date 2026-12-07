@@ -1,10 +1,19 @@
 import type { ErrorCode, HsError, ProtocolError } from '../index.ts'
 
 export type HandshakeFailure =
-  'tooLarge' | 'malformed' | 'unexpectedFrame' | 'rejected' | 'modeMismatch' | 'weakKey' | 'refused' | 'timeout'
+  | 'tooLarge'
+  | 'malformed'
+  | 'unexpectedFrame'
+  | 'rejected'
+  | 'modeMismatch'
+  | 'unknownDevice'
+  | 'weakKey'
+  | 'refused'
+  | 'timeout'
 
 export class HandshakeError extends Error {
   readonly failure: HandshakeFailure
+  // Plaintext and unauthenticated: never forget the desktop or downgrade the protocol because of it.
   readonly refusal: HsError | null
 
   constructor(failure: HandshakeFailure, message: string, refusal: HsError | null = null) {
@@ -36,6 +45,7 @@ export class RequestError extends Error {
   }
 }
 
+// Close codes are plaintext and unauthenticated, 4403 included: only an encrypted deviceRevoked event means revoked.
 export class ConnectionClosedError extends Error {
   readonly code: number
   readonly reason: string

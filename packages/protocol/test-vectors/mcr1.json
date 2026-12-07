@@ -1,45 +1,86 @@
 {
+  "base64url": {
+    "invalid": [
+      "A",
+      "AB",
+      "AAB",
+      "AAAAA",
+      "AA==",
+      "AAA=",
+      "AA+/",
+      "AA/A",
+      "AA A",
+      "AA\n",
+      "AAé"
+    ],
+    "valid": [
+      {
+        "hex": "",
+        "text": ""
+      },
+      {
+        "hex": "00",
+        "text": "AA"
+      },
+      {
+        "hex": "0000",
+        "text": "AAA"
+      },
+      {
+        "hex": "000000",
+        "text": "AAAA"
+      },
+      {
+        "hex": "ff",
+        "text": "_w"
+      },
+      {
+        "hex": "fbff",
+        "text": "-_8"
+      }
+    ]
+  },
   "cases": [
     {
       "desktopEphemeralSecret": "OQVYVY-e2IxjLxZhVXa-kLvDUQhdbI3qbyaTmrF3etA",
       "desktopPublic": "AWPCX2ioa7CSxD8YIYIYjFruYqyRuncS0vje7JK0A14",
       "desktopSecret": "75cnHV6LiB7388sEp0gsYXtk96TJRbysMu162jmFAgM",
-      "desktopToDevice": "t-ARqWlW213wvZ6qMaE-3KZ7Ro21G9xTlT39qNVN9Ds",
+      "desktopToDevice": "NWPOIF0HDujM-9gQrRgWr60ArfBPuUYpmhOACBavpIQ",
       "deviceEphemeralSecret": "RJlW6oFjTYANL9dd7PXe9_S8pGmpVc1vJsGG9UL7yTE",
       "deviceId": "dev-5c1e0d",
       "devicePublic": "QOHzjnN5tWt5m639dOM-XXFfm9a_q78ONskrGaW2I2c",
       "deviceSecret": "nKGYUw6MORm0jKfNUh2RWIE3NrH3dVDGAVUEew9eNwk",
-      "deviceToDesktop": "os2pujrpgl_35Cg1tph8-Lwx_AojNLggn445q22xXhM",
+      "deviceToDesktop": "qF_6eADLo1KdJqEhyZilD3YlNvg8QCJ8js2ix09aPtc",
       "frames": [
         {
           "counter": 0,
           "direction": "deviceToDesktop",
-          "frame": "1QDmQOPzl1vNuLHkjlGE4kjbWkFrWIUpc8nKeLoH2nR_MdWsYU0HyESrNBGuOrDU1DDYftNgTmMYtqO8xQ1Gy6Uo9jyMD4MmLTouGu6HOmWENd6HsEKk0E8IzevVBpFDLcpBys8VH-tLhgEusEbdo3wrqlCQBzeHOZAdEyR_elgl6cQdFKDUjZqO5eUlLCSq7IEyDVetOEFzeHzzMQRuFq7dFHqw6lVeKRkOlkGP5PQ4fxmB6PXe9Dx3ifz4El631HaODC16EbsGSpzL0dActrxLBg",
+          "frame": "u8Z29TjH2_8HtIzaOhqRGvnAEv4hi56tLSZ3jWRH5NsthpSmmyLO08fJBOaUk0I0CdxOeraK00yhitr2PAqK0MG5r8_4fL2vTQm_l6VLbtDvM2OR5hudUyZF-PVUExUNbYVcSxlE45xxd9JpKht6lBCtz3u_2mFPKOLypUOEf3XePP6hw-yHCTLt-mxJP18qq-0ZTQoqAlJCDUr6Vu8O4ot6rfn1i4Tje08-Dndj-HQHbts3eHD4iWfk7K6OfBYZyO8fbZ0YoY443NTyy6ngvqymUw",
           "plaintext": "{\"protocolVersion\":1,\"kind\":\"request\",\"id\":\"3b0f6c1e-8a51-4c9e-9d2a-7f1e5b6c0a91\",\"command\":{\"type\":\"hello\",\"deviceId\":\"dev-5c1e0d\",\"protocolVersion\":1,\"appVersion\":\"0.1.0\",\"platform\":\"android\"}}"
         },
         {
           "counter": 1,
           "direction": "deviceToDesktop",
-          "frame": "hfgGXD79qlY9n9K4GX5a3lVHyBKJ9RTNybkDkrbdqzGPgejP4BooiF1Wmf1WHuz9Mrv-w4lEJtIYGbJu24jkaNXATOHopdCVL8eYGnKGNlQneHxgT3TKVRBQIEetxUXIguK1FYbvALxnFAgbcMGfgCxLwn6SF2ovG6saIj-Us0GkQt4F",
+          "frame": "hiJaGYaSw8K8XjgTYOZoHMbhBuf1hsPE_hFbv8YKjUaovBkJ8E5QVJzlDKS0QWv_pFk9IgJwqJLebpzkJC4vTr3tzpVzhvq7LCIqqOhrISdL95fXaxKNHppgW3CoOKvBGXXiNxA9Af0an4xWc4fV8qtAj-dB9iyYPZK9Ywk17iI7lblT",
           "plaintext": "{\"protocolVersion\":1,\"kind\":\"request\",\"id\":\"9e4d2c1b-0a8f-4e7d-b6c5-a4b3c2d1e0f9\",\"command\":{\"type\":\"listProjects\"}}"
         },
         {
           "counter": 0,
           "direction": "desktopToDevice",
-          "frame": "tFqg4-T3OXJcuOJjG6C__Jkx10jxCo7OVWO6BqzCjnFtp9hsdiCZJbxJ2p4e-GKwtS5i_0taqjM9lPajX8LVJONHIbjSzQiR5T-ubXllkSSiBbEDfhlVj_VkzlZLBJaIDU_tuqTrjk7QCfceP6lyZfB8YBekknSHF4fFrnZFOsrz50bBkN61kWWRtd0HyV-PAUoNg31wQqQ4dNbJ0C6IctAYh3RpM0eFSsiioY6W",
+          "frame": "92LMTBPZ6McQltGZ-lFAQMAq7JsGjE5ZjSlT5PgKhh08NIUqToZrXM8FfHqKSENXYxvWXjINRzcJ9VYzBeOnJr-s12z1ZgeFYtPtsDBv9PIyS0AIaQLVeFq43PVrGeOtLtbQzjRSoWZFd09Db_U-7SPLRXkavxvZj_FmoAm9HSn9F3Cw8d8ptvZoP5thmNRfNmUm6h9JF-BM55ZYkPTt6Y7ebKwjf180FUS93KHQ",
           "plaintext": "{\"protocolVersion\":1,\"kind\":\"reply\",\"id\":\"3b0f6c1e-8a51-4c9e-9d2a-7f1e5b6c0a91\",\"outcome\":{\"status\":\"ok\",\"result\":{\"type\":\"ping\",\"serverTime\":1765065600000}}}"
         },
         {
           "counter": 1,
           "direction": "desktopToDevice",
-          "frame": "PORG9oRMrM6tw9SbmeBvYccWvZiGjuXAqxWcizGI0EL7XSkXsnH_YGNU-vFNjBkhWCDUQ9AhdlvpzoeOt_2lCkiRzWYYD9OY9fprdwWTZbRwG9_odfnPyB4c6pZ0XGMtK0w",
+          "frame": "F_04jxQaN6Twi5slYM_XpP3wCan4JU8aWu5Exl1cyyUE-yA2So6Z9iHQZcymWxL0ShJlkabwpRnlf-P2ipxLkr8LSMdOg6LeYDY8_SHqP0axX4u2SCAl58qOS5JQeggP9Lg",
           "plaintext": "{\"protocolVersion\":1,\"kind\":\"event\",\"event\":{\"type\":\"desktopStatus\",\"ready\":true}}"
         }
       ],
       "hs1": "{\"kind\":\"hs1\",\"protocolVersion\":1,\"mode\":\"connect\",\"e\":\"vM-YvlxNJpuiEt9OtCw1k282VOoZB442cp_t8rh0lwg\",\"box\":\"kGn9VTwzPpgVbV2EC-LoO5E_ojolpR9yGmsi2BJq0i0nmX7lJSx9GXVslSA_LpO7VAHpluNRuACv87DFxWXHr74uhY581omD5Y4PLjaMwjvnIYtndJz3NTLL4Jcj8SWy4Zo\"}",
-      "hs2": "{\"kind\":\"hs2\",\"e\":\"0du5NN7MFDudjzRhMZIh8laslcabWtAxmSaNVGSrMDk\",\"box\":\"uWFs6LTcxEhFN48_2OOAEk74CXgnxRSSUSIyFDFF4JyPyGvb9fAa_-Q\"}",
+      "hs2": "{\"kind\":\"hs2\",\"e\":\"0du5NN7MFDudjzRhMZIh8laslcabWtAxmSaNVGSrMDk\",\"box\":\"X9_xfWNAs2BnqeC8_CYIwpMbGPNQ-VOXYFMd0YNjUHHOcCQ0qVuS50U\"}",
       "k1": "9X5jwKq_C1Uw6aPX62hTAbdQlnkL05TS7OSt3ra3n8E",
-      "k2": "LEeQ6pqALBwm02mQFxxNyO8spuLj6NpIlBYeQXF2ee0",
+      "k2": "SxCMIoB0mxgV_LHEqtxgO8G2PlPuK9XkSIA-Fn2qzZk",
       "mode": "connect",
       "name": "connect",
       "protocolVersion": 1
@@ -48,43 +89,43 @@
       "desktopEphemeralSecret": "v8Lru8YTgzGw4WhEcmvbO3GyZlHZ6vkgJcYKCy0tQcc",
       "desktopPublic": "AWPCX2ioa7CSxD8YIYIYjFruYqyRuncS0vje7JK0A14",
       "desktopSecret": "75cnHV6LiB7388sEp0gsYXtk96TJRbysMu162jmFAgM",
-      "desktopToDevice": "vtFkkNFxjzhWrE5rY9ulIPM2EGBBAytjJy3sVUARVf8",
+      "desktopToDevice": "Rq_ecdDV66IRmGrA6KcDzsSdJ94rr0w6qn5-wifW2EI",
       "deviceEphemeralSecret": "OWMtcMPVWLmeWEVjL6QKFnBCnSSAE3kljfBHN7YaFms",
       "deviceId": "dev-5c1e0d",
       "deviceName": "Pixel 9 — Café",
       "devicePublic": "QOHzjnN5tWt5m639dOM-XXFfm9a_q78ONskrGaW2I2c",
       "deviceSecret": "nKGYUw6MORm0jKfNUh2RWIE3NrH3dVDGAVUEew9eNwk",
-      "deviceToDesktop": "tswSZ_eHTZBF38Nl5-ZtwdrKzPDHDg6kyuIw1M55eqs",
+      "deviceToDesktop": "OrbyXFivOtSO4zOHzLuRHtdk-Cx0jnhvBv3MGt1c7QA",
       "frames": [
         {
           "counter": 0,
           "direction": "deviceToDesktop",
-          "frame": "cQcZ3a3fL_S_5VfsJczqcjN_NuVg3ya1Rf38EOHavjb0CQAQaowqC98SdJ37wQOo2k9znHIz44HaAY26cpnt2Rqg5rvtnOI0qKYOymvNZRmIRL9ZjkmHU5cs9lps1S_k-TKyqC-nMIjBojSfpFrask-VznBPG25AMCeqQqxYAgbktqBXv32Bu8HxQQCJZTRWm7Mdt2aLgL4cYh_RSx6nXm1nkja988Z3Y6N_SiEe4YdfnAybmBKUayLd4cEw2ZRmV5_kIyLb0I2M7e7YCqlzkRGGZA",
+          "frame": "Jr_SSBXTVv-O2s-nQCAbV5VI1AYUpbtsDjmMKpXgVzQWzE_UAhBy1tthAt8o9a5GbhWKV9brodu4BzAFrd6htfnpI88j-RJWkJxEpZAFuHfdK0viABTvulHGq_uKX8UTQzA9ASDKEjK6l9HgIcsn0ytAhdgyylbtWi97DEvlEdraaor5ElYVVNh1ubqoJPxa4SOkJRBzxQ3XiDoPxk5DoPzeos3k-vxg3Kq-BJiAscbAp0Np91UinyyPXj_T-qkYT3lXj5H8HzzPMRkQHS2tEoDAyA",
           "plaintext": "{\"protocolVersion\":1,\"kind\":\"request\",\"id\":\"3b0f6c1e-8a51-4c9e-9d2a-7f1e5b6c0a91\",\"command\":{\"type\":\"hello\",\"deviceId\":\"dev-5c1e0d\",\"protocolVersion\":1,\"appVersion\":\"0.1.0\",\"platform\":\"android\"}}"
         },
         {
           "counter": 1,
           "direction": "deviceToDesktop",
-          "frame": "QWLswnsz5kCcnS8ld5HeABsgFugV23kFIpLGQh3ue2wL8TAoM_D29BiOr6SaT4WoRW30j36zDilN_v92TFkgaFHnAhtuSsmdT23OwpG1SQH_abKMzX8brqzGCCLKaEnzaQ3mabVPGN9fAkxuSSBjfGHZDIuAmgKheD8vFAZCncgnisrE",
+          "frame": "Gnsq_U_x40rSt8YTE2NyBOHgYbfX9Q1RFGkXyYwwvk6_GXXOKPkJUCFDZYLnsj9EE4pTtu-iJyIIVHdM0OKaGHjrabwgvJQNnwFOcC0qy_xgh8yktRV5P56K_sxsY6WO1ap3WRtCbmxt9ih_JaFebjJYsZWWemeewY5538zlX-kjbyIe",
           "plaintext": "{\"protocolVersion\":1,\"kind\":\"request\",\"id\":\"9e4d2c1b-0a8f-4e7d-b6c5-a4b3c2d1e0f9\",\"command\":{\"type\":\"listProjects\"}}"
         },
         {
           "counter": 0,
           "direction": "desktopToDevice",
-          "frame": "LbFxfJJRm4VFEBBYcJNHT6Luvkg9QLBQ1UXhl2mqH7Ro_Vm001hSDRITQi8yDGHsQfehZ6p7Vtwuru4CtCPaYj1_7t2zNbmpzpZwayS8OmSgJ-ncZ-XTkHoNPq-RgaduprMFBDPj9VcExWv1ZcrUhDQwc8Q5tJmgfeAtR1m6dHsqRH6F_y8OjL2eNvPcn1Q8glZsboljAn0WvH4E6Zy6R6xYZSvo4TjfEPl3IjVN",
+          "frame": "AS-zjpZgE7l88VjL4e0qKBBQ-zzvQ4DcEdLvN0I0Xuz9RZLgAkvY3VsRXt0X3JtIzUbaQYstnmuVZqd6ecBNMnYPXpVnqJrrkbfPo9chxKGpVNnGL83P9EaMeQ_uXZ1-CavtEl56cPtA830BLYSFUudI1lFiNJfaBipGq7xBXhZDAijQ4knCx3eNyMxtzcAp1CYseue8Wg5AFkJAktgj4kdobLDrWRJOCMK5IUxI",
           "plaintext": "{\"protocolVersion\":1,\"kind\":\"reply\",\"id\":\"3b0f6c1e-8a51-4c9e-9d2a-7f1e5b6c0a91\",\"outcome\":{\"status\":\"ok\",\"result\":{\"type\":\"ping\",\"serverTime\":1765065600000}}}"
         },
         {
           "counter": 1,
           "direction": "desktopToDevice",
-          "frame": "gKVQD8kTELP-hnj418G_t3FVhqu3KFR4d-JDqdrepej5_nq9B7THUsj3HUuEb9Yv10lz93NlD_VMUwrSbNpOnlPqj-sfpcajS2Wzmpof2GhFZAlkVGvV4dnbl49GDJB3tO4",
+          "frame": "q-2d3a15msjHFKUs8JK-KNOMhrIC1WgJJoyoAEDfjwi1DXW7OuIU4OlWe6A6Akmpv2zEYQvAiHrvuKfWR_WeUKgVqiaR5co6Yb2-eIdE15mZ0r1fK_PJBrMlrG0JKBx5jZA",
           "plaintext": "{\"protocolVersion\":1,\"kind\":\"event\",\"event\":{\"type\":\"desktopStatus\",\"ready\":true}}"
         }
       ],
       "hs1": "{\"kind\":\"hs1\",\"protocolVersion\":1,\"mode\":\"pair\",\"tokenId\":\"ybDBv2XlUHwQER5id3DPDw\",\"e\":\"PViU7jlj_nWEdI3CZU0TY8D0x4JVedNjZKEOKU1OO0s\",\"box\":\"w2EiKjDm2G6llCR8oS4JpHoRN9Xi7wrXtYmBaVGwszOneC3SQovEHuMrB0TD2dmyL56DFmRq9QPrVoZ1g9ZLPWrPUnHYxYilnYCG5VO1xMW9AGz54ApwrbbwDjzbyVINPdCdRNjgQyi-6WDrfuwyy6NQN18gPcW9ynOIAFP8LMA\"}",
-      "hs2": "{\"kind\":\"hs2\",\"e\":\"k4kq29tfWzjit04G7UxBCE6Wa56a6csLHKFbNtzuqzU\",\"box\":\"k5cuyFHYtFtfTz9VuC3luLCubQEe0Vg5NJaV0Rdd0gien7Gv4CBWhjM\"}",
+      "hs2": "{\"kind\":\"hs2\",\"e\":\"k4kq29tfWzjit04G7UxBCE6Wa56a6csLHKFbNtzuqzU\",\"box\":\"OHA8B6uW78RHO5m4GBz3foRQI07HDOwBbQjZkY_CyQyyZZTmUbbLNIw\"}",
       "k1": "Djg0Gs3jGrXoMUzM-5JTrh1k31yDK-6QAcZl5GKdr0s",
-      "k2": "jMfDxOntPi7sfPAPkLjgvReEymVo1B1P_kDbDhvhEwA",
+      "k2": "OcR2DzEa4saHHqrhNsLQdW4lrxNOUJIeMbRzercOTAk",
       "mode": "pair",
       "name": "pair",
       "pairSecret": "O-COhsHiI0Z47DoJt1zixp6gGZpZ94Rf29g531zFxww",
@@ -120,5 +161,21 @@
     "protocolVersion": 1,
     "tagBytes": 16,
     "tokenIdBytes": 16
-  }
+  },
+  "smallOrderPoints": [
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "4Ot6fDtBuK4WVuP68Z_EatoJjeucMrH9hmIFFl9JuAA",
+    "X5yVvKNQjCSx0LFVnIPvWwREXMRYHI6G2CJO3dCfEVc",
+    "7P_______________________________________38",
+    "7f_______________________________________38",
+    "7v_______________________________________38",
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA",
+    "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA",
+    "4Ot6fDtBuK4WVuP68Z_EatoJjeucMrH9hmIFFl9JuIA",
+    "X5yVvKNQjCSx0LFVnIPvWwREXMRYHI6G2CJO3dCfEdc",
+    "7P________________________________________8",
+    "7f________________________________________8",
+    "7v________________________________________8"
+  ]
 }

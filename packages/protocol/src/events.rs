@@ -93,6 +93,11 @@ pub enum Event {
         #[serde(default)]
         code: Option<i32>,
     },
+    DeviceRevoked {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        reason: Option<String>,
+    },
     // Clients ignore events from a newer desktop instead of failing the whole frame.
     #[serde(other)]
     #[cfg_attr(feature = "ts", ts(skip))]
@@ -115,6 +120,7 @@ impl Event {
             Self::DesktopStatus { .. }
             | Self::TerminalOutput { .. }
             | Self::TerminalExited { .. }
+            | Self::DeviceRevoked { .. }
             | Self::Unknown => None,
         }
     }

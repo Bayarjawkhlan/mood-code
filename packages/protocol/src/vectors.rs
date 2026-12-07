@@ -4,8 +4,9 @@ use zeroize::Zeroizing;
 use crate::cipher::{MAX_PLAINTEXT_BYTES, TAG_BYTES};
 use crate::envelope::{MAX_FRAME_BYTES, MAX_HANDSHAKE_FRAME_BYTES, close_code};
 use crate::handshake::{
-    DeviceMode, LABEL_K1, LABEL_K2, LABEL_TRANSPORT, PAIR_SECRET_BYTES, PublicKey, ReceivedHs1,
-    StaticSecret, TOKEN_ID_BYTES, derive_k1, derive_k2, device_hs1, dh, encode, sha512,
+    Acceptance, DeviceMode, K2Inputs, LABEL_K1, LABEL_K2, LABEL_TRANSPORT, PAIR_SECRET_BYTES,
+    PublicKey, ReceivedHs1, SMALL_ORDER_POINTS, StaticSecret, TOKEN_ID_BYTES, decode, derive_k1,
+    derive_k2, device_hs1, dh, encode, from_hex, sha512,
 };
 use crate::{
     Command, CommandResult, Envelope, Event, MIN_PROTOCOL_VERSION, Outcome, PROTOCOL_VERSION,
@@ -58,11 +59,19 @@ fn case(name: &str, pair: bool) -> Value {
         .unwrap()
         .open(&desktop, psk.as_ref())
         .unwrap();
+    let device_pk = PublicKey::from(&StaticSecret::from(device_secret));
+    let acceptance = if pair {
+        Acceptance::Pair { device_id }
+    } else {
+        Acceptance::Connect {
+            stored_device: Some(&device_pk),
+        }
+    };
     let (hs2, desktop_keys) = opened
         .accept(
             &desktop,
             StaticSecret::from(desktop_ephemeral_secret),
-            device_id,
+            acceptance,
         )
         .unwrap();
     let (accepted, device_keys) = device.finish(&hs2).unwrap();
@@ -70,13 +79,15 @@ fn case(name: &str, pair: bool) -> Value {
 
     let device_ephemeral = StaticSecret::from(device_ephemeral_secret);
     let desktop_ephemeral = StaticSecret::from(desktop_ephemeral_secret);
-    let device_pk = PublicKey::from(&StaticSecret::from(device_secret));
     let device_ephemeral_pk = PublicKey::from(&device_ephemeral);
     let k1 = derive_k1(&dh(&device_ephemeral, &desktop_pk).unwrap(), psk.as_deref());
     let k2 = derive_k2(
-        &dh(&desktop_ephemeral, &device_ephemeral_pk).unwrap(),
-        &dh(&desktop, &device_ephemeral_pk).unwrap(),
-        &dh(&desktop_ephemeral, &device_pk).unwrap(),
+        K2Inputs {
+            dh_d_c: &dh(&desktop_ephemeral, &device_ephemeral_pk).unwrap(),
+            dh_big_d_c: &dh(&desktop, &device_ephemeral_pk).unwrap(),
+            dh_d_big_c: &dh(&desktop_ephemeral, &device_pk).unwrap(),
+            dh_big_d_big_c: &dh(&desktop, &device_pk).unwrap(),
+        },
         psk.as_deref(),
         &hs1,
     );
@@ -156,6 +167,50 @@ fn case(name: &str, pair: bool) -> Value {
     value
 }
 
+fn small_order_points() -> Value {
+    SMALL_ORDER_POINTS
+        .iter()
+        .map(|hex| {
+            let point = PublicKey::from(from_hex(hex));
+            assert!(dh(&StaticSecret::from(fixed::<32>("desktop static")), &point).is_err());
+            json!(encode(point.as_bytes()))
+        })
+        .collect()
+}
+
+fn base64url() -> Value {
+    let valid = [
+        ("", ""),
+        ("AA", "00"),
+        ("AAA", "0000"),
+        ("AAAA", "000000"),
+        ("_w", "ff"),
+        ("-_8", "fbff"),
+    ];
+    let invalid = [
+        "A", "AB", "AAB", "AAAAA", "AA==", "AAA=", "AA+/", "AA/A", "AA A", "AA\n", "AAé",
+    ];
+    for (text, hex) in valid {
+        let bytes = crate::handshake::decode_vec(text).unwrap();
+        let expected: Vec<u8> = (0..hex.len() / 2)
+            .map(|index| u8::from_str_radix(&hex[index * 2..index * 2 + 2], 16).unwrap())
+            .collect();
+        assert_eq!(bytes, expected, "{text}");
+        assert_eq!(encode(&bytes), text);
+    }
+    for text in invalid {
+        assert!(
+            crate::handshake::decode_vec(text).is_err(),
+            "{text:?} decoded"
+        );
+    }
+    assert!(decode::<1>("AB").is_err());
+    json!({
+        "valid": valid.iter().map(|(text, hex)| json!({ "text": text, "hex": hex })).collect::<Vec<_>>(),
+        "invalid": invalid,
+    })
+}
+
 #[test]
 fn write_vectors() {
     let vectors = json!({
@@ -184,6 +239,8 @@ fn write_vectors() {
             },
         },
         "cases": [case("connect", false), case("pair", true)],
+        "smallOrderPoints": small_order_points(),
+        "base64url": base64url(),
     });
     let path = format!("{}/test-vectors/mcr1.json", env!("CARGO_MANIFEST_DIR"));
     std::fs::create_dir_all(format!("{}/test-vectors", env!("CARGO_MANIFEST_DIR"))).unwrap();

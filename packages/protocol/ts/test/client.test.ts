@@ -18,8 +18,20 @@ const appInfo = { appVersion: '0.1.0', platform: 'node' }
 
 function startDesktop(state: FakeDesktopState, events: Array<Event> = []) {
   const { device, desktop } = memorySocketPair()
-  serveFakeDesktop(desktop, state, events)
-  return { device, desktop }
+  const server = serveFakeDesktop(desktop, state, events)
+  return { device, desktop, server }
+}
+
+async function pairOn(state: FakeDesktopState) {
+  const started = startDesktop(state)
+  const { tokenId, pairSecret } = issuePairToken(state)
+  const { client } = await connect(started.device, {
+    ...appInfo,
+    desktopPublicKey: state.key.publicKey,
+    deviceKey: generateKeyPair(),
+    mode: { kind: 'pair', tokenId, pairSecret, deviceName: 'Test phone', platform: 'node' }
+  })
+  return { ...started, client }
 }
 
 async function pairDevice(state: FakeDesktopState, deviceKey: KeyPair) {
@@ -193,6 +205,66 @@ describe('client against a fake desktop', () => {
     await assert.rejects(
       client.request({ type: 'ping' }),
       (error) => error instanceof ConnectionClosedError && error.code === CLOSE_CODES.badFrame
+    )
+  })
+
+  test('the desktop says it revoked the phone, encrypted, before closing with 4403', async () => {
+    const { client, server } = await pairOn(fakeDesktopState())
+    const events: Array<Event> = []
+    client.onEvent((event) => events.push(event))
+    const closed = new Promise((resolve) => client.onClose((code) => resolve(code)))
+    server.revoke('Removed on the desktop')
+    assert.equal(await closed, CLOSE_CODES.revoked)
+    assert.deepEqual(events, [{ type: 'deviceRevoked', reason: 'Removed on the desktop' }])
+  })
+
+  test('a malformed envelope closes the connection with a clear reason', async () => {
+    for (const plaintext of [
+      'not json',
+      '[]',
+      '{"protocolVersion":1,"kind":"shout"}',
+      '{"protocolVersion":1,"kind":"event","event":{"threadId":"t"}}',
+      '{"protocolVersion":1,"kind":"reply","id":"r","outcome":{"status":"error","error":{"code":"x"}}}'
+    ]) {
+      const { client, server } = await pairOn(fakeDesktopState())
+      const closed = new Promise<[number, string]>((resolve) =>
+        client.onClose((code, reason) => resolve([code, reason]))
+      )
+      server.sendRaw(plaintext)
+      const [code, reason] = await closed
+      assert.equal(code, CLOSE_CODES.badFrame)
+      assert.match(reason, /^malformed envelope: /)
+    }
+  })
+
+  test('a throwing event listener closes the connection instead of escaping the socket listener', async () => {
+    const { client, server } = await pairOn(fakeDesktopState())
+    client.onEvent(() => {
+      throw new Error('listener broke')
+    })
+    const closed = new Promise<[number, string]>((resolve) => client.onClose((code, reason) => resolve([code, reason])))
+    server.sendRaw(
+      JSON.stringify({
+        protocolVersion: PROTOCOL_VERSION,
+        kind: 'event',
+        event: { type: 'desktopStatus', ready: true }
+      })
+    )
+    assert.deepEqual(await closed, [CLOSE_CODES.badFrame, 'listener broke'])
+  })
+
+  test('a short randomBytes fails the handshake', async () => {
+    const state = fakeDesktopState()
+    const { tokenId, pairSecret } = issuePairToken(state)
+    const { device } = startDesktop(state)
+    await assert.rejects(
+      openSecureChannel(device, {
+        desktopPublicKey: state.key.publicKey,
+        deviceKey: generateKeyPair(),
+        randomBytes: (length) => new Uint8Array(length - 1),
+        mode: { kind: 'pair', tokenId, pairSecret, deviceName: 'Test phone', platform: 'node' }
+      }),
+      TypeError
     )
   })
 })

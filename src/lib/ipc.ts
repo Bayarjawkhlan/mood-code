@@ -349,6 +349,31 @@ export type ImportableTask = { folder: string; name: string; description: string
 // Mirrors QuitMode in src-tauri/src/menu.rs.
 export type QuitMode = 'immediately' | 'hold' | 'ask'
 
+// Mirrors MenuSpec in src-tauri/src/menu.rs. `reload` and `devtools` only appear in debug builds.
+export type NativeMenuItem =
+  | 'undo'
+  | 'redo'
+  | 'cut'
+  | 'copy'
+  | 'paste'
+  | 'selectAll'
+  | 'minimize'
+  | 'zoom'
+  | 'fullscreen'
+  | 'bringAllToFront'
+  | 'reload'
+  | 'devtools'
+// `accelerator` is a KeyCombo ("Shift+Meta+KeyP"); one Rust cannot read leaves the item without keys.
+export type MenuEntry =
+  | { type: 'command'; id: string; title: string; accelerator: string | null }
+  | { type: 'native'; item: NativeMenuItem }
+  | { type: 'separator' }
+  | { type: 'submenu'; title: string; items: Array<MenuEntry> }
+export type TopMenu = { title: string; role: 'window' | 'help' | null; items: Array<MenuEntry> }
+export type MenuSpec = { app: Array<MenuEntry>; menus: Array<TopMenu> }
+// `repeat`: the item fired again from a held key.
+export type MenuCommand = { id: string; repeat: boolean }
+
 export const ipc = {
   listDir: (path: string) => invoke<Array<DirEntry>>('list_dir', { path }),
   listFiles: (root: string) => invoke<Array<string>>('list_files', { root }),
@@ -497,6 +522,11 @@ export const ipc = {
   appQuit: () => invoke<void>('app_quit'),
   onQuitRequested: (handler: () => void) => listen('quit-requested', () => handler()),
   onQuitHoldReleased: (handler: () => void) => listen('quit-hold-released', () => handler()),
+  // No-op off macOS. Until the first call the app keeps its built-in menu.
+  menuSet: (spec: MenuSpec) => invoke<void>('menu_set', { spec }),
+  onMenuCommand: (handler: (command: MenuCommand) => void) =>
+    listen<MenuCommand>('menu-command', (event) => handler(event.payload)),
+  windowClose: () => invoke<void>('window_close'),
   schedulerSync: (entries: Array<ScheduleEntry>) => invoke<void>('scheduler_sync', { entries }),
   // Rejects with a message when a custom cron pattern is invalid; empty for a manual repeat.
   schedulePreview: (repeat: Repeat, count: number) => invoke<Array<number>>('schedule_preview', { repeat, count }),

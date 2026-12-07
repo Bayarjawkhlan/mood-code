@@ -8,8 +8,10 @@ files or needs its own tests and features (planned: `pty`, `history`, `lsp`, `me
 - `lib.rs`: the Tauri builder only: plugins, managed state, and the `generate_handler!` list.
 - `error.rs`: `AppError`, `AppResult`, and `blocking()` for running sync work off the async runtime.
 - `process.rs`: `in_own_group` and `kill_group`, so a timed-out child is killed with everything it started.
-- `window.rs`: creates the main window (`create: false` in `tauri.conf.json`) in the saved theme.
-- `menu.rs`: the macOS app menu: the standard items without Close Window, so `⌘W` reaches the web view.
+- `window.rs`: creates the main window (`create: false` in `tauri.conf.json`) in the saved theme; `window_close`.
+- `menu.rs`: the macOS menu bar. `menu_set` builds it from the web view's spec (`features/menu-bar`); an app item
+  emits `menu-command`, which the web view replays as its keys. Also hold-to-quit and the built-in menu shown until
+  the first `menu_set`.
 - One module per domain, each owning its commands: `fs.rs` (list, read, atomic write, watch), `git.rs`,
   `store.rs` (app state file, `data_dir` and `user_dir` (~/.mood-code), both honouring `MOOD_CODE_DATA_DIR`), and:
   - `agents/`: long-lived CLI sessions (`SessionHost`, `session_*`, `provider_catalog`), one folder per provider;

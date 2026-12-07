@@ -40,6 +40,7 @@ pub fn run() {
         .manage(search::Searches::default())
         .manage(power::KeepAwake::default())
         .manage(menu::QuitState::default())
+        .manage(menu::KeyRepeat::default())
         .manage(scheduler::Scheduler::default())
         .manage(memory::Memory::default())
         .on_window_event(terminal::on_window_event)
@@ -49,6 +50,8 @@ pub fn run() {
             providers.init(&store::data_dir(app.handle())?);
             agents::host::prune_stale_images(app.handle());
             tray::setup(app.handle())?;
+            #[cfg(target_os = "macos")]
+            menu::watch_key_repeat(app.handle());
             scheduler::start(app.handle());
             Ok(())
         });
@@ -149,6 +152,8 @@ pub fn run() {
             power::power_keep_awake,
             menu::app_set_quit_mode,
             menu::app_quit,
+            menu::menu_set,
+            window::window_close,
             memory::memory_configure,
             memory::memory_vault,
             memory::memory_notes,

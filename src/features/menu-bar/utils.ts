@@ -1,0 +1,143 @@
+import type { useNavigate } from '@tanstack/react-router'
+
+import { useShortcuts } from '@/features/shortcuts/store'
+import type { Command, KeyCombo, KeyOverrides } from '@/features/shortcuts/types'
+import { focusChain, keysOf } from '@/features/shortcuts/utils'
+import { ipc, type MenuCommand, type MenuEntry, type MenuSpec } from '@/lib/ipc'
+
+import { APP_MENU_ITEMS, KEY_EVENT_VALUES, MENUS, NATIVE_COMBOS } from './constants'
+import type { MenuAction, MenuItemDef } from './types'
+
+const EDITING_KEY = /^(Arrow(Up|Down|Left|Right)|Backspace|Delete|Home|End|PageUp|PageDown)$/
+
+// A menu key reaches the web view only as a replay, which cannot type or move a caret: so only ⌘ chords text fields
+// leave alone go on the menu, and chords a command claims in a shell (other ⌃ and ⌥ chords are the shell's).
+const isMenuSafe = (command: Command, combo: KeyCombo) =>
+  (combo.includes('Meta') && !EDITING_KEY.test(combo.split('+').at(-1) ?? '')) || command.inShell === true
+
+// A key shared by several items goes on the first one only. It replays the key, so focus still picks the command;
+// the others run their own command directly.
+const buildMenu = (commands: Record<string, Command>, overrides: KeyOverrides) => {
+  const taken = new Set<string>(NATIVE_COMBOS)
+  const actions = new Map<string, MenuAction>()
+
+  const menuKeys = (commandIds: ReadonlyArray<string>) => {
+    for (const id of commandIds) {
+      const command = commands[id]
+      const combo = command ? keysOf(command, overrides) : null
+      if (command && combo && isMenuSafe(command, combo) && !taken.has(combo)) {
+        taken.add(combo)
+        return combo
+      }
+    }
+    return null
+  }
+
+  const entries = (items: ReadonlyArray<MenuItemDef>, path: string): Array<MenuEntry> =>
+    items.flatMap((item): Array<MenuEntry> => {
+      switch (item.kind) {
+        case 'separator':
+          return [{ type: 'separator' }]
+        case 'native':
+          return [{ type: 'native', item: item.item }]
+        case 'submenu':
+          return [{ type: 'submenu', title: item.title, items: entries(item.items, `${path}/${item.title}`) }]
+        case 'command':
+        case 'byFocus': {
+          const commandIds = item.kind === 'command' ? [item.command] : item.commands
+          if (!commandIds.some((id) => id in commands)) return []
+          const id = `${path}/${item.title}`
+          const accelerator = menuKeys(commandIds)
+          actions.set(id, accelerator ? { kind: 'keys', combo: accelerator } : { kind: 'run', commandIds })
+          return [{ type: 'command', id, title: item.title, accelerator }]
+        }
+      }
+    })
+
+  const spec: MenuSpec = {
+    app: entries(APP_MENU_ITEMS, 'App'),
+    menus: MENUS.map((menu) => ({ title: menu.title, role: menu.role, items: entries(menu.items, menu.title) }))
+  }
+  return { spec, actions }
+}
+
+const keyValues = (code: string, shiftKey: boolean) => {
+  const letter = /^Key([A-Z])$/.exec(code)?.[1]
+  if (letter) return { key: shiftKey ? letter : letter.toLowerCase(), keyCode: letter.charCodeAt(0) }
+  const digit = /^Digit([0-9])$/.exec(code)?.[1]
+  if (digit) return { key: digit, keyCode: digit.charCodeAt(0) }
+  const functionKey = /^F([0-9]+)$/.exec(code)?.[1]
+  if (functionKey) return { key: code, keyCode: 111 + Number(functionKey) }
+  return KEY_EVENT_VALUES[code] ?? { key: '', keyCode: 0 }
+}
+
+// Replaying the key sends it down the keydown path a real press takes: the shortcut handler, the key recorders,
+// palettes and CodeMirror all see it with focus where it is.
+const replayKeys = (target: Element, combo: KeyCombo, repeat: boolean) => {
+  const parts = combo.split('+')
+  const code = parts.at(-1) ?? ''
+  const shiftKey = parts.includes('Shift')
+  const event = new KeyboardEvent('keydown', {
+    code,
+    ...keyValues(code, shiftKey),
+    ctrlKey: parts.includes('Ctrl'),
+    altKey: parts.includes('Alt'),
+    shiftKey,
+    metaKey: parts.includes('Meta'),
+    repeat,
+    bubbles: true,
+    cancelable: true,
+    composed: true
+  })
+  target.dispatchEvent(event)
+}
+
+const commandByFocus = (candidates: ReadonlyArray<Command>, target: Element) => {
+  if (candidates.length === 1) return candidates[0]
+  for (const context of focusChain(target)) {
+    const match = candidates.find((command) => command.when === context)
+    if (match) return match
+  }
+  return undefined
+}
+
+const runMenuCommand = (
+  { id, repeat }: MenuCommand,
+  actions: ReadonlyMap<string, MenuAction>,
+  navigate: ReturnType<typeof useNavigate>
+) => {
+  const action = actions.get(id)
+  if (!action) return
+  const target = document.activeElement ?? document.body
+  if (action.kind === 'keys') return replayKeys(target, action.combo, repeat)
+  if (repeat) return
+  const { commands } = useShortcuts.getState()
+  const candidates = action.commandIds.flatMap((commandId) => commands[commandId] ?? [])
+  commandByFocus(candidates, target)?.run({ target, navigate })
+}
+
+export const watchMenuBar = (navigate: ReturnType<typeof useNavigate>) => {
+  let actions: ReadonlyMap<string, MenuAction> = new Map()
+  let sent = ''
+  const sync = () => {
+    const { commands, overrides } = useShortcuts.getState()
+    const menu = buildMenu(commands, overrides)
+    actions = menu.actions
+    const json = JSON.stringify(menu.spec)
+    if (json === sent) return
+    sent = json
+    ipc.menuSet(menu.spec).catch((error: unknown) => {
+      sent = ''
+      console.error('Could not set the menu', error)
+    })
+  }
+  sync()
+  const unsubscribe = useShortcuts.subscribe((state, previous) => {
+    if (state.commands !== previous.commands || state.overrides !== previous.overrides) sync()
+  })
+  const stopListening = ipc.onMenuCommand((command) => runMenuCommand(command, actions, navigate))
+  return () => {
+    unsubscribe()
+    void stopListening.then((stop) => stop())
+  }
+}

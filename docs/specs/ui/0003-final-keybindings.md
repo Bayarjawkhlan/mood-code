@@ -14,7 +14,7 @@ own. This spec applies the rule to every command, including the ones specs 0003�
 Owner's grill of 2026-12-07, item 15 and decision Q6 (with ⌘1–⌘9 for sessions and no key for settle). Sources:
 VS Code / Cursor macOS defaults plus the owner's `~/Library/Application Support/Cursor/User/keybindings.json`
 (only ⌘I and ⌥⌘S overrides, irrelevant here); T3 Code's `~/.t3/userdata/keybindings.json`. Registry:
-`src/features/shortcuts/commands.ts`; macOS menu accelerators: `src-tauri/src/menu.rs`.
+`src/features/shortcuts/commands.ts`; macOS menu: `src/features/menu-bar/` builds it, `src-tauri/src/menu.rs` shows it.
 
 ## Requirements
 
@@ -54,12 +54,28 @@ VS Code / Cursor macOS defaults plus the owner's `~/Library/Application Support/
 | Find / in-file search | ⌘F | editor |
 | Go back / forward | ⌃- / ⌃⇧- | always |
 | Zoom in / out / reset | ⌘= (and ⌘+) / ⌘- / ⌘0 | always |
+| Close window (hides it, like the red button) | ⌘⇧W | always |
+| Expand selection | ⌘I | editor |
+| Copy line up / down | ⌥⇧↑ / ⌥⇧↓ | editor |
+| Move line up / down | ⌥↑ / ⌥↓ | editor |
+| Add next occurrence | ⌘D | editor |
+| Select all occurrences | ⌘⇧L | editor |
 
-  Settle session, Snooze, Delete session, Fork and Open in split have no default key.
+  The selection keys are CodeMirror's own, so the editor behaves as before. Settle session, Snooze, Delete session,
+  Fork, Open in split, Add project, Show scripts, Show keyboard shortcuts and Report an issue have no default key.
 - **AC-2 Context**: A key bound in two contexts (⌘W, ⌘\\, ⌘⇧[ ]) acts by focus: terminal, then editor, then session, then app.
   The registry gains a `when` field with `terminal | editor | composer | session | always`.
-- **AC-3 Menu**: macOS menu accelerators match AC-1 and never swallow a key the webview needs (⌘W, zoom keys);
-  verified in the built app.
+- **AC-3 Menu**: The web view builds the macOS menu bar from the registry (`features/menu-bar`) and sends it with
+  `menu_set`; it is rebuilt when a binding changes, so the shown keys are always the current ones. Until then the
+  built-in menu from `menu.rs` stays. Menus: app (Settings…), File, Edit, Selection, View, Go, Session, Terminal,
+  Window (the macOS window list) and Help (with macOS Help search). A menu key reaches the menu before the web view,
+  so an item with keys replays them into the web view (`menu-command` event, then a keydown on the focused element):
+  focus, `when`, `unless`, palettes and key recorders act exactly as for a real press, and a held key's repeats are
+  flagged and ignored. A key shared by several commands goes on the first item only; the File → Close item owns ⌘W
+  and Go → Previous / Next Tab own ⌘⇧[ ], so focus picks the command, and the other items run their own command
+  directly. Only ⌘ chords that text fields leave alone, and chords a command claims in a shell, go on the menu:
+  ⌃⇧G, ⌃- / ⌃⇧-, ⇧⌥F and the ⌥↑ ⌥↓ line moves show no keys there and still work in the web view. Script shortcuts
+  are not in the menu.
 - **AC-4 Migration**: A user binding that equals the old default of the same command is reset to the new default;
   any other user binding stays. Conflicts created by the new defaults are listed in Settings → Keybindings.
 - **AC-6 Tooltips**: Every icon-only button (no visible label) has a tooltip with its name and, when the action has a

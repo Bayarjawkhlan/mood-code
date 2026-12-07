@@ -1,5 +1,15 @@
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete'
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+import {
+  copyLineDown,
+  copyLineUp,
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentWithTab,
+  moveLineDown,
+  moveLineUp,
+  selectParentSyntax
+} from '@codemirror/commands'
 import {
   bracketMatching,
   foldGutter,
@@ -10,7 +20,13 @@ import {
 } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import { type DiffConfig, diff } from '@codemirror/merge'
-import { highlightSelectionMatches, openSearchPanel, searchKeymap } from '@codemirror/search'
+import {
+  highlightSelectionMatches,
+  openSearchPanel,
+  searchKeymap,
+  selectNextOccurrence,
+  selectSelectionMatches
+} from '@codemirror/search'
 import { Compartment, EditorState, type Extension } from '@codemirror/state'
 import {
   crosshairCursor,
@@ -32,6 +48,7 @@ import { toast } from 'sonner'
 import { formatDocument } from '@/features/formatter/utils'
 import { useSettings } from '@/features/settings/store'
 import { registerCommands, useShortcuts } from '@/features/shortcuts/store'
+import type { Command, CommandRun } from '@/features/shortcuts/types'
 import { keys } from '@/features/shortcuts/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import { ipc } from '@/lib/ipc'
@@ -486,6 +503,31 @@ const cycleTab = (step: 1 | -1) => {
   if (next) setActive(next.id)
 }
 
+const onEditorView =
+  (command: (view: EditorView) => boolean) =>
+  ({ target }: CommandRun) => {
+    const host =
+      target?.closest<HTMLElement>('.cm-editor') ??
+      document.querySelector<HTMLElement>('[data-shortcut-context="editor"] .cm-editor')
+    const view = host ? EditorView.findFromDOM(host) : null
+    if (view) command(view)
+  }
+
+// The defaults are CodeMirror's own keys, so the editor acts as before now that the registry takes them first.
+const selectionCommand = (
+  id: string,
+  title: string,
+  combo: string,
+  command: (view: EditorView) => boolean
+): Command => ({
+  id,
+  title,
+  category: 'Editor',
+  defaultKeys: keys(combo),
+  when: 'editor',
+  run: onEditorView(command)
+})
+
 const withActiveTab = (action: (tab: EditorTab) => unknown) => () => {
   const { tabs, activeId } = useEditor.getState()
   const tab = tabs.find((item) => item.id === activeId)
@@ -542,13 +584,7 @@ registerCommands([
     category: 'Editor',
     defaultKeys: keys('Meta+KeyF'),
     when: 'editor',
-    run: ({ target }) => {
-      const host =
-        target?.closest<HTMLElement>('.cm-editor') ??
-        document.querySelector<HTMLElement>('[data-shortcut-context="editor"] .cm-editor')
-      const view = host ? EditorView.findFromDOM(host) : null
-      if (view) openSearchPanel(view)
-    }
+    run: onEditorView(openSearchPanel)
   },
   {
     id: 'editor.previousTab',
@@ -565,5 +601,12 @@ registerCommands([
     defaultKeys: keys('Shift+Meta+BracketRight'),
     when: 'editor',
     run: () => cycleTab(1)
-  }
+  },
+  selectionCommand('editor.expandSelection', 'Expand selection', 'Meta+KeyI', selectParentSyntax),
+  selectionCommand('editor.copyLineUp', 'Copy line up', 'Alt+Shift+ArrowUp', copyLineUp),
+  selectionCommand('editor.copyLineDown', 'Copy line down', 'Alt+Shift+ArrowDown', copyLineDown),
+  selectionCommand('editor.moveLineUp', 'Move line up', 'Alt+ArrowUp', moveLineUp),
+  selectionCommand('editor.moveLineDown', 'Move line down', 'Alt+ArrowDown', moveLineDown),
+  selectionCommand('editor.addNextOccurrence', 'Add next occurrence', 'Meta+KeyD', selectNextOccurrence),
+  selectionCommand('editor.selectAllOccurrences', 'Select all occurrences', 'Shift+Meta+KeyL', selectSelectionMatches)
 ])

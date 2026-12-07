@@ -2,6 +2,8 @@ export const COMMAND_CATEGORIES = ['General', 'View', 'Session', 'Editor', 'Term
 
 export const SESSION_JUMP_COUNT = 9
 
+export const ISSUES_URL = 'https://github.com/Bayarjawkhlan/mood-code/issues/new'
+
 export const COMMAND_WHENS = ['always', 'terminal', 'editor', 'composer', 'session'] as const
 
 // Bump with a new entry in OLD_DEFAULTS whenever a default changes.

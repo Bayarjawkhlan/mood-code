@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 
+import { watchMenuBar } from '@/features/menu-bar/utils'
 import { useSettingsDialog } from '@/features/settings/store'
 import { isInTerminal } from '@/features/terminal/utils'
 
@@ -29,6 +30,8 @@ export const ShortcutHandler = () => {
     })
     return () => clearTimeout(timer)
   }, [hasUpgradeConflicts, clearUpgradeConflicts])
+
+  useEffect(() => watchMenuBar(navigate), [navigate])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

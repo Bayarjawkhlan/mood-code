@@ -2627,6 +2627,7 @@ name = "mood-code"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
+ "block2",
  "chrono",
  "chrono-tz",
  "croner",
@@ -2637,6 +2638,7 @@ dependencies = [
  "ignore",
  "libc",
  "notify",
+ "objc2-app-kit",
  "portable-pty",
  "regex",
  "reqwest",

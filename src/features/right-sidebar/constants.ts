@@ -9,5 +9,5 @@ export const RIGHT_SIDEBAR_TABS = [
   { id: 'files', label: 'Files', icon: FilesIcon, render: FilesTab, command: 'view.files' },
   { id: 'search', label: 'Search', icon: SearchIcon, render: SearchTab, command: 'view.search' },
   { id: 'git', label: 'Git', icon: GitBranchIcon, render: GitTab, command: 'view.sourceControl' },
-  { id: 'scripts', label: 'Scripts', icon: PlayIcon, render: ScriptsTab, command: undefined }
+  { id: 'scripts', label: 'Scripts', icon: PlayIcon, render: ScriptsTab, command: 'view.scripts' }
 ] as const

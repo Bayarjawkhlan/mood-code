@@ -62,19 +62,18 @@ export const showDateTitle = (timestamp: number) => (event: React.PointerEvent<H
   event.currentTarget.title = formatDateTime(timestamp)
 }
 
+export const startDraft = (choice: ProjectChoice, navigate: ReturnType<typeof useNavigate>) => {
+  const workspace = useWorkspace.getState()
+  workspace.setDraftProject(choice)
+  workspace.setDraftOpen(true)
+  if (choice !== NO_PROJECT) workspace.setActiveProjectKey(choice)
+  workspace.setPaletteOpen(false)
+  void navigate({ to: '/' })
+}
+
 export const useStartDraft = () => {
   const navigate = useNavigate()
-  return useCallback(
-    (choice: ProjectChoice) => {
-      const workspace = useWorkspace.getState()
-      workspace.setDraftProject(choice)
-      workspace.setDraftOpen(true)
-      if (choice !== NO_PROJECT) workspace.setActiveProjectKey(choice)
-      workspace.setPaletteOpen(false)
-      void navigate({ to: '/' })
-    },
-    [navigate]
-  )
+  return useCallback((choice: ProjectChoice) => startDraft(choice, navigate), [navigate])
 }
 
 export const copyToClipboard = (text: string, label: string) =>

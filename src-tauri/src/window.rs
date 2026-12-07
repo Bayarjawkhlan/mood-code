@@ -1,6 +1,7 @@
 use tauri::window::Color;
-use tauri::{AppHandle, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, WebviewWindowBuilder};
 
+use crate::error::AppResult;
 use crate::store;
 
 const MAIN_WINDOW: &str = "main";
@@ -42,6 +43,15 @@ pub fn create_main(app: &AppHandle) -> tauri::Result<()> {
             ));
     }
     builder.build()?;
+    Ok(())
+}
+
+// Goes through CloseRequested like the red button, so the window hides instead of closing.
+#[tauri::command]
+pub async fn window_close(app: AppHandle) -> AppResult<()> {
+    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+        window.close()?;
+    }
     Ok(())
 }
 

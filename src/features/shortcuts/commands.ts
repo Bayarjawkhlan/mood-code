@@ -1,14 +1,18 @@
+import { openUrl } from '@tauri-apps/plugin-opener'
+
 import { dictateAt, submitComposerAt } from '@/features/composer/utils'
 import { useEditor } from '@/features/editor/store'
 import { stopTurn } from '@/features/sessions/utils'
 import { useSettingsDialog } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
-import { sessionsByBucket } from '@/features/sidebar/utils'
+import { sessionsByBucket, startDraft } from '@/features/sidebar/utils'
 import { useSplits } from '@/features/splits/store'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
+import { pickProjectFolder } from '@/features/workspace/utils'
+import { ipc } from '@/lib/ipc'
 
-import { SESSION_JUMP_COUNT } from './constants'
+import { ISSUES_URL, SESSION_JUMP_COUNT } from './constants'
 import { registerCommands, useShortcuts } from './store'
 import type { Command } from './types'
 import { keys } from './utils'
@@ -56,6 +60,41 @@ registerCommands([
     run: () => useSettingsDialog.getState().open()
   },
   {
+    id: 'general.addProject',
+    title: 'Add project',
+    category: 'General',
+    defaultKeys: null,
+    when: 'always',
+    run: ({ navigate }) =>
+      void pickProjectFolder().then((project) => {
+        if (project) startDraft(project.id, navigate)
+      })
+  },
+  {
+    id: 'general.closeWindow',
+    title: 'Close window',
+    category: 'General',
+    defaultKeys: keys('Shift+Meta+KeyW'),
+    when: 'always',
+    run: () => void ipc.windowClose().catch((error: unknown) => console.error('Could not close the window', error))
+  },
+  {
+    id: 'general.keyboardShortcuts',
+    title: 'Show keyboard shortcuts',
+    category: 'General',
+    defaultKeys: null,
+    when: 'always',
+    run: () => useSettingsDialog.getState().open('keybindings')
+  },
+  {
+    id: 'general.reportIssue',
+    title: 'Report an issue',
+    category: 'General',
+    defaultKeys: null,
+    when: 'always',
+    run: () => void openUrl(ISSUES_URL).catch((error: unknown) => console.error('Could not open the browser', error))
+  },
+  {
     id: 'view.toggleRightSidebar',
     title: 'Toggle right sidebar',
     category: 'View',
@@ -98,6 +137,14 @@ registerCommands([
     defaultKeys: keys('Ctrl+Shift+KeyG'),
     when: 'always',
     run: () => useLayout.getState().showRightSidebar('git')
+  },
+  {
+    id: 'view.scripts',
+    title: 'Show scripts',
+    category: 'View',
+    defaultKeys: null,
+    when: 'always',
+    run: () => useLayout.getState().showRightSidebar('scripts')
   },
   {
     id: 'view.back',

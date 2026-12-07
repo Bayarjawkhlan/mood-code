@@ -1,11 +1,16 @@
-use std::sync::Mutex;
+#[cfg(target_os = "macos")]
+use std::ptr::NonNull;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 #[cfg(target_os = "macos")]
 use std::time::{Duration, Instant};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 #[cfg(target_os = "macos")]
-use tauri::menu::{AboutMetadata, Menu, MenuBuilder, MenuEvent, MenuItemBuilder, SubmenuBuilder};
+use tauri::menu::{
+    AboutMetadata, IsMenuItem, Menu, MenuBuilder, MenuEvent, MenuItem, MenuItemBuilder,
+    PredefinedMenuItem, Submenu, SubmenuBuilder,
+};
 use tauri::{AppHandle, Runtime, State};
 #[cfg(target_os = "macos")]
 use tauri::{Emitter, Manager};
@@ -14,6 +19,12 @@ use crate::error::{AppError, AppResult};
 
 #[cfg(target_os = "macos")]
 const QUIT_ID: &str = "quit";
+#[cfg(target_os = "macos")]
+const COMMAND_PREFIX: &str = "command:";
+#[cfg(all(target_os = "macos", debug_assertions))]
+const RELOAD_ID: &str = "reload";
+#[cfg(all(target_os = "macos", debug_assertions))]
+const DEVTOOLS_ID: &str = "devtools";
 #[cfg(target_os = "macos")]
 const HOLD_TO_QUIT: Duration = Duration::from_secs(1);
 #[cfg(target_os = "macos")]
@@ -41,10 +52,80 @@ impl QuitState {
     }
 }
 
-// Tauri's default macOS menu binds ⌘W to Close Window, and closing the only window quits the app.
-// This one keeps the standard items but leaves ⌘W to the web view, where it closes an editor tab.
+// `app` items go between About and Services in the app menu.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MenuSpec {
+    app: Vec<MenuEntry>,
+    menus: Vec<TopMenu>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TopMenu {
+    title: String,
+    role: Option<MenuRole>,
+    items: Vec<MenuEntry>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MenuRole {
+    Window,
+    Help,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum MenuEntry {
+    Command {
+        id: String,
+        title: String,
+        accelerator: Option<String>,
+    },
+    Native {
+        item: NativeItem,
+    },
+    Separator,
+    Submenu {
+        title: String,
+        items: Vec<MenuEntry>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum NativeItem {
+    Undo,
+    Redo,
+    Cut,
+    Copy,
+    Paste,
+    SelectAll,
+    Minimize,
+    Zoom,
+    Fullscreen,
+    BringAllToFront,
+    Reload,
+    Devtools,
+}
+
 #[cfg(target_os = "macos")]
-pub fn app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
+type RoleMenus<R> = Vec<(MenuRole, Submenu<R>)>;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MenuCommand {
+    id: String,
+    repeat: bool,
+}
+
+#[cfg(target_os = "macos")]
+fn app_submenu<R: Runtime>(app: &AppHandle<R>, entries: &[MenuEntry]) -> tauri::Result<Submenu<R>> {
     let package = app.package_info();
     let about = AboutMetadata {
         name: Some(package.name.clone()),
@@ -56,17 +137,33 @@ pub fn app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .accelerator("CmdOrCtrl+Q")
         .build(app)?;
 
-    let app_submenu = SubmenuBuilder::new(app, package.name.clone())
+    let submenu = SubmenuBuilder::new(app, package.name.clone())
         .about(Some(about))
         .separator()
-        .services()
-        .separator()
-        .hide()
-        .hide_others()
-        .show_all()
-        .separator()
-        .item(&quit)
         .build()?;
+    if !entries.is_empty() {
+        append_entries(app, &submenu, entries)?;
+        submenu.append(&PredefinedMenuItem::separator(app)?)?;
+    }
+    for item in [
+        PredefinedMenuItem::services(app, None)?,
+        PredefinedMenuItem::separator(app)?,
+        PredefinedMenuItem::hide(app, None)?,
+        PredefinedMenuItem::hide_others(app, None)?,
+        PredefinedMenuItem::show_all(app, None)?,
+        PredefinedMenuItem::separator(app)?,
+    ] {
+        submenu.append(&item)?;
+    }
+    submenu.append(&quit)?;
+    Ok(submenu)
+}
+
+// Tauri's default macOS menu binds ⌘W to Close Window, and closing the only window quits the app.
+// Until the web view sends its own menu, this one keeps the standard items and leaves ⌘W to the web view.
+#[cfg(target_os = "macos")]
+pub fn app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
+    let app_submenu = app_submenu(app, &[])?;
     let edit = SubmenuBuilder::new(app, "Edit")
         .undo()
         .redo()
@@ -87,12 +184,191 @@ pub fn app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .build()
 }
 
-// ⌘Q always really quits (exit code 0), even when closing the window only hides it.
+#[cfg(target_os = "macos")]
+fn spec_menu<R: Runtime>(
+    app: &AppHandle<R>,
+    spec: &MenuSpec,
+) -> tauri::Result<(Menu<R>, RoleMenus<R>)> {
+    let menu = Menu::new(app)?;
+    menu.append(&app_submenu(app, &spec.app)?)?;
+    let mut roles = Vec::new();
+    for top in &spec.menus {
+        let submenu = Submenu::new(app, &top.title, true)?;
+        append_entries(app, &submenu, &top.items)?;
+        menu.append(&submenu)?;
+        if let Some(role) = top.role {
+            roles.push((role, submenu));
+        }
+    }
+    Ok((menu, roles))
+}
+
+#[cfg(target_os = "macos")]
+fn append_entries<R: Runtime>(
+    app: &AppHandle<R>,
+    submenu: &Submenu<R>,
+    entries: &[MenuEntry],
+) -> tauri::Result<()> {
+    for entry in entries {
+        match entry {
+            // An accelerator muda cannot parse is dropped, so the item still shows, without keys.
+            MenuEntry::Command {
+                id,
+                title,
+                accelerator,
+            } => submenu.append(&MenuItem::with_id(
+                app,
+                format!("{COMMAND_PREFIX}{id}"),
+                title,
+                true,
+                accelerator.as_deref(),
+            )?)?,
+            MenuEntry::Native { item } => {
+                if let Some(item) = native_item(app, *item)? {
+                    submenu.append(item.as_ref())?;
+                }
+            }
+            MenuEntry::Separator => submenu.append(&PredefinedMenuItem::separator(app)?)?,
+            MenuEntry::Submenu { title, items } => {
+                let child = Submenu::new(app, title, true)?;
+                append_entries(app, &child, items)?;
+                submenu.append(&child)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn native_item<R: Runtime>(
+    app: &AppHandle<R>,
+    item: NativeItem,
+) -> tauri::Result<Option<Box<dyn IsMenuItem<R>>>> {
+    let predefined = match item {
+        NativeItem::Undo => PredefinedMenuItem::undo(app, None)?,
+        NativeItem::Redo => PredefinedMenuItem::redo(app, None)?,
+        NativeItem::Cut => PredefinedMenuItem::cut(app, None)?,
+        NativeItem::Copy => PredefinedMenuItem::copy(app, None)?,
+        NativeItem::Paste => PredefinedMenuItem::paste(app, None)?,
+        NativeItem::SelectAll => PredefinedMenuItem::select_all(app, None)?,
+        NativeItem::Minimize => PredefinedMenuItem::minimize(app, None)?,
+        NativeItem::Zoom => PredefinedMenuItem::maximize(app, None)?,
+        NativeItem::Fullscreen => PredefinedMenuItem::fullscreen(app, None)?,
+        NativeItem::BringAllToFront => PredefinedMenuItem::bring_all_to_front(app, None)?,
+        NativeItem::Reload | NativeItem::Devtools => return debug_item(app, item),
+    };
+    Ok(Some(Box::new(predefined)))
+}
+
+#[cfg(all(target_os = "macos", debug_assertions))]
+fn debug_item<R: Runtime>(
+    app: &AppHandle<R>,
+    item: NativeItem,
+) -> tauri::Result<Option<Box<dyn IsMenuItem<R>>>> {
+    let (id, title, accelerator) = match item {
+        NativeItem::Reload => (RELOAD_ID, "Reload", "CmdOrCtrl+R"),
+        _ => (DEVTOOLS_ID, "Toggle Developer Tools", "Alt+CmdOrCtrl+I"),
+    };
+    Ok(Some(Box::new(MenuItem::with_id(
+        app,
+        id,
+        title,
+        true,
+        Some(accelerator),
+    )?)))
+}
+
+#[cfg(all(target_os = "macos", not(debug_assertions)))]
+fn debug_item<R: Runtime>(
+    _app: &AppHandle<R>,
+    _item: NativeItem,
+) -> tauri::Result<Option<Box<dyn IsMenuItem<R>>>> {
+    Ok(None)
+}
+
+#[tauri::command]
+pub async fn menu_set<R: Runtime>(app: AppHandle<R>, spec: MenuSpec) -> AppResult<()> {
+    #[cfg(target_os = "macos")]
+    {
+        let (menu, roles) = spec_menu(&app, &spec)?;
+        app.set_menu(menu)?;
+        for (role, submenu) in roles {
+            match role {
+                MenuRole::Window => submenu.set_as_windows_menu_for_nsapp()?,
+                MenuRole::Help => submenu.set_as_help_menu_for_nsapp()?,
+            }
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, spec);
+    Ok(())
+}
+
+// A held key equivalent fires its item on every key repeat, and the menu event comes too late to read the key event,
+// so a monitor notes whether the key held now is repeating. The web view ignores repeats; replayed keys carry the flag.
+#[derive(Default)]
+pub struct KeyRepeat(Arc<AtomicBool>);
+
+#[cfg(target_os = "macos")]
+pub fn watch_key_repeat<R: Runtime>(app: &AppHandle<R>) {
+    use block2::RcBlock;
+    use objc2_app_kit::{NSEvent, NSEventMask, NSEventType};
+
+    let repeat = app.state::<KeyRepeat>().0.clone();
+    let block = RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
+        // SAFETY: AppKit passes a valid event that outlives the handler call.
+        let key = unsafe { event.as_ref() };
+        let is_repeat = key.r#type() == NSEventType::KeyDown && key.isARepeat();
+        repeat.store(is_repeat, Ordering::Relaxed);
+        event.as_ptr()
+    });
+    // SAFETY: the handler returns the event it was given, so every key event is still delivered.
+    let monitor = unsafe {
+        NSEvent::addLocalMonitorForEventsMatchingMask_handler(
+            NSEventMask::KeyDown | NSEventMask::KeyUp,
+            &block,
+        )
+    };
+    // The monitor lives as long as the app; removing it would need the main thread at exit.
+    std::mem::forget(monitor);
+}
+
 #[cfg(target_os = "macos")]
 pub fn on_menu_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
-    if event.id() != QUIT_ID {
+    let id = event.id().as_ref();
+    if let Some(command) = id.strip_prefix(COMMAND_PREFIX) {
+        let payload = MenuCommand {
+            id: command.to_owned(),
+            repeat: app.state::<KeyRepeat>().0.load(Ordering::Relaxed),
+        };
+        let _ = app.emit("menu-command", payload);
         return;
     }
+    match id {
+        QUIT_ID => quit(app),
+        #[cfg(debug_assertions)]
+        RELOAD_ID => {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.reload();
+            }
+        }
+        #[cfg(debug_assertions)]
+        DEVTOOLS_ID => {
+            if let Some(window) = app.get_webview_window("main") {
+                if window.is_devtools_open() {
+                    window.close_devtools();
+                } else {
+                    window.open_devtools();
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+// ⌘Q always really quits (exit code 0), even when closing the window only hides it.
+#[cfg(target_os = "macos")]
+fn quit<R: Runtime>(app: &AppHandle<R>) {
     let state = app.state::<QuitState>();
     match state.mode() {
         QuitMode::Immediately => app.exit(0),
@@ -192,5 +468,40 @@ mod tests {
         assert_eq!(parse("ask"), Some(QuitMode::Ask));
         assert_eq!(parse("never"), None);
         assert_eq!(QuitMode::default(), QuitMode::Hold);
+    }
+
+    #[test]
+    fn menu_spec_reads_the_web_view_shape() {
+        let spec: MenuSpec = serde_json::from_value(serde_json::json!({
+            "app": [{ "type": "command", "id": "general.settings", "title": "Settings…", "accelerator": "Meta+Comma" }],
+            "menus": [
+                {
+                    "title": "Go",
+                    "role": null,
+                    "items": [
+                        { "type": "submenu", "title": "Go to Session", "items": [
+                            { "type": "command", "id": "session.jump1", "title": "Session 1", "accelerator": null }
+                        ] },
+                        { "type": "separator" }
+                    ]
+                },
+                { "title": "Window", "role": "window", "items": [{ "type": "native", "item": "bringAllToFront" }] }
+            ]
+        }))
+        .expect("spec");
+        assert!(matches!(
+            &spec.app[0],
+            MenuEntry::Command { accelerator: Some(keys), .. } if keys == "Meta+Comma"
+        ));
+        assert!(
+            matches!(&spec.menus[0].items[0], MenuEntry::Submenu { items, .. } if items.len() == 1)
+        );
+        assert_eq!(spec.menus[1].role, Some(MenuRole::Window));
+        assert!(matches!(
+            spec.menus[1].items[0],
+            MenuEntry::Native {
+                item: NativeItem::BringAllToFront
+            }
+        ));
     }
 }

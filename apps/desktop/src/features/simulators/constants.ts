@@ -46,3 +46,7 @@ export const IOS_RUNTIME_INSTALL = 'xcodebuild -downloadPlatform iOS'
 
 // Booting continues after the open command returns; the lists are read again at these delays.
 export const REFRESH_AFTER_MS = [4_000, 12_000, 30_000]
+
+export const TRANSITION_STATES: ReadonlyArray<SimDeviceState> = ['booting', 'shuttingDown']
+
+export const TRANSITION_POLL_MS = 3_000

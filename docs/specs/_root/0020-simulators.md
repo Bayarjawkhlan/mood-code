@@ -172,7 +172,7 @@ persisted): the tool status, the two device lists, the ids being opened or shut 
 
 | Command | Inputs | Output | Errors |
 |---|---|---|---|
-| `simulator_tools` | | `{ ios: IosTool, android: AndroidTool, homebrew }`; `IosTool`: `ready { xcode, developerDir }`, `missing { reason: noDeveloperTools\|commandLineToolsOnly\|broken, detail }`, `unsupported`; `AndroidTool`: `ready { sdk, emulatorVersion, adbVersion }`, `missing { install }` | |
+| `simulator_tools` | | `{ ios: IosTool, android: AndroidTool, homebrew }`; `IosTool`: `ready { xcode, developerDir }`, `missing { reason: noDeveloperTools\|commandLineToolsOnly\|broken, detail }`, `unsupported`; `AndroidTool`: `ready { sdk, emulatorVersion, adb, adbVersion }`, `missing { install }` | |
 | `simulator_devices` | platform: `ios\|android` | `Array<SimDevice>`: `{ platform, id, name, runtime, state: shutdown\|booting\|booted\|shuttingDown\|unknown, kind: phone\|tablet\|watch\|tv\|headset }`, sorted runtime newest first, then name | tool missing; `simctl` or `emulator` failed |
 | `simulator_open` | platform, id, coldBoot | `opened` \| `openedInDeviceHub` \| `alreadyRunning` | invalid id; boot or launch failed (with the tool's message) |
 | `simulator_shutdown` | platform, id | | invalid id; not running; tool failed |

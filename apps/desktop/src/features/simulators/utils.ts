@@ -13,7 +13,9 @@ import {
   PLATFORM_INFO,
   PLATFORMS,
   REFRESH_AFTER_MS,
-  RUNNING_STATES
+  RUNNING_STATES,
+  TRANSITION_POLL_MS,
+  TRANSITION_STATES
 } from './constants'
 import { useSimulators } from './store'
 import type { DeviceAction, DeviceKey, RuntimeGroup } from './types'
@@ -30,17 +32,33 @@ export const isPlatformShown = (tools: SimulatorTools | null, platform: SimPlatf
 const isReady = (tools: SimulatorTools | null, platform: SimPlatform) =>
   platform === 'ios' ? tools?.ios.type === 'ready' : tools?.android.type === 'ready'
 
+const latestLoad: Record<SimPlatform, number> = { ios: 0, android: 0 }
+let transitionTimer: number | null = null
+
+// A cold-booting emulator stays Booting well past the refreshes after an action, so keep looking until it settles.
+const pollWhileChanging = (devices: Array<SimDevice>) => {
+  if (transitionTimer !== null || !devices.some((device) => TRANSITION_STATES.includes(device.state))) return
+  transitionTimer = window.setTimeout(() => {
+    transitionTimer = null
+    void refreshDevices()
+  }, TRANSITION_POLL_MS)
+}
+
 export const loadDevices = async (platform: SimPlatform) => {
   const { tools, lists, setList } = useSimulators.getState()
   if (!isReady(tools, platform)) {
     setList(platform, { type: 'unavailable' })
     return
   }
+  const load = ++latestLoad[platform]
   if (lists[platform].type !== 'ready') setList(platform, { type: 'loading' })
   try {
-    setList(platform, { type: 'ready', devices: await ipc.simulatorDevices(platform) })
+    const devices = await ipc.simulatorDevices(platform)
+    if (load !== latestLoad[platform]) return
+    setList(platform, { type: 'ready', devices })
+    pollWhileChanging(devices)
   } catch (error) {
-    setList(platform, { type: 'error', message: errorText(error) })
+    if (load === latestLoad[platform]) setList(platform, { type: 'error', message: errorText(error) })
   }
 }
 

@@ -291,9 +291,11 @@ fn succeeded(result: Output, action: &str) -> AppResult<Output> {
 }
 
 fn is_udid(id: &str) -> bool {
-    id.len() == 36
-        && id.chars().filter(|c| *c == '-').count() == 4
-        && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
+    let groups: Vec<&str> = id.split('-').collect();
+    groups.iter().map(|group| group.len()).eq([8, 4, 4, 4, 12])
+        && groups
+            .iter()
+            .all(|group| group.chars().all(|c| c.is_ascii_hexdigit()))
 }
 
 fn is_avd_name(name: &str) -> bool {
@@ -375,7 +377,8 @@ async fn probe_ios(tools: &Tools) -> IosTool {
 async fn probe_android(tools: &Tools) -> AndroidTool {
     let Some(emulator) = &tools.emulator else {
         return AndroidTool::Missing {
-            install: tools.homebrew.then(|| ANDROID_STUDIO_CASK.to_string()),
+            install: (tools.homebrew && cfg!(target_os = "macos"))
+                .then(|| ANDROID_STUDIO_CASK.to_string()),
         };
     };
     let adb_probe = async {
@@ -607,17 +610,18 @@ async fn running_avds(adb: &Path) -> HashMap<String, (String, DeviceState)> {
     let Ok(result) = run(adb, &["devices"], PROBE_TIMEOUT).await else {
         return HashMap::new();
     };
-    let mut running = HashMap::new();
+    let mut lookups = tokio::task::JoinSet::new();
     for (serial, state) in parse_adb_devices(&stdout_of(&result)) {
-        let Ok(named) = run(adb, &["-s", &serial, "emu", "avd", "name"], PROBE_TIMEOUT).await
-        else {
-            continue;
-        };
-        if let Some(name) = first_line(&stdout_of(&named)).filter(|name| is_avd_name(name)) {
-            running.insert(name, (serial, state));
-        }
+        let adb = adb.to_path_buf();
+        lookups.spawn(async move {
+            let named = run(&adb, &["-s", &serial, "emu", "avd", "name"], PROBE_TIMEOUT)
+                .await
+                .ok()?;
+            let name = first_line(&stdout_of(&named)).filter(|name| is_avd_name(name))?;
+            Some((name, (serial, state)))
+        });
     }
-    running
+    lookups.join_all().await.into_iter().flatten().collect()
 }
 
 async fn android_devices(tools: &Tools) -> AppResult<Vec<SimDevice>> {
@@ -683,7 +687,7 @@ async fn open_ios(tools: &Tools, udid: &str) -> AppResult<OpenOutcome> {
         return Err(AppError::msg(IOS_UNAVAILABLE));
     };
     let boot = run(xcrun, &["simctl", "boot", udid], BOOT_TIMEOUT).await?;
-    if !boot.status.success() && !is_already(&boot, "Booted") {
+    if !boot.status.success() && !is_already(&boot, "Booted") && !is_already(&boot, "Booting") {
         return Err(AppError::msg(format!(
             "Could not boot the simulator: {}",
             reason_of(&boot)
@@ -751,11 +755,16 @@ async fn open_android(tools: &Tools, name: &str, cold_boot: bool) -> AppResult<O
     {
         return Ok(OpenOutcome::AlreadyRunning);
     }
-    let log_path = std::env::temp_dir().join(format!("mood-code-emulator-{name}.log"));
-    let log = {
-        let log_path = log_path.clone();
-        blocking(move || Ok(std::fs::File::create(log_path)?)).await?
-    };
+    // A fresh, unguessable file: a fixed name in a shared temp folder could be a planted symlink.
+    let log_file = blocking(|| {
+        Ok(tempfile::Builder::new()
+            .prefix("mood-code-emulator-")
+            .suffix(".log")
+            .tempfile()?)
+    })
+    .await?;
+    let log_path = log_file.path().to_path_buf();
+    let log = log_file.as_file().try_clone()?;
     let mut command = Command::new(emulator);
     command.args(["-avd", name]);
     if cold_boot {
@@ -798,7 +807,10 @@ async fn shutdown(tools: &Tools, platform: Platform, id: &str) -> AppResult<()> 
             require_udid(id)?;
             let xcrun = ios_ready(tools).await?;
             let result = run(&xcrun, &["simctl", "shutdown", id], BOOT_TIMEOUT).await?;
-            if result.status.success() || is_already(&result, "Shutdown") {
+            if result.status.success()
+                || is_already(&result, "Shutdown")
+                || is_already(&result, "Shutting Down")
+            {
                 Ok(())
             } else {
                 Err(AppError::msg(format!(
@@ -1024,6 +1036,7 @@ mod tests {
         assert!(is_udid("DE1344BE-7D1D-48A6-A183-9DD1C9238C4E"));
         assert!(!is_udid("--erase-all-the-things-and-more-12345"));
         assert!(!is_udid("DE1344BE-7D1D-48A6-A183-9DD1C9238C4"));
+        assert!(!is_udid("----DE1344BE7D1D48A6A1839DD1C9238C4E"));
         assert!(is_avd_name("Medium_Phone_API_35"));
         assert!(is_avd_name("pixel.9-pro"));
         assert!(!is_avd_name("-wipe-data"));

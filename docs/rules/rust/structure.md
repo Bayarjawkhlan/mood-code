@@ -30,7 +30,10 @@ files or needs its own tests and features (planned: `pty`, `history`, `lsp`, `me
     `prettier.rs` (a project's own Prettier or Biome, Prettier config for the bundled one).
   - `projects.rs`: project icon detection (a bounded, scored walk of the folder, spec `_root/0017`), stored project
     images, image data URLs, per-thread scratch folders.
-  - `terminal.rs`: PTY shells for the terminal panel (`Terminals`), output streamed in batches over a channel.
+  - `terminal.rs`: PTY shells for the terminal panel (`Terminals`), output streamed in batches over a channel; an
+    observer lets `remote/` mirror a shell's output to phones.
+  - `remote/`: the phone server, pairing and the bridge to the web view's dispatcher (spec `_root/0021`); see
+    [remote.md](remote.md).
   - `scheduler.rs`: schedule timing (`Scheduler`, cron via `croner`), schedule folders under `user_dir`, and the
     Claude desktop task import. It only emits `schedule-fired`; the web view starts the run as a normal thread.
   - `tray.rs`: the menu bar item and close-to-hide, so the hidden web view keeps schedules running.

@@ -108,6 +108,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   downloads it with progress and restarts into it. `pnpm release` tags a version; a workflow builds draft releases for
   macOS, Windows and Linux ([release.md](release.md)).
 
+- **Phone remote** (spec `_root/0021`): Settings → Devices turns on an encrypted WebSocket server (off by default),
+  lists the LAN and Tailscale addresses, pairs a phone by QR after an Allow with matching fingerprints, and lists and
+  revokes paired devices. A paired phone lists, reads and drives threads (send, start, stop, approve, snooze,
+  settle) with live updates, opens project terminals that also show as desktop tabs, and reads project files, all
+  while the window is hidden. `packages/protocol/bin/mood-remote.ts` does the same from a terminal.
+
 ## Planned, in order
 
 1. Terminal: command blocks from the shell marks, argument completion from Fig's MIT autocomplete specs.

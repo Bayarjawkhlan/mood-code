@@ -97,6 +97,13 @@ install it.
 lists in Settings → Simulators and opens in its own window, Simulator.app's or the emulator's, never in Mood Code's.
 Not a **Device**: that word is kept for pairing a real phone.
 
+**Paired device**: a phone the user allowed to control Mood Code over the network, listed in Settings → Devices with
+its name, platform and key fingerprint. It reads and drives threads, terminals and project files until it is
+revoked or the pairing key is reset.
+
+**Pairing**: adding a paired device: the phone scans a single-use QR code from Settings → Devices (valid 5 minutes),
+and the user allows it after checking that both screens show the same fingerprint.
+
 **Formatter**: a tool that rewrites a file's layout on save or on Format Document. Each language has one built-in
 formatter; a project's own formatter (its Prettier or Biome) wins over it.
 

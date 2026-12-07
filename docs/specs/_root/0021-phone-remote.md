@@ -1,7 +1,7 @@
 # 0021. Phone remote: server, pairing, Settings → Devices and the command dispatcher
 
 **Date**: 2026-12-07
-**Status**: Proposed
+**Status**: Implemented
 **UI**: yes
 
 ## Summary
@@ -66,11 +66,12 @@ The plan of record is ADR 0016 plus these files:
 - `packages/protocol/` (Rust + TypeScript, ADR 0015).
 - `src-tauri/src/remote/`: `mod.rs` (managed `Remote` state, `remote_*` commands), `config.rs` (`remote.json`),
   `keys.rs` (keychain), `net.rs` (addresses), `pairing.rs`, `server.rs` (accept loop, reader and writer task per
-  connection, 20 s pings, close after 45 s without a pong, outgoing queue of 256 then close 4408, 32 requests in
-  flight and 20 per second), `bridge.rs` (dispatch ids, 10 s timeout, publishing to watchers).
+  connection, 20 s pings, close after 45 s without a pong, 32 requests in flight and 20 per second), `hub.rs` (live
+  connections, outgoing queue of 256 then close 4408), `bridge.rs` (dispatch ids, 10 s timeout, publishing to
+  watchers), `terminals.rs` (pty output to phones), `files.rs` (file commands inside a project root).
 - `src/features/remote/`: `utils.ts` (`watchRemote()` mounted in `__root.tsx`, command handlers, pure projections and
   the transcript diff), `store.ts`, `constants.ts`, `types.ts`; Settings → Devices in
-  `features/settings/components/devices-section.tsx`, `pair-phone-dialog.tsx`, `device-row.tsx`.
+  `features/remote/components/devices-section.tsx`, `pair-phone-dialog.tsx`, `device-row.tsx`.
 - The new-thread choice moves out of `routes/index.tsx` into the threads utils so the palette and `startThread` share
   it.
 

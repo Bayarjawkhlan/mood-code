@@ -38,6 +38,7 @@ Paths in `docs/rules/` and `docs/specs/` are relative to `apps/desktop/` unless 
 | [Rust conventions](docs/rules/rust/conventions.md)               | Errors, async, blocking work, clippy                          |
 | [IPC](docs/rules/rust/ipc.md)                                    | Adding or changing a Tauri command, event or channel          |
 | [Agent CLIs](docs/rules/rust/agents.md)                          | Running Claude Code or Codex, adding a provider, event format |
+| [Phone remote](docs/rules/rust/remote.md)                        | The phone server, pairing, Settings → Devices, phone commands |
 | [Dependencies](docs/rules/dependencies.md)                       | Adding or upgrading a package or crate                        |
 | [Specs](docs/rules/specs.md)                                     | Writing a spec in `docs/specs/` or a decision in `docs/adr/`  |
 | [Testing](docs/rules/testing.md)                                 | Writing or keeping tests                                      |

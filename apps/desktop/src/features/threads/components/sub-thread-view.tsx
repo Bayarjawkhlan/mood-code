@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 
 import { useWorkspace } from '@/features/workspace/store'
@@ -15,10 +16,10 @@ export const SubThreadView = ({ threadId, subThreadId, isSplit }: SubThreadViewP
   if (!thread || !subThread) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
-        {thread ? 'This sub-thread is gone.' : 'Thread not found.'}
+        {thread ? <Trans>This sub-thread is gone.</Trans> : <Trans>Thread not found.</Trans>}
         {thread ? (
           <Link to="/threads/$threadId" params={{ threadId }} className="underline">
-            Back to the chat
+            <Trans>Back to the chat</Trans>
           </Link>
         ) : null}
       </div>
@@ -37,7 +38,7 @@ export const SubThreadView = ({ threadId, subThreadId, isSplit }: SubThreadViewP
         <div className="mx-auto flex max-w-(--chat-width) flex-col gap-3 px-4 pt-2 pb-6">
           <div className="flex flex-col gap-1 border-b pb-3">
             <div className="flex items-center gap-2 text-sm font-medium">
-              {subThread.kind === 'side' ? 'Side question' : subThread.title}
+              {subThread.kind === 'side' ? <Trans>Side question</Trans> : subThread.title}
               <SubThreadStatusBadge status={subThread.status} />
             </div>
             {subThread.description ? (
@@ -52,7 +53,11 @@ export const SubThreadView = ({ threadId, subThreadId, isSplit }: SubThreadViewP
           />
           {subThread.items.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              {subThread.status === 'running' ? 'Waiting for the first message…' : 'No messages were reported.'}
+              {subThread.status === 'running' ? (
+                <Trans>Waiting for the first message…</Trans>
+              ) : (
+                <Trans>No messages were reported.</Trans>
+              )}
             </p>
           ) : null}
         </div>

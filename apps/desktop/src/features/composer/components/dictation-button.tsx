@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { MicIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -17,12 +18,14 @@ type DictationButtonProps = {
 }
 
 export const DictationButton = ({ state, progress, onClick }: DictationButtonProps) => {
+  const { t } = useLingui()
+
   const percent = Math.round(Math.min(1, Math.max(0, progress ?? 0)) * 100)
   const label = {
-    idle: 'Dictate',
-    downloading: `Downloading the voice model… ${percent}%`,
-    recording: 'Stop dictation',
-    transcribing: 'Transcribing…'
+    idle: t`Dictate`,
+    downloading: t`Downloading the voice model… ${percent}%`,
+    recording: t`Stop dictation`,
+    transcribing: t`Transcribing…`
   }[state]
 
   return (

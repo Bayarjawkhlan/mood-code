@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { CheckIcon, CopyIcon, PlayIcon } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import { toast } from 'sonner'
@@ -10,6 +11,8 @@ import { runShellCommand, shellCommand, usePathScope } from '../utils'
 type CodeBlockFrameProps = { code: string; language: string; children: ReactNode }
 
 export const CodeBlockFrame = ({ code, language, children }: CodeBlockFrameProps) => {
+  const { t } = useLingui()
+
   const scope = usePathScope()
 
   const [isCopied, setIsCopied] = useState(false)
@@ -21,11 +24,12 @@ export const CodeBlockFrame = ({ code, language, children }: CodeBlockFrameProps
       window.setTimeout(() => setIsCopied(false), 1500)
     } catch (error) {
       console.error('Could not copy the code', error)
-      toast.error('Could not copy the code')
+      toast.error(t`Could not copy the code`)
     }
   }
 
   const command = useMemo(() => shellCommand(code, language), [code, language])
+  const copyLabel = isCopied ? t`Copied` : t`Copy`
   return (
     <div className="group/code relative">
       {children}
@@ -39,15 +43,15 @@ export const CodeBlockFrame = ({ code, language, children }: CodeBlockFrameProps
             className="text-muted-foreground hover:text-foreground"
           >
             <PlayIcon />
-            Run
+            <Trans>Run</Trans>
           </Button>
         ) : null}
-        <IconTooltip label={isCopied ? 'Copied' : 'Copy'}>
+        <IconTooltip label={copyLabel}>
           <Button
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label={isCopied ? 'Copied' : 'Copy'}
+            aria-label={copyLabel}
             onClick={() => void handleCopy()}
             className="text-muted-foreground hover:text-foreground"
           >

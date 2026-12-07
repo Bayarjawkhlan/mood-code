@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { ShieldQuestionIcon } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
@@ -17,7 +18,7 @@ export const NeedsApprovalBadge = ({ threadId, className }: NeedsApprovalBadgePr
       className={cn('inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-foreground', className)}
     >
       <ShieldQuestionIcon className="size-3" />
-      Needs approval
+      <Trans>Needs approval</Trans>
     </span>
   )
 }

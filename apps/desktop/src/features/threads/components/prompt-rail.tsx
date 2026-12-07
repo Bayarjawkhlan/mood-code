@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { type KeyboardEvent, type MouseEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { ChatItem } from '@/features/workspace/types'
@@ -40,6 +41,8 @@ const promptElements = (scroller: HTMLElement) => {
 type PromptRailProps = { items: Array<ChatItem>; scrollRef: RefObject<HTMLDivElement | null>; onJump: () => void }
 
 export const PromptRail = ({ items, scrollRef, onJump }: PromptRailProps) => {
+  const { t, i18n } = useLingui()
+
   const railRef = useRef<HTMLButtonElement>(null)
   const flashRef = useRef<{ element: HTMLElement; timer: number } | null>(null)
   const [view, setView] = useState<RailView>(EMPTY_VIEW)
@@ -47,7 +50,7 @@ export const PromptRail = ({ items, scrollRef, onJump }: PromptRailProps) => {
   const [railHeight, setRailHeight] = useState(0)
   const [active, setActive] = useState<number | null>(null)
 
-  const railItems = useMemo(() => promptRailItems(items), [items])
+  const railItems = useMemo(() => promptRailItems(items), [items, i18n.locale])
   const ids = railItems.map((item) => item.id).join('\n')
   const isShown = railItems.length >= PROMPT_RAIL_MIN_PROMPTS
 
@@ -191,12 +194,13 @@ export const PromptRail = ({ items, scrollRef, onJump }: PromptRailProps) => {
   const activeMark = shownActive === null ? null : railMarkIndex(shownActive, count, markCount)
   const preview = shownActive === null ? null : railItems[shownActive]
   const reply = preview?.reply ? markdownPlainText(preview.reply) : ''
+  const jumpTarget = preview?.prompt ?? railItems[view.current ?? 0]?.prompt ?? ''
   return (
     <div className="pointer-events-none absolute inset-y-0 left-0 z-20 w-0 select-none">
       <button
         ref={railRef}
         type="button"
-        aria-label={`Jump to prompt: ${preview?.prompt ?? railItems[view.current ?? 0]?.prompt ?? ''}`}
+        aria-label={t`Jump to prompt: ${jumpTarget}`}
         className="pointer-events-auto absolute top-1/2 -translate-y-1/2 cursor-pointer rounded-sm before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
         style={{
           left: isWide ? 12 : 2,

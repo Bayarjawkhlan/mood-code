@@ -1,8 +1,10 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { GaugeIcon, XIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { CLOCK, formatClock, formatDate, isSameDay, useDateFormat, WEEKDAY_DAY } from '@/lib/dates'
 
 import {
   cancelLimitResume,
@@ -14,17 +16,15 @@ import {
 
 const NOW_TICK_MS = 30_000
 
-const clock = (timestamp: number, now: number) => {
-  const date = new Date(timestamp)
-  const time = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-  return date.toDateString() === new Date(now).toDateString()
-    ? time
-    : `${date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} ${time}`
-}
+const clock = (timestamp: number, now: number) =>
+  isSameDay(timestamp, now) ? formatClock(timestamp) : formatDate(timestamp, { ...WEEKDAY_DAY, ...CLOCK })
 
 type LimitNoticeProps = { threadId: string }
 
 export const LimitNotice = ({ threadId }: LimitNoticeProps) => {
+  const { t } = useLingui()
+  useDateFormat()
+
   const limit = useThreadField(threadId, 'limit')
   const turnStartedAt = useThreadField(threadId, 'turnStartedAt') ?? null
 
@@ -41,12 +41,16 @@ export const LimitNotice = ({ threadId }: LimitNoticeProps) => {
 
   const { resetsAt, resumeAt } = limit
   const hasReset = resetsAt !== null && resetsAt <= now
+  const resumeTime = resumeAt === null ? '' : clock(resumeAt, now)
+  const resetTime = resetsAt === null ? '' : clock(resetsAt, now)
   const message =
     resumeAt !== null
-      ? `Resumes ${clock(resumeAt, now)}`
+      ? t`Resumes ${resumeTime}`
       : resetsAt === null
-        ? 'Reset time unknown. Resume by hand when the limit resets.'
-        : `${hasReset ? 'Reset' : 'Resets'} ${clock(resetsAt, now)}`
+        ? t`Reset time unknown. Resume by hand when the limit resets.`
+        : hasReset
+          ? t`Reset ${resetTime}`
+          : t`Resets ${resetTime}`
   return (
     <div
       role="status"
@@ -54,23 +58,26 @@ export const LimitNotice = ({ threadId }: LimitNoticeProps) => {
     >
       <GaugeIcon aria-hidden className="size-3.5 shrink-0 text-git-modified" />
       <span className="min-w-0 flex-1 truncate">
-        <span className="text-foreground">Usage limit reached.</span> {message}
+        <span className="text-foreground">
+          <Trans>Usage limit reached.</Trans>
+        </span>{' '}
+        {message}
       </span>
       {resumeAt !== null ? (
         <Button variant="ghost" size="xs" onClick={() => cancelLimitResume(threadId)}>
-          Cancel auto-resume
+          <Trans>Cancel auto-resume</Trans>
         </Button>
       ) : resetsAt !== null && !hasReset ? (
         <Button variant="ghost" size="xs" onClick={() => void scheduleLimitResume(threadId)}>
-          Resume at reset
+          <Trans>Resume at reset</Trans>
         </Button>
       ) : (
         <Button variant="ghost" size="xs" onClick={() => resumeAfterLimitNow(threadId)}>
-          Resume now
+          <Trans>Resume now</Trans>
         </Button>
       )}
-      <IconTooltip label="Dismiss">
-        <Button variant="ghost" size="icon-xs" aria-label="Dismiss" onClick={() => dismissLimit(threadId)}>
+      <IconTooltip label={t`Dismiss`}>
+        <Button variant="ghost" size="icon-xs" aria-label={t`Dismiss`} onClick={() => dismissLimit(threadId)}>
           <XIcon />
         </Button>
       </IconTooltip>

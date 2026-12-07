@@ -11,8 +11,10 @@ import {
   WidgetType
 } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
+import { t } from '@lingui/core/macro'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { translate } from '@/lib/i18n'
 import type { ImageInput } from '@/lib/ipc'
 
 import type { ComposerAttachment, ComposerCommand, ComposerImage } from './types'
@@ -430,7 +432,7 @@ export const commandSource =
       return {
         label: `/${name}`,
         detail: command.argumentHint,
-        description: command.description,
+        description: command.description === undefined ? undefined : translate(command.description),
         apply: `/${name} `
       }
     })
@@ -495,13 +497,13 @@ const readAsBase64 = (file: File) =>
 
 export const readImageFiles = async (files: Array<File>) => {
   const accepted = files.filter((file) => file.type.startsWith('image/'))
-  const rejected = files.filter((file) => !file.type.startsWith('image/')).map((file) => file.name || 'file')
+  const rejected = files.filter((file) => !file.type.startsWith('image/')).map((file) => file.name || t`file`)
   const images = await Promise.all(
     accepted.map(async (file): Promise<ComposerImage> => {
       const dataBase64 = await readAsBase64(file)
       return {
         id: crypto.randomUUID(),
-        name: file.name || 'pasted image',
+        name: file.name || t`pasted image`,
         mediaType: file.type,
         dataBase64,
         previewUrl: `data:${file.type};base64,${dataBase64}`

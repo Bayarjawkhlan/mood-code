@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { type Ref, useEffect, useRef, useState } from 'react'
 
 import { AccessPicker } from '@/features/composer/components/access-picker'
@@ -40,6 +41,8 @@ export const ThreadComposer = ({
   onSubmit,
   onStop
 }: ThreadComposerProps) => {
+  const { t } = useLingui()
+
   const catalog = useProviders((state) => state.catalogs[choice.instanceId])
   const isCatalogLoading = useProviders((state) => state.catalogLoads[choice.instanceId] !== undefined)
   const hasInstance = useProviders((state) => state.instances.some((instance) => instance.id === choice.instanceId))
@@ -82,7 +85,7 @@ export const ThreadComposer = ({
         history={history}
         commands={commands}
         listFiles={listFiles}
-        placeholder={isRunning ? `Queue a follow-up. ${sendKey} adds it to the list` : undefined}
+        placeholder={isRunning ? t`Queue a follow-up. ${sendKey} adds it to the list` : undefined}
         dictationState={dictation.state}
         dictationProgress={dictation.progress}
         onDictateStart={dictation.start}

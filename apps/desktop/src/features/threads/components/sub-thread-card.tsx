@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { BotIcon, ChevronRightIcon, MessageCircleQuestionIcon } from 'lucide-react'
 
@@ -19,7 +20,7 @@ export const SubThreadCard = ({ threadId, subThread }: SubThreadCardProps) => {
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex items-center gap-2">
           <span className="truncate font-medium">
-            {subThread.kind === 'side' ? 'Side question' : subThread.title}
+            {subThread.kind === 'side' ? <Trans>Side question</Trans> : subThread.title}
           </span>
           <SubThreadStatusBadge status={subThread.status} />
         </div>

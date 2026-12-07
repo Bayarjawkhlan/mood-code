@@ -1,5 +1,7 @@
 import type { ReactNode, Ref } from 'react'
 
+import type { Label } from '@/lib/i18n'
+
 export type ComposerImage = {
   id: string
   name: string
@@ -18,7 +20,7 @@ export type ComposerAttachment = {
 
 export type ComposerCommand = {
   name: string
-  description?: string
+  description?: Label
   argumentHint?: string
 }
 

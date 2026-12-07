@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useRef } from 'react'
 
 import {
@@ -12,16 +13,23 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import type { FileSnapshot } from '@/features/workspace/types'
+
+import { revertBlockedReason as blockedReasonOf } from '../utils'
 
 type EditFromHereDialogProps = {
   open: boolean
-  revertBlockedReason: string | null
+  fileSnapshot: FileSnapshot | null
   onOpenChange: (open: boolean) => void
   onConfirm: (revertFiles: boolean) => void
 }
 
-export const EditFromHereDialog = ({ open, revertBlockedReason, onOpenChange, onConfirm }: EditFromHereDialogProps) => {
+export const EditFromHereDialog = ({ open, fileSnapshot, onOpenChange, onConfirm }: EditFromHereDialogProps) => {
+  useLingui()
+
   const keepRef = useRef<HTMLButtonElement>(null)
+
+  const revertBlockedReason = fileSnapshot ? blockedReasonOf(fileSnapshot) : null
 
   // Radix focuses Cancel by default; the safe default here is keeping the changes.
   const handleOpenAutoFocus = (event: Event) => {
@@ -33,20 +41,26 @@ export const EditFromHereDialog = ({ open, revertBlockedReason, onOpenChange, on
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="data-[size=default]:sm:max-w-lg" onOpenAutoFocus={handleOpenAutoFocus}>
         <AlertDialogHeader>
-          <AlertDialogTitle>Edit from here?</AlertDialogTitle>
+          <AlertDialogTitle>
+            <Trans>Edit from here?</Trans>
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            Rewind the chat to before this message. Your prompt and attachments return to the composer. “Revert files
-            too” also undoes the file changes made since then.
+            <Trans>
+              Rewind the chat to before this message. Your prompt and attachments return to the composer. “Revert files
+              too” also undoes the file changes made since then.
+            </Trans>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>
+            <Trans>Cancel</Trans>
+          </AlertDialogCancel>
           {revertBlockedReason ? (
             <Tooltip>
               <TooltipTrigger asChild>
                 <span tabIndex={0} className="inline-flex">
                   <Button variant="destructive" disabled className="w-full">
-                    Revert files too
+                    <Trans>Revert files too</Trans>
                   </Button>
                 </span>
               </TooltipTrigger>
@@ -54,11 +68,11 @@ export const EditFromHereDialog = ({ open, revertBlockedReason, onOpenChange, on
             </Tooltip>
           ) : (
             <AlertDialogAction variant="destructive" onClick={() => onConfirm(true)}>
-              Revert files too
+              <Trans>Revert files too</Trans>
             </AlertDialogAction>
           )}
           <AlertDialogAction ref={keepRef} onClick={() => onConfirm(false)}>
-            Revert and keep changes
+            <Trans>Revert and keep changes</Trans>
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

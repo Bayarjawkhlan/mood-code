@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { CheckIcon, ChevronDownIcon, FolderPlusIcon, PinIcon } from 'lucide-react'
 import { useState } from 'react'
 
@@ -12,11 +13,14 @@ import { paletteProjects, pickProjectFolder, useScratchLocation } from '@/featur
 const NO_PROJECT_ITEM = 'no project scratch folder'
 
 export const ProjectPicker = ({ location }: { location: ActiveLocation | null }) => {
+  const { t } = useLingui()
   const projects = useWorkspace((state) => state.projects)
   const setActiveProjectKey = useWorkspace((state) => state.setActiveProjectKey)
   const scratchPath = useScratchLocation()
 
   const [isOpen, setIsOpen] = useState(false)
+
+  const projectName = location?.name ?? t`none`
 
   const handleChoose = (key: string) => {
     setActiveProjectKey(key)
@@ -36,23 +40,25 @@ export const ProjectPicker = ({ location }: { location: ActiveLocation | null })
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label={`Project: ${location?.name ?? 'none'}. Change project`}
+          aria-label={t`Project: ${projectName}. Change project`}
           className="focus-ring flex h-7 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-foreground hover:bg-sidebar-accent aria-expanded:bg-sidebar-accent"
         >
           <ProjectAvatar project={location?.project ?? null} size="md" />
           <span className="truncate font-medium" title={location?.root}>
-            {location?.name ?? 'Choose a project'}
+            {location?.name ?? t`Choose a project`}
           </span>
           <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-0">
         <Command defaultValue={current}>
-          <CommandInput placeholder="Switch project…" />
+          <CommandInput placeholder={t`Switch project…`} />
           <CommandList className="max-h-80">
-            <CommandEmpty>No project matches.</CommandEmpty>
+            <CommandEmpty>
+              <Trans>No project matches.</Trans>
+            </CommandEmpty>
             {projects.length > 0 ? (
-              <CommandGroup heading="Projects">
+              <CommandGroup heading={t`Projects`}>
                 {paletteProjects(projects).map((project) => (
                   <CommandItem
                     key={project.id}
@@ -64,7 +70,7 @@ export const ProjectPicker = ({ location }: { location: ActiveLocation | null })
                     <ProjectAvatar project={project} size="sm" />
                     <span className="min-w-0 flex-1 truncate">{project.name}</span>
                     {project.pinned ? (
-                      <PinIcon role="img" aria-label="Pinned" className="size-3 fill-current text-muted-foreground" />
+                      <PinIcon role="img" aria-label={t`Pinned`} className="size-3 fill-current text-muted-foreground" />
                     ) : null}
                     {location?.key === project.id ? <CheckIcon className="size-3.5" /> : null}
                   </CommandItem>
@@ -74,18 +80,26 @@ export const ProjectPicker = ({ location }: { location: ActiveLocation | null })
             <CommandGroup forceMount>
               <CommandItem
                 value={NO_PROJECT_ITEM}
+                keywords={[t`No project`]}
                 disabled={scratchPath === null}
-                title={scratchPath ?? 'Start a thread without a project first'}
+                title={scratchPath ?? t`Start a thread without a project first`}
                 onSelect={() => scratchPath && handleChoose(scratchPath)}
                 className="gap-2"
               >
                 <ProjectAvatar project={null} size="sm" />
-                <span className="min-w-0 flex-1 truncate">No project</span>
+                <span className="min-w-0 flex-1 truncate">
+                  <Trans>No project</Trans>
+                </span>
                 {isScratch ? <CheckIcon className="size-3.5" /> : null}
               </CommandItem>
-              <CommandItem value="add project folder" onSelect={() => void handleAddProject()} className="gap-2">
+              <CommandItem
+                value="add project folder"
+                keywords={[t`Add project…`]}
+                onSelect={() => void handleAddProject()}
+                className="gap-2"
+              >
                 <FolderPlusIcon className="text-muted-foreground" />
-                Add project…
+                <Trans>Add project…</Trans>
               </CommandItem>
             </CommandGroup>
           </CommandList>

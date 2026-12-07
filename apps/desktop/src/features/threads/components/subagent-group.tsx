@@ -1,3 +1,5 @@
+import { plural } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react'
 import { memo, useState } from 'react'
@@ -5,6 +7,7 @@ import { memo, useState } from 'react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import type { SubThread, SubThreadStatus } from '@/features/workspace/types'
 import { formatDuration } from '@/features/workspace/utils'
+import { useTranslate } from '@/lib/i18n'
 import type { AgentKind } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 
@@ -50,10 +53,13 @@ const SubagentAvatar = ({ agent, status }: SubagentAvatarProps) => (
 type SubagentEntryProps = { threadId: string; agent: AgentKind; subThread: SubThread; now: number }
 
 const SubagentEntry = ({ threadId, agent, subThread, now }: SubagentEntryProps) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
+
   const isRunning = subThread.status === 'running'
   const isFailed = subThread.status === 'failed'
   const elapsed = subagentElapsed(subThread, now)
-  const detail = isRunning ? (subagentActivity(subThread) ?? 'Starting…') : subThread.title
+  const detail = isRunning ? (subagentActivity(subThread) ?? t`Starting…`) : subThread.title
   return (
     <Link
       to="/threads/$threadId/$subThreadId"
@@ -71,7 +77,7 @@ const SubagentEntry = ({ threadId, agent, subThread, now }: SubagentEntryProps) 
           isFailed && 'text-destructive'
         )}
       >
-        {SUB_THREAD_STATUS_LABELS[subThread.status]}
+        {translate(SUB_THREAD_STATUS_LABELS[subThread.status])}
       </span>
       {elapsed !== null ? (
         <span className="shrink-0 text-right text-xs text-muted-foreground tabular-nums">
@@ -94,6 +100,8 @@ const sameMembers = (previous: SubagentGroupProps, next: SubagentGroupProps) =>
   previous.subThreads.every((sub, index) => sub === next.subThreads[index])
 
 export const SubagentGroup = memo(({ threadId, agent, subThreads }: SubagentGroupProps) => {
+  const { t } = useLingui()
+
   const [toggled, setToggled] = useState<boolean | null>(null)
 
   const isRunning = subThreads.some((sub) => sub.status === 'running')
@@ -102,11 +110,12 @@ export const SubagentGroup = memo(({ threadId, agent, subThreads }: SubagentGrou
   const open = toggled ?? isRunning
   const elapsed = subagentGroupElapsed(subThreads, now)
   const summary = subagentSummary(subThreads)
-  const label = `${subThreads.length} subagents`
+  const label = plural(subThreads.length, { one: '# subagent', other: '# subagents' })
+  const summaryText = summary.map((part) => part.text).join(', ')
   return (
     <Collapsible open={open} onOpenChange={setToggled}>
       <CollapsibleTrigger
-        aria-label={`${label}: ${summary.map((part) => part.text).join(', ')}`}
+        aria-label={t`${label}: ${summaryText}`}
         className={cn(
           'flex w-full min-w-0 items-center gap-2.5 rounded-md py-1 pr-3 text-left transition-opacity hover:opacity-100 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none',
           !open && !isRunning && 'opacity-70'

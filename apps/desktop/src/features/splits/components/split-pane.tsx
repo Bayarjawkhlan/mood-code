@@ -1,3 +1,5 @@
+import { useLingui } from '@lingui/react/macro'
+
 import { SchedulePane } from '@/features/schedules/components/schedule-pane'
 import { ThreadChat } from '@/features/threads/components/thread-chat'
 import { SubThreadView } from '@/features/threads/components/sub-thread-view'
@@ -8,6 +10,8 @@ import { focusSplit } from '../utils'
 type SplitPaneProps = { split: Split; index: number; isFocused: boolean; isSplit: boolean }
 
 export const SplitPane = ({ split, index, isFocused, isSplit }: SplitPaneProps) => {
+  const { t } = useLingui()
+
   const handlePointerDown = () => focusSplit(index)
 
   // The composer focuses itself on load; only focus moving in from elsewhere may replace the picked project.
@@ -17,7 +21,7 @@ export const SplitPane = ({ split, index, isFocused, isSplit }: SplitPaneProps) 
 
   return (
     <section
-      aria-label="Thread split"
+      aria-label={t`Thread split`}
       data-shortcut-context="thread"
       data-focused={isFocused || undefined}
       data-drop-zone

@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+
 import type { ComposerCommand } from '@/features/composer/types'
 import type { SubThreadStatus } from '@/features/workspace/types'
 
@@ -8,7 +11,7 @@ export const SIDE_QUESTION_COMMAND = 'btw'
 
 export const SIDE_QUESTION_ENTRY: ComposerCommand = {
   name: SIDE_QUESTION_COMMAND,
-  description: 'Ask a side question without interrupting the turn',
+  description: msg`Ask a side question without interrupting the turn`,
   argumentHint: '<question>'
 }
 
@@ -17,11 +20,11 @@ export const STICK_TO_BOTTOM_PX = 80
 // Below this width the composer's pickers show only their icons, so three splits beside the right sidebar still fit.
 export const COMPACT_COMPOSER_PX = 360
 
-export const SUB_THREAD_STATUS_LABELS: Record<SubThreadStatus, string> = {
-  running: 'Running',
-  done: 'Done',
-  failed: 'Failed',
-  stopped: 'Stopped'
+export const SUB_THREAD_STATUS_LABELS: Record<SubThreadStatus, MessageDescriptor> = {
+  running: msg`Running`,
+  done: msg`Done`,
+  failed: msg`Failed`,
+  stopped: msg`Stopped`
 }
 
 export const PROMPT_RAIL_MIN_PROMPTS = 2

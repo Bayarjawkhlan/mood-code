@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { GitForkIcon, PencilIcon } from 'lucide-react'
 import { memo, type ReactNode, useEffect, useMemo, useState } from 'react'
 
@@ -35,6 +36,8 @@ export const ChatTranscript = ({
   onEdit,
   onForkFrom
 }: ChatTranscriptProps) => {
+  const { t } = useLingui()
+
   const skillNames = useSkillNames(threadId)
   const agent = useThreadField(threadId, 'agent')
   const toolCalls = useSettings((state) => state.toolCalls)
@@ -43,6 +46,10 @@ export const ChatTranscript = ({
     () => transcriptRows(filterTranscript(items, toolCalls), subThreads),
     [items, toolCalls, subThreads]
   )
+  const editBlockedReason = (item: UserItem) => {
+    if (isRunning) return t`Stop the current turn to edit`
+    return item.messageId === null ? t`Sent before editing was supported` : null
+  }
   return (
     <PathScopeProvider threadId={threadId}>
       {rows.map((row) => {
@@ -54,7 +61,7 @@ export const ChatTranscript = ({
               item={row.item}
               skillNames={skillNames}
               subThread={row.subThread}
-              editBlocked={row.item.kind === 'user' ? editBlockedReason(row.item, isRunning) : null}
+              editBlocked={row.item.kind === 'user' ? editBlockedReason(row.item) : null}
               onEdit={onEdit}
               onForkFrom={onForkFrom}
             />
@@ -74,11 +81,14 @@ export const ChatTranscript = ({
 type PendingApprovalsProps = { threadId: string }
 
 const PendingApprovals = ({ threadId }: PendingApprovalsProps) => {
+  const { t } = useLingui()
+
   const approvals = usePendingApprovals(threadId)
   const agent = useThreadField(threadId, 'agent')
   const canAllowForThread = useCapabilities(agent)?.allowForSession === true
 
   const latest = approvals.at(-1)
+  const latestTool = latest?.tool ?? ''
   return (
     <>
       {approvals.map((approval) => (
@@ -91,15 +101,10 @@ const PendingApprovals = ({ threadId }: PendingApprovalsProps) => {
       ))}
       {/* Always mounted: a live region inserted together with its text is not announced. */}
       <div aria-live="assertive" className="sr-only">
-        {latest ? `${latest.tool} needs approval` : ''}
+        {latest ? t`${latestTool} needs approval` : ''}
       </div>
     </>
   )
-}
-
-const editBlockedReason = (item: UserItem, isRunning: boolean) => {
-  if (isRunning) return 'Stop the current turn to edit'
-  return item.messageId === null ? 'Sent before editing was supported' : null
 }
 
 type ChatRowProps = {
@@ -114,6 +119,8 @@ type ChatRowProps = {
 
 // Memoized so a streaming flush re-renders only the row whose item changed; callers must pass stable handlers.
 const ChatRow = memo(({ threadId, item, skillNames, subThread, editBlocked, onEdit, onForkFrom }: ChatRowProps) => {
+  const { t } = useLingui()
+
   switch (item.kind) {
     case 'subThread':
       return subThread ? <SubThreadCard threadId={threadId} subThread={subThread} /> : null
@@ -122,14 +129,14 @@ const ChatRow = memo(({ threadId, item, skillNames, subThread, editBlocked, onEd
         <MessageActions align="end">
           <ChatItemView item={item} skillNames={skillNames} />
           {onEdit ? (
-            <ActionButton label="Edit from here" blocked={editBlocked} onClick={() => onEdit(item)}>
+            <ActionButton label={t`Edit from here`} blocked={editBlocked} onClick={() => onEdit(item)}>
               <PencilIcon />
             </ActionButton>
           ) : null}
           {onForkFrom ? (
             <ActionButton
-              label="Fork from here"
-              blocked={item.messageId === null ? 'Sent before forking was supported' : null}
+              label={t`Fork from here`}
+              blocked={item.messageId === null ? t`Sent before forking was supported` : null}
               onClick={() => onForkFrom(item.id)}
             >
               <GitForkIcon />
@@ -141,7 +148,7 @@ const ChatRow = memo(({ threadId, item, skillNames, subThread, editBlocked, onEd
       return onForkFrom ? (
         <MessageActions align="start">
           <ChatItemView item={item} />
-          <ActionButton label="Fork from here" blocked={null} onClick={() => onForkFrom(item.id)}>
+          <ActionButton label={t`Fork from here`} blocked={null} onClick={() => onForkFrom(item.id)}>
             <GitForkIcon />
           </ActionButton>
         </MessageActions>
@@ -202,10 +209,13 @@ export const WorkingIndicator = ({ startedAt }: WorkingIndicatorProps) => {
     return () => clearInterval(timer)
   }, [])
 
+  const duration = formatDuration(now - startedAt)
   return (
     <div className="flex items-center gap-2 text-xs text-muted-foreground" role="status">
       <Spinner className="size-3" />
-      <span className="tabular-nums">Working · {formatDuration(now - startedAt)}</span>
+      <span className="tabular-nums">
+        <Trans>Working · {duration}</Trans>
+      </span>
     </div>
   )
 }

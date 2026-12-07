@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ChevronRightIcon, FilePenIcon, ShieldQuestionIcon, TerminalSquareIcon, WrenchIcon } from 'lucide-react'
 import { type ComponentProps, isValidElement, memo, type ReactNode, useEffect, useRef, useState } from 'react'
 import Markdown, { type Components, type ExtraProps } from 'react-markdown'
@@ -105,8 +106,16 @@ export const ChatItemView = memo(({ item, skillNames = NO_SKILLS }: ChatItemView
             <TerminalSquareIcon className="size-3.5 shrink-0" />
             <span className="font-medium text-foreground">{item.name}</span>
             <ToolDetailPaths detail={item.detail} />
-            {item.output === null ? <span className="ml-auto shrink-0">running…</span> : null}
-            {item.isError ? <span className="ml-auto shrink-0 text-destructive">failed</span> : null}
+            {item.output === null ? (
+              <span className="ml-auto shrink-0">
+                <Trans>running…</Trans>
+              </span>
+            ) : null}
+            {item.isError ? (
+              <span className="ml-auto shrink-0 text-destructive">
+                <Trans>failed</Trans>
+              </span>
+            ) : null}
           </summary>
           {item.output ? (
             <pre className="max-h-64 overflow-auto border-t px-2 py-1.5 font-mono text-[11px] whitespace-pre-wrap select-text">
@@ -153,6 +162,8 @@ const isTyping = (element: Element | null) =>
   element instanceof HTMLElement && (element.isContentEditable || element.matches('input, textarea, select'))
 
 export const ApprovalCard = ({ approval, canAllowForThread, onAnswer }: ApprovalCardProps) => {
+  const { t } = useLingui()
+
   const allowRef = useRef<HTMLButtonElement>(null)
   const [answering, setAnswering] = useState<ApprovalDecision | null>(null)
 
@@ -170,11 +181,14 @@ export const ApprovalCard = ({ approval, canAllowForThread, onAnswer }: Approval
 
   const Icon = APPROVAL_ICONS[approval.kind]
   const lines = approval.detail.split('\n')
+  const tool = approval.tool
   return (
-    <div role="group" aria-label={`${approval.tool} needs approval`} className="rounded-lg border bg-card text-sm">
+    <div role="group" aria-label={t`${tool} needs approval`} className="rounded-lg border bg-card text-sm">
       <div className="flex items-center gap-2 px-3 pt-2.5 pb-2">
         <ShieldQuestionIcon className="size-4 shrink-0 text-muted-foreground" />
-        <span className="font-medium">Allow {approval.tool}?</span>
+        <span className="font-medium">
+          <Trans>Allow {tool}?</Trans>
+        </span>
         <Icon className="ml-auto size-3.5 shrink-0 text-muted-foreground" />
       </div>
       {approval.detail ? (
@@ -190,7 +204,7 @@ export const ApprovalCard = ({ approval, canAllowForThread, onAnswer }: Approval
       ) : null}
       <div className="flex flex-wrap items-center gap-1.5 px-3 pt-2.5 pb-3">
         <Button ref={allowRef} size="sm" disabled={answering !== null} onClick={() => handleAnswer('once')}>
-          Allow once
+          <Trans>Allow once</Trans>
         </Button>
         {canAllowForThread ? (
           <Button
@@ -199,7 +213,7 @@ export const ApprovalCard = ({ approval, canAllowForThread, onAnswer }: Approval
             disabled={answering !== null}
             onClick={() => handleAnswer('session')}
           >
-            Allow for this thread
+            <Trans>Allow for this thread</Trans>
           </Button>
         ) : null}
         <Button
@@ -209,7 +223,7 @@ export const ApprovalCard = ({ approval, canAllowForThread, onAnswer }: Approval
           onClick={() => handleAnswer('deny')}
           className="text-muted-foreground hover:text-destructive"
         >
-          Deny
+          <Trans>Deny</Trans>
         </Button>
       </div>
     </div>

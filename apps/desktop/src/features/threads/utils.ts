@@ -1,3 +1,4 @@
+import { plural, t } from '@lingui/core/macro'
 import { useNavigate } from '@tanstack/react-router'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
@@ -162,7 +163,7 @@ const instanceRefOf = (choice: ModelChoice, agent: AgentKind): InstanceRef => {
   const instance = findInstance(choice.instanceId)
   if (instance) return refOf(instance)
   if (useProviders.getState().instances.length > 0) {
-    throw new Error('The provider instance this thread used was deleted. Pick another model to continue.')
+    throw new Error(t`The provider instance this thread used was deleted. Pick another model to continue.`)
   }
   return { provider: agent, configDir: null }
 }
@@ -225,9 +226,9 @@ export const revertBlockedReason = (snapshot: FileSnapshot) => {
     case 'taken':
       return null
     case 'notGitRepo':
-      return 'This folder is not a git repository'
+      return t`This folder is not a git repository`
     case 'none':
-      return 'No file snapshot for this prompt'
+      return t`No file snapshot for this prompt`
   }
 }
 
@@ -266,7 +267,7 @@ type Target = string | null
 const subThreadPlaceholder = (id: string): SubThread => ({
   id,
   kind: 'subagent',
-  title: 'Subagent',
+  title: t`Subagent`,
   description: '',
   status: 'running',
   createdAt: Date.now(),
@@ -521,7 +522,7 @@ const resolveCwd = async (thread: Thread) => {
   if (thread.cwd) return thread.cwd
   if (thread.projectId !== null) {
     const project = useWorkspace.getState().projects.find((candidate) => candidate.id === thread.projectId)
-    if (!project) throw new Error('This thread’s project was removed.')
+    if (!project) throw new Error(t`This thread’s project was removed.`)
     return project.path
   }
   // Always asked for, so a scratch folder deleted on disk comes back.
@@ -555,7 +556,7 @@ export const deleteThread = (threadId: string) => {
 
 const openThread = async (threadId: string) => {
   const thread = findThread(threadId)
-  if (!thread) throw new Error('The thread no longer exists.')
+  if (!thread) throw new Error(t`The thread no longer exists.`)
   const choice = threadChoice(thread)
   const info = await ipc.sessionOpen(
     {
@@ -604,11 +605,17 @@ const takeFileSnapshot = async (cwd: string, threadId: string, turnId: string): 
     const taken = await ipc.checkpointCreate(cwd, threadId, turnId)
     return taken === null ? { kind: 'notGitRepo' } : { kind: 'taken', turnId }
   } catch (error) {
-    toast.error('Could not snapshot the files before this prompt', {
-      description: `"Revert files too" will not be available for it. ${String(error)}`
+    const reason = String(error)
+    toast.error(t`Could not snapshot the files before this prompt`, {
+      description: t`"Revert files too" will not be available for it. ${reason}`
     })
     return { kind: 'none' }
   }
+}
+
+const notifyStopFailed = (error: unknown) => {
+  const reason = String(error)
+  toast.error(t`Could not stop: ${reason}`)
 }
 
 const runTurn = async (threadId: string, prompt: Prompt) => {
@@ -664,18 +671,20 @@ const runTurn = async (threadId: string, prompt: Prompt) => {
     return
   }
   if (live.stopRequested) {
-    ipc.sessionInterrupt(threadId).catch((error: unknown) => toast.error(`Could not stop: ${String(error)}`))
+    ipc.sessionInterrupt(threadId).catch(notifyStopFailed)
   }
 }
 
 const turnNotice = (status: TurnStatus, durationMs: number, costUsd: number | null) => {
   switch (status) {
-    case 'done':
-      return costUsd === null
-        ? `Worked ${formatDuration(durationMs)}`
-        : `Worked ${formatDuration(durationMs)} · $${costUsd.toFixed(4)}`
+    case 'done': {
+      const duration = formatDuration(durationMs)
+      if (costUsd === null) return t`Worked ${duration}`
+      const cost = costUsd.toFixed(4)
+      return t`Worked ${duration} · $${cost}`
+    }
     case 'stopped':
-      return 'Stopped'
+      return t`Stopped`
     case 'failed':
       return null
   }
@@ -751,7 +760,8 @@ export const submitPrompt = (threadId: string, submission: ComposerSubmission) =
   if (command) {
     const question = command[1]?.trim() ?? ''
     if (!question) {
-      toast.error(`Type a question after /${SIDE_QUESTION_COMMAND}`)
+      const slashCommand = `/${SIDE_QUESTION_COMMAND}`
+      toast.error(t`Type a question after ${slashCommand}`)
       return false
     }
     return askSideQuestion(threadId, question)
@@ -798,8 +808,9 @@ const grantThenSend = async (threadId: string, dirs: Array<string>, prompt: Prom
   const grantable = dirs.filter((dir) => isGrantableDir(dir, home))
   const withheld = dirs.filter((dir) => !grantable.includes(dir))
   if (grantable.length === 0) {
-    toast(`No access granted to ${withheld.join(', ')}`, {
-      description: '/, the home folder and hidden folders in it are never granted; the agent gets the path only.'
+    const paths = withheld.join(', ')
+    toast(t`No access granted to ${paths}`, {
+      description: t`/, the home folder and hidden folders in it are never granted; the agent gets the path only.`
     })
   }
   const granted = grantable.length > 0 && (await useDirGrants.getState().ask(grantable, withheld))
@@ -814,7 +825,8 @@ export const answerApproval = async (threadId: string, requestId: string, decisi
     await ipc.agentAnswerApproval(threadId, requestId, decision)
   } catch (error) {
     useApprovals.getState().remove(threadId, requestId)
-    toast.error(`Could not answer: ${String(error)}`)
+    const reason = String(error)
+    toast.error(t`Could not answer: ${reason}`)
   }
 }
 
@@ -823,7 +835,7 @@ export const stopTurn = (threadId: string) => {
   if (!thread || !isRunning(thread)) return
   liveState(threadId).stopRequested = true
   if (!opened.has(threadId)) return
-  ipc.sessionInterrupt(threadId).catch((error: unknown) => toast.error(`Could not stop: ${String(error)}`))
+  ipc.sessionInterrupt(threadId).catch(notifyStopFailed)
 }
 
 export const updateQueued = (threadId: string, original: QueuedPrompt, text: string) => {
@@ -837,7 +849,7 @@ export const updateQueued = (threadId: string, original: QueuedPrompt, text: str
     return
   }
   change(threadId, (current) => ({ ...current, queue: [...current.queue, { ...original, id: newId(), text }] }))
-  toast('That prompt was already sent, so your edit was queued as a new prompt')
+  toast(t`That prompt was already sent, so your edit was queued as a new prompt`)
 }
 
 export const removeQueued = (threadId: string, itemId: string) =>
@@ -871,7 +883,7 @@ const askSideQuestion = (threadId: string, question: string) => {
   const thread = findThread(threadId)
   if (!thread) return false
   if (capabilitiesOf(thread.agent)?.sideQuestion !== true) {
-    toast.error('This provider has no side questions')
+    toast.error(t`This provider has no side questions`)
     return false
   }
   const sub: SubThread = {
@@ -913,14 +925,15 @@ export const editFromHere = async (threadId: string, itemId: string, revertFiles
   const item = thread?.items[index]
   if (!thread || item?.kind !== 'user' || !item.messageId) return null
   if (isRunning(thread)) {
-    toast.error('Stop the current turn before editing')
+    toast.error(t`Stop the current turn before editing`)
     return null
   }
   try {
     await ensureOpen(threadId)
     applyInfo(threadId, await ipc.sessionRewind(threadId, item.messageId))
   } catch (error) {
-    toast.error(`Could not edit from here: ${String(error)}`)
+    const reason = String(error)
+    toast.error(t`Could not edit from here: ${reason}`)
     return null
   }
   change(threadId, (current) => {
@@ -932,7 +945,7 @@ export const editFromHere = async (threadId: string, itemId: string, revertFiles
     try {
       await ipc.checkpointRestore(await resolveCwd(thread), threadId, turnId)
     } catch (error) {
-      toast.error('The chat was rewound, but the files could not be reverted', { description: String(error) })
+      toast.error(t`The chat was rewound, but the files could not be reverted`, { description: String(error) })
     }
   }
   return { text: item.text, images: item.images }
@@ -942,7 +955,7 @@ export const forkThread = async (threadId: string, fromItemId: string | null) =>
   const source = findThread(threadId)
   if (!source) return null
   if (!source.externalId) {
-    toast.error('Send a prompt before forking this thread')
+    toast.error(t`Send a prompt before forking this thread`)
     return null
   }
   let items = source.items
@@ -950,7 +963,7 @@ export const forkThread = async (threadId: string, fromItemId: string | null) =>
   if (fromItemId !== null) {
     const turn = turnPromptOf(source.items, fromItemId)
     if (!turn?.prompt.messageId) {
-      toast.error('This message was sent before forking was supported')
+      toast.error(t`This message was sent before forking was supported`)
       return null
     }
     upToMessageId = turn.prompt.messageId
@@ -962,11 +975,12 @@ export const forkThread = async (threadId: string, fromItemId: string | null) =>
     const forkId = newId()
     const info = await ipc.sessionFork(threadId, forkId, upToMessageId)
     const now = Date.now()
+    const sourceTitle = source.title
     useWorkspace.getState().addThread({
       ...source,
       id: forkId,
       scratchPath: source.projectId === null ? cwd : null,
-      title: `${source.title} (fork)`,
+      title: t`${sourceTitle} (fork)`,
       // A fork is neither a schedule run nor its chat, so it shows in the list like any thread.
       schedule: undefined,
       limit: undefined,
@@ -988,7 +1002,8 @@ export const forkThread = async (threadId: string, fromItemId: string | null) =>
     ensureOpen(forkId).catch((error: unknown) => console.error('Could not open the fork', error))
     return forkId
   } catch (error) {
-    toast.error(`Could not fork: ${String(error)}`)
+    const reason = String(error)
+    toast.error(t`Could not fork: ${reason}`)
     return null
   }
 }
@@ -1001,19 +1016,21 @@ export const changeChoice = async (threadId: string, next: ModelChoice) => {
   if (next.instanceId !== current.instanceId) {
     const instance = findInstance(next.instanceId)
     if (!instance || instance.kind !== thread.agent) {
-      toast.error('That instance belongs to another agent; start a new thread to use it')
+      toast.error(t`That instance belongs to another agent; start a new thread to use it`)
       return
     }
     if (opened.has(threadId) || thread.externalId !== null) {
       if (capabilitiesOf(instance.kind)?.moveSession !== true) {
-        toast.error(`${instance.displayName} cannot take over a running thread; start a new thread to use it`)
+        const instanceName = instance.displayName
+        toast.error(t`${instanceName} cannot take over a running thread; start a new thread to use it`)
         return
       }
       try {
         await ensureOpen(threadId)
         applyInfo(threadId, await ipc.sessionMoveAccount(threadId, refOf(instance)))
       } catch (error) {
-        toast.error(`Could not switch instances: ${String(error)}`)
+        const reason = String(error)
+        toast.error(t`Could not switch instances: ${reason}`)
         return
       }
     }
@@ -1022,7 +1039,10 @@ export const changeChoice = async (threadId: string, next: ModelChoice) => {
   if (!opened.has(threadId)) return
   ipc
     .sessionSetOptions(threadId, optionsOf(next, findThread(threadId)?.extraDirs ?? []))
-    .catch((error: unknown) => toast.error(`Could not apply the model options: ${String(error)}`))
+    .catch((error: unknown) => {
+      const reason = String(error)
+      toast.error(t`Could not apply the model options: ${reason}`)
+    })
 }
 
 useWorkspace.subscribe((state, previous) => {
@@ -1080,23 +1100,23 @@ const notifySystem = async (title: string, body: string) => {
 const notifyTurnEnd = async (threadId: string, status: Exclude<TurnStatus, 'stopped'>, error: string | null) => {
   const thread = findThread(threadId)
   if (!thread) return
-  const body = status === 'done' ? 'Finished' : (error?.split('\n')[0]?.trim() ?? '') || 'Failed'
+  const body = status === 'done' ? t`Finished` : (error?.split('\n')[0]?.trim() ?? '') || t`Failed`
   const isFocused = await notifySystem(thread.title, body)
   if (!isFocused || !useSettings.getState().notifyToast || isThreadShown(threadId)) return
   const show = status === 'done' ? toast.success : toast.error
   show(thread.title, {
     description: body,
-    action: { label: 'Open', onClick: () => showThread?.(threadId) }
+    action: { label: t`Open`, onClick: () => showThread?.(threadId) }
   })
 }
 
 const notifyApproval = async (threadId: string, tool: string) => {
   const thread = findThread(threadId)
   if (!thread) return
-  const body = `Needs approval: ${tool}`
+  const body = t`Needs approval: ${tool}`
   const isFocused = await notifySystem(thread.title, body)
   if (!isFocused || !useSettings.getState().notifyToast || isThreadShown(threadId)) return
-  toast(thread.title, { description: body, action: { label: 'Open', onClick: () => showThread?.(threadId) } })
+  toast(thread.title, { description: body, action: { label: t`Open`, onClick: () => showThread?.(threadId) } })
 }
 
 const pcmToBase64 = (samples: Float32Array) => {
@@ -1129,7 +1149,7 @@ export const useDictation = () => {
       } finally {
         setState('idle')
       }
-      toast.success('Voice model ready. Click the microphone to dictate.')
+      toast.success(t`Voice model ready. Click the microphone to dictate.`)
       return
     }
     await microphone.start()
@@ -1230,7 +1250,8 @@ export const scheduleLimitResume = async (threadId: string) => {
     const resumeAt = await ipc.limitResumeSet(threadId, resetsAt)
     change(threadId, (current) => (current.limit ? { ...current, limit: { ...current.limit, resumeAt } } : current))
   } catch (error) {
-    toast.error(`Could not schedule the resume: ${String(error)}`)
+    const reason = String(error)
+    toast.error(t`Could not schedule the resume: ${reason}`)
   }
 }
 
@@ -1326,8 +1347,9 @@ export const filterTranscript = (items: Array<ChatItem>, mode: ToolCallsMode): A
 const promptLabel = (item: UserItem) => {
   const text = item.text.replace(/\s+/g, ' ').trim()
   if (text) return text
-  if (item.images.length === 1) return 'Image'
-  return item.images.length > 1 ? `${item.images.length} images` : 'Prompt'
+  const count = item.images.length
+  if (count === 0) return t`Prompt`
+  return plural(count, { one: '# image', other: '# images' })
 }
 
 // Each prompt with the last reply of its turn; the reply stays raw markdown until a preview needs it.
@@ -1400,18 +1422,25 @@ export const transcriptRows = (items: Array<ChatItem>, subThreads: Array<SubThre
   return rows
 }
 
-const SUMMARY_WORDS: Record<SubThreadStatus, string> = {
-  running: 'working',
-  done: 'done',
-  failed: 'failed',
-  stopped: 'stopped'
+const SUMMARY_ORDER: Array<SubThreadStatus> = ['running', 'done', 'failed', 'stopped']
+
+const summaryText = (status: SubThreadStatus, count: number) => {
+  switch (status) {
+    case 'running':
+      return t`${count} working`
+    case 'done':
+      return t`${count} done`
+    case 'failed':
+      return t`${count} failed`
+    case 'stopped':
+      return t`${count} stopped`
+  }
 }
 
 export const subagentSummary = (subThreads: Array<SubThread>) =>
-  (Object.keys(SUMMARY_WORDS) as Array<SubThreadStatus>)
-    .map((status) => ({ status, count: subThreads.filter((sub) => sub.status === status).length }))
+  SUMMARY_ORDER.map((status) => ({ status, count: subThreads.filter((sub) => sub.status === status).length }))
     .filter(({ count }) => count > 0)
-    .map(({ status, count }) => ({ status, text: `${count} ${SUMMARY_WORDS[status]}` }))
+    .map(({ status, count }) => ({ status, text: summaryText(status, count) }))
 
 export const subagentElapsed = (sub: SubThread, now: number) => {
   if (sub.status === 'running') return now - sub.createdAt

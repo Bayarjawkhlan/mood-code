@@ -10,6 +10,7 @@ import { syntaxHighlighting } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import { Compartment, EditorState } from '@codemirror/state'
 import { drawSelection, EditorView, keymap, placeholder as placeholderText } from '@codemirror/view'
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { PhysicalPosition } from '@tauri-apps/api/dpi'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { open } from '@tauri-apps/plugin-dialog'
@@ -59,11 +60,14 @@ const FILE_LIST_TTL_MS = 15_000
 
 const ENTER = keys('Enter')
 
+const composerAttributes = (label: string) =>
+  EditorView.contentAttributes.of({ 'data-composer-input': '', 'aria-label': label })
+
 const continueMarkup = insertNewlineContinueMarkupCommand({ nonTightLists: false })
 
 export const Composer = ({
   ref,
-  placeholder = 'Ask anything. @ to mention a file, / for commands',
+  placeholder: placeholderProp,
   autoFocus,
   isRunning = false,
   history: promptHistory,
@@ -79,6 +83,10 @@ export const Composer = ({
   onDictateStart,
   onDictateStop
 }: ComposerProps) => {
+  const { t } = useLingui()
+  const placeholder = placeholderProp ?? t`Ask anything. @ to mention a file, / for commands`
+  const messageLabel = t`Message`
+
   const sendWith = useSettings((state) => state.sendWith)
 
   const cardRef = useRef<HTMLDivElement>(null)
@@ -86,6 +94,7 @@ export const Composer = ({
   const viewRef = useRef<EditorView | null>(null)
   const placeholderCompartment = useRef(new Compartment())
   const namesCompartment = useRef(new Compartment())
+  const labelCompartment = useRef(new Compartment())
   const attachedCompartment = useRef(new Compartment())
   const recallIndex = useRef(-1)
   const fileCache = useRef<{ at: number; files: Promise<Array<string>> } | null>(null)
@@ -128,7 +137,7 @@ export const Composer = ({
           composerTheme,
           colorScheme(),
           placeholderCompartment.current.of(placeholderText(placeholder)),
-          EditorView.contentAttributes.of({ 'data-composer-input': '', 'aria-label': 'Message' }),
+          labelCompartment.current.of(composerAttributes(messageLabel)),
           keymap.of([
             { key: 'Tab', run: acceptCompletion },
             {
@@ -176,6 +185,10 @@ export const Composer = ({
   useEffect(() => {
     viewRef.current?.dispatch({ effects: placeholderCompartment.current.reconfigure(placeholderText(placeholder)) })
   }, [placeholder])
+
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: labelCompartment.current.reconfigure(composerAttributes(messageLabel)) })
+  }, [messageLabel])
 
   const commandKey = (commands ?? []).map(commandName).join('\n')
   useEffect(() => {
@@ -313,10 +326,14 @@ export const Composer = ({
     if (files.length === 0) return
     try {
       const { images: added, rejected } = await readImageFiles(files)
-      if (rejected.length > 0) toast.error(`Only images can be attached: ${rejected.join(', ')}`)
+      if (rejected.length > 0) {
+        const names = rejected.join(', ')
+        toast.error(t`Only images can be attached: ${names}`)
+      }
       if (added.length > 0) setImages((current) => [...current, ...added])
     } catch (error) {
-      toast.error(`Could not attach the image: ${String(error)}`)
+      const reason = String(error)
+      toast.error(t`Could not attach the image: ${reason}`)
     }
   }
 
@@ -336,7 +353,8 @@ export const Composer = ({
         insertAtCursor(view, `${files.map((file) => attachmentToken(file.path)).join(' ')} `)
       }
     } catch (error) {
-      toast.error(`Could not attach: ${String(error)}`)
+      const reason = String(error)
+      toast.error(t`Could not attach: ${reason}`)
     }
     viewRef.current?.focus()
   }
@@ -353,11 +371,12 @@ export const Composer = ({
     try {
       const picked =
         kind === 'files'
-          ? await open({ multiple: true, title: 'Attach files' })
-          : await open({ directory: true, multiple: true, title: 'Attach folders' })
+          ? await open({ multiple: true, title: t`Attach files` })
+          : await open({ directory: true, multiple: true, title: t`Attach folders` })
       if (picked) await addPaths(picked)
     } catch (error) {
-      toast.error(`Could not open the picker: ${String(error)}`)
+      const reason = String(error)
+      toast.error(t`Could not open the picker: ${reason}`)
     }
   }
 
@@ -384,7 +403,8 @@ export const Composer = ({
         view.focus()
       }
     } catch (error) {
-      toast.error(`Dictation failed: ${String(error)}`)
+      const reason = String(error)
+      toast.error(t`Dictation failed: ${reason}`)
     }
   }
 
@@ -406,13 +426,13 @@ export const Composer = ({
       <div ref={hostRef} onMouseDown={handleCardMouseDown} className="min-w-0 px-4 pt-3 pb-1 select-text" />
       <div onMouseDown={handleCardMouseDown} className="flex items-center gap-1 px-2 pt-1 pb-2">
         <DropdownMenu>
-          <IconTooltip label="Attach files or a folder" side="top">
+          <IconTooltip label={t`Attach files or a folder`} side="top">
             <DropdownMenuTrigger asChild>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Attach"
+                aria-label={t`Attach`}
                 className="rounded-full text-muted-foreground hover:text-foreground"
               >
                 <PaperclipIcon />
@@ -422,11 +442,11 @@ export const Composer = ({
           <DropdownMenuContent side="top" align="start" onCloseAutoFocus={(event) => event.preventDefault()}>
             <DropdownMenuItem onSelect={() => void handlePick('files')}>
               <FileIcon />
-              Files…
+              <Trans>Files…</Trans>
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => void handlePick('folder')}>
               <FolderIcon />
-              Folder…
+              <Trans>Folder…</Trans>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -440,12 +460,12 @@ export const Composer = ({
           />
         )}
         {showStop ? (
-          <IconTooltip label="Stop" command="thread.stop" side="top">
+          <IconTooltip label={t`Stop`} command="thread.stop" side="top">
             <Button
               type="button"
               variant="secondary"
               size="icon-sm"
-              aria-label="Stop"
+              aria-label={t`Stop`}
               onClick={onStop}
               className="rounded-full"
             >
@@ -454,7 +474,7 @@ export const Composer = ({
           </IconTooltip>
         ) : (
           <IconTooltip
-            label={isRunning ? 'Queue' : 'Send'}
+            label={isRunning ? t`Queue` : t`Send`}
             command={sendWith === 'modEnter' ? 'thread.send' : undefined}
             combo={sendWith === 'enter' ? ENTER : undefined}
             side="top"
@@ -464,7 +484,7 @@ export const Composer = ({
               <Button
                 type="button"
                 size="icon-sm"
-                aria-label={isRunning ? 'Queue message' : 'Send'}
+                aria-label={isRunning ? t`Queue message` : t`Send`}
                 disabled={!canSend}
                 onClick={() => submit()}
                 className="rounded-full"

@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import {
   ArchiveIcon,
@@ -45,6 +46,8 @@ type ThreadCardProps = {
 }
 
 export const ThreadCard = ({ threadId, location, subThreads, className, onFork }: ThreadCardProps) => {
+  const { t } = useLingui()
+
   const root = location?.root ?? null
   const isRepo = useGit((state) => root !== null && state.root === root && state.status?.isRepo === true)
   const canSplit = useSplits((state) => state.splits.length < MAX_SPLITS)
@@ -55,9 +58,11 @@ export const ThreadCard = ({ threadId, location, subThreads, className, onFork }
   useGitOverview(root)
 
   const running = runningSubagents({ subThreads })
+  const count = subThreads.length
+  const subThreadsLabel = running > 0 ? t`Sub-threads · ${count} · ${running} running` : t`Sub-threads · ${count}`
   return (
     <aside
-      aria-label="Thread details"
+      aria-label={t`Thread details`}
       className={cn(
         'flex w-64 flex-col overflow-hidden rounded-xl border bg-popover/95 text-popover-foreground shadow-lg backdrop-blur',
         className
@@ -70,20 +75,20 @@ export const ThreadCard = ({ threadId, location, subThreads, className, onFork }
             <span className="min-w-0 flex-1 truncate text-muted-foreground" title={location.root}>
               {location.name}
             </span>
-            <IconTooltip label="Copy path">
+            <IconTooltip label={t`Copy path`}>
               <button
                 type="button"
-                aria-label="Copy path"
-                onClick={() => void copyToClipboard(location.root, 'Path')}
+                aria-label={t`Copy path`}
+                onClick={() => void copyToClipboard(location.root, t`Path`)}
                 className={ICON_ACTION}
               >
                 <CopyIcon />
               </button>
             </IconTooltip>
-            <IconTooltip label="Reveal in Finder">
+            <IconTooltip label={t`Reveal in Finder`}>
               <button
                 type="button"
-                aria-label="Reveal in Finder"
+                aria-label={t`Reveal in Finder`}
                 onClick={() => revealInFinder(location.root)}
                 className={ICON_ACTION}
               >
@@ -94,7 +99,7 @@ export const ThreadCard = ({ threadId, location, subThreads, className, onFork }
           {location.project ? (
             <button type="button" className={ROW} onClick={() => openProjectSettings(location.key)}>
               <Settings2Icon />
-              Project settings…
+              <Trans>Project settings…</Trans>
             </button>
           ) : null}
         </div>
@@ -106,10 +111,7 @@ export const ThreadCard = ({ threadId, location, subThreads, className, onFork }
       ) : null}
       {subThreads.length > 0 ? (
         <div className="flex flex-col border-t p-1">
-          <span className="px-2 pt-1.5 pb-1 text-[0.75rem] text-muted-foreground">
-            Sub-threads · {subThreads.length}
-            {running > 0 ? ` · ${running} running` : null}
-          </span>
+          <span className="px-2 pt-1.5 pb-1 text-[0.75rem] text-muted-foreground">{subThreadsLabel}</span>
           <div className="flex max-h-56 flex-col overflow-y-auto">
             {subThreads.map((sub) => {
               const Icon = sub.kind === 'side' ? MessageCircleQuestionIcon : BotIcon
@@ -121,7 +123,7 @@ export const ThreadCard = ({ threadId, location, subThreads, className, onFork }
                   className={ROW}
                 >
                   <Icon />
-                  <span className="min-w-0 flex-1 truncate">{sub.kind === 'side' ? 'Side question' : sub.title}</span>
+                  <span className="min-w-0 flex-1 truncate">{sub.kind === 'side' ? t`Side question` : sub.title}</span>
                   <SubThreadStatusBadge status={sub.status} />
                 </Link>
               )
@@ -132,18 +134,18 @@ export const ThreadCard = ({ threadId, location, subThreads, className, onFork }
       <div className="flex flex-col border-t p-1">
         <button type="button" className={ROW} disabled={!canSplit} onClick={() => setPickerOpen(true)}>
           <Columns2Icon />
-          Open thread in split…
+          <Trans>Open thread in split…</Trans>
         </button>
         {onFork ? (
           <button type="button" className={ROW} onClick={onFork}>
             <GitForkIcon />
-            Fork thread
+            <Trans>Fork thread</Trans>
           </button>
         ) : null}
         {placement.isArchived ? null : (
           <button type="button" className={ROW} onClick={() => setThreadPinned(threadId, !placement.isPinned)}>
             {placement.isPinned ? <PinOffIcon /> : <PinIcon />}
-            {placement.isPinned ? 'Unpin thread' : 'Pin thread'}
+            {placement.isPinned ? <Trans>Unpin thread</Trans> : <Trans>Pin thread</Trans>}
           </button>
         )}
         <button
@@ -153,7 +155,7 @@ export const ThreadCard = ({ threadId, location, subThreads, className, onFork }
           onClick={() => setThreadArchived(threadId, !placement.isArchived)}
         >
           {placement.isArchived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
-          {placement.isArchived ? 'Restore from archive' : 'Archive thread'}
+          {placement.isArchived ? <Trans>Restore from archive</Trans> : <Trans>Archive thread</Trans>}
         </button>
       </div>
     </aside>

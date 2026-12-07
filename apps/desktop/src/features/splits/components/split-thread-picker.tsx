@@ -1,3 +1,5 @@
+import { Trans, useLingui } from '@lingui/react/macro'
+
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
@@ -25,6 +27,7 @@ const groupByProject = (threads: Array<Thread>, projects: Array<Project>): Array
 }
 
 export const SplitThreadPicker = () => {
+  const { t } = useLingui()
   const isOpen = useSplits((state) => state.isPickerOpen)
   const setOpen = useSplits((state) => state.setPickerOpen)
   const openInSplit = useSplits((state) => state.openInSplit)
@@ -38,6 +41,8 @@ export const SplitThreadPicker = () => {
   )
   const groups = groupByProject(candidates, projects)
 
+  const noProject = t`No project`
+
   const handleChoose = (threadId: string) => {
     setOpen(false)
     if (useSplits.getState().splits.length < MAX_SPLITS) openInSplit(threadId)
@@ -50,19 +55,25 @@ export const SplitThreadPicker = () => {
         className="top-1/3 translate-y-0 overflow-hidden rounded-[16px]! p-0 sm:max-w-xl"
       >
         <DialogHeader className="sr-only">
-          <DialogTitle>Open thread in split</DialogTitle>
-          <DialogDescription>Pick a thread from any project to show next to this one</DialogDescription>
+          <DialogTitle>
+            <Trans>Open thread in split</Trans>
+          </DialogTitle>
+          <DialogDescription>
+            <Trans>Pick a thread from any project to show next to this one</Trans>
+          </DialogDescription>
         </DialogHeader>
         <Command className="rounded-[16px]!">
-          <CommandInput placeholder="Open in split…" />
+          <CommandInput placeholder={t`Open in split…`} />
           <CommandList className="max-h-96">
-            <CommandEmpty>No thread matches.</CommandEmpty>
+            <CommandEmpty>
+              <Trans>No thread matches.</Trans>
+            </CommandEmpty>
             {groups.map((group) => (
-              <CommandGroup key={group.key} heading={group.project?.name ?? 'No project'}>
+              <CommandGroup key={group.key} heading={group.project?.name ?? t`No project`}>
                 {group.threads.map((thread) => (
                   <CommandItem
                     key={thread.id}
-                    value={`${thread.title} ${group.project?.name ?? 'No project'} ${thread.id}`}
+                    value={`${thread.title} ${group.project?.name ?? noProject} ${thread.id}`}
                     onSelect={() => handleChoose(thread.id)}
                     className="gap-2.5"
                   >

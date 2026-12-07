@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
@@ -51,6 +52,8 @@ type ThreadActionsMenuProps = {
 }
 
 export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsMenuProps) => {
+  const { t } = useLingui()
+
   const root = location?.root ?? null
   const status = useGit((state) => (root !== null && state.root === root ? state.status : null))
   const summary = useGit((state) => (root !== null && state.root === root ? state.summary : null))
@@ -80,13 +83,14 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
   }
 
   const isRepo = root !== null && status?.isRepo === true
+  const base = summary?.base
   return (
     <Popover open={isBranchOpen} onOpenChange={setBranchOpen}>
       <DropdownMenu>
-        <IconTooltip label="Thread actions">
+        <IconTooltip label={t`Thread actions`}>
           <PopoverAnchor asChild>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-xs" aria-label="Thread actions" className="text-muted-foreground">
+              <Button variant="ghost" size="icon-xs" aria-label={t`Thread actions`} className="text-muted-foreground">
                 <MoreHorizontalIcon />
               </Button>
             </DropdownMenuTrigger>
@@ -101,16 +105,16 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
               </DropdownMenuLabel>
               <DropdownMenuItem onSelect={() => revealInFinder(location.root)}>
                 <FolderOpenIcon />
-                Reveal in Finder
+                <Trans>Reveal in Finder</Trans>
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void copyToClipboard(location.root, 'Path')}>
+              <DropdownMenuItem onSelect={() => void copyToClipboard(location.root, t`Path`)}>
                 <CopyIcon />
-                Copy path
+                <Trans>Copy path</Trans>
               </DropdownMenuItem>
               {location.project ? (
                 <DropdownMenuItem onSelect={() => openProjectSettings(location.key)}>
                   <Settings2Icon />
-                  Project settings…
+                  <Trans>Project settings…</Trans>
                 </DropdownMenuItem>
               ) : null}
             </DropdownMenuGroup>
@@ -121,25 +125,25 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
               <DropdownMenuGroup>
                 <DropdownMenuItem disabled={isBusy} onSelect={handleOpenBranches}>
                   <GitBranchIcon />
-                  <span className="min-w-0 flex-1 truncate">{status.branch ?? 'Detached HEAD'}</span>
+                  <span className="min-w-0 flex-1 truncate">{status.branch ?? t`Detached HEAD`}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem disabled={isBusy} onSelect={() => startCommit(root, 'commitPush')}>
                   <CloudUploadIcon />
-                  Commit & push
+                  <Trans>Commit & push</Trans>
                 </DropdownMenuItem>
                 <DropdownMenuItem disabled={isBusy} onSelect={() => startCommit(root, 'commit')}>
                   <GitCommitHorizontalIcon />
-                  Commit
+                  <Trans>Commit</Trans>
                 </DropdownMenuItem>
                 <DropdownMenuItem disabled={isBusy} onSelect={() => void pushOnly(root)}>
                   <UploadIcon />
-                  Push
+                  <Trans>Push</Trans>
                 </DropdownMenuItem>
                 {summary ? (
                   <DropdownMenuLabel className="flex items-center gap-2 font-normal text-muted-foreground">
                     <FileDiffIcon className="size-4" />
                     <span className="min-w-0 flex-1 truncate">
-                      {summary.base ? `Changes vs ${summary.base}` : 'Uncommitted changes'}
+                      {base ? t`Changes vs ${base}` : t`Uncommitted changes`}
                     </span>
                     <span className="flex shrink-0 gap-1.5 font-mono text-xs tabular-nums">
                       <span className="text-diff-added">+{formatCount(summary.added)}</span>
@@ -154,18 +158,18 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
           <DropdownMenuGroup>
             <DropdownMenuItem disabled={splitCount >= MAX_SPLITS} onSelect={() => setPickerOpen(true)}>
               <Columns2Icon />
-              Open thread in split…
+              <Trans>Open thread in split…</Trans>
             </DropdownMenuItem>
             {splitCount > 1 && splitIndex !== -1 ? (
               <DropdownMenuItem onSelect={() => closeSplit(splitIndex)}>
                 <XIcon />
-                Close split
+                <Trans>Close split</Trans>
               </DropdownMenuItem>
             ) : null}
             {onFork ? (
               <DropdownMenuItem onSelect={onFork}>
                 <GitForkIcon />
-                Fork thread
+                <Trans>Fork thread</Trans>
               </DropdownMenuItem>
             ) : null}
           </DropdownMenuGroup>
@@ -174,7 +178,7 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
             {placement.isArchived ? null : (
               <DropdownMenuItem onSelect={() => setThreadPinned(threadId, !placement.isPinned)}>
                 {placement.isPinned ? <PinOffIcon /> : <PinIcon />}
-                {placement.isPinned ? 'Unpin thread' : 'Pin thread'}
+                {placement.isPinned ? <Trans>Unpin thread</Trans> : <Trans>Pin thread</Trans>}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem
@@ -182,7 +186,7 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
               onSelect={() => setThreadArchived(threadId, !placement.isArchived)}
             >
               {placement.isArchived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
-              {placement.isArchived ? 'Restore from archive' : 'Archive thread'}
+              {placement.isArchived ? <Trans>Restore from archive</Trans> : <Trans>Archive thread</Trans>}
             </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>

@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -19,7 +20,6 @@ import {
   moveQueued,
   promptHistory,
   removeQueued,
-  revertBlockedReason,
   sendQueuedNow,
   stopTurn,
   submitPrompt,
@@ -109,7 +109,9 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
 
   if (!items || !subThreads || !queue || !agent) {
     return (
-      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Thread not found.</div>
+      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+        <Trans>Thread not found.</Trans>
+      </div>
     )
   }
 
@@ -182,7 +184,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
       </div>
       <EditFromHereDialog
         open={editing !== null}
-        revertBlockedReason={editing ? revertBlockedReason(editing.fileSnapshot) : null}
+        fileSnapshot={editing?.fileSnapshot ?? null}
         onOpenChange={(open) => {
           if (!open) setEditing(null)
         }}

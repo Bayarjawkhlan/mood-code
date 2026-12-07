@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { FolderIcon } from 'lucide-react'
 
 import {
@@ -17,6 +18,8 @@ export const GrantDirsDialog = () => {
   const request = useDirGrants((state) => state.requests[0] ?? null)
   const answer = useDirGrants((state) => state.answer)
 
+  const withheld = request?.withheld.join(', ')
+
   const handleAnswer = (granted: boolean) => {
     if (request) answer(request, granted)
   }
@@ -25,10 +28,14 @@ export const GrantDirsDialog = () => {
     <AlertDialog open={request !== null} onOpenChange={(open) => (open ? null : handleAnswer(false))}>
       <AlertDialogContent className="sm:max-w-lg">
         <AlertDialogHeader>
-          <AlertDialogTitle>Give the agent access outside the project?</AlertDialogTitle>
+          <AlertDialogTitle>
+            <Trans>Give the agent access outside the project?</Trans>
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            The attachments are outside this thread’s folder. Granting lets the agent read and edit these folders for
-            the rest of the thread. Without it, the agent gets only the paths.
+            <Trans>
+              The attachments are outside this thread’s folder. Granting lets the agent read and edit these folders for
+              the rest of the thread. Without it, the agent gets only the paths.
+            </Trans>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <ul className="flex flex-col gap-1 rounded-md border bg-muted/40 px-3 py-2">
@@ -43,12 +50,18 @@ export const GrantDirsDialog = () => {
         </ul>
         {request && request.withheld.length > 0 ? (
           <p className="text-xs text-muted-foreground">
-            Never granted, attached as paths only: <span className="font-mono">{request.withheld.join(', ')}</span>
+            <Trans>
+              Never granted, attached as paths only: <span className="font-mono">{withheld}</span>
+            </Trans>
           </p>
         ) : null}
         <AlertDialogFooter>
-          <AlertDialogCancel onClick={() => handleAnswer(false)}>Paths only</AlertDialogCancel>
-          <AlertDialogAction onClick={() => handleAnswer(true)}>Grant access</AlertDialogAction>
+          <AlertDialogCancel onClick={() => handleAnswer(false)}>
+            <Trans>Paths only</Trans>
+          </AlertDialogCancel>
+          <AlertDialogAction onClick={() => handleAnswer(true)}>
+            <Trans>Grant access</Trans>
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

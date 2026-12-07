@@ -1,7 +1,7 @@
 # 0024. Languages (English, German) and time format
 
 **Date**: 2026-12-07
-**Status**: Proposed
+**Status**: Implemented
 **UI**: yes
 
 ## Summary

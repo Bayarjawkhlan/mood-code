@@ -11,7 +11,7 @@ An open-source, desktop-only app (not monetised) that puts three tools in one li
 Problem: developers run an agent harness and a separate editor side by side, usually two Electron apps and two
 Chromium runtimes. One Tauri app cuts that memory.
 
-## What works today (specs 0002–0016, 0018–0020, 0022, ui/0001–0008, 2026-12-07)
+## What works today (specs 0002–0016, 0018–0020, 0022, 0024, ui/0001–0008, 2026-12-07)
 
 - **Layout**: left sidebar (threads only) | up to three thread splits | editor area with the bottom panel
   (terminal) under it | full-height right sidebar. The editor area fills when no thread is open; threads fill when
@@ -113,6 +113,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   revokes paired devices. A paired phone lists, reads and drives threads (send, start, stop, approve, snooze,
   settle) with live updates, opens project terminals that also show as desktop tabs, and reads project files, all
   while the window is hidden. `packages/protocol/bin/mood-remote.ts` does the same from a terminal.
+
+- **Languages and time format** (spec `_root/0024`): the desktop app speaks English and German (Lingui, PO catalogs),
+  picked in Settings → Appearance → Language (System, English, Deutsch) and applied at once, native menu bar included.
+  Time format (System, 12-hour, 24-hour) drives every clock time and date the app prints.
 
 ## Planned, in order
 

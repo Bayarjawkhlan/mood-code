@@ -1,0 +1,45 @@
+import { execFileSync } from 'node:child_process'
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const locales = join(root, 'src/locales')
+const copy = mkdtempSync(join(tmpdir(), 'mood-i18n-'))
+
+const problems: Array<string> = []
+
+try {
+  cpSync(locales, copy, { recursive: true })
+  execFileSync('pnpm', ['exec', 'lingui', 'extract', '--clean'], {
+    cwd: root,
+    env: { ...process.env, LINGUI_CATALOGS: copy },
+    stdio: 'pipe'
+  })
+  for (const locale of readdirSync(locales)) {
+    const file = join(locale, 'messages.po')
+    if (readFileSync(join(locales, file), 'utf8') !== readFileSync(join(copy, file), 'utf8')) {
+      problems.push(`src/locales/${file} is stale: run pnpm i18n:extract`)
+    }
+  }
+} finally {
+  rmSync(copy, { recursive: true, force: true })
+}
+
+// A PO entry is a block of lines; msgstr may continue over several quoted lines.
+const entries = readFileSync(join(locales, 'de/messages.po'), 'utf8').split(/\n\n+/)
+const field = (entry: string, name: string) => {
+  const lines = new RegExp(`^${name} ((?:".*"\\n?)+)`, 'm').exec(entry)?.[1] ?? ''
+  return [...lines.matchAll(/"(.*)"/g)].map((match) => match[1]).join('')
+}
+for (const entry of entries) {
+  const id = field(entry, 'msgid')
+  if (id && !field(entry, 'msgstr')) problems.push(`German message missing: ${id}`)
+}
+
+if (problems.length > 0) {
+  console.error(problems.join('\n'))
+  process.exit(1)
+}
+console.log('Catalogs are current and every German message is filled.')

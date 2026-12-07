@@ -33,6 +33,7 @@ Paths in `docs/rules/` and `docs/specs/` are relative to `apps/desktop/` unless 
 | [UI structure](docs/rules/ui/structure.md)                       | Where a frontend file goes: routes, features, stores          |
 | [UI conventions](docs/rules/ui/conventions.md)                   | Component order, naming, state, styling                       |
 | [Theming](docs/rules/ui/theming.md)                              | Colours, the theme variants, design tokens, syntax colours    |
+| [Translations](docs/rules/ui/i18n.md)                            | Any user-visible string, plurals, dates, the German catalog   |
 | [Editor](docs/rules/ui/editor.md)                                | CodeMirror, tabs, buffers, languages, keymaps                 |
 | [Rust structure](docs/rules/rust/structure.md)                   | Where a backend file goes, modules, state                     |
 | [Rust conventions](docs/rules/rust/conventions.md)               | Errors, async, blocking work, clippy                          |

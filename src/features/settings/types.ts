@@ -106,6 +106,7 @@ export type SettingsSectionComponent =
   | 'keybindings'
   | 'terminal'
   | 'projects'
+  | 'archive'
   | 'memory'
   | 'formatters'
 

@@ -1,4 +1,5 @@
 import {
+  ArchiveIcon,
   BellIcon,
   BotIcon,
   BrainIcon,
@@ -357,6 +358,15 @@ export const SETTINGS_SECTIONS = [
     rows: [],
     component: 'projects',
     keywords: 'project rename icon image pin archive remove scripts defaults folder'
+  },
+  {
+    id: 'archive',
+    label: 'Archive',
+    group: 'Agents',
+    icon: ArchiveIcon,
+    rows: [],
+    component: 'archive',
+    keywords: 'archive archived sessions hidden restore delete unarchive'
   },
   {
     id: 'memory',

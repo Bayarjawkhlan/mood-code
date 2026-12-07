@@ -5,6 +5,7 @@ import { ClearHistoryButton } from '@/features/terminal/components/clear-history
 
 import type { SettingsRowDef, SettingsSectionDef } from '../types'
 import { componentOf } from '../utils'
+import { ArchiveSection } from './archive-section'
 import { ProjectsSection } from './projects-section'
 import { ProvidersSection } from './providers-section'
 import { SettingsCard, SettingsRowFrame } from './settings-card'
@@ -34,6 +35,8 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       return <KeybindingsSection />
     case 'projects':
       return <ProjectsSection />
+    case 'archive':
+      return <ArchiveSection />
     case 'memory':
       return <MemorySection />
     case 'formatters':

@@ -20,6 +20,7 @@ import {
   loadDeviceKey,
   loadSettings,
   removeDesktop,
+  removeDeviceKey,
   saveDesktop,
   saveSettings,
   type AppSettings,
@@ -323,6 +324,8 @@ export async function forgetDesktop(id: string) {
   const desktops = state.desktops.filter((desktop) => desktop.id !== id)
   useConnection.setState({ desktops })
   await removeDesktop(id)
+  // With no desktop left, the next pairing starts from a fresh key instead of one a revoked pairing knew.
+  if (desktops.length === 0) await removeDeviceKey()
   if (!wasActive) return
   generation++
   connecting = false
@@ -341,7 +344,7 @@ function handleDeviceRevoked(id: string, reason: string | null) {
   const desktop = useConnection.getState().desktops.find((candidate) => candidate.id === id)
   void forgetDesktop(id).then(() =>
     useConnection.setState({
-      notice: `${desktop?.machineName ?? 'The desktop'} unpaired this phone${reason ? `: ${reason}` : '.'}`
+      notice: `${desktop?.machineName ?? 'The desktop'} unpaired this phone.${reason ? ` ${reason}` : ''}`
     })
   )
 }

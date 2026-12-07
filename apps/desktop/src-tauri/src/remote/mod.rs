@@ -112,9 +112,9 @@ pub fn machine_name() -> String {
         .unwrap_or_else(|| "Mood Code".into())
 }
 
-fn revoked_notice(reason: &str) -> Event {
+fn revoked_notice(reason: Option<&str>) -> Event {
     Event::DeviceRevoked {
-        reason: Some(reason.to_owned()),
+        reason: reason.map(str::to_owned),
     }
 }
 
@@ -315,11 +315,9 @@ impl Remote {
     }
 
     fn close_device(&self, device_id: &str) {
-        self.0.hub.close_device(
-            device_id,
-            close_code::REVOKED,
-            Some(&revoked_notice("This phone was unpaired on the computer.")),
-        );
+        self.0
+            .hub
+            .close_device(device_id, close_code::REVOKED, Some(&revoked_notice(None)));
     }
 
     fn listen_address(config: &RemoteConfig) -> Result<IpAddr, String> {
@@ -476,7 +474,7 @@ impl Remote {
         })?;
         self.0.hub.close_all(
             close_code::REVOKED,
-            Some(&revoked_notice("The computer reset its pairing key.")),
+            Some(&revoked_notice(Some("The computer reset its pairing key."))),
         );
         self.connections_changed();
         Ok(())

@@ -99,6 +99,10 @@ export async function loadDeviceKey(): Promise<KeyPair | null> {
   }
 }
 
+export async function removeDeviceKey() {
+  await SecureStore.deleteItemAsync(KEYS.deviceKey, OPTIONS)
+}
+
 export async function ensureDeviceKey(): Promise<KeyPair> {
   const existing = await loadDeviceKey()
   if (existing) return existing

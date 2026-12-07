@@ -534,6 +534,8 @@ export const phoneTerminals = (cwdKey: string) => {
     )
 }
 
+export const isPtyOpen = (ptyId: number) => [...panes.values()].some((pane) => pane.ptyId === ptyId)
+
 export const closePtyTerminal = (ptyId: number) => {
   for (const [paneId, pane] of panes) {
     if (pane.ptyId !== ptyId) continue

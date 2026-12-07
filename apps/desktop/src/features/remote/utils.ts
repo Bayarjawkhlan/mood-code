@@ -26,7 +26,7 @@ import {
   stopTurn,
   submitPrompt
 } from '@/features/threads/utils'
-import { closePtyTerminal, openPhoneTerminal, phoneTerminals } from '@/features/terminal/utils'
+import { closePtyTerminal, isPtyOpen, openPhoneTerminal, phoneTerminals } from '@/features/terminal/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, Project, SubThread, Thread } from '@/features/workspace/types'
 import {
@@ -52,6 +52,9 @@ import {
 
 import {
   APPROVAL_DETAIL_MAX_BYTES,
+  MAX_PHONE_TERMINALS,
+  MAX_SNOOZE_MS,
+  MESSAGE_TEXT_MAX_BYTES,
   PREVIEW_MAX_CHARS,
   PEER_LABELS,
   PUBLISH_INTERVAL_MS,
@@ -153,10 +156,15 @@ const MEMORY_VERBS = { added: 'Saved', updated: 'Updated', removed: 'Removed' } 
 
 export const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>): ChatItemView => {
   switch (item.kind) {
-    case 'user':
-      return { kind: 'user', id: item.id, text: item.text, imageCount: item.images.length }
-    case 'assistant':
-      return { kind: 'assistant', id: item.id, text: item.text }
+    case 'user': {
+      const { text, truncated } = clipBytes(item.text, MESSAGE_TEXT_MAX_BYTES)
+      const imageCount = item.images.length
+      return { kind: 'user', id: item.id, text, imageCount, ...(truncated && { textTruncated: true }) }
+    }
+    case 'assistant': {
+      const { text, truncated } = clipBytes(item.text, MESSAGE_TEXT_MAX_BYTES)
+      return { kind: 'assistant', id: item.id, text, ...(truncated && { textTruncated: true }) }
+    }
     case 'tool': {
       const output = item.output === null ? null : clipBytes(item.output, TOOL_OUTPUT_MAX_BYTES)
       return {
@@ -181,7 +189,7 @@ export const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThre
       }
     }
     case 'notice':
-      return { kind: 'notice', id: item.id, text: item.text, tone: item.tone }
+      return { kind: 'notice', id: item.id, text: clipBytes(item.text, MESSAGE_TEXT_MAX_BYTES).text, tone: item.tone }
     case 'memory':
       return {
         kind: 'memory',
@@ -421,7 +429,27 @@ const listThreads = (projectId: string | null, statuses: ReadonlyArray<ThreadSta
 
 const decisionOf = (decision: 'once' | 'thread' | 'deny') => (decision === 'thread' ? 'session' : decision)
 
-const handleCommand = async (command: Command): Promise<Outcome> => {
+const phoneTerminalIds = new Map<string, Set<number>>()
+const opening = new Map<string, number>()
+
+const openTerminalCount = (deviceId: string) => {
+  const ids = [...(phoneTerminalIds.get(deviceId) ?? [])].filter(isPtyOpen)
+  phoneTerminalIds.set(deviceId, new Set(ids))
+  return ids.length + (opening.get(deviceId) ?? 0)
+}
+
+const openTerminalFor = async (deviceId: string, project: Project, cols: number, rows: number) => {
+  opening.set(deviceId, (opening.get(deviceId) ?? 0) + 1)
+  try {
+    const ptyId = await openPhoneTerminal(project.path, project.id, cols, rows)
+    if (ptyId !== null) phoneTerminalIds.set(deviceId, new Set([...(phoneTerminalIds.get(deviceId) ?? []), ptyId]))
+    return ptyId
+  } finally {
+    opening.set(deviceId, (opening.get(deviceId) ?? 1) - 1)
+  }
+}
+
+const handleCommand = async (command: Command, deviceId: string): Promise<Outcome> => {
   switch (command.type) {
     case 'listProjects':
       return ok({ type: 'listProjects', projects: useWorkspace.getState().projects.map(toProjectView) })
@@ -499,8 +527,13 @@ const handleCommand = async (command: Command): Promise<Outcome> => {
     }
     case 'snooze': {
       if (!liveThread(command.threadId)) return noThread(command.threadId)
-      if (command.until !== null && command.until <= Date.now()) return failure('badRequest', 'That time has passed.')
-      snoozeThread(command.threadId, command.until)
+      const { until } = command
+      if (until !== null && !Number.isFinite(until)) return failure('badRequest', 'That time is not valid.')
+      if (until !== null && until <= Date.now()) return failure('badRequest', 'That time has passed.')
+      if (until !== null && until > Date.now() + MAX_SNOOZE_MS) {
+        return failure('badRequest', 'Snooze for at most a year.')
+      }
+      snoozeThread(command.threadId, until)
       return ok({ type: 'snooze' })
     }
     case 'settle': {
@@ -516,7 +549,11 @@ const handleCommand = async (command: Command): Promise<Outcome> => {
     case 'terminalOpen': {
       const project = projectOf(command.projectId)
       if (!project) return noProject(command.projectId)
-      const ptyId = await openPhoneTerminal(project.path, project.id, command.cols, command.rows)
+      if (openTerminalCount(deviceId) >= MAX_PHONE_TERMINALS) {
+        const message = `A phone can keep at most ${MAX_PHONE_TERMINALS} terminals open. Close one first.`
+        return failure('rateLimited', message)
+      }
+      const ptyId = await openTerminalFor(deviceId, project, command.cols, command.rows)
       if (ptyId === null) return failure('internal', 'The terminal could not start.')
       return ok({ type: 'terminalOpen', terminalId: String(ptyId) })
     }
@@ -618,7 +655,7 @@ const handleBridgeMessage = (message: RemoteBridgeMessage) => {
       setWatched(message.threadIds)
       return
     case 'command':
-      void handleCommand(message.command)
+      void handleCommand(message.command, message.deviceId)
         .catch((error: unknown) => failure('internal', String(error)))
         .then((outcome) => ipc.remoteReply(message.dispatchId, outcome))
         .catch((error: unknown) => console.error('Remote reply failed', error))

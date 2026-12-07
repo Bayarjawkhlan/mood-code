@@ -9,10 +9,14 @@ export const PREVIEW_MAX_CHARS = 160
 export const TOOL_DETAIL_MAX_BYTES = 2 * 1024
 export const TOOL_OUTPUT_MAX_BYTES = 8 * 1024
 export const APPROVAL_DETAIL_MAX_BYTES = 4 * 1024
+export const MESSAGE_TEXT_MAX_BYTES = 64 * 1024
 // Below the 4 MB frame limit, with room for the envelope and the cipher tag.
 export const TRANSCRIPT_PAGE_MAX_BYTES = 1024 * 1024
 
 export const ADDRESS_REFRESH_MS = 30_000
+
+export const MAX_PHONE_TERMINALS = 8
+export const MAX_SNOOZE_MS = 365 * 24 * 60 * 60 * 1000
 
 export const TAILSCALE_URL = 'https://tailscale.com/download'
 

@@ -7126,7 +7126,7 @@ msgstr "Versionsverwaltung"
 msgid "View"
 msgstr "Darstellung"
 
-#: src/features/updates/utils.ts:48
+#: src/features/updates/utils.ts:49
 msgctxt "button"
 msgid "View"
 msgstr "Ansehen"

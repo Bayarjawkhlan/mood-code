@@ -45,6 +45,14 @@ With `d`, `D` the desktop's ephemeral and static keys and `c`, `C` the device's:
 `KDF(label, x)` is the first 32 bytes of `SHA-512(label ‖ 0x00 ‖ x)`; `psk` is the pairing secret, in pair mode only.
 Every DH output that is all zeros (a small-order point) aborts the handshake.
 
+## Pairing link
+
+`moodcode://pair#` followed by base64url (no padding) of the JSON `{ v, n, a, p, k, t, s, x }`: protocol version,
+machine name, addresses, port, desktop public key, token id (16 bytes), pair secret (32 bytes), all base64url, and
+the expiry in milliseconds. The data stays in the URL fragment so a browser never sends it anywhere.
+`encodePairLink` and `decodePairLink` in `@mood-code/protocol/client` read and write it; the desktop writes the same
+shape in `remote/pairing.rs`.
+
 ## Plaintext signals are advisory
 
 WebSocket close codes (4403 included) and `hsError` frames travel in plaintext, so anyone on the path can forge them.

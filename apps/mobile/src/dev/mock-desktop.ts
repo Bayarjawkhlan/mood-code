@@ -19,6 +19,7 @@ import {
 } from '@mood-code/protocol'
 import {
   desktopCiphers,
+  encodePairLink,
   generateKeyPair,
   hsErrorFrame,
   isSupportedVersion,
@@ -610,15 +611,14 @@ export function mockPairLink(): string {
   const tokenId = randomBytes(16)
   const pairSecret = randomBytes(32)
   pairTokens.set(toBase64Url(tokenId), pairSecret)
-  const params = [
-    'v=1',
-    `pk=${toBase64Url(desktopKey.publicKey)}`,
-    `h=${LAN_HOST},${TAILSCALE_HOST}`,
-    `p=${PORT}`,
-    `tid=${toBase64Url(tokenId)}`,
-    `ts=${toBase64Url(pairSecret)}`,
-    `exp=${Math.floor(Date.now() / 1000) + 300}`,
-    `name=${encodeURIComponent(MOCK_MACHINE)}`
-  ]
-  return `moodcode://pair#${params.join('&')}`
+  return encodePairLink({
+    v: 1,
+    n: MOCK_MACHINE,
+    a: [LAN_HOST, TAILSCALE_HOST],
+    p: PORT,
+    k: toBase64Url(desktopKey.publicKey),
+    t: toBase64Url(tokenId),
+    s: toBase64Url(pairSecret),
+    x: Date.now() + 5 * 60 * 1000
+  })
 }

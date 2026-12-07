@@ -58,7 +58,7 @@ const MobilePage = () => (
           Mood Code on your phone is coming
         </h1>
         <p className="enter mt-5 max-w-xl text-lg text-muted-foreground" style={{ animationDelay: '120ms' }}>
-          A phone app for iPhone and Android is in the works, so you can follow your sessions and answer approval
+          A phone app for iPhone and Android is in the works, so you can follow your threads and answer approval
           cards away from your desk. Store links will be on this page when it ships.
         </p>
         <div className="enter mt-8 flex flex-col gap-3 sm:flex-row" style={{ animationDelay: '180ms' }}>

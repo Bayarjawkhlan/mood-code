@@ -17,7 +17,7 @@ export const PAGES: Record<PagePath, { title: string; description: string }> = {
   '/': {
     title: 'Mood Code: Claude Code and Codex with an editor and terminal',
     description:
-      'A desktop app that runs Claude Code and Codex sessions next to a code editor and a terminal, in one lightweight Tauri window. Free and open source.'
+      'A desktop app that runs Claude Code and Codex threads next to a code editor and a terminal, in one lightweight Tauri window. Free and open source.'
   },
   '/download': {
     title: 'Download Mood Code for macOS, Windows and Linux',

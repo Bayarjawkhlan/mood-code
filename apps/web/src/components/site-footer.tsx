@@ -12,7 +12,7 @@ export const SiteFooter = () => (
           Mood Code
         </Link>
         <p className="max-w-xs text-sm text-muted-foreground">
-          Agent sessions, a code editor and a terminal in one desktop window.
+          Agent threads, a code editor and a terminal in one desktop window.
         </p>
       </div>
       <nav aria-label="Footer" className="grid grid-cols-2 gap-x-10 sm:grid-cols-3">

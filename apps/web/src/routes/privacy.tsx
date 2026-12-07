@@ -24,7 +24,7 @@ const Privacy = () => (
       <div className="rounded-xl border bg-card p-6">
         <p className="!mb-0 !max-w-none text-primary">
           Mood Code has no account, no analytics, no telemetry, no crash reporting and no server of its own. Your code,
-          prompts and sessions stay on your computer, except where you send them to a service you chose, such as the
+          prompts and threads stay on your computer, except where you send them to a service you chose, such as the
           agent CLI you run. The project never receives them.
         </p>
       </div>
@@ -36,8 +36,8 @@ const Privacy = () => (
           <strong>The app data folder</strong>: <code>~/Library/Application Support/io.github.bayarjawkhlan.moodcode</code>{' '}
           on macOS, <code>%APPDATA%\io.github.bayarjawkhlan.moodcode</code> on Windows and{' '}
           <code>~/.local/share/io.github.bayarjawkhlan.moodcode</code> on Linux. It holds <code>state.json</code>{' '}
-          (settings, projects, sessions with their chat history, layout, provider and model choices, keybindings),
-          scratch folders for sessions without a project, project icons, the terminal command history (a SQLite file,
+          (settings, projects, threads with their chat history, layout, provider and model choices, keybindings),
+          scratch folders for threads without a project, project icons, the terminal command history (a SQLite file,
           up to 5,000 commands per project), downloaded formatters and the voice model.
         </li>
         <li>
@@ -69,7 +69,7 @@ const Privacy = () => (
         (Anthropic, OpenAI, Google or the provider you set up), under that vendor's terms and privacy policy. Mood Code
         starts them and shows their output; it does not proxy or copy the traffic. Features that ask an agent for you,
         such as a generated commit message, a scheduled run or the memory curator, go through the same CLIs. The curator
-        (Claude Haiku by default) reads a finished session after it idles; turn it off in Settings, Memory.
+        (Claude Haiku by default) reads a finished thread after it idles; turn it off in Settings, Memory.
       </p>
 
       <h3>Usage meters</h3>

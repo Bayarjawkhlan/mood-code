@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { ChevronRightIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
@@ -60,6 +61,7 @@ const FileGroup = ({ root, file, isCollapsed, onToggle }: FileGroupProps) => {
 }
 
 export const SearchResults = ({ root }: { root: string }) => {
+  const { t } = useLingui()
   const files = useSearch((state) => state.files)
 
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
@@ -75,7 +77,7 @@ export const SearchResults = ({ root }: { root: string }) => {
   if (sorted.length === 0) return <div className="flex-1" />
   return (
     <ScrollArea className="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!">
-      <ul aria-label="Search results" className="pb-2">
+      <ul aria-label={t`Search results`} className="pb-2">
         {sorted.map((file) => (
           <FileGroup
             key={file.path}

@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { GaugeIcon } from 'lucide-react'
 import { useState } from 'react'
 
@@ -8,6 +9,7 @@ import { useSettings } from '@/features/settings/store'
 import { BarButton } from './bar-button'
 
 export const UsagePopover = () => {
+  const { t } = useLingui()
   const isShown = useSettings((state) => state.usageInTopBar)
 
   const [isOpen, setIsOpen] = useState(false)
@@ -17,7 +19,7 @@ export const UsagePopover = () => {
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <BarButton label="Usage" isActive={isOpen}>
+        <BarButton label={t`Usage`} isActive={isOpen}>
           <GaugeIcon />
         </BarButton>
       </PopoverTrigger>

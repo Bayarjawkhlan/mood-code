@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { CheckIcon, CopyIcon, SquareTerminalIcon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -12,6 +13,7 @@ import { runInTerminal } from '../utils'
 type InstallCommandProps = { tool: FormatterTool; command: string; isCompact?: boolean; className?: string }
 
 export const InstallCommand = ({ tool, command, isCompact = false, className }: InstallCommandProps) => {
+  const { t } = useLingui()
   const [isCopied, setIsCopied] = useState(false)
 
   const handleCopy = async () => {
@@ -21,7 +23,7 @@ export const InstallCommand = ({ tool, command, isCompact = false, className }: 
       window.setTimeout(() => setIsCopied(false), 1500)
     } catch (error) {
       console.error('Could not copy the install command', error)
-      toast.error('Could not copy the command')
+      toast.error(t`Could not copy the command`)
     }
   }
 
@@ -30,12 +32,12 @@ export const InstallCommand = ({ tool, command, isCompact = false, className }: 
       <code className="min-w-0 flex-1 truncate font-mono text-xs text-foreground" title={command}>
         {command}
       </code>
-      <IconTooltip label={isCopied ? 'Copied' : 'Copy command'}>
+      <IconTooltip label={isCopied ? t`Copied` : t`Copy command`}>
         <Button
           type="button"
           variant="ghost"
           size="icon-xs"
-          aria-label={isCopied ? 'Copied' : 'Copy command'}
+          aria-label={isCopied ? t`Copied` : t`Copy command`}
           onClick={() => void handleCopy()}
           className="text-muted-foreground hover:text-foreground"
         >
@@ -43,12 +45,12 @@ export const InstallCommand = ({ tool, command, isCompact = false, className }: 
         </Button>
       </IconTooltip>
       {isCompact ? (
-        <IconTooltip label="Run in terminal">
+        <IconTooltip label={t`Run in terminal`}>
           <Button
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label="Run in terminal"
+            aria-label={t`Run in terminal`}
             onClick={() => runInTerminal(tool, command)}
             className="text-muted-foreground hover:text-foreground"
           >
@@ -58,7 +60,7 @@ export const InstallCommand = ({ tool, command, isCompact = false, className }: 
       ) : (
         <Button type="button" variant="ghost" size="xs" onClick={() => runInTerminal(tool, command)}>
           <SquareTerminalIcon />
-          Run in terminal
+          <Trans>Run in terminal</Trans>
         </Button>
       )}
     </div>

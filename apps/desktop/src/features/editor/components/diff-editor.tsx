@@ -1,6 +1,7 @@
 import { type DiffConfig, MergeView, unifiedMergeView } from '@codemirror/merge'
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
+import { useLingui } from '@lingui/react/macro'
 import { Columns2Icon, PilcrowIcon, RowsIcon } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
@@ -27,6 +28,7 @@ import {
 type DiffEditorProps = { groupId: string; tab: DiffTab }
 
 export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
+  const { t } = useLingui()
   const setDiffView = useEditor((state) => state.setDiffView)
   const fontSize = useSettings((state) => state.editorFontSize)
   const wordWrap = useSettings((state) => state.diffWordWrap)
@@ -136,13 +138,13 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
         <span className="min-w-0 truncate" title={path}>
           {relativePath}
         </span>
-        <span className="shrink-0">{isDeleted ? 'HEAD → deleted' : 'HEAD → working tree'}</span>
-        <IconTooltip label="Hide whitespace changes">
+        <span className="shrink-0">{isDeleted ? t`HEAD → deleted` : t`HEAD → working tree`}</span>
+        <IconTooltip label={t`Hide whitespace changes`}>
           <Toggle
             size="sm"
             pressed={hideWhitespace}
             onPressedChange={(pressed) => setDiffView({ groupId, tabId: id }, { hideWhitespace: pressed })}
-            aria-label="Hide whitespace changes"
+            aria-label={t`Hide whitespace changes`}
             className="ml-auto h-6 px-1.5"
           >
             <PilcrowIcon className="size-3.5" />
@@ -153,15 +155,15 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
           size="sm"
           value={mode}
           onValueChange={handleModeChange}
-          aria-label="Diff layout"
+          aria-label={t`Diff layout`}
         >
-          <IconTooltip label="Side by side">
-            <ToggleGroupItem value="split" aria-label="Side by side" className="h-6 px-1.5">
+          <IconTooltip label={t`Side by side`}>
+            <ToggleGroupItem value="split" aria-label={t`Side by side`} className="h-6 px-1.5">
               <Columns2Icon className="size-3.5" />
             </ToggleGroupItem>
           </IconTooltip>
-          <IconTooltip label="Inline">
-            <ToggleGroupItem value="inline" aria-label="Inline" className="h-6 px-1.5">
+          <IconTooltip label={t`Inline`}>
+            <ToggleGroupItem value="inline" aria-label={t`Inline`} className="h-6 px-1.5">
               <RowsIcon className="size-3.5" />
             </ToggleGroupItem>
           </IconTooltip>

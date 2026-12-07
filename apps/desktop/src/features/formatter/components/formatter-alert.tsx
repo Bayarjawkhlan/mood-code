@@ -1,7 +1,10 @@
+import { Trans } from '@lingui/react/macro'
+
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useSettingsDialog } from '@/features/settings/store'
 import type { Project } from '@/features/workspace/types'
+import { useTranslate } from '@/lib/i18n'
 
 import { FORMATTERS } from '../constants'
 import { useFormatter } from '../store'
@@ -14,43 +17,52 @@ export const FormatterAlert = ({ project }: { project: Project }) => {
   const decline = useFormatter((state) => state.decline)
   const clearMissing = useFormatter((state) => state.clearMissing)
   const openSettings = useSettingsDialog((state) => state.open)
+  const translate = useTranslate()
 
   const prompt = missing?.find((item) => !(declined ?? []).includes(item.tool))
   if (!prompt) return null
 
   const info = FORMATTERS[prompt.tool]
+  const { name } = info
+  const language = translate(info.language)
   return (
     <div className="shrink-0 px-2 pb-2">
       <Alert className="gap-2 bg-background/60 text-[12px]">
         <AlertDescription className="text-[12px] leading-5 text-foreground">
-          {prompt.download
-            ? `${info.name} formats ${info.language} files. Install it into Mood Code’s own folder?`
-            : `${info.name} formats ${info.language} files and is not installed.`}
+          {prompt.download ? (
+            <Trans>
+              {name} formats {language} files. Install it into Mood Code’s own folder?
+            </Trans>
+          ) : (
+            <Trans>
+              {name} formats {language} files and is not installed.
+            </Trans>
+          )}
         </AlertDescription>
         {info.install ? (
           <>
             <InstallCommand tool={prompt.tool} command={info.install.command} isCompact />
-            <p className="text-[11px] text-muted-foreground">{info.install.note}</p>
+            <p className="text-[11px] text-muted-foreground">{translate(info.install.note)}</p>
           </>
         ) : null}
         {!prompt.download && !info.install ? (
           <p className="text-[11px] text-muted-foreground">
-            There is no build for this Mac. Add it as a custom formatter in Settings → Formatters.
+            <Trans>There is no build for this Mac. Add it as a custom formatter in Settings → Formatters.</Trans>
           </p>
         ) : null}
         <div className="flex items-center justify-end gap-1.5">
           <Button size="xs" variant="ghost" onClick={() => decline(project.id, prompt.tool)}>
-            Not now
+            <Trans>Not now</Trans>
           </Button>
           {prompt.download ? (
             <DownloadButton tool={prompt.tool} size={prompt.download.size} buttonSize="xs" />
           ) : info.install ? (
             <Button size="xs" variant="ghost" onClick={() => clearMissing(prompt.tool)}>
-              Done
+              <Trans>Done</Trans>
             </Button>
           ) : (
             <Button size="xs" variant="ghost" onClick={() => openSettings('formatters')}>
-              Formatters
+              <Trans>Formatters</Trans>
             </Button>
           )}
         </div>

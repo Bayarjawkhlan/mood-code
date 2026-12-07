@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { ArrowLeftIcon, ArrowRightIcon, PanelLeftIcon } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
@@ -8,6 +9,7 @@ import { AppMark } from './app-mark'
 import { BarButton } from './bar-button'
 
 export const TitleRowContent = ({ className }: { className?: string }) => {
+  const { t } = useLingui()
   const sidebarOpen = useLayout((state) => state.sidebarOpen)
   const toggleSidebar = useLayout((state) => state.toggleSidebar)
 
@@ -17,7 +19,7 @@ export const TitleRowContent = ({ className }: { className?: string }) => {
     <div className={cn('flex min-w-0 items-center gap-1', className)}>
       {isMacOS() ? <span aria-hidden className="w-[68px] shrink-0" /> : null}
       <BarButton
-        label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+        label={sidebarOpen ? t`Hide sidebar` : t`Show sidebar`}
         command="view.toggleSidebar"
         onClick={toggleSidebar}
       >
@@ -28,10 +30,10 @@ export const TitleRowContent = ({ className }: { className?: string }) => {
         <span className="truncate font-medium text-foreground">Mood Code</span>
       </span>
       <span className="ml-auto flex shrink-0 items-center">
-        <BarButton label="Back" command="view.back" disabled={!history.canGoBack} onClick={history.back}>
+        <BarButton label={t`Back`} command="view.back" disabled={!history.canGoBack} onClick={history.back}>
           <ArrowLeftIcon />
         </BarButton>
-        <BarButton label="Forward" command="view.forward" disabled={!history.canGoForward} onClick={history.forward}>
+        <BarButton label={t`Forward`} command="view.forward" disabled={!history.canGoForward} onClick={history.forward}>
           <ArrowRightIcon />
         </BarButton>
       </span>

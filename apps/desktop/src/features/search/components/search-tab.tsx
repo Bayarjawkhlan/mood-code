@@ -1,3 +1,5 @@
+import { plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { EllipsisIcon, RefreshCwIcon } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useRef } from 'react'
 
@@ -6,17 +8,20 @@ import { Spinner } from '@/components/ui/spinner'
 import { Toggle } from '@/components/ui/toggle'
 import type { RightSidebarTabProps } from '@/features/right-sidebar/types'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 import { SEARCH_DEBOUNCE_MS, SEARCH_TOGGLES } from '../constants'
 import { useSearch } from '../store'
-import { cancelSearch, countLabel, searchKey, startSearch } from '../utils'
+import { cancelSearch, searchKey, startSearch } from '../utils'
 import { SearchResults } from './search-results'
 
 const TOGGLE_CLASS =
   'size-5 min-w-5 rounded-[4px] p-0 text-muted-foreground data-[state=on]:bg-foreground/15 data-[state=on]:text-foreground [&_svg]:size-3.5!'
 
 export const SearchTab = ({ location }: RightSidebarTabProps) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
   const query = useSearch((state) => state.query)
   const options = useSearch((state) => state.options)
   const showFilters = useSearch((state) => state.showFilters)
@@ -63,10 +68,10 @@ export const SearchTab = ({ location }: RightSidebarTabProps) => {
             <InputGroupInput
               ref={inputRef}
               value={query}
-              aria-label="Search in files"
+              aria-label={t`Search in files`}
               aria-invalid={isInvalid}
               aria-describedby={isInvalid ? 'search-error' : undefined}
-              placeholder="Search"
+              placeholder={t`Search`}
               spellCheck={false}
               autoComplete="off"
               onChange={(event) => setQuery(event.target.value)}
@@ -75,10 +80,10 @@ export const SearchTab = ({ location }: RightSidebarTabProps) => {
             />
             <InputGroupAddon align="inline-end" className="gap-0.5 py-0">
               {SEARCH_TOGGLES.map((toggle) => (
-                <IconTooltip key={toggle.id} label={toggle.label}>
+                <IconTooltip key={toggle.id} label={translate(toggle.label)}>
                   <Toggle
                     size="sm"
-                    aria-label={toggle.label}
+                    aria-label={translate(toggle.label)}
                     pressed={options[toggle.id]}
                     onPressedChange={() => toggleOption(toggle.id)}
                     className={TOGGLE_CLASS}
@@ -89,10 +94,10 @@ export const SearchTab = ({ location }: RightSidebarTabProps) => {
               ))}
             </InputGroupAddon>
           </InputGroup>
-          <IconTooltip label="Files to include and exclude">
+          <IconTooltip label={t`Files to include and exclude`}>
             <Toggle
               size="sm"
-              aria-label="Files to include and exclude"
+              aria-label={t`Files to include and exclude`}
               pressed={showFilters}
               onPressedChange={setShowFilters}
               className={cn(TOGGLE_CLASS, 'size-6 min-w-6')}
@@ -111,8 +116,8 @@ export const SearchTab = ({ location }: RightSidebarTabProps) => {
             <InputGroup className="h-7">
               <InputGroupInput
                 value={include}
-                aria-label="Files to include"
-                placeholder="files to include (e.g. src, *.ts)"
+                aria-label={t`Files to include`}
+                placeholder={t`files to include (e.g. src, *.ts)`}
                 spellCheck={false}
                 autoComplete="off"
                 onChange={(event) => setInclude(event.target.value)}
@@ -122,8 +127,8 @@ export const SearchTab = ({ location }: RightSidebarTabProps) => {
             <InputGroup className="h-7">
               <InputGroupInput
                 value={exclude}
-                aria-label="Files to exclude"
-                placeholder="files to exclude (e.g. *.test.ts, dist)"
+                aria-label={t`Files to exclude`}
+                placeholder={t`files to exclude (e.g. *.test.ts, dist)`}
                 spellCheck={false}
                 autoComplete="off"
                 onChange={(event) => setExclude(event.target.value)}
@@ -138,10 +143,10 @@ export const SearchTab = ({ location }: RightSidebarTabProps) => {
         {status === 'searching' ? <Spinner className="size-3" /> : null}
         <span className="flex-1" />
         {query ? (
-          <IconTooltip label="Search again">
+          <IconTooltip label={t`Search again`}>
             <button
               type="button"
-              aria-label="Search again"
+              aria-label={t`Search again`}
               onClick={() => void startSearch(root)}
               className="icon-action size-6! focus-ring"
             >
@@ -156,6 +161,7 @@ export const SearchTab = ({ location }: RightSidebarTabProps) => {
 }
 
 const SearchSummaryText = () => {
+  const { t } = useLingui()
   const files = useSearch((state) => state.files)
   const status = useSearch((state) => state.status)
   const limited = useSearch((state) => state.limited)
@@ -163,11 +169,19 @@ const SearchSummaryText = () => {
 
   if (!query || status === 'error') return null
   const matches = files.reduce((total, file) => total + file.matches.length, 0)
-  if (status === 'done' && matches === 0) return <span>No results</span>
+  if (status === 'done' && matches === 0) {
+    return (
+      <span>
+        <Trans>No results</Trans>
+      </span>
+    )
+  }
+  const results = plural(matches, { one: '# result', other: '# results' })
+  const fileCount = plural(files.length, { one: '# file', other: '# files' })
+  const summary = t`${results} in ${fileCount}`
   return (
     <span className="truncate" aria-live="polite">
-      {countLabel(matches, 'result')} in {countLabel(files.length, 'file')}
-      {limited ? ' (results limited to the first 2,000)' : ''}
+      {limited ? t`${summary} (results limited to the first 2,000)` : summary}
     </span>
   )
 }

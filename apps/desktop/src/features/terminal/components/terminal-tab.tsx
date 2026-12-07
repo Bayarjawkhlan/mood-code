@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Columns2Icon, PencilIcon, XIcon } from 'lucide-react'
 import { type KeyboardEvent, useRef, useState } from 'react'
 
@@ -28,6 +29,7 @@ type TerminalTabProps = {
 }
 
 export const TerminalTab = ({ tab, title, isActive, onSelect, onSplit, onClose }: TerminalTabProps) => {
+  const { t } = useLingui()
   const splitKeys = useCommandKeys('terminal.split')
 
   const renameRequested = useRef(false)
@@ -70,10 +72,10 @@ export const TerminalTab = ({ tab, title, isActive, onSelect, onSplit, onClose }
         >
           {isRenaming ? (
             <input
-              aria-label="Terminal name"
+              aria-label={t`Terminal name`}
               defaultValue={title}
               maxLength={MAX_TERMINAL_TITLE_LENGTH}
-              placeholder="Terminal"
+              placeholder={t`Terminal`}
               autoFocus
               onFocus={(event) => event.currentTarget.select()}
               onBlur={(event) => handleCommit(event.currentTarget.value)}
@@ -85,19 +87,19 @@ export const TerminalTab = ({ tab, title, isActive, onSelect, onSplit, onClose }
               type="button"
               role="tab"
               aria-selected={isActive}
-              title="Double-click to rename"
+              title={t`Double-click to rename`}
               onClick={onSelect}
               onDoubleClick={() => setIsRenaming(true)}
               className="flex h-6 items-center gap-1.5 rounded px-0.5 whitespace-nowrap outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               {title}
-              {tab.paneIds.length > 1 ? <Columns2Icon aria-label="split" className="size-3" /> : null}
+              {tab.paneIds.length > 1 ? <Columns2Icon aria-label={t`split`} className="size-3" /> : null}
             </button>
           )}
-          <IconTooltip label={`Close ${title}`}>
+          <IconTooltip label={t`Close ${title}`}>
             <button
               type="button"
-              aria-label={`Close ${title}`}
+              aria-label={t`Close ${title}`}
               onClick={onClose}
               className="flex size-5 items-center justify-center rounded outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring"
             >
@@ -113,17 +115,17 @@ export const TerminalTab = ({ tab, title, isActive, onSelect, onSplit, onClose }
           }}
         >
           <PencilIcon />
-          Rename
+          <Trans>Rename</Trans>
         </ContextMenuItem>
         <ContextMenuItem disabled={tab.paneIds.length >= MAX_PANES_PER_TAB} onSelect={onSplit}>
           <Columns2Icon />
-          Split Terminal
+          <Trans>Split Terminal</Trans>
           {splitKeys ? <ContextMenuShortcut>{formatCombo(splitKeys)}</ContextMenuShortcut> : null}
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem variant="destructive" onSelect={onClose}>
           <XIcon />
-          Close Terminal
+          <Trans>Close Terminal</Trans>
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>

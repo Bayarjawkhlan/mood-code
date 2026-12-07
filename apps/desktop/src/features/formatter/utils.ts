@@ -1,9 +1,11 @@
+import { t } from '@lingui/core/macro'
 import type { Options, Plugin } from 'prettier'
 import { toast } from 'sonner'
 
 import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { commandTabKey, openCommandTab } from '@/features/terminal/utils'
+import { i18n } from '@/lib/i18n'
 import { type CustomFormatter, type FormatError, type FormatterConfig, type FormatterTool, ipc } from '@/lib/ipc'
 
 import { FORMATTERS } from './constants'
@@ -38,7 +40,12 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path
 
-export const formatSize = (bytes: number) => `${(bytes / 1_000_000).toFixed(1)} MB`
+export const formatSize = (bytes: number) => {
+  const size = new Intl.NumberFormat(i18n.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(
+    bytes / 1_000_000
+  )
+  return t`${size} MB`
+}
 
 const formatterConfig = (): FormatterConfig => {
   const { customFormatters, disabledFormatters, useProjectFormatter } = useSettings.getState()
@@ -49,8 +56,9 @@ const formatterConfig = (): FormatterConfig => {
 const reportedMissing = new Set<FormatterTool>()
 
 const reportFailure = (root: string, path: string, error: unknown) => {
+  const file = fileName(path)
   if (!isFormatError(error)) {
-    toast.error(`Could not format ${fileName(path)}`, { description: errorText(error) })
+    toast.error(t`Could not format ${file}`, { description: errorText(error) })
     return
   }
   switch (error.type) {
@@ -61,20 +69,24 @@ const reportFailure = (root: string, path: string, error: unknown) => {
       if (reportedMissing.has(error.tool)) return
       reportedMissing.add(error.tool)
       const { name } = FORMATTERS[error.tool]
-      toast.error(`${name} is not installed`, {
-        description: `Install it to format ${fileName(path)}.`,
-        action: { label: 'Formatters', onClick: () => useSettingsDialog.getState().open('formatters') }
+      toast.error(t`${name} is not installed`, {
+        description: t`Install it to format ${file}.`,
+        action: { label: t`Formatters`, onClick: () => useSettingsDialog.getState().open('formatters') }
       })
       return
     }
-    case 'timedOut':
-      toast.error(`${error.name} took too long`, {
-        description: `Formatting ${fileName(path)} was stopped after ${error.seconds} s.`
+    case 'timedOut': {
+      const { name, seconds } = error
+      toast.error(t`${name} took too long`, {
+        description: t`Formatting ${file} was stopped after ${seconds} s.`
       })
       return
-    case 'failed':
-      toast.error(`${error.name} could not format ${fileName(path)}`, { description: error.message })
+    }
+    case 'failed': {
+      const { name } = error
+      toast.error(t`${name} could not format ${file}`, { description: error.message })
       return
+    }
   }
 }
 
@@ -122,11 +134,12 @@ export const downloadFormatter = async (tool: FormatterTool) => {
     clearMissing(tool)
     reportedMissing.delete(tool)
     markChanged()
-    toast.success(status.version ? `${name} ${status.version} is installed` : `${name} is installed`)
+    const { version } = status
+    toast.success(version ? t`${name} ${version} is installed` : t`${name} is installed`)
     return status
   } catch (error) {
     setDownload(tool, { status: 'failed', message: errorText(error) })
-    toast.error(`Could not install ${name}`, { description: errorText(error) })
+    toast.error(t`Could not install ${name}`, { description: errorText(error) })
     return null
   }
 }
@@ -136,16 +149,17 @@ export const uninstallFormatter = async (tool: FormatterTool) => {
   try {
     const status = await ipc.formatterUninstall(tool)
     useFormatter.getState().markChanged()
-    toast(`Removed Mood Code’s copy of ${name}`)
+    toast(t`Removed Mood Code’s copy of ${name}`)
     return status
   } catch (error) {
-    toast.error(`Could not remove ${name}`, { description: errorText(error) })
+    toast.error(t`Could not remove ${name}`, { description: errorText(error) })
     return null
   }
 }
 
 export const runInTerminal = (tool: FormatterTool, command: string) => {
-  openCommandTab(`Install ${FORMATTERS[tool].name}`, null, commandTabKey(), `${command}\r`, () => {
+  const { name } = FORMATTERS[tool]
+  openCommandTab(t`Install ${name}`, null, commandTabKey(), `${command}\r`, () => {
     useFormatter.getState().markChanged()
   })
   useLayout.getState().setTerminalOpen(true)

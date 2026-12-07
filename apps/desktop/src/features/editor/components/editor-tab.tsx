@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { XIcon } from 'lucide-react'
 import type { MouseEvent, PointerEvent } from 'react'
 
@@ -13,6 +14,7 @@ import { TabContextMenu } from './tab-context-menu'
 type EditorTabProps = { groupId: string; tab: EditorTabData; isActive: boolean; isGroupFocused: boolean }
 
 export const EditorTab = ({ groupId, tab, isActive, isGroupFocused }: EditorTabProps) => {
+  const { t } = useLingui()
   const isDirty = useEditor((state) => state.dirty[tab.id] === true)
   const isDragged = useEditor((state) => state.drag?.from.groupId === groupId && state.drag.from.tabId === tab.id)
   const setActive = useEditor((state) => state.setActive)
@@ -55,10 +57,10 @@ export const EditorTab = ({ groupId, tab, isActive, isGroupFocused }: EditorTabP
           <FileIcon name={tab.name} className="size-3.5" />
           {label}
         </button>
-        <IconTooltip label="Close tab" command="editor.closeTab">
+        <IconTooltip label={t`Close tab`} command="editor.closeTab">
           <button
             type="button"
-            aria-label={`Close ${label}`}
+            aria-label={t`Close ${label}`}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={() => closeTab(ref)}
             className={cn(

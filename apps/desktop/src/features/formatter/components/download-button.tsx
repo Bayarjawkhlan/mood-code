@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { DownloadIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -16,7 +17,9 @@ type DownloadButtonProps = {
 }
 
 export const DownloadButton = ({ tool, size, buttonSize = 'sm', onInstalled }: DownloadButtonProps) => {
+  const { t } = useLingui()
   const download = useFormatter((state) => state.downloads[tool])
+  const { name } = FORMATTERS[tool]
 
   const handleClick = async () => {
     const status = await downloadFormatter(tool)
@@ -26,12 +29,16 @@ export const DownloadButton = ({ tool, size, buttonSize = 'sm', onInstalled }: D
   if (download?.status === 'downloading') {
     const done = download.progress?.downloaded ?? 0
     const total = download.progress?.total ?? size
+    const doneSize = formatSize(done)
+    const totalSize = formatSize(total)
     return (
       <div className="flex w-44 flex-col gap-1 text-[11px] text-muted-foreground">
         <span className="tabular-nums">
-          Downloading · {formatSize(done)} of {formatSize(total)}
+          <Trans>
+            Downloading · {doneSize} of {totalSize}
+          </Trans>
         </span>
-        <Progress value={(done / total) * 100} aria-label={`Downloading ${FORMATTERS[tool].name}`} />
+        <Progress value={(done / total) * 100} aria-label={t`Downloading ${name}`} />
       </div>
     )
   }
@@ -39,7 +46,7 @@ export const DownloadButton = ({ tool, size, buttonSize = 'sm', onInstalled }: D
   return (
     <Button variant="outline" size={buttonSize} onClick={() => void handleClick()}>
       <DownloadIcon data-icon="inline-start" />
-      {download?.status === 'failed' ? 'Try again' : `Install ${FORMATTERS[tool].name}`} ({formatSize(size)})
+      {download?.status === 'failed' ? t`Try again` : t`Install ${name}`} ({formatSize(size)})
     </Button>
   )
 }

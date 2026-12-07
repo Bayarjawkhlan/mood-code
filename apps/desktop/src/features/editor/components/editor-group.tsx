@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { CodeIcon } from 'lucide-react'
 
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
@@ -12,6 +13,7 @@ import { EditorTab } from './editor-tab'
 type EditorGroupProps = { groupId: string }
 
 export const EditorGroup = ({ groupId }: EditorGroupProps) => {
+  const { t } = useLingui()
   const group = useEditor((state) => state.groups.find((item) => item.id === groupId))
   const isFocused = useEditor((state) => state.focusedGroupId === groupId)
   const focusGroup = useEditor((state) => state.focusGroup)
@@ -26,7 +28,7 @@ export const EditorGroup = ({ groupId }: EditorGroupProps) => {
   const activeTab = group.tabs.find((tab) => tab.id === group.activeId)
   return (
     <section
-      aria-label="Editor group"
+      aria-label={t`Editor group`}
       data-editor-group={groupId}
       onPointerDownCapture={handleFocus}
       onFocusCapture={handleFocus}
@@ -59,14 +61,16 @@ export const EditorGroup = ({ groupId }: EditorGroupProps) => {
             <EmptyMedia variant="icon">
               <CodeIcon />
             </EmptyMedia>
-            <EmptyTitle>No file open</EmptyTitle>
+            <EmptyTitle>
+              <Trans>No file open</Trans>
+            </EmptyTitle>
             <EmptyDescription>
               {quickOpenKeys ? (
-                <>
+                <Trans>
                   <ComboKeys combo={quickOpenKeys} /> to open a file
-                </>
+                </Trans>
               ) : (
-                'Open a file from the file tree'
+                <Trans>Open a file from the file tree</Trans>
               )}
             </EmptyDescription>
           </EmptyHeader>

@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ChevronRightIcon } from 'lucide-react'
 import { type KeyboardEvent, type MouseEvent, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -131,6 +132,7 @@ const TreeRowButton = ({
 type DraftRowProps = { draft: FileDraft; top: number; depth: number }
 
 const DraftRow = ({ draft, top, depth }: DraftRowProps) => {
+  const { t } = useLingui()
   const setDraft = useFiles((state) => state.setDraft)
 
   const [name, setName] = useState('')
@@ -174,7 +176,7 @@ const DraftRow = ({ draft, top, depth }: DraftRowProps) => {
         autoFocus
         value={name}
         readOnly={isCreating}
-        aria-label={draft.kind === 'dir' ? 'New folder name' : 'New file name'}
+        aria-label={draft.kind === 'dir' ? t`New folder name` : t`New file name`}
         aria-invalid={error !== null}
         aria-describedby={error ? 'file-draft-error' : undefined}
         onChange={(event) => {
@@ -207,6 +209,7 @@ const DraftRow = ({ draft, top, depth }: DraftRowProps) => {
 type FileTreeProps = { root: string; name: string }
 
 export const FileTree = ({ root, name }: FileTreeProps) => {
+  const { t } = useLingui()
   const children = useFiles((state) => state.children)
   const rootError = useFiles((state) => state.errors[root])
   const expanded = useFiles((state) => state.expanded)
@@ -418,7 +421,7 @@ export const FileTree = ({ root, name }: FileTreeProps) => {
         <div
           ref={treeRef}
           role="tree"
-          aria-label={`${name} files`}
+          aria-label={t`${name} files`}
           className="relative"
           style={rowCount > 0 ? { height: rowCount * ROW_HEIGHT } : undefined}
           onKeyDown={handleKeyDown}
@@ -428,15 +431,19 @@ export const FileTree = ({ root, name }: FileTreeProps) => {
             <div className="flex flex-col items-start gap-2 p-3 text-xs">
               <p className="break-all text-muted-foreground">{rootError}</p>
               <Button variant="outline" size="xs" onClick={() => void loadDir(root)}>
-                Try again
+                <Trans>Try again</Trans>
               </Button>
             </div>
           ) : null}
           {rootEntries === undefined && !rootError ? (
-            <p className="p-3 text-xs text-muted-foreground">Loading…</p>
+            <p className="p-3 text-xs text-muted-foreground">
+              <Trans>Loading…</Trans>
+            </p>
           ) : null}
           {rootEntries?.length === 0 && draftIndex === null ? (
-            <p className="p-3 text-xs text-muted-foreground">This folder is empty.</p>
+            <p className="p-3 text-xs text-muted-foreground">
+              <Trans>This folder is empty.</Trans>
+            </p>
           ) : null}
           {draft && draftIndex !== null ? (
             <DraftRow
@@ -466,10 +473,16 @@ export const FileTree = ({ root, name }: FileTreeProps) => {
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent className="min-w-48" onCloseAutoFocus={handleMenuCloseAutoFocus}>
-        <ContextMenuItem onSelect={() => startDraft(root, menuTarget, 'file')}>New File…</ContextMenuItem>
-        <ContextMenuItem onSelect={() => startDraft(root, menuTarget, 'dir')}>New Folder…</ContextMenuItem>
+        <ContextMenuItem onSelect={() => startDraft(root, menuTarget, 'file')}>
+          <Trans>New File…</Trans>
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={() => startDraft(root, menuTarget, 'dir')}>
+          <Trans>New Folder…</Trans>
+        </ContextMenuItem>
         <ContextMenuSeparator />
-        <ContextMenuItem onSelect={() => revealInFinder(menuTarget)}>Reveal in Finder</ContextMenuItem>
+        <ContextMenuItem onSelect={() => revealInFinder(menuTarget)}>
+          <Trans>Reveal in Finder</Trans>
+        </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
   )

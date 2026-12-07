@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { FilePlusIcon, FolderPlusIcon, ListCollapseIcon, RefreshCwIcon } from 'lucide-react'
 
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -19,6 +20,7 @@ const HeaderButton = ({ label, onClick, children }: HeaderButtonProps) => (
 )
 
 export const FilesTab = ({ location }: { location: ActiveLocation }) => {
+  const { t } = useLingui()
   const refresh = useFiles((state) => state.refreshLoaded)
   const collapseAll = useFiles((state) => state.collapseAll)
   const selectedPath = useSelectedPath()
@@ -33,16 +35,16 @@ export const FilesTab = ({ location }: { location: ActiveLocation }) => {
           {location.name}
         </span>
         <div className="flex items-center gap-0.5 opacity-0 group-focus-within/files:opacity-100 group-hover/files:opacity-100">
-          <HeaderButton label="New File" onClick={() => startDraft(location.root, selectedPath, 'file')}>
+          <HeaderButton label={t`New File`} onClick={() => startDraft(location.root, selectedPath, 'file')}>
             <FilePlusIcon />
           </HeaderButton>
-          <HeaderButton label="New Folder" onClick={() => startDraft(location.root, selectedPath, 'dir')}>
+          <HeaderButton label={t`New Folder`} onClick={() => startDraft(location.root, selectedPath, 'dir')}>
             <FolderPlusIcon />
           </HeaderButton>
-          <HeaderButton label="Refresh" onClick={() => void refresh()}>
+          <HeaderButton label={t`Refresh`} onClick={() => void refresh()}>
             <RefreshCwIcon />
           </HeaderButton>
-          <HeaderButton label="Collapse folders" onClick={collapseAll}>
+          <HeaderButton label={t`Collapse folders`} onClick={collapseAll}>
             <ListCollapseIcon />
           </HeaderButton>
         </div>

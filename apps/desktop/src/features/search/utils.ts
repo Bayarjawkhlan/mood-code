@@ -1,4 +1,5 @@
 import { EditorView } from '@codemirror/view'
+import { msg } from '@lingui/core/macro'
 
 import { revealInFile } from '@/features/editor/utils'
 import { useLayout } from '@/features/shell/store'
@@ -96,8 +97,6 @@ export const relativeFolder = (root: string, path: string) => {
   return slash === -1 ? '' : relative.slice(0, slash)
 }
 
-export const countLabel = (count: number, noun: string) => `${count} ${count === 1 ? noun : `${noun}s`}`
-
 export const sortedFiles = (files: Array<SearchFile>) => [...files].sort((a, b) => a.path.localeCompare(b.path))
 
 const editorSelection = (target: Element | null) => {
@@ -114,7 +113,7 @@ const editorSelection = (target: Element | null) => {
 registerCommands([
   {
     id: 'view.search',
-    title: 'Search in files',
+    title: msg`Search in files`,
     category: 'View',
     defaultKeys: keys('Shift+Meta+KeyF'),
     when: 'always',

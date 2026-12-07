@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { PanelBottomIcon, PanelRightIcon, SettingsIcon } from 'lucide-react'
 
 import { RemoteIndicator } from '@/features/remote/components/remote-indicator'
@@ -10,6 +11,7 @@ import { BarButton } from './bar-button'
 import { UsagePopover } from './usage-popover'
 
 export const PanelToggles = ({ className }: { className?: string }) => {
+  const { t } = useLingui()
   const terminalOpen = useLayout((state) => state.terminalOpen)
   const rightSidebarOpen = useLayout((state) => state.rightSidebarOpen)
   const toggleTerminal = useLayout((state) => state.toggleTerminal)
@@ -18,7 +20,7 @@ export const PanelToggles = ({ className }: { className?: string }) => {
   return (
     <div className={cn('flex shrink-0 items-center gap-0.5', className)}>
       <BarButton
-        label="Toggle bottom panel"
+        label={t`Toggle bottom panel`}
         command="view.toggleTerminal"
         isActive={terminalOpen}
         onClick={toggleTerminal}
@@ -26,7 +28,7 @@ export const PanelToggles = ({ className }: { className?: string }) => {
         <PanelBottomIcon />
       </BarButton>
       <BarButton
-        label="Toggle right sidebar"
+        label={t`Toggle right sidebar`}
         command="view.toggleRightSidebar"
         isActive={rightSidebarOpen}
         onClick={toggleRightSidebar}
@@ -36,7 +38,7 @@ export const PanelToggles = ({ className }: { className?: string }) => {
       <RemoteIndicator />
       <SimulatorButton />
       <UsagePopover />
-      <BarButton label="Settings" command="general.settings" onClick={() => useSettingsDialog.getState().open()}>
+      <BarButton label={t`Settings`} command="general.settings" onClick={() => useSettingsDialog.getState().open()}>
         <SettingsIcon />
       </BarButton>
     </div>

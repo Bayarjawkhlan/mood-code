@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { RotateCcwIcon } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -21,6 +22,7 @@ type StatusState =
   | { kind: 'failed'; message: string }
 
 export const FormattersSection = () => {
+  const { t } = useLingui()
   const location = useActiveLocation()
   const useProject = useSettings((state) => state.useProjectFormatter)
   const update = useSettings((state) => state.update)
@@ -48,18 +50,25 @@ export const FormattersSection = () => {
   const handleChanged = useCallback(() => setReload((value) => value + 1), [])
 
   const project = location?.project ?? null
+  const message = state.kind === 'failed' ? state.message : ''
   const found = state.kind === 'ready' ? state.status.project : []
+  const projectName = project?.name ?? ''
+  const foundNames = found.map((item) => item.name).join(t` and `)
   const projectDescription =
     project === null
-      ? 'A project’s Prettier or Biome in node_modules wins over everything else. Open a project to see what it has.'
+      ? t`A project’s Prettier or Biome in node_modules wins over everything else. Open a project to see what it has.`
       : found.length > 0
-        ? `${project.name} has its own ${found.map((item) => item.name).join(' and ')}, used for the files it formats.`
-        : `${project.name} has no Prettier or Biome of its own, so the formatters below are used.`
+        ? t`${projectName} has its own ${foundNames}, used for the files it formats.`
+        : t`${projectName} has no Prettier or Biome of its own, so the formatters below are used.`
 
   return (
     <div className="flex flex-col gap-8">
       <div className="divide-y rounded-lg border bg-card">
-        <SettingsRowFrame id="use-project-formatter" title="Project’s own formatter" description={projectDescription}>
+        <SettingsRowFrame
+          id="use-project-formatter"
+          title={t`Project’s own formatter`}
+          description={projectDescription}
+        >
           <Switch
             id="use-project-formatter"
             aria-describedby="use-project-formatter-description"
@@ -71,10 +80,12 @@ export const FormattersSection = () => {
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-0.5 px-4">
-          <h3 className="text-[13px] font-medium text-foreground">Built-in formatters</h3>
+          <h3 className="text-[13px] font-medium text-foreground"><Trans>Built-in formatters</Trans></h3>
           <p className="text-xs text-muted-foreground">
-            One per language. Ruff, clang-format, shfmt and google-java-format download into Mood Code’s own folder;
-            the others come with their language’s toolchain. A switched-off formatter is skipped.
+            <Trans>
+              One per language. Ruff, clang-format, shfmt and google-java-format download into Mood Code’s own
+              folder; the others come with their language’s toolchain. A switched-off formatter is skipped.
+            </Trans>
           </p>
         </div>
         {state.kind === 'ready' ? (
@@ -86,7 +97,7 @@ export const FormattersSection = () => {
         ) : (
           <div className="flex items-center justify-center gap-2 rounded-lg border bg-card px-4 py-6 text-xs text-muted-foreground">
             {state.kind === 'loading' ? <Spinner className="size-4" /> : null}
-            {state.kind === 'loading' ? 'Looking for formatters…' : `Could not check formatters: ${state.message}`}
+            {state.kind === 'loading' ? t`Looking for formatters…` : t`Could not check formatters: ${message}`}
           </div>
         )}
       </div>
@@ -99,6 +110,7 @@ export const FormattersSection = () => {
 }
 
 const DeclinedPrompts = () => {
+  const { t } = useLingui()
   const declined = useFormatter((state) => state.declined)
   const resetDeclined = useFormatter((state) => state.resetDeclined)
   const projects = useWorkspace((state) => state.projects)
@@ -107,14 +119,14 @@ const DeclinedPrompts = () => {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-0.5 px-4">
-        <h3 className="text-[13px] font-medium text-foreground">Install prompts you turned off</h3>
+        <h3 className="text-[13px] font-medium text-foreground"><Trans>Install prompts you turned off</Trans></h3>
         <p className="text-xs text-muted-foreground">
-          “Not now” on a missing formatter stops asking in that project. Reset to be asked again.
+          <Trans>“Not now” on a missing formatter stops asking in that project. Reset to be asked again.</Trans>
         </p>
       </div>
       {entries.length === 0 ? (
         <div className="rounded-lg border border-dashed px-4 py-5 text-center text-xs text-muted-foreground">
-          None. Mood Code asks again whenever a formatter is missing.
+          <Trans>None. Mood Code asks again whenever a formatter is missing.</Trans>
         </div>
       ) : (
         <div className="divide-y rounded-lg border bg-card">
@@ -122,7 +134,7 @@ const DeclinedPrompts = () => {
             <div key={projectId} className="flex items-center gap-4 px-4 py-2.5">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="truncate text-[13px] text-foreground">
-                  {projects.find((project) => project.id === projectId)?.name ?? 'Removed project'}
+                  {projects.find((project) => project.id === projectId)?.name ?? t`Removed project`}
                 </span>
                 <span className="truncate text-xs text-muted-foreground">
                   {tools.map((tool) => FORMATTERS[tool].name).join(', ')}
@@ -130,7 +142,7 @@ const DeclinedPrompts = () => {
               </div>
               <Button variant="ghost" size="sm" onClick={() => resetDeclined(projectId, null)}>
                 <RotateCcwIcon data-icon="inline-start" />
-                Reset
+                <Trans>Reset</Trans>
               </Button>
             </div>
           ))}

@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Columns2Icon, EraserIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react'
 import { type ReactNode, useEffect, useRef } from 'react'
 
@@ -42,6 +43,7 @@ const PaneSlot = ({ index, children }: { index: number; children: ReactNode }) =
 )
 
 export const TerminalPanel = () => {
+  const { t } = useLingui()
   const allTabs = useTerminals((state) => state.tabs)
   const activeTabId = useTerminals((state) => state.activeTabId)
   const setActiveTab = useTerminals((state) => state.setActiveTab)
@@ -92,20 +94,21 @@ export const TerminalPanel = () => {
   )
   const confirmingTitle = confirmingTab ? titles.get(confirmingTab.id) : undefined
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null
+  const folderName = location?.name ?? t`this folder`
   const isSplit = (activeTab?.paneIds.length ?? 0) > 1
   return (
-    <section data-terminal-panel aria-label="Terminal" className="flex h-full min-h-0 flex-col bg-background">
+    <section data-terminal-panel aria-label={t`Terminal`} className="flex h-full min-h-0 flex-col bg-background">
       <div className="flex h-9 shrink-0 items-stretch border-b bg-sidebar">
         <div
           role="tablist"
-          aria-label="Terminals"
+          aria-label={t`Terminals`}
           className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none]"
         >
           {tabs.map((tab) => (
             <TerminalTab
               key={tab.id}
               tab={tab}
-              title={titles.get(tab.id) ?? 'Terminal'}
+              title={titles.get(tab.id) ?? t`Terminal`}
               isActive={tab.id === activeTabId}
               onSelect={() => handleSelectTab(tab.id)}
               onSplit={() => handleSplitTab(tab.id)}
@@ -114,11 +117,11 @@ export const TerminalPanel = () => {
           ))}
         </div>
         <div className="flex shrink-0 items-center gap-0.5 px-1">
-          <BarButton label="New terminal" command="terminal.new" onClick={() => newTerminal(cwd)}>
+          <BarButton label={t`New terminal`} command="terminal.new" onClick={() => newTerminal(cwd)}>
             <PlusIcon />
           </BarButton>
           <BarButton
-            label="Split terminal"
+            label={t`Split terminal`}
             command="terminal.split"
             disabled={!activeTab || activeTab.paneIds.length >= MAX_PANES_PER_TAB}
             onClick={() => activeTab && splitTerminal(activeTab.id, cwd)}
@@ -126,7 +129,7 @@ export const TerminalPanel = () => {
             <Columns2Icon />
           </BarButton>
           <BarButton
-            label="Clear terminal"
+            label={t`Clear terminal`}
             combo={keys('Meta+KeyK')}
             disabled={!activeTab}
             onClick={() => activeTab && clearPane(activeTab.activePaneId)}
@@ -134,14 +137,14 @@ export const TerminalPanel = () => {
             <EraserIcon />
           </BarButton>
           <BarButton
-            label="Kill terminal"
+            label={t`Kill terminal`}
             command="terminal.kill"
             disabled={!activeTab}
             onClick={() => activeTab && askToClose({ kind: 'pane', id: activeTab.activePaneId })}
           >
             <Trash2Icon />
           </BarButton>
-          <BarButton label="Hide terminal" command="view.toggleTerminal" onClick={toggleTerminal}>
+          <BarButton label={t`Hide terminal`} command="view.toggleTerminal" onClick={toggleTerminal}>
             <XIcon />
           </BarButton>
         </div>
@@ -167,10 +170,12 @@ export const TerminalPanel = () => {
         )
       ) : tabCount === 0 ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
-          <p>No terminal in {location?.name ?? 'this folder'} yet.</p>
+          <p>
+            <Trans>No terminal in {folderName} yet.</Trans>
+          </p>
           <Button variant="secondary" size="sm" onClick={() => newTerminal(cwd)}>
             <PlusIcon />
-            New terminal
+            <Trans>New terminal</Trans>
           </Button>
         </div>
       ) : null}
@@ -178,14 +183,18 @@ export const TerminalPanel = () => {
         <AlertDialogContent size="sm">
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirmingTitle ? `Close ${confirmingTitle}?` : 'Close this terminal?'}
+              {confirmingTitle ? t`Close ${confirmingTitle}?` : t`Close this terminal?`}
             </AlertDialogTitle>
-            <AlertDialogDescription>A command is still running in it and will be stopped.</AlertDialogDescription>
+            <AlertDialogDescription>
+              <Trans>A command is still running in it and will be stopped.</Trans>
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>
+              <Trans>Cancel</Trans>
+            </AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={confirmClose}>
-              Close
+              <Trans>Close</Trans>
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -1,3 +1,5 @@
+import { plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useRef } from 'react'
 
 import {
@@ -16,6 +18,7 @@ import { useEditor } from '../store'
 import { discardAndClose, saveAndClose, tabLabel, tabTooltip } from '../utils'
 
 export const SaveChangesDialog = () => {
+  const { t } = useLingui()
   const closing = useEditor((state) => state.closing)
   const setClosing = useEditor((state) => state.setClosing)
 
@@ -41,14 +44,20 @@ export const SaveChangesDialog = () => {
 
   const unsaved = closing?.unsaved ?? []
   const single = unsaved.length === 1 ? unsaved[0] : undefined
+  const singleName = single?.name ?? ''
+  const unsavedCount = unsaved.length
   return (
     <AlertDialog open={closing !== null} onOpenChange={handleOpenChange}>
       <AlertDialogContent className="data-[size=default]:sm:max-w-md" onOpenAutoFocus={handleOpenAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {single ? `Save changes to ${single.name}?` : `Save changes to ${unsaved.length} files?`}
+            {single
+              ? t`Save changes to ${singleName}?`
+              : plural(unsavedCount, { one: 'Save changes to # file?', other: 'Save changes to # files?' })}
           </AlertDialogTitle>
-          <AlertDialogDescription>Your changes are lost if you don’t save them.</AlertDialogDescription>
+          <AlertDialogDescription>
+            <Trans>Your changes are lost if you don’t save them.</Trans>
+          </AlertDialogDescription>
         </AlertDialogHeader>
         {single ? null : (
           <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto text-sm">
@@ -63,11 +72,13 @@ export const SaveChangesDialog = () => {
         )}
         <AlertDialogFooter>
           <AlertDialogAction variant="outline" className="sm:mr-auto" onClick={handleDiscard}>
-            {single ? 'Don’t save' : 'Don’t Save'}
+            {single ? <Trans>Don’t save</Trans> : <Trans>Don’t Save</Trans>}
           </AlertDialogAction>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>
+            <Trans>Cancel</Trans>
+          </AlertDialogCancel>
           <AlertDialogAction ref={saveRef} onClick={handleSave}>
-            {single ? 'Save' : 'Save All'}
+            {single ? <Trans>Save</Trans> : <Trans>Save All</Trans>}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

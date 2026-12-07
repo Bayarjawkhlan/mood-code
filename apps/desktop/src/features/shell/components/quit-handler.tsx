@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -16,6 +18,7 @@ import { useWorkspace } from '@/features/workspace/store'
 import { ipc } from '@/lib/ipc'
 
 export const QuitHandler = () => {
+  useLingui()
   const quitMode = useSettings((state) => state.quitMode)
   const runningCount = useWorkspace(
     (state) => state.threads.filter((thread) => thread.turnStartedAt !== null).length
@@ -29,7 +32,7 @@ export const QuitHandler = () => {
 
   useEffect(() => {
     const stopRequested = ipc.onQuitRequested(() => setIsAsking(true))
-    const stopReleased = ipc.onQuitHoldReleased(() => toast('Hold ⌘Q to quit', { id: 'quit-hold', duration: 2000 }))
+    const stopReleased = ipc.onQuitHoldReleased(() => toast(t`Hold ⌘Q to quit`, { id: 'quit-hold', duration: 2000 }))
     return () => {
       void stopRequested.then((stop) => stop())
       void stopReleased.then((stop) => stop())
@@ -37,24 +40,37 @@ export const QuitHandler = () => {
   }, [])
 
   const handleQuit = () => {
-    ipc.appQuit().catch((error: unknown) => toast.error(`Could not quit: ${String(error)}`))
+    ipc.appQuit().catch((error: unknown) => {
+      const reason = String(error)
+      toast.error(t`Could not quit: ${reason}`)
+    })
   }
 
   return (
     <AlertDialog open={isAsking} onOpenChange={setIsAsking}>
       <AlertDialogContent size="sm">
         <AlertDialogHeader>
-          <AlertDialogTitle>Quit Mood Code?</AlertDialogTitle>
+          <AlertDialogTitle>
+            <Trans>Quit Mood Code?</Trans>
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            {runningCount === 0
-              ? 'Terminals and their running commands are closed.'
-              : `${runningCount} ${runningCount === 1 ? 'thread is' : 'threads are'} still working and will be stopped.`}
+            {runningCount === 0 ? (
+              <Trans>Terminals and their running commands are closed.</Trans>
+            ) : (
+              <Plural
+                value={runningCount}
+                one="# thread is still working and will be stopped."
+                other="# threads are still working and will be stopped."
+              />
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>
+            <Trans>Cancel</Trans>
+          </AlertDialogCancel>
           <AlertDialogAction autoFocus onClick={handleQuit}>
-            Quit
+            <Trans>Quit</Trans>
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

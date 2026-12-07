@@ -1,5 +1,6 @@
 import '@xterm/xterm/css/xterm.css'
 
+import { msg, t } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
@@ -336,14 +337,14 @@ export const clearTerminalHistory = async (scope: string | null) => {
   try {
     await ipc.historyClear(scope)
   } catch (error) {
-    toast.error('Could not clear the terminal history', { description: String(error) })
+    toast.error(t`Could not clear the terminal history`, { description: String(error) })
     return
   }
   panes.forEach((pane) => {
     pane.lastSuggestion = null
     hideGhost(pane)
   })
-  toast.success('Terminal history cleared')
+  toast.success(t`Terminal history cleared`)
 }
 
 const startShell = async (paneId: string, pane: Pane) => {
@@ -364,7 +365,7 @@ const startShell = async (paneId: string, pane: Pane) => {
       pane.pending = ''
     }
   } catch (error) {
-    toast.error('Could not start the terminal', { description: String(error) })
+    toast.error(t`Could not start the terminal`, { description: String(error) })
     removePane(paneId)
   }
 }
@@ -442,13 +443,13 @@ const commandTitle = (text: string) => {
     .split(/\r?\n/)
     .map((item) => item.trim())
     .find((item) => item.length > 0)
-  return line === undefined ? 'Command' : clip(line)
+  return line === undefined ? t`Command` : clip(line)
 }
 
 export const commandInput = (command: string) => `${command.replace(/\r?\n/g, '\r')}\r`
 
 // Store order is tab order, so "Terminal N" is the tab's place among its project's unnamed plain tabs.
-export const terminalTitles = (tabs: ReadonlyArray<ProjectTerminalTab>) => {
+export const terminalTitles = (tabs: ReadonlyArray<ProjectTerminalTab>, isTranslated = true) => {
   const counts = new Map<string | null, number>()
   const titles = new Map<string, string>()
   for (const tab of tabs) {
@@ -459,7 +460,7 @@ export const terminalTitles = (tabs: ReadonlyArray<ProjectTerminalTab>) => {
     }
     const number = (counts.get(tab.cwdKey) ?? 0) + 1
     counts.set(tab.cwdKey, number)
-    titles.set(tab.id, `Terminal ${number}`)
+    titles.set(tab.id, isTranslated ? t`Terminal ${number}` : `Terminal ${number}`)
   }
   return titles
 }
@@ -514,7 +515,7 @@ export const openPhoneTerminal = async (cwd: string, cwdKey: string, cols: numbe
 
 export const phoneTerminals = (cwdKey: string) => {
   const { tabs } = useTerminals.getState()
-  const titles = terminalTitles(tabs)
+  const titles = terminalTitles(tabs, false)
   return tabs
     .filter((tab) => tab.cwdKey === cwdKey)
     .flatMap((tab) =>
@@ -689,7 +690,7 @@ const cycleTerminal = (step: 1 | -1) => {
 registerCommands([
   {
     id: 'terminal.toggle',
-    title: 'Toggle terminal',
+    title: msg`Toggle terminal`,
     category: 'Terminal',
     defaultKeys: keys('Ctrl+Backquote'),
     when: 'always',
@@ -703,7 +704,7 @@ registerCommands([
   },
   {
     id: 'terminal.new',
-    title: 'New terminal',
+    title: msg`New terminal`,
     category: 'Terminal',
     defaultKeys: keys('Ctrl+Shift+Backquote'),
     when: 'always',
@@ -715,7 +716,7 @@ registerCommands([
   },
   {
     id: 'terminal.split',
-    title: 'Split terminal',
+    title: msg`Split terminal`,
     category: 'Terminal',
     defaultKeys: keys('Meta+Backslash'),
     when: 'terminal',
@@ -726,7 +727,7 @@ registerCommands([
   },
   {
     id: 'terminal.kill',
-    title: 'Kill terminal',
+    title: msg`Kill terminal`,
     category: 'Terminal',
     defaultKeys: keys('Meta+KeyW'),
     when: 'terminal',
@@ -737,7 +738,7 @@ registerCommands([
   },
   {
     id: 'terminal.previous',
-    title: 'Previous terminal',
+    title: msg`Previous terminal`,
     category: 'Terminal',
     defaultKeys: keys('Shift+Meta+BracketLeft'),
     when: 'terminal',
@@ -745,7 +746,7 @@ registerCommands([
   },
   {
     id: 'terminal.next',
-    title: 'Next terminal',
+    title: msg`Next terminal`,
     category: 'Terminal',
     defaultKeys: keys('Shift+Meta+BracketRight'),
     when: 'terminal',

@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
 
 import {
@@ -33,6 +34,7 @@ const fuzzyScore = (query: string, candidate: string) => {
 }
 
 export const QuickOpen = () => {
+  const { t } = useLingui()
   const open = useEditor((state) => state.quickOpen)
   const setOpen = useEditor((state) => state.setQuickOpen)
   const openFile = useEditor((state) => state.openFile)
@@ -61,16 +63,22 @@ export const QuickOpen = () => {
         .slice(0, MAX_RESULTS)
         .map((result) => result.file)
     : files.slice(0, MAX_RESULTS)
+  const projectName = project?.name ?? ''
   return (
-    <CommandDialog open={open} onOpenChange={setOpen} title="Go to file" description="Search files in the project">
+    <CommandDialog
+      open={open}
+      onOpenChange={setOpen}
+      title={t`Go to file`}
+      description={t`Search files in the project`}
+    >
       <Command shouldFilter={false}>
       <CommandInput
-        placeholder={project ? `Search ${project.name}…` : 'Open a project first'}
+        placeholder={project ? t`Search ${projectName}…` : t`Open a project first`}
         value={query}
         onValueChange={setQuery}
       />
       <CommandList>
-        <CommandEmpty>No files found.</CommandEmpty>
+        <CommandEmpty>{t`No files found.`}</CommandEmpty>
         <CommandGroup>
           {results.map((file) => (
             <CommandItem key={file} value={file} onSelect={() => handleSelect(file)}>

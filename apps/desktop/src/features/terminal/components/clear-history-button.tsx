@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 
 import {
@@ -23,28 +25,36 @@ type ClearHistoryButtonProps = {
 }
 
 export const ClearHistoryButton = ({ id, describedBy, scope, projectName }: ClearHistoryButtonProps) => {
+  useLingui()
   const [isConfirming, setIsConfirming] = useState(false)
 
-  const where = scope === null ? 'in every project and folder' : `in ${projectName ?? 'this project'}`
+  const project = projectName ?? t`this project`
+  const where = scope === null ? t`in every project and folder` : t`in ${project}`
 
   return (
     <>
       <Button id={id} aria-describedby={describedBy} variant="outline" size="sm" onClick={() => setIsConfirming(true)}>
-        Clear…
+        <Trans>Clear…</Trans>
       </Button>
       <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
         <AlertDialogContent size="sm">
           <AlertDialogHeader>
-            <AlertDialogTitle>Clear terminal history?</AlertDialogTitle>
+            <AlertDialogTitle>
+              <Trans>Clear terminal history?</Trans>
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Mood Code forgets the commands run in its terminals {where} and stops suggesting them. Your shell’s own
-              history is not touched.
+              <Trans>
+                Mood Code forgets the commands run in its terminals {where} and stops suggesting them. Your shell’s
+                own history is not touched.
+              </Trans>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>
+              <Trans>Cancel</Trans>
+            </AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={() => void clearTerminalHistory(scope)}>
-              Clear history
+              <Trans>Clear history</Trans>
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

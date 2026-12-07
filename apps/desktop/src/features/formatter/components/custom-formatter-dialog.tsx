@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { open } from '@tauri-apps/plugin-dialog'
 import { FolderOpenIcon } from 'lucide-react'
 import { useState } from 'react'
@@ -35,12 +36,13 @@ export const CustomFormatterDialog = ({ editing, open: isOpen, onOpenChange }: C
 type FormatterFormProps = { editing: CustomFormatter | null; onClose: () => void }
 
 const FormatterForm = ({ editing, onClose }: FormatterFormProps) => {
+  const { t } = useLingui()
   const [name, setName] = useState(editing?.name ?? '')
   const [fileTypes, setFileTypes] = useState(editing?.fileTypes.join(', ') ?? '')
   const [command, setCommand] = useState(editing?.command ?? '')
 
   const handleChooseFile = async () => {
-    const picked = await open({ multiple: false, directory: false, title: 'Choose a formatter program' })
+    const picked = await open({ multiple: false, directory: false, title: t`Choose a formatter program` })
     if (typeof picked === 'string') setCommand(programCommand(picked))
   }
 
@@ -62,15 +64,19 @@ const FormatterForm = ({ editing, onClose }: FormatterFormProps) => {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       <DialogHeader>
-        <DialogTitle>{editing ? 'Edit formatter' : 'Add formatter'}</DialogTitle>
+        <DialogTitle>{editing ? <Trans>Edit formatter</Trans> : <Trans>Add formatter</Trans>}</DialogTitle>
         <DialogDescription>
-          Runs in every project, ahead of the built-in formatter for the same files. A project’s own Prettier or Biome
-          still wins.
+          <Trans>
+            Runs in every project, ahead of the built-in formatter for the same files. A project’s own Prettier or
+            Biome still wins.
+          </Trans>
         </DialogDescription>
       </DialogHeader>
       <FieldGroup>
         <Field>
-          <FieldLabel htmlFor="custom-formatter-name">Name</FieldLabel>
+          <FieldLabel htmlFor="custom-formatter-name">
+            <Trans>Name</Trans>
+          </FieldLabel>
           <Input
             id="custom-formatter-name"
             value={name}
@@ -83,7 +89,9 @@ const FormatterForm = ({ editing, onClose }: FormatterFormProps) => {
           />
         </Field>
         <Field>
-          <FieldLabel htmlFor="custom-formatter-types">File types</FieldLabel>
+          <FieldLabel htmlFor="custom-formatter-types">
+            <Trans>File types</Trans>
+          </FieldLabel>
           <Input
             id="custom-formatter-types"
             value={fileTypes}
@@ -94,11 +102,15 @@ const FormatterForm = ({ editing, onClose }: FormatterFormProps) => {
             className="font-mono md:text-[13px]"
           />
           <FieldDescription className="text-xs">
-            Extensions such as <code>.ts, .tsx</code> or exact file names such as <code>Dockerfile</code>.
+            <Trans>
+              Extensions such as <code>.ts, .tsx</code> or exact file names such as <code>Dockerfile</code>.
+            </Trans>
           </FieldDescription>
         </Field>
         <Field>
-          <FieldLabel htmlFor="custom-formatter-command">Command</FieldLabel>
+          <FieldLabel htmlFor="custom-formatter-command">
+            <Trans>Command</Trans>
+          </FieldLabel>
           <div className="flex items-center gap-2">
             <Input
               id="custom-formatter-command"
@@ -111,21 +123,23 @@ const FormatterForm = ({ editing, onClose }: FormatterFormProps) => {
             />
             <Button type="button" variant="outline" size="sm" onClick={() => void handleChooseFile()}>
               <FolderOpenIcon data-icon="inline-start" />
-              Choose file…
+              <Trans>Choose file…</Trans>
             </Button>
           </div>
           <FieldDescription className="text-xs">
-            Gets the file’s text on stdin and prints the formatted text on stdout. <code>{'{file}'}</code> passes the
-            file’s path. Runs in the project folder; stopped after 20 s.
+            <Trans>
+              Gets the file’s text on stdin and prints the formatted text on stdout. <code>{'{file}'}</code> passes
+              the file’s path. Runs in the project folder; stopped after 20 s.
+            </Trans>
           </FieldDescription>
         </Field>
       </FieldGroup>
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onClose}>
-          Cancel
+          <Trans>Cancel</Trans>
         </Button>
         <Button type="submit" disabled={!canSave}>
-          {editing ? 'Save' : 'Add formatter'}
+          {editing ? <Trans>Save</Trans> : <Trans>Add formatter</Trans>}
         </Button>
       </DialogFooter>
     </form>

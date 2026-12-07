@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { Link, useMatch, useParams } from '@tanstack/react-router'
 import { ClockIcon } from 'lucide-react'
 
@@ -13,6 +14,7 @@ import { PanelToggles } from './panel-toggles'
 import { TitleRowContent } from './title-row'
 
 export const TopBar = ({ hasThreadArea }: { hasThreadArea: boolean }) => {
+  const { t } = useLingui()
   const { threadId, subThreadId, scheduleId } = useParams({ strict: false })
   const isSchedulesList = useMatch({ from: '/threads/schedules', shouldThrow: false }) !== undefined
 
@@ -20,12 +22,11 @@ export const TopBar = ({ hasThreadArea }: { hasThreadArea: boolean }) => {
     (state) => state.schedules.find((schedule) => schedule.id === scheduleId)?.name ?? null
   )
   const threadTitle = useWorkspace((state) => state.threads.find((item) => item.id === threadId)?.title ?? null)
-  const subThreadTitle = useWorkspace((state) => {
-    const sub = state.threads
-      .find((item) => item.id === threadId)
-      ?.subThreads.find((item) => item.id === subThreadId)
-    return sub ? (sub.kind === 'side' ? 'Side question' : sub.title) : null
-  })
+  const subThread = useWorkspace(
+    (state) =>
+      state.threads.find((item) => item.id === threadId)?.subThreads.find((item) => item.id === subThreadId) ?? null
+  )
+  const subThreadTitle = subThread ? (subThread.kind === 'side' ? t`Side question` : subThread.title) : null
   const threadProject = useWorkspace((state) =>
     findProject(state.projects, state.threads.find((item) => item.id === threadId)?.projectId ?? null)
   )
@@ -39,7 +40,7 @@ export const TopBar = ({ hasThreadArea }: { hasThreadArea: boolean }) => {
   const isStartPage = threadId === undefined && !isSchedulePage
   const project = isStartPage ? draftProject : threadProject
   const hasProjectContext = isStartPage || threadTitle !== null
-  const title = threadTitle ?? 'New thread'
+  const title = threadTitle ?? t`New thread`
   return (
     <header data-tauri-drag-region="deep" className="flex h-11 shrink-0 items-center gap-2 border-b bg-titlebar px-2">
       {sidebarOpen ? null : (
@@ -52,16 +53,16 @@ export const TopBar = ({ hasThreadArea }: { hasThreadArea: boolean }) => {
         {!hasThreadArea ? (
           <>
             <ProjectAvatar project={location?.project ?? null} size="md" />
-            <span className="truncate font-medium text-foreground">{location?.name ?? 'No project'}</span>
+            <span className="truncate font-medium text-foreground">{location?.name ?? t`No project`}</span>
           </>
         ) : isSchedulePage ? (
           <>
             <ClockIcon className="size-4 shrink-0 text-muted-foreground" />
             {scheduleName === null ? (
-              <span className="truncate font-medium text-foreground">Schedules</span>
+              <span className="truncate font-medium text-foreground">{t`Schedules`}</span>
             ) : (
               <span className="flex min-w-0 items-center gap-1.5">
-                <span className="shrink-0 text-muted-foreground">Schedules</span>
+                <span className="shrink-0 text-muted-foreground">{t`Schedules`}</span>
                 <span className="text-muted-foreground/60">/</span>
                 <span className="truncate font-medium text-foreground">{scheduleName}</span>
               </span>
@@ -71,7 +72,7 @@ export const TopBar = ({ hasThreadArea }: { hasThreadArea: boolean }) => {
           <>
             <ProjectAvatar project={project} size="md" />
             <span className="flex min-w-0 items-center gap-1.5">
-              <span className="max-w-48 shrink-0 truncate text-muted-foreground">{project?.name ?? 'No project'}</span>
+              <span className="max-w-48 shrink-0 truncate text-muted-foreground">{project?.name ?? t`No project`}</span>
               <span className="text-muted-foreground/60">/</span>
               {subThreadTitle !== null && threadId !== undefined ? (
                 <>

@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import type { ComponentProps, ReactNode } from 'react'
 
 import {
@@ -52,34 +53,34 @@ export const TabContextMenu = ({ groupId, tab, children }: TabContextMenuProps) 
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent className="min-w-60">
         <CommandItem command="editor.closeTab" onSelect={() => closeTab(ref)}>
-          Close
+          <Trans>Close</Trans>
         </CommandItem>
         <CommandItem command="editor.closeOthers" disabled={tabCount < 2} onSelect={() => closeOthers(ref)}>
-          Close Others
+          <Trans>Close Others</Trans>
         </CommandItem>
         <CommandItem command="editor.closeSaved" disabled={savedCount === 0} onSelect={() => closeSaved(groupId)}>
-          Close Saved
+          <Trans>Close Saved</Trans>
         </CommandItem>
         <CommandItem command="editor.closeAll" onSelect={() => closeAll(groupId)}>
-          Close All
+          <Trans>Close All</Trans>
         </CommandItem>
         <ContextMenuSeparator />
         <CommandItem command="editor.copyPath" onSelect={() => copyPath(tab)}>
-          Copy Path
+          <Trans>Copy Path</Trans>
         </CommandItem>
         <CommandItem command="editor.copyRelativePath" onSelect={() => copyRelativePath(tab)}>
-          Copy Relative Path
+          <Trans>Copy Relative Path</Trans>
         </CommandItem>
         <ContextMenuSeparator />
         <CommandItem command="editor.revealInFinder" onSelect={() => revealTab(tab)}>
-          Reveal in Finder
+          <Trans>Reveal in Finder</Trans>
         </CommandItem>
         <ContextMenuSeparator />
         <CommandItem command="editor.splitLeft" onSelect={() => splitTab(ref, 'left')}>
-          Split Left
+          <Trans>Split Left</Trans>
         </CommandItem>
         <CommandItem command="editor.splitRight" onSelect={() => splitTab(ref, 'right')}>
-          Split Right
+          <Trans>Split Right</Trans>
         </CommandItem>
       </ContextMenuContent>
     </ContextMenu>

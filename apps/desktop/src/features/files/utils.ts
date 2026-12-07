@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import {
   file as defaultFileIcon,
   fileExtensions,
@@ -214,8 +215,8 @@ export const startDraft = (root: string, path: string | null, kind: FileDraft['k
 }
 
 export const draftNameError = (name: string) => {
-  if (/[\\/]/.test(name)) return 'A name cannot contain a slash.'
-  if (name === '.' || name === '..') return 'Choose another name.'
+  if (/[\\/]/.test(name)) return t`A name cannot contain a slash.`
+  if (name === '.' || name === '..') return t`Choose another name.`
   return null
 }
 
@@ -236,5 +237,9 @@ export const createDraft = async (draft: FileDraft, name: string): Promise<strin
 }
 
 export const revealInFinder = (path: string) => {
-  revealItemInDir(path).catch((error: unknown) => toast.error(`Could not reveal ${baseName(path)}: ${String(error)}`))
+  revealItemInDir(path).catch((error: unknown) => {
+    const name = baseName(path)
+    const reason = String(error)
+    toast.error(t`Could not reveal ${name}: ${reason}`)
+  })
 }

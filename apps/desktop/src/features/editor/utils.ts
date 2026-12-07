@@ -55,6 +55,8 @@ import {
 } from '@codemirror/view'
 import { LanguageDescription, LanguageSupport, LRLanguage } from '@codemirror/language'
 import { styleTags, tags } from '@lezer/highlight'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 
 import { revealInFinder } from '@/features/files/utils'
@@ -368,10 +370,15 @@ export const displayPath = (path: string) => {
   return path
 }
 
-export const tabLabel = (tab: EditorTab) => (tab.kind === 'diff' ? `${tab.name} (diff)` : tab.name)
+export const tabLabel = (tab: EditorTab) => {
+  const { name } = tab
+  return tab.kind === 'diff' ? t`${name} (diff)` : name
+}
 
-export const tabTooltip = (tab: EditorTab) =>
-  tab.kind === 'diff' ? `${displayPath(tab.path)} (changes since HEAD)` : displayPath(tab.path)
+export const tabTooltip = (tab: EditorTab) => {
+  const path = displayPath(tab.path)
+  return tab.kind === 'diff' ? t`${path} (changes since HEAD)` : path
+}
 
 export const formatTab = async (tabId: string) => {
   const tab = useEditor
@@ -400,7 +407,8 @@ export const saveFile = async (path: string) => {
     // Typing during the write is not on disk, so it stays unsaved.
     useEditor.getState().setDirty(path, isUnsaved(docOf(buffer), written))
   } catch (error) {
-    toast.error(`Could not save: ${String(error)}`)
+    const reason = String(error)
+    toast.error(t`Could not save: ${reason}`)
   }
 }
 
@@ -654,7 +662,8 @@ export const saveDiff = async (id: string) => {
     buffer.saved = written
     useEditor.getState().setDirty(id, isDiffUnsaved(buffer))
   } catch (error) {
-    toast.error(`Could not save: ${String(error)}`)
+    const reason = String(error)
+    toast.error(t`Could not save: ${reason}`)
   }
 }
 
@@ -764,9 +773,9 @@ export const closeSaved = (groupId: string) => {
 
 export const closeAll = (groupId: string) => requestClose(refsOf(groupId, groupOf(groupId)?.tabs ?? []))
 
-export const copyPath = (tab: EditorTab) => void copyToClipboard(tab.path, 'Path')
+export const copyPath = (tab: EditorTab) => void copyToClipboard(tab.path, t`Path`)
 
-export const copyRelativePath = (tab: EditorTab) => void copyToClipboard(displayPath(tab.path), 'Relative path')
+export const copyRelativePath = (tab: EditorTab) => void copyToClipboard(displayPath(tab.path), t`Relative path`)
 
 export const revealTab = (tab: EditorTab) => revealInFinder(tab.path)
 
@@ -912,7 +921,7 @@ const onEditorView =
 // The defaults are CodeMirror's own keys, so the editor acts as before now that the registry takes them first.
 const selectionCommand = (
   id: string,
-  title: string,
+  title: MessageDescriptor,
   combo: string,
   command: (view: EditorView) => boolean
 ): Command => ({
@@ -932,7 +941,7 @@ const withActiveTab = (action: (tab: EditorTab, ref: TabRef) => unknown) => () =
 
 const tabCommand = (
   id: string,
-  title: string,
+  title: MessageDescriptor,
   combo: string | null,
   action: (tab: EditorTab, ref: TabRef) => unknown
 ): Command => ({
@@ -947,7 +956,7 @@ const tabCommand = (
 registerCommands([
   {
     id: 'editor.quickOpen',
-    title: 'Go to file',
+    title: msg`Go to file`,
     category: 'General',
     defaultKeys: keys('Meta+KeyP'),
     when: 'always',
@@ -958,7 +967,7 @@ registerCommands([
   },
   {
     id: 'editor.save',
-    title: 'Save',
+    title: msg`Save`,
     category: 'Editor',
     defaultKeys: keys('Meta+KeyS'),
     when: 'editor',
@@ -966,25 +975,25 @@ registerCommands([
   },
   {
     id: 'editor.format',
-    title: 'Format document',
+    title: msg`Format document`,
     category: 'Editor',
     defaultKeys: keys('Alt+Shift+KeyF'),
     when: 'editor',
     run: withActiveTab((tab) => formatTab(tab.id))
   },
-  tabCommand('editor.closeTab', 'Close tab', 'Meta+KeyW', (_tab, ref) => closeTab(ref)),
-  tabCommand('editor.closeOthers', 'Close other tabs', 'Alt+Meta+KeyT', (_tab, ref) => closeOthers(ref)),
+  tabCommand('editor.closeTab', msg`Close tab`, 'Meta+KeyW', (_tab, ref) => closeTab(ref)),
+  tabCommand('editor.closeOthers', msg`Close other tabs`, 'Alt+Meta+KeyT', (_tab, ref) => closeOthers(ref)),
   // ⌘R U and ⌘R W join these once two-step keys exist.
-  tabCommand('editor.closeSaved', 'Close saved tabs', 'Meta+KeyR KeyU', (_tab, ref) => closeSaved(ref.groupId)),
-  tabCommand('editor.closeAll', 'Close all tabs', 'Meta+KeyR KeyW', (_tab, ref) => closeAll(ref.groupId)),
-  tabCommand('editor.copyPath', 'Copy path', 'Alt+Meta+KeyC', copyPath),
-  tabCommand('editor.copyRelativePath', 'Copy relative path', 'Alt+Shift+Meta+KeyC', copyRelativePath),
-  tabCommand('editor.revealInFinder', 'Reveal in Finder', 'Alt+Meta+KeyR', revealTab),
-  tabCommand('editor.splitLeft', 'Split editor left', null, (_tab, ref) => splitTab(ref, 'left')),
-  tabCommand('editor.splitRight', 'Split editor right', 'Meta+Backslash', (_tab, ref) => splitTab(ref, 'right')),
+  tabCommand('editor.closeSaved', msg`Close saved tabs`, 'Meta+KeyR KeyU', (_tab, ref) => closeSaved(ref.groupId)),
+  tabCommand('editor.closeAll', msg`Close all tabs`, 'Meta+KeyR KeyW', (_tab, ref) => closeAll(ref.groupId)),
+  tabCommand('editor.copyPath', msg`Copy path`, 'Alt+Meta+KeyC', copyPath),
+  tabCommand('editor.copyRelativePath', msg`Copy relative path`, 'Alt+Shift+Meta+KeyC', copyRelativePath),
+  tabCommand('editor.revealInFinder', msg`Reveal in Finder`, 'Alt+Meta+KeyR', revealTab),
+  tabCommand('editor.splitLeft', msg`Split editor left`, null, (_tab, ref) => splitTab(ref, 'left')),
+  tabCommand('editor.splitRight', msg`Split editor right`, 'Meta+Backslash', (_tab, ref) => splitTab(ref, 'right')),
   {
     id: 'editor.reopenClosedTab',
-    title: 'Reopen closed tab',
+    title: msg`Reopen closed tab`,
     category: 'Editor',
     defaultKeys: keys('Shift+Meta+KeyT'),
     when: 'always',
@@ -992,7 +1001,7 @@ registerCommands([
   },
   {
     id: 'editor.find',
-    title: 'Find in file',
+    title: msg`Find in file`,
     category: 'Editor',
     defaultKeys: keys('Meta+KeyF'),
     when: 'editor',
@@ -1000,7 +1009,7 @@ registerCommands([
   },
   {
     id: 'editor.previousTab',
-    title: 'Previous tab',
+    title: msg`Previous tab`,
     category: 'Editor',
     defaultKeys: keys('Shift+Meta+BracketLeft'),
     when: 'editor',
@@ -1008,17 +1017,22 @@ registerCommands([
   },
   {
     id: 'editor.nextTab',
-    title: 'Next tab',
+    title: msg`Next tab`,
     category: 'Editor',
     defaultKeys: keys('Shift+Meta+BracketRight'),
     when: 'editor',
     run: () => cycleTab(1)
   },
-  selectionCommand('editor.expandSelection', 'Expand selection', 'Meta+KeyI', selectParentSyntax),
-  selectionCommand('editor.copyLineUp', 'Copy line up', 'Alt+Shift+ArrowUp', copyLineUp),
-  selectionCommand('editor.copyLineDown', 'Copy line down', 'Alt+Shift+ArrowDown', copyLineDown),
-  selectionCommand('editor.moveLineUp', 'Move line up', 'Alt+ArrowUp', moveLineUp),
-  selectionCommand('editor.moveLineDown', 'Move line down', 'Alt+ArrowDown', moveLineDown),
-  selectionCommand('editor.addNextOccurrence', 'Add next occurrence', 'Meta+KeyD', selectNextOccurrence),
-  selectionCommand('editor.selectAllOccurrences', 'Select all occurrences', 'Shift+Meta+KeyL', selectSelectionMatches)
+  selectionCommand('editor.expandSelection', msg`Expand selection`, 'Meta+KeyI', selectParentSyntax),
+  selectionCommand('editor.copyLineUp', msg`Copy line up`, 'Alt+Shift+ArrowUp', copyLineUp),
+  selectionCommand('editor.copyLineDown', msg`Copy line down`, 'Alt+Shift+ArrowDown', copyLineDown),
+  selectionCommand('editor.moveLineUp', msg`Move line up`, 'Alt+ArrowUp', moveLineUp),
+  selectionCommand('editor.moveLineDown', msg`Move line down`, 'Alt+ArrowDown', moveLineDown),
+  selectionCommand('editor.addNextOccurrence', msg`Add next occurrence`, 'Meta+KeyD', selectNextOccurrence),
+  selectionCommand(
+    'editor.selectAllOccurrences',
+    msg`Select all occurrences`,
+    'Shift+Meta+KeyL',
+    selectSelectionMatches
+  )
 ])

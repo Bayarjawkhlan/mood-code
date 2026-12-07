@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { BotIcon, GitBranchIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
@@ -37,6 +38,7 @@ export const ThreadHoverCard = ({ thread, project, children }: ThreadHoverCardPr
 type HoverCardBodyProps = { thread: Thread; project: Project | null }
 
 const HoverCardBody = ({ thread, project }: HoverCardBodyProps) => {
+  const { t } = useLingui()
   const root = useWorkspace((state) => threadRootIn(state.projects, thread))
   const models = useProviders((state) =>
     thread.choice ? state.catalogs[thread.choice.instanceId]?.models : undefined
@@ -61,7 +63,7 @@ const HoverCardBody = ({ thread, project }: HoverCardBodyProps) => {
     <>
       <span className="truncate text-[0.8125rem] font-medium text-foreground">{thread.title}</span>
       <div className="flex flex-col gap-1.5 text-[0.8125rem] text-muted-foreground">
-        <CardLine icon={<ProjectAvatar project={project} size="sm" />}>{project?.name ?? 'No project'}</CardLine>
+        <CardLine icon={<ProjectAvatar project={project} size="sm" />}>{project?.name ?? t`No project`}</CardLine>
         {branch ? (
           <CardLine icon={<GitBranchIcon className="size-4" />} className="text-muted-foreground/80">
             {branch}

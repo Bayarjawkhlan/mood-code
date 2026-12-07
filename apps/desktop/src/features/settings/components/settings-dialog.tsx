@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { RotateCcwIcon, XIcon } from 'lucide-react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -16,6 +17,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/u
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { keys } from '@/features/shortcuts/utils'
 import { useWorkspace } from '@/features/workspace/store'
+import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 import { useSettings, useSettingsDialog } from '../store'
@@ -27,6 +29,8 @@ import { SettingsSectionBody } from './settings-section-body'
 const ESCAPE = keys('Escape')
 
 export const SettingsDialog = () => {
+  const { t } = useLingui()
+  const translate = useTranslate()
   const isOpen = useSettingsDialog((state) => state.isOpen)
   const section = useSettingsDialog((state) => state.section)
   const open = useSettingsDialog((state) => state.open)
@@ -123,17 +127,21 @@ export const SettingsDialog = () => {
 
           <div className="flex min-h-0 min-w-0 flex-col">
             <header className="flex h-12 shrink-0 items-center gap-2 border-b pr-2 pl-6">
-              <DialogTitle className="sr-only">Settings</DialogTitle>
+              <DialogTitle className="sr-only">
+                <Trans>Settings</Trans>
+              </DialogTitle>
               <Breadcrumb className="min-w-0 flex-1">
                 <BreadcrumbList className="text-[13px]">
-                  <BreadcrumbItem>Settings</BreadcrumbItem>
+                  <BreadcrumbItem>
+                    <Trans>Settings</Trans>
+                  </BreadcrumbItem>
                   <BreadcrumbSeparator>/</BreadcrumbSeparator>
                   {!isSearching && section === 'projects' && projectId !== null && projectName !== null ? (
                     <>
                       <BreadcrumbItem>
                         <BreadcrumbLink asChild>
                           <button type="button" onClick={() => openProject(null)}>
-                            {current.label}
+                            {translate(current.label)}
                           </button>
                         </BreadcrumbLink>
                       </BreadcrumbItem>
@@ -144,7 +152,7 @@ export const SettingsDialog = () => {
                     </>
                   ) : (
                     <BreadcrumbItem>
-                      <BreadcrumbPage>{isSearching ? 'Search' : current.label}</BreadcrumbPage>
+                      <BreadcrumbPage>{isSearching ? t`Search` : translate(current.label)}</BreadcrumbPage>
                     </BreadcrumbItem>
                   )}
                 </BreadcrumbList>
@@ -158,12 +166,12 @@ export const SettingsDialog = () => {
                   className="text-[13px] text-muted-foreground"
                 >
                   <RotateCcwIcon data-icon="inline-start" />
-                  Restore defaults
+                  <Trans>Restore defaults</Trans>
                 </Button>
               )}
-              <IconTooltip label="Close settings" combo={ESCAPE}>
+              <IconTooltip label={t`Close settings`} combo={ESCAPE}>
                 <DialogClose asChild>
-                  <Button variant="ghost" size="icon-sm" aria-label="Close settings">
+                  <Button variant="ghost" size="icon-sm" aria-label={t`Close settings`}>
                     <XIcon />
                   </Button>
                 </DialogClose>
@@ -181,21 +189,25 @@ export const SettingsDialog = () => {
                   matches.length > 0 ? (
                     matches.map((match) => (
                       <section key={match.section.id} className="flex flex-col gap-3">
-                        <h2 className="px-4 text-sm font-medium text-foreground">{match.section.label}</h2>
+                        <h2 className="px-4 text-sm font-medium text-foreground">{translate(match.section.label)}</h2>
                         <SettingsSectionBody section={match.section} rows={match.isWhole ? undefined : match.rows} />
                       </section>
                     ))
                   ) : (
                     <Empty className="py-16">
                       <EmptyHeader>
-                        <EmptyTitle className="text-[13px]">No settings match “{query.trim()}”</EmptyTitle>
-                        <EmptyDescription className="text-xs">Try a shorter or different word.</EmptyDescription>
+                        <EmptyTitle className="text-[13px]">
+                          <Trans>No settings match “{query.trim()}”</Trans>
+                        </EmptyTitle>
+                        <EmptyDescription className="text-xs">
+                          <Trans>Try a shorter or different word.</Trans>
+                        </EmptyDescription>
                       </EmptyHeader>
                     </Empty>
                   )
                 ) : (
                   <section className="flex flex-col gap-3">
-                    <h2 className="px-4 text-sm font-medium text-foreground">{current.label}</h2>
+                    <h2 className="px-4 text-sm font-medium text-foreground">{translate(current.label)}</h2>
                     <SettingsSectionBody section={current} />
                   </section>
                 )}

@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { RotateCcwIcon } from 'lucide-react'
 
 import { PROVIDER_ACCENTS } from '@/features/models/constants'
@@ -12,15 +13,16 @@ const USED_HATCH =
   'repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in oklab, var(--foreground) 9%, transparent) 4px 5px)'
 
 export const UsageMeter = ({ limit, provider, now }: UsageMeterProps) => {
+  const { t } = useLingui()
   const display = useSettings((state) => state.usageDisplay)
 
   const left = percentLeft(limit)
   const shown = display === 'used' ? 100 - left : left
-  const word = display === 'used' ? 'used' : 'left'
+  const word = display === 'used' ? t`used` : t`left`
   const resetsIn = limit.resetsAt === null ? null : Math.max(0, limit.resetsAt - now)
   const length = windowLength(limit)
   const timeLeft = resetsIn !== null && length !== null ? Math.min(1, resetsIn / length) : null
-  const summary = `${shown}% ${word}${resetsIn === null ? '' : `, resets in ${formatDuration(resetsIn)}`}`
+  const summary = resetsIn === null ? `${shown}% ${word}` : t`${shown}% ${word}, resets in ${formatDuration(resetsIn)}`
 
   return (
     <div className="grid grid-cols-[150px_minmax(0,1fr)] items-center gap-6 px-4 py-3">
@@ -47,7 +49,7 @@ export const UsageMeter = ({ limit, provider, now }: UsageMeterProps) => {
         />
         {timeLeft === null ? null : (
           <div
-            title="Time left in this window"
+            title={t`Time left in this window`}
             className="absolute inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground/80"
             style={{ left: `${timeLeft * 100}%` }}
           />

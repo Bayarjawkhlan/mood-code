@@ -1,3 +1,5 @@
+import { Trans } from '@lingui/react/macro'
+
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useProviders } from '@/features/models/store'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
@@ -36,7 +38,7 @@ export const CommitAgentSelect = ({ id, describedBy }: CommitAgentSelectProps) =
       <SelectContent position="popper" align="end">
         <SelectGroup>
           <SelectItem value={DEFAULT} className="text-[13px]">
-            Default agent
+            <Trans>Default agent</Trans>
           </SelectItem>
           {kinds.flatMap((kind) =>
             instances

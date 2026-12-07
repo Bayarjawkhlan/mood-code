@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { toast } from 'sonner'
 import type {
@@ -29,12 +30,13 @@ import {
 import { closePtyTerminal, isPtyOpen, openPhoneTerminal, phoneTerminals } from '@/features/terminal/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, Project, SubThread, Thread } from '@/features/workspace/types'
+import { compactAge } from '@/lib/dates'
+import { translate } from '@/lib/i18n'
 import {
   lastActivityAt,
   listOrderAt,
   projectColor,
   projectShortName,
-  relativeTime,
   runningSubagents,
   settleThread,
   snoozeChoices,
@@ -694,7 +696,7 @@ export const configureRemote = async (patch: RemoteConfigPatch) => {
     useRemote.getState().setStatus(await ipc.remoteConfigure(patch))
     return true
   } catch (error) {
-    toast.error('Could not change mobile connections', { description: errorText(error) })
+    toast.error(t`Could not change mobile connections`, { description: errorText(error) })
     return false
   }
 }
@@ -703,7 +705,7 @@ export const startPairing = async () => {
   try {
     return await ipc.remotePairStart()
   } catch (error) {
-    toast.error('Could not start pairing', { description: errorText(error) })
+    toast.error(t`Could not start pairing`, { description: errorText(error) })
     return null
   }
 }
@@ -714,40 +716,40 @@ export const cancelPairing = () =>
 export const answerPairing = async (requestId: string, allow: boolean) => {
   try {
     if (!(await ipc.remotePairAnswer(requestId, allow)) && allow) {
-      toast.error('The phone stopped waiting', { description: 'Scan the code again on the phone.' })
+      toast.error(t`The phone stopped waiting`, { description: t`Scan the code again on the phone.` })
     }
   } catch (error) {
-    toast.error('Could not answer the phone', { description: errorText(error) })
+    toast.error(t`Could not answer the phone`, { description: errorText(error) })
   }
 }
 
 export const revokeDevice = async (deviceId: string, name: string) => {
   try {
     await ipc.remoteRevoke(deviceId)
-    toast.success(`${name} can no longer connect`)
+    toast.success(t`${name} can no longer connect`)
   } catch (error) {
-    toast.error('Could not revoke the device', { description: errorText(error) })
+    toast.error(t`Could not revoke the device`, { description: errorText(error) })
   }
 }
 
 export const resetPairingKey = async () => {
   try {
     await ipc.remoteResetKey()
-    toast.success('Pairing key reset', { description: 'Every phone has to pair again.' })
+    toast.success(t`Pairing key reset`, { description: t`Every phone has to pair again.` })
   } catch (error) {
-    toast.error('Could not reset the pairing key', { description: errorText(error) })
+    toast.error(t`Could not reset the pairing key`, { description: errorText(error) })
   }
 }
 
 export const copyPairLink = (link: string) =>
   navigator.clipboard.writeText(link).then(
-    () => toast.success('Pairing link copied'),
-    (error: unknown) => toast.error('Could not copy the link', { description: errorText(error) })
+    () => toast.success(t`Pairing link copied`),
+    (error: unknown) => toast.error(t`Could not copy the link`, { description: errorText(error) })
   )
 
 export const openTailscale = () =>
   openUrl(TAILSCALE_URL).catch((error: unknown) =>
-    toast.error('Could not open the page', { description: errorText(error) })
+    toast.error(t`Could not open the page`, { description: errorText(error) })
   )
 
 export const cleanAddress = (text: string) => text.trim().toLowerCase()
@@ -757,9 +759,9 @@ export const serverText = (server: RemoteServerState) => {
     case 'off':
       return null
     case 'listening':
-      return `Listening on port ${server.port}.`
+      return t`Listening on port ${server.port}.`
     case 'portInUse':
-      return `Port in use: another app already listens on ${server.port}. Pick another port.`
+      return t`Port in use: another app already listens on ${server.port}. Pick another port.`
     case 'error':
       return server.message
   }
@@ -770,11 +772,11 @@ export const countdown = (ms: number) => {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-export const peerLabel = (peer: RemotePeer) => PEER_LABELS[peer]
+export const peerLabel = (peer: RemotePeer) => translate(PEER_LABELS[peer])
 
 export const lastSeenText = (device: RemoteDevice, now: number) => {
   if (device.connection !== null) return null
-  if (device.lastSeenAt === null) return 'never connected'
-  const ago = relativeTime(device.lastSeenAt, now)
-  return ago === 'now' ? 'last seen just now' : `last seen ${ago} ago`
+  if (device.lastSeenAt === null) return t`never connected`
+  const age = compactAge(device.lastSeenAt, now)
+  return age === null ? t`last seen just now` : t`last seen ${age} ago`
 }

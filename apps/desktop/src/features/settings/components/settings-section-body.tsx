@@ -1,3 +1,5 @@
+import { useLingui } from '@lingui/react/macro'
+
 import { FormattersSection } from '@/features/formatter/components/formatters-section'
 import { MemorySection } from '@/features/memory/components/memory-section'
 import { DevicesSection } from '@/features/remote/components/devices-section'
@@ -23,6 +25,8 @@ type SettingsSectionBodyProps = {
 }
 
 export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps) => {
+  const { t } = useLingui()
+
   if (rows) return <SettingsCard rows={rows} />
   const component = componentOf(section)
   switch (component) {
@@ -68,8 +72,8 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
         <SettingsCard rows={section.rows}>
           <SettingsRowFrame
             id="terminal-history"
-            title="Clear terminal history"
-            description="Forget the commands run in Mood Code’s terminals, for all projects."
+            title={t`Clear terminal history`}
+            description={t`Forget the commands run in Mood Code’s terminals, for all projects.`}
           >
             <ClearHistoryButton id="terminal-history" describedBy="terminal-history-description" scope={null} />
           </SettingsRowFrame>

@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { open } from '@tauri-apps/plugin-dialog'
 import { FolderOpenIcon, LogInIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
 import { useState } from 'react'
@@ -44,23 +46,24 @@ type ProviderDetailProps = {
 
 const usageNotice = (instance: ProviderInstance, usage: InstanceUsage, now: number) => {
   const age = usage.fetchedAt === null ? null : formatAge(usage.fetchedAt, now)
-  const showing = age === null ? 'No earlier values to show.' : `Showing values from ${age}.`
+  const showing = age === null ? t`No earlier values to show.` : t`Showing values from ${age}.`
   switch (usage.status) {
     case 'fresh':
     case 'notSignedIn':
       return null
     case 'stale':
-      return age === null ? 'Usage has not been read yet.' : `Could not refresh. ${showing}`
+      return age === null ? t`Usage has not been read yet.` : `${t`Could not refresh.`} ${showing}`
     case 'tokenExpired':
-      return `The saved sign-in has expired; running a prompt with this instance renews it. ${showing}`
+      return `${t`The saved sign-in has expired; running a prompt with this instance renews it.`} ${showing}`
     case 'keychainDenied':
       return instance.kind === 'claude'
-        ? `macOS did not let Mood Code read the Claude sign-in from the keychain. Choose Always Allow when it asks on the next refresh. ${showing}`
-        : `The sign-in could not be read. ${showing}`
+        ? `${t`macOS did not let Mood Code read the Claude sign-in from the keychain. Choose Always Allow when it asks on the next refresh.`} ${showing}`
+        : `${t`The sign-in could not be read.`} ${showing}`
   }
 }
 
 export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDetailProps) => {
+  const { t } = useLingui()
   const kindInfo = useProviders((state) => state.kinds.find((info) => info.kind === instance.kind))
   const isLastOfKind = useProviders(
     (state) => state.instances.filter((candidate) => candidate.kind === instance.kind).length <= 1
@@ -82,7 +85,7 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
     try {
       await update(instance.id, patch)
     } catch (error) {
-      toast.error('Could not save', { description: errorMessage(error) })
+      toast.error(t`Could not save`, { description: errorMessage(error) })
       throw error
     }
   }
@@ -92,22 +95,22 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
       await detect([instance.id])
       await refreshUsage(instance.id)
     } catch (error) {
-      toast.error(`Could not check ${instance.displayName}`, { description: errorMessage(error) })
+      toast.error(t`Could not check ${instance.displayName}`, { description: errorMessage(error) })
     }
   }
 
   const handlePickFolder = async () => {
-    const dir = await open({ directory: true, title: `Choose a config folder for ${instance.displayName}` })
+    const dir = await open({ directory: true, title: t`Choose a config folder for ${instance.displayName}` })
     if (typeof dir === 'string') await save({ configDir: dir }).catch(() => undefined)
   }
 
   const handleDelete = async () => {
     try {
       await remove(instance.id)
-      toast(`Deleted ${instance.displayName}`, { description: 'Its config folder stays on disk.' })
+      toast(t`Deleted ${instance.displayName}`, { description: t`Its config folder stays on disk.` })
       onDeleted()
     } catch (error) {
-      toast.error(`Could not delete ${instance.displayName}`, { description: errorMessage(error) })
+      toast.error(t`Could not delete ${instance.displayName}`, { description: errorMessage(error) })
     }
   }
 
@@ -126,13 +129,13 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
           {status?.version ? ` · v${status.version}` : ''}
         </span>
         <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
-          {isDetecting ? 'Checking…' : status ? `Checked ${formatAge(status.checkedAt, now)}` : null}
+          {isDetecting ? t`Checking…` : status ? t`Checked ${formatAge(status.checkedAt, now)}` : null}
         </span>
-        <IconTooltip label="Check the version and sign-in again" side="top">
+        <IconTooltip label={t`Check the version and sign-in again`} side="top">
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Check again"
+            aria-label={t`Check again`}
             disabled={isDetecting}
             onClick={() => void handleRefresh()}
             className="text-muted-foreground"
@@ -143,7 +146,7 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
       </header>
 
       <div className="flex min-h-0 flex-col gap-6 overflow-y-auto p-4">
-        <DetailSection title="Status">
+        <DetailSection title={t`Status`}>
           <SettingsRowFrame
             id={id('status')}
             title={statusLine(status)}
@@ -151,12 +154,12 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
               status?.state === 'authenticated'
                 ? [status.email, status.binary].filter((part) => part !== null).join(' · ')
                 : status?.state === 'notInstalled'
-                  ? `${kindInfo?.program ?? instance.kind} was not found. Install it in a terminal, then check again.`
+                  ? t`${kindInfo?.program ?? instance.kind} was not found. Install it in a terminal, then check again.`
                   : status?.state === 'notSignedIn'
-                    ? 'Sign in with the CLI’s own login, in a terminal tab.'
+                    ? t`Sign in with the CLI’s own login, in a terminal tab.`
                     : status?.state === 'disabled'
-                      ? 'Turned off: it is hidden from the model picker and cannot start threads.'
-                      : 'Checking…'
+                      ? t`Turned off: it is hidden from the model picker and cannot start threads.`
+                      : t`Checking…`
             }
           >
             <span className="flex items-center gap-2">
@@ -164,7 +167,7 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
               {signInCommand ? (
                 <Button variant="outline" size="sm" onClick={() => signInInTerminal(instance, signInCommand)}>
                   <LogInIcon data-icon="inline-start" />
-                  Sign in
+                  <Trans>Sign in</Trans>
                 </Button>
               ) : null}
             </span>
@@ -181,8 +184,12 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
           ) : null}
         </DetailSection>
 
-        <DetailSection title="Identity">
-          <SettingsRowFrame id={id('name')} title="Display name" description="Shown in the model picker and threads.">
+        <DetailSection title={t`Identity`}>
+          <SettingsRowFrame
+            id={id('name')}
+            title={t`Display name`}
+            description={t`Shown in the model picker and threads.`}
+          >
             <CommitInput
               id={id('name')}
               value={instance.displayName}
@@ -190,21 +197,25 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
               onCommit={(displayName) => save({ displayName })}
             />
           </SettingsRowFrame>
-          <SettingsRowFrame id={id('color')} title="Colour" description="Tells two instances of one provider apart.">
+          <SettingsRowFrame
+            id={id('color')}
+            title={t`Colour`}
+            description={t`Tells two instances of one provider apart.`}
+          >
             <ColorSwatches
               value={instance.color}
-              label="Colour"
+              label={t`Colour`}
               onChange={(color) => void save({ color }).catch(() => undefined)}
             />
           </SettingsRowFrame>
         </DetailSection>
 
         {capabilities?.usage ? (
-          <DetailSection title="Usage">
+          <DetailSection title={t`Usage`}>
             <SettingsRowFrame
               id={id('usage')}
-              title="Read usage limits"
-              description="Reads the 5-hour and weekly limits of this sign-in for the usage meters."
+              title={t`Read usage limits`}
+              description={t`Reads the 5-hour and weekly limits of this sign-in for the usage meters.`}
             >
               <Switch
                 id={id('usage')}
@@ -228,10 +239,10 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
                 {usage?.windows.length ? null : (
                   <p className="px-4 py-3 text-xs text-muted-foreground">
                     {usage?.status === 'fresh'
-                      ? 'This sign-in reports no usage limits.'
+                      ? t`This sign-in reports no usage limits.`
                       : isUsageLoading || !usage
-                        ? 'Reading usage…'
-                        : 'No usage read yet.'}
+                        ? t`Reading usage…`
+                        : t`No usage read yet.`}
                   </p>
                 )}
               </>
@@ -239,12 +250,12 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
           </DetailSection>
         ) : null}
 
-        <DetailSection title="Runtime">
+        <DetailSection title={t`Runtime`}>
           <SettingsRowFrame
             id={id('binary')}
-            title="Binary path"
+            title={t`Binary path`}
             description={
-              status?.binary ? `Found at ${status.binary}` : `Empty runs ${kindInfo?.program ?? ''} from PATH.`
+              status?.binary ? t`Found at ${status.binary}` : t`Empty runs ${kindInfo?.program ?? ''} from PATH.`
             }
           >
             <CommitInput
@@ -257,15 +268,21 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
           </SettingsRowFrame>
           <SettingsRowFrame
             id={id('config')}
-            title="Config folder"
+            title={t`Config folder`}
             description={
               <>
                 {kindInfo?.configEnv ? (
                   <>
-                    Sets <code className="font-mono">{kindInfo.configEnv}</code>.{' '}
+                    <Trans>
+                      Sets <code className="font-mono">{kindInfo.configEnv}</code>.
+                    </Trans>{' '}
                   </>
                 ) : null}
-                Empty uses the CLI’s default{kindInfo?.defaultConfigDir ? ` (${kindInfo.defaultConfigDir})` : ''}.
+                {kindInfo?.defaultConfigDir ? (
+                  <Trans>Empty uses the CLI’s default ({kindInfo.defaultConfigDir}).</Trans>
+                ) : (
+                  <Trans>Empty uses the CLI’s default.</Trans>
+                )}
               </>
             }
           >
@@ -273,15 +290,15 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
               <CommitInput
                 id={id('config')}
                 value={instance.configDir ?? ''}
-                placeholder="Default"
+                placeholder={t`Default`}
                 className="w-56 font-mono"
                 onCommit={(value) => save({ configDir: value.trim() === '' ? null : value })}
               />
-              <IconTooltip label="Choose a folder">
+              <IconTooltip label={t`Choose a folder`}>
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="Choose a folder"
+                  aria-label={t`Choose a folder`}
                   onClick={() => void handlePickFolder()}
                   className="text-muted-foreground"
                 >
@@ -292,8 +309,8 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
           </SettingsRowFrame>
           <SettingsRowFrame
             id={id('args')}
-            title="Launch arguments"
-            description="Added after the program on every run. Quote an argument that has spaces."
+            title={t`Launch arguments`}
+            description={t`Added after the program on every run. Quote an argument that has spaces.`}
           >
             <CommitInput
               id={id('args')}
@@ -309,14 +326,14 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
 
         <ProviderModels instance={instance} status={status} capabilities={capabilities ?? null} />
 
-        <DetailSection title="Danger zone">
+        <DetailSection title={t`Danger zone`}>
           <SettingsRowFrame
             id={id('delete')}
-            title="Delete instance"
+            title={t`Delete instance`}
             description={
               isLastOfKind
-                ? `${kindLabel} needs at least one instance. Turn it off instead.`
-                : 'Removes it from Mood Code; its config folder stays on disk.'
+                ? t`${kindLabel} needs at least one instance. Turn it off instead.`
+                : t`Removes it from Mood Code; its config folder stays on disk.`
             }
           >
             <Button
@@ -328,7 +345,7 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
               className="text-destructive"
             >
               <Trash2Icon data-icon="inline-start" />
-              Delete
+              <Trans>Delete</Trans>
             </Button>
           </SettingsRowFrame>
         </DetailSection>
@@ -337,19 +354,31 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
       <AlertDialog open={isDeleting} onOpenChange={setIsDeleting}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {instance.displayName}?</AlertDialogTitle>
+            <AlertDialogTitle>
+              <Trans>Delete {instance.displayName}?</Trans>
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Its settings, models and secret variables are removed from Mood Code. The config folder stays on disk.
-              {threadCount > 0
-                ? ` ${threadCount === 1 ? '1 thread uses' : `${threadCount} threads use`} it; they continue ` +
-                  `on the default ${kindLabel} instance.`
-                : ''}
+              <Trans>
+                Its settings, models and secret variables are removed from Mood Code. The config folder stays on disk.
+              </Trans>
+              {threadCount > 0 ? (
+                <>
+                  {' '}
+                  <Plural
+                    value={threadCount}
+                    one={`# thread uses it; they continue on the default ${kindLabel} instance.`}
+                    other={`# threads use it; they continue on the default ${kindLabel} instance.`}
+                  />
+                </>
+              ) : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>
+              <Trans>Cancel</Trans>
+            </AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={() => void handleDelete()}>
-              Delete
+              <Trans>Delete</Trans>
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

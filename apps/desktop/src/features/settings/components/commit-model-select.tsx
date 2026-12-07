@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { useEffect } from 'react'
 
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -43,7 +44,7 @@ export const CommitModelSelect = ({ id, describedBy }: CommitModelSelectProps) =
       <SelectContent position="popper" align="end" className="max-h-80">
         <SelectGroup>
           <SelectItem value={CHEAPEST} className="text-[13px]">
-            Cheapest ({CHEAPEST_MODEL[provider]})
+            <Trans>Cheapest ({CHEAPEST_MODEL[provider]})</Trans>
           </SelectItem>
           {isListed ? null : (
             <SelectItem value={commitModel} className="text-[13px]">

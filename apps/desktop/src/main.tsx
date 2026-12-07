@@ -1,5 +1,6 @@
 import '@/styles/globals.css'
 
+import { I18nProvider } from '@lingui/react'
 import { createRouter, RouterProvider } from '@tanstack/react-router'
 import { LucideProvider } from 'lucide-react'
 import { StrictMode, useEffect } from 'react'
@@ -9,6 +10,7 @@ import { toast } from 'sonner'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { isDarkTheme, useSettings } from '@/features/settings/store'
+import { activateLanguage, i18n } from '@/lib/i18n'
 import { hydrate } from '@/lib/persist'
 
 import { routeTree } from './routeTree.gen'
@@ -41,15 +43,18 @@ const AppToaster = () => {
 
 // State loads before the first render so persisted threads never flash.
 void hydrate().then((notice) => {
+  activateLanguage(useSettings.getState().language)
   createRoot(root).render(
     <StrictMode>
-      <LucideProvider strokeWidth={1.5}>
-        <TooltipProvider>
-          <RouterProvider router={router} />
-          <AppToaster />
-          {notice ? <StartupNotice message={notice} /> : null}
-        </TooltipProvider>
-      </LucideProvider>
+      <I18nProvider i18n={i18n}>
+        <LucideProvider strokeWidth={1.5}>
+          <TooltipProvider>
+            <RouterProvider router={router} />
+            <AppToaster />
+            {notice ? <StartupNotice message={notice} /> : null}
+          </TooltipProvider>
+        </LucideProvider>
+      </I18nProvider>
     </StrictMode>
   )
 })

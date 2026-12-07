@@ -1,3 +1,5 @@
+import { plural, t } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { useParams } from '@tanstack/react-router'
 import { open } from '@tauri-apps/plugin-dialog'
 import { useEffect, useMemo } from 'react'
@@ -5,7 +7,9 @@ import { toast } from 'sonner'
 
 import { NEW_THREAD_PROJECT } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
-import type { TimeFormat } from '@/features/settings/types'
+import type { ThreadTimes } from '@/features/settings/types'
+import { compactAge, DAY, formatClock, formatDate, isSameDay } from '@/lib/dates'
+import { formattingLocale } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 
 import { NO_PROJECT, PROJECT_COLORS, PROJECT_INITIALS_MAX, SNOOZE_UNITS, WEEKDAYS } from './constants'
@@ -22,7 +26,8 @@ import type {
   ThreadBucket,
   SnoozeChoice,
   SnoozeDay,
-  SnoozePreset
+  SnoozePreset,
+  SnoozeUnit
 } from './types'
 
 export const threadBucket = (thread: Thread, now: number): ThreadBucket => {
@@ -34,36 +39,24 @@ export const threadBucket = (thread: Thread, now: number): ThreadBucket => {
 
 export const titleFromPrompt = (prompt: string) => {
   const line = prompt.trim().split('\n')[0] ?? ''
-  return line.length > 60 ? `${line.slice(0, 57)}…` : line || 'New thread'
+  return line.length > 60 ? `${line.slice(0, 57)}…` : line || t`New thread`
 }
 
-export const relativeTime = (timestamp: number, now: number) => {
-  const minutes = Math.floor((now - timestamp) / 60_000)
-  if (minutes < 1) return 'now'
-  if (minutes < 60) return `${minutes}m`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours}h`
-  return `${Math.floor(hours / 24)}d`
-}
-
-export const activityTime = (timestamp: number, now: number, format: TimeFormat) => {
-  if (format === 'relative') return relativeTime(timestamp, now)
-  const date = new Date(timestamp)
-  return date.toDateString() === new Date(now).toDateString()
-    ? date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-    : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+export const activityTime = (timestamp: number, now: number, format: ThreadTimes) => {
+  if (format === 'relative') return compactAge(timestamp, now) ?? t`now`
+  return isSameDay(timestamp, now) ? formatClock(timestamp) : formatDate(timestamp, DAY)
 }
 
 export const formatDuration = (ms: number) => {
   const seconds = Math.max(0, Math.floor(ms / 1000))
-  if (seconds < 60) return `${seconds}s`
+  if (seconds < 60) return t`${seconds}s`
   const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes}m ${seconds % 60}s`
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
+  const restSeconds = seconds % 60
+  if (minutes < 60) return t`${minutes}m ${restSeconds}s`
+  const hours = Math.floor(minutes / 60)
+  const restMinutes = minutes % 60
+  return t`${hours}h ${restMinutes}m`
 }
-
-export const formatDateTime = (timestamp: number) =>
-  new Date(timestamp).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 export const lastActivityAt = (thread: Thread) => thread.lastTurnEndedAt ?? thread.updatedAt
 
@@ -71,20 +64,44 @@ export const listOrderAt = (thread: Thread) => thread.turnStartedAt ?? lastActiv
 
 const MINUTE_MS = 60_000
 
-const plural = (count: number, one: string, other: string) => `${count} ${count === 1 ? one : other}`
-
 // The largest unit that divides the duration evenly: 90 stays minutes, 120 is 2 hours.
 export const splitSnoozeMinutes = (minutes: number) => {
   const unit = [...SNOOZE_UNITS].reverse().find((candidate) => minutes % candidate.minutes === 0) ?? SNOOZE_UNITS[0]
   return { amount: minutes / unit.minutes, unit }
 }
 
-const durationLabel = (minutes: number) => {
-  const { amount, unit } = splitSnoozeMinutes(minutes)
-  return `In ${plural(amount, unit.one, unit.other)}`
+export const snoozeUnitLabel = (unit: SnoozeUnit, amount: number) => {
+  switch (unit) {
+    case 'minutes':
+      return plural(amount, { one: 'minute', other: 'minutes' })
+    case 'hours':
+      return plural(amount, { one: 'hour', other: 'hours' })
+    case 'days':
+      return plural(amount, { one: 'day', other: 'days' })
+  }
 }
 
-const capitalize = (word: string) => `${word.slice(0, 1).toUpperCase()}${word.slice(1)}`
+const durationLabel = (minutes: number) => {
+  const { amount, unit } = splitSnoozeMinutes(minutes)
+  switch (unit.id) {
+    case 'minutes':
+      return plural(amount, { one: 'In # minute', other: 'In # minutes' })
+    case 'hours':
+      return plural(amount, { one: 'In # hour', other: 'In # hours' })
+    case 'days':
+      return plural(amount, { one: 'In # day', other: 'In # days' })
+  }
+}
+
+// 2023-01-01 was a Sunday, so day N of that week is WEEKDAYS[N].
+const weekdayName = (day: (typeof WEEKDAYS)[number]) =>
+  new Intl.DateTimeFormat(formattingLocale(), { weekday: 'long' }).format(new Date(2023, 0, 1 + WEEKDAYS.indexOf(day)))
+
+export const snoozeDayLabel = (day: SnoozeDay) => {
+  if (day === 'today') return t`Today`
+  if (day === 'tomorrow') return t`Tomorrow`
+  return weekdayName(day)
+}
 
 const snoozeDaysAhead = (day: SnoozeDay, now: Date) => {
   if (day === 'today') return 0
@@ -92,17 +109,18 @@ const snoozeDaysAhead = (day: SnoozeDay, now: Date) => {
   return (WEEKDAYS.indexOf(day) - now.getDay() + 7) % 7 || 7
 }
 
+const isNextWeek = (day: SnoozeDay, daysAhead: number) => daysAhead > 1 && day === 'monday'
+
 // T3 Code's labels follow the real gap in days, so a Monday option on a Sunday reads "Tomorrow".
 const atLabel = (day: SnoozeDay, hour: number, daysAhead: number) => {
-  if (daysAhead === 0) return hour < 12 ? 'This morning' : hour < 17 ? 'This afternoon' : 'This evening'
-  if (daysAhead === 1) return 'Tomorrow'
-  if (day === 'monday') return 'Next week'
-  return daysAhead === 7 ? `Next ${capitalize(day)}` : capitalize(day)
+  if (daysAhead === 0) return hour < 12 ? t`This morning` : hour < 17 ? t`This afternoon` : t`This evening`
+  if (daysAhead === 1) return t`Tomorrow`
+  if (isNextWeek(day, daysAhead)) return t`Next week`
+  const weekday = snoozeDayLabel(day)
+  return daysAhead === 7 ? t`Next ${weekday}` : weekday
 }
 
-const clockTime = (date: Date) => date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-
-const dayAndTime = (date: Date) => `${date.toLocaleDateString(undefined, { weekday: 'short' })} ${clockTime(date)}`
+const dayAndTime = (date: Date) => `${formatDate(date, { weekday: 'short' })} ${formatClock(date)}`
 
 export const snoozePresetId = (preset: SnoozePreset) =>
   preset.kind === 'after' ? `after:${preset.minutes}` : `at:${preset.day}:${preset.time}`
@@ -111,7 +129,7 @@ export const snoozePresetId = (preset: SnoozePreset) =>
 export const resolveSnoozePreset = (preset: SnoozePreset, now: Date): SnoozeChoice | null => {
   if (preset.kind === 'after') {
     const wake = new Date(now.getTime() + preset.minutes * MINUTE_MS)
-    const when = wake.toDateString() === now.toDateString() ? clockTime(wake) : dayAndTime(wake)
+    const when = isSameDay(wake, now) ? formatClock(wake) : dayAndTime(wake)
     return { id: snoozePresetId(preset), preset, label: durationLabel(preset.minutes), when, until: wake.getTime() }
   }
   const [hour = 0, minute = 0] = preset.time.split(':').map(Number)
@@ -122,7 +140,7 @@ export const resolveSnoozePreset = (preset: SnoozePreset, now: Date): SnoozeChoi
   wake.setHours(hour, minute, 0, 0)
   if (wake.getTime() <= now.getTime()) return null
   const label = atLabel(preset.day, hour, daysAhead)
-  const when = label === 'Next week' ? dayAndTime(wake) : clockTime(wake)
+  const when = isNextWeek(preset.day, daysAhead) ? dayAndTime(wake) : formatClock(wake)
   return { id: snoozePresetId(preset), preset, label, when, until: wake.getTime() }
 }
 
@@ -166,7 +184,7 @@ export const runningSubagents = (thread: Pick<Thread, 'subThreads'>) =>
   thread.subThreads.filter((sub) => sub.kind === 'subagent' && sub.status === 'running').length
 
 export const subagentsRunningLabel = (count: number) =>
-  `${count} ${count === 1 ? 'subagent' : 'subagents'} running`
+  plural(count, { one: '# subagent running', other: '# subagents running' })
 
 export const projectInitials = (name: string) => {
   const words = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
@@ -273,24 +291,26 @@ export const useActiveProject = () =>
   useWorkspace((state) => state.projects.find((project) => project.id === state.activeProjectKey) ?? null)
 
 export const useActiveLocation = (): ActiveLocation | null => {
+  const { t } = useLingui()
   const key = useWorkspace((state) => state.activeProjectKey)
   const project = useActiveProject()
   return useMemo(() => {
     if (project) return { key: project.id, root: project.path, name: project.name, project }
-    return key === null ? null : { key, root: key, name: 'No project', project: null }
-  }, [key, project])
+    return key === null ? null : { key, root: key, name: t`No project`, project: null }
+  }, [key, project, t])
 }
 
 export const useThreadLocation = (threadId: string): ActiveLocation | null => {
+  const { t } = useLingui()
   const projectId = useWorkspace((state) => state.threads.find((item) => item.id === threadId)?.projectId ?? null)
   const scratchPath = useWorkspace((state) => state.threads.find((item) => item.id === threadId)?.scratchPath ?? null)
   const project = useWorkspace((state) => findProject(state.projects, projectId))
   return useMemo(() => {
     if (project) return { key: project.id, root: project.path, name: project.name, project }
     return projectId === null && scratchPath !== null
-      ? { key: scratchPath, root: scratchPath, name: 'No project', project: null }
+      ? { key: scratchPath, root: scratchPath, name: t`No project`, project: null }
       : null
-  }, [project, projectId, scratchPath])
+  }, [project, projectId, scratchPath, t])
 }
 
 export const useScratchLocation = () =>
@@ -380,12 +400,12 @@ export const detectProjectIcon = async (project: Project) => {
   try {
     const found = await ipc.projectIcon(project.path)
     if (!found) {
-      toast(`No icon found in ${project.name}`)
+      toast(t`No icon found in ${project.name}`)
       return
     }
     const image = await saveProjectImage(project.id, found.dataUrl)
     useWorkspace.getState().updateProject(project.id, { image, icon: null, imageCheckedAt: Date.now() })
-    toast(`Using ${found.path}`)
+    toast(t`Using ${found.path}`)
   } catch (error) {
     toast.error(String(error))
   }
@@ -398,7 +418,7 @@ export const lookUpMissingProjectIcons = () => {
 }
 
 export const pickProjectFolder = async () => {
-  const selected = await open({ directory: true, multiple: false, title: 'Add project folder' })
+  const selected = await open({ directory: true, multiple: false, title: t`Add project folder` })
   if (typeof selected !== 'string') return null
   const { project, isNew } = useWorkspace.getState().addProject(selected, newProjectColor())
   if (isNew) void loadProjectIcon(project)
@@ -427,9 +447,9 @@ export const removeProject = (project: Project) => {
 export const changeProjectImage = async (project: Project) => {
   const selected = await open({
     multiple: false,
-    title: `Image for ${project.name}`,
+    title: t`Image for ${project.name}`,
     defaultPath: project.path,
-    filters: [{ name: 'Images', extensions: ['svg', 'png', 'ico', 'jpg', 'jpeg', 'webp'] }]
+    filters: [{ name: t`Images`, extensions: ['svg', 'png', 'ico', 'jpg', 'jpeg', 'webp'] }]
   })
   if (typeof selected !== 'string') return
   try {

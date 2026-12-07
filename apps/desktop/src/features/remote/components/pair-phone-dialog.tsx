@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { CheckCircle2Icon, CopyIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
@@ -20,6 +21,7 @@ import { answerPairing, cancelPairing, copyPairLink, countdown, startPairing } f
 type PairPhoneDialogProps = { open: boolean; onOpenChange: (open: boolean) => void }
 
 export const PairPhoneDialog = ({ open, onOpenChange }: PairPhoneDialogProps) => {
+  const { t } = useLingui()
   const request = useRemote((state) => state.status?.pairing.request ?? null)
   const paired = useRemote((state) => state.status?.pairing.paired ?? null)
 
@@ -90,22 +92,30 @@ export const PairPhoneDialog = ({ open, onOpenChange }: PairPhoneDialogProps) =>
         {paired ? (
           <>
             <DialogHeader>
-              <DialogTitle>Paired with {paired.name}</DialogTitle>
-              <DialogDescription>It can now see and drive your threads, terminals and files.</DialogDescription>
+              <DialogTitle>
+                <Trans>Paired with {paired.name}</Trans>
+              </DialogTitle>
+              <DialogDescription>
+                <Trans>It can now see and drive your threads, terminals and files.</Trans>
+              </DialogDescription>
             </DialogHeader>
             <div className="flex justify-center py-6">
               <CheckCircle2Icon aria-hidden className="size-12 text-git-added" />
             </div>
             <DialogFooter>
-              <Button onClick={() => onOpenChange(false)}>Done</Button>
+              <Button onClick={() => onOpenChange(false)}>
+                <Trans>Done</Trans>
+              </Button>
             </DialogFooter>
           </>
         ) : request ? (
           <>
             <DialogHeader>
-              <DialogTitle>{request.deviceName} wants to control Mood Code</DialogTitle>
+              <DialogTitle>
+                <Trans>{request.deviceName} wants to control Mood Code</Trans>
+              </DialogTitle>
               <DialogDescription>
-                Allow only if the phone in your hand shows this code. The phone waits up to a minute.
+                <Trans>Allow only if the phone in your hand shows this code. The phone waits up to a minute.</Trans>
               </DialogDescription>
             </DialogHeader>
             <div className="flex flex-col items-center gap-1 py-4">
@@ -116,17 +126,23 @@ export const PairPhoneDialog = ({ open, onOpenChange }: PairPhoneDialogProps) =>
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => handleAnswer(false)}>
-                Deny
+                <Trans>Deny</Trans>
               </Button>
-              <Button onClick={() => handleAnswer(true)}>Allow</Button>
+              <Button onClick={() => handleAnswer(true)}>
+                <Trans>Allow</Trans>
+              </Button>
             </DialogFooter>
           </>
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle>Pair a phone</DialogTitle>
+              <DialogTitle>
+                <Trans>Pair a phone</Trans>
+              </DialogTitle>
               <DialogDescription>
-                Scan this code with the Mood Code app. The phone has to reach this computer on one of its addresses.
+                <Trans>
+                  Scan this code with the Mood Code app. The phone has to reach this computer on one of its addresses.
+                </Trans>
               </DialogDescription>
             </DialogHeader>
             <div className="flex flex-col items-center gap-3 py-2">
@@ -134,7 +150,7 @@ export const PairPhoneDialog = ({ open, onOpenChange }: PairPhoneDialogProps) =>
                 {code && allowedAt === null ? (
                   <img
                     src={`data:image/svg+xml;utf8,${encodeURIComponent(code.svg)}`}
-                    alt="Pairing QR code"
+                    alt={t`Pairing QR code`}
                     className="size-full"
                   />
                 ) : (
@@ -143,16 +159,16 @@ export const PairPhoneDialog = ({ open, onOpenChange }: PairPhoneDialogProps) =>
               </div>
               <span className="text-xs text-muted-foreground tabular-nums">
                 {allowedAt !== null
-                  ? 'Finishing on the phone…'
+                  ? t`Finishing on the phone…`
                   : code
-                    ? `Expires in ${countdown(code.expiresAt - now)}`
-                    : 'Creating a code…'}
+                    ? t`Expires in ${countdown(code.expiresAt - now)}`
+                    : t`Creating a code…`}
               </span>
             </div>
             <DialogFooter>
               <Button variant="outline" disabled={!code} onClick={() => code && void copyPairLink(code.link)}>
                 <CopyIcon />
-                Copy link
+                <Trans>Copy link</Trans>
               </Button>
             </DialogFooter>
           </>

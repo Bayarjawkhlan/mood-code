@@ -1,3 +1,4 @@
+import { Plural, Trans } from '@lingui/react/macro'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,17 +31,27 @@ export const RemoveProjectDialog = ({ project, onClose, onRemoved }: RemoveProje
     <AlertDialog open={project !== null} onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent size="sm">
         <AlertDialogHeader>
-          <AlertDialogTitle>Remove {project?.name}?</AlertDialogTitle>
+          <AlertDialogTitle>
+            <Trans>Remove {project?.name}?</Trans>
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            {threadCount === 0
-              ? 'The folder stays on disk.'
-              : `Its ${threadCount} ${threadCount === 1 ? 'thread is' : 'threads are'} removed from Mood Code. The folder stays on disk.`}
+            {threadCount === 0 ? (
+              <Trans>The folder stays on disk.</Trans>
+            ) : (
+              <Plural
+                value={threadCount}
+                one="Its # thread is removed from Mood Code. The folder stays on disk."
+                other="Its # threads are removed from Mood Code. The folder stays on disk."
+              />
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>
+            <Trans>Cancel</Trans>
+          </AlertDialogCancel>
           <AlertDialogAction variant="destructive" onClick={handleRemove}>
-            Remove
+            <Trans>Remove</Trans>
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

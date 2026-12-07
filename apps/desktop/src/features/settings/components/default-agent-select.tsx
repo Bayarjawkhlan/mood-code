@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
 
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -33,6 +34,7 @@ const useDefaultInstance = () => {
 type DefaultSelectProps = { id: string; describedBy: string }
 
 export const DefaultAgentSelect = ({ id, describedBy }: DefaultSelectProps) => {
+  const { t } = useLingui()
   const instances = useProviders((state) => state.instances)
   const current = useDefaultInstance()?.id ?? ''
 
@@ -48,7 +50,7 @@ export const DefaultAgentSelect = ({ id, describedBy }: DefaultSelectProps) => {
   return (
     <Select value={current} onValueChange={handleChange}>
       <SelectTrigger id={id} aria-describedby={describedBy} className="w-52 text-[13px]">
-        <SelectValue placeholder="No connection" />
+        <SelectValue placeholder={t`No connection`} />
       </SelectTrigger>
       <SelectContent position="popper" align="end">
         <SelectGroup>
@@ -91,7 +93,7 @@ export const DefaultModelSelect = ({ id, describedBy }: DefaultSelectProps) => {
       <SelectContent position="popper" align="end" className="max-h-80">
         <SelectGroup>
           <SelectItem value={CLI_DEFAULT} className="text-[13px]">
-            CLI default
+            <Trans>CLI default</Trans>
           </SelectItem>
           {isListed ? null : (
             <SelectItem value={defaultModel} className="text-[13px]">
@@ -110,6 +112,7 @@ export const DefaultModelSelect = ({ id, describedBy }: DefaultSelectProps) => {
 }
 
 export const DefaultEffortSelect = ({ id, describedBy }: DefaultSelectProps) => {
+  const { t } = useLingui()
   const defaultModel = useSettings((state) => state.defaultModel)
   const defaultEffort = useSettings((state) => state.defaultEffort)
   const instance = useDefaultInstance()
@@ -135,7 +138,7 @@ export const DefaultEffortSelect = ({ id, describedBy }: DefaultSelectProps) => 
       <SelectContent position="popper" align="end">
         <SelectGroup>
           <SelectItem value={CLI_DEFAULT} className="text-[13px]">
-            {model?.defaultEffort ? `Default (${effortLabel(model.defaultEffort)})` : 'CLI default'}
+            {model?.defaultEffort ? t`Default (${effortLabel(model.defaultEffort)})` : t`CLI default`}
           </SelectItem>
           {efforts.map((effort) => (
             <SelectItem key={effort} value={effort} className="text-[13px]">
@@ -151,6 +154,7 @@ export const DefaultEffortSelect = ({ id, describedBy }: DefaultSelectProps) => 
 const NO_FALLBACK = 'none'
 
 export const FallbackModelSelect = ({ id, describedBy }: DefaultSelectProps) => {
+  const { t } = useLingui()
   const instances = useProviders((state) => state.instances)
   const fallbackInstance = useSettings((state) => state.fallbackInstance)
   const fallbackModel = useSettings((state) => state.fallbackModel)
@@ -179,7 +183,7 @@ export const FallbackModelSelect = ({ id, describedBy }: DefaultSelectProps) => 
         <SelectContent position="popper" align="end">
           <SelectGroup>
             <SelectItem value={NO_FALLBACK} className="text-[13px]">
-              None
+              <Trans>None</Trans>
             </SelectItem>
             {instances
               .filter((candidate) => candidate.enabled)
@@ -193,13 +197,13 @@ export const FallbackModelSelect = ({ id, describedBy }: DefaultSelectProps) => 
       </Select>
       {instance ? (
         <Select value={fallbackModel === '' ? CLI_DEFAULT : fallbackModel} onValueChange={handleModelChange}>
-          <SelectTrigger aria-label="Fallback model" className="w-44 text-[13px]">
+          <SelectTrigger aria-label={t`Fallback model`} className="w-44 text-[13px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent position="popper" align="end" className="max-h-80">
             <SelectGroup>
               <SelectItem value={CLI_DEFAULT} className="text-[13px]">
-                CLI default
+                <Trans>CLI default</Trans>
               </SelectItem>
               {isListed ? null : (
                 <SelectItem value={fallbackModel} className="text-[13px]">

@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 import process from 'node:process'
+import { lingui } from '@lingui/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
@@ -22,7 +23,12 @@ export default defineConfig(({ command }) => ({
     __BUILD_DATE__: JSON.stringify(command === 'serve' ? 'dev' : new Date().toISOString())
   },
   // The router plugin must run before the React plugin.
-  plugins: [tanstackRouter({ target: 'react', autoCodeSplitting: true }), react(), tailwindcss()],
+  plugins: [
+    tanstackRouter({ target: 'react', autoCodeSplitting: true }),
+    react(),
+    lingui({ macroTransform: true }),
+    tailwindcss()
+  ],
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') }
   },

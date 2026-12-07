@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import {
   Select,
   SelectContent,
@@ -35,17 +36,19 @@ export const NewThreadProjectSelect = ({ id, describedBy }: NewThreadProjectSele
       <SelectContent position="popper" align="end" className="max-h-80">
         <SelectGroup>
           <SelectItem value={NEW_THREAD_PROJECT.active} className="text-[13px]">
-            Active project
+            <Trans>Active project</Trans>
           </SelectItem>
           <SelectItem value={NEW_THREAD_PROJECT.none} className="text-[13px]">
-            No project
+            <Trans>No project</Trans>
           </SelectItem>
         </SelectGroup>
         {ordered.length > 0 ? (
           <>
             <SelectSeparator />
             <SelectGroup>
-              <SelectLabel>Projects</SelectLabel>
+              <SelectLabel>
+                <Trans>Projects</Trans>
+              </SelectLabel>
               {ordered.map((project) => (
                 <SelectItem key={project.id} value={project.id} className="text-[13px]">
                   <ProjectAvatar project={project} size="sm" />

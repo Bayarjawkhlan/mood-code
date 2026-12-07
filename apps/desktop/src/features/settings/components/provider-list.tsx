@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { PlusIcon } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -20,13 +21,15 @@ type ProviderListProps = {
 }
 
 export const ProviderList = ({ instances, statuses, selectedId, onSelect, onAdd }: ProviderListProps) => {
+  const { t } = useLingui()
   const update = useProviders((state) => state.update)
 
   const handleToggle = async (instance: ProviderInstance, enabled: boolean) => {
     try {
       await update(instance.id, { enabled })
     } catch (error) {
-      toast.error(`Could not turn ${instance.displayName} ${enabled ? 'on' : 'off'}`, {
+      const name = instance.displayName
+      toast.error(enabled ? t`Could not turn ${name} on` : t`Could not turn ${name} off`, {
         description: errorMessage(error)
       })
     }
@@ -35,13 +38,19 @@ export const ProviderList = ({ instances, statuses, selectedId, onSelect, onAdd 
   return (
     <div className="flex min-h-0 flex-col border-r bg-sidebar/40">
       <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b pr-1.5 pl-3">
-        <span className="text-xs font-medium text-muted-foreground">Instances</span>
+        <span className="text-xs font-medium text-muted-foreground">
+          <Trans>Instances</Trans>
+        </span>
         <Button variant="ghost" size="sm" onClick={onAdd} className="text-[13px] text-muted-foreground">
           <PlusIcon data-icon="inline-start" />
-          Add provider
+          <Trans>Add provider</Trans>
         </Button>
       </div>
-      <div role="listbox" aria-label="Provider instances" className="flex min-h-0 flex-col gap-px overflow-y-auto p-1">
+      <div
+        role="listbox"
+        aria-label={t`Provider instances`}
+        className="flex min-h-0 flex-col gap-px overflow-y-auto p-1"
+      >
         {instances.map((instance) => {
           const status = statuses[instance.id]
           const isSelected = instance.id === selectedId
@@ -95,7 +104,7 @@ export const ProviderList = ({ instances, statuses, selectedId, onSelect, onAdd 
               <Switch
                 size="sm"
                 checked={instance.enabled}
-                aria-label={`${instance.displayName} on`}
+                aria-label={t`${instance.displayName} on`}
                 onClick={(event) => event.stopPropagation()}
                 onKeyDown={(event) => event.stopPropagation()}
                 onCheckedChange={(checked) => void handleToggle(instance, checked)}

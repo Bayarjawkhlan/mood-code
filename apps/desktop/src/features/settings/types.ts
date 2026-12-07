@@ -1,3 +1,4 @@
+import type { MessageDescriptor } from '@lingui/core'
 import type { LucideIcon } from 'lucide-react'
 
 import type { UserTheme } from '@/features/themes/types'
@@ -10,11 +11,13 @@ import type {
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
+  LANGUAGE_OPTIONS,
   NOTIFICATION_OPTIONS,
   QUIT_OPTIONS,
   SEND_WITH_OPTIONS,
   SETTINGS_SECTIONS,
   THEMES,
+  THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
   USAGE_DISPLAY_OPTIONS
@@ -27,6 +30,10 @@ export type NotificationMode = (typeof NOTIFICATION_OPTIONS)[number]['id']
 export type QuitMode = (typeof QUIT_OPTIONS)[number]['id']
 
 export type TimeFormat = (typeof TIME_FORMAT_OPTIONS)[number]['id']
+
+export type ThreadTimes = (typeof THREAD_TIME_OPTIONS)[number]['id']
+
+export type Language = (typeof LANGUAGE_OPTIONS)[number]['id']
 
 export type ChatWidth = (typeof CHAT_WIDTH_OPTIONS)[number]['id']
 
@@ -51,7 +58,9 @@ export type Settings = {
   confirmCloseTerminal: boolean
   quitMode: QuitMode
   keepAwake: boolean
+  threadTimes: ThreadTimes
   timeFormat: TimeFormat
+  language: Language
   // A built-in ThemeId or the id of one of `userThemes`.
   theme: string
   userThemes: Array<UserTheme>
@@ -126,23 +135,24 @@ type BooleanField = { [K in SettingsField]: Settings[K] extends boolean ? K : ne
 
 export type SettingsRowDef = {
   field: SettingsField
-  title: string
-  description: string
+  title: MessageDescriptor
+  description: MessageDescriptor
   stacked?: boolean
   // Rows with the same group share a titled card, in the order they first appear.
-  group?: string
+  group?: MessageDescriptor
   // Hidden while this switch is off.
   dependsOn?: BooleanField
 }
 
 export type SettingsSectionDef = {
   id: string
-  label: string
-  group: string | null
+  label: MessageDescriptor
+  group: MessageDescriptor | null
   icon: LucideIcon
   rows: readonly SettingsRowDef[]
   component?: SettingsSectionComponent
-  keywords?: string
+  // English and translated keywords both match, whatever the language.
+  keywords?: MessageDescriptor
 }
 
 export type SettingsSectionComponent =

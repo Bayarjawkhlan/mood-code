@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
 
 import { useProviders } from '@/features/models/store'
@@ -13,6 +14,7 @@ const TICK_MS = 30_000
 type UsageListProps = { className?: string }
 
 export const UsageList = ({ className }: UsageListProps) => {
+  const { t } = useLingui()
   const instances = useProviders((state) => state.instances)
   const kinds = useProviders((state) => state.kinds)
   const statuses = useProviders((state) => state.statuses)
@@ -42,7 +44,7 @@ export const UsageList = ({ className }: UsageListProps) => {
   if (metered.length === 0) {
     return (
       <p className="px-4 py-3 text-xs text-muted-foreground">
-        No Claude or Codex instance reads usage. Turn it on in Settings → Providers.
+        <Trans>No Claude or Codex instance reads usage. Turn it on in Settings → Providers.</Trans>
       </p>
     )
   }
@@ -57,9 +59,9 @@ export const UsageList = ({ className }: UsageListProps) => {
             limit.kind === 'fiveHour' || limit.kind === 'weekly' || (limit.kind === 'weeklyModel' && showModelWindows)
         )
         const updated = usageLoading[instance.id]
-          ? 'Updating…'
+          ? t`Updating…`
           : read?.fetchedAt
-            ? `Updated ${formatAge(read.fetchedAt, now)}`
+            ? t`Updated ${formatAge(read.fetchedAt, now)}`
             : null
         return (
           <section key={instance.id} aria-label={label} className="py-1">
@@ -76,7 +78,7 @@ export const UsageList = ({ className }: UsageListProps) => {
                 onClick={handleOpenProviders}
                 className="px-4 py-2 text-left text-xs text-muted-foreground hover:text-foreground"
               >
-                Not signed in. Open Settings to sign in.
+                <Trans>Not signed in. Open Settings to sign in.</Trans>
               </button>
             ) : windows.length > 0 ? (
               windows.map((limit) => (
@@ -89,7 +91,7 @@ export const UsageList = ({ className }: UsageListProps) => {
               ))
             ) : (
               <p className="px-4 py-2 text-xs text-muted-foreground">
-                {read?.status === 'fresh' ? 'No usage limits reported.' : 'Reading usage…'}
+                {read?.status === 'fresh' ? t`No usage limits reported.` : t`Reading usage…`}
               </p>
             )}
           </section>

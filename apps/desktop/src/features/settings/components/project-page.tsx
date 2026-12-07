@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { CheckIcon, FolderOpenIcon, ImageIcon, ScanSearchIcon, ShapesIcon, XIcon } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 
@@ -31,6 +32,7 @@ import {
   removeProjectImage,
   setProjectArchived
 } from '@/features/workspace/utils'
+import { useTranslate } from '@/lib/i18n'
 import type { Access } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 
@@ -41,6 +43,8 @@ import { SettingsRowFrame } from './settings-card'
 type ProjectPageProps = { project: Project; onBack: () => void }
 
 export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
   const updateProject = useWorkspace((state) => state.updateProject)
   const lastChoice = useProviders((state) => state.lastChoice)
   const defaultAccess = useSettings((state) => state.access)
@@ -72,38 +76,38 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
         </div>
       </div>
 
-      <Group title="Project">
-        <SettingsRowFrame id={id('name')} title="Name" description="Shown in the thread list and the pickers.">
+      <Group title={t`Project`}>
+        <SettingsRowFrame id={id('name')} title={t`Name`} description={t`Shown in the thread list and the pickers.`}>
           <ProjectNameInput key={project.id} id={id('name')} project={project} />
         </SettingsRowFrame>
         <SettingsRowFrame
           id={id('initials')}
-          title="Short name"
+          title={t`Short name`}
           description={
             hasImage
-              ? 'One to three letters, shown when the project has no image or icon.'
-              : 'One to three letters on the project’s tile. Clear it to use the name’s initials.'
+              ? t`One to three letters, shown when the project has no image or icon.`
+              : t`One to three letters on the project’s tile. Clear it to use the name’s initials.`
           }
         >
           <ProjectInitialsInput key={project.id} id={id('initials')} project={project} />
         </SettingsRowFrame>
         <SettingsRowFrame
           id={id('color')}
-          title="Colour"
+          title={t`Colour`}
           description={
-            hasImage ? 'The tile’s colour when the project has no image.' : 'The colour of the project’s tile.'
+            hasImage ? t`The tile’s colour when the project has no image.` : t`The colour of the project’s tile.`
           }
         >
           <ProjectColorSwatches id={id('color')} project={project} />
         </SettingsRowFrame>
         <SettingsRowFrame
           id={id('icon')}
-          title="Icon"
-          description="A favicon, app icon or logo found in the folder, or one you pick; else the short name."
+          title={t`Icon`}
+          description={t`A favicon, app icon or logo found in the folder, or one you pick; else the short name.`}
         >
           <ProjectIconControl id={id('icon')} project={project} />
         </SettingsRowFrame>
-        <SettingsRowFrame id={id('pin')} title="Pin" description="Keep it at the top of the project pickers.">
+        <SettingsRowFrame id={id('pin')} title={t`Pin`} description={t`Keep it at the top of the project pickers.`}>
           <Switch
             id={id('pin')}
             aria-describedby={`${id('pin')}-description`}
@@ -113,8 +117,8 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
         </SettingsRowFrame>
         <SettingsRowFrame
           id={id('archive')}
-          title="Archive"
-          description="Hide it from the pickers and the thread list filter. Its threads are kept."
+          title={t`Archive`}
+          description={t`Hide it from the pickers and the thread list filter. Its threads are kept.`}
         >
           <Switch
             id={id('archive')}
@@ -125,11 +129,11 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
         </SettingsRowFrame>
       </Group>
 
-      <Group title="New threads">
+      <Group title={t`New threads`}>
         <SettingsRowFrame
           id={id('model')}
-          title="Agent and model"
-          description={defaults ? 'New threads in this project start here.' : 'Follows the last model you picked.'}
+          title={t`Agent and model`}
+          description={defaults ? t`New threads in this project start here.` : t`Follows the last model you picked.`}
         >
           <div className="flex items-center gap-1">
             {defaults ? (
@@ -139,7 +143,7 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
                 onClick={() => updateProject(project.id, { threadDefaults: null })}
                 className="text-muted-foreground"
               >
-                Reset
+                <Trans>Reset</Trans>
               </Button>
             ) : null}
             <ModelPicker value={defaults} onChange={handleModelChange} className="border" />
@@ -147,9 +151,9 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
         </SettingsRowFrame>
         <SettingsRowFrame
           id={id('access')}
-          title="Access level"
+          title={t`Access level`}
           description={
-            defaults ? 'How much a new thread’s agent may do without asking.' : 'Follows Settings → Agents.'
+            defaults ? t`How much a new thread’s agent may do without asking.` : t`Follows Settings → Agents.`
           }
         >
           <Select value={access} onValueChange={handleAccessChange}>
@@ -158,15 +162,15 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
               aria-describedby={`${id('access')}-description`}
               className="w-44 text-[13px]"
             >
-              <SelectValue>{ACCESS_OPTIONS.find((option) => option.id === access)?.label}</SelectValue>
+              <SelectValue>{translate(ACCESS_OPTIONS.find((option) => option.id === access)?.label ?? '')}</SelectValue>
             </SelectTrigger>
             <SelectContent position="popper" align="end" className="w-72">
               <SelectGroup>
                 {ACCESS_OPTIONS.map((option) => (
                   <SelectItem key={option.id} value={option.id} className="py-1.5">
                     <span className="flex flex-col items-start gap-0.5">
-                      <span className="text-[13px]">{option.label}</span>
-                      <span className="text-xs text-muted-foreground">{option.description}</span>
+                      <span className="text-[13px]">{translate(option.label)}</span>
+                      <span className="text-xs text-muted-foreground">{translate(option.description)}</span>
                     </span>
                   </SelectItem>
                 ))}
@@ -179,14 +183,16 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
       <ProjectMemoryGroup project={project} />
 
       <section className="flex flex-col gap-2">
-        <h3 className="px-4 text-xs font-medium text-muted-foreground">Scripts</h3>
+        <h3 className="px-4 text-xs font-medium text-muted-foreground">
+          <Trans>Scripts</Trans>
+        </h3>
         <ProjectScriptsSection projectId={project.id} />
       </section>
 
-      <Group title="Folder">
+      <Group title={t`Folder`}>
         <SettingsRowFrame
           id={id('folder')}
-          title="Location"
+          title={t`Location`}
           description={<span className="font-mono">{project.path}</span>}
         >
           <Button
@@ -197,13 +203,13 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
             onClick={() => revealInFinder(project.path)}
           >
             <FolderOpenIcon data-icon="inline-start" />
-            Reveal in Finder
+            <Trans>Reveal in Finder</Trans>
           </Button>
         </SettingsRowFrame>
         <SettingsRowFrame
           id={id('history')}
-          title="Clear terminal history"
-          description="Forget the commands run in Mood Code’s terminals in this project."
+          title={t`Clear terminal history`}
+          description={t`Forget the commands run in Mood Code’s terminals in this project.`}
         >
           <ClearHistoryButton
             id={id('history')}
@@ -214,11 +220,11 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
         </SettingsRowFrame>
       </Group>
 
-      <Group title="Danger zone">
+      <Group title={t`Danger zone`}>
         <SettingsRowFrame
           id={id('remove')}
-          title="Remove project"
-          description="Removes the project and its threads from Mood Code. The folder and its files stay on disk."
+          title={t`Remove project`}
+          description={t`Removes the project and its threads from Mood Code. The folder and its files stay on disk.`}
         >
           <Button
             id={id('remove')}
@@ -227,7 +233,7 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
             size="sm"
             onClick={() => setIsRemoving(true)}
           >
-            Remove…
+            <Trans>Remove…</Trans>
           </Button>
         </SettingsRowFrame>
       </Group>
@@ -338,6 +344,8 @@ const ProjectInitialsInput = ({ id, project }: ProjectInitialsInputProps) => {
 type ProjectColorSwatchesProps = { id: string; project: Project }
 
 const ProjectColorSwatches = ({ id, project }: ProjectColorSwatchesProps) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
   const updateProject = useWorkspace((state) => state.updateProject)
 
   const current = projectColor(project).id
@@ -345,17 +353,17 @@ const ProjectColorSwatches = ({ id, project }: ProjectColorSwatchesProps) => {
     <div
       id={id}
       role="radiogroup"
-      aria-label="Colour"
+      aria-label={t`Colour`}
       aria-describedby={`${id}-description`}
       className="grid grid-cols-6 gap-1.5"
     >
       {PROJECT_COLORS.map((color) => (
-        <IconTooltip key={color.id} label={color.label}>
+        <IconTooltip key={color.id} label={translate(color.label)}>
           <button
             type="button"
             role="radio"
             aria-checked={current === color.id}
-            aria-label={color.label}
+            aria-label={translate(color.label)}
             onClick={() => updateProject(project.id, { color: color.id })}
             style={projectTileStyle(color)}
             className={cn(
@@ -374,6 +382,7 @@ const ProjectColorSwatches = ({ id, project }: ProjectColorSwatchesProps) => {
 type ProjectIconControlProps = { id: string; project: Project }
 
 const ProjectIconControl = ({ id, project }: ProjectIconControlProps) => {
+  const translate = useTranslate()
   const [isPicking, setIsPicking] = useState(false)
 
   const handlePick = (icon: (typeof PROJECT_ICONS)[number]['id']) => {
@@ -386,23 +395,23 @@ const ProjectIconControl = ({ id, project }: ProjectIconControlProps) => {
     <div id={id} aria-describedby={`${id}-description`} className="flex flex-wrap items-center justify-end gap-1">
       <Button variant="ghost" size="sm" onClick={() => void detectProjectIcon(project)}>
         <ScanSearchIcon data-icon="inline-start" />
-        Detect icon again
+        <Trans>Detect icon again</Trans>
       </Button>
       <Popover open={isPicking} onOpenChange={setIsPicking}>
         <PopoverTrigger asChild>
           <Button variant="ghost" size="sm">
             <ShapesIcon data-icon="inline-start" />
-            Choose icon
+            <Trans>Choose icon</Trans>
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className="grid w-auto grid-cols-4 gap-1 p-2">
           {PROJECT_ICONS.map((option) => {
             const Icon = option.icon
             return (
-              <IconTooltip key={option.id} label={option.label}>
+              <IconTooltip key={option.id} label={translate(option.label)}>
                 <button
                   type="button"
-                  aria-label={option.label}
+                  aria-label={translate(option.label)}
                   aria-pressed={project.icon === option.id}
                   onClick={() => handlePick(option.id)}
                   className={cn(
@@ -419,12 +428,12 @@ const ProjectIconControl = ({ id, project }: ProjectIconControlProps) => {
       </Popover>
       <Button variant="ghost" size="sm" onClick={() => void changeProjectImage(project)}>
         <ImageIcon data-icon="inline-start" />
-        Choose file…
+        <Trans>Choose file…</Trans>
       </Button>
       {hasImage ? (
         <Button variant="ghost" size="sm" onClick={() => void removeProjectImage(project)}>
           <XIcon data-icon="inline-start" />
-          Remove
+          <Trans>Remove</Trans>
         </Button>
       ) : null}
     </div>

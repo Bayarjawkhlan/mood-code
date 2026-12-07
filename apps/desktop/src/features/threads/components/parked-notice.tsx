@@ -2,7 +2,8 @@ import { AlarmClockIcon, ArchiveIcon, CheckIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { formatDateTime, setThreadArchived } from '@/features/workspace/utils'
+import { setThreadArchived } from '@/features/workspace/utils'
+import { formatDateTime } from '@/lib/dates'
 
 import { unparkThread, useThreadField } from '../utils'
 

@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
 
 import { USAGE_REFRESH_MS } from '@/features/models/constants'
@@ -58,7 +59,9 @@ export const ProvidersSection = () => {
           onDeleted={() => setSelectedId(null)}
         />
       ) : (
-        <p className="p-6 text-xs text-muted-foreground">Loading providers…</p>
+        <p className="p-6 text-xs text-muted-foreground">
+          <Trans>Loading providers…</Trans>
+        </p>
       )}
       <AddProviderDialog
         open={isAdding}

@@ -20,6 +20,7 @@ import { ThreadChat } from '@/features/threads/components/thread-chat'
 import { ACCESS_OPTIONS } from '@/features/settings/constants'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { cn } from '@/lib/utils'
+import { i18n } from '@/lib/i18n'
 
 import { useSchedules } from '../store'
 import type { Schedule } from '../types'
@@ -194,7 +195,7 @@ const ScheduleSummary = ({ schedule }: ScheduleSummaryProps) => {
           {instance?.enabled === false ? ' (turned off)' : ''} · {choiceLabel(schedule.choice, models)}
         </dd>
         <dt className="text-muted-foreground">Access</dt>
-        <dd>{access?.label ?? schedule.choice.access}</dd>
+        <dd>{access ? i18n._(access.label) : schedule.choice.access}</dd>
       </dl>
       <label className="flex items-center gap-2 text-[13px]">
         <Switch

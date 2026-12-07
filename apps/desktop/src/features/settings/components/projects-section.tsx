@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ArchiveRestoreIcon, ChevronRightIcon, FolderPlusIcon, PinIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -29,17 +30,23 @@ export const ProjectsSection = () => {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between px-4">
-          <p className="text-xs text-muted-foreground">Name, icon, new thread defaults and scripts, per project.</p>
+          <p className="text-xs text-muted-foreground">
+            <Trans>Name, icon, new thread defaults and scripts, per project.</Trans>
+          </p>
           <Button variant="outline" size="sm" onClick={() => void handleAdd()}>
             <FolderPlusIcon data-icon="inline-start" />
-            Add project…
+            <Trans>Add project…</Trans>
           </Button>
         </div>
         {active.length === 0 ? (
           <Empty className="rounded-lg border py-10">
             <EmptyHeader>
-              <EmptyTitle className="text-[13px]">No projects yet</EmptyTitle>
-              <EmptyDescription className="text-xs">Add a folder to start threads in it.</EmptyDescription>
+              <EmptyTitle className="text-[13px]">
+                <Trans>No projects yet</Trans>
+              </EmptyTitle>
+              <EmptyDescription className="text-xs">
+                <Trans>Add a folder to start threads in it.</Trans>
+              </EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
@@ -52,7 +59,9 @@ export const ProjectsSection = () => {
       </div>
       {archived.length > 0 ? (
         <div className="flex flex-col gap-2">
-          <h3 className="px-4 text-xs font-medium text-muted-foreground">Archived</h3>
+          <h3 className="px-4 text-xs font-medium text-muted-foreground">
+            <Trans>Archived</Trans>
+          </h3>
           <div className="divide-y rounded-lg border bg-card">
             {archived.map((item) => (
               <div key={item.id} className="flex min-h-12 items-center gap-3 px-4 py-2">
@@ -67,7 +76,7 @@ export const ProjectsSection = () => {
                 </button>
                 <Button variant="ghost" size="sm" onClick={() => setProjectArchived(item, false)}>
                   <ArchiveRestoreIcon data-icon="inline-start" />
-                  Restore
+                  <Trans>Restore</Trans>
                 </Button>
               </div>
             ))}
@@ -80,18 +89,24 @@ export const ProjectsSection = () => {
 
 type ProjectListRowProps = { project: Project; onOpen: () => void }
 
-const ProjectListRow = ({ project, onOpen }: ProjectListRowProps) => (
-  <button
-    type="button"
-    onClick={onOpen}
-    className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left first:rounded-t-lg last:rounded-b-lg hover:bg-accent/50 focus-ring focus-visible:ring-inset"
-  >
-    <ProjectAvatar project={project} size="md" />
-    <span className="flex min-w-0 flex-1 flex-col">
-      <span className="truncate text-[13px] text-foreground">{project.name}</span>
-      <span className="truncate text-xs text-muted-foreground">{project.path}</span>
-    </span>
-    {project.pinned ? <PinIcon aria-label="Pinned" className="size-3.5 fill-current text-muted-foreground" /> : null}
-    <ChevronRightIcon className="size-4 text-muted-foreground" />
-  </button>
-)
+const ProjectListRow = ({ project, onOpen }: ProjectListRowProps) => {
+  const { t } = useLingui()
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left first:rounded-t-lg last:rounded-b-lg hover:bg-accent/50 focus-ring focus-visible:ring-inset"
+    >
+      <ProjectAvatar project={project} size="md" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-[13px] text-foreground">{project.name}</span>
+        <span className="truncate text-xs text-muted-foreground">{project.path}</span>
+      </span>
+      {project.pinned ? (
+        <PinIcon aria-label={t`Pinned`} className="size-3.5 fill-current text-muted-foreground" />
+      ) : null}
+      <ChevronRightIcon className="size-4 text-muted-foreground" />
+    </button>
+  )
+}

@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import {
   AlarmClockIcon,
@@ -44,6 +45,7 @@ type ThreadContextMenuProps = { thread: Thread; children: React.ReactNode }
 export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) => {
   const params = useParams({ strict: false })
   const navigate = useNavigate()
+  const { t } = useLingui()
 
   const projectPath = useWorkspace(
     (state) => state.projects.find((project) => project.id === thread.projectId)?.path ?? null
@@ -91,41 +93,41 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
         <ContextMenuContent className="min-w-48">
           <ContextMenuItem disabled={!canOpenInSplit} onSelect={handleOpenInSplit}>
             <Columns2Icon />
-            Open in split
+            <Trans>Open in split</Trans>
           </ContextMenuItem>
-          <ContextMenuItem disabled={root === null} onSelect={() => root && void copyToClipboard(root, 'Path')}>
+          <ContextMenuItem disabled={root === null} onSelect={() => root && void copyToClipboard(root, t`Path`)}>
             <FolderIcon />
-            Copy path
+            <Trans>Copy path</Trans>
           </ContextMenuItem>
           <ContextMenuItem
             disabled={branch === null}
-            onSelect={() => branch && void copyToClipboard(branch, 'Branch name')}
+            onSelect={() => branch && void copyToClipboard(branch, t`Branch name`)}
           >
             <GitBranchIcon />
-            Copy branch
+            <Trans>Copy branch</Trans>
           </ContextMenuItem>
           <ContextMenuItem
             disabled={thread.projectId === null}
             onSelect={() => thread.projectId && openProjectSettings(thread.projectId)}
           >
             <Settings2Icon />
-            Project settings…
+            <Trans>Project settings…</Trans>
           </ContextMenuItem>
           <ContextMenuSeparator />
           <ContextMenuItem onSelect={() => setThreadPinned(thread.id, !isPinned)}>
             {isPinned ? <PinOffIcon /> : <PinIcon />}
-            {isPinned ? 'Unpin thread' : 'Pin thread'}
+            {isPinned ? t`Unpin thread` : t`Pin thread`}
           </ContextMenuItem>
           {canFork ? (
             <ContextMenuItem disabled={thread.externalId === null} onSelect={() => void handleFork()}>
               <GitForkIcon />
-              Fork thread
+              <Trans>Fork thread</Trans>
             </ContextMenuItem>
           ) : null}
           <ContextMenuSub>
             <ContextMenuSubTrigger>
               <AlarmClockIcon />
-              Snooze
+              <Trans>Snooze</Trans>
             </ContextMenuSubTrigger>
             <ContextMenuSubContent className="min-w-56">
               <SnoozeContextItems threadId={thread.id} />
@@ -133,7 +135,7 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
           </ContextMenuSub>
           <ContextMenuItem onSelect={() => settleThread(thread.id, !isSettled)}>
             {isSettled ? <RotateCcwIcon /> : <CheckIcon />}
-            {isSettled ? 'Restore' : 'Settle'}
+            {isSettled ? t`Restore` : t`Settle`}
           </ContextMenuItem>
           <ContextMenuSeparator />
           <ContextMenuItem
@@ -141,14 +143,14 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
             onSelect={() => setThreadArchived(thread.id, true)}
           >
             <ArchiveIcon />
-            Archive thread
+            <Trans>Archive thread</Trans>
           </ContextMenuItem>
           <ContextMenuItem
             variant="destructive"
             onSelect={() => requestDeleteThread(thread.id, () => setDeleting(true))}
           >
             <Trash2Icon />
-            {confirmsDelete ? 'Delete thread…' : 'Delete thread'}
+            {confirmsDelete ? t`Delete thread…` : t`Delete thread`}
           </ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>

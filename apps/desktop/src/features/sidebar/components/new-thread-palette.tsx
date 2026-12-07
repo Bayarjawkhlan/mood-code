@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { FolderPlusIcon, PinIcon } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 
@@ -28,6 +29,7 @@ import { projectItemValue, useStartDraft } from '../utils'
 const NO_PROJECT_VALUE = 'no project scratch'
 
 export const NewThreadPalette = () => {
+  const { t } = useLingui()
   const isOpen = useWorkspace((state) => state.paletteOpen)
   const setOpen = useWorkspace((state) => state.setPaletteOpen)
   const projects = useWorkspace((state) => state.projects)
@@ -90,8 +92,12 @@ export const NewThreadPalette = () => {
         className="top-1/3 translate-y-0 overflow-hidden rounded-[16px]! p-0 sm:max-w-xl"
       >
         <DialogHeader className="sr-only">
-          <DialogTitle>New thread</DialogTitle>
-          <DialogDescription>Pick the project the thread works in</DialogDescription>
+          <DialogTitle>
+            <Trans>New thread</Trans>
+          </DialogTitle>
+          <DialogDescription>
+            <Trans>Pick the project the thread works in</Trans>
+          </DialogDescription>
         </DialogHeader>
         <Command
           defaultValue={
@@ -100,11 +106,13 @@ export const NewThreadPalette = () => {
           onKeyDown={handleKeyDown}
           className="rounded-[16px]!"
         >
-          <CommandInput placeholder="New thread in…" />
+          <CommandInput placeholder={t`New thread in…`} />
           <CommandList className="max-h-96">
-            <CommandEmpty>No project matches.</CommandEmpty>
+            <CommandEmpty>
+              <Trans>No project matches.</Trans>
+            </CommandEmpty>
             {ordered.length > 0 ? (
-              <CommandGroup heading="Projects">
+              <CommandGroup heading={t`Projects`}>
                 {ordered.map((project, index) => (
                   <CommandItem
                     key={project.id}
@@ -118,7 +126,7 @@ export const NewThreadPalette = () => {
                     {project.pinned ? (
                       <PinIcon
                         role="img"
-                        aria-label="Pinned"
+                        aria-label={t`Pinned`}
                         className="ml-auto size-3 shrink-0 fill-current text-muted-foreground"
                       />
                     ) : null}
@@ -130,17 +138,33 @@ export const NewThreadPalette = () => {
               </CommandGroup>
             ) : null}
             <CommandGroup forceMount>
-              <CommandItem value={NO_PROJECT_VALUE} onSelect={() => handleChoose(NO_PROJECT)} className="gap-2.5">
+              <CommandItem
+                value={NO_PROJECT_VALUE}
+                keywords={[t`No project`]}
+                onSelect={() => handleChoose(NO_PROJECT)}
+                className="gap-2.5"
+              >
                 <ProjectAvatar project={null} size="md" />
-                <span className="font-medium">No project</span>
-                <span className="min-w-0 truncate text-xs text-muted-foreground">Runs in an empty scratch folder</span>
+                <span className="font-medium">
+                  <Trans>No project</Trans>
+                </span>
+                <span className="min-w-0 truncate text-xs text-muted-foreground">
+                  <Trans>Runs in an empty scratch folder</Trans>
+                </span>
                 {noProjectKeys ? <CommandShortcut>{formatCombo(noProjectKeys)}</CommandShortcut> : null}
               </CommandItem>
-              <CommandItem value="add project folder" onSelect={() => void handleAddProject()} className="gap-2.5">
+              <CommandItem
+                value="add project folder"
+                keywords={[t`Add project…`]}
+                onSelect={() => void handleAddProject()}
+                className="gap-2.5"
+              >
                 <span className="flex size-5 items-center justify-center text-muted-foreground">
                   <FolderPlusIcon className="size-3.5" />
                 </span>
-                <span>Add project…</span>
+                <span>
+                  <Trans>Add project…</Trans>
+                </span>
               </CommandItem>
             </CommandGroup>
           </CommandList>
@@ -148,15 +172,15 @@ export const NewThreadPalette = () => {
             <span className="flex items-center gap-1">
               <Kbd>↑</Kbd>
               <Kbd>↓</Kbd>
-              to move
+              <Trans>to move</Trans>
             </span>
             <span className="flex items-center gap-1">
               <Kbd>↵</Kbd>
-              to start
+              <Trans>to start</Trans>
             </span>
             <span className="flex items-center gap-1">
               <Kbd>esc</Kbd>
-              to close
+              <Trans>to close</Trans>
             </span>
           </div>
         </Command>

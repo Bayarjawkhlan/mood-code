@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 
 import { parseCustomFormatters, parseFormatterTools } from '@/features/formatter/store'
@@ -10,6 +12,7 @@ import {
   SNOOZE_DAYS
 } from '@/features/workspace/constants'
 import type { SnoozePreset } from '@/features/workspace/types'
+import { i18n, searchText, translate } from '@/lib/i18n'
 import { type Access, type AgentKind, type FontFamily, ipc, type ProviderInstance } from '@/lib/ipc'
 
 import {
@@ -23,11 +26,13 @@ import {
   DIFF_LAYOUT_OPTIONS,
   FONT_FALLBACKS,
   INTERFACE_FONT_SIZES,
+  LANGUAGE_OPTIONS,
   LEGACY_ACCESS,
   NOTIFICATION_OPTIONS,
   QUIT_OPTIONS,
   SEND_WITH_OPTIONS,
   SETTINGS_SECTIONS,
+  THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
   USAGE_DISPLAY_OPTIONS,
@@ -55,7 +60,7 @@ export const getSection = (id: SettingsSection): SectionEntry =>
 export const navGroups = () =>
   SETTINGS_SECTIONS.reduce<{ label: SectionEntry['group']; sections: SectionEntry[] }[]>((groups, section) => {
     const last = groups.at(-1)
-    if (last && last.label === section.group) last.sections.push(section)
+    if (last && last.label.id === section.group.id) last.sections.push(section)
     else groups.push({ label: section.group, sections: [section] })
     return groups
   }, [])
@@ -65,10 +70,11 @@ export const searchRows = (query: string) => {
   return SETTINGS_SECTIONS.map((entry) => {
     const section: SettingsSectionDef = entry
     const sectionMatches =
-      section.label.toLowerCase().includes(needle) || (section.keywords ?? '').includes(needle)
+      searchText(section.label).includes(needle) ||
+      (section.keywords ? searchText(section.keywords) : '').includes(needle)
     const rows = rowsOf(entry)
     const matchedRows = rows.filter((row) =>
-      [row.title, row.description, row.group ?? ''].some((text) => text.toLowerCase().includes(needle))
+      [row.title, row.description, row.group ?? ''].some((text) => searchText(text).includes(needle))
     )
     return {
       section: entry,
@@ -80,10 +86,10 @@ export const searchRows = (query: string) => {
 }
 
 export const rowGroups = (rows: readonly SettingsRowDef[]) =>
-  rows.reduce<Array<{ label: string | null; rows: Array<SettingsRowDef> }>>((groups, row) => {
+  rows.reduce<Array<{ label: MessageDescriptor | null; rows: Array<SettingsRowDef> }>>((groups, row) => {
     const label = row.group ?? null
     const last = groups.at(-1)
-    if (last && last.label === label) last.rows.push(row)
+    if (last && last.label?.id === label?.id) last.rows.push(row)
     else groups.push({ label, rows: [row] })
     return groups
   }, [])
@@ -104,20 +110,21 @@ export const restoreSectionDefaults = (id: SettingsSection) => {
   const { update, ...current } = useSettings.getState()
   const previous = pick(current, fields)
   update(pick(DEFAULT_SETTINGS, fields))
-  toast(`${getSection(id).label} settings restored to defaults`, {
+  const section = translate(getSection(id).label)
+  toast(t`${section} settings restored to defaults`, {
     // The open dialog sets pointer-events: none on <body>, which the toaster inherits.
     className: 'pointer-events-auto',
-    action: { label: 'Undo', onClick: () => useSettings.getState().update(previous) }
+    action: { label: t`Undo`, onClick: () => useSettings.getState().update(previous) }
   })
 }
 
 export const voiceLanguageOptions = () => {
-  const names = new Intl.DisplayNames(['en'], { type: 'language' })
+  const names = new Intl.DisplayNames([i18n.locale], { type: 'language' })
   const system = names.of(new Intl.Locale(navigator.language).language) ?? navigator.language
   const languages = VOICE_LANGUAGE_CODES.map((code) => ({ id: code as string, label: names.of(code) ?? code })).sort(
-    (a, b) => a.label.localeCompare(b.label)
+    (a, b) => a.label.localeCompare(b.label, i18n.locale)
   )
-  return [{ id: 'system', label: `System (${system})` }, { id: 'auto', label: 'Detect automatically' }, ...languages]
+  return [{ id: 'system', label: t`System (${system})` }, { id: 'auto', label: t`Detect automatically` }, ...languages]
 }
 
 // What `ipc.voiceTranscribe` takes for the `voiceLanguage` setting: a BCP 47 tag, or null to auto-detect.
@@ -145,7 +152,10 @@ export const commitInstanceOf = (
   )
 }
 
-export const formatMegabytes = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`
+export const formatMegabytes = (bytes: number) => {
+  const megabytes = Math.round(bytes / 1_000_000)
+  return t`${megabytes} MB`
+}
 
 // Accepts the three levels saved before the four existed, whatever state version they come from.
 export const parseAccess = (value: unknown): Access | null => {
@@ -185,7 +195,9 @@ export const clampSettleDays = (value: number) =>
 
 // `notifySystem` is the on/off switch that `notifications` replaced.
 export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
-  const { notifications, quitMode, timeFormat, chatWidth, sendWith, toolCalls, diffLayout } = DEFAULT_SETTINGS
+  const { notifications, quitMode, threadTimes, timeFormat, language, chatWidth, sendWith, toolCalls } =
+    DEFAULT_SETTINGS
+  const { diffLayout } = DEFAULT_SETTINGS
   const { diffContext, diffColors, usageDisplay } = DEFAULT_SETTINGS
   const fontSize = INTERFACE_FONT_SIZES.find((size) => size === stored.interfaceFontSize)
   const days = stored.autoSettleDays
@@ -198,7 +210,14 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
       stored.notifySystem === false ? 'off' : notifications
     ),
     quitMode: optionOr(stored.quitMode, QUIT_OPTIONS, quitMode),
-    timeFormat: optionOr(stored.timeFormat, TIME_FORMAT_OPTIONS, timeFormat),
+    // Before `threadTimes`, `timeFormat` held its choice, with 'system' for the clock; its 'system' means otherwise now.
+    ...('threadTimes' in stored
+      ? {
+          threadTimes: optionOr(stored.threadTimes, THREAD_TIME_OPTIONS, threadTimes),
+          timeFormat: optionOr(stored.timeFormat, TIME_FORMAT_OPTIONS, timeFormat)
+        }
+      : { threadTimes: stored.timeFormat === 'system' ? ('clock' as const) : threadTimes, timeFormat }),
+    language: optionOr(stored.language, LANGUAGE_OPTIONS, language),
     chatWidth: optionOr(stored.chatWidth, CHAT_WIDTH_OPTIONS, chatWidth),
     sendWith: optionOr(stored.sendWith, SEND_WITH_OPTIONS, sendWith),
     toolCalls: optionOr(stored.toolCalls, TOOL_CALL_OPTIONS, toolCalls),

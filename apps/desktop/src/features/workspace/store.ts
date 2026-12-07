@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { create } from 'zustand'
 
 import type { ModelChoice } from '@/features/models/types'
@@ -120,7 +121,7 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
       id: newId(),
       projectId,
       scratchPath: null,
-      title: 'New thread',
+      title: t`New thread`,
       agent,
       externalId: null,
       pendingStart: null,

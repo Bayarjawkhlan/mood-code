@@ -17,7 +17,7 @@ import { useSettings } from '@/features/settings/store'
 import { useSplits } from '@/features/splits/store'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, ProjectId, ScheduleLink, Thread } from '@/features/workspace/types'
-import { formatDateTime, newProjectColor } from '@/features/workspace/utils'
+import { newProjectColor } from '@/features/workspace/utils'
 import {
   type ImportableTask,
   ipc,
@@ -240,8 +240,11 @@ const newThreadRecord = (
   }
 }
 
-const runPrompt = (schedule: Schedule, dueAt: number, late: boolean, instructions: string) =>
-  `${schedule.name} · scheduled run for ${formatDateTime(dueAt)}${late ? ' (ran late)' : ''}\n\n${instructions}`
+// The agent reads this, so it stays English in the system locale whatever language the app shows.
+const runPrompt = (schedule: Schedule, dueAt: number, late: boolean, instructions: string) => {
+  const due = new Date(dueAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  return `${schedule.name} · scheduled run for ${due}${late ? ' (ran late)' : ''}\n\n${instructions}`
+}
 
 type RunRequest = { dueAt: number; late: boolean }
 

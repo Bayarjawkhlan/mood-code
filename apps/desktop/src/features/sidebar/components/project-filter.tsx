@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { CheckIcon, FolderPlusIcon, LayersIcon, PinIcon, SettingsIcon } from 'lucide-react'
 import { useState } from 'react'
 
@@ -31,6 +32,7 @@ import { ALL_PROJECTS_VALUE, NO_PROJECT_VALUE } from '../constants'
 import { filterItemValue, projectItemValue } from '../utils'
 
 export const ProjectFilter = () => {
+  const { t } = useLingui()
   const filter = useWorkspace((state) => state.projectFilter)
   const projects = useWorkspace((state) => state.projects)
   const setFilter = useWorkspace((state) => state.setProjectFilter)
@@ -62,15 +64,15 @@ export const ProjectFilter = () => {
 
   const current = findProject(projects, filter)
   const label =
-    filter === null ? 'All projects' : filter === NO_PROJECT ? 'No project' : (current?.name ?? 'All projects')
+    filter === null ? t`All projects` : filter === NO_PROJECT ? t`No project` : (current?.name ?? t`All projects`)
   return (
     <>
       <Popover open={isOpen} onOpenChange={handleOpenChange}>
-        <IconTooltip label={`Showing: ${label}`}>
+        <IconTooltip label={t`Showing: ${label}`}>
           <PopoverTrigger asChild>
             <button
               type="button"
-              aria-label={`Filter by project, showing ${label}`}
+              aria-label={t`Filter by project, showing ${label}`}
               className="flex size-7 shrink-0 items-center justify-center rounded-md hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent"
             >
               {filter === null ? (
@@ -83,19 +85,21 @@ export const ProjectFilter = () => {
         </IconTooltip>
         <PopoverContent align="start" className="w-72 p-0">
           <Command defaultValue={filterItemValue(filter, current)}>
-            <CommandInput placeholder="Filter projects…" />
+            <CommandInput placeholder={t`Filter projects…`} />
             <CommandList className="max-h-80">
-              <CommandEmpty>No project matches.</CommandEmpty>
+              <CommandEmpty>
+                <Trans>No project matches.</Trans>
+              </CommandEmpty>
               <CommandGroup>
-                <CommandItem value="add project" onSelect={() => void handleAddProject()}>
+                <CommandItem value="add project" keywords={[t`Add project…`]} onSelect={() => void handleAddProject()}>
                   <FolderPlusIcon className="text-muted-foreground" />
-                  Add project…
+                  <Trans>Add project…</Trans>
                 </CommandItem>
               </CommandGroup>
               <CommandGroup>
                 <FilterItem value={ALL_PROJECTS_VALUE} isChecked={filter === null} onSelect={() => handleChoose(null)}>
                   <LayersIcon className="size-4 text-muted-foreground" />
-                  All projects
+                  <Trans>All projects</Trans>
                 </FilterItem>
                 <FilterItem
                   value={NO_PROJECT_VALUE}
@@ -103,11 +107,11 @@ export const ProjectFilter = () => {
                   onSelect={() => handleChoose(NO_PROJECT)}
                 >
                   <ProjectAvatar project={null} size="sm" />
-                  No project
+                  <Trans>No project</Trans>
                 </FilterItem>
               </CommandGroup>
               {projects.length > 0 ? (
-                <CommandGroup heading="Projects">
+                <CommandGroup heading={t`Projects`}>
                   {paletteProjects(projects).map((project) =>
                     project.id === renamingId ? (
                       <RenameRow key={project.id} project={project} onDone={() => setRenamingId(null)} />
@@ -152,6 +156,7 @@ type ProjectRowProps = {
 }
 
 const ProjectRow = ({ project, isChecked, onSelect, onRename, onRemove, onOpenSettings }: ProjectRowProps) => {
+  const { t } = useLingui()
   const updateProject = useWorkspace((state) => state.updateProject)
 
   const stop = (event: React.SyntheticEvent) => event.stopPropagation()
@@ -173,10 +178,10 @@ const ProjectRow = ({ project, isChecked, onSelect, onRename, onRemove, onOpenSe
         onKeyDown={stop}
         role="presentation"
       >
-        <IconTooltip label={project.pinned ? 'Unpin' : 'Pin to top'} side="right">
+        <IconTooltip label={project.pinned ? t`Unpin` : t`Pin to top`} side="right">
           <button
             type="button"
-            aria-label={project.pinned ? `Unpin ${project.name}` : `Pin ${project.name}`}
+            aria-label={project.pinned ? t`Unpin ${project.name}` : t`Pin ${project.name}`}
             onClick={() => updateProject(project.id, { pinned: !project.pinned })}
             className={cn(
               'icon-action',
@@ -187,11 +192,11 @@ const ProjectRow = ({ project, isChecked, onSelect, onRename, onRemove, onOpenSe
           </button>
         </IconTooltip>
         <DropdownMenu>
-          <IconTooltip label="Project options" side="right">
+          <IconTooltip label={t`Project options`} side="right">
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                aria-label={`${project.name} settings`}
+                aria-label={t`${project.name} settings`}
                 className="icon-action hidden group-hover/project:flex group-data-selected/project:flex data-[state=open]:flex"
               >
                 <SettingsIcon />
@@ -200,18 +205,26 @@ const ProjectRow = ({ project, isChecked, onSelect, onRename, onRemove, onOpenSe
           </IconTooltip>
           <DropdownMenuContent align="start" side="right" className="min-w-44">
             <DropdownMenuGroup>
-              <DropdownMenuItem onSelect={onRename}>Rename</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void changeProjectImage(project)}>Change image…</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void detectProjectIcon(project)}>Detect icon again</DropdownMenuItem>
+              <DropdownMenuItem onSelect={onRename}>
+                <Trans>Rename</Trans>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void changeProjectImage(project)}>
+                <Trans>Change image…</Trans>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void detectProjectIcon(project)}>
+                <Trans>Detect icon again</Trans>
+              </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem onSelect={onOpenSettings}>Project settings…</DropdownMenuItem>
+              <DropdownMenuItem onSelect={onOpenSettings}>
+                <Trans>Project settings…</Trans>
+              </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuItem variant="destructive" onSelect={onRemove}>
-                Remove
+                <Trans>Remove</Trans>
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>
@@ -224,6 +237,7 @@ const ProjectRow = ({ project, isChecked, onSelect, onRename, onRemove, onOpenSe
 type RenameRowProps = { project: Project; onDone: () => void }
 
 const RenameRow = ({ project, onDone }: RenameRowProps) => {
+  const { t } = useLingui()
   const updateProject = useWorkspace((state) => state.updateProject)
 
   const [name, setName] = useState(project.name)
@@ -246,7 +260,7 @@ const RenameRow = ({ project, onDone }: RenameRowProps) => {
       <input
         autoFocus
         value={name}
-        aria-label="Project name"
+        aria-label={t`Project name`}
         onChange={(event) => setName(event.target.value)}
         onKeyDown={handleKeyDown}
         onBlur={handleCommit}

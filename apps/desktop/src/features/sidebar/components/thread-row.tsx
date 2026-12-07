@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link, useParams } from '@tanstack/react-router'
 import {
   AlarmClockIcon,
@@ -37,6 +38,7 @@ import {
   snoozeThread,
   subagentsRunningLabel
 } from '@/features/workspace/utils'
+import { useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 
 import { requestDeleteThread, threadRowLabel, showDateTitle } from '../utils'
@@ -52,16 +54,18 @@ type ThreadRowProps = { thread: Thread; now: number }
 
 export const ThreadRow = memo(({ thread, now }: ThreadRowProps) => {
   const params = useParams({ strict: false })
+  const { t } = useLingui()
 
   const project = useThreadProject(thread)
-  const timeFormat = useSettings((state) => state.timeFormat)
+  const threadTimes = useSettings((state) => state.threadTimes)
+  useDateFormat()
 
   const handleDragStart = useThreadDragStart(thread)
 
   const isActive = params.threadId === thread.id
   const isRunning = thread.turnStartedAt !== null
   const activityAt = lastActivityAt(thread)
-  const projectName = project?.name ?? 'No project'
+  const projectName = project?.name ?? t`No project`
   const subagents = runningSubagents(thread)
   return (
     <ThreadContextMenu thread={thread}>
@@ -90,12 +94,12 @@ export const ThreadRow = memo(({ thread, now }: ThreadRowProps) => {
             onPointerEnter={isRunning ? undefined : showDateTitle(activityAt)}
             className="pointer-events-auto relative shrink-0 tabular-nums"
           >
-            {isRunning ? 'now' : activityTime(activityAt, now, timeFormat)}
+            {isRunning ? t`now` : activityTime(activityAt, now, threadTimes)}
           </span>
         </div>
         <div className="pointer-events-none flex items-center gap-1.5 text-[0.875rem] leading-5 text-foreground">
           {thread.unread ? (
-            <span role="img" aria-label="Unread result" className="size-1.5 shrink-0 rounded-full bg-[#61afef]" />
+            <span role="img" aria-label={t`Unread result`} className="size-1.5 shrink-0 rounded-full bg-[#61afef]" />
           ) : null}
           <span className={cn('min-w-0 truncate', thread.unread && 'font-medium')}>{thread.title}</span>
         </div>
@@ -125,24 +129,26 @@ export const ThreadRow = memo(({ thread, now }: ThreadRowProps) => {
           />
           <div className="pointer-events-auto relative hidden shrink-0 items-center gap-0.5 group-focus-within/row:flex group-hover/row:flex group-has-data-[state=open]/row:flex">
             <DropdownMenu>
-              <IconTooltip label="Snooze">
+              <IconTooltip label={t`Snooze`}>
                 <DropdownMenuTrigger asChild>
-                  <button type="button" aria-label="Snooze" className="icon-action size-4.5! [&>svg]:size-3.5!">
+                  <button type="button" aria-label={t`Snooze`} className="icon-action size-4.5! [&>svg]:size-3.5!">
                     <AlarmClockIcon />
                   </button>
                 </DropdownMenuTrigger>
               </IconTooltip>
               <DropdownMenuContent align="end" className="min-w-56">
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel>Snooze</DropdownMenuLabel>
+                  <DropdownMenuLabel>
+                    <Trans>Snooze</Trans>
+                  </DropdownMenuLabel>
                   <SnoozeDropdownItems threadId={thread.id} />
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
-            <IconTooltip label="Settle">
+            <IconTooltip label={t`Settle`}>
               <button
                 type="button"
-                aria-label="Settle"
+                aria-label={t`Settle`}
                 onClick={() => settleThread(thread.id, true)}
                 className="icon-action size-4.5! [&>svg]:size-3.5!"
               >
@@ -158,19 +164,23 @@ export const ThreadRow = memo(({ thread, now }: ThreadRowProps) => {
 
 type UnpinButtonProps = { threadId: string }
 
-const UnpinButton = ({ threadId }: UnpinButtonProps) => (
-  <IconTooltip label="Unpin thread">
-    <button
-      type="button"
-      aria-label="Unpin thread"
-      onClick={() => setThreadPinned(threadId, false)}
-      className="group/pin pointer-events-auto relative -mx-0.5 flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-background/70 hover:text-foreground"
-    >
-      <PinIcon className="size-3 group-hover/pin:hidden" />
-      <PinOffIcon className="hidden size-3 group-hover/pin:block" />
-    </button>
-  </IconTooltip>
-)
+const UnpinButton = ({ threadId }: UnpinButtonProps) => {
+  const { t } = useLingui()
+
+  return (
+    <IconTooltip label={t`Unpin thread`}>
+      <button
+        type="button"
+        aria-label={t`Unpin thread`}
+        onClick={() => setThreadPinned(threadId, false)}
+        className="group/pin pointer-events-auto relative -mx-0.5 flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-background/70 hover:text-foreground"
+      >
+        <PinIcon className="size-3 group-hover/pin:hidden" />
+        <PinOffIcon className="hidden size-3 group-hover/pin:block" />
+      </button>
+    </IconTooltip>
+  )
+}
 
 type RunningStatusProps = { startedAt: number }
 
@@ -185,7 +195,9 @@ const RunningStatus = ({ startedAt }: RunningStatusProps) => {
   return (
     <span className="flex items-center gap-1.5 text-foreground">
       <span className="size-1.5 animate-pulse rounded-full bg-[#61afef]" />
-      <span className="tabular-nums">Running · {formatDuration(now - startedAt)}</span>
+      <span className="tabular-nums">
+        <Trans>Running · {formatDuration(now - startedAt)}</Trans>
+      </span>
     </span>
   )
 }
@@ -198,14 +210,26 @@ const TurnSummary = ({ thread }: TurnSummaryProps) => {
       return null
     case 'done':
       return thread.lastTurnDurationMs === null ? (
-        <span>Worked</span>
+        <span>
+          <Trans>Worked</Trans>
+        </span>
       ) : (
-        <span className="tabular-nums">Worked {formatDuration(thread.lastTurnDurationMs)}</span>
+        <span className="tabular-nums">
+          <Trans>Worked {formatDuration(thread.lastTurnDurationMs)}</Trans>
+        </span>
       )
     case 'failed':
-      return <span className="text-git-deleted">Failed</span>
+      return (
+        <span className="text-git-deleted">
+          <Trans>Failed</Trans>
+        </span>
+      )
     case 'stopped':
-      return <span>Stopped</span>
+      return (
+        <span>
+          <Trans>Stopped</Trans>
+        </span>
+      )
   }
 }
 
@@ -213,9 +237,11 @@ type ParkedRowProps = { thread: Thread; bucket: ParkedBucket; now: number }
 
 export const ParkedRow = memo(({ thread, bucket, now }: ParkedRowProps) => {
   const params = useParams({ strict: false })
+  const { t } = useLingui()
 
   const project = useThreadProject(thread)
-  const timeFormat = useSettings((state) => state.timeFormat)
+  const threadTimes = useSettings((state) => state.threadTimes)
+  useDateFormat()
 
   const [deleting, setDeleting] = useState(false)
 
@@ -235,7 +261,7 @@ export const ParkedRow = memo(({ thread, bucket, now }: ParkedRowProps) => {
           <Link
             to="/threads/$threadId"
             params={{ threadId: thread.id }}
-            aria-label={threadRowLabel(thread, project?.name ?? 'No project', now)}
+            aria-label={threadRowLabel(thread, project?.name ?? t`No project`, now)}
             draggable={false}
             onPointerDown={handleDragStart}
             className="absolute inset-0 rounded-lg focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
@@ -247,21 +273,21 @@ export const ParkedRow = memo(({ thread, bucket, now }: ParkedRowProps) => {
           <ScheduleRunBadge scheduleId={thread.schedule.scheduleId} className="pointer-events-none max-w-24" />
         ) : null}
         <span className="shrink-0 text-[0.75rem] tabular-nums group-focus-within/row:hidden group-hover/row:hidden">
-          {activityTime(activityAt, now, timeFormat)}
+          {activityTime(activityAt, now, threadTimes)}
         </span>
         <div className="relative hidden shrink-0 items-center gap-0.5 group-focus-within/row:flex group-hover/row:flex">
           {bucket === 'settled' ? (
             <>
-              <RowAction label="Restore" onClick={() => settleThread(thread.id, false)}>
+              <RowAction label={t`Restore`} onClick={() => settleThread(thread.id, false)}>
                 <RotateCcwIcon />
               </RowAction>
-              <RowAction label="Delete" onClick={() => requestDeleteThread(thread.id, () => setDeleting(true))}>
+              <RowAction label={t`Delete`} onClick={() => requestDeleteThread(thread.id, () => setDeleting(true))}>
                 <Trash2Icon />
               </RowAction>
               <DeleteThreadDialog thread={thread} open={deleting} onOpenChange={setDeleting} />
             </>
           ) : (
-            <RowAction label="Wake" onClick={() => snoozeThread(thread.id, null)}>
+            <RowAction label={t`Wake`} onClick={() => snoozeThread(thread.id, null)}>
               <SunIcon />
             </RowAction>
           )}

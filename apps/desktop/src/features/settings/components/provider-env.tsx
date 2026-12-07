@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { LockIcon, LockOpenIcon, PlusIcon, XIcon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -29,6 +30,7 @@ const rowsOf = (instance: ProviderInstance): Array<EnvRow> =>
 const keepsSavedSecret = (row: EnvRow) => row.secret && row.value === '' && row.savedSecretName === row.name.trim()
 
 export const ProviderEnv = ({ instance }: ProviderEnvProps) => {
+  const { t } = useLingui()
   const setEnv = useProviders((state) => state.setEnv)
 
   const [rows, setRows] = useState(() => rowsOf(instance))
@@ -72,10 +74,10 @@ export const ProviderEnv = ({ instance }: ProviderEnvProps) => {
             secret: row.secret
           }))
       )
-      toast.success('Environment saved')
+      toast.success(t`Environment saved`)
       setIsDirty(false)
     } catch (error) {
-      toast.error('Could not save the environment', { description: errorMessage(error) })
+      toast.error(t`Could not save the environment`, { description: errorMessage(error) })
     } finally {
       setIsSaving(false)
     }
@@ -83,7 +85,7 @@ export const ProviderEnv = ({ instance }: ProviderEnvProps) => {
 
   return (
     <DetailSection
-      title="Environment variables"
+      title={t`Environment variables`}
       action={
         isDirty ? (
           <span className="flex items-center gap-1">
@@ -97,10 +99,10 @@ export const ProviderEnv = ({ instance }: ProviderEnvProps) => {
               }}
               className="text-[13px] text-muted-foreground"
             >
-              Discard
+              <Trans>Discard</Trans>
             </Button>
             <Button size="sm" disabled={isSaving} onClick={() => void handleSave()}>
-              Save
+              <Trans>Save</Trans>
             </Button>
           </span>
         ) : null
@@ -108,15 +110,17 @@ export const ProviderEnv = ({ instance }: ProviderEnvProps) => {
     >
       {rows.length === 0 ? (
         <p className="px-4 py-3 text-xs text-muted-foreground">
-          None. Variables are set for every run of this instance; secret ones are kept in the macOS keychain.
+          <Trans>
+            None. Variables are set for every run of this instance; secret ones are kept in the macOS keychain.
+          </Trans>
         </p>
       ) : (
         rows.map((row) => (
           <div key={row.key} className="flex items-center gap-1.5 px-3 py-2">
             <Input
               value={row.name}
-              aria-label="Name"
-              placeholder="NAME"
+              aria-label={t`Name`}
+              placeholder={t`NAME`}
               spellCheck={false}
               autoComplete="off"
               onChange={(event) => change(row.key, { name: event.target.value })}
@@ -124,30 +128,32 @@ export const ProviderEnv = ({ instance }: ProviderEnvProps) => {
             />
             <Input
               value={row.value}
-              aria-label={`Value of ${row.name || 'the variable'}`}
+              aria-label={row.name ? t`Value of ${row.name}` : t`Value of the variable`}
               type={row.secret ? 'password' : 'text'}
-              placeholder={keepsSavedSecret(row) ? 'Saved in the keychain' : 'value'}
+              placeholder={keepsSavedSecret(row) ? t`Saved in the keychain` : t`value`}
               spellCheck={false}
               autoComplete="off"
               onChange={(event) => change(row.key, { value: event.target.value })}
               className="h-8 min-w-0 flex-1 font-mono md:text-[13px]"
             />
-            <IconTooltip label={row.secret ? 'Secret: kept in the keychain' : 'Not secret: kept in the settings file'}>
+            <IconTooltip
+              label={row.secret ? t`Secret: kept in the keychain` : t`Not secret: kept in the settings file`}
+            >
               <Toggle
                 size="sm"
                 pressed={row.secret}
-                aria-label="Secret"
+                aria-label={t`Secret`}
                 onPressedChange={(secret) => change(row.key, { secret })}
                 className="text-muted-foreground"
               >
                 {row.secret ? <LockIcon /> : <LockOpenIcon />}
               </Toggle>
             </IconTooltip>
-            <IconTooltip label="Remove">
+            <IconTooltip label={t`Remove`}>
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`Remove ${row.name || 'variable'}`}
+                aria-label={row.name ? t`Remove ${row.name}` : t`Remove variable`}
                 onClick={() => handleRemove(row.key)}
                 className="text-muted-foreground hover:text-destructive"
               >
@@ -160,7 +166,7 @@ export const ProviderEnv = ({ instance }: ProviderEnvProps) => {
       <div className="px-2 py-1.5">
         <Button variant="ghost" size="sm" onClick={handleAdd} className="text-[13px] text-muted-foreground">
           <PlusIcon data-icon="inline-start" />
-          Add variable
+          <Trans>Add variable</Trans>
         </Button>
       </div>
     </DetailSection>

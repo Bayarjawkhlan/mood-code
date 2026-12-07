@@ -1,3 +1,5 @@
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { open as openFolderDialog } from '@tauri-apps/plugin-dialog'
 import { CheckCircle2Icon, CheckIcon, FolderOpenIcon, LogInIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -20,6 +22,7 @@ import { PROVIDERS, SIGN_IN_POLL_MS } from '@/features/models/constants'
 import { signInInTerminal, useProviders } from '@/features/models/store'
 import { errorMessage, suggestedConfigDir } from '@/features/models/utils'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
+import { type Label, useTranslate } from '@/lib/i18n'
 import type { AgentKind, ProviderInstance } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 
@@ -27,10 +30,10 @@ import { ColorSwatches } from './color-swatches'
 
 type Step = 'provider' | 'identity' | 'config'
 
-const STEPS: ReadonlyArray<{ id: Step; label: string }> = [
-  { id: 'provider', label: 'Provider' },
-  { id: 'identity', label: 'Identity' },
-  { id: 'config', label: 'Config' }
+const STEPS: ReadonlyArray<{ id: Step; label: Label }> = [
+  { id: 'provider', label: msg`Provider` },
+  { id: 'identity', label: msg`Identity` },
+  { id: 'config', label: msg`Config` }
 ]
 
 type AddProviderDialogProps = {
@@ -50,6 +53,8 @@ export const AddProviderDialog = ({ open, onOpenChange, onCreated }: AddProvider
 type WizardProps = { onCreated: (id: string) => void; onClose: () => void }
 
 const Wizard = ({ onCreated, onClose }: WizardProps) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
   const kinds = useProviders((state) => state.kinds)
   const instances = useProviders((state) => state.instances)
   const statuses = useProviders((state) => state.statuses)
@@ -84,7 +89,7 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
   }
 
   const handlePickFolder = async () => {
-    const dir = await openFolderDialog({ directory: true, title: 'Choose a config folder' })
+    const dir = await openFolderDialog({ directory: true, title: t`Choose a config folder` })
     if (typeof dir === 'string') setConfigDir(dir)
   }
 
@@ -106,19 +111,22 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
       onCreated(instance.id)
       setStep('config')
     } catch (error) {
-      toast.error('Could not add the provider', { description: errorMessage(error) })
+      toast.error(t`Could not add the provider`, { description: errorMessage(error) })
     } finally {
       setIsCreating(false)
     }
   }
 
   const kindInfo = kinds.find((info) => info.kind === kind)
+  const kindLabel = kindInfo?.label ?? kind
   const usesDefaultFolder = instances.some((instance) => instance.kind === kind && instance.configDir === null)
   const stepIndex = STEPS.findIndex((entry) => entry.id === step)
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Add provider</DialogTitle>
+        <DialogTitle>
+          <Trans>Add provider</Trans>
+        </DialogTitle>
         <DialogDescription asChild>
           <ol className="flex items-center gap-2 text-xs">
             {STEPS.map((entry, index) => (
@@ -139,7 +147,7 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
                   {index < stepIndex ? <CheckIcon className="size-3" /> : index + 1}
                 </span>
                 <span className={cn(index === stepIndex ? 'font-medium text-foreground' : 'text-muted-foreground')}>
-                  {entry.label}
+                  {translate(entry.label)}
                 </span>
               </li>
             ))}
@@ -149,7 +157,7 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
 
       {step === 'provider' ? (
         <>
-          <div role="radiogroup" aria-label="Provider" className="grid grid-cols-2 gap-2">
+          <div role="radiogroup" aria-label={t`Provider`} className="grid grid-cols-2 gap-2">
             {PROVIDERS.map((provider) => {
               const own = instances.filter((instance) => instance.kind === provider.id)
               const found = own.map((instance) => statuses[instance.id]).find((status) => status?.binary)
@@ -173,9 +181,11 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
                     <span className="text-[13px] text-foreground">{info?.label ?? provider.label}</span>
                     <span className="truncate text-xs text-muted-foreground">
                       {found
-                        ? `Installed${found.version ? ` · v${found.version}` : ''}`
+                        ? found.version
+                          ? t`Installed · v${found.version}`
+                          : t`Installed`
                         : isChecked
-                          ? 'Not installed'
+                          ? t`Not installed`
                           : (info?.program ?? '')}
                     </span>
                   </span>
@@ -185,9 +195,11 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={onClose}>
-              Cancel
+              <Trans>Cancel</Trans>
             </Button>
-            <Button onClick={handleNext}>Next</Button>
+            <Button onClick={handleNext}>
+              <Trans>Next</Trans>
+            </Button>
           </DialogFooter>
         </>
       ) : null}
@@ -196,7 +208,9 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
         <form onSubmit={(event) => void handleCreate(event)} className="flex flex-col gap-5">
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="provider-name">Display name</FieldLabel>
+              <FieldLabel htmlFor="provider-name">
+                <Trans>Display name</Trans>
+              </FieldLabel>
               <Input
                 id="provider-name"
                 value={displayName}
@@ -207,42 +221,47 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
               />
             </Field>
             <Field>
-              <FieldLabel>Colour</FieldLabel>
-              <ColorSwatches value={color} label="Colour" onChange={setColor} />
+              <FieldLabel>
+                <Trans>Colour</Trans>
+              </FieldLabel>
+              <ColorSwatches value={color} label={t`Colour`} onChange={setColor} />
             </Field>
             <Field>
-              <FieldLabel htmlFor="provider-folder">Config folder</FieldLabel>
+              <FieldLabel htmlFor="provider-folder">
+                <Trans>Config folder</Trans>
+              </FieldLabel>
               <div className="flex gap-1.5">
                 <Input
                   id="provider-folder"
                   value={configDir}
                   onChange={(event) => setConfigDir(event.target.value)}
-                  placeholder={kindInfo?.defaultConfigDir ?? 'Default'}
+                  placeholder={kindInfo?.defaultConfigDir ?? t`Default`}
                   spellCheck={false}
                   autoComplete="off"
                   className="font-mono md:text-[13px]"
                 />
                 <Button type="button" variant="outline" onClick={() => void handlePickFolder()}>
                   <FolderOpenIcon data-icon="inline-start" />
-                  Choose…
+                  <Trans>Choose…</Trans>
                 </Button>
               </div>
               <FieldDescription className="text-xs">
                 {usesDefaultFolder
-                  ? `Another ${kindInfo?.label ?? kind} instance uses the default folder, so a second account ` +
-                    'needs a folder of its own. It is created when you sign in.'
-                  : `Empty uses the CLI’s default folder${kindInfo?.defaultConfigDir ? ` (${kindInfo.defaultConfigDir})` : ''}.`}
-                {kindInfo?.configEnv ? ` Sets ${kindInfo.configEnv}.` : ''}
+                  ? t`Another ${kindLabel} instance uses the default folder, so a second account needs a folder of its own. It is created when you sign in.`
+                  : kindInfo?.defaultConfigDir
+                    ? t`Empty uses the CLI’s default folder (${kindInfo.defaultConfigDir}).`
+                    : t`Empty uses the CLI’s default folder.`}
+                {kindInfo?.configEnv ? ` ${t`Sets ${kindInfo.configEnv}.`}` : ''}
               </FieldDescription>
             </Field>
           </FieldGroup>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => setStep('provider')}>
-              Back
+              <Trans>Back</Trans>
             </Button>
             <Button type="submit" disabled={isCreating || displayName.trim() === ''}>
               {isCreating ? <Spinner data-icon="inline-start" /> : null}
-              Add
+              <Trans>Add</Trans>
             </Button>
           </DialogFooter>
         </form>
@@ -252,7 +271,7 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
         <>
           <ConfigStep instance={created} onClose={onClose} />
           <DialogFooter>
-            <Button onClick={onClose}>{createdStatus?.state === 'authenticated' ? 'Done' : 'Finish later'}</Button>
+            <Button onClick={onClose}>{createdStatus?.state === 'authenticated' ? t`Done` : t`Finish later`}</Button>
           </DialogFooter>
         </>
       ) : null}
@@ -274,7 +293,7 @@ const ConfigStep = ({ instance, onClose }: ConfigStepProps) => {
     return (
       <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
         <Spinner className="size-3.5" />
-        Checking {instance.displayName}…
+        <Trans>Checking {instance.displayName}…</Trans>
       </p>
     )
   }
@@ -283,21 +302,23 @@ const ConfigStep = ({ instance, onClose }: ConfigStepProps) => {
       return (
         <p className="flex items-center gap-2 text-[13px] text-foreground">
           <CheckCircle2Icon className="size-4 text-git-added" />
-          Signed in{status.email ? ` as ${status.email}` : ''}
+          {status.email ? <Trans>Signed in as {status.email}</Trans> : <Trans>Signed in</Trans>}
           {status.plan ? ` · ${status.plan}` : ''}.
         </p>
       )
     case 'notInstalled':
       return (
         <div className="flex flex-col gap-2 text-[13px]">
-          <span className="text-foreground">{instance.displayName} is not installed.</span>
+          <span className="text-foreground">
+            <Trans>{instance.displayName} is not installed.</Trans>
+          </span>
           <span className="text-xs text-muted-foreground">
-            Mood Code does not install CLIs. Run this in a terminal; this step notices when it is there.
+            <Trans>Mood Code does not install CLIs. Run this in a terminal; this step notices when it is there.</Trans>
           </span>
           <SignInCommand command={status.installHint} />
           <span className="flex items-center gap-2 text-xs text-muted-foreground">
             <Spinner className="size-3" />
-            Waiting for the install…
+            <Trans>Waiting for the install…</Trans>
           </span>
         </div>
       )
@@ -306,22 +327,26 @@ const ConfigStep = ({ instance, onClose }: ConfigStepProps) => {
       const command = status.signInCommand
       return (
         <div className="flex flex-col gap-2 text-[13px]">
-          <span className="text-foreground">Sign in with the CLI’s own login.</span>
+          <span className="text-foreground">
+            <Trans>Sign in with the CLI’s own login.</Trans>
+          </span>
           <span className="text-xs text-muted-foreground">
-            Sign in opens a terminal tab running this command and closes Settings; Mood Code tells you when the sign-in
-            is done.
+            <Trans>
+              Sign in opens a terminal tab running this command and closes Settings; Mood Code tells you when the
+              sign-in is done.
+            </Trans>
           </span>
           {command ? <SignInCommand command={command} /> : null}
           <span className="flex items-center gap-2">
             {command ? (
               <Button variant="outline" size="sm" onClick={() => handleSignIn(command)}>
                 <LogInIcon data-icon="inline-start" />
-                Sign in in a terminal
+                <Trans>Sign in in a terminal</Trans>
               </Button>
             ) : null}
             <span className="flex items-center gap-2 text-xs text-muted-foreground">
               <Spinner className="size-3" />
-              Waiting for sign-in…
+              <Trans>Waiting for sign-in…</Trans>
             </span>
           </span>
         </div>

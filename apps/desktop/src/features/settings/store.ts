@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 
 import { themeScheme, writeUserThemes } from '@/features/themes/utils'
+import { activateLanguage } from '@/lib/i18n'
 import { DEFAULT_SNOOZE_PRESETS } from '@/features/workspace/constants'
 
 import {
@@ -19,7 +20,9 @@ export const DEFAULT_SETTINGS: Settings = {
   confirmCloseTerminal: true,
   quitMode: 'hold',
   keepAwake: true,
-  timeFormat: 'relative',
+  threadTimes: 'relative',
+  timeFormat: 'system',
+  language: 'system',
   theme: 'theme',
   userThemes: [],
   interfaceFontFamily: DEFAULT_INTERFACE_FONT,
@@ -89,6 +92,7 @@ export const useSettings = create<SettingsStore>()((set) => ({
 // Subscribed here, before any importer can subscribe, so listeners that read CSS variables see the new values.
 useSettings.subscribe((state, previous) => {
   const root = document.documentElement
+  if (state.language !== previous.language) activateLanguage(state.language)
   if (state.userThemes !== previous.userThemes) writeUserThemes(state.userThemes)
   if (state.theme !== previous.theme || state.userThemes !== previous.userThemes) {
     root.dataset.theme = state.theme

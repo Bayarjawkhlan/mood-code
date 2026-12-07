@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -56,6 +57,7 @@ const IconAction = ({ label, disabled, onClick, children }: IconActionProps) => 
 )
 
 export const ProviderModels = ({ instance, status, capabilities }: ProviderModelsProps) => {
+  const { t } = useLingui()
   const catalog = useProviders((state) => state.catalogs[instance.id])
   const catalogLoad = useProviders((state) => state.catalogLoads[instance.id])
   const loadCatalog = useProviders((state) => state.loadCatalog)
@@ -72,7 +74,7 @@ export const ProviderModels = ({ instance, status, capabilities }: ProviderModel
 
   const save = (models: ModelPrefs) =>
     setModels(instance.id, models).catch((error: unknown) =>
-      toast.error('Could not save the models', { description: errorMessage(error) })
+      toast.error(t`Could not save the models`, { description: errorMessage(error) })
     )
 
   const handleAddCustom = (event: React.FormEvent) => {
@@ -80,7 +82,7 @@ export const ProviderModels = ({ instance, status, capabilities }: ProviderModel
     const id = customId.trim()
     if (id === '') return
     if (entries.some((entry) => entry.model.id === id)) {
-      toast(`${id} is already in the list`)
+      toast(t`${id} is already in the list`)
       return
     }
     void save({ ...prefs, custom: [...prefs.custom, { id, displayName: customName.trim() }] })
@@ -113,7 +115,7 @@ export const ProviderModels = ({ instance, status, capabilities }: ProviderModel
       return (
         <p className="flex items-center gap-2 px-4 py-3 text-xs text-muted-foreground">
           <Spinner className="size-3" />
-          Asking the CLI for its models…
+          <Trans>Asking the CLI for its models…</Trans>
         </p>
       )
     }
@@ -122,14 +124,14 @@ export const ProviderModels = ({ instance, status, capabilities }: ProviderModel
     }
     return signedIn ? null : (
       <p className="px-4 py-3 text-xs text-muted-foreground">
-        The CLI’s models show once it is installed and signed in. Custom models can be added now.
+        <Trans>The CLI’s models show once it is installed and signed in. Custom models can be added now.</Trans>
       </p>
     )
   }
 
   return (
     <DetailSection
-      title="Models"
+      title={t`Models`}
       action={
         <InputGroup className="h-7 w-48">
           <InputGroupAddon>
@@ -138,8 +140,8 @@ export const ProviderModels = ({ instance, status, capabilities }: ProviderModel
           <InputGroupInput
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
-            placeholder="Filter"
-            aria-label="Filter models"
+            placeholder={t`Filter`}
+            aria-label={t`Filter models`}
             spellCheck={false}
             autoComplete="off"
             className="md:text-[13px]"
@@ -165,8 +167,8 @@ export const ProviderModels = ({ instance, status, capabilities }: ProviderModel
                   type="button"
                   aria-label={
                     entry.isFavorite
-                      ? `Remove ${model.displayName} from favorites`
-                      : `Add ${model.displayName} to favorites`
+                      ? t`Remove ${model.displayName} from favorites`
+                      : t`Add ${model.displayName} to favorites`
                   }
                   aria-pressed={entry.isFavorite}
                   onClick={() => void save(toggleFavoritePref(prefs, model.id))}
@@ -184,36 +186,36 @@ export const ProviderModels = ({ instance, status, capabilities }: ProviderModel
                   <span className="truncate font-mono text-[11px] text-muted-foreground">{model.id}</span>
                 )}
                 {showsFast && model.supportsFast ? (
-                  <ZapIcon className="size-3 shrink-0 text-muted-foreground" aria-label="Fast mode" />
+                  <ZapIcon className="size-3 shrink-0 text-muted-foreground" aria-label={t`Fast mode`} />
                 ) : null}
                 {entry.isCustom ? (
                   <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] font-normal">
-                    Custom
+                    <Trans>Custom</Trans>
                   </Badge>
                 ) : null}
                 <span className="ml-auto flex shrink-0 items-center gap-0.5 opacity-60 group-hover:opacity-100 group-focus-within:opacity-100">
                   <IconAction
-                    label="Move up"
+                    label={t`Move up`}
                     disabled={index === 0}
                     onClick={() => void save(moveModel(prefs, entries, model.id, -1))}
                   >
                     <ArrowUpIcon />
                   </IconAction>
                   <IconAction
-                    label="Move down"
+                    label={t`Move down`}
                     disabled={index === entries.length - 1}
                     onClick={() => void save(moveModel(prefs, entries, model.id, 1))}
                   >
                     <ArrowDownIcon />
                   </IconAction>
                   <IconAction
-                    label={entry.isHidden ? 'Show in the picker' : 'Hide from the picker'}
+                    label={entry.isHidden ? t`Show in the picker` : t`Hide from the picker`}
                     onClick={() => void save(toggleHiddenPref(prefs, model.id))}
                   >
                     {entry.isHidden ? <EyeOffIcon /> : <EyeIcon />}
                   </IconAction>
                   {entry.isCustom ? (
-                    <IconAction label="Remove custom model" onClick={() => handleRemoveCustom(model.id)}>
+                    <IconAction label={t`Remove custom model`} onClick={() => handleRemoveCustom(model.id)}>
                       <XIcon />
                     </IconAction>
                   ) : null}
@@ -223,14 +225,16 @@ export const ProviderModels = ({ instance, status, capabilities }: ProviderModel
           })}
         </ul>
       ) : query ? (
-        <p className="px-4 py-3 text-xs text-muted-foreground">No models match “{filter.trim()}”.</p>
+        <p className="px-4 py-3 text-xs text-muted-foreground">
+          <Trans>No models match “{filter.trim()}”.</Trans>
+        </p>
       ) : null}
       <form onSubmit={handleAddCustom} className="flex items-center gap-1.5 px-3 py-2">
         <Input
           value={customId}
           onChange={(event) => setCustomId(event.target.value)}
-          placeholder="Model id"
-          aria-label="Custom model id"
+          placeholder={t`Model id`}
+          aria-label={t`Custom model id`}
           spellCheck={false}
           autoComplete="off"
           className="h-8 w-48 font-mono md:text-[13px]"
@@ -238,14 +242,14 @@ export const ProviderModels = ({ instance, status, capabilities }: ProviderModel
         <Input
           value={customName}
           onChange={(event) => setCustomName(event.target.value)}
-          placeholder="Display name (optional)"
-          aria-label="Custom model display name"
+          placeholder={t`Display name (optional)`}
+          aria-label={t`Custom model display name`}
           autoComplete="off"
           className="h-8 min-w-0 flex-1 md:text-[13px]"
         />
         <Button type="submit" variant="outline" size="sm" disabled={customId.trim() === ''}>
           <PlusIcon data-icon="inline-start" />
-          Add custom model
+          <Trans>Add custom model</Trans>
         </Button>
       </form>
     </DetailSection>

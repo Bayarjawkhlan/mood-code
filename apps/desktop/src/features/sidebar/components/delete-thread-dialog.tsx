@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,22 +14,52 @@ import type { Thread } from '@/features/workspace/types'
 
 type DeleteThreadDialogProps = { thread: Thread; open: boolean; onOpenChange: (open: boolean) => void }
 
+const Consequences = ({ thread }: { thread: Thread }) => {
+  const { title } = thread
+  const isRunning = thread.turnStartedAt !== null
+  if (thread.projectId === null) {
+    return isRunning ? (
+      <Trans>
+        “{title}”, its sub-threads and its scratch folder are removed from Mood Code, and its running turn is stopped.
+        The agent CLI keeps its own transcript files. This cannot be undone.
+      </Trans>
+    ) : (
+      <Trans>
+        “{title}”, its sub-threads and its scratch folder are removed from Mood Code. The agent CLI keeps its own
+        transcript files. This cannot be undone.
+      </Trans>
+    )
+  }
+  return isRunning ? (
+    <Trans>
+      “{title}”, its sub-threads and its file checkpoints are removed from Mood Code, and its running turn is stopped.
+      The agent CLI keeps its own transcript files. This cannot be undone.
+    </Trans>
+  ) : (
+    <Trans>
+      “{title}”, its sub-threads and its file checkpoints are removed from Mood Code. The agent CLI keeps its own
+      transcript files. This cannot be undone.
+    </Trans>
+  )
+}
+
 export const DeleteThreadDialog = ({ thread, open, onOpenChange }: DeleteThreadDialogProps) => (
   <AlertDialog open={open} onOpenChange={onOpenChange}>
     <AlertDialogContent>
       <AlertDialogHeader>
-        <AlertDialogTitle>Delete this thread?</AlertDialogTitle>
+        <AlertDialogTitle>
+          <Trans>Delete this thread?</Trans>
+        </AlertDialogTitle>
         <AlertDialogDescription>
-          “{thread.title}”, its sub-threads and its{' '}
-          {thread.projectId === null ? 'scratch folder' : 'file checkpoints'} are removed from Mood Code
-          {thread.turnStartedAt === null ? '' : ', and its running turn is stopped'}. The agent CLI keeps its own
-          transcript files. This cannot be undone.
+          <Consequences thread={thread} />
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
-        <AlertDialogCancel>Cancel</AlertDialogCancel>
+        <AlertDialogCancel>
+          <Trans>Cancel</Trans>
+        </AlertDialogCancel>
         <AlertDialogAction variant="destructive" onClick={() => deleteThread(thread.id)}>
-          Delete
+          <Trans>Delete</Trans>
         </AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>

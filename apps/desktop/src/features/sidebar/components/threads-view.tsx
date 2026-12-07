@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { ChevronRightIcon, ClockIcon, FolderPlusIcon, SearchIcon, SquarePenIcon, XIcon } from 'lucide-react'
 import { useState } from 'react'
@@ -12,6 +15,7 @@ import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ParkedBucket, ProjectChoice } from '@/features/workspace/types'
 import { findProject, pickProjectFolder } from '@/features/workspace/utils'
+import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 import { PARKED_PAGE_SIZE } from '../constants'
@@ -19,11 +23,13 @@ import { threadsByBucket, useStartDraft } from '../utils'
 import { ProjectFilter } from './project-filter'
 import { ParkedRow, ThreadRow } from './thread-row'
 
-const PARKED_LABEL: Record<ParkedBucket, string> = { snoozed: 'Snoozed', settled: 'Settled' }
+const PARKED_LABEL: Record<ParkedBucket, MessageDescriptor> = { snoozed: msg`Snoozed`, settled: msg`Settled` }
 
 type ThreadsViewProps = { now: number }
 
 export const ThreadsView = ({ now }: ThreadsViewProps) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
   const threads = useWorkspace((state) => state.threads)
   const projects = useWorkspace((state) => state.projects)
   const filter = useWorkspace((state) => state.projectFilter)
@@ -53,15 +59,15 @@ export const ThreadsView = ({ now }: ThreadsViewProps) => {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             onKeyDown={(event) => event.key === 'Escape' && setSearch('')}
-            placeholder="Search"
-            aria-label="Search threads"
+            placeholder={t`Search`}
+            aria-label={t`Search threads`}
             className="input-field h-7 w-full pr-6 pl-7 text-[13px]"
           />
           {search ? (
-            <IconTooltip label="Clear search">
+            <IconTooltip label={t`Clear search`}>
               <button
                 type="button"
-                aria-label="Clear search"
+                aria-label={t`Clear search`}
                 onClick={() => setSearch('')}
                 className="icon-action absolute top-1/2 right-1 -translate-y-1/2"
               >
@@ -71,19 +77,19 @@ export const ThreadsView = ({ now }: ThreadsViewProps) => {
           ) : null}
         </div>
         <ProjectFilter />
-        <IconTooltip label="Schedules">
+        <IconTooltip label={t`Schedules`}>
           <Link
             to="/threads/schedules"
-            aria-label="Schedules"
+            aria-label={t`Schedules`}
             className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
           >
             <ClockIcon className="size-4" />
           </Link>
         </IconTooltip>
-        <IconTooltip label="New thread" command="thread.new">
+        <IconTooltip label={t`New thread`} command="thread.new">
           <button
             type="button"
-            aria-label="New thread"
+            aria-label={t`New thread`}
             onClick={() => setPaletteOpen(true)}
             className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
           >
@@ -117,7 +123,7 @@ export const ThreadsView = ({ now }: ThreadsViewProps) => {
             const shown = showAll[bucket] ? rows : rows.slice(0, PARKED_PAGE_SIZE)
             const hidden = rows.length - shown.length
             return (
-              <section key={bucket} aria-label={PARKED_LABEL[bucket]} className="flex flex-col gap-1">
+              <section key={bucket} aria-label={translate(PARKED_LABEL[bucket])} className="flex flex-col gap-1">
                 <button
                   type="button"
                   aria-expanded={expanded[bucket]}
@@ -125,7 +131,7 @@ export const ThreadsView = ({ now }: ThreadsViewProps) => {
                   className="flex h-8 w-full shrink-0 items-center gap-1 rounded-lg px-2.5 text-[0.8125rem] text-muted-foreground hover:text-foreground"
                 >
                   <ChevronRightIcon className={cn('size-3.5 transition-transform', expanded[bucket] && 'rotate-90')} />
-                  {PARKED_LABEL[bucket]}
+                  {translate(PARKED_LABEL[bucket])}
                   <span className="ml-auto tabular-nums">{rows.length}</span>
                 </button>
                 {expanded[bucket]
@@ -137,7 +143,7 @@ export const ThreadsView = ({ now }: ThreadsViewProps) => {
                     onClick={() => setShowAll((current) => ({ ...current, [bucket]: true }))}
                     className="h-8 shrink-0 rounded-lg px-2.5 text-left text-[0.8125rem] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
                   >
-                    Show {hidden} more
+                    <Trans>Show {hidden} more</Trans>
                   </button>
                 ) : null}
               </section>
@@ -159,6 +165,7 @@ type ListEmptyProps = {
 }
 
 const ListEmpty = ({ hasThreads, query, filter, filterName, onShowAll, onNewThread }: ListEmptyProps) => {
+  const { t } = useLingui()
   const newThreadKeys = useCommandKeys('thread.new')
 
   const startDraft = useStartDraft()
@@ -169,24 +176,28 @@ const ListEmpty = ({ hasThreads, query, filter, filterName, onShowAll, onNewThre
   }
 
   if (query) {
-    return <p className="px-2 py-3 text-[12px] text-muted-foreground">No threads match “{query}”.</p>
+    return (
+      <p className="px-2 py-3 text-[12px] text-muted-foreground">
+        <Trans>No threads match “{query}”.</Trans>
+      </p>
+    )
   }
   if (filter !== null) {
     return (
       <Empty className="gap-3 p-4">
         <EmptyHeader>
           <EmptyDescription className="text-[12px]">
-            {filterName ? `No active threads in ${filterName}` : 'No active threads without a project'}
+            {filterName ? t`No active threads in ${filterName}` : t`No active threads without a project`}
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent className="gap-1">
           <Button size="sm" onClick={() => startDraft(filter)} className="max-w-full">
             <span className="truncate">
-              {filterName ? `New thread in ${filterName}` : 'New thread without a project'}
+              {filterName ? t`New thread in ${filterName}` : t`New thread without a project`}
             </span>
           </Button>
           <Button variant="link" size="sm" onClick={onShowAll} className="text-muted-foreground">
-            Show all projects
+            <Trans>Show all projects</Trans>
           </Button>
         </EmptyContent>
       </Empty>
@@ -195,16 +206,18 @@ const ListEmpty = ({ hasThreads, query, filter, filterName, onShowAll, onNewThre
   return (
     <Empty className="gap-3 p-4">
       <EmptyHeader>
-        <EmptyTitle className="text-[13px]">{hasThreads ? 'No active threads' : 'No threads yet'}</EmptyTitle>
-        <EmptyDescription className="text-[12px]">Start one in a project or in a scratch folder.</EmptyDescription>
+        <EmptyTitle className="text-[13px]">{hasThreads ? t`No active threads` : t`No threads yet`}</EmptyTitle>
+        <EmptyDescription className="text-[12px]">
+          <Trans>Start one in a project or in a scratch folder.</Trans>
+        </EmptyDescription>
       </EmptyHeader>
       <EmptyContent className="flex-row flex-wrap justify-center gap-2">
         <Button variant="secondary" size="sm" onClick={onNewThread}>
-          New thread {newThreadKeys ? <ComboKeys combo={newThreadKeys} /> : null}
+          <Trans>New thread</Trans> {newThreadKeys ? <ComboKeys combo={newThreadKeys} /> : null}
         </Button>
         <Button variant="ghost" size="sm" onClick={() => void handleAddProject()}>
           <FolderPlusIcon />
-          Add project…
+          <Trans>Add project…</Trans>
         </Button>
       </EmptyContent>
     </Empty>

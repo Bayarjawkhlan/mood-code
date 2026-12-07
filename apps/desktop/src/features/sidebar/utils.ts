@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useNavigate } from '@tanstack/react-router'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
@@ -8,14 +9,13 @@ import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, ProjectChoice, Thread, ThreadBucket } from '@/features/workspace/types'
 import {
-  formatDateTime,
   lastActivityAt,
   listOrderAt,
-  relativeTime,
   runningSubagents,
   threadBucket,
   subagentsRunningLabel
 } from '@/features/workspace/utils'
+import { formatDateTime, timeAgo } from '@/lib/dates'
 
 import { ALL_PROJECTS_VALUE, NO_PROJECT_VALUE } from './constants'
 
@@ -48,27 +48,26 @@ export const filterItemValue = (filter: ProjectChoice | null, project: Project |
 }
 
 const turnLabel = (thread: Thread) => {
-  if (thread.turnStartedAt !== null) return 'running'
+  if (thread.turnStartedAt !== null) return t`running`
   switch (thread.lastTurnStatus) {
     case null:
     case 'done':
       return null
     case 'failed':
-      return 'failed'
+      return t`failed`
     case 'stopped':
-      return 'stopped'
+      return t`stopped`
   }
 }
 
 export const threadRowLabel = (thread: Thread, projectName: string, now: number) => {
-  const age = relativeTime(lastActivityAt(thread), now)
-  const activity = thread.turnStartedAt !== null ? null : age === 'now' ? 'just now' : `${age} ago`
+  const activity = thread.turnStartedAt !== null ? null : timeAgo(lastActivityAt(thread), now)
   const subagents = runningSubagents(thread)
   return [
     thread.title,
     projectName,
-    thread.pinnedAt !== null && threadBucket(thread, now) === 'active' ? 'pinned' : null,
-    thread.unread ? 'unread' : null,
+    thread.pinnedAt !== null && threadBucket(thread, now) === 'active' ? t`pinned` : null,
+    thread.unread ? t`unread` : null,
     turnLabel(thread),
     subagents > 0 ? subagentsRunningLabel(subagents) : null,
     activity
@@ -98,8 +97,8 @@ export const useStartDraft = () => {
 
 export const copyToClipboard = (text: string, label: string) =>
   navigator.clipboard.writeText(text).then(
-    () => toast.success(`${label} copied`),
-    (error: unknown) => toast.error(`Could not copy: ${String(error)}`)
+    () => toast.success(t`${label} copied`),
+    (error: unknown) => toast.error(t`Could not copy: ${String(error)}`)
   )
 
 export const requestDeleteThread = (threadId: string, openConfirm: () => void) => {

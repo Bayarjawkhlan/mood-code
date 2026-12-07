@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { MinusIcon, PlusIcon, XIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
@@ -16,7 +17,9 @@ import type { SnoozePreset, SnoozeUnit } from '@/features/workspace/types'
 import {
   resolveSnoozePreset,
   snoozeChoices,
+  snoozeDayLabel,
   snoozePresetId,
+  snoozeUnitLabel,
   splitSnoozeMinutes
 } from '@/features/workspace/utils'
 
@@ -24,8 +27,6 @@ import { useSettings } from '../store'
 
 const AFTER = 'after'
 const NOW_TICK_MS = 30_000
-
-const dayLabel = (day: string) => `${day.slice(0, 1).toUpperCase()}${day.slice(1)}`
 
 const clampMinutes = (minutes: number) => Math.min(MAX_SNOOZE_MINUTES, Math.max(1, Math.round(minutes)))
 
@@ -39,6 +40,7 @@ const sortPresets = (presets: ReadonlyArray<SnoozePreset>, now: Date) =>
 type AmountInputProps = { amount: number; unit: SnoozeUnit; label: string; onChange: (amount: number) => void }
 
 const AmountInput = ({ amount, unit, label, onChange }: AmountInputProps) => {
+  const { t } = useLingui()
   const [draft, setDraft] = useState(String(amount))
 
   useEffect(() => {
@@ -60,7 +62,7 @@ const AmountInput = ({ amount, unit, label, onChange }: AmountInputProps) => {
       <InputGroupAddon>
         <InputGroupButton
           size="icon-xs"
-          aria-label={`Fewer ${label}`}
+          aria-label={t`Fewer ${label}`}
           disabled={amount <= 1}
           onClick={() => onChange(amount - 1)}
         >
@@ -81,7 +83,7 @@ const AmountInput = ({ amount, unit, label, onChange }: AmountInputProps) => {
       <InputGroupAddon align="inline-end">
         <InputGroupButton
           size="icon-xs"
-          aria-label={`More ${label}`}
+          aria-label={t`More ${label}`}
           disabled={amount >= max}
           onClick={() => onChange(amount + 1)}
         >
@@ -95,6 +97,7 @@ const AmountInput = ({ amount, unit, label, onChange }: AmountInputProps) => {
 type PresetFieldsProps = { preset: SnoozePreset; index: number; onChange: (preset: SnoozePreset) => void }
 
 const PresetFields = ({ preset, index, onChange }: PresetFieldsProps) => {
+  const { t } = useLingui()
   const handleWhenChange = (when: string) => {
     if (when === AFTER) {
       if (preset.kind !== 'after') onChange({ kind: 'after', minutes: 60 })
@@ -106,20 +109,22 @@ const PresetFields = ({ preset, index, onChange }: PresetFieldsProps) => {
 
   const when = preset.kind === 'after' ? AFTER : preset.day
   const { amount, unit } = splitSnoozeMinutes(preset.kind === 'after' ? preset.minutes : 60)
+  const position = index + 1
+  const unitName = snoozeUnitLabel(unit.id, 2)
   return (
     <div className="flex items-center gap-2">
       <Select value={when} onValueChange={handleWhenChange}>
-        <SelectTrigger aria-label={`Option ${index + 1}: when`} className="w-32 text-[13px]">
-          <SelectValue>{when === AFTER ? 'In' : dayLabel(when)}</SelectValue>
+        <SelectTrigger aria-label={t`Option ${position}: when`} className="w-32 text-[13px]">
+          <SelectValue>{when === AFTER ? t`In` : snoozeDayLabel(when)}</SelectValue>
         </SelectTrigger>
         <SelectContent position="popper" align="start">
           <SelectGroup>
             <SelectItem value={AFTER} className="text-[13px]">
-              In
+              <Trans>In</Trans>
             </SelectItem>
             {SNOOZE_DAYS.map((day) => (
               <SelectItem key={day} value={day} className="text-[13px]">
-                {dayLabel(day)}
+                {snoozeDayLabel(day)}
               </SelectItem>
             ))}
           </SelectGroup>
@@ -130,7 +135,7 @@ const PresetFields = ({ preset, index, onChange }: PresetFieldsProps) => {
           <AmountInput
             amount={amount}
             unit={unit.id}
-            label={`Option ${index + 1}: ${unit.other}`}
+            label={t`Option ${position}: ${unitName}`}
             onChange={(next) => onChange({ kind: 'after', minutes: clampMinutes(next * unit.minutes) })}
           />
           <Select
@@ -140,14 +145,14 @@ const PresetFields = ({ preset, index, onChange }: PresetFieldsProps) => {
               if (picked) onChange({ kind: 'after', minutes: clampMinutes(amount * picked.minutes) })
             }}
           >
-            <SelectTrigger aria-label={`Option ${index + 1}: unit`} className="w-28 text-[13px]">
-              <SelectValue>{amount === 1 ? unit.one : unit.other}</SelectValue>
+            <SelectTrigger aria-label={t`Option ${position}: unit`} className="w-28 text-[13px]">
+              <SelectValue>{snoozeUnitLabel(unit.id, amount)}</SelectValue>
             </SelectTrigger>
             <SelectContent position="popper" align="start">
               <SelectGroup>
                 {SNOOZE_UNITS.map((candidate) => (
                   <SelectItem key={candidate.id} value={candidate.id} className="text-[13px]">
-                    {amount === 1 ? candidate.one : candidate.other}
+                    {snoozeUnitLabel(candidate.id, amount)}
                   </SelectItem>
                 ))}
               </SelectGroup>
@@ -156,10 +161,12 @@ const PresetFields = ({ preset, index, onChange }: PresetFieldsProps) => {
         </>
       ) : (
         <>
-          <span className="text-xs text-muted-foreground">at</span>
+          <span className="text-xs text-muted-foreground">
+            <Trans>at</Trans>
+          </span>
           <Input
             type="time"
-            aria-label={`Option ${index + 1}: time`}
+            aria-label={t`Option ${position}: time`}
             value={preset.time}
             onChange={(event) => {
               if (/^\d\d:\d\d$/.test(event.target.value)) onChange({ ...preset, time: event.target.value })
@@ -175,6 +182,7 @@ const PresetFields = ({ preset, index, onChange }: PresetFieldsProps) => {
 type SnoozePresetsEditorProps = { id: string; describedBy: string }
 
 export const SnoozePresetsEditor = ({ id, describedBy }: SnoozePresetsEditorProps) => {
+  const { t } = useLingui()
   const presets = useSettings((state) => state.snoozePresets)
   const update = useSettings((state) => state.update)
 
@@ -211,10 +219,10 @@ export const SnoozePresetsEditor = ({ id, describedBy }: SnoozePresetsEditorProp
   const seenWakes = new Set<number>()
   const previews = presets.map((preset) => {
     const choice = resolveSnoozePreset(preset, now)
-    if (choice === null) return { note: 'Passed for today' }
-    if (seenIds.has(choice.id)) return { note: 'Duplicate of an option above' }
+    if (choice === null) return { note: t`Passed for today` }
+    if (seenIds.has(choice.id)) return { note: t`Duplicate of an option above` }
     const minute = Math.floor(choice.until / 60_000)
-    if (seenWakes.has(minute)) return { note: 'Same time as an option above' }
+    if (seenWakes.has(minute)) return { note: t`Same time as an option above` }
     seenIds.add(choice.id)
     seenWakes.add(minute)
     return { label: choice.label, when: choice.when }
@@ -231,7 +239,7 @@ export const SnoozePresetsEditor = ({ id, describedBy }: SnoozePresetsEditorProp
       {presets.map((preset, index) => {
         const preview = previews[index]
         return (
-          <div key={index} role="group" aria-label={`Snooze option ${index + 1}`} className="flex items-center gap-2">
+          <div key={index} role="group" aria-label={t`Snooze option ${index + 1}`} className="flex items-center gap-2">
             <PresetFields preset={preset} index={index} onChange={(next) => handleChange(index, next)} />
             <div className="ml-auto flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
               {preview && 'label' in preview ? (
@@ -245,7 +253,7 @@ export const SnoozePresetsEditor = ({ id, describedBy }: SnoozePresetsEditorProp
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={`Remove snooze option ${index + 1}`}
+                aria-label={t`Remove snooze option ${index + 1}`}
                 disabled={presets.length <= 1}
                 onClick={() => handleRemove(index)}
               >
@@ -256,7 +264,11 @@ export const SnoozePresetsEditor = ({ id, describedBy }: SnoozePresetsEditorProp
         )
       })}
       <p className="pt-1 text-xs text-muted-foreground">
-        Menu now: {menu.length > 0 ? menu.join(' · ') : 'no options left for today'}
+        {menu.length > 0 ? (
+          <Trans>Menu now: {menu.join(' · ')}</Trans>
+        ) : (
+          <Trans>Menu now: no options left for today</Trans>
+        )}
       </p>
       <div>
         <Button
@@ -267,7 +279,7 @@ export const SnoozePresetsEditor = ({ id, describedBy }: SnoozePresetsEditorProp
           className="text-[13px] text-muted-foreground"
         >
           <PlusIcon data-icon="inline-start" />
-          Add option
+          <Trans>Add option</Trans>
         </Button>
       </div>
     </div>

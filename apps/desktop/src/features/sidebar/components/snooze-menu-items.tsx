@@ -2,12 +2,14 @@ import { ContextMenuItem, ContextMenuShortcut } from '@/components/ui/context-me
 import { DropdownMenuItem, DropdownMenuShortcut } from '@/components/ui/dropdown-menu'
 import { useSettings } from '@/features/settings/store'
 import { snoozeChoiceUntil, snoozeChoices, snoozeThread } from '@/features/workspace/utils'
+import { useDateFormat } from '@/lib/dates'
 
 type SnoozeMenuItemsProps = { threadId: string }
 
 // Mounted only while the menu is open, so the times are read when it opens.
 export const SnoozeDropdownItems = ({ threadId }: SnoozeMenuItemsProps) => {
   const presets = useSettings((state) => state.snoozePresets)
+  useDateFormat()
 
   return snoozeChoices(presets, new Date()).map((choice) => (
     <DropdownMenuItem key={choice.id} onSelect={() => snoozeThread(threadId, snoozeChoiceUntil(choice))}>
@@ -19,6 +21,7 @@ export const SnoozeDropdownItems = ({ threadId }: SnoozeMenuItemsProps) => {
 
 export const SnoozeContextItems = ({ threadId }: SnoozeMenuItemsProps) => {
   const presets = useSettings((state) => state.snoozePresets)
+  useDateFormat()
 
   return snoozeChoices(presets, new Date()).map((choice) => (
     <ContextMenuItem key={choice.id} onSelect={() => snoozeThread(threadId, snoozeChoiceUntil(choice))}>

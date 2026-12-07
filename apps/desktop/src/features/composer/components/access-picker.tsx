@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ChevronDownIcon } from 'lucide-react'
 import { useState } from 'react'
 
@@ -16,11 +17,14 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ACCESS_OPTIONS } from '@/features/settings/constants'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { useTranslate } from '@/lib/i18n'
 import type { Access } from '@/lib/ipc'
 
 type AccessPickerProps = { value: Access; onChange: (access: Access) => void; isCompact?: boolean }
 
 export const AccessPicker = ({ value, onChange, isCompact }: AccessPickerProps) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
   const [isOpen, setIsOpen] = useState(false)
   const [isConfirmingFull, setIsConfirmingFull] = useState(false)
 
@@ -42,7 +46,8 @@ export const AccessPicker = ({ value, onChange, isCompact }: AccessPickerProps) 
 
   const current = ACCESS_OPTIONS.find((option) => option.id === value) ?? ACCESS_OPTIONS[1]
   const CurrentIcon = current.icon
-  const label = `Permissions: ${current.label}`
+  const currentLabel = translate(current.label)
+  const label = t`Permissions: ${currentLabel}`
   const trigger = (
     <PopoverTrigger asChild>
       <Button
@@ -54,7 +59,7 @@ export const AccessPicker = ({ value, onChange, isCompact }: AccessPickerProps) 
         <CurrentIcon />
         {isCompact ? null : (
           <>
-            {current.label}
+            {currentLabel}
             <ChevronDownIcon className="opacity-60" />
           </>
         )}
@@ -72,21 +77,23 @@ export const AccessPicker = ({ value, onChange, isCompact }: AccessPickerProps) 
           trigger
         )}
         <PopoverContent side="top" align="end" className="flex w-72 flex-col gap-2.5 p-3">
-          <div className="text-xs font-medium text-muted-foreground">Permissions</div>
+          <div className="text-xs font-medium text-muted-foreground">
+            <Trans>Permissions</Trans>
+          </div>
           <ToggleGroup
             type="single"
             size="sm"
             spacing={0}
             value={value}
             onValueChange={handleValueChange}
-            aria-label="Access level"
+            aria-label={t`Access level`}
             className="grid w-full grid-cols-4 rounded-md bg-muted/50 p-0.5"
           >
             {ACCESS_OPTIONS.map((option) => (
-              <IconTooltip key={option.id} label={option.label}>
+              <IconTooltip key={option.id} label={translate(option.label)}>
                 <ToggleGroupItem
                   value={option.id}
-                  aria-label={option.label}
+                  aria-label={translate(option.label)}
                   className="h-7 w-full rounded-[5px]! text-muted-foreground data-[state=on]:bg-foreground/12 data-[state=on]:text-foreground"
                 >
                   <option.icon className="size-3.5" />
@@ -95,23 +102,29 @@ export const AccessPicker = ({ value, onChange, isCompact }: AccessPickerProps) 
             ))}
           </ToggleGroup>
           <div className="flex flex-col gap-0.5">
-            <span className="text-[13px] font-medium">{current.label}</span>
-            <span className="text-xs text-muted-foreground">{current.description}</span>
+            <span className="text-[13px] font-medium">{currentLabel}</span>
+            <span className="text-xs text-muted-foreground">{translate(current.description)}</span>
           </div>
         </PopoverContent>
       </Popover>
       <AlertDialog open={isConfirmingFull} onOpenChange={setIsConfirmingFull}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Switch to Full access?</AlertDialogTitle>
+            <AlertDialogTitle>
+              <Trans>Switch to Full access?</Trans>
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              The agent will run commands and edit files anywhere your account can reach, without asking first.
+              <Trans>
+                The agent will run commands and edit files anywhere your account can reach, without asking first.
+              </Trans>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>
+              <Trans>Cancel</Trans>
+            </AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={handleConfirmFull}>
-              Use Full access
+              <Trans>Use Full access</Trans>
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

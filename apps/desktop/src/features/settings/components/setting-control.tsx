@@ -1,8 +1,11 @@
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
+
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { ThemePicker } from '@/features/themes/components/theme-picker'
+import { type Label, useTranslate } from '@/lib/i18n'
 import type { Access } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 
@@ -15,9 +18,11 @@ import {
   DIFF_LAYOUT_OPTIONS,
   FONT_SIZES,
   INTERFACE_FONT_SIZES,
+  LANGUAGE_OPTIONS,
   NOTIFICATION_OPTIONS,
   QUIT_OPTIONS,
   SEND_WITH_OPTIONS,
+  THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
   USAGE_DISPLAY_OPTIONS
@@ -40,6 +45,8 @@ import { SnoozePresetsEditor } from './snooze-presets-editor'
 type SettingControlProps = { field: SettingsField; id: string; describedBy: string }
 
 export const SettingControl = ({ field, id, describedBy }: SettingControlProps) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
   const settings = useSettings()
 
   switch (field) {
@@ -56,7 +63,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
             <SelectGroup>
               {FONT_SIZES.map((size) => (
                 <SelectItem key={size} value={String(size)} className="text-[13px]">
-                  {size} px
+                  <Trans>{size} px</Trans>
                 </SelectItem>
               ))}
             </SelectGroup>
@@ -67,8 +74,12 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <OptionSelect field={field} options={NOTIFICATION_OPTIONS} id={id} describedBy={describedBy} wide />
     case 'quitMode':
       return <OptionSelect field={field} options={QUIT_OPTIONS} id={id} describedBy={describedBy} />
+    case 'threadTimes':
+      return <OptionSelect field={field} options={THREAD_TIME_OPTIONS} id={id} describedBy={describedBy} />
     case 'timeFormat':
       return <OptionSelect field={field} options={TIME_FORMAT_OPTIONS} id={id} describedBy={describedBy} />
+    case 'language':
+      return <OptionSelect field={field} options={LANGUAGE_OPTIONS} id={id} describedBy={describedBy} />
     case 'chatWidth':
       return <OptionSelect field={field} options={CHAT_WIDTH_OPTIONS} id={id} describedBy={describedBy} />
     case 'sendWith':
@@ -106,7 +117,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
             <SelectGroup>
               {INTERFACE_FONT_SIZES.map((size) => (
                 <SelectItem key={size} value={String(size)} className="text-[13px]">
-                  {size === DEFAULT_SETTINGS.interfaceFontSize ? `${size} (standard)` : size}
+                  {size === DEFAULT_SETTINGS.interfaceFontSize ? t`${size} (standard)` : size}
                 </SelectItem>
               ))}
             </SelectGroup>
@@ -139,7 +150,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
             }}
             className="w-20 tabular-nums md:text-[13px]"
           />
-          {settings.autoSettleDays === 1 ? 'day' : 'days'}
+          <Plural value={settings.autoSettleDays} one="day" other="days" />
         </div>
       )
     case 'confirmDeleteThread':
@@ -198,7 +209,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
           aria-describedby={describedBy}
           value={settings.commitStyleHint}
           onChange={(event) => settings.update({ commitStyleHint: event.target.value })}
-          placeholder="Conventional commits, e.g. feat(ui): …"
+          placeholder={t`Conventional commits, e.g. feat(ui): …`}
           spellCheck={false}
           rows={3}
           className="min-h-16 w-72 resize-y md:text-[13px]"
@@ -215,7 +226,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
           aria-describedby={describedBy}
           value={settings.terminalShell}
           onChange={(event) => settings.update({ terminalShell: event.target.value })}
-          placeholder="Login shell"
+          placeholder={t`Login shell`}
           spellCheck={false}
           autoComplete="off"
           className="w-52 font-mono md:text-[13px]"
@@ -230,15 +241,15 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return (
         <Select value={settings.access} onValueChange={(value) => settings.update({ access: value as Access })}>
           <SelectTrigger id={id} aria-describedby={describedBy} className="w-44 text-[13px]">
-            <SelectValue>{current?.label}</SelectValue>
+            <SelectValue>{current ? translate(current.label) : null}</SelectValue>
           </SelectTrigger>
           <SelectContent position="popper" align="end" className="w-72">
             <SelectGroup>
               {ACCESS_OPTIONS.map((option) => (
                 <SelectItem key={option.id} value={option.id} className="py-1.5">
                   <span className="flex flex-col items-start gap-0.5">
-                    <span className="text-[13px]">{option.label}</span>
-                    <span className="text-xs text-muted-foreground">{option.description}</span>
+                    <span className="text-[13px]">{translate(option.label)}</span>
+                    <span className="text-xs text-muted-foreground">{translate(option.description)}</span>
                   </span>
                 </SelectItem>
               ))}
@@ -253,7 +264,9 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
 type OptionFieldName =
   | 'notifications'
   | 'quitMode'
+  | 'threadTimes'
   | 'timeFormat'
+  | 'language'
   | 'chatWidth'
   | 'sendWith'
   | 'toolCalls'
@@ -263,13 +276,14 @@ type OptionFieldName =
 
 type OptionSelectProps<F extends OptionFieldName> = {
   field: F
-  options: ReadonlyArray<{ id: Settings[F]; label: string; hint?: string }>
+  options: ReadonlyArray<{ id: Settings[F]; label: Label; hint?: Label }>
   id: string
   describedBy: string
   wide?: boolean
 }
 
 const OptionSelect = <F extends OptionFieldName>({ field, options, id, describedBy, wide }: OptionSelectProps<F>) => {
+  const translate = useTranslate()
   const value = useSettings((state) => state[field])
   const update = useSettings((state) => state.update)
 
@@ -281,7 +295,7 @@ const OptionSelect = <F extends OptionFieldName>({ field, options, id, described
   return (
     <Select value={value} onValueChange={handleChange}>
       <SelectTrigger id={id} aria-describedby={describedBy} className={cn('text-[13px]', wide ? 'w-72' : 'w-44')}>
-        <SelectValue>{options.find((option) => option.id === value)?.label}</SelectValue>
+        <SelectValue>{translate(options.find((option) => option.id === value)?.label ?? '')}</SelectValue>
       </SelectTrigger>
       <SelectContent position="popper" align="end">
         <SelectGroup>
@@ -289,11 +303,11 @@ const OptionSelect = <F extends OptionFieldName>({ field, options, id, described
             <SelectItem key={option.id} value={option.id} className="text-[13px]">
               {option.hint ? (
                 <span className="flex flex-col items-start gap-0.5">
-                  <span>{option.label}</span>
-                  <span className="text-xs text-muted-foreground">{option.hint}</span>
+                  <span>{translate(option.label)}</span>
+                  <span className="text-xs text-muted-foreground">{translate(option.hint)}</span>
                 </span>
               ) : (
-                option.label
+                translate(option.label)
               )}
             </SelectItem>
           ))}
@@ -304,6 +318,8 @@ const OptionSelect = <F extends OptionFieldName>({ field, options, id, described
 }
 
 const DiffColorsSelect = ({ id, describedBy }: { id: string; describedBy: string }) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
   const value = useSettings((state) => state.diffColors)
   const update = useSettings((state) => state.update)
 
@@ -325,7 +341,7 @@ const DiffColorsSelect = ({ id, describedBy }: { id: string; describedBy: string
         <SelectValue>
           <span className="flex items-center gap-2">
             {swatches(current)}
-            {current.label}
+            {translate(current.label)}
           </span>
         </SelectValue>
       </SelectTrigger>
@@ -334,7 +350,7 @@ const DiffColorsSelect = ({ id, describedBy }: { id: string; describedBy: string
           {DIFF_COLOR_OPTIONS.map((option, index) => (
             <SelectItem key={option.id} value={option.id} className="text-[13px]">
               {swatches(option)}
-              {index === 0 ? `${option.label} (default)` : option.label}
+              {index === 0 ? t`${translate(option.label)} (default)` : translate(option.label)}
             </SelectItem>
           ))}
         </SelectGroup>

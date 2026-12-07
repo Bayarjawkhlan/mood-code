@@ -1,3 +1,5 @@
+import { msg } from '@lingui/core/macro'
+
 // The desktop already merges stream text every 40 ms; this tick merges it further for the phone.
 export const PUBLISH_INTERVAL_MS = 150
 // Every 3 s the publisher also runs unprompted, so a snooze that ends is published.
@@ -26,11 +28,11 @@ export const DEFAULT_PORT = 47321
 export const MAX_CUSTOM_ADDRESSES = 8
 
 export const LISTEN_OPTIONS = [
-  { id: 'all', label: 'All networks' },
-  { id: 'tailscale', label: 'Tailscale only' }
+  { id: 'all', label: msg`All networks` },
+  { id: 'tailscale', label: msg`Tailscale only` }
 ] as const
 
-export const PEER_LABELS = { lan: 'LAN', tailscale: 'Tailscale', local: 'This Mac', other: 'Internet' } as const
+export const PEER_LABELS = { lan: 'LAN', tailscale: 'Tailscale', local: msg`This Mac`, other: msg`Internet` } as const
 
 // After Allow the phone still has to finish the handshake and say hello; past this the dialog shows a new code.
 export const ALLOWED_WAIT_MS = 15_000

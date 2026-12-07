@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ChevronDownIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
@@ -18,6 +19,7 @@ const FIELDS = {
 } as const
 
 export const FontPicker = ({ kind, id, describedBy }: FontPickerProps) => {
+  const { t } = useLingui()
   const { field, fallback, defaultLabel } = FIELDS[kind]
   const value = useSettings((state) => state[field])
   const update = useSettings((state) => state.update)
@@ -55,10 +57,10 @@ export const FontPicker = ({ kind, id, describedBy }: FontPickerProps) => {
   const groups =
     kind === 'code'
       ? [
-          { label: 'Monospace', items: list.filter((font) => font.monospace) },
-          { label: 'Other fonts', items: list.filter((font) => !font.monospace) }
+          { label: t`Monospace`, items: list.filter((font) => font.monospace) },
+          { label: t`Other fonts`, items: list.filter((font) => !font.monospace) }
         ]
-      : [{ label: 'Installed fonts', items: list }]
+      : [{ label: t`Installed fonts`, items: list }]
   const isListed = list.some((font) => font.family.toLowerCase() === query.toLowerCase())
 
   return (
@@ -80,20 +82,22 @@ export const FontPicker = ({ kind, id, describedBy }: FontPickerProps) => {
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 p-0">
         <Command>
-          <CommandInput value={search} onValueChange={setSearch} placeholder="Search fonts…" />
+          <CommandInput value={search} onValueChange={setSearch} placeholder={t`Search fonts…`} />
           <CommandList className="max-h-80">
-            <CommandEmpty>{fonts ? 'No installed font matches.' : 'Reading installed fonts…'}</CommandEmpty>
+            <CommandEmpty>{fonts ? t`No installed font matches.` : t`Reading installed fonts…`}</CommandEmpty>
             {query && !isListed ? (
               <CommandGroup>
                 <CommandItem value={`use ${query}`} forceMount onSelect={() => handlePick(fontStack(query, kind))}>
-                  Use “{query}”
+                  <Trans>Use “{query}”</Trans>
                 </CommandItem>
               </CommandGroup>
             ) : null}
             <CommandGroup>
               <CommandItem value={`default ${defaultLabel}`} data-checked={isDefault} onSelect={() => handlePick(fallback)}>
                 <span style={{ fontFamily: fallback }}>{defaultLabel}</span>
-                <span className="text-xs text-muted-foreground">default</span>
+                <span className="text-xs text-muted-foreground">
+                  <Trans>default</Trans>
+                </span>
               </CommandItem>
             </CommandGroup>
             {groups.map((group) =>

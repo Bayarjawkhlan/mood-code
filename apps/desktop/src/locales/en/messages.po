@@ -1,0 +1,2704 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-07 22:44+0800\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: en\n"
+
+#: src/features/sidebar/components/delete-thread-dialog.tsx:34
+msgid "“{title}”, its sub-threads and its file checkpoints are removed from Mood Code, and its running turn is stopped. The agent CLI keeps its own transcript files. This cannot be undone."
+msgstr "“{title}”, its sub-threads and its file checkpoints are removed from Mood Code, and its running turn is stopped. The agent CLI keeps its own transcript files. This cannot be undone."
+
+#: src/features/sidebar/components/delete-thread-dialog.tsx:39
+msgid "“{title}”, its sub-threads and its file checkpoints are removed from Mood Code. The agent CLI keeps its own transcript files. This cannot be undone."
+msgstr "“{title}”, its sub-threads and its file checkpoints are removed from Mood Code. The agent CLI keeps its own transcript files. This cannot be undone."
+
+#: src/features/sidebar/components/delete-thread-dialog.tsx:22
+msgid "“{title}”, its sub-threads and its scratch folder are removed from Mood Code, and its running turn is stopped. The agent CLI keeps its own transcript files. This cannot be undone."
+msgstr "“{title}”, its sub-threads and its scratch folder are removed from Mood Code, and its running turn is stopped. The agent CLI keeps its own transcript files. This cannot be undone."
+
+#: src/features/sidebar/components/delete-thread-dialog.tsx:27
+msgid "“{title}”, its sub-threads and its scratch folder are removed from Mood Code. The agent CLI keeps its own transcript files. This cannot be undone."
+msgstr "“{title}”, its sub-threads and its scratch folder are removed from Mood Code. The agent CLI keeps its own transcript files. This cannot be undone."
+
+#. placeholder {0}: settings.autoSettleDays
+#: src/features/settings/components/setting-control.tsx:153
+msgid "{0, plural, one {day} other {days}}"
+msgstr "{0, plural, one {day} other {days}}"
+
+#. placeholder {0}: translate(option.label)
+#: src/features/settings/components/setting-control.tsx:353
+msgid "{0} (default)"
+msgstr "{0} (default)"
+
+#. placeholder {0}: instance.displayName
+#: src/features/settings/components/add-provider-dialog.tsx:313
+msgid "{0} is not installed."
+msgstr "{0} is not installed."
+
+#. placeholder {0}: instance.displayName
+#: src/features/settings/components/provider-list.tsx:107
+msgid "{0} on"
+msgstr "{0} on"
+
+#. placeholder {0}: project.name
+#: src/features/sidebar/components/project-filter.tsx:199
+msgid "{0} settings"
+msgstr "{0} settings"
+
+#. placeholder {0}: request.deviceName
+#: src/features/remote/components/pair-phone-dialog.tsx:115
+msgid "{0} wants to control Mood Code"
+msgstr "{0} wants to control Mood Code"
+
+#. placeholder {0}: kindInfo?.program ?? instance.kind
+#: src/features/settings/components/provider-detail.tsx:157
+msgid "{0} was not found. Install it in a terminal, then check again."
+msgstr "{0} was not found. Install it in a terminal, then check again."
+
+#: src/lib/dates.ts:47
+msgid "{age} ago"
+msgstr "{age} ago"
+
+#: src/features/workspace/utils.ts:80
+msgid "{amount, plural, one {day} other {days}}"
+msgstr "{amount, plural, one {day} other {days}}"
+
+#: src/features/workspace/utils.ts:78
+msgid "{amount, plural, one {hour} other {hours}}"
+msgstr "{amount, plural, one {hour} other {hours}}"
+
+#: src/features/workspace/utils.ts:92
+msgid "{amount, plural, one {In # day} other {In # days}}"
+msgstr "{amount, plural, one {In # day} other {In # days}}"
+
+#: src/features/workspace/utils.ts:90
+msgid "{amount, plural, one {In # hour} other {In # hours}}"
+msgstr "{amount, plural, one {In # hour} other {In # hours}}"
+
+#: src/features/workspace/utils.ts:88
+msgid "{amount, plural, one {In # minute} other {In # minutes}}"
+msgstr "{amount, plural, one {In # minute} other {In # minutes}}"
+
+#: src/features/workspace/utils.ts:76
+msgid "{amount, plural, one {minute} other {minutes}}"
+msgstr "{amount, plural, one {minute} other {minutes}}"
+
+#: src/features/workspace/utils.ts:187
+msgid "{count, plural, one {# subagent running} other {# subagents running}}"
+msgstr "{count, plural, one {# subagent running} other {# subagents running}}"
+
+#: src/lib/dates.ts:42
+msgid "{days}d"
+msgstr "{days}d"
+
+#: src/lib/dates.ts:40
+msgid "{hours}h"
+msgstr "{hours}h"
+
+#: src/features/workspace/utils.ts:58
+msgid "{hours}h {restMinutes}m"
+msgstr "{hours}h {restMinutes}m"
+
+#: src/features/settings/components/provider-models.tsx:85
+msgid "{id} is already in the list"
+msgstr "{id} is already in the list"
+
+#: src/features/settings/components/provider-detail.tsx:335
+msgid "{kindLabel} needs at least one instance. Turn it off instead."
+msgstr "{kindLabel} needs at least one instance. Turn it off instead."
+
+#: src/features/sidebar/utils.ts:100
+msgid "{label} copied"
+msgstr "{label} copied"
+
+#: src/features/settings/utils.ts:157
+msgid "{megabytes} MB"
+msgstr "{megabytes} MB"
+
+#: src/lib/dates.ts:38
+msgid "{minutes}m"
+msgstr "{minutes}m"
+
+#: src/features/workspace/utils.ts:55
+msgid "{minutes}m {restSeconds}s"
+msgstr "{minutes}m {restSeconds}s"
+
+#: src/features/remote/utils.ts:677
+msgid "{name} can no longer connect"
+msgstr "{name} can no longer connect"
+
+#: src/features/settings/components/archive-section.tsx:124
+msgid "{projectName} · Archived {archivedAt}"
+msgstr "{projectName} · Archived {archivedAt}"
+
+#: src/features/workspace/utils.ts:52
+msgid "{seconds}s"
+msgstr "{seconds}s"
+
+#: src/features/settings/utils.ts:114
+msgid "{section} settings restored to defaults"
+msgstr "{section} settings restored to defaults"
+
+#. placeholder {0}: formatDuration(resetsIn)
+#: src/features/settings/components/usage-meter.tsx:25
+msgid "{shown}% {word}, resets in {0}"
+msgstr "{shown}% {word}, resets in {0}"
+
+#: src/features/settings/components/setting-control.tsx:120
+msgid "{size} (standard)"
+msgstr "{size} (standard)"
+
+#: src/features/settings/components/setting-control.tsx:66
+msgid "{size} px"
+msgstr "{size} px"
+
+#: src/features/settings/components/provider-detail.tsx:368
+msgid "{threadCount, plural, one {# thread uses it; they continue on the default {kindLabel} instance.} other {# threads use it; they continue on the default {kindLabel} instance.}}"
+msgstr "{threadCount, plural, one {# thread uses it; they continue on the default {kindLabel} instance.} other {# threads use it; they continue on the default {kindLabel} instance.}}"
+
+#: src/features/workspace/components/remove-project-dialog.tsx:42
+msgid "{threadCount, plural, one {Its # thread is removed from Mood Code. The folder stays on disk.} other {Its # threads are removed from Mood Code. The folder stays on disk.}}"
+msgstr "{threadCount, plural, one {Its # thread is removed from Mood Code. The folder stays on disk.} other {Its # threads are removed from Mood Code. The folder stays on disk.}}"
+
+#: src/features/settings/constants.ts:129
+msgid "⌘Enter"
+msgstr "⌘Enter"
+
+#: src/features/settings/constants.ts:147
+msgid "10 lines"
+msgstr "10 lines"
+
+#: src/features/settings/constants.ts:109
+msgid "12-hour"
+msgstr "12-hour"
+
+#: src/features/settings/constants.ts:110
+msgid "24-hour"
+msgstr "24-hour"
+
+#: src/features/settings/constants.ts:148
+msgid "25 lines"
+msgstr "25 lines"
+
+#: src/features/settings/constants.ts:145
+msgid "3 lines"
+msgstr "3 lines"
+
+#: src/features/settings/constants.ts:146
+msgid "5 lines"
+msgstr "5 lines"
+
+#: src/features/settings/components/project-page.tsx:106
+msgid "A favicon, app icon or logo found in the folder, or one you pick; else the short name."
+msgstr "A favicon, app icon or logo found in the folder, or one you pick; else the short name."
+
+#: src/features/settings/constants.ts:507
+msgid "A finished schedule run moves to Settled; its schedule’s history still opens it."
+msgstr "A finished schedule run moves to Settled; its schedule’s history still opens it."
+
+#: src/features/settings/constants.ts:343
+msgid "A newly opened diff tab leaves out changes that only touch spaces, tabs or line breaks."
+msgstr "A newly opened diff tab leaves out changes that only touch spaces, tabs or line breaks."
+
+#. placeholder {0}: status.port
+#: src/features/remote/components/devices-section.tsx:140
+msgid "A phone connects to one of these on port {0}."
+msgstr "A phone connects to one of these on port {0}."
+
+#: src/features/settings/constants.ts:218
+msgid "A system notification when a thread finishes, fails or needs your approval."
+msgstr "A system notification when a thread finishes, fails or needs your approval."
+
+#: src/features/settings/constants.ts:641
+msgid "About"
+msgstr "About"
+
+#: src/features/settings/constants.ts:652
+msgid "about version update updates upgrade release releases release notes changelog build commit tauri webview licence licences license licenses github website report issue"
+msgstr "about version update updates upgrade release releases release notes changelog build commit tauri webview licence licences license licenses github website report issue"
+
+#: src/features/composer/components/access-picker.tsx:89
+#: src/features/settings/components/project-page.tsx:154
+#: src/features/settings/constants.ts:455
+msgid "Access level"
+msgstr "Access level"
+
+#: src/features/settings/components/new-thread-project-select.tsx:39
+msgid "Active project"
+msgstr "Active project"
+
+#: src/features/remote/components/devices-section.tsx:127
+#: src/features/settings/components/add-provider-dialog.tsx:264
+msgid "Add"
+msgstr "Add"
+
+#. placeholder {0}: model.displayName
+#: src/features/settings/components/provider-models.tsx:171
+msgid "Add {0} to favorites"
+msgstr "Add {0} to favorites"
+
+#: src/features/settings/components/projects-section.tsx:48
+msgid "Add a folder to start threads in it."
+msgstr "Add a folder to start threads in it."
+
+#: src/features/settings/components/provider-models.tsx:252
+msgid "Add custom model"
+msgstr "Add custom model"
+
+#: src/features/settings/components/snooze-presets-editor.tsx:282
+msgid "Add option"
+msgstr "Add option"
+
+#: src/features/workspace/utils.ts:421
+msgid "Add project folder"
+msgstr "Add project folder"
+
+#: src/features/settings/components/projects-section.tsx:38
+#: src/features/sidebar/components/new-thread-palette.tsx:158
+#: src/features/sidebar/components/new-thread-palette.tsx:166
+#: src/features/sidebar/components/project-filter.tsx:94
+#: src/features/sidebar/components/project-filter.tsx:96
+#: src/features/sidebar/components/threads-view.tsx:220
+msgid "Add project…"
+msgstr "Add project…"
+
+#: src/features/settings/components/add-provider-dialog.tsx:128
+#: src/features/settings/components/provider-list.tsx:46
+msgid "Add provider"
+msgstr "Add provider"
+
+#: src/features/settings/components/provider-env.tsx:169
+msgid "Add variable"
+msgstr "Add variable"
+
+#: src/features/settings/components/provider-detail.tsx:313
+msgid "Added after the program on every run. Quote an argument that has spaces."
+msgstr "Added after the program on every run. Quote an argument that has spaces."
+
+#: src/features/remote/components/devices-section.tsx:140
+msgid "Addresses"
+msgstr "Addresses"
+
+#: src/features/settings/components/project-page.tsx:135
+msgid "Agent and model"
+msgstr "Agent and model"
+
+#: src/features/settings/constants.ts:426
+#: src/features/settings/constants.ts:517
+#: src/features/settings/constants.ts:526
+#: src/features/settings/constants.ts:551
+#: src/features/settings/constants.ts:560
+#: src/features/settings/constants.ts:569
+#: src/features/settings/constants.ts:578
+#: src/features/settings/constants.ts:613
+msgid "Agents"
+msgstr "Agents"
+
+#: src/features/remote/constants.ts:27
+msgid "All networks"
+msgstr "All networks"
+
+#: src/features/sidebar/components/project-filter.tsx:67
+#: src/features/sidebar/components/project-filter.tsx:67
+#: src/features/sidebar/components/project-filter.tsx:102
+msgid "All projects"
+msgstr "All projects"
+
+#: src/features/remote/components/pair-phone-dialog.tsx:132
+msgid "Allow"
+msgstr "Allow"
+
+#: src/features/settings/constants.ts:47
+msgid "Allow commands and edits without prompts."
+msgstr "Allow commands and edits without prompts."
+
+#: src/features/remote/components/devices-section.tsx:196
+msgid "Allow mobile connections"
+msgstr "Allow mobile connections"
+
+#: src/features/remote/components/pair-phone-dialog.tsx:118
+msgid "Allow only if the phone in your hand shows this code. The phone waits up to a minute."
+msgstr "Allow only if the phone in your hand shows this code. The phone waits up to a minute."
+
+#: src/features/settings/constants.ts:537
+msgid "Also list weekly limits that apply to one model, such as Opus or Spark."
+msgstr "Also list weekly limits that apply to one model, such as Opus or Spark."
+
+#: src/features/settings/constants.ts:93
+msgid "Always"
+msgstr "Always"
+
+#: src/features/settings/constants.ts:598
+msgid "Always let me edit the commit message first"
+msgstr "Always let me edit the commit message first"
+
+#: src/features/settings/components/add-provider-dialog.tsx:250
+msgid "Another {kindLabel} instance uses the default folder, so a second account needs a folder of its own. It is created when you sign in."
+msgstr "Another {kindLabel} instance uses the default folder, so a second account needs a folder of its own. It is created when you sign in."
+
+#: src/features/settings/constants.ts:493
+msgid "Any new prompt brings a settled thread back."
+msgstr "Any new prompt brings a settled thread back."
+
+#: src/features/settings/constants.ts:255
+msgid "Appearance"
+msgstr "Appearance"
+
+#: src/features/remote/components/devices-section.tsx:225
+msgid "Applied when you leave the field. The default is {DEFAULT_PORT}."
+msgstr "Applied when you leave the field. The default is {DEFAULT_PORT}."
+
+#: src/features/settings/components/project-page.tsx:120
+#: src/features/settings/constants.ts:559
+msgid "Archive"
+msgstr "Archive"
+
+#: src/features/settings/components/archive-section.tsx:52
+msgid "Archive a thread from its right-click menu to hide it from the list without deleting it."
+msgstr "Archive a thread from its right-click menu to hide it from the list without deleting it."
+
+#: src/features/settings/constants.ts:564
+msgid "archive archived threads hidden restore delete unarchive"
+msgstr "archive archived threads hidden restore delete unarchive"
+
+#: src/features/sidebar/components/thread-context-menu.tsx:146
+msgid "Archive thread"
+msgstr "Archive thread"
+
+#: src/features/settings/components/projects-section.tsx:63
+msgid "Archived"
+msgstr "Archived"
+
+#: src/features/settings/constants.ts:99
+msgid "Ask"
+msgstr "Ask"
+
+#: src/features/settings/constants.ts:228
+msgid "Ask before a thread and its sub-threads are removed."
+msgstr "Ask before a thread and its sub-threads are removed."
+
+#: src/features/settings/constants.ts:233
+msgid "Ask before closing or killing a terminal whose command is still running."
+msgstr "Ask before closing or killing a terminal whose command is still running."
+
+#: src/features/settings/constants.ts:31
+msgid "Ask before commands and file changes."
+msgstr "Ask before commands and file changes."
+
+#: src/features/settings/constants.ts:593
+msgid "Ask before committing to the default branch"
+msgstr "Ask before committing to the default branch"
+
+#: src/features/settings/components/provider-models.tsx:118
+msgid "Asking the CLI for its models…"
+msgstr "Asking the CLI for its models…"
+
+#: src/features/settings/components/snooze-presets-editor.tsx:165
+msgid "at"
+msgstr "at"
+
+#: src/features/remote/components/devices-section.tsx:120
+msgid "At most {MAX_CUSTOM_ADDRESSES} addresses"
+msgstr "At most {MAX_CUSTOM_ADDRESSES} addresses"
+
+#: src/features/settings/constants.ts:40
+msgid "Auto"
+msgstr "Auto"
+
+#: src/features/settings/constants.ts:34
+msgid "Auto-accept edits"
+msgstr "Auto-accept edits"
+
+#: src/features/settings/constants.ts:35
+msgid "Auto-approve edits, ask before other actions."
+msgstr "Auto-approve edits, ask before other actions."
+
+#: src/features/settings/constants.ts:488
+#: src/features/settings/constants.ts:494
+#: src/features/settings/constants.ts:501
+#: src/features/settings/constants.ts:508
+msgid "Auto-settle"
+msgstr "Auto-settle"
+
+#: src/features/settings/constants.ts:486
+msgid "Auto-settle inactive threads"
+msgstr "Auto-settle inactive threads"
+
+#: src/features/settings/constants.ts:647
+msgid "Automatically check for updates"
+msgstr "Automatically check for updates"
+
+#: src/features/settings/components/add-provider-dialog.tsx:260
+msgid "Back"
+msgstr "Back"
+
+#: src/features/settings/components/provider-detail.tsx:256
+msgid "Binary path"
+msgstr "Binary path"
+
+#: src/features/workspace/constants.ts:36
+msgid "Blue"
+msgstr "Blue"
+
+#: src/features/settings/constants.ts:162
+msgid "Blue & orange"
+msgstr "Blue & orange"
+
+#: src/features/workspace/constants.ts:98
+msgid "Bot"
+msgstr "Bot"
+
+#: src/features/sidebar/components/thread-context-menu.tsx:104
+msgid "Branch name"
+msgstr "Branch name"
+
+#: src/features/composer/components/access-picker.tsx:124
+#: src/features/remote/components/device-row.tsx:66
+#: src/features/remote/components/devices-section.tsx:299
+#: src/features/settings/components/add-provider-dialog.tsx:198
+#: src/features/settings/components/provider-detail.tsx:378
+#: src/features/sidebar/components/delete-thread-dialog.tsx:59
+#: src/features/workspace/components/remove-project-dialog.tsx:51
+msgid "Cancel"
+msgstr "Cancel"
+
+#: src/features/sidebar/components/project-filter.tsx:212
+msgid "Change image…"
+msgstr "Change image…"
+
+#: src/features/settings/constants.ts:296
+msgid "Chat"
+msgstr "Chat"
+
+#: src/features/settings/constants.ts:280
+msgid "Chat width"
+msgstr "Chat width"
+
+#. placeholder {0}: CHEAPEST_MODEL[provider]
+#: src/features/settings/components/commit-model-select.tsx:47
+msgid "Cheapest ({0})"
+msgstr "Cheapest ({0})"
+
+#: src/features/settings/constants.ts:589
+msgid "Cheapest is fast and low-cost. Pick Claude or Codex above to choose another model."
+msgstr "Cheapest is fast and low-cost. Pick Claude or Codex above to choose another model."
+
+#: src/features/settings/components/provider-detail.tsx:138
+msgid "Check again"
+msgstr "Check again"
+
+#: src/features/settings/components/provider-detail.tsx:134
+msgid "Check the version and sign-in again"
+msgstr "Check the version and sign-in again"
+
+#. placeholder {0}: formatAge(status.checkedAt, now)
+#: src/features/settings/components/provider-detail.tsx:132
+msgid "Checked {0}"
+msgstr "Checked {0}"
+
+#. placeholder {0}: instance.displayName
+#: src/features/settings/components/add-provider-dialog.tsx:296
+msgid "Checking {0}…"
+msgstr "Checking {0}…"
+
+#: src/features/settings/components/provider-detail.tsx:132
+#: src/features/settings/components/provider-detail.tsx:162
+#: src/features/settings/components/voice-model-row.tsx:54
+msgid "Checking…"
+msgstr "Checking…"
+
+#: src/features/settings/constants.ts:648
+msgid "Checks at launch and every 6 hours, and says when a new version is ready to install."
+msgstr "Checks at launch and every 6 hours, and says when a new version is ready to install."
+
+#: src/features/settings/constants.ts:468
+msgid "Choices in every snooze menu, listed soonest first. Weekdays mean the next one after today."
+msgstr "Choices in every snooze menu, listed soonest first. Weekdays mean the next one after today."
+
+#: src/features/settings/components/add-provider-dialog.tsx:92
+msgid "Choose a config folder"
+msgstr "Choose a config folder"
+
+#. placeholder {0}: instance.displayName
+#: src/features/settings/components/provider-detail.tsx:103
+msgid "Choose a config folder for {0}"
+msgstr "Choose a config folder for {0}"
+
+#: src/features/settings/components/provider-detail.tsx:297
+#: src/features/settings/components/provider-detail.tsx:301
+msgid "Choose a folder"
+msgstr "Choose a folder"
+
+#: src/features/settings/components/project-page.tsx:431
+msgid "Choose file…"
+msgstr "Choose file…"
+
+#: src/features/settings/components/project-page.tsx:404
+msgid "Choose icon"
+msgstr "Choose icon"
+
+#: src/features/settings/components/add-provider-dialog.tsx:245
+msgid "Choose…"
+msgstr "Choose…"
+
+#: src/features/sidebar/components/threads-view.tsx:67
+#: src/features/sidebar/components/threads-view.tsx:70
+msgid "Clear search"
+msgstr "Clear search"
+
+#: src/features/settings/components/project-page.tsx:211
+#: src/features/settings/components/settings-section-body.tsx:75
+msgid "Clear terminal history"
+msgstr "Clear terminal history"
+
+#: src/features/settings/components/default-agent-select.tsx:96
+#: src/features/settings/components/default-agent-select.tsx:141
+#: src/features/settings/components/default-agent-select.tsx:206
+msgid "CLI default"
+msgstr "CLI default"
+
+#: src/features/settings/components/settings-dialog.tsx:172
+#: src/features/settings/components/settings-dialog.tsx:174
+msgid "Close settings"
+msgstr "Close settings"
+
+#: src/features/workspace/constants.ts:92
+msgid "Code"
+msgstr "Code"
+
+#: src/features/settings/constants.ts:277
+msgid "Code font"
+msgstr "Code font"
+
+#: src/features/settings/constants.ts:623
+msgid "Cold boot Android emulators"
+msgstr "Cold boot Android emulators"
+
+#: src/features/settings/constants.ts:363
+msgid "Colors for additions and deletions, including change counts."
+msgstr "Colors for additions and deletions, including change counts."
+
+#: src/features/settings/components/add-provider-dialog.tsx:225
+#: src/features/settings/components/add-provider-dialog.tsx:227
+#: src/features/settings/components/project-page.tsx:96
+#: src/features/settings/components/project-page.tsx:356
+#: src/features/settings/components/provider-detail.tsx:202
+#: src/features/settings/components/provider-detail.tsx:207
+msgid "Colour"
+msgstr "Colour"
+
+#: src/features/settings/constants.ts:262
+msgid "Colours for the whole app: panels, editor, chat code and terminal."
+msgstr "Colours for the whole app: panels, editor, chat code and terminal."
+
+#: src/features/settings/constants.ts:122
+msgid "Comfortable"
+msgstr "Comfortable"
+
+#: src/features/workspace/constants.ts:97
+msgid "Command line"
+msgstr "Command line"
+
+#: src/features/settings/constants.ts:391
+msgid "Command suggestions"
+msgstr "Command suggestions"
+
+#: src/features/settings/constants.ts:599
+msgid "Commit & push opens the generated message for you to change before it commits."
+msgstr "Commit & push opens the generated message for you to change before it commits."
+
+#: src/features/settings/constants.ts:583
+msgid "Commit message agent"
+msgstr "Commit message agent"
+
+#: src/features/settings/constants.ts:588
+msgid "Commit message model"
+msgstr "Commit message model"
+
+#: src/features/settings/components/add-provider-dialog.tsx:36
+msgid "Config"
+msgstr "Config"
+
+#: src/features/settings/components/add-provider-dialog.tsx:231
+#: src/features/settings/components/provider-detail.tsx:271
+msgid "Config folder"
+msgstr "Config folder"
+
+#: src/features/settings/constants.ts:232
+msgid "Confirm before closing a busy terminal"
+msgstr "Confirm before closing a busy terminal"
+
+#: src/features/settings/constants.ts:227
+msgid "Confirm before deleting a thread"
+msgstr "Confirm before deleting a thread"
+
+#. placeholder {0}: peerLabel(device.connection)
+#: src/features/remote/components/device-row.tsx:40
+msgid "Connected · {0}"
+msgstr "Connected · {0}"
+
+#: src/features/settings/constants.ts:357
+msgid "Context lines"
+msgstr "Context lines"
+
+#: src/features/settings/components/setting-control.tsx:212
+msgid "Conventional commits, e.g. feat(ui): …"
+msgstr "Conventional commits, e.g. feat(ui): …"
+
+#: src/features/sidebar/components/thread-context-menu.tsx:107
+msgid "Copy branch"
+msgstr "Copy branch"
+
+#: src/features/remote/components/pair-phone-dialog.tsx:171
+msgid "Copy link"
+msgstr "Copy link"
+
+#: src/features/sidebar/components/thread-context-menu.tsx:100
+msgid "Copy path"
+msgstr "Copy path"
+
+#: src/features/settings/components/add-provider-dialog.tsx:114
+msgid "Could not add the provider"
+msgstr "Could not add the provider"
+
+#: src/features/remote/utils.ts:670
+msgid "Could not answer the phone"
+msgstr "Could not answer the phone"
+
+#: src/features/remote/utils.ts:647
+msgid "Could not change mobile connections"
+msgstr "Could not change mobile connections"
+
+#. placeholder {0}: instance.displayName
+#: src/features/settings/components/provider-detail.tsx:98
+msgid "Could not check {0}"
+msgstr "Could not check {0}"
+
+#. placeholder {0}: String(error)
+#: src/features/settings/components/voice-model-row.tsx:33
+msgid "Could not check the model: {0}"
+msgstr "Could not check the model: {0}"
+
+#: src/features/remote/utils.ts:695
+msgid "Could not copy the link"
+msgstr "Could not copy the link"
+
+#. placeholder {0}: String(error)
+#: src/features/sidebar/utils.ts:101
+msgid "Could not copy: {0}"
+msgstr "Could not copy: {0}"
+
+#. placeholder {0}: instance.displayName
+#: src/features/settings/components/provider-detail.tsx:113
+msgid "Could not delete {0}"
+msgstr "Could not delete {0}"
+
+#: src/features/settings/components/voice-model-row.tsx:47
+msgid "Could not download the dictation model"
+msgstr "Could not download the dictation model"
+
+#: src/features/remote/utils.ts:700
+msgid "Could not open the page"
+msgstr "Could not open the page"
+
+#: src/features/settings/components/provider-detail.tsx:55
+msgid "Could not refresh."
+msgstr "Could not refresh."
+
+#: src/features/remote/utils.ts:688
+msgid "Could not reset the pairing key"
+msgstr "Could not reset the pairing key"
+
+#: src/features/remote/utils.ts:679
+msgid "Could not revoke the device"
+msgstr "Could not revoke the device"
+
+#: src/features/settings/components/provider-detail.tsx:88
+msgid "Could not save"
+msgstr "Could not save"
+
+#: src/features/settings/components/provider-env.tsx:80
+msgid "Could not save the environment"
+msgstr "Could not save the environment"
+
+#: src/features/settings/components/provider-models.tsx:77
+msgid "Could not save the models"
+msgstr "Could not save the models"
+
+#: src/features/remote/utils.ts:656
+msgid "Could not start pairing"
+msgstr "Could not start pairing"
+
+#: src/features/settings/components/provider-list.tsx:32
+msgid "Could not turn {name} off"
+msgstr "Could not turn {name} off"
+
+#: src/features/settings/components/provider-list.tsx:32
+msgid "Could not turn {name} on"
+msgstr "Could not turn {name} on"
+
+#: src/features/remote/components/pair-phone-dialog.tsx:165
+msgid "Creating a code…"
+msgstr "Creating a code…"
+
+#: src/features/settings/components/provider-models.tsx:193
+msgid "Custom"
+msgstr "Custom"
+
+#: src/features/remote/components/devices-section.tsx:83
+msgid "Custom addresses"
+msgstr "Custom addresses"
+
+#: src/features/settings/components/provider-models.tsx:246
+msgid "Custom model display name"
+msgstr "Custom model display name"
+
+#: src/features/settings/components/provider-models.tsx:237
+msgid "Custom model id"
+msgstr "Custom model id"
+
+#: src/features/settings/components/project-page.tsx:223
+#: src/features/settings/components/provider-detail.tsx:329
+msgid "Danger zone"
+msgstr "Danger zone"
+
+#: src/features/workspace/constants.ts:96
+msgid "Database"
+msgstr "Database"
+
+#: src/features/settings/constants.ts:492
+msgid "Days of inactivity before auto-settle"
+msgstr "Days of inactivity before auto-settle"
+
+#: src/features/settings/components/font-picker.tsx:99
+msgid "default"
+msgstr "default"
+
+#: src/features/settings/components/add-provider-dialog.tsx:238
+#: src/features/settings/components/provider-detail.tsx:293
+msgid "Default"
+msgstr "Default"
+
+#. placeholder {0}: effortLabel(model.defaultEffort)
+#: src/features/settings/components/default-agent-select.tsx:141
+msgid "Default ({0})"
+msgstr "Default ({0})"
+
+#: src/features/settings/components/commit-agent-select.tsx:41
+#: src/features/settings/constants.ts:65
+#: src/features/settings/constants.ts:431
+msgid "Default agent"
+msgstr "Default agent"
+
+#: src/features/settings/constants.ts:443
+msgid "Default effort"
+msgstr "Default effort"
+
+#: src/features/settings/constants.ts:437
+msgid "Default model"
+msgstr "Default model"
+
+#: src/features/settings/components/archive-section.tsx:141
+#: src/features/settings/components/provider-detail.tsx:348
+#: src/features/settings/components/provider-detail.tsx:381
+#: src/features/sidebar/components/delete-thread-dialog.tsx:62
+#: src/features/sidebar/components/thread-row.tsx:284
+msgid "Delete"
+msgstr "Delete"
+
+#. placeholder {0}: thread.title
+#: src/features/settings/components/archive-section.tsx:136
+msgid "Delete {0}"
+msgstr "Delete {0}"
+
+#. placeholder {0}: instance.displayName
+#: src/features/settings/components/provider-detail.tsx:358
+msgid "Delete {0}?"
+msgstr "Delete {0}?"
+
+#: src/features/settings/components/provider-detail.tsx:332
+msgid "Delete instance"
+msgstr "Delete instance"
+
+#: src/features/sidebar/components/delete-thread-dialog.tsx:51
+msgid "Delete this thread?"
+msgstr "Delete this thread?"
+
+#: src/features/sidebar/components/thread-context-menu.tsx:153
+msgid "Delete thread"
+msgstr "Delete thread"
+
+#: src/features/sidebar/components/thread-context-menu.tsx:153
+msgid "Delete thread…"
+msgstr "Delete thread…"
+
+#. placeholder {0}: instance.displayName
+#: src/features/settings/components/provider-detail.tsx:110
+msgid "Deleted {0}"
+msgstr "Deleted {0}"
+
+#: src/features/remote/components/pair-phone-dialog.tsx:129
+msgid "Deny"
+msgstr "Deny"
+
+#: src/features/workspace/constants.ts:101
+msgid "Design"
+msgstr "Design"
+
+#: src/features/settings/utils.ts:127
+msgid "Detect automatically"
+msgstr "Detect automatically"
+
+#: src/features/settings/components/project-page.tsx:398
+#: src/features/sidebar/components/project-filter.tsx:215
+msgid "Detect icon again"
+msgstr "Detect icon again"
+
+#: src/features/settings/constants.ts:632
+msgid "Devices"
+msgstr "Devices"
+
+#: src/features/settings/constants.ts:637
+msgid "devices phone phones mobile remote pair pairing paired qr code scan revoke unpair tailscale lan wifi network port listen address connect connection key reset"
+msgstr "devices phone phones mobile remote pair pairing paired qr code scan revoke unpair tailscale lan wifi network port listen address connect connection key reset"
+
+#: src/features/settings/constants.ts:420
+msgid "dictation microphone whisper model download"
+msgstr "dictation microphone whisper model download"
+
+#: src/features/settings/constants.ts:362
+msgid "Diff colors"
+msgstr "Diff colors"
+
+#: src/features/settings/constants.ts:366
+msgid "diff diffs layout split side by side inline stacked unified whitespace wrap line numbers gutter context expanded collapsed unchanged fold colours colors red green blue orange colorblind additions deletions"
+msgstr "diff diffs layout split side by side inline stacked unified whitespace wrap line numbers gutter context expanded collapsed unchanged fold colours colors red green blue orange colorblind additions deletions"
+
+#: src/features/settings/constants.ts:337
+msgid "Diff layout"
+msgstr "Diff layout"
+
+#: src/features/settings/constants.ts:331
+msgid "Diffs"
+msgstr "Diffs"
+
+#: src/features/settings/components/provider-env.tsx:102
+msgid "Discard"
+msgstr "Discard"
+
+#: src/features/settings/components/add-provider-dialog.tsx:212
+#: src/features/settings/components/provider-detail.tsx:190
+msgid "Display name"
+msgstr "Display name"
+
+#: src/features/settings/components/provider-models.tsx:245
+msgid "Display name (optional)"
+msgstr "Display name (optional)"
+
+#: src/features/workspace/constants.ts:102
+msgid "Docs"
+msgstr "Docs"
+
+#: src/features/remote/components/pair-phone-dialog.tsx:107
+#: src/features/settings/components/add-provider-dialog.tsx:274
+msgid "Done"
+msgstr "Done"
+
+#: src/features/settings/components/voice-model-row.tsx:87
+msgid "Download"
+msgstr "Download"
+
+#: src/features/settings/components/voice-model-row.tsx:69
+msgid "Download progress"
+msgstr "Download progress"
+
+#. placeholder {0}: formatMegabytes(done)
+#. placeholder {1}: formatMegabytes(total)
+#: src/features/settings/components/voice-model-row.tsx:65
+msgid "Downloading · {0} of {1}"
+msgstr "Downloading · {0} of {1}"
+
+#: src/features/settings/components/snooze-presets-editor.tsx:223
+msgid "Duplicate of an option above"
+msgstr "Duplicate of an option above"
+
+#: src/features/remote/components/devices-section.tsx:258
+msgid "Each phone pairs once by scanning a QR code; Revoke disconnects it for good."
+msgstr "Each phone pairs once by scanning a QR code; Revoke disconnects it for good."
+
+#: src/features/settings/constants.ts:311
+msgid "Editor"
+msgstr "Editor"
+
+#. placeholder {0}: kindInfo?.program ?? ''
+#: src/features/settings/components/provider-detail.tsx:258
+msgid "Empty runs {0} from PATH."
+msgstr "Empty runs {0} from PATH."
+
+#. placeholder {0}: kindInfo.defaultConfigDir
+#: src/features/settings/components/provider-detail.tsx:282
+msgid "Empty uses the CLI’s default ({0})."
+msgstr "Empty uses the CLI’s default ({0})."
+
+#. placeholder {0}: kindInfo.defaultConfigDir
+#: src/features/settings/components/add-provider-dialog.tsx:252
+msgid "Empty uses the CLI’s default folder ({0})."
+msgstr "Empty uses the CLI’s default folder ({0})."
+
+#: src/features/settings/components/add-provider-dialog.tsx:253
+msgid "Empty uses the CLI’s default folder."
+msgstr "Empty uses the CLI’s default folder."
+
+#: src/features/settings/components/provider-detail.tsx:284
+msgid "Empty uses the CLI’s default."
+msgstr "Empty uses the CLI’s default."
+
+#: src/features/settings/constants.ts:128
+msgid "Enter"
+msgstr "Enter"
+
+#: src/features/settings/constants.ts:129
+msgid "Enter for a new line"
+msgstr "Enter for a new line"
+
+#: src/features/settings/components/provider-env.tsx:77
+msgid "Environment saved"
+msgstr "Environment saved"
+
+#: src/features/settings/components/provider-env.tsx:88
+msgid "Environment variables"
+msgstr "Environment variables"
+
+#: src/features/remote/components/devices-section.tsx:294
+msgid "Every paired phone disconnects and has to scan a new QR code. This cannot be undone."
+msgstr "Every paired phone disconnects and has to scan a new QR code. This cannot be undone."
+
+#: src/features/remote/utils.ts:686
+msgid "Every phone has to pair again."
+msgstr "Every phone has to pair again."
+
+#: src/features/settings/constants.ts:268
+msgid "Everything outside code blocks and the terminal."
+msgstr "Everything outside code blocks and the terminal."
+
+#: src/features/workspace/constants.ts:105
+msgid "Experiment"
+msgstr "Experiment"
+
+#. placeholder {0}: countdown(code.expiresAt - now)
+#: src/features/remote/components/pair-phone-dialog.tsx:164
+msgid "Expires in {0}"
+msgstr "Expires in {0}"
+
+#: src/features/sidebar/utils.ts:57
+msgid "failed"
+msgstr "failed"
+
+#: src/features/sidebar/components/thread-row.tsx:224
+msgid "Failed"
+msgstr "Failed"
+
+#: src/features/settings/components/default-agent-select.tsx:200
+#: src/features/settings/constants.ts:449
+msgid "Fallback model"
+msgstr "Fallback model"
+
+#: src/features/settings/components/provider-models.tsx:189
+msgid "Fast mode"
+msgstr "Fast mode"
+
+#: src/features/settings/components/snooze-presets-editor.tsx:65
+msgid "Fewer {label}"
+msgstr "Fewer {label}"
+
+#: src/features/settings/components/provider-models.tsx:143
+msgid "Filter"
+msgstr "Filter"
+
+#: src/features/sidebar/components/project-filter.tsx:75
+msgid "Filter by project, showing {label}"
+msgstr "Filter by project, showing {label}"
+
+#: src/features/settings/components/provider-models.tsx:144
+msgid "Filter models"
+msgstr "Filter models"
+
+#: src/features/sidebar/components/project-filter.tsx:88
+msgid "Filter projects…"
+msgstr "Filter projects…"
+
+#: src/features/settings/constants.ts:135
+msgid "Final answers only"
+msgstr "Final answers only"
+
+#: src/features/settings/constants.ts:304
+msgid "Final answers only keeps your prompts and the agent’s last reply of each turn, hiding tool calls and working notes."
+msgstr "Final answers only keeps your prompts and the agent’s last reply of each turn, hiding tool calls and working notes."
+
+#: src/features/settings/components/add-provider-dialog.tsx:274
+msgid "Finish later"
+msgstr "Finish later"
+
+#: src/features/remote/components/pair-phone-dialog.tsx:162
+msgid "Finishing on the phone…"
+msgstr "Finishing on the phone…"
+
+#: src/features/settings/components/project-page.tsx:192
+#: src/features/workspace/constants.ts:91
+msgid "Folder"
+msgstr "Folder"
+
+#: src/features/settings/components/project-page.tsx:156
+msgid "Follows Settings → Agents."
+msgstr "Follows Settings → Agents."
+
+#: src/features/settings/components/project-page.tsx:136
+msgid "Follows the last model you picked."
+msgstr "Follows the last model you picked."
+
+#: src/features/settings/constants.ts:315
+#: src/features/settings/constants.ts:383
+msgid "Font size"
+msgstr "Font size"
+
+#: src/features/settings/constants.ts:327
+msgid "font size wrap"
+msgstr "font size wrap"
+
+#: src/features/settings/components/project-page.tsx:212
+msgid "Forget the commands run in Mood Code’s terminals in this project."
+msgstr "Forget the commands run in Mood Code’s terminals in this project."
+
+#: src/features/settings/components/settings-section-body.tsx:76
+msgid "Forget the commands run in Mood Code’s terminals, for all projects."
+msgstr "Forget the commands run in Mood Code’s terminals, for all projects."
+
+#: src/features/sidebar/components/thread-context-menu.tsx:124
+msgid "Fork thread"
+msgstr "Fork thread"
+
+#: src/features/settings/constants.ts:324
+msgid "Format a file each time you save it. Settings → Formatters picks the formatter for each language."
+msgstr "Format a file each time you save it. Settings → Formatters picks the formatter for each language."
+
+#: src/features/settings/constants.ts:323
+msgid "Format on save"
+msgstr "Format on save"
+
+#: src/features/settings/constants.ts:370
+msgid "Formatters"
+msgstr "Formatters"
+
+#: src/features/settings/constants.ts:375
+msgid "formatters format save prettier biome ruff rustfmt gofmt google-java-format clang-format csharpier swift-format ktlint shfmt black custom command install download uninstall"
+msgstr "formatters format save prettier biome ruff rustfmt gofmt google-java-format clang-format csharpier swift-format ktlint shfmt black custom command install download uninstall"
+
+#. placeholder {0}: status.binary
+#: src/features/settings/components/provider-detail.tsx:258
+msgid "Found at {0}"
+msgstr "Found at {0}"
+
+#: src/features/workspace/constants.ts:39
+msgid "Fuchsia"
+msgstr "Fuchsia"
+
+#: src/features/settings/constants.ts:124
+msgid "Full"
+msgstr "Full"
+
+#: src/features/settings/constants.ts:46
+msgid "Full access"
+msgstr "Full access"
+
+#: src/features/settings/constants.ts:387
+msgid "Full path of the shell new terminals start, as listed in /etc/shells, such as /bin/zsh. Leave empty for your login shell."
+msgstr "Full path of the shell new terminals start, as listed in /etc/shells, such as /bin/zsh. Leave empty for your login shell."
+
+#: src/features/workspace/constants.ts:103
+msgid "Game"
+msgstr "Game"
+
+#: src/features/settings/constants.ts:211
+msgid "General"
+msgstr "General"
+
+#: src/features/remote/components/devices-section.tsx:155
+msgid "Get Tailscale"
+msgstr "Get Tailscale"
+
+#: src/features/settings/constants.ts:608
+msgid "git github gitlab forgejo gitea bitbucket azure devops gh glab fj az cli install sign in login providers command line tools xcode commit"
+msgstr "git github gitlab forgejo gitea bitbucket azure devops gh glab fj az cli install sign in login providers command line tools xcode commit"
+
+#: src/features/workspace/constants.ts:33
+msgid "Green"
+msgstr "Green"
+
+#: src/features/settings/components/archive-section.tsx:63
+msgid "Hidden from the thread list, with their history kept. Restore puts a thread back where it was."
+msgstr "Hidden from the thread list, with their history kept. Restore puts a thread back where it was."
+
+#: src/features/settings/components/provider-models.tsx:212
+msgid "Hide from the picker"
+msgstr "Hide from the picker"
+
+#: src/features/settings/components/project-page.tsx:121
+msgid "Hide it from the pickers and the thread list filter. Its threads are kept."
+msgstr "Hide it from the pickers and the thread list filter. Its threads are kept."
+
+#: src/features/settings/constants.ts:134
+msgid "Hide successful"
+msgstr "Hide successful"
+
+#: src/features/settings/constants.ts:342
+msgid "Hide whitespace changes"
+msgstr "Hide whitespace changes"
+
+#: src/features/settings/constants.ts:396
+msgid "history suggestions autosuggest clear commands zsh bash"
+msgstr "history suggestions autosuggest clear commands zsh bash"
+
+#: src/features/settings/constants.ts:98
+msgid "Hold ⌘Q"
+msgstr "Hold ⌘Q"
+
+#: src/features/settings/constants.ts:238
+msgid "Holding ⌘Q for a second keeps a stray press from closing every running thread."
+msgstr "Holding ⌘Q for a second keeps a stray press from closing every running thread."
+
+#: src/features/remote/components/devices-section.tsx:84
+msgid "Host names or IPs added to the QR code, for a VPN or a port forward. A port forward opens this port to the internet; connections still need a paired phone and are encrypted."
+msgstr "Host names or IPs added to the QR code, for a VPN or a port forward. A port forward opens this port to the internet; connections still need a paired phone and are encrypted."
+
+#: src/features/settings/constants.ts:289
+msgid "How clock times show across the app: threads, snooze, usage resets and schedules."
+msgstr "How clock times show across the app: threads, snooze, usage resets and schedules."
+
+#: src/features/settings/components/project-page.tsx:156
+msgid "How much a new thread’s agent may do without asking."
+msgstr "How much a new thread’s agent may do without asking."
+
+#: src/features/settings/constants.ts:456
+msgid "How much a new thread’s agent may do without asking. The composer changes it per thread."
+msgstr "How much a new thread’s agent may do without asking. The composer changes it per thread."
+
+#: src/features/settings/constants.ts:248
+msgid "How the thread list shows when a thread was last active."
+msgstr "How the thread list shows when a thread was last active."
+
+#: src/features/settings/constants.ts:280
+msgid "How wide the conversation and composer get."
+msgstr "How wide the conversation and composer get."
+
+#: src/features/settings/components/project-page.tsx:105
+msgid "Icon"
+msgstr "Icon"
+
+#: src/features/settings/components/add-provider-dialog.tsx:35
+#: src/features/settings/components/provider-detail.tsx:187
+msgid "Identity"
+msgstr "Identity"
+
+#. placeholder {0}: project.name
+#: src/features/workspace/utils.ts:450
+msgid "Image for {0}"
+msgstr "Image for {0}"
+
+#: src/features/workspace/utils.ts:452
+msgid "Images"
+msgstr "Images"
+
+#: src/features/settings/constants.ts:97
+msgid "Immediately"
+msgstr "Immediately"
+
+#: src/features/settings/components/snooze-presets-editor.tsx:118
+#: src/features/settings/components/snooze-presets-editor.tsx:123
+msgid "In"
+msgstr "In"
+
+#: src/features/settings/constants.ts:222
+msgid "In-app toast"
+msgstr "In-app toast"
+
+#: src/features/settings/constants.ts:500
+msgid "Inactivity does not settle a thread whose last reply you have not opened. Pinned threads never settle."
+msgstr "Inactivity does not settle a thread whose last reply you have not opened. Pinned threads never settle."
+
+#: src/features/workspace/constants.ts:37
+msgid "Indigo"
+msgstr "Indigo"
+
+#: src/features/settings/constants.ts:140
+msgid "Inline"
+msgstr "Inline"
+
+#: src/features/settings/components/add-provider-dialog.tsx:186
+msgid "Installed"
+msgstr "Installed"
+
+#. placeholder {0}: formatMegabytes(state.status.sizeBytes ?? VOICE_MODEL_BYTES)
+#: src/features/settings/components/voice-model-row.tsx:57
+msgid "Installed · {0}. Dictation runs on this Mac."
+msgstr "Installed · {0}. Dictation runs on this Mac."
+
+#. placeholder {0}: found.version
+#: src/features/settings/components/add-provider-dialog.tsx:185
+msgid "Installed · v{0}"
+msgstr "Installed · v{0}"
+
+#: src/features/settings/components/font-picker.tsx:63
+msgid "Installed fonts"
+msgstr "Installed fonts"
+
+#: src/features/settings/components/provider-list.tsx:42
+msgid "Instances"
+msgstr "Instances"
+
+#: src/features/settings/constants.ts:267
+msgid "Interface font"
+msgstr "Interface font"
+
+#: src/features/settings/constants.ts:272
+msgid "Interface font size"
+msgstr "Interface font size"
+
+#: src/features/remote/constants.ts:31
+msgid "Internet"
+msgstr "Internet"
+
+#: src/features/remote/components/pair-phone-dialog.tsx:99
+msgid "It can now see and drive your threads, terminals and files."
+msgstr "It can now see and drive your threads, terminals and files."
+
+#: src/features/remote/components/device-row.tsx:59
+msgid "It disconnects now and can no longer control Mood Code. To use it again, pair it with a new QR code."
+msgstr "It disconnects now and can no longer control Mood Code. To use it again, pair it with a new QR code."
+
+#: src/features/settings/components/provider-detail.tsx:110
+msgid "Its config folder stays on disk."
+msgstr "Its config folder stays on disk."
+
+#: src/features/settings/components/provider-detail.tsx:361
+msgid "Its settings, models and secret variables are removed from Mood Code. The config folder stays on disk."
+msgstr "Its settings, models and secret variables are removed from Mood Code. The config folder stays on disk."
+
+#: src/lib/dates.ts:47
+msgid "just now"
+msgstr "just now"
+
+#: src/features/settings/components/project-page.tsx:110
+msgid "Keep it at the top of the project pickers."
+msgstr "Keep it at the top of the project pickers."
+
+#: src/features/settings/constants.ts:242
+msgid "Keep the Mac awake while agents work"
+msgstr "Keep the Mac awake while agents work"
+
+#: src/features/settings/constants.ts:499
+msgid "Keep threads with unread replies"
+msgstr "Keep threads with unread replies"
+
+#: src/features/settings/constants.ts:400
+msgid "Keybindings"
+msgstr "Keybindings"
+
+#: src/features/settings/constants.ts:405
+msgid "keyboard shortcuts keys hotkeys bindings command palette"
+msgstr "keyboard shortcuts keys hotkeys bindings command palette"
+
+#: src/features/settings/constants.ts:283
+#: src/features/settings/constants.ts:415
+msgid "Language"
+msgstr "Language"
+
+#: src/features/remote/utils.ts:729
+msgid "last seen {age} ago"
+msgstr "last seen {age} ago"
+
+#: src/features/remote/utils.ts:729
+msgid "last seen just now"
+msgstr "last seen just now"
+
+#: src/features/settings/components/provider-detail.tsx:312
+msgid "Launch arguments"
+msgstr "Launch arguments"
+
+#: src/features/settings/components/usage-meter.tsx:21
+msgid "left"
+msgstr "left"
+
+#: src/features/settings/constants.ts:352
+msgid "Line numbers"
+msgstr "Line numbers"
+
+#: src/features/remote/components/devices-section.tsx:231
+msgid "Listen on"
+msgstr "Listen on"
+
+#. placeholder {0}: server.port
+#: src/features/remote/utils.ts:710
+msgid "Listening on port {0}."
+msgstr "Listening on port {0}."
+
+#: src/features/settings/components/providers-section.tsx:63
+msgid "Loading providers…"
+msgstr "Loading providers…"
+
+#: src/features/remote/components/devices-section.tsx:187
+msgid "Loading…"
+msgstr "Loading…"
+
+#: src/features/settings/components/project-page.tsx:195
+msgid "Location"
+msgstr "Location"
+
+#: src/features/settings/components/setting-control.tsx:229
+msgid "Login shell"
+msgstr "Login shell"
+
+#: src/features/remote/components/devices-section.tsx:120
+msgid "mac.example.com or 203.0.113.7"
+msgstr "mac.example.com or 203.0.113.7"
+
+#: src/features/settings/components/provider-detail.tsx:60
+msgid "macOS did not let Mood Code read the Claude sign-in from the keychain. Choose Always Allow when it asks on the next refresh."
+msgstr "macOS did not let Mood Code read the Claude sign-in from the keychain. Choose Always Allow when it asks on the next refresh."
+
+#: src/features/remote/components/devices-section.tsx:278
+msgid "Makes a new key for this computer and unpairs every phone."
+msgstr "Makes a new key for this computer and unpairs every phone."
+
+#: src/features/settings/constants.ts:568
+msgid "Memory"
+msgstr "Memory"
+
+#: src/features/settings/constants.ts:573
+msgid "memory vault notes remember curator labels obsidian"
+msgstr "memory vault notes remember curator labels obsidian"
+
+#. placeholder {0}: menu.join(' · ')
+#: src/features/settings/components/snooze-presets-editor.tsx:268
+msgid "Menu now: {0}"
+msgstr "Menu now: {0}"
+
+#: src/features/settings/components/snooze-presets-editor.tsx:270
+msgid "Menu now: no options left for today"
+msgstr "Menu now: no options left for today"
+
+#: src/features/settings/constants.ts:603
+msgid "Message style"
+msgstr "Message style"
+
+#: src/features/workspace/constants.ts:94
+msgid "Mobile app"
+msgstr "Mobile app"
+
+#: src/features/settings/components/provider-models.tsx:236
+msgid "Model id"
+msgstr "Model id"
+
+#: src/features/settings/components/provider-models.tsx:134
+msgid "Models"
+msgstr "Models"
+
+#: src/features/settings/components/font-picker.tsx:60
+msgid "Monospace"
+msgstr "Monospace"
+
+#: src/features/settings/constants.ts:633
+#: src/features/settings/constants.ts:642
+msgid "Mood Code"
+msgstr "Mood Code"
+
+#: src/features/settings/components/add-provider-dialog.tsx:316
+msgid "Mood Code does not install CLIs. Run this in a terminal; this step notices when it is there."
+msgstr "Mood Code does not install CLIs. Run this in a terminal; this step notices when it is there."
+
+#: src/features/settings/components/snooze-presets-editor.tsx:86
+msgid "More {label}"
+msgstr "More {label}"
+
+#: src/features/settings/components/provider-models.tsx:205
+msgid "Move down"
+msgstr "Move down"
+
+#: src/features/settings/components/provider-models.tsx:198
+msgid "Move up"
+msgstr "Move up"
+
+#: src/features/settings/components/project-page.tsx:80
+#: src/features/settings/components/provider-env.tsx:122
+msgid "Name"
+msgstr "Name"
+
+#: src/features/settings/components/provider-env.tsx:123
+msgid "NAME"
+msgstr "NAME"
+
+#: src/features/settings/components/projects-section.tsx:34
+msgid "Name, icon, new thread defaults and scripts, per project."
+msgstr "Name, icon, new thread defaults and scripts, per project."
+
+#: src/features/settings/constants.ts:121
+msgid "Narrow"
+msgstr "Narrow"
+
+#: src/features/remote/utils.ts:727
+msgid "never connected"
+msgstr "never connected"
+
+#: src/features/sidebar/components/new-thread-palette.tsx:96
+#: src/features/sidebar/components/threads-view.tsx:89
+#: src/features/sidebar/components/threads-view.tsx:92
+#: src/features/sidebar/components/threads-view.tsx:216
+#: src/features/workspace/store.ts:124
+#: src/features/workspace/utils.ts:42
+msgid "New thread"
+msgstr "New thread"
+
+#: src/features/sidebar/components/threads-view.tsx:196
+msgid "New thread in {filterName}"
+msgstr "New thread in {filterName}"
+
+#: src/features/sidebar/components/new-thread-palette.tsx:109
+msgid "New thread in…"
+msgstr "New thread in…"
+
+#: src/features/sidebar/components/threads-view.tsx:196
+msgid "New thread without a project"
+msgstr "New thread without a project"
+
+#: src/features/settings/components/project-page.tsx:132
+#: src/features/settings/constants.ts:433
+#: src/features/settings/constants.ts:439
+#: src/features/settings/constants.ts:445
+#: src/features/settings/constants.ts:451
+#: src/features/settings/constants.ts:457
+#: src/features/settings/constants.ts:463
+msgid "New threads"
+msgstr "New threads"
+
+#: src/features/settings/components/project-page.tsx:136
+msgid "New threads in this project start here."
+msgstr "New threads in this project start here."
+
+#: src/features/settings/components/add-provider-dialog.tsx:201
+msgid "Next"
+msgstr "Next"
+
+#: src/features/workspace/utils.ts:120
+msgid "Next {weekday}"
+msgstr "Next {weekday}"
+
+#: src/features/workspace/utils.ts:118
+msgid "Next week"
+msgstr "Next week"
+
+#: src/features/sidebar/components/threads-view.tsx:209
+msgid "No active threads"
+msgstr "No active threads"
+
+#: src/features/sidebar/components/threads-view.tsx:190
+msgid "No active threads in {filterName}"
+msgstr "No active threads in {filterName}"
+
+#: src/features/sidebar/components/threads-view.tsx:190
+msgid "No active threads without a project"
+msgstr "No active threads without a project"
+
+#: src/features/settings/components/archive-section.tsx:49
+msgid "No archived threads"
+msgstr "No archived threads"
+
+#. placeholder {0}: search.trim()
+#: src/features/settings/components/archive-section.tsx:78
+msgid "No archived threads match “{0}”."
+msgstr "No archived threads match “{0}”."
+
+#: src/features/settings/components/usage-list.tsx:47
+msgid "No Claude or Codex instance reads usage. Turn it on in Settings → Providers."
+msgstr "No Claude or Codex instance reads usage. Turn it on in Settings → Providers."
+
+#: src/features/settings/components/color-swatches.tsx:18
+msgid "No colour"
+msgstr "No colour"
+
+#: src/features/settings/components/default-agent-select.tsx:53
+msgid "No connection"
+msgstr "No connection"
+
+#: src/features/settings/components/provider-detail.tsx:49
+msgid "No earlier values to show."
+msgstr "No earlier values to show."
+
+#. placeholder {0}: project.name
+#: src/features/workspace/utils.ts:403
+msgid "No icon found in {0}"
+msgstr "No icon found in {0}"
+
+#: src/features/settings/components/font-picker.tsx:87
+msgid "No installed font matches."
+msgstr "No installed font matches."
+
+#. placeholder {0}: filter.trim()
+#: src/features/settings/components/provider-models.tsx:229
+msgid "No models match “{0}”."
+msgstr "No models match “{0}”."
+
+#: src/features/remote/components/devices-section.tsx:269
+msgid "No phones paired yet."
+msgstr "No phones paired yet."
+
+#: src/features/settings/components/archive-section.tsx:40
+#: src/features/settings/components/archive-section.tsx:112
+#: src/features/settings/components/new-thread-project-select.tsx:42
+#: src/features/sidebar/components/new-thread-palette.tsx:143
+#: src/features/sidebar/components/new-thread-palette.tsx:149
+#: src/features/sidebar/components/project-filter.tsx:67
+#: src/features/sidebar/components/project-filter.tsx:110
+#: src/features/sidebar/components/thread-hover-card.tsx:66
+#: src/features/sidebar/components/thread-row.tsx:68
+#: src/features/sidebar/components/thread-row.tsx:264
+#: src/features/workspace/utils.ts:299
+#: src/features/workspace/utils.ts:311
+msgid "No project"
+msgstr "No project"
+
+#: src/features/sidebar/components/new-thread-palette.tsx:112
+#: src/features/sidebar/components/project-filter.tsx:91
+msgid "No project matches."
+msgstr "No project matches."
+
+#: src/features/settings/components/projects-section.tsx:45
+msgid "No projects yet"
+msgstr "No projects yet"
+
+#. placeholder {0}: query.trim()
+#: src/features/settings/components/settings-dialog.tsx:200
+msgid "No settings match “{0}”"
+msgstr "No settings match “{0}”"
+
+#: src/features/sidebar/components/threads-view.tsx:181
+msgid "No threads match “{query}”."
+msgstr "No threads match “{query}”."
+
+#: src/features/sidebar/components/threads-view.tsx:209
+msgid "No threads yet"
+msgstr "No threads yet"
+
+#: src/features/settings/components/usage-list.tsx:94
+msgid "No usage limits reported."
+msgstr "No usage limits reported."
+
+#: src/features/settings/components/provider-detail.tsx:245
+msgid "No usage read yet."
+msgstr "No usage read yet."
+
+#: src/features/settings/components/default-agent-select.tsx:186
+msgid "None"
+msgstr "None"
+
+#: src/features/settings/components/provider-env.tsx:113
+msgid "None. Variables are set for every run of this instance; secret ones are kept in the macOS keychain."
+msgstr "None. Variables are set for every run of this instance; secret ones are kept in the macOS keychain."
+
+#: src/features/settings/components/add-provider-dialog.tsx:188
+msgid "Not installed"
+msgstr "Not installed"
+
+#. placeholder {0}: formatMegabytes(VOICE_MODEL_BYTES)
+#: src/features/settings/components/voice-model-row.tsx:58
+msgid "Not installed · {0} download. Dictation runs on this Mac once it is here."
+msgstr "Not installed · {0} download. Dictation runs on this Mac once it is here."
+
+#: src/features/settings/components/provider-env.tsx:140
+msgid "Not secret: kept in the settings file"
+msgstr "Not secret: kept in the settings file"
+
+#: src/features/settings/components/usage-list.tsx:81
+msgid "Not signed in. Open Settings to sign in."
+msgstr "Not signed in. Open Settings to sign in."
+
+#: src/features/settings/constants.ts:217
+msgid "Notifications"
+msgstr "Notifications"
+
+#: src/features/settings/constants.ts:251
+msgid "notifications confirm quit sleep awake caffeinate time clock"
+msgstr "notifications confirm quit sleep awake caffeinate time clock"
+
+#: src/features/sidebar/components/thread-row.tsx:97
+#: src/features/workspace/utils.ts:46
+msgid "now"
+msgstr "now"
+
+#: src/features/settings/constants.ts:91
+msgid "Off"
+msgstr "Off"
+
+#: src/features/settings/constants.ts:594
+msgid "Offers to check out a feature branch first when you commit on main or the remote’s default branch."
+msgstr "Offers to check out a feature branch first when you commit on main or the remote’s default branch."
+
+#: src/features/settings/components/project-page.tsx:89
+msgid "One to three letters on the project’s tile. Clear it to use the name’s initials."
+msgstr "One to three letters on the project’s tile. Clear it to use the name’s initials."
+
+#: src/features/settings/components/project-page.tsx:88
+msgid "One to three letters, shown when the project has no image or icon."
+msgstr "One to three letters, shown when the project has no image or icon."
+
+#: src/features/sidebar/components/thread-context-menu.tsx:96
+msgid "Open in split"
+msgstr "Open in split"
+
+#: src/features/settings/constants.ts:618
+msgid "Open simulator button in the top bar"
+msgstr "Open simulator button in the top bar"
+
+#: src/features/settings/components/snooze-presets-editor.tsx:138
+msgid "Option {position}: {unitName}"
+msgstr "Option {position}: {unitName}"
+
+#: src/features/settings/components/snooze-presets-editor.tsx:169
+msgid "Option {position}: time"
+msgstr "Option {position}: time"
+
+#: src/features/settings/components/snooze-presets-editor.tsx:148
+msgid "Option {position}: unit"
+msgstr "Option {position}: unit"
+
+#: src/features/settings/components/snooze-presets-editor.tsx:117
+msgid "Option {position}: when"
+msgstr "Option {position}: when"
+
+#: src/features/workspace/constants.ts:31
+msgid "Orange"
+msgstr "Orange"
+
+#: src/features/settings/components/font-picker.tsx:61
+msgid "Other fonts"
+msgstr "Other fonts"
+
+#: src/features/workspace/constants.ts:99
+msgid "Package"
+msgstr "Package"
+
+#: src/features/remote/components/devices-section.tsx:261
+#: src/features/remote/components/pair-phone-dialog.tsx:140
+msgid "Pair a phone"
+msgstr "Pair a phone"
+
+#: src/features/remote/components/device-row.tsx:45
+msgid "paired {paired}"
+msgstr "paired {paired}"
+
+#: src/features/remote/components/devices-section.tsx:257
+msgid "Paired devices"
+msgstr "Paired devices"
+
+#: src/features/remote/components/devices-section.tsx:199
+msgid "Paired phones can read and drive your threads, terminals and project files. Every connection is encrypted."
+msgstr "Paired phones can read and drive your threads, terminals and project files. Every connection is encrypted."
+
+#. placeholder {0}: paired.name
+#: src/features/remote/components/pair-phone-dialog.tsx:96
+msgid "Paired with {0}"
+msgstr "Paired with {0}"
+
+#: src/features/remote/utils.ts:686
+msgid "Pairing key reset"
+msgstr "Pairing key reset"
+
+#: src/features/remote/utils.ts:694
+msgid "Pairing link copied"
+msgstr "Pairing link copied"
+
+#: src/features/remote/components/pair-phone-dialog.tsx:153
+msgid "Pairing QR code"
+msgstr "Pairing QR code"
+
+#: src/features/settings/components/snooze-presets-editor.tsx:222
+msgid "Passed for today"
+msgstr "Passed for today"
+
+#: src/features/settings/constants.ts:604
+msgid "Passed to the model that writes commit messages. Leave empty for conventional commits."
+msgstr "Passed to the model that writes commit messages. Leave empty for conventional commits."
+
+#: src/features/sidebar/components/thread-context-menu.tsx:98
+msgid "Path"
+msgstr "Path"
+
+#: src/features/settings/constants.ts:532
+msgid "Percent of each limit left, or percent used."
+msgstr "Percent of each limit left, or percent used."
+
+#: src/features/composer/components/access-picker.tsx:81
+msgid "Permissions"
+msgstr "Permissions"
+
+#: src/features/composer/components/access-picker.tsx:50
+msgid "Permissions: {currentLabel}"
+msgstr "Permissions: {currentLabel}"
+
+#: src/features/sidebar/components/new-thread-palette.tsx:99
+msgid "Pick the project the thread works in"
+msgstr "Pick the project the thread works in"
+
+#: src/features/settings/components/project-page.tsx:110
+msgid "Pin"
+msgstr "Pin"
+
+#. placeholder {0}: project.name
+#: src/features/sidebar/components/project-filter.tsx:184
+msgid "Pin {0}"
+msgstr "Pin {0}"
+
+#: src/features/sidebar/components/thread-context-menu.tsx:119
+msgid "Pin thread"
+msgstr "Pin thread"
+
+#: src/features/sidebar/components/project-filter.tsx:181
+msgid "Pin to top"
+msgstr "Pin to top"
+
+#: src/features/workspace/constants.ts:40
+msgid "Pink"
+msgstr "Pink"
+
+#: src/features/sidebar/utils.ts:69
+msgid "pinned"
+msgstr "pinned"
+
+#: src/features/settings/components/projects-section.tsx:107
+#: src/features/sidebar/components/new-thread-palette.tsx:129
+msgid "Pinned"
+msgstr "Pinned"
+
+#: src/features/remote/components/devices-section.tsx:224
+msgid "Port"
+msgstr "Port"
+
+#. placeholder {0}: server.port
+#: src/features/remote/utils.ts:712
+msgid "Port in use: another app already listens on {0}. Pick another port."
+msgstr "Port in use: another app already listens on {0}. Pick another port."
+
+#: src/features/settings/constants.ts:212
+#: src/features/settings/constants.ts:256
+#: src/features/settings/constants.ts:297
+#: src/features/settings/constants.ts:312
+#: src/features/settings/constants.ts:332
+#: src/features/settings/constants.ts:371
+#: src/features/settings/constants.ts:380
+#: src/features/settings/constants.ts:401
+#: src/features/settings/constants.ts:410
+msgid "Preferences"
+msgstr "Preferences"
+
+#: src/features/settings/components/project-page.tsx:79
+#: src/features/settings/constants.ts:461
+msgid "Project"
+msgstr "Project"
+
+#: src/features/sidebar/components/project-filter.tsx:263
+msgid "Project name"
+msgstr "Project name"
+
+#: src/features/sidebar/components/project-filter.tsx:195
+msgid "Project options"
+msgstr "Project options"
+
+#: src/features/settings/constants.ts:555
+msgid "project rename icon image pin archive remove scripts defaults folder"
+msgstr "project rename icon image pin archive remove scripts defaults folder"
+
+#: src/features/sidebar/components/project-filter.tsx:221
+#: src/features/sidebar/components/thread-context-menu.tsx:114
+msgid "Project settings…"
+msgstr "Project settings…"
+
+#: src/features/settings/components/new-thread-project-select.tsx:50
+#: src/features/settings/constants.ts:550
+#: src/features/sidebar/components/new-thread-palette.tsx:115
+#: src/features/sidebar/components/project-filter.tsx:114
+msgid "Projects"
+msgstr "Projects"
+
+#: src/features/settings/components/add-provider-dialog.tsx:34
+#: src/features/settings/components/add-provider-dialog.tsx:160
+msgid "Provider"
+msgstr "Provider"
+
+#: src/features/settings/components/provider-list.tsx:51
+msgid "Provider instances"
+msgstr "Provider instances"
+
+#: src/features/settings/constants.ts:516
+msgid "Providers"
+msgstr "Providers"
+
+#: src/features/settings/constants.ts:521
+msgid "providers instance account usage limits plan sign in claude codex opencode gemini muse models binary config environment"
+msgstr "providers instance account usage limits plan sign in claude codex opencode gemini muse models binary config environment"
+
+#: src/features/settings/constants.ts:237
+msgid "Quit with ⌘Q"
+msgstr "Quit with ⌘Q"
+
+#: src/features/settings/components/provider-detail.tsx:217
+msgid "Read usage limits"
+msgstr "Read usage limits"
+
+#: src/features/settings/components/font-picker.tsx:87
+msgid "Reading installed fonts…"
+msgstr "Reading installed fonts…"
+
+#: src/features/settings/components/provider-detail.tsx:244
+#: src/features/settings/components/usage-list.tsx:94
+msgid "Reading usage…"
+msgstr "Reading usage…"
+
+#: src/features/settings/components/provider-detail.tsx:218
+msgid "Reads the 5-hour and weekly limits of this sign-in for the usage meters."
+msgstr "Reads the 5-hour and weekly limits of this sign-in for the usage meters."
+
+#: src/features/workspace/constants.ts:30
+msgid "Red"
+msgstr "Red"
+
+#: src/features/settings/constants.ts:156
+msgid "Red & green"
+msgstr "Red & green"
+
+#: src/features/settings/constants.ts:103
+msgid "Relative"
+msgstr "Relative"
+
+#: src/features/settings/constants.ts:169
+msgid "Remaining"
+msgstr "Remaining"
+
+#: src/features/settings/components/project-page.tsx:436
+#: src/features/settings/components/provider-env.tsx:152
+#: src/features/sidebar/components/project-filter.tsx:227
+#: src/features/workspace/components/remove-project-dialog.tsx:54
+msgid "Remove"
+msgstr "Remove"
+
+#. placeholder {0}: row.name
+#: src/features/settings/components/provider-env.tsx:156
+msgid "Remove {0}"
+msgstr "Remove {0}"
+
+#. placeholder {0}: model.displayName
+#: src/features/settings/components/provider-models.tsx:170
+msgid "Remove {0} from favorites"
+msgstr "Remove {0} from favorites"
+
+#. placeholder {0}: project?.name
+#: src/features/workspace/components/remove-project-dialog.tsx:35
+msgid "Remove {0}?"
+msgstr "Remove {0}?"
+
+#: src/features/remote/components/devices-section.tsx:99
+msgid "Remove {address}"
+msgstr "Remove {address}"
+
+#: src/features/settings/components/provider-models.tsx:218
+msgid "Remove custom model"
+msgstr "Remove custom model"
+
+#: src/features/settings/components/project-page.tsx:226
+msgid "Remove project"
+msgstr "Remove project"
+
+#. placeholder {0}: index + 1
+#: src/features/settings/components/snooze-presets-editor.tsx:256
+msgid "Remove snooze option {0}"
+msgstr "Remove snooze option {0}"
+
+#: src/features/settings/components/provider-env.tsx:156
+msgid "Remove variable"
+msgstr "Remove variable"
+
+#: src/features/settings/components/project-page.tsx:236
+msgid "Remove…"
+msgstr "Remove…"
+
+#: src/features/settings/components/provider-detail.tsx:336
+msgid "Removes it from Mood Code; its config folder stays on disk."
+msgstr "Removes it from Mood Code; its config folder stays on disk."
+
+#: src/features/settings/components/project-page.tsx:227
+msgid "Removes the project and its threads from Mood Code. The folder and its files stay on disk."
+msgstr "Removes the project and its threads from Mood Code. The folder and its files stay on disk."
+
+#: src/features/sidebar/components/project-filter.tsx:209
+msgid "Rename"
+msgstr "Rename"
+
+#: src/features/remote/components/devices-section.tsx:302
+#: src/features/settings/components/project-page.tsx:146
+msgid "Reset"
+msgstr "Reset"
+
+#: src/features/remote/components/devices-section.tsx:277
+msgid "Reset pairing key"
+msgstr "Reset pairing key"
+
+#: src/features/remote/components/devices-section.tsx:291
+msgid "Reset the pairing key?"
+msgstr "Reset the pairing key?"
+
+#: src/features/remote/components/devices-section.tsx:281
+msgid "Reset…"
+msgstr "Reset…"
+
+#: src/features/settings/components/archive-section.tsx:131
+#: src/features/settings/components/projects-section.tsx:79
+#: src/features/sidebar/components/thread-context-menu.tsx:138
+#: src/features/sidebar/components/thread-row.tsx:281
+msgid "Restore"
+msgstr "Restore"
+
+#: src/features/settings/components/settings-dialog.tsx:169
+msgid "Restore defaults"
+msgstr "Restore defaults"
+
+#: src/features/settings/constants.ts:474
+msgid "Resume after usage limits"
+msgstr "Resume after usage limits"
+
+#: src/features/settings/components/project-page.tsx:206
+msgid "Reveal in Finder"
+msgstr "Reveal in Finder"
+
+#: src/features/remote/components/device-row.tsx:50
+#: src/features/remote/components/device-row.tsx:69
+msgid "Revoke"
+msgstr "Revoke"
+
+#. placeholder {0}: device.name
+#: src/features/remote/components/device-row.tsx:56
+msgid "Revoke {0}?"
+msgstr "Revoke {0}?"
+
+#: src/features/workspace/constants.ts:100
+msgid "Rocket"
+msgstr "Rocket"
+
+#: src/features/sidebar/utils.ts:51
+msgid "running"
+msgstr "running"
+
+#. placeholder {0}: formatDuration(now - startedAt)
+#: src/features/sidebar/components/thread-row.tsx:199
+msgid "Running · {0}"
+msgstr "Running · {0}"
+
+#: src/features/sidebar/components/new-thread-palette.tsx:152
+msgid "Runs in an empty scratch folder"
+msgstr "Runs in an empty scratch folder"
+
+#: src/features/settings/components/provider-detail.tsx:253
+msgid "Runtime"
+msgstr "Runtime"
+
+#: src/features/settings/components/snooze-presets-editor.tsx:225
+msgid "Same time as an option above"
+msgstr "Same time as an option above"
+
+#: src/features/settings/components/provider-env.tsx:105
+msgid "Save"
+msgstr "Save"
+
+#: src/features/settings/components/provider-env.tsx:133
+msgid "Saved in the keychain"
+msgstr "Saved in the keychain"
+
+#: src/features/settings/constants.ts:273
+msgid "Scales text and spacing across the app. 14 is the standard size."
+msgstr "Scales text and spacing across the app. 14 is the standard size."
+
+#: src/features/remote/utils.ts:667
+msgid "Scan the code again on the phone."
+msgstr "Scan the code again on the phone."
+
+#: src/features/remote/components/pair-phone-dialog.tsx:143
+msgid "Scan this code with the Mood Code app. The phone has to reach this computer on one of its addresses."
+msgstr "Scan this code with the Mood Code app. The phone has to reach this computer on one of its addresses."
+
+#: src/features/sidebar/components/threads-view.tsx:80
+#: src/features/sidebar/components/threads-view.tsx:83
+msgid "Schedules"
+msgstr "Schedules"
+
+#: src/features/settings/components/project-page.tsx:187
+msgid "Scripts"
+msgstr "Scripts"
+
+#: src/features/settings/components/settings-dialog.tsx:155
+#: src/features/settings/components/settings-nav.tsx:42
+#: src/features/sidebar/components/threads-view.tsx:62
+msgid "Search"
+msgstr "Search"
+
+#: src/features/settings/components/archive-section.tsx:70
+#: src/features/settings/components/archive-section.tsx:71
+msgid "Search archived threads"
+msgstr "Search archived threads"
+
+#: src/features/settings/components/font-picker.tsx:85
+msgid "Search fonts…"
+msgstr "Search fonts…"
+
+#: src/features/settings/components/settings-nav.tsx:43
+msgid "Search settings"
+msgstr "Search settings"
+
+#: src/features/sidebar/components/threads-view.tsx:63
+msgid "Search threads"
+msgstr "Search threads"
+
+#: src/features/settings/components/provider-env.tsx:145
+msgid "Secret"
+msgstr "Secret"
+
+#: src/features/settings/components/provider-env.tsx:140
+msgid "Secret: kept in the keychain"
+msgstr "Secret: kept in the keychain"
+
+#: src/features/settings/constants.ts:307
+msgid "send enter composer tools transcript"
+msgstr "send enter composer tools transcript"
+
+#: src/features/settings/constants.ts:300
+msgid "Send with"
+msgstr "Send with"
+
+#: src/features/workspace/constants.ts:95
+msgid "Server"
+msgstr "Server"
+
+#. placeholder {0}: kindInfo.configEnv
+#: src/features/settings/components/add-provider-dialog.tsx:254
+msgid "Sets {0}."
+msgstr "Sets {0}."
+
+#. placeholder {0}: kindInfo.configEnv
+#: src/features/settings/components/provider-detail.tsx:276
+msgid "Sets <0>{0}</0>."
+msgstr "Sets <0>{0}</0>."
+
+#: src/features/settings/components/settings-dialog.tsx:131
+#: src/features/settings/components/settings-dialog.tsx:136
+msgid "Settings"
+msgstr "Settings"
+
+#: src/features/settings/components/settings-nav.tsx:33
+msgid "Settings sections"
+msgstr "Settings sections"
+
+#: src/features/sidebar/components/thread-context-menu.tsx:138
+#: src/features/sidebar/components/thread-row.tsx:148
+#: src/features/sidebar/components/thread-row.tsx:151
+msgid "Settle"
+msgstr "Settle"
+
+#: src/features/settings/constants.ts:506
+msgid "Settle schedule runs automatically when they finish"
+msgstr "Settle schedule runs automatically when they finish"
+
+#: src/features/settings/constants.ts:487
+msgid "Settle threads with no activity and no running turn, at launch and every hour."
+msgstr "Settle threads with no activity and no running turn, at launch and every hour."
+
+#: src/features/sidebar/components/threads-view.tsx:26
+msgid "Settled"
+msgstr "Settled"
+
+#: src/features/settings/constants.ts:386
+msgid "Shell"
+msgstr "Shell"
+
+#: src/features/settings/constants.ts:128
+msgid "Shift+Enter for a new line"
+msgstr "Shift+Enter for a new line"
+
+#: src/features/workspace/constants.ts:104
+msgid "Shop"
+msgstr "Shop"
+
+#: src/features/settings/components/project-page.tsx:85
+msgid "Short name"
+msgstr "Short name"
+
+#: src/features/sidebar/components/threads-view.tsx:146
+msgid "Show {hidden} more"
+msgstr "Show {hidden} more"
+
+#: src/features/settings/constants.ts:223
+msgid "Show a toast when a thread you are not looking at finishes."
+msgstr "Show a toast when a thread you are not looking at finishes."
+
+#: src/features/settings/constants.ts:133
+msgid "Show all"
+msgstr "Show all"
+
+#: src/features/sidebar/components/threads-view.tsx:200
+msgid "Show all projects"
+msgstr "Show all projects"
+
+#: src/features/settings/constants.ts:338
+msgid "Show diffs side by side or inline. The toggle in the diff toolbar changes it per tab."
+msgstr "Show diffs side by side or inline. The toggle in the diff toolbar changes it per tab."
+
+#: src/features/settings/components/provider-models.tsx:212
+msgid "Show in the picker"
+msgstr "Show in the picker"
+
+#: src/features/settings/constants.ts:353
+msgid "Show line numbers beside both sides of a diff."
+msgstr "Show line numbers beside both sides of a diff."
+
+#: src/features/settings/constants.ts:536
+msgid "Show per-model weekly limits"
+msgstr "Show per-model weekly limits"
+
+#: src/features/settings/constants.ts:531
+msgid "Show usage as"
+msgstr "Show usage as"
+
+#: src/features/settings/components/provider-detail.tsx:49
+msgid "Showing values from {age}."
+msgstr "Showing values from {age}."
+
+#: src/features/sidebar/components/project-filter.tsx:71
+msgid "Showing: {label}"
+msgstr "Showing: {label}"
+
+#: src/features/settings/components/provider-detail.tsx:191
+msgid "Shown in the model picker and threads."
+msgstr "Shown in the model picker and threads."
+
+#: src/features/settings/components/project-page.tsx:80
+msgid "Shown in the thread list and the pickers."
+msgstr "Shown in the thread list and the pickers."
+
+#: src/features/settings/constants.ts:139
+msgid "Side by side"
+msgstr "Side by side"
+
+#: src/features/settings/components/provider-detail.tsx:170
+msgid "Sign in"
+msgstr "Sign in"
+
+#: src/features/settings/components/add-provider-dialog.tsx:344
+msgid "Sign in in a terminal"
+msgstr "Sign in in a terminal"
+
+#: src/features/settings/components/add-provider-dialog.tsx:334
+msgid "Sign in opens a terminal tab running this command and closes Settings; Mood Code tells you when the sign-in is done."
+msgstr "Sign in opens a terminal tab running this command and closes Settings; Mood Code tells you when the sign-in is done."
+
+#: src/features/settings/components/provider-detail.tsx:159
+msgid "Sign in with the CLI’s own login, in a terminal tab."
+msgstr "Sign in with the CLI’s own login, in a terminal tab."
+
+#: src/features/settings/components/add-provider-dialog.tsx:331
+msgid "Sign in with the CLI’s own login."
+msgstr "Sign in with the CLI’s own login."
+
+#: src/features/settings/components/add-provider-dialog.tsx:305
+msgid "Signed in"
+msgstr "Signed in"
+
+#. placeholder {0}: status.email
+#: src/features/settings/components/add-provider-dialog.tsx:305
+msgid "Signed in as {0}"
+msgstr "Signed in as {0}"
+
+#: src/features/settings/constants.ts:612
+msgid "Simulators"
+msgstr "Simulators"
+
+#: src/features/settings/constants.ts:628
+msgid "simulators simulator emulators emulator mobile ios iphone ipad android avd virtual device xcode simctl adb sdk boot shut down erase cold boot"
+msgstr "simulators simulator emulators emulator mobile ios iphone ipad android avd virtual device xcode simctl adb sdk boot shut down erase cold boot"
+
+#: src/features/workspace/constants.ts:35
+msgid "Sky"
+msgstr "Sky"
+
+#: src/features/workspace/constants.ts:41
+msgid "Slate"
+msgstr "Slate"
+
+#: src/features/settings/constants.ts:470
+#: src/features/sidebar/components/thread-context-menu.tsx:130
+#: src/features/sidebar/components/thread-row.tsx:132
+#: src/features/sidebar/components/thread-row.tsx:134
+#: src/features/sidebar/components/thread-row.tsx:142
+msgid "Snooze"
+msgstr "Snooze"
+
+#: src/features/settings/constants.ts:481
+msgid "Snooze a thread stopped by a usage limit until the limit resets. Turn on resume to continue it then."
+msgstr "Snooze a thread stopped by a usage limit until the limit resets. Turn on resume to continue it then."
+
+#. placeholder {0}: index + 1
+#: src/features/settings/components/snooze-presets-editor.tsx:242
+msgid "Snooze option {0}"
+msgstr "Snooze option {0}"
+
+#: src/features/settings/constants.ts:467
+msgid "Snooze options"
+msgstr "Snooze options"
+
+#: src/features/settings/constants.ts:480
+msgid "Snooze until limits reset"
+msgstr "Snooze until limits reset"
+
+#: src/features/sidebar/components/threads-view.tsx:26
+msgid "Snoozed"
+msgstr "Snoozed"
+
+#: src/features/settings/constants.ts:577
+msgid "Source control"
+msgstr "Source control"
+
+#: src/features/settings/components/voice-model-row.tsx:81
+msgid "Speech model (Whisper base)"
+msgstr "Speech model (Whisper base)"
+
+#: src/features/settings/constants.ts:624
+msgid "Start from a fresh boot instead of the saved quick-boot snapshot. Slower, but fixes an emulator stuck at start."
+msgstr "Start from a fresh boot instead of the saved quick-boot snapshot. Slower, but fixes an emulator stuck at start."
+
+#: src/features/sidebar/components/threads-view.tsx:211
+msgid "Start one in a project or in a scratch folder."
+msgstr "Start one in a project or in a scratch folder."
+
+#: src/features/settings/components/provider-detail.tsx:149
+msgid "Status"
+msgstr "Status"
+
+#: src/features/sidebar/utils.ts:59
+msgid "stopped"
+msgstr "stopped"
+
+#: src/features/sidebar/components/thread-row.tsx:230
+msgid "Stopped"
+msgstr "Stopped"
+
+#: src/features/settings/constants.ts:31
+msgid "Supervised"
+msgstr "Supervised"
+
+#: src/features/settings/constants.ts:41
+msgid "Supported providers approve routine actions; others still ask."
+msgstr "Supported providers approve routine actions; others still ask."
+
+#: src/features/composer/components/access-picker.tsx:114
+msgid "Switch to Full access?"
+msgstr "Switch to Full access?"
+
+#: src/features/settings/constants.ts:108
+#: src/features/settings/constants.ts:115
+msgid "System"
+msgstr "System"
+
+#: src/features/settings/utils.ts:127
+msgid "System ({system})"
+msgstr "System ({system})"
+
+#: src/features/settings/constants.ts:104
+msgid "System clock"
+msgstr "System clock"
+
+#: src/features/remote/components/devices-section.tsx:152
+msgid "Tailscale not running"
+msgstr "Tailscale not running"
+
+#: src/features/remote/constants.ts:28
+msgid "Tailscale only"
+msgstr "Tailscale only"
+
+#: src/features/remote/components/devices-section.tsx:232
+msgid "Tailscale only accepts phones on your tailnet and ignores the local network."
+msgstr "Tailscale only accepts phones on your tailnet and ignores the local network."
+
+#: src/features/workspace/constants.ts:34
+msgid "Teal"
+msgstr "Teal"
+
+#: src/features/settings/components/provider-detail.tsx:203
+msgid "Tells two instances of one provider apart."
+msgstr "Tells two instances of one provider apart."
+
+#: src/features/settings/constants.ts:379
+msgid "Terminal"
+msgstr "Terminal"
+
+#: src/features/settings/constants.ts:315
+msgid "Text size in the code editor, in pixels."
+msgstr "Text size in the code editor, in pixels."
+
+#: src/features/settings/constants.ts:383
+msgid "Text size in the terminal, in pixels."
+msgstr "Text size in the terminal, in pixels."
+
+#: src/features/composer/components/access-picker.tsx:117
+msgid "The agent will run commands and edit files anywhere your account can reach, without asking first."
+msgstr "The agent will run commands and edit files anywhere your account can reach, without asking first."
+
+#: src/features/settings/components/provider-models.tsx:127
+msgid "The CLI’s models show once it is installed and signed in. Custom models can be added now."
+msgstr "The CLI’s models show once it is installed and signed in. Custom models can be added now."
+
+#: src/features/settings/components/project-page.tsx:98
+msgid "The colour of the project’s tile."
+msgstr "The colour of the project’s tile."
+
+#: src/features/settings/constants.ts:432
+msgid "The connection a new thread starts with. Add or turn on connections in Providers."
+msgstr "The connection a new thread starts with. Add or turn on connections in Providers."
+
+#. placeholder {0}: String(error)
+#: src/features/settings/components/voice-model-row.tsx:46
+msgid "The download failed: {0}"
+msgstr "The download failed: {0}"
+
+#: src/features/settings/constants.ts:278
+msgid "The editor, diffs, code in chat and the terminal."
+msgstr "The editor, diffs, code in chat and the terminal."
+
+#: src/features/workspace/components/remove-project-dialog.tsx:39
+msgid "The folder stays on disk."
+msgstr "The folder stays on disk."
+
+#: src/features/settings/constants.ts:542
+msgid "The gauge button beside Settings that opens these meters."
+msgstr "The gauge button beside Settings that opens these meters."
+
+#: src/features/settings/constants.ts:300
+msgid "The key that sends a message from the composer."
+msgstr "The key that sends a message from the composer."
+
+#: src/features/settings/constants.ts:284
+msgid "The language of menus, settings and messages. System follows your Mac."
+msgstr "The language of menus, settings and messages. System follows your Mac."
+
+#: src/features/settings/constants.ts:416
+msgid "The language you dictate in. Detecting it works, but naming it is faster and more accurate."
+msgstr "The language you dictate in. Detecting it works, but naming it is faster and more accurate."
+
+#: src/features/settings/constants.ts:243
+msgid "The Mac does not go to sleep while a turn is running. The display may still sleep."
+msgstr "The Mac does not go to sleep while a turn is running. The display may still sleep."
+
+#: src/features/settings/constants.ts:438
+msgid "The model a new thread starts with, from the default agent’s list."
+msgstr "The model a new thread starts with, from the default agent’s list."
+
+#: src/features/settings/constants.ts:619
+msgid "The phone button beside Usage. The command palette and Window → Open Simulator… work either way."
+msgstr "The phone button beside Usage. The command palette and Window → Open Simulator… work either way."
+
+#: src/features/remote/utils.ts:667
+msgid "The phone stopped waiting"
+msgstr "The phone stopped waiting"
+
+#: src/features/settings/constants.ts:444
+msgid "The reasoning effort a new thread starts with. Pick a default model that offers a choice."
+msgstr "The reasoning effort a new thread starts with. Pick a default model that offers a choice."
+
+#: src/features/settings/components/provider-detail.tsx:57
+msgid "The saved sign-in has expired; running a prompt with this instance renews it."
+msgstr "The saved sign-in has expired; running a prompt with this instance renews it."
+
+#: src/features/settings/components/provider-detail.tsx:61
+msgid "The sign-in could not be read."
+msgstr "The sign-in could not be read."
+
+#: src/features/settings/components/project-page.tsx:98
+msgid "The tile’s colour when the project has no image."
+msgstr "The tile’s colour when the project has no image."
+
+#: src/features/settings/constants.ts:261
+msgid "Theme"
+msgstr "Theme"
+
+#: src/features/settings/constants.ts:292
+msgid "theme colours colors dark light darker github high contrast modern monokai ocean grove iris ember t3 create add import custom open vsx vs code font typeface typography monospace size width language english german deutsch time format clock 12-hour 24-hour am pm"
+msgstr "theme colours colors dark light darker github high contrast modern monokai ocean grove iris ember t3 create add import custom open vsx vs code font typeface typography monospace size width language english german deutsch time format clock 12-hour 24-hour am pm"
+
+#: src/features/workspace/utils.ts:116
+msgid "This afternoon"
+msgstr "This afternoon"
+
+#: src/features/workspace/utils.ts:116
+msgid "This evening"
+msgstr "This evening"
+
+#: src/features/remote/constants.ts:31
+msgid "This Mac"
+msgstr "This Mac"
+
+#: src/features/workspace/utils.ts:116
+msgid "This morning"
+msgstr "This morning"
+
+#: src/features/settings/components/provider-detail.tsx:242
+msgid "This sign-in reports no usage limits."
+msgstr "This sign-in reports no usage limits."
+
+#: src/features/settings/constants.ts:247
+msgid "Thread times"
+msgstr "Thread times"
+
+#: src/features/settings/constants.ts:425
+#: src/features/sidebar/components/app-sidebar.tsx:18
+msgid "Threads"
+msgstr "Threads"
+
+#: src/features/settings/constants.ts:511
+msgid "threads new thread default agent model effort reasoning fallback out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive schedule"
+msgstr "threads new thread default agent model effort reasoning fallback out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive schedule"
+
+#: src/features/settings/constants.ts:288
+msgid "Time format"
+msgstr "Time format"
+
+#: src/features/settings/components/usage-meter.tsx:52
+msgid "Time left in this window"
+msgstr "Time left in this window"
+
+#: src/features/sidebar/components/new-thread-palette.tsx:183
+msgid "to close"
+msgstr "to close"
+
+#: src/features/sidebar/components/new-thread-palette.tsx:175
+msgid "to move"
+msgstr "to move"
+
+#: src/features/sidebar/components/new-thread-palette.tsx:179
+msgid "to start"
+msgstr "to start"
+
+#: src/features/workspace/utils.ts:101
+msgid "Today"
+msgstr "Today"
+
+#: src/features/workspace/utils.ts:102
+#: src/features/workspace/utils.ts:117
+msgid "Tomorrow"
+msgstr "Tomorrow"
+
+#: src/features/workspace/constants.ts:106
+msgid "Tool"
+msgstr "Tool"
+
+#: src/features/settings/constants.ts:303
+msgid "Tool calls"
+msgstr "Tool calls"
+
+#: src/features/settings/components/settings-dialog.tsx:203
+msgid "Try a shorter or different word."
+msgstr "Try a shorter or different word."
+
+#: src/features/settings/components/voice-model-row.tsx:87
+msgid "Try again"
+msgstr "Try again"
+
+#: src/features/remote/components/devices-section.tsx:269
+msgid "Turn on Allow mobile connections to pair a phone."
+msgstr "Turn on Allow mobile connections to pair a phone."
+
+#: src/features/settings/components/provider-detail.tsx:161
+msgid "Turned off: it is hidden from the model picker and cannot start threads."
+msgstr "Turned off: it is hidden from the model picker and cannot start threads."
+
+#: src/features/settings/constants.ts:358
+msgid "Unchanged lines shown around each change. The rest fold into a bar you can click to expand."
+msgstr "Unchanged lines shown around each change. The rest fold into a bar you can click to expand."
+
+#: src/features/settings/utils.ts:117
+msgid "Undo"
+msgstr "Undo"
+
+#: src/features/sidebar/components/project-filter.tsx:181
+msgid "Unpin"
+msgstr "Unpin"
+
+#. placeholder {0}: project.name
+#: src/features/sidebar/components/project-filter.tsx:184
+msgid "Unpin {0}"
+msgstr "Unpin {0}"
+
+#: src/features/sidebar/components/thread-context-menu.tsx:119
+#: src/features/sidebar/components/thread-row.tsx:171
+#: src/features/sidebar/components/thread-row.tsx:174
+msgid "Unpin thread"
+msgstr "Unpin thread"
+
+#: src/features/sidebar/utils.ts:70
+msgid "unread"
+msgstr "unread"
+
+#: src/features/sidebar/components/thread-row.tsx:102
+msgid "Unread result"
+msgstr "Unread result"
+
+#. placeholder {0}: formatAge(read.fetchedAt, now)
+#: src/features/settings/components/usage-list.tsx:64
+msgid "Updated {0}"
+msgstr "Updated {0}"
+
+#: src/features/settings/components/usage-list.tsx:62
+msgid "Updating…"
+msgstr "Updating…"
+
+#: src/features/settings/components/provider-detail.tsx:214
+#: src/features/settings/constants.ts:525
+msgid "Usage"
+msgstr "Usage"
+
+#: src/features/settings/constants.ts:541
+msgid "Usage button in the top bar"
+msgstr "Usage button in the top bar"
+
+#: src/features/settings/components/provider-detail.tsx:55
+msgid "Usage has not been read yet."
+msgstr "Usage has not been read yet."
+
+#: src/features/settings/constants.ts:476
+#: src/features/settings/constants.ts:482
+msgid "Usage limits"
+msgstr "Usage limits"
+
+#: src/features/settings/constants.ts:546
+msgid "usage limits quota rate limit five hour 5-hour weekly window reset remaining used percent meter top bar"
+msgstr "usage limits quota rate limit five hour 5-hour weekly window reset remaining used percent meter top bar"
+
+#: src/features/settings/components/font-picker.tsx:91
+msgid "Use “{query}”"
+msgstr "Use “{query}”"
+
+#: src/features/composer/components/access-picker.tsx:127
+msgid "Use Full access"
+msgstr "Use Full access"
+
+#: src/features/settings/components/usage-meter.tsx:21
+msgid "used"
+msgstr "used"
+
+#: src/features/settings/constants.ts:170
+msgid "Used"
+msgstr "Used"
+
+#: src/features/settings/constants.ts:450
+msgid "Used for a new thread when the default model’s account is out of usage."
+msgstr "Used for a new thread when the default model’s account is out of usage."
+
+#. placeholder {0}: found.path
+#: src/features/workspace/utils.ts:408
+msgid "Using {0}"
+msgstr "Using {0}"
+
+#: src/features/settings/components/provider-env.tsx:133
+msgid "value"
+msgstr "value"
+
+#. placeholder {0}: row.name
+#: src/features/settings/components/provider-env.tsx:131
+msgid "Value of {0}"
+msgstr "Value of {0}"
+
+#: src/features/settings/components/provider-env.tsx:131
+msgid "Value of the variable"
+msgstr "Value of the variable"
+
+#: src/features/workspace/constants.ts:38
+msgid "Violet"
+msgstr "Violet"
+
+#: src/features/settings/constants.ts:409
+msgid "Voice"
+msgstr "Voice"
+
+#: src/features/settings/components/add-provider-dialog.tsx:349
+msgid "Waiting for sign-in…"
+msgstr "Waiting for sign-in…"
+
+#: src/features/settings/components/add-provider-dialog.tsx:321
+msgid "Waiting for the install…"
+msgstr "Waiting for the install…"
+
+#: src/features/sidebar/components/thread-row.tsx:290
+msgid "Wake"
+msgstr "Wake"
+
+#: src/features/workspace/constants.ts:93
+msgid "Website"
+msgstr "Website"
+
+#: src/features/settings/constants.ts:475
+msgid "When a turn stops on a Claude or Codex usage limit, send “Continue” once the limit resets. You can cancel it in each thread."
+msgstr "When a turn stops on a Claude or Codex usage limit, send “Continue” once the limit resets. You can cancel it in each thread."
+
+#: src/features/settings/constants.ts:92
+msgid "When Mood Code is in the background"
+msgstr "When Mood Code is in the background"
+
+#: src/features/settings/constants.ts:462
+msgid "Where a new thread starts when you have not picked a project. Each project can set its own model."
+msgstr "Where a new thread starts when you have not picked a project. Each project can set its own model."
+
+#: src/features/settings/constants.ts:392
+msgid "While you type, show the last matching command you ran in this project in grey. → accepts it."
+msgstr "While you type, show the last matching command you ran in this project in grey. → accepts it."
+
+#: src/features/settings/constants.ts:149
+msgid "Whole file"
+msgstr "Whole file"
+
+#: src/features/settings/constants.ts:123
+msgid "Wide"
+msgstr "Wide"
+
+#: src/features/settings/constants.ts:318
+#: src/features/settings/constants.ts:347
+msgid "Word wrap"
+msgstr "Word wrap"
+
+#: src/features/sidebar/components/thread-row.tsx:214
+msgid "Worked"
+msgstr "Worked"
+
+#. placeholder {0}: formatDuration(thread.lastTurnDurationMs)
+#: src/features/sidebar/components/thread-row.tsx:218
+msgid "Worked {0}"
+msgstr "Worked {0}"
+
+#: src/features/settings/constants.ts:319
+msgid "Wrap long lines at the panel edge instead of scrolling sideways."
+msgstr "Wrap long lines at the panel edge instead of scrolling sideways."
+
+#: src/features/settings/constants.ts:348
+msgid "Wrap long lines in diff tabs instead of scrolling sideways."
+msgstr "Wrap long lines in diff tabs instead of scrolling sideways."
+
+#: src/features/settings/constants.ts:584
+msgid "Writes commit messages for ✨ and for Commit & push when the message box is empty."
+msgstr "Writes commit messages for ✨ and for Commit & push when the message box is empty."
+
+#: src/features/workspace/constants.ts:32
+msgid "Yellow"
+msgstr "Yellow"

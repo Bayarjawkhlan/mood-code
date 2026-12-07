@@ -53,7 +53,7 @@ function useSwipeActions(thread: ThreadSummary): Array<SwipeAction> {
   const snooze: SwipeAction =
     thread.status === 'snoozed'
       ? { label: 'Wake', icon: 'refresh', color: '#7A6FE0', onPress: () => void wake(thread) }
-      : { label: 'Snooze', icon: 'snooze', color: '#7A6FE0', onPress: () => chooseSnooze(thread) }
+      : { label: 'Snooze', icon: 'snooze', color: '#7A6FE0', onPress: () => void chooseSnooze(thread) }
   return [snooze, { label: 'Settle', icon: 'checkCircle', color: theme.success, onPress: () => void settle(thread, true) }]
 }
 

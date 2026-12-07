@@ -4,6 +4,7 @@ import { stopTurn } from '@/features/sessions/utils'
 import { useSettingsDialog } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { sessionsByBucket } from '@/features/sidebar/utils'
+import { useSplits } from '@/features/splits/store'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 
@@ -188,6 +189,17 @@ registerCommands([
     run: () => {
       const sessionId = useWorkspace.getState().viewingSessionId
       if (sessionId) stopTurn(sessionId)
+    }
+  },
+  {
+    id: 'session.closeSplit',
+    title: 'Close split',
+    category: 'Session',
+    defaultKeys: keys('Meta+KeyW'),
+    when: 'session',
+    run: () => {
+      const { splits, focused, close } = useSplits.getState()
+      if (splits[focused]) close(focused)
     }
   },
   {

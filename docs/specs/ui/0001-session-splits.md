@@ -19,9 +19,10 @@ project). Term: **Split** in `GLOSSARY.md`. The session row already has a contex
 ## Requirements
 
 **Acceptance criteria**:
-- **AC-1 Splits**: The session area holds 1–3 splits side by side with drag handles. Each split has a slim header
-  (project avatar, title, × close). Closing the last split empties the session area (spec 0003 AC-2 applies).
-- **AC-2 Focus**: Clicking inside a split focuses it (visible ring on its header) and makes its project the active
+- **AC-1 Splits**: The session area holds 1–3 splits side by side with drag handles. No split header (owner,
+  2026-12-07: the top bar already names the focused session); ⌘W closes the focused split. Closing the last split
+  empties the session area (spec 0003 AC-2 applies).
+- **AC-2 Focus**: Clicking inside a split focuses it (visible ring around it when there are two or more) and makes its project the active
   project. Clicking a session in the sidebar shows it in the focused split, never a new one. If the session is
   already shown in another split, that split is focused instead.
 - **AC-3 Context menu**: Right-click (two-finger tap) on a session row: **Open in split** (adds a split to the right

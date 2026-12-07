@@ -48,6 +48,7 @@ VS Code / Cursor macOS defaults plus the owner's `~/Library/Application Support/
 | Format document | ⇧⌥F | editor |
 | Split editor | ⌘\\ | editor |
 | Close tab | ⌘W | editor |
+| Close split | ⌘W | session |
 | Reopen closed tab | ⌘⇧T | always |
 | Previous / next tab | ⌘⇧[ / ⌘⇧] | editor |
 | Find / in-file search | ⌘F | editor |
@@ -55,7 +56,7 @@ VS Code / Cursor macOS defaults plus the owner's `~/Library/Application Support/
 | Zoom in / out / reset | ⌘= (and ⌘+) / ⌘- / ⌘0 | always |
 
   Settle session, Snooze, Delete session, Fork and Open in split have no default key.
-- **AC-2 Context**: A key bound in two contexts (⌘W, ⌘\\, ⌘⇧[ ]) acts by focus: terminal, then editor, then app.
+- **AC-2 Context**: A key bound in two contexts (⌘W, ⌘\\, ⌘⇧[ ]) acts by focus: terminal, then editor, then session, then app.
   The registry gains a `when` field with `terminal | editor | composer | session | always`.
 - **AC-3 Menu**: macOS menu accelerators match AC-1 and never swallow a key the webview needs (⌘W, zoom keys);
   verified in the built app.

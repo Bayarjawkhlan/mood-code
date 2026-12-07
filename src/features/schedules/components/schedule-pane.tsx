@@ -3,13 +3,13 @@ import type { SplitPage } from '@/features/splits/types'
 import { SchedulePage } from './schedule-page'
 import { SchedulesView } from './schedules-view'
 
-type SchedulePaneProps = { page: SplitPage; trailing?: React.ReactNode }
+type SchedulePaneProps = { page: SplitPage }
 
-export const SchedulePane = ({ page, trailing }: SchedulePaneProps) => {
+export const SchedulePane = ({ page }: SchedulePaneProps) => {
   switch (page.kind) {
     case 'schedules':
-      return <SchedulesView trailing={trailing} />
+      return <SchedulesView />
     case 'schedule':
-      return <SchedulePage key={page.scheduleId} scheduleId={page.scheduleId} trailing={trailing} />
+      return <SchedulePage key={page.scheduleId} scheduleId={page.scheduleId} />
   }
 }

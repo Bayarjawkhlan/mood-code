@@ -10,9 +10,7 @@ import { ImportDialog } from './import-dialog'
 import { ScheduleCard } from './schedule-card'
 import { ScheduleDialog } from './schedule-dialog'
 
-type SchedulesViewProps = { trailing?: React.ReactNode }
-
-export const SchedulesView = ({ trailing }: SchedulesViewProps) => {
+export const SchedulesView = () => {
   const navigate = useNavigate()
 
   const schedules = useSchedules((state) => state.schedules)
@@ -33,7 +31,6 @@ export const SchedulesView = ({ trailing }: SchedulesViewProps) => {
             <PlusIcon />
             New schedule
           </Button>
-          {trailing}
         </div>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto p-4">

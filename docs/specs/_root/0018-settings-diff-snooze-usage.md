@@ -187,7 +187,8 @@ deleted, or the user cancels. A resume never fires while a turn runs or before p
 - **Limit resume**: off by default as asked. It resumes one minute after the reset, so the provider's window has
   surely rolled over, by sending "Continue where you left off." (the CLI keeps the conversation, so a short prompt
   continues it). Without a known reset time nothing is scheduled. Claude and Codex only: the other CLIs report no
-  structured limit.
+  structured limit. A resume that hits a limit again with no later reset waits for Resume now, so a stale or partial
+  reset time cannot loop. A due resume is dropped when the session was archived or settled, or the setting turned off.
 - **Fallback model**: only applied when the user did not pick a model for the new session, so a hand pick always wins.
 - **Auto-settle**: T3 Code's merged pull request rows do not apply (Mood Code does not link sessions to pull requests).
   The exclusion that does apply is Keep sessions with unread replies (off by default, so today's behaviour holds).

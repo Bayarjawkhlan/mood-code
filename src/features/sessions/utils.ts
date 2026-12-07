@@ -110,7 +110,6 @@ export const newSessionChoice = (): ModelChoice => {
   return usableChoice(lastChoice ? { ...lastChoice, access } : defaultChoice(defaultAgent))
 }
 
-// A window at 100% that has not reset yet.
 export const isOutOfUsage = (usage: InstanceUsage | undefined, now: number) =>
   usage?.windows.some((limit) => limit.usedFraction >= 1 && (limit.resetsAt === null || limit.resetsAt > now)) === true
 
@@ -121,7 +120,6 @@ type FallbackSource = {
   fallbackModel: string
 }
 
-// Null when the choice stays: no fallback is set, the choice's account has usage left, or the fallback has none.
 export const usageFallback = (choice: ModelChoice, source: FallbackSource, now: number): ModelChoice | null => {
   const fallback = source.instances.find((instance) => instance.id === source.fallbackInstance && instance.enabled)
   if (!fallback || fallback.id === choice.instanceId) return null
@@ -297,6 +295,8 @@ type LiveState = {
   sendNowId: string | null
   // Set when the running turn reported a usage limit; `resetsAt` null when the CLI gave no time.
   limit: { resetsAt: number | null } | null
+  // The reset an automatic resume already waited for; another limit with no later reset waits for the user instead.
+  autoResumedFor: number | null
   // New attached folders that the open CLI process has not been told about yet.
   dirsChanged: boolean
 }
@@ -315,6 +315,7 @@ const liveState = (sessionId: string) => {
       stopRequested: false,
       sendNowId: null,
       limit: null,
+      autoResumedFor: null,
       dirsChanged: false
     }
     liveStates.set(sessionId, state)
@@ -514,6 +515,7 @@ export const deleteSession = (sessionId: string) => {
   if (isRunning(session) && opened.has(sessionId)) {
     interruptsBeforeClose.set(sessionId, ipc.sessionInterrupt(sessionId).catch(() => undefined))
   }
+  if (session.limit?.resumeAt != null) void clearLimitTimer(sessionId)
   const workspace = useWorkspace.getState()
   workspace.deleteSession(sessionId)
   const { scratchPath } = session
@@ -1225,7 +1227,9 @@ const stopOnLimit = async (sessionId: string, reported: number | null) => {
   useWorkspace.getState().updateSession(sessionId, { limit: { hitAt: now, resetsAt, resumeAt: null } })
   const { resumeAfterLimit, snoozeUntilLimitReset } = useSettings.getState()
   if (snoozeUntilLimitReset && resetsAt !== null && resetsAt > now) snoozeSession(sessionId, resetsAt)
-  if (resumeAfterLimit && resetsAt !== null) await scheduleLimitResume(sessionId)
+  const resumedFor = liveState(sessionId).autoResumedFor
+  const isRepeat = resumedFor !== null && resetsAt !== null && resetsAt <= resumedFor
+  if (resumeAfterLimit && resetsAt !== null && !isRepeat) await scheduleLimitResume(sessionId)
 }
 
 export const resumeAfterLimitNow = (sessionId: string) => {
@@ -1239,11 +1243,17 @@ export const resumeAfterLimitNow = (sessionId: string) => {
 const handleLimitResumeDue = (sessionId: string) => {
   const session = findSession(sessionId)
   if (session?.limit?.resumeAt == null) return
+  // The user put the session away or turned resuming off after it was scheduled.
+  if (session.archivedAt !== null || session.settledAt !== null || !useSettings.getState().resumeAfterLimit) {
+    cancelLimitResume(sessionId)
+    return
+  }
   // Before the instances load, a session could run under the default account instead of its own.
   if (isRunning(session) || useProviders.getState().instances.length === 0) {
     void scheduleLimitResume(sessionId)
     return
   }
+  liveState(sessionId).autoResumedFor = session.limit.resetsAt
   resumeAfterLimitNow(sessionId)
 }
 

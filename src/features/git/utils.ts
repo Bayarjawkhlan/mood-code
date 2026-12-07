@@ -1,4 +1,5 @@
 import { openUrl } from '@tauri-apps/plugin-opener'
+import { useEffect } from 'react'
 import { toast } from 'sonner'
 
 import { useProviders } from '@/features/models/store'
@@ -61,6 +62,14 @@ export const formatCount = (value: number) => value.toLocaleString('en-US')
 export const refreshAll = (root: string) => {
   void useGit.getState().refresh(root)
   void useGit.getState().loadOverview(root)
+}
+
+// The status changes after every file system event, and the ahead count and diff summary move with it.
+export const useGitOverview = (root: string | null) => {
+  const status = useGit((state) => (root !== null && state.root === root ? state.status : null))
+  useEffect(() => {
+    if (root !== null && status?.isRepo) void useGit.getState().loadOverview(root)
+  }, [root, status])
 }
 
 const runFileAction = async (root: string, verb: string, action: () => Promise<void>) => {

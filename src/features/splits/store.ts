@@ -9,12 +9,14 @@ import type { Split, SplitPage } from './types'
 type SplitsStore = {
   splits: Array<Split>
   focused: number
+  isPickerOpen: boolean
   show: (sessionId: string, subId: string | null) => void
   showPage: (page: SplitPage) => void
   openInSplit: (sessionId: string) => void
   focus: (index: number) => void
   close: (index: number) => void
   resize: (sizes: Record<string, number>) => void
+  setPickerOpen: (open: boolean) => void
 }
 
 export const pageKey = (page: SplitPage) => (page.kind === 'schedule' ? `schedule:${page.scheduleId}` : page.kind)
@@ -47,6 +49,7 @@ const newSplit = (sessionId: string, subId: string | null, size: number): Split 
 export const useSplits = create<SplitsStore>()((set, get) => ({
   splits: [],
   focused: 0,
+  isPickerOpen: false,
   show: (sessionId, subId) => {
     const { splits, focused } = get()
     if (splits.length === 0) {
@@ -98,7 +101,8 @@ export const useSplits = create<SplitsStore>()((set, get) => ({
   },
   close: (index) => set((state) => withoutSplit(state.splits, state.focused, index)),
   resize: (sizes) =>
-    set((state) => ({ splits: state.splits.map((split) => ({ ...split, size: sizes[split.id] ?? split.size })) }))
+    set((state) => ({ splits: state.splits.map((split) => ({ ...split, size: sizes[split.id] ?? split.size })) })),
+  setPickerOpen: (isPickerOpen) => set({ isPickerOpen })
 }))
 
 useWorkspace.subscribe((state, previous) => {

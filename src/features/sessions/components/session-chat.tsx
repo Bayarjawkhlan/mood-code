@@ -7,6 +7,8 @@ import type { ModelChoice } from '@/features/models/types'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { UserItem } from '@/features/workspace/types'
+import { useSessionLocation } from '@/features/workspace/utils'
+import { cn } from '@/lib/utils'
 
 import { STICK_TO_BOTTOM_PX } from '../constants'
 import {
@@ -29,12 +31,13 @@ import { ChatTranscript, WorkingIndicator } from './chat-transcript'
 import { EditFromHereDialog } from './edit-from-here-dialog'
 import { ParkedNotice } from './parked-notice'
 import { PromptQueue } from './prompt-queue'
+import { SessionCard } from './session-card'
 import { SessionComposer } from './session-composer'
 import { SessionHeader } from './session-header'
 
-type SessionChatProps = { sessionId: string; autoFocus: boolean }
+type SessionChatProps = { sessionId: string; autoFocus: boolean; layout?: 'single' | 'split' | 'embedded' }
 
-export const SessionChat = ({ sessionId, autoFocus }: SessionChatProps) => {
+export const SessionChat = ({ sessionId, autoFocus, layout = 'single' }: SessionChatProps) => {
   const navigate = useNavigate()
 
   const items = useSessionField(sessionId, 'items')
@@ -48,6 +51,7 @@ export const SessionChat = ({ sessionId, autoFocus }: SessionChatProps) => {
   const setDraftProject = useWorkspace((state) => state.setDraftProject)
   const setDraftOpen = useWorkspace((state) => state.setDraftOpen)
   const capabilities = useCapabilities(agent)
+  const location = useSessionLocation(sessionId)
 
   const composerRef = useRef<ComposerHandle>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -104,14 +108,32 @@ export const SessionChat = ({ sessionId, autoFocus }: SessionChatProps) => {
   }
 
   const isRunning = turnStartedAt !== null
+  const onFork = capabilities?.fork ? () => void handleFork(null) : undefined
+  const hasCard = layout === 'single'
+  // A lone session gets the floating card when it has room beside the chat; splits and narrow panes get the header.
   return (
-    <div className="flex h-full flex-col">
+    <div className="@container relative flex h-full flex-col">
       <SessionHeader
         sessionId={sessionId}
         subSessions={subSessions}
-        onFork={capabilities?.fork ? () => void handleFork(null) : undefined}
+        showTitle={layout === 'split'}
+        className={hasCard ? '@min-[1000px]:hidden' : undefined}
+        onFork={onFork}
       />
-      <div ref={scrollRef} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto">
+      {hasCard ? (
+        <SessionCard
+          sessionId={sessionId}
+          location={location}
+          subSessions={subSessions}
+          onFork={onFork}
+          className="absolute top-3 right-4 z-10 hidden @min-[1000px]:flex"
+        />
+      ) : null}
+      <div
+        ref={scrollRef}
+        onScroll={handleScroll}
+        className={cn('min-h-0 flex-1 overflow-y-auto', hasCard && '@min-[1000px]:pt-3 @min-[1000px]:pr-72')}
+      >
         <div className="mx-auto flex max-w-(--chat-width) flex-col gap-3 px-4 pt-2 pb-6">
           <ChatTranscript
             sessionId={sessionId}

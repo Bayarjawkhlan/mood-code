@@ -8,6 +8,8 @@ import { QuickOpen } from '@/features/editor/components/quick-open'
 import { SaveChangesDialog } from '@/features/editor/components/save-changes-dialog'
 import { useHasTabs } from '@/features/editor/store'
 import { useFiles } from '@/features/files/store'
+import { BranchGuardDialog } from '@/features/git/components/branch-guard-dialog'
+import { CommitDialog } from '@/features/git/components/commit-dialog'
 import { useGit } from '@/features/git/store'
 import { watchMemory } from '@/features/memory/utils'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
@@ -193,6 +195,12 @@ function Page() {
       <QuickOpen />
       <SaveChangesDialog />
       <GrantDirsDialog />
+      {rootPath === null ? null : (
+        <>
+          <CommitDialog root={rootPath} />
+          <BranchGuardDialog root={rootPath} />
+        </>
+      )}
       <CommandPalette />
       <NewSessionPalette />
       <SettingsDialog />

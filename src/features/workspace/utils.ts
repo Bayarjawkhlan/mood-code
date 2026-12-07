@@ -129,6 +129,18 @@ export const useActiveLocation = (): ActiveLocation | null => {
   }, [key, project])
 }
 
+export const useSessionLocation = (sessionId: string): ActiveLocation | null => {
+  const projectId = useWorkspace((state) => state.sessions.find((item) => item.id === sessionId)?.projectId ?? null)
+  const scratchPath = useWorkspace((state) => state.sessions.find((item) => item.id === sessionId)?.scratchPath ?? null)
+  const project = useWorkspace((state) => findProject(state.projects, projectId))
+  return useMemo(() => {
+    if (project) return { key: project.id, root: project.path, name: project.name, project }
+    return projectId === null && scratchPath !== null
+      ? { key: scratchPath, root: scratchPath, name: 'No project', project: null }
+      : null
+  }, [project, projectId, scratchPath])
+}
+
 export const useScratchLocation = () =>
   useWorkspace((state) => {
     const viewing = state.sessions.find((session) => session.id === state.viewingSessionId)

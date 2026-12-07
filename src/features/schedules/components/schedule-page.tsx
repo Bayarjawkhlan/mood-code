@@ -126,7 +126,12 @@ export const SchedulePage = ({ scheduleId }: SchedulePageProps) => {
           </div>
           <div className="h-1/2 min-h-72 shrink-0 border-t">
             {schedule.chatSessionId ? (
-              <SessionChat key={schedule.chatSessionId} sessionId={schedule.chatSessionId} autoFocus={false} />
+              <SessionChat
+                key={schedule.chatSessionId}
+                sessionId={schedule.chatSessionId}
+                autoFocus={false}
+                layout="embedded"
+              />
             ) : null}
           </div>
         </div>

@@ -21,6 +21,7 @@ pub struct AttachedPath {
     pub path: String,
     pub name: String,
     pub is_dir: bool,
+    pub size: u64,
     pub image: Option<AttachedImage>,
 }
 
@@ -58,6 +59,11 @@ fn inspect(raw: &str) -> AppResult<AttachedPath> {
             |name| name.to_string_lossy().into_owned(),
         ),
         is_dir: metadata.is_dir(),
+        size: if metadata.is_file() {
+            metadata.len()
+        } else {
+            0
+        },
         image,
     })
 }
@@ -81,8 +87,10 @@ mod tests {
 
         let folder = inspect(&root.to_string_lossy()).unwrap();
         assert!(folder.is_dir && folder.image.is_none());
+        assert_eq!(folder.size, 0);
         let file = inspect(&path("notes.md")).unwrap();
         assert_eq!(file.name, "notes.md");
+        assert_eq!(file.size, 4);
         assert!(!file.is_dir && file.image.is_none());
         let image = inspect(&path("shot.PNG")).unwrap().image.unwrap();
         assert_eq!(image.media_type, "image/png");

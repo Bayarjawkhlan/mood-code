@@ -92,7 +92,7 @@ function Page() {
     instances
   )
   return (
-    <div className="flex h-full flex-col items-center justify-center px-6 pb-[12vh]">
+    <div data-drop-zone className="flex h-full flex-col items-center justify-center px-6 pb-[12vh]">
       <div data-shortcut-context="session" className="flex w-full max-w-2xl flex-col gap-5">
         <h1 className="flex flex-wrap items-center justify-center gap-x-1.5 text-center text-xl leading-9 font-medium tracking-tight text-muted-foreground">
           {project ? (

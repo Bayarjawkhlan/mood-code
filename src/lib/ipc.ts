@@ -224,7 +224,7 @@ export type SessionInfo = { providerSessionId: string | null; running: boolean; 
 
 export type ImageInput = { mediaType: string; dataBase64: string }
 // `image` is set for a PNG, JPEG, GIF or WebP file of 5 MB or less.
-export type AttachedPath = { path: string; name: string; isDir: boolean; image: ImageInput | null }
+export type AttachedPath = { path: string; name: string; isDir: boolean; size: number; image: ImageInput | null }
 
 export type SubagentStatus = 'running' | 'done' | 'failed' | 'stopped'
 

@@ -30,7 +30,7 @@ const GH_HINT = {
   signedOut: 'Sign in to the GitHub CLI (gh auth login) to create pull requests'
 }
 
-export const GitActions = ({ root }: { root: string }) => {
+export const GitActions = ({ root, className }: { root: string; className?: string }) => {
   const status = useGit((state) => state.status)
   const summary = useGit((state) => state.summary)
   const branches = useGit((state) => state.branches)
@@ -44,7 +44,7 @@ export const GitActions = ({ root }: { root: string }) => {
   const isShipping = busy !== null && SHIP_ACTIONS.has(busy.action)
   const ghHint = gh === null || !gh.installed ? GH_HINT.missing : gh.authenticated ? null : GH_HINT.signedOut
   return (
-    <div className="flex flex-col rounded-lg border bg-background/40 p-1">
+    <div className={cn('flex flex-col rounded-lg border bg-background/40 p-1', className)}>
       <Popover open={isPickerOpen} onOpenChange={setIsPickerOpen}>
         <PopoverTrigger asChild>
           <button

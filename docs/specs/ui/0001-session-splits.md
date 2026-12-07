@@ -20,12 +20,14 @@ project). Term: **Split** in `GLOSSARY.md`. The session row already has a contex
 ## Requirements
 
 **Acceptance criteria**:
-- **AC-1 Splits**: The session area holds 1–3 splits side by side with drag handles. No split header (owner,
-  2026-12-07: the top bar already names the focused session); ⌘W closes the focused split. Closing the last split
-  empties the session area (spec 0003 AC-2 applies).
-- **AC-2 Focus**: Clicking inside a split focuses it (visible ring around it when there are two or more) and makes its project the active
-  project. Clicking a session in the sidebar shows it in the focused split, never a new one. If the session is
-  already shown in another split, that split is focused instead.
+- **AC-1 Splits**: The session area holds 1–3 splits side by side with drag handles; ⌘W closes the focused split.
+  Closing the last split empties the session area (spec 0003 AC-2 applies). With two or more splits each one has a
+  header row naming its project and session (splits can show different projects), its sub-sessions menu and a ⋯ menu,
+  and the top bar drops the session name (owner, 2026-12-07, revising the earlier "no split header").
+- **AC-2 Focus**: Clicking inside a split focuses it and makes its project the active project. No ring marks the
+  focused split; its header shows the session name in the foreground colour, the others muted. Clicking a session in
+  the sidebar shows it in the focused split, never a new one. If the session is already shown in another split, that
+  split is focused instead.
 - **AC-3 Context menu**: Right-click (two-finger tap) on a session row: **Open in split** (adds a split to the right
   of the focused one; disabled at 3 splits or when already shown), **Copy path** (project folder or scratch folder),
   **Copy branch** (current branch name; disabled without git), **Project settings…** (disabled for no-project
@@ -38,6 +40,12 @@ project). Term: **Split** in `GLOSSARY.md`. The session row already has a contex
   list, their sizes and the focused index persist; a split whose session no longer exists is dropped on load.
 - **AC-7 Sub-sessions**: Opening a sub-session page from a split replaces that split's content; back returns to the
   parent in the same split.
+- **AC-8 Session card**: A lone session in a pane at least 1000px wide shows a floating card at its top right instead
+  of the header row: project (copy path, reveal in Finder, project settings), git (branch, Commit & push, changes),
+  sub-sessions, Open session in split… and Fork session. In a narrower pane, or with splits, the same project and git
+  actions sit in the header's ⋯ menu.
+- **AC-9 Open session in split…**: From the card or the ⋯ menu, a palette lists the unsettled sessions of every
+  project (not only the sidebar's filter) and opens the chosen one in a new split to the right.
 
 ## Decision
 

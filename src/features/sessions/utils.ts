@@ -10,6 +10,7 @@ import {
   commandName,
   isGrantableDir,
   outsideDirs,
+  replaceAttachmentTokens,
   useMicrophoneCapture,
   WHISPER_SAMPLE_RATE
 } from '@/features/composer/utils'
@@ -168,9 +169,9 @@ export const toComposerImages = (prompt: Prompt): Array<ComposerImage> =>
   }))
 
 const toPrompt = (submission: ComposerSubmission, root: string | null): Prompt => ({
-  text: [submission.text, submission.attachments.map((attachment) => attachmentMention(attachment, root)).join(' ')]
-    .filter(Boolean)
-    .join('\n\n'),
+  text: replaceAttachmentTokens(submission.text, submission.attachments, (attachment) =>
+    attachmentMention(attachment, root)
+  ),
   images: submission.images.map(({ name, mediaType, dataBase64 }) => ({ name, mediaType, dataBase64 }))
 })
 

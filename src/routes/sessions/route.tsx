@@ -5,6 +5,7 @@ import { type Layout, type LayoutChangedMeta, useGroupRef } from 'react-resizabl
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { useSessionNavigator } from '@/features/sessions/utils'
 import { SplitPane } from '@/features/splits/components/split-pane'
+import { SplitSessionPicker } from '@/features/splits/components/split-session-picker'
 import { MIN_SPLIT_WIDTH } from '@/features/splits/constants'
 import { useSplits } from '@/features/splits/store'
 import { isRestoredFocus, splitKey, splitsLayout, takeStartupSplit } from '@/features/splits/utils'
@@ -109,20 +110,23 @@ function Page() {
   }
 
   return (
-    <ResizablePanelGroup
-      orientation="horizontal"
-      groupRef={groupRef}
-      defaultLayout={defaultLayout}
-      onLayoutChanged={handleLayoutChanged}
-    >
-      {splits.map((split, index) => (
-        <Fragment key={split.id}>
-          {index > 0 ? <ResizableHandle /> : null}
-          <ResizablePanel id={split.id} minSize={MIN_SPLIT_WIDTH}>
-            <SplitPane split={split} index={index} isFocused={index === focused} showFocus={splits.length > 1} />
-          </ResizablePanel>
-        </Fragment>
-      ))}
-    </ResizablePanelGroup>
+    <>
+      <ResizablePanelGroup
+        orientation="horizontal"
+        groupRef={groupRef}
+        defaultLayout={defaultLayout}
+        onLayoutChanged={handleLayoutChanged}
+      >
+        {splits.map((split, index) => (
+          <Fragment key={split.id}>
+            {index > 0 ? <ResizableHandle /> : null}
+            <ResizablePanel id={split.id} minSize={MIN_SPLIT_WIDTH}>
+              <SplitPane split={split} index={index} isFocused={index === focused} isSplit={splits.length > 1} />
+            </ResizablePanel>
+          </Fragment>
+        ))}
+      </ResizablePanelGroup>
+      <SplitSessionPicker />
+    </>
   )
 }

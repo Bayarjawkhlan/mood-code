@@ -6,9 +6,9 @@ import { ChatTranscript } from './chat-transcript'
 import { SessionHeader } from './session-header'
 import { SubSessionStatusBadge } from './sub-session-status'
 
-type SubSessionViewProps = { sessionId: string; subSessionId: string }
+type SubSessionViewProps = { sessionId: string; subSessionId: string; isSplit: boolean }
 
-export const SubSessionView = ({ sessionId, subSessionId }: SubSessionViewProps) => {
+export const SubSessionView = ({ sessionId, subSessionId, isSplit }: SubSessionViewProps) => {
   const session = useWorkspace((state) => state.sessions.find((item) => item.id === sessionId))
 
   const subSession = session?.subSessions.find((sub) => sub.id === subSessionId)
@@ -27,7 +27,12 @@ export const SubSessionView = ({ sessionId, subSessionId }: SubSessionViewProps)
 
   return (
     <div className="flex h-full flex-col">
-      <SessionHeader sessionId={session.id} subSessions={session.subSessions} subSessionId={subSession.id} />
+      <SessionHeader
+        sessionId={session.id}
+        subSessions={session.subSessions}
+        subSessionId={subSession.id}
+        showTitle={isSplit}
+      />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-(--chat-width) flex-col gap-3 px-4 pt-2 pb-6">
           <div className="flex flex-col gap-1 border-b pb-3">

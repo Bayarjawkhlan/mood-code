@@ -13,6 +13,7 @@ export type ComposerAttachment = {
   path: string
   name: string
   isDir: boolean
+  size: number
 }
 
 export type ComposerCommand = {

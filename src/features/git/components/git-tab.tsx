@@ -10,18 +10,15 @@ import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { ActiveLocation } from '@/features/workspace/types'
 
 import { useGit } from '../store'
-import { initRepository, refreshAll } from '../utils'
-import { BranchGuardDialog } from './branch-guard-dialog'
+import { initRepository, refreshAll, useGitOverview } from '../utils'
 import { ChangesList } from './changes-list'
 import { CommitBox } from './commit-box'
-import { CommitDialog } from './commit-dialog'
 import { GitActions } from './git-actions'
 
 export const GitTab = ({ location }: { location: ActiveLocation }) => {
   const statusRoot = useGit((state) => state.root)
   const status = useGit((state) => state.status)
   const busy = useGit((state) => state.busy)
-  const loadOverview = useGit((state) => state.loadOverview)
   const loadGh = useGit((state) => state.loadGh)
 
   const root = location.root
@@ -30,10 +27,7 @@ export const GitTab = ({ location }: { location: ActiveLocation }) => {
     void loadGh()
   }, [loadGh])
 
-  // The status changes after every file system event, and the ahead count and diff summary move with it.
-  useEffect(() => {
-    if (status?.isRepo) void loadOverview(root)
-  }, [root, status, loadOverview])
+  useGitOverview(root)
 
   const isLoaded = statusRoot === root && status !== null
   return (
@@ -80,8 +74,6 @@ export const GitTab = ({ location }: { location: ActiveLocation }) => {
           </div>
         </ScrollArea>
       )}
-      <CommitDialog root={root} />
-      <BranchGuardDialog root={root} />
     </div>
   )
 }

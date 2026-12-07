@@ -68,6 +68,20 @@ export const composerTheme = EditorView.theme(
       fontWeight: '500'
     },
     '.cm-skill-chip svg': { width: '12px', height: '12px', flexShrink: '0' },
+    '.cm-file-chip': {
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: '4px',
+      maxWidth: '20rem',
+      padding: '0 6px',
+      borderRadius: '5px',
+      color: 'var(--foreground)',
+      backgroundColor: 'var(--muted)',
+      verticalAlign: 'bottom'
+    },
+    '.cm-file-chip svg': { width: '12px', height: '12px', flexShrink: '0', color: 'var(--muted-foreground)' },
+    '.cm-file-chip-name': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+    '.cm-file-chip-size': { flexShrink: '0', color: 'var(--muted-foreground)', fontSize: '0.85em' },
     '.cm-tooltip': {
       backgroundColor: 'var(--popover)',
       color: 'var(--popover-foreground)',
@@ -144,12 +158,35 @@ const dismissedChips = StateField.define<ReadonlyArray<number>>({
   }
 })
 
-// Lucide's `box` icon, drawn by hand because a CodeMirror widget is plain DOM.
+// Lucide's `box`, `file` and `folder` icons, drawn by hand because a CodeMirror widget is plain DOM.
 const BOX_PATHS = [
   'M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z',
   'm3.3 7 8.7 5 8.7-5',
   'M12 22V12'
 ]
+const FILE_PATHS = [
+  'M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z',
+  'M14 2v5a1 1 0 0 0 1 1h5'
+]
+const FOLDER_PATHS = [
+  'M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'
+]
+
+const lucideIcon = (paths: Array<string>) => {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('fill', 'none')
+  svg.setAttribute('stroke', 'currentColor')
+  svg.setAttribute('stroke-width', '2')
+  svg.setAttribute('stroke-linecap', 'round')
+  svg.setAttribute('stroke-linejoin', 'round')
+  for (const d of paths) {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+    path.setAttribute('d', d)
+    svg.append(path)
+  }
+  return svg
+}
 
 class SkillChipWidget extends WidgetType {
   constructor(readonly name: string) {
@@ -163,19 +200,7 @@ class SkillChipWidget extends WidgetType {
   toDOM() {
     const chip = document.createElement('span')
     chip.className = 'cm-skill-chip'
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-    svg.setAttribute('viewBox', '0 0 24 24')
-    svg.setAttribute('fill', 'none')
-    svg.setAttribute('stroke', 'currentColor')
-    svg.setAttribute('stroke-width', '2')
-    svg.setAttribute('stroke-linecap', 'round')
-    svg.setAttribute('stroke-linejoin', 'round')
-    for (const d of BOX_PATHS) {
-      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
-      path.setAttribute('d', d)
-      svg.append(path)
-    }
-    chip.append(svg, this.name)
+    chip.append(lucideIcon(BOX_PATHS), this.name)
     return chip
   }
 }
@@ -237,6 +262,133 @@ export const unchipBackward = (view: EditorView) => {
   })
   if (start < 0) return false
   view.dispatch({ effects: dismissChip.of(start) })
+  return true
+}
+
+const NO_ATTACHMENTS: ReadonlyMap<string, ComposerAttachment> = new Map()
+
+export const attachedFiles = Facet.define<
+  ReadonlyMap<string, ComposerAttachment>,
+  ReadonlyMap<string, ComposerAttachment>
+>({
+  combine: (values) => values[0] ?? NO_ATTACHMENTS
+})
+
+export const attachmentToken = (path: string) => (/\s/.test(path) ? `@"${path}"` : `@${path}`)
+
+const FILE_TOKEN = /(?<=^|\s)@(?:"([^"\n]+)"|([^\s"]+))/g
+
+const tokenPath = (match: RegExpMatchArray) => match[1] ?? match[2] ?? ''
+
+export const tokenPaths = (text: string) => new Set(Array.from(text.matchAll(FILE_TOKEN), tokenPath))
+
+export const replaceAttachmentTokens = (
+  text: string,
+  attachments: Array<ComposerAttachment>,
+  replace: (attachment: ComposerAttachment) => string
+) => {
+  if (attachments.length === 0) return text
+  const byPath = new Map(attachments.map((attachment) => [attachment.path, attachment]))
+  return text.replace(FILE_TOKEN, (token: string, quoted?: string, bare?: string) => {
+    const attachment = byPath.get(quoted ?? bare ?? '')
+    return attachment ? replace(attachment) : token
+  })
+}
+
+const SIZE_UNITS = ['KB', 'MB', 'GB', 'TB']
+
+export const formatSize = (bytes: number) => {
+  if (bytes < 1024) return `${bytes} B`
+  let value = bytes / 1024
+  let unit = 0
+  while (value >= 1024 && unit < SIZE_UNITS.length - 1) {
+    value /= 1024
+    unit += 1
+  }
+  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${SIZE_UNITS[unit]}`
+}
+
+class FileChipWidget extends WidgetType {
+  constructor(readonly attachment: ComposerAttachment) {
+    super()
+  }
+
+  eq(other: FileChipWidget) {
+    return other.attachment.path === this.attachment.path && other.attachment.size === this.attachment.size
+  }
+
+  toDOM() {
+    const { path, name, isDir, size } = this.attachment
+    const chip = document.createElement('span')
+    chip.className = 'cm-file-chip'
+    chip.title = path
+    const label = document.createElement('span')
+    label.className = 'cm-file-chip-name'
+    label.textContent = name
+    chip.append(lucideIcon(isDir ? FOLDER_PATHS : FILE_PATHS), label)
+    if (!isDir) {
+      const sizeLabel = document.createElement('span')
+      sizeLabel.className = 'cm-file-chip-size'
+      sizeLabel.textContent = formatSize(size)
+      chip.append(sizeLabel)
+    }
+    return chip
+  }
+}
+
+const fileChipDecorations = (view: EditorView) => {
+  const attached = view.state.facet(attachedFiles)
+  const builder = new RangeSetBuilder<Decoration>()
+  if (attached.size === 0) return builder.finish()
+  for (const { from, to } of view.visibleRanges) {
+    for (const match of view.state.sliceDoc(from, to).matchAll(FILE_TOKEN)) {
+      const attachment = attached.get(tokenPath(match))
+      if (!attachment) continue
+      const start = from + match.index
+      builder.add(start, start + match[0].length, Decoration.replace({ widget: new FileChipWidget(attachment) }))
+    }
+  }
+  return builder.finish()
+}
+
+export const fileChips = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet
+
+    constructor(view: EditorView) {
+      this.decorations = fileChipDecorations(view)
+    }
+
+    update(update: ViewUpdate) {
+      if (
+        update.docChanged ||
+        update.viewportChanged ||
+        update.startState.facet(attachedFiles) !== update.state.facet(attachedFiles)
+      ) {
+        this.decorations = fileChipDecorations(update.view)
+      }
+    }
+  },
+  {
+    decorations: (plugin) => plugin.decorations,
+    provide: (plugin) => EditorView.atomicRanges.of((view) => view.plugin(plugin)?.decorations ?? Decoration.none)
+  }
+)
+
+export const deleteFileChipBackward = (view: EditorView) => {
+  const { main } = view.state.selection
+  if (!main.empty) return false
+  let start = -1
+  view.plugin(fileChips)?.decorations.between(main.head - 1, main.head, (from, to) => {
+    if (to === main.head) start = from
+  })
+  if (start < 0) return false
+  view.dispatch({
+    changes: { from: start, to: main.head },
+    selection: { anchor: start },
+    scrollIntoView: true,
+    userEvent: 'delete.backward'
+  })
   return true
 }
 

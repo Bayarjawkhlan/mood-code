@@ -1,44 +1,20 @@
-import { openUrl } from '@tauri-apps/plugin-opener'
 import { ImageIcon } from 'lucide-react'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
+import { MarkdownLink } from '@/components/markdown-link'
+
 const REMARK_PLUGINS = [remarkGfm]
 
-const isWebUrl = (url: string | undefined): url is string =>
-  url?.startsWith('https://') === true || url?.startsWith('http://') === true
-
-// A plain link would navigate the app's own web view away from the app. Remote images are blocked by the CSP, so
-// an image becomes a link that opens it in the browser.
+// Remote images are blocked by the CSP, so an image becomes a link that opens it in the browser.
 const COMPONENTS: Components = {
-  a: ({ href, children }) => (
-    <a
-      href={href}
-      onClick={(event) => {
-        event.preventDefault()
-        if (isWebUrl(href)) void openUrl(href)
-      }}
-      className="text-primary underline-offset-2 hover:underline"
-    >
-      {children}
-    </a>
-  ),
-  img: ({ src, alt }) => {
-    const url = typeof src === 'string' ? src : undefined
-    return (
-      <a
-        href={url}
-        onClick={(event) => {
-          event.preventDefault()
-          if (isWebUrl(url)) void openUrl(url)
-        }}
-        className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline"
-      >
-        <ImageIcon className="size-3.5" />
-        {alt?.trim() ? alt : 'Image'}
-      </a>
-    )
-  }
+  a: MarkdownLink,
+  img: ({ src, alt }) => (
+    <MarkdownLink href={typeof src === 'string' ? src : undefined} className="inline-flex items-center gap-1">
+      <ImageIcon className="size-3.5" />
+      {alt?.trim() ? alt : 'Image'}
+    </MarkdownLink>
+  )
 }
 
 export const IssueMarkdown = ({ text }: { text: string }) =>

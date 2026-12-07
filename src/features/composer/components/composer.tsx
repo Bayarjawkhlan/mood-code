@@ -28,11 +28,15 @@ import { cn } from '@/lib/utils'
 
 import type { ComposerAttachment, ComposerImage, ComposerProps } from '../types'
 import {
+  attachedFiles,
   attachedImage,
+  attachmentToken,
   commandName,
   commandSource,
   composerHighlight,
   composerTheme,
+  deleteFileChipBackward,
+  fileChips,
   insertAtCursor,
   isInsideCodeBlock,
   mentionHighlight,
@@ -44,10 +48,10 @@ import {
   replaceDoc,
   skillChips,
   skillNames,
+  tokenPaths,
   unchipBackward
 } from '../utils'
 
-import { AttachmentChips } from './attachment-chips'
 import { DictationButton } from './dictation-button'
 import { ImageThumbnails } from './image-thumbnails'
 
@@ -82,6 +86,7 @@ export const Composer = ({
   const viewRef = useRef<EditorView | null>(null)
   const placeholderCompartment = useRef(new Compartment())
   const namesCompartment = useRef(new Compartment())
+  const attachedCompartment = useRef(new Compartment())
   const recallIndex = useRef(-1)
   const fileCache = useRef<{ at: number; files: Promise<Array<string>> } | null>(null)
   const imagesRef = useRef<Array<ComposerImage>>([])
@@ -89,7 +94,6 @@ export const Composer = ({
   const latest = useRef({ onSubmit, onChange, listFiles, commands, promptHistory })
   const dictateRef = useRef(() => {})
   const [images, setImages] = useState<Array<ComposerImage>>([])
-  const [attachments, setAttachments] = useState<Array<ComposerAttachment>>([])
   const [hasText, setHasText] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
 
@@ -97,7 +101,6 @@ export const Composer = ({
     latest.current = { onSubmit, onChange, listFiles, commands, promptHistory }
     dictateRef.current = () => void handleDictate()
     imagesRef.current = images
-    attachmentsRef.current = attachments
   })
 
   useEffect(() => {
@@ -114,6 +117,8 @@ export const Composer = ({
           mentionHighlight,
           namesCompartment.current.of(skillNames.of(new Set((commands ?? []).map(commandName)))),
           skillChips,
+          attachedCompartment.current.of(attachedFiles.of(new Map())),
+          fileChips,
           autocompletion({
             override: [commandSource(() => latest.current.commands ?? []), mentionSource(getFiles)],
             icons: false,
@@ -136,7 +141,10 @@ export const Composer = ({
               }
             },
             { key: 'Shift-Enter', run: insertNewline },
-            { key: 'Backspace', run: (target) => unchipBackward(target) || deleteMarkupBackward(target) },
+            {
+              key: 'Backspace',
+              run: (target) => deleteFileChipBackward(target) || unchipBackward(target) || deleteMarkupBackward(target)
+            },
             { key: 'ArrowUp', run: recallOlder },
             { key: 'ArrowDown', run: recallNewer },
             ...historyKeymap,
@@ -175,13 +183,15 @@ export const Composer = ({
     viewRef.current?.dispatch({ effects: namesCompartment.current.reconfigure(skillNames.of(names)) })
   }, [commandKey])
 
-  // The window's native drag and drop gives file paths, which HTML drop events do not; every composer hit-tests.
+  // The window's native drag and drop gives file paths, which HTML drop events do not. Each composer hit-tests its
+  // pane's drop zone; zones never overlap, so only one composer takes a drop.
   useEffect(() => {
     const isOver = (position: PhysicalPosition) => {
       const card = cardRef.current
       if (!card) return false
+      const zone = card.closest('[data-drop-zone]') ?? card
       const { x, y } = position.toLogical(window.devicePixelRatio)
-      const rect = card.getBoundingClientRect()
+      const rect = zone.getBoundingClientRect()
       return rect.width > 0 && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
     }
     let isDisposed = false
@@ -210,7 +220,7 @@ export const Composer = ({
       isDisposed = true
       unlisten?.()
     }
-    // Subscribed once: `addPaths` only uses state setters.
+    // Subscribed once: `addPaths` only uses refs and state setters.
   }, [])
 
   useImperativeHandle(
@@ -219,9 +229,9 @@ export const Composer = ({
       focus: () => viewRef.current?.focus(),
       setText: (text, nextImages) => {
         const view = viewRef.current
+        setAttached([])
         if (view) replaceDoc(view, text)
         setImages(nextImages ?? [])
-        setAttachments([])
         view?.focus()
       },
       insertText: (text) => {
@@ -251,10 +261,16 @@ export const Composer = ({
 
   const clear = () => {
     const view = viewRef.current
+    setAttached([])
     if (view) replaceDoc(view, '')
     recallIndex.current = -1
     setImages([])
-    setAttachments([])
+  }
+
+  const setAttached = (next: Array<ComposerAttachment>) => {
+    attachmentsRef.current = next
+    const byPath = new Map(next.map((attachment) => [attachment.path, attachment]))
+    viewRef.current?.dispatch({ effects: attachedCompartment.current.reconfigure(attachedFiles.of(byPath)) })
   }
 
   const submit = () => {
@@ -262,7 +278,8 @@ export const Composer = ({
     if (!view) return true
     const text = view.state.doc.toString().trim()
     const attached = imagesRef.current
-    const paths = attachmentsRef.current
+    const mentioned = tokenPaths(text)
+    const paths = attachmentsRef.current.filter((attachment) => mentioned.has(attachment.path))
     if (!text && attached.length === 0 && paths.length === 0) return true
     if (latest.current.onSubmit({ text, images: attached, attachments: paths }) !== false) clear()
     return true
@@ -311,11 +328,13 @@ export const Composer = ({
       if (added.length > 0) setImages((current) => [...current, ...added])
       const files = inspected
         .filter((entry) => entry.image === null)
-        .map(({ path, name, isDir }): ComposerAttachment => ({ path, name, isDir }))
-      setAttachments((current) => [
-        ...current,
-        ...files.filter((file) => !current.some((existing) => existing.path === file.path))
-      ])
+        .map(({ path, name, isDir, size }): ComposerAttachment => ({ path, name, isDir, size }))
+      const view = viewRef.current
+      if (view && files.length > 0) {
+        const current = attachmentsRef.current
+        setAttached([...current, ...files.filter((file) => !current.some((existing) => existing.path === file.path))])
+        insertAtCursor(view, `${files.map((file) => attachmentToken(file.path)).join(' ')} `)
+      }
     } catch (error) {
       toast.error(`Could not attach: ${String(error)}`)
     }
@@ -347,11 +366,6 @@ export const Composer = ({
     viewRef.current?.focus()
   }
 
-  const handleRemoveAttachment = (path: string) => {
-    setAttachments((current) => current.filter((attachment) => attachment.path !== path))
-    viewRef.current?.focus()
-  }
-
   const handleCardMouseDown = (event: React.MouseEvent) => {
     if (event.target !== event.currentTarget) return
     event.preventDefault()
@@ -374,7 +388,7 @@ export const Composer = ({
     }
   }
 
-  const canSend = hasText || images.length > 0 || attachments.length > 0
+  const canSend = hasText || images.length > 0
   const showStop = isRunning && !canSend
 
   return (
@@ -389,7 +403,6 @@ export const Composer = ({
       )}
     >
       {images.length > 0 && <ImageThumbnails images={images} onRemove={handleRemoveImage} />}
-      {attachments.length > 0 && <AttachmentChips attachments={attachments} onRemove={handleRemoveAttachment} />}
       <div ref={hostRef} onMouseDown={handleCardMouseDown} className="min-w-0 px-4 pt-3 pb-1 select-text" />
       <div onMouseDown={handleCardMouseDown} className="flex items-center gap-1 px-2 pt-1 pb-2">
         <DropdownMenu>

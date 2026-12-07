@@ -25,7 +25,7 @@ keyed by the thread's id. So `SessionHost` and the `session_*` commands keep the
 | `claude/transcript.rs` | Finding a prompt in the CLI's transcript file when the ledger no longer has it               |
 | `claude/mod.rs`        | `ClaudeProcess`: spawn, stdin writer, stdout reader, control requests                        |
 | `codex/rpc.rs`         | JSON-RPC framing and the refusals for server requests                                        |
-| `codex/events.rs`      | app-server notifications → `SessionEvent`s, rate limits → usage windows (via `usage.rs`)     |
+| `codex/events.rs`      | app-server notifications → `SessionEvent`s, rate limits → usage windows (`providers/usage.rs`) |
 | `codex/rollout.rs`     | Copying a thread's rollout files from one `CODEX_HOME` to another                            |
 | `codex/mod.rs`         | `CodexServer` (one per account), thread and turn calls                                       |
 | `*/kind.rs`, `gemini.rs`, `muse.rs` | Each kind's `Provider` impl; Gemini's and Muse's ACP flags and access → mode mapping |
@@ -40,7 +40,7 @@ keyed by the thread's id. So `SessionHost` and the `session_*` commands keep the
 1. `ipc.sessionOpen({ sessionId, account, cwd, resumeId, options }, onEvent)` starts or reuses the session's process
    and returns `{ providerSessionId, running }`. Calling it again for the same session swaps the event channel and
    applies new options. `account` is an `InstanceRef` (`{ provider, configDir, instanceId? }`); the host resolves it
-   through `providers.rs` to a `Runtime` (binary path, launch arguments, environment with keychain secrets). A ref
+   through `providers/` to a `Runtime` (binary path, launch arguments, environment with keychain secrets). A ref
    without `instanceId` resolves by kind and config folder, so threads saved before instances keep working.
 2. `ipc.sessionSend(sessionId, messageId, text, images)` sends one prompt. `messageId` is an app uuid; it is the
    Claude message uuid and the Codex `clientUserMessageId`, and it is what rewind and fork point at. It fails while a
@@ -64,7 +64,7 @@ keyed by the thread's id. So `SessionHost` and the `session_*` commands keep the
 
 ## Providers
 
-Instances live in `providers.json` in the data folder (`providers.rs`), created on first run from the accounts in
+Instances live in `providers.json` in the data folder (`providers/`), created on first run from the accounts in
 `state.json` with the same ids (`<kind>:default`, `<kind>:<config folder>`; new ones `<kind>:<uuid>`), so saved model
 choices and favourites keep pointing at them. Every kind always has at least one instance. Secret environment variables
 are stored in the macOS keychain (service `Mood Code provider environment`, account `<instance id>/<NAME>`).
@@ -194,5 +194,5 @@ schema with `codex app-server generate-json-schema --out <dir>` and check enum s
 1. A module in `src-tauri/src/agents/` with a `Kind` implementing `Provider`, a process or server type, a parser to
    `SessionEvent` and tests from real output. An ACP agent only needs its flags and mode mapping wired into `acp/mod.rs`.
 2. A variant in `AgentKind` (and `AgentKind::ALL`), an arm in `provider()`, and an arm in each `SessionHost`
-   operation. `providers.rs` then seeds a default instance for it on the next start.
+   operation. `providers/` then seeds a default instance for it on the next start.
 3. The `AgentKind` union in `src/lib/ipc.ts` and the agent choices in the UI.

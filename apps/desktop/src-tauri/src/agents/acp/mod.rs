@@ -187,7 +187,7 @@ impl AcpProcess {
             .stderr(Stdio::piped())
             .kill_on_drop(true);
         // Its own group, so a stop also ends the commands the agent started.
-        crate::process::in_own_group(&mut command);
+        crate::system::process::in_own_group(&mut command);
         let mut child = command
             .spawn()
             .map_err(|error| AppError::msg(format!("Could not start {label}: {error}")))?;
@@ -235,7 +235,7 @@ impl AcpProcess {
             tokio::select! {
                 _ = child.wait() => {}
                 _ = kill_rx => {
-                    crate::process::kill_group(pid);
+                    crate::system::process::kill_group(pid);
                     let _ = child.kill().await;
                 }
             }

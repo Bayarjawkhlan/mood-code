@@ -1,3 +1,7 @@
+pub mod checkpoints;
+pub mod issues;
+pub mod source_control;
+
 use std::path::{Component, Path};
 use std::process::Stdio;
 use std::time::Duration;
@@ -9,9 +13,9 @@ use tokio::process::Command;
 
 use crate::agents::{AccountRef, AgentKind};
 use crate::error::{AppError, AppResult};
-use crate::fs::MAX_FILE_BYTES;
-use crate::process;
-use crate::source_control::GitProbe;
+use crate::git::source_control::GitProbe;
+use crate::system::process;
+use crate::workspace::fs::MAX_FILE_BYTES;
 
 const GIT_TIMEOUT: Duration = Duration::from_secs(30);
 const COMMIT_TIMEOUT: Duration = Duration::from_secs(120);

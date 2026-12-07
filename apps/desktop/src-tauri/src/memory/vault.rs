@@ -5,7 +5,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{AppError, AppResult};
-use crate::fs::write_atomic;
+use crate::workspace::fs::write_atomic;
 
 pub const INDEX_CAP: usize = 60;
 pub const LINE_CAP: usize = 120;

@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use serde_json::Value;
 
 use crate::agents::{SessionEvent, SubagentStatus, UsageWindow, str_at, truncate};
-use crate::usage;
+use crate::providers::usage;
 
 struct Card {
     name: String,
@@ -293,7 +293,7 @@ pub fn usage_windows(rate_limits: &Value) -> Vec<UsageWindow> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::usage::WindowKind;
+    use crate::providers::usage::WindowKind;
     use serde_json::json;
 
     fn map(mapper: &mut ThreadMapper, line: &str, parent: Option<&str>) -> Mapped {

@@ -11,8 +11,8 @@ use notify::{RecursiveMode, Watcher};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
+use crate::app::store::data_dir;
 use crate::error::{AppError, AppResult, blocking};
-use crate::store::data_dir;
 
 pub const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
 const MAX_LISTED_FILES: usize = 50_000;
@@ -305,7 +305,7 @@ pub async fn fs_resolve_paths(
         )));
     }
     blocking(move || {
-        let home = crate::accounts::home();
+        let home = crate::providers::accounts::home();
         let base = base.map(PathBuf::from);
         Ok(paths
             .iter()

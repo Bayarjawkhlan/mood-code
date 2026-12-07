@@ -11,10 +11,10 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::Notify;
 
+use crate::app::store::user_dir;
 use crate::error::{AppError, AppResult, blocking};
-use crate::fs::write_atomic;
-use crate::projects::is_store_id;
-use crate::store::user_dir;
+use crate::workspace::fs::write_atomic;
+use crate::workspace::projects::is_store_id;
 
 const FIRED_EVENT: &str = "schedule-fired";
 const FILES_EVENT: &str = "schedule-files-changed";

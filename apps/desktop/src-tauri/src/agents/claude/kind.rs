@@ -50,11 +50,11 @@ impl Provider for Kind {
     }
 
     fn sign_in_command(&self, config_dir: Option<&str>) -> String {
-        crate::accounts::claude_sign_in_command(config_dir)
+        crate::providers::accounts::claude_sign_in_command(config_dir)
     }
 
     fn profile(&self, config_dir: Option<&str>, env: &[(String, String)]) -> Profile {
-        let profile = crate::accounts::claude_profile(config_dir);
+        let profile = crate::providers::accounts::claude_profile(config_dir);
         if !profile.signed_in && env.iter().any(|(name, _)| name == "ANTHROPIC_API_KEY") {
             return Profile {
                 plan: Some("API key".into()),

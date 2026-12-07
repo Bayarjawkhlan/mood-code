@@ -75,3 +75,6 @@ libc = "0.2.191"
 [dev-dependencies]
 chrono-tz = "0.10.4"
 tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect"] }
+
+[lints.clippy]
+self_named_module_files = "warn"

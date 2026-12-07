@@ -37,7 +37,7 @@ pub fn kill_all_now() {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     for pid in groups.iter() {
-        crate::process::kill_group(Some(*pid));
+        crate::system::process::kill_group(Some(*pid));
     }
 }
 
@@ -156,10 +156,14 @@ impl Provider for Kind {
             None => std::env::var_os("XDG_DATA_HOME")
                 .filter(|dir| !dir.is_empty())
                 .map(PathBuf::from)
-                .or_else(|| crate::accounts::home().map(|home| home.join(".local/share"))),
+                .or_else(|| {
+                    crate::providers::accounts::home().map(|home| home.join(".local/share"))
+                }),
         };
         let connected: Vec<String> = data
-            .and_then(|data| crate::accounts::read_json(&data.join("opencode/auth.json")))
+            .and_then(|data| {
+                crate::providers::accounts::read_json(&data.join("opencode/auth.json"))
+            })
             .and_then(|auth| auth.as_object().map(|map| map.keys().cloned().collect()))
             .unwrap_or_default();
         Profile {
@@ -275,7 +279,7 @@ impl OpenCodeServer {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
-        crate::process::in_own_group(&mut command);
+        crate::system::process::in_own_group(&mut command);
         let mut child = command
             .spawn()
             .map_err(|error| AppError::msg(format!("Could not start OpenCode: {error}")))?;
@@ -286,12 +290,12 @@ impl OpenCodeServer {
         let watchdog = match watchdog {
             Ok(watchdog) => watchdog,
             Err(error) => {
-                crate::process::kill_group(pid);
+                crate::system::process::kill_group(pid);
                 return Err(error);
             }
         };
         let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take()) else {
-            crate::process::kill_group(pid);
+            crate::system::process::kill_group(pid);
             return Err(AppError::msg("OpenCode started without its pipes"));
         };
         let stderr_tail: Arc<Mutex<VecDeque<String>>> = Arc::default();
@@ -334,7 +338,7 @@ impl OpenCodeServer {
                 tokio::select! {
                     _ = child.wait() => {}
                     _ = kill_rx => {
-                        crate::process::kill_group(pid);
+                        crate::system::process::kill_group(pid);
                         let _ = child.kill().await;
                     }
                 }
@@ -1179,7 +1183,7 @@ mod tests {
         tauri::async_runtime::block_on(async {
             let mut command = tokio::process::Command::new("/bin/sleep");
             command.arg("30").kill_on_drop(true);
-            crate::process::in_own_group(&mut command);
+            crate::system::process::in_own_group(&mut command);
             let mut server = command.spawn().unwrap();
             let group = server.id().unwrap();
             let watchdog = Watchdog::start(group).unwrap();

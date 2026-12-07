@@ -33,7 +33,7 @@ fn vault_dir(app: &AppHandle, memory: &Memory) -> AppResult<PathBuf> {
         .clone();
     match custom {
         Some(dir) => Ok(dir),
-        None => Ok(crate::store::user_dir(app)?.join("vault")),
+        None => Ok(crate::app::store::user_dir(app)?.join("vault")),
     }
 }
 

@@ -59,7 +59,7 @@ fn biome_formatter_enabled(config: &Path) -> bool {
 fn git_tracks(repo_dir: &Path, relative: &Path) -> bool {
     let in_repo = || repo_dir.ancestors().any(|dir| dir.join(".git").exists());
     // Running the macOS stub git would open the Command Line Tools installer on every save.
-    if !crate::source_control::git_ready_cached() {
+    if !crate::git::source_control::git_ready_cached() {
         return in_repo();
     }
     let status = std::process::Command::new("git")
@@ -361,7 +361,7 @@ mod tests {
 
     #[test]
     fn untracked_install_in_a_git_repo_is_used() {
-        crate::source_control::assume_git_ready();
+        crate::git::source_control::assume_git_ready();
         let project = Project::new();
         project.install("prettier");
         project.git(&["init", "-q"]);

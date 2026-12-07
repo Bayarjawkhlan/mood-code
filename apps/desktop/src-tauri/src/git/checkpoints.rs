@@ -4,7 +4,7 @@ use std::process::{Command, Output, Stdio};
 use tauri::State;
 
 use crate::error::{AppError, AppResult, blocking};
-use crate::source_control::GitProbe;
+use crate::git::source_control::GitProbe;
 
 const REF_ROOT: &str = "refs/mood-code/checkpoints";
 const GITLINK_MODE: &str = "160000";

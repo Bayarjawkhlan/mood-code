@@ -7,9 +7,9 @@ use base64::engine::general_purpose::STANDARD;
 use serde::Serialize;
 use tauri::AppHandle;
 
+use crate::app::store::data_dir;
 use crate::error::{AppError, AppResult, blocking};
-use crate::fs::write_atomic;
-use crate::store::data_dir;
+use crate::workspace::fs::write_atomic;
 
 const MAX_ICON_BYTES: u64 = 512 * 1024;
 const MAX_STORE_ID_LEN: usize = 64;

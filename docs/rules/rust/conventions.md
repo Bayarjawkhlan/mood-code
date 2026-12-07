@@ -18,7 +18,7 @@
 
 - Child processes get `kill_on_drop(true)` and an explicit cancel path (a `oneshot` stored in managed state).
 - User text goes to a child through stdin, never as a CLI argument, so text that starts with `-` cannot become a flag.
-- Do not depend on the GUI's inherited `PATH`; `shell_env::inherit_login_path` fixes it once at startup.
+- Do not depend on the GUI's inherited `PATH`; `system::shell_env::inherit_login_path` fixes it once at startup.
 
 ## Style
 

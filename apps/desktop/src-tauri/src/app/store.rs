@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 
 use crate::error::{AppError, AppResult, blocking};
-use crate::fs::write_atomic;
+use crate::workspace::fs::write_atomic;
 
 const DATA_DIR_ENV: &str = "MOOD_CODE_DATA_DIR";
 

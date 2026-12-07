@@ -11,8 +11,8 @@ use tokio::io::AsyncWriteExt;
 use transcribe_rs::SpeechModel;
 use transcribe_rs::whisper_cpp::{WhisperEngine, WhisperInferenceParams};
 
+use crate::app::store;
 use crate::error::{AppError, AppResult, blocking};
-use crate::store;
 
 const MODEL_FILE: &str = "ggml-base.bin";
 const MODEL_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin";

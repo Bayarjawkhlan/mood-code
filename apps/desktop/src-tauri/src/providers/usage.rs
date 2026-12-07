@@ -6,9 +6,9 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::process::{ChildStdout, Command};
 
-use crate::accounts::{self, keychain};
 use crate::agents::{AccountRef, AgentKind};
 use crate::error::{AppError, AppResult, blocking};
+use crate::providers::accounts::{self, keychain};
 
 const CLAUDE_USAGE_URL: &str = "https://api.anthropic.com/api/oauth/usage";
 const CLAUDE_TIMEOUT: Duration = Duration::from_secs(10);

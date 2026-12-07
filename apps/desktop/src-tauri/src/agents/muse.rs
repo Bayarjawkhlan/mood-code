@@ -68,7 +68,9 @@ impl Provider for Kind {
             None => std::env::var_os("XDG_CONFIG_HOME")
                 .filter(|dir| !dir.is_empty())
                 .map(PathBuf::from)
-                .or_else(|| crate::accounts::home().map(|home| self.default_config_dir(&home))),
+                .or_else(|| {
+                    crate::providers::accounts::home().map(|home| self.default_config_dir(&home))
+                }),
         };
         let account = root.is_some_and(|root| root.join("muse/auth.json").is_file());
         let api_key = env.iter().any(|(key, _)| key == "META_API_KEY")

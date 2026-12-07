@@ -1,3 +1,5 @@
+pub mod history;
+
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io::{Read, Write};
@@ -15,7 +17,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, Runtime, State, Window, WindowEvent};
 
 use crate::error::{AppError, AppResult, blocking};
-use crate::history::{History, Recorder};
+use crate::terminal::history::{History, Recorder};
 
 const FALLBACK_SHELL: &str = "/bin/zsh";
 const SHELLS_FILE: &str = "/etc/shells";
@@ -421,8 +423,8 @@ pub async fn terminal_open(
     let (mut command, integrated) =
         shell_command(shell.as_deref(), cwd, integration_dir.as_deref());
     let recorder = if integrated {
-        let nonce = crate::history::new_nonce();
-        command.env(crate::history::NONCE_ENV, &nonce);
+        let nonce = crate::terminal::history::new_nonce();
+        command.env(crate::terminal::history::NONCE_ENV, &nonce);
         let history = history.inner().clone();
         history.set_project_roots(project_roots);
         let opened = history.clone();
@@ -717,7 +719,7 @@ mod tests {
             command.env("TERM", "xterm-256color");
             command.env("BASH_SILENCE_DEPRECATION_WARNING", "1");
             command.env_remove("HISTFILE");
-            command.env(crate::history::NONCE_ENV, "test-nonce");
+            command.env(crate::terminal::history::NONCE_ENV, "test-nonce");
             let terminals = Terminals::default();
             let (sink, events) = collecting_sink();
             let recorder = Recorder::new(history.clone(), "test-nonce".into());

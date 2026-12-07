@@ -15,9 +15,9 @@ use tauri::{AppHandle, State};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 
+use crate::app::store;
 use crate::error::{AppError, AppResult, blocking};
-use crate::process;
-use crate::store;
+use crate::system::process;
 
 pub use builtin::Tool;
 use builtin::{Locator, Source, TOOLS, ToolKind};

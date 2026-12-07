@@ -40,7 +40,7 @@
   one, just far enough to pass, and prints each lift. Theme and Theme Darker use the fixed lifts from ADR 0008
   instead (muted and sidebar text `#959ba7`, ignored `#9298a3`, deleted `#f47285`, ring `#6b9cff`). The generator
   stops with an error if a lift cannot pass.
-- The saved theme is applied before first paint: `src-tauri/src/window.rs` creates the main window with an
+- The saved theme is applied before first paint: `src-tauri/src/app/window.rs` creates the main window with an
   initialization script that sets `data-theme` and the `dark` class, and a matching window background. A test keeps
   its backgrounds and schemes equal to `themes.css`. For a user theme it also injects the theme's block into
   `<style id="user-themes">`, after checking every name and value. `index.html` ships `class="dark"` for the default
@@ -49,7 +49,7 @@
   collection }`, finished token values, never a source. The settings store writes them all into
   `<style id="user-themes">` with `themeBlock()`, the same format as `themes.css`. Create theme edits every token with
   a live preview (`<style id="theme-draft">`, `data-theme="theme-draft"`); Add theme searches Open VSX, installs a
-  VSIX, or reads a file, pasted JSON or an https link. Rust (`themes.rs`) does every request and the checksum and
+  VSIX, or reads a file, pasted JSON or an https link. Rust (`appearance/themes.rs`) does every request and the checksum and
   returns the package's text files; `themesFromPackage` / `themesFromText` map them with `theme-map.ts`. Values that
   are not hex colours are dropped before they reach CSS.
 - Light themes are real: never hard-code a colour or opacity that only works on a dark background. Use the semantic
@@ -65,7 +65,7 @@
   `generate.ts`, then `pnpm themes`. Adding a token: add it to `TOKENS` in `theme-map.ts` (every theme gets it; stored
   user themes fall back to Theme's value until edited), run `pnpm themes`; for a syntax colour, also map it in the
   CodeMirror `HighlightStyle` and the shiki `tokenColors`. Adding or removing a built-in theme also changes `THEMES`
-  in `constants.ts` and in `window.rs`, and needs an ADR.
+  in `constants.ts` and in `app/window.rs`, and needs an ADR.
 - UI text is 13px: `text-sm` is remapped to 0.8125rem in `@theme`, and `body` uses it.
 - Fonts: `--ui-font-family` (Interface font) and `--code-font-family` (Code font) are set on `<html>` by the settings
   store; `--font-sans` and `--font-mono` point at them. The pickers list installed families from `fonts_list`

@@ -9,8 +9,8 @@ use tokio::process::Command;
 use crate::error::{AppError, AppResult, blocking};
 use crate::formatter::builtin::{is_executable, system_dirs};
 use crate::git::output;
-use crate::process::in_own_group;
 use crate::providers::parse_version;
+use crate::system::process::in_own_group;
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(15);
 const LIST_TIMEOUT: Duration = Duration::from_secs(30);

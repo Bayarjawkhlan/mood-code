@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{AppError, AppResult};
-use crate::fs::write_atomic;
+use crate::workspace::fs::write_atomic;
 
 pub const FILE: &str = "remote.json";
 pub const VERSION: u32 = 1;

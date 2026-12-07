@@ -1,3 +1,6 @@
+pub mod accounts;
+pub mod usage;
+
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -263,7 +266,7 @@ impl Providers {
         entries.extend(unknown.iter().cloned());
         let bytes =
             serde_json::to_vec_pretty(&json!({ "version": VERSION, "instances": entries }))?;
-        crate::fs::write_atomic(path, &bytes)
+        crate::workspace::fs::write_atomic(path, &bytes)
     }
 
     pub fn list(&self) -> AppResult<Vec<Instance>> {
@@ -486,7 +489,7 @@ fn apply_draft(instance: &mut Instance, draft: InstanceDraft) -> AppResult<()> {
     }
     let config_dir = match draft.config_dir.as_deref().map(str::trim) {
         None | Some("") => None,
-        Some(dir) => Some(crate::accounts::normalize_config_dir(dir)?),
+        Some(dir) => Some(crate::providers::accounts::normalize_config_dir(dir)?),
     };
     if let Some(color) = &draft.color
         && !(color.starts_with('#')
@@ -875,7 +878,7 @@ pub async fn providers_list(providers: State<'_, Providers>) -> AppResult<Vec<In
 
 #[tauri::command]
 pub async fn providers_kinds() -> AppResult<Vec<KindInfo>> {
-    let home = crate::accounts::home();
+    let home = crate::providers::accounts::home();
     Ok(AgentKind::ALL
         .into_iter()
         .map(provider)

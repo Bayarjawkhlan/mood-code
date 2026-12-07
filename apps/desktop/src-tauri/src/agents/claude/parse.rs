@@ -5,7 +5,7 @@ use serde_json::Value;
 use crate::agents::{
     AccountRef, SessionEvent, SubagentStatus, UsageWindow, str_at, tool_detail, truncate,
 };
-use crate::usage::{self, WindowKind};
+use crate::providers::usage::{self, WindowKind};
 
 const SUBAGENT_TOOLS: [&str; 2] = ["Task", "Agent"];
 

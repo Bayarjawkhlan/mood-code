@@ -17,7 +17,7 @@ use std::sync::{Arc, RwLock};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub use crate::usage::UsageWindow;
+pub use crate::providers::usage::UsageWindow;
 pub use host::SessionHost;
 pub use oneshot::RunsState;
 
@@ -104,7 +104,7 @@ impl InstanceRef {
     }
 
     fn config_root(&self) -> crate::error::AppResult<PathBuf> {
-        crate::accounts::config_path(self.provider, self.config_dir.as_deref())
+        crate::providers::accounts::config_path(self.provider, self.config_dir.as_deref())
     }
 }
 

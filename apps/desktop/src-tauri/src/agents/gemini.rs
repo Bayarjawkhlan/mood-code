@@ -67,7 +67,7 @@ impl Provider for Kind {
     fn profile(&self, config_dir: Option<&str>, env: &[(String, String)]) -> Profile {
         let root = match config_dir {
             Some(dir) => Some(PathBuf::from(dir)),
-            None => crate::accounts::home(),
+            None => crate::providers::accounts::home(),
         }
         .map(|root| root.join(".gemini"));
         let oauth = root
@@ -75,7 +75,9 @@ impl Provider for Kind {
             .is_some_and(|root| root.join("oauth_creds.json").is_file());
         let email = root
             .as_ref()
-            .and_then(|root| crate::accounts::read_json(&root.join("google_accounts.json")))
+            .and_then(|root| {
+                crate::providers::accounts::read_json(&root.join("google_accounts.json"))
+            })
             .and_then(|accounts| accounts["active"].as_str().map(str::to_string));
         let api_key = API_KEY_VARS
             .iter()

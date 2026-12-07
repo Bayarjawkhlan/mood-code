@@ -1,8 +1,8 @@
 use tauri::window::Color;
 use tauri::{AppHandle, Manager, WebviewWindowBuilder};
 
+use crate::app::store;
 use crate::error::AppResult;
-use crate::store;
 
 const MAIN_WINDOW: &str = "main";
 
@@ -198,7 +198,7 @@ mod tests {
 
     #[test]
     fn window_themes_match_the_generated_themes() {
-        let css = include_str!("../../src/styles/themes.css");
+        let css = include_str!("../../../src/styles/themes.css");
         for Theme {
             id,
             background: Color(r, g, b, _),

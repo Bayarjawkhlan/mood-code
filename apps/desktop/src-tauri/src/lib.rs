@@ -1,34 +1,18 @@
-mod accounts;
 mod agents;
-mod checkpoints;
+mod app;
+mod appearance;
+mod automation;
 mod error;
-mod fonts;
 mod formatter;
-mod fs;
 mod git;
-mod history;
-mod issues;
-mod limit_resume;
 pub mod memory;
-mod menu;
-mod power;
-mod process;
-mod projects;
 mod providers;
 mod remote;
-mod scheduler;
-mod search;
-pub mod shell_env;
 mod simulators;
-mod source_control;
-mod store;
+pub mod system;
 mod terminal;
-mod themes;
-mod tray;
-mod updates;
-mod usage;
 mod voice;
-mod window;
+mod workspace;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -42,56 +26,56 @@ pub fn run() {
         .manage(agents::RunsState::default())
         .manage(agents::SessionHost::new(providers.clone()))
         .manage(providers.clone())
-        .manage(fs::WatcherState::default())
+        .manage(workspace::fs::WatcherState::default())
         .manage(voice::VoiceState::default())
         .manage(formatter::FormatterDownloads::default())
         .manage(terminal::Terminals::default())
-        .manage(history::History::default())
-        .manage(search::Searches::default())
-        .manage(power::KeepAwake::default())
-        .manage(menu::QuitState::default())
-        .manage(menu::KeyRepeat::default())
-        .manage(scheduler::Scheduler::default())
+        .manage(terminal::history::History::default())
+        .manage(workspace::search::Searches::default())
+        .manage(system::power::KeepAwake::default())
+        .manage(app::menu::QuitState::default())
+        .manage(app::menu::KeyRepeat::default())
+        .manage(automation::scheduler::Scheduler::default())
         .manage(memory::Memory::default())
-        .manage(fonts::Fonts::default())
-        .manage(source_control::GitProbe::default())
-        .manage(limit_resume::LimitResumes::default())
-        .manage(updates::Updates::default())
+        .manage(appearance::fonts::Fonts::default())
+        .manage(git::source_control::GitProbe::default())
+        .manage(automation::limit_resume::LimitResumes::default())
+        .manage(app::updates::Updates::default())
         .manage(remote.clone())
         .on_window_event(terminal::on_window_event)
         .on_page_load(remote::on_page_load)
-        .on_window_event(tray::on_window_event)
+        .on_window_event(app::tray::on_window_event)
         .setup(move |app| {
-            window::create_main(app.handle())?;
-            providers.init(&store::data_dir(app.handle())?);
+            app::window::create_main(app.handle())?;
+            providers.init(&app::store::data_dir(app.handle())?);
             agents::host::prune_stale_images(app.handle());
-            tray::setup(app.handle())?;
+            app::tray::setup(app.handle())?;
             #[cfg(target_os = "macos")]
-            menu::watch_key_repeat(app.handle());
-            scheduler::start(app.handle());
-            limit_resume::start(app.handle());
-            source_control::warm_git_probe(app.handle());
-            remote.init(app.handle(), store::data_dir(app.handle())?);
+            app::menu::watch_key_repeat(app.handle());
+            automation::scheduler::start(app.handle());
+            automation::limit_resume::start(app.handle());
+            git::source_control::warm_git_probe(app.handle());
+            remote.init(app.handle(), app::store::data_dir(app.handle())?);
             Ok(())
         });
     #[cfg(target_os = "macos")]
     let builder = builder
-        .menu(menu::app_menu)
-        .on_menu_event(menu::on_menu_event);
+        .menu(app::menu::app_menu)
+        .on_menu_event(app::menu::on_menu_event);
     builder
         .invoke_handler(tauri::generate_handler![
-            fonts::fonts_list,
-            themes::themes_search,
-            themes::themes_install,
-            themes::themes_fetch_url,
-            fs::list_dir,
-            fs::list_files,
-            fs::read_file,
-            fs::write_file,
-            fs::watch_dir,
-            fs::fs_create_file,
-            fs::fs_create_dir,
-            fs::fs_resolve_paths,
+            appearance::fonts::fonts_list,
+            appearance::themes::themes_search,
+            appearance::themes::themes_install,
+            appearance::themes::themes_fetch_url,
+            workspace::fs::list_dir,
+            workspace::fs::list_files,
+            workspace::fs::read_file,
+            workspace::fs::write_file,
+            workspace::fs::watch_dir,
+            workspace::fs::fs_create_file,
+            workspace::fs::fs_create_dir,
+            workspace::fs::fs_resolve_paths,
             formatter::format_resolve,
             formatter::format_text,
             formatter::prettier::prettier_config,
@@ -113,27 +97,27 @@ pub fn run() {
             git::git_generate_commit_message,
             git::gh_status,
             git::gh_pr_create,
-            issues::issues_repo,
-            issues::issues_list,
-            issues::issues_view,
-            issues::issues_labels,
-            source_control::git_tool_status,
-            source_control::scm_provider_status,
+            git::issues::issues_repo,
+            git::issues::issues_list,
+            git::issues::issues_view,
+            git::issues::issues_labels,
+            git::source_control::git_tool_status,
+            git::source_control::scm_provider_status,
             simulators::simulator_tools,
             simulators::simulator_devices,
             simulators::simulator_open,
             simulators::simulator_shutdown,
             simulators::simulator_erase,
-            projects::project_icon,
-            projects::image_data_url,
-            projects::scratch_dir,
-            projects::scratch_remove,
-            projects::save_project_icon,
-            projects::read_project_icon,
-            projects::remove_project_icon,
-            store::load_state,
-            store::save_state,
-            store::backup_state,
+            workspace::projects::project_icon,
+            workspace::projects::image_data_url,
+            workspace::projects::scratch_dir,
+            workspace::projects::scratch_remove,
+            workspace::projects::save_project_icon,
+            workspace::projects::read_project_icon,
+            workspace::projects::remove_project_icon,
+            app::store::load_state,
+            app::store::save_state,
+            app::store::backup_state,
             agents::oneshot::agent_run,
             agents::oneshot::agent_cancel,
             agents::host::session_open,
@@ -156,14 +140,14 @@ pub fn run() {
             providers::provider_delete,
             providers::provider_set_env,
             providers::provider_set_models,
-            accounts::accounts_detect,
-            accounts::account_inspect,
-            usage::usage_read,
-            limit_resume::limit_resume_set,
-            limit_resume::limit_resume_clear,
-            checkpoints::checkpoint_create,
-            checkpoints::checkpoint_restore,
-            checkpoints::checkpoints_prune,
+            providers::accounts::accounts_detect,
+            providers::accounts::account_inspect,
+            providers::usage::usage_read,
+            automation::limit_resume::limit_resume_set,
+            automation::limit_resume::limit_resume_clear,
+            git::checkpoints::checkpoint_create,
+            git::checkpoints::checkpoint_restore,
+            git::checkpoints::checkpoints_prune,
             voice::voice_model_status,
             voice::voice_model_download,
             voice::voice_transcribe,
@@ -171,27 +155,27 @@ pub fn run() {
             terminal::terminal_write,
             terminal::terminal_resize,
             terminal::terminal_close,
-            history::history_suggest,
-            history::history_clear,
-            search::search_start,
-            search::search_cancel,
-            scheduler::scheduler_sync,
-            scheduler::schedule_preview,
-            scheduler::schedule_dir,
-            scheduler::schedule_files,
-            scheduler::schedule_write_instructions,
-            scheduler::schedule_resolve_proposal,
-            scheduler::schedule_remove,
-            scheduler::schedule_import_list,
-            power::power_keep_awake,
-            menu::app_set_quit_mode,
-            menu::app_quit,
-            updates::app_about,
-            updates::update_check,
-            updates::update_download,
-            updates::update_install,
-            menu::menu_set,
-            window::window_close,
+            terminal::history::history_suggest,
+            terminal::history::history_clear,
+            workspace::search::search_start,
+            workspace::search::search_cancel,
+            automation::scheduler::scheduler_sync,
+            automation::scheduler::schedule_preview,
+            automation::scheduler::schedule_dir,
+            automation::scheduler::schedule_files,
+            automation::scheduler::schedule_write_instructions,
+            automation::scheduler::schedule_resolve_proposal,
+            automation::scheduler::schedule_remove,
+            automation::scheduler::schedule_import_list,
+            system::power::power_keep_awake,
+            app::menu::app_set_quit_mode,
+            app::menu::app_quit,
+            app::updates::app_about,
+            app::updates::update_check,
+            app::updates::update_download,
+            app::updates::update_install,
+            app::menu::menu_set,
+            app::window::window_close,
             memory::memory_configure,
             memory::memory_vault,
             memory::memory_notes,
@@ -220,6 +204,6 @@ pub fn run() {
                 app.state::<agents::SessionHost>().kill_servers_now();
                 app.state::<remote::Remote>().shutdown();
             }
-            tray::on_run_event(app, event);
+            app::tray::on_run_event(app, event);
         });
 }

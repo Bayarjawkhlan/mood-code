@@ -54,10 +54,10 @@ impl Provider for Kind {
     }
 
     fn sign_in_command(&self, config_dir: Option<&str>) -> String {
-        crate::accounts::codex_sign_in_command(config_dir)
+        crate::providers::accounts::codex_sign_in_command(config_dir)
     }
 
     fn profile(&self, config_dir: Option<&str>, _env: &[(String, String)]) -> Profile {
-        crate::accounts::codex_profile(config_dir)
+        crate::providers::accounts::codex_profile(config_dir)
     }
 }

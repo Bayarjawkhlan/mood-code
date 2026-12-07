@@ -5,8 +5,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use rusqlite::{Connection, OptionalExtension, params};
 use tauri::{AppHandle, State};
 
+use crate::app::store::data_dir;
 use crate::error::{AppError, AppResult, blocking};
-use crate::store::data_dir;
 
 const DB_FILE: &str = "history.db";
 const MAX_COMMAND_CHARS: usize = 2_000;

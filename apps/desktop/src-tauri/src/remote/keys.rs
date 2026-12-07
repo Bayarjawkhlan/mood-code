@@ -15,7 +15,7 @@ pub enum KeyStore {
 
 // A test data dir (MOOD_CODE_DATA_DIR) keeps its key beside it, so test runs never touch the user's keychain item.
 pub fn store_for(data_dir: &Path) -> KeyStore {
-    if cfg!(target_os = "macos") && !crate::store::data_dir_overridden() {
+    if cfg!(target_os = "macos") && !crate::app::store::data_dir_overridden() {
         KeyStore::Keychain
     } else {
         KeyStore::File(data_dir.join(KEY_FILE))

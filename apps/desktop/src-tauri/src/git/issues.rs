@@ -5,8 +5,8 @@ use serde_json::Value;
 use tauri::State;
 
 use crate::error::{AppError, AppResult};
+use crate::git::source_control::GitProbe;
 use crate::git::{failure, gh, output, run};
-use crate::source_control::GitProbe;
 
 const GH_TIMEOUT: Duration = Duration::from_secs(60);
 const PAGE_SIZE: u32 = 50;

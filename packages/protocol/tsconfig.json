@@ -18,5 +18,5 @@
     "noUncheckedIndexedAccess": true,
     "types": ["node"]
   },
-  "include": ["ts", "scripts"]
+  "include": ["ts", "scripts", "bin"]
 }

@@ -10,7 +10,8 @@
   "scripts": {
     "gen": "node scripts/gen.ts",
     "check-types": "tsc --noEmit",
-    "test": "node --test 'ts/test/*.test.ts'"
+    "test": "node --test 'ts/test/*.test.ts'",
+    "remote": "node bin/mood-remote.ts"
   },
   "dependencies": {
     "tweetnacl": "^1.0.3"
@@ -18,5 +19,8 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "typescript": "~6.0.3"
+  },
+  "bin": {
+    "mood-remote": "./bin/mood-remote.ts"
   }
 }

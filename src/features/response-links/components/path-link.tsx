@@ -1,3 +1,4 @@
+import { openUrl } from '@tauri-apps/plugin-opener'
 import { type ComponentProps, Fragment, type KeyboardEvent, type MouseEvent, type ReactNode, useMemo } from 'react'
 import type { ExtraProps } from 'react-markdown'
 
@@ -60,7 +61,15 @@ export const ChatLink = ({ href, children, node: _node, ...props }: ComponentPro
   href !== undefined && parsePathRef(href, true) ? (
     <PathLink href={href}>{children}</PathLink>
   ) : (
-    <a href={href} {...props}>
+    <a
+      href={href}
+      {...props}
+      onClick={(event) => {
+        // A followed link would navigate the app's own web view away from the app.
+        event.preventDefault()
+        if (href?.startsWith('https://') || href?.startsWith('http://')) void openUrl(href)
+      }}
+    >
       {children}
     </a>
   )

@@ -13,7 +13,7 @@ handshake is encrypted; the protocol, its types and the handshake live in `packa
 | `mod.rs`       | `Remote` (managed state), the `remote_*` commands, starting and stopping the server             |
 | `config.rs`    | `remote.json`: on/off, port, listen mode, custom addresses, paired devices                      |
 | `keys.rs`      | The desktop's static key: the keychain, or a 0600 file when `MOOD_CODE_DATA_DIR` is set         |
-| `net.rs`       | LAN and Tailscale addresses, and which kind a peer address is                                   |
+| `net.rs`       | LAN and Tailscale addresses (a 100.64/10 address counts only on a Tailscale interface)          |
 | `pairing.rs`   | Single-use tokens, the pairing link and QR, the Allow question, fingerprints                    |
 | `server.rs`    | Accept loop, pre-auth limits, the handshake, `hello`, the reader and writer task per connection |
 | `hub.rs`       | Live connections: one per device, their queues, watched threads and subscribed terminals        |
@@ -22,7 +22,8 @@ handshake is encrypted; the protocol, its types and the handshake live in `packa
 | `files.rs`     | `fileList` and `fileRead` inside a project root                                                 |
 
 The web view side is `src/features/remote/`: `utils.ts` (the dispatcher, projections, the publisher, `watchRemote()`
-mounted in `__root.tsx`) and `components/` (Settings → Devices).
+mounted in `__root.tsx`, the first-connect toast) and `components/` (Settings → Devices, and the top-bar indicator
+shown while the server listens).
 
 ## Flow
 
@@ -34,18 +35,38 @@ mounted in `__root.tsx`) and `components/` (Settings → Devices).
    page reload detaches it in `on_page_load`.
 4. While a phone is connected, the web view diffs its stores every 150 ms and sends events with `remote_publish`.
    Rust sends transcript events only to phones watching that thread.
+5. Turning the server off or changing how it listens stops the accept loop, cancels a pending Allow, and closes every
+   live session: `serve()` gets the stop signal and selects on it. Stopping and **Reset pairing key** both bump the
+   generation; a connection that saw another generation at hs1 is refused at `hello`.
+6. When the writer task ends (a close, a send that timed out), the reader is dropped with it, so the socket closes.
 
 ## Rules
 
 - A command from a phone calls the same function the desktop UI calls (`submitPrompt`, `answerApproval`, the
   terminal feature's tabs). No command changes a thread's access level or model.
+- A `sendPrompt` or `startThread` whose text starts with `/` (after spaces) gets `badRequest`: agent CLIs read it as a
+  command (`/model`, `/permissions`). `bridge.rs` refuses it before it reaches the web view.
+- Every pairing waits for **Allow** on the desktop; there is no setting to skip it.
 - The device record is checked again before every command, so a revoked phone loses access on its next request.
   Revoking sends the encrypted `deviceRevoked` event, then closes with 4403.
 - Never log keys, pairing secrets, tokens, links or decrypted payloads, and never put them in an error.
 - A file path from a phone is resolved lexically, then canonicalized, and must stay inside the project root; symlinks
-  out of it are refused with `forbiddenPath`.
-- Limits live as constants beside the code that enforces them (`server.rs`, `hub.rs`, `files.rs`); keep the spec's
-  numbers when you change one.
+  out of it are refused with `forbiddenPath`. The file is opened with `O_NOFOLLOW | O_NONBLOCK`, must be a regular
+  file, and its real path is checked against the root again (`F_GETPATH`, `/proc/self/fd`). Listings skip FIFOs,
+  sockets and devices.
+- A reply too large for one frame goes out as `tooLarge` for the same request id; an event that large is dropped.
+- Limits live as constants beside the code that enforces them; keep the spec's numbers when you change one:
+
+  | Limit                                            | Value                  | Where                      |
+  | ------------------------------------------------ | ---------------------- | -------------------------- |
+  | Queued frames, queued bytes per connection       | 256, 16 MiB, then 4408 | `hub.rs`                   |
+  | One send to a phone                              | 10 s, then torn down   | `server.rs`                |
+  | Watched threads per connection, thread id length | 64, 128 bytes          | `hub.rs`, `bridge.rs`      |
+  | Handshakes per address (counted once admitted)   | 20 a minute            | `server.rs`                |
+  | User, assistant and notice text in a view        | 64 KB, `textTruncated` | `features/remote/`         |
+  | File text, JSON-encoded                          | 2 MiB                  | `files.rs`                 |
+  | Terminals a phone opens                          | 8, then `rateLimited`  | `features/remote/utils.ts` |
+  | `snooze.until`                                   | at most a year ahead   | `features/remote/utils.ts` |
 
 ## Checking without a phone
 

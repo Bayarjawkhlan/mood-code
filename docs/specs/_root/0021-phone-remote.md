@@ -53,7 +53,8 @@ side and the shared protocol. Terms: **Paired device**, **Pairing** (to add to `
   connected.
 - **AC-9 Terminal and files** (capabilities `terminal.v1`, `files.v1`): a phone lists, opens, types into, resizes and
   closes a project's terminals, which also appear as tabs on the desktop; it lists folders and reads text files (at
-  most 1 MiB) inside a project root, never outside it, symlinks included.
+  most 1 MiB) inside a project root, never outside it, symlinks included. By design a phone can attach to any desktop
+  terminal, not only the ones it opened, by typing into or resizing it.
 - **AC-10 Window hidden**: everything works while the window is hidden in the tray. Without an attached dispatcher
   (the web view reloading) commands get `desktopNotReady`.
 - **AC-11 Test client**: `packages/protocol/bin/mood-remote.ts` pairs from a link and runs every command, for checks
@@ -78,7 +79,7 @@ The plan of record is ADR 0016 plus these files:
 `remote.json`:
 
 ```
-{ version: 1, enabled: false, port: 47321, listen: 'all' | 'tailscale', customAddresses: [], requireConfirm: true,
+{ version: 1, enabled: false, port: 47321, listen: 'all' | 'tailscale', customAddresses: [],
   devices: [{ id, name, platform, publicKey, pairedAt, lastSeenAt }] }
 ```
 

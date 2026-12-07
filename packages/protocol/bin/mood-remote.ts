@@ -8,18 +8,17 @@ import {
   ConnectionClosedError,
   HandshakeError,
   RequestError,
+  PAIR_LINK_PREFIX,
   connect,
+  decodePairLink,
   fromBase64Url,
   generateKeyPair,
   keyPairFromSecret,
   toBase64Url,
-  utf8Decode,
   type DeviceMode,
   type ProtocolClient,
   type WebSocketLike
 } from '../ts/client/index.ts'
-
-type PairLink = { v: number; n: string; a: Array<string>; p: number; k: string; t: string; s: string; x: number }
 
 type Stored = {
   machineName: string
@@ -101,16 +100,6 @@ const fingerprint = (publicKey: Uint8Array) => {
     if (out.length === 8) break
   }
   return out
-}
-
-const parseLink = (link: string): PairLink => {
-  const marker = link.indexOf('#')
-  if (!link.startsWith('moodcode://pair#') || marker < 0) fail('Expected a moodcode://pair#… link')
-  try {
-    return JSON.parse(utf8Decode(fromBase64Url(link.slice(marker + 1)))) as PairLink
-  } catch {
-    return fail('The link does not hold pairing data')
-  }
 }
 
 type Tap = { first: Uint8Array | null; replay: () => void }
@@ -210,7 +199,7 @@ const portFor = (flags: Flags, port: number) => Number(text(flags, 'port') ?? po
 const appInfo = { appVersion: 'mood-remote', platform: 'node' }
 
 const pair = async (link: string, flags: Flags) => {
-  const data = parseLink(link)
+  const data = decodePairLink(link) ?? fail(`Expected a ${PAIR_LINK_PREFIX}… link with pairing data`)
   const deviceKey = generateKeyPair()
   console.log(`Device fingerprint: ${fingerprint(deviceKey.publicKey)} (the computer shows the same)`)
   if (data.x < Date.now()) console.log('Note: this link has expired; the computer should refuse it.')

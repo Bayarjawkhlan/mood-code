@@ -1,3 +1,4 @@
+import { msg } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 
 import { dictateAt, submitComposerAt } from '@/features/composer/utils'
@@ -27,7 +28,7 @@ const threadRoot = (target: Element | null) =>
 
 const jumpToThread = (position: number): Command => ({
   id: `thread.jump${position}`,
-  title: `Go to thread ${position}`,
+  title: msg`Go to thread ${position}`,
   category: 'Thread',
   defaultKeys: keys(`Meta+Digit${position}`),
   when: 'always',
@@ -42,7 +43,7 @@ const jumpToThread = (position: number): Command => ({
 registerCommands([
   {
     id: 'general.commandPalette',
-    title: 'Show all commands',
+    title: msg`Show all commands`,
     category: 'General',
     defaultKeys: keys('Shift+Meta+KeyP'),
     when: 'always',
@@ -54,7 +55,7 @@ registerCommands([
   },
   {
     id: 'general.settings',
-    title: 'Open settings',
+    title: msg`Open settings`,
     category: 'General',
     defaultKeys: keys('Meta+Comma'),
     when: 'always',
@@ -62,7 +63,7 @@ registerCommands([
   },
   {
     id: 'general.addProject',
-    title: 'Add project',
+    title: msg`Add project`,
     category: 'General',
     defaultKeys: null,
     when: 'always',
@@ -73,7 +74,7 @@ registerCommands([
   },
   {
     id: 'general.closeWindow',
-    title: 'Close window',
+    title: msg`Close window`,
     category: 'General',
     defaultKeys: keys('Shift+Meta+KeyW'),
     when: 'always',
@@ -81,7 +82,7 @@ registerCommands([
   },
   {
     id: 'general.keyboardShortcuts',
-    title: 'Show keyboard shortcuts',
+    title: msg`Show keyboard shortcuts`,
     category: 'General',
     defaultKeys: null,
     when: 'always',
@@ -89,7 +90,7 @@ registerCommands([
   },
   {
     id: 'general.checkForUpdates',
-    title: 'Check for updates',
+    title: msg`Check for updates`,
     category: 'General',
     defaultKeys: null,
     when: 'always',
@@ -97,7 +98,7 @@ registerCommands([
   },
   {
     id: 'general.reportIssue',
-    title: 'Report an issue',
+    title: msg`Report an issue`,
     category: 'General',
     defaultKeys: null,
     when: 'always',
@@ -105,7 +106,7 @@ registerCommands([
   },
   {
     id: 'view.toggleRightSidebar',
-    title: 'Toggle right sidebar',
+    title: msg`Toggle right sidebar`,
     category: 'View',
     defaultKeys: keys('Meta+KeyB'),
     when: 'always',
@@ -117,7 +118,7 @@ registerCommands([
   },
   {
     id: 'view.toggleSidebar',
-    title: 'Toggle left sidebar',
+    title: msg`Toggle left sidebar`,
     category: 'View',
     defaultKeys: keys('Alt+Meta+KeyB'),
     when: 'always',
@@ -125,7 +126,7 @@ registerCommands([
   },
   {
     id: 'view.toggleTerminal',
-    title: 'Toggle bottom panel',
+    title: msg`Toggle bottom panel`,
     category: 'View',
     defaultKeys: keys('Meta+KeyJ'),
     when: 'always',
@@ -133,7 +134,7 @@ registerCommands([
   },
   {
     id: 'view.files',
-    title: 'Show files',
+    title: msg`Show files`,
     category: 'View',
     defaultKeys: keys('Shift+Meta+KeyE'),
     when: 'always',
@@ -141,7 +142,7 @@ registerCommands([
   },
   {
     id: 'view.sourceControl',
-    title: 'Show Git tab',
+    title: msg`Show Git tab`,
     category: 'View',
     defaultKeys: keys('Ctrl+Shift+KeyG'),
     when: 'always',
@@ -149,7 +150,7 @@ registerCommands([
   },
   {
     id: 'view.scripts',
-    title: 'Show scripts',
+    title: msg`Show scripts`,
     category: 'View',
     defaultKeys: null,
     when: 'always',
@@ -157,7 +158,7 @@ registerCommands([
   },
   {
     id: 'view.back',
-    title: 'Go back',
+    title: msg`Go back`,
     category: 'View',
     defaultKeys: keys('Ctrl+Minus'),
     when: 'always',
@@ -165,7 +166,7 @@ registerCommands([
   },
   {
     id: 'view.forward',
-    title: 'Go forward',
+    title: msg`Go forward`,
     category: 'View',
     defaultKeys: keys('Ctrl+Shift+Minus'),
     when: 'always',
@@ -173,7 +174,7 @@ registerCommands([
   },
   {
     id: 'view.zoomIn',
-    title: 'Zoom in',
+    title: msg`Zoom in`,
     category: 'View',
     defaultKeys: keys('Meta+Equal'),
     when: 'always',
@@ -182,7 +183,7 @@ registerCommands([
   {
     // ⌘+ is typed with Shift on most layouts, so it gets its own binding next to ⌘=.
     id: 'view.zoomInWithShift',
-    title: 'Zoom in (⌘+)',
+    title: msg`Zoom in (⌘+)`,
     category: 'View',
     defaultKeys: keys('Shift+Meta+Equal'),
     when: 'always',
@@ -190,7 +191,7 @@ registerCommands([
   },
   {
     id: 'view.zoomOut',
-    title: 'Zoom out',
+    title: msg`Zoom out`,
     category: 'View',
     defaultKeys: keys('Meta+Minus'),
     when: 'always',
@@ -198,7 +199,7 @@ registerCommands([
   },
   {
     id: 'view.resetZoom',
-    title: 'Reset zoom',
+    title: msg`Reset zoom`,
     category: 'View',
     defaultKeys: keys('Meta+Digit0'),
     when: 'always',
@@ -206,7 +207,7 @@ registerCommands([
   },
   {
     id: 'thread.new',
-    title: 'New thread',
+    title: msg`New thread`,
     category: 'Thread',
     defaultKeys: keys('Meta+KeyN'),
     when: 'always',
@@ -215,7 +216,7 @@ registerCommands([
   },
   {
     id: 'thread.newWithoutProject',
-    title: 'New thread without a project',
+    title: msg`New thread without a project`,
     category: 'Thread',
     defaultKeys: keys('Shift+Meta+KeyN'),
     when: 'always',
@@ -230,7 +231,7 @@ registerCommands([
   ...Array.from({ length: THREAD_JUMP_COUNT }, (_, index) => jumpToThread(index + 1)),
   {
     id: 'thread.send',
-    title: 'Send message',
+    title: msg`Send message`,
     category: 'Thread',
     defaultKeys: keys('Meta+Enter'),
     when: 'composer',
@@ -238,7 +239,7 @@ registerCommands([
   },
   {
     id: 'thread.stop',
-    title: 'Stop the current turn',
+    title: msg`Stop the current turn`,
     category: 'Thread',
     defaultKeys: keys('Meta+Period'),
     when: 'thread',
@@ -249,7 +250,7 @@ registerCommands([
   },
   {
     id: 'thread.closeSplit',
-    title: 'Close split',
+    title: msg`Close split`,
     category: 'Thread',
     defaultKeys: keys('Meta+KeyW'),
     when: 'thread',
@@ -260,7 +261,7 @@ registerCommands([
   },
   {
     id: 'thread.modelPicker',
-    title: 'Choose model',
+    title: msg`Choose model`,
     category: 'Thread',
     defaultKeys: keys('Shift+Meta+KeyM'),
     when: 'thread',
@@ -268,7 +269,7 @@ registerCommands([
   },
   {
     id: 'thread.dictate',
-    title: 'Start or stop dictation',
+    title: msg`Start or stop dictation`,
     category: 'Thread',
     defaultKeys: keys('Shift+Meta+KeyD'),
     when: 'composer',

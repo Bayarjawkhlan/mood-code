@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
@@ -31,10 +32,10 @@ export const ShortcutHandler = () => {
     if (!hasUpgradeConflicts) return
     const timer = setTimeout(() => {
       clearUpgradeConflicts()
-      toast('New default shortcuts share keys with some of yours', {
-        description: 'Where both apply, yours runs. Review them in Settings → Keybindings.',
+      toast(t`New default shortcuts share keys with some of yours`, {
+        description: t`Where both apply, yours runs. Review them in Settings → Keybindings.`,
         duration: 15_000,
-        action: { label: 'Review', onClick: () => useSettingsDialog.getState().open('keybindings') }
+        action: { label: t`Review`, onClick: () => useSettingsDialog.getState().open('keybindings') }
       })
     })
     return () => clearTimeout(timer)

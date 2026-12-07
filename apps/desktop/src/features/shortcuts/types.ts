@@ -1,4 +1,7 @@
+import type { MessageDescriptor } from '@lingui/core'
 import type { useNavigate } from '@tanstack/react-router'
+
+import type { Label } from '@/lib/i18n'
 
 import type { COMMAND_CATEGORIES, COMMAND_WHENS, MODIFIERS } from './constants'
 
@@ -25,7 +28,7 @@ export type CommandRun = {
 
 export type Command = {
   id: string
-  title: string
+  title: Label
   category: CommandCategory
   defaultKeys: KeyBinding | null
   when: CommandWhen
@@ -43,7 +46,9 @@ export type Command = {
 // A command id absent here uses its default keys; null means the user removed its shortcut.
 export type KeyOverrides = Record<string, KeyBinding | null>
 
-export type RecordHint = { kind: 'reserved'; combo: KeyCombo; action: string } | { kind: 'noModifier'; combo: KeyCombo }
+export type RecordHint =
+  | { kind: 'reserved'; combo: KeyCombo; action: MessageDescriptor }
+  | { kind: 'noModifier'; combo: KeyCombo }
 
 export type Recorder =
   | { kind: 'idle' }

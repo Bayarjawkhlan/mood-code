@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { RotateCcwIcon, SearchIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -5,8 +6,9 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
+import { useTranslate } from '@/lib/i18n'
 
-import { SECOND_STEP_MS } from '../constants'
+import { CATEGORY_LABELS, SECOND_STEP_MS } from '../constants'
 import { useShortcuts } from '../store'
 import type { KeyBinding } from '../types'
 import {
@@ -35,6 +37,9 @@ export const KeybindingsSection = () => {
   const recorderKind = useShortcuts((state) => state.recorder.kind)
   const resetAll = useShortcuts((state) => state.resetAll)
 
+  const { t } = useLingui()
+  const translate = useTranslate()
+
   const [query, setQuery] = useState('')
   const [held, setHeld] = useState('')
   const [announcement, setAnnouncement] = useState('')
@@ -44,12 +49,16 @@ export const KeybindingsSection = () => {
   // Window capture runs before Radix's Escape handler; the shortcut handler stands down while recording.
   useEffect(() => {
     if (recorderKind === 'idle') return
-    const titleOf = (commandId: string) => useShortcuts.getState().commands[commandId]?.title ?? 'This command'
+    const titleOf = (commandId: string) => {
+      const command = useShortcuts.getState().commands[commandId]
+      return command ? translate(command.title) : t`This command`
+    }
     let secondStepTimer: ReturnType<typeof setTimeout> | undefined
 
     const announceResult = (title: string, binding: KeyBinding) => {
       const { recorder } = useShortcuts.getState()
-      if (recorder.kind === 'idle') setAnnouncement(`${title} is now ${speakCombo(binding)}`)
+      const spoken = speakCombo(binding)
+      if (recorder.kind === 'idle') setAnnouncement(t`${title} is now ${spoken}`)
       if (recorder.kind === 'recording' && recorder.hint) setAnnouncement(hintText(recorder.hint, speakCombo))
     }
 
@@ -61,7 +70,8 @@ export const KeybindingsSection = () => {
         swallow(event)
         state.cancelRecording()
         keysButtonFor(recorder.commandId)?.focus()
-        setAnnouncement(`${titleOf(recorder.commandId)} keeps its shortcut`)
+        const title = titleOf(recorder.commandId)
+        setAnnouncement(t`${title} keeps its shortcut`)
         return
       }
       if (recorder.kind !== 'recording') return
@@ -74,12 +84,12 @@ export const KeybindingsSection = () => {
       if (event.repeat) return
       if (isPlain(event) && event.key === 'Escape') {
         state.cancelRecording()
-        setAnnouncement(`Recording cancelled. ${title} keeps its shortcut`)
+        setAnnouncement(t`Recording cancelled. ${title} keeps its shortcut`)
         return
       }
       if (isPlain(event) && (event.key === 'Backspace' || event.key === 'Delete')) {
         state.setKeys(recorder.commandId, null)
-        setAnnouncement(`${title} has no shortcut now`)
+        setAnnouncement(t`${title} has no shortcut now`)
         return
       }
       const combo = comboFromEvent(event)
@@ -109,16 +119,16 @@ export const KeybindingsSection = () => {
       window.removeEventListener('keyup', handleKeyUp, true)
       setHeld('')
     }
-  }, [recorderKind])
+  }, [recorderKind, t, translate])
 
   const handleResetAll = () => {
     const previous = overrides
     resetAll()
-    setAnnouncement('Every shortcut is back to its default')
-    toast('Keyboard shortcuts reset to defaults', {
+    setAnnouncement(t`Every shortcut is back to its default`)
+    toast(t`Keyboard shortcuts reset to defaults`, {
       // The open dialog sets pointer-events: none on <body>, which the toaster inherits.
       className: 'pointer-events-auto',
-      action: { label: 'Undo', onClick: () => useShortcuts.setState({ overrides: previous }) }
+      action: { label: t`Undo`, onClick: () => useShortcuts.setState({ overrides: previous }) }
     })
   }
 
@@ -126,6 +136,7 @@ export const KeybindingsSection = () => {
     (command) => command.rebindable !== false && matchesQuery(command, overrides, query)
   )
   const groups = groupByCategory(visible)
+  const trimmed = query.trim()
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-2">
@@ -136,8 +147,8 @@ export const KeybindingsSection = () => {
           <InputGroupInput
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search commands or keys"
-            aria-label="Search keyboard shortcuts"
+            placeholder={t`Search commands or keys`}
+            aria-label={t`Search keyboard shortcuts`}
             spellCheck={false}
             autoComplete="off"
             className="md:text-[13px]"
@@ -151,13 +162,15 @@ export const KeybindingsSection = () => {
           className="text-[13px] text-muted-foreground"
         >
           <RotateCcwIcon data-icon="inline-start" />
-          Reset all
+          <Trans>Reset all</Trans>
         </Button>
       </div>
 
       <p className="px-1 text-xs text-muted-foreground">
-        Click a shortcut, then press the new keys. For a two-step shortcut, press the second key within a second. Escape
-        cancels, Backspace removes the shortcut.
+        <Trans>
+          Click a shortcut, then press the new keys. For a two-step shortcut, press the second key within a second.
+          Escape cancels, Backspace removes the shortcut.
+        </Trans>
       </p>
 
       <KeyConflicts onAnnounce={setAnnouncement} />
@@ -170,7 +183,7 @@ export const KeybindingsSection = () => {
             className="flex flex-col gap-2"
           >
             <h3 id={`keys-group-${group.category}`} className="px-1 text-xs font-medium text-muted-foreground">
-              {group.category}
+              {translate(CATEGORY_LABELS[group.category])}
             </h3>
             <div className="divide-y rounded-lg border bg-card">
               {group.commands.map((command) => (
@@ -182,8 +195,12 @@ export const KeybindingsSection = () => {
       ) : (
         <Empty className="py-16">
           <EmptyHeader>
-            <EmptyTitle className="text-[13px]">No command matches “{query.trim()}”</EmptyTitle>
-            <EmptyDescription className="text-xs">Search by name, or by keys like ⌘J.</EmptyDescription>
+            <EmptyTitle className="text-[13px]">
+              <Trans>No command matches “{trimmed}”</Trans>
+            </EmptyTitle>
+            <EmptyDescription className="text-xs">
+              <Trans>Search by name, or by keys like ⌘J.</Trans>
+            </EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}

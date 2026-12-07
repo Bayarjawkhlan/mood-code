@@ -1,4 +1,8 @@
-import { COMMAND_CATEGORIES, MODIFIERS, NAMED_KEYS, OLD_DEFAULTS } from './constants'
+import { t } from '@lingui/core/macro'
+
+import { searchText, translate } from '@/lib/i18n'
+
+import { CATEGORY_LABELS, COMMAND_CATEGORIES, MODIFIERS, NAMED_KEYS, OLD_DEFAULTS } from './constants'
 import type {
   Command,
   CommandCategory,
@@ -73,7 +77,9 @@ export const formatStep = (combo: KeyCombo) => {
 
 const speakStep = (combo: KeyCombo) => {
   const { code, modifiers } = split(combo)
-  return [...modifiers.map((modifier) => modifier.spoken), NAMED_KEYS[code]?.spoken ?? codeLabel(code)].join(' ')
+  const key = NAMED_KEYS[code]
+  const spoken = modifiers.map((modifier) => translate(modifier.spoken))
+  return [...spoken, key ? translate(key.spoken) : codeLabel(code)].join(' ')
 }
 
 export const formatCombo = (binding: KeyBinding) => stepsOf(binding).map(formatStep).join(' ')
@@ -209,13 +215,13 @@ export const contextLabel = (when: CommandWhen) => {
     case 'always':
       return null
     case 'terminal':
-      return 'In the terminal'
+      return t`In the terminal`
     case 'editor':
-      return 'In the editor'
+      return t`In the editor`
     case 'composer':
-      return 'In the message box'
+      return t`In the message box`
     case 'thread':
-      return 'In a thread'
+      return t`In a thread`
   }
 }
 
@@ -229,16 +235,26 @@ export const matchesQuery = (command: Command, overrides: KeyOverrides, query: s
   const needle = query.trim().toLowerCase()
   if (!needle) return true
   const combo = keysOf(command, overrides)
-  const haystack = [command.title, command.category, combo ? formatCombo(combo) : '', combo ? speakCombo(combo) : '']
-  return haystack.some((text) => text.toLowerCase().includes(needle))
+  const haystack = [
+    searchText(command.title),
+    searchText(CATEGORY_LABELS[command.category]),
+    combo ? formatCombo(combo).toLowerCase() : '',
+    combo ? speakCombo(combo).toLowerCase() : ''
+  ]
+  return haystack.some((text) => text.includes(needle))
 }
 
 export const hintText = (hint: RecordHint, label: (combo: KeyCombo) => string) => {
   switch (hint.kind) {
-    case 'reserved':
-      return `${label(hint.combo)} is ${hint.action} on macOS. Pick another combination.`
-    case 'noModifier':
-      return `${label(hint.combo)} would fire while you type. Add ⌘, ⌃ or ⌥.`
+    case 'reserved': {
+      const keys = label(hint.combo)
+      const action = translate(hint.action)
+      return t`${keys} is ${action} on macOS. Pick another combination.`
+    }
+    case 'noModifier': {
+      const keys = label(hint.combo)
+      return t`${keys} would fire while you type. Add ⌘, ⌃ or ⌥.`
+    }
   }
 }
 

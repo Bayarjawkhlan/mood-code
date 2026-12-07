@@ -1,4 +1,16 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+
 export const COMMAND_CATEGORIES = ['General', 'View', 'Thread', 'Editor', 'Terminal', 'Scripts'] as const
+
+export const CATEGORY_LABELS: Record<(typeof COMMAND_CATEGORIES)[number], MessageDescriptor> = {
+  General: msg`General`,
+  View: msg`View`,
+  Thread: msg`Thread`,
+  Editor: msg`Editor`,
+  Terminal: msg`Terminal`,
+  Scripts: msg`Scripts`
+}
 
 export const THREAD_JUMP_COUNT = 9
 
@@ -23,50 +35,50 @@ export const OLD_DEFAULTS: Record<number, Record<string, ReadonlyArray<string>>>
 
 // Display and canonical order follow macOS menus: ⌃⌥⇧⌘.
 export const MODIFIERS = [
-  { name: 'Ctrl', symbol: '⌃', spoken: 'Control', flag: 'ctrlKey' },
-  { name: 'Alt', symbol: '⌥', spoken: 'Option', flag: 'altKey' },
-  { name: 'Shift', symbol: '⇧', spoken: 'Shift', flag: 'shiftKey' },
-  { name: 'Meta', symbol: '⌘', spoken: 'Command', flag: 'metaKey' }
+  { name: 'Ctrl', symbol: '⌃', spoken: msg({ message: 'Control', context: 'key' }), flag: 'ctrlKey' },
+  { name: 'Alt', symbol: '⌥', spoken: msg({ message: 'Option', context: 'key' }), flag: 'altKey' },
+  { name: 'Shift', symbol: '⇧', spoken: msg({ message: 'Shift', context: 'key' }), flag: 'shiftKey' },
+  { name: 'Meta', symbol: '⌘', spoken: msg({ message: 'Command', context: 'key' }), flag: 'metaKey' }
 ] as const
 
-export const NAMED_KEYS: Record<string, { label: string; spoken: string }> = {
-  Enter: { label: '↵', spoken: 'Return' },
-  Escape: { label: '⎋', spoken: 'Escape' },
-  Backspace: { label: '⌫', spoken: 'Delete' },
-  Delete: { label: '⌦', spoken: 'Forward delete' },
-  Tab: { label: '⇥', spoken: 'Tab' },
-  Space: { label: 'Space', spoken: 'Space' },
-  ArrowUp: { label: '↑', spoken: 'Up arrow' },
-  ArrowDown: { label: '↓', spoken: 'Down arrow' },
-  ArrowLeft: { label: '←', spoken: 'Left arrow' },
-  ArrowRight: { label: '→', spoken: 'Right arrow' },
-  Home: { label: 'Home', spoken: 'Home' },
-  End: { label: 'End', spoken: 'End' },
-  PageUp: { label: 'PgUp', spoken: 'Page up' },
-  PageDown: { label: 'PgDn', spoken: 'Page down' },
-  Comma: { label: ',', spoken: 'Comma' },
-  Period: { label: '.', spoken: 'Period' },
-  Slash: { label: '/', spoken: 'Slash' },
-  Backslash: { label: '\\', spoken: 'Backslash' },
-  Semicolon: { label: ';', spoken: 'Semicolon' },
-  Quote: { label: "'", spoken: 'Quote' },
-  BracketLeft: { label: '[', spoken: 'Left bracket' },
-  BracketRight: { label: ']', spoken: 'Right bracket' },
-  Minus: { label: '-', spoken: 'Minus' },
-  Equal: { label: '=', spoken: 'Equals' },
-  Backquote: { label: '`', spoken: 'Backtick' }
+export const NAMED_KEYS: Record<string, { label: string; spoken: MessageDescriptor }> = {
+  Enter: { label: '↵', spoken: msg({ message: 'Return', context: 'key' }) },
+  Escape: { label: '⎋', spoken: msg({ message: 'Escape', context: 'key' }) },
+  Backspace: { label: '⌫', spoken: msg({ message: 'Delete', context: 'key' }) },
+  Delete: { label: '⌦', spoken: msg({ message: 'Forward delete', context: 'key' }) },
+  Tab: { label: '⇥', spoken: msg({ message: 'Tab', context: 'key' }) },
+  Space: { label: 'Space', spoken: msg({ message: 'Space', context: 'key' }) },
+  ArrowUp: { label: '↑', spoken: msg({ message: 'Up arrow', context: 'key' }) },
+  ArrowDown: { label: '↓', spoken: msg({ message: 'Down arrow', context: 'key' }) },
+  ArrowLeft: { label: '←', spoken: msg({ message: 'Left arrow', context: 'key' }) },
+  ArrowRight: { label: '→', spoken: msg({ message: 'Right arrow', context: 'key' }) },
+  Home: { label: 'Home', spoken: msg({ message: 'Home', context: 'key' }) },
+  End: { label: 'End', spoken: msg({ message: 'End', context: 'key' }) },
+  PageUp: { label: 'PgUp', spoken: msg({ message: 'Page up', context: 'key' }) },
+  PageDown: { label: 'PgDn', spoken: msg({ message: 'Page down', context: 'key' }) },
+  Comma: { label: ',', spoken: msg({ message: 'Comma', context: 'key' }) },
+  Period: { label: '.', spoken: msg({ message: 'Period', context: 'key' }) },
+  Slash: { label: '/', spoken: msg({ message: 'Slash', context: 'key' }) },
+  Backslash: { label: '\\', spoken: msg({ message: 'Backslash', context: 'key' }) },
+  Semicolon: { label: ';', spoken: msg({ message: 'Semicolon', context: 'key' }) },
+  Quote: { label: "'", spoken: msg({ message: 'Quote', context: 'key' }) },
+  BracketLeft: { label: '[', spoken: msg({ message: 'Left bracket', context: 'key' }) },
+  BracketRight: { label: ']', spoken: msg({ message: 'Right bracket', context: 'key' }) },
+  Minus: { label: '-', spoken: msg({ message: 'Minus', context: 'key' }) },
+  Equal: { label: '=', spoken: msg({ message: 'Equals', context: 'key' }) },
+  Backquote: { label: '`', spoken: msg({ message: 'Backtick', context: 'key' }) }
 }
 
 // Binding these would take copy, paste, undo or a system action away from every text field.
-export const RESERVED_COMBOS: Record<string, string> = {
-  'Meta+KeyC': 'Copy',
-  'Meta+KeyV': 'Paste',
-  'Meta+KeyX': 'Cut',
-  'Meta+KeyA': 'Select all',
-  'Meta+KeyZ': 'Undo',
-  'Shift+Meta+KeyZ': 'Redo',
-  'Meta+KeyQ': 'Quit',
-  'Meta+KeyH': 'Hide',
-  'Meta+KeyM': 'Minimise',
-  'Meta+Tab': 'Switch apps'
+export const RESERVED_COMBOS: Record<string, MessageDescriptor> = {
+  'Meta+KeyC': msg`Copy`,
+  'Meta+KeyV': msg`Paste`,
+  'Meta+KeyX': msg`Cut`,
+  'Meta+KeyA': msg`Select all`,
+  'Meta+KeyZ': msg`Undo`,
+  'Shift+Meta+KeyZ': msg`Redo`,
+  'Meta+KeyQ': msg`Quit`,
+  'Meta+KeyH': msg`Hide`,
+  'Meta+KeyM': msg`Minimise`,
+  'Meta+Tab': msg`Switch apps`
 }

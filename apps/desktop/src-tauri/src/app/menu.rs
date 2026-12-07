@@ -87,8 +87,11 @@ pub enum MenuEntry {
         title: String,
         accelerator: Option<String>,
     },
+    // `title` is the translated label; macOS shows the English one when it is missing.
     Native {
         item: NativeItem,
+        #[serde(default)]
+        title: Option<String>,
     },
     Separator,
     Submenu {
@@ -220,8 +223,8 @@ fn append_entries<R: Runtime>(
                 true,
                 accelerator.as_deref(),
             )?)?,
-            MenuEntry::Native { item } => {
-                if let Some(item) = native_item(app, *item)? {
+            MenuEntry::Native { item, title } => {
+                if let Some(item) = native_item(app, *item, title.as_deref())? {
                     submenu.append(item.as_ref())?;
                 }
             }
@@ -240,18 +243,19 @@ fn append_entries<R: Runtime>(
 fn native_item<R: Runtime>(
     app: &AppHandle<R>,
     item: NativeItem,
+    title: Option<&str>,
 ) -> tauri::Result<Option<Box<dyn IsMenuItem<R>>>> {
     let predefined = match item {
-        NativeItem::Undo => PredefinedMenuItem::undo(app, None)?,
-        NativeItem::Redo => PredefinedMenuItem::redo(app, None)?,
-        NativeItem::Cut => PredefinedMenuItem::cut(app, None)?,
-        NativeItem::Copy => PredefinedMenuItem::copy(app, None)?,
-        NativeItem::Paste => PredefinedMenuItem::paste(app, None)?,
-        NativeItem::SelectAll => PredefinedMenuItem::select_all(app, None)?,
-        NativeItem::Minimize => PredefinedMenuItem::minimize(app, None)?,
-        NativeItem::Zoom => PredefinedMenuItem::maximize(app, None)?,
-        NativeItem::Fullscreen => PredefinedMenuItem::fullscreen(app, None)?,
-        NativeItem::BringAllToFront => PredefinedMenuItem::bring_all_to_front(app, None)?,
+        NativeItem::Undo => PredefinedMenuItem::undo(app, title)?,
+        NativeItem::Redo => PredefinedMenuItem::redo(app, title)?,
+        NativeItem::Cut => PredefinedMenuItem::cut(app, title)?,
+        NativeItem::Copy => PredefinedMenuItem::copy(app, title)?,
+        NativeItem::Paste => PredefinedMenuItem::paste(app, title)?,
+        NativeItem::SelectAll => PredefinedMenuItem::select_all(app, title)?,
+        NativeItem::Minimize => PredefinedMenuItem::minimize(app, title)?,
+        NativeItem::Zoom => PredefinedMenuItem::maximize(app, title)?,
+        NativeItem::Fullscreen => PredefinedMenuItem::fullscreen(app, title)?,
+        NativeItem::BringAllToFront => PredefinedMenuItem::bring_all_to_front(app, title)?,
         NativeItem::Reload | NativeItem::Devtools => return debug_item(app, item),
     };
     Ok(Some(Box::new(predefined)))
@@ -482,7 +486,10 @@ mod tests {
                         { "type": "separator" }
                     ]
                 },
-                { "title": "Window", "role": "window", "items": [{ "type": "native", "item": "bringAllToFront" }] }
+                { "title": "Window", "role": "window", "items": [
+                    { "type": "native", "item": "bringAllToFront" },
+                    { "type": "native", "item": "minimize", "title": "Im Dock ablegen" }
+                ] }
             ]
         }))
         .expect("spec");
@@ -497,8 +504,13 @@ mod tests {
         assert!(matches!(
             spec.menus[1].items[0],
             MenuEntry::Native {
-                item: NativeItem::BringAllToFront
+                item: NativeItem::BringAllToFront,
+                title: None
             }
+        ));
+        assert!(matches!(
+            &spec.menus[1].items[1],
+            MenuEntry::Native { title: Some(title), .. } if title == "Im Dock ablegen"
         ));
     }
 }

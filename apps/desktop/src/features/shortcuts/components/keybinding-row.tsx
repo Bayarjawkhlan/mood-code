@@ -1,10 +1,12 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { RotateCcwIcon, TriangleAlertIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
+import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 import { useShortcuts } from '../store'
-import type { Command } from '../types'
+import type { Command, KeyBinding } from '../types'
 import {
   contextLabel,
   formatCombo,
@@ -17,6 +19,24 @@ import {
 } from '../utils'
 import { ComboKeys } from './combo-keys'
 import { IconTooltip } from './icon-button'
+
+type ConflictTextProps = { combo: KeyBinding; otherKeys: KeyBinding | null; other: Command | undefined }
+
+const ConflictText = ({ combo, otherKeys, other }: ConflictTextProps) => {
+  const translate = useTranslate()
+  const keys = formatCombo(combo)
+  const overlapped = otherKeys && otherKeys !== combo ? formatCombo(otherKeys) : null
+  const name = <span className="font-medium">{other ? translate(other.title) : <Trans>another command</Trans>}</span>
+  return overlapped ? (
+    <Trans>
+      {keys} overlaps {overlapped}, the shortcut for {name}. Replace it and that command will have none.
+    </Trans>
+  ) : (
+    <Trans>
+      {keys} is already the shortcut for {name}. Replace it and that command will have none.
+    </Trans>
+  )
+}
 
 type KeybindingRowProps = {
   command: Command
@@ -34,17 +54,22 @@ export const KeybindingRow = ({ command, held, onAnnounce }: KeybindingRowProps)
   const resetKeys = useShortcuts((state) => state.resetKeys)
   const replaceConflict = useShortcuts((state) => state.replaceConflict)
 
+  const { t } = useLingui()
+  const translate = useTranslate()
+
   const isMine = recorder.kind !== 'idle' && recorder.commandId === command.id
   const isRecording = isMine && recorder.kind === 'recording'
+  const title = translate(command.title)
+  const spokenDefault = command.defaultKeys ? speakCombo(command.defaultKeys) : null
 
   const handleKeysClick = () => {
     if (isRecording) {
       cancelRecording()
-      onAnnounce(`Recording cancelled. ${command.title} keeps its shortcut`)
+      onAnnounce(t`Recording cancelled. ${title} keeps its shortcut`)
       return
     }
     startRecording(command.id)
-    onAnnounce(`Recording a shortcut for ${command.title}. Press the new keys. Escape cancels, Backspace removes it.`)
+    onAnnounce(t`Recording a shortcut for ${title}. Press the new keys. Escape cancels, Backspace removes it.`)
   }
 
   const handleBlur = () => {
@@ -54,7 +79,7 @@ export const KeybindingRow = ({ command, held, onAnnounce }: KeybindingRowProps)
   const handleReset = () => {
     resetKeys(command.id)
     if (useShortcuts.getState().recorder.kind === 'conflict') return
-    onAnnounce(`${command.title} is back to ${command.defaultKeys ? speakCombo(command.defaultKeys) : 'no shortcut'}`)
+    onAnnounce(spokenDefault ? t`${title} is back to ${spokenDefault}` : t`${title} is back to no shortcut`)
     keysButtonFor(command.id)?.focus()
   }
 
@@ -62,39 +87,44 @@ export const KeybindingRow = ({ command, held, onAnnounce }: KeybindingRowProps)
     if (recorder.kind !== 'conflict') return
     const other = commands[recorder.otherId]
     replaceConflict()
+    const spoken = speakCombo(recorder.combo)
+    const otherTitle = other ? translate(other.title) : null
     onAnnounce(
-      `${command.title} is now ${speakCombo(recorder.combo)}. ${other?.title ?? 'The other command'} has no shortcut.`
+      otherTitle
+        ? t`${title} is now ${spoken}. ${otherTitle} has no shortcut.`
+        : t`${title} is now ${spoken}. The other command has no shortcut.`
     )
     keysButtonFor(command.id)?.focus()
   }
 
   const handleCancelConflict = () => {
     cancelRecording()
-    onAnnounce(`${command.title} keeps its shortcut`)
+    onAnnounce(t`${title} keeps its shortcut`)
     keysButtonFor(command.id)?.focus()
   }
 
   const combo = keysOf(command, overrides)
   const context = contextLabel(command.when)
-  const defaultLabel = command.defaultKeys ? formatCombo(command.defaultKeys) : 'no shortcut'
+  const defaultLabel = command.defaultKeys ? formatCombo(command.defaultKeys) : null
   const conflictWith = recorder.kind === 'conflict' && isMine ? commands[recorder.otherId] : undefined
   const hint = isRecording && recorder.kind === 'recording' ? recorder.hint : null
   const firstStep = isRecording && recorder.kind === 'recording' ? recorder.firstStep : null
   const otherKeys = conflictWith ? keysOf(conflictWith, overrides) : null
-  const recordingLabel = firstStep ? `${formatStep(firstStep)} …` : held ? `${held}…` : 'Press keys…'
+  const recordingLabel = firstStep ? `${formatStep(firstStep)} …` : held ? `${held}…` : t`Press keys…`
+  const spokenKeys = combo ? speakCombo(combo) : null
   return (
     <div className="flex flex-col">
       <div className="flex min-h-12 items-center gap-3 px-4 py-2">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-[13px] leading-5 text-foreground">{command.title}</span>
+          <span className="truncate text-[13px] leading-5 text-foreground">{title}</span>
           {context ? <span className="text-xs leading-4 text-muted-foreground">{context}</span> : null}
         </div>
         {isOverridden(command, overrides) ? (
-          <IconTooltip label={`Reset to ${defaultLabel}`}>
+          <IconTooltip label={defaultLabel ? t`Reset to ${defaultLabel}` : t`Reset to no shortcut`}>
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={`Reset ${command.title} to ${command.defaultKeys ? speakCombo(command.defaultKeys) : 'no shortcut'}`}
+              aria-label={spokenDefault ? t`Reset ${title} to ${spokenDefault}` : t`Reset ${title} to no shortcut`}
               onClick={handleReset}
               className="text-muted-foreground hover:text-foreground"
             >
@@ -107,8 +137,10 @@ export const KeybindingRow = ({ command, held, onAnnounce }: KeybindingRowProps)
           data-keys-for={command.id}
           aria-label={
             isRecording
-              ? `Recording a shortcut for ${command.title}`
-              : `Change the shortcut for ${command.title}, now ${combo ? speakCombo(combo) : 'none'}`
+              ? t`Recording a shortcut for ${title}`
+              : spokenKeys
+                ? t`Change the shortcut for ${title}, now ${spokenKeys}`
+                : t`Change the shortcut for ${title}, now none`
           }
           onClick={handleKeysClick}
           onBlur={handleBlur}
@@ -122,7 +154,9 @@ export const KeybindingRow = ({ command, held, onAnnounce }: KeybindingRowProps)
           ) : combo ? (
             <ComboKeys combo={combo} className="bg-transparent text-foreground" />
           ) : (
-            <span className="px-1">None</span>
+            <span className="px-1">
+              <Trans>None</Trans>
+            </span>
           )}
         </button>
       </div>
@@ -138,18 +172,14 @@ export const KeybindingRow = ({ command, held, onAnnounce }: KeybindingRowProps)
         <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 text-xs text-foreground">
           <TriangleAlertIcon className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1">
-            {otherKeys && otherKeys !== recorder.combo
-              ? `${formatCombo(recorder.combo)} overlaps ${formatCombo(otherKeys)}, the shortcut for `
-              : `${formatCombo(recorder.combo)} is already the shortcut for `}
-            <span className="font-medium">{conflictWith?.title ?? 'another command'}</span>. Replace it and that command
-            will have none.
+            <ConflictText combo={recorder.combo} otherKeys={otherKeys} other={conflictWith} />
           </span>
           <span className="flex gap-1.5">
             <Button size="sm" variant="secondary" autoFocus onClick={handleReplace}>
-              Replace
+              <Trans>Replace</Trans>
             </Button>
             <Button size="sm" variant="ghost" onClick={handleCancelConflict}>
-              Cancel
+              <Trans>Cancel</Trans>
             </Button>
           </span>
         </div>

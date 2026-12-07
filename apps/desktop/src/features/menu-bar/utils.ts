@@ -3,9 +3,10 @@ import type { useNavigate } from '@tanstack/react-router'
 import { useShortcuts } from '@/features/shortcuts/store'
 import type { Command, KeyCombo, KeyOverrides } from '@/features/shortcuts/types'
 import { focusChain, formatCombo, keysOf, singleStep } from '@/features/shortcuts/utils'
+import { i18n, translate } from '@/lib/i18n'
 import { ipc, type MenuCommand, type MenuEntry, type MenuSpec } from '@/lib/ipc'
 
-import { APP_MENU_ITEMS, KEY_EVENT_VALUES, MENUS, NATIVE_COMBOS } from './constants'
+import { APP_MENU_ITEMS, KEY_EVENT_VALUES, MENUS, NATIVE_COMBOS, NATIVE_TITLES } from './constants'
 import type { MenuAction, MenuItemDef } from './types'
 
 const EDITING_KEY = /^(Arrow(Up|Down|Left|Right)|Backspace|Delete|Home|End|PageUp|PageDown)$/
@@ -45,27 +46,35 @@ const buildMenu = (commands: Record<string, Command>, overrides: KeyOverrides) =
       switch (item.kind) {
         case 'separator':
           return [{ type: 'separator' }]
-        case 'native':
-          return [{ type: 'native', item: item.item }]
+        case 'native': {
+          const title = NATIVE_TITLES[item.item]
+          return [{ type: 'native', item: item.item, ...(title ? { title: translate(title) } : {}) }]
+        }
         case 'submenu':
-          return [{ type: 'submenu', title: item.title, items: entries(item.items, `${path}/${item.title}`) }]
+          return [
+            { type: 'submenu', title: translate(item.title), items: entries(item.items, `${path}/${item.title.id}`) }
+          ]
         case 'command':
         case 'byFocus': {
           const commandIds = item.kind === 'command' ? [item.command] : item.commands
           if (!commandIds.some((id) => id in commands)) return []
-          const id = `${path}/${item.title}`
+          const id = `${path}/${commandIds.join(',')}`
           const accelerator = menuKeys(commandIds)
           actions.set(id, accelerator ? { kind: 'keys', combo: accelerator } : { kind: 'run', commandIds })
-          const title =
-            item.kind === 'command' ? titleWithSteps(item.title, commands[item.command], overrides) : item.title
-          return [{ type: 'command', id, title, accelerator }]
+          const title = translate(item.title)
+          const label = item.kind === 'command' ? titleWithSteps(title, commands[item.command], overrides) : title
+          return [{ type: 'command', id, title: label, accelerator }]
         }
       }
     })
 
   const spec: MenuSpec = {
     app: entries(APP_MENU_ITEMS, 'App'),
-    menus: MENUS.map((menu) => ({ title: menu.title, role: menu.role, items: entries(menu.items, menu.title) }))
+    menus: MENUS.map((menu) => ({
+      title: translate(menu.title),
+      role: menu.role,
+      items: entries(menu.items, menu.title.id)
+    }))
   }
   return { spec, actions }
 }
@@ -146,9 +155,11 @@ export const watchMenuBar = (navigate: ReturnType<typeof useNavigate>) => {
   const unsubscribe = useShortcuts.subscribe((state, previous) => {
     if (state.commands !== previous.commands || state.overrides !== previous.overrides) sync()
   })
+  const stopLanguage = i18n.on('change', sync)
   const stopListening = ipc.onMenuCommand((command) => runMenuCommand(command, actions, navigate))
   return () => {
     unsubscribe()
+    stopLanguage()
     void stopListening.then((stop) => stop())
   }
 }

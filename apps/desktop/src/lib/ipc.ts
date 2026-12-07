@@ -443,7 +443,7 @@ export type NativeMenuItem =
 // `accelerator` is a KeyCombo ("Shift+Meta+KeyP"); one Rust cannot read leaves the item without keys.
 export type MenuEntry =
   | { type: 'command'; id: string; title: string; accelerator: string | null }
-  | { type: 'native'; item: NativeMenuItem }
+  | { type: 'native'; item: NativeMenuItem; title?: string }
   | { type: 'separator' }
   | { type: 'submenu'; title: string; items: Array<MenuEntry> }
 export type TopMenu = { title: string; role: 'window' | 'help' | null; items: Array<MenuEntry> }

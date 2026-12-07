@@ -1,13 +1,34 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+
 import { THREAD_JUMP_COUNT } from '@/features/shortcuts/constants'
 import type { NativeMenuItem } from '@/lib/ipc'
 
 import type { MenuDef, MenuItemDef } from './types'
 
-const command = (title: string, commandId: string): MenuItemDef => ({ kind: 'command', title, command: commandId })
+const command = (title: MessageDescriptor, commandId: string): MenuItemDef => ({
+  kind: 'command',
+  title,
+  command: commandId
+})
 
 const native = (item: NativeMenuItem): MenuItemDef => ({ kind: 'native', item })
 
 const SEPARATOR: MenuItemDef = { kind: 'separator' }
+
+// macOS shows these English labels when none is sent, whatever the app's language.
+export const NATIVE_TITLES: Partial<Record<NativeMenuItem, MessageDescriptor>> = {
+  undo: msg`Undo`,
+  redo: msg`Redo`,
+  cut: msg`Cut`,
+  copy: msg`Copy`,
+  paste: msg`Paste`,
+  selectAll: msg`Select All`,
+  minimize: msg`Minimize`,
+  zoom: msg`Zoom`,
+  fullscreen: msg`Toggle Full Screen`,
+  bringAllToFront: msg`Bring All to Front`
+}
 
 // Rust only builds these in debug builds.
 const DEBUG_ITEMS: ReadonlyArray<MenuItemDef> = import.meta.env.DEV
@@ -15,36 +36,36 @@ const DEBUG_ITEMS: ReadonlyArray<MenuItemDef> = import.meta.env.DEV
   : []
 
 export const APP_MENU_ITEMS: ReadonlyArray<MenuItemDef> = [
-  command('Check for Updates…', 'general.checkForUpdates'),
+  command(msg`Check for Updates…`, 'general.checkForUpdates'),
   SEPARATOR,
-  command('Settings…', 'general.settings')
+  command(msg`Settings…`, 'general.settings')
 ]
 
 export const MENUS: ReadonlyArray<MenuDef> = [
   {
-    title: 'File',
+    title: msg`File`,
     role: null,
     items: [
-      command('New Thread', 'thread.new'),
-      command('New Thread Without Project', 'thread.newWithoutProject'),
-      command('Add Project…', 'general.addProject'),
+      command(msg`New Thread`, 'thread.new'),
+      command(msg`New Thread Without Project`, 'thread.newWithoutProject'),
+      command(msg`Add Project…`, 'general.addProject'),
       SEPARATOR,
-      command('Save', 'editor.save'),
-      command('Reopen Closed Tab', 'editor.reopenClosedTab'),
+      command(msg`Save`, 'editor.save'),
+      command(msg`Reopen Closed Tab`, 'editor.reopenClosedTab'),
       SEPARATOR,
-      { kind: 'byFocus', title: 'Close', commands: ['editor.closeTab', 'terminal.kill', 'thread.closeSplit'] },
-      command('Close Others', 'editor.closeOthers'),
-      command('Close Saved', 'editor.closeSaved'),
-      command('Close All', 'editor.closeAll'),
-      command('Close Window', 'general.closeWindow'),
+      { kind: 'byFocus', title: msg`Close`, commands: ['editor.closeTab', 'terminal.kill', 'thread.closeSplit'] },
+      command(msg`Close Others`, 'editor.closeOthers'),
+      command(msg`Close Saved`, 'editor.closeSaved'),
+      command(msg`Close All`, 'editor.closeAll'),
+      command(msg`Close Window`, 'general.closeWindow'),
       SEPARATOR,
-      command('Copy Path', 'editor.copyPath'),
-      command('Copy Relative Path', 'editor.copyRelativePath'),
-      command('Reveal in Finder', 'editor.revealInFinder')
+      command(msg`Copy Path`, 'editor.copyPath'),
+      command(msg`Copy Relative Path`, 'editor.copyRelativePath'),
+      command(msg`Reveal in Finder`, 'editor.revealInFinder')
     ]
   },
   {
-    title: 'Edit',
+    title: msg`Edit`,
     role: null,
     items: [
       native('undo'),
@@ -54,121 +75,121 @@ export const MENUS: ReadonlyArray<MenuDef> = [
       native('copy'),
       native('paste'),
       SEPARATOR,
-      command('Find', 'editor.find'),
-      command('Find in Files', 'view.search'),
+      command(msg`Find`, 'editor.find'),
+      command(msg`Find in Files`, 'view.search'),
       SEPARATOR,
-      command('Format Document', 'editor.format')
+      command(msg`Format Document`, 'editor.format')
     ]
   },
   {
-    title: 'Selection',
+    title: msg`Selection`,
     role: null,
     items: [
       native('selectAll'),
-      command('Expand Selection', 'editor.expandSelection'),
+      command(msg`Expand Selection`, 'editor.expandSelection'),
       SEPARATOR,
-      command('Copy Line Up', 'editor.copyLineUp'),
-      command('Copy Line Down', 'editor.copyLineDown'),
-      command('Move Line Up', 'editor.moveLineUp'),
-      command('Move Line Down', 'editor.moveLineDown'),
+      command(msg`Copy Line Up`, 'editor.copyLineUp'),
+      command(msg`Copy Line Down`, 'editor.copyLineDown'),
+      command(msg`Move Line Up`, 'editor.moveLineUp'),
+      command(msg`Move Line Down`, 'editor.moveLineDown'),
       SEPARATOR,
-      command('Add Next Occurrence', 'editor.addNextOccurrence'),
-      command('Select All Occurrences', 'editor.selectAllOccurrences')
+      command(msg`Add Next Occurrence`, 'editor.addNextOccurrence'),
+      command(msg`Select All Occurrences`, 'editor.selectAllOccurrences')
     ]
   },
   {
-    title: 'View',
+    title: msg`View`,
     role: null,
     items: [
-      command('Command Palette…', 'general.commandPalette'),
+      command(msg`Command Palette…`, 'general.commandPalette'),
       SEPARATOR,
-      command('Left Sidebar', 'view.toggleSidebar'),
-      command('Right Sidebar', 'view.toggleRightSidebar'),
-      command('Files', 'view.files'),
-      command('Search', 'view.search'),
-      command('Git', 'view.sourceControl'),
-      command('Scripts', 'view.scripts'),
+      command(msg`Left Sidebar`, 'view.toggleSidebar'),
+      command(msg`Right Sidebar`, 'view.toggleRightSidebar'),
+      command(msg`Files`, 'view.files'),
+      command(msg`Search`, 'view.search'),
+      command(msg`Git`, 'view.sourceControl'),
+      command(msg`Scripts`, 'view.scripts'),
       SEPARATOR,
-      command('Bottom Panel', 'view.toggleTerminal'),
-      command('Terminal', 'terminal.toggle'),
+      command(msg`Bottom Panel`, 'view.toggleTerminal'),
+      command(msg`Terminal`, 'terminal.toggle'),
       SEPARATOR,
-      command('Split Editor Left', 'editor.splitLeft'),
-      command('Split Editor Right', 'editor.splitRight'),
+      command(msg`Split Editor Left`, 'editor.splitLeft'),
+      command(msg`Split Editor Right`, 'editor.splitRight'),
       SEPARATOR,
-      command('Zoom In', 'view.zoomIn'),
-      command('Zoom Out', 'view.zoomOut'),
-      command('Actual Size', 'view.resetZoom'),
+      command(msg`Zoom In`, 'view.zoomIn'),
+      command(msg`Zoom Out`, 'view.zoomOut'),
+      command(msg`Actual Size`, 'view.resetZoom'),
       SEPARATOR,
       native('fullscreen'),
       ...DEBUG_ITEMS
     ]
   },
   {
-    title: 'Go',
+    title: msg`Go`,
     role: null,
     items: [
-      command('Back', 'view.back'),
-      command('Forward', 'view.forward'),
+      command(msg`Back`, 'view.back'),
+      command(msg`Forward`, 'view.forward'),
       SEPARATOR,
-      command('Go to File…', 'editor.quickOpen'),
+      command(msg`Go to File…`, 'editor.quickOpen'),
       {
         kind: 'submenu',
-        title: 'Go to Thread',
-        items: Array.from({ length: THREAD_JUMP_COUNT }, (_, index) =>
-          command(`Thread ${index + 1}`, `thread.jump${index + 1}`)
+        title: msg`Go to Thread`,
+        items: Array.from({ length: THREAD_JUMP_COUNT }, (_, index) => index + 1).map((position) =>
+          command(msg`Thread ${position}`, `thread.jump${position}`)
         )
       },
       SEPARATOR,
-      command('Previous Tab', 'editor.previousTab'),
-      command('Next Tab', 'editor.nextTab')
+      command(msg`Previous Tab`, 'editor.previousTab'),
+      command(msg`Next Tab`, 'editor.nextTab')
     ]
   },
   {
-    title: 'Thread',
+    title: msg`Thread`,
     role: null,
     items: [
-      command('New Thread', 'thread.new'),
+      command(msg`New Thread`, 'thread.new'),
       SEPARATOR,
-      command('Send Message', 'thread.send'),
-      command('Stop', 'thread.stop'),
-      command('Choose Model…', 'thread.modelPicker'),
-      command('Dictation', 'thread.dictate'),
+      command(msg`Send Message`, 'thread.send'),
+      command(msg`Stop`, 'thread.stop'),
+      command(msg`Choose Model…`, 'thread.modelPicker'),
+      command(msg`Dictation`, 'thread.dictate'),
       SEPARATOR,
-      command('Close Split', 'thread.closeSplit')
+      command(msg`Close Split`, 'thread.closeSplit')
     ]
   },
   {
-    title: 'Terminal',
+    title: msg`Terminal`,
     role: null,
     items: [
-      command('New Terminal', 'terminal.new'),
-      command('Toggle Terminal', 'terminal.toggle'),
-      command('Split Terminal', 'terminal.split'),
+      command(msg`New Terminal`, 'terminal.new'),
+      command(msg`Toggle Terminal`, 'terminal.toggle'),
+      command(msg`Split Terminal`, 'terminal.split'),
       SEPARATOR,
-      command('Kill Terminal', 'terminal.kill'),
+      command(msg`Kill Terminal`, 'terminal.kill'),
       SEPARATOR,
-      command('Previous Terminal', 'terminal.previous'),
-      command('Next Terminal', 'terminal.next')
+      command(msg`Previous Terminal`, 'terminal.previous'),
+      command(msg`Next Terminal`, 'terminal.next')
     ]
   },
   {
-    title: 'Window',
+    title: msg`Window`,
     role: 'window',
     items: [
       native('minimize'),
       native('zoom'),
       SEPARATOR,
-      command('Open Simulator…', 'simulators.open'),
+      command(msg`Open Simulator…`, 'simulators.open'),
       SEPARATOR,
       native('bringAllToFront')
     ]
   },
   {
-    title: 'Help',
+    title: msg`Help`,
     role: 'help',
     items: [
-      command('Keyboard Shortcuts', 'general.keyboardShortcuts'),
-      command('Report an Issue…', 'general.reportIssue')
+      command(msg`Keyboard Shortcuts`, 'general.keyboardShortcuts'),
+      command(msg`Report an Issue…`, 'general.reportIssue')
     ]
   }
 ]

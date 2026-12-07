@@ -1,4 +1,4 @@
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
@@ -10,6 +10,8 @@ use mood_protocol::{CommandResult, ErrorCode, ProtocolError};
 const MAX_ENTRIES: usize = 5_000;
 // Git and most editors call a file binary when its start holds a NUL byte.
 const BINARY_SNIFF_BYTES: usize = 8 * 1024;
+// JSON writes a control character as six bytes, so 1 MiB of them would not fit in a 4 MiB frame.
+const MAX_TEXT_JSON_BYTES: usize = 2 * 1024 * 1024;
 
 type FileResult = Result<CommandResult, ProtocolError>;
 
@@ -22,6 +24,10 @@ fn forbidden() -> ProtocolError {
 
 fn not_found() -> ProtocolError {
     ProtocolError::new(ErrorCode::NotFound, "That file or folder does not exist.")
+}
+
+fn not_a_file() -> ProtocolError {
+    ProtocolError::new(ErrorCode::BadRequest, "That path is not a file.")
 }
 
 fn io_error(error: &std::io::Error) -> ProtocolError {
@@ -53,7 +59,13 @@ fn relative(path: &str) -> Result<PathBuf, ProtocolError> {
 }
 
 // Canonicalizing follows every symlink, so a link inside the project that points outside it is refused too.
-fn resolve(root: &Path, path: &str) -> Result<(PathBuf, String), ProtocolError> {
+struct Resolved {
+    root: PathBuf,
+    target: PathBuf,
+    shown: String,
+}
+
+fn resolve(root: &Path, path: &str) -> Result<Resolved, ProtocolError> {
     let root = root.canonicalize().map_err(|error| io_error(&error))?;
     let clean = relative(path)?;
     let target = root
@@ -64,7 +76,62 @@ fn resolve(root: &Path, path: &str) -> Result<(PathBuf, String), ProtocolError> 
         return Err(forbidden());
     }
     let shown = clean.to_string_lossy().replace('\\', "/");
-    Ok((target, shown))
+    Ok(Resolved {
+        root,
+        target,
+        shown,
+    })
+}
+
+// The path was checked before the open, so a symlink or FIFO swapped in since is caught here: no final symlink, no
+// blocking open, a regular file only, and where the OS can say, a handle that still sits inside the root.
+fn open_inside(root: &Path, target: &Path) -> Result<File, ProtocolError> {
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    let file = options.open(target).map_err(|error| {
+        #[cfg(unix)]
+        if error.raw_os_error() == Some(libc::ELOOP) {
+            return forbidden();
+        }
+        io_error(&error)
+    })?;
+    if !file.metadata().map_err(|error| io_error(&error))?.is_file() {
+        return Err(not_a_file());
+    }
+    if opened_path(&file).is_some_and(|real| !real.starts_with(root)) {
+        return Err(forbidden());
+    }
+    Ok(file)
+}
+
+#[cfg(target_os = "macos")]
+fn opened_path(file: &File) -> Option<PathBuf> {
+    use std::os::fd::AsRawFd;
+    use std::os::unix::ffi::OsStrExt;
+    let mut buffer = vec![0u8; libc::PATH_MAX as usize];
+    // SAFETY: F_GETPATH writes a NUL-terminated path of at most PATH_MAX bytes into the buffer.
+    let result = unsafe { libc::fcntl(file.as_raw_fd(), libc::F_GETPATH, buffer.as_mut_ptr()) };
+    if result == -1 {
+        return None;
+    }
+    let end = buffer.iter().position(|byte| *byte == 0)?;
+    Some(PathBuf::from(std::ffi::OsStr::from_bytes(&buffer[..end])))
+}
+
+#[cfg(target_os = "linux")]
+fn opened_path(file: &File) -> Option<PathBuf> {
+    use std::os::fd::AsRawFd;
+    std::fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd())).ok()
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+fn opened_path(_file: &File) -> Option<PathBuf> {
+    None
 }
 
 fn entry(entry: &std::fs::DirEntry) -> Option<FileEntry> {
@@ -73,8 +140,10 @@ fn entry(entry: &std::fs::DirEntry) -> Option<FileEntry> {
         FileKind::Symlink
     } else if metadata.is_dir() {
         FileKind::Directory
-    } else {
+    } else if metadata.is_file() {
         FileKind::File
+    } else {
+        return None;
     };
     Some(FileEntry {
         name: entry.file_name().to_string_lossy().into_owned(),
@@ -84,7 +153,7 @@ fn entry(entry: &std::fs::DirEntry) -> Option<FileEntry> {
 }
 
 pub fn list(root: &Path, path: &str) -> FileResult {
-    let (target, shown) = resolve(root, path)?;
+    let Resolved { target, shown, .. } = resolve(root, path)?;
     if !target.is_dir() {
         return Err(ProtocolError::new(
             ErrorCode::BadRequest,
@@ -118,29 +187,47 @@ fn utf8_prefix(bytes: &[u8]) -> Option<&str> {
     }
 }
 
-pub fn read(root: &Path, path: &str, max_bytes: Option<u32>) -> FileResult {
-    let (target, shown) = resolve(root, path)?;
-    if !target.is_file() {
-        return Err(ProtocolError::new(
-            ErrorCode::BadRequest,
-            "That path is not a file.",
-        ));
+// The longest start of the text whose JSON string stays within the budget.
+fn fit_json(text: &str, budget: usize) -> &str {
+    let mut used = 0;
+    for (index, char) in text.char_indices() {
+        used += match char {
+            '"' | '\\' => 2,
+            '\u{0}'..='\u{1f}' => 6,
+            _ => char.len_utf8(),
+        };
+        if used > budget {
+            return &text[..index];
+        }
     }
+    text
+}
+
+pub fn read(root: &Path, path: &str, max_bytes: Option<u32>) -> FileResult {
+    let Resolved {
+        root,
+        target,
+        shown,
+    } = resolve(root, path)?;
     let limit = max_bytes
         .unwrap_or(MAX_FILE_READ_BYTES)
         .min(MAX_FILE_READ_BYTES) as usize;
-    let file = File::open(&target).map_err(|error| io_error(&error))?;
+    let file = open_inside(&root, &target)?;
     let size = file.metadata().map_err(|error| io_error(&error))?.len();
     let mut bytes = Vec::with_capacity(limit.min(usize::try_from(size).unwrap_or(limit)));
     file.take(limit as u64)
         .read_to_end(&mut bytes)
         .map_err(|error| io_error(&error))?;
-    let truncated = (bytes.len() as u64) < size;
+    let mut truncated = (bytes.len() as u64) < size;
     let sniff = &bytes[..bytes.len().min(BINARY_SNIFF_BYTES)];
     let text = if sniff.contains(&0) {
         None
     } else {
-        utf8_prefix(&bytes).map(str::to_owned)
+        utf8_prefix(&bytes).map(|text| {
+            let fitted = fit_json(text, MAX_TEXT_JSON_BYTES);
+            truncated |= fitted.len() < text.len();
+            fitted.to_owned()
+        })
     };
     Ok(CommandResult::FileRead {
         path: shown,
@@ -292,5 +379,60 @@ mod tests {
         };
         assert_eq!(text.unwrap().len(), MAX_FILE_READ_BYTES as usize);
         assert!(truncated);
+    }
+
+    #[test]
+    fn a_fifo_is_refused_without_blocking_and_left_out_of_listings() {
+        let (root, _outside) = project();
+        let fifo = root.path().join("pipe");
+        let made = std::process::Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .unwrap();
+        assert!(made.success());
+        assert_eq!(code(read(root.path(), "pipe", None)), ErrorCode::BadRequest);
+        let CommandResult::FileList { entries, .. } = list(root.path(), "").unwrap() else {
+            panic!("not a list");
+        };
+        assert!(entries.iter().all(|entry| entry.name != "pipe"));
+    }
+
+    #[test]
+    fn the_open_refuses_a_symlink_swapped_in_after_the_check() {
+        let (root, _outside) = project();
+        let canonical = root.path().canonicalize().unwrap();
+        assert_eq!(
+            open_inside(&canonical, &canonical.join("leak.txt"))
+                .unwrap_err()
+                .code,
+            ErrorCode::ForbiddenPath
+        );
+        assert!(open_inside(&canonical, &canonical.join("src/main.rs")).is_ok());
+        let elsewhere = tempfile::tempdir().unwrap();
+        std::fs::write(elsewhere.path().join("other.txt"), "x").unwrap();
+        let other = elsewhere.path().canonicalize().unwrap().join("other.txt");
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        assert_eq!(
+            open_inside(&canonical, &other).unwrap_err().code,
+            ErrorCode::ForbiddenPath
+        );
+    }
+
+    #[test]
+    fn text_full_of_control_characters_is_cut_to_fit_a_frame() {
+        let (root, _outside) = project();
+        let noisy = "\u{1}".repeat(MAX_FILE_READ_BYTES as usize - 1);
+        std::fs::write(root.path().join("noisy.txt"), format!("a{noisy}")).unwrap();
+        let CommandResult::FileRead {
+            text, truncated, ..
+        } = read(root.path(), "noisy.txt", None).unwrap()
+        else {
+            panic!("not a read");
+        };
+        let text = text.unwrap();
+        assert!(truncated);
+        assert!(serde_json::to_string(&text).unwrap().len() <= MAX_TEXT_JSON_BYTES + 2);
+        assert_eq!(fit_json("a\"b", 3), "a\"");
+        assert_eq!(fit_json("héllo", 100), "héllo");
     }
 }

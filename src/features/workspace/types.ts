@@ -66,6 +66,8 @@ export type SubSession = {
   description: string
   status: SubSessionStatus
   createdAt: number
+  // Missing on runs saved before end times were recorded.
+  endedAt?: number
   items: Array<ChatItem>
 }
 

@@ -64,7 +64,10 @@ export const ChatItemView = memo(({ item, skillNames = NO_SKILLS }: ChatItemView
   switch (item.kind) {
     case 'user':
       return (
-        <div className="ml-auto flex max-w-[85%] flex-col gap-2 rounded-lg bg-secondary px-3 py-2 text-sm">
+        <div
+          data-prompt-id={item.id}
+          className="ml-auto flex max-w-[85%] flex-col gap-2 rounded-lg bg-secondary px-3 py-2 text-sm transition-shadow duration-500 data-[flash=true]:ring-2 data-[flash=true]:ring-ring"
+        >
           {item.images.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
               {item.images.map((image, index) => (

@@ -31,6 +31,7 @@ import { ChatTranscript, WorkingIndicator } from './chat-transcript'
 import { EditFromHereDialog } from './edit-from-here-dialog'
 import { ParkedNotice } from './parked-notice'
 import { PromptQueue } from './prompt-queue'
+import { PromptRail } from './prompt-rail'
 import { SessionCard } from './session-card'
 import { SessionComposer } from './session-composer'
 import { SessionHeader } from './session-header'
@@ -69,6 +70,10 @@ export const SessionChat = ({ sessionId, autoFocus, layout = 'single' }: Session
     const element = scrollRef.current
     if (!element) return
     stickToBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < STICK_TO_BOTTOM_PX
+  }
+
+  const handleJump = () => {
+    stickToBottom.current = false
   }
 
   const handleSubmit = (submission: ComposerSubmission) => {
@@ -129,22 +134,25 @@ export const SessionChat = ({ sessionId, autoFocus, layout = 'single' }: Session
           className="absolute top-3 right-4 z-10 hidden @min-[1000px]:flex"
         />
       ) : null}
-      <div
-        ref={scrollRef}
-        onScroll={handleScroll}
-        className={cn('min-h-0 flex-1 overflow-y-auto', hasCard && '@min-[1000px]:pt-3 @min-[1000px]:pr-72')}
-      >
-        <div className="mx-auto flex max-w-(--chat-width) flex-col gap-3 px-4 pt-2 pb-6">
-          <ChatTranscript
-            sessionId={sessionId}
-            items={items}
-            subSessions={subSessions}
-            isRunning={isRunning}
-            onEdit={capabilities?.rewind ? setEditing : undefined}
-            onForkFrom={capabilities?.fork ? handleForkFrom : undefined}
-          />
-          {turnStartedAt !== null ? <WorkingIndicator startedAt={turnStartedAt} /> : null}
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={scrollRef}
+          onScroll={handleScroll}
+          className={cn('h-full overflow-y-auto', hasCard && '@min-[1000px]:pt-3 @min-[1000px]:pr-72')}
+        >
+          <div className="mx-auto flex max-w-(--chat-width) flex-col gap-3 px-4 pt-2 pb-6">
+            <ChatTranscript
+              sessionId={sessionId}
+              items={items}
+              subSessions={subSessions}
+              isRunning={isRunning}
+              onEdit={capabilities?.rewind ? setEditing : undefined}
+              onForkFrom={capabilities?.fork ? handleForkFrom : undefined}
+            />
+            {turnStartedAt !== null ? <WorkingIndicator startedAt={turnStartedAt} /> : null}
+          </div>
         </div>
+        <PromptRail items={items} scrollRef={scrollRef} onJump={handleJump} />
       </div>
       <div className="mx-auto w-full max-w-(--chat-width) shrink-0 px-4 pb-4">
         <ParkedNotice sessionId={sessionId} />

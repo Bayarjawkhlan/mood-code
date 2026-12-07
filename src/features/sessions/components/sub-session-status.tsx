@@ -2,12 +2,7 @@ import { Spinner } from '@/components/ui/spinner'
 import type { SubSessionStatus } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
 
-const LABELS: Record<SubSessionStatus, string> = {
-  running: 'Running',
-  done: 'Done',
-  failed: 'Failed',
-  stopped: 'Stopped'
-}
+import { SUB_SESSION_STATUS_LABELS } from '../constants'
 
 type SubSessionStatusBadgeProps = { status: SubSessionStatus; className?: string }
 
@@ -20,6 +15,6 @@ export const SubSessionStatusBadge = ({ status, className }: SubSessionStatusBad
     )}
   >
     {status === 'running' ? <Spinner className="size-3" /> : null}
-    {LABELS[status]}
+    {SUB_SESSION_STATUS_LABELS[status]}
   </span>
 )

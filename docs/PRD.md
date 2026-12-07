@@ -10,7 +10,7 @@ An open-source, desktop-only app (not monetised) that puts three tools in one li
 Problem: developers run an agent harness and a separate editor side by side, usually two Electron apps and two
 Chromium runtimes. One Tauri app cuts that memory.
 
-## What works today (specs 0002–0015, ui/0001–0007, 2026-12-07)
+## What works today (specs 0002–0016, ui/0001–0008, 2026-12-07)
 
 - **Layout**: left sidebar (sessions only) | up to three session splits | editor area with the bottom panel
   (terminal) under it | full-height right sidebar. The editor area fills when no session is open; sessions fill when
@@ -33,6 +33,11 @@ Chromium runtimes. One Tauri app cuts that memory.
   when the file exists (`src/greet.ts:42` too): a click opens the file at that line and selects it in the Files tree.
   Code blocks have Copy; `bash`, `sh`, `zsh`, `shell` and `console` blocks also have Run, which runs the command in a
   new terminal tab in the session's folder (spec `_root/0014`).
+- **Session chat navigation**: with two or more prompts, a slim rail of marks on the chat's left edge, one per
+  prompt; hovering shows the prompt and the turn's last reply, clicking scrolls to the prompt and flashes it, and the
+  marks of the turns in view are lit with the current one emphasised. Subagents started together fold into one card
+  ("3 subagents", "2 working · 1 done", elapsed time) that stays open while any runs; each entry shows its live
+  activity and opens its sub-session (spec `ui/0008`).
 - **Composer**: access level (Supervised, Auto-accept edits, Auto, Full access) with inline approval cards; branch
   switcher; attach files and folders (folders outside the project only after a confirm); `/skill` chips.
 - **Providers**: Claude Code, Codex, OpenCode (`opencode serve`), Gemini CLI (ACP) and Muse Code (`muse acp`) as

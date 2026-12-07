@@ -13,9 +13,10 @@ import { formatDuration } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 
 import { usePendingApprovals } from '../store'
-import { answerApproval, filterTranscript, useSessionField, useSkillNames } from '../utils'
+import { answerApproval, filterTranscript, transcriptRows, useSessionField, useSkillNames } from '../utils'
 import { ApprovalCard, ChatItemView } from './chat-items'
 import { SubSessionCard } from './sub-session-card'
+import { SubagentGroup } from './subagent-group'
 
 type ChatTranscriptProps = {
   sessionId: string
@@ -35,25 +36,36 @@ export const ChatTranscript = ({
   onForkFrom
 }: ChatTranscriptProps) => {
   const skillNames = useSkillNames(sessionId)
+  const agent = useSessionField(sessionId, 'agent')
   const toolCalls = useSettings((state) => state.toolCalls)
 
-  const shown = useMemo(() => filterTranscript(items, toolCalls), [items, toolCalls])
+  const rows = useMemo(
+    () => transcriptRows(filterTranscript(items, toolCalls), subSessions),
+    [items, toolCalls, subSessions]
+  )
   return (
     <PathScopeProvider sessionId={sessionId}>
-      {shown.map((item) => (
-        <ChatRow
-          key={item.id}
-          sessionId={sessionId}
-          item={item}
-          skillNames={skillNames}
-          subSession={
-            item.kind === 'subSession' ? subSessions.find((candidate) => candidate.id === item.subSessionId) : undefined
-          }
-          editBlocked={item.kind === 'user' ? editBlockedReason(item, isRunning) : null}
-          onEdit={onEdit}
-          onForkFrom={onForkFrom}
-        />
-      ))}
+      {rows.map((row) => {
+        if (row.kind === 'item') {
+          return (
+            <ChatRow
+              key={row.item.id}
+              sessionId={sessionId}
+              item={row.item}
+              skillNames={skillNames}
+              subSession={row.subSession}
+              editBlocked={row.item.kind === 'user' ? editBlockedReason(row.item, isRunning) : null}
+              onEdit={onEdit}
+              onForkFrom={onForkFrom}
+            />
+          )
+        }
+        const [first] = row.subSessions
+        if (row.subSessions.length === 1 || !agent) {
+          return first ? <SubSessionCard key={row.id} sessionId={sessionId} subSession={first} /> : null
+        }
+        return <SubagentGroup key={row.id} sessionId={sessionId} agent={agent} subSessions={row.subSessions} />
+      })}
       <PendingApprovals sessionId={sessionId} />
     </PathScopeProvider>
   )

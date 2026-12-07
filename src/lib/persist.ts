@@ -186,6 +186,7 @@ const parseSubSession = (raw: unknown): SubSession | null => {
     description: stringOr(raw.description, ''),
     status: status === 'running' ? 'stopped' : status,
     createdAt: numberOr(raw.createdAt, Date.now()),
+    ...(typeof raw.endedAt === 'number' ? { endedAt: raw.endedAt } : {}),
     items: parseList(raw.items, parseItem)
   }
 }

@@ -49,8 +49,14 @@ import {
   type SessionOptions
 } from '@/lib/ipc'
 
-import { DELTA_FLUSH_MS, SIDE_QUESTION_COMMAND } from './constants'
+import {
+  DELTA_FLUSH_MS,
+  PROMPT_PREVIEW_CHARS,
+  PROMPT_RAIL_MIN_MARK_SPACING_PX,
+  SIDE_QUESTION_COMMAND
+} from './constants'
 import { useApprovals, useDirGrants } from './store'
+import type { PromptRailItem, RailView, TranscriptRow } from './types'
 
 const findInstance = (instanceId: string) =>
   useProviders.getState().instances.find((candidate) => candidate.id === instanceId)
@@ -352,7 +358,8 @@ const upsertSubagent = (sessionId: string, event: Extract<SessionEvent, { type: 
       return changeSubSession(session, event.id, {
         status: event.status,
         title: event.name || existing.title,
-        description: event.description || existing.description
+        description: event.description || existing.description,
+        endedAt: event.status === 'running' ? undefined : (existing.endedAt ?? Date.now())
       })
     }
     const sub: SubSession = {
@@ -362,6 +369,7 @@ const upsertSubagent = (sessionId: string, event: Extract<SessionEvent, { type: 
       description: event.description,
       status: event.status,
       createdAt: Date.now(),
+      ...(event.status === 'running' ? {} : { endedAt: Date.now() }),
       items: []
     }
     return {
@@ -625,7 +633,7 @@ const endTurn = (sessionId: string, status: TurnStatus, costUsd: number | null) 
     subSessions:
       status === 'stopped'
         ? current.subSessions.map((sub) =>
-            sub.kind === 'subagent' && sub.status === 'running' ? { ...sub, status: 'stopped' } : sub
+            sub.kind === 'subagent' && sub.status === 'running' ? { ...sub, status: 'stopped', endedAt } : sub
           )
         : current.subSessions
   }))
@@ -812,7 +820,9 @@ const askSideQuestion = (sessionId: string, question: string) => {
   const finish = (item: ChatItem, status: SubSessionStatus) =>
     change(sessionId, (current) => {
       const target = current.subSessions.find((candidate) => candidate.id === sub.id)
-      return target ? changeSubSession(current, sub.id, { status, items: [...target.items, item] }) : current
+      return target
+        ? changeSubSession(current, sub.id, { status, endedAt: Date.now(), items: [...target.items, item] })
+        : current
     })
   void (async () => {
     try {
@@ -1152,4 +1162,135 @@ export const filterTranscript = (items: Array<ChatItem>, mode: ToolCallsMode): A
       )
     }
   }
+}
+
+const promptLabel = (item: UserItem) => {
+  const text = item.text.replace(/\s+/g, ' ').trim()
+  if (text) return text
+  if (item.images.length === 1) return 'Image'
+  return item.images.length > 1 ? `${item.images.length} images` : 'Prompt'
+}
+
+// Each prompt with the last reply of its turn; the reply stays raw markdown until a preview needs it.
+export const promptRailItems = (items: Array<ChatItem>): Array<PromptRailItem> => {
+  const rail: Array<PromptRailItem> = []
+  let current: PromptRailItem | null = null
+  for (const item of items) {
+    if (item.kind === 'user') {
+      current = { id: item.id, prompt: promptLabel(item), reply: null }
+      rail.push(current)
+    } else if (item.kind === 'assistant' && current) {
+      current.reply = item.text
+    }
+  }
+  return rail
+}
+
+export const markdownPlainText = (markdown: string) =>
+  markdown
+    .slice(0, PROMPT_PREVIEW_CHARS)
+    .replace(/^\s*(```|~~~).*$/gm, ' ')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^\s{0,3}(#{1,6}|>+|[-*+]|\d+[.)])\s+/gm, '')
+    .replace(/[*_`~|]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+export const railMarkCount = (count: number, railHeight: number) => {
+  if (railHeight <= 0) return count
+  const capacity = Math.floor(railHeight / PROMPT_RAIL_MIN_MARK_SPACING_PX) + 1
+  return Math.min(count, Math.max(2, capacity))
+}
+
+export const railMarkIndex = (index: number, count: number, markCount: number) =>
+  markCount >= count ? index : Math.round((index / (count - 1)) * (markCount - 1))
+
+export const railTopPercent = (index: number, count: number) =>
+  count <= 1 ? 0 : (Math.max(0, Math.min(index, count - 1)) / (count - 1)) * 100
+
+export const railIndexAt = (count: number, railTop: number, railHeight: number, pointerY: number) => {
+  if (count <= 1 || railHeight <= 0) return 0
+  const progress = Math.max(0, Math.min(1, (pointerY - railTop) / railHeight))
+  return Math.round(progress * (count - 1))
+}
+
+// `tops` are prompt tops relative to the viewport top; a turn runs from its prompt to the next one, so a long
+// reply keeps its strip lit. Current is the first prompt in view, else the turn being read.
+export const railView = (tops: Array<number>, contentBottom: number, viewportHeight: number): RailView => {
+  const lit = tops.map((top, index) => top < viewportHeight && (tops[index + 1] ?? contentBottom) > 0)
+  const firstBelow = tops.findIndex((top) => top >= 0)
+  if (firstBelow === -1) return { lit, current: tops.length > 0 ? tops.length - 1 : null }
+  if ((tops[firstBelow] ?? viewportHeight) < viewportHeight) return { lit, current: firstBelow }
+  return { lit, current: firstBelow > 0 ? firstBelow - 1 : null }
+}
+
+export const transcriptRows = (items: Array<ChatItem>, subSessions: Array<SubSession>): Array<TranscriptRow> => {
+  const byId = new Map(subSessions.map((sub) => [sub.id, sub]))
+  const rows: Array<TranscriptRow> = []
+  for (const item of items) {
+    const subSession = item.kind === 'subSession' ? byId.get(item.subSessionId) : undefined
+    const last = rows.at(-1)
+    if (subSession?.kind === 'subagent' && last?.kind === 'subagents') {
+      last.subSessions.push(subSession)
+    } else if (subSession?.kind === 'subagent') {
+      rows.push({ kind: 'subagents', id: item.id, subSessions: [subSession] })
+    } else {
+      rows.push({ kind: 'item', item, subSession })
+    }
+  }
+  return rows
+}
+
+const SUMMARY_WORDS: Record<SubSessionStatus, string> = {
+  running: 'working',
+  done: 'done',
+  failed: 'failed',
+  stopped: 'stopped'
+}
+
+export const subagentSummary = (subSessions: Array<SubSession>) =>
+  (Object.keys(SUMMARY_WORDS) as Array<SubSessionStatus>)
+    .map((status) => ({ status, count: subSessions.filter((sub) => sub.status === status).length }))
+    .filter(({ count }) => count > 0)
+    .map(({ status, count }) => ({ status, text: `${count} ${SUMMARY_WORDS[status]}` }))
+
+export const subagentElapsed = (sub: SubSession, now: number) => {
+  if (sub.status === 'running') return now - sub.createdAt
+  return sub.endedAt === undefined ? null : sub.endedAt - sub.createdAt
+}
+
+// Earliest start to latest end; unknown once a finished member has no recorded end.
+export const subagentGroupElapsed = (subSessions: Array<SubSession>, now: number) => {
+  const start = Math.min(...subSessions.map((sub) => sub.createdAt))
+  if (subSessions.some((sub) => sub.status === 'running')) return now - start
+  const ends = subSessions.map((sub) => sub.endedAt)
+  if (ends.some((end) => end === undefined)) return null
+  return Math.max(...ends.map((end) => end ?? start)) - start
+}
+
+const firstLine = (text: string) =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .find((line) => line !== '') ?? ''
+
+export const subagentActivity = (sub: SubSession) => {
+  for (let index = sub.items.length - 1; index >= 0; index -= 1) {
+    const item = sub.items[index]
+    if (item?.kind === 'tool') return `${item.name} ${firstLine(item.detail)}`.trim()
+    if (item?.kind === 'assistant' && item.text.trim()) return markdownPlainText(firstLine(item.text))
+  }
+  return null
+}
+
+export const useNow = (ticking: boolean) => {
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    if (!ticking) return
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [ticking])
+
+  return now
 }

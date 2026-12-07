@@ -2,11 +2,12 @@ import { isGrantableDir } from '@/features/composer/utils'
 import { formatterSnapshot, hydrateFormatter, useFormatter } from '@/features/formatter/store'
 import { hydrateProviders, initProviders, providersSnapshot, useProviders } from '@/features/models/store'
 import { parseChoice } from '@/features/models/utils'
-import { AGENT_OPTIONS, COMMIT_AGENT_OPTIONS, FONT_SIZES, THEMES } from '@/features/settings/constants'
+import { AGENT_OPTIONS, COMMIT_AGENT_OPTIONS, FONT_SIZES } from '@/features/settings/constants'
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/store'
-import type { Settings, ThemeId } from '@/features/settings/types'
+import type { Settings } from '@/features/settings/types'
 import { parseAccess, parseSettingsAdditions } from '@/features/settings/utils'
 import { parseScript } from '@/features/scripts/utils'
+import { isKnownTheme } from '@/features/themes/utils'
 import { RIGHT_SIDEBAR_TABS } from '@/features/right-sidebar/constants'
 import type { RightSidebarTabId } from '@/features/right-sidebar/types'
 import { ZOOM_MAX, ZOOM_MIN } from '@/features/shell/constants'
@@ -101,7 +102,6 @@ const RIGHT_SIDEBAR_TAB_IDS: ReadonlyArray<RightSidebarTabId> = RIGHT_SIDEBAR_TA
 const TURN_STATUSES: ReadonlyArray<TurnStatus> = ['done', 'failed', 'stopped']
 const SUBAGENT_STATUSES: ReadonlyArray<SubagentStatus> = ['running', 'done', 'failed', 'stopped']
 const AGENT_KINDS: ReadonlyArray<AgentKind> = AGENT_OPTIONS.map((option) => option.id)
-const THEME_IDS: ReadonlyArray<ThemeId> = THEMES.map((theme) => theme.id)
 
 const parseProject = (raw: unknown): Project | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.path !== 'string') return null
@@ -269,9 +269,10 @@ const parseSettings = (raw: unknown): Settings => {
   for (const [key, fallback] of Object.entries(DEFAULT_SETTINGS)) {
     if (typeof stored[key] === typeof fallback) settings[key] = stored[key]
   }
+  const additions = parseSettingsAdditions(stored)
   return {
     ...(settings as Settings),
-    ...parseSettingsAdditions(stored),
+    ...additions,
     defaultAgent: oneOf(stored.defaultAgent, AGENT_KINDS, DEFAULT_SETTINGS.defaultAgent),
     commitAgent: oneOf(
       stored.commitAgent,
@@ -279,7 +280,7 @@ const parseSettings = (raw: unknown): Settings => {
       DEFAULT_SETTINGS.commitAgent
     ),
     access: parseAccess(stored.access) ?? DEFAULT_SETTINGS.access,
-    theme: oneOf(stored.theme, THEME_IDS, DEFAULT_SETTINGS.theme),
+    theme: isKnownTheme(stored.theme, additions.userThemes) ? stored.theme : DEFAULT_SETTINGS.theme,
     editorFontSize: nearest(stored.editorFontSize, FONT_SIZES, DEFAULT_SETTINGS.editorFontSize),
     terminalFontSize: nearest(stored.terminalFontSize, FONT_SIZES, DEFAULT_SETTINGS.terminalFontSize)
   }

@@ -1,14 +1,17 @@
 import { toast } from 'sonner'
 
 import { parseCustomFormatters, parseFormatterTools } from '@/features/formatter/store'
-import type { Access, AgentKind, ProviderInstance } from '@/lib/ipc'
+import { parseUserThemes } from '@/features/themes/utils'
+import { type Access, type AgentKind, type FontFamily, ipc, type ProviderInstance } from '@/lib/ipc'
 
 import {
   ACCESS_OPTIONS,
   AUTO_SETTLE_DAYS,
   CHAT_WIDTH_OPTIONS,
   DEFAULT_CODE_FONT,
+  DEFAULT_INTERFACE_FONT,
   DIFF_LAYOUT_OPTIONS,
+  FONT_FALLBACKS,
   INTERFACE_FONT_SIZES,
   LEGACY_ACCESS,
   NOTIFICATION_OPTIONS,
@@ -138,6 +141,7 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
   const fontSize = INTERFACE_FONT_SIZES.find((size) => size === stored.interfaceFontSize)
   const days = stored.autoSettleDays
   const font = typeof stored.codeFontFamily === 'string' ? stored.codeFontFamily.trim() : ''
+  const uiFont = typeof stored.interfaceFontFamily === 'string' ? stored.interfaceFontFamily.trim() : ''
   return {
     notifications: optionOr(
       stored.notifications,
@@ -154,7 +158,33 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     autoSettleDays:
       typeof days === 'number' && Number.isFinite(days) ? clampSettleDays(days) : DEFAULT_SETTINGS.autoSettleDays,
     codeFontFamily: font || DEFAULT_CODE_FONT,
+    interfaceFontFamily: uiFont || DEFAULT_INTERFACE_FONT,
+    userThemes: parseUserThemes(stored.userThemes),
     customFormatters: parseCustomFormatters(stored.customFormatters),
     disabledFormatters: parseFormatterTools(stored.disabledFormatters)
   } satisfies Partial<Settings>
+}
+
+export type FontKind = keyof typeof FONT_FALLBACKS
+
+export const quoteFamily = (family: string) => `'${family.replaceAll('\\', '').replaceAll("'", "\\'")}'`
+
+export const fontStack = (family: string, kind: FontKind) => `${quoteFamily(family)}, ${FONT_FALLBACKS[kind]}`
+
+// The family a stack asks for first, as the font picker shows it.
+export const firstFamily = (stack: string) =>
+  (stack.split(',')[0] ?? '')
+    .trim()
+    .replace(/^['"]|['"]$/g, '')
+    .replaceAll("\\'", "'")
+
+let fontList: Promise<Array<FontFamily>> | null = null
+
+// Rust scans the installed fonts once per run; a failed scan is tried again on the next open.
+export const loadFonts = () => {
+  fontList ??= ipc.fontsList().catch((error: unknown) => {
+    fontList = null
+    throw error
+  })
+  return fontList
 }

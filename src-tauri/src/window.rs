@@ -21,7 +21,7 @@ const fn theme(id: &'static str, (r, g, b): (u8, u8, u8), dark: bool) -> Theme {
 }
 
 // Each theme's `--background` and `color-scheme` in src/styles/themes.css; a test keeps the two equal.
-const THEMES: [Theme; 10] = [
+const THEMES: [Theme; 18] = [
     theme("theme", (0x28, 0x2c, 0x34), true),
     theme("theme-darker", (0x23, 0x27, 0x2e), true),
     theme("github-dark-default", (0x0d, 0x11, 0x17), true),
@@ -32,11 +32,118 @@ const THEMES: [Theme; 10] = [
     theme("dark-modern", (0x1f, 0x1f, 0x1f), true),
     theme("light-modern", (0xff, 0xff, 0xff), false),
     theme("monokai", (0x27, 0x28, 0x22), true),
+    theme("ocean-dark", (0x17, 0x21, 0x2b), true),
+    theme("ocean-light", (0xf5, 0xf7, 0xf8), false),
+    theme("grove-dark", (0x1b, 0x28, 0x21), true),
+    theme("grove-light", (0xf3, 0xf7, 0xf4), false),
+    theme("iris-dark", (0x1d, 0x19, 0x29), true),
+    theme("iris-light", (0xf8, 0xf7, 0xf9), false),
+    theme("ember-dark", (0x29, 0x1e, 0x1a), true),
+    theme("ember-light", (0xf9, 0xf7, 0xf5), false),
 ];
 
-fn saved_theme(state: &serde_json::Value) -> Option<&'static Theme> {
+struct Saved {
+    id: String,
+    background: Color,
+    dark: bool,
+    // A user theme's `[data-theme]` block; built-in themes are in themes.css already.
+    css: Option<String>,
+}
+
+fn is_hex(value: &str) -> bool {
+    value.strip_prefix('#').is_some_and(|digits| {
+        matches!(digits.len(), 3 | 4 | 6 | 8) && digits.chars().all(|char| char.is_ascii_hexdigit())
+    })
+}
+
+fn is_name(value: &str, prefix: &str) -> bool {
+    value.len() <= 64
+        && value.strip_prefix(prefix).is_some_and(|rest| {
+            !rest.is_empty()
+                && rest
+                    .chars()
+                    .all(|char| char.is_ascii_lowercase() || char.is_ascii_digit() || char == '-')
+        })
+}
+
+fn rgb(hex: &str) -> Option<Color> {
+    let digits = hex.strip_prefix('#')?;
+    let full: String = if digits.len() <= 4 {
+        digits.chars().flat_map(|char| [char, char]).collect()
+    } else {
+        digits.to_owned()
+    };
+    let channel = |index: usize| u8::from_str_radix(full.get(index * 2..index * 2 + 2)?, 16).ok();
+    Some(Color(channel(0)?, channel(1)?, channel(2)?, 0xff))
+}
+
+// Mirrors userThemeCss in src/features/themes/utils.ts; every name and value is checked before it reaches CSS.
+fn user_theme(state: &serde_json::Value, id: &str) -> Option<Saved> {
+    if !is_name(id, "user-") {
+        return None;
+    }
+    let theme = state
+        .get("settings")?
+        .get("userThemes")?
+        .as_array()?
+        .iter()
+        .find(|theme| theme.get("id").and_then(serde_json::Value::as_str) == Some(id))?;
+    let dark = match theme.get("scheme")?.as_str()? {
+        "dark" => true,
+        "light" => false,
+        _ => return None,
+    };
+    let tokens = theme.get("tokens")?.as_object()?;
+    let background = tokens
+        .get("--background")?
+        .as_str()
+        .filter(|value| is_hex(value))?;
+    let declarations: String = tokens
+        .iter()
+        .filter_map(|(name, value)| {
+            let value = value.as_str()?;
+            (is_name(name, "--") && is_hex(value)).then(|| format!("{name}:{value};"))
+        })
+        .collect();
+    let scheme = if dark { "dark" } else { "light" };
+    Some(Saved {
+        id: id.to_owned(),
+        background: rgb(background)?,
+        dark,
+        css: Some(format!(
+            "[data-theme=\"{id}\"]{{color-scheme:{scheme};{declarations}}}"
+        )),
+    })
+}
+
+fn saved_theme(state: &serde_json::Value) -> Option<Saved> {
     let id = state.get("settings")?.get("theme")?.as_str()?;
-    THEMES.iter().find(|theme| theme.id == id)
+    if let Some(theme) = THEMES.iter().find(|theme| theme.id == id) {
+        return Some(Saved {
+            id: theme.id.to_owned(),
+            background: theme.background,
+            dark: theme.dark,
+            css: None,
+        });
+    }
+    user_theme(state, id)
+}
+
+fn init_script(saved: &Saved) -> String {
+    let id = serde_json::to_string(&saved.id).unwrap_or_default();
+    let dark = saved.dark;
+    let mut script = format!(
+        "document.documentElement.dataset.theme = {id}; \
+         document.documentElement.classList.toggle('dark', {dark});"
+    );
+    if let Some(css) = &saved.css {
+        let css = serde_json::to_string(css).unwrap_or_default();
+        script.push_str(&format!(
+            " const style = document.createElement('style'); style.id = 'user-themes'; \
+             style.textContent = {css}; document.documentElement.appendChild(style);"
+        ));
+    }
+    script
 }
 
 // The web view only learns the theme from `load_state`, after its first paint, so the window starts in it instead.
@@ -56,18 +163,10 @@ pub fn create_main(app: &AppHandle) -> tauri::Result<()> {
         .ok()
         .flatten();
     // index.html ships the `dark` class for the default theme; a light theme drops it before the first paint.
-    if let Some(Theme {
-        id,
-        background,
-        dark,
-    }) = state.as_ref().and_then(saved_theme)
-    {
+    if let Some(saved) = state.as_ref().and_then(saved_theme) {
         builder = builder
-            .background_color(*background)
-            .initialization_script(format!(
-                "document.documentElement.dataset.theme = '{id}'; \
-                 document.documentElement.classList.toggle('dark', {dark})"
-            ));
+            .background_color(saved.background)
+            .initialization_script(init_script(&saved));
     }
     builder.build()?;
     Ok(())
@@ -125,7 +224,7 @@ mod tests {
         let state = |theme: &str| serde_json::json!({ "settings": { "theme": theme } });
         assert_eq!(
             saved_theme(&state("theme-darker")).map(|theme| theme.id),
-            Some("theme-darker")
+            Some("theme-darker".to_owned())
         );
         assert_eq!(
             saved_theme(&state("light-modern")).map(|theme| theme.dark),
@@ -135,5 +234,35 @@ mod tests {
         assert!(saved_theme(&state("theme-mix")).is_none());
         assert!(saved_theme(&state("x'; alert(1); '")).is_none());
         assert!(saved_theme(&serde_json::json!({})).is_none());
+    }
+
+    #[test]
+    fn a_saved_user_theme_is_checked_before_it_reaches_css() {
+        let state = serde_json::json!({ "settings": { "theme": "user-1a2b", "userThemes": [{
+            "id": "user-1a2b",
+            "scheme": "light",
+            "tokens": {
+                "--background": "#f5f7f8",
+                "--foreground": "#241523",
+                "--ring": "red; } body { display: none",
+                "--x}": "#000000"
+            }
+        }] } });
+        let saved = saved_theme(&state).unwrap();
+        assert!(!saved.dark);
+        assert_eq!(saved.background, Color(0xf5, 0xf7, 0xf8, 0xff));
+        assert_eq!(
+            saved.css.as_deref(),
+            Some(
+                "[data-theme=\"user-1a2b\"]{color-scheme:light;--background:#f5f7f8;--foreground:#241523;}"
+            )
+        );
+        assert!(init_script(&saved).contains("style.id = 'user-themes'"));
+        let missing = serde_json::json!({ "settings": { "theme": "user-gone", "userThemes": [] } });
+        assert!(saved_theme(&missing).is_none());
+        let unsafe_id = serde_json::json!({ "settings": { "theme": "user-\"x", "userThemes": [{
+            "id": "user-\"x", "scheme": "dark", "tokens": { "--background": "#000000" }
+        }] } });
+        assert!(saved_theme(&unsafe_id).is_none());
     }
 }

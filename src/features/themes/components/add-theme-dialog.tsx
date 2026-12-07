@@ -1,0 +1,284 @@
+import { open as openFileDialog } from '@tauri-apps/plugin-dialog'
+import { CheckIcon, DownloadIcon, PackageIcon, PlusIcon, SearchIcon } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
+
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Spinner } from '@/components/ui/spinner'
+import { Textarea } from '@/components/ui/textarea'
+import { ipc, type ThemeExtension } from '@/lib/ipc'
+import { cn } from '@/lib/utils'
+
+import { POPULAR_THEME_SEARCHES, SEARCH_DEBOUNCE_MS, THEME_SORTS } from '../constants'
+import type { ThemeDraft, ThemeSortId } from '../types'
+import { addThemes, themesFromPackage, themesFromText } from '../utils'
+
+type AddThemeDialogProps = { open: boolean; onOpenChange: (open: boolean) => void }
+
+export const AddThemeDialog = ({ open, onOpenChange }: AddThemeDialogProps) => (
+  <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogContent className="flex max-h-[90vh] flex-col gap-4 sm:max-w-2xl">
+      {open ? <AddTheme onClose={() => onOpenChange(false)} /> : null}
+    </DialogContent>
+  </Dialog>
+)
+
+type Search =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'done'; results: Array<ThemeExtension> }
+  | { kind: 'failed'; message: string }
+
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
+
+const added = (drafts: ReadonlyArray<ThemeDraft>) => {
+  addThemes(drafts)
+  const names = drafts.map((draft) => draft.label)
+  toast.success(names.length === 1 ? `Added ${names[0]}` : `Added ${names.length} themes: ${names.join(', ')}`, {
+    // The open dialog sets pointer-events: none on <body>, which the toaster inherits.
+    className: 'pointer-events-auto'
+  })
+}
+
+const AddTheme = ({ onClose }: { onClose: () => void }) => {
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<ThemeSortId>('downloadCount')
+  const [search, setSearch] = useState<Search>({ kind: 'idle' })
+  const [installing, setInstalling] = useState<string | null>(null)
+  const [installed, setInstalled] = useState<ReadonlySet<string>>(new Set())
+  const [json, setJson] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [isImporting, setIsImporting] = useState(false)
+
+  useEffect(() => {
+    const text = query.trim()
+    if (!text) {
+      setSearch({ kind: 'idle' })
+      return
+    }
+    let cancelled = false
+    setSearch({ kind: 'loading' })
+    const timer = setTimeout(() => {
+      ipc
+        .themesSearch(text, sort)
+        .then((results) => {
+          if (!cancelled) setSearch({ kind: 'done', results })
+        })
+        .catch((reason: unknown) => {
+          if (!cancelled) setSearch({ kind: 'failed', message: errorText(reason) })
+        })
+    }, SEARCH_DEBOUNCE_MS)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [query, sort])
+
+  const handleInstall = async (extension: ThemeExtension) => {
+    setInstalling(extension.id)
+    setError(null)
+    try {
+      const drafts = themesFromPackage(await ipc.themesInstall(extension.namespace, extension.name))
+      added(drafts)
+      setInstalled((previous) => new Set(previous).add(extension.id))
+    } catch (reason) {
+      setError(`${extension.displayName}: ${errorText(reason)}`)
+    } finally {
+      setInstalling(null)
+    }
+  }
+
+  const handleImport = async (text: string) => {
+    setIsImporting(true)
+    setError(null)
+    try {
+      const source = text.trim()
+      const body = /^https:\/\//i.test(source) ? await ipc.themesFetchUrl(source) : source
+      added(await themesFromText(body))
+      onClose()
+    } catch (reason) {
+      setError(errorText(reason))
+    } finally {
+      setIsImporting(false)
+    }
+  }
+
+  const handleChooseFile = async () => {
+    const path = await openFileDialog({ multiple: false, filters: [{ name: 'Theme', extensions: ['json', 'jsonc'] }] })
+    if (typeof path !== 'string') return
+    try {
+      await handleImport(await ipc.readFile(path))
+    } catch (reason) {
+      setError(errorText(reason))
+    }
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Add a theme</DialogTitle>
+        <DialogDescription className="sr-only">
+          Search Open VSX for a VS Code colour theme, or import a theme file, JSON or link.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto">
+        <section className="flex flex-col gap-2">
+          <div>
+            <h3 className="text-[13px] font-medium">Search community themes</h3>
+            <p className="text-xs text-muted-foreground">Find open-source VS Code themes on Open VSX.</p>
+          </div>
+          <div className="relative">
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search themes…"
+              aria-label="Search Open VSX themes"
+              spellCheck={false}
+              autoFocus
+              className="pl-8 md:text-[13px]"
+            />
+          </div>
+          <div className="flex items-center gap-1 text-xs">
+            <span className="mr-1 text-muted-foreground">Popular</span>
+            {POPULAR_THEME_SEARCHES.map((name) => (
+              <Button key={name} variant="ghost" size="xs" onClick={() => setQuery(name)} className="text-xs">
+                {name}
+              </Button>
+            ))}
+            {search.kind !== 'idle' ? (
+              <div className="ml-auto flex items-center gap-2">
+                <span className="text-muted-foreground">Sort</span>
+                <Select value={sort} onValueChange={(value) => setSort(value as ThemeSortId)}>
+                  <SelectTrigger size="sm" className="w-40 text-xs" aria-label="Sort">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper" align="end">
+                    <SelectGroup>
+                      {THEME_SORTS.map((option) => (
+                        <SelectItem key={option.id} value={option.id} className="text-xs">
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : null}
+          </div>
+          <SearchResults search={search} installing={installing} installed={installed} onInstall={handleInstall} />
+        </section>
+        <div className="flex items-center gap-3 text-[11px] tracking-wide text-muted-foreground uppercase">
+          <span className="h-px flex-1 bg-border" />
+          or import a file
+          <span className="h-px flex-1 bg-border" />
+        </div>
+        <section className="flex items-center gap-3 rounded-lg border border-dashed px-3 py-2.5">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="text-[13px]">Theme file</span>
+            <span className="text-xs text-muted-foreground">A VS Code, T3 Code or Mood Code theme .json</span>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => void handleChooseFile()} disabled={isImporting}>
+            <DownloadIcon /> Choose file
+          </Button>
+        </section>
+        <section className="flex flex-col gap-1.5">
+          <label htmlFor="theme-json" className="text-[13px]">
+            Theme JSON or link
+          </label>
+          <Textarea
+            id="theme-json"
+            value={json}
+            onChange={(event) => setJson(event.target.value)}
+            placeholder={'{\n  "name": "Aurora",\n  "type": "dark",\n  "colors": { … },\n  "tokenColors": [ … ]\n}\n\nor https://…/theme.json'}
+            spellCheck={false}
+            rows={6}
+            className="min-h-32 resize-y font-mono text-xs md:text-xs"
+          />
+        </section>
+        {error ? (
+          <p role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+        ) : null}
+      </div>
+      <DialogFooter>
+        <Button variant="ghost" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button onClick={() => void handleImport(json)} disabled={!json.trim() || isImporting}>
+          {isImporting ? <Spinner /> : <PlusIcon />} Add theme
+        </Button>
+      </DialogFooter>
+    </>
+  )
+}
+
+type SearchResultsProps = {
+  search: Search
+  installing: string | null
+  installed: ReadonlySet<string>
+  onInstall: (extension: ThemeExtension) => void
+}
+
+const SearchResults = ({ search, installing, installed, onInstall }: SearchResultsProps) => {
+  switch (search.kind) {
+    case 'idle':
+      return null
+    case 'loading':
+      return (
+        <div className="flex items-center gap-2 py-6 text-xs text-muted-foreground">
+          <Spinner /> Searching Open VSX…
+        </div>
+      )
+    case 'failed':
+      return <p className="py-2 text-xs text-destructive">{search.message}</p>
+    case 'done':
+      if (search.results.length === 0)
+        return <p className="py-4 text-xs text-muted-foreground">No colour themes with an open licence match.</p>
+      return (
+        <div className="grid grid-cols-2 gap-2">
+          {search.results.map((extension) => (
+            <article key={extension.id} className="flex flex-col gap-2 rounded-lg border bg-card p-2.5">
+              <div className="flex min-w-0 items-center gap-2.5">
+                {extension.icon ? (
+                  <img src={extension.icon} alt="" className="size-8 shrink-0 rounded" />
+                ) : (
+                  <PackageIcon className="size-8 shrink-0 rounded bg-muted p-1.5 text-muted-foreground" />
+                )}
+                <div className="flex min-w-0 flex-col">
+                  <span className="truncate text-[13px] font-medium">{extension.displayName}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {extension.namespace} · {compact.format(extension.downloads)} downloads · {extension.license}
+                  </span>
+                </div>
+              </div>
+              <p className="line-clamp-2 min-h-8 text-xs text-muted-foreground">{extension.description}</p>
+              <Button
+                variant="outline"
+                size="xs"
+                className={cn('self-end', installed.has(extension.id) && 'text-muted-foreground')}
+                disabled={installing !== null}
+                onClick={() => onInstall(extension)}
+              >
+                {installing === extension.id ? <Spinner /> : installed.has(extension.id) ? <CheckIcon /> : <DownloadIcon />}
+                {installed.has(extension.id) ? 'Installed' : 'Install'}
+              </Button>
+            </article>
+          ))}
+        </div>
+      )
+  }
+}

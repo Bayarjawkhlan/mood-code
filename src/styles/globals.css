@@ -9,7 +9,7 @@
 @theme inline {
     --font-mono: var(--code-font-family);
     --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-sans: var(--ui-font-family);
     --text-sm: 0.8125rem;
     --text-sm--line-height: calc(1.25 / 0.8125);
     --color-git-modified: var(--git-modified);
@@ -61,6 +61,8 @@
     --radius: 0.5rem;
     /* Mirrors DEFAULT_CODE_FONT in features/settings/constants.ts; settings override both on <html>. */
     --code-font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+    /* Mirrors DEFAULT_INTERFACE_FONT in features/settings/constants.ts; the Interface font setting overrides it. */
+    --ui-font-family: 'Geist Variable', sans-serif;
     --chat-width: 760px;
 }
 

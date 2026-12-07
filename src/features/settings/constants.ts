@@ -67,6 +67,15 @@ export const INTERFACE_FONT_SIZES = [12, 13, 14, 15, 16, 17, 18] as const
 // Mirrors --code-font-family in src/styles/globals.css.
 export const DEFAULT_CODE_FONT = "'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace"
 
+// Mirrors --ui-font-family in src/styles/globals.css.
+export const DEFAULT_INTERFACE_FONT = "'Geist Variable', sans-serif"
+
+// What follows a picked family, so a font that is missing or lacks a glyph falls back to the bundled stack.
+export const FONT_FALLBACKS = {
+  code: "ui-monospace, 'SF Mono', Menlo, monospace",
+  interface: "'Geist Variable', system-ui, sans-serif"
+} as const
+
 export const NOTIFICATION_OPTIONS = [
   { id: 'off', label: 'Off' },
   { id: 'background', label: 'When Mood Code is in the background' },
@@ -121,7 +130,15 @@ export const THEMES = [
   { id: 'github-light-high-contrast', label: 'GitHub Light High Contrast', scheme: 'light' },
   { id: 'dark-modern', label: 'Dark Modern', scheme: 'dark' },
   { id: 'light-modern', label: 'Light Modern', scheme: 'light' },
-  { id: 'monokai', label: 'Monokai', scheme: 'dark' }
+  { id: 'monokai', label: 'Monokai', scheme: 'dark' },
+  { id: 'ocean-dark', label: 'Ocean Dark', scheme: 'dark' },
+  { id: 'ocean-light', label: 'Ocean Light', scheme: 'light' },
+  { id: 'grove-dark', label: 'Grove Dark', scheme: 'dark' },
+  { id: 'grove-light', label: 'Grove Light', scheme: 'light' },
+  { id: 'iris-dark', label: 'Iris Dark', scheme: 'dark' },
+  { id: 'iris-light', label: 'Iris Light', scheme: 'light' },
+  { id: 'ember-dark', label: 'Ember Dark', scheme: 'dark' },
+  { id: 'ember-light', label: 'Ember Light', scheme: 'light' }
 ] as const
 
 // Languages Whisper transcribes well enough to offer; labels come from Intl.DisplayNames.
@@ -189,13 +206,24 @@ export const SETTINGS_SECTIONS = [
         stacked: true
       },
       {
+        field: 'interfaceFontFamily',
+        title: 'Interface font',
+        description: 'Everything outside code blocks and the terminal.'
+      },
+      {
         field: 'interfaceFontSize',
         title: 'Interface font size',
         description: 'Scales text and spacing across the app. 14 is the standard size.'
       },
+      {
+        field: 'codeFontFamily',
+        title: 'Code font',
+        description: 'The editor, diffs, code in chat and the terminal.'
+      },
       { field: 'chatWidth', title: 'Chat width', description: 'How wide the conversation and composer get.' }
     ],
-    keywords: 'theme colours colors dark light darker github high contrast modern monokai font size width'
+    keywords:
+      'theme colours colors dark light darker github high contrast modern monokai ocean grove iris ember t3 create add import custom open vsx vs code font typeface typography monospace size width'
   },
   {
     id: 'chat',
@@ -219,11 +247,6 @@ export const SETTINGS_SECTIONS = [
     group: 'Preferences',
     icon: CodeXmlIcon,
     rows: [
-      {
-        field: 'codeFontFamily',
-        title: 'Code font',
-        description: 'A CSS font family list for the editor, diffs and code in chat.'
-      },
       { field: 'editorFontSize', title: 'Font size', description: 'Text size in the code editor, in pixels.' },
       {
         field: 'editorWordWrap',
@@ -242,7 +265,7 @@ export const SETTINGS_SECTIONS = [
         description: 'A newly opened diff tab leaves out changes that only touch spaces, tabs or line breaks.'
       }
     ],
-    keywords: 'font monospace diff whitespace'
+    keywords: 'font size diff whitespace'
   },
   {
     id: 'formatters',

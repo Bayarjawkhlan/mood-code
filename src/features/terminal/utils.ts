@@ -75,7 +75,14 @@ const terminalTheme = (): ITheme => {
 }
 
 useSettings.subscribe((state, previous) => {
-  if (state.theme === previous.theme) return
+  if (state.codeFontFamily !== previous.codeFontFamily) {
+    const fontFamily = cssVariable('--code-font-family')
+    panes.forEach((pane, paneId) => {
+      pane.term.options.fontFamily = fontFamily
+      fitPane(paneId, pane)
+    })
+  }
+  if (state.theme === previous.theme && state.userThemes === previous.userThemes) return
   const theme = terminalTheme()
   panes.forEach((pane) => {
     pane.term.options.theme = theme
@@ -131,7 +138,7 @@ const handleKey = (pane: Pane, event: KeyboardEvent) => {
 
 const createPane = (paneId: string, cwd: string | null) => {
   const term = new Terminal({
-    fontFamily: cssVariable('--font-mono'),
+    fontFamily: cssVariable('--code-font-family'),
     fontSize: fontSize(),
     lineHeight: 1.2,
     cursorBlink: true,

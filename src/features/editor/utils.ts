@@ -34,15 +34,17 @@ import {
   Compartment,
   EditorState,
   type Extension,
+  RangeSetBuilder,
   Text,
   Transaction
 } from '@codemirror/state'
 import {
   crosshairCursor,
+  Decoration,
+  type DecorationSet,
   drawSelection,
   dropCursor,
   EditorView,
-  highlightActiveLine,
   highlightActiveLineGutter,
   highlightSpecialChars,
   keymap,
@@ -174,7 +176,13 @@ const trackScheme = ViewPlugin.define((view) => {
 export const colorScheme = (): Extension => [schemeCompartment.of(darkTheme()), trackScheme]
 
 useSettings.subscribe((state, previous) => {
-  if (state.theme !== previous.theme) schemedViews.forEach(syncScheme)
+  if (state.theme !== previous.theme || state.userThemes !== previous.userThemes) schemedViews.forEach(syncScheme)
+  if (state.codeFontFamily !== previous.codeFontFamily) {
+    // A font set through a CSS variable resizes no element CodeMirror observes, so its cached glyph widths go stale.
+    const measure = () => schemedViews.forEach((view) => view.requestMeasure())
+    measure()
+    void document.fonts.ready.then(measure)
+  }
 })
 
 const highlightStyle = HighlightStyle.define([
@@ -239,7 +247,11 @@ const editorTheme = EditorView.theme(
       backgroundColor: 'var(--code-selection) !important'
     },
     '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--code-cursor)', borderLeftWidth: '2px' },
-    '.cm-selectionMatch': { backgroundColor: 'color-mix(in srgb, var(--code-selection) 50%, transparent)' },
+    '.cm-selectionMatch': {
+      backgroundColor: 'color-mix(in srgb, var(--code-selection) 55%, transparent)',
+      outline: '1px solid var(--code-selection)',
+      borderRadius: '2px'
+    },
     '&.cm-focused .cm-matchingBracket': { backgroundColor: 'var(--accent)', outline: '1px solid var(--border)' },
     '.cm-panels': { backgroundColor: 'var(--sidebar)', color: 'var(--foreground)', borderColor: 'var(--border)' },
     '.cm-textfield': {
@@ -261,6 +273,31 @@ const editorTheme = EditorView.theme(
     '.cm-foldGutter .cm-gutterElement': { opacity: '0', transition: 'opacity 150ms' },
     '.cm-gutters:hover .cm-foldGutter .cm-gutterElement': { opacity: '1' }
   }
+)
+
+const activeLine = Decoration.line({ class: 'cm-activeLine' })
+
+const activeLines = (view: EditorView): DecorationSet => {
+  const builder = new RangeSetBuilder<Decoration>()
+  let last = -1
+  for (const range of view.state.selection.ranges) {
+    if (!range.empty) continue
+    const { from } = view.lineBlockAt(range.head)
+    if (from > last) builder.add(from, from, activeLine)
+    last = from
+  }
+  return builder.finish()
+}
+
+// The line highlight paints over CodeMirror's selection layer, so as in VS Code it shows only on empty selections.
+const highlightCursorLine = ViewPlugin.define(
+  (view) => ({
+    decorations: activeLines(view),
+    update(update: ViewUpdate) {
+      if (update.docChanged || update.selectionSet) this.decorations = activeLines(update.view)
+    }
+  }),
+  { decorations: (plugin) => plugin.decorations }
 )
 
 export const fontTheme = (size: number) => EditorView.theme({ '&': { fontSize: `${size}px` } })
@@ -392,7 +429,7 @@ const editingExtensions = (tabId: string, onChange: (update: ViewUpdate) => void
   autocompletion(),
   rectangularSelection(),
   crosshairCursor(),
-  highlightActiveLine(),
+  highlightCursorLine,
   trackView(tabId),
   keymap.of([
     ...closeBracketsKeymap,

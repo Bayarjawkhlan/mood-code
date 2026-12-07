@@ -2,6 +2,7 @@ mod accounts;
 mod agents;
 mod checkpoints;
 mod error;
+mod fonts;
 mod formatter;
 mod fs;
 mod git;
@@ -18,6 +19,7 @@ mod search;
 pub mod shell_env;
 mod store;
 mod terminal;
+mod themes;
 mod tray;
 mod usage;
 mod voice;
@@ -44,6 +46,7 @@ pub fn run() {
         .manage(menu::KeyRepeat::default())
         .manage(scheduler::Scheduler::default())
         .manage(memory::Memory::default())
+        .manage(fonts::Fonts::default())
         .on_window_event(terminal::on_window_event)
         .on_window_event(tray::on_window_event)
         .setup(move |app| {
@@ -62,6 +65,10 @@ pub fn run() {
         .on_menu_event(menu::on_menu_event);
     builder
         .invoke_handler(tauri::generate_handler![
+            fonts::fonts_list,
+            themes::themes_search,
+            themes::themes_install,
+            themes::themes_fetch_url,
             fs::list_dir,
             fs::list_files,
             fs::read_file,

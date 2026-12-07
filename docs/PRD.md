@@ -4,7 +4,8 @@ An open-source, desktop-only app (not monetised) that puts three tools in one li
 
 1. An agent harness for coding agents (Claude Code, Codex, OpenCode, Gemini CLI, Muse Code), like T3 Code but smaller
    in scope.
-2. A code editor with Zed's feel: file tree, tabs, a few built-in themes, no extension marketplace.
+2. A code editor with Zed's feel: file tree, tabs, built-in themes plus imported VS Code themes, no extension
+   marketplace.
 3. A Warp-style terminal (no AI) with command suggestions from a local history.
 
 Problem: developers run an agent harness and a separate editor side by side, usually two Electron apps and two
@@ -61,9 +62,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   (Prettier, Ruff, rustfmt, gofmt, google-java-format, clang-format, CSharpier, swift-format, ktlint, shfmt). Ruff,
   clang-format, shfmt and google-java-format download into Mood Code's data folder on first need, pinned and
   checksummed; the toolchain ones show their install command.
-- **Look**: ten dark and light themes for the whole app, editor and terminal: Theme (the default) and Theme Darker
-  from the owner's Cursor theme, five GitHub themes, and VS Code's Dark Modern, Light Modern and Monokai; interface
-  font size; ⌘+ / ⌘- / ⌘0 zoom.
+- **Look**: eighteen dark and light themes for the whole app, editor and terminal: Theme (the default) and Theme
+  Darker from the owner's Cursor theme, five GitHub themes, VS Code's Dark Modern, Light Modern and Monokai, and T3
+  Code's Ocean, Grove, Iris and Ember (each Dark and Light). Create theme edits every colour from any starting theme
+  with a live preview; Add theme imports a VS Code theme from Open VSX, a file, pasted JSON or a link; user themes can
+  be edited, duplicated and deleted (spec `_root/0016`). The editor selection stays visible in every theme, focused or
+  not. Interface font and code font pickers list the installed fonts; interface font size; ⌘+ / ⌘- / ⌘0 zoom.
 - **Shortcuts**: one registry of commands with Cursor's keys where Cursor has the action, else T3 Code's, else our
   own (spec `ui/0003`); keys act by focus (terminal, then editor, then app), are rebindable in Settings → Keybindings,
   and every icon-only button shows its name and current keys in a tooltip. A shortcut can be two steps, VS Code style

@@ -395,7 +395,36 @@ export type MenuSpec = { app: Array<MenuEntry>; menus: Array<TopMenu> }
 // `repeat`: the item fired again from a held key.
 export type MenuCommand = { id: string; repeat: boolean }
 
+export type FontFamily = { family: string; monospace: boolean }
+export type ThemeSort = 'downloadCount' | 'relevance' | 'averageRating' | 'timestamp'
+// `icon` is a data URL; Rust fetched it so the web view makes no request.
+export type ThemeExtension = {
+  id: string
+  namespace: string
+  name: string
+  displayName: string
+  description: string
+  downloads: number
+  version: string
+  license: string
+  icon: string | null
+}
+export type ThemeContribution = { label: string | null; uiTheme: string | null; path: string }
+// `files`: the package's JSON and plist text by VSIX path (`extension/themes/x.json`).
+export type ThemePackage = {
+  id: string
+  displayName: string
+  version: string
+  themes: Array<ThemeContribution>
+  files: Record<string, string>
+}
+
 export const ipc = {
+  fontsList: () => invoke<Array<FontFamily>>('fonts_list'),
+  themesSearch: (query: string, sort: ThemeSort) => invoke<Array<ThemeExtension>>('themes_search', { query, sort }),
+  // Downloads the VSIX, checks its SHA-256 and returns its theme files; nothing is written to disk.
+  themesInstall: (namespace: string, name: string) => invoke<ThemePackage>('themes_install', { namespace, name }),
+  themesFetchUrl: (url: string) => invoke<string>('themes_fetch_url', { url }),
   listDir: (path: string) => invoke<Array<DirEntry>>('list_dir', { path }),
   listFiles: (root: string) => invoke<Array<string>>('list_files', { root }),
   readFile: (path: string) => invoke<string>('read_file', { path }),

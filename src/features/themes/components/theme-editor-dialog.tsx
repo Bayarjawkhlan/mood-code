@@ -1,0 +1,219 @@
+import { MoonIcon, SunIcon } from 'lucide-react'
+import { useEffect, useState } from 'react'
+
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { THEMES } from '@/features/settings/constants'
+import { useSettings } from '@/features/settings/store'
+import { isHex, normalizeHex, type Scheme, TOKEN_GROUPS } from '@/lib/theme-map'
+
+import { DRAFT_STYLE_ID, DRAFT_THEME_ID, MAX_THEME_LABEL, TOKEN_GROUP_LABELS } from '../constants'
+import type { ThemeEditorTarget } from '../types'
+import { saveTheme, themeCss, themeLabel, themeScheme, tokensOf, writeStyle } from '../utils'
+import { ThemePreview } from './theme-preview'
+
+type ThemeEditorDialogProps = { target: ThemeEditorTarget | null; onClose: () => void }
+
+export const ThemeEditorDialog = ({ target, onClose }: ThemeEditorDialogProps) => (
+  <Dialog open={target !== null} onOpenChange={(open) => (open ? null : onClose())}>
+    <DialogContent className="flex h-[min(46rem,90vh)] flex-col gap-4 sm:max-w-5xl">
+      {target ? <ThemeEditor target={target} onClose={onClose} /> : null}
+    </DialogContent>
+  </Dialog>
+)
+
+const PREFIXES = ['--code-', '--git-', '--ansi-', '--'] as const
+
+const tokenLabel = (name: string) => {
+  const prefix = PREFIXES.find((item) => name.startsWith(item)) ?? '--'
+  const words = name.slice(prefix.length).replaceAll('-', ' ')
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+type Draft = { label: string; scheme: Scheme; tokens: Record<string, string> }
+
+const draftFrom = (target: ThemeEditorTarget): Draft => {
+  const { userThemes } = useSettings.getState()
+  if (target.mode === 'edit') {
+    const theme = userThemes.find((item) => item.id === target.id)
+    return {
+      label: theme?.label ?? 'Untitled theme',
+      scheme: theme?.scheme ?? 'dark',
+      tokens: { ...tokensOf(target.id), ...theme?.tokens }
+    }
+  }
+  return {
+    label: `${themeLabel(target.base, userThemes)} custom`.slice(0, MAX_THEME_LABEL),
+    scheme: themeScheme(target.base, userThemes),
+    tokens: tokensOf(target.base)
+  }
+}
+
+const ThemeEditor = ({ target, onClose }: { target: ThemeEditorTarget; onClose: () => void }) => {
+  const userThemes = useSettings((state) => state.userThemes)
+
+  const [base, setBase] = useState(target.mode === 'create' ? target.base : null)
+  const [draft, setDraft] = useState(() => draftFrom(target))
+  const [texts, setTexts] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    writeStyle(DRAFT_STYLE_ID, themeCss(DRAFT_THEME_ID, draft.scheme, draft.tokens))
+  }, [draft.scheme, draft.tokens])
+
+  useEffect(() => () => document.getElementById(DRAFT_STYLE_ID)?.remove(), [])
+
+  const handleBase = (id: string) => {
+    setBase(id)
+    setTexts({})
+    setDraft((current) => ({ ...draftFrom({ mode: 'create', base: id }), label: current.label }))
+  }
+
+  const handleColor = (name: string, color: string) => {
+    const current = draft.tokens[name] ?? ''
+    const value = `${color}${current.length === 9 ? current.slice(7) : ''}`
+    setTexts((previous) => ({ ...previous, [name]: value }))
+    setDraft((previous) => ({ ...previous, tokens: { ...previous.tokens, [name]: value } }))
+  }
+
+  const handleText = (name: string, text: string) => {
+    setTexts((previous) => ({ ...previous, [name]: text }))
+    const value = text.trim().startsWith('#') ? text.trim() : `#${text.trim()}`
+    if (isHex(value)) setDraft((previous) => ({ ...previous, tokens: { ...previous.tokens, [name]: normalizeHex(value) } }))
+  }
+
+  const handleSave = () => {
+    const existing = target.mode === 'edit' ? userThemes.find((theme) => theme.id === target.id) : undefined
+    const origin = base ? `Based on ${themeLabel(base, userThemes)}` : (existing?.origin ?? null)
+    // An edited import keeps its origin but leaves its collection, so reinstalling the extension cannot undo the edit.
+    saveTheme(
+      { label: draft.label.trim() || 'Untitled theme', scheme: draft.scheme, tokens: draft.tokens, origin, collection: null },
+      target.mode === 'edit' ? target.id : null
+    )
+    onClose()
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{target.mode === 'edit' ? 'Edit theme' : 'Create theme'}</DialogTitle>
+        <DialogDescription>
+          Every colour of the app, the editor, the git status and the terminal. The preview follows each change.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_24rem] gap-4">
+        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto pr-1">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
+            <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">
+              Name
+              <Input
+                value={draft.label}
+                maxLength={MAX_THEME_LABEL}
+                onChange={(event) => setDraft((previous) => ({ ...previous, label: event.target.value }))}
+                className="md:text-[13px]"
+              />
+            </label>
+            <div className="flex flex-col gap-1.5 text-xs text-muted-foreground">
+              Scheme
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                size="sm"
+                value={draft.scheme}
+                onValueChange={(value) => {
+                  if (value === 'dark' || value === 'light') setDraft((previous) => ({ ...previous, scheme: value }))
+                }}
+                aria-label="Scheme"
+              >
+                <ToggleGroupItem value="dark" className="gap-1 px-2.5 text-[13px]">
+                  <MoonIcon /> Dark
+                </ToggleGroupItem>
+                <ToggleGroupItem value="light" className="gap-1 px-2.5 text-[13px]">
+                  <SunIcon /> Light
+                </ToggleGroupItem>
+              </ToggleGroup>
+            </div>
+          </div>
+          {base !== null ? (
+            <div className="flex flex-col gap-1.5 text-xs text-muted-foreground">
+              Start from
+              <Select value={base} onValueChange={handleBase}>
+                <SelectTrigger className="w-full text-[13px]" aria-label="Start from">
+                  <SelectValue>{themeLabel(base, userThemes)}</SelectValue>
+                </SelectTrigger>
+                <SelectContent position="popper" className="max-h-80">
+                  <SelectGroup>
+                    <SelectLabel>Built in</SelectLabel>
+                    {THEMES.map((theme) => (
+                      <SelectItem key={theme.id} value={theme.id} className="text-[13px]">
+                        {theme.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                  {userThemes.length > 0 ? (
+                    <SelectGroup>
+                      <SelectLabel>Custom</SelectLabel>
+                      {userThemes.map((theme) => (
+                        <SelectItem key={theme.id} value={theme.id} className="text-[13px]">
+                          {theme.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  ) : null}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
+          {TOKEN_GROUPS.map((group, index) => (
+            <section key={TOKEN_GROUP_LABELS[index]} className="flex flex-col gap-2">
+              <h3 className="text-xs font-medium text-foreground">{TOKEN_GROUP_LABELS[index]}</h3>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+                {group.map((name) => {
+                  const value = draft.tokens[name] ?? '#000000'
+                  return (
+                    <div key={name} className="flex min-w-0 items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label={`${tokenLabel(name)} colour`}
+                        value={value.slice(0, 7)}
+                        onChange={(event) => handleColor(name, event.target.value)}
+                        className="size-6 shrink-0 cursor-pointer rounded border border-border bg-transparent p-0 focus-ring [&::-webkit-color-swatch]:rounded-[3px] [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch-wrapper]:p-0.5"
+                      />
+                      <span title={name} className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                        {tokenLabel(name)}
+                      </span>
+                      <Input
+                        aria-label={`${tokenLabel(name)} hex`}
+                        value={texts[name] ?? value}
+                        onChange={(event) => handleText(name, event.target.value)}
+                        onBlur={() => setTexts(({ [name]: _dropped, ...rest }) => rest)}
+                        spellCheck={false}
+                        className="h-7 w-24 shrink-0 px-1.5 font-mono text-xs md:text-xs"
+                      />
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+        <ThemePreview themeId={DRAFT_THEME_ID} className="h-full" />
+      </div>
+      <DialogFooter>
+        <Button variant="ghost" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button onClick={handleSave}>{target.mode === 'edit' ? 'Save theme' : 'Create theme'}</Button>
+      </DialogFooter>
+    </>
+  )
+}

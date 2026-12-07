@@ -2,6 +2,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { ThemePicker } from '@/features/themes/components/theme-picker'
 import type { Access } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 
@@ -9,7 +10,6 @@ import {
   ACCESS_OPTIONS,
   AUTO_SETTLE_DAYS,
   CHAT_WIDTH_OPTIONS,
-  DEFAULT_CODE_FONT,
   DIFF_LAYOUT_OPTIONS,
   FONT_SIZES,
   INTERFACE_FONT_SIZES,
@@ -25,7 +25,7 @@ import { clampSettleDays, voiceLanguageOptions } from '../utils'
 import { CommitAgentSelect } from './commit-agent-select'
 import { CommitModelSelect } from './commit-model-select'
 import { DefaultAgentSelect, DefaultModelSelect } from './default-agent-select'
-import { ThemePicker } from './theme-picker'
+import { FontPicker } from './font-picker'
 
 type SettingControlProps = { field: SettingsField; id: string; describedBy: string }
 
@@ -88,18 +88,11 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
         </Select>
       )
     case 'codeFontFamily':
-      return (
-        <Input
-          id={id}
-          aria-describedby={describedBy}
-          value={settings.codeFontFamily}
-          onChange={(event) => settings.update({ codeFontFamily: event.target.value })}
-          placeholder={DEFAULT_CODE_FONT}
-          spellCheck={false}
-          autoComplete="off"
-          className="w-72 font-mono md:text-[13px]"
-        />
-      )
+      return <FontPicker kind="code" id={id} describedBy={describedBy} />
+    case 'interfaceFontFamily':
+      return <FontPicker kind="interface" id={id} describedBy={describedBy} />
+    case 'userThemes':
+      return null
     case 'autoSettleDays':
       return (
         <div className="flex items-center gap-2 text-[13px] text-muted-foreground">

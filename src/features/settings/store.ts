@@ -1,7 +1,9 @@
 import { create } from 'zustand'
 
-import { CHAT_WIDTH_OPTIONS, DEFAULT_CODE_FONT, SETTINGS_SECTIONS, THEMES } from './constants'
-import type { Settings, SettingsSection, ThemeId } from './types'
+import { themeScheme, writeUserThemes } from '@/features/themes/utils'
+
+import { CHAT_WIDTH_OPTIONS, DEFAULT_CODE_FONT, DEFAULT_INTERFACE_FONT, SETTINGS_SECTIONS } from './constants'
+import type { Settings, SettingsSection } from './types'
 
 export const DEFAULT_SETTINGS: Settings = {
   notifications: 'background',
@@ -12,6 +14,8 @@ export const DEFAULT_SETTINGS: Settings = {
   keepAwake: true,
   timeFormat: 'relative',
   theme: 'theme',
+  userThemes: [],
+  interfaceFontFamily: DEFAULT_INTERFACE_FONT,
   interfaceFontSize: 14,
   chatWidth: 'comfortable',
   sendWith: 'enter',
@@ -48,7 +52,7 @@ type SettingsStore = Settings & {
   update: (patch: Partial<Settings>) => void
 }
 
-export const isDarkTheme = (theme: ThemeId) => THEMES.find((item) => item.id === theme)?.scheme !== 'light'
+export const isDarkTheme = (theme: string) => themeScheme(theme, useSettings.getState().userThemes) !== 'light'
 
 export const useSettings = create<SettingsStore>()((set) => ({
   ...DEFAULT_SETTINGS,
@@ -58,9 +62,15 @@ export const useSettings = create<SettingsStore>()((set) => ({
 // Subscribed here, before any importer can subscribe, so listeners that read CSS variables see the new values.
 useSettings.subscribe((state, previous) => {
   const root = document.documentElement
-  if (state.theme !== previous.theme) {
+  if (state.userThemes !== previous.userThemes) writeUserThemes(state.userThemes)
+  if (state.theme !== previous.theme || state.userThemes !== previous.userThemes) {
     root.dataset.theme = state.theme
     root.classList.toggle('dark', isDarkTheme(state.theme))
+  }
+  if (state.interfaceFontFamily !== previous.interfaceFontFamily) {
+    const family = state.interfaceFontFamily.trim()
+    if (family && family !== DEFAULT_INTERFACE_FONT) root.style.setProperty('--ui-font-family', family)
+    else root.style.removeProperty('--ui-font-family')
   }
   if (state.interfaceFontSize !== previous.interfaceFontSize) {
     root.style.fontSize = `${(state.interfaceFontSize / 14) * 100}%`

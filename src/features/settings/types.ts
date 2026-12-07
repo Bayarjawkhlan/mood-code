@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 
+import type { UserTheme } from '@/features/themes/types'
 import type { Access, AgentKind, CustomFormatter, FormatterTool } from '@/lib/ipc'
 
 import type {
@@ -41,7 +42,10 @@ export type Settings = {
   quitMode: QuitMode
   keepAwake: boolean
   timeFormat: TimeFormat
-  theme: ThemeId
+  // A built-in ThemeId or the id of one of `userThemes`.
+  theme: string
+  userThemes: Array<UserTheme>
+  interfaceFontFamily: string
   interfaceFontSize: number
   chatWidth: ChatWidth
   sendWith: SendWith

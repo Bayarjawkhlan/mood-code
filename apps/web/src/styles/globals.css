@@ -1,0 +1,135 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+/* Copied from the desktop's default theme (apps/desktop/src/styles/themes.css, `:root`); keep them in step by hand. */
+:root {
+  color-scheme: dark;
+  --background: #282c34;
+  --foreground: #abb2bf;
+  --card: #21252b;
+  --primary: #d7dae0;
+  --primary-foreground: #21252b;
+  --secondary: #404754;
+  --muted: #2c313a;
+  --muted-foreground: #959ba7;
+  --border: #3e4452;
+  --input-background: #1d1f23;
+  --ring: #6b9cff;
+  --accent: #61afef;
+  --string: #89ca78;
+  --keyword: #d55fde;
+  --type: #e5c07b;
+  --deleted: #f47285;
+}
+
+@theme inline {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-inset: var(--input-background);
+  --color-ring: var(--ring);
+  --color-accent: var(--accent);
+  --color-string: var(--string);
+  --color-keyword: var(--keyword);
+  --color-type: var(--type);
+  --color-deleted: var(--deleted);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    @apply bg-background font-sans text-foreground antialiased;
+    scroll-padding-top: 4rem;
+  }
+  body {
+    @apply min-h-svh text-[15px] leading-relaxed;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: #4b5363;
+    color: var(--primary);
+  }
+}
+
+@utility wrap {
+  @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
+}
+
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition-[background-color,color,transform] duration-150 active:translate-y-px;
+}
+
+@utility btn-primary {
+  @apply btn bg-primary text-primary-foreground hover:bg-white;
+}
+
+@utility btn-secondary {
+  @apply btn border bg-card text-primary hover:bg-muted;
+}
+
+@utility text-link {
+  @apply text-accent underline decoration-accent/40 underline-offset-4 transition-colors hover:decoration-accent;
+}
+
+@utility eyebrow {
+  @apply font-mono text-xs text-muted-foreground;
+}
+
+@utility prose-page {
+  & h2 {
+    @apply mt-12 mb-3 text-xl font-semibold tracking-tight text-primary;
+  }
+  & h3 {
+    @apply mt-6 mb-2 font-semibold text-primary;
+  }
+  & p,
+  & ul {
+    @apply mb-4 max-w-[68ch];
+  }
+  & ul {
+    @apply list-disc space-y-1.5 pl-5 marker:text-muted-foreground;
+  }
+  & a {
+    @apply text-link;
+  }
+  & code {
+    @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em] text-primary;
+  }
+  & strong {
+    @apply font-semibold text-primary;
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@utility enter {
+  animation: enter 600ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

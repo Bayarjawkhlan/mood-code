@@ -18,6 +18,7 @@ pnpm app          # tauri dev
 Checks: `pnpm check-types`, `pnpm build`, and `cargo test` / `cargo clippy` in `apps/desktop/src-tauri/`.
 
 The repo is a pnpm workspace. The desktop app lives in `apps/desktop/`; run the scripts above from the repo root.
+The website (home, download, privacy, licenses) is in `apps/web/`: `pnpm dev:web`, see its [README](apps/web/README.md).
 
 ## Development
 

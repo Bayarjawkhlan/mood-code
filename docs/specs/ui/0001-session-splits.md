@@ -7,7 +7,8 @@
 ## Summary
 
 The session area can show up to three sessions side by side, like editor splits. A plain click on a session shows it
-in the split you used last; "Open in split" from the session's right-click menu adds another. The same menu gains
+in the split you used last; "Open in split" from the session's right-click menu adds another, and dragging a session
+onto the session area opens it in a new split or in the split it is dropped on (spec `ui/0006`). The same menu gains
 copy path, copy branch, project settings and delete.
 
 ## Context

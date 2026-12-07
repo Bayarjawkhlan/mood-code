@@ -23,8 +23,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   default-branch guard, GitHub issues dialog) and Scripts (named project commands, each run in its own terminal tab,
   with optional shortcuts). A formatter found missing on save shows here as an alert that installs it.
 - **Sessions**: flat list with search first, project filter, new session; Snoozed and Settled docked at the bottom;
-  ⌘1–⌘9 jump to sessions. Right-click: Open in split, Copy path, Copy branch, Project settings, Delete. Long-lived
-  CLI connections, queue, rewind and fork, side questions, per-session model and effort.
+  ⌘1–⌘9 jump to sessions. Right-click: Open in split, Copy path, Copy branch, Project settings, Delete. Drag a
+  session to a split's left or right edge to open it in a new split there, or onto a split to show it there (ui/0006).
+  Long-lived CLI connections, queue, rewind and fork, side questions, per-session model and effort.
 - **Composer**: access level (Supervised, Auto-accept edits, Auto, Full access) with inline approval cards; branch
   switcher; attach files and folders (folders outside the project only after a confirm); `/skill` chips.
 - **Providers**: Claude Code, Codex, OpenCode (`opencode serve`), Gemini CLI (ACP) and Muse Code (`muse acp`) as

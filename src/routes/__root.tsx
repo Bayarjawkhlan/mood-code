@@ -25,6 +25,7 @@ import { CommandPalette } from '@/features/shortcuts/components/command-palette'
 import { ShortcutHandler } from '@/features/shortcuts/components/shortcut-handler'
 import { AppSidebar } from '@/features/sidebar/components/app-sidebar'
 import { NewSessionPalette } from '@/features/sidebar/components/new-session-palette'
+import { SessionDragLayer } from '@/features/splits/components/session-drag-layer'
 import { TerminalPanel } from '@/features/terminal/components/terminal-panel'
 import { watchTerminalFocus } from '@/features/terminal/utils'
 import { useWorkspace } from '@/features/workspace/store'
@@ -142,7 +143,7 @@ function Page() {
             >
               {hasSessionArea ? (
                 <ResizablePanel id="sessions" minSize={320}>
-                  <main className="h-full min-w-0">
+                  <main data-session-area className="h-full min-w-0">
                     <Outlet />
                   </main>
                 </ResizablePanel>
@@ -195,6 +196,7 @@ function Page() {
       <CommandPalette />
       <NewSessionPalette />
       <SettingsDialog />
+      <SessionDragLayer />
       <QuitHandler />
     </>
   )

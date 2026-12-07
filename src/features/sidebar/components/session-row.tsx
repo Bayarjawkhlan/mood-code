@@ -15,6 +15,7 @@ import { AgentLogo } from '@/features/sessions/components/agent-logo'
 import { NeedsApprovalBadge } from '@/features/sessions/components/needs-approval-badge'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { useSessionDragStart } from '@/features/splits/session-drag'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { SNOOZE_OPTIONS } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
@@ -38,6 +39,8 @@ export const SessionRow = memo(({ session, now }: SessionRowProps) => {
   const updateSession = useWorkspace((state) => state.updateSession)
   const timeFormat = useSettings((state) => state.timeFormat)
 
+  const handleDragStart = useSessionDragStart(session)
+
   const isActive = params.sessionId === session.id
   const isRunning = session.turnStartedAt !== null
   const activityAt = lastActivityAt(session)
@@ -55,6 +58,8 @@ export const SessionRow = memo(({ session, now }: SessionRowProps) => {
           params={{ sessionId: session.id }}
           aria-label={sessionRowLabel(session, projectName, now)}
           title={session.title}
+          draggable={false}
+          onPointerDown={handleDragStart}
           className="absolute inset-0 rounded-md focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
         />
         <div className="pointer-events-none flex h-4 items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -175,6 +180,8 @@ export const ParkedRow = memo(({ session, bucket, now }: ParkedRowProps) => {
 
   const [deleting, setDeleting] = useState(false)
 
+  const handleDragStart = useSessionDragStart(session)
+
   const isActive = params.sessionId === session.id
   const activityAt = lastActivityAt(session)
   return (
@@ -190,6 +197,8 @@ export const ParkedRow = memo(({ session, bucket, now }: ParkedRowProps) => {
           params={{ sessionId: session.id }}
           aria-label={sessionRowLabel(session, project?.name ?? 'No project', now)}
           title={session.title}
+          draggable={false}
+          onPointerDown={handleDragStart}
           className="absolute inset-0 rounded-md focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
         />
         <ProjectAvatar project={project} size="xs" className="pointer-events-none" />

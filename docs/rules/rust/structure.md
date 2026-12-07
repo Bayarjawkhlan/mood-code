@@ -12,7 +12,7 @@ files or needs its own tests and features (planned: `pty`, `history`, `lsp`, `me
 - `menu.rs`: the macOS menu bar. `menu_set` builds it from the web view's spec (`features/menu-bar`); an app item
   emits `menu-command`, which the web view replays as its keys. Also hold-to-quit and the built-in menu shown until
   the first `menu_set`.
-- One module per domain, each owning its commands: `fs.rs` (list, read, atomic write, watch), `git.rs`,
+- One module per domain, each owning its commands: `fs.rs` (list, read, atomic write, watch, resolve and check paths), `git.rs`,
   `store.rs` (app state file, `data_dir` and `user_dir` (~/.mood-code), both honouring `MOOD_CODE_DATA_DIR`), and:
   - `agents/`: long-lived CLI sessions (`SessionHost`, `session_*`, `provider_catalog`), one folder per provider;
     see [agents.md](agents.md).

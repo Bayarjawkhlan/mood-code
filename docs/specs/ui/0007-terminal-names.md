@@ -109,4 +109,4 @@ order, so the numbering never needs a stored index.
 
 ## Follow-up
 
-- [ ] Chat "Run" button on shell code blocks calls `newTerminal(cwd, cwdKey, { command })`.
+- [x] Chat "Run" button on shell code blocks calls `newTerminal(cwd, cwdKey, { command })` (spec `_root/0014`).

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { MemoryChatLine } from '@/features/memory/components/memory-chat-line'
 import { useCapabilities } from '@/features/models/store'
+import { PathScopeProvider } from '@/features/response-links/components/path-scope-provider'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { ChatItem, SubSession, UserItem } from '@/features/workspace/types'
@@ -38,7 +39,7 @@ export const ChatTranscript = ({
 
   const shown = useMemo(() => filterTranscript(items, toolCalls), [items, toolCalls])
   return (
-    <>
+    <PathScopeProvider sessionId={sessionId}>
       {shown.map((item) => (
         <ChatRow
           key={item.id}
@@ -54,7 +55,7 @@ export const ChatTranscript = ({
         />
       ))}
       <PendingApprovals sessionId={sessionId} />
-    </>
+    </PathScopeProvider>
   )
 }
 

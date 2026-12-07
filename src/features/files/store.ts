@@ -10,11 +10,14 @@ type FilesStore = {
   expanded: Record<string, boolean>
   selection: TreeSelection | null
   draft: FileDraft | null
+  // A path the tree expands to and scrolls into view once its row exists; kept across `reset`.
+  revealing: string | null
   loadDir: (path: string) => Promise<void>
   toggle: (path: string) => void
   expand: (path: string) => void
   setSelection: (selection: TreeSelection | null) => void
   setDraft: (draft: FileDraft | null) => void
+  setRevealing: (revealing: string | null) => void
   collapseAll: () => void
   refreshLoaded: () => Promise<void>
   reset: () => void
@@ -33,6 +36,7 @@ export const useFiles = create<FilesStore>()((set, get) => ({
   expanded: {},
   selection: null,
   draft: null,
+  revealing: null,
   loadDir: async (path) => {
     try {
       const entries = await ipc.listDir(path)
@@ -53,6 +57,7 @@ export const useFiles = create<FilesStore>()((set, get) => ({
   },
   setSelection: (selection) => set({ selection }),
   setDraft: (draft) => set({ draft }),
+  setRevealing: (revealing) => set({ revealing }),
   collapseAll: () => set({ expanded: {} }),
   refreshLoaded: async () => {
     const { children, errors } = get()

@@ -175,7 +175,7 @@ export const offsetWithin = (element: HTMLElement, scroller: HTMLElement) =>
 
 export const parentFolder = (path: string) => path.replace(/[\\/][^\\/]*$/, '')
 
-const isInside = (root: string, path: string) => path === root || path.startsWith(`${root.replace(/[\\/]$/, '')}/`)
+export const isInside = (root: string, path: string) => path === root || path.startsWith(`${root.replace(/[\\/]$/, '')}/`)
 
 // A selected folder takes the new entry; a selected file puts it beside itself, like VS Code.
 export const creationParent = (root: string, path: string | null, children: Record<string, Array<DirEntry>>) => {
@@ -184,6 +184,19 @@ export const creationParent = (root: string, path: string | null, children: Reco
   const entry = children[parent]?.find((item) => item.path === path)
   if (!entry) return root
   return entry.isDir ? entry.path : parent
+}
+
+export const foldersBetween = (root: string, path: string) => {
+  const folders: Array<string> = []
+  for (let folder = parentFolder(path); folder !== root && isInside(root, folder); folder = parentFolder(folder))
+    folders.unshift(folder)
+  return folders
+}
+
+export const revealInTree = (path: string) => {
+  const files = useFiles.getState()
+  files.setSelection({ path, activePath: useEditor.getState().activePath })
+  files.setRevealing(path)
 }
 
 export const useSelectedPath = () => {

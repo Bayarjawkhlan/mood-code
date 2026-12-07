@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::ffi::OsString;
 use std::fs::OpenOptions;
 use std::io::{ErrorKind, Write};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -247,6 +247,74 @@ pub async fn fs_create_dir(app: AppHandle, path: String) -> AppResult<()> {
     .await
 }
 
+const MAX_RESOLVED_PATHS: usize = 500;
+const MAX_PATH_BYTES: usize = 4096;
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ResolvedPath {
+    path: String,
+    is_dir: bool,
+}
+
+// Lexical, not `canonicalize`: a symlinked folder must keep the path the file tree shows.
+fn normalize(path: &Path) -> PathBuf {
+    let mut normal = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                normal.pop();
+            }
+            other => normal.push(other),
+        }
+    }
+    normal
+}
+
+fn resolve_path(base: Option<&Path>, home: Option<&Path>, raw: &str) -> Option<ResolvedPath> {
+    if raw.is_empty() || raw.len() > MAX_PATH_BYTES {
+        return None;
+    }
+    let joined = if raw == "~" {
+        home?.to_path_buf()
+    } else if let Some(rest) = raw.strip_prefix("~/") {
+        home?.join(rest)
+    } else if Path::new(raw).is_absolute() {
+        PathBuf::from(raw)
+    } else {
+        base.filter(|base| base.is_absolute())?.join(raw)
+    };
+    let path = normalize(&joined);
+    let metadata = std::fs::metadata(&path).ok()?;
+    Some(ResolvedPath {
+        path: path.to_string_lossy().into_owned(),
+        is_dir: metadata.is_dir(),
+    })
+}
+
+#[tauri::command]
+pub async fn fs_resolve_paths(
+    base: Option<String>,
+    paths: Vec<String>,
+) -> AppResult<Vec<Option<ResolvedPath>>> {
+    if paths.len() > MAX_RESOLVED_PATHS {
+        return Err(AppError::msg(format!(
+            "Too many paths to check at once ({})",
+            paths.len()
+        )));
+    }
+    blocking(move || {
+        let home = crate::accounts::home();
+        let base = base.map(PathBuf::from);
+        Ok(paths
+            .iter()
+            .map(|raw| resolve_path(base.as_deref(), home.as_deref(), raw))
+            .collect())
+    })
+    .await
+}
+
 #[tauri::command]
 pub fn watch_dir(app: AppHandle, state: State<'_, WatcherState>, path: String) -> AppResult<()> {
     let mut watcher = notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
@@ -430,5 +498,56 @@ mod tests {
         let mut files = walk_files(&dir.0);
         files.sort();
         assert_eq!(files, vec![".gitignore", "README.md", "src/main.ts"]);
+    }
+
+    fn resolved(path: PathBuf, is_dir: bool) -> Option<ResolvedPath> {
+        Some(ResolvedPath {
+            path: path.to_string_lossy().into_owned(),
+            is_dir,
+        })
+    }
+
+    #[test]
+    fn resolve_path_joins_relative_paths_to_the_base() {
+        let dir = project("resolve-relative");
+        let base = Some(dir.0.as_path());
+        assert_eq!(
+            resolve_path(base, None, "src/main.ts"),
+            resolved(dir.0.join("src/main.ts"), false)
+        );
+        assert_eq!(
+            resolve_path(base, None, "./src/../README.md"),
+            resolved(dir.0.join("README.md"), false)
+        );
+        assert_eq!(
+            resolve_path(base, None, "src"),
+            resolved(dir.0.join("src"), true)
+        );
+        assert_eq!(resolve_path(base, None, "src/missing.ts"), None);
+        assert_eq!(resolve_path(None, None, "src/main.ts"), None);
+        assert_eq!(
+            resolve_path(Some(Path::new("relative")), None, "src/main.ts"),
+            None
+        );
+    }
+
+    #[test]
+    fn resolve_path_takes_absolute_and_home_paths_as_given() {
+        let dir = project("resolve-absolute");
+        let absolute = dir.0.join("src/main.ts");
+        assert_eq!(
+            resolve_path(None, None, &absolute.to_string_lossy()),
+            resolved(absolute.clone(), false)
+        );
+        assert_eq!(
+            resolve_path(None, Some(dir.0.as_path()), "~/src/main.ts"),
+            resolved(absolute, false)
+        );
+        assert_eq!(
+            resolve_path(None, Some(dir.0.as_path()), "~"),
+            resolved(dir.0.clone(), true)
+        );
+        assert_eq!(resolve_path(None, None, "~/src/main.ts"), None);
+        assert_eq!(resolve_path(Some(dir.0.as_path()), None, ""), None);
     }
 }

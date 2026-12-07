@@ -69,6 +69,7 @@ pub fn run() {
             fs::watch_dir,
             fs::fs_create_file,
             fs::fs_create_dir,
+            fs::fs_resolve_paths,
             formatter::format_resolve,
             formatter::format_text,
             formatter::prettier::prettier_config,

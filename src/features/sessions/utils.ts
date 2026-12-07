@@ -115,7 +115,7 @@ const optionsOf = (
 
 export const isRunning = (session: Session) => session.turnStartedAt !== null
 
-const sessionRootIn = (projects: Array<Project>, session: Session) =>
+export const sessionRootIn = (projects: Array<Project>, session: Session) =>
   session.cwd ??
   (session.projectId === null
     ? session.scratchPath

@@ -7,6 +7,8 @@ import remarkGfm from 'remark-gfm'
 import { Button } from '@/components/ui/button'
 import { SkillChip } from '@/features/composer/components/skill-chip'
 import { skillSegments } from '@/features/composer/utils'
+import { CodeBlockFrame } from '@/features/response-links/components/code-block-frame'
+import { ChatLink, InlineCodePath, ToolDetailPaths } from '@/features/response-links/components/path-link'
 import type { ChatItem } from '@/features/workspace/types'
 import { useHighlightedCode } from '@/hooks/use-highlighted-code'
 import type { ApprovalDecision, ApprovalKind } from '@/lib/ipc'
@@ -38,12 +40,18 @@ const MarkdownPre = ({ children, node: _node, ...props }: ComponentProps<'pre'> 
   if (isValidElement<{ className?: string; children?: ReactNode }>(children)) {
     const language = /language-(\S+)/.exec(children.props.className ?? '')?.[1]
     const code = children.props.children
-    if (language && typeof code === 'string') return <HighlightedCode code={code} language={language} />
+    if (language && typeof code === 'string') {
+      return (
+        <CodeBlockFrame code={code} language={language}>
+          <HighlightedCode code={code} language={language} />
+        </CodeBlockFrame>
+      )
+    }
   }
   return <pre {...props}>{children}</pre>
 }
 
-const MARKDOWN_COMPONENTS: Components = { pre: MarkdownPre }
+const MARKDOWN_COMPONENTS: Components = { a: ChatLink, code: InlineCodePath, pre: MarkdownPre }
 
 const NO_SKILLS: ReadonlySet<string> = new Set()
 
@@ -93,7 +101,7 @@ export const ChatItemView = memo(({ item, skillNames = NO_SKILLS }: ChatItemView
             <ChevronRightIcon className="size-3 shrink-0 transition-transform group-open:rotate-90" />
             <TerminalSquareIcon className="size-3.5 shrink-0" />
             <span className="font-medium text-foreground">{item.name}</span>
-            <span className="truncate font-mono">{item.detail}</span>
+            <ToolDetailPaths detail={item.detail} />
             {item.output === null ? <span className="ml-auto shrink-0">running…</span> : null}
             {item.isError ? <span className="ml-auto shrink-0 text-destructive">failed</span> : null}
           </summary>

@@ -3,6 +3,7 @@ import { listen } from '@tauri-apps/api/event'
 import { homeDir } from '@tauri-apps/api/path'
 
 export type DirEntry = { name: string; path: string; isDir: boolean; isIgnored: boolean }
+export type ResolvedPath = { path: string; isDir: boolean }
 
 // `code` is git's two-column status, index then work tree: 'M ', ' M', 'MM', '??'.
 export type GitFile = { path: string; code: string }
@@ -402,6 +403,8 @@ export const ipc = {
   watchDir: (path: string) => invoke<void>('watch_dir', { path }),
   fsCreateFile: (path: string) => invoke<void>('fs_create_file', { path }),
   fsCreateDir: (path: string) => invoke<void>('fs_create_dir', { path }),
+  fsResolvePaths: (base: string | null, paths: Array<string>) =>
+    invoke<Array<ResolvedPath | null>>('fs_resolve_paths', { base, paths }),
   gitStatus: (root: string) => invoke<GitStatus>('git_status', { root }),
   gitDiffSummary: (root: string) => invoke<GitDiffSummary>('git_diff_summary', { root }),
   gitBranches: (root: string) => invoke<GitBranches>('git_branches', { root }),

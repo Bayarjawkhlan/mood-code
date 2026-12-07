@@ -110,6 +110,10 @@
   @apply flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-background/70 hover:text-foreground [&>svg]:size-3.5;
 }
 
+@utility path-link {
+  @apply cursor-pointer rounded-sm text-(--code-function) underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring;
+}
+
 /* Agent replies are Markdown; these keep them compact like a chat, not like a document. */
 .markdown {
   & > * + * { @apply mt-2; }

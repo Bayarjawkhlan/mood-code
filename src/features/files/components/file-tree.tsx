@@ -22,7 +22,9 @@ import {
   createDraft,
   draftNameError,
   findScrollParent,
+  foldersBetween,
   gitDecorations,
+  isInside,
   offsetWithin,
   revealInFinder,
   startDraft,
@@ -204,6 +206,9 @@ export const FileTree = ({ root, name }: FileTreeProps) => {
   const loadDir = useFiles((state) => state.loadDir)
   const toggle = useFiles((state) => state.toggle)
   const setSelection = useFiles((state) => state.setSelection)
+  const revealing = useFiles((state) => state.revealing)
+  const expand = useFiles((state) => state.expand)
+  const setRevealing = useFiles((state) => state.setRevealing)
   const openFile = useEditor((state) => state.openFile)
   const activePath = useEditor((state) => state.activePath)
   const gitFiles = useGit((state) => state.status?.files)
@@ -253,6 +258,18 @@ export const FileTree = ({ root, name }: FileTreeProps) => {
 
   const rows = useMemo(() => buildTreeRows(root, children, expanded), [root, children, expanded])
   const decorations = useMemo(() => gitDecorations(root, gitFiles ?? []), [root, gitFiles])
+
+  // Runs again as folders load, and after a location switch's `reset` closes them, until the row exists.
+  useEffect(() => {
+    if (!revealing || revealing === root || !isInside(root, revealing)) return
+    const index = rows.findIndex((row) => row.entry.path === revealing)
+    if (index === -1) {
+      for (const folder of foldersBetween(root, revealing)) if (!expanded[folder]) expand(folder)
+      return
+    }
+    setRevealing(null)
+    revealRow(index)
+  })
 
   const select = (row: TreeRow, nextActivePath: string | null) =>
     setSelection({ path: row.entry.path, activePath: nextActivePath })

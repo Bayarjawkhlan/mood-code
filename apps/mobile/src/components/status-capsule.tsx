@@ -1,0 +1,44 @@
+import { Pressable, View } from 'react-native'
+
+import { Txt } from '@/components/text'
+import { useConnection } from '@/stores/connection'
+import { useTheme } from '@/theme/use-theme'
+
+export function StatusCapsule({ onPress }: { onPress: () => void }) {
+  const theme = useTheme()
+  const status = useConnection((state) => state.status)
+  const ready = useConnection((state) => state.hello?.desktopReady ?? true)
+  const { label, color } =
+    status.kind === 'connected'
+      ? ready
+        ? { label: status.route === 'tailscale' ? 'Tailscale' : 'Connected', color: theme.success }
+        : { label: 'Starting', color: theme.warning }
+      : status.kind === 'connecting'
+        ? { label: 'Connecting', color: theme.warning }
+        : status.kind === 'offline'
+          ? { label: 'Offline', color: theme.danger }
+          : { label: 'Not paired', color: theme.textTertiary }
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel={`Connection: ${label}`}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        paddingHorizontal: 8,
+        height: 22,
+        borderRadius: 11,
+        backgroundColor: theme.surfaceGroup,
+        opacity: pressed ? 0.6 : 1
+      })}
+    >
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
+      <Txt variant="badge" weight="bold" tone="secondary" style={{ letterSpacing: 0.6, textTransform: 'uppercase' }}>
+        {label}
+      </Txt>
+    </Pressable>
+  )
+}

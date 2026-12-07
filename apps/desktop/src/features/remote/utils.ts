@@ -673,7 +673,8 @@ const greetPhones = (status: RemoteStatus | null) => {
   for (const device of status?.devices ?? []) {
     if (device.connection === null || greeted.has(device.id)) continue
     greeted.add(device.id)
-    toast(`${device.name} connected`)
+    const name = device.name
+    toast(t`${name} connected`)
   }
 }
 

@@ -128,6 +128,33 @@ export const usageFallback = (choice: ModelChoice, source: FallbackSource, now: 
   return { ...choice, instanceId: fallback.id, model, effort: null, fast: false, ultracode: false }
 }
 
+type NewThreadSource = FallbackSource & {
+  picked: ModelChoice | null
+  project: Project | null
+  lastChoice: ModelChoice | null
+  defaultAccess: ModelChoice['access']
+}
+
+// A hand pick always wins over the fallback.
+export const pickNewThreadChoice = (source: NewThreadSource, now: number) => {
+  const { picked, project, lastChoice, defaultAccess, instances } = source
+  const usual = usableChoice(
+    picked ?? project?.threadDefaults ?? (lastChoice ? { ...lastChoice, access: defaultAccess } : newThreadChoice()),
+    instances
+  )
+  const fallback = picked ? null : usageFallback(usual, source, now)
+  return { choice: fallback ?? usual, fallback }
+}
+
+export const projectThreadChoice = (project: Project | null, now: number) => {
+  const { instances, usage, lastChoice } = useProviders.getState()
+  const { fallbackInstance, fallbackModel, access } = useSettings.getState()
+  return pickNewThreadChoice(
+    { picked: null, project, lastChoice, defaultAccess: access, instances, usage, fallbackInstance, fallbackModel },
+    now
+  ).choice
+}
+
 export const threadChoice = (thread: Thread) => thread.choice ?? defaultChoice(thread.agent)
 
 // Falling back to the default config folder could run a deleted instance's thread under another account.

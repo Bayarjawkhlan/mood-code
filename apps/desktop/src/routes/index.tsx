@@ -7,14 +7,7 @@ import { useIssues } from '@/features/issues/store'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { ThreadComposer } from '@/features/threads/components/thread-composer'
-import {
-  defaultChoice,
-  newThreadChoice,
-  startThread,
-  usableChoice,
-  usageFallback,
-  useThreadNavigator
-} from '@/features/threads/utils'
+import { defaultChoice, pickNewThreadChoice, startThread, useThreadNavigator } from '@/features/threads/utils'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { takeStartupSplit } from '@/features/splits/utils'
@@ -91,14 +84,10 @@ function Page() {
     return true
   }
 
-  const usual = usableChoice(
-    picked ?? project?.threadDefaults ?? (lastChoice ? { ...lastChoice, access: defaultAccess } : newThreadChoice()),
-    instances
+  const { choice, fallback } = pickNewThreadChoice(
+    { picked, project, lastChoice, defaultAccess, instances, usage, fallbackInstance, fallbackModel },
+    Date.now()
   )
-  // A hand pick always wins over the fallback.
-  const fallbackSource = { instances, usage, fallbackInstance, fallbackModel }
-  const fallback = picked ? null : usageFallback(usual, fallbackSource, Date.now())
-  const choice = fallback ?? usual
   return (
     <div data-drop-zone className="flex h-full flex-col items-center justify-center px-6 pb-[12vh]">
       <div data-shortcut-context="thread" className="flex w-full max-w-2xl flex-col gap-5">

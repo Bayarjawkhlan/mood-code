@@ -56,6 +56,9 @@ only suggested in that project. Outside any project, history is kept per folder.
 **Split**: one of up to three session views shown side by side. Clicking a session shows it in the split focused
 last.
 
+**Editor group**: one side of the editor panel, with its own row of tabs; the editor has one or two. Not a split:
+splits hold sessions, editor groups hold files.
+
 **Schedule**: saved instructions an agent runs on its own at set times (or by hand) in a chosen folder. It has a chat
 for improving its instructions and a history of runs.
 
@@ -66,3 +69,9 @@ by label in index files; sessions get the labels and read whole notes only when 
 
 **Memory curator**: the cheap model run that decides, strictly, what from an idle session is worth keeping in the
 memory vault, and where.
+
+**Formatter**: a tool that rewrites a file's layout on save or on Format Document. Each language has one built-in
+formatter; a project's own formatter (its Prettier or Biome) wins over it.
+
+**Custom formatter**: a formatter the user adds for file types Mood Code doesn't cover, or to replace the built-in one;
+it applies in every project and wins over the built-in formatter, not over a project's own.

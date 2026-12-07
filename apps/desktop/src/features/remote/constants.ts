@@ -1,5 +1,7 @@
 // The desktop already merges stream text every 40 ms; this tick merges it further for the phone.
 export const PUBLISH_INTERVAL_MS = 150
+// Every 3 s the publisher also runs unprompted, so a snooze that ends is published.
+export const SNOOZE_RECHECK_TICKS = 20
 
 export const PREVIEW_MAX_CHARS = 160
 export const TOOL_DETAIL_MAX_BYTES = 2 * 1024

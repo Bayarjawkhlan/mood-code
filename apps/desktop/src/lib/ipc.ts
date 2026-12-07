@@ -1,6 +1,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { homeDir } from '@tauri-apps/api/path'
+import type { Command, Event as RemoteEvent, Outcome } from '@mood-code/protocol'
 
 export type UpdatesMode = 'ready' | 'development' | 'unconfigured'
 export type AppAbout = { version: string; tauriVersion: string; webviewVersion: string | null; updates: UpdatesMode }
@@ -474,6 +475,52 @@ export type ThemePackage = {
   files: Record<string, string>
 }
 
+export type RemoteListenMode = 'all' | 'tailscale'
+export type RemoteServerState =
+  | { state: 'off' }
+  | { state: 'listening'; port: number }
+  | { state: 'portInUse'; port: number }
+  | { state: 'error'; message: string }
+export type RemoteAddress = { ip: string; kind: 'lan' | 'tailscale'; interface: string }
+export type RemotePeer = 'lan' | 'tailscale' | 'local' | 'other'
+// `fingerprint` is the first 8 base32 characters of the SHA-256 of the phone's public key, also shown on the phone.
+export type RemoteDevice = {
+  id: string
+  name: string
+  platform: string
+  pairedAt: number
+  lastSeenAt: number | null
+  fingerprint: string
+  connection: RemotePeer | null
+}
+export type RemotePairRequest = { requestId: string; deviceName: string; platform: string; fingerprint: string }
+export type RemotePairing = {
+  expiresAt: number | null
+  request: RemotePairRequest | null
+  paired: { deviceId: string; name: string } | null
+}
+export type RemoteStatus = {
+  enabled: boolean
+  port: number
+  listen: RemoteListenMode
+  customAddresses: Array<string>
+  requireConfirm: boolean
+  server: RemoteServerState
+  addresses: Array<RemoteAddress>
+  machineName: string
+  devices: Array<RemoteDevice>
+  pairing: RemotePairing
+  dispatcher: boolean
+}
+export type RemoteConfigPatch = Partial<
+  Pick<RemoteStatus, 'enabled' | 'port' | 'listen' | 'customAddresses' | 'requireConfirm'>
+>
+export type RemotePairStart = { link: string; svg: string; expiresAt: number }
+export type RemoteBridgeMessage =
+  | { type: 'command'; dispatchId: number; deviceId: string; command: Command }
+  | { type: 'watchSet'; threadIds: Array<string> }
+  | { type: 'connections'; count: number }
+
 export const ipc = {
   fontsList: () => invoke<Array<FontFamily>>('fonts_list'),
   themesSearch: (query: string, sort: ThemeSort) => invoke<Array<ThemeExtension>>('themes_search', { query, sort }),
@@ -688,5 +735,24 @@ export const ipc = {
   memoryDelete: (path: string) => invoke<MemoryChange>('memory_delete', { path }),
   memoryUndo: (undo: MemoryUndo) => invoke<void>('memory_undo', { undo }),
   // Runs the curator once; resolves to the changes it made, usually none.
-  memoryCurate: (request: CurateRequest) => invoke<Array<MemoryChange>>('memory_curate', { request })
+  memoryCurate: (request: CurateRequest) => invoke<Array<MemoryChange>>('memory_curate', { request }),
+  remoteStatus: () => invoke<RemoteStatus>('remote_status'),
+  // Saves remote.json and starts, restarts or stops the server to match.
+  remoteConfigure: (patch: RemoteConfigPatch) => invoke<RemoteStatus>('remote_configure', { patch }),
+  remotePairStart: () => invoke<RemotePairStart>('remote_pair_start'),
+  remotePairCancel: () => invoke<void>('remote_pair_cancel'),
+  // False when the phone stopped waiting before the answer.
+  remotePairAnswer: (requestId: string, allow: boolean) =>
+    invoke<boolean>('remote_pair_answer', { requestId, allow }),
+  remoteRevoke: (deviceId: string) => invoke<void>('remote_revoke', { deviceId }),
+  remoteResetKey: () => invoke<void>('remote_reset_key'),
+  // Attaching again replaces the channel; until a page attaches, phones get desktopNotReady.
+  remoteAttach: (onMessage: (message: RemoteBridgeMessage) => void) => {
+    const channel = new Channel<RemoteBridgeMessage>()
+    channel.onmessage = onMessage
+    return invoke<void>('remote_attach', { onMessage: channel })
+  },
+  remoteReply: (dispatchId: number, outcome: Outcome) => invoke<void>('remote_reply', { dispatchId, outcome }),
+  remotePublish: (events: Array<RemoteEvent>) => invoke<void>('remote_publish', { events }),
+  onRemoteChanged: (handler: () => void) => listen('remote-changed', () => handler())
 }

@@ -12,6 +12,7 @@ import { BranchGuardDialog } from '@/features/git/components/branch-guard-dialog
 import { CommitDialog } from '@/features/git/components/commit-dialog'
 import { useGit } from '@/features/git/store'
 import { watchMemory } from '@/features/memory/utils'
+import { watchRemote } from '@/features/remote/utils'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
 import { startScheduler } from '@/features/schedules/utils'
 import { GrantDirsDialog } from '@/features/threads/components/grant-dirs-dialog'
@@ -73,6 +74,8 @@ function Page() {
   useEffect(() => watchUpdates(), [])
 
   useEffect(() => watchLimitResumes(), [])
+
+  useEffect(() => watchRemote(), [])
 
   useEffect(() => watchMemory(), [])
 

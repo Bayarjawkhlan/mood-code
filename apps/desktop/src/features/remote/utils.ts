@@ -1,7 +1,11 @@
 import type {
   ApprovalView,
   ChatItemView,
+  Command,
+  CommandResult,
+  ErrorCode,
   Event,
+  Outcome,
   ProjectView,
   SubThreadView,
   ThreadStatus,
@@ -9,17 +13,42 @@ import type {
 } from '@mood-code/protocol'
 import { DEFAULT_TRANSCRIPT_LIMIT, MAX_TRANSCRIPT_LIMIT } from '@mood-code/protocol'
 
+import { useSettings } from '@/features/settings/store'
+import { useApprovals } from '@/features/threads/store'
 import type { PendingApproval } from '@/features/threads/types'
+import {
+  answerApproval,
+  isRunning,
+  projectThreadChoice,
+  startThread,
+  stopTurn,
+  submitPrompt
+} from '@/features/threads/utils'
+import { useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, Project, SubThread, Thread } from '@/features/workspace/types'
-import { lastActivityAt, projectColor, projectShortName, runningSubagents } from '@/features/workspace/utils'
+import {
+  lastActivityAt,
+  listOrderAt,
+  projectColor,
+  projectShortName,
+  runningSubagents,
+  settleThread,
+  snoozeChoices,
+  snoozeChoiceUntil,
+  snoozeThread
+} from '@/features/workspace/utils'
+import { ipc, type RemoteBridgeMessage } from '@/lib/ipc'
 
 import {
   APPROVAL_DETAIL_MAX_BYTES,
   PREVIEW_MAX_CHARS,
+  PUBLISH_INTERVAL_MS,
+  SNOOZE_RECHECK_TICKS,
   TOOL_DETAIL_MAX_BYTES,
   TOOL_OUTPUT_MAX_BYTES,
   TRANSCRIPT_PAGE_MAX_BYTES
 } from './constants'
+import { useRemote } from './store'
 import type { Published, PublishedTranscript, PublishInput, PublishResult, TranscriptKey } from './types'
 
 const encoder = new TextEncoder()
@@ -325,4 +354,230 @@ export const diffPublished = (
     if (!next.threads.has(id)) listEvents.push({ type: 'threadRemoved', threadId: id })
   }
   return { events: [...events, ...listEvents, ...endedEvents], next }
+}
+
+const ok = (result: CommandResult): Outcome => ({ status: 'ok', result })
+
+const failure = (code: ErrorCode, message: string): Outcome => ({
+  status: 'error',
+  error: { code, message, retryable: false }
+})
+
+const liveThread = (threadId: string) =>
+  useWorkspace.getState().threads.find((thread) => thread.id === threadId && thread.archivedAt === null)
+
+const noThread = (threadId: string) => failure('notFound', `No thread ${threadId}`)
+
+const pendingOf = (threadId: string) => useApprovals.getState().byThread[threadId] ?? NO_APPROVALS
+
+const bootId = crypto.randomUUID().slice(0, 8)
+const epochs = new Map<TranscriptKey, number>()
+
+const epochOf = (key: TranscriptKey) => `${bootId}:${epochs.get(key) ?? 0}`
+
+const nextEpoch = (key: TranscriptKey) => {
+  epochs.set(key, (epochs.get(key) ?? 0) + 1)
+  return epochOf(key)
+}
+
+const listThreads = (projectId: string | null, statuses: ReadonlyArray<ThreadStatus> | null) => {
+  const now = Date.now()
+  return useWorkspace
+    .getState()
+    .threads.filter((thread) => thread.archivedAt === null && (projectId === null || thread.projectId === projectId))
+    .sort((a, b) => Number(b.pinnedAt !== null) - Number(a.pinnedAt !== null) || listOrderAt(b) - listOrderAt(a))
+    .map((thread) => toThreadSummary(thread, pendingOf(thread.id), now))
+    .filter((summary) => statuses === null || statuses.includes(summary.status))
+}
+
+const decisionOf = (decision: 'once' | 'thread' | 'deny') => (decision === 'thread' ? 'session' : decision)
+
+const handleCommand = async (command: Command): Promise<Outcome> => {
+  switch (command.type) {
+    case 'listProjects':
+      return ok({ type: 'listProjects', projects: useWorkspace.getState().projects.map(toProjectView) })
+    case 'listThreads':
+      return ok({ type: 'listThreads', threads: listThreads(command.projectId ?? null, command.statuses ?? null) })
+    case 'getThread': {
+      const thread = liveThread(command.threadId)
+      if (!thread) return noThread(command.threadId)
+      const pending = pendingOf(thread.id)
+      return ok({
+        type: 'getThread',
+        thread: toThreadSummary(thread, pending, Date.now()),
+        approvals: pending.map(toApprovalView),
+        queued: thread.queue.length,
+        subThreads: thread.subThreads.map(toSubThreadView)
+      })
+    }
+    case 'getTranscript': {
+      const thread = liveThread(command.threadId)
+      if (!thread) return noThread(command.threadId)
+      const subThreadId = command.subThreadId ?? null
+      const sub = subThreadId === null ? null : thread.subThreads.find((candidate) => candidate.id === subThreadId)
+      if (sub === undefined) return failure('notFound', `No sub-thread ${subThreadId ?? ''}`)
+      const page = transcriptPage(
+        sub?.items ?? thread.items,
+        thread.subThreads,
+        command.before ?? null,
+        command.limit ?? null
+      )
+      if (!page.ok) return failure('staleCursor', 'That item is gone; fetch the transcript again.')
+      return ok({
+        type: 'getTranscript',
+        items: page.items,
+        hasMore: page.hasMore,
+        epoch: epochOf(transcriptKey(thread.id, subThreadId))
+      })
+    }
+    case 'sendPrompt': {
+      const thread = liveThread(command.threadId)
+      if (!thread) return noThread(command.threadId)
+      if (command.text.trim() === '') return failure('badRequest', 'The prompt is empty.')
+      const disposition = isRunning(thread) ? 'queued' : 'sent'
+      if (!submitPrompt(thread.id, { text: command.text, images: [], attachments: [] })) {
+        return failure('invalidState', 'The desktop did not accept that prompt.')
+      }
+      return ok({ type: 'sendPrompt', disposition })
+    }
+    case 'startThread': {
+      const project = useWorkspace.getState().projects.find((candidate) => candidate.id === command.projectId)
+      if (!project) return failure('notFound', `No project ${command.projectId}`)
+      if (command.text.trim() === '') return failure('badRequest', 'The prompt is empty.')
+      const choice = projectThreadChoice(project, Date.now())
+      const thread = startThread(project.id, choice, { text: command.text, images: [], attachments: [] })
+      return ok({ type: 'startThread', threadId: thread.id })
+    }
+    case 'interrupt': {
+      const thread = liveThread(command.threadId)
+      if (!thread) return noThread(command.threadId)
+      stopTurn(thread.id)
+      return ok({ type: 'interrupt' })
+    }
+    case 'answerApproval': {
+      if (!pendingOf(command.threadId).some((approval) => approval.requestId === command.requestId)) {
+        return failure('notFound', 'That approval was already answered.')
+      }
+      await answerApproval(command.threadId, command.requestId, decisionOf(command.decision))
+      return ok({ type: 'answerApproval' })
+    }
+    case 'getSnoozeOptions': {
+      const choices = snoozeChoices(useSettings.getState().snoozePresets, new Date())
+      return ok({
+        type: 'getSnoozeOptions',
+        options: choices.map((choice) => ({ id: choice.id, label: choice.label, until: snoozeChoiceUntil(choice) }))
+      })
+    }
+    case 'snooze': {
+      if (!liveThread(command.threadId)) return noThread(command.threadId)
+      if (command.until !== null && command.until <= Date.now()) return failure('badRequest', 'That time has passed.')
+      snoozeThread(command.threadId, command.until)
+      return ok({ type: 'snooze' })
+    }
+    case 'settle': {
+      if (!liveThread(command.threadId)) return noThread(command.threadId)
+      settleThread(command.threadId, command.settled)
+      return ok({ type: 'settle' })
+    }
+    case 'terminalList':
+    case 'terminalOpen':
+    case 'terminalInput':
+    case 'terminalResize':
+    case 'terminalClose':
+    case 'fileList':
+    case 'fileRead':
+    case 'hello':
+    case 'ping':
+    case 'watchThread':
+    case 'unwatchThread':
+      return failure('unknownCommand', `${command.type} is not handled by the desktop window.`)
+  }
+}
+
+let published = emptyPublished()
+let watched = new Set<string>()
+let timer: ReturnType<typeof setInterval> | null = null
+let stopListening: Array<() => void> = []
+let dirty = false
+let ticks = 0
+
+const publishInput = () => ({
+  threads: useWorkspace.getState().threads,
+  approvals: useApprovals.getState().byThread,
+  watched,
+  now: Date.now()
+})
+
+const tick = () => {
+  ticks += 1
+  if (!dirty && ticks % SNOOZE_RECHECK_TICKS !== 0) return
+  dirty = false
+  const { events, next } = diffPublished(published, publishInput(), nextEpoch)
+  published = next
+  if (events.length > 0)
+    ipc.remotePublish(events).catch((error: unknown) => console.error('Remote publish failed', error))
+}
+
+// Runs only while a phone is connected, so the desktop does no remote work otherwise.
+const startPublisher = () => {
+  if (timer !== null) return
+  published = diffPublished(emptyPublished(), publishInput(), nextEpoch).next
+  const markDirty = () => {
+    dirty = true
+  }
+  stopListening = [useWorkspace.subscribe(markDirty), useApprovals.subscribe(markDirty)]
+  timer = setInterval(tick, PUBLISH_INTERVAL_MS)
+}
+
+const stopPublisher = () => {
+  if (timer !== null) clearInterval(timer)
+  timer = null
+  stopListening.forEach((stop) => stop())
+  stopListening = []
+  published = emptyPublished()
+}
+
+// A newly watched thread is published as it is now, before the phone's next request reads its transcript.
+const setWatched = (threadIds: Array<string>) => {
+  watched = new Set(threadIds)
+  if (timer === null) return
+  const transcripts = new Map(published.transcripts)
+  for (const key of transcripts.keys()) {
+    if (!watched.has(key.split('/')[0] ?? '')) transcripts.delete(key)
+  }
+  for (const thread of useWorkspace.getState().threads) {
+    if (!watched.has(thread.id) || transcripts.has(thread.id)) continue
+    transcripts.set(thread.id, baselineTranscript(thread.items, thread.subThreads))
+    for (const sub of thread.subThreads) {
+      transcripts.set(transcriptKey(thread.id, sub.id), baselineTranscript(sub.items, thread.subThreads))
+    }
+  }
+  published = { ...published, transcripts }
+}
+
+const handleBridgeMessage = (message: RemoteBridgeMessage) => {
+  switch (message.type) {
+    case 'connections':
+      if (message.count > 0) startPublisher()
+      else stopPublisher()
+      return
+    case 'watchSet':
+      setWatched(message.threadIds)
+      return
+    case 'command':
+      void handleCommand(message.command)
+        .catch((error: unknown) => failure('internal', String(error)))
+        .then((outcome) => ipc.remoteReply(message.dispatchId, outcome))
+        .catch((error: unknown) => console.error('Remote reply failed', error))
+      return
+  }
+}
+
+export const watchRemote = () => {
+  ipc.remoteAttach(handleBridgeMessage).catch((error: unknown) => console.error('Remote attach failed', error))
+  const unlisten = ipc.onRemoteChanged(() => void useRemote.getState().refresh())
+  return () => {
+    stopPublisher()
+    void unlisten.then((stop) => stop())
+  }
 }

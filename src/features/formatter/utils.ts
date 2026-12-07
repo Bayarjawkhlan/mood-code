@@ -3,8 +3,7 @@ import { toast } from 'sonner'
 
 import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
-import { useTerminals } from '@/features/terminal/store'
-import { openCommandTab } from '@/features/terminal/utils'
+import { commandTabKey, openCommandTab } from '@/features/terminal/utils'
 import { type CustomFormatter, type FormatError, type FormatterConfig, type FormatterTool, ipc } from '@/lib/ipc'
 
 import { FORMATTERS } from './constants'
@@ -146,7 +145,7 @@ export const uninstallFormatter = async (tool: FormatterTool) => {
 }
 
 export const runInTerminal = (tool: FormatterTool, command: string) => {
-  openCommandTab(`Install ${FORMATTERS[tool].name}`, null, useTerminals.getState().shownKey, `${command}\r`, () => {
+  openCommandTab(`Install ${FORMATTERS[tool].name}`, null, commandTabKey(), `${command}\r`, () => {
     useFormatter.getState().markChanged()
   })
   useLayout.getState().setTerminalOpen(true)

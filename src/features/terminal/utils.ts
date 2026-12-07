@@ -500,6 +500,9 @@ export const newTerminal = (cwd: string | null, cwdKey?: string | null, run?: Te
   return addTerminalTab(paneId, cwdKey, null)
 }
 
+// Before the panel has first shown, `shownKey` is null and a tab filed under it would stay hidden.
+export const commandTabKey = () => useTerminals.getState().shownKey ?? useWorkspace.getState().activeProjectKey
+
 export const openCommandTab = (
   title: string,
   cwd: string | null,

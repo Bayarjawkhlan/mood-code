@@ -209,8 +209,5 @@ tokens are read or stored; sign-in state comes from each CLI's own status comman
 
 ## Follow-up
 
-- [ ] `formatter::runInTerminal` and the provider sign-in tab file their tab under `shownKey`, which is null until the
-  terminal panel has shown once, so the tab stays hidden; this spec's installs fall back to the active project key.
-
 - [ ] GitLab merge requests and issues through `glab`, once the owner asks.
 - [ ] Bitbucket, if a CLI appears or the owner accepts a stored token.

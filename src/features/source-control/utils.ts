@@ -6,8 +6,7 @@ import { refreshAll } from '@/features/git/utils'
 import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { useTerminals } from '@/features/terminal/store'
-import { openCommandTab, type PaneActivity } from '@/features/terminal/utils'
-import { useWorkspace } from '@/features/workspace/store'
+import { commandTabKey, openCommandTab, type PaneActivity } from '@/features/terminal/utils'
 import { ipc, type ScmProvider, type ScmProviderStatus } from '@/lib/ipc'
 
 import {
@@ -76,9 +75,7 @@ const watchInstall = (target: InstallTarget, limitMs: number, check: (commandEnd
 }
 
 const runInTerminal = (title: string, command: string, onActivity?: (activity: PaneActivity) => void) => {
-  // Before the panel has first shown, `shownKey` is null and a tab filed under it would stay hidden.
-  const key = useTerminals.getState().shownKey ?? useWorkspace.getState().activeProjectKey
-  const { tabId } = openCommandTab(title, null, key, `${command}\r`, onActivity)
+  const { tabId } = openCommandTab(title, null, commandTabKey(), `${command}\r`, onActivity)
   useLayout.getState().setTerminalOpen(true)
   return tabId
 }

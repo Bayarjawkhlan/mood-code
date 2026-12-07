@@ -3,8 +3,7 @@ import { create } from 'zustand'
 
 import { useSettingsDialog } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
-import { openCommandTab } from '@/features/terminal/utils'
-import { useTerminals } from '@/features/terminal/store'
+import { commandTabKey, openCommandTab } from '@/features/terminal/utils'
 
 import {
   type AgentKind,
@@ -322,7 +321,7 @@ export const signInInTerminal = (instance: ProviderInstance, command: string) =>
   openCommandTab(
     `Sign in · ${instance.displayName}`,
     null,
-    useTerminals.getState().shownKey,
+    commandTabKey(),
     `${command}\r`,
     (activity) => {
       if (activity !== 'running') void useProviders.getState().detect([instance.id]).catch(() => undefined)

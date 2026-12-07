@@ -82,3 +82,5 @@ jobs:
           releaseBody: See the assets below to download Mood Code v__VERSION__ for macOS, Windows or Linux.
           releaseDraft: true
           prerelease: false
+          # Updater bundles need the signing key, so only release builds make them; local builds stay keyless.
+          args: --config '{"bundle":{"createUpdaterArtifacts":true}}'

@@ -83,13 +83,13 @@ the `latest.json` asset before publishing.
 
 ## Local builds
 
-`pnpm tauri build` signs updater bundles too, so it needs the key in the environment:
+`pnpm tauri build` makes plain bundles without updater artifacts, so it needs no key. Only the release workflow
+turns `createUpdaterArtifacts` on (with `--config`). To make signed updater bundles locally:
 
 ```sh
-TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/mood-code.key)" TAURI_SIGNING_PRIVATE_KEY_PASSWORD='…' pnpm tauri build
+TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/mood-code.key)" TAURI_SIGNING_PRIVATE_KEY_PASSWORD='…' \
+  pnpm tauri build --config '{"bundle":{"createUpdaterArtifacts":true}}'
 ```
-
-Or skip the updater artifacts: `pnpm tauri build --config '{"bundle":{"createUpdaterArtifacts":false}}'`.
 
 Development builds (`pnpm app`) never check for updates.
 

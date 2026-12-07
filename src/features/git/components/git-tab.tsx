@@ -6,6 +6,8 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
 import { IssuesButton } from '@/features/issues/components/issues-button'
+import { GitMissingAlert } from '@/features/source-control/components/git-missing-alert'
+import { useSourceControl } from '@/features/source-control/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { ActiveLocation } from '@/features/workspace/types'
 
@@ -20,6 +22,7 @@ export const GitTab = ({ location }: { location: ActiveLocation }) => {
   const status = useGit((state) => state.status)
   const busy = useGit((state) => state.busy)
   const loadGh = useGit((state) => state.loadGh)
+  const git = useSourceControl((state) => state.git)
 
   const root = location.root
 
@@ -48,8 +51,10 @@ export const GitTab = ({ location }: { location: ActiveLocation }) => {
           </button>
         </IconTooltip>
       </div>
-      {!isLoaded ? (
-        <p className="p-3 text-xs text-muted-foreground">Loading git status…</p>
+      {git?.type === 'missing' ? (
+        <GitMissingAlert git={git} />
+      ) : !isLoaded ? (
+        <p className="p-3 text-xs text-muted-foreground">{git === null ? 'Checking git…' : 'Loading git status…'}</p>
       ) : !status.isRepo ? (
         <Empty className="flex-1 justify-start gap-2 p-4 pt-8">
           <EmptyHeader>

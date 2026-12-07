@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 
+import { useSourceControl } from '@/features/source-control/store'
 import { type GhStatus, type GitBranches, type GitDiffSummary, type GitStatus, ipc } from '@/lib/ipc'
 
 import type { BranchGuard, CommitDraft, GitBusy } from './types'
@@ -38,6 +39,11 @@ export const useGit = create<GitStore>()((set, get) => ({
   guard: null,
   messages: {},
   refresh: async (root) => {
+    const tool = await useSourceControl.getState().loadGit()
+    if (tool.type !== 'ready') {
+      set({ root, status: null, summary: null, branches: null })
+      return
+    }
     if (!root) {
       set({ root: null, status: null, summary: null, branches: null })
       return

@@ -3,6 +3,7 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use serde::Serialize;
+use tauri::State;
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
@@ -10,6 +11,7 @@ use crate::agents::{AccountRef, AgentKind};
 use crate::error::{AppError, AppResult};
 use crate::fs::MAX_FILE_BYTES;
 use crate::process;
+use crate::source_control::GitProbe;
 
 const GIT_TIMEOUT: Duration = Duration::from_secs(30);
 const COMMIT_TIMEOUT: Duration = Duration::from_secs(120);
@@ -435,7 +437,8 @@ async fn untracked_stats(root: &str) -> AppResult<Vec<FileStat>> {
 }
 
 #[tauri::command]
-pub async fn git_status(root: String) -> AppResult<GitStatus> {
+pub async fn git_status(root: String, probe: State<'_, GitProbe>) -> AppResult<GitStatus> {
+    probe.require().await?;
     let Some(prefix) = prefix(&root).await else {
         return Ok(GitStatus {
             is_repo: false,
@@ -491,7 +494,8 @@ async fn diff_base(root: &str) -> Option<String> {
 }
 
 #[tauri::command]
-pub async fn git_diff_summary(root: String) -> AppResult<DiffSummary> {
+pub async fn git_diff_summary(root: String, probe: State<'_, GitProbe>) -> AppResult<DiffSummary> {
+    probe.require().await?;
     let base = diff_base(&root).await;
     let mut stats = Vec::new();
     let against = match &base {
@@ -523,7 +527,8 @@ pub async fn git_diff_summary(root: String) -> AppResult<DiffSummary> {
 }
 
 #[tauri::command]
-pub async fn git_branches(root: String) -> AppResult<Branches> {
+pub async fn git_branches(root: String, probe: State<'_, GitProbe>) -> AppResult<Branches> {
+    probe.require().await?;
     let text = run(
         &root,
         &[
@@ -571,18 +576,30 @@ async fn default_branch(root: &str, branches: &[Branch]) -> Option<String> {
 }
 
 #[tauri::command]
-pub async fn git_init(root: String) -> AppResult<()> {
+pub async fn git_init(root: String, probe: State<'_, GitProbe>) -> AppResult<()> {
+    probe.require().await?;
     run(&root, &["init"]).await.map(drop)
 }
 
 #[tauri::command]
-pub async fn git_checkout(root: String, branch: String) -> AppResult<()> {
+pub async fn git_checkout(
+    root: String,
+    branch: String,
+    probe: State<'_, GitProbe>,
+) -> AppResult<()> {
+    probe.require().await?;
     check_branch_name(&root, &branch).await?;
     run(&root, &["switch", &branch]).await.map(drop)
 }
 
 #[tauri::command]
-pub async fn git_create_branch(root: String, name: String, checkout: bool) -> AppResult<()> {
+pub async fn git_create_branch(
+    root: String,
+    name: String,
+    checkout: bool,
+    probe: State<'_, GitProbe>,
+) -> AppResult<()> {
+    probe.require().await?;
     check_branch_name(&root, &name).await?;
     let args: &[&str] = if checkout {
         &["switch", "-c", &name]
@@ -600,7 +617,12 @@ async fn run_on_paths(root: &str, args: &[&str], paths: &[String]) -> AppResult<
 }
 
 #[tauri::command]
-pub async fn git_stage(root: String, paths: Vec<String>) -> AppResult<()> {
+pub async fn git_stage(
+    root: String,
+    paths: Vec<String>,
+    probe: State<'_, GitProbe>,
+) -> AppResult<()> {
+    probe.require().await?;
     check_paths(&paths)?;
     if paths.is_empty() {
         return Ok(());
@@ -609,7 +631,12 @@ pub async fn git_stage(root: String, paths: Vec<String>) -> AppResult<()> {
 }
 
 #[tauri::command]
-pub async fn git_unstage(root: String, paths: Vec<String>) -> AppResult<()> {
+pub async fn git_unstage(
+    root: String,
+    paths: Vec<String>,
+    probe: State<'_, GitProbe>,
+) -> AppResult<()> {
+    probe.require().await?;
     check_paths(&paths)?;
     if paths.is_empty() {
         return Ok(());
@@ -622,7 +649,12 @@ pub async fn git_unstage(root: String, paths: Vec<String>) -> AppResult<()> {
 }
 
 #[tauri::command]
-pub async fn git_discard(root: String, paths: Vec<String>) -> AppResult<()> {
+pub async fn git_discard(
+    root: String,
+    paths: Vec<String>,
+    probe: State<'_, GitProbe>,
+) -> AppResult<()> {
+    probe.require().await?;
     check_paths(&paths)?;
     if paths.is_empty() {
         return Ok(());
@@ -655,7 +687,12 @@ fn text_version(bytes: Vec<u8>) -> AppResult<String> {
 }
 
 #[tauri::command]
-pub async fn git_file_versions(root: String, path: String) -> AppResult<FileVersions> {
+pub async fn git_file_versions(
+    root: String,
+    path: String,
+    probe: State<'_, GitProbe>,
+) -> AppResult<FileVersions> {
+    probe.require().await?;
     check_paths(std::slice::from_ref(&path))?;
     let too_large = || AppError::msg("Too large to diff");
     // "./" makes the path relative to the project folder instead of the repository root.
@@ -696,7 +733,9 @@ pub async fn git_commit(
     message: String,
     stage_all: bool,
     amend: bool,
+    probe: State<'_, GitProbe>,
 ) -> AppResult<CommitResult> {
+    probe.require().await?;
     let message = message.trim();
     if message.is_empty() && !amend {
         return Err(AppError::msg("The commit message is empty"));
@@ -745,7 +784,8 @@ pub async fn git_commit(
 }
 
 #[tauri::command]
-pub async fn git_push(root: String) -> AppResult<PushResult> {
+pub async fn git_push(root: String, probe: State<'_, GitProbe>) -> AppResult<PushResult> {
+    probe.require().await?;
     let branch = current_branch(&root)
         .await
         .ok_or_else(|| AppError::msg("Check out a branch before pushing (HEAD is detached)"))?;
@@ -1088,7 +1128,9 @@ pub async fn git_generate_commit_message(
     account: AccountRef,
     model: Option<String>,
     style_hint: Option<String>,
+    probe: State<'_, GitProbe>,
 ) -> AppResult<String> {
+    probe.require().await?;
     let Some(cli) = MessageCli::of(account.provider) else {
         return Err(AppError::msg(
             "Commit messages need a Claude or Codex instance for now",

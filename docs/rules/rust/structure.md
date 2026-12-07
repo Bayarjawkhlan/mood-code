@@ -32,6 +32,9 @@ files or needs its own tests and features (planned: `pty`, `history`, `lsp`, `me
   - `scheduler.rs`: schedule timing (`Scheduler`, cron via `croner`), schedule folders under `user_dir`, and the
     Claude desktop task import. It only emits `schedule-fired`; the web view starts the run as a normal session.
   - `tray.rs`: the menu bar item and close-to-hide, so the hidden web view keeps schedules running.
+  - `source_control.rs`: the git check (`GitProbe`, cached; every git command calls `require` first so the macOS
+    stub git never runs) and the source control providers' CLI status, install and sign-in commands (spec
+    `_root/0019`).
   - `fonts.rs`: `fonts_list`, the installed font families (`fontdb`), scanned once per run.
   - `themes.rs`: theme import (spec `_root/0016`): Open VSX search, VSIX download with its SHA-256 check, the
     package's theme text files, and fetching a theme link. It never maps colours; `src/lib/theme-map.ts` does.

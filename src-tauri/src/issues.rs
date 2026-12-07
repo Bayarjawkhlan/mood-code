@@ -2,9 +2,11 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use tauri::State;
 
 use crate::error::{AppError, AppResult};
 use crate::git::{failure, gh, output, run};
+use crate::source_control::GitProbe;
 
 const GH_TIMEOUT: Duration = Duration::from_secs(60);
 const PAGE_SIZE: u32 = 50;
@@ -384,8 +386,11 @@ async fn run_gh(root: &str, args: &[&str]) -> AppResult<String> {
 }
 
 #[tauri::command]
-pub async fn issues_repo(root: String) -> Option<String> {
-    github_repo(&root).await
+pub async fn issues_repo(root: String, probe: State<'_, GitProbe>) -> AppResult<Option<String>> {
+    if !probe.is_ready().await {
+        return Ok(None);
+    }
+    Ok(github_repo(&root).await)
 }
 
 // Values ride in `key=value` arguments, so user text can never be read as a flag.

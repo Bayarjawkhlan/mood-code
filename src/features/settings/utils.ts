@@ -1,6 +1,7 @@
 import { toast } from 'sonner'
 
 import { parseCustomFormatters, parseFormatterTools } from '@/features/formatter/store'
+import { parseScmProviders } from '@/features/source-control/store'
 import { parseUserThemes } from '@/features/themes/utils'
 import { type Access, type AgentKind, type FontFamily, ipc, type ProviderInstance } from '@/lib/ipc'
 
@@ -161,7 +162,8 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     interfaceFontFamily: uiFont || DEFAULT_INTERFACE_FONT,
     userThemes: parseUserThemes(stored.userThemes),
     customFormatters: parseCustomFormatters(stored.customFormatters),
-    disabledFormatters: parseFormatterTools(stored.disabledFormatters)
+    disabledFormatters: parseFormatterTools(stored.disabledFormatters),
+    scmProviders: parseScmProviders(stored.scmProviders)
   } satisfies Partial<Settings>
 }
 

@@ -1,4 +1,4 @@
-mod builtin;
+pub(crate) mod builtin;
 mod custom;
 mod download;
 pub mod prettier;

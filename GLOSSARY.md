@@ -78,6 +78,14 @@ by label in index files; sessions get the labels and read whole notes only when 
 **Memory curator**: the cheap model run that decides, strictly, what from an idle session is worth keeping in the
 memory vault, and where.
 
+**Source control provider**: a code host Mood Code drives through its command-line tool: GitHub (`gh`), GitLab
+(`glab`), Forgejo / Gitea (`fj`) or Azure DevOps (`az`). Each is switched on or off in Settings → Source control;
+switching on a missing one installs its tool first. Not to be confused with an agent **Provider**.
+
+**Git tool**: the `git` program Mood Code runs. It is **missing** when it is not found, when macOS has only the stub
+that needs the Command Line Tools, or when it fails to start; git features are then off and the Git tab offers to
+install it.
+
 **Formatter**: a tool that rewrites a file's layout on save or on Format Document. Each language has one built-in
 formatter; a project's own formatter (its Prettier or Biome) wins over it.
 

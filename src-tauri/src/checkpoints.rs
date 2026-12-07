@@ -1,7 +1,10 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+use tauri::State;
+
 use crate::error::{AppError, AppResult, blocking};
+use crate::source_control::GitProbe;
 
 const REF_ROOT: &str = "refs/mood-code/checkpoints";
 const GITLINK_MODE: &str = "160000";
@@ -11,7 +14,11 @@ pub async fn checkpoint_create(
     root: String,
     session_id: String,
     turn_id: String,
+    probe: State<'_, GitProbe>,
 ) -> AppResult<Option<String>> {
+    if !probe.is_ready().await {
+        return Ok(None);
+    }
     blocking(move || create(Path::new(&root), &session_id, &turn_id)).await
 }
 
@@ -20,12 +27,21 @@ pub async fn checkpoint_restore(
     root: String,
     session_id: String,
     turn_id: String,
+    probe: State<'_, GitProbe>,
 ) -> AppResult<()> {
+    probe.require().await?;
     blocking(move || restore(Path::new(&root), &session_id, &turn_id)).await
 }
 
 #[tauri::command]
-pub async fn checkpoints_prune(root: String, session_id: String) -> AppResult<()> {
+pub async fn checkpoints_prune(
+    root: String,
+    session_id: String,
+    probe: State<'_, GitProbe>,
+) -> AppResult<()> {
+    if !probe.is_ready().await {
+        return Ok(());
+    }
     blocking(move || prune(Path::new(&root), &session_id)).await
 }
 

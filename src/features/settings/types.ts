@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 
 import type { UserTheme } from '@/features/themes/types'
-import type { Access, AgentKind, CustomFormatter, FormatterTool } from '@/lib/ipc'
+import type { Access, AgentKind, CustomFormatter, FormatterTool, ScmProvider } from '@/lib/ipc'
 
 import type {
   CHAT_WIDTH_OPTIONS,
@@ -79,6 +79,8 @@ export type Settings = {
   // Empty means the provider's cheapest model.
   commitModel: string
   commitAskDefaultBranch: boolean
+  // Source control providers switched on in Settings → Source control.
+  scmProviders: Array<ScmProvider>
   terminalFontSize: number
   // Empty means the user's login shell.
   terminalShell: string
@@ -113,5 +115,6 @@ export type SettingsSectionComponent =
   | 'archive'
   | 'memory'
   | 'formatters'
+  | 'sourceControl'
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']

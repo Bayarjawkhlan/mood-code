@@ -28,6 +28,27 @@ export type GitCommitResult = { hash: string; summary: string }
 export type GitPushResult = { branch: string; remote: string; setUpstream: boolean }
 export type GhStatus = { installed: boolean; authenticated: boolean }
 
+export type GitMissingReason = 'notFound' | 'commandLineTools' | 'broken'
+export type GitTool =
+  | { type: 'ready'; version: string; path: string }
+  | { type: 'missing'; reason: GitMissingReason; detail: string | null; homebrew: boolean }
+export type ScmProvider = 'github' | 'gitlab' | 'forgejo' | 'azureDevops'
+export type ScmState =
+  | { type: 'missing' }
+  | { type: 'signedOut' }
+  | { type: 'signedIn'; account: string | null }
+  | { type: 'needsSetup'; detail: string }
+  | { type: 'unknown'; detail: string }
+// `install` and `signIn` are shell commands for a terminal tab; `install` is null when there is nothing to run.
+export type ScmProviderStatus = {
+  provider: ScmProvider
+  version: string | null
+  path: string | null
+  state: ScmState
+  install: string | null
+  signIn: string
+}
+
 export type IssueState = 'open' | 'completed' | 'notPlanned'
 export type IssueSort = 'newest' | 'oldest' | 'updated' | 'comments'
 export type IssueStateFilter = 'open' | 'closed' | 'all'
@@ -459,6 +480,8 @@ export const ipc = {
   ghPrCreate: (root: string) => invoke<string>('gh_pr_create', { root }),
   // `owner/repo` of the project's GitHub remote (origin first), or null.
   issuesRepo: (root: string) => invoke<string | null>('issues_repo', { root }),
+  gitToolStatus: (force: boolean) => invoke<GitTool>('git_tool_status', { force }),
+  scmProviderStatus: (provider: ScmProvider) => invoke<ScmProviderStatus>('scm_provider_status', { provider }),
   issuesList: (root: string, query: IssueQuery) => invoke<IssuePage>('issues_list', { root, query }),
   issuesView: (root: string, number: number) => invoke<IssueDetail>('issues_view', { root, number }),
   issuesLabels: (root: string) => invoke<Array<IssueLabel>>('issues_labels', { root }),

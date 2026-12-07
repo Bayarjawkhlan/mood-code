@@ -17,6 +17,7 @@ mod providers;
 mod scheduler;
 mod search;
 pub mod shell_env;
+mod source_control;
 mod store;
 mod terminal;
 mod themes;
@@ -47,6 +48,7 @@ pub fn run() {
         .manage(scheduler::Scheduler::default())
         .manage(memory::Memory::default())
         .manage(fonts::Fonts::default())
+        .manage(source_control::GitProbe::default())
         .on_window_event(terminal::on_window_event)
         .on_window_event(tray::on_window_event)
         .setup(move |app| {
@@ -102,6 +104,8 @@ pub fn run() {
             issues::issues_list,
             issues::issues_view,
             issues::issues_labels,
+            source_control::git_tool_status,
+            source_control::scm_provider_status,
             projects::project_icon,
             projects::image_data_url,
             projects::scratch_dir,

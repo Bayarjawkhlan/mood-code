@@ -1,0 +1,246 @@
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use mood_protocol::capability;
+use mood_protocol::{Command, CommandResult, ErrorCode, Event, Outcome};
+use serde::Serialize;
+use tauri::ipc::Channel;
+
+use super::hub::ConnId;
+use super::server::Session;
+use super::{Remote, now_millis};
+
+const DISPATCH_TIMEOUT: Duration = Duration::from_secs(10);
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum BridgeMessage {
+    Command {
+        dispatch_id: u64,
+        device_id: String,
+        command: Command,
+    },
+    WatchSet {
+        thread_ids: Vec<String>,
+    },
+    Connections {
+        count: usize,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DispatchKind {
+    Plain,
+    TerminalOpen,
+}
+
+struct Dispatch {
+    conn: ConnId,
+    request_id: String,
+    kind: DispatchKind,
+    in_flight: Arc<AtomicUsize>,
+}
+
+impl Dispatch {
+    fn done(self) -> Self {
+        self.in_flight.fetch_sub(1, Ordering::AcqRel);
+        self
+    }
+}
+
+#[derive(Default)]
+pub struct Bridge {
+    channel: Mutex<Option<Channel<BridgeMessage>>>,
+    next: AtomicU64,
+    pending: Mutex<HashMap<u64, Dispatch>>,
+}
+
+impl Bridge {
+    pub fn attached(&self) -> bool {
+        self.channel.lock().is_ok_and(|channel| channel.is_some())
+    }
+
+    pub fn attach(&self, channel: Channel<BridgeMessage>) {
+        if let Ok(mut current) = self.channel.lock() {
+            *current = Some(channel);
+        }
+    }
+
+    pub fn detach(&self) -> bool {
+        self.channel
+            .lock()
+            .ok()
+            .and_then(|mut channel| channel.take())
+            .is_some()
+    }
+
+    pub fn send(&self, message: BridgeMessage) -> bool {
+        let Ok(mut channel) = self.channel.lock() else {
+            return false;
+        };
+        let Some(current) = channel.as_ref() else {
+            return false;
+        };
+        if current.send(message).is_ok() {
+            return true;
+        }
+        *channel = None;
+        false
+    }
+
+    fn begin(&self, dispatch: Dispatch) -> Option<u64> {
+        let id = self.next.fetch_add(1, Ordering::Relaxed) + 1;
+        dispatch.in_flight.fetch_add(1, Ordering::AcqRel);
+        self.pending.lock().ok()?.insert(id, dispatch);
+        Some(id)
+    }
+
+    fn finish(&self, id: u64) -> Option<Dispatch> {
+        self.pending.lock().ok()?.remove(&id).map(Dispatch::done)
+    }
+
+    pub fn forget_conn(&self, conn: ConnId) {
+        if let Ok(mut pending) = self.pending.lock() {
+            pending.retain(|_, dispatch| {
+                let keep = dispatch.conn != conn;
+                if !keep {
+                    dispatch.in_flight.fetch_sub(1, Ordering::AcqRel);
+                }
+                keep
+            });
+        }
+    }
+}
+
+fn not_ready(session: &Session, id: String) {
+    session.reply_error(
+        id,
+        ErrorCode::DesktopNotReady,
+        "Mood Code on the computer is still loading.",
+    );
+}
+
+pub async fn handle_request(session: &Session, id: String, command: Command) {
+    let remote = &session.remote;
+    match command {
+        Command::Hello { .. } => session.reply_ok(id, remote.hello_result(session.version)),
+        Command::Ping => session.reply_ok(
+            id,
+            CommandResult::Ping {
+                server_time: now_millis(),
+            },
+        ),
+        Command::WatchThread { thread_id } => {
+            remote.0.hub.set_watch(session.conn, &thread_id, true);
+            remote.send_watch_set();
+            session.reply_ok(id, CommandResult::WatchThread);
+        }
+        Command::UnwatchThread { thread_id } => {
+            remote.0.hub.set_watch(session.conn, &thread_id, false);
+            remote.send_watch_set();
+            session.reply_ok(id, CommandResult::UnwatchThread);
+        }
+        Command::Unknown => session.reply_error(
+            id,
+            ErrorCode::UnknownCommand,
+            "This computer does not know that command; update Mood Code.",
+        ),
+        command => dispatch(session, id, command),
+    }
+}
+
+fn dispatch(session: &Session, id: String, command: Command) {
+    let remote = &session.remote;
+    let bridge = &remote.0.bridge;
+    if !bridge.attached() {
+        return not_ready(session, id);
+    }
+    let kind = match command {
+        Command::TerminalOpen { .. } => DispatchKind::TerminalOpen,
+        _ => DispatchKind::Plain,
+    };
+    let Some(dispatch_id) = bridge.begin(Dispatch {
+        conn: session.conn,
+        request_id: id.clone(),
+        kind,
+        in_flight: Arc::clone(&session.in_flight),
+    }) else {
+        return not_ready(session, id);
+    };
+    let message = BridgeMessage::Command {
+        dispatch_id,
+        device_id: session.device_id.clone(),
+        command,
+    };
+    if !bridge.send(message) {
+        bridge.finish(dispatch_id);
+        remote
+            .0
+            .hub
+            .broadcast(&Event::DesktopStatus { ready: false });
+        return not_ready(session, id);
+    }
+    let remote = remote.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(DISPATCH_TIMEOUT).await;
+        if let Some(dispatch) = remote.0.bridge.finish(dispatch_id) {
+            let outcome = Outcome::Error {
+                error: mood_protocol::ProtocolError::new(
+                    ErrorCode::Timeout,
+                    "The computer did not answer in time.",
+                ),
+            };
+            remote.0.hub.send(
+                dispatch.conn,
+                mood_protocol::Envelope::reply(dispatch.request_id, outcome),
+            );
+        }
+    });
+}
+
+pub fn reply(remote: &Remote, dispatch_id: u64, outcome: Outcome) {
+    let Some(dispatch) = remote.0.bridge.finish(dispatch_id) else {
+        return;
+    };
+    if dispatch.kind == DispatchKind::TerminalOpen
+        && let Outcome::Ok { result } = &outcome
+        && let CommandResult::TerminalOpen { terminal_id } = result.as_ref()
+        && let Ok(terminal) = terminal_id.parse::<u32>()
+    {
+        remote.0.hub.subscribe_terminal(dispatch.conn, terminal);
+    }
+    remote.0.hub.send(
+        dispatch.conn,
+        mood_protocol::Envelope::reply(dispatch.request_id, outcome),
+    );
+}
+
+pub fn publish(remote: &Remote, events: Vec<Event>) {
+    let hub = &remote.0.hub;
+    for event in events {
+        match &event {
+            Event::ChatItemAppended { thread_id, .. }
+            | Event::ChatItemUpdated { thread_id, .. }
+            | Event::ChatItemStreaming { thread_id, .. }
+            | Event::TranscriptReset { thread_id, .. } => hub.send_to_watchers(thread_id, &event),
+            Event::TerminalOutput { .. }
+            | Event::TerminalExited { .. }
+            | Event::DeviceRevoked { .. }
+            | Event::Unknown => {}
+            _ => hub.broadcast(&event),
+        }
+    }
+}
+
+pub fn capabilities() -> Vec<String> {
+    [capability::THREADS, capability::TERMINAL, capability::FILES]
+        .into_iter()
+        .map(String::from)
+        .collect()
+}

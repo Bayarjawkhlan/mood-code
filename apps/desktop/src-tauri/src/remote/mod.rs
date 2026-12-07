@@ -1,0 +1,600 @@
+mod bridge;
+mod config;
+mod hub;
+mod keys;
+mod net;
+mod pairing;
+mod server;
+
+use std::collections::HashMap;
+use std::net::{IpAddr, Ipv4Addr};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use mood_protocol::envelope::close_code;
+use mood_protocol::handshake::{PublicKey, StaticSecret, encode};
+use mood_protocol::{CommandResult, Event, Outcome};
+use serde::Serialize;
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Emitter, State};
+
+use crate::error::{AppError, AppResult, blocking};
+use bridge::{Bridge, BridgeMessage};
+use config::{ConfigPatch, ListenMode, PairedDevice, RemoteConfig};
+use hub::Hub;
+use net::{NetAddress, PeerKind};
+use pairing::{PairLinkData, PairStart, Pairing, PairingStatus};
+use server::{Gate, Lifecycle};
+
+const LAST_SEEN_EVERY_MS: u64 = 60_000;
+
+pub fn now_millis() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(
+    tag = "state",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum ServerState {
+    Off,
+    Listening { port: u16 },
+    PortInUse { port: u16 },
+    Error { message: String },
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceStatus {
+    id: String,
+    name: String,
+    platform: String,
+    paired_at: u64,
+    last_seen_at: Option<u64>,
+    fingerprint: String,
+    connection: Option<PeerKind>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteStatus {
+    enabled: bool,
+    port: u16,
+    listen: ListenMode,
+    custom_addresses: Vec<String>,
+    require_confirm: bool,
+    server: ServerState,
+    addresses: Vec<NetAddress>,
+    machine_name: String,
+    devices: Vec<DeviceStatus>,
+    pairing: PairingStatus,
+    dispatcher: bool,
+}
+
+#[derive(Default)]
+struct Inner {
+    app: OnceLock<AppHandle>,
+    data_dir: OnceLock<PathBuf>,
+    config: Mutex<RemoteConfig>,
+    key: Mutex<Option<Arc<StaticSecret>>>,
+    state: Mutex<Option<ServerState>>,
+    lifecycle: Lifecycle,
+    hub: Hub,
+    bridge: Bridge,
+    pairing: Pairing,
+    gate: Gate,
+    seen: Mutex<HashMap<String, u64>>,
+}
+
+#[derive(Clone, Default)]
+pub struct Remote(Arc<Inner>);
+
+fn lock<T>(mutex: &Mutex<T>) -> AppResult<MutexGuard<'_, T>> {
+    mutex
+        .lock()
+        .map_err(|_| AppError::msg("Mobile connections are unavailable."))
+}
+
+pub fn machine_name() -> String {
+    whoami::devicename()
+        .ok()
+        .filter(|name| !name.trim().is_empty())
+        .unwrap_or_else(|| "Mood Code".into())
+}
+
+fn revoked_notice(reason: &str) -> Event {
+    Event::DeviceRevoked {
+        reason: Some(reason.to_owned()),
+    }
+}
+
+impl Remote {
+    pub fn init(&self, app: &AppHandle, data_dir: PathBuf) {
+        let _ = self.0.app.set(app.clone());
+        self.load(data_dir);
+        let remote = self.clone();
+        tauri::async_runtime::spawn(async move {
+            remote.apply_server().await;
+            remote.watch_addresses().await;
+        });
+    }
+
+    fn load(&self, data_dir: PathBuf) {
+        let loaded = config::load(&data_dir);
+        if let Ok(mut config) = self.0.config.lock() {
+            *config = loaded;
+        }
+        let _ = self.0.data_dir.set(data_dir);
+    }
+
+    fn data_dir(&self) -> AppResult<&PathBuf> {
+        self.0
+            .data_dir
+            .get()
+            .ok_or_else(|| AppError::msg("Mobile connections are still starting."))
+    }
+
+    fn config(&self) -> AppResult<RemoteConfig> {
+        Ok(lock(&self.0.config)?.clone())
+    }
+
+    fn update_config(
+        &self,
+        change: impl FnOnce(&mut RemoteConfig) -> AppResult<()>,
+    ) -> AppResult<RemoteConfig> {
+        let data_dir = self.data_dir()?.clone();
+        let mut config = lock(&self.0.config)?;
+        let mut next = config.clone();
+        change(&mut next)?;
+        config::save(&data_dir, &next)?;
+        *config = next.clone();
+        Ok(next)
+    }
+
+    fn server_state(&self) -> ServerState {
+        self.0
+            .state
+            .lock()
+            .ok()
+            .and_then(|state| state.clone())
+            .unwrap_or(ServerState::Off)
+    }
+
+    fn set_server_state(&self, state: ServerState) {
+        if let Ok(mut current) = self.0.state.lock() {
+            *current = Some(state);
+        }
+    }
+
+    fn changed(&self) {
+        if let Some(app) = self.0.app.get() {
+            let _ = app.emit("remote-changed", ());
+        }
+    }
+
+    fn desktop_key(&self) -> Option<Arc<StaticSecret>> {
+        self.0.key.lock().ok()?.clone()
+    }
+
+    fn load_key(&self) -> AppResult<Arc<StaticSecret>> {
+        if let Some(key) = self.desktop_key() {
+            return Ok(key);
+        }
+        let store = keys::store_for(self.data_dir()?);
+        let key = Arc::new(keys::load_or_create(&store)?);
+        *lock(&self.0.key)? = Some(Arc::clone(&key));
+        Ok(key)
+    }
+
+    fn device_key(&self, device_id: &str) -> Option<PublicKey> {
+        let config = self.0.config.lock().ok()?;
+        let device = config.device(device_id)?;
+        server::decode_public_key(&device.public_key)
+    }
+
+    fn add_device(
+        &self,
+        id: &str,
+        name: String,
+        platform: String,
+        public_key: String,
+    ) -> AppResult<()> {
+        let now = now_millis();
+        self.update_config(|config| {
+            config.devices.push(PairedDevice {
+                id: id.to_owned(),
+                name,
+                platform,
+                public_key,
+                paired_at: now,
+                last_seen_at: Some(now),
+            });
+            Ok(())
+        })?;
+        self.changed();
+        Ok(())
+    }
+
+    async fn approve_pairing(&self, name: &str, platform: &str, device: &PublicKey) -> bool {
+        if !self.config().is_ok_and(|config| config.require_confirm) {
+            return true;
+        }
+        let request_id = uuid::Uuid::new_v4().to_string();
+        let Some(answer) = self.0.pairing.ask(
+            request_id.clone(),
+            name.to_owned(),
+            platform.to_owned(),
+            server::device_fingerprint(device),
+        ) else {
+            return false;
+        };
+        self.changed();
+        let allowed = server::wait_for_approval(answer).await;
+        self.0.pairing.forget_ask(&request_id);
+        self.changed();
+        allowed
+    }
+
+    fn app_version(&self) -> String {
+        self.0.app.get().map_or_else(
+            || env!("CARGO_PKG_VERSION").to_owned(),
+            |app| app.package_info().version.to_string(),
+        )
+    }
+
+    fn hello_result(&self, version: u16) -> CommandResult {
+        CommandResult::Hello {
+            app_version: self.app_version(),
+            machine_name: machine_name(),
+            protocol_version: version,
+            capabilities: bridge::capabilities(),
+            desktop_ready: self.0.bridge.attached(),
+            server_time: now_millis(),
+        }
+    }
+
+    fn connections_changed(&self) {
+        self.0.bridge.send(BridgeMessage::Connections {
+            count: self.0.hub.count(),
+        });
+        self.changed();
+    }
+
+    fn send_watch_set(&self) {
+        self.0.bridge.send(BridgeMessage::WatchSet {
+            thread_ids: self.0.hub.watch_set(),
+        });
+    }
+
+    // Written at most once a minute per device, and always when a connection opens or closes.
+    fn touch(&self, device_id: &str, force: bool) {
+        let now = now_millis();
+        {
+            let Ok(mut seen) = self.0.seen.lock() else {
+                return;
+            };
+            let last = seen.get(device_id).copied().unwrap_or(0);
+            if !force && now.saturating_sub(last) < LAST_SEEN_EVERY_MS {
+                return;
+            }
+            seen.insert(device_id.to_owned(), now);
+        }
+        let remote = self.clone();
+        let device_id = device_id.to_owned();
+        tokio::task::spawn_blocking(move || {
+            let saved = remote.update_config(|config| {
+                if let Some(device) = config
+                    .devices
+                    .iter_mut()
+                    .find(|device| device.id == device_id)
+                {
+                    device.last_seen_at = Some(now);
+                }
+                Ok(())
+            });
+            if let Err(error) = saved {
+                eprintln!("Could not save when a phone was last seen: {error}");
+            }
+        });
+    }
+
+    fn close_device(&self, device_id: &str) {
+        self.0.hub.close_device(
+            device_id,
+            close_code::REVOKED,
+            Some(&revoked_notice("This phone was unpaired on the computer.")),
+        );
+    }
+
+    fn listen_address(config: &RemoteConfig) -> Result<IpAddr, String> {
+        match config.listen {
+            ListenMode::All => Ok(IpAddr::V4(Ipv4Addr::UNSPECIFIED)),
+            ListenMode::Tailscale => net::tailscale_address(&net::addresses())
+                .map(IpAddr::V4)
+                .ok_or_else(|| "Tailscale is not running on this computer.".to_owned()),
+        }
+    }
+
+    async fn apply_server(&self) {
+        let mut running = self.0.lifecycle.lock().await;
+        let Ok(config) = self.config() else {
+            return;
+        };
+        let wanted = config
+            .enabled
+            .then(|| Self::listen_address(&config).map(|ip| (ip, config.port)));
+        if let (Some(current), Some(Ok((ip, port)))) = (running.as_ref(), &wanted)
+            && current.ip == *ip
+            && current.port == *port
+        {
+            return;
+        }
+        if let Some(current) = running.take() {
+            current.stop();
+            self.0.hub.close_all(close_code::GOING_AWAY, None);
+        }
+        let state = match wanted {
+            None => ServerState::Off,
+            Some(Err(message)) => ServerState::Error { message },
+            Some(Ok((ip, port))) => match self.start_server(ip, port).await {
+                Ok(started) => {
+                    let port = started.port;
+                    *running = Some(started);
+                    ServerState::Listening { port }
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => {
+                    ServerState::PortInUse { port }
+                }
+                Err(error) => ServerState::Error {
+                    message: error.to_string(),
+                },
+            },
+        };
+        self.set_server_state(state);
+        self.connections_changed();
+    }
+
+    async fn start_server(&self, ip: IpAddr, port: u16) -> std::io::Result<server::Running> {
+        let remote = self.clone();
+        blocking(move || remote.load_key().map(|_| ()))
+            .await
+            .map_err(|error| std::io::Error::other(error.to_string()))?;
+        server::start(self.clone(), ip, port).await
+    }
+
+    // Tailscale-only listening follows the 100.x address when it changes.
+    async fn watch_addresses(&self) {
+        let mut tick = tokio::time::interval(std::time::Duration::from_secs(30));
+        loop {
+            tick.tick().await;
+            let Ok(config) = self.config() else { continue };
+            if !config.enabled || config.listen != ListenMode::Tailscale {
+                continue;
+            }
+            let bound = self
+                .0
+                .lifecycle
+                .lock()
+                .await
+                .as_ref()
+                .map(|running| running.ip);
+            if bound != Self::listen_address(&config).ok() {
+                self.apply_server().await;
+            }
+        }
+    }
+
+    pub fn shutdown(&self) {
+        self.0.hub.close_all(close_code::GOING_AWAY, None);
+    }
+
+    pub fn page_loading(&self) {
+        if self.0.bridge.detach() {
+            self.0.hub.broadcast(&Event::DesktopStatus { ready: false });
+        }
+    }
+
+    fn pair_addresses(config: &RemoteConfig, addresses: &[NetAddress]) -> Vec<String> {
+        let mut list: Vec<String> = addresses
+            .iter()
+            .filter(|address| {
+                config.listen == ListenMode::All || address.kind == net::AddressKind::Tailscale
+            })
+            .map(|address| address.ip.clone())
+            .collect();
+        for custom in &config.custom_addresses {
+            if !list.contains(custom) {
+                list.push(custom.clone());
+            }
+        }
+        list
+    }
+
+    fn start_pairing(&self) -> AppResult<PairStart> {
+        let ServerState::Listening { port } = self.server_state() else {
+            return Err(AppError::msg(
+                "Turn on Allow mobile connections before pairing a phone.",
+            ));
+        };
+        let key = self.load_key()?;
+        let config = self.config()?;
+        let (token, secret, expires_at) = self.0.pairing.issue(now_millis())?;
+        let data = PairLinkData {
+            v: mood_protocol::PROTOCOL_VERSION,
+            n: machine_name(),
+            a: Self::pair_addresses(&config, &net::addresses()),
+            p: port,
+            k: encode(server::desktop_public_key(&key).as_bytes()),
+            t: encode(&token),
+            s: encode(&secret[..]),
+            x: expires_at,
+        };
+        let link = pairing::link(&data)?;
+        let svg = pairing::qr_svg(&link)?;
+        self.changed();
+        Ok(PairStart {
+            link,
+            svg,
+            expires_at,
+        })
+    }
+
+    fn revoke(&self, device_id: &str) -> AppResult<()> {
+        self.update_config(|config| {
+            config.devices.retain(|device| device.id != device_id);
+            Ok(())
+        })?;
+        self.close_device(device_id);
+        self.connections_changed();
+        Ok(())
+    }
+
+    fn reset_key(&self) -> AppResult<()> {
+        let store = keys::store_for(self.data_dir()?);
+        let key = keys::replace(&store)?;
+        *lock(&self.0.key)? = Some(Arc::new(key));
+        self.0.pairing.cancel();
+        self.update_config(|config| {
+            config.devices.clear();
+            Ok(())
+        })?;
+        self.0.hub.close_all(
+            close_code::REVOKED,
+            Some(&revoked_notice("The computer reset its pairing key.")),
+        );
+        self.connections_changed();
+        Ok(())
+    }
+
+    pub fn status(&self) -> AppResult<RemoteStatus> {
+        let config = self.config()?;
+        let peers = self.0.hub.peers();
+        let devices = config
+            .devices
+            .iter()
+            .map(|device| DeviceStatus {
+                id: device.id.clone(),
+                name: device.name.clone(),
+                platform: device.platform.clone(),
+                paired_at: device.paired_at,
+                last_seen_at: device.last_seen_at,
+                fingerprint: server::decode_public_key(&device.public_key)
+                    .map(|key| server::device_fingerprint(&key))
+                    .unwrap_or_default(),
+                connection: peers.get(&device.id).copied(),
+            })
+            .collect();
+        Ok(RemoteStatus {
+            enabled: config.enabled,
+            port: config.port,
+            listen: config.listen,
+            custom_addresses: config.custom_addresses,
+            require_confirm: config.require_confirm,
+            server: self.server_state(),
+            addresses: net::addresses(),
+            machine_name: machine_name(),
+            devices,
+            pairing: self.0.pairing.status(now_millis()),
+            dispatcher: self.0.bridge.attached(),
+        })
+    }
+}
+
+#[tauri::command]
+pub async fn remote_status(remote: State<'_, Remote>) -> AppResult<RemoteStatus> {
+    let remote = remote.inner().clone();
+    blocking(move || remote.status()).await
+}
+
+#[tauri::command]
+pub async fn remote_configure(
+    remote: State<'_, Remote>,
+    patch: ConfigPatch,
+) -> AppResult<RemoteStatus> {
+    let remote = remote.inner().clone();
+    let saved = remote.clone();
+    blocking(move || saved.update_config(|config| config::apply(config, patch))).await?;
+    remote.apply_server().await;
+    remote.status()
+}
+
+#[tauri::command]
+pub async fn remote_pair_start(remote: State<'_, Remote>) -> AppResult<PairStart> {
+    let remote = remote.inner().clone();
+    blocking(move || remote.start_pairing()).await
+}
+
+#[tauri::command]
+pub async fn remote_pair_cancel(remote: State<'_, Remote>) -> AppResult<()> {
+    remote.0.pairing.cancel();
+    remote.changed();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn remote_pair_answer(
+    remote: State<'_, Remote>,
+    request_id: String,
+    allow: bool,
+) -> AppResult<bool> {
+    Ok(remote.0.pairing.answer(&request_id, allow))
+}
+
+#[tauri::command]
+pub async fn remote_revoke(remote: State<'_, Remote>, device_id: String) -> AppResult<()> {
+    let remote = remote.inner().clone();
+    blocking(move || remote.revoke(&device_id)).await
+}
+
+#[tauri::command]
+pub async fn remote_reset_key(remote: State<'_, Remote>) -> AppResult<()> {
+    let remote = remote.inner().clone();
+    blocking(move || remote.reset_key()).await
+}
+
+#[tauri::command]
+pub async fn remote_attach(
+    remote: State<'_, Remote>,
+    on_message: Channel<BridgeMessage>,
+) -> AppResult<()> {
+    remote.0.bridge.attach(on_message);
+    remote.send_watch_set();
+    remote.connections_changed();
+    remote
+        .0
+        .hub
+        .broadcast(&Event::DesktopStatus { ready: true });
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn remote_reply(
+    remote: State<'_, Remote>,
+    dispatch_id: u64,
+    outcome: Outcome,
+) -> AppResult<()> {
+    bridge::reply(&remote, dispatch_id, outcome);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn remote_publish(remote: State<'_, Remote>, events: Vec<Event>) -> AppResult<()> {
+    bridge::publish(&remote, events);
+    Ok(())
+}
+
+pub fn on_page_load<R: tauri::Runtime>(
+    webview: &tauri::Webview<R>,
+    payload: &tauri::webview::PageLoadPayload<'_>,
+) {
+    use tauri::Manager;
+    if payload.event() == tauri::webview::PageLoadEvent::Started {
+        webview.state::<Remote>().page_loading();
+    }
+}

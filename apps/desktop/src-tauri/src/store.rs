@@ -13,6 +13,10 @@ fn data_dir_override(value: Option<OsString>) -> Option<PathBuf> {
     value.filter(|dir| !dir.is_empty()).map(PathBuf::from)
 }
 
+pub fn data_dir_overridden() -> bool {
+    data_dir_override(std::env::var_os(DATA_DIR_ENV)).is_some()
+}
+
 pub fn data_dir(app: &AppHandle) -> AppResult<PathBuf> {
     match data_dir_override(std::env::var_os(DATA_DIR_ENV)) {
         Some(dir) => Ok(dir),

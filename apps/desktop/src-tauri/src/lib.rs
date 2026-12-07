@@ -15,6 +15,7 @@ mod power;
 mod process;
 mod projects;
 mod providers;
+mod remote;
 mod scheduler;
 mod search;
 pub mod shell_env;
@@ -32,6 +33,7 @@ mod window;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let providers = providers::Providers::default();
+    let remote = remote::Remote::default();
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -55,7 +57,9 @@ pub fn run() {
         .manage(source_control::GitProbe::default())
         .manage(limit_resume::LimitResumes::default())
         .manage(updates::Updates::default())
+        .manage(remote.clone())
         .on_window_event(terminal::on_window_event)
+        .on_page_load(remote::on_page_load)
         .on_window_event(tray::on_window_event)
         .setup(move |app| {
             window::create_main(app.handle())?;
@@ -67,6 +71,7 @@ pub fn run() {
             scheduler::start(app.handle());
             limit_resume::start(app.handle());
             source_control::warm_git_probe(app.handle());
+            remote.init(app.handle(), store::data_dir(app.handle())?);
             Ok(())
         });
     #[cfg(target_os = "macos")]
@@ -194,6 +199,16 @@ pub fn run() {
             memory::memory_delete,
             memory::memory_undo,
             memory::memory_curate,
+            remote::remote_status,
+            remote::remote_configure,
+            remote::remote_pair_start,
+            remote::remote_pair_cancel,
+            remote::remote_pair_answer,
+            remote::remote_revoke,
+            remote::remote_reset_key,
+            remote::remote_attach,
+            remote::remote_reply,
+            remote::remote_publish,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
@@ -201,6 +216,7 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
                 app.state::<agents::SessionHost>().kill_servers_now();
+                app.state::<remote::Remote>().shutdown();
             }
             tray::on_run_event(app, event);
         });

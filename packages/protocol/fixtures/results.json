@@ -1,0 +1,169 @@
+[
+  {
+    "type": "hello",
+    "appVersion": "0.1.0",
+    "machineName": "Studio",
+    "protocolVersion": 1,
+    "capabilities": ["threads.v1", "terminal.v1", "files.v1"],
+    "desktopReady": true,
+    "serverTime": 1765065600000
+  },
+  { "type": "ping", "serverTime": 1765065600000 },
+  {
+    "type": "listProjects",
+    "projects": [
+      {
+        "id": "proj-1",
+        "name": "Mood Code",
+        "path": "/Users/me/projects/mood-code",
+        "shortName": "MC",
+        "color": "violet",
+        "pinned": true,
+        "archived": false
+      }
+    ]
+  },
+  {
+    "type": "listThreads",
+    "threads": [
+      {
+        "id": "thr-1",
+        "projectId": "proj-1",
+        "title": "Fix the flaky login test",
+        "agent": "claude",
+        "status": "running",
+        "turnStartedAt": 1765065500000,
+        "lastActivityAt": 1765065590000,
+        "unread": false,
+        "pinned": false,
+        "snoozedUntil": null,
+        "settledAt": null,
+        "pendingApprovals": 0,
+        "queued": 1,
+        "subThreadsRunning": 1,
+        "limit": null,
+        "preview": "Running the login tests in a loop to catch the flake"
+      },
+      {
+        "id": "thr-2",
+        "projectId": null,
+        "title": "Scratch question",
+        "agent": "codex",
+        "status": "idle",
+        "turnStartedAt": null,
+        "lastActivityAt": 1765000000000,
+        "unread": true,
+        "pinned": false,
+        "snoozedUntil": null,
+        "settledAt": null,
+        "pendingApprovals": 0,
+        "queued": 0,
+        "subThreadsRunning": 0,
+        "limit": { "resetsAt": 1765080000000 },
+        "preview": "Usage limit reached"
+      }
+    ]
+  },
+  {
+    "type": "getThread",
+    "thread": {
+      "id": "thr-1",
+      "projectId": "proj-1",
+      "title": "Fix the flaky login test",
+      "agent": "claude",
+      "status": "waitingApproval",
+      "turnStartedAt": 1765065500000,
+      "lastActivityAt": 1765065590000,
+      "unread": false,
+      "pinned": true,
+      "snoozedUntil": null,
+      "settledAt": null,
+      "pendingApprovals": 1,
+      "queued": 0,
+      "subThreadsRunning": 0,
+      "limit": null,
+      "preview": "May I run pnpm test?"
+    },
+    "approvals": [{ "requestId": "req-9", "kind": "command", "tool": "Bash", "detail": "pnpm test --filter login" }],
+    "queued": 0,
+    "subThreads": [
+      {
+        "id": "sub-1",
+        "kind": "subagent",
+        "title": "Explore",
+        "description": "Find where the login test sets its timeout",
+        "status": "done",
+        "createdAt": 1765065510000,
+        "endedAt": 1765065540000
+      }
+    ]
+  },
+  {
+    "type": "getTranscript",
+    "items": [
+      { "kind": "user", "id": "item-1", "text": "Fix the flaky login test", "imageCount": 1 },
+      { "kind": "assistant", "id": "item-2", "text": "Looking at the test first." },
+      {
+        "kind": "tool",
+        "id": "item-3",
+        "name": "Read",
+        "detail": "tests/login.spec.ts",
+        "output": "import { test } from '@playwright/test'",
+        "outputTruncated": true,
+        "isError": false
+      },
+      {
+        "kind": "tool",
+        "id": "item-4",
+        "name": "Bash",
+        "detail": "pnpm test",
+        "output": null,
+        "outputTruncated": false,
+        "isError": false
+      },
+      {
+        "kind": "subThread",
+        "id": "item-5",
+        "subThreadId": "sub-1",
+        "subKind": "subagent",
+        "title": "Explore",
+        "status": "running"
+      },
+      { "kind": "notice", "id": "item-6", "text": "Usage limit reached", "tone": "error" },
+      { "kind": "memory", "id": "item-7", "summary": "Saved: login tests need a 10 s timeout", "undone": false }
+    ],
+    "hasMore": true,
+    "epoch": "boot-4f2c:0"
+  },
+  { "type": "watchThread" },
+  { "type": "unwatchThread" },
+  { "type": "sendPrompt", "disposition": "queued" },
+  { "type": "startThread", "threadId": "thr-3" },
+  { "type": "interrupt" },
+  { "type": "answerApproval" },
+  {
+    "type": "getSnoozeOptions",
+    "options": [
+      { "id": "after-60", "label": "In 1 hour", "until": 1765069200000 },
+      { "id": "at-mon-0900", "label": "Monday", "until": 1765267200000 }
+    ]
+  },
+  { "type": "snooze" },
+  { "type": "settle" },
+  { "type": "terminalList", "terminals": [{ "terminalId": "term-1", "title": "zsh", "cols": 80, "rows": 24 }] },
+  { "type": "terminalOpen", "terminalId": "term-2" },
+  { "type": "terminalInput" },
+  { "type": "terminalResize" },
+  { "type": "terminalClose" },
+  {
+    "type": "fileList",
+    "path": "src",
+    "entries": [
+      { "name": "main.rs", "kind": "file", "size": 1204 },
+      { "name": "remote", "kind": "directory", "size": null },
+      { "name": "link", "kind": "symlink", "size": null }
+    ]
+  },
+  { "type": "fileRead", "path": "src/main.rs", "text": "fn main() {}\n", "binary": false, "size": 13, "truncated": false },
+  { "type": "fileRead", "path": "icon.png", "text": null, "binary": true, "size": 20480, "truncated": false }
+]

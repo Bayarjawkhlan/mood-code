@@ -1,0 +1,20 @@
+[
+  {
+    "kind": "hs1",
+    "protocolVersion": 1,
+    "mode": "pair",
+    "tokenId": "AwMDAwMDAwMDAwMDAwMDAw",
+    "e": "j0mEPJnlZ7KxMwnKcDw4Xbpw0BqbUcAWJn7-0uoXg3w",
+    "box": "Zm9v"
+  },
+  {
+    "kind": "hs1",
+    "protocolVersion": 1,
+    "mode": "connect",
+    "e": "j0mEPJnlZ7KxMwnKcDw4Xbpw0BqbUcAWJn7-0uoXg3w",
+    "box": "Zm9v"
+  },
+  { "kind": "hs2", "e": "j0mEPJnlZ7KxMwnKcDw4Xbpw0BqbUcAWJn7-0uoXg3w", "box": "Zm9v" },
+  { "kind": "hsError", "code": "unsupportedVersion", "message": "protocol version 2 is not supported", "min": 1, "max": 1 },
+  { "kind": "hsError", "code": "notFound", "message": "unknown device" }
+]

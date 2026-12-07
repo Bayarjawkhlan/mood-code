@@ -1,0 +1,19 @@
+[
+  { "protocolVersion": 1, "kind": "request", "id": "6f1c2a9e-0b7d-4c55-9a51-2f8e7d3b1c40", "command": { "type": "ping" } },
+  {
+    "protocolVersion": 1,
+    "kind": "reply",
+    "id": "6f1c2a9e-0b7d-4c55-9a51-2f8e7d3b1c40",
+    "outcome": { "status": "ok", "result": { "type": "ping", "serverTime": 1765065600000 } }
+  },
+  {
+    "protocolVersion": 1,
+    "kind": "reply",
+    "id": "0d9b8c7a-6e5f-4a3b-8c2d-1e0f9a8b7c6d",
+    "outcome": {
+      "status": "error",
+      "error": { "code": "staleCursor", "message": "item-40 is no longer in the transcript", "retryable": false }
+    }
+  },
+  { "protocolVersion": 1, "kind": "event", "event": { "type": "desktopStatus", "ready": true } }
+]

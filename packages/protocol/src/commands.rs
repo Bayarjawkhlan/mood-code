@@ -1,0 +1,208 @@
+use serde::{Deserialize, Serialize};
+
+use crate::views::{
+    ApprovalView, ChatItemView, FileEntry, ProjectView, SnoozeOption, SubThreadView, TerminalView,
+    ThreadStatus, ThreadSummary,
+};
+
+pub const DEFAULT_TRANSCRIPT_LIMIT: u32 = 50;
+pub const MAX_TRANSCRIPT_LIMIT: u32 = 200;
+pub const MAX_FILE_READ_BYTES: u32 = 1024 * 1024;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum ApprovalDecision {
+    Once,
+    Thread,
+    Deny,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum Disposition {
+    Sent,
+    Queued,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum Command {
+    Hello {
+        device_id: String,
+        protocol_version: u16,
+        app_version: String,
+        platform: String,
+    },
+    Ping,
+    ListProjects,
+    ListThreads {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        project_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        statuses: Option<Vec<ThreadStatus>>,
+    },
+    GetThread {
+        thread_id: String,
+    },
+    GetTranscript {
+        thread_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        sub_thread_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        before: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        limit: Option<u32>,
+    },
+    WatchThread {
+        thread_id: String,
+    },
+    UnwatchThread {
+        thread_id: String,
+    },
+    SendPrompt {
+        thread_id: String,
+        text: String,
+    },
+    StartThread {
+        project_id: String,
+        text: String,
+    },
+    Interrupt {
+        thread_id: String,
+    },
+    AnswerApproval {
+        thread_id: String,
+        request_id: String,
+        decision: ApprovalDecision,
+    },
+    GetSnoozeOptions,
+    Snooze {
+        thread_id: String,
+        until: Option<u64>,
+    },
+    Settle {
+        thread_id: String,
+        settled: bool,
+    },
+    TerminalList {
+        project_id: String,
+    },
+    TerminalOpen {
+        project_id: String,
+        cols: u16,
+        rows: u16,
+    },
+    TerminalInput {
+        terminal_id: String,
+        data: String,
+    },
+    TerminalResize {
+        terminal_id: String,
+        cols: u16,
+        rows: u16,
+    },
+    TerminalClose {
+        terminal_id: String,
+    },
+    FileList {
+        project_id: String,
+        path: String,
+    },
+    FileRead {
+        project_id: String,
+        path: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        max_bytes: Option<u32>,
+    },
+    // Lets the desktop parse the request id of a command it doesn't know and answer `unknownCommand`.
+    #[serde(other)]
+    #[cfg_attr(feature = "ts", ts(skip))]
+    Unknown,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum CommandResult {
+    Hello {
+        app_version: String,
+        machine_name: String,
+        protocol_version: u16,
+        capabilities: Vec<String>,
+        desktop_ready: bool,
+        server_time: u64,
+    },
+    Ping {
+        server_time: u64,
+    },
+    ListProjects {
+        projects: Vec<ProjectView>,
+    },
+    ListThreads {
+        threads: Vec<ThreadSummary>,
+    },
+    GetThread {
+        thread: ThreadSummary,
+        approvals: Vec<ApprovalView>,
+        queued: u32,
+        sub_threads: Vec<SubThreadView>,
+    },
+    GetTranscript {
+        items: Vec<ChatItemView>,
+        has_more: bool,
+        epoch: String,
+    },
+    WatchThread,
+    UnwatchThread,
+    SendPrompt {
+        disposition: Disposition,
+    },
+    StartThread {
+        thread_id: String,
+    },
+    Interrupt,
+    AnswerApproval,
+    GetSnoozeOptions {
+        options: Vec<SnoozeOption>,
+    },
+    Snooze,
+    Settle,
+    TerminalList {
+        terminals: Vec<TerminalView>,
+    },
+    TerminalOpen {
+        terminal_id: String,
+    },
+    TerminalInput,
+    TerminalResize,
+    TerminalClose,
+    FileList {
+        path: String,
+        entries: Vec<FileEntry>,
+    },
+    FileRead {
+        path: String,
+        #[serde(default)]
+        text: Option<String>,
+        binary: bool,
+        size: u64,
+        truncated: bool,
+    },
+}

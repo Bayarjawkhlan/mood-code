@@ -1,0 +1,215 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum ThreadStatus {
+    WaitingApproval,
+    Running,
+    Settled,
+    Snoozed,
+    Idle,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct LimitView {
+    #[serde(default)]
+    pub resets_at: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct ThreadSummary {
+    pub id: String,
+    #[serde(default)]
+    pub project_id: Option<String>,
+    pub title: String,
+    pub agent: String,
+    pub status: ThreadStatus,
+    #[serde(default)]
+    pub turn_started_at: Option<u64>,
+    pub last_activity_at: u64,
+    pub unread: bool,
+    pub pinned: bool,
+    #[serde(default)]
+    pub snoozed_until: Option<u64>,
+    #[serde(default)]
+    pub settled_at: Option<u64>,
+    pub pending_approvals: u32,
+    pub queued: u32,
+    pub sub_threads_running: u32,
+    #[serde(default)]
+    pub limit: Option<LimitView>,
+    pub preview: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectView {
+    pub id: String,
+    pub name: String,
+    pub path: String,
+    pub short_name: String,
+    pub color: String,
+    pub pinned: bool,
+    pub archived: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum SubThreadKind {
+    Subagent,
+    Side,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum SubThreadStatus {
+    Running,
+    Done,
+    Failed,
+    Stopped,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum NoticeTone {
+    Info,
+    Error,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum ChatItemView {
+    User {
+        id: String,
+        text: String,
+        image_count: u32,
+    },
+    Assistant {
+        id: String,
+        text: String,
+    },
+    Tool {
+        id: String,
+        name: String,
+        detail: String,
+        #[serde(default)]
+        output: Option<String>,
+        output_truncated: bool,
+        is_error: bool,
+    },
+    SubThread {
+        id: String,
+        sub_thread_id: String,
+        sub_kind: SubThreadKind,
+        title: String,
+        status: SubThreadStatus,
+    },
+    Notice {
+        id: String,
+        text: String,
+        tone: NoticeTone,
+    },
+    Memory {
+        id: String,
+        summary: String,
+        undone: bool,
+    },
+}
+
+impl ChatItemView {
+    pub fn id(&self) -> &str {
+        match self {
+            Self::User { id, .. }
+            | Self::Assistant { id, .. }
+            | Self::Tool { id, .. }
+            | Self::SubThread { id, .. }
+            | Self::Notice { id, .. }
+            | Self::Memory { id, .. } => id,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct SubThreadView {
+    pub id: String,
+    pub kind: SubThreadKind,
+    pub title: String,
+    pub description: String,
+    pub status: SubThreadStatus,
+    pub created_at: u64,
+    #[serde(default)]
+    pub ended_at: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum ApprovalKind {
+    Command,
+    FileChange,
+    Tool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct ApprovalView {
+    pub request_id: String,
+    pub kind: ApprovalKind,
+    pub tool: String,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct SnoozeOption {
+    pub id: String,
+    pub label: String,
+    pub until: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct TerminalView {
+    pub terminal_id: String,
+    pub title: String,
+    pub cols: u16,
+    pub rows: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum FileKind {
+    File,
+    Directory,
+    Symlink,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct FileEntry {
+    pub name: String,
+    pub kind: FileKind,
+    #[serde(default)]
+    pub size: Option<u64>,
+}

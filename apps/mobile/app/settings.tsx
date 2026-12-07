@@ -28,7 +28,12 @@ function desktopSubtitle(desktop: DesktopRecord, active: boolean, status: Return
   if (active && status.kind === 'connected') return `Connected · ${status.route === 'tailscale' ? 'Tailscale' : 'Local network'}`
   if (active && status.kind === 'connecting') return 'Connecting…'
   const route = desktop.lastGoodHost && isTailscaleHost(desktop.lastGoodHost) ? ' · Tailscale' : ''
-  return desktop.lastSeenAt ? `Last seen ${relativeTime(desktop.lastSeenAt)} ago${route}` : `Paired ${relativeTime(desktop.pairedAt)} ago`
+  return desktop.lastSeenAt ? `Last seen ${ago(desktop.lastSeenAt)}${route}` : `Paired ${ago(desktop.pairedAt)}`
+}
+
+function ago(at: number) {
+  const relative = relativeTime(at)
+  return relative === 'now' ? 'just now' : `${relative} ago`
 }
 
 function confirmForget(desktop: DesktopRecord) {

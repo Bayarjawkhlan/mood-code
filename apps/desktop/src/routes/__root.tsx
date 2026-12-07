@@ -31,6 +31,7 @@ import { SimulatorPicker } from '@/features/simulators/components/simulator-pick
 import { ThreadDragLayer } from '@/features/splits/components/thread-drag-layer'
 import { TerminalPanel } from '@/features/terminal/components/terminal-panel'
 import { watchTerminalFocus } from '@/features/terminal/utils'
+import { watchUpdates } from '@/features/updates/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
@@ -69,6 +70,7 @@ function Page() {
   useEffect(() => watchKeepAwake(), [])
 
   useEffect(() => watchAutoSettle(), [])
+  useEffect(() => watchUpdates(), [])
 
   useEffect(() => watchLimitResumes(), [])
 

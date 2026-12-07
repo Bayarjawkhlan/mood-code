@@ -115,6 +115,9 @@ export type Settings = {
   usageInTopBar: boolean
   simulatorsInTopBar: boolean
   simulatorColdBoot: boolean
+  autoCheckUpdates: boolean
+  // The update version the automatic check already announced, so its toast shows once.
+  skippedUpdateVersion: string
 }
 
 export type SettingsField = keyof Settings
@@ -154,5 +157,6 @@ export type SettingsSectionComponent =
   | 'sourceControl'
   | 'simulators'
   | 'usage'
+  | 'about'
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']

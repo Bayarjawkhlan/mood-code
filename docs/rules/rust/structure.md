@@ -38,6 +38,8 @@ files or needs its own tests and features (planned: `pty`, `history`, `lsp`, `me
     stub git never runs) and the source control providers' CLI status, install and sign-in commands (spec
     `_root/0019`).
   - `fonts.rs`: `fonts_list`, the installed font families (`fontdb`), scanned once per run.
+  - `updates.rs`: `app_about` and the updater (spec `_root/0022`): check, download with progress, install and
+    restart; off in development builds and while the updater key in `tauri.conf.json` is the placeholder.
   - `themes.rs`: theme import (spec `_root/0016`): Open VSX search, VSIX download with its SHA-256 check, the
     package's theme text files, and fetching a theme link. It never maps colours; `src/lib/theme-map.ts` does.
   - `memory/`: the memory vault (spec 0012). `vault.rs` (layout, index lines, notes, search, secret check, undo),

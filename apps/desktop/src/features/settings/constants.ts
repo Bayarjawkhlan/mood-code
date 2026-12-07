@@ -8,6 +8,7 @@ import {
   FolderGit2Icon,
   GaugeIcon,
   GitBranchIcon,
+  InfoIcon,
   KeyboardIcon,
   LockIcon,
   MessageSquareTextIcon,
@@ -611,6 +612,22 @@ export const SETTINGS_SECTIONS = [
     component: 'simulators',
     keywords:
       'simulators simulator emulators emulator mobile ios iphone ipad android avd virtual device xcode simctl adb sdk boot shut down erase cold boot'
+  },
+  {
+    id: 'about',
+    label: 'About',
+    group: 'Mood Code',
+    icon: InfoIcon,
+    rows: [
+      {
+        field: 'autoCheckUpdates',
+        title: 'Automatically check for updates',
+        description: 'Checks at launch and every 6 hours, and says when a new version is ready to install.'
+      }
+    ],
+    component: 'about',
+    keywords:
+      'about version update updates upgrade release releases release notes changelog build commit tauri webview licence licences license licenses github website report issue'
   }
 ] as const satisfies readonly SettingsSectionDef[]
 

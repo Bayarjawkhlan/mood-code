@@ -2,6 +2,12 @@ import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { homeDir } from '@tauri-apps/api/path'
 
+export type UpdatesMode = 'ready' | 'development' | 'unconfigured'
+export type AppAbout = { version: string; tauriVersion: string; webviewVersion: string | null; updates: UpdatesMode }
+// `date` is the release's RFC 3339 `pub_date` from latest.json.
+export type UpdateInfo = { version: string; currentVersion: string; notes: string | null; date: string | null }
+export type UpdateProgress = { downloaded: number; total: number | null }
+
 export type DirEntry = { name: string; path: string; isDir: boolean; isIgnored: boolean }
 export type ResolvedPath = { path: string; isDir: boolean }
 // `path` is relative to the project folder, with `/` separators.
@@ -640,6 +646,16 @@ export const ipc = {
   appQuit: () => invoke<void>('app_quit'),
   onQuitRequested: (handler: () => void) => listen('quit-requested', () => handler()),
   onQuitHoldReleased: (handler: () => void) => listen('quit-hold-released', () => handler()),
+  appAbout: () => invoke<AppAbout>('app_about'),
+  // Null when this is the latest version.
+  updateCheck: () => invoke<UpdateInfo | null>('update_check'),
+  updateDownload: (onProgress: (progress: UpdateProgress) => void) => {
+    const channel = new Channel<UpdateProgress>()
+    channel.onmessage = onProgress
+    return invoke<void>('update_download', { onProgress: channel })
+  },
+  // Installs the downloaded update and restarts the app; resolves only if the restart has not happened yet.
+  updateInstall: () => invoke<void>('update_install'),
   // No-op off macOS. Until the first call the app keeps its built-in menu.
   menuSet: (spec: MenuSpec) => invoke<void>('menu_set', { spec }),
   onMenuCommand: (handler: (command: MenuCommand) => void) =>

@@ -1,5 +1,6 @@
 import { FormattersSection } from '@/features/formatter/components/formatters-section'
 import { MemorySection } from '@/features/memory/components/memory-section'
+import { AboutSection } from '@/features/updates/components/about-section'
 import { SimulatorsSection } from '@/features/simulators/components/simulators-section'
 import { SourceControlSection } from '@/features/source-control/components/source-control-section'
 import { KeybindingsSection } from '@/features/shortcuts/components/keybindings-section'
@@ -48,6 +49,8 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       return <SourceControlSection rows={section.rows} />
     case 'simulators':
       return <SimulatorsSection rows={section.rows} />
+    case 'about':
+      return <AboutSection rows={section.rows} />
     case 'usage':
       return (
         <>

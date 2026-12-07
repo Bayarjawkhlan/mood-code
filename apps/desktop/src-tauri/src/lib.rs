@@ -24,6 +24,7 @@ mod store;
 mod terminal;
 mod themes;
 mod tray;
+mod updates;
 mod usage;
 mod voice;
 mod window;
@@ -35,6 +36,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(agents::RunsState::default())
         .manage(agents::SessionHost::new(providers.clone()))
         .manage(providers.clone())
@@ -52,6 +54,7 @@ pub fn run() {
         .manage(fonts::Fonts::default())
         .manage(source_control::GitProbe::default())
         .manage(limit_resume::LimitResumes::default())
+        .manage(updates::Updates::default())
         .on_window_event(terminal::on_window_event)
         .on_window_event(tray::on_window_event)
         .setup(move |app| {
@@ -178,6 +181,10 @@ pub fn run() {
             power::power_keep_awake,
             menu::app_set_quit_mode,
             menu::app_quit,
+            updates::app_about,
+            updates::update_check,
+            updates::update_download,
+            updates::update_install,
             menu::menu_set,
             window::window_close,
             memory::memory_configure,

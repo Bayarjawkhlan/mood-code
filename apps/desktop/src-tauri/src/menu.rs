@@ -52,7 +52,7 @@ impl QuitState {
     }
 }
 
-// `app` items go between About and Services in the app menu.
+// `app` items go right after About in the app menu, before Services.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MenuSpec {
@@ -139,13 +139,10 @@ fn app_submenu<R: Runtime>(app: &AppHandle<R>, entries: &[MenuEntry]) -> tauri::
 
     let submenu = SubmenuBuilder::new(app, package.name.clone())
         .about(Some(about))
-        .separator()
         .build()?;
-    if !entries.is_empty() {
-        append_entries(app, &submenu, entries)?;
-        submenu.append(&PredefinedMenuItem::separator(app)?)?;
-    }
+    append_entries(app, &submenu, entries)?;
     for item in [
+        PredefinedMenuItem::separator(app)?,
         PredefinedMenuItem::services(app, None)?,
         PredefinedMenuItem::separator(app)?,
         PredefinedMenuItem::hide(app, None)?,

@@ -118,6 +118,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'interfaceFontFamily':
       return <FontPicker kind="interface" id={id} describedBy={describedBy} />
     case 'userThemes':
+    case 'skippedUpdateVersion':
       return null
     case 'autoSettleDays':
       return (
@@ -162,6 +163,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'commitEditFirst':
     case 'commitAskDefaultBranch':
     case 'terminalSuggestions':
+    case 'autoCheckUpdates':
       return (
         <Switch
           id={id}

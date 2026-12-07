@@ -70,7 +70,9 @@ export const DEFAULT_SETTINGS: Settings = {
   usageModelWindows: false,
   usageInTopBar: true,
   simulatorsInTopBar: true,
-  simulatorColdBoot: false
+  simulatorColdBoot: false,
+  autoCheckUpdates: true,
+  skippedUpdateVersion: ''
 }
 
 type SettingsStore = Settings & {

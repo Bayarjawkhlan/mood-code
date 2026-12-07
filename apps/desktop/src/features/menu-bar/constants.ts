@@ -14,7 +14,11 @@ const DEBUG_ITEMS: ReadonlyArray<MenuItemDef> = import.meta.env.DEV
   ? [SEPARATOR, native('reload'), native('devtools')]
   : []
 
-export const APP_MENU_ITEMS: ReadonlyArray<MenuItemDef> = [command('Settings…', 'general.settings')]
+export const APP_MENU_ITEMS: ReadonlyArray<MenuItemDef> = [
+  command('Check for Updates…', 'general.checkForUpdates'),
+  SEPARATOR,
+  command('Settings…', 'general.settings')
+]
 
 export const MENUS: ReadonlyArray<MenuDef> = [
   {

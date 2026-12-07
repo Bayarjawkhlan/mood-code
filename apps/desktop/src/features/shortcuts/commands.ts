@@ -7,6 +7,7 @@ import { useSettingsDialog } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { threadsByBucket, startDraft } from '@/features/sidebar/utils'
 import { useSplits } from '@/features/splits/store'
+import { openAboutAndCheck } from '@/features/updates/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import { pickProjectFolder } from '@/features/workspace/utils'
@@ -85,6 +86,14 @@ registerCommands([
     defaultKeys: null,
     when: 'always',
     run: () => useSettingsDialog.getState().open('keybindings')
+  },
+  {
+    id: 'general.checkForUpdates',
+    title: 'Check for updates',
+    category: 'General',
+    defaultKeys: null,
+    when: 'always',
+    run: openAboutAndCheck
   },
   {
     id: 'general.reportIssue',

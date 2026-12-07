@@ -1,9 +1,10 @@
 # Mood Code
 
 A Tauri 2 desktop app: an agent harness (Claude Code and Codex CLIs), a Zed-like code editor and, later, a terminal,
-in one window. The repo is a pnpm workspace; the desktop app is the `@mood-code/desktop` package in `apps/desktop/`.
-Its frontend is a React 19 + TanStack Router single-page app in `apps/desktop/src/`; the Rust backend is in
-`apps/desktop/src-tauri/`. What the product is and where it is going: [docs/PRD.md](docs/PRD.md).
+in one window. The repo is a pnpm workspace ([ADR 0013](docs/adr/0013-monorepo-layout.md)); the desktop app is the
+`@mood-code/desktop` package in `apps/desktop/`. Its frontend is a React 19 + TanStack Router single-page app in
+`apps/desktop/src/`; the Rust backend is in `apps/desktop/src-tauri/`. What the product is and where it is going:
+[docs/PRD.md](docs/PRD.md).
 
 Paths in `docs/rules/` and `docs/specs/` are relative to `apps/desktop/` unless they start at the repo root (`docs/`,
 `.agents/`, `apps/`).

@@ -25,7 +25,8 @@ the vault path and reads notes as files).
   `vault/me/` (`index.md`, `preferences.md` and other small notes about the user), `vault/notes/` (`index.md`, dated
   decisions and lessons), `vault/<project-slug>/` (`index.md`, `overview.md`), `vault/<project-slug>/notes/`
   (`index.md`, notes). Each note: front matter (`type`, `scope`, `date`, `project` when scoped) and ≤ ~10 lines. Each
-  index ≤ 60 lines. Created lazily.
+  index ≤ 60 lines. Created lazily. `<project-slug>` is the project folder's name; `vault/.projects.json` maps each
+  slug to its project path, so a second repo with the same folder name gets `<name>-2` (owner, 2026-12-07).
 - **AC-2 Injection**: On a session's first prompt (and after rewind or fork) Mood Code prepends a "Memory" block:
   the global `index.md`, `me/index.md` and the project's `index.md` (labels only, ≤ ~1,500 tokens, trimmed oldest
   first), plus one line on how to read notes. Later turns send nothing extra.

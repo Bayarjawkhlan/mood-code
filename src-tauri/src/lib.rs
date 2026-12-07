@@ -152,6 +152,7 @@ pub fn run() {
             memory::memory_configure,
             memory::memory_vault,
             memory::memory_notes,
+            memory::memory_project_folders,
             memory::memory_delete,
             memory::memory_undo,
             memory::memory_curate,

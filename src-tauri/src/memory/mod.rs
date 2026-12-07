@@ -61,7 +61,7 @@ fn server_program() -> AppResult<String> {
     Ok(std::env::current_exe()?.to_string_lossy().into_owned())
 }
 
-pub fn session_memory(
+pub async fn session_memory(
     app: &AppHandle,
     memory: &Memory,
     request: Option<&MemoryRequest>,
@@ -69,12 +69,17 @@ pub fn session_memory(
     let Some(request) = request else {
         return Ok(None);
     };
+    let vault = vault_dir(app, memory)?;
+    let project = match &request.project {
+        Some(project) => {
+            let (root, project) = (vault.clone(), project.clone());
+            blocking(move || Vault::new(root).project(&project.name, &project.path)).await?
+        }
+        None => None,
+    };
     Ok(Some(SessionMemory {
-        vault: vault_dir(app, memory)?,
-        project: request
-            .project
-            .as_ref()
-            .and_then(|project| ProjectRef::from_path(&project.name, &project.path)),
+        vault,
+        project,
         program: server_program()?,
     }))
 }
@@ -164,6 +169,16 @@ pub async fn memory_configure(
 }
 
 #[tauri::command]
+pub async fn memory_project_folders(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    paths: Vec<String>,
+) -> AppResult<std::collections::HashMap<String, String>> {
+    let root = vault_dir(&app, &memory)?;
+    blocking(move || Ok(Vault::new(root).project_folders(&paths))).await
+}
+
+#[tauri::command]
 pub async fn memory_vault(app: AppHandle, memory: State<'_, Memory>) -> AppResult<String> {
     Ok(vault_dir(&app, &memory)?.to_string_lossy().into_owned())
 }
@@ -242,10 +257,13 @@ pub async fn memory_curate(
     request: CurateRequest,
 ) -> AppResult<Vec<Applied>> {
     let root = vault_dir(&app, &memory)?;
-    let project = request
-        .project
-        .as_ref()
-        .and_then(|project| ProjectRef::from_path(&project.name, &project.path));
+    let project = match request.project.clone() {
+        Some(project) => {
+            let root = root.clone();
+            blocking(move || Vault::new(root).project(&project.name, &project.path)).await?
+        }
+        None => None,
+    };
     let providers = providers.inner().clone();
     let account = request.account.clone();
     let runtime = blocking(move || providers.runtime(&account)).await?;

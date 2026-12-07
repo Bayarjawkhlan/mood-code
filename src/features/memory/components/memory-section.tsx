@@ -1,5 +1,5 @@
 import { FolderOpenIcon, PencilIcon, SearchIcon, Trash2Icon } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -19,8 +19,8 @@ import {
   deleteNote,
   groupNotes,
   isCuratorKind,
+  loadProjectNames,
   openNote,
-  projectSlug,
   scopeLabel
 } from '../utils'
 
@@ -217,10 +217,13 @@ const MemoryNotes = ({ vaultPath }: MemoryNotesProps) => {
     if (vaultPath !== null) refresh()
   }, [vaultPath, refresh])
 
-  const projectNames = useMemo(
-    () => new Map(projects.map((project) => [projectSlug(project.path), project.name])),
-    [projects]
-  )
+  const [projectNames, setProjectNames] = useState<ReadonlyMap<string, string>>(new Map())
+
+  useEffect(() => {
+    loadProjectNames(projects)
+      .then(setProjectNames)
+      .catch((error: unknown) => console.error('Could not read memory project folders', error))
+  }, [projects, notes])
   const groups = groupNotes(notes ?? [], query)
   return (
     <section className="flex flex-col gap-2">

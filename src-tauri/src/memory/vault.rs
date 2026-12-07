@@ -36,6 +36,14 @@ impl ProjectRef {
 }
 
 const RESERVED: [&str; 3] = ["me", "notes", "index"];
+const PROJECTS_FILE: &str = ".projects.json";
+
+fn project_key(path: &str) -> String {
+    let trimmed = path.trim_end_matches('/');
+    std::fs::canonicalize(trimmed)
+        .map(|real| real.to_string_lossy().into_owned())
+        .unwrap_or_else(|_| trimmed.to_string())
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Scope {
@@ -433,6 +441,66 @@ impl Vault {
         let path = self.root.join(rel);
         self.confine(&path).ok()?;
         std::fs::read_to_string(path).ok()
+    }
+
+    // Two repos with the same folder name must not share notes, so each project path keeps the folder it first got
+    // (`.projects.json`, folder → path); a folder made before the map existed is adopted by the first path asking.
+    pub fn project(&self, name: &str, path: &str) -> AppResult<Option<ProjectRef>> {
+        let Some(base) = ProjectRef::from_path(name, path) else {
+            return Ok(None);
+        };
+        let key = project_key(path);
+        self.locked(|| {
+            let file = self.root.join(PROJECTS_FILE);
+            let mut map: std::collections::BTreeMap<String, String> = match std::fs::read(&file) {
+                Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
+                    AppError::msg(format!(
+                        "{PROJECTS_FILE} in the memory vault is unreadable: {error}"
+                    ))
+                })?,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Default::default(),
+                Err(error) => return Err(error.into()),
+            };
+            if let Some((slug, _)) = map.iter().find(|(_, owner)| **owner == key) {
+                return Ok(Some(ProjectRef {
+                    slug: slug.clone(),
+                    name: base.name,
+                }));
+            }
+            let slug = (1..)
+                .map(|n| {
+                    if n == 1 {
+                        base.slug.clone()
+                    } else {
+                        format!("{}-{n}", base.slug)
+                    }
+                })
+                .find(|slug| !map.contains_key(slug))
+                .expect("an unused folder name");
+            map.insert(slug.clone(), key);
+            write_atomic(&file, serde_json::to_vec_pretty(&map)?.as_slice())?;
+            Ok(Some(ProjectRef {
+                slug,
+                name: base.name,
+            }))
+        })
+    }
+
+    // Read only: a path that never had a session has no folder yet.
+    pub fn project_folders(&self, paths: &[String]) -> std::collections::HashMap<String, String> {
+        let map: std::collections::BTreeMap<String, String> = self
+            .read(PROJECTS_FILE)
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        paths
+            .iter()
+            .filter_map(|path| {
+                let key = project_key(path);
+                map.iter()
+                    .find(|(_, owner)| **owner == key)
+                    .map(|(slug, _)| (path.clone(), slug.clone()))
+            })
+            .collect()
     }
 
     // The app and every session's memory server write the same index files, so each change holds this lock.
@@ -1273,6 +1341,38 @@ mod tests {
         );
         assert_eq!(ProjectRef::from_path("X", "/a/notes"), None);
         assert_eq!(ProjectRef::from_path("X", "/a/..."), None);
+    }
+
+    #[test]
+    fn same_named_repos_get_their_own_folders() {
+        let (_dir, vault) = vault();
+        let first = vault.project("A", "/a/mood-code").unwrap().unwrap();
+        let second = vault.project("B", "/b/mood-code/").unwrap().unwrap();
+        assert_eq!(first.slug, "mood-code");
+        assert_eq!(second.slug, "mood-code-2");
+        assert_eq!(
+            vault.project("A", "/a/mood-code/").unwrap().unwrap().slug,
+            "mood-code"
+        );
+        assert_eq!(
+            vault.project("B", "/b/mood-code").unwrap().unwrap().slug,
+            "mood-code-2"
+        );
+        assert_eq!(vault.project("X", "/a/notes").unwrap(), None);
+        let folders = vault.project_folders(&["/b/mood-code".into(), "/c/new".into()]);
+        assert_eq!(
+            folders.get("/b/mood-code").map(String::as_str),
+            Some("mood-code-2")
+        );
+        assert_eq!(folders.get("/c/new"), None);
+    }
+
+    #[test]
+    fn an_unreadable_project_map_is_an_error_not_a_reset() {
+        let (_dir, vault) = vault();
+        std::fs::create_dir_all(vault.root()).unwrap();
+        std::fs::write(vault.root().join(PROJECTS_FILE), "{broken").unwrap();
+        assert!(vault.project("A", "/a/mood-code").is_err());
     }
 
     #[test]

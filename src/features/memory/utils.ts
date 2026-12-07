@@ -6,7 +6,7 @@ import { useProviders } from '@/features/models/store'
 import { refOf } from '@/features/models/utils'
 import { useSettingsDialog } from '@/features/settings/store'
 import { newId, useWorkspace } from '@/features/workspace/store'
-import type { ChatItem, Session } from '@/features/workspace/types'
+import type { ChatItem, Project, Session } from '@/features/workspace/types'
 import { type CurateRequest, ipc, type MemoryChange, type MemoryNote, type MemoryRequest } from '@/lib/ipc'
 
 import {
@@ -207,15 +207,26 @@ export const deleteNote = async (note: MemoryNote, onChanged: () => void) => {
 export const scopeLabel = (scope: string, projectNames: ReadonlyMap<string, string>) =>
   scope === 'me' || scope === 'notes' ? SCOPE_LABELS[scope] : (projectNames.get(scope) ?? scope)
 
-// A project's notes live in a folder named after its folder, as the Rust side names it (`ProjectRef::from_path`).
-export const projectSlug = (path: string) => {
-  const base = path.split('/').filter(Boolean).at(-1) ?? ''
-  return base
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48)
-    .replace(/-+$/, '')
+// Folder names come from Rust: two projects with the same folder name get `name` and `name-2`.
+export const loadProjectNames = async (projects: ReadonlyArray<Project>) => {
+  const folders = await ipc.memoryProjectFolders(projects.map((project) => project.path))
+  const names = new Map<string, string>()
+  for (const project of projects) {
+    const folder = folders[project.path]
+    if (folder) names.set(folder, project.name)
+  }
+  return names
+}
+
+export const showProjectNotes = async (project: Project) => {
+  try {
+    const folder = (await ipc.memoryProjectFolders([project.path]))[project.path]
+    if (!folder) toast.info(`No notes for ${project.name} yet`)
+    useMemory.getState().setNoteQuery(folder ? `${folder}/` : '')
+    useSettingsDialog.getState().open('memory')
+  } catch (error) {
+    toast.error(`Could not open the project's notes: ${errorText(error)}`)
+  }
 }
 
 export const groupNotes = (notes: ReadonlyArray<MemoryNote>, query: string) => {

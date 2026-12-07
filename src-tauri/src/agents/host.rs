@@ -1327,7 +1327,7 @@ pub async fn session_open(
         return Err(AppError::msg("The session to resume has an invalid id"));
     }
     check_options(&request.options)?;
-    let memory = memory::session_memory(&app, &memory, request.memory.as_ref())?;
+    let memory = memory::session_memory(&app, &memory, request.memory.as_ref()).await?;
     host.open_with_memory(request, channel_sink(on_event), memory)
         .await
 }

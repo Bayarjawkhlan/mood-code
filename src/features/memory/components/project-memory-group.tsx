@@ -3,11 +3,10 @@ import { BrainIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { SettingsRowFrame } from '@/features/settings/components/settings-card'
-import { useSettingsDialog } from '@/features/settings/store'
 import type { Project } from '@/features/workspace/types'
 
 import { useMemory } from '../store'
-import { projectSlug } from '../utils'
+import { showProjectNotes } from '../utils'
 
 type ProjectMemoryGroupProps = { project: Project }
 
@@ -15,13 +14,8 @@ export const ProjectMemoryGroup = ({ project }: ProjectMemoryGroupProps) => {
   const isEnabled = useMemory((state) => state.enabled)
   const isProjectOn = useMemory((state) => !state.disabledProjects.includes(project.id))
   const setProjectEnabled = useMemory((state) => state.setProjectEnabled)
-  const setNoteQuery = useMemory((state) => state.setNoteQuery)
-  const openSettings = useSettingsDialog((state) => state.open)
 
-  const handleShowNotes = () => {
-    setNoteQuery(`${projectSlug(project.path)}/`)
-    openSettings('memory')
-  }
+  const handleShowNotes = () => void showProjectNotes(project)
 
   const id = `project-memory-${project.id}`
   return (

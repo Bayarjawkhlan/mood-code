@@ -518,6 +518,9 @@ export const ipc = {
   memoryConfigure: (vaultDir: string | null) => invoke<void>('memory_configure', { vaultDir }),
   memoryVault: () => invoke<string>('memory_vault'),
   memoryNotes: () => invoke<Array<MemoryNote>>('memory_notes'),
+  // Project path → its vault folder; a project that never ran a session with memory is missing.
+  memoryProjectFolders: (paths: Array<string>) =>
+    invoke<Record<string, string>>('memory_project_folders', { paths }),
   memoryDelete: (path: string) => invoke<MemoryChange>('memory_delete', { path }),
   memoryUndo: (undo: MemoryUndo) => invoke<void>('memory_undo', { undo }),
   // Runs the curator once; resolves to the changes it made, usually none.

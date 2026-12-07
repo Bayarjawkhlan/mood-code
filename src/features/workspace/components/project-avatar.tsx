@@ -26,7 +26,10 @@ export const ProjectAvatar = ({ project, size = 'sm', className }: ProjectAvatar
     return <span aria-hidden className={cn(base, 'border border-dashed border-muted-foreground/50')} />
   }
   const hue = avatarHue(project.name)
-  const tint = { color: hue, backgroundColor: `color-mix(in oklab, ${hue} 20%, transparent)` }
+  const tint = {
+    color: `light-dark(color-mix(in oklab, ${hue} 55%, black), ${hue})`,
+    backgroundColor: `color-mix(in oklab, ${hue} 20%, transparent)`
+  }
   const chosen = PROJECT_ICONS.find((option) => option.id === project.icon)
   if (chosen) {
     const Icon = chosen.icon

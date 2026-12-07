@@ -19,6 +19,7 @@ import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { colorScheme } from '@/features/editor/utils'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { keys } from '@/features/shortcuts/utils'
@@ -120,6 +121,7 @@ export const Composer = ({
             addToOptions: [{ render: renderCompletionDescription, position: 90 }]
           }),
           composerTheme,
+          colorScheme(),
           placeholderCompartment.current.of(placeholderText(placeholder)),
           EditorView.contentAttributes.of({ 'data-composer-input': '', 'aria-label': 'Message' }),
           keymap.of([

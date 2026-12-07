@@ -107,12 +107,19 @@ export const DIFF_LAYOUT_OPTIONS = [
 
 export const AUTO_SETTLE_DAYS = { min: 1, max: 30 } as const
 
-// Ids match the `[data-theme]` blocks that scripts/themes/generate.ts writes to src/styles/themes.css.
+// Ids match the `[data-theme]` blocks that scripts/themes/generate.ts writes to src/styles/themes.css, and THEMES in
+// src-tauri/src/window.rs. The first is the default.
 export const THEMES = [
-  { id: 'theme', label: 'Theme' },
-  { id: 'theme-flat', label: 'Theme Flat' },
-  { id: 'theme-mix', label: 'Theme Mix' },
-  { id: 'theme-darker', label: 'Theme Darker' }
+  { id: 'theme', label: 'Theme', scheme: 'dark' },
+  { id: 'theme-darker', label: 'Theme Darker', scheme: 'dark' },
+  { id: 'github-dark-default', label: 'GitHub Dark Default', scheme: 'dark' },
+  { id: 'github-dark-dimmed', label: 'GitHub Dark Dimmed', scheme: 'dark' },
+  { id: 'github-dark-high-contrast', label: 'GitHub Dark High Contrast', scheme: 'dark' },
+  { id: 'github-light-default', label: 'GitHub Light Default', scheme: 'light' },
+  { id: 'github-light-high-contrast', label: 'GitHub Light High Contrast', scheme: 'light' },
+  { id: 'dark-modern', label: 'Dark Modern', scheme: 'dark' },
+  { id: 'light-modern', label: 'Light Modern', scheme: 'light' },
+  { id: 'monokai', label: 'Monokai', scheme: 'dark' }
 ] as const
 
 // Languages Whisper transcribes well enough to offer; labels come from Intl.DisplayNames.
@@ -176,7 +183,8 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'theme',
         title: 'Theme',
-        description: 'Colours for the whole app: panels, editor, chat code and terminal. All four are dark.'
+        description: 'Colours for the whole app: panels, editor, chat code and terminal.',
+        stacked: true
       },
       {
         field: 'interfaceFontSize',
@@ -185,7 +193,7 @@ export const SETTINGS_SECTIONS = [
       },
       { field: 'chatWidth', title: 'Chat width', description: 'How wide the conversation and composer get.' }
     ],
-    keywords: 'theme colours colors dark flat mix darker font size width'
+    keywords: 'theme colours colors dark light darker github high contrast modern monokai font size width'
   },
   {
     id: 'chat',

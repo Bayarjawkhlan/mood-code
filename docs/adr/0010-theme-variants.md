@@ -1,7 +1,7 @@
 # 0010. Four variants of the owner's Cursor theme
 
 - Date: 2026-12-07
-- Status: Accepted
+- Status: Superseded by [0011](0011-github-and-vscode-themes.md)
 - Supersedes: [0008](0008-single-fixed-theme.md)
 
 ## Context

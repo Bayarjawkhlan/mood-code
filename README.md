@@ -4,7 +4,7 @@ An agent harness, a Zed-like code editor and (soon) a terminal in one lightweigh
 
 - Run Claude Code and Codex sessions per project; snooze or settle them.
 - Browse files, edit with CodeMirror (⌘S save, ⌘P go to file), see git changes.
-- One dark theme (One Dark), a custom title bar and a settings dialog (⌘,).
+- Ten dark and light themes (the Cursor theme, GitHub, VS Code), a custom title bar and a settings dialog (⌘,).
 
 ## Run
 

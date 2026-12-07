@@ -46,7 +46,7 @@ import { styleTags, tags } from '@lezer/highlight'
 import { toast } from 'sonner'
 
 import { formatDocument } from '@/features/formatter/utils'
-import { useSettings } from '@/features/settings/store'
+import { isDarkTheme, useSettings } from '@/features/settings/store'
 import { registerCommands, useShortcuts } from '@/features/shortcuts/store'
 import type { Command, CommandRun } from '@/features/shortcuts/types'
 import { keys } from '@/features/shortcuts/utils'
@@ -93,6 +93,31 @@ const trackView = (tabId: string) =>
 export const languageCompartment = new Compartment()
 export const fontCompartment = new Compartment()
 export const wrapCompartment = new Compartment()
+const schemeCompartment = new Compartment()
+
+const schemedViews = new Set<EditorView>()
+
+const darkTheme = () => EditorView.darkTheme.of(isDarkTheme(useSettings.getState().theme))
+
+const syncScheme = (view: EditorView) => {
+  if (view.state.facet(EditorView.darkTheme) === isDarkTheme(useSettings.getState().theme)) return
+  view.dispatch({ effects: schemeCompartment.reconfigure(darkTheme()) })
+}
+
+const trackScheme = ViewPlugin.define((view) => {
+  schemedViews.add(view)
+  // A cached buffer state may carry an earlier theme's scheme, and a plugin may not dispatch during setup.
+  requestAnimationFrame(() => {
+    if (schemedViews.has(view)) syncScheme(view)
+  })
+  return { destroy: () => schemedViews.delete(view) }
+})
+
+export const colorScheme = (): Extension => [schemeCompartment.of(darkTheme()), trackScheme]
+
+useSettings.subscribe((state, previous) => {
+  if (state.theme !== previous.theme) schemedViews.forEach(syncScheme)
+})
 
 const highlightStyle = HighlightStyle.define([
   {
@@ -177,8 +202,7 @@ const editorTheme = EditorView.theme(
     '.cm-foldPlaceholder': { backgroundColor: 'var(--muted)', border: 'none', color: 'var(--muted-foreground)' },
     '.cm-foldGutter .cm-gutterElement': { opacity: '0', transition: 'opacity 150ms' },
     '.cm-gutters:hover .cm-foldGutter .cm-gutterElement': { opacity: '1' }
-  },
-  { dark: true }
+  }
 )
 
 export const fontTheme = (size: number) => EditorView.theme({ '&': { fontSize: `${size}px` } })
@@ -260,6 +284,7 @@ const viewExtensions = (fontSize: number, wrap: boolean): Extension => [
   bracketMatching(),
   highlightSelectionMatches(),
   editorTheme,
+  colorScheme(),
   languageCompartment.of([]),
   fontCompartment.of(fontTheme(fontSize)),
   wrapCompartment.of(wrapExtension(wrap))
@@ -381,7 +406,7 @@ const diffBuffers = new Map<string, DiffBuffer>()
 
 const tint = (token: string, percent: number) => `color-mix(in srgb, var(${token}) ${percent}%, transparent)`
 
-// `&.cm-editor` adds a class so these beat the merge package's dark base theme.
+// `&.cm-editor` adds a class so these beat the merge package's light and dark base themes.
 const diffTheme = EditorView.theme(
   {
     '&.cm-editor.cm-merge-a .cm-changedLine, &.cm-editor .cm-deletedChunk': {
@@ -403,8 +428,7 @@ const diffTheme = EditorView.theme(
       background: 'var(--sidebar)',
       fontFamily: 'var(--font-sans)'
     }
-  },
-  { dark: true }
+  }
 )
 
 const readOnlyExtensions = (fontSize: number, wrap: boolean): Extension => [

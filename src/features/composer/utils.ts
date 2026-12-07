@@ -107,8 +107,7 @@ export const composerTheme = EditorView.theme(
       whiteSpace: 'nowrap',
       color: 'var(--muted-foreground)'
     }
-  },
-  { dark: true }
+  }
 )
 
 // Lookbehind keeps the preceding space out of the decorated range.

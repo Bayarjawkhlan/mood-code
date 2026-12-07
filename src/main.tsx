@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { isDarkTheme, useSettings } from '@/features/settings/store'
 import { hydrate } from '@/lib/persist'
 
 import { routeTree } from './routeTree.gen'
@@ -33,6 +34,11 @@ const StartupNotice = ({ message }: { message: string }) => {
   return null
 }
 
+const AppToaster = () => {
+  const theme = useSettings((state) => state.theme)
+  return <Toaster theme={isDarkTheme(theme) ? 'dark' : 'light'} position="bottom-right" />
+}
+
 // State loads before the first render so persisted sessions never flash.
 void hydrate().then((notice) => {
   createRoot(root).render(
@@ -40,7 +46,7 @@ void hydrate().then((notice) => {
       <LucideProvider strokeWidth={1.5}>
         <TooltipProvider>
           <RouterProvider router={router} />
-          <Toaster theme="dark" position="bottom-right" />
+          <AppToaster />
           {notice ? <StartupNotice message={notice} /> : null}
         </TooltipProvider>
       </LucideProvider>

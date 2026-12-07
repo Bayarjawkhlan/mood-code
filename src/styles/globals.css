@@ -58,7 +58,6 @@
 }
 
 :root {
-    color-scheme: dark;
     --radius: 0.5rem;
     /* Mirrors DEFAULT_CODE_FONT in features/settings/constants.ts; settings override both on <html>. */
     --code-font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;

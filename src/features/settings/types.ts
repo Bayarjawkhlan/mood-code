@@ -83,6 +83,7 @@ export type SettingsRowDef = {
   field: SettingsField
   title: string
   description: string
+  stacked?: boolean
 }
 
 export type SettingsSectionDef = {

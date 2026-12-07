@@ -1,7 +1,7 @@
 # 0002. Theme variants from the owner's Cursor theme
 
 **Date**: 2026-12-07
-**Status**: Implemented
+**Status**: Superseded by [ADR 0011](../../adr/0011-github-and-vscode-themes.md)
 **UI**: yes
 
 ## Summary

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 
-import { CHAT_WIDTH_OPTIONS, DEFAULT_CODE_FONT, SETTINGS_SECTIONS } from './constants'
-import type { Settings, SettingsSection } from './types'
+import { CHAT_WIDTH_OPTIONS, DEFAULT_CODE_FONT, SETTINGS_SECTIONS, THEMES } from './constants'
+import type { Settings, SettingsSection, ThemeId } from './types'
 
 export const DEFAULT_SETTINGS: Settings = {
   notifications: 'background',
@@ -45,6 +45,8 @@ type SettingsStore = Settings & {
   update: (patch: Partial<Settings>) => void
 }
 
+export const isDarkTheme = (theme: ThemeId) => THEMES.find((item) => item.id === theme)?.scheme !== 'light'
+
 export const useSettings = create<SettingsStore>()((set) => ({
   ...DEFAULT_SETTINGS,
   update: (patch) => set(patch)
@@ -53,7 +55,10 @@ export const useSettings = create<SettingsStore>()((set) => ({
 // Subscribed here, before any importer can subscribe, so listeners that read CSS variables see the new values.
 useSettings.subscribe((state, previous) => {
   const root = document.documentElement
-  if (state.theme !== previous.theme) root.dataset.theme = state.theme
+  if (state.theme !== previous.theme) {
+    root.dataset.theme = state.theme
+    root.classList.toggle('dark', isDarkTheme(state.theme))
+  }
   if (state.interfaceFontSize !== previous.interfaceFontSize) {
     root.style.fontSize = `${(state.interfaceFontSize / 14) * 100}%`
   }

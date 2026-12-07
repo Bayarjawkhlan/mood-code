@@ -158,7 +158,7 @@ const TurnSummary = ({ session }: TurnSummaryProps) => {
         <span className="tabular-nums">Worked {formatDuration(session.lastTurnDurationMs)}</span>
       )
     case 'failed':
-      return <span className="text-[#ef596f]">Failed</span>
+      return <span className="text-git-deleted">Failed</span>
     case 'stopped':
       return <span>Stopped</span>
   }

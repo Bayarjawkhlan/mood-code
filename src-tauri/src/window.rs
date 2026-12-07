@@ -6,17 +6,37 @@ use crate::store;
 
 const MAIN_WINDOW: &str = "main";
 
-// Each theme's `--background` in src/styles/themes.css; a test keeps the two equal.
-const THEMES: [(&str, Color); 4] = [
-    ("theme", Color(0x28, 0x2c, 0x34, 0xff)),
-    ("theme-flat", Color(0x28, 0x2c, 0x34, 0xff)),
-    ("theme-mix", Color(0x28, 0x2c, 0x34, 0xff)),
-    ("theme-darker", Color(0x23, 0x27, 0x2e, 0xff)),
+struct Theme {
+    id: &'static str,
+    background: Color,
+    dark: bool,
+}
+
+const fn theme(id: &'static str, (r, g, b): (u8, u8, u8), dark: bool) -> Theme {
+    Theme {
+        id,
+        background: Color(r, g, b, 0xff),
+        dark,
+    }
+}
+
+// Each theme's `--background` and `color-scheme` in src/styles/themes.css; a test keeps the two equal.
+const THEMES: [Theme; 10] = [
+    theme("theme", (0x28, 0x2c, 0x34), true),
+    theme("theme-darker", (0x23, 0x27, 0x2e), true),
+    theme("github-dark-default", (0x0d, 0x11, 0x17), true),
+    theme("github-dark-dimmed", (0x22, 0x27, 0x2e), true),
+    theme("github-dark-high-contrast", (0x0a, 0x0c, 0x10), true),
+    theme("github-light-default", (0xff, 0xff, 0xff), false),
+    theme("github-light-high-contrast", (0xff, 0xff, 0xff), false),
+    theme("dark-modern", (0x1f, 0x1f, 0x1f), true),
+    theme("light-modern", (0xff, 0xff, 0xff), false),
+    theme("monokai", (0x27, 0x28, 0x22), true),
 ];
 
-fn saved_theme(state: &serde_json::Value) -> Option<(&'static str, Color)> {
+fn saved_theme(state: &serde_json::Value) -> Option<&'static Theme> {
     let id = state.get("settings")?.get("theme")?.as_str()?;
-    THEMES.into_iter().find(|(theme, _)| *theme == id)
+    THEMES.iter().find(|theme| theme.id == id)
 }
 
 // The web view only learns the theme from `load_state`, after its first paint, so the window starts in it instead.
@@ -35,11 +55,18 @@ pub fn create_main(app: &AppHandle) -> tauri::Result<()> {
         .and_then(|path| store::read_state(&path))
         .ok()
         .flatten();
-    if let Some((theme, background)) = state.as_ref().and_then(saved_theme) {
+    // index.html ships the `dark` class for the default theme; a light theme drops it before the first paint.
+    if let Some(Theme {
+        id,
+        background,
+        dark,
+    }) = state.as_ref().and_then(saved_theme)
+    {
         builder = builder
-            .background_color(background)
+            .background_color(*background)
             .initialization_script(format!(
-                "document.documentElement.dataset.theme = '{theme}'"
+                "document.documentElement.dataset.theme = '{id}'; \
+                 document.documentElement.classList.toggle('dark', {dark})"
             ));
     }
     builder.build()?;
@@ -59,21 +86,36 @@ pub async fn window_close(app: AppHandle) -> AppResult<()> {
 mod tests {
     use super::*;
 
-    fn css_background(css: &str, theme: &str) -> Option<String> {
+    fn css_value(css: &str, theme: &str, property: &str) -> Option<String> {
         let block = css.split(&format!("[data-theme=\"{theme}\"] {{")).nth(1)?;
         let block = block.split('}').next()?;
-        let value = block.split("--background:").nth(1)?.split(';').next()?;
+        let value = block
+            .split(&format!("{property}:"))
+            .nth(1)?
+            .split(';')
+            .next()?;
         Some(value.trim().to_owned())
     }
 
     #[test]
-    fn window_backgrounds_match_the_generated_themes() {
+    fn window_themes_match_the_generated_themes() {
         let css = include_str!("../../src/styles/themes.css");
-        for (theme, Color(r, g, b, _)) in THEMES {
+        for Theme {
+            id,
+            background: Color(r, g, b, _),
+            dark,
+        } in THEMES
+        {
             assert_eq!(
-                css_background(css, theme),
+                css_value(css, id, "--background"),
                 Some(format!("#{r:02x}{g:02x}{b:02x}")),
-                "{theme}"
+                "{id}"
+            );
+            let scheme = if dark { "dark" } else { "light" };
+            assert_eq!(
+                css_value(css, id, "color-scheme").as_deref(),
+                Some(scheme),
+                "{id}"
             );
         }
     }
@@ -82,9 +124,15 @@ mod tests {
     fn only_a_known_saved_theme_is_used() {
         let state = |theme: &str| serde_json::json!({ "settings": { "theme": theme } });
         assert_eq!(
-            saved_theme(&state("theme-darker")).map(|(id, _)| id),
+            saved_theme(&state("theme-darker")).map(|theme| theme.id),
             Some("theme-darker")
         );
+        assert_eq!(
+            saved_theme(&state("light-modern")).map(|theme| theme.dark),
+            Some(false)
+        );
+        assert!(saved_theme(&state("theme-flat")).is_none());
+        assert!(saved_theme(&state("theme-mix")).is_none());
         assert!(saved_theme(&state("x'; alert(1); '")).is_none());
         assert!(saved_theme(&serde_json::json!({})).is_none());
     }

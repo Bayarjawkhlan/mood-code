@@ -40,8 +40,9 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Terminal**: PTY tabs per project; Warp-style ghost suggestions from a per-project SQLite history (5,000 commands
   per project) through zsh and bash shell integration.
 - **Editor**: CodeMirror 6 tabs, atomic save, ⌘P, ⌘F, format on save with the project's own formatter, diff tabs.
-- **Look**: four themes from the Cursor theme extension (Theme, Theme Flat, Theme Mix, Theme Darker) for the whole app,
-  editor and terminal; interface font size; ⌘+ / ⌘- / ⌘0 zoom.
+- **Look**: ten dark and light themes for the whole app, editor and terminal: Theme (the default) and Theme Darker
+  from the owner's Cursor theme, five GitHub themes, and VS Code's Dark Modern, Light Modern and Monokai; interface
+  font size; ⌘+ / ⌘- / ⌘0 zoom.
 - **Shortcuts**: one registry of commands with Cursor's keys where Cursor has the action, else T3 Code's, else our
   own (spec `ui/0003`); keys act by focus (terminal, then editor, then app), are rebindable in Settings → Keybindings,
   and every icon-only button shows its name and current keys in a tooltip.

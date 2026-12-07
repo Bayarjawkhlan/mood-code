@@ -1,5 +1,6 @@
 import { toast } from 'sonner'
 
+import { parseCustomFormatters, parseFormatterTools } from '@/features/formatter/store'
 import type { Access, AgentKind, ProviderInstance } from '@/lib/ipc'
 
 import {
@@ -152,6 +153,8 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     interfaceFontSize: fontSize ?? DEFAULT_SETTINGS.interfaceFontSize,
     autoSettleDays:
       typeof days === 'number' && Number.isFinite(days) ? clampSettleDays(days) : DEFAULT_SETTINGS.autoSettleDays,
-    codeFontFamily: font || DEFAULT_CODE_FONT
+    codeFontFamily: font || DEFAULT_CODE_FONT,
+    customFormatters: parseCustomFormatters(stored.customFormatters),
+    disabledFormatters: parseFormatterTools(stored.disabledFormatters)
   } satisfies Partial<Settings>
 }

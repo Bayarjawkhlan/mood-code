@@ -10,7 +10,7 @@ An open-source, desktop-only app (not monetised) that puts three tools in one li
 Problem: developers run an agent harness and a separate editor side by side, usually two Electron apps and two
 Chromium runtimes. One Tauri app cuts that memory.
 
-## What works today (specs 0002–0012, ui/0001–0003, 2026-12-07)
+## What works today (specs 0002–0013, ui/0001–0003, 2026-12-07)
 
 - **Layout**: left sidebar (sessions only) | up to three session splits | editor area with the bottom panel
   (terminal) under it | full-height right sidebar. The editor area fills when no session is open; sessions fill when
@@ -21,7 +21,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   (ripgrep's libraries, match case / whole word / regex, include and exclude globs, streamed and cancellable), Git
   (branch, Commit & push with Commit / Push / Create PR, changes against origin, commit box with a generated message,
   default-branch guard, GitHub issues dialog) and Scripts (named project commands, each run in its own terminal tab,
-  with optional shortcuts). A missing project formatter shows as an alert here.
+  with optional shortcuts). A formatter found missing on save shows here as an alert that installs it.
 - **Sessions**: flat list with search first, project filter, new session; Snoozed and Settled docked at the bottom;
   ⌘1–⌘9 jump to sessions. Right-click: Open in split, Copy path, Copy branch, Project settings, Delete. Long-lived
   CLI connections, queue, rewind and fork, side questions, per-session model and effort.
@@ -39,10 +39,13 @@ Chromium runtimes. One Tauri app cuts that memory.
   diff to apply or discard; Claude desktop scheduled tasks import paused.
 - **Terminal**: PTY tabs per project; Warp-style ghost suggestions from a per-project SQLite history (5,000 commands
   per project) through zsh and bash shell integration.
-- **Editor**: CodeMirror 6 tabs, atomic save, ⌘P, ⌘F, format on save with the project's own formatter, diff tabs.
-  Two editor groups side by side (Split Left / Right copies a tab; both copies edit one document), tabs dragged to
-  reorder, to the other group or to an edge to split, and a tab menu: close others / saved / all, copy path and
-  relative path, reveal in Finder (spec `ui/0004`).
+- **Editor**: CodeMirror 6 tabs, atomic save, ⌘P, ⌘F, diff tabs. Two editor groups side by side (Split Left / Right
+  copies a tab; both copies edit one document), tabs dragged to reorder, to the other group or to an edge to split, and
+  a tab menu: close others / saved / all, copy path and relative path, reveal in Finder (spec `ui/0004`). Format on
+  save: a project's own Prettier or Biome, else the user's custom formatters, else one built-in per language
+  (Prettier, Ruff, rustfmt, gofmt, google-java-format, clang-format, CSharpier, swift-format, ktlint, shfmt). Ruff,
+  clang-format, shfmt and google-java-format download into Mood Code's data folder on first need, pinned and
+  checksummed; the toolchain ones show their install command.
 - **Look**: ten dark and light themes for the whole app, editor and terminal: Theme (the default) and Theme Darker
   from the owner's Cursor theme, five GitHub themes, and VS Code's Dark Modern, Light Modern and Monokai; interface
   font size; ⌘+ / ⌘- / ⌘0 zoom.
@@ -51,10 +54,11 @@ Chromium runtimes. One Tauri app cuts that memory.
   and every icon-only button shows its name and current keys in a tooltip. A shortcut can be two steps, VS Code style
   (⌘R then W, spec `ui/0005`): a corner hint waits for the second key, Escape cancels, and the menu bar shows such
   keys in the item title.
-- **Settings**: grouped Preferences (General, Appearance, Chat, Editor, Terminal, Keybindings, Voice) and Agents
-  (Agents, Providers, Projects, Memory, Source control); notifications, confirmations, hold ⌘Q to quit, keep the Mac
-  awake while agents work, auto-settle; a Projects page per project (icon, pin, archive, defaults, scripts, terminal
-  history, memory, remove).
+- **Settings**: grouped Preferences (General, Appearance, Chat, Editor, Formatters, Terminal, Keybindings, Voice) and
+  Agents (Agents, Providers, Projects, Memory, Source control); notifications, confirmations, hold ⌘Q to quit, keep the
+  Mac awake while agents work, auto-settle; a Projects page per project (icon, pin, archive, defaults, scripts,
+  terminal history, memory, remove); a Formatters page (per-language formatter, install and uninstall, switches,
+  custom formatters, reset of declined install prompts).
 
 ## Planned, in order
 

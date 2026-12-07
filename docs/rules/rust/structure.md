@@ -22,6 +22,10 @@ files or needs its own tests and features (planned: `pty`, `history`, `lsp`, `me
   - `usage.rs`: `usage_read` and the one `UsageWindow` type that session `usage` events also use.
   - `checkpoints.rs`: git checkpoints of the work tree before each turn, restored by "Revert files too".
   - `voice.rs`: Whisper model download and on-device transcription.
+  - `formatter/`: formatting (spec 0013). `mod.rs` (formatter choice, running a formatter, the `format_*` and
+    `formatter_*` commands), `builtin.rs` (the built-in tool per language, finding it on the system), `download.rs`
+    (pinned downloads into `<data dir>/formatters/`, checksums, uninstall), `custom.rs` (custom formatters),
+    `prettier.rs` (a project's own Prettier or Biome, Prettier config for the bundled one).
   - `projects.rs`: project icon lookup, image data URLs, per-session scratch folders.
   - `terminal.rs`: PTY shells for the terminal panel (`Terminals`), output streamed in batches over a channel.
   - `scheduler.rs`: schedule timing (`Scheduler`, cron via `croner`), schedule folders under `user_dir`, and the

@@ -299,24 +299,44 @@ export type TerminalEvent =
   | { type: 'scope'; scope: string }
   | { type: 'exit'; code: number | null }
 
-export type FormatterKind =
-  | 'projectPrettier'
-  | 'projectBiome'
-  | 'bundledPrettier'
+export type FormatterTool =
+  | 'prettier'
+  | 'ruff'
   | 'rustfmt'
   | 'gofmt'
-  | 'ruff'
-  | 'none'
-export type FormatterResolution = { kind: FormatterKind; available: boolean }
-export type FormatterTool = 'ruff' | 'gofmt' | 'rustfmt'
-export type MissingFormatter = { tool: FormatterTool; language: string }
-export type FormatterInstallProgress = { line: string }
+  | 'googleJavaFormat'
+  | 'clangFormat'
+  | 'csharpier'
+  | 'swiftFormat'
+  | 'ktlint'
+  | 'shfmt'
+// `fileTypes` holds extensions with their dot (`.ts`) and exact file names (`Dockerfile`).
+export type CustomFormatter = { id: string; name: string; fileTypes: Array<string>; command: string; enabled: boolean }
+export type FormatterConfig = { custom: Array<CustomFormatter>; disabled: Array<FormatterTool>; useProject: boolean }
+export type FormatterDownload = { version: string; size: number }
+export type FormatterRoute =
+  | { source: 'project'; name: string }
+  | { source: 'custom'; name: string }
+  | { source: 'builtin'; tool: FormatterTool }
+  | { source: 'none' }
 // `format_text` rejects with this object instead of a plain string.
 export type FormatError =
-  | { type: 'unsupported'; kind: FormatterKind }
-  | { type: 'missing'; kind: FormatterKind }
-  | { type: 'failed'; kind: FormatterKind; message: string }
-  | { type: 'timedOut'; kind: FormatterKind }
+  | { type: 'unsupported' }
+  | { type: 'missing'; tool: FormatterTool; download: FormatterDownload | null }
+  | { type: 'failed'; name: string; message: string }
+  | { type: 'timedOut'; name: string; seconds: number }
+// `source` null: not found. `download` is null for tools Mood Code does not download, or has no build of for this Mac.
+export type FormatterToolStatus = {
+  tool: FormatterTool
+  name: string
+  kind: 'bundled' | 'download' | 'toolchain'
+  source: 'managed' | 'system' | null
+  path: string | null
+  version: string | null
+  download: FormatterDownload | null
+}
+export type FormattersStatus = { tools: Array<FormatterToolStatus>; project: Array<{ name: string; path: string }> }
+export type FormatterDownloadProgress = { downloaded: number; total: number }
 
 export type SearchQuery = {
   pattern: string
@@ -505,16 +525,19 @@ export const ipc = {
     return invoke<SearchSummary>('search_start', { id, root, query, onResult: channel })
   },
   searchCancel: (id: number) => invoke<void>('search_cancel', { id }),
-  formatResolve: (root: string, path: string) => invoke<FormatterResolution>('format_resolve', { root, path }),
-  formatText: (root: string, path: string, text: string) => invoke<string>('format_text', { root, path, text }),
+  formatResolve: (root: string, path: string, config: FormatterConfig) =>
+    invoke<FormatterRoute>('format_resolve', { root, path, config }),
+  formatText: (root: string, path: string, text: string, config: FormatterConfig) =>
+    invoke<string>('format_text', { root, path, text, config }),
   prettierConfig: (root: string, path: string) =>
     invoke<Record<string, unknown>>('prettier_config', { root, path }),
-  formattersMissing: (root: string) => invoke<Array<MissingFormatter>>('formatters_missing', { root }),
-  formatterInstall: (tool: FormatterTool, onProgress: (progress: FormatterInstallProgress) => void) => {
-    const channel = new Channel<FormatterInstallProgress>()
+  formattersStatus: (root: string | null) => invoke<FormattersStatus>('formatters_status', { root }),
+  formatterDownload: (tool: FormatterTool, onProgress: (progress: FormatterDownloadProgress) => void) => {
+    const channel = new Channel<FormatterDownloadProgress>()
     channel.onmessage = onProgress
-    return invoke<void>('formatter_install', { tool, onProgress: channel })
+    return invoke<FormatterToolStatus>('formatter_download', { tool, onProgress: channel })
   },
+  formatterUninstall: (tool: FormatterTool) => invoke<FormatterToolStatus>('formatter_uninstall', { tool }),
   onFsChanged: (handler: (paths: Array<string>) => void) =>
     listen<Array<string>>('fs-changed', (event) => handler(event.payload)),
   powerKeepAwake: (on: boolean) => invoke<void>('power_keep_awake', { on }),

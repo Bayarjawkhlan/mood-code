@@ -459,7 +459,9 @@ export const hydrate = async (): Promise<string | null> => {
   }
   useSettings.subscribe(save)
   useLayout.subscribe(save)
-  useFormatter.subscribe(save)
+  useFormatter.subscribe((state, previous) => {
+    if (state.declined !== previous.declined) save()
+  })
   useShortcuts.subscribe((state, previous) => {
     if (state.overrides !== previous.overrides) save()
   })

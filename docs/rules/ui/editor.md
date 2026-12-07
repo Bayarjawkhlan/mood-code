@@ -31,6 +31,10 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
   closing the last tab resets it to `'auto'`; the top-bar toggle and `⌥⌘B` set `'shown'` or `'hidden'`. Its width in
   pixels lives in `useLayout().editorWidth`.
 - Saving writes through `ipc.writeFile` (atomic in Rust), formatting first when format on save is on.
+- Formatting goes through `formatDocument` (`features/formatter/utils.ts`), which sends the formatter settings with
+  every call. Rust (`formatter/`) picks the formatter: a project's own Prettier or Biome, then the first enabled
+  custom formatter, then the built-in one for the language. Only the bundled Prettier runs in the web view. Spec
+  `docs/specs/_root/0013-formatters.md`.
 - Every shortcut is a command in the registry (`features/shortcuts`), never a CodeMirror or window key binding.
   A feature registers its commands with `registerCommands`; `<ShortcutHandler />` dispatches them from one
   capture-phase listener, and Settings → Keybindings rebinds them. Every command has a `when`
@@ -44,5 +48,4 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
   and `prompt` return at once in WKWebView, so the app never uses them.
 - When a file changes on disk (`fs-changed` event) and its buffer is clean, it reloads; a dirty buffer is left alone.
   The panel holds the one listener, so a file shown in both groups reloads once.
-- Planned, in order: LSP diagnostics and hover through a Rust language-server host, format on save with the project's
-  formatter. See `docs/PRD.md`.
+- Planned: LSP diagnostics and hover through a Rust language-server host. See `docs/PRD.md`.

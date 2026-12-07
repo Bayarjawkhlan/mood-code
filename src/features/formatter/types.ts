@@ -1,11 +1,11 @@
-import type { FormatterTool } from '@/lib/ipc'
+import type { FormatterDownload, FormatterDownloadProgress, FormatterTool } from '@/lib/ipc'
 
 export type FormatterSnapshot = {
   declined: Record<string, Array<FormatterTool>>
 }
 
-export type InstallState =
-  | { status: 'idle' }
-  | { status: 'running'; lines: Array<string> }
-  | { status: 'done'; lines: Array<string> }
-  | { status: 'failed'; lines: Array<string>; message: string }
+export type DownloadState =
+  | { status: 'downloading'; progress: FormatterDownloadProgress | null }
+  | { status: 'failed'; message: string }
+
+export type MissingTool = { tool: FormatterTool; download: FormatterDownload | null }

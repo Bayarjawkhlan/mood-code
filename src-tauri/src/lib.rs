@@ -35,6 +35,7 @@ pub fn run() {
         .manage(providers.clone())
         .manage(fs::WatcherState::default())
         .manage(voice::VoiceState::default())
+        .manage(formatter::FormatterDownloads::default())
         .manage(terminal::Terminals::default())
         .manage(history::History::default())
         .manage(search::Searches::default())
@@ -70,9 +71,10 @@ pub fn run() {
             fs::fs_create_dir,
             formatter::format_resolve,
             formatter::format_text,
-            formatter::prettier_config,
-            formatter::formatters_missing,
-            formatter::formatter_install,
+            formatter::prettier::prettier_config,
+            formatter::formatters_status,
+            formatter::formatter_download,
+            formatter::formatter_uninstall,
             git::git_status,
             git::git_init,
             git::git_diff_summary,

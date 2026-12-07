@@ -14,7 +14,8 @@ import {
   PencilIcon,
   ShieldCheckIcon,
   ShieldOffIcon,
-  SquareTerminalIcon
+  SquareTerminalIcon,
+  WandSparklesIcon
 } from 'lucide-react'
 
 import type { SettingsSectionDef } from './types'
@@ -231,7 +232,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'formatOnSave',
         title: 'Format on save',
-        description: "Format a file with the project's formatter, or Prettier, each time you save it."
+        description: 'Format a file each time you save it. Settings → Formatters picks the formatter for each language.'
       },
       { field: 'diffLayout', title: 'Diff layout', description: 'How a diff tab opens. Each tab can switch.' },
       {
@@ -241,6 +242,16 @@ export const SETTINGS_SECTIONS = [
       }
     ],
     keywords: 'font monospace diff whitespace'
+  },
+  {
+    id: 'formatters',
+    label: 'Formatters',
+    group: 'Preferences',
+    icon: WandSparklesIcon,
+    rows: [],
+    component: 'formatters',
+    keywords:
+      'formatters format save prettier biome ruff rustfmt gofmt google-java-format clang-format csharpier swift-format ktlint shfmt black custom command install download uninstall'
   },
   {
     id: 'terminal',

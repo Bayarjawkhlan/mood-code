@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 
-import type { Access, AgentKind } from '@/lib/ipc'
+import type { Access, AgentKind, CustomFormatter, FormatterTool } from '@/lib/ipc'
 
 import type {
   CHAT_WIDTH_OPTIONS,
@@ -50,6 +50,10 @@ export type Settings = {
   editorFontSize: number
   editorWordWrap: boolean
   formatOnSave: boolean
+  // Order is priority: the first enabled one matching a file wins over the built-in formatter.
+  customFormatters: Array<CustomFormatter>
+  disabledFormatters: Array<FormatterTool>
+  useProjectFormatter: boolean
   diffLayout: DiffLayout
   diffHideWhitespace: boolean
   defaultAgent: AgentKind
@@ -96,6 +100,13 @@ export type SettingsSectionDef = {
   keywords?: string
 }
 
-export type SettingsSectionComponent = 'providers' | 'voice' | 'keybindings' | 'terminal' | 'projects' | 'memory'
+export type SettingsSectionComponent =
+  | 'providers'
+  | 'voice'
+  | 'keybindings'
+  | 'terminal'
+  | 'projects'
+  | 'memory'
+  | 'formatters'
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']

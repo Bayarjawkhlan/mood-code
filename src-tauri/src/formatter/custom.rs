@@ -1,5 +1,7 @@
 use std::path::Path;
 
+use crate::error::{AppError, AppResult};
+
 use serde::Deserialize;
 use tokio::process::Command;
 
@@ -46,50 +48,86 @@ enum Quote {
 }
 
 // The path never enters the shell string: each `{file}` becomes a read of an environment variable, quoted to fit
-// where it stands, so the value is one word that is never split, globbed or re-parsed.
-pub fn shell_script(command: &str) -> String {
+// where it stands, so the value is one word that is never split, globbed or re-parsed. Inside `$( )`, backticks,
+// `$'…'` or a comment that quoting can't be known, so `{file}` there is refused and `"$MOOD_CODE_FILE"` is the way.
+pub fn shell_script(command: &str) -> AppResult<String> {
     let mut script = String::with_capacity(command.len());
     let mut quote = Quote::None;
+    let mut is_nested = false;
+    let mut previous = ' ';
     let mut rest = command;
     while let Some(next) = rest.chars().next() {
         if let Some(after) = rest.strip_prefix(PLACEHOLDER) {
+            if is_nested {
+                return Err(AppError::Message(format!(
+                    "Put {PLACEHOLDER} outside $( ), backticks, $'…' and comments, or use \"${FILE_ENV}\" there"
+                )));
+            }
             script.push_str(&match quote {
                 Quote::None => format!("\"${{{FILE_ENV}}}\""),
                 Quote::Double => format!("${{{FILE_ENV}}}"),
                 Quote::Single => format!("'\"${{{FILE_ENV}}}\"'"),
             });
             rest = after;
+            previous = '}';
             continue;
         }
         let mut taken = next.len_utf8();
+        let following = rest[taken..].chars().next();
         match (quote, next) {
             (Quote::None | Quote::Double, '\\') => {
-                taken += rest[taken..].chars().next().map_or(0, char::len_utf8);
+                taken += following.map_or(0, char::len_utf8);
             }
+            (Quote::None | Quote::Double, '`') => is_nested = true,
+            (Quote::None | Quote::Double, '$') if following == Some('(') => is_nested = true,
+            (Quote::None, '$') if following == Some('\'') => is_nested = true,
+            (Quote::None, '#') if previous.is_whitespace() => is_nested = true,
             (Quote::None, '\'') => quote = Quote::Single,
             (Quote::None, '"') => quote = Quote::Double,
             (Quote::Single, '\'') | (Quote::Double, '"') => quote = Quote::None,
             _ => {}
         }
+        previous = next;
         script.push_str(&rest[..taken]);
         rest = &rest[taken..];
     }
-    script
+    Ok(script)
 }
 
-pub fn command(formatter: &CustomFormatter, path: &Path, cwd: &Path) -> Command {
+pub fn command(formatter: &CustomFormatter, path: &Path, cwd: &Path) -> AppResult<Command> {
     let mut command = Command::new("/bin/sh");
     command
         .arg("-c")
-        .arg(shell_script(&formatter.command))
+        .arg(shell_script(&formatter.command)?)
         .env(FILE_ENV, path)
         .current_dir(cwd);
-    command
+    Ok(command)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn script(command: &str) -> String {
+        shell_script(command).expect("supported placement")
+    }
+
+    #[test]
+    fn placeholder_in_nested_shell_syntax_is_refused() {
+        for command in [
+            "fmt \"$(dirname \"{file}\")\"",
+            "fmt `cat {file}`",
+            "fmt $'a\\'{file}'",
+            "fmt # don't\nfmt {file}",
+        ] {
+            assert!(shell_script(command).is_err(), "{command}");
+        }
+        assert_eq!(script("fmt#x {file}"), "fmt#x \"${MOOD_CODE_FILE}\"");
+        assert_eq!(
+            script("fmt {file} $(true)"),
+            "fmt \"${MOOD_CODE_FILE}\" $(true)"
+        );
+    }
 
     fn types(list: &[&str]) -> Vec<String> {
         list.iter().map(|entry| (*entry).to_owned()).collect()
@@ -112,26 +150,23 @@ mod tests {
     #[test]
     fn file_placeholders_are_quoted_for_where_they_stand() {
         assert_eq!(
-            shell_script("black -q --stdin-filename {file} -"),
+            script("black -q --stdin-filename {file} -"),
             "black -q --stdin-filename \"${MOOD_CODE_FILE}\" -"
         );
-        assert_eq!(shell_script("fmt \"{file}\""), "fmt \"${MOOD_CODE_FILE}\"");
+        assert_eq!(script("fmt \"{file}\""), "fmt \"${MOOD_CODE_FILE}\"");
+        assert_eq!(script("fmt '{file}'"), "fmt ''\"${MOOD_CODE_FILE}\"''");
         assert_eq!(
-            shell_script("fmt '{file}'"),
-            "fmt ''\"${MOOD_CODE_FILE}\"''"
-        );
-        assert_eq!(
-            shell_script("fmt \"--name={file}\" '--f={file}'"),
+            script("fmt \"--name={file}\" '--f={file}'"),
             "fmt \"--name=${MOOD_CODE_FILE}\" '--f='\"${MOOD_CODE_FILE}\"''"
         );
-        assert_eq!(shell_script("fmt \\{file}"), "fmt \\{file}");
-        assert_eq!(shell_script("cat"), "cat");
+        assert_eq!(script("fmt \\{file}"), "fmt \\{file}");
+        assert_eq!(script("cat"), "cat");
     }
 
     fn argv(command: &str, file: &str) -> Vec<String> {
         let output = std::process::Command::new("/bin/sh")
             .arg("-c")
-            .arg(shell_script(command))
+            .arg(script(command))
             .env(FILE_ENV, file)
             .current_dir(env!("CARGO_MANIFEST_DIR"))
             .output()

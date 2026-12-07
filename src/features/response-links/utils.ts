@@ -14,6 +14,8 @@ import { CHECK_DELAY_MS, MAX_CHECK_BATCH, MAX_PATH_LENGTH, RECHECK_DELAY_MS, SHE
 import type { PathCheck, PathRef, PathScope, ShellLanguage } from './types'
 
 const NOT_A_PATH = /[\s*?<>|"'`{};,!^\\]/
+// Control and bidi characters don't show in the block but the shell acts on them, so such a block gets no Run.
+const HIDDEN_CONTROL = /[\x00-\x08\x0b-\x1f\x7f\u202a-\u202e\u2066-\u2069]/
 const WEB_OR_SCHEME = /^(?:[a-z][a-z\d+.-]*:\/\/|(?:mailto|tel|data|javascript|about):)/i
 const LINE_SUFFIX = /:(\d+)(?::(\d+))?$/
 const LINE_ANCHOR = /#L(\d+)(?:C(\d+))?(?:-L?\d+(?:C\d+)?)?$/
@@ -56,6 +58,7 @@ export const parsePathRef = (text: string, isHref = false): PathRef | null => {
 const checks = new Map<string, PathCheck>()
 const queued = new Map<string, PathCheck>()
 const listeners = new Set<() => void>()
+const mounted = new Map<string, number>()
 let checkTimer: ReturnType<typeof setTimeout> | null = null
 let recheckTimer: ReturnType<typeof setTimeout> | null = null
 let changedPaths = new Set<string>()
@@ -96,11 +99,12 @@ const runChecks = async () => {
         results = await ipc.fsResolvePaths(root, chunk.map((check) => check.raw))
       } catch (error) {
         console.error('Could not check paths', error)
-        results = []
+        recheckTimer ??= setTimeout(recheck, RECHECK_DELAY_MS * 10)
+        return
       }
       chunk.forEach((check, index) => {
         const result = results[index] ?? null
-        if (sameResult(check.result, result)) return
+        if (!checks.has(checkKey(check.root, check.raw)) || sameResult(check.result, result)) return
         checks.set(checkKey(check.root, check.raw), { ...check, result })
         changed = true
       })
@@ -119,8 +123,9 @@ const recheck = () => {
   recheckTimer = null
   const changed = changedPaths
   changedPaths = new Set()
-  for (const check of checks.values()) {
-    if (check.result === null || (check.result && changed.has(check.result.path))) queueCheck(check)
+  for (const [key, check] of checks) {
+    if (!mounted.has(key)) continue
+    if (check.result == null || changed.has(check.result.path)) queueCheck(check)
   }
 }
 
@@ -148,7 +153,18 @@ export const usePathTarget = (raw: string | null, root: string | null) => {
   const result = useSyncExternalStore(subscribe, () => (key === null ? null : checks.get(key)?.result))
 
   useEffect(() => {
-    if (raw !== null) requestCheck(root, raw)
+    if (raw === null) return
+    const key = checkKey(root, raw)
+    mounted.set(key, (mounted.get(key) ?? 0) + 1)
+    requestCheck(root, raw)
+    return () => {
+      const count = (mounted.get(key) ?? 1) - 1
+      if (count > 0) mounted.set(key, count)
+      else {
+        mounted.delete(key)
+        checks.delete(key)
+      }
+    }
   }, [raw, root])
 
   return result
@@ -238,7 +254,9 @@ const trimBlankLines = (lines: Array<string>) => {
 export const shellCommand = (code: string, language: string) => {
   const shell = language.toLowerCase()
   if (!isShellLanguage(shell)) return null
-  const lines = code.split(/\r?\n/)
+  const text = code.replace(/\r\n/g, '\n')
+  if (HIDDEN_CONTROL.test(text)) return null
+  const lines = text.split('\n')
   const commands =
     shell === 'console'
       ? lines.filter((line) => line.startsWith('$ ')).map((line) => line.slice(2))

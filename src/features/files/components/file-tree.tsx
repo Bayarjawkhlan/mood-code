@@ -14,7 +14,15 @@ import { useGit } from '@/features/git/store'
 import type { GitChange } from '@/features/git/types'
 import { cn } from '@/lib/utils'
 
-import { GIT_CHANGE_STYLES, INDENT, OVERSCAN_ROWS, ROW_HEIGHT, ROW_PADDING, TWISTIE_WIDTH } from '../constants'
+import {
+  GIT_CHANGE_STYLES,
+  INDENT,
+  OVERSCAN_ROWS,
+  REVEAL_TIMEOUT_MS,
+  ROW_HEIGHT,
+  ROW_PADDING,
+  TWISTIE_WIDTH
+} from '../constants'
 import { useFiles } from '../store'
 import type { FileDraft, TreeRow } from '../types'
 import {
@@ -270,6 +278,15 @@ export const FileTree = ({ root, name }: FileTreeProps) => {
     setRevealing(null)
     revealRow(index)
   })
+
+  // A row that never appears (deleted, or the path's case differs from disk) must not scroll the tree later on.
+  useEffect(() => {
+    if (!revealing) return
+    const timer = setTimeout(() => {
+      if (useFiles.getState().revealing === revealing) setRevealing(null)
+    }, REVEAL_TIMEOUT_MS)
+    return () => clearTimeout(timer)
+  }, [revealing, setRevealing])
 
   const select = (row: TreeRow, nextActivePath: string | null) =>
     setSelection({ path: row.entry.path, activePath: nextActivePath })

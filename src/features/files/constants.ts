@@ -25,3 +25,5 @@ export const FOLDER_CHANGE_PRIORITY: Record<GitChange, number> = {
   untracked: 1,
   ignored: 0
 }
+
+export const REVEAL_TIMEOUT_MS = 3000

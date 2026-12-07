@@ -58,7 +58,8 @@ covered three languages, ran third-party scripts, and gave no way to choose or s
 - **AC-10 Custom command contract**: the command gets the file's text on stdin and prints the formatted text on
   stdout. `{file}` passes the file path, never spliced into the shell string: the path travels in the environment
   variable `MOOD_CODE_FILE` and `{file}` becomes a reference to it quoted for where it stands (bare, inside `"…"` or
-  inside `'…'`). The command runs in the project root (the file's folder outside a project) with a 20 s timeout. A
+  inside `'…'`). After `$(`, a backtick, `$'` or a `#` comment, `{file}` is refused with an error that points to
+  `"$MOOD_CODE_FILE"`. The command runs in the project root (the file's folder outside a project) with a 20 s timeout. A
   failure, empty output or more than 32 MB of output (any formatter) toasts the command's stderr or the reason and
   leaves the text unchanged.
 - **AC-11 Priority**: for a file, the project's own formatter (Prettier or Biome, when switched on), then the first

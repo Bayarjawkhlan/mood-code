@@ -42,6 +42,8 @@ const dropSession = (sessionId: string, target: SessionDropTarget, show: () => v
     show()
     return
   }
+  // Splits may have changed since the hit was measured; closing first would then lose the session's split.
+  if (!useSplits.getState().splits[target.index]) return
   let index = target.index
   if (shownAt !== -1) {
     useSplits.getState().close(shownAt)

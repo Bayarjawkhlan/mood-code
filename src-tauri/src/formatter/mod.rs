@@ -357,7 +357,11 @@ async fn format_with(
             run(command, settings, text).await
         }
         Route::Custom(formatter) => {
-            let command = custom::command(&formatter, &path, &cwd);
+            let command =
+                custom::command(&formatter, &path, &cwd).map_err(|error| FormatError::Failed {
+                    name: formatter.name.clone(),
+                    message: error.to_string(),
+                })?;
             let settings = Run {
                 name: formatter.name.clone(),
                 path: &path,

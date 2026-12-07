@@ -278,7 +278,7 @@ type SearchResultsProps = {
 }
 
 const SearchResults = ({ search, installing, installed, onInstall }: SearchResultsProps) => {
-  useLingui()
+  useTranslate()
   const compact = new Intl.NumberFormat(i18n.locale, { notation: 'compact', maximumFractionDigits: 1 })
   switch (search.kind) {
     case 'idle':

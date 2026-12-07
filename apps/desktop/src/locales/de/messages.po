@@ -438,7 +438,7 @@ msgstr "{projectName} hat kein eigenes Prettier oder Biome, daher werden die For
 msgid "{results} in {fileCount}"
 msgstr "{results} in {fileCount}"
 
-#: src/features/shell/components/quit-handler.tsx:61
+#: src/features/shell/components/quit-handler.tsx:62
 #: src/features/updates/components/about-section.tsx:111
 msgid "{runningCount, plural, one {# thread is still working and will be stopped.} other {# threads are still working and will be stopped.}}"
 msgstr "{runningCount, plural, one {# Thread arbeitet noch und wird gestoppt.} other {# Threads arbeiten noch und werden gestoppt.}}"
@@ -929,9 +929,13 @@ msgid "Apply"
 msgstr "Anwenden"
 
 #: src/features/settings/components/project-page.tsx:120
-#: src/features/settings/constants.ts:559
 msgid "Archive"
 msgstr "Archivieren"
+
+#: src/features/settings/constants.ts:559
+msgctxt "settings section"
+msgid "Archive"
+msgstr "Archiv"
 
 #: src/features/settings/components/archive-section.tsx:52
 msgid "Archive a thread from its right-click menu to hide it from the list without deleting it."
@@ -1172,16 +1176,16 @@ msgstr "In Mood Code enthalten"
 #: src/features/scripts/components/script-dialog.tsx:207
 #: src/features/settings/components/add-provider-dialog.tsx:198
 #: src/features/settings/components/provider-detail.tsx:378
-#: src/features/shell/components/quit-handler.tsx:70
+#: src/features/shell/components/quit-handler.tsx:71
 #: src/features/shortcuts/components/keybinding-row.tsx:182
 #: src/features/sidebar/components/delete-thread-dialog.tsx:59
 #: src/features/simulators/components/device-row.tsx:60
-#: src/features/terminal/components/clear-history-button.tsx:54
+#: src/features/terminal/components/clear-history-button.tsx:55
 #: src/features/terminal/components/terminal-panel.tsx:194
 #: src/features/themes/components/add-theme-dialog.tsx:263
 #: src/features/themes/components/theme-editor-dialog.tsx:228
 #: src/features/themes/components/theme-picker.tsx:162
-#: src/features/threads/components/edit-from-here-dialog.tsx:56
+#: src/features/threads/components/edit-from-here-dialog.tsx:57
 #: src/features/updates/components/about-section.tsx:119
 #: src/features/workspace/components/remove-project-dialog.tsx:51
 msgid "Cancel"
@@ -1393,7 +1397,7 @@ msgstr "Wählen…"
 msgid "Claude's Ultracode mode for this thread"
 msgstr "Claudes Ultracode-Modus für diesen Thread"
 
-#: src/features/terminal/components/clear-history-button.tsx:57
+#: src/features/terminal/components/clear-history-button.tsx:58
 msgid "Clear history"
 msgstr "Verlauf löschen"
 
@@ -1411,11 +1415,11 @@ msgstr "Terminal leeren"
 msgid "Clear terminal history"
 msgstr "Terminalverlauf löschen"
 
-#: src/features/terminal/components/clear-history-button.tsx:43
+#: src/features/terminal/components/clear-history-button.tsx:44
 msgid "Clear terminal history?"
 msgstr "Terminal-Verlauf löschen?"
 
-#: src/features/terminal/components/clear-history-button.tsx:37
+#: src/features/terminal/components/clear-history-button.tsx:38
 msgid "Clear…"
 msgstr "Löschen…"
 
@@ -1962,7 +1966,7 @@ msgstr "Notizen des Projekts konnten nicht geöffnet werden: {reason}"
 msgid "Could not open the schedule’s chat: {detail}"
 msgstr "Chat des Zeitplans konnte nicht geöffnet werden: {detail}"
 
-#: src/features/shell/components/quit-handler.tsx:45
+#: src/features/shell/components/quit-handler.tsx:46
 msgid "Could not quit: {reason}"
 msgstr "Beenden fehlgeschlagen: {reason}"
 
@@ -2576,7 +2580,7 @@ msgstr "Formatierer bearbeiten"
 msgid "Edit from here"
 msgstr "Ab hier bearbeiten"
 
-#: src/features/threads/components/edit-from-here-dialog.tsx:45
+#: src/features/threads/components/edit-from-here-dialog.tsx:46
 msgid "Edit from here?"
 msgstr "Ab hier bearbeiten?"
 
@@ -3178,7 +3182,7 @@ msgstr "verlauf history vorschläge suggestions autosuggest löschen clear befeh
 msgid "Hold ⌘Q"
 msgstr "⌘Q halten"
 
-#: src/features/shell/components/quit-handler.tsx:35
+#: src/features/shell/components/quit-handler.tsx:36
 msgid "Hold ⌘Q to quit"
 msgstr "⌘Q halten zum Beenden"
 
@@ -3294,7 +3298,7 @@ msgstr "Anhand dieses Durchlaufs verbessern"
 msgid "In"
 msgstr "In"
 
-#: src/features/terminal/components/clear-history-button.tsx:32
+#: src/features/terminal/components/clear-history-button.tsx:33
 msgid "in {project}"
 msgstr "in {project}"
 
@@ -3302,7 +3306,7 @@ msgstr "in {project}"
 msgid "In a thread"
 msgstr "In einem Thread"
 
-#: src/features/terminal/components/clear-history-button.tsx:32
+#: src/features/terminal/components/clear-history-button.tsx:33
 msgid "in every project and folder"
 msgstr "in jedem Projekt und Ordner"
 
@@ -3863,7 +3867,7 @@ msgstr "Mood Code {version} ist bereit."
 msgid "Mood Code does not install CLIs. Run this in a terminal; this step notices when it is there."
 msgstr "Mood Code installiert keine CLIs. Führe das in einem Terminal aus; dieser Schritt bemerkt, sobald sie da ist."
 
-#: src/features/terminal/components/clear-history-button.tsx:46
+#: src/features/terminal/components/clear-history-button.tsx:47
 msgid "Mood Code forgets the commands run in its terminals {where} and stops suggesting them. Your shell’s own history is not touched."
 msgstr "Mood Code vergisst die Befehle, die in seinen Terminals {where} ausgeführt wurden, und schlägt sie nicht mehr vor. Der Verlauf deiner Shell bleibt unberührt."
 
@@ -5000,12 +5004,12 @@ msgstr "In Warteschlange · {queued}<0> · pausiert bis zum Senden</0>"
 msgid "Queued prompt"
 msgstr "Prompt in Warteschlange"
 
-#: src/features/shell/components/quit-handler.tsx:73
+#: src/features/shell/components/quit-handler.tsx:74
 #: src/features/shortcuts/constants.ts:80
 msgid "Quit"
 msgstr "Beenden"
 
-#: src/features/shell/components/quit-handler.tsx:54
+#: src/features/shell/components/quit-handler.tsx:55
 msgid "Quit Mood Code?"
 msgstr "Mood Code beenden?"
 
@@ -5376,12 +5380,12 @@ msgstr "Anzeigen"
 msgid "Reveal in Finder"
 msgstr "Im Finder zeigen"
 
-#: src/features/threads/components/edit-from-here-dialog.tsx:75
+#: src/features/threads/components/edit-from-here-dialog.tsx:76
 msgid "Revert and keep changes"
 msgstr "Zurücksetzen und Änderungen behalten"
 
-#: src/features/threads/components/edit-from-here-dialog.tsx:63
-#: src/features/threads/components/edit-from-here-dialog.tsx:71
+#: src/features/threads/components/edit-from-here-dialog.tsx:64
+#: src/features/threads/components/edit-from-here-dialog.tsx:72
 msgid "Revert files too"
 msgstr "Auch Dateien zurücksetzen"
 
@@ -5399,7 +5403,7 @@ msgstr "Widerrufen"
 msgid "Revoke {0}?"
 msgstr "{0} widerrufen?"
 
-#: src/features/threads/components/edit-from-here-dialog.tsx:48
+#: src/features/threads/components/edit-from-here-dialog.tsx:49
 msgid "Rewind the chat to before this message. Your prompt and attachments return to the composer. “Revert files too” also undoes the file changes made since then."
 msgstr "Setze den Chat auf den Stand vor dieser Nachricht zurück. Dein Prompt und die Anhänge kehren ins Nachrichtenfeld zurück. „Auch Dateien zurücksetzen“ macht zusätzlich die seitdem erfolgten Dateiänderungen rückgängig."
 
@@ -6429,7 +6433,7 @@ msgstr "Terminal-Name"
 msgid "Terminals"
 msgstr "Terminals"
 
-#: src/features/shell/components/quit-handler.tsx:58
+#: src/features/shell/components/quit-handler.tsx:59
 msgid "Terminals and their running commands are closed."
 msgstr "Terminals und ihre laufenden Befehle werden geschlossen."
 
@@ -6697,7 +6701,7 @@ msgstr "Dieses Modell hat keine Reasoning-Stufen."
 msgid "This morning"
 msgstr "Heute Morgen"
 
-#: src/features/terminal/components/clear-history-button.tsx:31
+#: src/features/terminal/components/clear-history-button.tsx:32
 msgid "this project"
 msgstr "diesem Projekt"
 
@@ -6911,7 +6915,7 @@ msgstr "Unveränderte Zeilen rund um jede Änderung. Der Rest wird in einer Leis
 msgid "Uncommitted changes"
 msgstr "Nicht committete Änderungen"
 
-#: src/features/memory/components/memory-chat-line.tsx:41
+#: src/features/memory/components/memory-chat-line.tsx:42
 #: src/features/memory/utils.ts:200
 #: src/features/menu-bar/constants.ts:21
 #: src/features/scripts/utils.ts:63
@@ -6921,7 +6925,7 @@ msgstr "Nicht committete Änderungen"
 msgid "Undo"
 msgstr "Rückgängig"
 
-#: src/features/memory/components/memory-chat-line.tsx:31
+#: src/features/memory/components/memory-chat-line.tsx:32
 msgid "Undone"
 msgstr "Rückgängig gemacht"
 
@@ -7133,7 +7137,7 @@ msgstr "Violett"
 
 #: src/features/settings/constants.ts:409
 msgid "Voice"
-msgstr "Sprache"
+msgstr "Spracheingabe"
 
 #: src/features/threads/utils.ts:1150
 msgid "Voice model ready. Click the microphone to dictate."

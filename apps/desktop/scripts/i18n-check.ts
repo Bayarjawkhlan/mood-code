@@ -38,6 +38,18 @@ for (const entry of entries) {
   if (id && !field(entry, 'msgstr')) problems.push(`German message missing: ${id}`)
 }
 
+// The macro useLingui only compiles when destructured; a bare call type-checks but throws at render.
+const MACRO_IMPORT = /import \{[^}]*\buseLingui\b[^}]*\} from '@lingui\/react\/macro'/
+const BARE_CALL = /^\s*useLingui\(\)/m
+for (const entry of readdirSync(join(root, 'src'), { recursive: true, withFileTypes: true })) {
+  if (!entry.isFile() || !/\.tsx?$/.test(entry.name)) continue
+  const path = join(entry.parentPath, entry.name)
+  const source = readFileSync(path, 'utf8')
+  if (MACRO_IMPORT.test(source) && BARE_CALL.test(source)) {
+    problems.push(`${path.slice(root.length + 1)}: call useLingui() from @lingui/react, not the macro`)
+  }
+}
+
 if (problems.length > 0) {
   console.error(problems.join('\n'))
   process.exit(1)

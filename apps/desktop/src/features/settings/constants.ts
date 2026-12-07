@@ -556,7 +556,7 @@ export const SETTINGS_SECTIONS = [
   },
   {
     id: 'archive',
-    label: msg`Archive`,
+    label: msg({ message: 'Archive', context: 'settings section' }),
     group: msg`Agents`,
     icon: ArchiveIcon,
     rows: [],

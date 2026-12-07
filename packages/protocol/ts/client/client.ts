@@ -1,0 +1,161 @@
+import {
+  PROTOCOL_VERSION,
+  type Command,
+  type Envelope,
+  type Event,
+  type EventOf,
+  type EventType,
+  type ProtocolError,
+  type ResultFor
+} from '../index.ts'
+import { systemRandomBytes, type RandomBytes } from './crypto.ts'
+import { openSecureChannel, type HandshakeOptions, type SecureChannel, type WebSocketLike } from './connection.ts'
+import { ConnectionClosedError, RequestError } from './errors.ts'
+
+export type ClientOptions = { requestTimeoutMs?: number; randomBytes?: RandomBytes }
+
+export type RequestOptions = { timeoutMs?: number }
+
+export type ProtocolClient = {
+  readonly deviceId: string
+  request: <C extends Command>(command: C, options?: RequestOptions) => Promise<ResultFor<C['type']>>
+  on: <T extends EventType>(type: T, listener: (event: EventOf<T>) => void) => () => void
+  onEvent: (listener: (event: Event) => void) => () => void
+  onClose: (listener: (code: number, reason: string) => void) => () => void
+  close: (code?: number, reason?: string) => void
+}
+
+type Pending = {
+  type: Command['type']
+  resolve: (result: ResultFor<Command['type']>) => void
+  reject: (error: Error) => void
+  timer: ReturnType<typeof setTimeout>
+}
+
+export function requestId(randomBytes: RandomBytes): string {
+  const bytes = randomBytes(16)
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
+function localError(code: ProtocolError['code'], message: string, retryable: boolean): RequestError {
+  return new RequestError({ code, message, retryable })
+}
+
+export function createClient(channel: SecureChannel, options: ClientOptions = {}): ProtocolClient {
+  const randomBytes = options.randomBytes ?? systemRandomBytes
+  const defaultTimeout = options.requestTimeoutMs ?? 15_000
+  const pending = new Map<string, Pending>()
+  const eventListeners = new Set<(event: Event) => void>()
+  const closeListeners = new Set<(code: number, reason: string) => void>()
+  let closed: ConnectionClosedError | null = null
+
+  const settle = (id: string) => {
+    const entry = pending.get(id)
+    if (!entry) return null
+    pending.delete(id)
+    clearTimeout(entry.timer)
+    return entry
+  }
+
+  const receive = (envelope: Envelope) => {
+    switch (envelope.kind) {
+      case 'reply': {
+        const entry = settle(envelope.id)
+        if (!entry) return
+        const { outcome } = envelope
+        if (outcome.status === 'error') entry.reject(new RequestError(outcome.error))
+        else if (outcome.result.type !== entry.type)
+          entry.reject(localError('internal', `reply to ${entry.type} carried ${outcome.result.type}`, false))
+        else entry.resolve(outcome.result)
+        return
+      }
+      case 'event':
+        for (const listener of eventListeners) listener(envelope.event)
+        return
+      case 'request':
+        return
+    }
+  }
+
+  channel.listen({
+    envelope: receive,
+    closed(code, reason) {
+      closed = new ConnectionClosedError(code, reason)
+      for (const id of [...pending.keys()]) settle(id)?.reject(closed)
+      for (const listener of closeListeners) listener(code, reason)
+    }
+  })
+
+  const subscribe = <T>(set: Set<T>, listener: T) => {
+    set.add(listener)
+    return () => {
+      set.delete(listener)
+    }
+  }
+
+  return {
+    deviceId: channel.deviceId,
+    request(command, requestOptions) {
+      if (closed) return Promise.reject(closed)
+      const id = requestId(randomBytes)
+      return new Promise((resolve, reject) => {
+        const timeoutMs = requestOptions?.timeoutMs ?? defaultTimeout
+        const timer = setTimeout(() => {
+          settle(id)?.reject(localError('timeout', `${command.type} got no reply in ${timeoutMs} ms`, true))
+        }, timeoutMs)
+        pending.set(id, {
+          type: command.type,
+          resolve: resolve as Pending['resolve'],
+          reject,
+          timer
+        })
+        try {
+          channel.send({ protocolVersion: PROTOCOL_VERSION, kind: 'request', id, command })
+        } catch (error) {
+          settle(id)
+          reject(error instanceof Error ? error : new Error(String(error)))
+        }
+      })
+    },
+    on(type, listener) {
+      return subscribe(eventListeners, (event: Event) => {
+        if (event.type === type) listener(event as EventOf<typeof type>)
+      })
+    },
+    onEvent: (listener) => subscribe(eventListeners, listener),
+    onClose: (listener) => subscribe(closeListeners, listener),
+    close(code, reason) {
+      channel.close(code, reason)
+    }
+  }
+}
+
+export type ConnectOptions = HandshakeOptions &
+  ClientOptions & {
+    appVersion: string
+    platform: string
+  }
+
+export async function connect(
+  socket: WebSocketLike,
+  options: ConnectOptions
+): Promise<{ client: ProtocolClient; hello: ResultFor<'hello'> }> {
+  const channel = await openSecureChannel(socket, options)
+  const client = createClient(channel, options)
+  try {
+    const hello = await client.request({
+      type: 'hello',
+      deviceId: channel.deviceId,
+      protocolVersion: options.protocolVersion ?? PROTOCOL_VERSION,
+      appVersion: options.appVersion,
+      platform: options.platform
+    })
+    return { client, hello }
+  } catch (error) {
+    client.close()
+    throw error
+  }
+}

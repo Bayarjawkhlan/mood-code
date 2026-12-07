@@ -12,6 +12,9 @@
     "check-types": "tsc --noEmit",
     "test": "node --test 'ts/test/*.test.ts'"
   },
+  "dependencies": {
+    "tweetnacl": "^1.0.3"
+  },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "typescript": "~6.0.3"

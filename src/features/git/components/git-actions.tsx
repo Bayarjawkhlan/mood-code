@@ -13,7 +13,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { GITHUB_OFF } from '@/features/source-control/constants'
 import { cn } from '@/lib/utils'
 
 import { useGit } from '../store'
@@ -26,6 +28,7 @@ const ROW =
 const SHIP_ACTIONS = new Set(['commitPush', 'push', 'createPr'])
 
 const GH_HINT = {
+  off: GITHUB_OFF,
   missing: 'Install the GitHub CLI (brew install gh) to create pull requests',
   signedOut: 'Sign in to the GitHub CLI (gh auth login) to create pull requests'
 }
@@ -36,13 +39,20 @@ export const GitActions = ({ root, className }: { root: string; className?: stri
   const branches = useGit((state) => state.branches)
   const busy = useGit((state) => state.busy)
   const gh = useGit((state) => state.gh)
+  const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
 
   const [isPickerOpen, setIsPickerOpen] = useState(false)
 
   const branch = status?.branch ?? null
   const current = branches?.branches.find((item) => !item.isRemote && item.name === branch)
   const isShipping = busy !== null && SHIP_ACTIONS.has(busy.action)
-  const ghHint = gh === null || !gh.installed ? GH_HINT.missing : gh.authenticated ? null : GH_HINT.signedOut
+  const ghHint = !isGithubOn
+    ? GH_HINT.off
+    : gh === null || !gh.installed
+      ? GH_HINT.missing
+      : gh.authenticated
+        ? null
+        : GH_HINT.signedOut
   return (
     <div className={cn('flex flex-col rounded-lg border bg-background/40 p-1', className)}>
       <Popover open={isPickerOpen} onOpenChange={setIsPickerOpen}>

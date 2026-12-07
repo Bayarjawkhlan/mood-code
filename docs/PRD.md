@@ -11,7 +11,7 @@ An open-source, desktop-only app (not monetised) that puts three tools in one li
 Problem: developers run an agent harness and a separate editor side by side, usually two Electron apps and two
 Chromium runtimes. One Tauri app cuts that memory.
 
-## What works today (specs 0002–0016, ui/0001–0008, 2026-12-07)
+## What works today (specs 0002–0016, 0019, ui/0001–0008, 2026-12-07)
 
 - **Layout**: left sidebar (sessions only) | up to three session splits | editor area with the bottom panel
   (terminal) under it | full-height right sidebar. The editor area fills when no session is open; sessions fill when
@@ -82,6 +82,13 @@ Chromium runtimes. One Tauri app cuts that memory.
   Mac awake while agents work, auto-settle; a Projects page per project (short name, colour, icon, pin, archive,
   defaults, scripts, terminal history, memory, remove); a Formatters page (per-language formatter, install and uninstall, switches,
   custom formatters, reset of declined install prompts).
+- **Source control** (spec `_root/0019`): Settings → Source control shows Git (version, or why it is missing) and
+  the source control providers GitHub, GitLab, Forgejo / Gitea and Azure DevOps (Bitbucket listed as coming soon),
+  each with its CLI version, sign-in state, Install, Sign in and an on/off switch. Switching on a missing provider
+  installs it with Homebrew in a terminal tab, shows "Installing…", and turns it on when the CLI appears. Switching
+  GitHub off disables Issues and Create PR. When git is missing (including macOS without the Command Line Tools),
+  the Git tab shows an alert with Install (`xcode-select --install`, or Homebrew), Check again, and git commands stop
+  running instead of failing.
 
 ## Planned, in order
 

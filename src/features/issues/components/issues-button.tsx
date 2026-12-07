@@ -1,7 +1,9 @@
 import { CircleDotIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
+import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { GITHUB_OFF } from '@/features/source-control/constants'
 import type { ActiveLocation } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
 
@@ -10,6 +12,8 @@ import { IssuesDialog } from './issues-dialog'
 type RepoLookup = { root: string; repo: string | null }
 
 export const IssuesButton = ({ location }: { location: ActiveLocation }) => {
+  const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
+
   const [lookup, setLookup] = useState<RepoLookup | null>(null)
   const [isOpen, setIsOpen] = useState(false)
 
@@ -27,9 +31,15 @@ export const IssuesButton = ({ location }: { location: ActiveLocation }) => {
     }
   }, [location.root])
 
-  const repo = lookup?.root === location.root ? lookup.repo : null
+  const repo = isGithubOn && lookup?.root === location.root ? lookup.repo : null
   const isKnown = lookup?.root === location.root
-  const tooltip = repo ? 'Issues' : isKnown ? 'Issues: this project has no GitHub remote' : 'Issues'
+  const tooltip = !isGithubOn
+    ? `Issues: ${GITHUB_OFF}`
+    : repo
+      ? 'Issues'
+      : isKnown
+        ? 'Issues: this project has no GitHub remote'
+        : 'Issues'
   return (
     <>
       <IconTooltip label={tooltip}>

@@ -1,4 +1,4 @@
-import { RotateCwIcon } from 'lucide-react'
+import { RotateCwIcon, SettingsIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
@@ -6,9 +6,9 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '
 import { GH_SETUP } from '../constants'
 import type { GhProblem } from '../types'
 
-type GhSetupProps = { problem: GhProblem; onRetry: () => void }
+type GhSetupProps = { problem: GhProblem; onRetry: () => void; onOpenSettings: () => void }
 
-export const GhSetup = ({ problem, onRetry }: GhSetupProps) => {
+export const GhSetup = ({ problem, onRetry, onOpenSettings }: GhSetupProps) => {
   const setup = GH_SETUP[problem]
   return (
     <Empty className="flex-1">
@@ -20,10 +20,16 @@ export const GhSetup = ({ problem, onRetry }: GhSetupProps) => {
         <code className="rounded-md border bg-muted px-3 py-1.5 font-mono text-[13px] select-text">
           {setup.command}
         </code>
-        <Button size="sm" variant="outline" onClick={onRetry}>
-          <RotateCwIcon />
-          Retry
-        </Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={onOpenSettings}>
+            <SettingsIcon />
+            Source control settings
+          </Button>
+          <Button size="sm" variant="outline" onClick={onRetry}>
+            <RotateCwIcon />
+            Retry
+          </Button>
+        </div>
       </EmptyContent>
     </Empty>
   )

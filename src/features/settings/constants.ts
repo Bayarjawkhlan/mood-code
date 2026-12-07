@@ -432,7 +432,10 @@ export const SETTINGS_SECTIONS = [
         title: 'Message style',
         description: 'Passed to the model that writes commit messages. Leave empty for conventional commits.'
       }
-    ]
+    ],
+    component: 'sourceControl',
+    keywords:
+      'git github gitlab forgejo gitea bitbucket azure devops gh glab fj az cli install sign in login providers command line tools xcode commit'
   }
 ] as const satisfies readonly SettingsSectionDef[]
 

@@ -1,5 +1,6 @@
 import { FormattersSection } from '@/features/formatter/components/formatters-section'
 import { MemorySection } from '@/features/memory/components/memory-section'
+import { SourceControlSection } from '@/features/source-control/components/source-control-section'
 import { KeybindingsSection } from '@/features/shortcuts/components/keybindings-section'
 import { ClearHistoryButton } from '@/features/terminal/components/clear-history-button'
 
@@ -41,6 +42,8 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       return <MemorySection />
     case 'formatters':
       return <FormattersSection />
+    case 'sourceControl':
+      return <SourceControlSection rows={section.rows} />
     case 'terminal':
       return (
         <SettingsCard rows={section.rows}>

@@ -6,6 +6,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { useGit } from '@/features/git/store'
+import { useSettingsDialog } from '@/features/settings/store'
 import { useStartDraft } from '@/features/sidebar/utils'
 import type { Project } from '@/features/workspace/types'
 import { type GhStatus, type IssueDetail as Issue, type IssueLabel, type IssueSummary, ipc } from '@/lib/ipc'
@@ -93,6 +94,11 @@ export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps
     }
   }, [root, isReady])
 
+  const handleOpenSettings = () => {
+    onClose()
+    useSettingsDialog.getState().open('sourceControl')
+  }
+
   const handleRetry = () => {
     setGh(null)
     void loadGh({ force: true }).then(setGh)
@@ -142,7 +148,7 @@ export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps
             <Spinner />
           </div>
         ) : problem ? (
-          <GhSetup problem={problem} onRetry={handleRetry} />
+          <GhSetup problem={problem} onRetry={handleRetry} onOpenSettings={handleOpenSettings} />
         ) : (
           <>
             <IssuesToolbar

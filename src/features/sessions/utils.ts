@@ -147,6 +147,18 @@ export const useSkillNames = (sessionId: string) => {
 export const useSessionField = <K extends keyof Session>(sessionId: string, key: K) =>
   useWorkspace((state) => state.sessions.find((session) => session.id === sessionId)?.[key])
 
+export const useSessionPlacement = (sessionId: string) => {
+  const pinnedAt = useSessionField(sessionId, 'pinnedAt') ?? null
+  const settledAt = useSessionField(sessionId, 'settledAt') ?? null
+  const archivedAt = useSessionField(sessionId, 'archivedAt') ?? null
+  const turnStartedAt = useSessionField(sessionId, 'turnStartedAt') ?? null
+  return {
+    isPinned: pinnedAt !== null && settledAt === null && archivedAt === null,
+    isArchived: archivedAt !== null,
+    isRunning: turnStartedAt !== null
+  }
+}
+
 export const promptHistory = (items: Array<ChatItem>) =>
   items.filter((item): item is UserItem => item.kind === 'user').map((item) => item.text)
 
@@ -678,8 +690,8 @@ export const submitPrompt = (sessionId: string, submission: ComposerSubmission) 
 
 export const unparkSession = (sessionId: string) => {
   const session = findSession(sessionId)
-  if (session && (session.settledAt !== null || session.snoozedUntil !== null))
-    useWorkspace.getState().updateSession(sessionId, { settledAt: null, snoozedUntil: null })
+  if (session && (session.settledAt !== null || session.snoozedUntil !== null || session.archivedAt !== null))
+    useWorkspace.getState().updateSession(sessionId, { settledAt: null, snoozedUntil: null, archivedAt: null })
 }
 
 const sendOrQueue = (sessionId: string, prompt: Prompt) => {
@@ -882,6 +894,8 @@ export const forkSession = async (sessionId: string, fromItemId: string | null) 
       updatedAt: now,
       settledAt: null,
       snoozedUntil: null,
+      pinnedAt: null,
+      archivedAt: null,
       turnStartedAt: null,
       queue: [],
       unread: false,
@@ -1090,6 +1104,7 @@ export const autoSettleSessions = (now: number) => {
   const idle = sessions.filter(
     (session) =>
       sessionBucket(session, now) === 'active' &&
+      session.pinnedAt === null &&
       !isRunning(session) &&
       session.id !== viewingSessionId &&
       lastActivityAt(session) < cutoff

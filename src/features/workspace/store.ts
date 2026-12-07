@@ -33,7 +33,10 @@ type WorkspaceStore = {
   changeSession: (id: string, change: (session: Session) => Session) => void
   deleteSession: (id: string) => void
   settleSessions: (ids: ReadonlySet<string>, at: number) => void
+  placeSession: (id: string, patch: Partial<Pick<Session, PlacementField>>) => void
 }
+
+type PlacementField = 'pinnedAt' | 'archivedAt' | 'settledAt' | 'snoozedUntil'
 
 export const newId = () => crypto.randomUUID()
 
@@ -124,6 +127,8 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
       updatedAt: now,
       settledAt: null,
       snoozedUntil: null,
+      pinnedAt: null,
+      archivedAt: null,
       turnStartedAt: null,
       lastTurnEndedAt: null,
       lastTurnDurationMs: null,
@@ -166,6 +171,11 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
   settleSessions: (ids, at) =>
     set((state) => ({
       sessions: state.sessions.map((session) => (ids.has(session.id) ? { ...session, settledAt: at } : session))
+    })),
+  // Where a session sits in the list is not activity either, so `updatedAt` stays.
+  placeSession: (id, patch) =>
+    set((state) => ({
+      sessions: state.sessions.map((session) => (session.id === id ? { ...session, ...patch } : session))
     }))
 }))
 

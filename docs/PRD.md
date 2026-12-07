@@ -10,7 +10,7 @@ An open-source, desktop-only app (not monetised) that puts three tools in one li
 Problem: developers run an agent harness and a separate editor side by side, usually two Electron apps and two
 Chromium runtimes. One Tauri app cuts that memory.
 
-## What works today (specs 0002–0014, ui/0001–0007, 2026-12-07)
+## What works today (specs 0002–0015, ui/0001–0007, 2026-12-07)
 
 - **Layout**: left sidebar (sessions only) | up to three session splits | editor area with the bottom panel
   (terminal) under it | full-height right sidebar. The editor area fills when no session is open; sessions fill when
@@ -22,9 +22,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   (branch, Commit & push with Commit / Push / Create PR, changes against origin, commit box with a generated message,
   default-branch guard, GitHub issues dialog) and Scripts (named project commands, each run in its own terminal tab,
   with optional shortcuts). A formatter found missing on save shows here as an alert that installs it.
-- **Sessions**: flat list with search first, project filter, new session; Snoozed and Settled docked at the bottom;
-  ⌘1–⌘9 jump to sessions. Right-click: Open in split, Copy path, Copy branch, Project settings, Delete. Drag a
-  session to a split's left or right edge to open it in a new split there, or onto a split to show it there (ui/0006).
+- **Sessions**: flat list with search first, project filter, new session; pinned sessions first; Snoozed and Settled
+  docked at the bottom; ⌘1–⌘9 jump to sessions. A row shows its running subagents count, and hovering it shows a card
+  with the project, branch, model and running subagents. Right-click: Open in split, Copy path, Copy branch, Project
+  settings, Pin, Snooze, Settle, Archive, Delete. Archived sessions leave the list and are restored or deleted from
+  Settings → Archive (spec `_root/0015`). Drag a session to a split's left or right edge to open it in a new split
+  there, or onto a split to show it there (ui/0006).
   Long-lived CLI connections, queue, rewind and fork, side questions, per-session model and effort.
 - **Agent replies**: file paths the agent writes as inline code or links, and the files named on tool cards, are links
   when the file exists (`src/greet.ts:42` too): a click opens the file at that line and selects it in the Files tree.
@@ -62,7 +65,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   (⌘R then W, spec `ui/0005`): a corner hint waits for the second key, Escape cancels, and the menu bar shows such
   keys in the item title.
 - **Settings**: grouped Preferences (General, Appearance, Chat, Editor, Formatters, Terminal, Keybindings, Voice) and
-  Agents (Agents, Providers, Projects, Memory, Source control); notifications, confirmations, hold ⌘Q to quit, keep the
+  Agents (Agents, Providers, Projects, Archive, Memory, Source control); notifications, confirmations, hold ⌘Q to quit, keep the
   Mac awake while agents work, auto-settle; a Projects page per project (icon, pin, archive, defaults, scripts,
   terminal history, memory, remove); a Formatters page (per-language formatter, install and uninstall, switches,
   custom formatters, reset of declined install prompts).

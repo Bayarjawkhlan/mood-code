@@ -1,11 +1,14 @@
 import { useNavigate, useParams } from '@tanstack/react-router'
 import {
   AlarmClockIcon,
+  ArchiveIcon,
   CheckIcon,
   Columns2Icon,
   FolderIcon,
   GitBranchIcon,
   GitForkIcon,
+  PinIcon,
+  PinOffIcon,
   RotateCcwIcon,
   Settings2Icon,
   Trash2Icon
@@ -30,7 +33,7 @@ import { useCanOpenInSplit } from '@/features/splits/utils'
 import { SNOOZE_OPTIONS } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Session } from '@/features/workspace/types'
-import { snoozeUntil } from '@/features/workspace/utils'
+import { setSessionArchived, setSessionPinned, settleSession, snoozeSession } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 
 import { copyToClipboard, requestDeleteSession } from '../utils'
@@ -45,7 +48,6 @@ export const SessionContextMenu = ({ session, children }: SessionContextMenuProp
   const projectPath = useWorkspace(
     (state) => state.projects.find((project) => project.id === session.projectId)?.path ?? null
   )
-  const updateSession = useWorkspace((state) => state.updateSession)
   const openInSplit = useSplits((state) => state.openInSplit)
   const canOpenInSplit = useCanOpenInSplit(session.id)
   const openProjectSettings = useSettingsDialog((state) => state.openProject)
@@ -81,6 +83,7 @@ export const SessionContextMenu = ({ session, children }: SessionContextMenuProp
   }
 
   const isSettled = session.settledAt !== null
+  const isPinned = session.pinnedAt !== null && !isSettled
   return (
     <>
       <ContextMenu onOpenChange={handleOpenChange}>
@@ -109,6 +112,10 @@ export const SessionContextMenu = ({ session, children }: SessionContextMenuProp
             Project settings…
           </ContextMenuItem>
           <ContextMenuSeparator />
+          <ContextMenuItem onSelect={() => setSessionPinned(session.id, !isPinned)}>
+            {isPinned ? <PinOffIcon /> : <PinIcon />}
+            {isPinned ? 'Unpin session' : 'Pin session'}
+          </ContextMenuItem>
           {canFork ? (
             <ContextMenuItem disabled={session.externalId === null} onSelect={() => void handleFork()}>
               <GitForkIcon />
@@ -124,18 +131,25 @@ export const SessionContextMenu = ({ session, children }: SessionContextMenuProp
               {SNOOZE_OPTIONS.map((option) => (
                 <ContextMenuItem
                   key={option.id}
-                  onSelect={() => updateSession(session.id, { snoozedUntil: snoozeUntil(option.id, new Date()) })}
+                  onSelect={() => snoozeSession(session.id, option.id)}
                 >
                   {option.label}
                 </ContextMenuItem>
               ))}
             </ContextMenuSubContent>
           </ContextMenuSub>
-          <ContextMenuItem onSelect={() => updateSession(session.id, { settledAt: isSettled ? null : Date.now() })}>
+          <ContextMenuItem onSelect={() => settleSession(session.id, !isSettled)}>
             {isSettled ? <RotateCcwIcon /> : <CheckIcon />}
             {isSettled ? 'Restore' : 'Settle'}
           </ContextMenuItem>
           <ContextMenuSeparator />
+          <ContextMenuItem
+            disabled={session.turnStartedAt !== null}
+            onSelect={() => setSessionArchived(session.id, true)}
+          >
+            <ArchiveIcon />
+            Archive session
+          </ContextMenuItem>
           <ContextMenuItem
             variant="destructive"
             onSelect={() => requestDeleteSession(session.id, () => setDeleting(true))}

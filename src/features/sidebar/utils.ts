@@ -7,7 +7,15 @@ import { useSettings } from '@/features/settings/store'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, ProjectChoice, Session, SessionBucket } from '@/features/workspace/types'
-import { formatDateTime, lastActivityAt, listOrderAt, relativeTime, sessionBucket } from '@/features/workspace/utils'
+import {
+  formatDateTime,
+  lastActivityAt,
+  listOrderAt,
+  relativeTime,
+  runningSubagents,
+  sessionBucket,
+  subagentsRunningLabel
+} from '@/features/workspace/utils'
 
 import { ALL_PROJECTS_VALUE, NO_PROJECT_VALUE } from './constants'
 
@@ -23,8 +31,11 @@ export const sessionsByBucket = (
     (filter === null || (filter === NO_PROJECT ? session.projectId === null : session.projectId === filter)) &&
     (!query || session.title.toLowerCase().includes(query))
   const visible = sessions.filter(matches).sort((a, b) => listOrderAt(b) - listOrderAt(a))
-  const byBucket: Record<SessionBucket, Array<Session>> = { active: [], snoozed: [], settled: [] }
+  const byBucket: Record<SessionBucket, Array<Session>> = { active: [], snoozed: [], settled: [], archived: [] }
   for (const session of visible) byBucket[sessionBucket(session, now)].push(session)
+  const pinned = byBucket.active.filter((session) => session.pinnedAt !== null)
+  pinned.sort((a, b) => (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0))
+  byBucket.active = [...pinned, ...byBucket.active.filter((session) => session.pinnedAt === null)]
   return byBucket
 }
 
@@ -52,7 +63,16 @@ const turnLabel = (session: Session) => {
 export const sessionRowLabel = (session: Session, projectName: string, now: number) => {
   const age = relativeTime(lastActivityAt(session), now)
   const activity = session.turnStartedAt !== null ? null : age === 'now' ? 'just now' : `${age} ago`
-  return [session.title, projectName, session.unread ? 'unread' : null, turnLabel(session), activity]
+  const subagents = runningSubagents(session)
+  return [
+    session.title,
+    projectName,
+    session.pinnedAt !== null && sessionBucket(session, now) === 'active' ? 'pinned' : null,
+    session.unread ? 'unread' : null,
+    turnLabel(session),
+    subagents > 0 ? subagentsRunningLabel(subagents) : null,
+    activity
+  ]
     .filter((part) => part !== null)
     .join(', ')
 }

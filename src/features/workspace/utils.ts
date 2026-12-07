@@ -20,6 +20,7 @@ import type {
 } from './types'
 
 export const sessionBucket = (session: Session, now: number): SessionBucket => {
+  if (session.archivedAt !== null) return 'archived'
   if (session.settledAt !== null) return 'settled'
   if (session.snoozedUntil !== null && session.snoozedUntil > now) return 'snoozed'
   return 'active'
@@ -83,6 +84,32 @@ export const snoozeUntil = (option: SnoozeOption, now: Date) => {
       return nextMorning(now, (8 - now.getDay()) % 7 || 7)
   }
 }
+
+// A pin only means something in the active list, so parking a session takes its pin away.
+export const setSessionPinned = (id: string, pinned: boolean) =>
+  useWorkspace
+    .getState()
+    .placeSession(id, pinned ? { pinnedAt: Date.now(), settledAt: null, snoozedUntil: null } : { pinnedAt: null })
+
+export const settleSession = (id: string, settled: boolean) =>
+  useWorkspace.getState().placeSession(id, settled ? { settledAt: Date.now(), pinnedAt: null } : { settledAt: null })
+
+export const snoozeSession = (id: string, option: SnoozeOption | null) =>
+  useWorkspace
+    .getState()
+    .placeSession(
+      id,
+      option === null ? { snoozedUntil: null } : { snoozedUntil: snoozeUntil(option, new Date()), pinnedAt: null }
+    )
+
+export const setSessionArchived = (id: string, archived: boolean) =>
+  useWorkspace.getState().placeSession(id, archived ? { archivedAt: Date.now(), pinnedAt: null } : { archivedAt: null })
+
+export const runningSubagents = (session: Pick<Session, 'subSessions'>) =>
+  session.subSessions.filter((sub) => sub.kind === 'subagent' && sub.status === 'running').length
+
+export const subagentsRunningLabel = (count: number) =>
+  `${count} ${count === 1 ? 'subagent' : 'subagents'} running`
 
 export const projectInitials = (name: string) => {
   const words = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean)

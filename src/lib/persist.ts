@@ -218,6 +218,8 @@ const parseSession = (
     updatedAt,
     settledAt: numberOr(raw.settledAt, null),
     snoozedUntil: numberOr(raw.snoozedUntil, null),
+    pinnedAt: numberOr(raw.pinnedAt, null),
+    archivedAt: numberOr(raw.archivedAt, null),
     turnStartedAt: null,
     lastTurnEndedAt: interruptedAt === null ? numberOr(raw.lastTurnEndedAt, null) : updatedAt,
     lastTurnDurationMs: interruptedAt === null ? numberOr(raw.lastTurnDurationMs, null) : updatedAt - interruptedAt,

@@ -10,7 +10,7 @@ import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useCommandKeys } from '@/features/shortcuts/store'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
-import type { ProjectChoice, SessionBucket } from '@/features/workspace/types'
+import type { ParkedBucket, ProjectChoice } from '@/features/workspace/types'
 import { findProject, pickProjectFolder } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 
@@ -18,8 +18,6 @@ import { PARKED_PAGE_SIZE } from '../constants'
 import { sessionsByBucket, useStartDraft } from '../utils'
 import { ProjectFilter } from './project-filter'
 import { ParkedRow, SessionRow } from './session-row'
-
-type ParkedBucket = Exclude<SessionBucket, 'active'>
 
 const PARKED_LABEL: Record<ParkedBucket, string> = { snoozed: 'Snoozed', settled: 'Settled' }
 
@@ -95,7 +93,7 @@ export const SessionsView = ({ now }: SessionsViewProps) => {
       </div>
 
       <ScrollArea className="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!">
-        <div className="flex flex-col pr-2.5 pb-1.5 pl-1.5">
+        <div className={cn('flex flex-col gap-1 pt-1.5 pr-2.5 pl-1.5', parked.length > 0 ? 'pb-1.5' : 'pb-2.5')}>
           {byBucket.active.map((session) => (
             <SessionRow key={session.id} session={session} now={now} />
           ))}
@@ -113,18 +111,18 @@ export const SessionsView = ({ now }: SessionsViewProps) => {
       </ScrollArea>
 
       {parked.length > 0 ? (
-        <div className="flex max-h-[55%] shrink-0 flex-col overflow-y-auto border-t px-1.5 py-1">
+        <div className="flex max-h-[55%] shrink-0 flex-col gap-1 overflow-y-auto px-1.5 pt-1 pb-2.5">
           {parked.map((bucket) => {
             const rows = byBucket[bucket]
             const shown = showAll[bucket] ? rows : rows.slice(0, PARKED_PAGE_SIZE)
             const hidden = rows.length - shown.length
             return (
-              <section key={bucket} aria-label={PARKED_LABEL[bucket]} className="flex flex-col">
+              <section key={bucket} aria-label={PARKED_LABEL[bucket]} className="flex flex-col gap-1">
                 <button
                   type="button"
                   aria-expanded={expanded[bucket]}
                   onClick={() => handleToggle(bucket)}
-                  className="flex h-7 w-full shrink-0 items-center gap-1 rounded-md px-2 text-[12px] text-muted-foreground hover:text-foreground"
+                  className="flex h-8 w-full shrink-0 items-center gap-1 rounded-lg px-2.5 text-[0.8125rem] text-muted-foreground hover:text-foreground"
                 >
                   <ChevronRightIcon className={cn('size-3.5 transition-transform', expanded[bucket] && 'rotate-90')} />
                   {PARKED_LABEL[bucket]}
@@ -137,7 +135,7 @@ export const SessionsView = ({ now }: SessionsViewProps) => {
                   <button
                     type="button"
                     onClick={() => setShowAll((current) => ({ ...current, [bucket]: true }))}
-                    className="h-7 shrink-0 rounded-md px-2 text-left text-[12px] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+                    className="h-8 shrink-0 rounded-lg px-2.5 text-left text-[0.8125rem] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
                   >
                     Show {hidden} more
                   </button>

@@ -34,6 +34,12 @@ since then.
 **Settled**: a session the user marked as done, or that auto-settle found idle for the set number of days; kept, but
 listed apart from active sessions.
 
+**Pinned session**: a session the user keeps first in the session list, above the other active sessions. Settling,
+snoozing or archiving it takes the pin away; auto-settle leaves it alone.
+
+**Archived session**: a session the user hid from the session list without deleting it; its history is kept. Unlike a
+settled session it is not listed at all, only in Settings → Archive, where it is restored or deleted.
+
 **Usage**: how much of an account's rate-limit windows (5-hour session, weekly, weekly per model) is left, and when
 each resets.
 

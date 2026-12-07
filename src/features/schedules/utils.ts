@@ -224,6 +224,8 @@ const newSessionRecord = (
     updatedAt: now,
     settledAt: null,
     snoozedUntil: null,
+    pinnedAt: null,
+    archivedAt: null,
     turnStartedAt: null,
     lastTurnEndedAt: null,
     lastTurnDurationMs: null,
@@ -356,7 +358,7 @@ const finishRun = (scheduleId: string, run: ScheduleRun, session: Session, failu
   })
   if (!isScheduleShown(scheduleId)) schedules.update(scheduleId, { unread: true })
   if (useSettings.getState().settleScheduleRuns) {
-    useWorkspace.getState().updateSession(session.id, { settledAt: Date.now() })
+    useWorkspace.getState().updateSession(session.id, { settledAt: Date.now(), pinnedAt: null })
   }
   if (status === 'done' && findSchedule(scheduleId)?.suggestImprovements) void improveFromRun(scheduleId, run.id)
 }

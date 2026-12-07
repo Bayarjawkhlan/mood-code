@@ -1,4 +1,6 @@
 import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
   CloudUploadIcon,
   Columns2Icon,
   CopyIcon,
@@ -8,6 +10,8 @@ import {
   GitCommitHorizontalIcon,
   GitForkIcon,
   MoreHorizontalIcon,
+  PinIcon,
+  PinOffIcon,
   Settings2Icon,
   UploadIcon,
   XIcon
@@ -36,6 +40,9 @@ import { MAX_SPLITS } from '@/features/splits/constants'
 import { useSplits } from '@/features/splits/store'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import type { ActiveLocation } from '@/features/workspace/types'
+import { setSessionArchived, setSessionPinned } from '@/features/workspace/utils'
+
+import { useSessionPlacement } from '../utils'
 
 type SessionActionsMenuProps = {
   sessionId: string
@@ -53,6 +60,7 @@ export const SessionActionsMenu = ({ sessionId, location, onFork }: SessionActio
   const setPickerOpen = useSplits((state) => state.setPickerOpen)
   const closeSplit = useSplits((state) => state.close)
   const openProjectSettings = useSettingsDialog((state) => state.openProject)
+  const placement = useSessionPlacement(sessionId)
 
   const [isBranchOpen, setBranchOpen] = useState(false)
   const opensBranchRef = useRef(false)
@@ -160,6 +168,22 @@ export const SessionActionsMenu = ({ sessionId, location, onFork }: SessionActio
                 Fork session
               </DropdownMenuItem>
             ) : null}
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            {placement.isArchived ? null : (
+              <DropdownMenuItem onSelect={() => setSessionPinned(sessionId, !placement.isPinned)}>
+                {placement.isPinned ? <PinOffIcon /> : <PinIcon />}
+                {placement.isPinned ? 'Unpin session' : 'Pin session'}
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem
+              disabled={placement.isRunning && !placement.isArchived}
+              onSelect={() => setSessionArchived(sessionId, !placement.isArchived)}
+            >
+              {placement.isArchived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
+              {placement.isArchived ? 'Restore from archive' : 'Archive session'}
+            </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>

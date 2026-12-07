@@ -88,6 +88,8 @@ export type Session = {
   updatedAt: number
   settledAt: number | null
   snoozedUntil: number | null
+  pinnedAt: number | null
+  archivedAt: number | null
   turnStartedAt: number | null
   lastTurnEndedAt: number | null
   lastTurnDurationMs: number | null
@@ -109,7 +111,9 @@ export type LocationKey = string
 
 export type ActiveLocation = { key: LocationKey; root: string; name: string; project: Project | null }
 
-export type SessionBucket = 'active' | 'snoozed' | 'settled'
+export type SessionBucket = 'active' | 'snoozed' | 'settled' | 'archived'
+
+export type ParkedBucket = Extract<SessionBucket, 'snoozed' | 'settled'>
 
 export type ProjectChoice = ProjectId | typeof NO_PROJECT
 

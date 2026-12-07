@@ -1,11 +1,15 @@
 import { Link } from '@tanstack/react-router'
 import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
   BotIcon,
   Columns2Icon,
   CopyIcon,
   FolderOpenIcon,
   GitForkIcon,
   MessageCircleQuestionIcon,
+  PinIcon,
+  PinOffIcon,
   Settings2Icon
 } from 'lucide-react'
 
@@ -20,12 +24,14 @@ import { MAX_SPLITS } from '@/features/splits/constants'
 import { useSplits } from '@/features/splits/store'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import type { ActiveLocation, SubSession } from '@/features/workspace/types'
+import { runningSubagents, setSessionArchived, setSessionPinned } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 
+import { useSessionPlacement } from '../utils'
 import { SubSessionStatusBadge } from './sub-session-status'
 
 const ROW =
-  'focus-ring flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left text-[13px] hover:bg-accent disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground'
+  'focus-ring flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left text-[0.875rem] hover:bg-accent disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground'
 
 const ICON_ACTION =
   'focus-ring flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground [&>svg]:size-3.5'
@@ -44,9 +50,11 @@ export const SessionCard = ({ sessionId, location, subSessions, className, onFor
   const canSplit = useSplits((state) => state.splits.length < MAX_SPLITS)
   const setPickerOpen = useSplits((state) => state.setPickerOpen)
   const openProjectSettings = useSettingsDialog((state) => state.openProject)
+  const placement = useSessionPlacement(sessionId)
 
   useGitOverview(root)
 
+  const running = runningSubagents({ subSessions })
   return (
     <aside
       aria-label="Session details"
@@ -57,7 +65,7 @@ export const SessionCard = ({ sessionId, location, subSessions, className, onFor
     >
       {location ? (
         <div className="flex flex-col p-1">
-          <div className="flex h-8 min-w-0 items-center gap-2 pr-1 pl-2 text-[13px]">
+          <div className="flex h-8 min-w-0 items-center gap-2 pr-1 pl-2 text-[0.875rem]">
             <ProjectAvatar project={location.project} size="sm" />
             <span className="min-w-0 flex-1 truncate text-muted-foreground" title={location.root}>
               {location.name}
@@ -98,8 +106,9 @@ export const SessionCard = ({ sessionId, location, subSessions, className, onFor
       ) : null}
       {subSessions.length > 0 ? (
         <div className="flex flex-col border-t p-1">
-          <span className="px-2 pt-1.5 pb-1 text-[11px] text-muted-foreground">
+          <span className="px-2 pt-1.5 pb-1 text-[0.75rem] text-muted-foreground">
             Sub-sessions · {subSessions.length}
+            {running > 0 ? ` · ${running} running` : null}
           </span>
           <div className="flex max-h-56 flex-col overflow-y-auto">
             {subSessions.map((sub) => {
@@ -131,6 +140,21 @@ export const SessionCard = ({ sessionId, location, subSessions, className, onFor
             Fork session
           </button>
         ) : null}
+        {placement.isArchived ? null : (
+          <button type="button" className={ROW} onClick={() => setSessionPinned(sessionId, !placement.isPinned)}>
+            {placement.isPinned ? <PinOffIcon /> : <PinIcon />}
+            {placement.isPinned ? 'Unpin session' : 'Pin session'}
+          </button>
+        )}
+        <button
+          type="button"
+          className={ROW}
+          disabled={placement.isRunning && !placement.isArchived}
+          onClick={() => setSessionArchived(sessionId, !placement.isArchived)}
+        >
+          {placement.isArchived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
+          {placement.isArchived ? 'Restore from archive' : 'Archive session'}
+        </button>
       </div>
     </aside>
   )

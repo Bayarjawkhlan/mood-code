@@ -15,7 +15,7 @@ import { useSplits } from '@/features/splits/store'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import type { SubSession } from '@/features/workspace/types'
-import { useSessionLocation } from '@/features/workspace/utils'
+import { runningSubagents, useSessionLocation } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 
 import { SessionActionsMenu } from './session-actions-menu'
@@ -47,11 +47,12 @@ export const SessionHeader = ({
 
   const current = subSessions.find((sub) => sub.id === subSessionId)
   const count = subSessions.length
+  const running = runningSubagents({ subSessions })
   const showsSubSessions = current !== undefined || count > 0 || !showTitle
   return (
     <div className={cn('flex h-9 shrink-0 items-center gap-1 px-3', className)}>
       {showTitle ? (
-        <span className="mr-1 flex min-w-0 flex-1 items-center gap-1.5 text-[13px]">
+        <span className="mr-1 flex min-w-0 flex-1 items-center gap-1.5 text-[0.875rem]">
           <ProjectAvatar project={location?.project ?? null} size="sm" />
           <span className="max-w-32 shrink-0 truncate text-muted-foreground">{location?.name ?? 'No project'}</span>
           <span className="text-muted-foreground/60">/</span>
@@ -74,7 +75,7 @@ export const SessionHeader = ({
       ) : null}
       {current && !showTitle ? (
         <Button variant="ghost" size="xs" asChild className="text-muted-foreground">
-          <Link to="/sessions/$sessionId" params={{ sessionId }}>
+          <Link to="/sessions/$sessionId" params={{ sessionId }} className="text-[0.8125rem]">
             <ChevronLeftIcon />
             Main chat
           </Link>
@@ -83,9 +84,15 @@ export const SessionHeader = ({
       {showsSubSessions ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="xs" disabled={count === 0} className="min-w-0 shrink text-muted-foreground">
+            <Button
+              variant="ghost"
+              size="xs"
+              disabled={count === 0}
+              className="min-w-0 shrink text-[0.8125rem] text-muted-foreground"
+            >
               <span className="truncate">
                 {count === 0 ? 'No sub-sessions' : `Sub-sessions · ${count}`}
+                {running > 0 ? ` · ${running} running` : null}
               </span>
               {count > 0 ? <ChevronDownIcon /> : null}
             </Button>

@@ -33,7 +33,9 @@ export const SplitSessionPicker = () => {
   const projects = useWorkspace((state) => state.projects)
 
   const shown = new Set(shownKey.split(','))
-  const candidates = sessions.filter((session) => session.settledAt === null && !shown.has(session.id))
+  const candidates = sessions.filter(
+    (session) => session.settledAt === null && session.archivedAt === null && !shown.has(session.id)
+  )
   const groups = groupByProject(candidates, projects)
 
   const handleChoose = (sessionId: string) => {

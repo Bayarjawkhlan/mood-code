@@ -31,8 +31,8 @@ export const DeleteScheduleDialog = ({ schedule, open, onOpenChange }: DeleteSch
           </AlertDialogTitle>
           <AlertDialogDescription>
             <Trans>
-              “{name}”, its instructions, its chat and its history are removed. The threads of its past runs stay in
-              the thread list. This cannot be undone.
+              “{name}”, its instructions, its chat and its history are removed. The threads of its past runs stay in the
+              thread list. This cannot be undone.
             </Trans>
           </AlertDialogDescription>
         </AlertDialogHeader>

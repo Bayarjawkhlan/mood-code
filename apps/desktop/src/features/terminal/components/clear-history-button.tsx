@@ -44,8 +44,8 @@ export const ClearHistoryButton = ({ id, describedBy, scope, projectName }: Clea
             </AlertDialogTitle>
             <AlertDialogDescription>
               <Trans>
-                Mood Code forgets the commands run in its terminals {where} and stops suggesting them. Your shell’s
-                own history is not touched.
+                Mood Code forgets the commands run in its terminals {where} and stops suggesting them. Your shell’s own
+                history is not touched.
               </Trans>
             </AlertDialogDescription>
           </AlertDialogHeader>

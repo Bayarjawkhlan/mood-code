@@ -57,7 +57,9 @@ export const CustomFormatterList = () => {
     <div className="flex flex-col gap-3">
       <div className="flex items-end justify-between gap-4 px-4">
         <div className="flex flex-col gap-0.5">
-          <h3 className="text-[13px] font-medium text-foreground"><Trans>Custom formatters</Trans></h3>
+          <h3 className="text-[13px] font-medium text-foreground">
+            <Trans>Custom formatters</Trans>
+          </h3>
           <p className="text-xs text-muted-foreground">
             <Trans>
               Used in every project, ahead of the built-in formatter. The higher one wins when two claim a file.

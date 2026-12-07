@@ -139,9 +139,11 @@ const StatusText = ({ status }: { status: UpdateStatus }) => {
   const total = status.kind === 'downloading' && status.total ? formatMegabytes(status.total) : ''
   switch (status.kind) {
     case 'idle':
-      return <span className="text-[13px] text-foreground">
+      return (
+        <span className="text-[13px] text-foreground">
           <Trans>Check for a newer version of Mood Code.</Trans>
         </span>
+      )
     case 'checking':
       return (
         <span className="flex items-center gap-2 text-[13px] text-foreground">

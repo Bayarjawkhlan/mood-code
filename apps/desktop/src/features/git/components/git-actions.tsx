@@ -57,12 +57,7 @@ export const GitActions = ({ root, className }: { root: string; className?: stri
     <div className={cn('flex flex-col rounded-lg border bg-background/40 p-1', className)}>
       <Popover open={isPickerOpen} onOpenChange={setIsPickerOpen}>
         <PopoverTrigger asChild>
-          <button
-            type="button"
-            className={ROW}
-            disabled={busy !== null}
-            aria-label={t`Branch: ${branchName}`}
-          >
+          <button type="button" className={ROW} disabled={busy !== null} aria-label={t`Branch: ${branchName}`}>
             {busy?.action === 'checkout' || busy?.action === 'branch' ? <Spinner /> : <GitBranchIcon />}
             <span className="min-w-0 flex-1 truncate">{branch ?? t`Detached HEAD`}</span>
             {current && (current.ahead > 0 || current.behind > 0) ? (

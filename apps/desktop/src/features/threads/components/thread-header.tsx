@@ -77,7 +77,7 @@ export const ThreadHeader = ({
             </>
           ) : null}
           <span className={cn('truncate font-medium', isFocused ? 'text-foreground' : 'text-muted-foreground')}>
-            {current ? (current.kind === 'side' ? <Trans>Side question</Trans> : current.title) : title}
+            {current ? current.kind === 'side' ? <Trans>Side question</Trans> : current.title : title}
           </span>
         </span>
       ) : null}

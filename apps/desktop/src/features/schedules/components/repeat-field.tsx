@@ -9,15 +9,7 @@ import type { Repeat } from '@/lib/ipc'
 
 import { REPEAT_KINDS, WEEKDAYS } from '../constants'
 import type { RepeatKind } from '../types'
-import {
-  formatWhen,
-  type RepeatPreview,
-  repeatOfKind,
-  timeValue,
-  timeZoneName,
-  weekdayName,
-  withTime
-} from '../utils'
+import { formatWhen, type RepeatPreview, repeatOfKind, timeValue, timeZoneName, weekdayName, withTime } from '../utils'
 
 type RepeatFieldProps = {
   value: Repeat

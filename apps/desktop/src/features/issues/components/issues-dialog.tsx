@@ -198,9 +198,7 @@ export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps
                       ))}
                     </ul>
                     <div className="flex items-center justify-center gap-3 p-3 text-xs text-muted-foreground">
-                      <span className="tabular-nums">
-                        {t`${shown} of ${total}`}
-                      </span>
+                      <span className="tabular-nums">{t`${shown} of ${total}`}</span>
                       {current.nextCursor ? (
                         <Button size="sm" variant="outline" disabled={current.isLoadingMore} onClick={handleLoadMore}>
                           {current.isLoadingMore ? <Spinner /> : null}

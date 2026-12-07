@@ -48,7 +48,11 @@ export const ScheduleCard = ({ schedule }: ScheduleCardProps) => {
         <DropdownMenu>
           <IconTooltip label={t`Schedule actions`}>
             <DropdownMenuTrigger asChild>
-              <button type="button" aria-label={t`Schedule actions`} className="icon-action pointer-events-auto relative">
+              <button
+                type="button"
+                aria-label={t`Schedule actions`}
+                className="icon-action pointer-events-auto relative"
+              >
                 <EllipsisIcon />
               </button>
             </DropdownMenuTrigger>

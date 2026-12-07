@@ -53,8 +53,7 @@ export const SimulatorsSection = ({ rows }: { rows: readonly SettingsRowDef[] })
         title={<Trans>Tools</Trans>}
         description={
           <Trans>
-            A device opens in its own window: Simulator (Device Hub from Xcode 27) for iOS, the emulator’s for
-            Android.
+            A device opens in its own window: Simulator (Device Hub from Xcode 27) for iOS, the emulator’s for Android.
           </Trans>
         }
         action={

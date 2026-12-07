@@ -67,8 +67,8 @@ const FormatterForm = ({ editing, onClose }: FormatterFormProps) => {
         <DialogTitle>{editing ? <Trans>Edit formatter</Trans> : <Trans>Add formatter</Trans>}</DialogTitle>
         <DialogDescription>
           <Trans>
-            Runs in every project, ahead of the built-in formatter for the same files. A project’s own Prettier or
-            Biome still wins.
+            Runs in every project, ahead of the built-in formatter for the same files. A project’s own Prettier or Biome
+            still wins.
           </Trans>
         </DialogDescription>
       </DialogHeader>
@@ -128,8 +128,8 @@ const FormatterForm = ({ editing, onClose }: FormatterFormProps) => {
           </div>
           <FieldDescription className="text-xs">
             <Trans>
-              Gets the file’s text on stdin and prints the formatted text on stdout. <code>{'{file}'}</code> passes
-              the file’s path. Runs in the project folder; stopped after 20 s.
+              Gets the file’s text on stdin and prints the formatted text on stdout. <code>{'{file}'}</code> passes the
+              file’s path. Runs in the project folder; stopped after 20 s.
             </Trans>
           </FieldDescription>
         </Field>

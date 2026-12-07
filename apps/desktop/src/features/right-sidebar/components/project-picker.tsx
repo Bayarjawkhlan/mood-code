@@ -70,7 +70,11 @@ export const ProjectPicker = ({ location }: { location: ActiveLocation | null })
                     <ProjectAvatar project={project} size="sm" />
                     <span className="min-w-0 flex-1 truncate">{project.name}</span>
                     {project.pinned ? (
-                      <PinIcon role="img" aria-label={t`Pinned`} className="size-3 fill-current text-muted-foreground" />
+                      <PinIcon
+                        role="img"
+                        aria-label={t`Pinned`}
+                        className="size-3 fill-current text-muted-foreground"
+                      />
                     ) : null}
                     {location?.key === project.id ? <CheckIcon className="size-3.5" /> : null}
                   </CommandItem>

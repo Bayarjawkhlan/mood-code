@@ -53,7 +53,11 @@ export const RightSidebar = () => {
         <PanelToggles />
       </div>
       {location?.project ? <FormatterAlert key={location.project.id} project={location.project} /> : null}
-      <div role="tablist" aria-label={t`Project views`} className="flex h-9 shrink-0 items-center gap-0.5 border-b px-1.5">
+      <div
+        role="tablist"
+        aria-label={t`Project views`}
+        className="flex h-9 shrink-0 items-center gap-0.5 border-b px-1.5"
+      >
         {RIGHT_SIDEBAR_TABS.map((item) => (
           <IconTooltip key={item.id} label={translate(item.label)} command={item.command}>
             <button

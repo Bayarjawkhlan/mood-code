@@ -118,9 +118,7 @@ export const ScheduleDialog = ({ schedule, onClose, onCreated }: ScheduleDialogP
           <DialogHeader>
             <DialogTitle>{schedule ? <Trans>Edit schedule</Trans> : <Trans>New schedule</Trans>}</DialogTitle>
             <DialogDescription>
-              <Trans>
-                An agent runs the instructions on its own at the set times, as a new thread each time.
-              </Trans>
+              <Trans>An agent runs the instructions on its own at the set times, as a new thread each time.</Trans>
             </DialogDescription>
           </DialogHeader>
 
@@ -159,9 +157,7 @@ export const ScheduleDialog = ({ schedule, onClose, onCreated }: ScheduleDialogP
               id="schedule-instructions"
               value={instructions ?? ''}
               disabled={instructions === null}
-              placeholder={
-                instructions === null ? t`Loading…` : t`What the agent should do on each run, in Markdown.`
-              }
+              placeholder={instructions === null ? t`Loading…` : t`What the agent should do on each run, in Markdown.`}
               spellCheck={false}
               onChange={(event) => setInstructions(event.target.value)}
               className="min-h-48 font-mono text-xs"

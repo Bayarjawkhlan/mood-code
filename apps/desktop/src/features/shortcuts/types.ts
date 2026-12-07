@@ -47,8 +47,7 @@ export type Command = {
 export type KeyOverrides = Record<string, KeyBinding | null>
 
 export type RecordHint =
-  | { kind: 'reserved'; combo: KeyCombo; action: MessageDescriptor }
-  | { kind: 'noModifier'; combo: KeyCombo }
+  { kind: 'reserved'; combo: KeyCombo; action: MessageDescriptor } | { kind: 'noModifier'; combo: KeyCombo }
 
 export type Recorder =
   | { kind: 'idle' }

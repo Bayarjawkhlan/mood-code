@@ -71,9 +71,9 @@ export const ImportDialog = ({ onClose }: ImportDialogProps) => {
           </DialogTitle>
           <DialogDescription>
             <Trans>
-              Copies the instructions of Claude desktop’s scheduled tasks. Imported schedules start paused and run
-              only by hand until you set a time; turn the task off in Claude desktop so it does not run twice.
-              Claude’s files are not changed.
+              Copies the instructions of Claude desktop’s scheduled tasks. Imported schedules start paused and run only
+              by hand until you set a time; turn the task off in Claude desktop so it does not run twice. Claude’s files
+              are not changed.
             </Trans>
           </DialogDescription>
         </DialogHeader>

@@ -1037,12 +1037,10 @@ export const changeChoice = async (threadId: string, next: ModelChoice) => {
   }
   useWorkspace.getState().updateThread(threadId, { choice: next })
   if (!opened.has(threadId)) return
-  ipc
-    .sessionSetOptions(threadId, optionsOf(next, findThread(threadId)?.extraDirs ?? []))
-    .catch((error: unknown) => {
-      const reason = String(error)
-      toast.error(t`Could not apply the model options: ${reason}`)
-    })
+  ipc.sessionSetOptions(threadId, optionsOf(next, findThread(threadId)?.extraDirs ?? [])).catch((error: unknown) => {
+    const reason = String(error)
+    toast.error(t`Could not apply the model options: ${reason}`)
+  })
 }
 
 useWorkspace.subscribe((state, previous) => {

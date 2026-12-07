@@ -128,12 +128,10 @@ const curateNext = async (now: number) => {
 }
 
 const configureVault = (vaultDir: string | null) =>
-  ipc
-    .memoryConfigure(vaultDir)
-    .catch((error: unknown) => {
-      const reason = errorText(error)
-      toast.error(t`Could not use that vault folder: ${reason}`)
-    })
+  ipc.memoryConfigure(vaultDir).catch((error: unknown) => {
+    const reason = errorText(error)
+    toast.error(t`Could not use that vault folder: ${reason}`)
+  })
 
 export const watchMemory = () => {
   void configureVault(useMemory.getState().vaultDir)

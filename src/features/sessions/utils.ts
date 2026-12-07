@@ -20,7 +20,7 @@ import type { ModelChoice } from '@/features/models/types'
 import { defaultInstanceId, instanceIdKind, refOf } from '@/features/models/utils'
 import { useSettings } from '@/features/settings/store'
 import type { ToolCallsMode } from '@/features/settings/types'
-import { voiceLanguageTag } from '@/features/settings/utils'
+import { commitInstanceOf, voiceLanguageTag } from '@/features/settings/utils'
 import { isSessionShown } from '@/features/splits/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type {
@@ -57,14 +57,21 @@ const findInstance = (instanceId: string) =>
 export const choiceProvider = (choice: ModelChoice): AgentKind =>
   findInstance(choice.instanceId)?.kind ?? instanceIdKind(choice.instanceId) ?? useSettings.getState().defaultAgent
 
-export const defaultChoice = (agent: AgentKind): ModelChoice => ({
-  instanceId: useProviders.getState().defaultInstance(agent)?.id ?? defaultInstanceId(agent),
-  model: null,
-  effort: null,
-  fast: false,
-  ultracode: false,
-  access: useSettings.getState().access
-})
+export const defaultChoice = (agent: AgentKind): ModelChoice => {
+  const { defaultAgent, defaultInstance, defaultModel, access } = useSettings.getState()
+  const isDefault = agent === defaultAgent
+  const instance = isDefault
+    ? commitInstanceOf(agent, defaultInstance, useProviders.getState().instances)
+    : useProviders.getState().defaultInstance(agent)
+  return {
+    instanceId: instance?.id ?? defaultInstanceId(agent),
+    model: isDefault && defaultModel !== '' ? defaultModel : null,
+    effort: null,
+    fast: false,
+    ultracode: false,
+    access
+  }
+}
 
 // A disabled or deleted instance cannot start a session: its choice moves to an enabled instance, of the same kind
 // if any. Before the instances load nothing is known to be missing, so the choice stays.

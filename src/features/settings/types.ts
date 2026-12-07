@@ -54,8 +54,9 @@ export type Settings = {
   diffHideWhitespace: boolean
   defaultAgent: AgentKind
   access: Access
-  claudeModel: string
-  codexModel: string
+  // '' means the default agent's first enabled connection, and the CLI's own default model.
+  defaultInstance: string
+  defaultModel: string
   autoSettle: boolean
   autoSettleDays: number
   settleScheduleRuns: boolean

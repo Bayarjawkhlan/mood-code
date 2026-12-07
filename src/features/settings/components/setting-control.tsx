@@ -2,12 +2,11 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import type { Access, AgentKind } from '@/lib/ipc'
+import type { Access } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 
 import {
   ACCESS_OPTIONS,
-  AGENT_OPTIONS,
   AUTO_SETTLE_DAYS,
   CHAT_WIDTH_OPTIONS,
   DEFAULT_CODE_FONT,
@@ -25,6 +24,7 @@ import type { Settings, SettingsField } from '../types'
 import { clampSettleDays, voiceLanguageOptions } from '../utils'
 import { CommitAgentSelect } from './commit-agent-select'
 import { CommitModelSelect } from './commit-model-select'
+import { DefaultAgentSelect, DefaultModelSelect } from './default-agent-select'
 import { ThemePicker } from './theme-picker'
 
 type SettingControlProps = { field: SettingsField; id: string; describedBy: string }
@@ -192,25 +192,9 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
         />
       )
     case 'defaultAgent':
-      return (
-        <Select
-          value={settings.defaultAgent}
-          onValueChange={(value) => settings.update({ defaultAgent: value as AgentKind })}
-        >
-          <SelectTrigger id={id} aria-describedby={describedBy} className="w-44 text-[13px]">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent position="popper" align="end">
-            <SelectGroup>
-              {AGENT_OPTIONS.map((option) => (
-                <SelectItem key={option.id} value={option.id} className="text-[13px]">
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      )
+      return <DefaultAgentSelect id={id} describedBy={describedBy} />
+    case 'defaultModel':
+      return <DefaultModelSelect id={id} describedBy={describedBy} />
     case 'access': {
       const current = ACCESS_OPTIONS.find((option) => option.id === settings.access)
       return (
@@ -233,20 +217,6 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
         </Select>
       )
     }
-    case 'claudeModel':
-    case 'codexModel':
-      return (
-        <Input
-          id={id}
-          aria-describedby={describedBy}
-          value={settings[field]}
-          onChange={(event) => settings.update({ [field]: event.target.value })}
-          placeholder="CLI default"
-          spellCheck={false}
-          autoComplete="off"
-          className="w-44 md:text-[13px]"
-        />
-      )
   }
 }
 

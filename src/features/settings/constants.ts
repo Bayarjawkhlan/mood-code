@@ -286,21 +286,20 @@ export const SETTINGS_SECTIONS = [
     group: 'Agents',
     icon: BotIcon,
     rows: [
-      { field: 'defaultAgent', title: 'Default agent', description: 'The agent a new session starts with.' },
+      {
+        field: 'defaultAgent',
+        title: 'Default agent',
+        description: 'The connection a new session starts with. Add or turn on connections in Providers.'
+      },
+      {
+        field: 'defaultModel',
+        title: 'Default model',
+        description: 'The model a new session starts with, from the default agent’s list.'
+      },
       {
         field: 'access',
         title: 'Access level',
         description: 'How much a new session’s agent may do without asking. The composer changes it per session.'
-      },
-      {
-        field: 'claudeModel',
-        title: 'Claude model',
-        description: 'Model name, such as opus. Leave empty for the Claude CLI’s default.'
-      },
-      {
-        field: 'codexModel',
-        title: 'Codex model',
-        description: 'Model name. Leave empty for the Codex CLI’s default.'
       },
       {
         field: 'autoSettle',

@@ -37,6 +37,7 @@ export default function WelcomeScreen() {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const hasDesktops = useConnection((state) => state.desktops.length > 0)
+  const notice = useConnection((state) => state.notice)
   const [manual, setManual] = useState(false)
   const [text, setText] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
@@ -49,6 +50,7 @@ export default function WelcomeScreen() {
       return
     }
     setProblem(null)
+    useConnection.setState({ notice: null })
     router.push('/pair')
   }
 
@@ -78,6 +80,12 @@ export default function WelcomeScreen() {
           terminal and browse files.
         </Txt>
       </View>
+
+      {notice ? (
+        <Txt variant="meta" tone="warning" selectable style={{ marginTop: 24, textAlign: 'center' }}>
+          {notice}
+        </Txt>
+      ) : null}
 
       <View style={{ marginTop: 36, gap: 14 }}>
         <Step number={1} text="Open Mood Code on your computer." />

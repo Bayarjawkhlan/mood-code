@@ -52,6 +52,11 @@ impl ThreadMapper {
                 let turn = &params["turn"];
                 let status = turn["status"].as_str().unwrap_or("completed");
                 if status == "failed" {
+                    if is_usage_limit(&turn["error"]) {
+                        mapped
+                            .events
+                            .push(SessionEvent::LimitReached { resets_at: None });
+                    }
                     mapped.events.push(SessionEvent::Error {
                         message: str_at(turn, "/error/message")
                             .unwrap_or_else(|| "The Codex turn failed".into()),
@@ -66,7 +71,13 @@ impl ThreadMapper {
             }
             "error" if parent.is_none() => {
                 let message = str_at(params, "/error/message").unwrap_or_default();
-                mapped.events.push(if params["willRetry"] == true {
+                let will_retry = params["willRetry"] == true;
+                if !will_retry && is_usage_limit(&params["error"]) {
+                    mapped
+                        .events
+                        .push(SessionEvent::LimitReached { resets_at: None });
+                }
+                mapped.events.push(if will_retry {
                     SessionEvent::Notice {
                         message: format!("{message} (retrying)"),
                     }
@@ -236,6 +247,11 @@ impl ThreadMapper {
             status: card.status,
         }
     }
+}
+
+// The error and the failed turn both carry it; the web view keeps one limit per turn.
+fn is_usage_limit(error: &Value) -> bool {
+    error["codexErrorInfo"] == "usageLimitExceeded"
 }
 
 fn command_text(item: &Value) -> String {
@@ -453,5 +469,42 @@ mod tests {
                 label: "Spark".into()
             }
         );
+    }
+
+    // Shaped by the app-server schema's `ErrorNotification` and `TurnError` (`codexErrorInfo: "usageLimitExceeded"`).
+    const LIMIT_ERROR: &str = r#"{"method":"error","params":{"error":{"message":"You've hit your usage limit. Try again later.","codexErrorInfo":"usageLimitExceeded","additionalDetails":null},"willRetry":false,"threadId":"01a23ede-0467-7ca2-8beb-90e9b2595697","turnId":"01a23ede-059b-7c31-af34-e99caed737a8"}}"#;
+    const LIMIT_TURN: &str = r#"{"method":"turn/completed","params":{"threadId":"01a23ede-0467-7ca2-8beb-90e9b2595697","turn":{"id":"01a23ede-059b-7c31-af34-e99caed737a8","items":[],"status":"failed","error":{"message":"You've hit your usage limit.","codexErrorInfo":"usageLimitExceeded","additionalDetails":null},"durationMs":812}}}"#;
+
+    #[test]
+    fn a_usage_limit_error_reports_the_limit_without_a_reset() {
+        let mut mapper = ThreadMapper::default();
+        let events = map(&mut mapper, LIMIT_ERROR, None).events;
+        assert_eq!(events[0], SessionEvent::LimitReached { resets_at: None });
+        assert!(matches!(events[1], SessionEvent::Error { .. }));
+        let done = map(&mut mapper, LIMIT_TURN, None);
+        assert!(done.turn_completed);
+        assert_eq!(
+            done.events[0],
+            SessionEvent::LimitReached { resets_at: None }
+        );
+        assert!(matches!(
+            done.events[2],
+            SessionEvent::TurnDone { ok: false, .. }
+        ));
+    }
+
+    #[test]
+    fn a_retried_or_other_error_is_no_limit() {
+        let mut mapper = ThreadMapper::default();
+        let retried = LIMIT_ERROR.replace(r#""willRetry":false"#, r#""willRetry":true"#);
+        assert!(matches!(
+            map(&mut mapper, &retried, None).events.as_slice(),
+            [SessionEvent::Notice { .. }]
+        ));
+        let other = LIMIT_ERROR.replace("usageLimitExceeded", "contextWindowExceeded");
+        assert!(matches!(
+            map(&mut mapper, &other, None).events.as_slice(),
+            [SessionEvent::Error { .. }]
+        ));
     }
 }

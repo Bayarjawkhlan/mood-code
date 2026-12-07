@@ -29,6 +29,7 @@ import {
 } from '../utils'
 import { ChatTranscript, WorkingIndicator } from './chat-transcript'
 import { EditFromHereDialog } from './edit-from-here-dialog'
+import { LimitNotice } from './limit-notice'
 import { ParkedNotice } from './parked-notice'
 import { PromptQueue } from './prompt-queue'
 import { PromptRail } from './prompt-rail'
@@ -155,6 +156,7 @@ export const SessionChat = ({ sessionId, autoFocus, layout = 'single' }: Session
         <PromptRail items={items} scrollRef={scrollRef} onJump={handleJump} />
       </div>
       <div className="mx-auto w-full max-w-(--chat-width) shrink-0 px-4 pb-4">
+        <LimitNotice sessionId={sessionId} />
         <ParkedNotice sessionId={sessionId} />
         <PromptQueue
           queue={queue}

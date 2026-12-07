@@ -18,6 +18,8 @@ import {
   WrenchIcon
 } from 'lucide-react'
 
+import type { SnoozePreset } from './types'
+
 export const NO_PROJECT = 'none'
 
 // Ids are saved in state.json; keep them in hue order (assignMissingColors steps through it by 5).
@@ -39,11 +41,45 @@ export const PROJECT_COLORS = [
 
 export const PROJECT_INITIALS_MAX = 3
 
-export const SNOOZE_OPTIONS = [
-  { id: 'hour', label: 'For 1 hour' },
-  { id: 'threeHours', label: 'For 3 hours' },
-  { id: 'tomorrow', label: 'Until tomorrow, 9:00' },
-  { id: 'monday', label: 'Until Monday, 9:00' }
+// In `Date.getDay()` order.
+export const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const
+
+export const SNOOZE_DAYS = [
+  'today',
+  'tomorrow',
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday'
+] as const
+
+export const DEFAULT_SNOOZE_PRESETS: ReadonlyArray<SnoozePreset> = [
+  { kind: 'at', day: 'today', time: '18:00' },
+  { kind: 'after', minutes: 60 },
+  { kind: 'after', minutes: 180 },
+  { kind: 'at', day: 'tomorrow', time: '09:00' },
+  { kind: 'at', day: 'monday', time: '09:00' }
+]
+
+// Offered in order by Add option, skipping any already in the list.
+export const SNOOZE_ADD_CANDIDATES: ReadonlyArray<SnoozePreset> = [
+  ...DEFAULT_SNOOZE_PRESETS,
+  { kind: 'after', minutes: 30 },
+  { kind: 'at', day: 'saturday', time: '09:00' },
+  { kind: 'after', minutes: 24 * 60 }
+]
+
+export const MAX_SNOOZE_PRESETS = 8
+
+export const MAX_SNOOZE_MINUTES = 30 * 24 * 60
+
+export const SNOOZE_UNITS = [
+  { id: 'minutes', minutes: 1, one: 'minute', other: 'minutes' },
+  { id: 'hours', minutes: 60, one: 'hour', other: 'hours' },
+  { id: 'days', minutes: 24 * 60, one: 'day', other: 'days' }
 ] as const
 
 export const PROJECT_SHORTCUT_COUNT = 9

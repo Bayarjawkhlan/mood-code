@@ -8,6 +8,7 @@ mod fs;
 mod git;
 mod history;
 mod issues;
+mod limit_resume;
 pub mod memory;
 mod menu;
 mod power;
@@ -49,6 +50,7 @@ pub fn run() {
         .manage(memory::Memory::default())
         .manage(fonts::Fonts::default())
         .manage(source_control::GitProbe::default())
+        .manage(limit_resume::LimitResumes::default())
         .on_window_event(terminal::on_window_event)
         .on_window_event(tray::on_window_event)
         .setup(move |app| {
@@ -59,6 +61,7 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             menu::watch_key_repeat(app.handle());
             scheduler::start(app.handle());
+            limit_resume::start(app.handle());
             Ok(())
         });
     #[cfg(target_os = "macos")]
@@ -141,6 +144,8 @@ pub fn run() {
             accounts::accounts_detect,
             accounts::account_inspect,
             usage::usage_read,
+            limit_resume::limit_resume_set,
+            limit_resume::limit_resume_clear,
             checkpoints::checkpoint_create,
             checkpoints::checkpoint_restore,
             checkpoints::checkpoints_prune,

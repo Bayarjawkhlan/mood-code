@@ -17,7 +17,7 @@ import {
 import { baseName } from '@/features/files/utils'
 import { memoryRequestFor } from '@/features/memory/utils'
 import { capabilitiesOf, useProviders } from '@/features/models/store'
-import type { ModelChoice } from '@/features/models/types'
+import type { InstanceUsage, ModelChoice } from '@/features/models/types'
 import { defaultInstanceId, instanceIdKind, refOf } from '@/features/models/utils'
 import { useSettings } from '@/features/settings/store'
 import type { ToolCallsMode } from '@/features/settings/types'
@@ -37,7 +37,13 @@ import type {
   TurnStatus,
   UserItem
 } from '@/features/workspace/types'
-import { formatDuration, lastActivityAt, sessionBucket, titleFromPrompt } from '@/features/workspace/utils'
+import {
+  formatDuration,
+  lastActivityAt,
+  sessionBucket,
+  snoozeSession,
+  titleFromPrompt
+} from '@/features/workspace/utils'
 import {
   type AgentKind,
   type InstanceRef,
@@ -51,6 +57,7 @@ import {
 
 import {
   DELTA_FLUSH_MS,
+  LIMIT_RESUME_PROMPT,
   PROMPT_PREVIEW_CHARS,
   PROMPT_RAIL_MIN_MARK_SPACING_PX,
   SIDE_QUESTION_COMMAND
@@ -65,7 +72,7 @@ export const choiceProvider = (choice: ModelChoice): AgentKind =>
   findInstance(choice.instanceId)?.kind ?? instanceIdKind(choice.instanceId) ?? useSettings.getState().defaultAgent
 
 export const defaultChoice = (agent: AgentKind): ModelChoice => {
-  const { defaultAgent, defaultInstance, defaultModel, access } = useSettings.getState()
+  const { defaultAgent, defaultInstance, defaultModel, defaultEffort, access } = useSettings.getState()
   const isDefault = agent === defaultAgent
   const instance = isDefault
     ? commitInstanceOf(agent, defaultInstance, useProviders.getState().instances)
@@ -73,7 +80,7 @@ export const defaultChoice = (agent: AgentKind): ModelChoice => {
   return {
     instanceId: instance?.id ?? defaultInstanceId(agent),
     model: isDefault && defaultModel !== '' ? defaultModel : null,
-    effort: null,
+    effort: isDefault && defaultModel !== '' && defaultEffort !== '' ? defaultEffort : null,
     fast: false,
     ultracode: false,
     access
@@ -101,6 +108,26 @@ export const newSessionChoice = (): ModelChoice => {
   const lastChoice = useProviders.getState().lastChoice
   const { defaultAgent, access } = useSettings.getState()
   return usableChoice(lastChoice ? { ...lastChoice, access } : defaultChoice(defaultAgent))
+}
+
+// A window at 100% that has not reset yet.
+export const isOutOfUsage = (usage: InstanceUsage | undefined, now: number) =>
+  usage?.windows.some((limit) => limit.usedFraction >= 1 && (limit.resetsAt === null || limit.resetsAt > now)) === true
+
+type FallbackSource = {
+  instances: ReadonlyArray<ProviderInstance>
+  usage: Record<string, InstanceUsage>
+  fallbackInstance: string
+  fallbackModel: string
+}
+
+// Null when the choice stays: no fallback is set, the choice's account has usage left, or the fallback has none.
+export const usageFallback = (choice: ModelChoice, source: FallbackSource, now: number): ModelChoice | null => {
+  const fallback = source.instances.find((instance) => instance.id === source.fallbackInstance && instance.enabled)
+  if (!fallback || fallback.id === choice.instanceId) return null
+  if (!isOutOfUsage(source.usage[choice.instanceId], now) || isOutOfUsage(source.usage[fallback.id], now)) return null
+  const model = source.fallbackModel === '' ? null : source.fallbackModel
+  return { ...choice, instanceId: fallback.id, model, effort: null, fast: false, ultracode: false }
 }
 
 export const sessionChoice = (session: Session) => session.choice ?? defaultChoice(session.agent)
@@ -268,6 +295,8 @@ type LiveState = {
   lastError: string | null
   stopRequested: boolean
   sendNowId: string | null
+  // Set when the running turn reported a usage limit; `resetsAt` null when the CLI gave no time.
+  limit: { resetsAt: number | null } | null
   // New attached folders that the open CLI process has not been told about yet.
   dirsChanged: boolean
 }
@@ -285,6 +314,7 @@ const liveState = (sessionId: string) => {
       lastError: null,
       stopRequested: false,
       sendNowId: null,
+      limit: null,
       dirsChanged: false
     }
     liveStates.set(sessionId, state)
@@ -424,6 +454,12 @@ const handleEvent = (sessionId: string, event: SessionEvent) => {
     case 'usage':
       useProviders.getState().recordUsage(event.account, event.windows)
       return
+    case 'limitReached': {
+      const live = liveState(sessionId)
+      const known = live.limit?.resetsAt ?? null
+      live.limit = { resetsAt: event.resetsAt === null ? known : Math.max(known ?? 0, event.resetsAt) }
+      return
+    }
     case 'notice':
       appendNotice(sessionId, event.message, 'info')
       return
@@ -561,9 +597,12 @@ const runTurn = async (sessionId: string, prompt: Prompt) => {
   const live = liveState(sessionId)
   live.stopRequested = false
   live.lastError = null
+  live.limit = null
   live.streaming.clear()
+  if (session.limit?.resumeAt != null) clearLimitTimer(sessionId)
   change(sessionId, (current) => ({
     ...current,
+    limit: undefined,
     title: current.items.some((item) => item.kind === 'user') ? current.title : titleFromPrompt(prompt.text),
     turnStartedAt: Date.now(),
     items: [...current.items, userItem]
@@ -638,6 +677,9 @@ const endTurn = (sessionId: string, status: TurnStatus, costUsd: number | null) 
     )
   }))
   if (status !== 'stopped') void notifyTurnEnd(sessionId, status, live.lastError)
+  const limit = live.limit
+  live.limit = null
+  if (status === 'failed' && limit) void stopOnLimit(sessionId, limit.resetsAt)
 
   const sendNowId = live.sendNowId
   live.sendNowId = null
@@ -898,6 +940,7 @@ export const forkSession = async (sessionId: string, fromItemId: string | null) 
       title: `${source.title} (fork)`,
       // A fork is neither a schedule run nor its chat, so it shows in the list like any session.
       schedule: undefined,
+      limit: undefined,
       externalId: info.providerSessionId,
       pendingStart: info.pendingStart,
       createdAt: now,
@@ -1107,7 +1150,7 @@ const AUTO_SETTLE_INTERVAL_MS = 60 * 60 * 1000
 
 // Snoozed sessions and the one on screen are left alone: the user already chose when to come back to them.
 export const autoSettleSessions = (now: number) => {
-  const { autoSettle, autoSettleDays } = useSettings.getState()
+  const { autoSettle, autoSettleDays, autoSettleKeepUnread } = useSettings.getState()
   if (!autoSettle) return
   const { sessions, viewingSessionId, settleSessions } = useWorkspace.getState()
   const cutoff = now - autoSettleDays * DAY_MS
@@ -1115,6 +1158,7 @@ export const autoSettleSessions = (now: number) => {
     (session) =>
       sessionBucket(session, now) === 'active' &&
       session.pinnedAt === null &&
+      !(autoSettleKeepUnread && session.unread) &&
       !isRunning(session) &&
       session.id !== viewingSessionId &&
       lastActivityAt(session) < cutoff
@@ -1133,6 +1177,84 @@ export const watchAutoSettle = () => {
   return () => {
     clearInterval(timer)
     stopSettings()
+  }
+}
+
+const clearLimitTimer = (sessionId: string) =>
+  ipc
+    .limitResumeClear(sessionId)
+    .catch((error: unknown) => console.error('Could not cancel a usage limit resume', error))
+
+// The latest reset among the account's windows at 100%: the turn can only run once all of them reset.
+const exhaustedReset = (session: Session, now: number) => {
+  const windows = useProviders.getState().usage[sessionChoice(session).instanceId]?.windows ?? []
+  const resets = windows
+    .filter((limit) => limit.usedFraction >= 1 && limit.resetsAt !== null && limit.resetsAt > now)
+    .map((limit) => limit.resetsAt ?? 0)
+  return resets.length > 0 ? Math.max(...resets) : null
+}
+
+export const scheduleLimitResume = async (sessionId: string) => {
+  const resetsAt = findSession(sessionId)?.limit?.resetsAt
+  if (resetsAt == null) return
+  try {
+    const resumeAt = await ipc.limitResumeSet(sessionId, resetsAt)
+    change(sessionId, (current) => (current.limit ? { ...current, limit: { ...current.limit, resumeAt } } : current))
+  } catch (error) {
+    toast.error(`Could not schedule the resume: ${String(error)}`)
+  }
+}
+
+export const cancelLimitResume = (sessionId: string) => {
+  change(sessionId, (current) =>
+    current.limit ? { ...current, limit: { ...current.limit, resumeAt: null } } : current
+  )
+  void clearLimitTimer(sessionId)
+}
+
+export const dismissLimit = (sessionId: string) => {
+  if (findSession(sessionId)?.limit?.resumeAt != null) void clearLimitTimer(sessionId)
+  useWorkspace.getState().updateSession(sessionId, { limit: undefined })
+}
+
+const stopOnLimit = async (sessionId: string, reported: number | null) => {
+  const session = findSession(sessionId)
+  if (!session) return
+  const now = Date.now()
+  const resetsAt = reported ?? exhaustedReset(session, now)
+  useWorkspace.getState().updateSession(sessionId, { limit: { hitAt: now, resetsAt, resumeAt: null } })
+  const { resumeAfterLimit, snoozeUntilLimitReset } = useSettings.getState()
+  if (snoozeUntilLimitReset && resetsAt !== null && resetsAt > now) snoozeSession(sessionId, resetsAt)
+  if (resumeAfterLimit && resetsAt !== null) await scheduleLimitResume(sessionId)
+}
+
+export const resumeAfterLimitNow = (sessionId: string) => {
+  const session = findSession(sessionId)
+  if (!session || isRunning(session)) return
+  dismissLimit(sessionId)
+  unparkSession(sessionId)
+  sendOrQueue(sessionId, { text: LIMIT_RESUME_PROMPT, images: [] })
+}
+
+const handleLimitResumeDue = (sessionId: string) => {
+  const session = findSession(sessionId)
+  if (session?.limit?.resumeAt == null) return
+  // Before the instances load, a session could run under the default account instead of its own.
+  if (isRunning(session) || useProviders.getState().instances.length === 0) {
+    void scheduleLimitResume(sessionId)
+    return
+  }
+  resumeAfterLimitNow(sessionId)
+}
+
+// Resumes saved before a restart are handed to Rust again; one whose time passed runs a minute later.
+export const watchLimitResumes = () => {
+  for (const session of useWorkspace.getState().sessions) {
+    if (session.limit?.resumeAt != null) void scheduleLimitResume(session.id)
+  }
+  const unlisten = ipc.onLimitResumeDue(handleLimitResumeDue)
+  return () => {
+    void unlisten.then((stop) => stop())
   }
 }
 

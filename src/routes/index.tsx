@@ -12,6 +12,7 @@ import {
   newSessionChoice,
   startSession,
   usableChoice,
+  usageFallback,
   useSessionNavigator
 } from '@/features/sessions/utils'
 import { useSettings } from '@/features/settings/store'
@@ -51,6 +52,9 @@ function Page() {
   const setPaletteOpen = useWorkspace((state) => state.setPaletteOpen)
   const lastChoice = useProviders((state) => state.lastChoice)
   const instances = useProviders((state) => state.instances)
+  const usage = useProviders((state) => state.usage)
+  const fallbackInstance = useSettings((state) => state.fallbackInstance)
+  const fallbackModel = useSettings((state) => state.fallbackModel)
   const defaultAccess = useSettings((state) => state.access)
   const defaultAgent = useSettings((state) => state.defaultAgent)
   const draftPrompt = useIssues((state) => state.draftPrompt)
@@ -87,10 +91,14 @@ function Page() {
     return true
   }
 
-  const choice = usableChoice(
+  const usual = usableChoice(
     picked ?? project?.sessionDefaults ?? (lastChoice ? { ...lastChoice, access: defaultAccess } : newSessionChoice()),
     instances
   )
+  // A hand pick always wins over the fallback.
+  const fallbackSource = { instances, usage, fallbackInstance, fallbackModel }
+  const fallback = picked ? null : usageFallback(usual, fallbackSource, Date.now())
+  const choice = fallback ?? usual
   return (
     <div data-drop-zone className="flex h-full flex-col items-center justify-center px-6 pb-[12vh]">
       <div data-shortcut-context="session" className="flex w-full max-w-2xl flex-col gap-5">
@@ -141,6 +149,11 @@ function Page() {
           onChoiceChange={handleChoiceChange}
           onSubmit={handleSubmit}
         />
+        {fallback ? (
+          <p className="text-center text-xs text-muted-foreground">
+            The default model’s account is out of usage, so this session starts on the fallback model.
+          </p>
+        ) : null}
         {project ? null : (
           <p className="text-center text-xs text-muted-foreground">
             The agent works in an empty scratch folder made for this session.

@@ -11,7 +11,7 @@ An open-source, desktop-only app (not monetised) that puts three tools in one li
 Problem: developers run an agent harness and a separate editor side by side, usually two Electron apps and two
 Chromium runtimes. One Tauri app cuts that memory.
 
-## What works today (specs 0002–0016, 0019, ui/0001–0008, 2026-12-07)
+## What works today (specs 0002–0016, 0018, 0019, ui/0001–0008, 2026-12-07)
 
 - **Layout**: left sidebar (sessions only) | up to three session splits | editor area with the bottom panel
   (terminal) under it | full-height right sidebar. The editor area fills when no session is open; sessions fill when
@@ -30,10 +30,13 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Sessions**: flat list with search first, project filter, new session; pinned sessions first; Snoozed and Settled
   docked at the bottom; ⌘1–⌘9 jump to sessions. A row shows its running subagents count, and hovering it shows a card
   with the project, branch, model and running subagents. Right-click: Open in split, Copy path, Copy branch, Project
-  settings, Pin, Snooze, Settle, Archive, Delete. Archived sessions leave the list and are restored or deleted from
+  settings, Pin, Snooze, Settle, Archive, Delete. Snooze menus list the user's snooze options (durations or day and
+  time, soonest first). Archived sessions leave the list and are restored or deleted from
   Settings → Archive (spec `_root/0015`). Drag a session to a split's left or right edge to open it in a new split
   there, or onto a split to show it there (ui/0006).
-  Long-lived CLI connections, queue, rewind and fork, side questions, per-session model and effort.
+  Long-lived CLI connections, queue, rewind and fork, side questions, per-session model and effort. A Claude or Codex
+  turn stopped by a usage limit shows when the limit resets; the session can resume on its own a minute after, and
+  can snooze until then (spec `_root/0018`).
 - **Agent replies**: file paths the agent writes as inline code or links, and the files named on tool cards, are links
   when the file exists (`src/greet.ts:42` too): a click opens the file at that line and selects it in the Files tree.
   Code blocks have Copy; `bash`, `sh`, `zsh`, `shell` and `console` blocks also have Run, which runs the command in a
@@ -59,7 +62,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   rename by double-click or the tab's right-click menu (an empty name brings the number back); a tab opened to run
   one command (a project script) is named after it (spec `ui/0007`). Warp-style ghost suggestions from a per-project
   SQLite history (5,000 commands per project) through zsh and bash shell integration.
-- **Editor**: CodeMirror 6 tabs, atomic save, ⌘P, ⌘F, diff tabs. Two editor groups side by side (Split Left / Right
+- **Editor**: CodeMirror 6 tabs, atomic save, ⌘P, ⌘F, diff tabs (layout, whitespace, wrap, line numbers, context
+  lines and red and green or blue and orange colours set in Settings → Diffs). Two editor groups side by side (Split Left / Right
   copies a tab; both copies edit one document), tabs dragged to reorder, to the other group or to an edge to split, and
   a tab menu: close others / saved / all, copy path and relative path, reveal in Finder (spec `ui/0004`). Format on
   save: a project's own Prettier or Biome, else the user's custom formatters, else one built-in per language
@@ -77,11 +81,14 @@ Chromium runtimes. One Tauri app cuts that memory.
   and every icon-only button shows its name and current keys in a tooltip. A shortcut can be two steps, VS Code style
   (⌘R then W, spec `ui/0005`): a corner hint waits for the second key, Escape cancels, and the menu bar shows such
   keys in the item title.
-- **Settings**: grouped Preferences (General, Appearance, Chat, Editor, Formatters, Terminal, Keybindings, Voice) and
-  Agents (Agents, Providers, Projects, Archive, Memory, Source control); notifications, confirmations, hold ⌘Q to quit, keep the
-  Mac awake while agents work, auto-settle; a Projects page per project (short name, colour, icon, pin, archive,
-  defaults, scripts, terminal history, memory, remove); a Formatters page (per-language formatter, install and uninstall, switches,
-  custom formatters, reset of declined install prompts).
+- **Settings**: grouped Preferences (General, Appearance, Chat, Editor, Diffs, Formatters, Terminal, Keybindings,
+  Voice) and Agents (Sessions, Providers, Usage, Projects, Archive, Memory, Source control); notifications,
+  confirmations, hold ⌘Q to quit, keep the Mac awake while agents work; Sessions holds new session defaults (agent,
+  model, effort, a fallback model for an account out of usage, access, project), snooze options, usage limit resume
+  and auto-settle (days, keep unread sessions); Usage shows each account's limits as remaining or used; a Projects
+  page per project (short name, colour, icon, pin, archive, defaults, scripts, terminal history, memory, remove); a
+  Formatters page (per-language formatter, install and uninstall, switches, custom formatters, reset of declined
+  install prompts).
 - **Source control** (spec `_root/0019`): Settings → Source control shows Git (version, or why it is missing) and
   the source control providers GitHub, GitLab, Forgejo / Gitea and Azure DevOps (Bitbucket listed as coming soon),
   each with its CLI version, sign-in state, Install, Sign in and an on/off switch. Switching on a missing provider

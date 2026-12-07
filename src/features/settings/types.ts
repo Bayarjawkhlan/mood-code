@@ -1,11 +1,14 @@
 import type { LucideIcon } from 'lucide-react'
 
 import type { UserTheme } from '@/features/themes/types'
+import type { SnoozePreset } from '@/features/workspace/types'
 import type { Access, AgentKind, CustomFormatter, FormatterTool, ScmProvider } from '@/lib/ipc'
 
 import type {
   CHAT_WIDTH_OPTIONS,
   COMMIT_AGENT_OPTIONS,
+  DIFF_COLOR_OPTIONS,
+  DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
   NOTIFICATION_OPTIONS,
   QUIT_OPTIONS,
@@ -13,7 +16,8 @@ import type {
   SETTINGS_SECTIONS,
   THEMES,
   TIME_FORMAT_OPTIONS,
-  TOOL_CALL_OPTIONS
+  TOOL_CALL_OPTIONS,
+  USAGE_DISPLAY_OPTIONS
 } from './constants'
 
 export type ThemeId = (typeof THEMES)[number]['id']
@@ -31,6 +35,12 @@ export type SendWith = (typeof SEND_WITH_OPTIONS)[number]['id']
 export type ToolCallsMode = (typeof TOOL_CALL_OPTIONS)[number]['id']
 
 export type DiffLayout = (typeof DIFF_LAYOUT_OPTIONS)[number]['id']
+
+export type DiffContext = (typeof DIFF_CONTEXT_OPTIONS)[number]['id']
+
+export type DiffColors = (typeof DIFF_COLOR_OPTIONS)[number]['id']
+
+export type UsageDisplay = (typeof USAGE_DISPLAY_OPTIONS)[number]['id']
 
 export type CommitAgent = (typeof COMMIT_AGENT_OPTIONS)[number]['id']
 
@@ -60,13 +70,28 @@ export type Settings = {
   useProjectFormatter: boolean
   diffLayout: DiffLayout
   diffHideWhitespace: boolean
+  diffWordWrap: boolean
+  diffLineNumbers: boolean
+  diffContext: DiffContext
+  diffColors: DiffColors
   defaultAgent: AgentKind
   access: Access
   // '' means the default agent's first enabled connection, and the CLI's own default model.
   defaultInstance: string
   defaultModel: string
+  // '' is the CLI's default effort.
+  defaultEffort: string
+  // '' means no fallback; `fallbackModel` '' is that instance's CLI default.
+  fallbackInstance: string
+  fallbackModel: string
+  // A NEW_SESSION_PROJECT value or a project id.
+  newSessionProject: string
+  snoozePresets: Array<SnoozePreset>
+  resumeAfterLimit: boolean
+  snoozeUntilLimitReset: boolean
   autoSettle: boolean
   autoSettleDays: number
+  autoSettleKeepUnread: boolean
   settleScheduleRuns: boolean
   // 'system' follows the Mac's language, 'auto' lets Whisper detect it, anything else is an ISO 639-1 code.
   voiceLanguage: string
@@ -85,15 +110,24 @@ export type Settings = {
   // Empty means the user's login shell.
   terminalShell: string
   terminalSuggestions: boolean
+  usageDisplay: UsageDisplay
+  usageModelWindows: boolean
+  usageInTopBar: boolean
 }
 
 export type SettingsField = keyof Settings
+
+type BooleanField = { [K in SettingsField]: Settings[K] extends boolean ? K : never }[SettingsField]
 
 export type SettingsRowDef = {
   field: SettingsField
   title: string
   description: string
   stacked?: boolean
+  // Rows with the same group share a titled card, in the order they first appear.
+  group?: string
+  // Hidden while this switch is off.
+  dependsOn?: BooleanField
 }
 
 export type SettingsSectionDef = {
@@ -116,5 +150,6 @@ export type SettingsSectionComponent =
   | 'memory'
   | 'formatters'
   | 'sourceControl'
+  | 'usage'
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']

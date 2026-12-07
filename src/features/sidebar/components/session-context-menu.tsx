@@ -30,14 +30,14 @@ import { forkSession } from '@/features/sessions/utils'
 import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { useSplits } from '@/features/splits/store'
 import { useCanOpenInSplit } from '@/features/splits/utils'
-import { SNOOZE_OPTIONS } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Session } from '@/features/workspace/types'
-import { setSessionArchived, setSessionPinned, settleSession, snoozeSession } from '@/features/workspace/utils'
+import { setSessionArchived, setSessionPinned, settleSession } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 
 import { copyToClipboard, requestDeleteSession } from '../utils'
 import { DeleteSessionDialog } from './delete-session-dialog'
+import { SnoozeContextItems } from './snooze-menu-items'
 
 type SessionContextMenuProps = { session: Session; children: React.ReactNode }
 
@@ -127,15 +127,8 @@ export const SessionContextMenu = ({ session, children }: SessionContextMenuProp
               <AlarmClockIcon />
               Snooze
             </ContextMenuSubTrigger>
-            <ContextMenuSubContent className="min-w-44">
-              {SNOOZE_OPTIONS.map((option) => (
-                <ContextMenuItem
-                  key={option.id}
-                  onSelect={() => snoozeSession(session.id, option.id)}
-                >
-                  {option.label}
-                </ContextMenuItem>
-              ))}
+            <ContextMenuSubContent className="min-w-56">
+              <SnoozeContextItems sessionId={session.id} />
             </ContextMenuSubContent>
           </ContextMenuSub>
           <ContextMenuItem onSelect={() => settleSession(session.id, !isSettled)}>

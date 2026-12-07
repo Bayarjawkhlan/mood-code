@@ -2,7 +2,9 @@ import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
 
+import { useSettings } from '../store'
 import type { SettingsRowDef } from '../types'
+import { rowGroups } from '../utils'
 import { SettingControl } from './setting-control'
 
 type SettingsRowFrameProps = {
@@ -27,24 +29,46 @@ export const SettingsRowFrame = ({ id, title, description, stacked = false, chil
   </div>
 )
 
+const SettingsRow = ({ row }: { row: SettingsRowDef }) => {
+  const isShown = useSettings((state) => (row.dependsOn ? state[row.dependsOn] : true))
+
+  if (!isShown) return null
+
+  const id = `setting-${row.field}`
+  return (
+    <SettingsRowFrame id={id} title={row.title} description={row.description} stacked={row.stacked}>
+      <SettingControl field={row.field} id={id} describedBy={`${id}-description`} />
+    </SettingsRowFrame>
+  )
+}
+
 type SettingsCardProps = { rows: readonly SettingsRowDef[]; children?: ReactNode }
 
-export const SettingsCard = ({ rows, children }: SettingsCardProps) => (
-  <div className="divide-y rounded-lg border bg-card">
-    {rows.map((row) => {
-      const id = `setting-${row.field}`
-      return (
-        <SettingsRowFrame
-          key={row.field}
-          id={id}
-          title={row.title}
-          description={row.description}
-          stacked={row.stacked}
-        >
-          <SettingControl field={row.field} id={id} describedBy={`${id}-description`} />
-        </SettingsRowFrame>
-      )
-    })}
-    {children}
-  </div>
-)
+export const SettingsCard = ({ rows, children }: SettingsCardProps) => {
+  const groups = rowGroups(rows)
+  if (groups.length <= 1 && !groups[0]?.label) {
+    return (
+      <div className="divide-y rounded-lg border bg-card">
+        {rows.map((row) => (
+          <SettingsRow key={row.field} row={row} />
+        ))}
+        {children}
+      </div>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-6">
+      {groups.map((group, index) => (
+        <section key={group.label ?? index} aria-label={group.label ?? undefined} className="flex flex-col gap-2">
+          {group.label ? <h3 className="px-4 text-[13px] font-medium text-muted-foreground">{group.label}</h3> : null}
+          <div className="divide-y rounded-lg border bg-card">
+            {group.rows.map((row) => (
+              <SettingsRow key={row.field} row={row} />
+            ))}
+            {index === groups.length - 1 ? children : null}
+          </div>
+        </section>
+      ))}
+    </div>
+  )
+}

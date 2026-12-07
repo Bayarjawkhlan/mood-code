@@ -3,6 +3,13 @@ import { toast } from 'sonner'
 import { parseCustomFormatters, parseFormatterTools } from '@/features/formatter/store'
 import { parseScmProviders } from '@/features/source-control/store'
 import { parseUserThemes } from '@/features/themes/utils'
+import {
+  DEFAULT_SNOOZE_PRESETS,
+  MAX_SNOOZE_MINUTES,
+  MAX_SNOOZE_PRESETS,
+  SNOOZE_DAYS
+} from '@/features/workspace/constants'
+import type { SnoozePreset } from '@/features/workspace/types'
 import { type Access, type AgentKind, type FontFamily, ipc, type ProviderInstance } from '@/lib/ipc'
 
 import {
@@ -11,6 +18,8 @@ import {
   CHAT_WIDTH_OPTIONS,
   DEFAULT_CODE_FONT,
   DEFAULT_INTERFACE_FONT,
+  DIFF_COLOR_OPTIONS,
+  DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
   FONT_FALLBACKS,
   INTERFACE_FONT_SIZES,
@@ -21,6 +30,7 @@ import {
   SETTINGS_SECTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
+  USAGE_DISPLAY_OPTIONS,
   VOICE_LANGUAGE_CODES
 } from './constants'
 import { DEFAULT_SETTINGS, useSettings } from './store'
@@ -56,25 +66,38 @@ export const searchRows = (query: string) => {
     const section: SettingsSectionDef = entry
     const sectionMatches =
       section.label.toLowerCase().includes(needle) || (section.keywords ?? '').includes(needle)
+    const rows = rowsOf(entry)
+    const matchedRows = rows.filter((row) =>
+      [row.title, row.description, row.group ?? ''].some((text) => text.toLowerCase().includes(needle))
+    )
     return {
       section: entry,
       // A matching section that is more than rows shows whole, so its custom part is reachable from search.
       isWhole: sectionMatches && section.component !== undefined,
-      rows: rowsOf(entry).filter(
-        (row) =>
-          sectionMatches || row.title.toLowerCase().includes(needle) || row.description.toLowerCase().includes(needle)
-      )
+      rows: matchedRows.length > 0 || !sectionMatches ? matchedRows : rows
     }
   }).filter((match) => match.isWhole || match.rows.length > 0)
 }
+
+export const rowGroups = (rows: readonly SettingsRowDef[]) =>
+  rows.reduce<Array<{ label: string | null; rows: Array<SettingsRowDef> }>>((groups, row) => {
+    const label = row.group ?? null
+    const last = groups.at(-1)
+    if (last && last.label === label) last.rows.push(row)
+    else groups.push({ label, rows: [row] })
+    return groups
+  }, [])
 
 const pick = (source: Settings, fields: SettingsField[]) =>
   Object.fromEntries(fields.map((field) => [field, source[field]])) as Partial<Settings>
 
 export const sectionFields = (id: SettingsSection) => rowsOf(getSection(id)).map((row) => row.field)
 
+// Lists load from state.json as new arrays, so they compare by value.
+const sameValue = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
+
 export const isSectionDefault = (settings: Settings, id: SettingsSection) =>
-  sectionFields(id).every((field) => settings[field] === DEFAULT_SETTINGS[field])
+  sectionFields(id).every((field) => sameValue(settings[field], DEFAULT_SETTINGS[field]))
 
 export const restoreSectionDefaults = (id: SettingsSection) => {
   const fields = sectionFields(id)
@@ -133,12 +156,37 @@ export const parseAccess = (value: unknown): Access | null => {
 const optionOr = <T extends string>(value: unknown, options: ReadonlyArray<{ id: T }>, fallback: T): T =>
   options.find((option) => option.id === value)?.id ?? fallback
 
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
+
+const parseSnoozePreset = (raw: unknown): SnoozePreset | null => {
+  if (typeof raw !== 'object' || raw === null) return null
+  const preset = raw as Record<string, unknown>
+  if (preset.kind === 'after') {
+    const { minutes } = preset
+    return typeof minutes === 'number' && Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_SNOOZE_MINUTES
+      ? { kind: 'after', minutes }
+      : null
+  }
+  const day = SNOOZE_DAYS.find((candidate) => candidate === preset.day)
+  if (preset.kind !== 'at' || !day || typeof preset.time !== 'string' || !TIME.test(preset.time)) return null
+  return { kind: 'at', day, time: preset.time }
+}
+
+// An empty or unreadable list falls back to the defaults, so every snooze menu has choices.
+export const parseSnoozePresets = (raw: unknown): Array<SnoozePreset> => {
+  const presets = Array.isArray(raw)
+    ? raw.map(parseSnoozePreset).filter((preset): preset is SnoozePreset => preset !== null)
+    : []
+  return presets.length > 0 ? presets.slice(0, MAX_SNOOZE_PRESETS) : [...DEFAULT_SNOOZE_PRESETS]
+}
+
 export const clampSettleDays = (value: number) =>
   Math.min(AUTO_SETTLE_DAYS.max, Math.max(AUTO_SETTLE_DAYS.min, Math.round(value)))
 
 // `notifySystem` is the on/off switch that `notifications` replaced.
 export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
   const { notifications, quitMode, timeFormat, chatWidth, sendWith, toolCalls, diffLayout } = DEFAULT_SETTINGS
+  const { diffContext, diffColors, usageDisplay } = DEFAULT_SETTINGS
   const fontSize = INTERFACE_FONT_SIZES.find((size) => size === stored.interfaceFontSize)
   const days = stored.autoSettleDays
   const font = typeof stored.codeFontFamily === 'string' ? stored.codeFontFamily.trim() : ''
@@ -155,6 +203,12 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     sendWith: optionOr(stored.sendWith, SEND_WITH_OPTIONS, sendWith),
     toolCalls: optionOr(stored.toolCalls, TOOL_CALL_OPTIONS, toolCalls),
     diffLayout: optionOr(stored.diffLayout, DIFF_LAYOUT_OPTIONS, diffLayout),
+    diffContext: optionOr(stored.diffContext, DIFF_CONTEXT_OPTIONS, diffContext),
+    diffColors: optionOr(stored.diffColors, DIFF_COLOR_OPTIONS, diffColors),
+    // Diff tabs wrapped with the editor before they had their own switch.
+    diffWordWrap: typeof stored.diffWordWrap === 'boolean' ? stored.diffWordWrap : stored.editorWordWrap === true,
+    usageDisplay: optionOr(stored.usageDisplay, USAGE_DISPLAY_OPTIONS, usageDisplay),
+    snoozePresets: parseSnoozePresets(stored.snoozePresets),
     interfaceFontSize: fontSize ?? DEFAULT_SETTINGS.interfaceFontSize,
     autoSettleDays:
       typeof days === 'number' && Number.isFinite(days) ? clampSettleDays(days) : DEFAULT_SETTINGS.autoSettleDays,

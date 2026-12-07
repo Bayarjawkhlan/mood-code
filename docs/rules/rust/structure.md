@@ -20,6 +20,8 @@ files or needs its own tests and features (planned: `pty`, `history`, `lsp`, `me
   - `providers.rs`: provider instances (`Providers`, `providers.json`, migrated from `state.json` accounts), their
     detection (version, sign-in) and keychain-stored secret environment variables.
   - `usage.rs`: `usage_read` and the one `UsageWindow` type that session `usage` events also use.
+  - `limit_resume.rs`: resumes after a usage limit (spec `_root/0018`): `session id → resume time`, a loop that
+    re-reads the wall clock at least every 30 s and emits `limit-resume-due`; the web view sends the prompt.
   - `checkpoints.rs`: git checkpoints of the work tree before each turn, restored by "Revert files too".
   - `voice.rs`: Whisper model download and on-device transcription.
   - `formatter/`: formatting (spec 0013). `mod.rs` (formatter choice, running a formatter, the `format_*` and

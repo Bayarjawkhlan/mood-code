@@ -1,8 +1,15 @@
 import { create } from 'zustand'
 
 import { themeScheme, writeUserThemes } from '@/features/themes/utils'
+import { DEFAULT_SNOOZE_PRESETS } from '@/features/workspace/constants'
 
-import { CHAT_WIDTH_OPTIONS, DEFAULT_CODE_FONT, DEFAULT_INTERFACE_FONT, SETTINGS_SECTIONS } from './constants'
+import {
+  CHAT_WIDTH_OPTIONS,
+  DEFAULT_CODE_FONT,
+  DEFAULT_INTERFACE_FONT,
+  NEW_SESSION_PROJECT,
+  SETTINGS_SECTIONS
+} from './constants'
 import type { Settings, SettingsSection } from './types'
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -29,12 +36,24 @@ export const DEFAULT_SETTINGS: Settings = {
   useProjectFormatter: true,
   diffLayout: 'split',
   diffHideWhitespace: false,
+  diffWordWrap: false,
+  diffLineNumbers: true,
+  diffContext: '3',
+  diffColors: 'redGreen',
   defaultAgent: 'claude',
   access: 'autoEdits',
   defaultInstance: '',
   defaultModel: '',
+  defaultEffort: '',
+  fallbackInstance: '',
+  fallbackModel: '',
+  newSessionProject: NEW_SESSION_PROJECT.active,
+  snoozePresets: [...DEFAULT_SNOOZE_PRESETS],
+  resumeAfterLimit: false,
+  snoozeUntilLimitReset: false,
   autoSettle: false,
   autoSettleDays: 7,
+  autoSettleKeepUnread: false,
   settleScheduleRuns: true,
   voiceLanguage: 'system',
   commitEditFirst: false,
@@ -46,7 +65,10 @@ export const DEFAULT_SETTINGS: Settings = {
   scmProviders: ['github'],
   terminalFontSize: 13,
   terminalShell: '',
-  terminalSuggestions: true
+  terminalSuggestions: true,
+  usageDisplay: 'left',
+  usageModelWindows: false,
+  usageInTopBar: true
 }
 
 type SettingsStore = Settings & {
@@ -79,6 +101,10 @@ useSettings.subscribe((state, previous) => {
   if (state.chatWidth !== previous.chatWidth) {
     const width = CHAT_WIDTH_OPTIONS.find((option) => option.id === state.chatWidth)?.width
     root.style.setProperty('--chat-width', width ?? null)
+  }
+  if (state.diffColors !== previous.diffColors) {
+    if (state.diffColors === 'redGreen') delete root.dataset.diffColors
+    else root.dataset.diffColors = state.diffColors
   }
   if (state.codeFontFamily !== previous.codeFontFamily) {
     const family = state.codeFontFamily.trim()

@@ -404,8 +404,8 @@ export const saveFile = async (path: string) => {
   }
 }
 
-const viewExtensions = (fontSize: number, wrap: boolean): Extension => [
-  lineNumbers(),
+const viewExtensions = (fontSize: number, wrap: boolean, showLineNumbers = true): Extension => [
+  showLineNumbers ? lineNumbers() : [],
   highlightActiveLineGutter(),
   highlightSpecialChars(),
   foldGutter(),
@@ -603,19 +603,19 @@ const tint = (token: string, percent: number) => `color-mix(in srgb, var(${token
 const diffTheme = EditorView.theme(
   {
     '&.cm-editor.cm-merge-a .cm-changedLine, &.cm-editor .cm-deletedChunk': {
-      backgroundColor: tint('--git-deleted', 10)
+      backgroundColor: tint('--diff-deleted', 10)
     },
     '&.cm-editor.cm-merge-b .cm-changedLine, &.cm-editor .cm-inlineChangedLine': {
-      backgroundColor: tint('--git-added', 10)
+      backgroundColor: tint('--diff-added', 10)
     },
     '&.cm-editor.cm-merge-a .cm-changedText, &.cm-editor .cm-deletedChunk .cm-deletedText': {
-      background: tint('--git-deleted', 30)
+      background: tint('--diff-deleted', 30)
     },
-    '&.cm-editor.cm-merge-b .cm-changedText': { background: tint('--git-added', 30) },
+    '&.cm-editor.cm-merge-b .cm-changedText': { background: tint('--diff-added', 30) },
     '&.cm-editor.cm-merge-a .cm-changedLineGutter, &.cm-editor .cm-deletedLineGutter': {
-      background: 'var(--git-deleted)'
+      background: 'var(--diff-deleted)'
     },
-    '&.cm-editor.cm-merge-b .cm-changedLineGutter': { background: 'var(--git-added)' },
+    '&.cm-editor.cm-merge-b .cm-changedLineGutter': { background: 'var(--diff-added)' },
     '&.cm-editor .cm-collapsedLines': {
       color: 'var(--muted-foreground)',
       background: 'var(--sidebar)',
@@ -624,8 +624,8 @@ const diffTheme = EditorView.theme(
   }
 )
 
-const readOnlyExtensions = (fontSize: number, wrap: boolean): Extension => [
-  viewExtensions(fontSize, wrap),
+const readOnlyExtensions = (fontSize: number, wrap: boolean, showLineNumbers: boolean): Extension => [
+  viewExtensions(fontSize, wrap, showLineNumbers),
   EditorState.readOnly.of(true),
   EditorView.editable.of(false),
   diffTheme
@@ -668,12 +668,12 @@ export const ignoringWhitespace: DiffConfig = {
     )
 }
 
-export const diffExtensions = (id: string, fontSize: number, wrap: boolean) => {
+export const diffExtensions = (id: string, fontSize: number, wrap: boolean, showLineNumbers: boolean) => {
   const buffer = diffBuffers.get(id)
-  const original = readOnlyExtensions(fontSize, wrap)
+  const original = readOnlyExtensions(fontSize, wrap, showLineNumbers)
   if (!buffer || buffer.modified === null) return { original, modified: original }
   const modified: Extension = [
-    viewExtensions(fontSize, wrap),
+    viewExtensions(fontSize, wrap, showLineNumbers),
     editingExtensions(id, (update) => {
       buffer.modified = update.state.doc
       useEditor.getState().setDirty(id, isDiffUnsaved(buffer))

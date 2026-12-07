@@ -18,6 +18,9 @@
   - `--code-*` for syntax and editor chrome (comment, keyword, string, number, function, support, type, variable,
     attribute, operator, punctuation, cursor, selection, line highlight, line numbers);
   - `--git-*` for file status (Tailwind `text-git-modified` and friends) and `--ansi-*` for terminal colours.
+- `--diff-added` and `--diff-deleted` (`globals.css`, Tailwind `text-diff-added`) colour diff tabs, `+N −N` counts
+  and chat diff lines. They point at `--git-added` / `--git-deleted`, or at the fixed blue and orange pair when
+  Settings → Diffs → Diff colors sets `data-diff-colors="blueOrange"` on `<html>`.
 - `themes.css` is never edited by hand. `pnpm themes` runs `scripts/themes/generate.ts`. It reads the vendored theme
   files in `scripts/themes/source/` (`theme/`, `primer/`, `vscode/`, `t3code/`, each MIT with its licence alongside).
 - The mapping lives in `src/lib/theme-map.ts`, shared by the generator (Node with type stripping: relative imports

@@ -33,3 +33,6 @@ export const PROMPT_RAIL_WIDE_GUTTER_PX = 48
 export const PROMPT_FLASH_MS = 1200
 // Bounds the plain-text work for the preview of a long or streaming reply.
 export const PROMPT_PREVIEW_CHARS = 1500
+
+// Sent when a session resumes after its usage limit reset; the CLI still has the conversation.
+export const LIMIT_RESUME_PROMPT = 'Continue where you left off.'

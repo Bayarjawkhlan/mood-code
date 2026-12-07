@@ -1,15 +1,17 @@
 import {
   ArchiveIcon,
   BellIcon,
-  BotIcon,
   BrainIcon,
+  ChartColumnIcon,
   CodeXmlIcon,
+  FileDiffIcon,
   FolderGit2Icon,
   GaugeIcon,
   GitBranchIcon,
   KeyboardIcon,
   LockIcon,
   MessageSquareTextIcon,
+  MessagesSquareIcon,
   MicIcon,
   PaletteIcon,
   PencilIcon,
@@ -115,6 +117,39 @@ export const DIFF_LAYOUT_OPTIONS = [
   { id: 'split', label: 'Side by side' },
   { id: 'inline', label: 'Inline' }
 ] as const
+
+// Unchanged lines kept around each change; the rest fold into a "N unchanged lines" bar.
+export const DIFF_CONTEXT_OPTIONS = [
+  { id: '3', label: '3 lines', lines: 3 },
+  { id: '5', label: '5 lines', lines: 5 },
+  { id: '10', label: '10 lines', lines: 10 },
+  { id: '25', label: '25 lines', lines: 25 },
+  { id: 'all', label: 'Whole file', lines: null }
+] as const
+
+// Swatches name each palette's own colours, not --diff-added / --diff-deleted, so both show whichever is on.
+export const DIFF_COLOR_OPTIONS = [
+  {
+    id: 'redGreen',
+    label: 'Red & green',
+    deleted: 'var(--git-deleted)',
+    added: 'var(--git-added)'
+  },
+  {
+    id: 'blueOrange',
+    label: 'Blue & orange',
+    deleted: 'var(--diff-orange)',
+    added: 'var(--diff-blue)'
+  }
+] as const
+
+export const USAGE_DISPLAY_OPTIONS = [
+  { id: 'left', label: 'Remaining' },
+  { id: 'used', label: 'Used' }
+] as const
+
+// `newSessionProject` holds one of these or a project id.
+export const NEW_SESSION_PROJECT = { active: 'active', none: 'none' } as const
 
 export const AUTO_SETTLE_DAYS = { min: 1, max: 30 } as const
 
@@ -257,15 +292,49 @@ export const SETTINGS_SECTIONS = [
         field: 'formatOnSave',
         title: 'Format on save',
         description: 'Format a file each time you save it. Settings → Formatters picks the formatter for each language.'
+      }
+    ],
+    keywords: 'font size wrap'
+  },
+  {
+    id: 'diffs',
+    label: 'Diffs',
+    group: 'Preferences',
+    icon: FileDiffIcon,
+    rows: [
+      {
+        field: 'diffLayout',
+        title: 'Diff layout',
+        description: 'Show diffs side by side or inline. The toggle in the diff toolbar changes it per tab.'
       },
-      { field: 'diffLayout', title: 'Diff layout', description: 'How a diff tab opens. Each tab can switch.' },
       {
         field: 'diffHideWhitespace',
         title: 'Hide whitespace changes',
         description: 'A newly opened diff tab leaves out changes that only touch spaces, tabs or line breaks.'
+      },
+      {
+        field: 'diffWordWrap',
+        title: 'Word wrap',
+        description: 'Wrap long lines in diff tabs instead of scrolling sideways.'
+      },
+      {
+        field: 'diffLineNumbers',
+        title: 'Line numbers',
+        description: 'Show line numbers beside both sides of a diff.'
+      },
+      {
+        field: 'diffContext',
+        title: 'Context lines',
+        description: 'Unchanged lines shown around each change. The rest fold into a bar you can click to expand.'
+      },
+      {
+        field: 'diffColors',
+        title: 'Diff colors',
+        description: 'Colors for additions and deletions, including change counts.'
       }
     ],
-    keywords: 'font size diff whitespace'
+    keywords:
+      'diff diffs layout split side by side inline stacked unified whitespace wrap line numbers gutter context expanded collapsed unchanged fold colours colors red green blue orange colorblind additions deletions'
   },
   {
     id: 'formatters',
@@ -324,43 +393,100 @@ export const SETTINGS_SECTIONS = [
     keywords: 'dictation microphone whisper model download'
   },
   {
+    // Keeps the `agents` id from before it was named Sessions, so links and saved dialog state still open it.
     id: 'agents',
-    label: 'Agents',
+    label: 'Sessions',
     group: 'Agents',
-    icon: BotIcon,
+    icon: MessagesSquareIcon,
     rows: [
       {
         field: 'defaultAgent',
         title: 'Default agent',
-        description: 'The connection a new session starts with. Add or turn on connections in Providers.'
+        description: 'The connection a new session starts with. Add or turn on connections in Providers.',
+        group: 'New sessions'
       },
       {
         field: 'defaultModel',
         title: 'Default model',
-        description: 'The model a new session starts with, from the default agent’s list.'
+        description: 'The model a new session starts with, from the default agent’s list.',
+        group: 'New sessions'
+      },
+      {
+        field: 'defaultEffort',
+        title: 'Default effort',
+        description: 'The reasoning effort a new session starts with. Pick a default model that offers a choice.',
+        group: 'New sessions'
+      },
+      {
+        field: 'fallbackInstance',
+        title: 'Fallback model',
+        description: 'Used for a new session when the default model’s account is out of usage.',
+        group: 'New sessions'
       },
       {
         field: 'access',
         title: 'Access level',
-        description: 'How much a new session’s agent may do without asking. The composer changes it per session.'
+        description: 'How much a new session’s agent may do without asking. The composer changes it per session.',
+        group: 'New sessions'
+      },
+      {
+        field: 'newSessionProject',
+        title: 'Project',
+        description:
+          'Where a new session starts when you have not picked a project. Each project can set its own model.',
+        group: 'New sessions'
+      },
+      {
+        field: 'snoozePresets',
+        title: 'Snooze options',
+        description: 'Choices in every snooze menu, listed soonest first. Weekdays mean the next one after today.',
+        stacked: true,
+        group: 'Snooze'
+      },
+      {
+        field: 'resumeAfterLimit',
+        title: 'Resume after usage limits',
+        description:
+          'When a turn stops on a Claude or Codex usage limit, send “Continue” once the limit resets. You can cancel it in each session.',
+        group: 'Usage limits'
+      },
+      {
+        field: 'snoozeUntilLimitReset',
+        title: 'Snooze until limits reset',
+        description:
+          'Snooze a session stopped by a usage limit until the limit resets. Turn on resume to continue it then.',
+        group: 'Usage limits'
       },
       {
         field: 'autoSettle',
         title: 'Auto-settle inactive sessions',
-        description: 'Settle sessions with no activity and no running turn, at launch and every hour.'
+        description: 'Settle sessions with no activity and no running turn, at launch and every hour.',
+        group: 'Auto-settle'
       },
       {
         field: 'autoSettleDays',
-        title: 'Settle after',
-        description: 'Days without activity before a session is settled.'
+        title: 'Days of inactivity before auto-settle',
+        description: 'Any new prompt brings a settled session back.',
+        group: 'Auto-settle',
+        dependsOn: 'autoSettle'
+      },
+      {
+        field: 'autoSettleKeepUnread',
+        title: 'Keep sessions with unread replies',
+        description:
+          'Inactivity does not settle a session whose last reply you have not opened. Pinned sessions never settle.',
+        group: 'Auto-settle',
+        dependsOn: 'autoSettle'
       },
       {
         field: 'settleScheduleRuns',
         title: 'Settle schedule runs automatically when they finish',
-        description: 'A finished schedule run moves to Settled; its schedule’s history still opens it.'
+        description: 'A finished schedule run moves to Settled; its schedule’s history still opens it.',
+        group: 'Auto-settle'
       }
     ],
-    keywords: 'settle inactive idle archive schedule'
+    keywords:
+      'sessions threads new session default agent model effort reasoning fallback out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive schedule'
   },
   {
     // Keeps the `accounts` id that the usage popover opens; the Providers section replaces its body.
@@ -372,6 +498,31 @@ export const SETTINGS_SECTIONS = [
     component: 'providers',
     keywords:
       'providers instance account usage limits plan sign in claude codex opencode gemini muse models binary config environment'
+  },
+  {
+    id: 'usage',
+    label: 'Usage',
+    group: 'Agents',
+    icon: ChartColumnIcon,
+    rows: [
+      {
+        field: 'usageDisplay',
+        title: 'Show usage as',
+        description: 'Percent of each limit left, or percent used.'
+      },
+      {
+        field: 'usageModelWindows',
+        title: 'Show per-model weekly limits',
+        description: 'Also list weekly limits that apply to one model, such as Opus or Spark.'
+      },
+      {
+        field: 'usageInTopBar',
+        title: 'Usage button in the top bar',
+        description: 'The gauge button beside Settings that opens these meters.'
+      }
+    ],
+    component: 'usage',
+    keywords: 'usage limits quota rate limit five hour 5-hour weekly session reset remaining used percent meter top bar'
   },
   {
     id: 'projects',

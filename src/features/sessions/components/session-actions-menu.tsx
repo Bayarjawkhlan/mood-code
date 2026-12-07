@@ -142,8 +142,8 @@ export const SessionActionsMenu = ({ sessionId, location, onFork }: SessionActio
                       {summary.base ? `Changes vs ${summary.base}` : 'Uncommitted changes'}
                     </span>
                     <span className="flex shrink-0 gap-1.5 font-mono text-xs tabular-nums">
-                      <span className="text-git-added">+{formatCount(summary.added)}</span>
-                      <span className="text-git-deleted">−{formatCount(summary.removed)}</span>
+                      <span className="text-diff-added">+{formatCount(summary.added)}</span>
+                      <span className="text-diff-deleted">−{formatCount(summary.removed)}</span>
                     </span>
                   </DropdownMenuLabel>
                 ) : null}

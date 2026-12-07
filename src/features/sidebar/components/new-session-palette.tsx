@@ -12,22 +12,27 @@ import {
 } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Kbd } from '@/components/ui/kbd'
+import { NEW_SESSION_PROJECT } from '@/features/settings/constants'
+import { useSettings } from '@/features/settings/store'
 import { useCommandKeys } from '@/features/shortcuts/store'
 import { formatCombo } from '@/features/shortcuts/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { NO_PROJECT, PROJECT_SHORTCUT_COUNT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ProjectChoice } from '@/features/workspace/types'
-import { paletteProjects, pickProjectFolder, useActiveProject } from '@/features/workspace/utils'
+import { paletteProjects, pickProjectFolder, useDefaultSessionProject } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 
 import { projectItemValue, useStartDraft } from '../utils'
+
+const NO_PROJECT_VALUE = 'no project scratch'
 
 export const NewSessionPalette = () => {
   const isOpen = useWorkspace((state) => state.paletteOpen)
   const setOpen = useWorkspace((state) => state.setPaletteOpen)
   const projects = useWorkspace((state) => state.projects)
-  const activeProject = useActiveProject()
+  const defaultProject = useDefaultSessionProject()
+  const isNoProjectDefault = useSettings((state) => state.newSessionProject === NEW_SESSION_PROJECT.none)
   const noProjectKeys = useCommandKeys('session.newWithoutProject')
 
   const startDraft = useStartDraft()
@@ -89,7 +94,9 @@ export const NewSessionPalette = () => {
           <DialogDescription>Pick the project the session works in</DialogDescription>
         </DialogHeader>
         <Command
-          defaultValue={activeProject ? projectItemValue(activeProject) : undefined}
+          defaultValue={
+            defaultProject ? projectItemValue(defaultProject) : isNoProjectDefault ? NO_PROJECT_VALUE : undefined
+          }
           onKeyDown={handleKeyDown}
           className="rounded-[16px]!"
         >
@@ -123,7 +130,7 @@ export const NewSessionPalette = () => {
               </CommandGroup>
             ) : null}
             <CommandGroup forceMount>
-              <CommandItem value="no project scratch" onSelect={() => handleChoose(NO_PROJECT)} className="gap-2.5">
+              <CommandItem value={NO_PROJECT_VALUE} onSelect={() => handleChoose(NO_PROJECT)} className="gap-2.5">
                 <ProjectAvatar project={null} size="md" />
                 <span className="font-medium">No project</span>
                 <span className="min-w-0 truncate text-xs text-muted-foreground">Runs in an empty scratch folder</span>

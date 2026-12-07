@@ -138,8 +138,8 @@ const APPROVAL_ICONS: Record<ApprovalKind, typeof WrenchIcon> = {
 }
 
 const diffLineClass = (line: string) => {
-  if (line.startsWith('+')) return 'text-git-added'
-  if (line.startsWith('-')) return 'text-git-deleted'
+  if (line.startsWith('+')) return 'text-diff-added'
+  if (line.startsWith('-')) return 'text-diff-deleted'
   return undefined
 }
 

@@ -34,6 +34,7 @@ import type {
   QueuedPrompt,
   ScheduleLink,
   Session,
+  SessionLimit,
   SubSession,
   TurnStatus
 } from '@/features/workspace/types'
@@ -233,10 +234,18 @@ const parseSession = (
     extraDirs: parseList(raw.extraDirs, (dir) => (typeof dir === 'string' && isGrantableDir(dir, home) ? dir : null)),
     ...(typeof raw.cwd === 'string' && raw.cwd.startsWith('/') ? { cwd: raw.cwd } : {}),
     ...parseScheduleLink(raw.schedule),
+    ...parseLimit(raw.limit),
     queue: parseList(raw.queue, parseQueued),
     unread: raw.unread === true,
     items: parseList(raw.items, parseItem),
     subSessions: parseList(raw.subSessions, parseSubSession)
+  }
+}
+
+const parseLimit = (raw: unknown): { limit?: SessionLimit } => {
+  if (!isRecord(raw) || typeof raw.hitAt !== 'number') return {}
+  return {
+    limit: { hitAt: raw.hitAt, resetsAt: numberOr(raw.resetsAt, null), resumeAt: numberOr(raw.resumeAt, null) }
   }
 }
 

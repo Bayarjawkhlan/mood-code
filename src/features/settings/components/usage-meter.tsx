@@ -4,25 +4,31 @@ import { PROVIDER_ACCENTS } from '@/features/models/constants'
 import { formatDuration, percentLeft, windowLength, windowTitle } from '@/features/models/utils'
 import type { AgentKind, UsageWindow } from '@/lib/ipc'
 
+import { useSettings } from '../store'
+
 type UsageMeterProps = { limit: UsageWindow; provider: AgentKind; now: number }
 
 const USED_HATCH =
   'repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in oklab, var(--foreground) 9%, transparent) 4px 5px)'
 
 export const UsageMeter = ({ limit, provider, now }: UsageMeterProps) => {
+  const display = useSettings((state) => state.usageDisplay)
+
   const left = percentLeft(limit)
+  const shown = display === 'used' ? 100 - left : left
+  const word = display === 'used' ? 'used' : 'left'
   const resetsIn = limit.resetsAt === null ? null : Math.max(0, limit.resetsAt - now)
   const length = windowLength(limit)
   const timeLeft = resetsIn !== null && length !== null ? Math.min(1, resetsIn / length) : null
-  const summary = `${left}% left${resetsIn === null ? '' : `, resets in ${formatDuration(resetsIn)}`}`
+  const summary = `${shown}% ${word}${resetsIn === null ? '' : `, resets in ${formatDuration(resetsIn)}`}`
 
   return (
     <div className="grid grid-cols-[150px_minmax(0,1fr)] items-center gap-6 px-4 py-3">
       <div className="flex min-w-0 flex-col">
         <span className="truncate text-[13px] text-foreground">{windowTitle(limit)}</span>
         <span className="flex items-baseline gap-1.5">
-          <span className="text-2xl leading-8 font-medium tabular-nums text-foreground">{left}%</span>
-          <span className="text-xs text-muted-foreground">left</span>
+          <span className="text-2xl leading-8 font-medium tabular-nums text-foreground">{shown}%</span>
+          <span className="text-xs text-muted-foreground">{word}</span>
         </span>
       </div>
 
@@ -35,7 +41,7 @@ export const UsageMeter = ({ limit, provider, now }: UsageMeterProps) => {
         <div
           className="absolute inset-y-0 left-0 rounded-l-md"
           style={{
-            width: `${left}%`,
+            width: `${shown}%`,
             backgroundColor: `color-mix(in oklab, ${PROVIDER_ACCENTS[provider]} 45%, var(--card))`
           }}
         />

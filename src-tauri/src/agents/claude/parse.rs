@@ -56,7 +56,11 @@ impl StreamParser {
                 self.assistant(value, parent)
             }
             Some("user") if value["isReplay"] != true => self.tool_results(value),
-            Some("rate_limit_event") => self.usage(value).into_iter().collect(),
+            Some("rate_limit_event") => self
+                .usage(value)
+                .into_iter()
+                .chain(limit_reached(value))
+                .collect(),
             Some("result") => {
                 turn_ended = true;
                 self.result(value)
@@ -258,6 +262,9 @@ impl StreamParser {
                     })
                 })
                 .unwrap_or_else(|| "The agent turn failed".into());
+            if let Some(resets_at) = legacy_limit_reset(&message) {
+                events.push(SessionEvent::LimitReached { resets_at });
+            }
             events.push(SessionEvent::Error { message });
         }
         events.push(SessionEvent::TurnDone {
@@ -268,6 +275,38 @@ impl StreamParser {
         });
         events
     }
+}
+
+fn limit_reached(value: &Value) -> Option<SessionEvent> {
+    let info = value.get("rate_limit_info")?;
+    if info["status"] != "rejected" {
+        return None;
+    }
+    let resets_at = info["resetsAt"].as_i64().or_else(|| {
+        info["unifiedWindows"]
+            .as_object()?
+            .values()
+            .filter(|window| window["status"] == "rejected")
+            .filter_map(|window| window["resetsAt"].as_i64())
+            .max()
+    });
+    Some(SessionEvent::LimitReached {
+        resets_at: resets_at.map(usage::seconds_to_millis),
+    })
+}
+
+// Older CLIs end a limited turn with "Claude AI usage limit reached|<reset, Unix seconds>".
+fn legacy_limit_reset(message: &str) -> Option<Option<i64>> {
+    let (head, tail) = message.split_once('|').unwrap_or((message, ""));
+    if !head.to_lowercase().contains("usage limit reached") {
+        return None;
+    }
+    Some(
+        tail.trim()
+            .parse::<i64>()
+            .ok()
+            .map(usage::seconds_to_millis),
+    )
 }
 
 fn text_delta(value: &Value, parent: Option<String>) -> Option<SessionEvent> {
@@ -477,5 +516,63 @@ mod tests {
             parse(&mut p, AGENT_RESULT).events.is_empty(),
             "the card finishes once"
         );
+    }
+
+    // RATE_LIMIT with the five-hour window used up, as the CLI reports a rejected request.
+    const RATE_LIMITED: &str = r#"{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1796364600,"rateLimitType":"five_hour","overageStatus":"rejected","overageDisabledReason":"org_level_disabled","isUsingOverage":false,"unifiedWindows":{"five_hour":{"utilization":1.0,"resetsAt":1796364600,"status":"rejected"},"seven_day":{"utilization":0.4,"resetsAt":1796799600,"status":"allowed"}}},"uuid":"9e03c0e4-6869-42e3-a9ee-0c4bf752aafd","session_id":"0edd5034-81a1-41a9-9509-2cd79cf01a3e"}"#;
+    const LIMITED_RESULT: &str = r#"{"type":"result","subtype":"success","is_error":true,"duration_ms":412,"num_turns":1,"result":"Claude AI usage limit reached|1796364600","session_id":"0edd5034-81a1-41a9-9509-2cd79cf01a3e","total_cost_usd":0,"terminal_reason":"completed"}"#;
+
+    #[test]
+    fn an_allowed_rate_limit_event_is_only_usage() {
+        let events = parse(&mut parser(), RATE_LIMIT).events;
+        assert!(matches!(events.as_slice(), [SessionEvent::Usage { .. }]));
+    }
+
+    #[test]
+    fn a_rejected_rate_limit_event_reports_the_limit_and_its_reset() {
+        let events = parse(&mut parser(), RATE_LIMITED).events;
+        assert!(matches!(events[0], SessionEvent::Usage { .. }));
+        assert_eq!(
+            events[1],
+            SessionEvent::LimitReached {
+                resets_at: Some(1_796_364_600_000)
+            }
+        );
+    }
+
+    #[test]
+    fn a_rejected_event_without_a_top_level_reset_uses_the_rejected_window() {
+        let line = RATE_LIMITED.replace(
+            r#""resetsAt":1796364600,"rateLimitType""#,
+            r#""rateLimitType""#,
+        );
+        let events = parse(&mut parser(), &line).events;
+        assert_eq!(
+            events.last(),
+            Some(&SessionEvent::LimitReached {
+                resets_at: Some(1_796_364_600_000)
+            })
+        );
+    }
+
+    #[test]
+    fn the_legacy_limit_result_reports_the_limit_before_the_error() {
+        let events = parse(&mut parser(), LIMITED_RESULT).events;
+        assert_eq!(
+            events[0],
+            SessionEvent::LimitReached {
+                resets_at: Some(1_796_364_600_000)
+            }
+        );
+        assert!(matches!(events[1], SessionEvent::Error { .. }));
+        assert!(matches!(
+            events[2],
+            SessionEvent::TurnDone { ok: false, .. }
+        ));
+        assert_eq!(
+            legacy_limit_reset("Claude AI usage limit reached"),
+            Some(None)
+        );
+        assert_eq!(legacy_limit_reset("Prompt is too long"), None);
     }
 }

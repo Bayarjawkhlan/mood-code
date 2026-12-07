@@ -42,8 +42,10 @@ keeps a long-lived CLI process (or a session on a shared server) and talks to it
    Claude message uuid and the Codex `clientUserMessageId`, and it is what rewind and fork point at. It fails while a
    turn is running: the app keeps its own queue and sends the next item after `turnDone`.
 3. Events stream through the channel: `started`, `textDelta`, `text` (final), `tool`, `toolResult`, `subagent`,
-   `turnDone`, `usage`, `notice`, `error`, `exited`. Events from a subagent carry `parentToolUseId`, the id of its
-   `subagent` card.
+   `turnDone`, `usage`, `limitReached`, `notice`, `error`, `exited`. Events from a subagent carry `parentToolUseId`,
+   the id of its `subagent` card. `limitReached { resetsAt }` comes before the failed `turnDone` of a turn stopped by
+   the account's usage limit: Claude's `rate_limit_event` with `status: "rejected"` (or a legacy `usage limit
+   reached|<epoch>` result), Codex's `codexErrorInfo: "usageLimitExceeded"` (no reset time). Other kinds never send it.
 4. `sessionInterrupt` stops the turn; it ends with `turnDone { stopped: true }`. `sessionRewind(beforeMessageId)` cuts
    the CLI conversation to just before that prompt. `sessionFork(newSessionId, upToMessageId | null)` copies the
    conversation (all of it, or through that prompt's answer) into a new session and returns its provider id.

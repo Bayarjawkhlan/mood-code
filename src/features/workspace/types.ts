@@ -2,7 +2,7 @@ import type { ModelChoice } from '@/features/models/types'
 import type { ProjectScript } from '@/features/scripts/types'
 import type { AgentKind, MemoryChange, PendingStart, SubagentStatus } from '@/lib/ipc'
 
-import type { NO_PROJECT, PROJECT_COLORS, PROJECT_ICONS, SNOOZE_OPTIONS } from './constants'
+import type { NO_PROJECT, PROJECT_COLORS, PROJECT_ICONS, SNOOZE_DAYS, SNOOZE_UNITS } from './constants'
 
 export type ProjectId = string & { readonly __brand: 'ProjectId' }
 
@@ -107,6 +107,8 @@ export type Session = {
   choice: ModelChoice | null
   // Attached folders outside the working folder; missing on sessions made before attachments.
   extraDirs?: Array<string>
+  // Set when the last turn stopped on a usage limit; `resumeAt` when a resume is scheduled.
+  limit?: SessionLimit
   // A fixed working folder that is neither a project nor a scratch folder (a schedule's folder).
   cwd?: string
   schedule?: ScheduleLink
@@ -127,4 +129,14 @@ export type ParkedBucket = Extract<SessionBucket, 'snoozed' | 'settled'>
 
 export type ProjectChoice = ProjectId | typeof NO_PROJECT
 
-export type SnoozeOption = (typeof SNOOZE_OPTIONS)[number]['id']
+export type SnoozeDay = (typeof SNOOZE_DAYS)[number]
+
+export type SnoozeUnit = (typeof SNOOZE_UNITS)[number]['id']
+
+// `time` is local 24-hour `HH:MM`.
+export type SnoozePreset = { kind: 'after'; minutes: number } | { kind: 'at'; day: SnoozeDay; time: string }
+
+// One snooze menu entry for a moment: `when` is the clock time shown beside the label.
+export type SnoozeChoice = { id: string; preset: SnoozePreset; label: string; when: string; until: number }
+
+export type SessionLimit = { hitAt: number; resetsAt: number | null; resumeAt: number | null }

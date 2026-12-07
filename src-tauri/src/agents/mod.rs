@@ -193,6 +193,10 @@ pub enum SessionEvent {
         account: AccountRef,
         windows: Vec<UsageWindow>,
     },
+    // The account hit its usage limit; `resets_at` (Unix ms) is null when the CLI did not say when it resets.
+    LimitReached {
+        resets_at: Option<i64>,
+    },
     Notice {
         message: String,
     },

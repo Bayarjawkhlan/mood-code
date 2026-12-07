@@ -10,6 +10,8 @@ import {
   ACCESS_OPTIONS,
   AUTO_SETTLE_DAYS,
   CHAT_WIDTH_OPTIONS,
+  DIFF_COLOR_OPTIONS,
+  DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
   FONT_SIZES,
   INTERFACE_FONT_SIZES,
@@ -17,15 +19,23 @@ import {
   QUIT_OPTIONS,
   SEND_WITH_OPTIONS,
   TIME_FORMAT_OPTIONS,
-  TOOL_CALL_OPTIONS
+  TOOL_CALL_OPTIONS,
+  USAGE_DISPLAY_OPTIONS
 } from '../constants'
 import { DEFAULT_SETTINGS, useSettings } from '../store'
 import type { Settings, SettingsField } from '../types'
 import { clampSettleDays, voiceLanguageOptions } from '../utils'
 import { CommitAgentSelect } from './commit-agent-select'
 import { CommitModelSelect } from './commit-model-select'
-import { DefaultAgentSelect, DefaultModelSelect } from './default-agent-select'
+import {
+  DefaultAgentSelect,
+  DefaultEffortSelect,
+  DefaultModelSelect,
+  FallbackModelSelect
+} from './default-agent-select'
 import { FontPicker } from './font-picker'
+import { NewSessionProjectSelect } from './new-session-project-select'
+import { SnoozePresetsEditor } from './snooze-presets-editor'
 
 type SettingControlProps = { field: SettingsField; id: string; describedBy: string }
 
@@ -67,6 +77,22 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <OptionSelect field={field} options={TOOL_CALL_OPTIONS} id={id} describedBy={describedBy} />
     case 'diffLayout':
       return <OptionSelect field={field} options={DIFF_LAYOUT_OPTIONS} id={id} describedBy={describedBy} />
+    case 'diffContext':
+      return <OptionSelect field={field} options={DIFF_CONTEXT_OPTIONS} id={id} describedBy={describedBy} />
+    case 'usageDisplay':
+      return <OptionSelect field={field} options={USAGE_DISPLAY_OPTIONS} id={id} describedBy={describedBy} />
+    case 'diffColors':
+      return <DiffColorsSelect id={id} describedBy={describedBy} />
+    case 'snoozePresets':
+      return <SnoozePresetsEditor id={id} describedBy={describedBy} />
+    case 'newSessionProject':
+      return <NewSessionProjectSelect id={id} describedBy={describedBy} />
+    case 'defaultEffort':
+      return <DefaultEffortSelect id={id} describedBy={describedBy} />
+    case 'fallbackInstance':
+      return <FallbackModelSelect id={id} describedBy={describedBy} />
+    case 'fallbackModel':
+      return null
     case 'interfaceFontSize':
       return (
         <Select
@@ -119,6 +145,13 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'confirmCloseTerminal':
     case 'keepAwake':
     case 'diffHideWhitespace':
+    case 'diffWordWrap':
+    case 'diffLineNumbers':
+    case 'resumeAfterLimit':
+    case 'snoozeUntilLimitReset':
+    case 'autoSettleKeepUnread':
+    case 'usageModelWindows':
+    case 'usageInTopBar':
     case 'autoSettle':
     case 'settleScheduleRuns':
     case 'notifyToast':
@@ -221,6 +254,8 @@ type OptionFieldName =
   | 'sendWith'
   | 'toolCalls'
   | 'diffLayout'
+  | 'diffContext'
+  | 'usageDisplay'
 
 type OptionSelectProps<F extends OptionFieldName> = {
   field: F
@@ -256,6 +291,46 @@ const OptionSelect = <F extends OptionFieldName>({ field, options, id, described
               ) : (
                 option.label
               )}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  )
+}
+
+const DiffColorsSelect = ({ id, describedBy }: { id: string; describedBy: string }) => {
+  const value = useSettings((state) => state.diffColors)
+  const update = useSettings((state) => state.update)
+
+  const handleChange = (next: string) => {
+    const option = DIFF_COLOR_OPTIONS.find((candidate) => candidate.id === next)
+    if (option) update({ diffColors: option.id })
+  }
+
+  const swatches = (option: (typeof DIFF_COLOR_OPTIONS)[number]) => (
+    <span aria-hidden className="flex items-center gap-1">
+      <span className="size-2 rounded-full" style={{ backgroundColor: option.deleted }} />
+      <span className="size-2 rounded-full" style={{ backgroundColor: option.added }} />
+    </span>
+  )
+  const current = DIFF_COLOR_OPTIONS.find((option) => option.id === value) ?? DIFF_COLOR_OPTIONS[0]
+  return (
+    <Select value={value} onValueChange={handleChange}>
+      <SelectTrigger id={id} aria-describedby={describedBy} className="w-44 text-[13px]">
+        <SelectValue>
+          <span className="flex items-center gap-2">
+            {swatches(current)}
+            {current.label}
+          </span>
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent position="popper" align="end">
+        <SelectGroup>
+          {DIFF_COLOR_OPTIONS.map((option, index) => (
+            <SelectItem key={option.id} value={option.id} className="text-[13px]">
+              {swatches(option)}
+              {index === 0 ? `${option.label} (default)` : option.label}
             </SelectItem>
           ))}
         </SelectGroup>

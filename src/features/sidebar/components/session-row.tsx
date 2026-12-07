@@ -15,7 +15,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
@@ -26,7 +25,6 @@ import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useSessionDragStart } from '@/features/splits/session-drag'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
-import { SNOOZE_OPTIONS } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ParkedBucket, Session } from '@/features/workspace/types'
 import {
@@ -45,6 +43,7 @@ import { requestDeleteSession, sessionRowLabel, showDateTitle } from '../utils'
 import { DeleteSessionDialog } from './delete-session-dialog'
 import { SessionContextMenu } from './session-context-menu'
 import { SessionHoverCard } from './session-hover-card'
+import { SnoozeDropdownItems } from './snooze-menu-items'
 
 const useSessionProject = (session: Session) =>
   useWorkspace((state) => state.projects.find((project) => project.id === session.projectId) ?? null)
@@ -133,17 +132,10 @@ export const SessionRow = memo(({ session, now }: SessionRowProps) => {
                   </button>
                 </DropdownMenuTrigger>
               </IconTooltip>
-              <DropdownMenuContent align="end" className="min-w-44">
+              <DropdownMenuContent align="end" className="min-w-56">
                 <DropdownMenuGroup>
                   <DropdownMenuLabel>Snooze</DropdownMenuLabel>
-                  {SNOOZE_OPTIONS.map((option) => (
-                    <DropdownMenuItem
-                      key={option.id}
-                      onSelect={() => snoozeSession(session.id, option.id)}
-                    >
-                      {option.label}
-                    </DropdownMenuItem>
-                  ))}
+                  <SnoozeDropdownItems sessionId={session.id} />
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>

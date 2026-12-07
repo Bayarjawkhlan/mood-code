@@ -45,6 +45,12 @@ settled session it is not listed at all, only in Settings → Archive, where it 
 **Usage**: how much of an account's rate-limit windows (5-hour session, weekly, weekly per model) is left, and when
 each resets.
 
+**Usage limit stop**: a turn that ended because its account used up a usage window. The session shows when the limit
+resets and, if the user wants, resumes on its own a minute after.
+
+**Snooze option**: one choice in the snooze menus, a duration ("In 3 hours") or a day and time ("Tomorrow 09:00"),
+set in Settings → Sessions.
+
 **Active project**: the project of whatever the user focused last: a session view or the project picker in the
 right sidebar. The right sidebar, the terminal and the new-session palette start from it. A no-project session makes
 its scratch folder the active location.

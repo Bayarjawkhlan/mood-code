@@ -260,6 +260,8 @@ export type SessionEvent =
   | { type: 'subagent'; id: string; name: string; description: string; status: SubagentStatus }
   | { type: 'turnDone'; ok: boolean; stopped: boolean; costUsd: number | null; durationMs: number | null }
   | { type: 'usage'; account: AccountRef; windows: Array<UsageWindow> }
+  // `resetsAt` (Unix ms) is null when the CLI did not say when the limit resets.
+  | { type: 'limitReached'; resetsAt: number | null }
   | { type: 'notice'; message: string }
   | { type: 'error'; message: string }
   | { type: 'approvalRequested'; requestId: string; kind: ApprovalKind; tool: string; detail: string }
@@ -542,6 +544,12 @@ export const ipc = {
   providerSetModels: (id: string, models: ModelPrefs) =>
     invoke<ProviderInstance>('provider_set_models', { id, models }),
   usageRead: (account: AccountRef) => invoke<UsageRead>('usage_read', { account }),
+  // Returns when the resume fires (Unix ms): a minute after `resetsAt`, or after now when that has passed.
+  limitResumeSet: (sessionId: string, resetsAt: number) =>
+    invoke<number>('limit_resume_set', { sessionId, resetsAt }),
+  limitResumeClear: (sessionId: string) => invoke<void>('limit_resume_clear', { sessionId }),
+  onLimitResumeDue: (handler: (sessionId: string) => void) =>
+    listen<string>('limit-resume-due', (event) => handler(event.payload)),
   // `turnId` is the app's message id of the prompt about to run; null when `root` is not a git repository.
   checkpointCreate: (root: string, sessionId: string, turnId: string) =>
     invoke<string | null>('checkpoint_create', { root, sessionId, turnId }),

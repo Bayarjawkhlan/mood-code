@@ -3,10 +3,12 @@ import { open } from '@tauri-apps/plugin-dialog'
 import { useEffect, useMemo } from 'react'
 import { toast } from 'sonner'
 
+import { NEW_SESSION_PROJECT } from '@/features/settings/constants'
+import { useSettings } from '@/features/settings/store'
 import type { TimeFormat } from '@/features/settings/types'
 import { ipc } from '@/lib/ipc'
 
-import { NO_PROJECT, PROJECT_COLORS, PROJECT_INITIALS_MAX } from './constants'
+import { NO_PROJECT, PROJECT_COLORS, PROJECT_INITIALS_MAX, SNOOZE_UNITS, WEEKDAYS } from './constants'
 import { useProjectIcons, useWorkspace } from './store'
 import type {
   ActiveLocation,
@@ -18,7 +20,9 @@ import type {
   ProjectId,
   Session,
   SessionBucket,
-  SnoozeOption
+  SnoozeChoice,
+  SnoozeDay,
+  SnoozePreset
 } from './types'
 
 export const sessionBucket = (session: Session, now: number): SessionBucket => {
@@ -65,27 +69,81 @@ export const lastActivityAt = (session: Session) => session.lastTurnEndedAt ?? s
 
 export const listOrderAt = (session: Session) => session.turnStartedAt ?? lastActivityAt(session)
 
-const HOUR_MS = 60 * 60 * 1000
+const MINUTE_MS = 60_000
 
-const nextMorning = (from: Date, days: number) => {
-  const date = new Date(from)
-  date.setDate(date.getDate() + days)
-  date.setHours(9, 0, 0, 0)
-  return date.getTime()
+const plural = (count: number, one: string, other: string) => `${count} ${count === 1 ? one : other}`
+
+// The largest unit that divides the duration evenly: 90 stays minutes, 120 is 2 hours.
+export const splitSnoozeMinutes = (minutes: number) => {
+  const unit = [...SNOOZE_UNITS].reverse().find((candidate) => minutes % candidate.minutes === 0) ?? SNOOZE_UNITS[0]
+  return { amount: minutes / unit.minutes, unit }
 }
 
-export const snoozeUntil = (option: SnoozeOption, now: Date) => {
-  switch (option) {
-    case 'hour':
-      return now.getTime() + HOUR_MS
-    case 'threeHours':
-      return now.getTime() + 3 * HOUR_MS
-    case 'tomorrow':
-      return nextMorning(now, 1)
-    case 'monday':
-      return nextMorning(now, (8 - now.getDay()) % 7 || 7)
+const durationLabel = (minutes: number) => {
+  const { amount, unit } = splitSnoozeMinutes(minutes)
+  return `In ${plural(amount, unit.one, unit.other)}`
+}
+
+const capitalize = (word: string) => `${word.slice(0, 1).toUpperCase()}${word.slice(1)}`
+
+const snoozeDaysAhead = (day: SnoozeDay, now: Date) => {
+  if (day === 'today') return 0
+  if (day === 'tomorrow') return 1
+  return (WEEKDAYS.indexOf(day) - now.getDay() + 7) % 7 || 7
+}
+
+// T3 Code's labels follow the real gap in days, so a Monday option on a Sunday reads "Tomorrow".
+const atLabel = (day: SnoozeDay, hour: number, daysAhead: number) => {
+  if (daysAhead === 0) return hour < 12 ? 'This morning' : hour < 17 ? 'This afternoon' : 'This evening'
+  if (daysAhead === 1) return 'Tomorrow'
+  if (day === 'monday') return 'Next week'
+  return daysAhead === 7 ? `Next ${capitalize(day)}` : capitalize(day)
+}
+
+const clockTime = (date: Date) => date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+
+const dayAndTime = (date: Date) => `${date.toLocaleDateString(undefined, { weekday: 'short' })} ${clockTime(date)}`
+
+export const snoozePresetId = (preset: SnoozePreset) =>
+  preset.kind === 'after' ? `after:${preset.minutes}` : `at:${preset.day}:${preset.time}`
+
+// Null for a Today option whose time has passed.
+export const resolveSnoozePreset = (preset: SnoozePreset, now: Date): SnoozeChoice | null => {
+  if (preset.kind === 'after') {
+    const wake = new Date(now.getTime() + preset.minutes * MINUTE_MS)
+    const when = wake.toDateString() === now.toDateString() ? clockTime(wake) : dayAndTime(wake)
+    return { id: snoozePresetId(preset), preset, label: durationLabel(preset.minutes), when, until: wake.getTime() }
   }
+  const [hour = 0, minute = 0] = preset.time.split(':').map(Number)
+  const daysAhead = snoozeDaysAhead(preset.day, now)
+  // Calendar days, not 24-hour steps, so a daylight saving change does not move the wake to another day.
+  const wake = new Date(now)
+  wake.setDate(wake.getDate() + daysAhead)
+  wake.setHours(hour, minute, 0, 0)
+  if (wake.getTime() <= now.getTime()) return null
+  const label = atLabel(preset.day, hour, daysAhead)
+  const when = label === 'Next week' ? dayAndTime(wake) : clockTime(wake)
+  return { id: snoozePresetId(preset), preset, label, when, until: wake.getTime() }
 }
+
+// The snooze menu: soonest first, one entry per wake minute.
+export const snoozeChoices = (presets: ReadonlyArray<SnoozePreset>, now: Date) => {
+  const wakeMinute = (choice: SnoozeChoice) => Math.floor(choice.until / MINUTE_MS)
+  const seen = new Set<number>()
+  return presets
+    .map((preset) => resolveSnoozePreset(preset, now))
+    .filter((choice): choice is SnoozeChoice => choice !== null)
+    .sort((a, b) => wakeMinute(a) - wakeMinute(b))
+    .filter((choice) => {
+      if (seen.has(wakeMinute(choice))) return false
+      seen.add(wakeMinute(choice))
+      return true
+    })
+}
+
+// A duration counts from the pick; a set time keeps the time the menu showed.
+export const snoozeChoiceUntil = (choice: SnoozeChoice) =>
+  choice.preset.kind === 'after' ? Date.now() + choice.preset.minutes * MINUTE_MS : choice.until
 
 // A pin only means something in the active list, so parking a session takes its pin away.
 export const setSessionPinned = (id: string, pinned: boolean) =>
@@ -96,13 +154,10 @@ export const setSessionPinned = (id: string, pinned: boolean) =>
 export const settleSession = (id: string, settled: boolean) =>
   useWorkspace.getState().placeSession(id, settled ? { settledAt: Date.now(), pinnedAt: null } : { settledAt: null })
 
-export const snoozeSession = (id: string, option: SnoozeOption | null) =>
+export const snoozeSession = (id: string, until: number | null) =>
   useWorkspace
     .getState()
-    .placeSession(
-      id,
-      option === null ? { snoozedUntil: null } : { snoozedUntil: snoozeUntil(option, new Date()), pinnedAt: null }
-    )
+    .placeSession(id, until === null ? { snoozedUntil: null } : { snoozedUntil: until, pinnedAt: null })
 
 export const setSessionArchived = (id: string, archived: boolean) =>
   useWorkspace.getState().placeSession(id, archived ? { archivedAt: Date.now(), pinnedAt: null } : { archivedAt: null })
@@ -251,11 +306,22 @@ export const useScratchLocation = () =>
     return latest?.scratchPath ?? null
   })
 
-export const useDraftProject = () => {
+// Where a new session starts when nothing was picked (Settings → Sessions → Project); null is no project.
+export const useDefaultSessionProject = () => {
   const activeProject = useActiveProject()
+  const setting = useSettings((state) => state.newSessionProject)
+  const fixed = useWorkspace(
+    (state) => state.projects.find((project) => project.id === setting && project.archived !== true) ?? null
+  )
+  if (setting === NEW_SESSION_PROJECT.none) return null
+  return fixed ?? activeProject
+}
+
+export const useDraftProject = () => {
+  const defaultProject = useDefaultSessionProject()
   const choice = useWorkspace((state) => state.draftProject ?? state.projectFilter)
   const chosen = useWorkspace((state) => findProject(state.projects, choice))
-  return choice === null ? activeProject : chosen
+  return choice === null ? defaultProject : chosen
 }
 
 const saveProjectImage = async (projectId: ProjectId, dataUrl: string) => {

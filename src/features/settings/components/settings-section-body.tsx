@@ -10,6 +10,7 @@ import { ArchiveSection } from './archive-section'
 import { ProjectsSection } from './projects-section'
 import { ProvidersSection } from './providers-section'
 import { SettingsCard, SettingsRowFrame } from './settings-card'
+import { UsageList } from './usage-list'
 import { VoiceModelRow } from './voice-model-row'
 
 type SettingsSectionBodyProps = {
@@ -44,6 +45,15 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       return <FormattersSection />
     case 'sourceControl':
       return <SourceControlSection rows={section.rows} />
+    case 'usage':
+      return (
+        <>
+          <div className="rounded-lg border bg-card">
+            <UsageList />
+          </div>
+          <SettingsCard rows={section.rows} />
+        </>
+      )
     case 'terminal':
       return (
         <SettingsCard rows={section.rows}>

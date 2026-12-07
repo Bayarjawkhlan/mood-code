@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Toggle } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useGit } from '@/features/git/store'
+import { DIFF_CONTEXT_OPTIONS } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 
@@ -23,14 +24,14 @@ import {
   subscribeDiffs
 } from '../utils'
 
-const COLLAPSE = { margin: 3, minSize: 6 }
-
 type DiffEditorProps = { groupId: string; tab: DiffTab }
 
 export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
   const setDiffView = useEditor((state) => state.setDiffView)
   const fontSize = useSettings((state) => state.editorFontSize)
-  const wordWrap = useSettings((state) => state.editorWordWrap)
+  const wordWrap = useSettings((state) => state.diffWordWrap)
+  const showLineNumbers = useSettings((state) => state.diffLineNumbers)
+  const context = useSettings((state) => state.diffContext)
   const gitStatus = useGit((state) => state.status)
 
   const hostRef = useRef<HTMLDivElement>(null)
@@ -53,10 +54,12 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
         if (cancelled) return
         setError(null)
         setIsDeleted(buffer.modified === null)
-        const extensions = diffExtensions(id, fontSize, wordWrap)
+        const extensions = diffExtensions(id, fontSize, wordWrap, showLineNumbers)
         const original = buffer.original ?? ''
         const modified = buffer.modified ?? ''
         const diffConfig: DiffConfig | undefined = hideWhitespace ? ignoringWhitespace : undefined
+        const { lines } = DIFF_CONTEXT_OPTIONS.find((option) => option.id === context) ?? DIFF_CONTEXT_OPTIONS[0]
+        const collapseUnchanged = lines === null ? undefined : { margin: lines, minSize: lines * 2 }
         let views: Array<EditorView>
         if (mode === 'split') {
           const merge = new MergeView({
@@ -64,7 +67,7 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
             b: { doc: modified, extensions: extensions.modified },
             parent: host,
             gutter: true,
-            collapseUnchanged: COLLAPSE,
+            collapseUnchanged,
             diffConfig
           })
           views = [merge.a, merge.b]
@@ -80,7 +83,7 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
                   original,
                   gutter: true,
                   mergeControls: false,
-                  collapseUnchanged: COLLAPSE,
+                  collapseUnchanged,
                   diffConfig
                 })
               ]
@@ -102,7 +105,20 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
       cancelled = true
       destroy?.()
     }
-  }, [groupId, id, root, relativePath, path, mode, hideWhitespace, fontSize, wordWrap, revision])
+  }, [
+    groupId,
+    id,
+    root,
+    relativePath,
+    path,
+    mode,
+    hideWhitespace,
+    fontSize,
+    wordWrap,
+    showLineNumbers,
+    context,
+    revision
+  ])
 
   // A commit, checkout or save elsewhere changes either side; reload unless the user has unsaved edits here.
   useEffect(() => {

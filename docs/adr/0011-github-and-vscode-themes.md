@@ -1,7 +1,7 @@
 # 0011. Ten themes: Theme, GitHub and VS Code, dark and light
 
 - Date: 2026-12-07
-- Status: Accepted
+- Status: Superseded by [0012](0012-open-theme-list-and-user-themes.md)
 - Supersedes: [0010](0010-theme-variants.md)
 
 ## Context

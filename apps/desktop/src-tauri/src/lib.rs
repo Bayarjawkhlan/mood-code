@@ -18,6 +18,7 @@ mod providers;
 mod scheduler;
 mod search;
 pub mod shell_env;
+mod simulators;
 mod source_control;
 mod store;
 mod terminal;
@@ -110,6 +111,11 @@ pub fn run() {
             issues::issues_labels,
             source_control::git_tool_status,
             source_control::scm_provider_status,
+            simulators::simulator_tools,
+            simulators::simulator_devices,
+            simulators::simulator_open,
+            simulators::simulator_shutdown,
+            simulators::simulator_erase,
             projects::project_icon,
             projects::image_data_url,
             projects::scratch_dir,

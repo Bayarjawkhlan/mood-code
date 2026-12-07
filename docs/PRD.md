@@ -11,11 +11,12 @@ An open-source, desktop-only app (not monetised) that puts three tools in one li
 Problem: developers run an agent harness and a separate editor side by side, usually two Electron apps and two
 Chromium runtimes. One Tauri app cuts that memory.
 
-## What works today (specs 0002–0016, 0018, 0019, ui/0001–0008, 2026-12-07)
+## What works today (specs 0002–0016, 0018–0020, ui/0001–0008, 2026-12-07)
 
 - **Layout**: left sidebar (sessions only) | up to three session splits | editor area with the bottom panel
   (terminal) under it | full-height right sidebar. The editor area fills when no session is open; sessions fill when
-  nothing on the right is open. Header toggles on the right: bottom panel, right sidebar, usage, settings.
+  nothing on the right is open. Header toggles on the right: bottom panel, right sidebar, open simulator, usage,
+  settings.
 - **Active project**: the project of the last focused split, or the one picked at the top of the right sidebar. It
   drives ⌘B (right sidebar Files), the terminal folder, terminal tabs and the new-session palette.
 - **Project icons**: adding a project scans its folder (bounded depth, entries and time) for a favicon, app icon,
@@ -96,6 +97,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   GitHub off disables Issues and Create PR. When git is missing (including macOS without the Command Line Tools),
   the Git tab shows an alert with Install (`xcode-select --install`, or Homebrew), Check again, and git commands stop
   running instead of failing.
+- **Simulators** (spec `_root/0020`): Settings → Simulators shows Xcode (`simctl`) and the Android SDK (`emulator`,
+  `adb`) with versions, or what is missing and how to get it, and lists every iOS simulator (by runtime, newest first)
+  and Android virtual device with its state, Open, Shut down and, for a shut-down iOS simulator, Erase after a
+  confirm. The top bar's phone button, the command **Open simulator…** and **Window → Open Simulator…** open a
+  searchable picker; a picked device boots in its own window (Simulator.app, Device Hub from Xcode 27, or the
+  emulator's window), never in Mood Code's. Switches: the top-bar button, and cold boot for Android emulators.
 
 ## Planned, in order
 

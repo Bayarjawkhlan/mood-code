@@ -113,6 +113,8 @@ export type Settings = {
   usageDisplay: UsageDisplay
   usageModelWindows: boolean
   usageInTopBar: boolean
+  simulatorsInTopBar: boolean
+  simulatorColdBoot: boolean
 }
 
 export type SettingsField = keyof Settings
@@ -150,6 +152,7 @@ export type SettingsSectionComponent =
   | 'memory'
   | 'formatters'
   | 'sourceControl'
+  | 'simulators'
   | 'usage'
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']

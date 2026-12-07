@@ -150,7 +150,14 @@ export const MENUS: ReadonlyArray<MenuDef> = [
   {
     title: 'Window',
     role: 'window',
-    items: [native('minimize'), native('zoom'), SEPARATOR, native('bringAllToFront')]
+    items: [
+      native('minimize'),
+      native('zoom'),
+      SEPARATOR,
+      command('Open Simulator…', 'simulators.open'),
+      SEPARATOR,
+      native('bringAllToFront')
+    ]
   },
   {
     title: 'Help',

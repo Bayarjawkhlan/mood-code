@@ -1,7 +1,7 @@
 # 0020. Simulators: iOS simulators and Android emulators
 
 **Date**: 2026-12-07
-**Status**: Accepted
+**Status**: Implemented
 **UI**: yes
 
 ## Summary
@@ -9,8 +9,8 @@
 Settings → Simulators shows whether Xcode's `simctl` and the Android SDK (`emulator`, `adb`) are found, with their
 versions and how to get them when they are not, and lists every iOS simulator and Android virtual device with its
 state. An **Open simulator** button in the top bar, a command-palette command and a Window menu item open a picker;
-picking a device boots it and shows it in its own window (Simulator.app for iOS, the emulator's window for Android),
-never in Mood Code's main window. Running devices can be shut down, and a shut-down iOS simulator can be erased after
+picking a device boots it and shows it in its own window (Simulator.app, or Device Hub from Xcode 27, for iOS; the
+emulator's window for Android), never in Mood Code's main window. Running devices can be shut down, and a shut-down iOS simulator can be erased after
 a confirm.
 
 ## Context
@@ -64,7 +64,9 @@ links, and anything that installs runs in a visible terminal tab (spec 0013's `o
   terminal tab; Android Studio → Device Manager).
 - **AC-5 Open**: **Open** on a row, or picking it in the picker, boots the device and shows it in its own window. iOS:
   `xcrun simctl boot <udid>` (an already booted device is fine), then `open -a <developer dir>/Applications/
-  Simulator.app --args -CurrentDeviceUDID <udid>`, which brings Simulator.app forward. Android: `emulator -avd
+  Simulator.app --args -CurrentDeviceUDID <udid>`, which brings Simulator.app forward. Xcode 27 has no Simulator.app:
+  its **Device Hub** (`Contents/Applications/DeviceHub.app`) is opened instead with `open -a`, and the toast says the
+  device is booted and to pick it under Available in Device Hub's sidebar. Android: `emulator -avd
   <name>` (with `-no-snapshot-load` when cold boot is on), detached in its own process group so it outlives a Mood
   Code quit, its output written to a log file in the temp folder; if it exits within 3 s the error shows the log's
   last lines. An Android device that is already running is not started twice: the toast says it is already open.
@@ -139,6 +141,11 @@ a follow-up if `idb` or a streaming API becomes acceptable.
   `-wipe-data` is a boot flag, not a separate action.
 - **Devices outlive Mood Code**: quitting Mood Code does not shut down what it opened; they are the user's devices,
   as when opened from Xcode.
+- **Xcode 27's Device Hub**: Device Hub replaced Simulator.app and opens on its last selected device. It registers a
+  `devices://` URL scheme whose parameters (`deviceIdentifiers`, `actions` = open, select, showInspector) were found in
+  its framework, but no URL form tried on 2026-12-07 changed the shown device, and Apple documents none. So Mood Code
+  boots the device and brings Device Hub forward; the booted device is first under Available. Revisit when Apple
+  documents a way to show a device.
 - **Install paths**: Xcode only through the App Store page (Mood Code never runs an Xcode installer); Android Studio
   through Homebrew's cask in a terminal tab, like spec 0019's providers; an iOS runtime through `xcodebuild
   -downloadPlatform iOS` in a terminal tab.
@@ -167,7 +174,7 @@ persisted): the tool status, the two device lists, the ids being opened or shut 
 |---|---|---|---|
 | `simulator_tools` | | `{ ios: IosTool, android: AndroidTool, homebrew }`; `IosTool`: `ready { xcode, developerDir }`, `missing { reason: noDeveloperTools\|commandLineToolsOnly\|broken, detail }`, `unsupported`; `AndroidTool`: `ready { sdk, emulatorVersion, adbVersion }`, `missing { install }` | |
 | `simulator_devices` | platform: `ios\|android` | `Array<SimDevice>`: `{ platform, id, name, runtime, state: shutdown\|booting\|booted\|shuttingDown\|unknown, kind: phone\|tablet\|watch\|tv\|headset }`, sorted runtime newest first, then name | tool missing; `simctl` or `emulator` failed |
-| `simulator_open` | platform, id, coldBoot | `opened` \| `alreadyRunning` | invalid id; boot or launch failed (with the tool's message) |
+| `simulator_open` | platform, id, coldBoot | `opened` \| `openedInDeviceHub` \| `alreadyRunning` | invalid id; boot or launch failed (with the tool's message) |
 | `simulator_shutdown` | platform, id | | invalid id; not running; tool failed |
 | `simulator_erase` | id (iOS) | | invalid id; device booted; tool failed |
 
@@ -216,6 +223,19 @@ again in Rust. No network, no tokens.
 5. Picker dialog, top-bar button, Window menu item, **AC-6**.
 6. Verify in an isolated debug build (port 1449, temp data dir, `/tmp/mood-target-sim`).
 
+## Verification (2026-12-07)
+
+- Rust: 12 unit tests on captured `simctl list --json devices`, `emulator -list-avds`, AVD `config.ini`, `adb devices`
+  and version output, and on fake `xcode-select`, `xcrun`, `open`, `emulator` and `adb` scripts.
+- Real tools on the owner's Mac (Xcode 27.2, emulator 37.3.9.0, adb 35.0.2), through a temporary test calling the
+  module: iPhone 16e (iOS 18.3) booted in 0.7 s and Device Hub opened; Medium Phone API 35 opened in its own window
+  ("Android Emulator - Medium_Phone_API_35:5554") and showed Booted in 13 s; opening it again returned
+  `alreadyRunning`; Shut down stopped both. Nothing else was booted, and Device Hub was quit afterwards.
+- UI: the Mac's screen was locked, so the debug build's web view did not paint and its clicks did not land. The
+  frontend was rendered in headless Chromium against the port 1449 dev server with `invoke` answered by the JSON the
+  real commands returned (and a missing-tools set): picker, search, open toast, settings section, erase confirm,
+  missing state. The menu item **Window → Open Simulator…** was confirmed in the debug build's menu bar.
+
 ## Consequences
 
 **Positive**:
@@ -223,7 +243,8 @@ again in Rust. No network, no tokens.
 - A Mac without Xcode or the Android SDK says what is missing instead of failing.
 
 **Negative / tradeoffs**:
-- The device window is Simulator.app's or the emulator's, not Mood Code's; no in-app mirror.
+- The device window is Simulator.app's, Device Hub's or the emulator's, not Mood Code's; no in-app mirror.
+- With Xcode 27 the user picks the booted device in Device Hub's sidebar.
 - An Android emulator that is already running cannot be brought forward.
 - Android states need `adb`, which starts its server daemon on first use (as Android Studio does).
 

@@ -68,7 +68,9 @@ export const DEFAULT_SETTINGS: Settings = {
   terminalSuggestions: true,
   usageDisplay: 'left',
   usageModelWindows: false,
-  usageInTopBar: true
+  usageInTopBar: true,
+  simulatorsInTopBar: true,
+  simulatorColdBoot: false
 }
 
 type SettingsStore = Settings & {

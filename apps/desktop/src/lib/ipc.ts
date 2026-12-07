@@ -49,6 +49,30 @@ export type ScmProviderStatus = {
   signIn: string
 }
 
+export type SimPlatform = 'ios' | 'android'
+export type SimDeviceState = 'shutdown' | 'booting' | 'booted' | 'shuttingDown' | 'unknown'
+export type SimDeviceKind = 'phone' | 'tablet' | 'watch' | 'tv' | 'headset'
+// `id` is the iOS UDID or the Android AVD name; `runtime` is "iOS 27.0" or "API 35".
+export type SimDevice = {
+  platform: SimPlatform
+  id: string
+  name: string
+  runtime: string | null
+  state: SimDeviceState
+  kind: SimDeviceKind
+}
+export type IosMissingReason = 'noDeveloperTools' | 'commandLineToolsOnly' | 'broken'
+export type IosTool =
+  | { type: 'ready'; xcode: string | null; developerDir: string }
+  | { type: 'missing'; reason: IosMissingReason; detail: string | null }
+  | { type: 'unsupported' }
+// `install` is a shell command for a terminal tab, null without Homebrew.
+export type AndroidTool =
+  | { type: 'ready'; sdk: string | null; emulatorVersion: string | null; adb: boolean; adbVersion: string | null }
+  | { type: 'missing'; install: string | null }
+export type SimulatorTools = { ios: IosTool; android: AndroidTool; homebrew: boolean }
+export type SimOpenOutcome = 'opened' | 'openedInDeviceHub' | 'alreadyRunning'
+
 export type IssueState = 'open' | 'completed' | 'notPlanned'
 export type IssueSort = 'newest' | 'oldest' | 'updated' | 'comments'
 export type IssueStateFilter = 'open' | 'closed' | 'all'
@@ -484,6 +508,12 @@ export const ipc = {
   issuesRepo: (root: string) => invoke<string | null>('issues_repo', { root }),
   gitToolStatus: (force: boolean) => invoke<GitTool>('git_tool_status', { force }),
   scmProviderStatus: (provider: ScmProvider) => invoke<ScmProviderStatus>('scm_provider_status', { provider }),
+  simulatorTools: () => invoke<SimulatorTools>('simulator_tools'),
+  simulatorDevices: (platform: SimPlatform) => invoke<Array<SimDevice>>('simulator_devices', { platform }),
+  simulatorOpen: (platform: SimPlatform, id: string, coldBoot: boolean) =>
+    invoke<SimOpenOutcome>('simulator_open', { platform, id, coldBoot }),
+  simulatorShutdown: (platform: SimPlatform, id: string) => invoke<void>('simulator_shutdown', { platform, id }),
+  simulatorErase: (id: string) => invoke<void>('simulator_erase', { id }),
   issuesList: (root: string, query: IssueQuery) => invoke<IssuePage>('issues_list', { root, query }),
   issuesView: (root: string, number: number) => invoke<IssueDetail>('issues_view', { root, number }),
   issuesLabels: (root: string) => invoke<Array<IssueLabel>>('issues_labels', { root }),

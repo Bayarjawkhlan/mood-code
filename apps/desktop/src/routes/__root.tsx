@@ -26,6 +26,7 @@ import { applyZoom } from '@/features/shell/utils'
 import { CommandPalette } from '@/features/shortcuts/components/command-palette'
 import { ShortcutHandler } from '@/features/shortcuts/components/shortcut-handler'
 import { AppSidebar } from '@/features/sidebar/components/app-sidebar'
+import { SimulatorPicker } from '@/features/simulators/components/simulator-picker'
 import { NewSessionPalette } from '@/features/sidebar/components/new-session-palette'
 import { SessionDragLayer } from '@/features/splits/components/session-drag-layer'
 import { TerminalPanel } from '@/features/terminal/components/terminal-panel'
@@ -206,6 +207,7 @@ function Page() {
       <CommandPalette />
       <NewSessionPalette />
       <SettingsDialog />
+      <SimulatorPicker />
       <SessionDragLayer />
       <QuitHandler />
     </>

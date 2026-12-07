@@ -17,6 +17,7 @@ import {
   PencilIcon,
   ShieldCheckIcon,
   ShieldOffIcon,
+  SmartphoneIcon,
   SquareTerminalIcon,
   WandSparklesIcon
 } from 'lucide-react'
@@ -587,6 +588,29 @@ export const SETTINGS_SECTIONS = [
     component: 'sourceControl',
     keywords:
       'git github gitlab forgejo gitea bitbucket azure devops gh glab fj az cli install sign in login providers command line tools xcode commit'
+  },
+  {
+    id: 'simulators',
+    label: 'Simulators',
+    group: 'Agents',
+    icon: SmartphoneIcon,
+    rows: [
+      {
+        field: 'simulatorsInTopBar',
+        title: 'Open simulator button in the top bar',
+        description:
+          'The phone button beside Usage. The command palette and Window → Open Simulator… work either way.'
+      },
+      {
+        field: 'simulatorColdBoot',
+        title: 'Cold boot Android emulators',
+        description:
+          'Start from a fresh boot instead of the saved quick-boot snapshot. Slower, but fixes an emulator stuck at start.'
+      }
+    ],
+    component: 'simulators',
+    keywords:
+      'simulators simulator emulators emulator mobile ios iphone ipad android avd virtual device xcode simctl adb sdk boot shut down erase cold boot'
   }
 ] as const satisfies readonly SettingsSectionDef[]
 

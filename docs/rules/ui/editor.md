@@ -2,7 +2,7 @@
 
 The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
 
-- The panel holds one or two **editor groups** (never "splits", which hold sessions), side by side in resizable
+- The panel holds one or two **editor groups** (never "splits", which hold threads), side by side in resizable
   panels, each with its own tab row. The store keeps `groups` (left to right), `focusedGroupId` (the group used last:
   ⌘W, ⌘S, the tab commands and every file that opens target it) and `activePath` (its active tab). A tab is addressed
   by `TabRef { groupId, tabId }`; the tab id is the document id, so `dirty` is keyed by it and shared by copies. A
@@ -38,7 +38,7 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
 - Every shortcut is a command in the registry (`features/shortcuts`), never a CodeMirror or window key binding.
   A feature registers its commands with `registerCommands`; `<ShortcutHandler />` dispatches them from one
   capture-phase listener, and Settings → Keybindings rebinds them. Every command has a `when`
-  (`always | terminal | editor | composer | session`); editor keys (`⌘S`, `⇧⌥F`, `⌘W`, `⌘F`) use `when: 'editor'`,
+  (`always | terminal | editor | composer | thread`); editor keys (`⌘S`, `⇧⌥F`, `⌘W`, `⌘F`) use `when: 'editor'`,
   which matches focus inside `[data-shortcut-context="editor"]`. A key bound in two contexts acts by focus: `⌘W`
   kills the terminal in the terminal and closes the tab in the editor. The macOS menu (`features/menu-bar`) replays
   its keys into the web view, so `⌘W` never closes the window. A binding may be two steps (`keys('Meta+KeyR KeyW')`):

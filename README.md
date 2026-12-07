@@ -2,7 +2,7 @@
 
 An agent harness, a Zed-like code editor and (soon) a terminal in one lightweight Tauri window.
 
-- Run Claude Code and Codex sessions per project; snooze or settle them.
+- Run Claude Code and Codex threads per project; snooze or settle them.
 - Browse files, edit with CodeMirror (⌘S save, ⌘P go to file), see git changes.
 - Ten dark and light themes (the Cursor theme, GitHub, VS Code), a custom title bar and a settings dialog (⌘,).
 
@@ -23,7 +23,7 @@ The website (home, download, privacy, licenses) is in `apps/web/`: `pnpm dev:web
 ## Development
 
 `MOOD_CODE_DATA_DIR=/absolute/path` is a supported option in dev and release builds: the app keeps `state.json` and
-scratch sessions in that folder instead of the app data folder. Use it whenever you test, so your real sessions are
+scratch folders in that folder instead of the app data folder. Use it whenever you test, so your real threads are
 never touched, for example `MOOD_CODE_DATA_DIR=/tmp/mood-dev pnpm app`.
 
 ## Docs

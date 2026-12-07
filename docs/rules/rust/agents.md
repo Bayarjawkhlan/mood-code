@@ -1,10 +1,14 @@
 # Agent CLIs
 
 Mood Code does not run its own agent loop. It drives the official CLIs the user is already signed in to (Claude Code,
-Codex, OpenCode, Gemini CLI, Muse Code), so their subscription, tools, MCP servers and skills all apply. Each session
+Codex, OpenCode, Gemini CLI, Muse Code), so their subscription, tools, MCP servers and skills all apply. Each thread
 keeps a long-lived CLI process (or a session on a shared server) and talks to it over the CLI's own protocol. Spec:
 [0011](../../specs/_root/0011-providers.md). See [ADR 0004](../../adr/0004-drive-official-agent-clis.md) and
 [ADR 0009](../../adr/0009-long-lived-cli-sessions.md).
+
+In this module "session" is the CLI's side of a thread: its process, its provider session and the host state for it,
+keyed by the thread's id. So `SessionHost` and the `session_*` commands keep the name
+([ADR 0014](../../adr/0014-session-renamed-thread.md)).
 
 ## Layout (`src-tauri/src/agents/`)
 
@@ -37,7 +41,7 @@ keeps a long-lived CLI process (or a session on a shared server) and talks to it
    and returns `{ providerSessionId, running }`. Calling it again for the same session swaps the event channel and
    applies new options. `account` is an `InstanceRef` (`{ provider, configDir, instanceId? }`); the host resolves it
    through `providers.rs` to a `Runtime` (binary path, launch arguments, environment with keychain secrets). A ref
-   without `instanceId` resolves by kind and config folder, so sessions saved before instances keep working.
+   without `instanceId` resolves by kind and config folder, so threads saved before instances keep working.
 2. `ipc.sessionSend(sessionId, messageId, text, images)` sends one prompt. `messageId` is an app uuid; it is the
    Claude message uuid and the Codex `clientUserMessageId`, and it is what rewind and fork point at. It fails while a
    turn is running: the app keeps its own queue and sends the next item after `turnDone`.
@@ -48,7 +52,7 @@ keeps a long-lived CLI process (or a session on a shared server) and talks to it
    reached|<epoch>` result), Codex's `codexErrorInfo: "usageLimitExceeded"` (no reset time). Other kinds never send it.
 4. `sessionInterrupt` stops the turn; it ends with `turnDone { stopped: true }`. `sessionRewind(beforeMessageId)` cuts
    the CLI conversation to just before that prompt. `sessionFork(newSessionId, upToMessageId | null)` copies the
-   conversation (all of it, or through that prompt's answer) into a new session and returns its provider id.
+   conversation (all of it, or through that prompt's answer) into a new thread and returns its provider id.
    `sessionSideQuestion` asks Claude a `/btw` question without touching the turn. `sessionClose` ends the process.
 5. When a CLI asks before a tool runs, the channel gets `approvalRequested { requestId, kind, tool, detail }` and the
    turn waits for `ipc.agentAnswerApproval(sessionId, requestId, 'once' | 'session' | 'deny')`. Every request ends
@@ -129,7 +133,7 @@ session; `external_directory` and `webfetch` get no rule). ACP asks with `sessio
 selects the offered `allow_once` or `reject_once` option, and for the session an `allow_always` option whose id or
 name does not say it is saved (`save`, `future`, `permanent`), else `allow_once`.
 
-"Allow for this session" is Codex's own `acceptForSession`. Claude has no such answer, so the ledger keeps a rule
+The `'session'` answer ("Allow for this thread" in the UI) is Codex's own `acceptForSession`. Claude has no such answer, so the ledger keeps a rule
 (`approval::AllowRule`) and allows matching requests itself, also after the process restarts: Bash the exact command,
 or the CLI's suggested `prefix:*` only for a single command with no shell operators, substitutions or redirections;
 file tools only for paths inside the working folder and extra folders, never under `.git`, `.claude`, `.codex` or
@@ -164,7 +168,7 @@ file tools only for paths inside the working folder and extra folders, never und
 
 ## Memory
 
-When memory is on for a session (`OpenRequest.memory`), the host prepends the Memory block (`memory/block.rs`) to the
+When memory is on for a thread (`OpenRequest.memory`), the host prepends the Memory block (`memory/block.rs`) to the
 first prompt and to the first prompt after a rewind or fork; a prompt starting with `/` keeps it for the next one. The
 memory MCP server is the app binary with `--memory-mcp --vault <dir> [--project <slug>]`, registered per session,
 never in the user's CLI config:

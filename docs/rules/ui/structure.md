@@ -5,8 +5,8 @@ Inside `src/`, a file goes in the folder that owns its job.
 - `routes/`: TanStack Router file routes. The route file is the page. `__root.tsx` is the app shell: the
   resizable panels (left sidebar, outlet, editor with the bottom panel under it, right sidebar), the shortcut handler,
   app-wide dialogs and effects. Settings is a dialog (`features/settings`), not a route.
-- `routes/sessions/route.tsx` is a layout route: it renders the session splits (`features/splits`) from the store. Its
-  children (`$sessionId`, `$sessionId_.$subSessionId`, `schedules`, `schedules_.$scheduleId`) have no component; the
+- `routes/threads/route.tsx` is a layout route: it renders the thread splits (`features/splits`) from the store. Its
+  children (`$threadId`, `$threadId_.$subThreadId`, `schedules`, `schedules_.$scheduleId`) have no component; the
   URL only says what the focused split shows.
 - `features/shell/`: the window chrome: title row, top bar, app mark, and the layout store (panel visibility, widths).
 - `features/<feature>/`: feature-owned UI, state, types and helpers.
@@ -38,7 +38,7 @@ exported for that use (the file tree is used by the sidebar, for example).
 
 ## Where state lives
 
-- Persisted app state (projects, sessions, settings) is in Zustand stores and saved to `state.json` by
+- Persisted app state (projects, threads, settings) is in Zustand stores and saved to `state.json` by
   `lib/persist.ts`. A new persisted field must be added to `snapshot()` there, and a breaking shape change bumps
   `STATE_VERSION` with a migration.
 - Transient state (running runs, search text, open tabs, tree expansion) stays in stores but is not persisted.

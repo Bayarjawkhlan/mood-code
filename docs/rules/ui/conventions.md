@@ -20,7 +20,7 @@ Keep this order, with a blank line between groups:
 
 ## Naming
 
-- Files are kebab-case (`session-view.tsx`); components are PascalCase; named exports only.
+- Files are kebab-case (`thread-view.tsx`); components are PascalCase; named exports only.
 - A callback defined in the component is `handleX`; a callback received through props is `onX`.
 
 ## Styling

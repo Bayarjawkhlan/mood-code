@@ -19,8 +19,8 @@ files or needs its own tests and features (planned: `pty`, `history`, `lsp`, `me
   - `accounts.rs`: detecting accounts per provider and inspecting a config folder (signed in, email, plan).
   - `providers.rs`: provider instances (`Providers`, `providers.json`, migrated from `state.json` accounts), their
     detection (version, sign-in) and keychain-stored secret environment variables.
-  - `usage.rs`: `usage_read` and the one `UsageWindow` type that session `usage` events also use.
-  - `limit_resume.rs`: resumes after a usage limit (spec `_root/0018`): `session id → resume time`, a loop that
+  - `usage.rs`: `usage_read` and the one `UsageWindow` type that `SessionEvent::Usage` also uses.
+  - `limit_resume.rs`: resumes after a usage limit (spec `_root/0018`): `thread id → resume time`, a loop that
     re-reads the wall clock at least every 30 s and emits `limit-resume-due`; the web view sends the prompt.
   - `checkpoints.rs`: git checkpoints of the work tree before each turn, restored by "Revert files too".
   - `voice.rs`: Whisper model download and on-device transcription.
@@ -29,10 +29,10 @@ files or needs its own tests and features (planned: `pty`, `history`, `lsp`, `me
     (pinned downloads into `<data dir>/formatters/`, checksums, uninstall), `custom.rs` (custom formatters),
     `prettier.rs` (a project's own Prettier or Biome, Prettier config for the bundled one).
   - `projects.rs`: project icon detection (a bounded, scored walk of the folder, spec `_root/0017`), stored project
-    images, image data URLs, per-session scratch folders.
+    images, image data URLs, per-thread scratch folders.
   - `terminal.rs`: PTY shells for the terminal panel (`Terminals`), output streamed in batches over a channel.
   - `scheduler.rs`: schedule timing (`Scheduler`, cron via `croner`), schedule folders under `user_dir`, and the
-    Claude desktop task import. It only emits `schedule-fired`; the web view starts the run as a normal session.
+    Claude desktop task import. It only emits `schedule-fired`; the web view starts the run as a normal thread.
   - `tray.rs`: the menu bar item and close-to-hide, so the hidden web view keeps schedules running.
   - `source_control.rs`: the git check (`GitProbe`, cached; every git command calls `require` first so the macOS
     stub git never runs) and the source control providers' CLI status, install and sign-in commands (spec
@@ -41,7 +41,7 @@ files or needs its own tests and features (planned: `pty`, `history`, `lsp`, `me
   - `themes.rs`: theme import (spec `_root/0016`): Open VSX search, VSIX download with its SHA-256 check, the
     package's theme text files, and fetching a theme link. It never maps colours; `src/lib/theme-map.ts` does.
   - `memory/`: the memory vault (spec 0012). `vault.rs` (layout, index lines, notes, search, secret check, undo),
-    `block.rs` (the Memory block of a session's first prompt), `mcp.rs` (the stdio MCP server the app binary runs with
+    `block.rs` (the Memory block of a thread's first prompt), `mcp.rs` (the stdio MCP server the app binary runs with
     `--memory-mcp`), `curator.rs` (the one-shot curator run and its JSON answer), `mod.rs` (`Memory` state, the
     `memory_*` commands, `SessionMemory`: how each CLI registers the server).
 - Managed state is a small struct per domain (`RunsState`, `WatcherState`) registered with `.manage()`; never a global

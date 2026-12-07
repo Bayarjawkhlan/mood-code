@@ -13,12 +13,12 @@ Chromium runtimes. One Tauri app cuts that memory.
 
 ## What works today (specs 0002–0016, 0018–0020, ui/0001–0008, 2026-12-07)
 
-- **Layout**: left sidebar (sessions only) | up to three session splits | editor area with the bottom panel
-  (terminal) under it | full-height right sidebar. The editor area fills when no session is open; sessions fill when
+- **Layout**: left sidebar (threads only) | up to three thread splits | editor area with the bottom panel
+  (terminal) under it | full-height right sidebar. The editor area fills when no thread is open; threads fill when
   nothing on the right is open. Header toggles on the right: bottom panel, right sidebar, open simulator, usage,
   settings.
 - **Active project**: the project of the last focused split, or the one picked at the top of the right sidebar. It
-  drives ⌘B (right sidebar Files), the terminal folder, terminal tabs and the new-session palette.
+  drives ⌘B (right sidebar Files), the terminal folder, terminal tabs and the new-thread palette.
 - **Project icons**: adding a project scans its folder (bounded depth, entries and time) for a favicon, app icon,
   logo, `icons` folder, Tauri, iOS or Android icon and uses the best square one. Without one, the project's tile shows
   its short name (1–3 letters) on one of twelve colours, picked at random when it is added; both are editable in
@@ -28,25 +28,25 @@ Chromium runtimes. One Tauri app cuts that memory.
   (branch, Commit & push with Commit / Push / Create PR, changes against origin, commit box with a generated message,
   default-branch guard, GitHub issues dialog) and Scripts (named project commands, each run in its own terminal tab,
   with optional shortcuts). A formatter found missing on save shows here as an alert that installs it.
-- **Sessions**: flat list with search first, project filter, new session; pinned sessions first; Snoozed and Settled
-  docked at the bottom; ⌘1–⌘9 jump to sessions. A row shows its running subagents count, and hovering it shows a card
+- **Threads**: flat list with search first, project filter, new thread; pinned threads first; Snoozed and Settled
+  docked at the bottom; ⌘1–⌘9 jump to threads. A row shows its running subagents count, and hovering it shows a card
   with the project, branch, model and running subagents. Right-click: Open in split, Copy path, Copy branch, Project
   settings, Pin, Snooze, Settle, Archive, Delete. Snooze menus list the user's snooze options (durations or day and
-  time, soonest first). Archived sessions leave the list and are restored or deleted from
-  Settings → Archive (spec `_root/0015`). Drag a session to a split's left or right edge to open it in a new split
+  time, soonest first). Archived threads leave the list and are restored or deleted from
+  Settings → Archive (spec `_root/0015`). Drag a thread to a split's left or right edge to open it in a new split
   there, or onto a split to show it there (ui/0006).
-  Long-lived CLI connections, queue, rewind and fork, side questions, per-session model and effort. A Claude or Codex
-  turn stopped by a usage limit shows when the limit resets; the session can resume on its own a minute after, and
+  Long-lived CLI connections, queue, rewind and fork, side questions, per-thread model and effort. A Claude or Codex
+  turn stopped by a usage limit shows when the limit resets; the thread can resume on its own a minute after, and
   can snooze until then (spec `_root/0018`).
 - **Agent replies**: file paths the agent writes as inline code or links, and the files named on tool cards, are links
   when the file exists (`src/greet.ts:42` too): a click opens the file at that line and selects it in the Files tree.
   Code blocks have Copy; `bash`, `sh`, `zsh`, `shell` and `console` blocks also have Run, which runs the command in a
-  new terminal tab in the session's folder (spec `_root/0014`).
-- **Session chat navigation**: with two or more prompts, a slim rail of marks on the chat's left edge, one per
+  new terminal tab in the thread's folder (spec `_root/0014`).
+- **Thread chat navigation**: with two or more prompts, a slim rail of marks on the chat's left edge, one per
   prompt; hovering shows the prompt and the turn's last reply, clicking scrolls to the prompt and flashes it, and the
   marks of the turns in view are lit with the current one emphasised. Subagents started together fold into one card
   ("3 subagents", "2 working · 1 done", elapsed time) that stays open while any runs; each entry shows its live
-  activity and opens its sub-session (spec `ui/0008`).
+  activity and opens its sub-thread (spec `ui/0008`).
 - **Composer**: access level (Supervised, Auto-accept edits, Auto, Full access) with inline approval cards; branch
   switcher; attach files and folders (folders outside the project only after a confirm); `/skill` chips.
 - **Providers**: Claude Code, Codex, OpenCode (`opencode serve`), Gemini CLI (ACP) and Muse Code (`muse acp`) as
@@ -55,9 +55,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   Codex.
 - **Memory**: a Markdown vault at `~/.mood-code/vault` (global, `me/`, per project). The first prompt carries the note
   labels; agents read notes through a built-in MCP server; a strict curator (Claude Haiku by default) saves at most
-  three changes after a session idles or settles, each with Undo. Settings → Memory turns it off.
+  three changes after a thread idles or settles, each with Undo. Settings → Memory turns it off.
 - **Schedules**: own scheduler with a menu bar icon (closing the window keeps them running); each schedule is a page
-  like a session with a chat that edits its `INSTRUCTIONS.md`; runs are sessions; "Improve from this run" proposes a
+  like a thread with a chat that edits its `INSTRUCTIONS.md`; runs are threads; "Improve from this run" proposes a
   diff to apply or discard; Claude desktop scheduled tasks import paused.
 - **Terminal**: PTY tabs per project, numbered Terminal 1, 2, 3 within the project and renumbered as tabs close;
   rename by double-click or the tab's right-click menu (an empty name brings the number back); a tab opened to run
@@ -83,10 +83,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   (⌘R then W, spec `ui/0005`): a corner hint waits for the second key, Escape cancels, and the menu bar shows such
   keys in the item title.
 - **Settings**: grouped Preferences (General, Appearance, Chat, Editor, Diffs, Formatters, Terminal, Keybindings,
-  Voice) and Agents (Sessions, Providers, Usage, Projects, Archive, Memory, Source control); notifications,
-  confirmations, hold ⌘Q to quit, keep the Mac awake while agents work; Sessions holds new session defaults (agent,
+  Voice) and Agents (Threads, Providers, Usage, Projects, Archive, Memory, Source control); notifications,
+  confirmations, hold ⌘Q to quit, keep the Mac awake while agents work; Threads holds new thread defaults (agent,
   model, effort, a fallback model for an account out of usage, access, project), snooze options, usage limit resume
-  and auto-settle (days, keep unread sessions); Usage shows each account's limits as remaining or used; a Projects
+  and auto-settle (days, keep unread threads); Usage shows each account's limits as remaining or used; a Projects
   page per project (short name, colour, icon, pin, archive, defaults, scripts, terminal history, memory, remove); a
   Formatters page (per-language formatter, install and uninstall, switches, custom formatters, reset of declined
   install prompts).
@@ -109,8 +109,8 @@ Chromium runtimes. One Tauri app cuts that memory.
 1. Terminal: command blocks from the shell marks, argument completion from Fig's MIT autocomplete specs.
 2. Editor intelligence: TypeScript language server, Problems panel, clickable `file:line:col` in terminal output,
    Save As. Language servers downloaded per language, Zed-style; DAP last.
-3. Agents: diffs of agent edits in the editor, git worktree per session, PR flow (link a PR, watch CI and reviews),
-   handing a session between agents.
+3. Agents: diffs of agent edits in the editor, git worktree per thread, PR flow (link a PR, watch CI and reviews),
+   handing a thread between agents.
 
 ## Open questions
 

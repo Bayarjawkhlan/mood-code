@@ -1,0 +1,76 @@
+import { XIcon } from 'lucide-react'
+import type { MouseEvent, PointerEvent } from 'react'
+
+import { FileIcon } from '@/features/files/components/file-icon'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { cn } from '@/lib/utils'
+
+import { useEditor } from '../store'
+import type { EditorTab as EditorTabData } from '../types'
+import { closeTab, startTabDrag, tabLabel, tabTooltip } from '../utils'
+import { TabContextMenu } from './tab-context-menu'
+
+type EditorTabProps = { groupId: string; tab: EditorTabData; isActive: boolean; isGroupFocused: boolean }
+
+export const EditorTab = ({ groupId, tab, isActive, isGroupFocused }: EditorTabProps) => {
+  const isDirty = useEditor((state) => state.dirty[tab.id] === true)
+  const isDragged = useEditor((state) => state.drag?.from.groupId === groupId && state.drag.from.tabId === tab.id)
+  const setActive = useEditor((state) => state.setActive)
+
+  const ref = { groupId, tabId: tab.id }
+
+  // Control-click is the context menu on macOS, so it neither activates nor drags.
+  const handlePointerDown = (event: PointerEvent) => {
+    if (event.button !== 0 || event.ctrlKey) return
+    setActive(groupId, tab.id)
+    startTabDrag(event, ref)
+  }
+
+  const handleMouseDown = (event: MouseEvent) => {
+    if (event.button !== 1) return
+    event.preventDefault()
+    closeTab(ref)
+  }
+
+  const label = tabLabel(tab)
+  return (
+    <TabContextMenu groupId={groupId} tab={tab}>
+      <div
+        data-tab-id={tab.id}
+        title={tabTooltip(tab)}
+        onPointerDown={handlePointerDown}
+        onMouseDown={handleMouseDown}
+        className={cn(
+          'group/tab flex shrink-0 cursor-default items-center gap-1.5 border-r border-b pr-1 pl-3 text-muted-foreground',
+          isActive && 'border-b-transparent bg-background',
+          isActive && (isGroupFocused ? 'text-foreground' : 'text-foreground/75'),
+          isDragged && 'opacity-50'
+        )}
+      >
+        <button
+          type="button"
+          className="flex items-center gap-1.5 whitespace-nowrap"
+          onClick={() => setActive(groupId, tab.id)}
+        >
+          <FileIcon name={tab.name} className="size-3.5" />
+          {label}
+        </button>
+        <IconTooltip label="Close tab" command="editor.closeTab">
+          <button
+            type="button"
+            aria-label={`Close ${label}`}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={() => closeTab(ref)}
+            className={cn(
+              'flex size-5 items-center justify-center rounded hover:bg-accent',
+              !isActive && !isDirty && 'invisible group-hover/tab:visible'
+            )}
+          >
+            {isDirty ? <span className="size-2 rounded-full bg-foreground group-hover/tab:hidden" /> : null}
+            <XIcon className={cn('size-3', isDirty && 'hidden group-hover/tab:block')} />
+          </button>
+        </IconTooltip>
+      </div>
+    </TabContextMenu>
+  )
+}

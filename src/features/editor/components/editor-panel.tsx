@@ -1,88 +1,64 @@
-import { CodeIcon, XIcon } from 'lucide-react'
+import { Fragment, useEffect } from 'react'
+import { useGroupRef } from 'react-resizable-panels'
 
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
-import { FileIcon } from '@/features/files/components/file-icon'
-import { ComboKeys } from '@/features/shortcuts/components/combo-keys'
-import { IconTooltip } from '@/features/shortcuts/components/icon-button'
-import { useCommandKeys } from '@/features/shortcuts/store'
-import { cn } from '@/lib/utils'
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
+import { ipc } from '@/lib/ipc'
 
 import { useEditor } from '../store'
-import type { EditorTab } from '../types'
-import { closeEditorTab } from '../utils'
-import { CodeEditor } from './code-editor'
-import { DiffEditor } from './diff-editor'
+import { isOpenBuffer, reloadIfClean } from '../utils'
+import { EditorGroup } from './editor-group'
+import { TabDragLayer } from './tab-drag-layer'
 
-const tabLabel = (tab: EditorTab) => (tab.kind === 'diff' ? `${tab.name} (diff)` : tab.name)
+const MIN_GROUP_WIDTH = 160
 
 export const EditorPanel = () => {
-  const tabs = useEditor((state) => state.tabs)
-  const activeId = useEditor((state) => state.activeId)
-  const dirty = useEditor((state) => state.dirty)
-  const setActive = useEditor((state) => state.setActive)
-  const quickOpenKeys = useCommandKeys('editor.quickOpen')
+  const groupIdsKey = useEditor((state) => state.groups.map((group) => group.id).join())
 
-  const handleClose = (tab: EditorTab) => closeEditorTab(tab)
+  const panelGroupRef = useGroupRef()
 
-  const activeTab = tabs.find((tab) => tab.id === activeId)
+  useEffect(() => {
+    const unlisten = ipc.onFsChanged((paths) => {
+      for (const path of paths) if (isOpenBuffer(path)) void reloadIfClean(path)
+    })
+    return () => {
+      void unlisten.then((stop) => stop())
+    }
+  }, [])
+
+  // The library keeps the size of a panel it already knows, so a group added or removed needs an even layout pushed;
+  // panels register after this commit and setLayout throws for ids the group doesn't hold yet, so wait for them.
+  useEffect(() => {
+    const ids = groupIdsKey.split(',')
+    let frame = 0
+    let tries = 0
+    const push = () => {
+      const panelGroup = panelGroupRef.current
+      if (!panelGroup) return
+      const known = Object.keys(panelGroup.getLayout())
+      if (known.length === ids.length && ids.every((id) => known.includes(id))) {
+        panelGroup.setLayout(Object.fromEntries(ids.map((id) => [id, 100 / ids.length])))
+      } else if (++tries < 60) {
+        frame = requestAnimationFrame(push)
+      }
+    }
+    push()
+    return () => cancelAnimationFrame(frame)
+  }, [groupIdsKey, panelGroupRef])
+
+  const groupIds = groupIdsKey.split(',')
   return (
-    <div data-shortcut-context="editor" className="flex h-full min-w-0 flex-col bg-background">
-      {tabs.length > 0 ? (
-        <div className="flex h-9 shrink-0 items-stretch overflow-x-auto border-b bg-sidebar [scrollbar-width:none]">
-          {tabs.map((tab) => (
-            <div
-              key={tab.id}
-              title={tab.kind === 'diff' ? `${tab.path} (changes since HEAD)` : tab.path}
-              onMouseDown={(event) => {
-                if (event.button === 1) handleClose(tab)
-              }}
-              className={cn(
-                'group flex shrink-0 cursor-default items-center gap-1.5 border-r pr-1 pl-3 text-muted-foreground',
-                tab.id === activeId && 'bg-background text-foreground'
-              )}
-            >
-              <button type="button" className="flex items-center gap-1.5" onClick={() => setActive(tab.id)}>
-                <FileIcon name={tab.name} className="size-3.5" />
-                {tabLabel(tab)}
-              </button>
-              <IconTooltip label="Close tab" command="editor.closeTab">
-                <button
-                  type="button"
-                  aria-label={`Close ${tabLabel(tab)}`}
-                  onClick={() => handleClose(tab)}
-                  className="flex size-5 items-center justify-center rounded hover:bg-accent"
-                >
-                  {dirty[tab.id] ? <span className="size-2 rounded-full bg-foreground group-hover:hidden" /> : null}
-                  <XIcon className={cn('size-3', dirty[tab.id] && 'hidden group-hover:block')} />
-                </button>
-              </IconTooltip>
-            </div>
-          ))}
-        </div>
-      ) : null}
-      {activeTab?.kind === 'diff' ? (
-        <DiffEditor key={activeTab.id} tab={activeTab} />
-      ) : activeTab ? (
-        <CodeEditor />
-      ) : (
-        <Empty className="flex-1">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <CodeIcon />
-            </EmptyMedia>
-            <EmptyTitle>No file open</EmptyTitle>
-            <EmptyDescription>
-              {quickOpenKeys ? (
-                <>
-                  <ComboKeys combo={quickOpenKeys} /> to open a file
-                </>
-              ) : (
-                'Open a file from the file tree'
-              )}
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      )}
+    <div data-shortcut-context="editor" data-editor-panel className="flex h-full min-w-0 flex-col bg-background">
+      <ResizablePanelGroup orientation="horizontal" groupRef={panelGroupRef} className="min-h-0 flex-1">
+        {groupIds.map((id, index) => (
+          <Fragment key={id}>
+            {index > 0 ? <ResizableHandle /> : null}
+            <ResizablePanel id={id} minSize={MIN_GROUP_WIDTH}>
+              <EditorGroup groupId={id} />
+            </ResizablePanel>
+          </Fragment>
+        ))}
+      </ResizablePanelGroup>
+      <TabDragLayer />
     </div>
   )
 }

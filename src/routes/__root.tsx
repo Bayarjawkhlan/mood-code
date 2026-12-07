@@ -6,7 +6,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/componen
 import { EditorPanel } from '@/features/editor/components/editor-panel'
 import { QuickOpen } from '@/features/editor/components/quick-open'
 import { SaveChangesDialog } from '@/features/editor/components/save-changes-dialog'
-import { useEditor } from '@/features/editor/store'
+import { useHasTabs } from '@/features/editor/store'
 import { useFiles } from '@/features/files/store'
 import { useGit } from '@/features/git/store'
 import { watchMemory } from '@/features/memory/utils'
@@ -37,7 +37,7 @@ function Page() {
   const { sessionId } = useParams({ strict: false })
 
   const rootPath = useActiveLocation()?.root ?? null
-  const tabCount = useEditor((state) => state.tabs.length)
+  const hasEditor = useHasTabs()
   const resetFiles = useFiles((state) => state.reset)
   const refreshFiles = useFiles((state) => state.refreshLoaded)
   const refreshGit = useGit((state) => state.refresh)
@@ -114,7 +114,6 @@ function Page() {
     if (isUserInteraction && height) setTerminalHeight(height)
   }
 
-  const hasEditor = tabCount > 0
   const hasEditorArea = hasEditor || terminalOpen
   const hasSessionArea = sessionId !== undefined || draftOpen || !hasEditorArea
   return (

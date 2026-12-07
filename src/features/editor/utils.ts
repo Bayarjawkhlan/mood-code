@@ -27,7 +27,15 @@ import {
   selectNextOccurrence,
   selectSelectionMatches
 } from '@codemirror/search'
-import { Compartment, EditorState, type Extension } from '@codemirror/state'
+import {
+  Annotation,
+  type ChangeSet,
+  type ChangeSpec,
+  Compartment,
+  EditorState,
+  type Extension,
+  Transaction
+} from '@codemirror/state'
 import {
   crosshairCursor,
   drawSelection,
@@ -39,31 +47,72 @@ import {
   keymap,
   lineNumbers,
   rectangularSelection,
-  ViewPlugin
+  ViewPlugin,
+  type ViewUpdate
 } from '@codemirror/view'
 import { LanguageDescription, LanguageSupport, LRLanguage } from '@codemirror/language'
 import { styleTags, tags } from '@lezer/highlight'
 import { toast } from 'sonner'
 
+import { revealInFinder } from '@/features/files/utils'
 import { formatDocument } from '@/features/formatter/utils'
 import { isDarkTheme, useSettings } from '@/features/settings/store'
 import { registerCommands, useShortcuts } from '@/features/shortcuts/store'
 import type { Command, CommandRun } from '@/features/shortcuts/types'
 import { keys } from '@/features/shortcuts/utils'
+import { copyToClipboard } from '@/features/sidebar/utils'
 import { useWorkspace } from '@/features/workspace/store'
+import {
+  type Box,
+  boxOf,
+  type DropSide,
+  dropZoneAt,
+  halfOf,
+  type PointerStart,
+  trackPointerDrag
+} from '@/lib/drop-zones'
 import { ipc } from '@/lib/ipc'
 
-import { useEditor } from './store'
-import type { EditorReveal, EditorTab } from './types'
+import { MAX_EDITOR_GROUPS } from './constants'
+import { newGroupId, type TabDestination, useEditor } from './store'
+import type { CloseRequest, DragTarget, EditorReveal, EditorTab, TabDrag, TabRef } from './types'
 
-type Buffer = { state: EditorState; saved: string }
+// One slot per editor group showing the file: its own state keeps that group's selection and undo history. `view` is
+// set while the group's view shows the slot; `state` is stale until the view lets go of it.
+type Slot = { state: EditorState; view: EditorView | null }
+
+type Buffer = { saved: string; slots: Map<string, Slot> }
 
 const buffers = new Map<string, Buffer>()
 
-// The view showing each tab's document, so format and save edit it in a transaction that keeps undo and cursor.
-const liveViews = new Map<string, EditorView>()
+// Every editable view showing a document, so format, save and the document's other copies reach it.
+const liveViews = new Map<string, Set<EditorView>>()
 
 let pendingReveal: (EditorReveal & { path: string }) | null = null
+
+// Marks a change forwarded from another copy of the document, so it is not forwarded back.
+const synced = Annotation.define<boolean>()
+
+const forwarded = (changes: ChangeSet) => ({
+  changes,
+  annotations: [synced.of(true), Transaction.addToHistory.of(false)]
+})
+
+const isForwarded = (update: ViewUpdate) => update.transactions.some((transaction) => transaction.annotation(synced))
+
+const stateOf = (slot: Slot) => slot.view?.state ?? slot.state
+
+const docOf = (buffer: Buffer) => {
+  const slot = buffer.slots.values().next().value
+  return slot ? stateOf(slot).doc : null
+}
+
+const applyToSlot = (slot: Slot, changes: ChangeSet) => {
+  if (slot.view) slot.view.dispatch(forwarded(changes))
+  else slot.state = slot.state.update(forwarded(changes)).state
+}
+
+const firstLiveView = (docId: string) => liveViews.get(docId)?.values().next().value ?? null
 
 const applyReveal = (view: EditorView, { line, column, length }: EditorReveal) => {
   const { doc } = view.state
@@ -74,10 +123,10 @@ const applyReveal = (view: EditorView, { line, column, length }: EditorReveal) =
   view.focus()
 }
 
-const trackView = (tabId: string) =>
+const trackView = (docId: string) =>
   ViewPlugin.define((view) => {
-    liveViews.set(tabId, view)
-    if (pendingReveal?.path === tabId) {
+    liveViews.set(docId, (liveViews.get(docId) ?? new Set()).add(view))
+    if (pendingReveal?.path === docId) {
       const reveal = pendingReveal
       pendingReveal = null
       // A plugin may not dispatch while the view is being set up.
@@ -85,7 +134,9 @@ const trackView = (tabId: string) =>
     }
     return {
       destroy: () => {
-        if (liveViews.get(tabId) === view) liveViews.delete(tabId)
+        const views = liveViews.get(docId)
+        views?.delete(view)
+        if (views?.size === 0) liveViews.delete(docId)
       }
     }
   })
@@ -209,11 +260,20 @@ export const fontTheme = (size: number) => EditorView.theme({ '&': { fontSize: `
 
 export const wrapExtension = (wrap: boolean): Extension => (wrap ? EditorView.lineWrapping : [])
 
-const currentText = (tabId: string) =>
-  liveViews.get(tabId)?.state.doc.toString() ??
-  buffers.get(tabId)?.state.doc.toString() ??
-  diffBuffers.get(tabId)?.modified ??
-  null
+const currentText = (docId: string) => {
+  const file = buffers.get(docId)
+  if (file) return docOf(file)?.toString() ?? null
+  return firstLiveView(docId)?.state.doc.toString() ?? diffBuffers.get(docId)?.modified ?? null
+}
+
+// A change from outside the views (format, reload) goes into one live view, whose listener forwards it to the others.
+const applyToFile = (path: string, buffer: Buffer, changes: ChangeSpec) => {
+  const slots = [...buffer.slots.values()]
+  const live = slots.find((slot) => slot.view)
+  if (live?.view) return live.view.dispatch({ changes })
+  for (const slot of slots) slot.state = slot.state.update({ changes }).state
+  useEditor.getState().setDirty(path, docOf(buffer)?.toString() !== buffer.saved)
+}
 
 const changeBetween = (before: string, after: string) => {
   const shorter = Math.min(before.length, after.length)
@@ -228,14 +288,12 @@ const replaceText = (tabId: string, text: string) => {
   const current = currentText(tabId)
   if (current === null || current === text) return
   const changes = changeBetween(current, text)
-  const view = liveViews.get(tabId)
   const file = buffers.get(tabId)
+  if (file) return applyToFile(tabId, file, changes)
+  const view = firstLiveView(tabId)
   const diff = diffBuffers.get(tabId)
   if (view) {
     view.dispatch({ changes })
-  } else if (file) {
-    file.state = file.state.update({ changes }).state
-    useEditor.getState().setDirty(tabId, text !== file.saved)
   } else if (diff) {
     diff.modified = text
     useEditor.getState().setDirty(tabId, text !== diff.saved)
@@ -248,8 +306,33 @@ const projectRootOf = (path: string) =>
     .projects.filter((project) => path.startsWith(`${project.path}/`))
     .sort((a, b) => b.path.length - a.path.length)[0]?.path ?? null
 
+let homeFolder: string | null = null
+
+ipc.homeDir().then(
+  (path) => {
+    homeFolder = path.replace(/\/$/, '')
+  },
+  (error: unknown) => console.error('Could not read the home folder', error)
+)
+
+// Relative to the deepest project that contains the file, else to the home folder.
+export const displayPath = (path: string) => {
+  const root = projectRootOf(path)
+  if (root) return path.slice(root.length + 1)
+  if (homeFolder && path.startsWith(`${homeFolder}/`)) return `~/${path.slice(homeFolder.length + 1)}`
+  return path
+}
+
+export const tabLabel = (tab: EditorTab) => (tab.kind === 'diff' ? `${tab.name} (diff)` : tab.name)
+
+export const tabTooltip = (tab: EditorTab) =>
+  tab.kind === 'diff' ? `${displayPath(tab.path)} (changes since HEAD)` : displayPath(tab.path)
+
 export const formatTab = async (tabId: string) => {
-  const tab = useEditor.getState().tabs.find((item) => item.id === tabId)
+  const tab = useEditor
+    .getState()
+    .groups.flatMap((group) => group.tabs)
+    .find((item) => item.id === tabId)
   if (!tab) return
   const root = tab.kind === 'diff' ? tab.root : projectRootOf(tab.path)
   const text = currentText(tabId)
@@ -264,7 +347,8 @@ export const saveFile = async (path: string) => {
   const buffer = buffers.get(path)
   if (!buffer) return
   if (useSettings.getState().formatOnSave) await formatTab(path)
-  const text = buffer.state.doc.toString()
+  const text = docOf(buffer)?.toString()
+  if (text === undefined) return
   try {
     await ipc.writeFile(path, text)
     buffer.saved = text
@@ -290,7 +374,7 @@ const viewExtensions = (fontSize: number, wrap: boolean): Extension => [
   wrapCompartment.of(wrapExtension(wrap))
 ]
 
-const editingExtensions = (tabId: string, onChange: (state: EditorState) => void): Extension => [
+const editingExtensions = (tabId: string, onChange: (update: ViewUpdate) => void): Extension => [
   history(),
   dropCursor(),
   EditorState.allowMultipleSelections.of(true),
@@ -312,42 +396,88 @@ const editingExtensions = (tabId: string, onChange: (state: EditorState) => void
     indentWithTab
   ]),
   EditorView.updateListener.of((update) => {
-    if (update.docChanged) onChange(update.state)
+    if (update.docChanged) onChange(update)
   })
 ]
 
 const baseExtensions = (path: string, fontSize: number, wrap: boolean): Extension => [
   viewExtensions(fontSize, wrap),
-  editingExtensions(path, (state) => {
+  editingExtensions(path, (update) => {
     const buffer = buffers.get(path)
     if (!buffer) return
-    buffer.state = state
-    useEditor.getState().setDirty(path, state.doc.toString() !== buffer.saved)
+    const slots = [...buffer.slots.values()]
+    const source = slots.find((slot) => slot.view === update.view)
+    if (!source) return
+    if (!isForwarded(update)) {
+      for (const slot of slots) if (slot !== source) applyToSlot(slot, update.changes)
+    }
+    useEditor.getState().setDirty(path, update.state.doc.toString() !== buffer.saved)
   })
 ]
 
-export const loadBuffer = async (path: string, fontSize: number, wrap: boolean) => {
-  const existing = buffers.get(path)
-  if (existing) return existing
-  const text = await ipc.readFile(path)
-  const buffer: Buffer = {
-    state: EditorState.create({ doc: text, extensions: baseExtensions(path, fontSize, wrap) }),
-    saved: text
+const isOpenIn = (groupId: string, docId: string) =>
+  useEditor
+    .getState()
+    .groups.some((group) => group.id === groupId && group.tabs.some((tab) => tab.id === docId))
+
+// A group opening a file another group already has gets a copy of the current document, not the file on disk.
+export const loadBuffer = async (path: string, groupId: string, fontSize: number, wrap: boolean) => {
+  const ready = buffers.get(path)?.slots.get(groupId)
+  if (ready) return ready
+  let buffer = buffers.get(path)
+  if (!buffer) {
+    const text = await ipc.readFile(path)
+    if (!isOpenIn(groupId, path)) return null
+    buffer = buffers.get(path) ?? { saved: text, slots: new Map() }
+    buffers.set(path, buffer)
   }
-  buffers.set(path, buffer)
-  return buffer
+  const existing = buffer.slots.get(groupId)
+  if (existing) return existing
+  const first = buffer.slots.values().next().value
+  const source = first ? stateOf(first) : null
+  const slot: Slot = {
+    state: EditorState.create({
+      doc: source?.doc ?? buffer.saved,
+      selection: source?.selection,
+      extensions: baseExtensions(path, fontSize, wrap)
+    }),
+    view: null
+  }
+  buffer.slots.set(groupId, slot)
+  return slot
 }
 
-export const rememberState = (path: string, state: EditorState) => {
-  const buffer = buffers.get(path)
-  if (buffer) buffer.state = state
+export const attachView = (path: string, groupId: string, view: EditorView) => {
+  const slot = buffers.get(path)?.slots.get(groupId)
+  if (!slot) return false
+  view.setState(slot.state)
+  slot.view = view
+  return true
 }
 
-export const dropBuffer = (path: string) => buffers.delete(path)
+export const detachView = (path: string, groupId: string, view: EditorView) => {
+  const slot = buffers.get(path)?.slots.get(groupId)
+  if (!slot || slot.view !== view) return
+  slot.state = view.state
+  slot.view = null
+}
+
+// Moving a tab hands its slot to the target group, so its undo history and selection go with it.
+const moveSlot = (docId: string, fromGroupId: string, toGroupId: string) => {
+  const buffer = buffers.get(docId)
+  const slot = buffer?.slots.get(fromGroupId)
+  if (!buffer || !slot || buffer.slots.has(toGroupId)) return
+  if (slot.view) {
+    slot.state = slot.view.state
+    slot.view = null
+  }
+  buffer.slots.delete(fromGroupId)
+  buffer.slots.set(toGroupId, slot)
+}
 
 export const revealInFile = (path: string, reveal: EditorReveal) => {
-  const view = liveViews.get(path)
   useEditor.getState().openFile(path)
+  const view = buffers.get(path)?.slots.get(useEditor.getState().focusedGroupId)?.view
   if (view) applyReveal(view, reveal)
   else pendingReveal = { ...reveal, path }
 }
@@ -377,7 +507,7 @@ export const loadLanguage = async (path: string) => {
   return next
 }
 
-export const reloadIfClean = async (path: string, view: EditorView | null) => {
+export const reloadIfClean = async (path: string) => {
   const buffer = buffers.get(path)
   if (!buffer || useEditor.getState().dirty[path]) return
   let text: string
@@ -386,14 +516,10 @@ export const reloadIfClean = async (path: string, view: EditorView | null) => {
   } catch {
     return
   }
-  if (text === buffer.saved) return
+  const doc = docOf(buffer)
+  if (text === buffer.saved || !doc || useEditor.getState().dirty[path]) return
   buffer.saved = text
-  const change = { from: 0, to: buffer.state.doc.length, insert: text }
-  if (view && useEditor.getState().activePath === path) {
-    view.dispatch({ changes: change })
-  } else {
-    buffer.state = buffer.state.update({ changes: change }).state
-  }
+  applyToFile(path, buffer, { from: 0, to: doc.length, insert: text })
   useEditor.getState().setDirty(path, false)
 }
 
@@ -477,16 +603,16 @@ export const diffExtensions = (id: string, fontSize: number, wrap: boolean) => {
   if (!buffer || buffer.modified === null) return { original, modified: original }
   const modified: Extension = [
     viewExtensions(fontSize, wrap),
-    editingExtensions(id, (state) => {
-      buffer.modified = state.doc.toString()
+    editingExtensions(id, (update) => {
+      buffer.modified = update.state.doc.toString()
       useEditor.getState().setDirty(id, buffer.modified !== buffer.saved)
+      if (isForwarded(update)) return
+      for (const view of liveViews.get(id) ?? []) if (view !== update.view) view.dispatch(forwarded(update.changes))
     }),
     diffTheme
   ]
   return { original, modified }
 }
-
-export const dropDiffBuffer = (id: string) => diffBuffers.delete(id)
 
 export const reloadDiffIfClean = async (id: string, root: string, relativePath: string) => {
   const buffer = diffBuffers.get(id)
@@ -504,35 +630,207 @@ export const reloadDiffIfClean = async (id: string, root: string, relativePath: 
 
 const saveTab = (tab: EditorTab) => (tab.kind === 'diff' ? saveDiff(tab.id) : saveFile(tab.path))
 
-export const discardTab = (tab: EditorTab) => {
-  if (tab.kind === 'diff') dropDiffBuffer(tab.id)
-  else dropBuffer(tab.path)
-  useEditor.getState().closeTab(tab.id)
+// A buffer lives while some group has its tab; a slot while its own group does.
+useEditor.subscribe((state, previous) => {
+  if (state.groups === previous.groups) return
+  const owners = new Map<string, Set<string>>()
+  for (const group of state.groups) {
+    for (const tab of group.tabs) owners.set(tab.id, (owners.get(tab.id) ?? new Set()).add(group.id))
+  }
+  for (const [path, buffer] of buffers) {
+    const groupIds = owners.get(path)
+    if (!groupIds) buffers.delete(path)
+    else for (const groupId of buffer.slots.keys()) if (!groupIds.has(groupId)) buffer.slots.delete(groupId)
+  }
+  for (const id of diffBuffers.keys()) if (!owners.has(id)) diffBuffers.delete(id)
+})
+
+const groupOf = (groupId: string) => useEditor.getState().groups.find((group) => group.id === groupId)
+
+const refsOf = (groupId: string, tabs: ReadonlyArray<EditorTab>): Array<TabRef> =>
+  tabs.map((tab) => ({ groupId, tabId: tab.id }))
+
+// Only the last open copy of a dirty document asks; a copy closing while another stays open never does.
+export const requestClose = (targets: ReadonlyArray<TabRef>) => {
+  const { groups, dirty, removeTabs, setClosing } = useEditor.getState()
+  const isTarget = (groupId: string, tabId: string) =>
+    targets.some((target) => target.groupId === groupId && target.tabId === tabId)
+  const kept = new Set(
+    groups.flatMap((group) => group.tabs.filter((tab) => !isTarget(group.id, tab.id)).map((tab) => tab.id))
+  )
+  const unsaved = groups
+    .flatMap((group) => group.tabs.filter((tab) => isTarget(group.id, tab.id)))
+    .filter((tab, index, all) => dirty[tab.id] && !kept.has(tab.id) && all.findIndex((t) => t.id === tab.id) === index)
+  if (unsaved.length === 0) removeTabs(targets)
+  else setClosing({ targets: [...targets], unsaved })
 }
 
-export const saveAndCloseTab = async (tab: EditorTab) => {
-  await saveTab(tab)
-  if (!useEditor.getState().dirty[tab.id]) discardTab(tab)
+export const discardAndClose = (request: CloseRequest) => {
+  useEditor.getState().setClosing(null)
+  useEditor.getState().removeTabs(request.targets)
 }
 
-export const closeEditorTab = (tab: EditorTab) => {
-  if (useEditor.getState().dirty[tab.id]) useEditor.getState().setClosing(tab.id)
-  else discardTab(tab)
+// A save that fails leaves its tab open.
+export const saveAndClose = async (request: CloseRequest) => {
+  useEditor.getState().setClosing(null)
+  await Promise.all(request.unsaved.map(saveTab))
+  const { dirty, removeTabs } = useEditor.getState()
+  removeTabs(request.targets.filter((target) => !dirty[target.tabId]))
 }
+
+export const closeTab = (ref: TabRef) => requestClose([ref])
+
+export const closeOthers = (ref: TabRef) =>
+  requestClose(refsOf(ref.groupId, groupOf(ref.groupId)?.tabs.filter((tab) => tab.id !== ref.tabId) ?? []))
+
+export const closeSaved = (groupId: string) => {
+  const { dirty } = useEditor.getState()
+  requestClose(refsOf(groupId, groupOf(groupId)?.tabs.filter((tab) => !dirty[tab.id]) ?? []))
+}
+
+export const closeAll = (groupId: string) => requestClose(refsOf(groupId, groupOf(groupId)?.tabs ?? []))
+
+export const copyPath = (tab: EditorTab) => void copyToClipboard(tab.path, 'Path')
+
+export const copyRelativePath = (tab: EditorTab) => void copyToClipboard(displayPath(tab.path), 'Relative path')
+
+export const revealTab = (tab: EditorTab) => revealInFinder(tab.path)
+
+export const moveTab = (from: TabRef, to: TabDestination) => {
+  moveSlot(from.tabId, from.groupId, to.groupId)
+  useEditor.getState().transferTab(from, to, 'move')
+}
+
+// With two groups the copy goes into the other one, whichever side was asked for.
+export const splitTab = (ref: TabRef, side: DropSide) => {
+  const { groups, transferTab } = useEditor.getState()
+  const other = groups.find((group) => group.id !== ref.groupId)
+  if (groups.length >= MAX_EDITOR_GROUPS && other) transferTab(ref, { groupId: other.id }, 'copy')
+  else transferTab(ref, { groupId: newGroupId(), side }, 'copy')
+}
+
+type EdgeTarget = { kind: 'existing'; groupId: string } | { kind: 'new'; side: DropSide }
+
+// The group on that side, or a new one; null when the tab would land where it already is.
+const edgeTarget = (from: TabRef, side: DropSide): EdgeTarget | null => {
+  const { groups } = useEditor.getState()
+  if (groups.length < MAX_EDITOR_GROUPS) {
+    return (groupOf(from.groupId)?.tabs.length ?? 0) > 1 ? { kind: 'new', side } : null
+  }
+  const target = side === 'left' ? groups[0] : groups.at(-1)
+  return target && target.id !== from.groupId ? { kind: 'existing', groupId: target.id } : null
+}
+
+type DropHit = Pick<TabDrag, 'target' | 'overlay' | 'marker'>
+
+const NO_HIT: DropHit = { target: null, overlay: null, marker: null }
+
+const insertMarker = (row: Element, others: ReadonlyArray<Element>, index: number): Box => {
+  const rowBox = boxOf(row)
+  const after = others[index]?.getBoundingClientRect()
+  const before = others[index - 1]?.getBoundingClientRect()
+  const x = after?.left ?? before?.right ?? rowBox.left
+  return { left: x - 1, top: rowBox.top, width: 2, height: rowBox.height }
+}
+
+const hitAt = (from: TabRef, x: number, y: number): DropHit => {
+  const element = document.elementFromPoint(x, y)
+  const panel = element?.closest('[data-editor-panel]')
+  if (!element || !panel) return NO_HIT
+  const row = element.closest<HTMLElement>('[data-tab-row]')
+  const rowGroupId = row?.dataset.tabRow
+  if (row && rowGroupId) {
+    const isOwnRow = rowGroupId === from.groupId
+    const others = [...row.querySelectorAll<HTMLElement>('[data-tab-id]')].filter(
+      (tab) => !(isOwnRow && tab.dataset.tabId === from.tabId)
+    )
+    const index = others.filter((tab) => {
+      const box = tab.getBoundingClientRect()
+      return box.left + box.width / 2 < x
+    }).length
+    const marker = isOwnRow ? null : insertMarker(row, others, index)
+    return { target: { kind: 'row', groupId: rowGroupId, index }, overlay: null, marker }
+  }
+  const panelBox = boxOf(panel)
+  const zone = dropZoneAt(panelBox, x)
+  if (zone !== 'center') {
+    const to = edgeTarget(from, zone)
+    if (!to) return NO_HIT
+    const pane = to.kind === 'existing' ? panel.querySelector(`[data-editor-group="${to.groupId}"]`) : null
+    return { target: { kind: 'split', side: zone }, overlay: pane ? boxOf(pane) : halfOf(panelBox, zone), marker: null }
+  }
+  const pane = element.closest<HTMLElement>('[data-editor-group]')
+  const groupId = pane?.dataset.editorGroup
+  if (!pane || !groupId || groupId === from.groupId) return NO_HIT
+  return { target: { kind: 'group', groupId }, overlay: boxOf(pane), marker: null }
+}
+
+const indexIn = (ref: TabRef) => groupOf(ref.groupId)?.tabs.findIndex((tab) => tab.id === ref.tabId) ?? -1
+
+const dropTab = (from: TabRef, target: DragTarget | null, startIndex: number) => {
+  if (target === null) {
+    if (indexIn(from) !== startIndex) moveTab(from, { groupId: from.groupId, index: startIndex })
+    return
+  }
+  switch (target.kind) {
+    case 'row':
+      if (target.groupId !== from.groupId) moveTab(from, { groupId: target.groupId, index: target.index })
+      return
+    case 'group':
+      moveTab(from, { groupId: target.groupId })
+      return
+    case 'split': {
+      const to = edgeTarget(from, target.side)
+      if (to?.kind === 'existing') moveTab(from, { groupId: to.groupId })
+      else if (to?.kind === 'new') moveTab(from, { groupId: newGroupId(), side: to.side })
+    }
+  }
+}
+
+// Within its own row the tab moves live; every other drop waits for the release.
+export const startTabDrag = (down: PointerStart, from: TabRef) => {
+  const tab = groupOf(from.groupId)?.tabs.find((item) => item.id === from.tabId)
+  if (!tab) return
+  const startIndex = indexIn(from)
+  const { setDrag } = useEditor.getState()
+  let hit = NO_HIT
+  trackPointerDrag(down, {
+    onMove: (event) => {
+      hit = hitAt(from, event.clientX, event.clientY)
+      const { target } = hit
+      if (target?.kind === 'row' && target.groupId === from.groupId && indexIn(from) !== target.index) {
+        moveTab(from, { groupId: from.groupId, index: target.index })
+      }
+      setDrag({ from, tab, startIndex, ...hit, x: event.clientX, y: event.clientY })
+    },
+    onDrop: () => {
+      setDrag(null)
+      dropTab(from, hit.target, startIndex)
+    },
+    onCancel: () => {
+      setDrag(null)
+      dropTab(from, null, startIndex)
+    }
+  })
+}
+
+const focusedGroup = () => groupOf(useEditor.getState().focusedGroupId)
 
 const cycleTab = (step: 1 | -1) => {
-  const { tabs, activeId, setActive } = useEditor.getState()
-  const index = tabs.findIndex((tab) => tab.id === activeId)
-  const next = tabs.at((index + step) % tabs.length)
-  if (next) setActive(next.id)
+  const group = focusedGroup()
+  if (!group) return
+  const index = group.tabs.findIndex((tab) => tab.id === group.activeId)
+  const next = group.tabs.at((index + step) % group.tabs.length)
+  if (next) useEditor.getState().setActive(group.id, next.id)
 }
 
 const onEditorView =
   (command: (view: EditorView) => boolean) =>
   ({ target }: CommandRun) => {
+    const group = useEditor.getState().focusedGroupId
     const host =
       target?.closest<HTMLElement>('.cm-editor') ??
-      document.querySelector<HTMLElement>('[data-shortcut-context="editor"] .cm-editor')
+      document.querySelector<HTMLElement>(`[data-editor-group="${group}"] .cm-editor`)
     const view = host ? EditorView.findFromDOM(host) : null
     if (view) command(view)
   }
@@ -552,11 +850,25 @@ const selectionCommand = (
   run: onEditorView(command)
 })
 
-const withActiveTab = (action: (tab: EditorTab) => unknown) => () => {
-  const { tabs, activeId } = useEditor.getState()
-  const tab = tabs.find((item) => item.id === activeId)
-  if (tab) void action(tab)
+const withActiveTab = (action: (tab: EditorTab, ref: TabRef) => unknown) => () => {
+  const group = focusedGroup()
+  const tab = group?.tabs.find((item) => item.id === group.activeId)
+  if (group && tab) void action(tab, { groupId: group.id, tabId: tab.id })
 }
+
+const tabCommand = (
+  id: string,
+  title: string,
+  combo: string | null,
+  action: (tab: EditorTab, ref: TabRef) => unknown
+): Command => ({
+  id,
+  title,
+  category: 'Editor',
+  defaultKeys: combo === null ? null : keys(combo),
+  when: 'editor',
+  run: withActiveTab(action)
+})
 
 registerCommands([
   {
@@ -586,14 +898,16 @@ registerCommands([
     when: 'editor',
     run: withActiveTab((tab) => formatTab(tab.id))
   },
-  {
-    id: 'editor.closeTab',
-    title: 'Close tab',
-    category: 'Editor',
-    defaultKeys: keys('Meta+KeyW'),
-    when: 'editor',
-    run: withActiveTab(closeEditorTab)
-  },
+  tabCommand('editor.closeTab', 'Close tab', 'Meta+KeyW', (_tab, ref) => closeTab(ref)),
+  tabCommand('editor.closeOthers', 'Close other tabs', 'Alt+Meta+KeyT', (_tab, ref) => closeOthers(ref)),
+  // ⌘R U and ⌘R W join these once two-step keys exist.
+  tabCommand('editor.closeSaved', 'Close saved tabs', null, (_tab, ref) => closeSaved(ref.groupId)),
+  tabCommand('editor.closeAll', 'Close all tabs', null, (_tab, ref) => closeAll(ref.groupId)),
+  tabCommand('editor.copyPath', 'Copy path', 'Alt+Meta+KeyC', copyPath),
+  tabCommand('editor.copyRelativePath', 'Copy relative path', 'Alt+Shift+Meta+KeyC', copyRelativePath),
+  tabCommand('editor.revealInFinder', 'Reveal in Finder', 'Alt+Meta+KeyR', revealTab),
+  tabCommand('editor.splitLeft', 'Split editor left', null, (_tab, ref) => splitTab(ref, 'left')),
+  tabCommand('editor.splitRight', 'Split editor right', 'Meta+Backslash', (_tab, ref) => splitTab(ref, 'right')),
   {
     id: 'editor.reopenClosedTab',
     title: 'Reopen closed tab',

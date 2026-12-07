@@ -2,103 +2,175 @@ import { create } from 'zustand'
 
 import { baseName, joinPath } from '@/features/files/utils'
 import { useSettings } from '@/features/settings/store'
+import type { DropSide } from '@/lib/drop-zones'
 
-import { MAX_CLOSED_TABS } from './constants'
-import type { DiffTab, EditorTab } from './types'
+import { MAX_CLOSED_TABS, MAX_EDITOR_GROUPS } from './constants'
+import type { CloseRequest, DiffTab, EditorGroup, EditorTab, TabDrag, TabMode, TabRef } from './types'
+
+// `index` counts positions in the target row without the moved tab; `side` places a group that does not exist yet.
+export type TabDestination = { groupId: string; index?: number; side?: DropSide }
 
 type EditorStore = {
-  tabs: Array<EditorTab>
-  activeId: string | null
+  // One or two; the order is left to right.
+  groups: Array<EditorGroup>
+  focusedGroupId: string
   activePath: string | null
+  // Keyed by document (tab id), so the copies of a file in both groups share it.
   dirty: Record<string, boolean>
-  closingId: string | null
+  closing: CloseRequest | null
   // Most recently closed last, for reopening.
   closed: Array<EditorTab>
   quickOpen: boolean
+  drag: TabDrag | null
   openFile: (path: string) => void
   openDiff: (root: string, relativePath: string) => void
-  closeTab: (id: string) => void
-  closeAll: () => void
+  openTab: (tab: EditorTab) => void
+  removeTabs: (targets: ReadonlyArray<TabRef>) => void
+  transferTab: (from: TabRef, to: TabDestination, mode: TabMode) => void
   reopenClosed: () => void
-  setActive: (id: string) => void
+  setActive: (groupId: string, tabId: string) => void
+  focusGroup: (groupId: string) => void
   setDirty: (id: string, isDirty: boolean) => void
-  setClosing: (id: string | null) => void
+  setClosing: (closing: CloseRequest | null) => void
   setQuickOpen: (open: boolean) => void
-  setDiffView: (id: string, view: Partial<Pick<DiffTab, 'mode' | 'hideWhitespace'>>) => void
+  setDiffView: (ref: TabRef, view: Partial<Pick<DiffTab, 'mode' | 'hideWhitespace'>>) => void
+  setDrag: (drag: TabDrag | null) => void
 }
 
-const pathOf = (tabs: Array<EditorTab>, id: string | null) => tabs.find((tab) => tab.id === id)?.path ?? null
+let groupCount = 0
 
-const withTab = (tabs: Array<EditorTab>, tab: EditorTab) =>
-  tabs.some((item) => item.id === tab.id) ? tabs : [...tabs, tab]
+export const newGroupId = () => `group-${++groupCount}`
 
-export const useEditor = create<EditorStore>()((set) => ({
-  tabs: [],
-  activeId: null,
+const emptyGroup = (id: string): EditorGroup => ({ id, tabs: [], activeId: null })
+
+const tabIn = (group: EditorGroup, tabId: string | null) => group.tabs.find((tab) => tab.id === tabId)
+
+const withTab = (group: EditorGroup, tab: EditorTab, index?: number): EditorGroup => {
+  if (tabIn(group, tab.id)) return { ...group, activeId: tab.id }
+  const at = Math.min(Math.max(index ?? group.tabs.length, 0), group.tabs.length)
+  return { ...group, tabs: [...group.tabs.slice(0, at), tab, ...group.tabs.slice(at)], activeId: tab.id }
+}
+
+const withoutTab = (group: EditorGroup, tabId: string): EditorGroup => {
+  const index = group.tabs.findIndex((tab) => tab.id === tabId)
+  if (index === -1) return group
+  const tabs = group.tabs.filter((tab) => tab.id !== tabId)
+  const neighbour = tabs[Math.min(index, tabs.length - 1)]
+  return { ...group, tabs, activeId: group.activeId === tabId ? (neighbour?.id ?? null) : group.activeId }
+}
+
+const openIds = (groups: ReadonlyArray<EditorGroup>) =>
+  new Set(groups.flatMap((group) => group.tabs.map((tab) => tab.id)))
+
+// An emptied group goes unless it is the last one; focus falls to a group that is left.
+const settle = (groups: Array<EditorGroup>, focusedGroupId: string) => {
+  const kept = groups.length > 1 ? groups.filter((group) => group.tabs.length > 0) : groups
+  const fallback = groups.find((group) => group.id === focusedGroupId) ?? groups[0] ?? emptyGroup(newGroupId())
+  const next = kept.length === groups.length ? groups : kept.length > 0 ? kept : [fallback]
+  const focused = next.find((group) => group.id === focusedGroupId) ?? next[0] ?? fallback
+  return { groups: next, focusedGroupId: focused.id, activePath: tabIn(focused, focused.activeId)?.path ?? null }
+}
+
+const FIRST_GROUP = emptyGroup(newGroupId())
+
+export const useEditor = create<EditorStore>()((set, get) => ({
+  groups: [FIRST_GROUP],
+  focusedGroupId: FIRST_GROUP.id,
   activePath: null,
   dirty: {},
-  closingId: null,
+  closing: null,
   closed: [],
   quickOpen: false,
-  openFile: (path) => {
-    set((state) => ({
-      tabs: withTab(state.tabs, { kind: 'file', id: path, path, name: baseName(path) }),
-      activeId: path,
-      activePath: path
-    }))
-  },
+  drag: null,
+  openFile: (path) => get().openTab({ kind: 'file', id: path, path, name: baseName(path) }),
   openDiff: (root, relativePath) => {
     const path = joinPath(root, relativePath)
-    const id = `diff:${path}`
     const { diffLayout, diffHideWhitespace } = useSettings.getState()
-    const tab: DiffTab = {
+    get().openTab({
       kind: 'diff',
-      id,
+      id: `diff:${path}`,
       path,
       name: baseName(path),
       root,
       relativePath,
       mode: diffLayout,
       hideWhitespace: diffHideWhitespace
-    }
-    set((state) => ({
-      tabs: withTab(state.tabs, tab),
-      activeId: id,
-      activePath: path
-    }))
-  },
-  closeTab: (id) => {
-    set((state) => {
-      const index = state.tabs.findIndex((tab) => tab.id === id)
-      const tabs = state.tabs.filter((tab) => tab.id !== id)
-      const neighbour = tabs[Math.min(index, tabs.length - 1)]
-      const { [id]: _closed, ...dirty } = state.dirty
-      const activeId = state.activeId === id ? (neighbour?.id ?? null) : state.activeId
-      const closingId = state.closingId === id ? null : state.closingId
-      const tab = state.tabs[index]
-      const reopenable = state.closed.filter((item) => item.id !== id)
-      const closed = tab ? [...reopenable, tab].slice(-MAX_CLOSED_TABS) : state.closed
-      return { tabs, dirty, closingId, closed, activeId, activePath: pathOf(tabs, activeId) }
     })
   },
-  reopenClosed: () => {
+  openTab: (tab) =>
+    set((state) =>
+      settle(
+        state.groups.map((group) => (group.id === state.focusedGroupId ? withTab(group, tab) : group)),
+        state.focusedGroupId
+      )
+    ),
+  removeTabs: (targets) =>
     set((state) => {
-      const tab = state.closed.at(-1)
+      const removed: Array<EditorTab> = []
+      const groups = state.groups.map((group) =>
+        targets.reduce((next, target) => {
+          const tab = target.groupId === group.id ? tabIn(next, target.tabId) : undefined
+          if (!tab) return next
+          removed.push(tab)
+          return withoutTab(next, tab.id)
+        }, group)
+      )
+      if (removed.length === 0) return state
+      const open = openIds(groups)
+      const gone = removed.filter((tab, index) => !open.has(tab.id) && removed.indexOf(tab) === index)
+      const goneIds = new Set(gone.map((tab) => tab.id))
+      const closed = [...state.closed.filter((tab) => !goneIds.has(tab.id)), ...gone].slice(-MAX_CLOSED_TABS)
+      const dirty = Object.fromEntries(Object.entries(state.dirty).filter(([id]) => open.has(id)))
+      return { ...settle(groups, state.focusedGroupId), dirty, closed }
+    }),
+  transferTab: (from, to, mode) =>
+    set((state) => {
+      const source = state.groups.find((group) => group.id === from.groupId)
+      const tab = source ? tabIn(source, from.tabId) : undefined
       if (!tab) return state
-      const closed = state.closed.slice(0, -1)
-      return { tabs: withTab(state.tabs, tab), closed, activeId: tab.id, activePath: tab.path }
-    })
+      let groups = state.groups
+      if (!groups.some((group) => group.id === to.groupId)) {
+        if (groups.length >= MAX_EDITOR_GROUPS) return state
+        const created = emptyGroup(to.groupId)
+        groups = to.side === 'left' ? [created, ...groups] : [...groups, created]
+      }
+      groups = groups.map((group) => {
+        const kept = mode === 'move' && group.id === from.groupId ? withoutTab(group, tab.id) : group
+        return group.id === to.groupId ? withTab(kept, tab, to.index) : kept
+      })
+      return settle(groups, to.groupId)
+    }),
+  reopenClosed: () => {
+    const tab = get().closed.at(-1)
+    if (!tab) return
+    set((state) => ({ closed: state.closed.slice(0, -1) }))
+    get().openTab(tab)
   },
-  closeAll: () => {
-    set({ tabs: [], activeId: null, activePath: null, dirty: {}, closingId: null })
-  },
-  setActive: (activeId) => set((state) => ({ activeId, activePath: pathOf(state.tabs, activeId) })),
+  setActive: (groupId, tabId) =>
+    set((state) => {
+      const groups = state.groups.map((group) =>
+        group.id === groupId && tabIn(group, tabId) ? { ...group, activeId: tabId } : group
+      )
+      return settle(groups, groupId)
+    }),
+  focusGroup: (groupId) =>
+    set((state) => (state.focusedGroupId === groupId ? state : settle(state.groups, groupId))),
   setDirty: (id, isDirty) =>
     set((state) => (state.dirty[id] === isDirty ? state : { dirty: { ...state.dirty, [id]: isDirty } })),
-  setClosing: (closingId) => set({ closingId }),
+  setClosing: (closing) => set({ closing }),
   setQuickOpen: (quickOpen) => set({ quickOpen }),
-  setDiffView: (id, view) =>
+  setDiffView: (ref, view) =>
     set((state) => ({
-      tabs: state.tabs.map((tab) => (tab.kind === 'diff' && tab.id === id ? { ...tab, ...view } : tab))
-    }))
+      groups: state.groups.map((group) =>
+        group.id === ref.groupId
+          ? {
+              ...group,
+              tabs: group.tabs.map((tab) => (tab.kind === 'diff' && tab.id === ref.tabId ? { ...tab, ...view } : tab))
+            }
+          : group
+      )
+    })),
+  setDrag: (drag) => set({ drag })
 }))
+
+export const useHasTabs = () => useEditor((state) => state.groups.some((group) => group.tabs.length > 0))

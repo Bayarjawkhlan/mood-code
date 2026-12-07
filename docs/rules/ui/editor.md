@@ -2,10 +2,25 @@
 
 The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
 
-- CodeMirror 6, one `EditorView` for the panel and one `EditorState` per open tab. Switching tabs swaps the state
-  (`view.setState`), which keeps undo history, selection and scroll per file.
+- The panel holds one or two **editor groups** (never "splits", which hold sessions), side by side in resizable
+  panels, each with its own tab row. The store keeps `groups` (left to right), `focusedGroupId` (the group used last:
+  ⌘W, ⌘S, the tab commands and every file that opens target it) and `activePath` (its active tab). A tab is addressed
+  by `TabRef { groupId, tabId }`; the tab id is the document id, so `dirty` is keyed by it and shared by copies. A
+  group whose last tab closes or moves out is removed. Spec `docs/specs/ui/0004-editor-tabs-and-groups.md`.
+- CodeMirror 6, one `EditorView` per group and one `EditorState` per (file, group): a file buffer has one slot per
+  group that shows it. Switching tabs swaps the state (`attachView` / `detachView`), which keeps undo history and
+  selection per group.
+- A file open in both groups is one document. A local change is forwarded to the other slot (into its view, or onto
+  its stored state) with the `synced` annotation and `addToHistory: false`, so it is never forwarded back and undo
+  stays per group. Diff copies forward between their live views the same way. Moving a tab re-keys its slot, so undo
+  travels with it; a store subscription drops slots and buffers whose tab is gone. Never give two views one state.
 - Buffers live in a module-level map in `features/editor/utils.ts`, not in React or Zustand. The editor store holds
-  only tabs, the active path and dirty flags.
+  only groups, tabs, focus, dirty flags, the close request and the drag in progress.
+- Closing goes through `requestClose(targets)`: only the last open copy of a dirty document asks, and one dialog lists
+  every unsaved file of a Close Others or Close All.
+- Tab dragging uses pointer events: `trackPointerDrag`, `dropZoneAt` (left / right 20% of the panel) and
+  `DropOverlay` from `lib/drop-zones.ts` and `components/drop-overlay.tsx`, shared with any other drag onto a split
+  area. HTML5 drag and drop is not used.
 - Settings that change at runtime (font size, word wrap, language) go through a `Compartment` and are applied with
   `reconfigure`, never by rebuilding the state.
 - Languages load on demand from `@codemirror/language-data`: each grammar is its own chunk, fetched the first time a
@@ -24,8 +39,9 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
   kills the terminal in the terminal and closes the tab in the editor. The macOS menu (`features/menu-bar`) replays
   its keys into the web view, so `⌘W` never closes the window. The defaults are spec
   `docs/specs/ui/0003-final-keybindings.md`.
-- Closing a dirty tab asks Save, Don't save or Cancel in an in-app dialog. `window.confirm`, `alert` and `prompt`
+- Closing the last copy of a dirty tab asks Save, Don't save or Cancel in an in-app dialog. `window.confirm`, `alert` and `prompt`
   return at once in WKWebView, so the app never uses them.
 - When a file changes on disk (`fs-changed` event) and its buffer is clean, it reloads; a dirty buffer is left alone.
+  The panel holds the one listener, so a file shown in both groups reloads once.
 - Planned, in order: LSP diagnostics and hover through a Rust language-server host, format on save with the project's
   formatter. See `docs/PRD.md`.

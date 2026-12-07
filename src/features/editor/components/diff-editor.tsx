@@ -23,9 +23,9 @@ import {
 
 const COLLAPSE = { margin: 3, minSize: 6 }
 
-type DiffEditorProps = { tab: DiffTab }
+type DiffEditorProps = { groupId: string; tab: DiffTab }
 
-export const DiffEditor = ({ tab }: DiffEditorProps) => {
+export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
   const setDiffView = useEditor((state) => state.setDiffView)
   const fontSize = useSettings((state) => state.editorFontSize)
   const wordWrap = useSettings((state) => state.editorWordWrap)
@@ -86,7 +86,7 @@ export const DiffEditor = ({ tab }: DiffEditorProps) => {
           views = [view]
           destroy = () => view.destroy()
         }
-        views[views.length - 1]?.focus()
+        if (useEditor.getState().focusedGroupId === groupId) views.at(-1)?.focus()
         const language = await loadLanguage(path)
         if (cancelled || !language) return
         for (const view of views) view.dispatch({ effects: languageCompartment.reconfigure(language) })
@@ -99,7 +99,7 @@ export const DiffEditor = ({ tab }: DiffEditorProps) => {
       cancelled = true
       destroy?.()
     }
-  }, [id, root, relativePath, path, mode, hideWhitespace, fontSize, wordWrap, version])
+  }, [groupId, id, root, relativePath, path, mode, hideWhitespace, fontSize, wordWrap, version])
 
   // A commit, checkout or save elsewhere changes either side; reload unless the user has unsaved edits here.
   useEffect(() => {
@@ -113,7 +113,8 @@ export const DiffEditor = ({ tab }: DiffEditorProps) => {
   }, [id, root, relativePath, gitStatus])
 
   const handleModeChange = (value: string) => {
-    if (value === 'split' || value === 'inline') setDiffView(id, { mode: value satisfies DiffMode })
+    if (value !== 'split' && value !== 'inline') return
+    setDiffView({ groupId, tabId: id }, { mode: value satisfies DiffMode })
   }
 
   return (
@@ -127,7 +128,7 @@ export const DiffEditor = ({ tab }: DiffEditorProps) => {
           <Toggle
             size="sm"
             pressed={hideWhitespace}
-            onPressedChange={(pressed) => setDiffView(id, { hideWhitespace: pressed })}
+            onPressedChange={(pressed) => setDiffView({ groupId, tabId: id }, { hideWhitespace: pressed })}
             aria-label="Hide whitespace changes"
             className="ml-auto h-6 px-1.5"
           >

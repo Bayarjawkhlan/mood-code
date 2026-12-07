@@ -1,3 +1,5 @@
+import type { Box, DropSide } from '@/lib/drop-zones'
+
 export type FileTab = { kind: 'file'; id: string; path: string; name: string }
 
 // `mode` and `hideWhitespace` start from Settings → Editor when the tab opens, then belong to the tab.
@@ -18,3 +20,29 @@ export type DiffMode = 'split' | 'inline'
 
 // `line` is 1-based; `column` and `length` count UTF-16 code units within that line.
 export type EditorReveal = { line: number; column: number; length: number }
+
+export type EditorGroup = { id: string; tabs: Array<EditorTab>; activeId: string | null }
+
+// A tab's id is its document's id, so copies of one file in both groups share it; the group tells them apart.
+export type TabRef = { groupId: string; tabId: string }
+
+// `unsaved` holds the dirty documents whose last open copy is among `targets`.
+export type CloseRequest = { targets: Array<TabRef>; unsaved: Array<EditorTab> }
+
+export type TabMode = 'copy' | 'move'
+
+export type DragTarget =
+  | { kind: 'row'; groupId: string; index: number }
+  | { kind: 'group'; groupId: string }
+  | { kind: 'split'; side: DropSide }
+
+export type TabDrag = {
+  from: TabRef
+  tab: EditorTab
+  startIndex: number
+  target: DragTarget | null
+  overlay: Box | null
+  marker: Box | null
+  x: number
+  y: number
+}

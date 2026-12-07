@@ -40,6 +40,9 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Terminal**: PTY tabs per project; Warp-style ghost suggestions from a per-project SQLite history (5,000 commands
   per project) through zsh and bash shell integration.
 - **Editor**: CodeMirror 6 tabs, atomic save, ⌘P, ⌘F, format on save with the project's own formatter, diff tabs.
+  Two editor groups side by side (Split Left / Right copies a tab; both copies edit one document), tabs dragged to
+  reorder, to the other group or to an edge to split, and a tab menu: close others / saved / all, copy path and
+  relative path, reveal in Finder (spec `ui/0004`).
 - **Look**: ten dark and light themes for the whole app, editor and terminal: Theme (the default) and Theme Darker
   from the owner's Cursor theme, five GitHub themes, and VS Code's Dark Modern, Light Modern and Monokai; interface
   font size; ⌘+ / ⌘- / ⌘0 zoom.
@@ -55,7 +58,7 @@ Chromium runtimes. One Tauri app cuts that memory.
 
 1. Terminal: command blocks from the shell marks, argument completion from Fig's MIT autocomplete specs.
 2. Editor intelligence: TypeScript language server, Problems panel, clickable `file:line:col` in terminal output,
-   Save As and split editor. Language servers downloaded per language, Zed-style; DAP last.
+   Save As. Language servers downloaded per language, Zed-style; DAP last.
 3. Agents: diffs of agent edits in the editor, git worktree per session, PR flow (link a PR, watch CI and reviews),
    handing a session between agents.
 

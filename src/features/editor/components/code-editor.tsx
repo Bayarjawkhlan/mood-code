@@ -2,25 +2,23 @@ import { EditorView } from '@codemirror/view'
 import { useEffect, useRef, useState } from 'react'
 
 import { useSettings } from '@/features/settings/store'
-import { ipc } from '@/lib/ipc'
 
 import { useEditor } from '../store'
 import {
+  attachView,
+  detachView,
   fontCompartment,
   fontTheme,
-  isOpenBuffer,
   languageCompartment,
   loadBuffer,
   loadLanguage,
-  reloadIfClean,
-  rememberState,
   wrapCompartment,
   wrapExtension
 } from '../utils'
 
-export const CodeEditor = () => {
-  const activePath = useEditor((state) => state.activePath)
+type CodeEditorProps = { groupId: string; path: string }
 
+export const CodeEditor = ({ groupId, path }: CodeEditorProps) => {
   const fontSize = useSettings((state) => state.editorFontSize)
   const wordWrap = useSettings((state) => state.editorWordWrap)
 
@@ -34,34 +32,35 @@ export const CodeEditor = () => {
     const view = new EditorView({ parent: hostRef.current })
     viewRef.current = view
     return () => {
-      if (shownPathRef.current) rememberState(shownPathRef.current, view.state)
+      if (shownPathRef.current) detachView(shownPathRef.current, groupId, view)
+      shownPathRef.current = null
       view.destroy()
       viewRef.current = null
     }
-  }, [])
+  }, [groupId])
 
   useEffect(() => {
     const view = viewRef.current
-    if (!view || !activePath) return
+    if (!view) return
     let cancelled = false
-    if (shownPathRef.current) rememberState(shownPathRef.current, view.state)
+    if (shownPathRef.current) detachView(shownPathRef.current, groupId, view)
+    shownPathRef.current = null
 
     const show = async () => {
       try {
-        const buffer = await loadBuffer(activePath, fontSize, wordWrap)
-        if (cancelled) return
+        const slot = await loadBuffer(path, groupId, fontSize, wordWrap)
+        if (cancelled || !slot || !attachView(path, groupId, view)) return
         setError(null)
-        view.setState(buffer.state)
-        shownPathRef.current = activePath
+        shownPathRef.current = path
         view.dispatch({
           effects: [
             fontCompartment.reconfigure(fontTheme(fontSize)),
             wrapCompartment.reconfigure(wrapExtension(wordWrap))
           ]
         })
-        view.focus()
-        const language = await loadLanguage(activePath)
-        if (!cancelled && language && shownPathRef.current === activePath) {
+        if (useEditor.getState().focusedGroupId === groupId) view.focus()
+        const language = await loadLanguage(path)
+        if (!cancelled && language && shownPathRef.current === path) {
           view.dispatch({ effects: languageCompartment.reconfigure(language) })
         }
       } catch (loadError) {
@@ -72,18 +71,7 @@ export const CodeEditor = () => {
     return () => {
       cancelled = true
     }
-  }, [activePath, fontSize, wordWrap])
-
-  useEffect(() => {
-    const unlisten = ipc.onFsChanged((paths) => {
-      for (const path of paths) {
-        if (isOpenBuffer(path)) void reloadIfClean(path, viewRef.current)
-      }
-    })
-    return () => {
-      void unlisten.then((stop) => stop())
-    }
-  }, [])
+  }, [groupId, path, fontSize, wordWrap])
 
   return (
     <div className="relative min-h-0 flex-1 select-text">

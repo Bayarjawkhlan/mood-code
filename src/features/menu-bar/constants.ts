@@ -29,7 +29,14 @@ export const MENUS: ReadonlyArray<MenuDef> = [
       command('Reopen Closed Tab', 'editor.reopenClosedTab'),
       SEPARATOR,
       { kind: 'byFocus', title: 'Close', commands: ['editor.closeTab', 'terminal.kill', 'session.closeSplit'] },
-      command('Close Window', 'general.closeWindow')
+      command('Close Others', 'editor.closeOthers'),
+      command('Close Saved', 'editor.closeSaved'),
+      command('Close All', 'editor.closeAll'),
+      command('Close Window', 'general.closeWindow'),
+      SEPARATOR,
+      command('Copy Path', 'editor.copyPath'),
+      command('Copy Relative Path', 'editor.copyRelativePath'),
+      command('Reveal in Finder', 'editor.revealInFinder')
     ]
   },
   {
@@ -80,6 +87,9 @@ export const MENUS: ReadonlyArray<MenuDef> = [
       SEPARATOR,
       command('Bottom Panel', 'view.toggleTerminal'),
       command('Terminal', 'terminal.toggle'),
+      SEPARATOR,
+      command('Split Editor Left', 'editor.splitLeft'),
+      command('Split Editor Right', 'editor.splitRight'),
       SEPARATOR,
       command('Zoom In', 'view.zoomIn'),
       command('Zoom Out', 'view.zoomOut'),

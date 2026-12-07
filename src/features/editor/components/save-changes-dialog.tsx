@@ -10,12 +10,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
+import { FileIcon } from '@/features/files/components/file-icon'
 
 import { useEditor } from '../store'
-import { discardTab, saveAndCloseTab } from '../utils'
+import { discardAndClose, saveAndClose, tabLabel, tabTooltip } from '../utils'
 
 export const SaveChangesDialog = () => {
-  const tab = useEditor((state) => state.tabs.find((item) => item.id === state.closingId) ?? null)
+  const closing = useEditor((state) => state.closing)
   const setClosing = useEditor((state) => state.setClosing)
 
   const saveRef = useRef<HTMLButtonElement>(null)
@@ -31,27 +32,42 @@ export const SaveChangesDialog = () => {
   }
 
   const handleDiscard = () => {
-    if (tab) discardTab(tab)
+    if (closing) discardAndClose(closing)
   }
 
   const handleSave = () => {
-    if (tab) void saveAndCloseTab(tab)
+    if (closing) void saveAndClose(closing)
   }
 
+  const unsaved = closing?.unsaved ?? []
+  const single = unsaved.length === 1 ? unsaved[0] : undefined
   return (
-    <AlertDialog open={tab !== null} onOpenChange={handleOpenChange}>
+    <AlertDialog open={closing !== null} onOpenChange={handleOpenChange}>
       <AlertDialogContent className="data-[size=default]:sm:max-w-md" onOpenAutoFocus={handleOpenAutoFocus}>
         <AlertDialogHeader>
-          <AlertDialogTitle>Save changes to {tab?.name ?? ''}?</AlertDialogTitle>
+          <AlertDialogTitle>
+            {single ? `Save changes to ${single.name}?` : `Save changes to ${unsaved.length} files?`}
+          </AlertDialogTitle>
           <AlertDialogDescription>Your changes are lost if you don’t save them.</AlertDialogDescription>
         </AlertDialogHeader>
+        {single ? null : (
+          <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto text-sm">
+            {unsaved.map((tab) => (
+              <li key={tab.id} className="flex min-w-0 items-center gap-1.5" title={tabTooltip(tab)}>
+                <FileIcon name={tab.name} className="size-3.5 shrink-0" />
+                <span className="truncate">{tabLabel(tab)}</span>
+                <span className="truncate text-xs text-muted-foreground">{tabTooltip(tab)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         <AlertDialogFooter>
           <AlertDialogAction variant="outline" className="sm:mr-auto" onClick={handleDiscard}>
-            Don’t save
+            {single ? 'Don’t save' : 'Don’t Save'}
           </AlertDialogAction>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction ref={saveRef} onClick={handleSave}>
-            Save
+            {single ? 'Save' : 'Save All'}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

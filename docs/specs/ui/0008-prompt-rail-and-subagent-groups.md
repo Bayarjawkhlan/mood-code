@@ -65,8 +65,10 @@ stick-to-bottom in a ref. Splits can make a chat as narrow as about 300px, where
   run's description as title (its agent type when empty), a sub line, a status label, its elapsed time (live while
   running) and a chevron. While running, the sub line is its latest activity (last tool name and detail, or the
   last reply's first line, else "Starting…"); when finished it is the agent type.
-- **AC-12 End time**: A subagent that leaves `running` records `endedAt`; a stopped turn records it for the runs it
-  stops. Runs saved before this change have none and show no elapsed time once finished. No state version bump.
+- **AC-12 End time**: A subagent that leaves `running` records `endedAt`. When a turn ends, every subagent run still
+  `running` ends with it: `failed` when the turn failed, `stopped` otherwise (stopped or done without the run's final
+  event), with `endedAt` set to the turn's end. A final event that arrives later still sets the run's status. Runs
+  saved before this change have none and show no elapsed time once finished. No state version bump.
 
 ## Options considered
 
@@ -127,7 +129,7 @@ group's key is its first item's id, so open state survives a member being added.
 
 ## Build plan
 
-1. `endedAt` on `SubSession`: type, persist parser, set in `upsertSubagent` and on a stopped turn. **AC-12**.
+1. `endedAt` on `SubSession`: type, persist parser, set in `upsertSubagent` and on every turn end. **AC-12**.
 2. Helpers in `sessions/utils.ts`: rail items, plain-text preview, mark count and index, pointer index; transcript
    grouping, status summary, group timing, entry activity. **AC-2**, **AC-3**, **AC-8**, **AC-9**, **AC-11**.
 3. `SubagentGroup` component and its use in `ChatTranscript`. **AC-8**–**AC-11**.

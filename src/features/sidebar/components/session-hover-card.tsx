@@ -1,7 +1,7 @@
 import { BotIcon, GitBranchIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useProviders } from '@/features/models/store'
 import { choiceLabel, providerLabel } from '@/features/models/utils'
 import { AgentLogo } from '@/features/sessions/components/agent-logo'
@@ -17,18 +17,21 @@ import { HOVER_CARD_DELAY_MS } from '../constants'
 
 type SessionHoverCardProps = { session: Session; project: Project | null; children: React.ReactElement }
 
+// Its own provider: the app's shared one skips the delay right after any tooltip closes.
 export const SessionHoverCard = ({ session, project, children }: SessionHoverCardProps) => (
-  <Tooltip delayDuration={HOVER_CARD_DELAY_MS}>
-    <TooltipTrigger asChild>{children}</TooltipTrigger>
-    <TooltipContent
-      side="right"
-      align="start"
-      sideOffset={8}
-      className="flex max-w-80 min-w-48 flex-col items-stretch gap-2 rounded-lg px-3 py-2.5"
-    >
-      <HoverCardBody session={session} project={project} />
-    </TooltipContent>
-  </Tooltip>
+  <TooltipProvider delayDuration={HOVER_CARD_DELAY_MS} skipDelayDuration={0}>
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent
+        side="right"
+        align="start"
+        sideOffset={8}
+        className="flex max-w-80 min-w-48 flex-col items-stretch gap-2 rounded-lg px-3 py-2.5"
+      >
+        <HoverCardBody session={session} project={project} />
+      </TooltipContent>
+    </Tooltip>
+  </TooltipProvider>
 )
 
 type HoverCardBodyProps = { session: Session; project: Project | null }

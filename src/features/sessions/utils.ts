@@ -630,12 +630,12 @@ const endTurn = (sessionId: string, status: TurnStatus, costUsd: number | null) 
     lastTurnStatus: status,
     unread: current.unread || !isViewing,
     items: notice ? [...current.items, { id: newId(), kind: 'notice', text: notice, tone: 'info' }] : current.items,
-    subSessions:
-      status === 'stopped'
-        ? current.subSessions.map((sub) =>
-            sub.kind === 'subagent' && sub.status === 'running' ? { ...sub, status: 'stopped', endedAt } : sub
-          )
-        : current.subSessions
+    // A run whose final event never came would otherwise show as working forever; a late final event still wins.
+    subSessions: current.subSessions.map((sub) =>
+      sub.kind === 'subagent' && sub.status === 'running'
+        ? { ...sub, status: status === 'failed' ? 'failed' : 'stopped', endedAt }
+        : sub
+    )
   }))
   if (status !== 'stopped') void notifyTurnEnd(sessionId, status, live.lastError)
 

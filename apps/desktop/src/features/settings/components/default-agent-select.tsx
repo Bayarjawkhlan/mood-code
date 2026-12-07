@@ -9,7 +9,7 @@ import { commitInstanceOf } from '../utils'
 
 const CLI_DEFAULT = 'cli-default'
 
-// The next new session starts from the last pick, so a changed default replaces it.
+// The next new thread starts from the last pick, so a changed default replaces it.
 const applyDefaultChoice = () => {
   const { defaultAgent, defaultInstance, defaultModel, defaultEffort, access } = useSettings.getState()
   const instance = commitInstanceOf(defaultAgent, defaultInstance, useProviders.getState().instances)

@@ -7,10 +7,10 @@ export type RepeatKind = (typeof REPEAT_KINDS)[number]['id']
 
 export type RunStatus = 'running' | 'done' | 'failed' | 'stopped' | 'skipped'
 
-// Times are Unix ms. `sessionId` is null for a skipped run; `late` marks a run missed while the app was closed.
+// Times are Unix ms. `threadId` is null for a skipped run; `late` marks a run missed while the app was closed.
 export type ScheduleRun = {
   id: string
-  sessionId: string | null
+  threadId: string | null
   dueAt: number
   startedAt: number
   endedAt: number | null
@@ -31,7 +31,7 @@ export type Schedule = {
   suggestImprovements: boolean
   // Due times at or before this are handled: set on create, resume, repeat change and every fire.
   anchorAt: number
-  chatSessionId: string | null
+  chatThreadId: string | null
   unread: boolean
   createdAt: number
   history: Array<ScheduleRun>

@@ -1,0 +1,112 @@
+import { type Ref, useEffect, useRef, useState } from 'react'
+
+import { AccessPicker } from '@/features/composer/components/access-picker'
+import { BranchSwitcher } from '@/features/composer/components/branch-switcher'
+import { Composer } from '@/features/composer/components/composer'
+import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
+import { ModelPicker } from '@/features/models/components/model-picker'
+import { useCapabilities, useProviders } from '@/features/models/store'
+import type { ModelChoice } from '@/features/models/types'
+import { useSettings } from '@/features/settings/store'
+import { type AgentKind, ipc } from '@/lib/ipc'
+
+import { COMPACT_COMPOSER_PX, SIDE_QUESTION_ENTRY } from '../constants'
+import { choiceProvider, useDictation, useIsFolderBusy } from '../utils'
+
+type ThreadComposerProps = {
+  composerRef?: Ref<ComposerHandle>
+  choice: ModelChoice
+  projectPath: string | null
+  isRunning?: boolean
+  autoFocus?: boolean
+  history?: Array<string>
+  threadProvider?: AgentKind
+  onChoiceChange: (choice: ModelChoice) => void
+  onStartNewThread?: (choice: ModelChoice) => void
+  onSubmit: (submission: ComposerSubmission) => boolean
+  onStop?: () => void
+}
+
+export const ThreadComposer = ({
+  composerRef,
+  choice,
+  projectPath,
+  isRunning,
+  autoFocus,
+  history,
+  threadProvider,
+  onChoiceChange,
+  onStartNewThread,
+  onSubmit,
+  onStop
+}: ThreadComposerProps) => {
+  const catalog = useProviders((state) => state.catalogs[choice.instanceId])
+  const isCatalogLoading = useProviders((state) => state.catalogLoads[choice.instanceId] !== undefined)
+  const hasInstance = useProviders((state) => state.instances.some((instance) => instance.id === choice.instanceId))
+  const loadCatalog = useProviders((state) => state.loadCatalog)
+  const capabilities = useCapabilities(threadProvider ?? choiceProvider(choice))
+  const isFolderBusy = useIsFolderBusy(projectPath)
+
+  const sendKey = useSettings((state) => (state.sendWith === 'enter' ? 'Enter' : '⌘Enter'))
+
+  const dictation = useDictation()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [isCompact, setIsCompact] = useState(false)
+
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root) return
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setIsCompact(entry.contentRect.width < COMPACT_COMPOSER_PX)
+    })
+    observer.observe(root)
+    return () => observer.disconnect()
+  }, [])
+
+  // Slash commands come from the instance's catalog, which the picker would otherwise load only when opened.
+  useEffect(() => {
+    if (hasInstance && !catalog && !isCatalogLoading) void loadCatalog(choice.instanceId)
+  }, [hasInstance, catalog, isCatalogLoading, loadCatalog, choice.instanceId])
+
+  const cliCommands = (catalog?.commands ?? []).filter(
+    (command) => command.name.replace(/^\//, '') !== SIDE_QUESTION_ENTRY.name
+  )
+  const commands = capabilities?.sideQuestion ? [SIDE_QUESTION_ENTRY, ...cliCommands] : cliCommands
+  const listFiles = projectPath ? () => ipc.listFiles(projectPath) : undefined
+  return (
+    <div ref={rootRef} className="flex min-w-0 flex-col">
+      <Composer
+        ref={composerRef}
+        autoFocus={autoFocus}
+        isRunning={isRunning}
+        history={history}
+        commands={commands}
+        listFiles={listFiles}
+        placeholder={isRunning ? `Queue a follow-up. ${sendKey} adds it to the list` : undefined}
+        dictationState={dictation.state}
+        dictationProgress={dictation.progress}
+        onDictateStart={dictation.start}
+        onDictateStop={dictation.stop}
+        onSubmit={onSubmit}
+        onStop={onStop}
+        modelSlot={
+          <ModelPicker
+            value={choice}
+            onChange={onChoiceChange}
+            threadProvider={threadProvider}
+            onStartNewThread={onStartNewThread}
+            isCompact={isCompact}
+          />
+        }
+      />
+      <div className="flex min-w-0 items-center justify-end gap-0.5 pt-1">
+        {projectPath ? <BranchSwitcher root={projectPath} isBusy={isFolderBusy} isCompact={isCompact} /> : null}
+        <AccessPicker
+          value={choice.access}
+          onChange={(access) => onChoiceChange({ ...choice, access })}
+          isCompact={isCompact}
+        />
+      </div>
+    </div>
+  )
+}

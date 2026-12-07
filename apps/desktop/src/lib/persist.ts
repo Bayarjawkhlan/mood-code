@@ -33,15 +33,15 @@ import type {
   PromptImage,
   QueuedPrompt,
   ScheduleLink,
-  Session,
-  SessionLimit,
-  SubSession,
+  Thread,
+  ThreadLimit,
+  SubThread,
   TurnStatus
 } from '@/features/workspace/types'
 
 import { type AgentKind, ipc, type PendingStart, type SubagentStatus } from './ipc'
 
-const STATE_VERSION = 4
+const STATE_VERSION = 5
 
 type WorkspaceState = ReturnType<typeof useWorkspace.getState>
 type LayoutState = ReturnType<typeof useLayout.getState>
@@ -49,7 +49,7 @@ type LayoutState = ReturnType<typeof useLayout.getState>
 type PersistedState = {
   version: typeof STATE_VERSION
   settings: Settings
-  workspace: Pick<WorkspaceState, 'projects' | 'sessions' | 'projectFilter' | 'lastSessionId' | 'activeProjectKey'>
+  workspace: Pick<WorkspaceState, 'projects' | 'threads' | 'projectFilter' | 'lastThreadId' | 'activeProjectKey'>
   layout: Pick<
     LayoutState,
     | 'sidebarOpen'
@@ -121,7 +121,7 @@ const parseProject = (raw: unknown): Project | null => {
     initials: initials === '' ? null : initials,
     color: oneOf(raw.color, PROJECT_COLORS.map((color) => color.id), null),
     archived: raw.archived === true,
-    sessionDefaults: parseChoice(raw.sessionDefaults)
+    threadDefaults: parseChoice(raw.threadDefaults)
   }
 }
 
@@ -168,8 +168,8 @@ const parseItem = (raw: unknown): ChatItem | null => {
         output: stringOr(raw.output, ''),
         isError: raw.isError === true
       }
-    case 'subSession':
-      return typeof raw.subSessionId === 'string' ? { id, kind: 'subSession', subSessionId: raw.subSessionId } : null
+    case 'subThread':
+      return typeof raw.subThreadId === 'string' ? { id, kind: 'subThread', subThreadId: raw.subThreadId } : null
     case 'notice':
       return { id, kind: 'notice', text: stringOr(raw.text, ''), tone: oneOf(raw.tone, ['info', 'error'], 'info') }
     case 'memory': {
@@ -181,7 +181,7 @@ const parseItem = (raw: unknown): ChatItem | null => {
   }
 }
 
-const parseSubSession = (raw: unknown): SubSession | null => {
+const parseSubThread = (raw: unknown): SubThread | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string') return null
   const status = oneOf(raw.status, SUBAGENT_STATUSES, 'done')
   return {
@@ -201,13 +201,13 @@ const parseQueued = (raw: unknown): QueuedPrompt | null => {
   return { id: raw.id, text: raw.text, images: parseList(raw.images, parseImage) }
 }
 
-// A turn cannot outlive the app, so a session saved mid-run is restored as stopped.
+// A turn cannot outlive the app, so a thread saved mid-run is restored as stopped.
 // `home` null (unreadable) drops every saved extra folder: none can be checked against the grant rules.
-const parseSession = (
+const parseThread = (
   raw: unknown,
   projectIds: ReadonlyMap<string, ProjectId>,
   home: string | null
-): Session | null => {
+): Thread | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string') return null
   const createdAt = numberOr(raw.createdAt, Date.now())
   const updatedAt = numberOr(raw.updatedAt, createdAt)
@@ -216,7 +216,7 @@ const parseSession = (
     id: raw.id,
     projectId: projectIds.get(stringOr(raw.projectId, '')) ?? null,
     scratchPath: stringOr(raw.scratchPath, null),
-    title: stringOr(raw.title, 'New session'),
+    title: stringOr(raw.title, 'New thread'),
     agent: oneOf(raw.agent, AGENT_KINDS, 'claude'),
     externalId: stringOr(raw.externalId, null),
     pendingStart: parsePendingStart(raw.pendingStart),
@@ -238,11 +238,11 @@ const parseSession = (
     queue: parseList(raw.queue, parseQueued),
     unread: raw.unread === true,
     items: parseList(raw.items, parseItem),
-    subSessions: parseList(raw.subSessions, parseSubSession)
+    subThreads: parseList(raw.subThreads, parseSubThread)
   }
 }
 
-const parseLimit = (raw: unknown): { limit?: SessionLimit } => {
+const parseLimit = (raw: unknown): { limit?: ThreadLimit } => {
   if (!isRecord(raw) || typeof raw.hitAt !== 'number') return {}
   return {
     limit: { hitAt: raw.hitAt, resetsAt: numberOr(raw.resetsAt, null), resumeAt: numberOr(raw.resumeAt, null) }
@@ -321,44 +321,112 @@ const parseLayout = (raw: unknown): PersistedState['layout'] => {
   }
 }
 
-// A state without `activeProjectKey` (before version 4) starts on the last session's project.
-const parseActiveProjectKey = (raw: Json, projects: Array<Project>, sessions: Array<Session>, lastSessionId: string | null) => {
+// A state without `activeProjectKey` (before version 4) starts on the last thread's project.
+const parseActiveProjectKey = (raw: Json, projects: Array<Project>, threads: Array<Thread>, lastThreadId: string | null) => {
   const key = stringOr(raw.activeProjectKey, null)
   const isKnown =
-    projects.some((project) => project.id === key) || sessions.some((session) => session.scratchPath === key)
+    projects.some((project) => project.id === key) || threads.some((thread) => thread.scratchPath === key)
   if (key !== null && isKnown) return key
-  const lastSession = sessions.find((session) => session.id === lastSessionId)
-  return lastSession ? locationKeyOf(lastSession) : null
+  const lastThread = threads.find((thread) => thread.id === lastThreadId)
+  return lastThread ? locationKeyOf(lastThread) : null
 }
 
 const parseWorkspace = (raw: Json, version: number, home: string | null): PersistedState['workspace'] => {
   const projects = assignMissingColors(parseList(raw.projects, parseProject))
   const projectIds = new Map(projects.map((project) => [project.id as string, project.id]))
-  const sessions = parseList(raw.sessions, (session) => parseSession(session, projectIds, home))
+  const threads = parseList(raw.threads, (thread) => parseThread(thread, projectIds, home))
   if (version === 1) {
-    // Version 1 had a picked active project; its newest session keeps Files and Source control on that project.
+    // Version 1 had a picked active project; its newest thread keeps Files and Source control on that project.
     const activeProjectId = stringOr(raw.activeProjectId, null)
-    const lastSession = sessions
-      .filter((session) => session.projectId === activeProjectId)
+    const lastThread = threads
+      .filter((thread) => thread.projectId === activeProjectId)
       .sort((a, b) => b.updatedAt - a.updatedAt)[0]
-    const lastSessionId = lastSession?.id ?? null
-    const activeProjectKey = parseActiveProjectKey(raw, projects, sessions, lastSessionId)
-    return { projects, sessions, projectFilter: null, lastSessionId, activeProjectKey }
+    const lastThreadId = lastThread?.id ?? null
+    const activeProjectKey = parseActiveProjectKey(raw, projects, threads, lastThreadId)
+    return { projects, threads, projectFilter: null, lastThreadId, activeProjectKey }
   }
   const filter = stringOr(raw.projectFilter, '')
   const projectFilter = filter === NO_PROJECT ? NO_PROJECT : (projectIds.get(filter) ?? null)
-  const storedLastSessionId = stringOr(raw.lastSessionId, null)
-  const lastSessionId = sessions.some((session) => session.id === storedLastSessionId) ? storedLastSessionId : null
-  const activeProjectKey = parseActiveProjectKey(raw, projects, sessions, lastSessionId)
-  return { projects, sessions, projectFilter, lastSessionId, activeProjectKey }
+  const storedLastThreadId = stringOr(raw.lastThreadId, null)
+  const lastThreadId = threads.some((thread) => thread.id === storedLastThreadId) ? storedLastThreadId : null
+  const activeProjectKey = parseActiveProjectKey(raw, projects, threads, lastThreadId)
+  return { projects, threads, projectFilter, lastThreadId, activeProjectKey }
 }
 
-const parseState = (raw: unknown, home: string | null): Parsed => {
-  if (raw === null || raw === undefined) return { kind: 'empty' }
-  if (!isRecord(raw)) return { kind: 'unreadable', reason: 'state is not an object' }
-  const { version } = raw
+const renameKeys = (raw: unknown, renames: Record<string, string>): unknown => {
+  if (!isRecord(raw)) return raw
+  const renamed: Json = { ...raw }
+  for (const [old, current] of Object.entries(renames)) {
+    if (renamed[current] === undefined && old in renamed) renamed[current] = renamed[old]
+    delete renamed[old]
+  }
+  return renamed
+}
+
+const mapList = (raw: unknown, map: (item: unknown) => unknown) => (Array.isArray(raw) ? raw.map(map) : raw)
+
+const migrateItem = (raw: unknown) => {
+  const item = renameKeys(raw, { subSessionId: 'subThreadId' })
+  return isRecord(item) && item.kind === 'subSession' ? { ...item, kind: 'subThread' } : item
+}
+
+const migrateThread = (raw: unknown) => {
+  const thread = renameKeys(raw, { subSessions: 'subThreads' })
+  if (!isRecord(thread)) return thread
+  const subThreads = mapList(thread.subThreads, (sub) =>
+    isRecord(sub) ? { ...sub, items: mapList(sub.items, migrateItem) } : sub
+  )
+  return { ...thread, items: mapList(thread.items, migrateItem), subThreads }
+}
+
+const migrateSchedule = (raw: unknown) => {
+  const schedule = renameKeys(raw, { chatSessionId: 'chatThreadId' })
+  if (!isRecord(schedule)) return schedule
+  return { ...schedule, history: mapList(schedule.history, (run) => renameKeys(run, { sessionId: 'threadId' })) }
+}
+
+const LEGACY_COMMAND_PREFIX = 'session.'
+
+const migrateOverrides = (shortcuts: unknown) => {
+  if (!isRecord(shortcuts) || !isRecord(shortcuts.overrides)) return shortcuts
+  const legacy = Object.keys(shortcuts.overrides).filter((id) => id.startsWith(LEGACY_COMMAND_PREFIX))
+  const renames = Object.fromEntries(legacy.map((id) => [id, `thread.${id.slice(LEGACY_COMMAND_PREFIX.length)}`]))
+  return { ...shortcuts, overrides: renameKeys(shortcuts.overrides, renames) }
+}
+
+const migrateWorkspace = (raw: unknown) => {
+  const workspace = renameKeys(raw, { sessions: 'threads', lastSessionId: 'lastThreadId' })
+  if (!isRecord(workspace)) return workspace
+  const projects = mapList(workspace.projects, (project) => renameKeys(project, { sessionDefaults: 'threadDefaults' }))
+  return { ...workspace, projects, threads: mapList(workspace.threads, migrateThread) }
+}
+
+const migrateSplits = (raw: unknown) =>
+  isRecord(raw) ? { ...raw, splits: mapList(raw.splits, (split) => renameKeys(split, { sessionId: 'threadId' })) } : raw
+
+// Before version 5 a thread was a session in saved keys and shortcut ids; old keys count only when new ones are absent.
+// `pendingStart.sessionId` is the CLI's own id, not a thread's, and keeps its name.
+const migrateThreadKeys = (raw: Json): Json => ({
+  ...raw,
+  settings: renameKeys(raw.settings, {
+    confirmDeleteSession: 'confirmDeleteThread',
+    newSessionProject: 'newThreadProject'
+  }),
+  workspace: migrateWorkspace(raw.workspace),
+  shortcuts: migrateOverrides(raw.shortcuts),
+  splits: migrateSplits(raw.splits),
+  schedules: isRecord(raw.schedules)
+    ? { ...raw.schedules, schedules: mapList(raw.schedules.schedules, migrateSchedule) }
+    : raw.schedules
+})
+
+const parseState = (stored: unknown, home: string | null): Parsed => {
+  if (stored === null || stored === undefined) return { kind: 'empty' }
+  if (!isRecord(stored)) return { kind: 'unreadable', reason: 'state is not an object' }
+  const { version } = stored
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 1 || version > STATE_VERSION)
     return { kind: 'unreadable', reason: `unknown version ${String(version)}` }
+  const raw = migrateThreadKeys(stored)
   return {
     kind: 'loaded',
     state: {
@@ -379,12 +447,12 @@ const parseState = (raw: unknown, home: string | null): Parsed => {
 
 const snapshot = (): PersistedState => {
   const { update: _update, ...settings } = useSettings.getState()
-  const { projects, sessions, projectFilter, lastSessionId, activeProjectKey } = useWorkspace.getState()
+  const { projects, threads, projectFilter, lastThreadId, activeProjectKey } = useWorkspace.getState()
   const layout = useLayout.getState()
   return {
     version: STATE_VERSION,
     settings,
-    workspace: { projects, sessions, projectFilter, lastSessionId, activeProjectKey },
+    workspace: { projects, threads, projectFilter, lastThreadId, activeProjectKey },
     layout: {
       sidebarOpen: layout.sidebarOpen,
       rightSidebarOpen: layout.rightSidebarOpen,
@@ -407,9 +475,9 @@ const snapshot = (): PersistedState => {
 
 const PERSISTED_WORKSPACE_KEYS = [
   'projects',
-  'sessions',
+  'threads',
   'projectFilter',
-  'lastSessionId',
+  'lastThreadId',
   'activeProjectKey'
 ] as const
 const PERSISTED_PROVIDER_KEYS = ['usage', 'lastChoice'] as const
@@ -461,9 +529,9 @@ export const hydrate = async (): Promise<string | null> => {
     hydrateProviders(parsed.state.providers)
     hydrateFormatter(parsed.state.formatter)
     hydrateShortcuts(parsed.state.shortcuts)
-    hydrateSchedules(parsed.state.schedules, workspace.sessions)
-    hydrateSplits(parsed.state.splits, workspace.sessions)
-    hydrateMemory(parsed.state.memory, workspace.sessions)
+    hydrateSchedules(parsed.state.schedules, workspace.threads)
+    hydrateSplits(parsed.state.splits, workspace.threads)
+    hydrateMemory(parsed.state.memory, workspace.threads)
   }
   void initProviders()
 

@@ -97,7 +97,7 @@ impl Session {
             .lock()
             .provider_id
             .clone()
-            .ok_or_else(|| AppError::msg("This session has no conversation yet"))
+            .ok_or_else(|| AppError::msg("This thread has no conversation yet"))
     }
 
     fn set_provider_id(&self, id: &str) {
@@ -206,7 +206,7 @@ impl SessionHost {
             .map_err(|error| AppError::msg(error.to_string()))?
             .get(session_id)
             .cloned()
-            .ok_or_else(|| AppError::msg("This session is not open"))
+            .ok_or_else(|| AppError::msg("This thread is not open"))
     }
 
     fn insert(&self, session_id: &str, session: Arc<Session>) -> AppResult<()> {
@@ -372,13 +372,13 @@ impl SessionHost {
     ) -> AppResult<()> {
         if state.account.provider != account.provider {
             return Err(AppError::msg(
-                "A session cannot move to another agent; start a new session instead",
+                "A thread cannot move to another agent; start a new thread instead",
             ));
         }
         let kind = provider(account.provider);
         if !kind.capabilities().move_session {
             return Err(AppError::msg(format!(
-                "{} sessions cannot move to another instance; start a new session instead",
+                "{} threads cannot move to another instance; start a new thread instead",
                 kind.label()
             )));
         }
@@ -438,7 +438,7 @@ impl SessionHost {
         }
         if server.has_running_turn() {
             return Err(AppError::msg(
-                "Another Codex session on that account is running; switch when it finishes",
+                "Another Codex thread on that account is running; switch when it finishes",
             ));
         }
         server.shutdown();
@@ -1261,7 +1261,7 @@ fn images_root(app: &AppHandle) -> AppResult<PathBuf> {
 
 fn session_image_dir(root: &Path, session_id: &str) -> AppResult<PathBuf> {
     if !is_safe_id(session_id) {
-        return Err(AppError::msg("The session id is not valid"));
+        return Err(AppError::msg("The thread id is not valid"));
     }
     Ok(root.join(session_id))
 }

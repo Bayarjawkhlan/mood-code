@@ -85,7 +85,7 @@ export const BranchSwitcher = ({ root, isBusy, isCompact }: BranchSwitcherProps)
             {trigger}
           </span>
         </TooltipTrigger>
-        <TooltipContent side="top">Switch branches when the sessions running in this folder finish</TooltipContent>
+        <TooltipContent side="top">Switch branches when the threads running in this folder finish</TooltipContent>
       </Tooltip>
     )
   }

@@ -51,7 +51,7 @@ export const IssueDetail = ({ root, number, canStart, onStart, onClose }: IssueD
       <div className="flex shrink-0 items-center gap-2 border-b px-4 py-2">
         <Button size="sm" disabled={!issue || !canStart} onClick={() => issue && onStart(issue)}>
           <PlayIcon />
-          Start session from issue
+          Start thread from issue
         </Button>
         <Button size="sm" variant="outline" disabled={!issue} onClick={() => issue && void openUrl(issue.url)}>
           <ExternalLinkIcon />

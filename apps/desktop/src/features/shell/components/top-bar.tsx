@@ -12,22 +12,22 @@ import { useLayout } from '../store'
 import { PanelToggles } from './panel-toggles'
 import { TitleRowContent } from './title-row'
 
-export const TopBar = ({ hasSessionArea }: { hasSessionArea: boolean }) => {
-  const { sessionId, subSessionId, scheduleId } = useParams({ strict: false })
-  const isSchedulesList = useMatch({ from: '/sessions/schedules', shouldThrow: false }) !== undefined
+export const TopBar = ({ hasThreadArea }: { hasThreadArea: boolean }) => {
+  const { threadId, subThreadId, scheduleId } = useParams({ strict: false })
+  const isSchedulesList = useMatch({ from: '/threads/schedules', shouldThrow: false }) !== undefined
 
   const scheduleName = useSchedules(
     (state) => state.schedules.find((schedule) => schedule.id === scheduleId)?.name ?? null
   )
-  const sessionTitle = useWorkspace((state) => state.sessions.find((item) => item.id === sessionId)?.title ?? null)
-  const subSessionTitle = useWorkspace((state) => {
-    const sub = state.sessions
-      .find((item) => item.id === sessionId)
-      ?.subSessions.find((item) => item.id === subSessionId)
+  const threadTitle = useWorkspace((state) => state.threads.find((item) => item.id === threadId)?.title ?? null)
+  const subThreadTitle = useWorkspace((state) => {
+    const sub = state.threads
+      .find((item) => item.id === threadId)
+      ?.subThreads.find((item) => item.id === subThreadId)
     return sub ? (sub.kind === 'side' ? 'Side question' : sub.title) : null
   })
-  const sessionProject = useWorkspace((state) =>
-    findProject(state.projects, state.sessions.find((item) => item.id === sessionId)?.projectId ?? null)
+  const threadProject = useWorkspace((state) =>
+    findProject(state.projects, state.threads.find((item) => item.id === threadId)?.projectId ?? null)
   )
   const draftProject = useDraftProject()
   const sidebarOpen = useLayout((state) => state.sidebarOpen)
@@ -36,10 +36,10 @@ export const TopBar = ({ hasSessionArea }: { hasSessionArea: boolean }) => {
   const isSplit = useSplits((state) => state.splits.length > 1)
 
   const isSchedulePage = isSchedulesList || scheduleId !== undefined
-  const isStartPage = sessionId === undefined && !isSchedulePage
-  const project = isStartPage ? draftProject : sessionProject
-  const hasProjectContext = isStartPage || sessionTitle !== null
-  const title = sessionTitle ?? 'New session'
+  const isStartPage = threadId === undefined && !isSchedulePage
+  const project = isStartPage ? draftProject : threadProject
+  const hasProjectContext = isStartPage || threadTitle !== null
+  const title = threadTitle ?? 'New thread'
   return (
     <header data-tauri-drag-region="deep" className="flex h-11 shrink-0 items-center gap-2 border-b bg-titlebar px-2">
       {sidebarOpen ? null : (
@@ -49,7 +49,7 @@ export const TopBar = ({ hasSessionArea }: { hasSessionArea: boolean }) => {
         </>
       )}
       <div className="flex min-w-0 flex-1 items-center gap-2 px-1">
-        {!hasSessionArea ? (
+        {!hasThreadArea ? (
           <>
             <ProjectAvatar project={location?.project ?? null} size="md" />
             <span className="truncate font-medium text-foreground">{location?.name ?? 'No project'}</span>
@@ -67,23 +67,23 @@ export const TopBar = ({ hasSessionArea }: { hasSessionArea: boolean }) => {
               </span>
             )}
           </>
-        ) : isSplit && sessionId !== undefined ? null : hasProjectContext ? (
+        ) : isSplit && threadId !== undefined ? null : hasProjectContext ? (
           <>
             <ProjectAvatar project={project} size="md" />
             <span className="flex min-w-0 items-center gap-1.5">
               <span className="max-w-48 shrink-0 truncate text-muted-foreground">{project?.name ?? 'No project'}</span>
               <span className="text-muted-foreground/60">/</span>
-              {subSessionTitle !== null && sessionId !== undefined ? (
+              {subThreadTitle !== null && threadId !== undefined ? (
                 <>
                   <Link
-                    to="/sessions/$sessionId"
-                    params={{ sessionId }}
+                    to="/threads/$threadId"
+                    params={{ threadId }}
                     className="max-w-64 shrink-0 truncate text-muted-foreground hover:text-foreground"
                   >
                     {title}
                   </Link>
                   <span className="text-muted-foreground/60">/</span>
-                  <span className="truncate font-medium text-foreground">{subSessionTitle}</span>
+                  <span className="truncate font-medium text-foreground">{subThreadTitle}</span>
                 </>
               ) : (
                 <span className="truncate font-medium text-foreground">{title}</span>

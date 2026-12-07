@@ -32,7 +32,7 @@ export type PickerRow = {
   key: string
   instance: ProviderInstance
   model: CatalogModel
-  needsNewSession: boolean
+  needsNewThread: boolean
 }
 
 export type ModelEntry = { model: CatalogModel; isCustom: boolean; isHidden: boolean; isFavorite: boolean }

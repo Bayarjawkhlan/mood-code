@@ -75,7 +75,7 @@ export const PickerFooter = ({
               Ultracode
             </Toggle>
           </TooltipTrigger>
-          <TooltipContent side="top">Claude's Ultracode mode for this session</TooltipContent>
+          <TooltipContent side="top">Claude's Ultracode mode for this thread</TooltipContent>
         </Tooltip>
       ) : null}
     </div>

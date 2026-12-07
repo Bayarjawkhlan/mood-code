@@ -12,7 +12,7 @@ import { ModelPicker } from '@/features/models/components/model-picker'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { ProjectScriptsSection } from '@/features/scripts/components/project-scripts-section'
-import { newSessionChoice } from '@/features/sessions/utils'
+import { newThreadChoice } from '@/features/threads/utils'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { ClearHistoryButton } from '@/features/terminal/components/clear-history-button'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
@@ -50,15 +50,15 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
   // The picker also saves its pick as the global last choice; a project default must leave that alone.
   const handleModelChange = (choice: ModelChoice) => {
     useProviders.setState({ lastChoice })
-    updateProject(project.id, { sessionDefaults: { ...choice, access: defaults?.access ?? choice.access } })
+    updateProject(project.id, { threadDefaults: { ...choice, access: defaults?.access ?? choice.access } })
   }
 
   const handleAccessChange = (value: string) => {
     const access = ACCESS_OPTIONS.find((option) => option.id === value)?.id
-    if (access) updateProject(project.id, { sessionDefaults: { ...(defaults ?? newSessionChoice()), access } })
+    if (access) updateProject(project.id, { threadDefaults: { ...(defaults ?? newThreadChoice()), access } })
   }
 
-  const defaults = project.sessionDefaults ?? null
+  const defaults = project.threadDefaults ?? null
   const access: Access = defaults?.access ?? defaultAccess
   const hasImage = project.image !== null || (project.icon ?? null) !== null
   const id = (name: string) => `project-${name}`
@@ -73,7 +73,7 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
       </div>
 
       <Group title="Project">
-        <SettingsRowFrame id={id('name')} title="Name" description="Shown in the session list and the pickers.">
+        <SettingsRowFrame id={id('name')} title="Name" description="Shown in the thread list and the pickers.">
           <ProjectNameInput key={project.id} id={id('name')} project={project} />
         </SettingsRowFrame>
         <SettingsRowFrame
@@ -114,7 +114,7 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
         <SettingsRowFrame
           id={id('archive')}
           title="Archive"
-          description="Hide it from the pickers and the session list filter. Its sessions are kept."
+          description="Hide it from the pickers and the thread list filter. Its threads are kept."
         >
           <Switch
             id={id('archive')}
@@ -125,18 +125,18 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
         </SettingsRowFrame>
       </Group>
 
-      <Group title="New sessions">
+      <Group title="New threads">
         <SettingsRowFrame
           id={id('model')}
           title="Agent and model"
-          description={defaults ? 'New sessions in this project start here.' : 'Follows the last model you picked.'}
+          description={defaults ? 'New threads in this project start here.' : 'Follows the last model you picked.'}
         >
           <div className="flex items-center gap-1">
             {defaults ? (
               <Button
                 variant="ghost"
                 size="xs"
-                onClick={() => updateProject(project.id, { sessionDefaults: null })}
+                onClick={() => updateProject(project.id, { threadDefaults: null })}
                 className="text-muted-foreground"
               >
                 Reset
@@ -149,7 +149,7 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
           id={id('access')}
           title="Access level"
           description={
-            defaults ? 'How much a new session’s agent may do without asking.' : 'Follows Settings → Agents.'
+            defaults ? 'How much a new thread’s agent may do without asking.' : 'Follows Settings → Agents.'
           }
         >
           <Select value={access} onValueChange={handleAccessChange}>
@@ -218,7 +218,7 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
         <SettingsRowFrame
           id={id('remove')}
           title="Remove project"
-          description="Removes the project and its sessions from Mood Code. The folder and its files stay on disk."
+          description="Removes the project and its threads from Mood Code. The folder and its files stay on disk."
         >
           <Button
             id={id('remove')}

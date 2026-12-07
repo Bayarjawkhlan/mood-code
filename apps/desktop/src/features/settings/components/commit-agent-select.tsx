@@ -1,6 +1,6 @@
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useProviders } from '@/features/models/store'
-import { AgentLogo } from '@/features/sessions/components/agent-logo'
+import { AgentLogo } from '@/features/threads/components/agent-logo'
 
 import { COMMIT_AGENT_OPTIONS } from '../constants'
 import { useSettings } from '../store'

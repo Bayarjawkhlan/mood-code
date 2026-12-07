@@ -26,7 +26,7 @@ export const DictationButton = ({ state, progress, onClick }: DictationButtonPro
   }[state]
 
   return (
-    <IconTooltip label={label} command="session.dictate" side="top">
+    <IconTooltip label={label} command="thread.dictate" side="top">
       <Button
         type="button"
         variant="ghost"

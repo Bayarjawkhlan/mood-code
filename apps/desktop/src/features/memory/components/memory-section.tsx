@@ -60,7 +60,7 @@ export const MemorySection = () => {
         <SettingsRowFrame
           id="memory-enabled"
           title="Use Mood Code memory"
-          description="Sessions start with the labels of saved notes and get tools to read them; a cheap model saves what stays useful. Turn it off if you keep your own memory."
+          description="Threads start with the labels of saved notes and get tools to read them; a cheap model saves what stays useful. Turn it off if you keep your own memory."
         >
           <Switch
             id="memory-enabled"
@@ -97,7 +97,7 @@ export const MemorySection = () => {
         <SettingsRowFrame
           id="memory-curator"
           title="Curator"
-          description="The provider that decides, after a session has been idle for 10 minutes or is settled, what is worth keeping."
+          description="The provider that decides, after a thread has been idle for 10 minutes or is settled, what is worth keeping."
         >
           <CuratorInstanceSelect id="memory-curator" />
         </SettingsRowFrame>
@@ -245,7 +245,7 @@ const MemoryNotes = ({ vaultPath }: MemoryNotesProps) => {
       {notes === null ? null : groups.length === 0 ? (
         <div className="rounded-lg border bg-card px-4 py-6 text-center text-xs text-muted-foreground">
           {notes.length === 0
-            ? 'Nothing saved yet. The curator adds notes after sessions go idle, or ask an agent to remember something.'
+            ? 'Nothing saved yet. The curator adds notes after threads go idle, or ask an agent to remember something.'
             : 'No notes match.'}
         </div>
       ) : (

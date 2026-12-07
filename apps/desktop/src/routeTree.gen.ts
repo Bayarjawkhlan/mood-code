@@ -10,100 +10,100 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as SessionsRouteRouteImport } from './routes/sessions/route'
-import { Route as SessionsSessionIdRouteImport } from './routes/sessions/$sessionId'
-import { Route as SessionsSchedulesRouteImport } from './routes/sessions/schedules'
-import { Route as SessionsSessionIdSubSessionIdRouteImport } from './routes/sessions/$sessionId_.$subSessionId'
-import { Route as SessionsSchedulesScheduleIdRouteImport } from './routes/sessions/schedules_.$scheduleId'
+import { Route as ThreadsRouteRouteImport } from './routes/threads/route'
+import { Route as ThreadsThreadIdRouteImport } from './routes/threads/$threadId'
+import { Route as ThreadsSchedulesRouteImport } from './routes/threads/schedules'
+import { Route as ThreadsThreadIdSubThreadIdRouteImport } from './routes/threads/$threadId_.$subThreadId'
+import { Route as ThreadsSchedulesScheduleIdRouteImport } from './routes/threads/schedules_.$scheduleId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SessionsRouteRoute = SessionsRouteRouteImport.update({
-  id: '/sessions',
-  path: '/sessions',
+const ThreadsRouteRoute = ThreadsRouteRouteImport.update({
+  id: '/threads',
+  path: '/threads',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SessionsSessionIdRoute = SessionsSessionIdRouteImport.update({
-  id: '/$sessionId',
-  path: '/$sessionId',
-  getParentRoute: () => SessionsRouteRoute,
+const ThreadsThreadIdRoute = ThreadsThreadIdRouteImport.update({
+  id: '/$threadId',
+  path: '/$threadId',
+  getParentRoute: () => ThreadsRouteRoute,
 } as any)
-const SessionsSchedulesRoute = SessionsSchedulesRouteImport.update({
+const ThreadsSchedulesRoute = ThreadsSchedulesRouteImport.update({
   id: '/schedules',
   path: '/schedules',
-  getParentRoute: () => SessionsRouteRoute,
+  getParentRoute: () => ThreadsRouteRoute,
 } as any)
-const SessionsSessionIdSubSessionIdRoute =
-  SessionsSessionIdSubSessionIdRouteImport.update({
-    id: '/$sessionId_/$subSessionId',
-    path: '/$sessionId/$subSessionId',
-    getParentRoute: () => SessionsRouteRoute,
+const ThreadsThreadIdSubThreadIdRoute =
+  ThreadsThreadIdSubThreadIdRouteImport.update({
+    id: '/$threadId_/$subThreadId',
+    path: '/$threadId/$subThreadId',
+    getParentRoute: () => ThreadsRouteRoute,
   } as any)
-const SessionsSchedulesScheduleIdRoute =
-  SessionsSchedulesScheduleIdRouteImport.update({
+const ThreadsSchedulesScheduleIdRoute =
+  ThreadsSchedulesScheduleIdRouteImport.update({
     id: '/schedules_/$scheduleId',
     path: '/schedules/$scheduleId',
-    getParentRoute: () => SessionsRouteRoute,
+    getParentRoute: () => ThreadsRouteRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/sessions': typeof SessionsRouteRouteWithChildren
-  '/sessions/$sessionId': typeof SessionsSessionIdRoute
-  '/sessions/schedules': typeof SessionsSchedulesRoute
-  '/sessions/$sessionId/$subSessionId': typeof SessionsSessionIdSubSessionIdRoute
-  '/sessions/schedules/$scheduleId': typeof SessionsSchedulesScheduleIdRoute
+  '/threads': typeof ThreadsRouteRouteWithChildren
+  '/threads/$threadId': typeof ThreadsThreadIdRoute
+  '/threads/schedules': typeof ThreadsSchedulesRoute
+  '/threads/$threadId/$subThreadId': typeof ThreadsThreadIdSubThreadIdRoute
+  '/threads/schedules/$scheduleId': typeof ThreadsSchedulesScheduleIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/sessions': typeof SessionsRouteRouteWithChildren
-  '/sessions/$sessionId': typeof SessionsSessionIdRoute
-  '/sessions/schedules': typeof SessionsSchedulesRoute
-  '/sessions/$sessionId/$subSessionId': typeof SessionsSessionIdSubSessionIdRoute
-  '/sessions/schedules/$scheduleId': typeof SessionsSchedulesScheduleIdRoute
+  '/threads': typeof ThreadsRouteRouteWithChildren
+  '/threads/$threadId': typeof ThreadsThreadIdRoute
+  '/threads/schedules': typeof ThreadsSchedulesRoute
+  '/threads/$threadId/$subThreadId': typeof ThreadsThreadIdSubThreadIdRoute
+  '/threads/schedules/$scheduleId': typeof ThreadsSchedulesScheduleIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/sessions': typeof SessionsRouteRouteWithChildren
-  '/sessions/$sessionId': typeof SessionsSessionIdRoute
-  '/sessions/schedules': typeof SessionsSchedulesRoute
-  '/sessions/$sessionId_/$subSessionId': typeof SessionsSessionIdSubSessionIdRoute
-  '/sessions/schedules_/$scheduleId': typeof SessionsSchedulesScheduleIdRoute
+  '/threads': typeof ThreadsRouteRouteWithChildren
+  '/threads/$threadId': typeof ThreadsThreadIdRoute
+  '/threads/schedules': typeof ThreadsSchedulesRoute
+  '/threads/$threadId_/$subThreadId': typeof ThreadsThreadIdSubThreadIdRoute
+  '/threads/schedules_/$scheduleId': typeof ThreadsSchedulesScheduleIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/sessions'
-    | '/sessions/$sessionId'
-    | '/sessions/schedules'
-    | '/sessions/$sessionId/$subSessionId'
-    | '/sessions/schedules/$scheduleId'
+    | '/threads'
+    | '/threads/$threadId'
+    | '/threads/schedules'
+    | '/threads/$threadId/$subThreadId'
+    | '/threads/schedules/$scheduleId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/sessions'
-    | '/sessions/$sessionId'
-    | '/sessions/schedules'
-    | '/sessions/$sessionId/$subSessionId'
-    | '/sessions/schedules/$scheduleId'
+    | '/threads'
+    | '/threads/$threadId'
+    | '/threads/schedules'
+    | '/threads/$threadId/$subThreadId'
+    | '/threads/schedules/$scheduleId'
   id:
     | '__root__'
     | '/'
-    | '/sessions'
-    | '/sessions/$sessionId'
-    | '/sessions/schedules'
-    | '/sessions/$sessionId_/$subSessionId'
-    | '/sessions/schedules_/$scheduleId'
+    | '/threads'
+    | '/threads/$threadId'
+    | '/threads/schedules'
+    | '/threads/$threadId_/$subThreadId'
+    | '/threads/schedules_/$scheduleId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  SessionsRouteRoute: typeof SessionsRouteRouteWithChildren
+  ThreadsRouteRoute: typeof ThreadsRouteRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -115,65 +115,65 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/sessions': {
-      id: '/sessions'
-      path: '/sessions'
-      fullPath: '/sessions'
-      preLoaderRoute: typeof SessionsRouteRouteImport
+    '/threads': {
+      id: '/threads'
+      path: '/threads'
+      fullPath: '/threads'
+      preLoaderRoute: typeof ThreadsRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/sessions/$sessionId': {
-      id: '/sessions/$sessionId'
-      path: '/$sessionId'
-      fullPath: '/sessions/$sessionId'
-      preLoaderRoute: typeof SessionsSessionIdRouteImport
-      parentRoute: typeof SessionsRouteRoute
+    '/threads/$threadId': {
+      id: '/threads/$threadId'
+      path: '/$threadId'
+      fullPath: '/threads/$threadId'
+      preLoaderRoute: typeof ThreadsThreadIdRouteImport
+      parentRoute: typeof ThreadsRouteRoute
     }
-    '/sessions/schedules': {
-      id: '/sessions/schedules'
+    '/threads/schedules': {
+      id: '/threads/schedules'
       path: '/schedules'
-      fullPath: '/sessions/schedules'
-      preLoaderRoute: typeof SessionsSchedulesRouteImport
-      parentRoute: typeof SessionsRouteRoute
+      fullPath: '/threads/schedules'
+      preLoaderRoute: typeof ThreadsSchedulesRouteImport
+      parentRoute: typeof ThreadsRouteRoute
     }
-    '/sessions/$sessionId_/$subSessionId': {
-      id: '/sessions/$sessionId_/$subSessionId'
-      path: '/$sessionId/$subSessionId'
-      fullPath: '/sessions/$sessionId/$subSessionId'
-      preLoaderRoute: typeof SessionsSessionIdSubSessionIdRouteImport
-      parentRoute: typeof SessionsRouteRoute
+    '/threads/$threadId_/$subThreadId': {
+      id: '/threads/$threadId_/$subThreadId'
+      path: '/$threadId/$subThreadId'
+      fullPath: '/threads/$threadId/$subThreadId'
+      preLoaderRoute: typeof ThreadsThreadIdSubThreadIdRouteImport
+      parentRoute: typeof ThreadsRouteRoute
     }
-    '/sessions/schedules_/$scheduleId': {
-      id: '/sessions/schedules_/$scheduleId'
+    '/threads/schedules_/$scheduleId': {
+      id: '/threads/schedules_/$scheduleId'
       path: '/schedules/$scheduleId'
-      fullPath: '/sessions/schedules/$scheduleId'
-      preLoaderRoute: typeof SessionsSchedulesScheduleIdRouteImport
-      parentRoute: typeof SessionsRouteRoute
+      fullPath: '/threads/schedules/$scheduleId'
+      preLoaderRoute: typeof ThreadsSchedulesScheduleIdRouteImport
+      parentRoute: typeof ThreadsRouteRoute
     }
   }
 }
 
-interface SessionsRouteRouteChildren {
-  SessionsSessionIdRoute: typeof SessionsSessionIdRoute
-  SessionsSchedulesRoute: typeof SessionsSchedulesRoute
-  SessionsSessionIdSubSessionIdRoute: typeof SessionsSessionIdSubSessionIdRoute
-  SessionsSchedulesScheduleIdRoute: typeof SessionsSchedulesScheduleIdRoute
+interface ThreadsRouteRouteChildren {
+  ThreadsThreadIdRoute: typeof ThreadsThreadIdRoute
+  ThreadsSchedulesRoute: typeof ThreadsSchedulesRoute
+  ThreadsThreadIdSubThreadIdRoute: typeof ThreadsThreadIdSubThreadIdRoute
+  ThreadsSchedulesScheduleIdRoute: typeof ThreadsSchedulesScheduleIdRoute
 }
 
-const SessionsRouteRouteChildren: SessionsRouteRouteChildren = {
-  SessionsSessionIdRoute: SessionsSessionIdRoute,
-  SessionsSchedulesRoute: SessionsSchedulesRoute,
-  SessionsSessionIdSubSessionIdRoute: SessionsSessionIdSubSessionIdRoute,
-  SessionsSchedulesScheduleIdRoute: SessionsSchedulesScheduleIdRoute,
+const ThreadsRouteRouteChildren: ThreadsRouteRouteChildren = {
+  ThreadsThreadIdRoute: ThreadsThreadIdRoute,
+  ThreadsSchedulesRoute: ThreadsSchedulesRoute,
+  ThreadsThreadIdSubThreadIdRoute: ThreadsThreadIdSubThreadIdRoute,
+  ThreadsSchedulesScheduleIdRoute: ThreadsSchedulesScheduleIdRoute,
 }
 
-const SessionsRouteRouteWithChildren = SessionsRouteRoute._addFileChildren(
-  SessionsRouteRouteChildren,
+const ThreadsRouteRouteWithChildren = ThreadsRouteRoute._addFileChildren(
+  ThreadsRouteRouteChildren,
 )
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  SessionsRouteRoute: SessionsRouteRouteWithChildren,
+  ThreadsRouteRoute: ThreadsRouteRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

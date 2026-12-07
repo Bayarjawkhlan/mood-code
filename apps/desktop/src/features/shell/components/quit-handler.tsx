@@ -18,7 +18,7 @@ import { ipc } from '@/lib/ipc'
 export const QuitHandler = () => {
   const quitMode = useSettings((state) => state.quitMode)
   const runningCount = useWorkspace(
-    (state) => state.sessions.filter((session) => session.turnStartedAt !== null).length
+    (state) => state.threads.filter((thread) => thread.turnStartedAt !== null).length
   )
 
   const [isAsking, setIsAsking] = useState(false)
@@ -48,7 +48,7 @@ export const QuitHandler = () => {
           <AlertDialogDescription>
             {runningCount === 0
               ? 'Terminals and their running commands are closed.'
-              : `${runningCount} ${runningCount === 1 ? 'session is' : 'sessions are'} still working and will be stopped.`}
+              : `${runningCount} ${runningCount === 1 ? 'thread is' : 'threads are'} still working and will be stopped.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

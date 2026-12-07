@@ -4,19 +4,19 @@ import { toast } from 'sonner'
 
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
-import { useApprovals } from '@/features/sessions/store'
+import { useApprovals } from '@/features/threads/store'
 import {
   answerApproval,
   choiceProvider,
-  deleteSession,
-  newSessionChoice,
+  deleteThread,
+  newThreadChoice,
   stopTurn,
   submitPrompt
-} from '@/features/sessions/utils'
+} from '@/features/threads/utils'
 import { useSettings } from '@/features/settings/store'
 import { useSplits } from '@/features/splits/store'
 import { newId, useWorkspace } from '@/features/workspace/store'
-import type { ChatItem, ProjectId, ScheduleLink, Session } from '@/features/workspace/types'
+import type { ChatItem, ProjectId, ScheduleLink, Thread } from '@/features/workspace/types'
 import { formatDateTime, newProjectColor } from '@/features/workspace/utils'
 import {
   type ImportableTask,
@@ -44,8 +44,8 @@ import type { DiffLine, RepeatKind, RunStatus, Schedule, ScheduleDraft, Schedule
 
 const findSchedule = (id: string) => useSchedules.getState().schedules.find((schedule) => schedule.id === id)
 
-const findSession = (id: string | null) =>
-  id === null ? undefined : useWorkspace.getState().sessions.find((session) => session.id === id)
+const findThread = (id: string | null) =>
+  id === null ? undefined : useWorkspace.getState().threads.find((thread) => thread.id === id)
 
 // Labels
 
@@ -177,11 +177,11 @@ export const timeValue = (hour: number, minute: number) =>
   `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
 
 export const defaultScheduleChoice = (): ModelChoice => ({
-  ...newSessionChoice(),
+  ...newThreadChoice(),
   access: 'auto'
 })
 
-// The engine: Rust decides when a schedule is due, this side starts the run as a normal session.
+// The engine: Rust decides when a schedule is due, this side starts the run as a normal thread.
 
 const scheduleEntries = (): Array<ScheduleEntry> =>
   useSchedules.getState().schedules.map((schedule) => ({
@@ -204,13 +204,13 @@ const syncSoon = () => {
   }, SYNC_DELAY_MS)
 }
 
-const newSessionRecord = (
+const newThreadRecord = (
   choice: ModelChoice,
   projectId: ProjectId | null,
   title: string,
   schedule: ScheduleLink,
   cwd?: string
-): Session => {
+): Thread => {
   const now = Date.now()
   return {
     id: newId(),
@@ -234,7 +234,7 @@ const newSessionRecord = (
     queue: [],
     unread: false,
     items: [],
-    subSessions: [],
+    subThreads: [],
     schedule,
     ...(cwd ? { cwd } : {})
   }
@@ -249,7 +249,7 @@ const failRun = (schedule: Schedule, request: RunRequest, reason: string) => {
   const now = Date.now()
   useSchedules.getState().addRun(schedule.id, {
     id: newId(),
-    sessionId: null,
+    threadId: null,
     dueAt: request.dueAt,
     startedAt: now,
     endedAt: now,
@@ -287,14 +287,14 @@ const startRun = async (scheduleId: string, request: RunRequest) => {
   const workspace = useWorkspace.getState()
   const projectId =
     schedule.folder === null ? null : workspace.addProject(schedule.folder, newProjectColor()).project.id
-  const session = newSessionRecord(schedule.choice, projectId, schedule.name, {
+  const thread = newThreadRecord(schedule.choice, projectId, schedule.name, {
     scheduleId,
     role: 'run'
   })
-  workspace.addSession(session)
+  workspace.addThread(thread)
   useSchedules.getState().addRun(scheduleId, {
     id: newId(),
-    sessionId: session.id,
+    threadId: thread.id,
     dueAt: request.dueAt,
     startedAt: Date.now(),
     endedAt: null,
@@ -302,12 +302,12 @@ const startRun = async (scheduleId: string, request: RunRequest) => {
     late: request.late,
     reason: null
   })
-  submitPrompt(session.id, {
+  submitPrompt(thread.id, {
     text: runPrompt(schedule, request.dueAt, request.late, instructions),
     images: [],
     attachments: []
   })
-  return session.id
+  return thread.id
 }
 
 export const runNow = async (scheduleId: string) => {
@@ -329,7 +329,7 @@ const handleFire = (fire: ScheduleFire) => {
   if (fire.kind === 'skippedRunning') {
     useSchedules.getState().addRun(schedule.id, {
       id: newId(),
-      sessionId: null,
+      threadId: null,
       dueAt: fire.dueAt,
       startedAt: fire.firedAt,
       endedAt: fire.firedAt,
@@ -349,17 +349,17 @@ export const isScheduleShown = (scheduleId: string) =>
   useSplits.getState().splits.some((split) => split.page?.kind === 'schedule' && split.page.scheduleId === scheduleId)
 
 // `failure` ends a run that is still going; the turn is being stopped, so its own end is not waited for.
-const finishRun = (scheduleId: string, run: ScheduleRun, session: Session, failure: string | null = null) => {
-  const status = failure ? 'failed' : (session.lastTurnStatus ?? 'failed')
+const finishRun = (scheduleId: string, run: ScheduleRun, thread: Thread, failure: string | null = null) => {
+  const status = failure ? 'failed' : (thread.lastTurnStatus ?? 'failed')
   const schedules = useSchedules.getState()
   schedules.updateRun(scheduleId, run.id, {
     status,
-    endedAt: failure ? Date.now() : (session.lastTurnEndedAt ?? Date.now()),
+    endedAt: failure ? Date.now() : (thread.lastTurnEndedAt ?? Date.now()),
     ...(failure ? { reason: failure } : {})
   })
   if (!isScheduleShown(scheduleId)) schedules.update(scheduleId, { unread: true })
   if (useSettings.getState().settleScheduleRuns) {
-    useWorkspace.getState().updateSession(session.id, { settledAt: Date.now(), pinnedAt: null })
+    useWorkspace.getState().updateThread(thread.id, { settledAt: Date.now(), pinnedAt: null })
   }
   if (status === 'done' && findSchedule(scheduleId)?.suggestImprovements) void improveFromRun(scheduleId, run.id)
 }
@@ -371,55 +371,55 @@ const runningRuns = () =>
     .getState()
     .schedules.flatMap((schedule) =>
       schedule.history.flatMap((run): Array<RunningRun> =>
-        run.status === 'running' && run.sessionId ? [{ scheduleId: schedule.id, run }] : []
+        run.status === 'running' && run.threadId ? [{ scheduleId: schedule.id, run }] : []
       )
     )
 
 let running: Array<RunningRun> = []
 
-const checkRuns = (sessions: Array<Session>) => {
+const checkRuns = (threads: Array<Thread>) => {
   for (const { scheduleId, run } of running) {
-    const session = sessions.find((candidate) => candidate.id === run.sessionId)
-    if (!session) {
+    const thread = threads.find((candidate) => candidate.id === run.threadId)
+    if (!thread) {
       useSchedules.getState().updateRun(scheduleId, run.id, {
         status: 'failed',
         endedAt: Date.now(),
-        reason: 'its session was deleted'
+        reason: 'its thread was deleted'
       })
       continue
     }
-    if (session.turnStartedAt === null && session.lastTurnStatus !== null) finishRun(scheduleId, run, session)
+    if (thread.turnStartedAt === null && thread.lastTurnStatus !== null) finishRun(scheduleId, run, thread)
   }
 }
 
 const approvalTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
-const timeOutApproval = (sessionId: string) => {
-  approvalTimers.delete(sessionId)
-  const entry = running.find(({ run }) => run.sessionId === sessionId)
-  const session = useWorkspace.getState().sessions.find((candidate) => candidate.id === sessionId)
-  if (!entry || !session) return
-  for (const approval of useApprovals.getState().bySession[sessionId] ?? []) {
-    void answerApproval(sessionId, approval.requestId, 'deny')
+const timeOutApproval = (threadId: string) => {
+  approvalTimers.delete(threadId)
+  const entry = running.find(({ run }) => run.threadId === threadId)
+  const thread = useWorkspace.getState().threads.find((candidate) => candidate.id === threadId)
+  if (!entry || !thread) return
+  for (const approval of useApprovals.getState().byThread[threadId] ?? []) {
+    void answerApproval(threadId, approval.requestId, 'deny')
   }
-  stopTurn(sessionId)
+  stopTurn(threadId)
   const minutes = APPROVAL_TIMEOUT_MS / 60_000
-  finishRun(entry.scheduleId, entry.run, session, `no one answered an approval within ${minutes} minutes`)
+  finishRun(entry.scheduleId, entry.run, thread, `no one answered an approval within ${minutes} minutes`)
 }
 
 // No one may be at the computer during a run, so a wait for approval has a deadline.
-const watchApprovals = (bySession: Record<string, ReadonlyArray<unknown>>) => {
+const watchApprovals = (byThread: Record<string, ReadonlyArray<unknown>>) => {
   const waiting = new Set(
-    running.flatMap(({ run }) => (run.sessionId && (bySession[run.sessionId]?.length ?? 0) > 0 ? [run.sessionId] : []))
+    running.flatMap(({ run }) => (run.threadId && (byThread[run.threadId]?.length ?? 0) > 0 ? [run.threadId] : []))
   )
-  for (const [sessionId, timer] of approvalTimers) {
-    if (waiting.has(sessionId)) continue
+  for (const [threadId, timer] of approvalTimers) {
+    if (waiting.has(threadId)) continue
     clearTimeout(timer)
-    approvalTimers.delete(sessionId)
+    approvalTimers.delete(threadId)
   }
-  for (const sessionId of waiting) {
-    if (!approvalTimers.has(sessionId)) {
-      approvalTimers.set(sessionId, setTimeout(() => timeOutApproval(sessionId), APPROVAL_TIMEOUT_MS))
+  for (const threadId of waiting) {
+    if (!approvalTimers.has(threadId)) {
+      approvalTimers.set(threadId, setTimeout(() => timeOutApproval(threadId), APPROVAL_TIMEOUT_MS))
     }
   }
 }
@@ -430,7 +430,7 @@ export const startScheduler = () => {
   running = runningRuns()
   stops.push(
     useApprovals.subscribe((state, previous) => {
-      if (state.bySession !== previous.bySession) watchApprovals(state.bySession)
+      if (state.byThread !== previous.byThread) watchApprovals(state.byThread)
     }),
     useSchedules.subscribe((state, previous) => {
       if (state.schedules === previous.schedules) return
@@ -439,7 +439,7 @@ export const startScheduler = () => {
     }),
     useWorkspace.subscribe((state, previous) => {
       // Finishing a run changes the workspace again, so the check runs outside this notification.
-      if (state.sessions !== previous.sessions && running.length > 0) queueMicrotask(() => checkRuns(state.sessions))
+      if (state.threads !== previous.threads && running.length > 0) queueMicrotask(() => checkRuns(state.threads))
     })
   )
   void Promise.all([ipc.onScheduleFired(handleFire), ipc.onScheduleFilesChanged(useSchedules.getState().bumpFiles)])
@@ -476,7 +476,7 @@ export const createSchedule = async (draft: ScheduleDraft, enabled = true) => {
     enabled,
     suggestImprovements: false,
     anchorAt: now,
-    chatSessionId: null,
+    chatThreadId: null,
     unread: false,
     createdAt: now,
     history: []
@@ -508,7 +508,7 @@ export const setScheduleEnabled = (id: string, enabled: boolean) =>
 export const deleteSchedule = async (id: string) => {
   const schedule = findSchedule(id)
   if (!schedule) return
-  if (schedule.chatSessionId) deleteSession(schedule.chatSessionId)
+  if (schedule.chatThreadId) deleteThread(schedule.chatThreadId)
   const splits = useSplits.getState()
   for (let index = splits.splits.length - 1; index >= 0; index--) {
     const page = splits.splits[index]?.page
@@ -548,19 +548,19 @@ export const importTasks = async (tasks: Array<ImportableTask>) => {
 
 // The chat that edits a schedule's instructions, and proposals from runs
 
-export const ensureChatSession = async (scheduleId: string) => {
+export const ensureChatThread = async (scheduleId: string) => {
   const schedule = findSchedule(scheduleId)
   if (!schedule) return null
-  if (findSession(schedule.chatSessionId)) return schedule.chatSessionId
+  if (findThread(schedule.chatThreadId)) return schedule.chatThreadId
   const dir = await ipc.scheduleDir(scheduleId)
   const latest = findSchedule(scheduleId)
   if (!latest) return null
-  if (findSession(latest.chatSessionId)) return latest.chatSessionId
+  if (findThread(latest.chatThreadId)) return latest.chatThreadId
   const choice: ModelChoice = { ...latest.choice, access: 'autoEdits' }
-  const session = newSessionRecord(choice, null, `${latest.name} instructions`, { scheduleId, role: 'chat' }, dir)
-  useWorkspace.getState().addSession(session)
-  useSchedules.getState().update(scheduleId, { chatSessionId: session.id })
-  return session.id
+  const thread = newThreadRecord(choice, null, `${latest.name} instructions`, { scheduleId, role: 'chat' }, dir)
+  useWorkspace.getState().addThread(thread)
+  useSchedules.getState().update(scheduleId, { chatThreadId: thread.id })
+  return thread.id
 }
 
 const ITEM_LABELS = { user: 'User', assistant: 'Assistant' } as const
@@ -574,7 +574,7 @@ const itemText = (item: ChatItem) => {
       return `Tool ${item.name}: ${item.detail}${item.output ? `\n${item.output}` : ''}`
     case 'notice':
       return `Note: ${item.text}`
-    case 'subSession':
+    case 'subThread':
     case 'memory':
       return ''
   }
@@ -587,15 +587,15 @@ export const transcriptText = (items: Array<ChatItem>) => {
 
 export const improveFromRun = async (scheduleId: string, runId: string) => {
   const run = findSchedule(scheduleId)?.history.find((candidate) => candidate.id === runId)
-  const session = findSession(run?.sessionId ?? null)
-  if (!session) {
-    toast.error('That run’s session no longer exists')
+  const thread = findThread(run?.threadId ?? null)
+  if (!thread) {
+    toast.error('That run’s thread no longer exists')
     return
   }
   try {
-    const chatId = await ensureChatSession(scheduleId)
+    const chatId = await ensureChatThread(scheduleId)
     if (!chatId) return
-    const text = `${IMPROVE_PROMPT} ${PROPOSAL_RULE}\n\nThe run’s transcript (its last ${TRANSCRIPT_LIMIT.toLocaleString()} characters):\n\n<transcript>\n${transcriptText(session.items)}\n</transcript>`
+    const text = `${IMPROVE_PROMPT} ${PROPOSAL_RULE}\n\nThe run’s transcript (its last ${TRANSCRIPT_LIMIT.toLocaleString()} characters):\n\n<transcript>\n${transcriptText(thread.items)}\n</transcript>`
     submitPrompt(chatId, { text, images: [], attachments: [] })
   } catch (error) {
     toast.error(`Could not ask for improvements: ${String(error)}`)

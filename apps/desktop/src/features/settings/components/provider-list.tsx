@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useProviders } from '@/features/models/store'
 import { errorMessage, statusLine } from '@/features/models/utils'
-import { AgentLogo } from '@/features/sessions/components/agent-logo'
+import { AgentLogo } from '@/features/threads/components/agent-logo'
 import type { ProviderInstance, ProviderInstanceStatus } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 

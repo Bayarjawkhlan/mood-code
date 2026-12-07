@@ -3,7 +3,7 @@ import { CheckIcon, RotateCwIcon, StarIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
 import { Spinner } from '@/components/ui/spinner'
-import { AgentLogo } from '@/features/sessions/components/agent-logo'
+import { AgentLogo } from '@/features/threads/components/agent-logo'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { ProviderInstance, ProviderInstanceStatus } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
@@ -21,7 +21,7 @@ type PickerModelsProps = {
   isCatalogLoaded: boolean
   catalogLoad: CatalogLoad | undefined
   current: ModelChoice | null
-  canStartNewSession: boolean
+  canStartNewThread: boolean
   searchRef: React.RefObject<HTMLInputElement | null>
   onPick: (row: PickerRow) => void
   onToggleFavorite: (row: PickerRow) => void
@@ -40,7 +40,7 @@ export const PickerModels = ({
   isCatalogLoaded,
   catalogLoad,
   current,
-  canStartNewSession,
+  canStartNewThread,
   searchRef,
   onPick,
   onToggleFavorite,
@@ -122,7 +122,7 @@ export const PickerModels = ({
           {rows.map((row, index) => {
             const isSelected = current?.instanceId === row.instance.id && current.model === row.model.id
             const isFavorite = row.instance.models.favorites.includes(row.model.id)
-            const isDisabled = row.needsNewSession && !canStartNewSession
+            const isDisabled = row.needsNewThread && !canStartNewThread
             return (
               <CommandItem
                 key={row.key}
@@ -130,9 +130,9 @@ export const PickerModels = ({
                 keywords={[row.model.displayName, row.model.id, row.instance.displayName]}
                 disabled={isDisabled}
                 onSelect={() => onPick(row)}
-                className={cn('group h-8 gap-2 rounded-md px-2 text-[13px]', row.needsNewSession && 'text-muted-foreground')}
+                className={cn('group h-8 gap-2 rounded-md px-2 text-[13px]', row.needsNewThread && 'text-muted-foreground')}
               >
-                <span className={cn('flex', row.needsNewSession && 'opacity-50')}>
+                <span className={cn('flex', row.needsNewThread && 'opacity-50')}>
                   <AgentLogo agent={row.instance.kind} />
                 </span>
                 <span className="truncate">{row.model.displayName}</span>
@@ -141,8 +141,8 @@ export const PickerModels = ({
                   <span className="truncate text-xs text-muted-foreground">{row.instance.displayName}</span>
                 ) : null}
                 <span className="ml-auto flex shrink-0 items-center gap-1.5">
-                  {row.needsNewSession ? (
-                    <span className="hidden text-xs group-data-selected:inline">Start a new session with this model</span>
+                  {row.needsNewThread ? (
+                    <span className="hidden text-xs group-data-selected:inline">Start a new thread with this model</span>
                   ) : (
                     <IconTooltip label={isFavorite ? 'Remove from favorites' : 'Add to favorites'} side="left">
                       <button

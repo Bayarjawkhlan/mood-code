@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 import { useProviders } from '@/features/models/store'
 import { formatAge, isSignedIn } from '@/features/models/utils'
-import { AgentLogo } from '@/features/sessions/components/agent-logo'
+import { AgentLogo } from '@/features/threads/components/agent-logo'
 import { cn } from '@/lib/utils'
 
 import { useSettings, useSettingsDialog } from '../store'

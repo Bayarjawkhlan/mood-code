@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { AgentLogo } from '@/features/sessions/components/agent-logo'
+import { AgentLogo } from '@/features/threads/components/agent-logo'
 import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { AgentKind, ProviderInstance } from '@/lib/ipc'
@@ -21,8 +21,8 @@ import { PickerRail } from './picker-rail'
 type ModelPickerProps = {
   value: ModelChoice | null
   onChange: (choice: ModelChoice) => void
-  sessionProvider?: AgentKind
-  onStartNewSession?: (choice: ModelChoice) => void
+  threadProvider?: AgentKind
+  onStartNewThread?: (choice: ModelChoice) => void
   disabled?: boolean
   isCompact?: boolean
   className?: string
@@ -31,8 +31,8 @@ type ModelPickerProps = {
 export const ModelPicker = ({
   value,
   onChange,
-  sessionProvider,
-  onStartNewSession,
+  threadProvider,
+  onStartNewThread,
   disabled,
   isCompact,
   className
@@ -55,7 +55,7 @@ export const ModelPicker = ({
   const [tab, setTab] = useState<PickerTab>({ kind: 'favorites' })
 
   const instances = allInstances.filter((instance) => instance.enabled)
-  const provider = sessionProvider ?? defaultAgent
+  const provider = threadProvider ?? defaultAgent
   const isUsable = (choice: ModelChoice | null) => {
     const instance = instances.find((entry) => entry.id === choice?.instanceId)
     return instance !== undefined && instance.kind === provider
@@ -63,7 +63,7 @@ export const ModelPicker = ({
   const fallbackInstance =
     instances.find((instance) => instance.kind === provider && instance.configDir === null) ??
     instances.find((instance) => instance.kind === provider) ??
-    (sessionProvider ? undefined : instances[0])
+    (threadProvider ? undefined : instances[0])
   const current: ModelChoice | null =
     value ??
     (isUsable(lastChoice) ? lastChoice : null) ??
@@ -92,9 +92,9 @@ export const ModelPicker = ({
   }, [isOpen, tabInstanceId, currentInstance, allInstances, statuses, loadCatalog])
 
   const capabilities = (kind: AgentKind) => kinds.find((info) => info.kind === kind)?.capabilities ?? null
-  const needsNewSession = (instance: ProviderInstance) =>
-    sessionProvider !== undefined &&
-    (instance.kind !== sessionProvider ||
+  const needsNewThread = (instance: ProviderInstance) =>
+    threadProvider !== undefined &&
+    (instance.kind !== threadProvider ||
       (instance.id !== current?.instanceId && capabilities(instance.kind)?.moveSession !== true))
 
   const commit = (choice: ModelChoice) => {
@@ -113,9 +113,9 @@ export const ModelPicker = ({
   const handlePick = (row: PickerRow) => {
     if (!current) return
     const choice = choiceForModel(current, row.instance, row.model, catalogs[row.instance.id])
-    if (row.needsNewSession) {
-      if (!onStartNewSession) return
-      onStartNewSession(choice)
+    if (row.needsNewThread) {
+      if (!onStartNewThread) return
+      onStartNewThread(choice)
       setIsOpen(false)
       return
     }
@@ -147,7 +147,7 @@ export const ModelPicker = ({
     handlePick(row)
   }
 
-  const rows = pickerRows(tab, instances, catalogs, needsNewSession)
+  const rows = pickerRows(tab, instances, catalogs, needsNewThread)
   const tabInstance = instances.find((instance) => instance.id === tabInstanceId)
   const currentCatalog = currentInstance ? catalogs[currentInstance.id] : undefined
   const currentModel = currentCatalog?.models.find((model) => model.id === current?.model)
@@ -227,7 +227,7 @@ export const ModelPicker = ({
                 tab={tab}
                 instances={instances}
                 statuses={statuses}
-                needsNewSession={needsNewSession}
+                needsNewThread={needsNewThread}
                 onTabChange={setTab}
               />
               <PickerModels
@@ -238,7 +238,7 @@ export const ModelPicker = ({
                 isCatalogLoaded={tabInstance ? catalogs[tabInstance.id] !== undefined : true}
                 catalogLoad={tabInstance ? catalogLoads[tabInstance.id] : undefined}
                 current={current}
-                canStartNewSession={onStartNewSession !== undefined}
+                canStartNewThread={onStartNewThread !== undefined}
                 searchRef={searchRef}
                 onPick={handlePick}
                 onToggleFavorite={handleToggleFavorite}

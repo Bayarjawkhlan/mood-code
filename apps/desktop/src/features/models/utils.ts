@@ -113,13 +113,13 @@ export const pickerRows = (
   tab: PickerTab,
   instances: ReadonlyArray<ProviderInstance>,
   catalogs: Record<string, Catalog>,
-  needsNewSession: (instance: ProviderInstance) => boolean
+  needsNewThread: (instance: ProviderInstance) => boolean
 ): Array<PickerRow> => {
   const row = (instance: ProviderInstance, model: CatalogModel): PickerRow => ({
     key: favoriteKey(instance.id, model.id),
     instance,
     model,
-    needsNewSession: needsNewSession(instance)
+    needsNewThread: needsNewThread(instance)
   })
   if (tab.kind === 'instance') {
     const instance = instances.find((entry) => entry.id === tab.instanceId)
@@ -219,7 +219,7 @@ export const formatArgs = (args: ReadonlyArray<string>) =>
 export const windowTitle = (window: UsageWindow) => {
   switch (window.kind) {
     case 'fiveHour':
-      return 'Session'
+      return '5-hour'
     case 'weekly':
       return 'Weekly'
     case 'weeklyModel':

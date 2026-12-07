@@ -19,7 +19,7 @@ import { SignInCommand } from '@/features/models/components/sign-in-command'
 import { PROVIDERS, SIGN_IN_POLL_MS } from '@/features/models/constants'
 import { signInInTerminal, useProviders } from '@/features/models/store'
 import { errorMessage, suggestedConfigDir } from '@/features/models/utils'
-import { AgentLogo } from '@/features/sessions/components/agent-logo'
+import { AgentLogo } from '@/features/threads/components/agent-logo'
 import type { AgentKind, ProviderInstance } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 

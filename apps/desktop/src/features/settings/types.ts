@@ -47,7 +47,7 @@ export type CommitAgent = (typeof COMMIT_AGENT_OPTIONS)[number]['id']
 export type Settings = {
   notifications: NotificationMode
   notifyToast: boolean
-  confirmDeleteSession: boolean
+  confirmDeleteThread: boolean
   confirmCloseTerminal: boolean
   quitMode: QuitMode
   keepAwake: boolean
@@ -84,8 +84,8 @@ export type Settings = {
   // '' means no fallback; `fallbackModel` '' is that instance's CLI default.
   fallbackInstance: string
   fallbackModel: string
-  // A NEW_SESSION_PROJECT value or a project id.
-  newSessionProject: string
+  // A NEW_THREAD_PROJECT value or a project id.
+  newThreadProject: string
   snoozePresets: Array<SnoozePreset>
   resumeAfterLimit: boolean
   snoozeUntilLimitReset: boolean

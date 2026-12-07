@@ -136,7 +136,7 @@ export const Composer = ({
               run: (target) => {
                 if (isInsideCodeBlock(target.state)) return insertNewlineAndIndent(target)
                 if (continueMarkup(target)) return true
-                // With ⌘Enter to send, the session.send shortcut sends and Enter is a plain new line.
+                // With ⌘Enter to send, the thread.send shortcut sends and Enter is a plain new line.
                 return useSettings.getState().sendWith === 'enter' ? submit() : insertNewline(target)
               }
             },
@@ -440,7 +440,7 @@ export const Composer = ({
           />
         )}
         {showStop ? (
-          <IconTooltip label="Stop" command="session.stop" side="top">
+          <IconTooltip label="Stop" command="thread.stop" side="top">
             <Button
               type="button"
               variant="secondary"
@@ -455,7 +455,7 @@ export const Composer = ({
         ) : (
           <IconTooltip
             label={isRunning ? 'Queue' : 'Send'}
-            command={sendWith === 'modEnter' ? 'session.send' : undefined}
+            command={sendWith === 'modEnter' ? 'thread.send' : undefined}
             combo={sendWith === 'enter' ? ENTER : undefined}
             side="top"
           >

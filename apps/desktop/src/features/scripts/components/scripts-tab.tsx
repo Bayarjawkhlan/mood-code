@@ -16,7 +16,7 @@ export const ScriptsTab = ({ location }: RightSidebarTabProps) =>
       <EmptyHeader>
         <EmptyTitle className="text-[13px]">Scripts belong to a project</EmptyTitle>
         <EmptyDescription className="text-[12px]">
-          This session runs in a scratch folder. Pick a project above to see and run its scripts.
+          This thread runs in a scratch folder. Pick a project above to see and run its scripts.
         </EmptyDescription>
       </EmptyHeader>
     </Empty>

@@ -108,7 +108,7 @@ export const ScheduleDialog = ({ schedule, onClose, onCreated }: ScheduleDialogP
           <DialogHeader>
             <DialogTitle>{schedule ? 'Edit schedule' : 'New schedule'}</DialogTitle>
             <DialogDescription>
-              An agent runs the instructions on its own at the set times, as a new session each time.
+              An agent runs the instructions on its own at the set times, as a new thread each time.
             </DialogDescription>
           </DialogHeader>
 

@@ -85,7 +85,7 @@ export const RightSidebar = () => {
             <EmptyHeader>
               <EmptyTitle className="text-[13px]">No project</EmptyTitle>
               <EmptyDescription className="text-[12px]">
-                Open a session or pick a project above to see its files here.
+                Open a thread or pick a project above to see its files here.
               </EmptyDescription>
             </EmptyHeader>
           </Empty>

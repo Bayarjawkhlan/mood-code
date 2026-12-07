@@ -149,8 +149,8 @@ export const USAGE_DISPLAY_OPTIONS = [
   { id: 'used', label: 'Used' }
 ] as const
 
-// `newSessionProject` holds one of these or a project id.
-export const NEW_SESSION_PROJECT = { active: 'active', none: 'none' } as const
+// `newThreadProject` holds one of these or a project id.
+export const NEW_THREAD_PROJECT = { active: 'active', none: 'none' } as const
 
 export const AUTO_SETTLE_DAYS = { min: 1, max: 30 } as const
 
@@ -194,17 +194,17 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'notifications',
         title: 'Notifications',
-        description: 'A system notification when a session finishes, fails or needs your approval.'
+        description: 'A system notification when a thread finishes, fails or needs your approval.'
       },
       {
         field: 'notifyToast',
         title: 'In-app toast',
-        description: 'Show a toast when a session you are not looking at finishes.'
+        description: 'Show a toast when a thread you are not looking at finishes.'
       },
       {
-        field: 'confirmDeleteSession',
-        title: 'Confirm before deleting a session',
-        description: 'Ask before a session and its sub-sessions are removed.'
+        field: 'confirmDeleteThread',
+        title: 'Confirm before deleting a thread',
+        description: 'Ask before a thread and its sub-threads are removed.'
       },
       {
         field: 'confirmCloseTerminal',
@@ -214,7 +214,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'quitMode',
         title: 'Quit with ⌘Q',
-        description: 'Holding ⌘Q for a second keeps a stray press from closing every running session.'
+        description: 'Holding ⌘Q for a second keeps a stray press from closing every running thread.'
       },
       {
         field: 'keepAwake',
@@ -224,7 +224,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'timeFormat',
         title: 'Time format',
-        description: 'How the session list shows when a session was last active.'
+        description: 'How the thread list shows when a thread was last active.'
       }
     ],
     keywords: 'notifications confirm quit sleep awake caffeinate time clock'
@@ -394,48 +394,48 @@ export const SETTINGS_SECTIONS = [
     keywords: 'dictation microphone whisper model download'
   },
   {
-    // Keeps the `agents` id from before it was named Sessions, so links and saved dialog state still open it.
+    // Keeps the `agents` id from before the section was renamed, so links and saved dialog state still open it.
     id: 'agents',
-    label: 'Sessions',
+    label: 'Threads',
     group: 'Agents',
     icon: MessagesSquareIcon,
     rows: [
       {
         field: 'defaultAgent',
         title: 'Default agent',
-        description: 'The connection a new session starts with. Add or turn on connections in Providers.',
-        group: 'New sessions'
+        description: 'The connection a new thread starts with. Add or turn on connections in Providers.',
+        group: 'New threads'
       },
       {
         field: 'defaultModel',
         title: 'Default model',
-        description: 'The model a new session starts with, from the default agent’s list.',
-        group: 'New sessions'
+        description: 'The model a new thread starts with, from the default agent’s list.',
+        group: 'New threads'
       },
       {
         field: 'defaultEffort',
         title: 'Default effort',
-        description: 'The reasoning effort a new session starts with. Pick a default model that offers a choice.',
-        group: 'New sessions'
+        description: 'The reasoning effort a new thread starts with. Pick a default model that offers a choice.',
+        group: 'New threads'
       },
       {
         field: 'fallbackInstance',
         title: 'Fallback model',
-        description: 'Used for a new session when the default model’s account is out of usage.',
-        group: 'New sessions'
+        description: 'Used for a new thread when the default model’s account is out of usage.',
+        group: 'New threads'
       },
       {
         field: 'access',
         title: 'Access level',
-        description: 'How much a new session’s agent may do without asking. The composer changes it per session.',
-        group: 'New sessions'
+        description: 'How much a new thread’s agent may do without asking. The composer changes it per thread.',
+        group: 'New threads'
       },
       {
-        field: 'newSessionProject',
+        field: 'newThreadProject',
         title: 'Project',
         description:
-          'Where a new session starts when you have not picked a project. Each project can set its own model.',
-        group: 'New sessions'
+          'Where a new thread starts when you have not picked a project. Each project can set its own model.',
+        group: 'New threads'
       },
       {
         field: 'snoozePresets',
@@ -448,34 +448,34 @@ export const SETTINGS_SECTIONS = [
         field: 'resumeAfterLimit',
         title: 'Resume after usage limits',
         description:
-          'When a turn stops on a Claude or Codex usage limit, send “Continue” once the limit resets. You can cancel it in each session.',
+          'When a turn stops on a Claude or Codex usage limit, send “Continue” once the limit resets. You can cancel it in each thread.',
         group: 'Usage limits'
       },
       {
         field: 'snoozeUntilLimitReset',
         title: 'Snooze until limits reset',
         description:
-          'Snooze a session stopped by a usage limit until the limit resets. Turn on resume to continue it then.',
+          'Snooze a thread stopped by a usage limit until the limit resets. Turn on resume to continue it then.',
         group: 'Usage limits'
       },
       {
         field: 'autoSettle',
-        title: 'Auto-settle inactive sessions',
-        description: 'Settle sessions with no activity and no running turn, at launch and every hour.',
+        title: 'Auto-settle inactive threads',
+        description: 'Settle threads with no activity and no running turn, at launch and every hour.',
         group: 'Auto-settle'
       },
       {
         field: 'autoSettleDays',
         title: 'Days of inactivity before auto-settle',
-        description: 'Any new prompt brings a settled session back.',
+        description: 'Any new prompt brings a settled thread back.',
         group: 'Auto-settle',
         dependsOn: 'autoSettle'
       },
       {
         field: 'autoSettleKeepUnread',
-        title: 'Keep sessions with unread replies',
+        title: 'Keep threads with unread replies',
         description:
-          'Inactivity does not settle a session whose last reply you have not opened. Pinned sessions never settle.',
+          'Inactivity does not settle a thread whose last reply you have not opened. Pinned threads never settle.',
         group: 'Auto-settle',
         dependsOn: 'autoSettle'
       },
@@ -487,7 +487,7 @@ export const SETTINGS_SECTIONS = [
       }
     ],
     keywords:
-      'sessions threads new session default agent model effort reasoning fallback out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive schedule'
+      'threads new thread default agent model effort reasoning fallback out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive schedule'
   },
   {
     // Keeps the `accounts` id that the usage popover opens; the Providers section replaces its body.
@@ -523,7 +523,7 @@ export const SETTINGS_SECTIONS = [
       }
     ],
     component: 'usage',
-    keywords: 'usage limits quota rate limit five hour 5-hour weekly session reset remaining used percent meter top bar'
+    keywords: 'usage limits quota rate limit five hour 5-hour weekly window reset remaining used percent meter top bar'
   },
   {
     id: 'projects',
@@ -541,7 +541,7 @@ export const SETTINGS_SECTIONS = [
     icon: ArchiveIcon,
     rows: [],
     component: 'archive',
-    keywords: 'archive archived sessions hidden restore delete unarchive'
+    keywords: 'archive archived threads hidden restore delete unarchive'
   },
   {
     id: 'memory',

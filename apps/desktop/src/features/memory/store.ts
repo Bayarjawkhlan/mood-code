@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-import type { ProjectId, Session } from '@/features/workspace/types'
+import type { ProjectId, Thread } from '@/features/workspace/types'
 import type { MemoryChange, MemoryChangeKind } from '@/lib/ipc'
 
 import type { MemorySettings, MemorySnapshot } from './types'
@@ -19,7 +19,7 @@ type MemoryStore = MemorySettings & {
   noteQuery: string
   update: (patch: Partial<MemorySettings>) => void
   setProjectEnabled: (projectId: ProjectId, enabled: boolean) => void
-  markChecked: (sessionId: string, at: number) => void
+  markChecked: (threadId: string, at: number) => void
   setNoteQuery: (query: string) => void
 }
 
@@ -33,7 +33,7 @@ export const useMemory = create<MemoryStore>()((set) => ({
         ? state.disabledProjects.filter((id) => id !== projectId)
         : [...new Set([...state.disabledProjects, projectId])]
     })),
-  markChecked: (sessionId, at) => set((state) => ({ checkedAt: { ...state.checkedAt, [sessionId]: at } })),
+  markChecked: (threadId, at) => set((state) => ({ checkedAt: { ...state.checkedAt, [threadId]: at } })),
   setNoteQuery: (noteQuery) => set({ noteQuery })
 }))
 
@@ -63,10 +63,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const stringOrNull = (value: unknown) => (typeof value === 'string' && value.trim() !== '' ? value : null)
 
-// Check times of deleted sessions are dropped, so the map does not grow forever.
-export const hydrateMemory = (raw: unknown, sessions: ReadonlyArray<Session>) => {
+// Check times of deleted threads are dropped, so the map does not grow forever.
+export const hydrateMemory = (raw: unknown, threads: ReadonlyArray<Thread>) => {
   if (!isRecord(raw)) return
-  const known = new Set(sessions.map((session) => session.id))
+  const known = new Set(threads.map((thread) => thread.id))
   const checked = isRecord(raw.checkedAt) ? raw.checkedAt : {}
   useMemory.setState({
     enabled: typeof raw.enabled === 'boolean' ? raw.enabled : DEFAULTS.enabled,

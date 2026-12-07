@@ -19,8 +19,8 @@ import { SignInCommand } from '@/features/models/components/sign-in-command'
 import { signInInTerminal, useProviders } from '@/features/models/store'
 import type { InstanceUsage } from '@/features/models/types'
 import { errorMessage, formatAge, formatArgs, parseArgs, providerLabel, statusLine } from '@/features/models/utils'
-import { AgentLogo } from '@/features/sessions/components/agent-logo'
-import { sessionChoice } from '@/features/sessions/utils'
+import { AgentLogo } from '@/features/threads/components/agent-logo'
+import { threadChoice } from '@/features/threads/utils'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ProviderInstance, ProviderInstanceDraft, ProviderInstanceStatus } from '@/lib/ipc'
@@ -72,8 +72,8 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
   const detect = useProviders((state) => state.detect)
   const refreshUsage = useProviders((state) => state.refreshUsage)
   const remove = useProviders((state) => state.remove)
-  const sessionCount = useWorkspace(
-    (state) => state.sessions.filter((session) => sessionChoice(session).instanceId === instance.id).length
+  const threadCount = useWorkspace(
+    (state) => state.threads.filter((thread) => threadChoice(thread).instanceId === instance.id).length
   )
 
   const [isDeleting, setIsDeleting] = useState(false)
@@ -155,7 +155,7 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
                   : status?.state === 'notSignedIn'
                     ? 'Sign in with the CLI’s own login, in a terminal tab.'
                     : status?.state === 'disabled'
-                      ? 'Turned off: it is hidden from the model picker and cannot start sessions.'
+                      ? 'Turned off: it is hidden from the model picker and cannot start threads.'
                       : 'Checking…'
             }
           >
@@ -182,7 +182,7 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
         </DetailSection>
 
         <DetailSection title="Identity">
-          <SettingsRowFrame id={id('name')} title="Display name" description="Shown in the model picker and sessions.">
+          <SettingsRowFrame id={id('name')} title="Display name" description="Shown in the model picker and threads.">
             <CommitInput
               id={id('name')}
               value={instance.displayName}
@@ -204,7 +204,7 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
             <SettingsRowFrame
               id={id('usage')}
               title="Read usage limits"
-              description="Reads the session and weekly limits of this sign-in for the usage meters."
+              description="Reads the 5-hour and weekly limits of this sign-in for the usage meters."
             >
               <Switch
                 id={id('usage')}
@@ -340,8 +340,8 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
             <AlertDialogTitle>Delete {instance.displayName}?</AlertDialogTitle>
             <AlertDialogDescription>
               Its settings, models and secret variables are removed from Mood Code. The config folder stays on disk.
-              {sessionCount > 0
-                ? ` ${sessionCount === 1 ? '1 session uses' : `${sessionCount} sessions use`} it; they continue ` +
+              {threadCount > 0
+                ? ` ${threadCount === 1 ? '1 thread uses' : `${threadCount} threads use`} it; they continue ` +
                   `on the default ${kindLabel} instance.`
                 : ''}
             </AlertDialogDescription>

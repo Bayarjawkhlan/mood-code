@@ -2,39 +2,39 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 
 import { dictateAt, submitComposerAt } from '@/features/composer/utils'
 import { useEditor } from '@/features/editor/store'
-import { stopTurn } from '@/features/sessions/utils'
+import { stopTurn } from '@/features/threads/utils'
 import { useSettingsDialog } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
-import { sessionsByBucket, startDraft } from '@/features/sidebar/utils'
+import { threadsByBucket, startDraft } from '@/features/sidebar/utils'
 import { useSplits } from '@/features/splits/store'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import { pickProjectFolder } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 
-import { ISSUES_URL, SESSION_JUMP_COUNT } from './constants'
+import { ISSUES_URL, THREAD_JUMP_COUNT } from './constants'
 import { registerCommands, useShortcuts } from './store'
 import type { Command } from './types'
 import { keys } from './utils'
 
-const SESSION_SELECTOR = '[data-shortcut-context="session"]'
+const THREAD_SELECTOR = '[data-shortcut-context="thread"]'
 
-const sessionRoot = (target: Element | null) =>
-  target?.closest(SESSION_SELECTOR) ??
-  document.querySelector(`${SESSION_SELECTOR}[data-focused]`) ??
-  document.querySelector(SESSION_SELECTOR)
+const threadRoot = (target: Element | null) =>
+  target?.closest(THREAD_SELECTOR) ??
+  document.querySelector(`${THREAD_SELECTOR}[data-focused]`) ??
+  document.querySelector(THREAD_SELECTOR)
 
-const jumpToSession = (position: number): Command => ({
-  id: `session.jump${position}`,
-  title: `Go to session ${position}`,
-  category: 'Session',
+const jumpToThread = (position: number): Command => ({
+  id: `thread.jump${position}`,
+  title: `Go to thread ${position}`,
+  category: 'Thread',
   defaultKeys: keys(`Meta+Digit${position}`),
   when: 'always',
   unless: 'palette',
   run: ({ navigate }) => {
-    const { sessions, projectFilter, search } = useWorkspace.getState()
-    const session = sessionsByBucket(sessions, projectFilter, search, Date.now()).active[position - 1]
-    if (session) void navigate({ to: '/sessions/$sessionId', params: { sessionId: session.id } })
+    const { threads, projectFilter, search } = useWorkspace.getState()
+    const thread = threadsByBucket(threads, projectFilter, search, Date.now()).active[position - 1]
+    if (thread) void navigate({ to: '/threads/$threadId', params: { threadId: thread.id } })
   }
 })
 
@@ -196,18 +196,18 @@ registerCommands([
     run: () => useLayout.getState().resetZoom()
   },
   {
-    id: 'session.new',
-    title: 'New session',
-    category: 'Session',
+    id: 'thread.new',
+    title: 'New thread',
+    category: 'Thread',
     defaultKeys: keys('Meta+KeyN'),
     when: 'always',
     unless: 'terminal',
     run: () => useWorkspace.getState().setPaletteOpen(true)
   },
   {
-    id: 'session.newWithoutProject',
-    title: 'New session without a project',
-    category: 'Session',
+    id: 'thread.newWithoutProject',
+    title: 'New thread without a project',
+    category: 'Thread',
     defaultKeys: keys('Shift+Meta+KeyN'),
     when: 'always',
     run: ({ navigate }) => {
@@ -218,49 +218,49 @@ registerCommands([
       void navigate({ to: '/' })
     }
   },
-  ...Array.from({ length: SESSION_JUMP_COUNT }, (_, index) => jumpToSession(index + 1)),
+  ...Array.from({ length: THREAD_JUMP_COUNT }, (_, index) => jumpToThread(index + 1)),
   {
-    id: 'session.send',
+    id: 'thread.send',
     title: 'Send message',
-    category: 'Session',
+    category: 'Thread',
     defaultKeys: keys('Meta+Enter'),
     when: 'composer',
     run: ({ target }) => submitComposerAt(target)
   },
   {
-    id: 'session.stop',
+    id: 'thread.stop',
     title: 'Stop the current turn',
-    category: 'Session',
+    category: 'Thread',
     defaultKeys: keys('Meta+Period'),
-    when: 'session',
+    when: 'thread',
     run: () => {
-      const sessionId = useWorkspace.getState().viewingSessionId
-      if (sessionId) stopTurn(sessionId)
+      const threadId = useWorkspace.getState().viewingThreadId
+      if (threadId) stopTurn(threadId)
     }
   },
   {
-    id: 'session.closeSplit',
+    id: 'thread.closeSplit',
     title: 'Close split',
-    category: 'Session',
+    category: 'Thread',
     defaultKeys: keys('Meta+KeyW'),
-    when: 'session',
+    when: 'thread',
     run: () => {
       const { splits, focused, close } = useSplits.getState()
       if (splits[focused]) close(focused)
     }
   },
   {
-    id: 'session.modelPicker',
+    id: 'thread.modelPicker',
     title: 'Choose model',
-    category: 'Session',
+    category: 'Thread',
     defaultKeys: keys('Shift+Meta+KeyM'),
-    when: 'session',
-    run: ({ target }) => sessionRoot(target)?.querySelector<HTMLElement>('[data-model-picker]')?.click()
+    when: 'thread',
+    run: ({ target }) => threadRoot(target)?.querySelector<HTMLElement>('[data-model-picker]')?.click()
   },
   {
-    id: 'session.dictate',
+    id: 'thread.dictate',
     title: 'Start or stop dictation',
-    category: 'Session',
+    category: 'Thread',
     defaultKeys: keys('Shift+Meta+KeyD'),
     when: 'composer',
     run: ({ target }) => dictateAt(target)

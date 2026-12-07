@@ -1,0 +1,282 @@
+import { Link, useParams } from '@tanstack/react-router'
+import {
+  AlarmClockIcon,
+  BotIcon,
+  CheckIcon,
+  PinIcon,
+  PinOffIcon,
+  RotateCcwIcon,
+  SunIcon,
+  Trash2Icon
+} from 'lucide-react'
+import { memo, useEffect, useState } from 'react'
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
+import { ScheduleRunBadge } from '@/features/schedules/components/schedule-run-badge'
+import { AgentLogo } from '@/features/threads/components/agent-logo'
+import { NeedsApprovalBadge } from '@/features/threads/components/needs-approval-badge'
+import { useSettings } from '@/features/settings/store'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { useThreadDragStart } from '@/features/splits/thread-drag'
+import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
+import { useWorkspace } from '@/features/workspace/store'
+import type { ParkedBucket, Thread } from '@/features/workspace/types'
+import {
+  activityTime,
+  formatDuration,
+  lastActivityAt,
+  runningSubagents,
+  setThreadPinned,
+  settleThread,
+  snoozeThread,
+  subagentsRunningLabel
+} from '@/features/workspace/utils'
+import { cn } from '@/lib/utils'
+
+import { requestDeleteThread, threadRowLabel, showDateTitle } from '../utils'
+import { DeleteThreadDialog } from './delete-thread-dialog'
+import { ThreadContextMenu } from './thread-context-menu'
+import { ThreadHoverCard } from './thread-hover-card'
+import { SnoozeDropdownItems } from './snooze-menu-items'
+
+const useThreadProject = (thread: Thread) =>
+  useWorkspace((state) => state.projects.find((project) => project.id === thread.projectId) ?? null)
+
+type ThreadRowProps = { thread: Thread; now: number }
+
+export const ThreadRow = memo(({ thread, now }: ThreadRowProps) => {
+  const params = useParams({ strict: false })
+
+  const project = useThreadProject(thread)
+  const timeFormat = useSettings((state) => state.timeFormat)
+
+  const handleDragStart = useThreadDragStart(thread)
+
+  const isActive = params.threadId === thread.id
+  const isRunning = thread.turnStartedAt !== null
+  const activityAt = lastActivityAt(thread)
+  const projectName = project?.name ?? 'No project'
+  const subagents = runningSubagents(thread)
+  return (
+    <ThreadContextMenu thread={thread}>
+      <div
+        className={cn(
+          'group/row relative flex flex-col gap-1 rounded-lg px-2.5 py-2 hover:bg-sidebar-accent/60 has-data-[state=open]:bg-sidebar-accent/60',
+          isActive && 'bg-sidebar-accent hover:bg-sidebar-accent'
+        )}
+      >
+        <ThreadHoverCard thread={thread} project={project}>
+          <Link
+            to="/threads/$threadId"
+            params={{ threadId: thread.id }}
+            aria-label={threadRowLabel(thread, projectName, now)}
+            draggable={false}
+            onPointerDown={handleDragStart}
+            className="absolute inset-0 rounded-lg focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+          />
+        </ThreadHoverCard>
+        <div className="pointer-events-none flex h-4.5 items-center gap-1.5 text-[0.75rem] text-muted-foreground">
+          <ProjectAvatar project={project} size="sm" />
+          {thread.pinnedAt !== null ? <UnpinButton threadId={thread.id} /> : null}
+          <span className="min-w-0 flex-1 truncate">{projectName}</span>
+          {thread.schedule?.role === 'run' ? <ScheduleRunBadge scheduleId={thread.schedule.scheduleId} /> : null}
+          <span
+            onPointerEnter={isRunning ? undefined : showDateTitle(activityAt)}
+            className="pointer-events-auto relative shrink-0 tabular-nums"
+          >
+            {isRunning ? 'now' : activityTime(activityAt, now, timeFormat)}
+          </span>
+        </div>
+        <div className="pointer-events-none flex items-center gap-1.5 text-[0.875rem] leading-5 text-foreground">
+          {thread.unread ? (
+            <span role="img" aria-label="Unread result" className="size-1.5 shrink-0 rounded-full bg-[#61afef]" />
+          ) : null}
+          <span className={cn('min-w-0 truncate', thread.unread && 'font-medium')}>{thread.title}</span>
+        </div>
+        <div className="pointer-events-none flex h-4.5 items-center gap-2 text-[0.75rem] text-muted-foreground">
+          <NeedsApprovalBadge threadId={thread.id} />
+          <span className="min-w-0 flex-1 truncate">
+            {isRunning && thread.turnStartedAt !== null ? (
+              <RunningStatus startedAt={thread.turnStartedAt} />
+            ) : (
+              <TurnSummary thread={thread} />
+            )}
+          </span>
+          {subagents > 0 ? (
+            <IconTooltip label={subagentsRunningLabel(subagents)}>
+              <span
+                aria-hidden
+                className="pointer-events-auto relative flex shrink-0 items-center gap-0.5 tabular-nums"
+              >
+                <BotIcon className="size-3.5" />
+                {subagents}
+              </span>
+            </IconTooltip>
+          ) : null}
+          <AgentLogo
+            agent={thread.agent}
+            className="size-3.5 group-focus-within/row:hidden group-hover/row:hidden group-has-data-[state=open]/row:hidden"
+          />
+          <div className="pointer-events-auto relative hidden shrink-0 items-center gap-0.5 group-focus-within/row:flex group-hover/row:flex group-has-data-[state=open]/row:flex">
+            <DropdownMenu>
+              <IconTooltip label="Snooze">
+                <DropdownMenuTrigger asChild>
+                  <button type="button" aria-label="Snooze" className="icon-action size-4.5! [&>svg]:size-3.5!">
+                    <AlarmClockIcon />
+                  </button>
+                </DropdownMenuTrigger>
+              </IconTooltip>
+              <DropdownMenuContent align="end" className="min-w-56">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Snooze</DropdownMenuLabel>
+                  <SnoozeDropdownItems threadId={thread.id} />
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <IconTooltip label="Settle">
+              <button
+                type="button"
+                aria-label="Settle"
+                onClick={() => settleThread(thread.id, true)}
+                className="icon-action size-4.5! [&>svg]:size-3.5!"
+              >
+                <CheckIcon />
+              </button>
+            </IconTooltip>
+          </div>
+        </div>
+      </div>
+    </ThreadContextMenu>
+  )
+})
+
+type UnpinButtonProps = { threadId: string }
+
+const UnpinButton = ({ threadId }: UnpinButtonProps) => (
+  <IconTooltip label="Unpin thread">
+    <button
+      type="button"
+      aria-label="Unpin thread"
+      onClick={() => setThreadPinned(threadId, false)}
+      className="group/pin pointer-events-auto relative -mx-0.5 flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-background/70 hover:text-foreground"
+    >
+      <PinIcon className="size-3 group-hover/pin:hidden" />
+      <PinOffIcon className="hidden size-3 group-hover/pin:block" />
+    </button>
+  </IconTooltip>
+)
+
+type RunningStatusProps = { startedAt: number }
+
+const RunningStatus = ({ startedAt }: RunningStatusProps) => {
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  return (
+    <span className="flex items-center gap-1.5 text-foreground">
+      <span className="size-1.5 animate-pulse rounded-full bg-[#61afef]" />
+      <span className="tabular-nums">Running · {formatDuration(now - startedAt)}</span>
+    </span>
+  )
+}
+
+type TurnSummaryProps = { thread: Thread }
+
+const TurnSummary = ({ thread }: TurnSummaryProps) => {
+  switch (thread.lastTurnStatus) {
+    case null:
+      return null
+    case 'done':
+      return thread.lastTurnDurationMs === null ? (
+        <span>Worked</span>
+      ) : (
+        <span className="tabular-nums">Worked {formatDuration(thread.lastTurnDurationMs)}</span>
+      )
+    case 'failed':
+      return <span className="text-git-deleted">Failed</span>
+    case 'stopped':
+      return <span>Stopped</span>
+  }
+}
+
+type ParkedRowProps = { thread: Thread; bucket: ParkedBucket; now: number }
+
+export const ParkedRow = memo(({ thread, bucket, now }: ParkedRowProps) => {
+  const params = useParams({ strict: false })
+
+  const project = useThreadProject(thread)
+  const timeFormat = useSettings((state) => state.timeFormat)
+
+  const [deleting, setDeleting] = useState(false)
+
+  const handleDragStart = useThreadDragStart(thread)
+
+  const isActive = params.threadId === thread.id
+  const activityAt = lastActivityAt(thread)
+  return (
+    <ThreadContextMenu thread={thread}>
+      <div
+        className={cn(
+          'group/row relative flex h-9 shrink-0 items-center gap-2 rounded-lg px-2.5 text-[0.875rem] text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground',
+          isActive && 'bg-sidebar-accent text-foreground'
+        )}
+      >
+        <ThreadHoverCard thread={thread} project={project}>
+          <Link
+            to="/threads/$threadId"
+            params={{ threadId: thread.id }}
+            aria-label={threadRowLabel(thread, project?.name ?? 'No project', now)}
+            draggable={false}
+            onPointerDown={handleDragStart}
+            className="absolute inset-0 rounded-lg focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+          />
+        </ThreadHoverCard>
+        <ProjectAvatar project={project} size="sm" className="pointer-events-none" />
+        <span className="pointer-events-none min-w-0 flex-1 truncate">{thread.title}</span>
+        {thread.schedule?.role === 'run' ? (
+          <ScheduleRunBadge scheduleId={thread.schedule.scheduleId} className="pointer-events-none max-w-24" />
+        ) : null}
+        <span className="shrink-0 text-[0.75rem] tabular-nums group-focus-within/row:hidden group-hover/row:hidden">
+          {activityTime(activityAt, now, timeFormat)}
+        </span>
+        <div className="relative hidden shrink-0 items-center gap-0.5 group-focus-within/row:flex group-hover/row:flex">
+          {bucket === 'settled' ? (
+            <>
+              <RowAction label="Restore" onClick={() => settleThread(thread.id, false)}>
+                <RotateCcwIcon />
+              </RowAction>
+              <RowAction label="Delete" onClick={() => requestDeleteThread(thread.id, () => setDeleting(true))}>
+                <Trash2Icon />
+              </RowAction>
+              <DeleteThreadDialog thread={thread} open={deleting} onOpenChange={setDeleting} />
+            </>
+          ) : (
+            <RowAction label="Wake" onClick={() => snoozeThread(thread.id, null)}>
+              <SunIcon />
+            </RowAction>
+          )}
+        </div>
+      </div>
+    </ThreadContextMenu>
+  )
+})
+
+type RowActionProps = { label: string; onClick: () => void; children: React.ReactNode }
+
+const RowAction = ({ label, onClick, children }: RowActionProps) => (
+  <IconTooltip label={label}>
+    <button type="button" aria-label={label} onClick={onClick} className="icon-action">
+      {children}
+    </button>
+  </IconTooltip>
+)

@@ -66,8 +66,8 @@ async fn run_loop(app: AppHandle) {
         let (due, wait) = resumes
             .with_entries(|entries| (take_due(entries, now), next_wait(entries, now)))
             .unwrap_or_else(|_| (Vec::new(), GUARD_TICK));
-        for session_id in due {
-            if let Err(error) = app.emit(DUE_EVENT, &session_id) {
+        for thread_id in due {
+            if let Err(error) = app.emit(DUE_EVENT, &thread_id) {
                 eprintln!("Could not send a usage limit resume to the window: {error}");
             }
         }
@@ -81,11 +81,11 @@ async fn run_loop(app: AppHandle) {
 #[tauri::command]
 pub async fn limit_resume_set(
     state: State<'_, LimitResumes>,
-    session_id: String,
+    thread_id: String,
     resets_at: i64,
 ) -> AppResult<i64> {
     let at = resume_at(resets_at, Utc::now().timestamp_millis());
-    state.with_entries(|entries| entries.insert(session_id, at))?;
+    state.with_entries(|entries| entries.insert(thread_id, at))?;
     state.changed.notify_one();
     Ok(at)
 }
@@ -93,9 +93,9 @@ pub async fn limit_resume_set(
 #[tauri::command]
 pub async fn limit_resume_clear(
     state: State<'_, LimitResumes>,
-    session_id: String,
+    thread_id: String,
 ) -> AppResult<()> {
-    state.with_entries(|entries| entries.remove(&session_id))?;
+    state.with_entries(|entries| entries.remove(&thread_id))?;
     state.changed.notify_one();
     Ok(())
 }

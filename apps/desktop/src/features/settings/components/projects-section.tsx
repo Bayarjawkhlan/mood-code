@@ -29,7 +29,7 @@ export const ProjectsSection = () => {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between px-4">
-          <p className="text-xs text-muted-foreground">Name, icon, new session defaults and scripts, per project.</p>
+          <p className="text-xs text-muted-foreground">Name, icon, new thread defaults and scripts, per project.</p>
           <Button variant="outline" size="sm" onClick={() => void handleAdd()}>
             <FolderPlusIcon data-icon="inline-start" />
             Add project…
@@ -39,7 +39,7 @@ export const ProjectsSection = () => {
           <Empty className="rounded-lg border py-10">
             <EmptyHeader>
               <EmptyTitle className="text-[13px]">No projects yet</EmptyTitle>
-              <EmptyDescription className="text-xs">Add a folder to start sessions in it.</EmptyDescription>
+              <EmptyDescription className="text-xs">Add a folder to start threads in it.</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (

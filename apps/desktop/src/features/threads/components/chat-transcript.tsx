@@ -1,0 +1,211 @@
+import { GitForkIcon, PencilIcon } from 'lucide-react'
+import { memo, type ReactNode, useEffect, useMemo, useState } from 'react'
+
+import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
+import { MemoryChatLine } from '@/features/memory/components/memory-chat-line'
+import { useCapabilities } from '@/features/models/store'
+import { PathScopeProvider } from '@/features/response-links/components/path-scope-provider'
+import { useSettings } from '@/features/settings/store'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import type { ChatItem, SubThread, UserItem } from '@/features/workspace/types'
+import { formatDuration } from '@/features/workspace/utils'
+import { cn } from '@/lib/utils'
+
+import { usePendingApprovals } from '../store'
+import { answerApproval, filterTranscript, transcriptRows, useThreadField, useSkillNames } from '../utils'
+import { ApprovalCard, ChatItemView } from './chat-items'
+import { SubThreadCard } from './sub-thread-card'
+import { SubagentGroup } from './subagent-group'
+
+type ChatTranscriptProps = {
+  threadId: string
+  items: Array<ChatItem>
+  subThreads: Array<SubThread>
+  isRunning: boolean
+  onEdit?: (item: UserItem) => void
+  onForkFrom?: (itemId: string) => void
+}
+
+export const ChatTranscript = ({
+  threadId,
+  items,
+  subThreads,
+  isRunning,
+  onEdit,
+  onForkFrom
+}: ChatTranscriptProps) => {
+  const skillNames = useSkillNames(threadId)
+  const agent = useThreadField(threadId, 'agent')
+  const toolCalls = useSettings((state) => state.toolCalls)
+
+  const rows = useMemo(
+    () => transcriptRows(filterTranscript(items, toolCalls), subThreads),
+    [items, toolCalls, subThreads]
+  )
+  return (
+    <PathScopeProvider threadId={threadId}>
+      {rows.map((row) => {
+        if (row.kind === 'item') {
+          return (
+            <ChatRow
+              key={row.item.id}
+              threadId={threadId}
+              item={row.item}
+              skillNames={skillNames}
+              subThread={row.subThread}
+              editBlocked={row.item.kind === 'user' ? editBlockedReason(row.item, isRunning) : null}
+              onEdit={onEdit}
+              onForkFrom={onForkFrom}
+            />
+          )
+        }
+        const [first] = row.subThreads
+        if (row.subThreads.length === 1 || !agent) {
+          return first ? <SubThreadCard key={row.id} threadId={threadId} subThread={first} /> : null
+        }
+        return <SubagentGroup key={row.id} threadId={threadId} agent={agent} subThreads={row.subThreads} />
+      })}
+      <PendingApprovals threadId={threadId} />
+    </PathScopeProvider>
+  )
+}
+
+type PendingApprovalsProps = { threadId: string }
+
+const PendingApprovals = ({ threadId }: PendingApprovalsProps) => {
+  const approvals = usePendingApprovals(threadId)
+  const agent = useThreadField(threadId, 'agent')
+  const canAllowForThread = useCapabilities(agent)?.allowForSession === true
+
+  const latest = approvals.at(-1)
+  return (
+    <>
+      {approvals.map((approval) => (
+        <ApprovalCard
+          key={approval.requestId}
+          approval={approval}
+          canAllowForThread={canAllowForThread}
+          onAnswer={(decision) => answerApproval(threadId, approval.requestId, decision)}
+        />
+      ))}
+      {/* Always mounted: a live region inserted together with its text is not announced. */}
+      <div aria-live="assertive" className="sr-only">
+        {latest ? `${latest.tool} needs approval` : ''}
+      </div>
+    </>
+  )
+}
+
+const editBlockedReason = (item: UserItem, isRunning: boolean) => {
+  if (isRunning) return 'Stop the current turn to edit'
+  return item.messageId === null ? 'Sent before editing was supported' : null
+}
+
+type ChatRowProps = {
+  threadId: string
+  item: ChatItem
+  skillNames: ReadonlySet<string>
+  subThread: SubThread | undefined
+  editBlocked: string | null
+  onEdit?: (item: UserItem) => void
+  onForkFrom?: (itemId: string) => void
+}
+
+// Memoized so a streaming flush re-renders only the row whose item changed; callers must pass stable handlers.
+const ChatRow = memo(({ threadId, item, skillNames, subThread, editBlocked, onEdit, onForkFrom }: ChatRowProps) => {
+  switch (item.kind) {
+    case 'subThread':
+      return subThread ? <SubThreadCard threadId={threadId} subThread={subThread} /> : null
+    case 'user':
+      return (
+        <MessageActions align="end">
+          <ChatItemView item={item} skillNames={skillNames} />
+          {onEdit ? (
+            <ActionButton label="Edit from here" blocked={editBlocked} onClick={() => onEdit(item)}>
+              <PencilIcon />
+            </ActionButton>
+          ) : null}
+          {onForkFrom ? (
+            <ActionButton
+              label="Fork from here"
+              blocked={item.messageId === null ? 'Sent before forking was supported' : null}
+              onClick={() => onForkFrom(item.id)}
+            >
+              <GitForkIcon />
+            </ActionButton>
+          ) : null}
+        </MessageActions>
+      )
+    case 'assistant':
+      return onForkFrom ? (
+        <MessageActions align="start">
+          <ChatItemView item={item} />
+          <ActionButton label="Fork from here" blocked={null} onClick={() => onForkFrom(item.id)}>
+            <GitForkIcon />
+          </ActionButton>
+        </MessageActions>
+      ) : (
+        <ChatItemView item={item} />
+      )
+    case 'tool':
+    case 'notice':
+      return <ChatItemView item={item} />
+    case 'memory':
+      return <MemoryChatLine threadId={threadId} item={item} />
+  }
+})
+
+type MessageActionsProps = { align: 'start' | 'end'; children: [ReactNode, ...Array<ReactNode>] }
+
+const MessageActions = ({ align, children: [message, ...actions] }: MessageActionsProps) => (
+  <div className={cn('group/message flex flex-col gap-0.5', align === 'end' ? 'items-end' : 'items-stretch')}>
+    {message}
+    <div
+      className={cn(
+        'flex h-6 items-center gap-0.5 opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100',
+        align === 'end' ? 'justify-end' : 'justify-start'
+      )}
+    >
+      {actions}
+    </div>
+  </div>
+)
+
+type ActionButtonProps = { label: string; blocked: string | null; onClick: () => void; children: ReactNode }
+
+const ActionButton = ({ label, blocked, onClick, children }: ActionButtonProps) => (
+  <IconTooltip label={blocked ?? label} side="top">
+    <span className="inline-flex">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        aria-label={label}
+        disabled={blocked !== null}
+        onClick={onClick}
+        className="text-muted-foreground hover:text-foreground"
+      >
+        {children}
+      </Button>
+    </span>
+  </IconTooltip>
+)
+
+type WorkingIndicatorProps = { startedAt: number }
+
+export const WorkingIndicator = ({ startedAt }: WorkingIndicatorProps) => {
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  return (
+    <div className="flex items-center gap-2 text-xs text-muted-foreground" role="status">
+      <Spinner className="size-3" />
+      <span className="tabular-nums">Working · {formatDuration(now - startedAt)}</span>
+    </div>
+  )
+}

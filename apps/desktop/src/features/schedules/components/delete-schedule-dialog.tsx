@@ -24,8 +24,8 @@ export const DeleteScheduleDialog = ({ schedule, open, onOpenChange }: DeleteSch
       <AlertDialogHeader>
         <AlertDialogTitle>Delete this schedule?</AlertDialogTitle>
         <AlertDialogDescription>
-          “{schedule.name}”, its instructions, its chat and its history are removed. The sessions of its past runs stay
-          in the session list. This cannot be undone.
+          “{schedule.name}”, its instructions, its chat and its history are removed. The threads of its past runs stay
+          in the thread list. This cannot be undone.
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>

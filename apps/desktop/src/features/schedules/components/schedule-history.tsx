@@ -9,7 +9,7 @@ import {
   SparklesIcon
 } from 'lucide-react'
 
-import { useNeedsApproval } from '@/features/sessions/store'
+import { useNeedsApproval } from '@/features/threads/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useWorkspace } from '@/features/workspace/store'
 import { cn } from '@/lib/utils'
@@ -40,8 +40,8 @@ export const ScheduleHistory = ({ schedule, className }: ScheduleHistoryProps) =
 type HistoryRowProps = { scheduleId: string; run: ScheduleRun; now: number }
 
 const HistoryRow = ({ scheduleId, run, now }: HistoryRowProps) => {
-  const sessionExists = useWorkspace((state) => state.sessions.some((session) => session.id === run.sessionId))
-  const needsApproval = useNeedsApproval(run.sessionId ?? '')
+  const threadExists = useWorkspace((state) => state.threads.some((thread) => thread.id === run.threadId))
+  const needsApproval = useNeedsApproval(run.threadId ?? '')
 
   const label = runStatusLabel(run, needsApproval)
   const detail = [run.late ? 'Ran late' : null, run.status === 'failed' ? run.reason : null].filter(Boolean).join(' · ')
@@ -56,11 +56,11 @@ const HistoryRow = ({ scheduleId, run, now }: HistoryRowProps) => {
   )
   return (
     <li className="group/run relative flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-accent/50">
-      {run.sessionId && sessionExists ? (
+      {run.threadId && threadExists ? (
         <Link
-          to="/sessions/$sessionId"
-          params={{ sessionId: run.sessionId }}
-          title="Open the run’s session"
+          to="/threads/$threadId"
+          params={{ threadId: run.threadId }}
+          title="Open the run’s thread"
           className="flex min-w-0 flex-1 items-center gap-2 rounded focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
         >
           {content}
@@ -68,7 +68,7 @@ const HistoryRow = ({ scheduleId, run, now }: HistoryRowProps) => {
       ) : (
         <span className="flex min-w-0 flex-1 items-center gap-2">{content}</span>
       )}
-      {sessionExists && run.status !== 'running' && run.status !== 'skipped' ? (
+      {threadExists && run.status !== 'running' && run.status !== 'skipped' ? (
         <IconTooltip label="Improve from this run">
           <button
             type="button"

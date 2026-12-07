@@ -10,13 +10,13 @@ export const focusSplit = (index: number) => {
   if (!split) return
   splits.focus(index)
   const workspace = useWorkspace.getState()
-  const session = workspace.sessions.find((candidate) => candidate.id === split.sessionId)
-  const key = session ? locationKeyOf(session) : null
+  const thread = workspace.threads.find((candidate) => candidate.id === split.threadId)
+  const key = thread ? locationKeyOf(thread) : null
   if (key !== null && key !== workspace.activeProjectKey) workspace.setActiveProjectKey(key)
 }
 
-const isScheduleChatShown = (sessionId: string) => {
-  const link = useWorkspace.getState().sessions.find((session) => session.id === sessionId)?.schedule
+const isScheduleChatShown = (threadId: string) => {
+  const link = useWorkspace.getState().threads.find((thread) => thread.id === threadId)?.schedule
   if (link?.role !== 'chat') return false
   const { scheduleId } = link
   return useSplits
@@ -24,23 +24,23 @@ const isScheduleChatShown = (sessionId: string) => {
     .splits.some((split) => split.page?.kind === 'schedule' && split.page.scheduleId === scheduleId)
 }
 
-// `viewingSessionId` is null while the session area shows a draft or nothing, so no split is on screen then.
-export const isSessionShown = (sessionId: string) =>
-  (useWorkspace.getState().viewingSessionId !== null &&
-    useSplits.getState().splits.some((split) => !split.page && split.sessionId === sessionId)) ||
-  isScheduleChatShown(sessionId)
+// `viewingThreadId` is null while the thread area shows a draft or nothing, so no split is on screen then.
+export const isThreadShown = (threadId: string) =>
+  (useWorkspace.getState().viewingThreadId !== null &&
+    useSplits.getState().splits.some((split) => !split.page && split.threadId === threadId)) ||
+  isScheduleChatShown(threadId)
 
 export const splitKey = (split: Split | undefined) => {
   if (!split) return null
-  return split.page ? pageKey(split.page) : `${split.sessionId}/${split.subId ?? ''}`
+  return split.page ? pageKey(split.page) : `${split.threadId}/${split.subId ?? ''}`
 }
 
 export const splitsLayout = (splits: Array<Split>) => Object.fromEntries(splits.map((split) => [split.id, split.size]))
 
-const canOpenInSplit = (splits: Array<Split>, sessionId: string) =>
-  splits.length < MAX_SPLITS && !splits.some((split) => !split.page && split.sessionId === sessionId)
+const canOpenInSplit = (splits: Array<Split>, threadId: string) =>
+  splits.length < MAX_SPLITS && !splits.some((split) => !split.page && split.threadId === threadId)
 
-export const useCanOpenInSplit = (sessionId: string) => useSplits((state) => canOpenInSplit(state.splits, sessionId))
+export const useCanOpenInSplit = (threadId: string) => useSplits((state) => canOpenInSplit(state.splits, threadId))
 
 let startupHandled = false
 let restoredKey: string | null = null

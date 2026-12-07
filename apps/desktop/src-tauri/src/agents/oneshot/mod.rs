@@ -57,7 +57,7 @@ fn adapter_for(kind: AgentKind) -> AppResult<Box<dyn Adapter>> {
         AgentKind::Claude => Ok(Box::new(claude::Claude)),
         AgentKind::Codex => Ok(Box::new(codex::Codex)),
         AgentKind::OpenCode | AgentKind::Gemini | AgentKind::Muse => Err(AppError::msg(
-            "One-shot runs need Claude or Codex; open a session instead",
+            "One-shot runs need Claude or Codex; open a thread instead",
         )),
     }
 }

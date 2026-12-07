@@ -14,8 +14,8 @@ import { useGit } from '@/features/git/store'
 import { watchMemory } from '@/features/memory/utils'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
 import { startScheduler } from '@/features/schedules/utils'
-import { GrantDirsDialog } from '@/features/sessions/components/grant-dirs-dialog'
-import { watchAutoSettle, watchKeepAwake, watchLimitResumes } from '@/features/sessions/utils'
+import { GrantDirsDialog } from '@/features/threads/components/grant-dirs-dialog'
+import { watchAutoSettle, watchKeepAwake, watchLimitResumes } from '@/features/threads/utils'
 import { SettingsDialog } from '@/features/settings/components/settings-dialog'
 import { QuitHandler } from '@/features/shell/components/quit-handler'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
@@ -26,9 +26,9 @@ import { applyZoom } from '@/features/shell/utils'
 import { CommandPalette } from '@/features/shortcuts/components/command-palette'
 import { ShortcutHandler } from '@/features/shortcuts/components/shortcut-handler'
 import { AppSidebar } from '@/features/sidebar/components/app-sidebar'
-import { NewSessionPalette } from '@/features/sidebar/components/new-session-palette'
+import { NewThreadPalette } from '@/features/sidebar/components/new-thread-palette'
 import { SimulatorPicker } from '@/features/simulators/components/simulator-picker'
-import { SessionDragLayer } from '@/features/splits/components/session-drag-layer'
+import { ThreadDragLayer } from '@/features/splits/components/thread-drag-layer'
 import { TerminalPanel } from '@/features/terminal/components/terminal-panel'
 import { watchTerminalFocus } from '@/features/terminal/utils'
 import { useWorkspace } from '@/features/workspace/store'
@@ -38,7 +38,7 @@ import { ipc } from '@/lib/ipc'
 export const Route = createRootRoute({ component: Page })
 
 function Page() {
-  const { sessionId } = useParams({ strict: false })
+  const { threadId } = useParams({ strict: false })
 
   const rootPath = useActiveLocation()?.root ?? null
   const hasEditor = useHasTabs()
@@ -121,7 +121,7 @@ function Page() {
   }
 
   const hasEditorArea = hasEditor || terminalOpen
-  const hasSessionArea = sessionId !== undefined || draftOpen || !hasEditorArea
+  const hasThreadArea = threadId !== undefined || draftOpen || !hasEditorArea
   return (
     <>
       <ResizablePanelGroup orientation="horizontal" className="h-full" onLayoutChanged={handleOuterLayoutChanged}>
@@ -140,23 +140,23 @@ function Page() {
         ) : null}
         <ResizablePanel id="workbench" minSize={360}>
           <div className="flex h-full min-w-0 flex-col">
-            <TopBar hasSessionArea={hasSessionArea} />
+            <TopBar hasThreadArea={hasThreadArea} />
             <ResizablePanelGroup
               orientation="horizontal"
               className="min-h-0 flex-1"
               onLayoutChanged={handleInnerLayoutChanged}
             >
-              {hasSessionArea ? (
-                <ResizablePanel id="sessions" minSize={320}>
-                  <main data-session-area className="h-full min-w-0">
+              {hasThreadArea ? (
+                <ResizablePanel id="threads" minSize={320}>
+                  <main data-thread-area className="h-full min-w-0">
                     <Outlet />
                   </main>
                 </ResizablePanel>
               ) : null}
-              {hasSessionArea && hasEditorArea ? <ResizableHandle /> : null}
+              {hasThreadArea && hasEditorArea ? <ResizableHandle /> : null}
               {hasEditorArea ? (
                 <RememberedPanel id="editor-area" sizeKey="editorWidth" panelRef={editorAreaRef} minSize={280}>
-                  {/* The bottom panel lives only in here, so it never spans the session area or the right sidebar. */}
+                  {/* The bottom panel lives only in here, so it never spans the thread area or the right sidebar. */}
                   <ResizablePanelGroup
                     orientation="vertical"
                     className="h-full"
@@ -205,10 +205,10 @@ function Page() {
         </>
       )}
       <CommandPalette />
-      <NewSessionPalette />
+      <NewThreadPalette />
       <SettingsDialog />
       <SimulatorPicker />
-      <SessionDragLayer />
+      <ThreadDragLayer />
       <QuitHandler />
     </>
   )

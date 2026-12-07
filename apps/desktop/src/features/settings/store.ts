@@ -7,7 +7,7 @@ import {
   CHAT_WIDTH_OPTIONS,
   DEFAULT_CODE_FONT,
   DEFAULT_INTERFACE_FONT,
-  NEW_SESSION_PROJECT,
+  NEW_THREAD_PROJECT,
   SETTINGS_SECTIONS
 } from './constants'
 import type { Settings, SettingsSection } from './types'
@@ -15,7 +15,7 @@ import type { Settings, SettingsSection } from './types'
 export const DEFAULT_SETTINGS: Settings = {
   notifications: 'background',
   notifyToast: true,
-  confirmDeleteSession: true,
+  confirmDeleteThread: true,
   confirmCloseTerminal: true,
   quitMode: 'hold',
   keepAwake: true,
@@ -47,7 +47,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultEffort: '',
   fallbackInstance: '',
   fallbackModel: '',
-  newSessionProject: NEW_SESSION_PROJECT.active,
+  newThreadProject: NEW_THREAD_PROJECT.active,
   snoozePresets: [...DEFAULT_SNOOZE_PRESETS],
   resumeAfterLimit: false,
   snoozeUntilLimitReset: false,

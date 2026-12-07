@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 
-import { PathScopeContext, useSessionPathScope } from '../utils'
+import { PathScopeContext, useThreadPathScope } from '../utils'
 
-type PathScopeProviderProps = { sessionId: string; children: ReactNode }
+type PathScopeProviderProps = { threadId: string; children: ReactNode }
 
-export const PathScopeProvider = ({ sessionId, children }: PathScopeProviderProps) => {
-  const scope = useSessionPathScope(sessionId)
+export const PathScopeProvider = ({ threadId, children }: PathScopeProviderProps) => {
+  const scope = useThreadPathScope(threadId)
 
   return <PathScopeContext value={scope}>{children}</PathScopeContext>
 }

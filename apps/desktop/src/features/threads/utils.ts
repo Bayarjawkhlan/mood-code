@@ -1,0 +1,1428 @@
+import { useNavigate } from '@tanstack/react-router'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
+import { useEffect, useMemo, useState } from 'react'
+import { toast } from 'sonner'
+
+import type { ComposerImage, ComposerSubmission, DictationState } from '@/features/composer/types'
+import {
+  attachmentMention,
+  commandName,
+  isGrantableDir,
+  outsideDirs,
+  replaceAttachmentTokens,
+  useMicrophoneCapture,
+  WHISPER_SAMPLE_RATE
+} from '@/features/composer/utils'
+import { baseName } from '@/features/files/utils'
+import { memoryRequestFor } from '@/features/memory/utils'
+import { capabilitiesOf, useProviders } from '@/features/models/store'
+import type { InstanceUsage, ModelChoice } from '@/features/models/types'
+import { defaultInstanceId, instanceIdKind, refOf } from '@/features/models/utils'
+import { useSettings } from '@/features/settings/store'
+import type { ToolCallsMode } from '@/features/settings/types'
+import { commitInstanceOf, voiceLanguageTag } from '@/features/settings/utils'
+import { isThreadShown } from '@/features/splits/utils'
+import { newId, useWorkspace } from '@/features/workspace/store'
+import type {
+  ChatItem,
+  FileSnapshot,
+  Project,
+  ProjectId,
+  Prompt,
+  QueuedPrompt,
+  Thread,
+  SubThread,
+  SubThreadStatus,
+  TurnStatus,
+  UserItem
+} from '@/features/workspace/types'
+import {
+  formatDuration,
+  lastActivityAt,
+  threadBucket,
+  snoozeThread,
+  titleFromPrompt
+} from '@/features/workspace/utils'
+import {
+  type AgentKind,
+  type InstanceRef,
+  type ApprovalDecision,
+  ipc,
+  type ProviderInstance,
+  type SessionEvent,
+  type SessionInfo,
+  type SessionOptions
+} from '@/lib/ipc'
+
+import {
+  DELTA_FLUSH_MS,
+  LIMIT_RESUME_PROMPT,
+  PROMPT_PREVIEW_CHARS,
+  PROMPT_RAIL_MIN_MARK_SPACING_PX,
+  SIDE_QUESTION_COMMAND
+} from './constants'
+import { useApprovals, useDirGrants } from './store'
+import type { PromptRailItem, RailView, TranscriptRow } from './types'
+
+const findInstance = (instanceId: string) =>
+  useProviders.getState().instances.find((candidate) => candidate.id === instanceId)
+
+export const choiceProvider = (choice: ModelChoice): AgentKind =>
+  findInstance(choice.instanceId)?.kind ?? instanceIdKind(choice.instanceId) ?? useSettings.getState().defaultAgent
+
+export const defaultChoice = (agent: AgentKind): ModelChoice => {
+  const { defaultAgent, defaultInstance, defaultModel, defaultEffort, access } = useSettings.getState()
+  const isDefault = agent === defaultAgent
+  const instance = isDefault
+    ? commitInstanceOf(agent, defaultInstance, useProviders.getState().instances)
+    : useProviders.getState().defaultInstance(agent)
+  return {
+    instanceId: instance?.id ?? defaultInstanceId(agent),
+    model: isDefault && defaultModel !== '' ? defaultModel : null,
+    effort: isDefault && defaultModel !== '' && defaultEffort !== '' ? defaultEffort : null,
+    fast: false,
+    ultracode: false,
+    access
+  }
+}
+
+// A disabled or deleted instance cannot start a thread: its choice moves to an enabled instance, of the same kind
+// if any. Before the instances load nothing is known to be missing, so the choice stays.
+export const usableChoice = (
+  choice: ModelChoice,
+  instances: ReadonlyArray<ProviderInstance> = useProviders.getState().instances
+): ModelChoice => {
+  if (instances.length === 0) return choice
+  const instance = instances.find((candidate) => candidate.id === choice.instanceId)
+  if (instance?.enabled === true) return choice
+  const kind = instance?.kind ?? instanceIdKind(choice.instanceId)
+  const sameKind = instances.find((candidate) => candidate.enabled && candidate.kind === kind)
+  if (sameKind) return { ...choice, instanceId: sameKind.id }
+  const other = instances.find((candidate) => candidate.enabled)
+  return other ? { ...defaultChoice(other.kind), instanceId: other.id, access: choice.access } : choice
+}
+
+// Access always starts from the Settings default; the rest of the last choice carries over.
+export const newThreadChoice = (): ModelChoice => {
+  const lastChoice = useProviders.getState().lastChoice
+  const { defaultAgent, access } = useSettings.getState()
+  return usableChoice(lastChoice ? { ...lastChoice, access } : defaultChoice(defaultAgent))
+}
+
+export const isOutOfUsage = (usage: InstanceUsage | undefined, now: number) =>
+  usage?.windows.some((limit) => limit.usedFraction >= 1 && (limit.resetsAt === null || limit.resetsAt > now)) === true
+
+type FallbackSource = {
+  instances: ReadonlyArray<ProviderInstance>
+  usage: Record<string, InstanceUsage>
+  fallbackInstance: string
+  fallbackModel: string
+}
+
+export const usageFallback = (choice: ModelChoice, source: FallbackSource, now: number): ModelChoice | null => {
+  const fallback = source.instances.find((instance) => instance.id === source.fallbackInstance && instance.enabled)
+  if (!fallback || fallback.id === choice.instanceId) return null
+  if (!isOutOfUsage(source.usage[choice.instanceId], now) || isOutOfUsage(source.usage[fallback.id], now)) return null
+  const model = source.fallbackModel === '' ? null : source.fallbackModel
+  return { ...choice, instanceId: fallback.id, model, effort: null, fast: false, ultracode: false }
+}
+
+export const threadChoice = (thread: Thread) => thread.choice ?? defaultChoice(thread.agent)
+
+// Falling back to the default config folder could run a deleted instance's thread under another account.
+const instanceRefOf = (choice: ModelChoice, agent: AgentKind): InstanceRef => {
+  const instance = findInstance(choice.instanceId)
+  if (instance) return refOf(instance)
+  if (useProviders.getState().instances.length > 0) {
+    throw new Error('The provider instance this thread used was deleted. Pick another model to continue.')
+  }
+  return { provider: agent, configDir: null }
+}
+
+const optionsOf = (
+  { model, effort, fast, ultracode, access }: ModelChoice,
+  extraDirs: Array<string>
+): SessionOptions => ({ model, effort, fast, ultracode, access, extraDirs })
+
+export const isRunning = (thread: Thread) => thread.turnStartedAt !== null
+
+export const threadRootIn = (projects: Array<Project>, thread: Thread) =>
+  thread.cwd ??
+  (thread.projectId === null
+    ? thread.scratchPath
+    : (projects.find((project) => project.id === thread.projectId)?.path ?? null))
+
+// A branch switch changes the files under every thread working in that folder, not only the one asking.
+export const useIsFolderBusy = (root: string | null) =>
+  useWorkspace(
+    (state) =>
+      root !== null &&
+      state.threads.some((thread) => isRunning(thread) && threadRootIn(state.projects, thread) === root)
+  )
+
+// The commands and skills the thread's instance offers, for showing `/name` tokens as chips.
+export const useSkillNames = (threadId: string) => {
+  const agent = useThreadField(threadId, 'agent')
+  const instanceId = useThreadField(threadId, 'choice')?.instanceId ?? null
+  const commands = useProviders((state) => (instanceId ? state.catalogs[instanceId]?.commands : undefined))
+  const hasSideQuestion = useProviders(
+    (state) => state.kinds.find((info) => info.kind === agent)?.capabilities.sideQuestion === true
+  )
+  return useMemo(
+    () => new Set([...(hasSideQuestion ? [SIDE_QUESTION_COMMAND] : []), ...(commands ?? []).map(commandName)]),
+    [hasSideQuestion, commands]
+  )
+}
+
+export const useThreadField = <K extends keyof Thread>(threadId: string, key: K) =>
+  useWorkspace((state) => state.threads.find((thread) => thread.id === threadId)?.[key])
+
+export const useThreadPlacement = (threadId: string) => {
+  const pinnedAt = useThreadField(threadId, 'pinnedAt') ?? null
+  const settledAt = useThreadField(threadId, 'settledAt') ?? null
+  const archivedAt = useThreadField(threadId, 'archivedAt') ?? null
+  const turnStartedAt = useThreadField(threadId, 'turnStartedAt') ?? null
+  return {
+    isPinned: pinnedAt !== null && settledAt === null && archivedAt === null,
+    isArchived: archivedAt !== null,
+    isRunning: turnStartedAt !== null
+  }
+}
+
+export const promptHistory = (items: Array<ChatItem>) =>
+  items.filter((item): item is UserItem => item.kind === 'user').map((item) => item.text)
+
+export const revertBlockedReason = (snapshot: FileSnapshot) => {
+  switch (snapshot.kind) {
+    case 'taken':
+      return null
+    case 'notGitRepo':
+      return 'This folder is not a git repository'
+    case 'none':
+      return 'No file snapshot for this prompt'
+  }
+}
+
+export const toComposerImages = (prompt: Prompt): Array<ComposerImage> =>
+  prompt.images.map((image) => ({
+    ...image,
+    id: newId(),
+    previewUrl: `data:${image.mediaType};base64,${image.dataBase64}`
+  }))
+
+const toPrompt = (submission: ComposerSubmission, root: string | null): Prompt => ({
+  text: replaceAttachmentTokens(submission.text, submission.attachments, (attachment) =>
+    attachmentMention(attachment, root)
+  ),
+  images: submission.images.map(({ name, mediaType, dataBase64 }) => ({ name, mediaType, dataBase64 }))
+})
+
+// The prompt that owns the item: forking from a reply forks from the turn that produced it.
+export const turnPromptOf = (items: Array<ChatItem>, itemId: string) => {
+  const index = items.findIndex((item) => item.id === itemId)
+  if (index === -1) return null
+  const promptIndex = items.findLastIndex((item, position) => position <= index && item.kind === 'user')
+  const prompt = items[promptIndex]
+  if (prompt?.kind !== 'user') return null
+  const next = items.findIndex((item, position) => position > promptIndex && item.kind === 'user')
+  return { prompt, end: next === -1 ? items.length : next }
+}
+
+const subThreadsShownIn = (items: Array<ChatItem>, subThreads: Array<SubThread>) => {
+  const cards = new Set(items.flatMap((item) => (item.kind === 'subThread' ? [item.subThreadId] : [])))
+  return subThreads.filter((sub) => cards.has(sub.id))
+}
+
+type Target = string | null
+
+const subThreadPlaceholder = (id: string): SubThread => ({
+  id,
+  kind: 'subagent',
+  title: 'Subagent',
+  description: '',
+  status: 'running',
+  createdAt: Date.now(),
+  items: []
+})
+
+const changeItems = (thread: Thread, target: Target, change: (items: Array<ChatItem>) => Array<ChatItem>) => {
+  if (target === null) return { ...thread, items: change(thread.items) }
+  const exists = thread.subThreads.some((sub) => sub.id === target)
+  const subThreads = exists ? thread.subThreads : [...thread.subThreads, subThreadPlaceholder(target)]
+  return {
+    ...thread,
+    subThreads: subThreads.map((sub) => (sub.id === target ? { ...sub, items: change(sub.items) } : sub))
+  }
+}
+
+const changeSubThread = (thread: Thread, id: string, patch: Partial<SubThread>) => ({
+  ...thread,
+  subThreads: thread.subThreads.map((sub) => (sub.id === id ? { ...sub, ...patch } : sub))
+})
+
+const patchTool = (items: Array<ChatItem>, toolId: string, output: string, isError: boolean) => {
+  let found = false
+  const next = items.map((item) => {
+    if (item.kind !== 'tool' || item.toolId !== toolId) return item
+    found = true
+    return { ...item, output, isError }
+  })
+  return found ? next : null
+}
+
+const findThread = (threadId: string) => useWorkspace.getState().threads.find((thread) => thread.id === threadId)
+
+const change = (threadId: string, update: (thread: Thread) => Thread) =>
+  useWorkspace.getState().changeThread(threadId, update)
+
+// The pending start must be saved, so a restart rebuilds the same fork, rewind or fresh start.
+const applyInfo = (threadId: string, info: SessionInfo) => {
+  const thread = findThread(threadId)
+  if (!thread) return
+  const externalId = info.providerSessionId ?? thread.externalId
+  const samePending = JSON.stringify(info.pendingStart) === JSON.stringify(thread.pendingStart)
+  if (externalId === thread.externalId && samePending) return
+  useWorkspace.getState().updateThread(threadId, { externalId, pendingStart: info.pendingStart })
+}
+
+type LiveState = {
+  streaming: Map<string, string>
+  deltas: Map<string, string>
+  flushTimer: ReturnType<typeof setTimeout> | null
+  lastError: string | null
+  stopRequested: boolean
+  sendNowId: string | null
+  // Set when the running turn reported a usage limit; `resetsAt` null when the CLI gave no time.
+  limit: { resetsAt: number | null } | null
+  // The reset an automatic resume already waited for; another limit with no later reset waits for the user instead.
+  autoResumedFor: number | null
+  // New attached folders that the open CLI process has not been told about yet.
+  dirsChanged: boolean
+}
+
+const opened = new Map<string, Promise<void>>()
+const liveStates = new Map<string, LiveState>()
+
+const liveState = (threadId: string) => {
+  let state = liveStates.get(threadId)
+  if (!state) {
+    state = {
+      streaming: new Map(),
+      deltas: new Map(),
+      flushTimer: null,
+      lastError: null,
+      stopRequested: false,
+      sendNowId: null,
+      limit: null,
+      autoResumedFor: null,
+      dirsChanged: false
+    }
+    liveStates.set(threadId, state)
+  }
+  return state
+}
+
+const targetKey = (target: Target) => target ?? ''
+const keyTarget = (key: string): Target => (key === '' ? null : key)
+
+const appendStreamed = (threadId: string, target: Target, text: string) => {
+  const live = liveState(threadId)
+  const key = targetKey(target)
+  const streamingId = live.streaming.get(key)
+  change(threadId, (thread) =>
+    changeItems(thread, target, (items) => {
+      if (streamingId && items.some((item) => item.id === streamingId)) {
+        return items.map((item) =>
+          item.id === streamingId && item.kind === 'assistant' ? { ...item, text: item.text + text } : item
+        )
+      }
+      const id = newId()
+      live.streaming.set(key, id)
+      return [...items, { id, kind: 'assistant', text }]
+    })
+  )
+}
+
+const flushDeltas = (threadId: string) => {
+  const live = liveStates.get(threadId)
+  if (!live) return
+  if (live.flushTimer !== null) clearTimeout(live.flushTimer)
+  live.flushTimer = null
+  const pending = [...live.deltas]
+  live.deltas.clear()
+  for (const [key, text] of pending) appendStreamed(threadId, keyTarget(key), text)
+}
+
+const queueDelta = (threadId: string, target: Target, text: string) => {
+  const live = liveState(threadId)
+  const key = targetKey(target)
+  live.deltas.set(key, (live.deltas.get(key) ?? '') + text)
+  live.flushTimer ??= setTimeout(() => flushDeltas(threadId), DELTA_FLUSH_MS)
+}
+
+const finishText = (threadId: string, target: Target, text: string) => {
+  const live = liveState(threadId)
+  const key = targetKey(target)
+  const streamingId = live.streaming.get(key)
+  live.streaming.delete(key)
+  change(threadId, (thread) =>
+    changeItems(thread, target, (items) => {
+      if (streamingId && items.some((item) => item.id === streamingId)) {
+        return items.map((item) => (item.id === streamingId && item.kind === 'assistant' ? { ...item, text } : item))
+      }
+      return text.trim() ? [...items, { id: newId(), kind: 'assistant', text }] : items
+    })
+  )
+}
+
+const appendItem = (threadId: string, target: Target, item: ChatItem) =>
+  change(threadId, (thread) => changeItems(thread, target, (items) => [...items, item]))
+
+const appendNotice = (threadId: string, text: string, tone: 'info' | 'error') =>
+  appendItem(threadId, null, { id: newId(), kind: 'notice', text, tone })
+
+const upsertSubagent = (threadId: string, event: Extract<SessionEvent, { type: 'subagent' }>) =>
+  change(threadId, (thread) => {
+    const existing = thread.subThreads.find((sub) => sub.id === event.id)
+    if (existing) {
+      return changeSubThread(thread, event.id, {
+        status: event.status,
+        title: event.name || existing.title,
+        description: event.description || existing.description,
+        endedAt: event.status === 'running' ? undefined : (existing.endedAt ?? Date.now())
+      })
+    }
+    const sub: SubThread = {
+      id: event.id,
+      kind: 'subagent',
+      title: event.name,
+      description: event.description,
+      status: event.status,
+      createdAt: Date.now(),
+      ...(event.status === 'running' ? {} : { endedAt: Date.now() }),
+      items: []
+    }
+    return {
+      ...thread,
+      subThreads: [...thread.subThreads, sub],
+      items: [...thread.items, { id: newId(), kind: 'subThread', subThreadId: sub.id }]
+    }
+  })
+
+const handleEvent = (threadId: string, event: SessionEvent) => {
+  if (event.type !== 'textDelta') flushDeltas(threadId)
+  const workspace = useWorkspace.getState()
+  switch (event.type) {
+    case 'started':
+      workspace.updateThread(threadId, { externalId: event.providerSessionId })
+      return
+    case 'textDelta':
+      queueDelta(threadId, event.parentToolUseId, event.text)
+      return
+    case 'text':
+      finishText(threadId, event.parentToolUseId, event.text)
+      return
+    case 'tool':
+      liveState(threadId).streaming.delete(targetKey(event.parentToolUseId))
+      appendItem(threadId, event.parentToolUseId, {
+        id: newId(),
+        kind: 'tool',
+        toolId: event.id,
+        name: event.name,
+        detail: event.detail,
+        output: null,
+        isError: false
+      })
+      return
+    case 'toolResult':
+      change(threadId, (thread) => {
+        const items = patchTool(thread.items, event.id, event.output, event.isError)
+        if (items) return { ...thread, items }
+        for (const sub of thread.subThreads) {
+          const subItems = patchTool(sub.items, event.id, event.output, event.isError)
+          if (subItems) return changeSubThread(thread, sub.id, { items: subItems })
+        }
+        return thread
+      })
+      return
+    case 'subagent':
+      upsertSubagent(threadId, event)
+      return
+    case 'turnDone':
+      endTurn(threadId, event.stopped ? 'stopped' : event.ok ? 'done' : 'failed', event.costUsd)
+      return
+    case 'usage':
+      useProviders.getState().recordUsage(event.account, event.windows)
+      return
+    case 'limitReached': {
+      const live = liveState(threadId)
+      const known = live.limit?.resetsAt ?? null
+      live.limit = { resetsAt: event.resetsAt === null ? known : Math.max(known ?? 0, event.resetsAt) }
+      return
+    }
+    case 'notice':
+      appendNotice(threadId, event.message, 'info')
+      return
+    case 'error':
+      liveState(threadId).lastError = event.message
+      appendNotice(threadId, event.message, 'error')
+      return
+    case 'approvalRequested':
+      useApprovals.getState().add(threadId, {
+        requestId: event.requestId,
+        kind: event.kind,
+        tool: event.tool,
+        detail: event.detail
+      })
+      void notifyApproval(threadId, event.tool)
+      return
+    case 'approvalResolved':
+      useApprovals.getState().remove(threadId, event.requestId)
+      return
+    case 'memory':
+      appendItem(threadId, null, { id: newId(), kind: 'memory', change: event.change, undone: false })
+      return
+    case 'exited':
+      opened.delete(threadId)
+      useApprovals.getState().clear(threadId)
+      return
+  }
+}
+
+const resolveCwd = async (thread: Thread) => {
+  if (thread.cwd) return thread.cwd
+  if (thread.projectId !== null) {
+    const project = useWorkspace.getState().projects.find((candidate) => candidate.id === thread.projectId)
+    if (!project) throw new Error('This thread’s project was removed.')
+    return project.path
+  }
+  // Always asked for, so a scratch folder deleted on disk comes back.
+  const scratchPath = await ipc.scratchDir(scratchOwnerId(thread))
+  if (scratchPath !== thread.scratchPath) useWorkspace.getState().updateThread(thread.id, { scratchPath })
+  return scratchPath
+}
+
+// A fork keeps working in its source's scratch folder, which is named after the source thread.
+const scratchOwnerId = (thread: Thread) => (thread.scratchPath ? baseName(thread.scratchPath) : thread.id)
+
+const interruptsBeforeClose = new Map<string, Promise<void>>()
+
+export const deleteThread = (threadId: string) => {
+  const thread = findThread(threadId)
+  if (!thread) return
+  // Closing the process ends a Claude turn, but a Codex turn lives on in the shared app server until interrupted.
+  if (isRunning(thread) && opened.has(threadId)) {
+    interruptsBeforeClose.set(threadId, ipc.sessionInterrupt(threadId).catch(() => undefined))
+  }
+  if (thread.limit?.resumeAt != null) void clearLimitTimer(threadId)
+  const workspace = useWorkspace.getState()
+  workspace.deleteThread(threadId)
+  const { scratchPath } = thread
+  if (thread.projectId !== null || scratchPath === null) return
+  if (workspace.threads.some((other) => other.id !== threadId && other.scratchPath === scratchPath)) return
+  ipc
+    .scratchRemove(scratchOwnerId(thread))
+    .catch((error: unknown) => console.error('Could not remove the scratch folder', error))
+}
+
+const openThread = async (threadId: string) => {
+  const thread = findThread(threadId)
+  if (!thread) throw new Error('The thread no longer exists.')
+  const choice = threadChoice(thread)
+  const info = await ipc.sessionOpen(
+    {
+      sessionId: threadId,
+      account: instanceRefOf(choice, thread.agent),
+      cwd: await resolveCwd(thread),
+      resumeId: thread.externalId,
+      pendingStart: thread.pendingStart,
+      options: optionsOf(choice, thread.extraDirs ?? []),
+      memory: memoryRequestFor(thread)
+    },
+    (event) => handleEvent(threadId, event)
+  )
+  applyInfo(threadId, info)
+}
+
+const ensureOpen = (threadId: string) => {
+  const existing = opened.get(threadId)
+  if (existing) return existing
+  const opening = openThread(threadId).catch((error: unknown) => {
+    opened.delete(threadId)
+    throw error
+  })
+  opened.set(threadId, opening)
+  return opening
+}
+
+const failTurn = (threadId: string, message: string) => {
+  appendNotice(threadId, message, 'error')
+  toast.error(message)
+  const thread = findThread(threadId)
+  const endedAt = Date.now()
+  useWorkspace.getState().updateThread(threadId, {
+    turnStartedAt: null,
+    lastTurnEndedAt: endedAt,
+    lastTurnDurationMs: endedAt - (thread?.turnStartedAt ?? endedAt),
+    lastTurnStatus: 'failed'
+  })
+  const live = liveState(threadId)
+  live.stopRequested = false
+  live.sendNowId = null
+}
+
+const takeFileSnapshot = async (cwd: string, threadId: string, turnId: string): Promise<FileSnapshot> => {
+  try {
+    const taken = await ipc.checkpointCreate(cwd, threadId, turnId)
+    return taken === null ? { kind: 'notGitRepo' } : { kind: 'taken', turnId }
+  } catch (error) {
+    toast.error('Could not snapshot the files before this prompt', {
+      description: `"Revert files too" will not be available for it. ${String(error)}`
+    })
+    return { kind: 'none' }
+  }
+}
+
+const runTurn = async (threadId: string, prompt: Prompt) => {
+  const thread = findThread(threadId)
+  if (!thread) return
+  const messageId = newId()
+  const userItem: UserItem = {
+    id: newId(),
+    kind: 'user',
+    text: prompt.text,
+    images: prompt.images,
+    messageId,
+    fileSnapshot: { kind: 'none' }
+  }
+  const live = liveState(threadId)
+  live.stopRequested = false
+  live.lastError = null
+  live.limit = null
+  live.streaming.clear()
+  if (thread.limit?.resumeAt != null) clearLimitTimer(threadId)
+  change(threadId, (current) => ({
+    ...current,
+    limit: undefined,
+    title: current.items.some((item) => item.kind === 'user') ? current.title : titleFromPrompt(prompt.text),
+    turnStartedAt: Date.now(),
+    items: [...current.items, userItem]
+  }))
+  try {
+    const cwd = await resolveCwd(thread)
+    await ensureOpen(threadId)
+    if (live.dirsChanged) {
+      const current = findThread(threadId) ?? thread
+      await ipc.sessionSetOptions(threadId, optionsOf(threadChoice(current), current.extraDirs ?? []))
+      live.dirsChanged = false
+    }
+    const fileSnapshot = await takeFileSnapshot(cwd, threadId, messageId)
+    change(threadId, (current) => ({
+      ...current,
+      items: current.items.map((item) =>
+        item.id === userItem.id && item.kind === 'user' ? { ...item, fileSnapshot } : item
+      )
+    }))
+    await ipc.sessionSend(
+      threadId,
+      messageId,
+      prompt.text,
+      prompt.images.map(({ mediaType, dataBase64 }) => ({ mediaType, dataBase64 }))
+    )
+    // Rust drops the pending start once the prompt is sent; keeping it would replay the start after a restart.
+    if (findThread(threadId)?.pendingStart) useWorkspace.getState().updateThread(threadId, { pendingStart: null })
+  } catch (error) {
+    failTurn(threadId, error instanceof Error ? error.message : String(error))
+    return
+  }
+  if (live.stopRequested) {
+    ipc.sessionInterrupt(threadId).catch((error: unknown) => toast.error(`Could not stop: ${String(error)}`))
+  }
+}
+
+const turnNotice = (status: TurnStatus, durationMs: number, costUsd: number | null) => {
+  switch (status) {
+    case 'done':
+      return costUsd === null
+        ? `Worked ${formatDuration(durationMs)}`
+        : `Worked ${formatDuration(durationMs)} · $${costUsd.toFixed(4)}`
+    case 'stopped':
+      return 'Stopped'
+    case 'failed':
+      return null
+  }
+}
+
+const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null) => {
+  const thread = findThread(threadId)
+  if (!thread) return
+  const live = liveState(threadId)
+  live.streaming.clear()
+  const endedAt = Date.now()
+  const durationMs = endedAt - (thread.turnStartedAt ?? endedAt)
+  const notice = turnNotice(status, durationMs, costUsd)
+  const isViewing = isThreadShown(threadId)
+  change(threadId, (current) => ({
+    ...current,
+    turnStartedAt: null,
+    lastTurnEndedAt: endedAt,
+    lastTurnDurationMs: durationMs,
+    lastTurnStatus: status,
+    unread: current.unread || !isViewing,
+    items: notice ? [...current.items, { id: newId(), kind: 'notice', text: notice, tone: 'info' }] : current.items,
+    // A run whose final event never came would otherwise show as working forever; a late final event still wins.
+    subThreads: current.subThreads.map((sub) =>
+      sub.kind === 'subagent' && sub.status === 'running'
+        ? { ...sub, status: status === 'failed' ? 'failed' : 'stopped', endedAt }
+        : sub
+    )
+  }))
+  if (status !== 'stopped') void notifyTurnEnd(threadId, status, live.lastError)
+  const limit = live.limit
+  live.limit = null
+  if (status === 'failed' && limit) void stopOnLimit(threadId, limit.resetsAt)
+
+  const sendNowId = live.sendNowId
+  live.sendNowId = null
+  live.stopRequested = false
+  const queue = findThread(threadId)?.queue ?? []
+  const next = sendNowId ? queue.find((item) => item.id === sendNowId) : status === 'done' ? queue[0] : undefined
+  if (next) {
+    removeQueued(threadId, next.id)
+    void runTurn(threadId, next)
+  }
+}
+
+export const startThread = (projectId: ProjectId | null, picked: ModelChoice, submission: ComposerSubmission) => {
+  const choice = usableChoice(picked)
+  useProviders.getState().setLastChoice(choice)
+  const thread = useWorkspace.getState().createThread(projectId, choiceProvider(choice), choice)
+  submitPrompt(thread.id, submission)
+  return thread
+}
+
+const threadRoot = (thread: Thread) => threadRootIn(useWorkspace.getState().projects, thread)
+
+const addExtraDirs = (thread: Thread, dirs: Array<string>) => {
+  const known = thread.extraDirs ?? []
+  const added = [...new Set(dirs)].filter((dir) => !known.includes(dir))
+  if (added.length === 0) return
+  useWorkspace.getState().updateThread(thread.id, { extraDirs: [...known, ...added] })
+  liveState(thread.id).dirsChanged = true
+}
+
+export const submitPrompt = (threadId: string, submission: ComposerSubmission) => {
+  const thread = findThread(threadId)
+  if (!thread) return false
+  const root = threadRoot(thread)
+  const prompt = toPrompt(submission, root)
+  const command =
+    capabilitiesOf(thread.agent)?.sideQuestion === true
+      ? new RegExp(`^/${SIDE_QUESTION_COMMAND}(?:\\s+([\\s\\S]*))?$`).exec(prompt.text)
+      : null
+  if (command) {
+    const question = command[1]?.trim() ?? ''
+    if (!question) {
+      toast.error(`Type a question after /${SIDE_QUESTION_COMMAND}`)
+      return false
+    }
+    return askSideQuestion(threadId, question)
+  }
+  unparkThread(threadId)
+  const known = thread.extraDirs ?? []
+  const dirs = [...new Set(outsideDirs(submission.attachments, root))].filter((dir) => !known.includes(dir))
+  if (dirs.length === 0) {
+    sendOrQueue(threadId, prompt)
+    return true
+  }
+  void grantThenSend(threadId, dirs, prompt)
+  return true
+}
+
+export const unparkThread = (threadId: string) => {
+  const thread = findThread(threadId)
+  if (thread && (thread.settledAt !== null || thread.snoozedUntil !== null || thread.archivedAt !== null))
+    useWorkspace.getState().updateThread(threadId, { settledAt: null, snoozedUntil: null, archivedAt: null })
+}
+
+const sendOrQueue = (threadId: string, prompt: Prompt) => {
+  const thread = findThread(threadId)
+  if (!thread) return
+  if (isRunning(thread)) {
+    change(threadId, (current) => ({ ...current, queue: [...current.queue, { id: newId(), ...prompt }] }))
+    return
+  }
+  void runTurn(threadId, prompt)
+}
+
+let homePromise: Promise<string | null> | null = null
+
+const homeFolder = () => {
+  homePromise ??= ipc.homeDir().catch((error: unknown) => {
+    console.error('Could not read the home folder', error)
+    return null
+  })
+  return homePromise
+}
+
+const grantThenSend = async (threadId: string, dirs: Array<string>, prompt: Prompt) => {
+  const home = await homeFolder()
+  const grantable = dirs.filter((dir) => isGrantableDir(dir, home))
+  const withheld = dirs.filter((dir) => !grantable.includes(dir))
+  if (grantable.length === 0) {
+    toast(`No access granted to ${withheld.join(', ')}`, {
+      description: '/, the home folder and hidden folders in it are never granted; the agent gets the path only.'
+    })
+  }
+  const granted = grantable.length > 0 && (await useDirGrants.getState().ask(grantable, withheld))
+  const thread = findThread(threadId)
+  if (!thread) return
+  if (granted) addExtraDirs(thread, grantable)
+  sendOrQueue(threadId, prompt)
+}
+
+export const answerApproval = async (threadId: string, requestId: string, decision: ApprovalDecision) => {
+  try {
+    await ipc.agentAnswerApproval(threadId, requestId, decision)
+  } catch (error) {
+    useApprovals.getState().remove(threadId, requestId)
+    toast.error(`Could not answer: ${String(error)}`)
+  }
+}
+
+export const stopTurn = (threadId: string) => {
+  const thread = findThread(threadId)
+  if (!thread || !isRunning(thread)) return
+  liveState(threadId).stopRequested = true
+  if (!opened.has(threadId)) return
+  ipc.sessionInterrupt(threadId).catch((error: unknown) => toast.error(`Could not stop: ${String(error)}`))
+}
+
+export const updateQueued = (threadId: string, original: QueuedPrompt, text: string) => {
+  const thread = findThread(threadId)
+  if (!thread) return
+  if (thread.queue.some((item) => item.id === original.id)) {
+    change(threadId, (current) => ({
+      ...current,
+      queue: current.queue.map((item) => (item.id === original.id ? { ...item, text } : item))
+    }))
+    return
+  }
+  change(threadId, (current) => ({ ...current, queue: [...current.queue, { ...original, id: newId(), text }] }))
+  toast('That prompt was already sent, so your edit was queued as a new prompt')
+}
+
+export const removeQueued = (threadId: string, itemId: string) =>
+  change(threadId, (thread) => ({ ...thread, queue: thread.queue.filter((item) => item.id !== itemId) }))
+
+// A `beforeId` no longer in the queue was sent during the drag, so the item takes its place at the front.
+export const moveQueued = (threadId: string, itemId: string, beforeId: string | null) =>
+  change(threadId, (thread) => {
+    const moved = thread.queue.find((item) => item.id === itemId)
+    if (!moved) return thread
+    const queue = thread.queue.filter((item) => item.id !== itemId)
+    const index = beforeId === null ? queue.length : queue.findIndex((item) => item.id === beforeId)
+    queue.splice(Math.max(0, index), 0, moved)
+    return { ...thread, queue }
+  })
+
+export const sendQueuedNow = (threadId: string, itemId: string) => {
+  const thread = findThread(threadId)
+  const item = thread?.queue.find((candidate) => candidate.id === itemId)
+  if (!thread || !item) return
+  if (isRunning(thread)) {
+    liveState(threadId).sendNowId = itemId
+    stopTurn(threadId)
+    return
+  }
+  removeQueued(threadId, itemId)
+  void runTurn(threadId, item)
+}
+
+const askSideQuestion = (threadId: string, question: string) => {
+  const thread = findThread(threadId)
+  if (!thread) return false
+  if (capabilitiesOf(thread.agent)?.sideQuestion !== true) {
+    toast.error('This provider has no side questions')
+    return false
+  }
+  const sub: SubThread = {
+    id: newId(),
+    kind: 'side',
+    title: titleFromPrompt(question),
+    description: question,
+    status: 'running',
+    createdAt: Date.now(),
+    items: [{ id: newId(), kind: 'user', text: question, images: [], messageId: null, fileSnapshot: { kind: 'none' } }]
+  }
+  change(threadId, (current) => ({
+    ...current,
+    subThreads: [...current.subThreads, sub],
+    items: [...current.items, { id: newId(), kind: 'subThread', subThreadId: sub.id }]
+  }))
+  const finish = (item: ChatItem, status: SubThreadStatus) =>
+    change(threadId, (current) => {
+      const target = current.subThreads.find((candidate) => candidate.id === sub.id)
+      return target
+        ? changeSubThread(current, sub.id, { status, endedAt: Date.now(), items: [...target.items, item] })
+        : current
+    })
+  void (async () => {
+    try {
+      await ensureOpen(threadId)
+      const answer = await ipc.sessionSideQuestion(threadId, question)
+      finish({ id: newId(), kind: 'assistant', text: answer }, 'done')
+    } catch (error) {
+      finish({ id: newId(), kind: 'notice', text: String(error), tone: 'error' }, 'failed')
+    }
+  })()
+  return true
+}
+
+export const editFromHere = async (threadId: string, itemId: string, revertFiles: boolean) => {
+  const thread = findThread(threadId)
+  const index = thread?.items.findIndex((item) => item.id === itemId) ?? -1
+  const item = thread?.items[index]
+  if (!thread || item?.kind !== 'user' || !item.messageId) return null
+  if (isRunning(thread)) {
+    toast.error('Stop the current turn before editing')
+    return null
+  }
+  try {
+    await ensureOpen(threadId)
+    applyInfo(threadId, await ipc.sessionRewind(threadId, item.messageId))
+  } catch (error) {
+    toast.error(`Could not edit from here: ${String(error)}`)
+    return null
+  }
+  change(threadId, (current) => {
+    const items = current.items.slice(0, index)
+    return { ...current, items, subThreads: subThreadsShownIn(items, current.subThreads) }
+  })
+  if (revertFiles && item.fileSnapshot.kind === 'taken') {
+    const { turnId } = item.fileSnapshot
+    try {
+      await ipc.checkpointRestore(await resolveCwd(thread), threadId, turnId)
+    } catch (error) {
+      toast.error('The chat was rewound, but the files could not be reverted', { description: String(error) })
+    }
+  }
+  return { text: item.text, images: item.images }
+}
+
+export const forkThread = async (threadId: string, fromItemId: string | null) => {
+  const source = findThread(threadId)
+  if (!source) return null
+  if (!source.externalId) {
+    toast.error('Send a prompt before forking this thread')
+    return null
+  }
+  let items = source.items
+  let upToMessageId: string | null = null
+  if (fromItemId !== null) {
+    const turn = turnPromptOf(source.items, fromItemId)
+    if (!turn?.prompt.messageId) {
+      toast.error('This message was sent before forking was supported')
+      return null
+    }
+    upToMessageId = turn.prompt.messageId
+    items = source.items.slice(0, turn.end)
+  }
+  try {
+    await ensureOpen(threadId)
+    const cwd = await resolveCwd(source)
+    const forkId = newId()
+    const info = await ipc.sessionFork(threadId, forkId, upToMessageId)
+    const now = Date.now()
+    useWorkspace.getState().addThread({
+      ...source,
+      id: forkId,
+      scratchPath: source.projectId === null ? cwd : null,
+      title: `${source.title} (fork)`,
+      // A fork is neither a schedule run nor its chat, so it shows in the list like any thread.
+      schedule: undefined,
+      limit: undefined,
+      externalId: info.providerSessionId,
+      pendingStart: info.pendingStart,
+      createdAt: now,
+      updatedAt: now,
+      settledAt: null,
+      snoozedUntil: null,
+      pinnedAt: null,
+      archivedAt: null,
+      turnStartedAt: null,
+      queue: [],
+      unread: false,
+      // Checkpoints are stored under the source thread's id, so the fork cannot restore them.
+      items: items.map((item) => (item.kind === 'user' ? { ...item, fileSnapshot: { kind: 'none' } } : item)),
+      subThreads: subThreadsShownIn(items, source.subThreads)
+    })
+    ensureOpen(forkId).catch((error: unknown) => console.error('Could not open the fork', error))
+    return forkId
+  } catch (error) {
+    toast.error(`Could not fork: ${String(error)}`)
+    return null
+  }
+}
+
+export const changeChoice = async (threadId: string, next: ModelChoice) => {
+  const thread = findThread(threadId)
+  if (!thread) return
+  const current = threadChoice(thread)
+  useProviders.getState().setLastChoice(next)
+  if (next.instanceId !== current.instanceId) {
+    const instance = findInstance(next.instanceId)
+    if (!instance || instance.kind !== thread.agent) {
+      toast.error('That instance belongs to another agent; start a new thread to use it')
+      return
+    }
+    if (opened.has(threadId) || thread.externalId !== null) {
+      if (capabilitiesOf(instance.kind)?.moveSession !== true) {
+        toast.error(`${instance.displayName} cannot take over a running thread; start a new thread to use it`)
+        return
+      }
+      try {
+        await ensureOpen(threadId)
+        applyInfo(threadId, await ipc.sessionMoveAccount(threadId, refOf(instance)))
+      } catch (error) {
+        toast.error(`Could not switch instances: ${String(error)}`)
+        return
+      }
+    }
+  }
+  useWorkspace.getState().updateThread(threadId, { choice: next })
+  if (!opened.has(threadId)) return
+  ipc
+    .sessionSetOptions(threadId, optionsOf(next, findThread(threadId)?.extraDirs ?? []))
+    .catch((error: unknown) => toast.error(`Could not apply the model options: ${String(error)}`))
+}
+
+useWorkspace.subscribe((state, previous) => {
+  if (state.threads === previous.threads || state.threads.length >= previous.threads.length) return
+  const kept = new Set(state.threads.map((thread) => thread.id))
+  for (const thread of previous.threads) {
+    if (kept.has(thread.id)) continue
+    const project = previous.projects.find((candidate) => candidate.id === thread.projectId)
+    const interrupt = interruptsBeforeClose.get(thread.id) ?? Promise.resolve()
+    interruptsBeforeClose.delete(thread.id)
+    if (opened.has(thread.id)) void interrupt.then(() => ipc.sessionClose(thread.id)).catch(() => undefined)
+    opened.delete(thread.id)
+    liveStates.delete(thread.id)
+    useApprovals.getState().clear(thread.id)
+    const root = project?.path ?? thread.scratchPath
+    if (root) void ipc.checkpointsPrune(root, thread.id).catch(() => undefined)
+  }
+})
+
+let showThread: ((threadId: string) => void) | null = null
+
+export const useThreadNavigator = () => {
+  const navigate = useNavigate()
+  useEffect(() => {
+    showThread = (threadId) => void navigate({ to: '/threads/$threadId', params: { threadId } })
+  }, [navigate])
+}
+
+let notificationPermission: Promise<boolean> | null = null
+
+const canNotify = () => {
+  notificationPermission ??= isPermissionGranted()
+    .then(async (granted) => granted || (await requestPermission()) === 'granted')
+    .catch((error: unknown) => {
+      console.error('Could not ask for notification permission', error)
+      return false
+    })
+  return notificationPermission
+}
+
+const isWindowFocused = () =>
+  getCurrentWindow()
+    .isFocused()
+    .catch(() => document.hasFocus())
+
+// Resolves to whether the window is focused, where the caller may show a toast as well.
+const notifySystem = async (title: string, body: string) => {
+  const { notifications } = useSettings.getState()
+  const isFocused = await isWindowFocused()
+  const wants = notifications === 'always' || (notifications === 'background' && !isFocused)
+  if (wants && (await canNotify())) sendNotification({ title, body })
+  return isFocused
+}
+
+const notifyTurnEnd = async (threadId: string, status: Exclude<TurnStatus, 'stopped'>, error: string | null) => {
+  const thread = findThread(threadId)
+  if (!thread) return
+  const body = status === 'done' ? 'Finished' : (error?.split('\n')[0]?.trim() ?? '') || 'Failed'
+  const isFocused = await notifySystem(thread.title, body)
+  if (!isFocused || !useSettings.getState().notifyToast || isThreadShown(threadId)) return
+  const show = status === 'done' ? toast.success : toast.error
+  show(thread.title, {
+    description: body,
+    action: { label: 'Open', onClick: () => showThread?.(threadId) }
+  })
+}
+
+const notifyApproval = async (threadId: string, tool: string) => {
+  const thread = findThread(threadId)
+  if (!thread) return
+  const body = `Needs approval: ${tool}`
+  const isFocused = await notifySystem(thread.title, body)
+  if (!isFocused || !useSettings.getState().notifyToast || isThreadShown(threadId)) return
+  toast(thread.title, { description: body, action: { label: 'Open', onClick: () => showThread?.(threadId) } })
+}
+
+const pcmToBase64 = (samples: Float32Array) => {
+  const view = new DataView(new ArrayBuffer(samples.length * 2))
+  samples.forEach((sample, index) => {
+    const clamped = Math.max(-1, Math.min(1, sample))
+    view.setInt16(index * 2, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true)
+  })
+  const bytes = new Uint8Array(view.buffer)
+  let binary = ''
+  for (let start = 0; start < bytes.length; start += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
+  }
+  return btoa(binary)
+}
+
+export const useDictation = () => {
+  const microphone = useMicrophoneCapture()
+
+  const [state, setState] = useState<DictationState>('idle')
+  const [progress, setProgress] = useState(0)
+
+  const start = async () => {
+    const status = await ipc.voiceModelStatus()
+    if (!status.installed) {
+      setState('downloading')
+      setProgress(0)
+      try {
+        await ipc.voiceModelDownload(({ downloaded, total }) => setProgress(total > 0 ? downloaded / total : 0))
+      } finally {
+        setState('idle')
+      }
+      toast.success('Voice model ready. Click the microphone to dictate.')
+      return
+    }
+    await microphone.start()
+    setState('recording')
+  }
+
+  const stop = async () => {
+    setState('transcribing')
+    try {
+      const samples = await microphone.stop()
+      if (samples.length === 0) return ''
+      return await ipc.voiceTranscribe(
+        pcmToBase64(samples),
+        WHISPER_SAMPLE_RATE,
+        voiceLanguageTag(useSettings.getState().voiceLanguage)
+      )
+    } finally {
+      setState('idle')
+    }
+  }
+
+  return { state, progress, start, stop }
+}
+
+// caffeinate runs in Rust while any turn does; the setting is read on every change, so turning it off releases at once.
+export const watchKeepAwake = () => {
+  let isOn = false
+  const sync = () => {
+    const wanted = useSettings.getState().keepAwake && useWorkspace.getState().threads.some(isRunning)
+    if (wanted === isOn) return
+    isOn = wanted
+    ipc.powerKeepAwake(wanted).catch((error: unknown) => console.error('Could not change keeping the Mac awake', error))
+  }
+  sync()
+  const stopWorkspace = useWorkspace.subscribe(sync)
+  const stopSettings = useSettings.subscribe(sync)
+  return () => {
+    stopWorkspace()
+    stopSettings()
+    if (isOn) ipc.powerKeepAwake(false).catch(() => undefined)
+    isOn = false
+  }
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+const AUTO_SETTLE_INTERVAL_MS = 60 * 60 * 1000
+
+// Snoozed threads and the one on screen are left alone: the user already chose when to come back to them.
+export const autoSettleThreads = (now: number) => {
+  const { autoSettle, autoSettleDays, autoSettleKeepUnread } = useSettings.getState()
+  if (!autoSettle) return
+  const { threads, viewingThreadId, settleThreads } = useWorkspace.getState()
+  const cutoff = now - autoSettleDays * DAY_MS
+  const idle = threads.filter(
+    (thread) =>
+      threadBucket(thread, now) === 'active' &&
+      thread.pinnedAt === null &&
+      !(autoSettleKeepUnread && thread.unread) &&
+      !isRunning(thread) &&
+      thread.id !== viewingThreadId &&
+      lastActivityAt(thread) < cutoff
+  )
+  if (idle.length > 0) settleThreads(new Set(idle.map((thread) => thread.id)), now)
+}
+
+// At launch, hourly, and when the setting is turned on; changing the days waits for the next hour, so typing 14
+// never settles at 1 on the way.
+export const watchAutoSettle = () => {
+  autoSettleThreads(Date.now())
+  const timer = setInterval(() => autoSettleThreads(Date.now()), AUTO_SETTLE_INTERVAL_MS)
+  const stopSettings = useSettings.subscribe((state, previous) => {
+    if (state.autoSettle && !previous.autoSettle) autoSettleThreads(Date.now())
+  })
+  return () => {
+    clearInterval(timer)
+    stopSettings()
+  }
+}
+
+const clearLimitTimer = (threadId: string) =>
+  ipc
+    .limitResumeClear(threadId)
+    .catch((error: unknown) => console.error('Could not cancel a usage limit resume', error))
+
+// The latest reset among the account's windows at 100%: the turn can only run once all of them reset.
+const exhaustedReset = (thread: Thread, now: number) => {
+  const windows = useProviders.getState().usage[threadChoice(thread).instanceId]?.windows ?? []
+  const resets = windows
+    .filter((limit) => limit.usedFraction >= 1 && limit.resetsAt !== null && limit.resetsAt > now)
+    .map((limit) => limit.resetsAt ?? 0)
+  return resets.length > 0 ? Math.max(...resets) : null
+}
+
+export const scheduleLimitResume = async (threadId: string) => {
+  const resetsAt = findThread(threadId)?.limit?.resetsAt
+  if (resetsAt == null) return
+  try {
+    const resumeAt = await ipc.limitResumeSet(threadId, resetsAt)
+    change(threadId, (current) => (current.limit ? { ...current, limit: { ...current.limit, resumeAt } } : current))
+  } catch (error) {
+    toast.error(`Could not schedule the resume: ${String(error)}`)
+  }
+}
+
+export const cancelLimitResume = (threadId: string) => {
+  change(threadId, (current) =>
+    current.limit ? { ...current, limit: { ...current.limit, resumeAt: null } } : current
+  )
+  void clearLimitTimer(threadId)
+}
+
+export const dismissLimit = (threadId: string) => {
+  if (findThread(threadId)?.limit?.resumeAt != null) void clearLimitTimer(threadId)
+  useWorkspace.getState().updateThread(threadId, { limit: undefined })
+}
+
+const stopOnLimit = async (threadId: string, reported: number | null) => {
+  const thread = findThread(threadId)
+  if (!thread) return
+  const now = Date.now()
+  const resetsAt = reported ?? exhaustedReset(thread, now)
+  useWorkspace.getState().updateThread(threadId, { limit: { hitAt: now, resetsAt, resumeAt: null } })
+  const { resumeAfterLimit, snoozeUntilLimitReset } = useSettings.getState()
+  if (snoozeUntilLimitReset && resetsAt !== null && resetsAt > now) snoozeThread(threadId, resetsAt)
+  const resumedFor = liveState(threadId).autoResumedFor
+  const isRepeat = resumedFor !== null && resetsAt !== null && resetsAt <= resumedFor
+  if (resumeAfterLimit && resetsAt !== null && !isRepeat) await scheduleLimitResume(threadId)
+}
+
+export const resumeAfterLimitNow = (threadId: string) => {
+  const thread = findThread(threadId)
+  if (!thread || isRunning(thread)) return
+  dismissLimit(threadId)
+  unparkThread(threadId)
+  sendOrQueue(threadId, { text: LIMIT_RESUME_PROMPT, images: [] })
+}
+
+const handleLimitResumeDue = (threadId: string) => {
+  const thread = findThread(threadId)
+  if (thread?.limit?.resumeAt == null) return
+  // The user put the thread away or turned resuming off after it was scheduled.
+  if (thread.archivedAt !== null || thread.settledAt !== null || !useSettings.getState().resumeAfterLimit) {
+    cancelLimitResume(threadId)
+    return
+  }
+  // Before the instances load, a thread could run under the default account instead of its own.
+  if (isRunning(thread) || useProviders.getState().instances.length === 0) {
+    void scheduleLimitResume(threadId)
+    return
+  }
+  liveState(threadId).autoResumedFor = thread.limit.resetsAt
+  resumeAfterLimitNow(threadId)
+}
+
+// Resumes saved before a restart are handed to Rust again; one whose time passed runs a minute later.
+export const watchLimitResumes = () => {
+  for (const thread of useWorkspace.getState().threads) {
+    if (thread.limit?.resumeAt != null) void scheduleLimitResume(thread.id)
+  }
+  const unlisten = ipc.onLimitResumeDue(handleLimitResumeDue)
+  return () => {
+    void unlisten.then((stop) => stop())
+  }
+}
+
+// Final answers only keeps each turn's last reply, plus error notices so a failed turn does not look empty.
+export const filterTranscript = (items: Array<ChatItem>, mode: ToolCallsMode): Array<ChatItem> => {
+  switch (mode) {
+    case 'all':
+      return items
+    case 'hideSuccessful':
+      return items.filter((item) => item.kind !== 'tool' || item.isError || item.output === null)
+    case 'finalOnly': {
+      const finalReplies = new Set<string>()
+      let lastReply: string | null = null
+      for (const item of items) {
+        if (item.kind === 'assistant') lastReply = item.id
+        if (item.kind !== 'user') continue
+        if (lastReply) finalReplies.add(lastReply)
+        lastReply = null
+      }
+      if (lastReply) finalReplies.add(lastReply)
+      return items.filter(
+        (item) =>
+          item.kind === 'user' ||
+          item.kind === 'memory' ||
+          finalReplies.has(item.id) ||
+          (item.kind === 'notice' && item.tone === 'error')
+      )
+    }
+  }
+}
+
+const promptLabel = (item: UserItem) => {
+  const text = item.text.replace(/\s+/g, ' ').trim()
+  if (text) return text
+  if (item.images.length === 1) return 'Image'
+  return item.images.length > 1 ? `${item.images.length} images` : 'Prompt'
+}
+
+// Each prompt with the last reply of its turn; the reply stays raw markdown until a preview needs it.
+export const promptRailItems = (items: Array<ChatItem>): Array<PromptRailItem> => {
+  const rail: Array<PromptRailItem> = []
+  let current: PromptRailItem | null = null
+  for (const item of items) {
+    if (item.kind === 'user') {
+      current = { id: item.id, prompt: promptLabel(item), reply: null }
+      rail.push(current)
+    } else if (item.kind === 'assistant' && current) {
+      current.reply = item.text
+    }
+  }
+  return rail
+}
+
+export const markdownPlainText = (markdown: string) =>
+  markdown
+    .slice(0, PROMPT_PREVIEW_CHARS)
+    .replace(/^\s*(```|~~~).*$/gm, ' ')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^\s{0,3}(#{1,6}|>+|[-*+]|\d+[.)])\s+/gm, '')
+    .replace(/[*_`~|]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+export const railMarkCount = (count: number, railHeight: number) => {
+  if (railHeight <= 0) return count
+  const capacity = Math.floor(railHeight / PROMPT_RAIL_MIN_MARK_SPACING_PX) + 1
+  return Math.min(count, Math.max(2, capacity))
+}
+
+export const railMarkIndex = (index: number, count: number, markCount: number) =>
+  markCount >= count ? index : Math.round((index / (count - 1)) * (markCount - 1))
+
+export const railTopPercent = (index: number, count: number) =>
+  count <= 1 ? 0 : (Math.max(0, Math.min(index, count - 1)) / (count - 1)) * 100
+
+export const railIndexAt = (count: number, railTop: number, railHeight: number, pointerY: number) => {
+  if (count <= 1 || railHeight <= 0) return 0
+  const progress = Math.max(0, Math.min(1, (pointerY - railTop) / railHeight))
+  return Math.round(progress * (count - 1))
+}
+
+// `tops` are prompt tops relative to the viewport top; a turn runs from its prompt to the next one, so a long
+// reply keeps its strip lit. Current is the first prompt in view, else the turn being read.
+export const railView = (tops: Array<number>, contentBottom: number, viewportHeight: number): RailView => {
+  const lit = tops.map((top, index) => top < viewportHeight && (tops[index + 1] ?? contentBottom) > 0)
+  const firstBelow = tops.findIndex((top) => top >= 0)
+  if (firstBelow === -1) return { lit, current: tops.length > 0 ? tops.length - 1 : null }
+  if ((tops[firstBelow] ?? viewportHeight) < viewportHeight) return { lit, current: firstBelow }
+  return { lit, current: firstBelow > 0 ? firstBelow - 1 : null }
+}
+
+export const transcriptRows = (items: Array<ChatItem>, subThreads: Array<SubThread>): Array<TranscriptRow> => {
+  const byId = new Map(subThreads.map((sub) => [sub.id, sub]))
+  const rows: Array<TranscriptRow> = []
+  for (const item of items) {
+    const subThread = item.kind === 'subThread' ? byId.get(item.subThreadId) : undefined
+    const last = rows.at(-1)
+    if (subThread?.kind === 'subagent' && last?.kind === 'subagents') {
+      last.subThreads.push(subThread)
+    } else if (subThread?.kind === 'subagent') {
+      rows.push({ kind: 'subagents', id: item.id, subThreads: [subThread] })
+    } else {
+      rows.push({ kind: 'item', item, subThread })
+    }
+  }
+  return rows
+}
+
+const SUMMARY_WORDS: Record<SubThreadStatus, string> = {
+  running: 'working',
+  done: 'done',
+  failed: 'failed',
+  stopped: 'stopped'
+}
+
+export const subagentSummary = (subThreads: Array<SubThread>) =>
+  (Object.keys(SUMMARY_WORDS) as Array<SubThreadStatus>)
+    .map((status) => ({ status, count: subThreads.filter((sub) => sub.status === status).length }))
+    .filter(({ count }) => count > 0)
+    .map(({ status, count }) => ({ status, text: `${count} ${SUMMARY_WORDS[status]}` }))
+
+export const subagentElapsed = (sub: SubThread, now: number) => {
+  if (sub.status === 'running') return now - sub.createdAt
+  return sub.endedAt === undefined ? null : sub.endedAt - sub.createdAt
+}
+
+// Earliest start to latest end; unknown once a finished member has no recorded end.
+export const subagentGroupElapsed = (subThreads: Array<SubThread>, now: number) => {
+  const start = Math.min(...subThreads.map((sub) => sub.createdAt))
+  if (subThreads.some((sub) => sub.status === 'running')) return now - start
+  const ends = subThreads.map((sub) => sub.endedAt)
+  if (ends.some((end) => end === undefined)) return null
+  return Math.max(...ends.map((end) => end ?? start)) - start
+}
+
+const firstLine = (text: string) =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .find((line) => line !== '') ?? ''
+
+export const subagentActivity = (sub: SubThread) => {
+  for (let index = sub.items.length - 1; index >= 0; index -= 1) {
+    const item = sub.items[index]
+    if (item?.kind === 'tool') return `${item.name} ${firstLine(item.detail)}`.trim()
+    if (item?.kind === 'assistant' && item.text.trim()) return markdownPlainText(firstLine(item.text))
+  }
+  return null
+}
+
+export const useNow = (ticking: boolean) => {
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    if (!ticking) return
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [ticking])
+
+  return now
+}

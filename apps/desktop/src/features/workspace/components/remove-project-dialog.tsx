@@ -16,8 +16,8 @@ import { removeProject } from '../utils'
 type RemoveProjectDialogProps = { project: Project | null; onClose: () => void; onRemoved?: () => void }
 
 export const RemoveProjectDialog = ({ project, onClose, onRemoved }: RemoveProjectDialogProps) => {
-  const sessionCount = useWorkspace(
-    (state) => state.sessions.filter((session) => project !== null && session.projectId === project.id).length
+  const threadCount = useWorkspace(
+    (state) => state.threads.filter((thread) => project !== null && thread.projectId === project.id).length
   )
 
   const handleRemove = () => {
@@ -32,9 +32,9 @@ export const RemoveProjectDialog = ({ project, onClose, onRemoved }: RemoveProje
         <AlertDialogHeader>
           <AlertDialogTitle>Remove {project?.name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            {sessionCount === 0
+            {threadCount === 0
               ? 'The folder stays on disk.'
-              : `Its ${sessionCount} ${sessionCount === 1 ? 'session is' : 'sessions are'} removed from Mood Code. The folder stays on disk.`}
+              : `Its ${threadCount} ${threadCount === 1 ? 'thread is' : 'threads are'} removed from Mood Code. The folder stays on disk.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

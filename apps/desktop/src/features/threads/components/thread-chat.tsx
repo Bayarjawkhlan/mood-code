@@ -1,0 +1,193 @@
+import { useNavigate } from '@tanstack/react-router'
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
+import { useCapabilities, useProviders } from '@/features/models/store'
+import type { ModelChoice } from '@/features/models/types'
+import { NO_PROJECT } from '@/features/workspace/constants'
+import { useWorkspace } from '@/features/workspace/store'
+import type { UserItem } from '@/features/workspace/types'
+import { useThreadLocation } from '@/features/workspace/utils'
+import { cn } from '@/lib/utils'
+
+import { STICK_TO_BOTTOM_PX } from '../constants'
+import {
+  changeChoice,
+  defaultChoice,
+  editFromHere,
+  forkThread,
+  moveQueued,
+  promptHistory,
+  removeQueued,
+  revertBlockedReason,
+  sendQueuedNow,
+  stopTurn,
+  submitPrompt,
+  toComposerImages,
+  updateQueued,
+  useThreadField
+} from '../utils'
+import { ChatTranscript, WorkingIndicator } from './chat-transcript'
+import { EditFromHereDialog } from './edit-from-here-dialog'
+import { LimitNotice } from './limit-notice'
+import { ParkedNotice } from './parked-notice'
+import { PromptQueue } from './prompt-queue'
+import { PromptRail } from './prompt-rail'
+import { ThreadCard } from './thread-card'
+import { ThreadComposer } from './thread-composer'
+import { ThreadHeader } from './thread-header'
+
+type ThreadChatProps = { threadId: string; autoFocus: boolean; layout?: 'single' | 'split' | 'embedded' }
+
+export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadChatProps) => {
+  const navigate = useNavigate()
+
+  const items = useThreadField(threadId, 'items')
+  const subThreads = useThreadField(threadId, 'subThreads')
+  const queue = useThreadField(threadId, 'queue')
+  const agent = useThreadField(threadId, 'agent')
+  const savedChoice = useThreadField(threadId, 'choice') ?? null
+  const turnStartedAt = useThreadField(threadId, 'turnStartedAt') ?? null
+  const projectId = useThreadField(threadId, 'projectId') ?? null
+  const projectPath = useWorkspace((state) => state.projects.find((project) => project.id === projectId)?.path ?? null)
+  const setDraftProject = useWorkspace((state) => state.setDraftProject)
+  const setDraftOpen = useWorkspace((state) => state.setDraftOpen)
+  const capabilities = useCapabilities(agent)
+  const location = useThreadLocation(threadId)
+
+  const composerRef = useRef<ComposerHandle>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const stickToBottom = useRef(true)
+  const [editing, setEditing] = useState<UserItem | null>(null)
+
+  const lastItem = items?.at(-1)
+  const scrollSignal = `${items?.length}:${lastItem?.kind === 'assistant' ? lastItem.text.length : 0}`
+  useEffect(() => {
+    const element = scrollRef.current
+    if (element && stickToBottom.current) element.scrollTop = element.scrollHeight
+  }, [scrollSignal])
+
+  const handleScroll = () => {
+    const element = scrollRef.current
+    if (!element) return
+    stickToBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < STICK_TO_BOTTOM_PX
+  }
+
+  const handleJump = () => {
+    stickToBottom.current = false
+  }
+
+  const handleSubmit = (submission: ComposerSubmission) => {
+    stickToBottom.current = true
+    return submitPrompt(threadId, submission)
+  }
+
+  const handleEditConfirm = async (revertFiles: boolean) => {
+    const item = editing
+    setEditing(null)
+    if (!item) return
+    const prompt = await editFromHere(threadId, item.id, revertFiles)
+    if (prompt) composerRef.current?.setText(prompt.text, toComposerImages(prompt))
+  }
+
+  // Stable, so the memoized transcript rows skip re-rendering while a reply streams.
+  const handleFork = useCallback(
+    async (fromItemId: string | null) => {
+      const forkId = await forkThread(threadId, fromItemId)
+      if (forkId) void navigate({ to: '/threads/$threadId', params: { threadId: forkId } })
+    },
+    [threadId, navigate]
+  )
+  const handleForkFrom = useCallback((itemId: string) => void handleFork(itemId), [handleFork])
+
+  const handleStartNewThread = (choice: ModelChoice) => {
+    useProviders.getState().setLastChoice(choice)
+    setDraftProject(projectId ?? NO_PROJECT)
+    setDraftOpen(true)
+    void navigate({ to: '/' })
+  }
+
+  if (!items || !subThreads || !queue || !agent) {
+    return (
+      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Thread not found.</div>
+    )
+  }
+
+  const isRunning = turnStartedAt !== null
+  const onFork = capabilities?.fork ? () => void handleFork(null) : undefined
+  const hasCard = layout === 'single'
+  // A lone thread gets the floating card when it has room beside the chat; splits and narrow panes get the header.
+  return (
+    <div className="@container relative flex h-full flex-col">
+      <ThreadHeader
+        threadId={threadId}
+        subThreads={subThreads}
+        showTitle={layout === 'split'}
+        className={hasCard ? '@min-[1000px]:hidden' : undefined}
+        onFork={onFork}
+      />
+      {hasCard ? (
+        <ThreadCard
+          threadId={threadId}
+          location={location}
+          subThreads={subThreads}
+          onFork={onFork}
+          className="absolute top-3 right-4 z-10 hidden @min-[1000px]:flex"
+        />
+      ) : null}
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={scrollRef}
+          onScroll={handleScroll}
+          className={cn('h-full overflow-y-auto', hasCard && '@min-[1000px]:pt-3 @min-[1000px]:pr-72')}
+        >
+          <div className="mx-auto flex max-w-(--chat-width) flex-col gap-3 px-4 pt-2 pb-6">
+            <ChatTranscript
+              threadId={threadId}
+              items={items}
+              subThreads={subThreads}
+              isRunning={isRunning}
+              onEdit={capabilities?.rewind ? setEditing : undefined}
+              onForkFrom={capabilities?.fork ? handleForkFrom : undefined}
+            />
+            {turnStartedAt !== null ? <WorkingIndicator startedAt={turnStartedAt} /> : null}
+          </div>
+        </div>
+        <PromptRail items={items} scrollRef={scrollRef} onJump={handleJump} />
+      </div>
+      <div className="mx-auto w-full max-w-(--chat-width) shrink-0 px-4 pb-4">
+        <LimitNotice threadId={threadId} />
+        <ParkedNotice threadId={threadId} />
+        <PromptQueue
+          queue={queue}
+          isRunning={isRunning}
+          onEdit={(item, text) => updateQueued(threadId, item, text)}
+          onRemove={(itemId) => removeQueued(threadId, itemId)}
+          onMove={(itemId, beforeId) => moveQueued(threadId, itemId, beforeId)}
+          onSendNow={(itemId) => sendQueuedNow(threadId, itemId)}
+        />
+        <ThreadComposer
+          composerRef={composerRef}
+          autoFocus={autoFocus}
+          choice={savedChoice ?? defaultChoice(agent)}
+          projectPath={projectPath}
+          isRunning={isRunning}
+          history={promptHistory(items)}
+          threadProvider={agent}
+          onChoiceChange={(choice) => void changeChoice(threadId, choice)}
+          onStartNewThread={handleStartNewThread}
+          onSubmit={handleSubmit}
+          onStop={() => stopTurn(threadId)}
+        />
+      </div>
+      <EditFromHereDialog
+        open={editing !== null}
+        revertBlockedReason={editing ? revertBlockedReason(editing.fileSnapshot) : null}
+        onOpenChange={(open) => {
+          if (!open) setEditing(null)
+        }}
+        onConfirm={(revertFiles) => void handleEditConfirm(revertFiles)}
+      />
+    </div>
+  )
+}

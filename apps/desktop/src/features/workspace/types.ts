@@ -29,8 +29,8 @@ export type Project = {
   // Missing on projects added before colours; they get one hashed from the id.
   color?: ProjectColorId | null
   archived?: boolean
-  // What a new session in this project starts with; null follows the last choice and Settings.
-  sessionDefaults?: ModelChoice | null
+  // What a new thread in this project starts with; null follows the last choice and Settings.
+  threadDefaults?: ModelChoice | null
 }
 
 export type PromptImage = { name: string; mediaType: string; dataBase64: string }
@@ -40,7 +40,7 @@ export type Prompt = { text: string; images: Array<PromptImage> }
 export type FileSnapshot = { kind: 'taken'; turnId: string } | { kind: 'notGitRepo' } | { kind: 'none' }
 
 // `messageId` is what the CLI knows the prompt by (rewind and fork point at it); null for prompts sent before
-// long-lived sessions.
+// long-lived CLI sessions.
 export type UserItem = Prompt & {
   id: string
   kind: 'user'
@@ -60,19 +60,19 @@ export type ChatItem =
       output: string | null
       isError: boolean
     }
-  | { id: string; kind: 'subSession'; subSessionId: string }
+  | { id: string; kind: 'subThread'; subThreadId: string }
   | { id: string; kind: 'notice'; text: string; tone: 'info' | 'error' }
   // A memory curator change, with what Undo needs to put the vault back.
   | { id: string; kind: 'memory'; change: MemoryChange; undone: boolean }
 
-export type SubSessionStatus = SubagentStatus
+export type SubThreadStatus = SubagentStatus
 
-export type SubSession = {
+export type SubThread = {
   id: string
   kind: 'subagent' | 'side'
   title: string
   description: string
-  status: SubSessionStatus
+  status: SubThreadStatus
   createdAt: number
   // Missing on runs saved before end times were recorded.
   endedAt?: number
@@ -81,12 +81,12 @@ export type SubSession = {
 
 export type QueuedPrompt = Prompt & { id: string }
 
-// A run is a session a schedule started; the chat is where the schedule's instructions are edited.
+// A run is a thread a schedule started; the chat is where the schedule's instructions are edited.
 export type ScheduleLink = { scheduleId: string; role: 'run' | 'chat' }
 
 export type TurnStatus = 'done' | 'failed' | 'stopped'
 
-export type Session = {
+export type Thread = {
   id: string
   projectId: ProjectId | null
   scratchPath: string | null
@@ -105,27 +105,27 @@ export type Session = {
   lastTurnDurationMs: number | null
   lastTurnStatus: TurnStatus | null
   choice: ModelChoice | null
-  // Attached folders outside the working folder; missing on sessions made before attachments.
+  // Attached folders outside the working folder; missing on threads made before attachments.
   extraDirs?: Array<string>
   // Set when the last turn stopped on a usage limit; `resumeAt` when a resume is scheduled.
-  limit?: SessionLimit
+  limit?: ThreadLimit
   // A fixed working folder that is neither a project nor a scratch folder (a schedule's folder).
   cwd?: string
   schedule?: ScheduleLink
   queue: Array<QueuedPrompt>
   unread: boolean
   items: Array<ChatItem>
-  subSessions: Array<SubSession>
+  subThreads: Array<SubThread>
 }
 
-// A project id, or the scratch folder of a no-project session.
+// A project id, or the scratch folder of a no-project thread.
 export type LocationKey = string
 
 export type ActiveLocation = { key: LocationKey; root: string; name: string; project: Project | null }
 
-export type SessionBucket = 'active' | 'snoozed' | 'settled' | 'archived'
+export type ThreadBucket = 'active' | 'snoozed' | 'settled' | 'archived'
 
-export type ParkedBucket = Extract<SessionBucket, 'snoozed' | 'settled'>
+export type ParkedBucket = Extract<ThreadBucket, 'snoozed' | 'settled'>
 
 export type ProjectChoice = ProjectId | typeof NO_PROJECT
 
@@ -139,4 +139,4 @@ export type SnoozePreset = { kind: 'after'; minutes: number } | { kind: 'at'; da
 // One snooze menu entry for a moment: `when` is the clock time shown beside the label.
 export type SnoozeChoice = { id: string; preset: SnoozePreset; label: string; when: string; until: number }
 
-export type SessionLimit = { hitAt: number; resetsAt: number | null; resumeAt: number | null }
+export type ThreadLimit = { hitAt: number; resetsAt: number | null; resumeAt: number | null }

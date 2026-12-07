@@ -12,37 +12,37 @@ const GITLINK_MODE: &str = "160000";
 #[tauri::command]
 pub async fn checkpoint_create(
     root: String,
-    session_id: String,
+    thread_id: String,
     turn_id: String,
     probe: State<'_, GitProbe>,
 ) -> AppResult<Option<String>> {
     if !probe.is_ready().await {
         return Ok(None);
     }
-    blocking(move || create(Path::new(&root), &session_id, &turn_id)).await
+    blocking(move || create(Path::new(&root), &thread_id, &turn_id)).await
 }
 
 #[tauri::command]
 pub async fn checkpoint_restore(
     root: String,
-    session_id: String,
+    thread_id: String,
     turn_id: String,
     probe: State<'_, GitProbe>,
 ) -> AppResult<()> {
     probe.require().await?;
-    blocking(move || restore(Path::new(&root), &session_id, &turn_id)).await
+    blocking(move || restore(Path::new(&root), &thread_id, &turn_id)).await
 }
 
 #[tauri::command]
 pub async fn checkpoints_prune(
     root: String,
-    session_id: String,
+    thread_id: String,
     probe: State<'_, GitProbe>,
 ) -> AppResult<()> {
     if !probe.is_ready().await {
         return Ok(());
     }
-    blocking(move || prune(Path::new(&root), &session_id)).await
+    blocking(move || prune(Path::new(&root), &thread_id)).await
 }
 
 struct Repo {
@@ -167,10 +167,10 @@ fn checked(args: &[&str], output: Output) -> AppResult<String> {
     )))
 }
 
-fn checkpoint_ref(session_id: &str, turn_id: &str) -> AppResult<String> {
+fn checkpoint_ref(thread_id: &str, turn_id: &str) -> AppResult<String> {
     Ok(format!(
         "{REF_ROOT}/{}/{}",
-        ref_component(session_id)?,
+        ref_component(thread_id)?,
         ref_component(turn_id)?
     ))
 }
@@ -190,8 +190,8 @@ fn ref_component(value: &str) -> AppResult<&str> {
     }
 }
 
-fn create(root: &Path, session_id: &str, turn_id: &str) -> AppResult<Option<String>> {
-    let reference = checkpoint_ref(session_id, turn_id)?;
+fn create(root: &Path, thread_id: &str, turn_id: &str) -> AppResult<Option<String>> {
+    let reference = checkpoint_ref(thread_id, turn_id)?;
     let Some(repo) = Repo::open(root)? else {
         return Ok(None);
     };
@@ -221,8 +221,8 @@ fn create(root: &Path, session_id: &str, turn_id: &str) -> AppResult<Option<Stri
     Ok(Some(commit))
 }
 
-fn restore(root: &Path, session_id: &str, turn_id: &str) -> AppResult<()> {
-    let reference = checkpoint_ref(session_id, turn_id)?;
+fn restore(root: &Path, thread_id: &str, turn_id: &str) -> AppResult<()> {
+    let reference = checkpoint_ref(thread_id, turn_id)?;
     let repo =
         Repo::open(root)?.ok_or_else(|| AppError::msg("This folder is not a git repository"))?;
     let target = repo
@@ -287,8 +287,8 @@ fn restore(root: &Path, session_id: &str, turn_id: &str) -> AppResult<()> {
     Ok(())
 }
 
-fn prune(root: &Path, session_id: &str) -> AppResult<()> {
-    let session = ref_component(session_id)?;
+fn prune(root: &Path, thread_id: &str) -> AppResult<()> {
+    let thread = ref_component(thread_id)?;
     let Some(repo) = Repo::open(root)? else {
         return Ok(());
     };
@@ -297,7 +297,7 @@ fn prune(root: &Path, session_id: &str) -> AppResult<()> {
         &[
             "for-each-ref",
             "--format=%(refname)",
-            &format!("{REF_ROOT}/{session}/"),
+            &format!("{REF_ROOT}/{thread}/"),
         ],
     )?;
     let commands: String = refs
@@ -537,7 +537,7 @@ mod tests {
     }
 
     #[test]
-    fn prune_deletes_only_that_session() {
+    fn prune_deletes_only_that_thread() {
         let dir = repo("sha256");
         let root = dir.path();
         create(root, "s1", "t1").unwrap();

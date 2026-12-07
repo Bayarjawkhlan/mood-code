@@ -92,14 +92,14 @@ const FOCUS_SELECTORS: ReadonlyArray<[FocusContext, string]> = [
   ['terminal', '[data-terminal-panel]'],
   ['editor', '[data-shortcut-context="editor"]'],
   ['composer', '[data-composer-input]'],
-  ['session', '[data-shortcut-context="session"]']
+  ['thread', '[data-shortcut-context="thread"]']
 ]
 
-// With nothing focused (a click on plain text leaves focus on <body>) the focused split still counts as the session.
+// With nothing focused (a click on plain text leaves focus on <body>) the focused split still counts as the thread.
 export const focusChain = (target: EventTarget | null): Array<FocusContext> => {
-  if (!(target instanceof Element) || target === document.body) return ['session']
+  if (!(target instanceof Element) || target === document.body) return ['thread']
   const chain = FOCUS_SELECTORS.filter(([, selector]) => target.closest(selector)).map(([context]) => context)
-  return chain.includes('composer') && !chain.includes('session') ? [...chain, 'session'] : chain
+  return chain.includes('composer') && !chain.includes('thread') ? [...chain, 'thread'] : chain
 }
 
 export const keysOf = (command: Command, overrides: KeyOverrides) =>
@@ -137,11 +137,11 @@ export const commandForKeys = (
   return matches.find((command) => command.when === 'always')
 }
 
-const isSessionPart = (when: CommandWhen) => when === 'composer' || when === 'session'
+const isThreadPart = (when: CommandWhen) => when === 'composer' || when === 'thread'
 
-// Two contexts overlap when focus can be in both at once: `always` covers all, the composer sits in a session.
+// Two contexts overlap when focus can be in both at once: `always` covers all, the composer sits in a thread.
 const overlaps = (a: CommandWhen, b: CommandWhen) =>
-  a === b || a === 'always' || b === 'always' || (isSessionPart(a) && isSessionPart(b))
+  a === b || a === 'always' || b === 'always' || (isThreadPart(a) && isThreadPart(b))
 
 // Equal bindings clash, and so does a binding that is another's first step: the longer one could never be typed.
 const keysClash = (a: KeyBinding | null, b: KeyBinding | null) =>
@@ -214,8 +214,8 @@ export const contextLabel = (when: CommandWhen) => {
       return 'In the editor'
     case 'composer':
       return 'In the message box'
-    case 'session':
-      return 'In a session'
+    case 'thread':
+      return 'In a thread'
   }
 }
 

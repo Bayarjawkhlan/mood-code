@@ -479,8 +479,8 @@ mod tests {
                     "title": "Go",
                     "role": null,
                     "items": [
-                        { "type": "submenu", "title": "Go to Session", "items": [
-                            { "type": "command", "id": "session.jump1", "title": "Session 1", "accelerator": null }
+                        { "type": "submenu", "title": "Go to Thread", "items": [
+                            { "type": "command", "id": "thread.jump1", "title": "Thread 1", "accelerator": null }
                         ] },
                         { "type": "separator" }
                     ]

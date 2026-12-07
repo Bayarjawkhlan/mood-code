@@ -349,11 +349,11 @@ fn project_icons_dir(app: &AppHandle, project_id: &str) -> AppResult<PathBuf> {
     Ok(data_dir(app)?.join(PROJECT_ICONS_DIR))
 }
 
-fn scratch_root(app: &AppHandle, session_id: &str) -> AppResult<PathBuf> {
-    if !is_store_id(session_id) {
-        return Err(AppError::msg("Invalid session id for a scratch folder."));
+fn scratch_root(app: &AppHandle, thread_id: &str) -> AppResult<PathBuf> {
+    if !is_store_id(thread_id) {
+        return Err(AppError::msg("Invalid thread id for a scratch folder."));
     }
-    Ok(data_dir(app)?.join("scratch").join(session_id))
+    Ok(data_dir(app)?.join("scratch").join(thread_id))
 }
 
 #[tauri::command]
@@ -381,8 +381,8 @@ pub async fn image_data_url(path: String) -> AppResult<String> {
 }
 
 #[tauri::command]
-pub async fn scratch_dir(app: AppHandle, session_id: String) -> AppResult<String> {
-    let dir = scratch_root(&app, &session_id)?;
+pub async fn scratch_dir(app: AppHandle, thread_id: String) -> AppResult<String> {
+    let dir = scratch_root(&app, &thread_id)?;
     blocking(move || {
         std::fs::create_dir_all(&dir)?;
         Ok(dir.to_string_lossy().into_owned())
@@ -391,8 +391,8 @@ pub async fn scratch_dir(app: AppHandle, session_id: String) -> AppResult<String
 }
 
 #[tauri::command]
-pub async fn scratch_remove(app: AppHandle, session_id: String) -> AppResult<()> {
-    let dir = scratch_root(&app, &session_id)?;
+pub async fn scratch_remove(app: AppHandle, thread_id: String) -> AppResult<()> {
+    let dir = scratch_root(&app, &thread_id)?;
     blocking(move || match std::fs::remove_dir_all(&dir) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),

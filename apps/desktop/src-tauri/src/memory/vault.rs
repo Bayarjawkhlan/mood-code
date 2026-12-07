@@ -486,7 +486,7 @@ impl Vault {
         })
     }
 
-    // Read only: a path that never had a session has no folder yet.
+    // Read only: a path that never had a thread has no folder yet.
     pub fn project_folders(&self, paths: &[String]) -> std::collections::HashMap<String, String> {
         let map: std::collections::BTreeMap<String, String> = self
             .read(PROJECTS_FILE)

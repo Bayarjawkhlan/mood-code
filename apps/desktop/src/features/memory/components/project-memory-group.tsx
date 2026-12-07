@@ -27,7 +27,7 @@ export const ProjectMemoryGroup = ({ project }: ProjectMemoryGroupProps) => {
           title="Use memory in this project"
           description={
             isEnabled
-              ? 'Sessions here get the memory labels and tools, and the curator may save notes about this project.'
+              ? 'Threads here get the memory labels and tools, and the curator may save notes about this project.'
               : 'Memory is off for every project in Settings → Memory.'
           }
         >

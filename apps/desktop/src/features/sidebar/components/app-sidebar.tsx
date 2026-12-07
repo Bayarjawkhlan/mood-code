@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { SessionsView } from './sessions-view'
+import { ThreadsView } from './threads-view'
 
 const NOW_TICK_MS = 30_000
 
@@ -13,8 +13,8 @@ export const AppSidebar = () => {
   }, [])
 
   return (
-    <aside aria-label="Sessions" className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      <SessionsView now={now} />
+    <aside aria-label="Threads" className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
+      <ThreadsView now={now} />
     </aside>
   )
 }

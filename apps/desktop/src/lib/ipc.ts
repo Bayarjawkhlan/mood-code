@@ -144,7 +144,7 @@ export type RunRequest = {
 export type InstanceRef = { provider: AgentKind; configDir: string | null; instanceId?: string | null }
 export type AccountRef = InstanceRef
 
-// What a kind's sessions can do; the UI hides an operation its kind cannot do.
+// What a kind's threads can do; the UI hides an operation its kind cannot do.
 export type ProviderCapabilities = {
   fork: boolean
   rewind: boolean
@@ -301,7 +301,7 @@ export type OpenSessionRequest = {
   resumeId: string | null
   pendingStart: PendingStart | null
   options: SessionOptions
-  // Null when memory is off for this session: no Memory block and no memory server.
+  // Null when memory is off for this thread: no Memory block and no memory server.
   memory: MemoryRequest | null
 }
 
@@ -523,8 +523,8 @@ export const ipc = {
     invoke<string>('save_project_icon', { projectId, dataUrl }),
   readProjectIcon: (projectId: string) => invoke<string | null>('read_project_icon', { projectId }),
   removeProjectIcon: (projectId: string) => invoke<void>('remove_project_icon', { projectId }),
-  scratchDir: (sessionId: string) => invoke<string>('scratch_dir', { sessionId }),
-  scratchRemove: (sessionId: string) => invoke<void>('scratch_remove', { sessionId }),
+  scratchDir: (threadId: string) => invoke<string>('scratch_dir', { threadId }),
+  scratchRemove: (threadId: string) => invoke<void>('scratch_remove', { threadId }),
   homeDir: () => homeDir(),
   loadState: () => invoke<unknown>('load_state'),
   saveState: (state: unknown) => invoke<void>('save_state', { state }),
@@ -575,17 +575,17 @@ export const ipc = {
     invoke<ProviderInstance>('provider_set_models', { id, models }),
   usageRead: (account: AccountRef) => invoke<UsageRead>('usage_read', { account }),
   // Returns when the resume fires (Unix ms): a minute after `resetsAt`, or after now when that has passed.
-  limitResumeSet: (sessionId: string, resetsAt: number) =>
-    invoke<number>('limit_resume_set', { sessionId, resetsAt }),
-  limitResumeClear: (sessionId: string) => invoke<void>('limit_resume_clear', { sessionId }),
-  onLimitResumeDue: (handler: (sessionId: string) => void) =>
+  limitResumeSet: (threadId: string, resetsAt: number) =>
+    invoke<number>('limit_resume_set', { threadId, resetsAt }),
+  limitResumeClear: (threadId: string) => invoke<void>('limit_resume_clear', { threadId }),
+  onLimitResumeDue: (handler: (threadId: string) => void) =>
     listen<string>('limit-resume-due', (event) => handler(event.payload)),
   // `turnId` is the app's message id of the prompt about to run; null when `root` is not a git repository.
-  checkpointCreate: (root: string, sessionId: string, turnId: string) =>
-    invoke<string | null>('checkpoint_create', { root, sessionId, turnId }),
-  checkpointRestore: (root: string, sessionId: string, turnId: string) =>
-    invoke<void>('checkpoint_restore', { root, sessionId, turnId }),
-  checkpointsPrune: (root: string, sessionId: string) => invoke<void>('checkpoints_prune', { root, sessionId }),
+  checkpointCreate: (root: string, threadId: string, turnId: string) =>
+    invoke<string | null>('checkpoint_create', { root, threadId, turnId }),
+  checkpointRestore: (root: string, threadId: string, turnId: string) =>
+    invoke<void>('checkpoint_restore', { root, threadId, turnId }),
+  checkpointsPrune: (root: string, threadId: string) => invoke<void>('checkpoints_prune', { root, threadId }),
   voiceModelStatus: () => invoke<VoiceModelStatus>('voice_model_status'),
   voiceModelDownload: (onProgress: (progress: VoiceDownloadProgress) => void) => {
     const channel = new Channel<VoiceDownloadProgress>()
@@ -666,7 +666,7 @@ export const ipc = {
   memoryConfigure: (vaultDir: string | null) => invoke<void>('memory_configure', { vaultDir }),
   memoryVault: () => invoke<string>('memory_vault'),
   memoryNotes: () => invoke<Array<MemoryNote>>('memory_notes'),
-  // Project path → its vault folder; a project that never ran a session with memory is missing.
+  // Project path → its vault folder; a project that never ran a thread with memory is missing.
   memoryProjectFolders: (paths: Array<string>) =>
     invoke<Record<string, string>>('memory_project_folders', { paths }),
   memoryDelete: (path: string) => invoke<MemoryChange>('memory_delete', { path }),

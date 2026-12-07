@@ -1,6 +1,6 @@
 import { SchedulePane } from '@/features/schedules/components/schedule-pane'
-import { SessionChat } from '@/features/sessions/components/session-chat'
-import { SubSessionView } from '@/features/sessions/components/sub-session-view'
+import { ThreadChat } from '@/features/threads/components/thread-chat'
+import { SubThreadView } from '@/features/threads/components/sub-thread-view'
 
 import type { Split } from '../types'
 import { focusSplit } from '../utils'
@@ -17,8 +17,8 @@ export const SplitPane = ({ split, index, isFocused, isSplit }: SplitPaneProps) 
 
   return (
     <section
-      aria-label="Session split"
-      data-shortcut-context="session"
+      aria-label="Thread split"
+      data-shortcut-context="thread"
       data-focused={isFocused || undefined}
       data-drop-zone
       data-split-index={index}
@@ -30,17 +30,17 @@ export const SplitPane = ({ split, index, isFocused, isSplit }: SplitPaneProps) 
         {split.page ? (
           <SchedulePane page={split.page} />
         ) : split.subId === null ? (
-          <SessionChat
-            key={split.sessionId}
-            sessionId={split.sessionId}
+          <ThreadChat
+            key={split.threadId}
+            threadId={split.threadId}
             autoFocus={isFocused}
             layout={isSplit ? 'split' : 'single'}
           />
         ) : (
-          <SubSessionView
-            key={`${split.sessionId}/${split.subId}`}
-            sessionId={split.sessionId}
-            subSessionId={split.subId}
+          <SubThreadView
+            key={`${split.threadId}/${split.subId}`}
+            threadId={split.threadId}
+            subThreadId={split.subId}
             isSplit={isSplit}
           />
         )}

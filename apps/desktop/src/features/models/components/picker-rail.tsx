@@ -1,6 +1,6 @@
 import { StarIcon } from 'lucide-react'
 
-import { AgentLogo } from '@/features/sessions/components/agent-logo'
+import { AgentLogo } from '@/features/threads/components/agent-logo'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { ProviderInstance, ProviderInstanceStatus } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
@@ -12,14 +12,14 @@ type PickerRailProps = {
   tab: PickerTab
   instances: ReadonlyArray<ProviderInstance>
   statuses: Record<string, ProviderInstanceStatus>
-  needsNewSession: (instance: ProviderInstance) => boolean
+  needsNewThread: (instance: ProviderInstance) => boolean
   onTabChange: (tab: PickerTab) => void
 }
 
 const RAIL_BUTTON =
   'relative flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground focus-ring hover:bg-muted hover:text-foreground'
 
-export const PickerRail = ({ tab, instances, statuses, needsNewSession, onTabChange }: PickerRailProps) => {
+export const PickerRail = ({ tab, instances, statuses, needsNewThread, onTabChange }: PickerRailProps) => {
   const badges = instanceBadges(instances)
 
   return (
@@ -61,7 +61,7 @@ export const PickerRail = ({ tab, instances, statuses, needsNewSession, onTabCha
               className={cn(
                 RAIL_BUTTON,
                 isActive && 'bg-muted',
-                needsNewSession(instance) && !isActive && 'opacity-55'
+                needsNewThread(instance) && !isActive && 'opacity-55'
               )}
             >
               <AgentLogo agent={instance.kind} className="size-4" />

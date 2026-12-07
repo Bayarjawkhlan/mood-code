@@ -13,7 +13,7 @@ export type MemorySettings = {
   // Empty is the curator's cheap default.
   curatorModel: string
   disabledProjects: Array<ProjectId>
-  // When the curator last looked at each session, so it runs once per idle period.
+  // When the curator last looked at each thread, so it runs once per idle period.
   checkedAt: Record<string, number>
 }
 

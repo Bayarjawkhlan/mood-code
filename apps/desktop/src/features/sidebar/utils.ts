@@ -2,40 +2,40 @@ import { useNavigate } from '@tanstack/react-router'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
 
-import { deleteSession } from '@/features/sessions/utils'
+import { deleteThread } from '@/features/threads/utils'
 import { useSettings } from '@/features/settings/store'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
-import type { Project, ProjectChoice, Session, SessionBucket } from '@/features/workspace/types'
+import type { Project, ProjectChoice, Thread, ThreadBucket } from '@/features/workspace/types'
 import {
   formatDateTime,
   lastActivityAt,
   listOrderAt,
   relativeTime,
   runningSubagents,
-  sessionBucket,
+  threadBucket,
   subagentsRunningLabel
 } from '@/features/workspace/utils'
 
 import { ALL_PROJECTS_VALUE, NO_PROJECT_VALUE } from './constants'
 
-export const sessionsByBucket = (
-  sessions: Array<Session>,
+export const threadsByBucket = (
+  threads: Array<Thread>,
   filter: ProjectChoice | null,
   search: string,
   now: number
-): Record<SessionBucket, Array<Session>> => {
+): Record<ThreadBucket, Array<Thread>> => {
   const query = search.trim().toLowerCase()
-  const matches = (session: Session) =>
-    session.schedule?.role !== 'chat' &&
-    (filter === null || (filter === NO_PROJECT ? session.projectId === null : session.projectId === filter)) &&
-    (!query || session.title.toLowerCase().includes(query))
-  const visible = sessions.filter(matches).sort((a, b) => listOrderAt(b) - listOrderAt(a))
-  const byBucket: Record<SessionBucket, Array<Session>> = { active: [], snoozed: [], settled: [], archived: [] }
-  for (const session of visible) byBucket[sessionBucket(session, now)].push(session)
-  const pinned = byBucket.active.filter((session) => session.pinnedAt !== null)
+  const matches = (thread: Thread) =>
+    thread.schedule?.role !== 'chat' &&
+    (filter === null || (filter === NO_PROJECT ? thread.projectId === null : thread.projectId === filter)) &&
+    (!query || thread.title.toLowerCase().includes(query))
+  const visible = threads.filter(matches).sort((a, b) => listOrderAt(b) - listOrderAt(a))
+  const byBucket: Record<ThreadBucket, Array<Thread>> = { active: [], snoozed: [], settled: [], archived: [] }
+  for (const thread of visible) byBucket[threadBucket(thread, now)].push(thread)
+  const pinned = byBucket.active.filter((thread) => thread.pinnedAt !== null)
   pinned.sort((a, b) => (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0))
-  byBucket.active = [...pinned, ...byBucket.active.filter((session) => session.pinnedAt === null)]
+  byBucket.active = [...pinned, ...byBucket.active.filter((thread) => thread.pinnedAt === null)]
   return byBucket
 }
 
@@ -47,9 +47,9 @@ export const filterItemValue = (filter: ProjectChoice | null, project: Project |
   return project ? projectItemValue(project) : ALL_PROJECTS_VALUE
 }
 
-const turnLabel = (session: Session) => {
-  if (session.turnStartedAt !== null) return 'running'
-  switch (session.lastTurnStatus) {
+const turnLabel = (thread: Thread) => {
+  if (thread.turnStartedAt !== null) return 'running'
+  switch (thread.lastTurnStatus) {
     case null:
     case 'done':
       return null
@@ -60,16 +60,16 @@ const turnLabel = (session: Session) => {
   }
 }
 
-export const sessionRowLabel = (session: Session, projectName: string, now: number) => {
-  const age = relativeTime(lastActivityAt(session), now)
-  const activity = session.turnStartedAt !== null ? null : age === 'now' ? 'just now' : `${age} ago`
-  const subagents = runningSubagents(session)
+export const threadRowLabel = (thread: Thread, projectName: string, now: number) => {
+  const age = relativeTime(lastActivityAt(thread), now)
+  const activity = thread.turnStartedAt !== null ? null : age === 'now' ? 'just now' : `${age} ago`
+  const subagents = runningSubagents(thread)
   return [
-    session.title,
+    thread.title,
     projectName,
-    session.pinnedAt !== null && sessionBucket(session, now) === 'active' ? 'pinned' : null,
-    session.unread ? 'unread' : null,
-    turnLabel(session),
+    thread.pinnedAt !== null && threadBucket(thread, now) === 'active' ? 'pinned' : null,
+    thread.unread ? 'unread' : null,
+    turnLabel(thread),
     subagents > 0 ? subagentsRunningLabel(subagents) : null,
     activity
   ]
@@ -102,7 +102,7 @@ export const copyToClipboard = (text: string, label: string) =>
     (error: unknown) => toast.error(`Could not copy: ${String(error)}`)
   )
 
-export const requestDeleteSession = (sessionId: string, openConfirm: () => void) => {
-  if (useSettings.getState().confirmDeleteSession) openConfirm()
-  else deleteSession(sessionId)
+export const requestDeleteThread = (threadId: string, openConfirm: () => void) => {
+  if (useSettings.getState().confirmDeleteThread) openConfirm()
+  else deleteThread(threadId)
 }

@@ -492,7 +492,7 @@ impl OpenCodeServer {
         .map(|_| ())
         .map_err(|error| {
             AppError::msg(format!(
-                "OpenCode no longer has this conversation ({error}); start a new session"
+                "OpenCode no longer has this conversation ({error}); start a new thread"
             ))
         })
     }

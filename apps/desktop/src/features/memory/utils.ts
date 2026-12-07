@@ -6,7 +6,7 @@ import { useProviders } from '@/features/models/store'
 import { refOf } from '@/features/models/utils'
 import { useSettingsDialog } from '@/features/settings/store'
 import { newId, useWorkspace } from '@/features/workspace/store'
-import type { ChatItem, Project, Session } from '@/features/workspace/types'
+import type { ChatItem, Project, Thread } from '@/features/workspace/types'
 import { type CurateRequest, ipc, type MemoryChange, type MemoryNote, type MemoryRequest } from '@/lib/ipc'
 
 import {
@@ -24,19 +24,19 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 export const isCuratorKind = (kind: string): kind is CuratorKind => CURATOR_KINDS.some((option) => option === kind)
 
-export const isMemoryOn = (session: Pick<Session, 'projectId'>) => {
+export const isMemoryOn = (thread: Pick<Thread, 'projectId'>) => {
   const { enabled, disabledProjects } = useMemory.getState()
-  return enabled && (session.projectId === null || !disabledProjects.includes(session.projectId))
+  return enabled && (thread.projectId === null || !disabledProjects.includes(thread.projectId))
 }
 
-const projectOf = (session: Session) => {
-  if (session.projectId === null) return null
-  const project = useWorkspace.getState().projects.find((candidate) => candidate.id === session.projectId)
+const projectOf = (thread: Thread) => {
+  if (thread.projectId === null) return null
+  const project = useWorkspace.getState().projects.find((candidate) => candidate.id === thread.projectId)
   return project ? { name: project.name, path: project.path } : null
 }
 
-export const memoryRequestFor = (session: Session): MemoryRequest | null =>
-  isMemoryOn(session) ? { project: projectOf(session) } : null
+export const memoryRequestFor = (thread: Thread): MemoryRequest | null =>
+  isMemoryOn(thread) ? { project: projectOf(thread) } : null
 
 export const curatorInstance = () => {
   const { instances, defaultInstance } = useProviders.getState()
@@ -56,7 +56,7 @@ const transcriptOf = (items: ReadonlyArray<ChatItem>) => {
         case 'tool':
           return [`(tool ${item.name}: ${item.detail})`]
         case 'notice':
-        case 'subSession':
+        case 'subThread':
         case 'memory':
           return []
       }
@@ -76,47 +76,47 @@ export const memoryLine = (change: MemoryChange) => {
   }
 }
 
-const findSession = (sessionId: string) => useWorkspace.getState().sessions.find((session) => session.id === sessionId)
+const findThread = (threadId: string) => useWorkspace.getState().threads.find((thread) => thread.id === threadId)
 
-const curateSession = async (session: Session, now: number) => {
-  useMemory.getState().markChecked(session.id, now)
+const curateThread = async (thread: Thread, now: number) => {
+  useMemory.getState().markChecked(thread.id, now)
   const instance = curatorInstance()
   if (!instance) return
   const { curatorModel } = useMemory.getState()
   const request: CurateRequest = {
     account: refOf(instance),
     model: curatorModel.trim() === '' ? null : curatorModel.trim(),
-    project: projectOf(session),
-    transcript: transcriptOf(session.items)
+    project: projectOf(thread),
+    transcript: transcriptOf(thread.items)
   }
   const changes = await ipc.memoryCurate(request)
   if (changes.length === 0) return
   const lines: Array<ChatItem> = changes.map((change) => ({ id: newId(), kind: 'memory', change, undone: false }))
-  useWorkspace.getState().changeSession(session.id, (current) => ({ ...current, items: [...current.items, ...lines] }))
+  useWorkspace.getState().changeThread(thread.id, (current) => ({ ...current, items: [...current.items, ...lines] }))
 }
 
-const isDue = (session: Session, now: number) => {
-  const endedAt = session.lastTurnEndedAt
-  if (endedAt === null || session.turnStartedAt !== null || !isMemoryOn(session)) return false
-  if (!session.items.some((item) => item.kind === 'user')) return false
-  const checkedAt = useMemory.getState().checkedAt[session.id]
+const isDue = (thread: Thread, now: number) => {
+  const endedAt = thread.lastTurnEndedAt
+  if (endedAt === null || thread.turnStartedAt !== null || !isMemoryOn(thread)) return false
+  if (!thread.items.some((item) => item.kind === 'user')) return false
+  const checkedAt = useMemory.getState().checkedAt[thread.id]
   if (checkedAt === undefined ? now - endedAt > CURATOR_MAX_AGE_MS : checkedAt >= endedAt) return false
-  return session.settledAt !== null || now - endedAt >= CURATOR_IDLE_MS
+  return thread.settledAt !== null || now - endedAt >= CURATOR_IDLE_MS
 }
 
 let curating = false
 
-// One curator run at a time, the longest-idle session first; a failed run is not retried in the same idle period.
+// One curator run at a time, the longest-idle thread first; a failed run is not retried in the same idle period.
 const curateNext = async (now: number) => {
   if (curating) return
   const next = useWorkspace
     .getState()
-    .sessions.filter((session) => isDue(session, now))
+    .threads.filter((thread) => isDue(thread, now))
     .sort((a, b) => (a.lastTurnEndedAt ?? 0) - (b.lastTurnEndedAt ?? 0))[0]
   if (!next) return
   curating = true
   try {
-    await curateSession(next, now)
+    await curateThread(next, now)
   } catch (error) {
     console.error('The memory curator failed', error)
   } finally {
@@ -136,11 +136,11 @@ export const watchMemory = () => {
   })
   const timer = setInterval(() => void curateNext(Date.now()), CURATOR_POLL_MS)
   const stopSettle = useWorkspace.subscribe((state, previous) => {
-    if (state.sessions === previous.sessions) return
+    if (state.threads === previous.threads) return
     // Compared by position, which settling keeps; a reorder that hides a settle waits for the next poll.
-    const settled = state.sessions.some((session, index) => {
-      const before = previous.sessions[index]
-      return session.settledAt !== null && before?.id === session.id && before.settledAt === null
+    const settled = state.threads.some((thread, index) => {
+      const before = previous.threads[index]
+      return thread.settledAt !== null && before?.id === thread.id && before.settledAt === null
     })
     if (settled) void curateNext(Date.now())
   })
@@ -151,8 +151,8 @@ export const watchMemory = () => {
   }
 }
 
-export const undoMemoryChange = async (sessionId: string, itemId: string) => {
-  const item = findSession(sessionId)?.items.find((candidate) => candidate.id === itemId)
+export const undoMemoryChange = async (threadId: string, itemId: string) => {
+  const item = findThread(threadId)?.items.find((candidate) => candidate.id === itemId)
   if (item?.kind !== 'memory' || item.undone) return
   try {
     await ipc.memoryUndo(item.change.undo)
@@ -160,9 +160,9 @@ export const undoMemoryChange = async (sessionId: string, itemId: string) => {
     toast.error(`Could not undo: ${errorText(error)}`)
     return
   }
-  useWorkspace.getState().changeSession(sessionId, (session) => ({
-    ...session,
-    items: session.items.map((candidate) =>
+  useWorkspace.getState().changeThread(threadId, (thread) => ({
+    ...thread,
+    items: thread.items.map((candidate) =>
       candidate.id === itemId && candidate.kind === 'memory' ? { ...candidate, undone: true } : candidate
     )
   }))

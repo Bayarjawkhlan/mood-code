@@ -1,4 +1,4 @@
-import { SESSION_JUMP_COUNT } from '@/features/shortcuts/constants'
+import { THREAD_JUMP_COUNT } from '@/features/shortcuts/constants'
 import type { NativeMenuItem } from '@/lib/ipc'
 
 import type { MenuDef, MenuItemDef } from './types'
@@ -21,14 +21,14 @@ export const MENUS: ReadonlyArray<MenuDef> = [
     title: 'File',
     role: null,
     items: [
-      command('New Session', 'session.new'),
-      command('New Session Without Project', 'session.newWithoutProject'),
+      command('New Thread', 'thread.new'),
+      command('New Thread Without Project', 'thread.newWithoutProject'),
       command('Add Project…', 'general.addProject'),
       SEPARATOR,
       command('Save', 'editor.save'),
       command('Reopen Closed Tab', 'editor.reopenClosedTab'),
       SEPARATOR,
-      { kind: 'byFocus', title: 'Close', commands: ['editor.closeTab', 'terminal.kill', 'session.closeSplit'] },
+      { kind: 'byFocus', title: 'Close', commands: ['editor.closeTab', 'terminal.kill', 'thread.closeSplit'] },
       command('Close Others', 'editor.closeOthers'),
       command('Close Saved', 'editor.closeSaved'),
       command('Close All', 'editor.closeAll'),
@@ -109,9 +109,9 @@ export const MENUS: ReadonlyArray<MenuDef> = [
       command('Go to File…', 'editor.quickOpen'),
       {
         kind: 'submenu',
-        title: 'Go to Session',
-        items: Array.from({ length: SESSION_JUMP_COUNT }, (_, index) =>
-          command(`Session ${index + 1}`, `session.jump${index + 1}`)
+        title: 'Go to Thread',
+        items: Array.from({ length: THREAD_JUMP_COUNT }, (_, index) =>
+          command(`Thread ${index + 1}`, `thread.jump${index + 1}`)
         )
       },
       SEPARATOR,
@@ -120,17 +120,17 @@ export const MENUS: ReadonlyArray<MenuDef> = [
     ]
   },
   {
-    title: 'Session',
+    title: 'Thread',
     role: null,
     items: [
-      command('New Session', 'session.new'),
+      command('New Thread', 'thread.new'),
       SEPARATOR,
-      command('Send Message', 'session.send'),
-      command('Stop', 'session.stop'),
-      command('Choose Model…', 'session.modelPicker'),
-      command('Dictation', 'session.dictate'),
+      command('Send Message', 'thread.send'),
+      command('Stop', 'thread.stop'),
+      command('Choose Model…', 'thread.modelPicker'),
+      command('Dictation', 'thread.dictate'),
       SEPARATOR,
-      command('Close Split', 'session.closeSplit')
+      command('Close Split', 'thread.closeSplit')
     ]
   },
   {

@@ -7,14 +7,14 @@ import { cn } from '@/lib/utils'
 
 import { memoryLine, undoMemoryChange } from '../utils'
 
-type MemoryChatLineProps = { sessionId: string; item: Extract<ChatItem, { kind: 'memory' }> }
+type MemoryChatLineProps = { threadId: string; item: Extract<ChatItem, { kind: 'memory' }> }
 
-export const MemoryChatLine = ({ sessionId, item }: MemoryChatLineProps) => {
+export const MemoryChatLine = ({ threadId, item }: MemoryChatLineProps) => {
   const [isUndoing, setIsUndoing] = useState(false)
 
   const handleUndo = async () => {
     setIsUndoing(true)
-    await undoMemoryChange(sessionId, item.id)
+    await undoMemoryChange(threadId, item.id)
     setIsUndoing(false)
   }
 

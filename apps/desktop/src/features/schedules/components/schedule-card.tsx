@@ -26,7 +26,7 @@ export const ScheduleCard = ({ schedule }: ScheduleCardProps) => {
   return (
     <div className="group/card relative flex min-h-28 flex-col gap-1.5 rounded-lg border bg-card p-3 hover:bg-accent/40">
       <Link
-        to="/sessions/schedules/$scheduleId"
+        to="/threads/schedules/$scheduleId"
         params={{ scheduleId: schedule.id }}
         aria-label={`${schedule.name}, ${scheduleStatusLabel(schedule)}${schedule.unread ? ', new run' : ''}`}
         className="absolute inset-0 rounded-lg focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"

@@ -1,0 +1,152 @@
+import { Link } from '@tanstack/react-router'
+import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react'
+import { memo, useState } from 'react'
+
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import type { SubThread, SubThreadStatus } from '@/features/workspace/types'
+import { formatDuration } from '@/features/workspace/utils'
+import type { AgentKind } from '@/lib/ipc'
+import { cn } from '@/lib/utils'
+
+import { SUB_THREAD_STATUS_LABELS } from '../constants'
+import { subagentActivity, subagentElapsed, subagentGroupElapsed, subagentSummary, useNow } from '../utils'
+import { AgentLogo } from './agent-logo'
+
+// The light value is darkened so the running hue keeps AA contrast on light themes.
+const RUNNING_TEXT = 'text-[#2a76c6] dark:text-[#61afef]'
+
+const STATUS_DOTS: Record<SubThreadStatus, string> = {
+  running: 'bg-[#2a76c6] dark:bg-[#61afef]',
+  done: 'bg-git-added',
+  failed: 'bg-destructive',
+  stopped: 'bg-muted-foreground/60'
+}
+
+const SUMMARY_CLASSES: Record<SubThreadStatus, string | undefined> = {
+  running: RUNNING_TEXT,
+  done: undefined,
+  failed: 'text-destructive',
+  stopped: undefined
+}
+
+const MAX_AVATARS = 3
+
+type SubagentAvatarProps = { agent: AgentKind; status?: SubThreadStatus }
+
+const SubagentAvatar = ({ agent, status }: SubagentAvatarProps) => (
+  <span
+    aria-hidden
+    className="relative inline-flex size-6 shrink-0 items-center justify-center rounded-full border bg-muted ring-2 ring-background"
+  >
+    <AgentLogo agent={agent} className="size-3.5" />
+    {status ? (
+      <span
+        className={cn('absolute -top-px -right-px size-2 rounded-full ring-2 ring-background', STATUS_DOTS[status])}
+      />
+    ) : null}
+  </span>
+)
+
+type SubagentEntryProps = { threadId: string; agent: AgentKind; subThread: SubThread; now: number }
+
+const SubagentEntry = ({ threadId, agent, subThread, now }: SubagentEntryProps) => {
+  const isRunning = subThread.status === 'running'
+  const isFailed = subThread.status === 'failed'
+  const elapsed = subagentElapsed(subThread, now)
+  const detail = isRunning ? (subagentActivity(subThread) ?? 'Starting…') : subThread.title
+  return (
+    <Link
+      to="/threads/$threadId/$subThreadId"
+      params={{ threadId, subThreadId: subThread.id }}
+      className="group/entry flex min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-accent/50 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+    >
+      <SubagentAvatar agent={agent} status={subThread.status} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-sm font-medium">{subThread.description || subThread.title}</span>
+        <span className={cn('truncate text-xs text-muted-foreground', isFailed && 'text-destructive')}>{detail}</span>
+      </span>
+      <span
+        className={cn(
+          'hidden shrink-0 text-xs text-muted-foreground @min-[420px]:inline',
+          isFailed && 'text-destructive'
+        )}
+      >
+        {SUB_THREAD_STATUS_LABELS[subThread.status]}
+      </span>
+      {elapsed !== null ? (
+        <span className="shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+          {formatDuration(elapsed)}
+        </span>
+      ) : null}
+      <ChevronRightIcon
+        className="size-3.5 shrink-0 text-muted-foreground/60 transition-colors group-hover/entry:text-foreground"
+      />
+    </Link>
+  )
+}
+
+type SubagentGroupProps = { threadId: string; agent: AgentKind; subThreads: Array<SubThread> }
+
+const sameMembers = (previous: SubagentGroupProps, next: SubagentGroupProps) =>
+  previous.threadId === next.threadId &&
+  previous.agent === next.agent &&
+  previous.subThreads.length === next.subThreads.length &&
+  previous.subThreads.every((sub, index) => sub === next.subThreads[index])
+
+export const SubagentGroup = memo(({ threadId, agent, subThreads }: SubagentGroupProps) => {
+  const [toggled, setToggled] = useState<boolean | null>(null)
+
+  const isRunning = subThreads.some((sub) => sub.status === 'running')
+  const now = useNow(isRunning)
+
+  const open = toggled ?? isRunning
+  const elapsed = subagentGroupElapsed(subThreads, now)
+  const summary = subagentSummary(subThreads)
+  const label = `${subThreads.length} subagents`
+  return (
+    <Collapsible open={open} onOpenChange={setToggled}>
+      <CollapsibleTrigger
+        aria-label={`${label}: ${summary.map((part) => part.text).join(', ')}`}
+        className={cn(
+          'flex w-full min-w-0 items-center gap-2.5 rounded-md py-1 pr-3 text-left transition-opacity hover:opacity-100 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none',
+          !open && !isRunning && 'opacity-70'
+        )}
+      >
+        <span aria-hidden className="flex shrink-0 items-center -space-x-1.5">
+          {subThreads.slice(0, MAX_AVATARS).map((sub) => (
+            <SubagentAvatar key={sub.id} agent={agent} />
+          ))}
+          {subThreads.length > MAX_AVATARS ? (
+            <span className="relative inline-flex size-6 items-center justify-center rounded-full border bg-muted text-[10px] font-medium text-muted-foreground ring-2 ring-background">
+              +{subThreads.length - MAX_AVATARS}
+            </span>
+          ) : null}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-sm font-medium">{label}</span>
+          <span className="truncate text-xs text-muted-foreground">
+            {summary.map((part, index) => (
+              <span key={part.status}>
+                {index > 0 ? ' · ' : null}
+                <span className={cn(SUMMARY_CLASSES[part.status])}>{part.text}</span>
+              </span>
+            ))}
+          </span>
+        </span>
+        {elapsed !== null ? (
+          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{formatDuration(elapsed)}</span>
+        ) : null}
+        <ChevronDownIcon
+          className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')}
+        />
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <div className="mt-1 flex flex-col rounded-lg border bg-card/40 p-1">
+          {subThreads.map((sub) => (
+            <SubagentEntry key={sub.id} threadId={threadId} agent={agent} subThread={sub} now={now} />
+          ))}
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}, sameMembers)

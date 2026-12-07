@@ -11,7 +11,7 @@ import { useLayout } from '@/features/shell/store'
 import { registerCommands } from '@/features/shortcuts/store'
 import { keys } from '@/features/shortcuts/utils'
 import { useWorkspace } from '@/features/workspace/store'
-import { findProject, useActiveSessionId } from '@/features/workspace/utils'
+import { findProject, useActiveThreadId } from '@/features/workspace/utils'
 import { ipc, type TerminalEvent } from '@/lib/ipc'
 
 import {
@@ -610,12 +610,12 @@ export const isInTerminal = (target: EventTarget | null) =>
   target instanceof Element && target.closest('.xterm') !== null
 
 export const useTerminalCwd = () => {
-  const sessionId = useActiveSessionId()
+  const threadId = useActiveThreadId()
   return useWorkspace((state) => {
-    const session = state.sessions.find((item) => item.id === sessionId)
-    if (!session) return findProject(state.projects, state.draftProject)?.path ?? null
-    if (session.projectId === null) return session.scratchPath
-    return state.projects.find((project) => project.id === session.projectId)?.path ?? null
+    const thread = state.threads.find((item) => item.id === threadId)
+    if (!thread) return findProject(state.projects, state.draftProject)?.path ?? null
+    if (thread.projectId === null) return thread.scratchPath
+    return state.projects.find((project) => project.id === thread.projectId)?.path ?? null
   })
 }
 

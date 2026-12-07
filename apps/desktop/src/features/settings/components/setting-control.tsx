@@ -34,7 +34,7 @@ import {
   FallbackModelSelect
 } from './default-agent-select'
 import { FontPicker } from './font-picker'
-import { NewSessionProjectSelect } from './new-session-project-select'
+import { NewThreadProjectSelect } from './new-thread-project-select'
 import { SnoozePresetsEditor } from './snooze-presets-editor'
 
 type SettingControlProps = { field: SettingsField; id: string; describedBy: string }
@@ -85,8 +85,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <DiffColorsSelect id={id} describedBy={describedBy} />
     case 'snoozePresets':
       return <SnoozePresetsEditor id={id} describedBy={describedBy} />
-    case 'newSessionProject':
-      return <NewSessionProjectSelect id={id} describedBy={describedBy} />
+    case 'newThreadProject':
+      return <NewThreadProjectSelect id={id} describedBy={describedBy} />
     case 'defaultEffort':
       return <DefaultEffortSelect id={id} describedBy={describedBy} />
     case 'fallbackInstance':
@@ -141,7 +141,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
           {settings.autoSettleDays === 1 ? 'day' : 'days'}
         </div>
       )
-    case 'confirmDeleteSession':
+    case 'confirmDeleteThread':
     case 'confirmCloseTerminal':
     case 'keepAwake':
     case 'diffHideWhitespace':

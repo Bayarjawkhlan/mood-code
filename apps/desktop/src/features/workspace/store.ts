@@ -3,37 +3,37 @@ import { create } from 'zustand'
 import type { ModelChoice } from '@/features/models/types'
 import type { AgentKind } from '@/lib/ipc'
 
-import type { LocationKey, Project, ProjectChoice, ProjectColorId, ProjectId, Session } from './types'
+import type { LocationKey, Project, ProjectChoice, ProjectColorId, ProjectId, Thread } from './types'
 
 type WorkspaceStore = {
   projects: Array<Project>
-  sessions: Array<Session>
+  threads: Array<Thread>
   projectFilter: ProjectChoice | null
-  lastSessionId: string | null
+  lastThreadId: string | null
   activeProjectKey: LocationKey | null
   draftProject: ProjectChoice | null
   draftOpen: boolean
   paletteOpen: boolean
   search: string
-  viewingSessionId: string | null
+  viewingThreadId: string | null
   addProject: (path: string, color: ProjectColorId) => { project: Project; isNew: boolean }
   updateProject: (id: string, patch: Partial<Omit<Project, 'id' | 'path'>>) => void
   removeProject: (id: string) => void
   setProjectFilter: (filter: ProjectChoice | null) => void
   setActiveProjectKey: (key: LocationKey | null) => void
-  openSession: (id: string, options?: { keepActiveProject?: boolean }) => void
+  openThread: (id: string, options?: { keepActiveProject?: boolean }) => void
   setDraftProject: (choice: ProjectChoice | null) => void
   setDraftOpen: (draftOpen: boolean) => void
   setPaletteOpen: (open: boolean) => void
   setSearch: (search: string) => void
-  setViewingSession: (id: string | null) => void
-  createSession: (projectId: ProjectId | null, agent: AgentKind, choice: ModelChoice | null) => Session
-  addSession: (session: Session) => void
-  updateSession: (id: string, patch: Partial<Session>) => void
-  changeSession: (id: string, change: (session: Session) => Session) => void
-  deleteSession: (id: string) => void
-  settleSessions: (ids: ReadonlySet<string>, at: number) => void
-  placeSession: (id: string, patch: Partial<Pick<Session, PlacementField>>) => void
+  setViewingThread: (id: string | null) => void
+  createThread: (projectId: ProjectId | null, agent: AgentKind, choice: ModelChoice | null) => Thread
+  addThread: (thread: Thread) => void
+  updateThread: (id: string, patch: Partial<Thread>) => void
+  changeThread: (id: string, change: (thread: Thread) => Thread) => void
+  deleteThread: (id: string) => void
+  settleThreads: (ids: ReadonlySet<string>, at: number) => void
+  placeThread: (id: string, patch: Partial<Pick<Thread, PlacementField>>) => void
 }
 
 type PlacementField = 'pinnedAt' | 'archivedAt' | 'settledAt' | 'snoozedUntil'
@@ -42,11 +42,11 @@ export const newId = () => crypto.randomUUID()
 
 const baseName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path
 
-const touch = (sessions: Array<Session>, id: string, change: (session: Session) => Session) =>
-  sessions.map((session) => (session.id === id ? { ...change(session), updatedAt: Date.now() } : session))
+const touch = (threads: Array<Thread>, id: string, change: (thread: Thread) => Thread) =>
+  threads.map((thread) => (thread.id === id ? { ...change(thread), updatedAt: Date.now() } : thread))
 
-export const locationKeyOf = (session: Pick<Session, 'projectId' | 'scratchPath'>): LocationKey | null =>
-  session.projectId ?? session.scratchPath
+export const locationKeyOf = (thread: Pick<Thread, 'projectId' | 'scratchPath'>): LocationKey | null =>
+  thread.projectId ?? thread.scratchPath
 
 const markUsed = (projects: Array<Project>, id: string | null) =>
   id === null
@@ -55,15 +55,15 @@ const markUsed = (projects: Array<Project>, id: string | null) =>
 
 export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
   projects: [],
-  sessions: [],
+  threads: [],
   projectFilter: null,
-  lastSessionId: null,
+  lastThreadId: null,
   activeProjectKey: null,
   draftProject: null,
   draftOpen: false,
   paletteOpen: false,
   search: '',
-  viewingSessionId: null,
+  viewingThreadId: null,
   addProject: (path, color) => {
     const existing = get().projects.find((project) => project.path === path)
     if (existing) return { project: existing, isNew: false }
@@ -86,41 +86,41 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
     })),
   removeProject: (id) =>
     set((state) => {
-      const sessions = state.sessions.filter((session) => session.projectId !== id)
+      const threads = state.threads.filter((thread) => thread.projectId !== id)
       return {
         projects: state.projects.filter((project) => project.id !== id),
-        sessions,
+        threads,
         projectFilter: state.projectFilter === id ? null : state.projectFilter,
         draftProject: state.draftProject === id ? null : state.draftProject,
         activeProjectKey: state.activeProjectKey === id ? null : state.activeProjectKey,
-        lastSessionId: sessions.some((session) => session.id === state.lastSessionId) ? state.lastSessionId : null
+        lastThreadId: threads.some((thread) => thread.id === state.lastThreadId) ? state.lastThreadId : null
       }
     }),
   setProjectFilter: (projectFilter) => set({ projectFilter }),
   setActiveProjectKey: (activeProjectKey) => set({ activeProjectKey }),
-  openSession: (id, options) =>
+  openThread: (id, options) =>
     set((state) => {
-      const session = state.sessions.find((candidate) => candidate.id === id)
-      const sessions = session?.unread
-        ? state.sessions.map((candidate) => (candidate.id === id ? { ...candidate, unread: false } : candidate))
-        : state.sessions
-      const follows = session !== undefined && !options?.keepActiveProject
-      const focus = { draftOpen: false, activeProjectKey: follows ? locationKeyOf(session) : state.activeProjectKey }
-      if (state.lastSessionId === id) return { sessions, ...focus }
-      return { sessions, ...focus, lastSessionId: id, projects: markUsed(state.projects, session?.projectId ?? null) }
+      const thread = state.threads.find((candidate) => candidate.id === id)
+      const threads = thread?.unread
+        ? state.threads.map((candidate) => (candidate.id === id ? { ...candidate, unread: false } : candidate))
+        : state.threads
+      const follows = thread !== undefined && !options?.keepActiveProject
+      const focus = { draftOpen: false, activeProjectKey: follows ? locationKeyOf(thread) : state.activeProjectKey }
+      if (state.lastThreadId === id) return { threads, ...focus }
+      return { threads, ...focus, lastThreadId: id, projects: markUsed(state.projects, thread?.projectId ?? null) }
     }),
   setDraftProject: (draftProject) => set({ draftProject }),
   setDraftOpen: (draftOpen) => set({ draftOpen }),
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
   setSearch: (search) => set({ search }),
-  setViewingSession: (viewingSessionId) => set({ viewingSessionId }),
-  createSession: (projectId, agent, choice) => {
+  setViewingThread: (viewingThreadId) => set({ viewingThreadId }),
+  createThread: (projectId, agent, choice) => {
     const now = Date.now()
-    const session: Session = {
+    const thread: Thread = {
       id: newId(),
       projectId,
       scratchPath: null,
-      title: 'New session',
+      title: 'New thread',
       agent,
       externalId: null,
       pendingStart: null,
@@ -138,45 +138,45 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
       queue: [],
       unread: false,
       items: [],
-      subSessions: []
+      subThreads: []
     }
     set((state) => ({
-      sessions: [session, ...state.sessions],
-      lastSessionId: session.id,
+      threads: [thread, ...state.threads],
+      lastThreadId: thread.id,
       draftProject: null,
       projects: markUsed(state.projects, projectId)
     }))
-    return session
+    return thread
   },
-  addSession: (session) =>
-    set((state) => ({ sessions: [session, ...state.sessions], projects: markUsed(state.projects, session.projectId) })),
-  updateSession: (id, patch) =>
+  addThread: (thread) =>
+    set((state) => ({ threads: [thread, ...state.threads], projects: markUsed(state.projects, thread.projectId) })),
+  updateThread: (id, patch) =>
     set((state) => {
-      const sessions = touch(state.sessions, id, (session) => ({ ...session, ...patch }))
-      const before = state.sessions.find((session) => session.id === id)
-      // A no-project session learns its scratch folder after it opens; the active location follows it there.
+      const threads = touch(state.threads, id, (thread) => ({ ...thread, ...patch }))
+      const before = state.threads.find((thread) => thread.id === id)
+      // A no-project thread learns its scratch folder after it opens; the active location follows it there.
       const followsScratch =
         patch.scratchPath !== undefined &&
         before?.projectId === null &&
         (state.activeProjectKey === before.scratchPath ||
-          (state.activeProjectKey === null && state.viewingSessionId === id))
-      return followsScratch ? { sessions, activeProjectKey: patch.scratchPath ?? null } : { sessions }
+          (state.activeProjectKey === null && state.viewingThreadId === id))
+      return followsScratch ? { threads, activeProjectKey: patch.scratchPath ?? null } : { threads }
     }),
-  changeSession: (id, change) => set((state) => ({ sessions: touch(state.sessions, id, change) })),
-  deleteSession: (id) =>
+  changeThread: (id, change) => set((state) => ({ threads: touch(state.threads, id, change) })),
+  deleteThread: (id) =>
     set((state) => ({
-      sessions: state.sessions.filter((session) => session.id !== id),
-      lastSessionId: state.lastSessionId === id ? null : state.lastSessionId
+      threads: state.threads.filter((thread) => thread.id !== id),
+      lastThreadId: state.lastThreadId === id ? null : state.lastThreadId
     })),
-  // Leaves `updatedAt` alone, unlike updateSession, so settling does not count as activity.
-  settleSessions: (ids, at) =>
+  // Leaves `updatedAt` alone, unlike updateThread, so settling does not count as activity.
+  settleThreads: (ids, at) =>
     set((state) => ({
-      sessions: state.sessions.map((session) => (ids.has(session.id) ? { ...session, settledAt: at } : session))
+      threads: state.threads.map((thread) => (ids.has(thread.id) ? { ...thread, settledAt: at } : thread))
     })),
-  // Where a session sits in the list is not activity either, so `updatedAt` stays.
-  placeSession: (id, patch) =>
+  // Where a thread sits in the list is not activity either, so `updatedAt` stays.
+  placeThread: (id, patch) =>
     set((state) => ({
-      sessions: state.sessions.map((session) => (session.id === id ? { ...session, ...patch } : session))
+      threads: state.threads.map((thread) => (thread.id === id ? { ...thread, ...patch } : thread))
     }))
 }))
 

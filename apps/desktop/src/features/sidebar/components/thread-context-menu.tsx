@@ -1,0 +1,158 @@
+import { useNavigate, useParams } from '@tanstack/react-router'
+import {
+  AlarmClockIcon,
+  ArchiveIcon,
+  CheckIcon,
+  Columns2Icon,
+  FolderIcon,
+  GitBranchIcon,
+  GitForkIcon,
+  PinIcon,
+  PinOffIcon,
+  RotateCcwIcon,
+  Settings2Icon,
+  Trash2Icon
+} from 'lucide-react'
+import { useState } from 'react'
+
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+  ContextMenuTrigger
+} from '@/components/ui/context-menu'
+import { useCapabilities } from '@/features/models/store'
+import { forkThread } from '@/features/threads/utils'
+import { useSettings, useSettingsDialog } from '@/features/settings/store'
+import { useSplits } from '@/features/splits/store'
+import { useCanOpenInSplit } from '@/features/splits/utils'
+import { useWorkspace } from '@/features/workspace/store'
+import type { Thread } from '@/features/workspace/types'
+import { setThreadArchived, setThreadPinned, settleThread } from '@/features/workspace/utils'
+import { ipc } from '@/lib/ipc'
+
+import { copyToClipboard, requestDeleteThread } from '../utils'
+import { DeleteThreadDialog } from './delete-thread-dialog'
+import { SnoozeContextItems } from './snooze-menu-items'
+
+type ThreadContextMenuProps = { thread: Thread; children: React.ReactNode }
+
+export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) => {
+  const params = useParams({ strict: false })
+  const navigate = useNavigate()
+
+  const projectPath = useWorkspace(
+    (state) => state.projects.find((project) => project.id === thread.projectId)?.path ?? null
+  )
+  const openInSplit = useSplits((state) => state.openInSplit)
+  const canOpenInSplit = useCanOpenInSplit(thread.id)
+  const openProjectSettings = useSettingsDialog((state) => state.openProject)
+  const confirmsDelete = useSettings((state) => state.confirmDeleteThread)
+  const canFork = useCapabilities(thread.agent)?.fork === true
+
+  const [branch, setBranch] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  const root = thread.projectId === null ? thread.scratchPath : projectPath
+
+  const handleOpenChange = (open: boolean) => {
+    if (!open) return
+    setBranch(null)
+    if (root === null) return
+    ipc
+      .gitBranches(root)
+      .then((branches) => setBranch(branches.current))
+      .catch(() => setBranch(null))
+  }
+
+  const handleOpenInSplit = () => {
+    openInSplit(thread.id)
+    // On a thread page the splits view moves the URL to the new split itself.
+    if (params.threadId === undefined) {
+      void navigate({ to: '/threads/$threadId', params: { threadId: thread.id } })
+    }
+  }
+
+  const handleFork = async () => {
+    const forkId = await forkThread(thread.id, null)
+    if (forkId) void navigate({ to: '/threads/$threadId', params: { threadId: forkId } })
+  }
+
+  const isSettled = thread.settledAt !== null
+  const isPinned = thread.pinnedAt !== null && !isSettled
+  return (
+    <>
+      <ContextMenu onOpenChange={handleOpenChange}>
+        <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+        <ContextMenuContent className="min-w-48">
+          <ContextMenuItem disabled={!canOpenInSplit} onSelect={handleOpenInSplit}>
+            <Columns2Icon />
+            Open in split
+          </ContextMenuItem>
+          <ContextMenuItem disabled={root === null} onSelect={() => root && void copyToClipboard(root, 'Path')}>
+            <FolderIcon />
+            Copy path
+          </ContextMenuItem>
+          <ContextMenuItem
+            disabled={branch === null}
+            onSelect={() => branch && void copyToClipboard(branch, 'Branch name')}
+          >
+            <GitBranchIcon />
+            Copy branch
+          </ContextMenuItem>
+          <ContextMenuItem
+            disabled={thread.projectId === null}
+            onSelect={() => thread.projectId && openProjectSettings(thread.projectId)}
+          >
+            <Settings2Icon />
+            Project settings…
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem onSelect={() => setThreadPinned(thread.id, !isPinned)}>
+            {isPinned ? <PinOffIcon /> : <PinIcon />}
+            {isPinned ? 'Unpin thread' : 'Pin thread'}
+          </ContextMenuItem>
+          {canFork ? (
+            <ContextMenuItem disabled={thread.externalId === null} onSelect={() => void handleFork()}>
+              <GitForkIcon />
+              Fork thread
+            </ContextMenuItem>
+          ) : null}
+          <ContextMenuSub>
+            <ContextMenuSubTrigger>
+              <AlarmClockIcon />
+              Snooze
+            </ContextMenuSubTrigger>
+            <ContextMenuSubContent className="min-w-56">
+              <SnoozeContextItems threadId={thread.id} />
+            </ContextMenuSubContent>
+          </ContextMenuSub>
+          <ContextMenuItem onSelect={() => settleThread(thread.id, !isSettled)}>
+            {isSettled ? <RotateCcwIcon /> : <CheckIcon />}
+            {isSettled ? 'Restore' : 'Settle'}
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem
+            disabled={thread.turnStartedAt !== null}
+            onSelect={() => setThreadArchived(thread.id, true)}
+          >
+            <ArchiveIcon />
+            Archive thread
+          </ContextMenuItem>
+          <ContextMenuItem
+            variant="destructive"
+            onSelect={() => requestDeleteThread(thread.id, () => setDeleting(true))}
+          >
+            <Trash2Icon />
+            {confirmsDelete ? 'Delete thread…' : 'Delete thread'}
+          </ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
+      <DeleteThreadDialog thread={thread} open={deleting} onOpenChange={setDeleting} />
+    </>
+  )
+}

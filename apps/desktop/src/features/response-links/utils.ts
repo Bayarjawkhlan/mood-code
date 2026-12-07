@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } f
 import { useEditor } from '@/features/editor/store'
 import { revealInFile } from '@/features/editor/utils'
 import { isInside, revealInFinder, revealInTree } from '@/features/files/utils'
-import { sessionRootIn } from '@/features/sessions/utils'
+import { threadRootIn } from '@/features/threads/utils'
 import { useLayout } from '@/features/shell/store'
 import { newTerminal } from '@/features/terminal/utils'
 import { locationKeyOf, useWorkspace } from '@/features/workspace/store'
@@ -181,14 +181,14 @@ export const PathScopeContext = createContext<PathScope | null>(null)
 
 export const usePathScope = () => useContext(PathScopeContext)
 
-export const useSessionPathScope = (sessionId: string) => {
+export const useThreadPathScope = (threadId: string) => {
   const root = useWorkspace((state) => {
-    const session = state.sessions.find((item) => item.id === sessionId)
-    return session ? sessionRootIn(state.projects, session) : null
+    const thread = state.threads.find((item) => item.id === threadId)
+    return thread ? threadRootIn(state.projects, thread) : null
   })
   const key = useWorkspace((state) => {
-    const session = state.sessions.find((item) => item.id === sessionId)
-    return session ? locationKeyOf(session) : null
+    const thread = state.threads.find((item) => item.id === threadId)
+    return thread ? locationKeyOf(thread) : null
   })
 
   return useMemo<PathScope>(() => ({ root, key }), [root, key])

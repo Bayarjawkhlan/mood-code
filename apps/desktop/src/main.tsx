@@ -39,7 +39,7 @@ const AppToaster = () => {
   return <Toaster theme={isDarkTheme(theme) ? 'dark' : 'light'} position="bottom-right" />
 }
 
-// State loads before the first render so persisted sessions never flash.
+// State loads before the first render so persisted threads never flash.
 void hydrate().then((notice) => {
   createRoot(root).render(
     <StrictMode>

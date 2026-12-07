@@ -636,7 +636,7 @@ fn kind_rank(kind: AgentKind) -> usize {
         .unwrap_or_default()
 }
 
-// The accounts the app knew before instances (`accounts.accounts` in state.json) keep their ids, so sessions'
+// The accounts the app knew before instances (`accounts.accounts` in state.json) keep their ids, so threads'
 // saved model choices and favourites still point at them.
 fn legacy_instances(legacy: Option<&Value>) -> Vec<Instance> {
     let accounts = legacy.map(|legacy| &legacy["accounts"]);

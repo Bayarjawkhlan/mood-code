@@ -16,7 +16,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Switch } from '@/components/ui/switch'
 import { useProviders } from '@/features/models/store'
 import { choiceLabel } from '@/features/models/utils'
-import { SessionChat } from '@/features/sessions/components/session-chat'
+import { ThreadChat } from '@/features/threads/components/thread-chat'
 import { ACCESS_OPTIONS } from '@/features/settings/constants'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { cn } from '@/lib/utils'
@@ -24,7 +24,7 @@ import { cn } from '@/lib/utils'
 import { useSchedules } from '../store'
 import type { Schedule } from '../types'
 import {
-  ensureChatSession,
+  ensureChatThread,
   folderLabel,
   formatWhen,
   repeatLabel,
@@ -57,7 +57,7 @@ export const SchedulePage = ({ scheduleId }: SchedulePageProps) => {
   const exists = schedule !== undefined
   useEffect(() => {
     if (!exists) return
-    ensureChatSession(scheduleId).catch((error: unknown) =>
+    ensureChatThread(scheduleId).catch((error: unknown) =>
       toast.error(`Could not open the schedule’s chat: ${String(error)}`)
     )
   }, [exists, scheduleId])
@@ -75,7 +75,7 @@ export const SchedulePage = ({ scheduleId }: SchedulePageProps) => {
           <BreadcrumbList className="flex-nowrap">
             <BreadcrumbItem>
               <BreadcrumbLink asChild>
-                <Link to="/sessions/schedules">Schedules</Link>
+                <Link to="/threads/schedules">Schedules</Link>
               </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
@@ -125,10 +125,10 @@ export const SchedulePage = ({ scheduleId }: SchedulePageProps) => {
             <ScheduleHistory schedule={schedule} className="rounded-lg border @3xl:hidden" />
           </div>
           <div className="h-1/2 min-h-72 shrink-0 border-t">
-            {schedule.chatSessionId ? (
-              <SessionChat
-                key={schedule.chatSessionId}
-                sessionId={schedule.chatSessionId}
+            {schedule.chatThreadId ? (
+              <ThreadChat
+                key={schedule.chatThreadId}
+                threadId={schedule.chatThreadId}
                 autoFocus={false}
                 layout="embedded"
               />

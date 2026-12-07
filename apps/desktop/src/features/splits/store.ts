@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 
 import { newId, useWorkspace } from '@/features/workspace/store'
-import type { Session } from '@/features/workspace/types'
+import type { Thread } from '@/features/workspace/types'
 
 import { MAX_SPLITS } from './constants'
 import type { Split, SplitPage } from './types'
@@ -10,9 +10,9 @@ type SplitsStore = {
   splits: Array<Split>
   focused: number
   isPickerOpen: boolean
-  show: (sessionId: string, subId: string | null) => void
+  show: (threadId: string, subId: string | null) => void
   showPage: (page: SplitPage) => void
-  openInSplit: (sessionId: string) => void
+  openInSplit: (threadId: string) => void
   focus: (index: number) => void
   close: (index: number) => void
   resize: (sizes: Record<string, number>) => void
@@ -39,9 +39,9 @@ const withoutSplit = (splits: Array<Split>, focused: number, index: number) => {
   return { splits: rest, focused: Math.max(0, Math.min(next, rest.length - 1)) }
 }
 
-const newSplit = (sessionId: string, subId: string | null, size: number): Split => ({
+const newSplit = (threadId: string, subId: string | null, size: number): Split => ({
   id: newId(),
-  sessionId,
+  threadId,
   subId,
   size
 })
@@ -50,22 +50,22 @@ export const useSplits = create<SplitsStore>()((set, get) => ({
   splits: [],
   focused: 0,
   isPickerOpen: false,
-  show: (sessionId, subId) => {
+  show: (threadId, subId) => {
     const { splits, focused } = get()
     if (splits.length === 0) {
-      set({ splits: [newSplit(sessionId, subId, 100)], focused: 0 })
+      set({ splits: [newSplit(threadId, subId, 100)], focused: 0 })
       return
     }
-    const shownAt = splits.findIndex((split) => !split.page && split.sessionId === sessionId)
+    const shownAt = splits.findIndex((split) => !split.page && split.threadId === threadId)
     const target = shownAt === -1 ? focused : shownAt
     const current = splits[target]
     if (!current) return
-    const changed = current.page !== undefined || current.sessionId !== sessionId || current.subId !== subId
+    const changed = current.page !== undefined || current.threadId !== threadId || current.subId !== subId
     if (!changed && target === focused) return
     set({
       focused: target,
       splits: changed
-        ? splits.map((split, at) => (at === target ? { id: split.id, size: split.size, sessionId, subId } : split))
+        ? splits.map((split, at) => (at === target ? { id: split.id, size: split.size, threadId, subId } : split))
         : splits
     })
   },
@@ -84,16 +84,16 @@ export const useSplits = create<SplitsStore>()((set, get) => ({
       splits:
         shownAt === -1
           ? splits.map((split, at) =>
-              at === target ? { id: split.id, size: split.size, sessionId: '', subId: null, page } : split
+              at === target ? { id: split.id, size: split.size, threadId: '', subId: null, page } : split
             )
           : splits
     })
   },
-  openInSplit: (sessionId) => {
+  openInSplit: (threadId) => {
     const { splits, focused } = get()
-    if (splits.length >= MAX_SPLITS || splits.some((split) => split.sessionId === sessionId)) return
+    if (splits.length >= MAX_SPLITS || splits.some((split) => split.threadId === threadId)) return
     const at = splits.length === 0 ? 0 : focused + 1
-    const next = [...splits.slice(0, at), newSplit(sessionId, null, 0), ...splits.slice(at)]
+    const next = [...splits.slice(0, at), newSplit(threadId, null, 0), ...splits.slice(at)]
     set({ splits: evenSizes(next), focused: at })
   },
   focus: (index) => {
@@ -106,12 +106,12 @@ export const useSplits = create<SplitsStore>()((set, get) => ({
 }))
 
 useWorkspace.subscribe((state, previous) => {
-  if (state.sessions === previous.sessions || state.sessions.length >= previous.sessions.length) return
-  const kept = new Set(state.sessions.map((session) => session.id))
+  if (state.threads === previous.threads || state.threads.length >= previous.threads.length) return
+  const kept = new Set(state.threads.map((thread) => thread.id))
   let { splits, focused } = useSplits.getState()
   for (let index = splits.length - 1; index >= 0; index--) {
     const split = splits[index]
-    if (split && !split.page && !kept.has(split.sessionId)) ({ splits, focused } = withoutSplit(splits, focused, index))
+    if (split && !split.page && !kept.has(split.threadId)) ({ splits, focused } = withoutSplit(splits, focused, index))
   }
   if (splits !== useSplits.getState().splits) useSplits.setState({ splits, focused })
 })
@@ -130,34 +130,34 @@ const parsePage = (raw: unknown): SplitPage | null => {
 
 const parseSize = (size: unknown) => (typeof size === 'number' && Number.isFinite(size) && size > 0 ? size : 0)
 
-const parseSplit = (raw: unknown, sessions: ReadonlyMap<string, Session>): Split | null => {
+const parseSplit = (raw: unknown, threads: ReadonlyMap<string, Thread>): Split | null => {
   if (typeof raw !== 'object' || raw === null) return null
-  const { id, sessionId, subId, size, page: rawPage } = raw as Record<string, unknown>
+  const { id, threadId, subId, size, page: rawPage } = raw as Record<string, unknown>
   const page = parsePage(rawPage)
-  if (typeof id === 'string' && page) return { id, sessionId: '', subId: null, size: parseSize(size), page }
-  if (typeof id !== 'string' || typeof sessionId !== 'string') return null
-  const session = sessions.get(sessionId)
-  if (!session) return null
-  const knownSub = typeof subId === 'string' && session.subSessions.some((sub) => sub.id === subId)
+  if (typeof id === 'string' && page) return { id, threadId: '', subId: null, size: parseSize(size), page }
+  if (typeof id !== 'string' || typeof threadId !== 'string') return null
+  const thread = threads.get(threadId)
+  if (!thread) return null
+  const knownSub = typeof subId === 'string' && thread.subThreads.some((sub) => sub.id === subId)
   return {
     id,
-    sessionId,
+    threadId,
     subId: knownSub ? subId : null,
     size: parseSize(size)
   }
 }
 
-export const hydrateSplits = (data: unknown, sessions: Array<Session>) => {
+export const hydrateSplits = (data: unknown, threads: Array<Thread>) => {
   if (typeof data !== 'object' || data === null) return
   const { splits: rawSplits, focused: rawFocused } = data as Record<string, unknown>
   if (!Array.isArray(rawSplits)) return
-  const byId = new Map(sessions.map((session) => [session.id, session]))
+  const byId = new Map(threads.map((thread) => [thread.id, thread]))
   const seen = new Set<string>()
   const splits: Array<Split> = []
   let focused = 0
   rawSplits.forEach((raw, index) => {
     const split = parseSplit(raw, byId)
-    const key = split?.page ? pageKey(split.page) : split?.sessionId
+    const key = split?.page ? pageKey(split.page) : split?.threadId
     if (!split || key === undefined || seen.has(key) || splits.length >= MAX_SPLITS) return
     seen.add(key)
     if (index === rawFocused) focused = splits.length

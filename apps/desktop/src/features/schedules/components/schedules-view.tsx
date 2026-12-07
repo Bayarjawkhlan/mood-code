@@ -43,7 +43,7 @@ export const SchedulesView = () => {
               <EmptyTitle>No schedules yet</EmptyTitle>
               <EmptyDescription>
                 A schedule runs an agent on its own at set times, like a morning summary or a nightly check. Each run is
-                a session you can open.
+                a thread you can open.
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
@@ -67,7 +67,7 @@ export const SchedulesView = () => {
           onClose={() => setIsCreating(false)}
           onCreated={(schedule) =>
             void navigate({
-              to: '/sessions/schedules/$scheduleId',
+              to: '/threads/schedules/$scheduleId',
               params: { scheduleId: schedule.id }
             })
           }

@@ -2,7 +2,7 @@ import { create } from 'zustand'
 
 import type { ModelChoice } from '@/features/models/types'
 import { defaultInstanceId, parseChoice } from '@/features/models/utils'
-import type { Session } from '@/features/workspace/types'
+import type { Thread } from '@/features/workspace/types'
 import type { Repeat } from '@/lib/ipc'
 
 import { HISTORY_LIMIT } from './constants'
@@ -119,20 +119,20 @@ const RUN_STATUSES: ReadonlyArray<RunStatus> = ['running', 'done', 'failed', 'st
 const numberOr = <T>(value: unknown, fallback: T) =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback
 
-// A run cannot outlive the app; one saved as running ends the way its session was restored.
-const parseRun = (raw: unknown, sessions: ReadonlyMap<string, Session>): ScheduleRun | null => {
+// A run cannot outlive the app; one saved as running ends the way its thread was restored.
+const parseRun = (raw: unknown, threads: ReadonlyMap<string, Thread>): ScheduleRun | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string') return null
-  const sessionId = typeof raw.sessionId === 'string' ? raw.sessionId : null
+  const threadId = typeof raw.threadId === 'string' ? raw.threadId : null
   const startedAt = numberOr(raw.startedAt, Date.now())
   const saved = RUN_STATUSES.find((status) => status === raw.status) ?? 'failed'
-  const session = sessionId ? sessions.get(sessionId) : undefined
-  const status = saved === 'running' ? (session?.lastTurnStatus ?? 'stopped') : saved
+  const thread = threadId ? threads.get(threadId) : undefined
+  const status = saved === 'running' ? (thread?.lastTurnStatus ?? 'stopped') : saved
   return {
     id: raw.id,
-    sessionId,
+    threadId,
     dueAt: numberOr(raw.dueAt, startedAt),
     startedAt,
-    endedAt: numberOr(raw.endedAt, saved === 'running' ? (session?.lastTurnEndedAt ?? startedAt) : null),
+    endedAt: numberOr(raw.endedAt, saved === 'running' ? (thread?.lastTurnEndedAt ?? startedAt) : null),
     status,
     late: raw.late === true,
     reason: typeof raw.reason === 'string' ? raw.reason : null
@@ -140,13 +140,13 @@ const parseRun = (raw: unknown, sessions: ReadonlyMap<string, Session>): Schedul
 }
 
 // A schedule with an unreadable agent choice or repeat is kept but paused, so the owner can fix it in the edit dialog.
-const parseSchedule = (raw: unknown, sessions: ReadonlyMap<string, Session>): Schedule | null => {
+const parseSchedule = (raw: unknown, threads: ReadonlyMap<string, Thread>): Schedule | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.name !== 'string') return null
   const choice = parseChoice(raw.choice)
   const repeat = parseRepeat(raw.repeat)
   const createdAt = numberOr(raw.createdAt, Date.now())
-  const chatSessionId =
-    typeof raw.chatSessionId === 'string' && sessions.has(raw.chatSessionId) ? raw.chatSessionId : null
+  const chatThreadId =
+    typeof raw.chatThreadId === 'string' && threads.has(raw.chatThreadId) ? raw.chatThreadId : null
   return {
     id: raw.id,
     name: raw.name,
@@ -157,18 +157,18 @@ const parseSchedule = (raw: unknown, sessions: ReadonlyMap<string, Session>): Sc
     enabled: raw.enabled === true && choice !== null && repeat !== null,
     suggestImprovements: raw.suggestImprovements === true,
     anchorAt: numberOr(raw.anchorAt, createdAt),
-    chatSessionId,
+    chatThreadId,
     unread: raw.unread === true,
     createdAt,
     history: Array.isArray(raw.history)
-      ? raw.history.map((run) => parseRun(run, sessions)).filter((run): run is ScheduleRun => run !== null)
+      ? raw.history.map((run) => parseRun(run, threads)).filter((run): run is ScheduleRun => run !== null)
       : []
   }
 }
 
-export const hydrateSchedules = (data: unknown, sessions: Array<Session>) => {
+export const hydrateSchedules = (data: unknown, threads: Array<Thread>) => {
   if (!isRecord(data) || !Array.isArray(data.schedules)) return
-  const byId = new Map(sessions.map((session) => [session.id, session]))
+  const byId = new Map(threads.map((thread) => [thread.id, thread]))
   const schedules = data.schedules
     .map((raw) => parseSchedule(raw, byId))
     .filter((schedule): schedule is Schedule => schedule !== null)

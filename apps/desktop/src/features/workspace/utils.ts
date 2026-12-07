@@ -3,7 +3,7 @@ import { open } from '@tauri-apps/plugin-dialog'
 import { useEffect, useMemo } from 'react'
 import { toast } from 'sonner'
 
-import { NEW_SESSION_PROJECT } from '@/features/settings/constants'
+import { NEW_THREAD_PROJECT } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
 import type { TimeFormat } from '@/features/settings/types'
 import { ipc } from '@/lib/ipc'
@@ -18,23 +18,23 @@ import type {
   ProjectColorId,
   ProjectIconId,
   ProjectId,
-  Session,
-  SessionBucket,
+  Thread,
+  ThreadBucket,
   SnoozeChoice,
   SnoozeDay,
   SnoozePreset
 } from './types'
 
-export const sessionBucket = (session: Session, now: number): SessionBucket => {
-  if (session.archivedAt !== null) return 'archived'
-  if (session.settledAt !== null) return 'settled'
-  if (session.snoozedUntil !== null && session.snoozedUntil > now) return 'snoozed'
+export const threadBucket = (thread: Thread, now: number): ThreadBucket => {
+  if (thread.archivedAt !== null) return 'archived'
+  if (thread.settledAt !== null) return 'settled'
+  if (thread.snoozedUntil !== null && thread.snoozedUntil > now) return 'snoozed'
   return 'active'
 }
 
 export const titleFromPrompt = (prompt: string) => {
   const line = prompt.trim().split('\n')[0] ?? ''
-  return line.length > 60 ? `${line.slice(0, 57)}…` : line || 'New session'
+  return line.length > 60 ? `${line.slice(0, 57)}…` : line || 'New thread'
 }
 
 export const relativeTime = (timestamp: number, now: number) => {
@@ -65,9 +65,9 @@ export const formatDuration = (ms: number) => {
 export const formatDateTime = (timestamp: number) =>
   new Date(timestamp).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-export const lastActivityAt = (session: Session) => session.lastTurnEndedAt ?? session.updatedAt
+export const lastActivityAt = (thread: Thread) => thread.lastTurnEndedAt ?? thread.updatedAt
 
-export const listOrderAt = (session: Session) => session.turnStartedAt ?? lastActivityAt(session)
+export const listOrderAt = (thread: Thread) => thread.turnStartedAt ?? lastActivityAt(thread)
 
 const MINUTE_MS = 60_000
 
@@ -145,25 +145,25 @@ export const snoozeChoices = (presets: ReadonlyArray<SnoozePreset>, now: Date) =
 export const snoozeChoiceUntil = (choice: SnoozeChoice) =>
   choice.preset.kind === 'after' ? Date.now() + choice.preset.minutes * MINUTE_MS : choice.until
 
-// A pin only means something in the active list, so parking a session takes its pin away.
-export const setSessionPinned = (id: string, pinned: boolean) =>
+// A pin only means something in the active list, so parking a thread takes its pin away.
+export const setThreadPinned = (id: string, pinned: boolean) =>
   useWorkspace
     .getState()
-    .placeSession(id, pinned ? { pinnedAt: Date.now(), settledAt: null, snoozedUntil: null } : { pinnedAt: null })
+    .placeThread(id, pinned ? { pinnedAt: Date.now(), settledAt: null, snoozedUntil: null } : { pinnedAt: null })
 
-export const settleSession = (id: string, settled: boolean) =>
-  useWorkspace.getState().placeSession(id, settled ? { settledAt: Date.now(), pinnedAt: null } : { settledAt: null })
+export const settleThread = (id: string, settled: boolean) =>
+  useWorkspace.getState().placeThread(id, settled ? { settledAt: Date.now(), pinnedAt: null } : { settledAt: null })
 
-export const snoozeSession = (id: string, until: number | null) =>
+export const snoozeThread = (id: string, until: number | null) =>
   useWorkspace
     .getState()
-    .placeSession(id, until === null ? { snoozedUntil: null } : { snoozedUntil: until, pinnedAt: null })
+    .placeThread(id, until === null ? { snoozedUntil: null } : { snoozedUntil: until, pinnedAt: null })
 
-export const setSessionArchived = (id: string, archived: boolean) =>
-  useWorkspace.getState().placeSession(id, archived ? { archivedAt: Date.now(), pinnedAt: null } : { archivedAt: null })
+export const setThreadArchived = (id: string, archived: boolean) =>
+  useWorkspace.getState().placeThread(id, archived ? { archivedAt: Date.now(), pinnedAt: null } : { archivedAt: null })
 
-export const runningSubagents = (session: Pick<Session, 'subSessions'>) =>
-  session.subSessions.filter((sub) => sub.kind === 'subagent' && sub.status === 'running').length
+export const runningSubagents = (thread: Pick<Thread, 'subThreads'>) =>
+  thread.subThreads.filter((sub) => sub.kind === 'subagent' && sub.status === 'running').length
 
 export const subagentsRunningLabel = (count: number) =>
   `${count} ${count === 1 ? 'subagent' : 'subagents'} running`
@@ -263,10 +263,10 @@ export const paletteProjects = (projects: Array<Project>) =>
 export const findProject = (projects: Array<Project>, choice: ProjectChoice | null) =>
   choice === null || choice === NO_PROJECT ? null : (projects.find((project) => project.id === choice) ?? null)
 
-export const useActiveSessionId = () => {
+export const useActiveThreadId = () => {
   const params = useParams({ strict: false })
-  const lastSessionId = useWorkspace((state) => state.lastSessionId)
-  return params.sessionId ?? lastSessionId
+  const lastThreadId = useWorkspace((state) => state.lastThreadId)
+  return params.threadId ?? lastThreadId
 }
 
 export const useActiveProject = () =>
@@ -281,9 +281,9 @@ export const useActiveLocation = (): ActiveLocation | null => {
   }, [key, project])
 }
 
-export const useSessionLocation = (sessionId: string): ActiveLocation | null => {
-  const projectId = useWorkspace((state) => state.sessions.find((item) => item.id === sessionId)?.projectId ?? null)
-  const scratchPath = useWorkspace((state) => state.sessions.find((item) => item.id === sessionId)?.scratchPath ?? null)
+export const useThreadLocation = (threadId: string): ActiveLocation | null => {
+  const projectId = useWorkspace((state) => state.threads.find((item) => item.id === threadId)?.projectId ?? null)
+  const scratchPath = useWorkspace((state) => state.threads.find((item) => item.id === threadId)?.scratchPath ?? null)
   const project = useWorkspace((state) => findProject(state.projects, projectId))
   return useMemo(() => {
     if (project) return { key: project.id, root: project.path, name: project.name, project }
@@ -295,30 +295,30 @@ export const useSessionLocation = (sessionId: string): ActiveLocation | null => 
 
 export const useScratchLocation = () =>
   useWorkspace((state) => {
-    const viewing = state.sessions.find((session) => session.id === state.viewingSessionId)
+    const viewing = state.threads.find((thread) => thread.id === state.viewingThreadId)
     if (viewing?.projectId === null && viewing.scratchPath) return viewing.scratchPath
-    const latest = state.sessions
-      .filter((session) => session.projectId === null && session.scratchPath !== null)
-      .reduce<Session | null>(
-        (best, session) => (best && listOrderAt(best) >= listOrderAt(session) ? best : session),
+    const latest = state.threads
+      .filter((thread) => thread.projectId === null && thread.scratchPath !== null)
+      .reduce<Thread | null>(
+        (best, thread) => (best && listOrderAt(best) >= listOrderAt(thread) ? best : thread),
         null
       )
     return latest?.scratchPath ?? null
   })
 
-// Where a new session starts when nothing was picked (Settings → Sessions → Project); null is no project.
-export const useDefaultSessionProject = () => {
+// Where a new thread starts when nothing was picked (Settings → Threads → Project); null is no project.
+export const useDefaultThreadProject = () => {
   const activeProject = useActiveProject()
-  const setting = useSettings((state) => state.newSessionProject)
+  const setting = useSettings((state) => state.newThreadProject)
   const fixed = useWorkspace(
     (state) => state.projects.find((project) => project.id === setting && project.archived !== true) ?? null
   )
-  if (setting === NEW_SESSION_PROJECT.none) return null
+  if (setting === NEW_THREAD_PROJECT.none) return null
   return fixed ?? activeProject
 }
 
 export const useDraftProject = () => {
-  const defaultProject = useDefaultSessionProject()
+  const defaultProject = useDefaultThreadProject()
   const choice = useWorkspace((state) => state.draftProject ?? state.projectFilter)
   const chosen = useWorkspace((state) => findProject(state.projects, choice))
   return choice === null ? defaultProject : chosen

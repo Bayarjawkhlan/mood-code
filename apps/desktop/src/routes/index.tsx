@@ -6,15 +6,15 @@ import type { ComposerHandle, ComposerSubmission } from '@/features/composer/typ
 import { useIssues } from '@/features/issues/store'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
-import { SessionComposer } from '@/features/sessions/components/session-composer'
+import { ThreadComposer } from '@/features/threads/components/thread-composer'
 import {
   defaultChoice,
-  newSessionChoice,
-  startSession,
+  newThreadChoice,
+  startThread,
   usableChoice,
   usageFallback,
-  useSessionNavigator
-} from '@/features/sessions/utils'
+  useThreadNavigator
+} from '@/features/threads/utils'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { takeStartupSplit } from '@/features/splits/utils'
@@ -26,22 +26,22 @@ export const Route = createFileRoute('/')({
   beforeLoad: ({ preload }) => {
     if (preload) return
     const split = takeStartupSplit()
-    if (split?.page?.kind === 'schedules') throw redirect({ to: '/sessions/schedules', replace: true })
+    if (split?.page?.kind === 'schedules') throw redirect({ to: '/threads/schedules', replace: true })
     if (split?.page?.kind === 'schedule') {
       throw redirect({
-        to: '/sessions/schedules/$scheduleId',
+        to: '/threads/schedules/$scheduleId',
         params: { scheduleId: split.page.scheduleId },
         replace: true
       })
     }
     if (split?.subId) {
       throw redirect({
-        to: '/sessions/$sessionId/$subSessionId',
-        params: { sessionId: split.sessionId, subSessionId: split.subId },
+        to: '/threads/$threadId/$subThreadId',
+        params: { threadId: split.threadId, subThreadId: split.subId },
         replace: true
       })
     }
-    if (split) throw redirect({ to: '/sessions/$sessionId', params: { sessionId: split.sessionId }, replace: true })
+    if (split) throw redirect({ to: '/threads/$threadId', params: { threadId: split.threadId }, replace: true })
   },
   component: Page
 })
@@ -63,13 +63,13 @@ function Page() {
   const composerRef = useRef<ComposerHandle>(null)
   const [picked, setPicked] = useState<ModelChoice | null>(null)
 
-  // Switching projects drops the pick, so a project's own new session defaults apply.
+  // Switching projects drops the pick, so a project's own new thread defaults apply.
   const projectId = project?.id ?? null
   useEffect(() => {
     setPicked(null)
   }, [projectId])
 
-  // A session started from a GitHub issue opens here with its prompt typed in, not sent, on the default agent.
+  // A thread started from a GitHub issue opens here with its prompt typed in, not sent, on the default agent.
   useEffect(() => {
     if (!draftPrompt || draftPrompt.projectId !== project?.id) return
     composerRef.current?.setText(draftPrompt.text)
@@ -78,7 +78,7 @@ function Page() {
     useIssues.getState().setDraftPrompt(null)
   }, [draftPrompt, project, defaultAgent])
 
-  useSessionNavigator()
+  useThreadNavigator()
 
   const handleChoiceChange = (choice: ModelChoice) => {
     setPicked(choice)
@@ -86,13 +86,13 @@ function Page() {
   }
 
   const handleSubmit = (submission: ComposerSubmission) => {
-    const session = startSession(project?.id ?? null, choice, submission)
-    void navigate({ to: '/sessions/$sessionId', params: { sessionId: session.id } })
+    const thread = startThread(project?.id ?? null, choice, submission)
+    void navigate({ to: '/threads/$threadId', params: { threadId: thread.id } })
     return true
   }
 
   const usual = usableChoice(
-    picked ?? project?.sessionDefaults ?? (lastChoice ? { ...lastChoice, access: defaultAccess } : newSessionChoice()),
+    picked ?? project?.threadDefaults ?? (lastChoice ? { ...lastChoice, access: defaultAccess } : newThreadChoice()),
     instances
   )
   // A hand pick always wins over the fallback.
@@ -101,13 +101,13 @@ function Page() {
   const choice = fallback ?? usual
   return (
     <div data-drop-zone className="flex h-full flex-col items-center justify-center px-6 pb-[12vh]">
-      <div data-shortcut-context="session" className="flex w-full max-w-2xl flex-col gap-5">
+      <div data-shortcut-context="thread" className="flex w-full max-w-2xl flex-col gap-5">
         <h1 className="flex flex-wrap items-center justify-center gap-x-1.5 text-center text-xl leading-9 font-medium tracking-tight text-muted-foreground">
           {project ? (
             <>
               <span>What should we build in</span>
               <span className="group/project relative inline-flex max-w-[min(28rem,100%)] min-w-0 items-center">
-                <IconTooltip label="Change project" command="session.new">
+                <IconTooltip label="Change project" command="thread.new">
                   <button
                     type="button"
                     onClick={() => setPaletteOpen(true)}
@@ -127,7 +127,7 @@ function Page() {
           ) : (
             <>
               <span>What should we build?</span>
-              <IconTooltip label="Change project" command="session.new">
+              <IconTooltip label="Change project" command="thread.new">
                 <button
                   type="button"
                   onClick={() => setPaletteOpen(true)}
@@ -141,7 +141,7 @@ function Page() {
             </>
           )}
         </h1>
-        <SessionComposer
+        <ThreadComposer
           autoFocus
           composerRef={composerRef}
           choice={choice}
@@ -151,12 +151,12 @@ function Page() {
         />
         {fallback ? (
           <p className="text-center text-xs text-muted-foreground">
-            The default model’s account is out of usage, so this session starts on the fallback model.
+            The default model’s account is out of usage, so this thread starts on the fallback model.
           </p>
         ) : null}
         {project ? null : (
           <p className="text-center text-xs text-muted-foreground">
-            The agent works in an empty scratch folder made for this session.
+            The agent works in an empty scratch folder made for this thread.
           </p>
         )}
       </div>

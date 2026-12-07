@@ -1,13 +1,13 @@
-export const COMMAND_CATEGORIES = ['General', 'View', 'Session', 'Editor', 'Terminal', 'Scripts'] as const
+export const COMMAND_CATEGORIES = ['General', 'View', 'Thread', 'Editor', 'Terminal', 'Scripts'] as const
 
-export const SESSION_JUMP_COUNT = 9
+export const THREAD_JUMP_COUNT = 9
 
 export const ISSUES_URL = 'https://github.com/Bayarjawkhlan/mood-code/issues/new'
 
 // How long the recorder waits after a first step for a second key before recording a single combination.
 export const SECOND_STEP_MS = 1000
 
-export const COMMAND_WHENS = ['always', 'terminal', 'editor', 'composer', 'session'] as const
+export const COMMAND_WHENS = ['always', 'terminal', 'editor', 'composer', 'thread'] as const
 
 // Bump with a new entry in OLD_DEFAULTS whenever a default changes.
 export const DEFAULTS_VERSION = 1
@@ -17,7 +17,7 @@ export const OLD_DEFAULTS: Record<number, Record<string, ReadonlyArray<string>>>
   1: {
     'view.toggleSidebar': ['Meta+KeyB'],
     'view.sourceControl': ['Shift+Meta+KeyG'],
-    'session.newWithoutProject': ['Alt+Meta+KeyN']
+    'thread.newWithoutProject': ['Alt+Meta+KeyN']
   }
 }
 

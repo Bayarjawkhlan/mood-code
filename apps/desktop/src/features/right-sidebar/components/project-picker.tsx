@@ -75,7 +75,7 @@ export const ProjectPicker = ({ location }: { location: ActiveLocation | null })
               <CommandItem
                 value={NO_PROJECT_ITEM}
                 disabled={scratchPath === null}
-                title={scratchPath ?? 'Start a session without a project first'}
+                title={scratchPath ?? 'Start a thread without a project first'}
                 onSelect={() => scratchPath && handleChoose(scratchPath)}
                 className="gap-2"
               >

@@ -175,7 +175,7 @@ fn shape_score(bytes: &[u8], extension: &str) -> Option<i32> {
     let Some((width, height)) = png_size(bytes).or_else(|| ico_size(bytes)) else {
         return Some(10);
     };
-    let (small, large) = (width.min(height), width.max(height));
+    let (small, large) = (u64::from(width.min(height)), u64::from(width.max(height)));
     if small == 0 || large > small * 2 {
         return None;
     }

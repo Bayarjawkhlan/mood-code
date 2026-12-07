@@ -1220,7 +1220,8 @@ fn find_url(text: &str) -> Option<String> {
 }
 
 #[tauri::command]
-pub async fn gh_pr_create(root: String) -> AppResult<String> {
+pub async fn gh_pr_create(root: String, probe: State<'_, GitProbe>) -> AppResult<String> {
+    probe.require().await?;
     let mut command = gh();
     command.args(["pr", "create", "--fill"]).current_dir(&root);
     let result = output(command, None, NETWORK_TIMEOUT).await?;

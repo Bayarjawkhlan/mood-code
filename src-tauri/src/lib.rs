@@ -62,6 +62,7 @@ pub fn run() {
             menu::watch_key_repeat(app.handle());
             scheduler::start(app.handle());
             limit_resume::start(app.handle());
+            source_control::warm_git_probe(app.handle());
             Ok(())
         });
     #[cfg(target_os = "macos")]

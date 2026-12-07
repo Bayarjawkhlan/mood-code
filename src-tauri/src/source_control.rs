@@ -1,11 +1,12 @@
 use std::path::{Path, PathBuf};
 use std::process::{Output, Stdio};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{Manager, State};
 use tokio::process::Command;
+use tokio::sync::Mutex;
 
 use crate::error::{AppError, AppResult};
 use crate::formatter::builtin::{is_executable, system_dirs};
@@ -98,20 +99,29 @@ pub enum GitTool {
 #[derive(Default)]
 pub struct GitProbe(Mutex<Option<GitTool>>);
 
+// For code without the managed state (the formatter); false until the first probe finds git.
+static GIT_READY: AtomicBool = AtomicBool::new(false);
+
+pub fn git_ready_cached() -> bool {
+    GIT_READY.load(Ordering::Relaxed)
+}
+
+#[cfg(test)]
+pub fn assume_git_ready() {
+    GIT_READY.store(true, Ordering::Relaxed);
+}
+
 impl GitProbe {
+    // The lock is held across the probe so concurrent first callers wait for one probe instead of each spawning git.
     pub async fn status(&self, force: bool) -> GitTool {
-        if !force && let Some(tool) = self.cached() {
-            return tool;
+        let mut slot = self.0.lock().await;
+        if !force && let Some(tool) = slot.as_ref() {
+            return tool.clone();
         }
         let tool = probe_git(&Lookup::system()).await;
-        if let Ok(mut slot) = self.0.lock() {
-            *slot = Some(tool.clone());
-        }
+        GIT_READY.store(matches!(tool, GitTool::Ready { .. }), Ordering::Relaxed);
+        *slot = Some(tool.clone());
         tool
-    }
-
-    fn cached(&self) -> Option<GitTool> {
-        self.0.lock().ok()?.clone()
     }
 
     pub async fn require(&self) -> AppResult<()> {
@@ -124,6 +134,14 @@ impl GitProbe {
     pub async fn is_ready(&self) -> bool {
         self.require().await.is_ok()
     }
+}
+
+// The formatter reads `git_ready_cached`, so the first probe runs at launch rather than on first use.
+pub fn warm_git_probe(app: &tauri::AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        app.state::<GitProbe>().status(false).await;
+    });
 }
 
 struct Spec {

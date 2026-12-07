@@ -57,6 +57,11 @@ fn biome_formatter_enabled(config: &Path) -> bool {
 // Exit 1 is the only "untracked" answer. Any other failure (dubious ownership, broken repo, no git) counts as tracked
 // when the folder sits in a repository, so a committed `.bin` never runs because git could not be asked.
 fn git_tracks(repo_dir: &Path, relative: &Path) -> bool {
+    let in_repo = || repo_dir.ancestors().any(|dir| dir.join(".git").exists());
+    // Running the macOS stub git would open the Command Line Tools installer on every save.
+    if !crate::source_control::git_ready_cached() {
+        return in_repo();
+    }
     let status = std::process::Command::new("git")
         .args(["ls-files", "--error-unmatch", "--"])
         .arg(relative)
@@ -71,7 +76,7 @@ fn git_tracks(repo_dir: &Path, relative: &Path) -> bool {
     match status.ok().and_then(|status| status.code()) {
         Some(0) => true,
         Some(1) => false,
-        _ => repo_dir.ancestors().any(|dir| dir.join(".git").exists()),
+        _ => in_repo(),
     }
 }
 
@@ -356,6 +361,7 @@ mod tests {
 
     #[test]
     fn untracked_install_in_a_git_repo_is_used() {
+        crate::source_control::assume_git_ready();
         let project = Project::new();
         project.install("prettier");
         project.git(&["init", "-q"]);

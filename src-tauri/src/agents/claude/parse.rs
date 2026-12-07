@@ -518,7 +518,6 @@ mod tests {
         );
     }
 
-    // RATE_LIMIT with the five-hour window used up, as the CLI reports a rejected request.
     const RATE_LIMITED: &str = r#"{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1796364600,"rateLimitType":"five_hour","overageStatus":"rejected","overageDisabledReason":"org_level_disabled","isUsingOverage":false,"unifiedWindows":{"five_hour":{"utilization":1.0,"resetsAt":1796364600,"status":"rejected"},"seven_day":{"utilization":0.4,"resetsAt":1796799600,"status":"allowed"}}},"uuid":"9e03c0e4-6869-42e3-a9ee-0c4bf752aafd","session_id":"0edd5034-81a1-41a9-9509-2cd79cf01a3e"}"#;
     const LIMITED_RESULT: &str = r#"{"type":"result","subtype":"success","is_error":true,"duration_ms":412,"num_turns":1,"result":"Claude AI usage limit reached|1796364600","session_id":"0edd5034-81a1-41a9-9509-2cd79cf01a3e","total_cost_usd":0,"terminal_reason":"completed"}"#;
 

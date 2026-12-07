@@ -31,7 +31,7 @@ impl LimitResumes {
 }
 
 fn resume_at(resets_at: i64, now: i64) -> i64 {
-    resets_at.max(now) + GRACE_MS
+    resets_at.max(now).saturating_add(GRACE_MS)
 }
 
 fn take_due(entries: &mut HashMap<String, i64>, now: i64) -> Vec<String> {

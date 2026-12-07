@@ -39,9 +39,9 @@ import { ProposalCard } from './proposal-card'
 import { ScheduleDialog } from './schedule-dialog'
 import { ScheduleHistory } from './schedule-history'
 
-type SchedulePageProps = { scheduleId: string }
+type SchedulePageProps = { scheduleId: string; trailing?: React.ReactNode }
 
-export const SchedulePage = ({ scheduleId }: SchedulePageProps) => {
+export const SchedulePage = ({ scheduleId, trailing }: SchedulePageProps) => {
   const schedule = useSchedules((state) => state.schedules.find((candidate) => candidate.id === scheduleId))
   const update = useSchedules((state) => state.update)
 
@@ -64,7 +64,12 @@ export const SchedulePage = ({ scheduleId }: SchedulePageProps) => {
 
   if (!schedule) {
     return (
-      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Schedule not found.</div>
+      <div className="flex h-full flex-col">
+        {trailing ? (
+          <header className="flex h-11 shrink-0 items-center justify-end border-b px-4">{trailing}</header>
+        ) : null}
+        <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">Schedule not found.</div>
+      </div>
     )
   }
 
@@ -103,6 +108,7 @@ export const SchedulePage = ({ scheduleId }: SchedulePageProps) => {
           <PlayIcon />
           Run now
         </Button>
+        {trailing}
       </header>
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">

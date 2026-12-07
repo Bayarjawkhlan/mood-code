@@ -1,11 +1,12 @@
 import { SchedulePane } from '@/features/schedules/components/schedule-pane'
+import { cn } from '@/lib/utils'
 import { SessionChat } from '@/features/sessions/components/session-chat'
 import { SubSessionView } from '@/features/sessions/components/sub-session-view'
 
 import { useSplits } from '../store'
 import type { Split } from '../types'
 import { focusSplit } from '../utils'
-import { SplitHeader } from './split-header'
+import { SplitCloseButton, SplitHeader } from './split-header'
 
 type SplitPaneProps = { split: Split; index: number; isFocused: boolean; showFocus: boolean }
 
@@ -32,18 +33,22 @@ export const SplitPane = ({ split, index, isFocused, showFocus }: SplitPaneProps
       data-focused={isFocused || undefined}
       onPointerDownCapture={handlePointerDown}
       onFocusCapture={handleFocus}
-      className="flex h-full min-w-0 flex-col"
+      className={cn(
+        'flex h-full min-w-0 flex-col',
+        split.page && isFocused && showFocus && 'ring-1 ring-ring ring-inset'
+      )}
     >
-      <SplitHeader
-        sessionId={split.sessionId}
-        page={split.page}
-        isFocused={isFocused}
-        showFocus={showFocus}
-        onClose={() => close(index)}
-      />
+      {split.page ? null : (
+        <SplitHeader
+          sessionId={split.sessionId}
+          isFocused={isFocused}
+          showFocus={showFocus}
+          onClose={() => close(index)}
+        />
+      )}
       <div className="min-h-0 flex-1">
         {split.page ? (
-          <SchedulePane page={split.page} />
+          <SchedulePane page={split.page} trailing={<SplitCloseButton onClose={() => close(index)} />} />
         ) : split.subId === null ? (
           <SessionChat key={split.sessionId} sessionId={split.sessionId} autoFocus={isFocused} />
         ) : (

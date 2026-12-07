@@ -76,6 +76,11 @@ export const SettingsDialog = () => {
   }
 
   const handleEscapeKeyDown = (event: KeyboardEvent) => {
+    // Radix listens in the capture phase, before a field's own Escape handler can stop it.
+    if ((document.activeElement as HTMLElement | null)?.closest('[data-escape-reverts]')) {
+      event.preventDefault()
+      return
+    }
     if (!query || document.activeElement !== searchRef.current) return
     event.preventDefault()
     setQuery('')

@@ -1,5 +1,5 @@
 import { CheckIcon, FolderOpenIcon, ImageIcon, ScanSearchIcon, ShapesIcon, XIcon } from 'lucide-react'
-import { type ReactNode, useRef, useState } from 'react'
+import { type ReactNode, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -277,6 +277,7 @@ const ProjectNameInput = ({ id, project }: ProjectNameInputProps) => {
       id={id}
       aria-describedby={`${id}-description`}
       value={name}
+      data-escape-reverts={name !== project.name || undefined}
       onChange={(event) => setName(event.target.value)}
       onBlur={handleCommit}
       onKeyDown={handleKeyDown}
@@ -292,22 +293,24 @@ type ProjectInitialsInputProps = { id: string; project: Project }
 const ProjectInitialsInput = ({ id, project }: ProjectInitialsInputProps) => {
   const updateProject = useWorkspace((state) => state.updateProject)
 
-  const focusedValue = useRef<string | null>(null)
   const [text, setText] = useState(project.initials ?? '')
+  const [focusedValue, setFocusedValue] = useState<string | null>(null)
 
   const save = (value: string) => {
     setText(value)
     updateProject(project.id, { initials: value === '' ? null : value })
   }
 
+  const isEdited = focusedValue !== null && text !== focusedValue
+
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => save(cleanInitials(event.target.value))
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') event.currentTarget.blur()
-    if (event.key === 'Escape' && text !== (focusedValue.current ?? '')) {
+    if (event.key === 'Escape' && isEdited) {
       event.preventDefault()
       event.stopPropagation()
-      save(focusedValue.current ?? '')
+      save(focusedValue ?? '')
     }
   }
 
@@ -320,9 +323,9 @@ const ProjectInitialsInput = ({ id, project }: ProjectInitialsInputProps) => {
         value={text}
         placeholder={projectInitials(project.name)}
         onChange={handleChange}
-        onFocus={() => {
-          focusedValue.current = text
-        }}
+        data-escape-reverts={isEdited || undefined}
+        onFocus={() => setFocusedValue(text)}
+        onBlur={() => setFocusedValue(null)}
         onKeyDown={handleKeyDown}
         spellCheck={false}
         autoComplete="off"

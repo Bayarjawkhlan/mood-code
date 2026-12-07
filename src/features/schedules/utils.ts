@@ -17,7 +17,7 @@ import { useSettings } from '@/features/settings/store'
 import { useSplits } from '@/features/splits/store'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, ProjectId, ScheduleLink, Session } from '@/features/workspace/types'
-import { formatDateTime } from '@/features/workspace/utils'
+import { formatDateTime, newProjectColor } from '@/features/workspace/utils'
 import {
   type ImportableTask,
   ipc,
@@ -285,7 +285,8 @@ const startRun = async (scheduleId: string, request: RunRequest) => {
     return null
   }
   const workspace = useWorkspace.getState()
-  const projectId = schedule.folder === null ? null : workspace.addProject(schedule.folder).project.id
+  const projectId =
+    schedule.folder === null ? null : workspace.addProject(schedule.folder, newProjectColor()).project.id
   const session = newSessionRecord(schedule.choice, projectId, schedule.name, {
     scheduleId,
     role: 'run'

@@ -20,10 +20,10 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { Project, ProjectChoice } from '@/features/workspace/types'
 import {
   changeProjectImage,
+  detectProjectIcon,
   findProject,
   paletteProjects,
-  pickProjectFolder,
-  resetProjectImage
+  pickProjectFolder
 } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 
@@ -202,7 +202,7 @@ const ProjectRow = ({ project, isChecked, onSelect, onRename, onRemove, onOpenSe
             <DropdownMenuGroup>
               <DropdownMenuItem onSelect={onRename}>Rename</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void changeProjectImage(project)}>Change image…</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void resetProjectImage(project)}>Reset image</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void detectProjectIcon(project)}>Detect icon again</DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>

@@ -22,8 +22,9 @@ import {
   useMemory
 } from '@/features/memory/store'
 import { hydrateSplits, splitsSnapshot, useSplits } from '@/features/splits/store'
-import { NO_PROJECT, PROJECT_ICONS } from '@/features/workspace/constants'
+import { NO_PROJECT, PROJECT_COLORS, PROJECT_ICONS } from '@/features/workspace/constants'
 import { locationKeyOf, useProjectIcons, useWorkspace } from '@/features/workspace/store'
+import { assignMissingColors, cleanInitials } from '@/features/workspace/utils'
 import type {
   ChatItem,
   FileSnapshot,
@@ -105,6 +106,7 @@ const AGENT_KINDS: ReadonlyArray<AgentKind> = AGENT_OPTIONS.map((option) => opti
 
 const parseProject = (raw: unknown): Project | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.path !== 'string') return null
+  const initials = cleanInitials(stringOr(raw.initials, ''))
   return {
     id: raw.id as ProjectId,
     path: raw.path,
@@ -115,6 +117,8 @@ const parseProject = (raw: unknown): Project | null => {
     lastUsedAt: numberOr(raw.lastUsedAt, null),
     scripts: parseList(raw.scripts, parseScript),
     icon: oneOf(raw.icon, PROJECT_ICONS.map((icon) => icon.id), null),
+    initials: initials === '' ? null : initials,
+    color: oneOf(raw.color, PROJECT_COLORS.map((color) => color.id), null),
     archived: raw.archived === true,
     sessionDefaults: parseChoice(raw.sessionDefaults)
   }
@@ -319,7 +323,7 @@ const parseActiveProjectKey = (raw: Json, projects: Array<Project>, sessions: Ar
 }
 
 const parseWorkspace = (raw: Json, version: number, home: string | null): PersistedState['workspace'] => {
-  const projects = parseList(raw.projects, parseProject)
+  const projects = assignMissingColors(parseList(raw.projects, parseProject))
   const projectIds = new Map(projects.map((project) => [project.id as string, project.id]))
   const sessions = parseList(raw.sessions, (session) => parseSession(session, projectIds, home))
   if (version === 1) {

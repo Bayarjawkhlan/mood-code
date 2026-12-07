@@ -2,11 +2,15 @@ import type { ModelChoice } from '@/features/models/types'
 import type { ProjectScript } from '@/features/scripts/types'
 import type { AgentKind, MemoryChange, PendingStart, SubagentStatus } from '@/lib/ipc'
 
-import type { NO_PROJECT, PROJECT_ICONS, SNOOZE_OPTIONS } from './constants'
+import type { NO_PROJECT, PROJECT_COLORS, PROJECT_ICONS, SNOOZE_OPTIONS } from './constants'
 
 export type ProjectId = string & { readonly __brand: 'ProjectId' }
 
 export type ProjectIconId = (typeof PROJECT_ICONS)[number]['id']
+
+export type ProjectColor = (typeof PROJECT_COLORS)[number]
+
+export type ProjectColorId = ProjectColor['id']
 
 export type Project = {
   id: ProjectId
@@ -20,6 +24,10 @@ export type Project = {
   scripts?: Array<ProjectScript>
   // A chosen icon wins over `image`; missing on projects saved before Settings → Projects, like the two below.
   icon?: ProjectIconId | null
+  // 1–3 letters or digits; missing derives them from the name.
+  initials?: string | null
+  // Missing on projects added before colours; they get one hashed from the id.
+  color?: ProjectColorId | null
   archived?: boolean
   // What a new session in this project starts with; null follows the last choice and Settings.
   sessionDefaults?: ModelChoice | null

@@ -4,6 +4,8 @@ import { homeDir } from '@tauri-apps/api/path'
 
 export type DirEntry = { name: string; path: string; isDir: boolean; isIgnored: boolean }
 export type ResolvedPath = { path: string; isDir: boolean }
+// `path` is relative to the project folder, with `/` separators.
+export type FoundIcon = { path: string; dataUrl: string }
 
 // `code` is git's two-column status, index then work tree: 'M ', ' M', 'MM', '??'.
 export type GitFile = { path: string; code: string }
@@ -460,7 +462,7 @@ export const ipc = {
   issuesList: (root: string, query: IssueQuery) => invoke<IssuePage>('issues_list', { root, query }),
   issuesView: (root: string, number: number) => invoke<IssueDetail>('issues_view', { root, number }),
   issuesLabels: (root: string) => invoke<Array<IssueLabel>>('issues_labels', { root }),
-  projectIcon: (root: string) => invoke<string | null>('project_icon', { root }),
+  projectIcon: (root: string) => invoke<FoundIcon | null>('project_icon', { root }),
   imageDataUrl: (path: string) => invoke<string>('image_data_url', { path }),
   saveProjectIcon: (projectId: string, dataUrl: string) =>
     invoke<string>('save_project_icon', { projectId, dataUrl }),

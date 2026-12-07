@@ -18,6 +18,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   nothing on the right is open. Header toggles on the right: bottom panel, right sidebar, usage, settings.
 - **Active project**: the project of the last focused split, or the one picked at the top of the right sidebar. It
   drives ⌘B (right sidebar Files), the terminal folder, terminal tabs and the new-session palette.
+- **Project icons**: adding a project scans its folder (bounded depth, entries and time) for a favicon, app icon,
+  logo, `icons` folder, Tauri, iOS or Android icon and uses the best square one. Without one, the project's tile shows
+  its short name (1–3 letters) on one of twelve colours, picked at random when it is added; both are editable in
+  Settings → Projects, which can also detect the icon again or remove it (spec `_root/0017`).
 - **Right sidebar**: project picker and four tabs. Files (tree with New File, New Folder, Refresh, Collapse), Search
   (ripgrep's libraries, match case / whole word / regex, include and exclude globs, streamed and cancellable), Git
   (branch, Commit & push with Commit / Push / Create PR, changes against origin, commit box with a generated message,
@@ -75,8 +79,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   keys in the item title.
 - **Settings**: grouped Preferences (General, Appearance, Chat, Editor, Formatters, Terminal, Keybindings, Voice) and
   Agents (Agents, Providers, Projects, Archive, Memory, Source control); notifications, confirmations, hold ⌘Q to quit, keep the
-  Mac awake while agents work, auto-settle; a Projects page per project (icon, pin, archive, defaults, scripts,
-  terminal history, memory, remove); a Formatters page (per-language formatter, install and uninstall, switches,
+  Mac awake while agents work, auto-settle; a Projects page per project (short name, colour, icon, pin, archive,
+  defaults, scripts, terminal history, memory, remove); a Formatters page (per-language formatter, install and uninstall, switches,
   custom formatters, reset of declined install prompts).
 
 ## Planned, in order

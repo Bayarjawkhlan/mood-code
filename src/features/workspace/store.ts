@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import type { ModelChoice } from '@/features/models/types'
 import type { AgentKind } from '@/lib/ipc'
 
-import type { LocationKey, Project, ProjectChoice, ProjectId, Session } from './types'
+import type { LocationKey, Project, ProjectChoice, ProjectColorId, ProjectId, Session } from './types'
 
 type WorkspaceStore = {
   projects: Array<Project>
@@ -16,7 +16,7 @@ type WorkspaceStore = {
   paletteOpen: boolean
   search: string
   viewingSessionId: string | null
-  addProject: (path: string) => { project: Project; isNew: boolean }
+  addProject: (path: string, color: ProjectColorId) => { project: Project; isNew: boolean }
   updateProject: (id: string, patch: Partial<Omit<Project, 'id' | 'path'>>) => void
   removeProject: (id: string) => void
   setProjectFilter: (filter: ProjectChoice | null) => void
@@ -64,7 +64,7 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
   paletteOpen: false,
   search: '',
   viewingSessionId: null,
-  addProject: (path) => {
+  addProject: (path, color) => {
     const existing = get().projects.find((project) => project.path === path)
     if (existing) return { project: existing, isNew: false }
     const project: Project = {
@@ -74,7 +74,8 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
       image: null,
       imageCheckedAt: null,
       pinned: false,
-      lastUsedAt: null
+      lastUsedAt: null,
+      color
     }
     set((state) => ({ projects: [...state.projects, project] }))
     return { project, isNew: true }

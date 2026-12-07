@@ -26,7 +26,8 @@ files or needs its own tests and features (planned: `pty`, `history`, `lsp`, `me
     `formatter_*` commands), `builtin.rs` (the built-in tool per language, finding it on the system), `download.rs`
     (pinned downloads into `<data dir>/formatters/`, checksums, uninstall), `custom.rs` (custom formatters),
     `prettier.rs` (a project's own Prettier or Biome, Prettier config for the bundled one).
-  - `projects.rs`: project icon lookup, image data URLs, per-session scratch folders.
+  - `projects.rs`: project icon detection (a bounded, scored walk of the folder, spec `_root/0017`), stored project
+    images, image data URLs, per-session scratch folders.
   - `terminal.rs`: PTY shells for the terminal panel (`Terminals`), output streamed in batches over a channel.
   - `scheduler.rs`: schedule timing (`Scheduler`, cron via `croner`), schedule folders under `user_dir`, and the
     Claude desktop task import. It only emits `schedule-fired`; the web view starts the run as a normal session.

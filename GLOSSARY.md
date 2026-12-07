@@ -1,7 +1,9 @@
 # Glossary
 
-**Project**: a folder on disk the user added. Has a name, an image or chosen icon, a pinned flag and optional new
-session defaults (model, effort and access level), all set in Settings → Projects.
+**Project**: a folder on disk the user added. Has a name, a short name (one to three letters, from the name unless
+set), a colour from a palette of twelve, an image or chosen icon, a pinned flag and optional new session defaults
+(model, effort and access level), all set in Settings → Projects. Its image is the favicon, app icon or logo found in
+the folder when it was added; without an image or icon, its tile shows the short name on its colour.
 
 **Archived project**: a project hidden from the project pickers and the session list filter; its sessions are kept.
 Restored from the Archived group in Settings → Projects.

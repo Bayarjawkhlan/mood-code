@@ -1,5 +1,5 @@
-import { FolderOpenIcon, ImageIcon, ShapesIcon, SparklesIcon } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { CheckIcon, FolderOpenIcon, ImageIcon, ScanSearchIcon, ShapesIcon, XIcon } from 'lucide-react'
+import { type ReactNode, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -17,13 +17,18 @@ import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { ClearHistoryButton } from '@/features/terminal/components/clear-history-button'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { RemoveProjectDialog } from '@/features/workspace/components/remove-project-dialog'
-import { PROJECT_ICONS } from '@/features/workspace/constants'
+import { PROJECT_COLORS, PROJECT_ICONS } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
 import {
   changeProjectImage,
   chooseProjectIcon,
-  resetProjectImage,
+  cleanInitials,
+  detectProjectIcon,
+  projectColor,
+  projectInitials,
+  projectTileStyle,
+  removeProjectImage,
   setProjectArchived
 } from '@/features/workspace/utils'
 import type { Access } from '@/lib/ipc'
@@ -55,6 +60,7 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
 
   const defaults = project.sessionDefaults ?? null
   const access: Access = defaults?.access ?? defaultAccess
+  const hasImage = project.image !== null || (project.icon ?? null) !== null
   const id = (name: string) => `project-${name}`
   return (
     <div className="flex flex-col gap-6">
@@ -71,9 +77,29 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
           <ProjectNameInput key={project.id} id={id('name')} project={project} />
         </SettingsRowFrame>
         <SettingsRowFrame
+          id={id('initials')}
+          title="Short name"
+          description={
+            hasImage
+              ? 'One to three letters, shown when the project has no image or icon.'
+              : 'One to three letters on the project’s tile. Clear it to use the name’s initials.'
+          }
+        >
+          <ProjectInitialsInput key={project.id} id={id('initials')} project={project} />
+        </SettingsRowFrame>
+        <SettingsRowFrame
+          id={id('color')}
+          title="Colour"
+          description={
+            hasImage ? 'The tile’s colour when the project has no image.' : 'The colour of the project’s tile.'
+          }
+        >
+          <ProjectColorSwatches id={id('color')} project={project} />
+        </SettingsRowFrame>
+        <SettingsRowFrame
           id={id('icon')}
           title="Icon"
-          description="Automatic uses the folder’s favicon or logo when it has one, else the initials."
+          description="A favicon, app icon or logo found in the folder, or one you pick; else the short name."
         >
           <ProjectIconControl id={id('icon')} project={project} />
         </SettingsRowFrame>
@@ -261,6 +287,87 @@ const ProjectNameInput = ({ id, project }: ProjectNameInputProps) => {
   )
 }
 
+type ProjectInitialsInputProps = { id: string; project: Project }
+
+const ProjectInitialsInput = ({ id, project }: ProjectInitialsInputProps) => {
+  const updateProject = useWorkspace((state) => state.updateProject)
+
+  const focusedValue = useRef<string | null>(null)
+  const [text, setText] = useState(project.initials ?? '')
+
+  const save = (value: string) => {
+    setText(value)
+    updateProject(project.id, { initials: value === '' ? null : value })
+  }
+
+  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => save(cleanInitials(event.target.value))
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') event.currentTarget.blur()
+    if (event.key === 'Escape' && text !== (focusedValue.current ?? '')) {
+      event.preventDefault()
+      event.stopPropagation()
+      save(focusedValue.current ?? '')
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      <ProjectAvatar project={project} size="lg" showInitials />
+      <Input
+        id={id}
+        aria-describedby={`${id}-description`}
+        value={text}
+        placeholder={projectInitials(project.name)}
+        onChange={handleChange}
+        onFocus={() => {
+          focusedValue.current = text
+        }}
+        onKeyDown={handleKeyDown}
+        spellCheck={false}
+        autoComplete="off"
+        className="w-20 text-center md:text-[13px]"
+      />
+    </div>
+  )
+}
+
+type ProjectColorSwatchesProps = { id: string; project: Project }
+
+const ProjectColorSwatches = ({ id, project }: ProjectColorSwatchesProps) => {
+  const updateProject = useWorkspace((state) => state.updateProject)
+
+  const current = projectColor(project).id
+  return (
+    <div
+      id={id}
+      role="radiogroup"
+      aria-label="Colour"
+      aria-describedby={`${id}-description`}
+      className="grid grid-cols-6 gap-1.5"
+    >
+      {PROJECT_COLORS.map((color) => (
+        <IconTooltip key={color.id} label={color.label}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={current === color.id}
+            aria-label={color.label}
+            onClick={() => updateProject(project.id, { color: color.id })}
+            style={projectTileStyle(color)}
+            className={cn(
+              'flex size-6 items-center justify-center rounded-md focus-ring',
+              current === color.id && 'ring-2 ring-foreground/70 ring-offset-2 ring-offset-card'
+            )}
+          >
+            {current === color.id ? <CheckIcon className="size-3.5" strokeWidth={3} /> : null}
+          </button>
+        </IconTooltip>
+      ))}
+    </div>
+  )
+}
+
 type ProjectIconControlProps = { id: string; project: Project }
 
 const ProjectIconControl = ({ id, project }: ProjectIconControlProps) => {
@@ -271,11 +378,12 @@ const ProjectIconControl = ({ id, project }: ProjectIconControlProps) => {
     setIsPicking(false)
   }
 
+  const hasImage = project.image !== null || (project.icon ?? null) !== null
   return (
-    <div id={id} aria-describedby={`${id}-description`} className="flex items-center gap-1">
-      <Button variant="ghost" size="sm" onClick={() => void resetProjectImage(project)}>
-        <SparklesIcon data-icon="inline-start" />
-        Automatic
+    <div id={id} aria-describedby={`${id}-description`} className="flex flex-wrap items-center justify-end gap-1">
+      <Button variant="ghost" size="sm" onClick={() => void detectProjectIcon(project)}>
+        <ScanSearchIcon data-icon="inline-start" />
+        Detect icon again
       </Button>
       <Popover open={isPicking} onOpenChange={setIsPicking}>
         <PopoverTrigger asChild>
@@ -310,6 +418,12 @@ const ProjectIconControl = ({ id, project }: ProjectIconControlProps) => {
         <ImageIcon data-icon="inline-start" />
         Choose file…
       </Button>
+      {hasImage ? (
+        <Button variant="ghost" size="sm" onClick={() => void removeProjectImage(project)}>
+          <XIcon data-icon="inline-start" />
+          Remove
+        </Button>
+      ) : null}
     </div>
   )
 }

@@ -6,12 +6,14 @@ import { toast } from 'sonner'
 import type { TimeFormat } from '@/features/settings/types'
 import { ipc } from '@/lib/ipc'
 
-import { AVATAR_HUES, NO_PROJECT } from './constants'
+import { NO_PROJECT, PROJECT_COLORS, PROJECT_INITIALS_MAX } from './constants'
 import { useProjectIcons, useWorkspace } from './store'
 import type {
   ActiveLocation,
   Project,
   ProjectChoice,
+  ProjectColor,
+  ProjectColorId,
   ProjectIconId,
   ProjectId,
   Session,
@@ -118,10 +120,78 @@ export const projectInitials = (name: string) => {
   return `${word.slice(0, 1).toUpperCase()}${word.slice(1, 2).toLowerCase()}`
 }
 
-export const avatarHue = (name: string) => {
+export const cleanInitials = (text: string) =>
+  Array.from(text.replace(/[^\p{L}\p{N}]/gu, ''))
+    .slice(0, PROJECT_INITIALS_MAX)
+    .join('')
+
+export const projectShortName = (project: Pick<Project, 'name' | 'initials'>) =>
+  project.initials ? project.initials : projectInitials(project.name)
+
+const hashedColor = (id: string): ProjectColor => {
   let hash = 0
-  for (const char of name) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0
-  return AVATAR_HUES[hash % AVATAR_HUES.length] ?? AVATAR_HUES[0]
+  for (const char of id) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0
+  return PROJECT_COLORS[hash % PROJECT_COLORS.length] ?? PROJECT_COLORS[0]
+}
+
+export const projectColor = (project: Pick<Project, 'id' | 'color'>): ProjectColor =>
+  PROJECT_COLORS.find((color) => color.id === project.color) ?? hashedColor(project.id)
+
+// 55% over the surface; text stays at 5.3:1 or more on every theme's surfaces (spec `_root/0017`).
+export const projectTileStyle = (color: ProjectColor) => {
+  const tint = (hex: string) => `color-mix(in srgb, ${hex} 55%, transparent)`
+  return {
+    backgroundColor: `light-dark(${tint(color.light)}, ${tint(color.dark)})`,
+    color: `light-dark(color-mix(in srgb, ${color.light} 40%, black), #ffffff)`
+  }
+}
+
+const colorUses = (projects: Array<Project>) => {
+  const uses = new Map<ProjectColorId, number>(PROJECT_COLORS.map((color) => [color.id, 0]))
+  for (const project of projects) {
+    if (project.color) uses.set(project.color, (uses.get(project.color) ?? 0) + 1)
+  }
+  return uses
+}
+
+const leastUsedColors = (uses: Map<ProjectColorId, number>) => {
+  const fewest = Math.min(...uses.values())
+  return PROJECT_COLORS.filter((color) => uses.get(color.id) === fewest)
+}
+
+const hueDistance = (a: ProjectColor, b: ProjectColor) => {
+  const steps = Math.abs(PROJECT_COLORS.indexOf(a) - PROJECT_COLORS.indexOf(b))
+  return Math.min(steps, PROJECT_COLORS.length - steps)
+}
+
+export const newProjectColor = (): ProjectColorId => {
+  const uses = colorUses(useWorkspace.getState().projects)
+  const used = PROJECT_COLORS.filter((color) => (uses.get(color.id) ?? 0) > 0)
+  const spread = (color: ProjectColor) =>
+    Math.min(PROJECT_COLORS.length, ...used.map((other) => hueDistance(color, other)))
+  const choices = leastUsedColors(uses)
+  const widest = Math.max(...choices.map(spread))
+  const farthest = choices.filter((color) => spread(color) === widest)
+  return (farthest[Math.floor(Math.random() * farthest.length)] ?? PROJECT_COLORS[0]).id
+}
+
+// Steps of 5 through the 12 hue-ordered colours jump about 150°, so a taken colour gives way to a distant one.
+const COLOR_STEP = 5
+
+// Projects saved before colours get one on load: the hashed colour, or the first least used one after it.
+export const assignMissingColors = (projects: Array<Project>) => {
+  const uses = colorUses(projects)
+  return projects.map((project) => {
+    if (project.color) return project
+    const choices = leastUsedColors(uses)
+    const start = PROJECT_COLORS.indexOf(hashedColor(project.id))
+    const ordered = PROJECT_COLORS.map(
+      (_, step) => PROJECT_COLORS[(start + step * COLOR_STEP) % PROJECT_COLORS.length] ?? PROJECT_COLORS[0]
+    )
+    const color = ordered.find((candidate) => choices.includes(candidate)) ?? hashedColor(project.id)
+    uses.set(color.id, (uses.get(color.id) ?? 0) + 1)
+    return { ...project, color: color.id }
+  })
 }
 
 // Archived projects stay out of every picker until restored in Settings → Projects.
@@ -231,12 +301,27 @@ const loadProjectIcon = async (project: Project) => {
     const current = useWorkspace.getState().projects.find((item) => item.id === project.id)
     if (!current) return
     // An image the user picked while the lookup ran wins over the found one.
-    const image = found && current.image === null ? await saveProjectImage(project.id, found) : undefined
+    const image = found && current.image === null ? await saveProjectImage(project.id, found.dataUrl) : undefined
     useWorkspace.getState().updateProject(project.id, { ...(image ? { image } : {}), imageCheckedAt: Date.now() })
   } catch (error) {
     console.error('Could not look up the project icon', error)
   } finally {
     iconLookups.delete(project.id)
+  }
+}
+
+export const detectProjectIcon = async (project: Project) => {
+  try {
+    const found = await ipc.projectIcon(project.path)
+    if (!found) {
+      toast(`No icon found in ${project.name}`)
+      return
+    }
+    const image = await saveProjectImage(project.id, found.dataUrl)
+    useWorkspace.getState().updateProject(project.id, { image, icon: null, imageCheckedAt: Date.now() })
+    toast(`Using ${found.path}`)
+  } catch (error) {
+    toast.error(String(error))
   }
 }
 
@@ -249,7 +334,7 @@ export const lookUpMissingProjectIcons = () => {
 export const pickProjectFolder = async () => {
   const selected = await open({ directory: true, multiple: false, title: 'Add project folder' })
   if (typeof selected !== 'string') return null
-  const { project, isNew } = useWorkspace.getState().addProject(selected)
+  const { project, isNew } = useWorkspace.getState().addProject(selected, newProjectColor())
   if (isNew) void loadProjectIcon(project)
   if (project.archived) useWorkspace.getState().updateProject(project.id, { archived: false })
   return project
@@ -289,12 +374,12 @@ export const changeProjectImage = async (project: Project) => {
   }
 }
 
-export const resetProjectImage = async (project: Project) => {
-  useWorkspace.getState().updateProject(project.id, { image: null, icon: null })
+// Marked as checked so the startup lookup does not bring the image back.
+export const removeProjectImage = async (project: Project) => {
+  useWorkspace.getState().updateProject(project.id, { image: null, icon: null, imageCheckedAt: Date.now() })
   try {
     await ipc.removeProjectIcon(project.id)
   } catch (error) {
     console.error('Could not remove the project image', error)
   }
-  await loadProjectIcon(project)
 }

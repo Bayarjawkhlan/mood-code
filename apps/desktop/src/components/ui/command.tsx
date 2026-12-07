@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro"
 "use client"
 
 import * as React from "react"
@@ -34,8 +35,8 @@ function Command({
 }
 
 function CommandDialog({
-  title = "Command Palette",
-  description = "Search for a command to run...",
+  title = t`Command Palette`,
+  description = t`Search for a command to run...`,
   children,
   className,
   showCloseButton = false,

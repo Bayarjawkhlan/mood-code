@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+
 import { isGrantableDir } from '@/features/composer/utils'
 import { formatterSnapshot, hydrateFormatter, useFormatter } from '@/features/formatter/store'
 import { hydrateProviders, initProviders, providersSnapshot, useProviders } from '@/features/models/store'
@@ -510,12 +512,13 @@ export const hydrate = async (): Promise<string | null> => {
     try {
       const backup = await ipc.backupState()
       notice = backup
-        ? `Your saved state could not be read, so Mood Code started fresh. The old file is kept as ${backup}.`
-        : 'Your saved state could not be read, so Mood Code started fresh.'
+        ? t`Your saved state could not be read, so Mood Code started fresh. The old file is kept as ${backup}.`
+        : t`Your saved state could not be read, so Mood Code started fresh.`
     } catch (error) {
       void initProviders()
       // Saving now would overwrite the unreadable file with defaults, so this run does not persist.
-      return `Your saved state could not be read or moved aside, so changes in this run are not saved. ${String(error)}`
+      const reason = String(error)
+      return t`Your saved state could not be read or moved aside, so changes in this run are not saved. ${reason}`
     }
   }
   let movedImages = false

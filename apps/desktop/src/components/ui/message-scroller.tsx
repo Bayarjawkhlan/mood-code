@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro"
 import * as React from "react"
 import {
   MessageScroller as MessageScrollerPrimitive,
@@ -108,7 +109,7 @@ function MessageScrollerButton({
           <ArrowDownIcon
           />
           <span className="sr-only">
-            {direction === "end" ? "Scroll to end" : "Scroll to start"}
+            {direction === "end" ? <Trans>Scroll to end</Trans> : <Trans>Scroll to start</Trans>}
           </span>
         </>
       )}

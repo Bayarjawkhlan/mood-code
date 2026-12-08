@@ -90,6 +90,16 @@ A desktop that lists `archive.v1` answers `listArchivedThreads` (its own archive
 keep theirs) and takes `archive` with `archived: false` or `true`. An unarchived thread comes back through the usual
 `threadCreated` event.
 
+A desktop that lists `serverSettings.v1` answers `getServerSettings` with the part of its settings a phone may see:
+the default access level and model, its provider accounts (state, a masked email, the plan, whether it can sign in or
+out) and the switches on its allow-list. `setServerSetting` changes one of them and answers with the whole view; the
+desktop refuses a key or value that is not on its allow-list with `badRequest`. `accountAction` signs an account in
+or out in a terminal tab on the desktop (signing in may need its browser there). Every change, from the desktop or any
+phone, is broadcast as `serverSettingsChanged`.
+
+A desktop that lists `usage.v1` answers `getUsage` (cost and processed tokens over a range, per hour for `24h` and per
+day otherwise, and per provider) and `getUsageLimits` (each signed-in account's session and weekly windows).
+
 ## Plaintext signals are advisory
 
 WebSocket close codes (4403 included) and `hsError` frames travel in plaintext, so anyone on the path can forge them.

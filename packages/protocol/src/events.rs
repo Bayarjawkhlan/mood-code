@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use crate::commands::DesktopPending;
 use crate::errors::ProtocolError;
+use crate::settings::ServerSettingsView;
 use crate::views::{ApprovalView, ChatItemView, QuestionView, ThreadSummary};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -139,6 +140,10 @@ pub enum Event {
         #[cfg_attr(feature = "ts", ts(type = "unknown"))]
         providers: Value,
     },
+    // Sent when a setting in `ServerSettingsView` changes, on the desktop or from any phone.
+    ServerSettingsChanged {
+        settings: ServerSettingsView,
+    },
     // Paths relative to the project root, at most a few hundred per event; a client refreshes what it shows of them.
     FilesChanged {
         project_id: String,
@@ -178,6 +183,7 @@ impl Event {
             | Self::TerminalOutput { .. }
             | Self::TerminalExited { .. }
             | Self::DeviceRevoked { .. }
+            | Self::ServerSettingsChanged { .. }
             | Self::Unknown => false,
         }
     }
@@ -207,6 +213,7 @@ impl Event {
             | Self::DesktopProjects { .. }
             | Self::DesktopProviders { .. }
             | Self::FilesChanged { .. }
+            | Self::ServerSettingsChanged { .. }
             | Self::Unknown => None,
         }
     }

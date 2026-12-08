@@ -146,6 +146,54 @@ export const commands = [
     "archived": false
   },
   {
+    "type": "getServerSettings"
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "access",
+      "access": "full"
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "defaultModel",
+      "pick": {
+        "providerId": "claude:default",
+        "model": "opus",
+        "effort": "high"
+      }
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "defaultModel",
+      "pick": null
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "toggle",
+      "key": "resumeAfterLimit",
+      "value": true
+    }
+  },
+  {
+    "type": "accountAction",
+    "providerId": "claude:default",
+    "action": "signOut"
+  },
+  {
+    "type": "getUsage",
+    "range": "30d"
+  },
+  {
+    "type": "getUsageLimits"
+  },
+  {
     "type": "terminalList",
     "projectId": "proj-1"
   },
@@ -649,6 +697,145 @@ export const results = [
     "type": "archive"
   },
   {
+    "type": "getServerSettings",
+    "settings": {
+      "access": "autoEdits",
+      "defaultModel": {
+        "providerId": "claude:default",
+        "model": "opus",
+        "effort": null
+      },
+      "accounts": [
+        {
+          "id": "claude:default",
+          "name": "Claude",
+          "agent": "claude",
+          "state": "authenticated",
+          "email": "b•••@g•••.com",
+          "plan": "max",
+          "canSignIn": false,
+          "canSignOut": true
+        },
+        {
+          "id": "codex:default",
+          "name": "Codex",
+          "agent": "codex",
+          "state": "notSignedIn",
+          "email": null,
+          "plan": null,
+          "canSignIn": true,
+          "canSignOut": false
+        }
+      ],
+      "toggles": [
+        {
+          "key": "resumeAfterLimit",
+          "value": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "settings": {
+      "access": "autoEdits",
+      "defaultModel": {
+        "providerId": "claude:default",
+        "model": "opus",
+        "effort": null
+      },
+      "accounts": [
+        {
+          "id": "claude:default",
+          "name": "Claude",
+          "agent": "claude",
+          "state": "authenticated",
+          "email": "b•••@g•••.com",
+          "plan": "max",
+          "canSignIn": false,
+          "canSignOut": true
+        },
+        {
+          "id": "codex:default",
+          "name": "Codex",
+          "agent": "codex",
+          "state": "notSignedIn",
+          "email": null,
+          "plan": null,
+          "canSignIn": true,
+          "canSignOut": false
+        }
+      ],
+      "toggles": [
+        {
+          "key": "resumeAfterLimit",
+          "value": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "accountAction"
+  },
+  {
+    "type": "getUsage",
+    "usage": {
+      "range": "24h",
+      "hourly": true,
+      "total": {
+        "cost": 4657.73,
+        "tokens": 11500000000
+      },
+      "series": [
+        {
+          "start": 1765152000000,
+          "cost": 12.5,
+          "tokens": 3400000
+        },
+        {
+          "start": 1765155600000,
+          "cost": null,
+          "tokens": 0
+        }
+      ],
+      "providers": [
+        {
+          "agent": "claude",
+          "name": "Claude Code",
+          "cost": 4657.73,
+          "tokens": 11500000000
+        }
+      ],
+      "scannedAt": 1765155600000
+    }
+  },
+  {
+    "type": "getUsageLimits",
+    "providers": [
+      {
+        "id": "claude:default",
+        "name": "Claude",
+        "agent": "claude",
+        "status": "fresh",
+        "windows": [
+          {
+            "kind": "session",
+            "label": null,
+            "usedFraction": 0.54,
+            "resetsAt": 1765155600000
+          },
+          {
+            "kind": "weeklyModel",
+            "label": "Opus",
+            "usedFraction": 0.25,
+            "resetsAt": null
+          }
+        ],
+        "fetchedAt": 1765152000000
+      }
+    ]
+  },
+  {
     "type": "terminalList",
     "terminals": [
       {
@@ -1095,6 +1282,45 @@ export const events = [
       "statuses": [],
       "models": {},
       "lastChoice": null
+    }
+  },
+  {
+    "type": "serverSettingsChanged",
+    "settings": {
+      "access": "autoEdits",
+      "defaultModel": {
+        "providerId": "claude:default",
+        "model": "opus",
+        "effort": null
+      },
+      "accounts": [
+        {
+          "id": "claude:default",
+          "name": "Claude",
+          "agent": "claude",
+          "state": "authenticated",
+          "email": "b•••@g•••.com",
+          "plan": "max",
+          "canSignIn": false,
+          "canSignOut": true
+        },
+        {
+          "id": "codex:default",
+          "name": "Codex",
+          "agent": "codex",
+          "state": "notSignedIn",
+          "email": null,
+          "plan": null,
+          "canSignIn": true,
+          "canSignOut": false
+        }
+      ],
+      "toggles": [
+        {
+          "key": "resumeAfterLimit",
+          "value": true
+        }
+      ]
     }
   },
   {

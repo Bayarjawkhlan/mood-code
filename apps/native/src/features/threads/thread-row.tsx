@@ -3,7 +3,7 @@ import { memo, useRef } from 'react'
 import { Pressable, View } from 'react-native'
 
 import { Trans, useLingui } from '@lingui/react/macro'
-import type { ProjectView, ThreadSummary } from '@mood-code/protocol'
+import type { ProjectView, PullRequestView, ThreadSummary } from '@mood-code/protocol'
 import { router } from 'expo-router'
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable'
 
@@ -144,6 +144,30 @@ function StatusLabel({ thread, now }: { thread: ThreadSummary; now: number }) {
   )
 }
 
+function PullRequestBadge({ pullRequest }: { pullRequest: PullRequestView }) {
+  const theme = useTheme()
+  const { t } = useLingui()
+  const { number } = pullRequest
+  const color = {
+    open: theme.success,
+    draft: theme.textSecondary,
+    merged: theme.merged,
+    closed: theme.danger
+  }[pullRequest.state]
+  return (
+    <View
+      accessible
+      accessibilityLabel={t`Pull request #${number}`}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
+    >
+      <Icon name='pullRequest' size={12} color={color} />
+      <Txt variant='small' color={color} style={{ fontVariant: ['tabular-nums'] }}>
+        #{number}
+      </Txt>
+    </View>
+  )
+}
+
 type RowProps = { thread: ThreadSummary; project: ProjectView | undefined; now: number }
 
 export const ThreadRow = memo(function ThreadRow({ thread, project, now }: RowProps) {
@@ -179,6 +203,7 @@ export const ThreadRow = memo(function ThreadRow({ thread, project, now }: RowPr
               <Txt variant='small' tone='secondary' numberOfLines={1} style={{ flex: 1 }}>
                 {thread.queued > 0 ? t`${queued} queued · ${preview}` : preview}
               </Txt>
+              {thread.pullRequest ? <PullRequestBadge pullRequest={thread.pullRequest} /> : null}
               <ProviderMark agent={thread.agent} />
             </View>
           </View>

@@ -51,7 +51,7 @@ msgstr "{name} ist {size} groß und kann nicht als Text angezeigt werden."
 msgid "{queued, plural, one {# message queued · sends when this turn ends} other {# messages queued · sends when this turn ends}}"
 msgstr "{queued, plural, one {# Nachricht in Warteschlange · wird nach diesem Durchlauf gesendet} other {# Nachrichten in Warteschlange · werden nach diesem Durchlauf gesendet}}"
 
-#: src/features/threads/thread-row.tsx:180
+#: src/features/threads/thread-row.tsx:204
 msgid "{queued} queued · {preview}"
 msgstr "{queued} in Warteschlange · {preview}"
 
@@ -393,7 +393,7 @@ msgstr "Kein Kopplungslink"
 
 #: src/app/thread/[threadId]/file.tsx:107
 #: src/app/thread/[threadId]/files.tsx:206
-#: src/features/threads/thread-row.tsx:168
+#: src/features/threads/thread-row.tsx:192
 msgid "No project"
 msgstr "Kein Projekt"
 
@@ -458,7 +458,7 @@ msgstr "Wird geöffnet…"
 msgid "Opens the sub-thread"
 msgstr "Öffnet den Sub-Thread"
 
-#: src/features/threads/thread-row.tsx:160
+#: src/features/threads/thread-row.tsx:184
 msgid "Opens the thread"
 msgstr "Öffnet den Thread"
 
@@ -509,6 +509,10 @@ msgstr "Prozess mit Code {code} beendet"
 #: src/app/settings.tsx:186
 msgid "Protocol"
 msgstr "Protokoll"
+
+#: src/features/threads/thread-row.tsx:160
+msgid "Pull request #{number}"
+msgstr "Pull Request #{number}"
 
 #: src/features/chat/composer.tsx:121
 msgid "Queue message"
@@ -592,11 +596,11 @@ msgstr "Einstellungen"
 msgid "Settle"
 msgstr "Erledigen"
 
-#: src/features/threads/thread-row.tsx:237
+#: src/features/threads/thread-row.tsx:262
 msgid "Settled"
 msgstr "Erledigt"
 
-#: src/features/threads/thread-row.tsx:237
+#: src/features/threads/thread-row.tsx:262
 msgid "Settled ({count})"
 msgstr "Erledigt ({count})"
 

@@ -51,7 +51,7 @@ msgstr "{name} is {size} and can’t be shown as text."
 msgid "{queued, plural, one {# message queued · sends when this turn ends} other {# messages queued · sends when this turn ends}}"
 msgstr "{queued, plural, one {# message queued · sends when this turn ends} other {# messages queued · sends when this turn ends}}"
 
-#: src/features/threads/thread-row.tsx:180
+#: src/features/threads/thread-row.tsx:204
 msgid "{queued} queued · {preview}"
 msgstr "{queued} queued · {preview}"
 
@@ -393,7 +393,7 @@ msgstr "No pairing link"
 
 #: src/app/thread/[threadId]/file.tsx:107
 #: src/app/thread/[threadId]/files.tsx:206
-#: src/features/threads/thread-row.tsx:168
+#: src/features/threads/thread-row.tsx:192
 msgid "No project"
 msgstr "No project"
 
@@ -458,7 +458,7 @@ msgstr "Opening…"
 msgid "Opens the sub-thread"
 msgstr "Opens the sub-thread"
 
-#: src/features/threads/thread-row.tsx:160
+#: src/features/threads/thread-row.tsx:184
 msgid "Opens the thread"
 msgstr "Opens the thread"
 
@@ -509,6 +509,10 @@ msgstr "process exited with code {code}"
 #: src/app/settings.tsx:186
 msgid "Protocol"
 msgstr "Protocol"
+
+#: src/features/threads/thread-row.tsx:160
+msgid "Pull request #{number}"
+msgstr "Pull request #{number}"
 
 #: src/features/chat/composer.tsx:121
 msgid "Queue message"
@@ -592,11 +596,11 @@ msgstr "Settings"
 msgid "Settle"
 msgstr "Settle"
 
-#: src/features/threads/thread-row.tsx:237
+#: src/features/threads/thread-row.tsx:262
 msgid "Settled"
 msgstr "Settled"
 
-#: src/features/threads/thread-row.tsx:237
+#: src/features/threads/thread-row.tsx:262
 msgid "Settled ({count})"
 msgstr "Settled ({count})"
 

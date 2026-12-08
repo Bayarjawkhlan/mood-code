@@ -538,7 +538,7 @@ msgid "{title}. {detail}"
 msgstr "{title}. {detail}"
 
 #: src/features/threads/components/request-panel.tsx:50
-#: src/features/threads/components/request-panel.tsx:369
+#: src/features/threads/components/request-panel.tsx:372
 msgid "{tool} needs approval"
 msgstr "{tool} needs approval"
 
@@ -849,7 +849,7 @@ msgstr "All projects"
 msgid "Allow"
 msgstr "Allow"
 
-#: src/features/threads/components/request-panel.tsx:351
+#: src/features/threads/components/request-panel.tsx:354
 msgid "Allow {tool}?"
 msgstr "Allow {tool}?"
 
@@ -857,7 +857,7 @@ msgstr "Allow {tool}?"
 msgid "Allow commands and edits without prompts."
 msgstr "Allow commands and edits without prompts."
 
-#: src/features/threads/components/request-panel.tsx:297
+#: src/features/threads/components/request-panel.tsx:300
 msgid "Allow for this thread"
 msgstr "Allow for this thread"
 
@@ -865,7 +865,7 @@ msgstr "Allow for this thread"
 msgid "Allow mobile connections"
 msgstr "Allow mobile connections"
 
-#: src/features/threads/components/request-panel.tsx:296
+#: src/features/threads/components/request-panel.tsx:299
 msgid "Allow once"
 msgstr "Allow once"
 
@@ -933,7 +933,7 @@ msgstr "Applied when you leave the field. The default is {DEFAULT_PORT}."
 msgid "Apply"
 msgstr "Apply"
 
-#: src/features/threads/components/request-panel.tsx:344
+#: src/features/threads/components/request-panel.tsx:347
 msgid "Approvals"
 msgstr "Approvals"
 
@@ -1081,7 +1081,7 @@ msgstr "Available · {path}"
 #: src/features/menu-bar/constants.ts:129
 #: src/features/settings/components/add-provider-dialog.tsx:259
 #: src/features/shell/components/title-row.tsx:31
-#: src/features/threads/components/request-panel.tsx:243
+#: src/features/threads/components/request-panel.tsx:246
 msgid "Back"
 msgstr "Back"
 
@@ -2400,11 +2400,11 @@ msgid "Deletes Mood Code’s copy in its own data folder. A {name} installed els
 msgstr "Deletes Mood Code’s copy in its own data folder. A {name} installed elsewhere on this Mac is not touched, and {language} files use it if there is one."
 
 #: src/features/remote/components/pair-phone-dialog.tsx:135
-#: src/features/threads/components/request-panel.tsx:298
+#: src/features/threads/components/request-panel.tsx:301
 msgid "Deny"
 msgstr "Deny"
 
-#: src/features/threads/components/request-panel.tsx:395
+#: src/features/threads/components/request-panel.tsx:398
 msgid "Deny with reason"
 msgstr "Deny with reason"
 
@@ -4218,7 +4218,7 @@ msgid "Newest"
 msgstr "Newest"
 
 #: src/features/settings/components/add-provider-dialog.tsx:200
-#: src/features/threads/components/request-panel.tsx:252
+#: src/features/threads/components/request-panel.tsx:255
 msgid "Next"
 msgstr "Next"
 
@@ -4545,7 +4545,7 @@ msgstr "None. Mood Code asks again whenever a formatter is missing."
 msgid "None. Variables are set for every run of this instance; secret ones are kept in the macOS keychain."
 msgstr "None. Variables are set for every run of this instance; secret ones are kept in the macOS keychain."
 
-#: src/features/threads/components/request-panel.tsx:209
+#: src/features/threads/components/request-panel.tsx:212
 msgid "Not answered yet"
 msgstr "Not answered yet"
 
@@ -5142,12 +5142,12 @@ msgstr "Pushed to {target}, but gh could not open the pull request: {reason}"
 msgid "Pushing…"
 msgstr "Pushing…"
 
-#: src/features/threads/components/request-panel.tsx:191
+#: src/features/threads/components/request-panel.tsx:194
 msgid "Question {position}"
 msgstr "Question {position}"
 
 #: src/features/threads/components/chat-items.tsx:124
-#: src/features/threads/components/request-panel.tsx:183
+#: src/features/threads/components/request-panel.tsx:186
 msgid "Questions"
 msgstr "Questions"
 
@@ -6459,8 +6459,8 @@ msgstr "still running"
 #: src/features/menu-bar/constants.ts:152
 #: src/features/scripts/components/script-list.tsx:63
 #: src/features/scripts/components/script-list.tsx:99
-#: src/features/threads/components/request-panel.tsx:506
-#: src/features/threads/components/request-panel.tsx:511
+#: src/features/threads/components/request-panel.tsx:509
+#: src/features/threads/components/request-panel.tsx:514
 msgid "Stop"
 msgstr "Stop"
 
@@ -6525,7 +6525,7 @@ msgstr "Sub-threads · {count} · {running} running"
 msgid "Subagent"
 msgstr "Subagent"
 
-#: src/features/threads/components/request-panel.tsx:248
+#: src/features/threads/components/request-panel.tsx:251
 msgid "Submit"
 msgstr "Submit"
 
@@ -6961,7 +6961,7 @@ msgid "Thread details"
 msgstr "Thread details"
 
 #: src/features/threads/components/sub-thread-view.tsx:19
-#: src/features/threads/components/thread-chat.tsx:114
+#: src/features/threads/components/thread-chat.tsx:121
 msgid "Thread not found."
 msgstr "Thread not found."
 
@@ -7111,11 +7111,11 @@ msgstr "Type a command…"
 msgid "Type a question after {slashCommand}"
 msgstr "Type a question after {slashCommand}"
 
-#: src/features/threads/components/request-panel.tsx:384
+#: src/features/threads/components/request-panel.tsx:387
 msgid "Type a reason to deny, or pick an option above"
 msgstr "Type a reason to deny, or pick an option above"
 
-#: src/features/threads/components/request-panel.tsx:235
+#: src/features/threads/components/request-panel.tsx:238
 msgid "Type your own answer, or leave this blank to use the selected option"
 msgstr "Type your own answer, or leave this blank to use the selected option"
 

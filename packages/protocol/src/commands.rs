@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::views::{
-    ApprovalView, ChatItemView, FileEntry, ProjectView, SnoozeOption, SubThreadView, TerminalView,
-    ThreadStatus, ThreadSummary,
+    ApprovalView, ChatItemView, FileEntry, ProjectView, QuestionView, SnoozeOption, SubThreadView,
+    TerminalView, ThreadStatus, ThreadSummary,
 };
 
 pub const DEFAULT_TRANSCRIPT_LIMIT: u32 = 50;
@@ -87,6 +87,12 @@ pub enum Command {
         request_id: String,
         decision: ApprovalDecision,
     },
+    // One answer per question, in order: the picked labels joined with ", ", or the user's own text.
+    AnswerQuestion {
+        thread_id: String,
+        request_id: String,
+        answers: Vec<String>,
+    },
     GetSnoozeOptions,
     Snooze {
         thread_id: String,
@@ -140,6 +146,10 @@ pub enum Command {
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "results are built once per reply and serialized at once; boxing would only change the API"
+)]
 pub enum CommandResult {
     Hello {
         app_version: String,
@@ -161,6 +171,9 @@ pub enum CommandResult {
     GetThread {
         thread: ThreadSummary,
         approvals: Vec<ApprovalView>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<Vec<QuestionView>>", optional))]
+        questions: Vec<QuestionView>,
         queued: u32,
         sub_threads: Vec<SubThreadView>,
     },
@@ -179,6 +192,7 @@ pub enum CommandResult {
     },
     Interrupt,
     AnswerApproval,
+    AnswerQuestion,
     GetSnoozeOptions {
         options: Vec<SnoozeOption>,
     },

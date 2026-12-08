@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::errors::ProtocolError;
-use crate::views::{ApprovalView, ChatItemView, ThreadSummary};
+use crate::views::{ApprovalView, ChatItemView, QuestionView, ThreadSummary};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -66,6 +66,14 @@ pub enum Event {
         thread_id: String,
         request_id: String,
     },
+    QuestionRequested {
+        thread_id: String,
+        question: QuestionView,
+    },
+    QuestionResolved {
+        thread_id: String,
+        request_id: String,
+    },
     TurnEnded {
         thread_id: String,
         status: TurnStatus,
@@ -115,6 +123,8 @@ impl Event {
             | Self::TranscriptReset { thread_id, .. }
             | Self::PermissionRequested { thread_id, .. }
             | Self::PermissionResolved { thread_id, .. }
+            | Self::QuestionRequested { thread_id, .. }
+            | Self::QuestionResolved { thread_id, .. }
             | Self::TurnEnded { thread_id, .. } => Some(thread_id),
             Self::Error { thread_id, .. } => thread_id.as_deref(),
             Self::DesktopStatus { .. }

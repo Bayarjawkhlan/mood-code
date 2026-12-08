@@ -71,6 +71,15 @@ export const commands = [
     "decision": "once"
   },
   {
+    "type": "answerQuestion",
+    "threadId": "thr-1",
+    "requestId": "req-11",
+    "answers": [
+      "Blue",
+      "Cheese, Ham"
+    ]
+  },
+  {
     "type": "getSnoozeOptions"
   },
   {
@@ -320,6 +329,71 @@ export const results = [
     "type": "answerApproval"
   },
   {
+    "type": "answerQuestion"
+  },
+  {
+    "type": "getThread",
+    "thread": {
+      "id": "thr-4",
+      "projectId": "proj-1",
+      "title": "Pick a colour",
+      "agent": "claude",
+      "status": "waitingApproval",
+      "turnStartedAt": 1765065500000,
+      "lastActivityAt": 1765065590000,
+      "unread": false,
+      "pinned": false,
+      "snoozedUntil": null,
+      "settledAt": null,
+      "pendingApprovals": 0,
+      "pendingQuestions": 1,
+      "queued": 0,
+      "subThreadsRunning": 0,
+      "limit": null,
+      "preview": ""
+    },
+    "approvals": [],
+    "questions": [
+      {
+        "requestId": "req-11",
+        "questions": [
+          {
+            "question": "Which color do you want?",
+            "header": "Color",
+            "options": [
+              {
+                "label": "Red",
+                "description": "Warm"
+              },
+              {
+                "label": "Blue",
+                "description": "Cool"
+              }
+            ],
+            "multiSelect": false
+          },
+          {
+            "question": "Which toppings do you want?",
+            "header": "Toppings",
+            "options": [
+              {
+                "label": "Cheese",
+                "description": "Cheese topping"
+              },
+              {
+                "label": "Ham",
+                "description": "Ham topping"
+              }
+            ],
+            "multiSelect": true
+          }
+        ]
+      }
+    ],
+    "queued": 0,
+    "subThreads": []
+  },
+  {
     "type": "getSnoozeOptions",
     "options": [
       {
@@ -498,6 +572,50 @@ export const events = [
     "type": "permissionResolved",
     "threadId": "thr-1",
     "requestId": "req-10"
+  },
+  {
+    "type": "questionRequested",
+    "threadId": "thr-1",
+    "question": {
+      "requestId": "req-11",
+      "questions": [
+        {
+          "question": "Which color do you want?",
+          "header": "Color",
+          "options": [
+            {
+              "label": "Red",
+              "description": "Warm"
+            },
+            {
+              "label": "Blue",
+              "description": "Cool"
+            }
+          ],
+          "multiSelect": false
+        },
+        {
+          "question": "Which toppings do you want?",
+          "header": "Toppings",
+          "options": [
+            {
+              "label": "Cheese",
+              "description": "Cheese topping"
+            },
+            {
+              "label": "Ham",
+              "description": "Ham topping"
+            }
+          ],
+          "multiSelect": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "questionResolved",
+    "threadId": "thr-1",
+    "requestId": "req-11"
   },
   {
     "type": "turnEnded",

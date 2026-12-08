@@ -26,4 +26,5 @@ pub mod capability {
     pub const THREADS: &str = "threads.v1";
     pub const TERMINAL: &str = "terminal.v1";
     pub const FILES: &str = "files.v1";
+    pub const QUESTIONS: &str = "questions.v1";
 }

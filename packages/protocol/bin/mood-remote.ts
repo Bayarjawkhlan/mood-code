@@ -41,6 +41,7 @@ const USAGE = `mood-remote <command> [args] [--key file] [--address host] [--por
   start <projectId> <text>           start a thread with the project's defaults
   interrupt <threadId>               stop the running turn
   approve <threadId> [requestId] [--decision once|thread|deny]
+  answer <threadId> <answer>...      answer the thread's pending questions, one answer per question
   snooze-options                     the desktop's snooze menu
   snooze <threadId> <until ms | option id | clear>
   settle <threadId> [--undo]
@@ -367,6 +368,16 @@ const main = async () => {
         console.log(`Answering ${approvals[0]?.tool}: ${approvals[0]?.detail}`)
       }
       print(await run(client, { type: 'answerApproval', threadId, requestId, decision }))
+      return done()
+    }
+    case 'answer': {
+      const [threadId = fail('answer needs a thread id'), ...answers] = args
+      const { questions = [] } = await run(client, { type: 'getThread', threadId })
+      const pending = questions[0] ?? fail('That thread has no pending question')
+      for (const prompt of pending.questions) {
+        console.log(`${prompt.header || prompt.question}: ${prompt.options.map((option) => option.label).join(' | ')}`)
+      }
+      print(await run(client, { type: 'answerQuestion', threadId, requestId: pending.requestId, answers }))
       return done()
     }
     case 'snooze-options':

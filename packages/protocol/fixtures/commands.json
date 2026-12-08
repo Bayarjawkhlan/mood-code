@@ -13,6 +13,7 @@
   { "type": "startThread", "projectId": "proj-1", "text": "Fix the flaky login test" },
   { "type": "interrupt", "threadId": "thr-1" },
   { "type": "answerApproval", "threadId": "thr-1", "requestId": "req-9", "decision": "once" },
+  { "type": "answerQuestion", "threadId": "thr-1", "requestId": "req-11", "answers": ["Blue", "Cheese, Ham"] },
   { "type": "getSnoozeOptions" },
   { "type": "snooze", "threadId": "thr-1", "until": 1765152000000 },
   { "type": "snooze", "threadId": "thr-1", "until": null },

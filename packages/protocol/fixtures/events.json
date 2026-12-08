@@ -69,6 +69,8 @@
     "approval": { "requestId": "req-10", "kind": "fileChange", "tool": "Edit", "detail": "tests/login.spec.ts" }
   },
   { "type": "permissionResolved", "threadId": "thr-1", "requestId": "req-10" },
+  { "type": "questionRequested", "threadId": "thr-1", "question": { "requestId": "req-11", "questions": [{ "question": "Which color do you want?", "header": "Color", "options": [{ "label": "Red", "description": "Warm" }, { "label": "Blue", "description": "Cool" }], "multiSelect": false }, { "question": "Which toppings do you want?", "header": "Toppings", "options": [{ "label": "Cheese", "description": "Cheese topping" }, { "label": "Ham", "description": "Ham topping" }], "multiSelect": true }] } },
+  { "type": "questionResolved", "threadId": "thr-1", "requestId": "req-11" },
   { "type": "turnEnded", "threadId": "thr-1", "status": "done", "durationMs": 48211, "costUsd": 0.42 },
   { "type": "turnEnded", "threadId": "thr-1", "status": "stopped", "durationMs": null },
   { "type": "desktopStatus", "ready": false },

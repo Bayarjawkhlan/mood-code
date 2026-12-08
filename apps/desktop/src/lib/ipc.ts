@@ -1,7 +1,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { homeDir } from '@tauri-apps/api/path'
-import type { Command, Outcome, Event as RemoteEvent } from '@mood-code/protocol'
+import type { Command, FileTransferMode, Outcome, Event as RemoteEvent } from '@mood-code/protocol'
 
 type UpdatesMode = 'ready' | 'development' | 'unconfigured'
 export type AppAbout = { version: string; tauriVersion: string; webviewVersion: string | null; updates: UpdatesMode }
@@ -706,6 +706,7 @@ export type EnvironmentStatus =
   | { state: 'connected'; appVersion: string; address: string }
   | { state: 'offline'; error: string | null; retryAt: number | null }
   | { state: 'needsUpdate'; remoteVersion: string; localVersion: string }
+  | { state: 'updating'; remoteVersion: string }
   | { state: 'revoked' }
 export type Environment = {
   id: string
@@ -1011,6 +1012,23 @@ export const ipc = {
     invoke<Outcome>('remote_file_read', { root, path, maxBytes }),
   remoteFileWrite: (root: string, path: string, text: string) =>
     invoke<Outcome>('remote_file_write', { root, path, text }),
+  remoteFileCreate: (root: string, path: string, directory: boolean) =>
+    invoke<Outcome>('remote_file_create', { root, path, directory }),
+  remoteFileRename: (root: string, path: string, name: string) =>
+    invoke<Outcome>('remote_file_rename', { root, path, name }),
+  remoteFileTrash: (root: string, paths: Array<string>) => invoke<Outcome>('remote_file_trash', { root, paths }),
+  remoteFileTransfer: (root: string, paths: Array<string>, folder: string, mode: FileTransferMode) =>
+    invoke<Outcome>('remote_file_transfer', { root, paths, folder, mode }),
+  // Changes go to that device's connection as `filesChanged` until it unwatches or disconnects.
+  remoteFilesWatch: (deviceId: string, projectId: string, root: string) =>
+    invoke<Outcome>('remote_files_watch', { deviceId, projectId, root }),
+  remoteFilesUnwatch: (deviceId: string, projectId: string) =>
+    invoke<void>('remote_files_unwatch', { deviceId, projectId }),
+  // Rejects unless the folder, relative to home, is a real folder inside it.
+  remoteProjectFolder: (path: string) => invoke<string>('remote_project_folder', { path }),
+  // The ids phones use for an environment's terminals; null once too many are relayed.
+  remoteTerminalRelay: (environmentId: string, terminalIds: Array<string>) =>
+    invoke<Array<number | null>>('remote_terminal_relay', { environmentId, terminalIds }),
   onRemoteChanged: (handler: () => void) => listen('remote-changed', () => handler()),
   environmentsList: () => invoke<Array<Environment>>('environments_list'),
   environmentsAttach: (onMessage: (message: EnvironmentMessage) => void) => {
@@ -1031,5 +1049,7 @@ export const ipc = {
   environmentRename: (id: string, name: string) => invoke<void>('environment_rename', { id, name }),
   environmentRemove: (id: string) => invoke<void>('environment_remove', { id }),
   environmentReconnect: (id: string) => invoke<void>('environment_reconnect', { id }),
-  environmentRequest: (id: string, command: Command) => invoke<Outcome>('environment_request', { id, command })
+  environmentRequest: (id: string, command: Command) => invoke<Outcome>('environment_request', { id, command }),
+  // Over SSH only: resolves with the version the other app is installing, or null when it is already up to date.
+  environmentUpdate: (id: string) => invoke<string | null>('environment_update', { id })
 }

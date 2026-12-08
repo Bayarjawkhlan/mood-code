@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
-import type { Command, CommandResult, DesktopPending, Event, Outcome } from '@mood-code/protocol'
+import type { Command, CommandResult, DesktopPending, Event, FileTransferMode, Outcome } from '@mood-code/protocol'
 import type { ModelChoice } from '@/features/models/types'
 import { useSettingsDialog } from '@/features/settings/store'
 import {
@@ -24,6 +24,7 @@ import type {
   EnvironmentMessage,
   EnvironmentProbe,
   EnvironmentStatus,
+  MovedPath,
   SshProbe
 } from '@/lib/ipc'
 import { HIDDEN_NAMES, NOT_ON_REMOTE, OMITTED_ITEM_ID, STATUS_LABELS } from './constants'
@@ -34,11 +35,13 @@ import {
   parseRemoteKey,
   parseRemotePath,
   remoteKey,
+  remoteRoot,
   toLocalProject,
   toLocalThread
 } from './mirror'
 import { useEnvironments } from './store'
-import type { RemoteProviders } from './types'
+import type { RemotePath, RemoteProviders } from './types'
+import { compareVersions } from './versions'
 
 const remoteIdOf = (key: string) => parseRemoteKey(key)?.id ?? key
 
@@ -77,13 +80,28 @@ export const isConnected = (status: EnvironmentStatus | null | undefined) => sta
 
 export const statusLabel = (status: EnvironmentStatus) => translate(STATUS_LABELS[status.state])
 
-export const statusDetail = (status: EnvironmentStatus) => {
+// The other computer updates itself only when this Mac reached it over SSH and it is the older one.
+export const canUpdateRemotely = (environment: Environment) =>
+  environment.via === 'ssh' &&
+  environment.status.state === 'needsUpdate' &&
+  compareVersions(environment.status.remoteVersion, environment.status.localVersion) < 0
+
+export const statusDetail = (environment: Environment) => {
+  const { status, name } = environment
   switch (status.state) {
     case 'offline':
       return status.error
     case 'needsUpdate': {
       const { remoteVersion, localVersion } = status
-      return t`It runs Mood Code ${remoteVersion}, this Mac ${localVersion}. Update the older one.`
+      if (compareVersions(remoteVersion, localVersion) > 0) {
+        return t`It runs Mood Code ${remoteVersion}, this Mac ${localVersion}. Update Mood Code on this Mac.`
+      }
+      if (canUpdateRemotely(environment)) return t`It runs Mood Code ${remoteVersion}, this Mac ${localVersion}.`
+      return t`It runs Mood Code ${remoteVersion}, this Mac ${localVersion}. Update Mood Code on ${name}.`
+    }
+    case 'updating': {
+      const { remoteVersion } = status
+      return t`Mood Code ${remoteVersion} is updating itself there; this Mac reconnects once it restarts.`
     }
     case 'revoked':
       return t`The other computer revoked this Mac in Settings → Devices. Remove it and pair again.`
@@ -170,6 +188,21 @@ const clearPending = (environmentId: string) => {
   useQuestions.setState((state) => ({ byThread: keep(state.byThread) }))
 }
 
+// A phone's shells on other machines, under remoteKey(environment, terminal), so its terminal cap counts them.
+const relayedOwners = new Map<string, string>()
+
+export const trackRelayedTerminal = (environmentId: string, terminalId: string, deviceId: string) =>
+  relayedOwners.set(remoteKey(environmentId, terminalId), deviceId)
+
+export const relayedTerminalCount = (deviceId: string) =>
+  [...relayedOwners.values()].filter((owner) => owner === deviceId).length
+
+const forgetRelayed = (environmentId: string) => {
+  for (const key of relayedOwners.keys()) {
+    if (parseRemoteKey(key)?.environmentId === environmentId) relayedOwners.delete(key)
+  }
+}
+
 const watchCounts = new Map<string, number>()
 
 export const fetchRemoteThread = async (threadId: string) => {
@@ -235,6 +268,10 @@ const sync = async (environmentId: string) => {
   for (const threadId of watchCounts.keys()) {
     if (parseRemoteKey(threadId)?.environmentId === environmentId) void watchRemote(threadId)
   }
+  for (const root of folderWatchCounts.keys()) {
+    const at = parseRemotePath(root)
+    if (at?.environmentId === environmentId) sendFolderWatch(at, 'fileWatch')
+  }
 }
 
 const applyItems = (environmentId: string, event: Extract<Event, { type: 'desktopItems' }>) => {
@@ -286,8 +323,15 @@ const applyEvent = (environmentId: string, event: Event) => {
       remoteTerminalOutput(environmentId, event.terminalId, event.data)
       return
     case 'terminalExited':
+      relayedOwners.delete(remoteKey(environmentId, event.terminalId))
       remoteTerminalExited(environmentId, event.terminalId)
       return
+    case 'filesChanged': {
+      const root = remoteRoot(environmentId, event.projectId)
+      const paths = event.paths.map((path) => (path === '' ? root : `${root}/${path}`))
+      for (const listener of fileListeners) listener(paths)
+      return
+    }
     default:
       return
   }
@@ -306,7 +350,10 @@ const handleMessage = (message: EnvironmentMessage) => {
         void sync(message.id)
         remoteTerminalsConnected(message.id)
       }
-      if (message.status.state !== 'connected' && isConnected(before)) remoteTerminalsOffline(message.id)
+      if (message.status.state !== 'connected' && isConnected(before)) {
+        forgetRelayed(message.id)
+        remoteTerminalsOffline(message.id)
+      }
       return
     }
     case 'event':
@@ -512,6 +559,114 @@ const writeRemoteFile = async (path: string, text: string) => {
   await fileResult(at.environmentId, { type: 'fileWrite', projectId: at.projectId, path: at.relative, text })
 }
 
+const inProject = (at: { environmentId: string; projectId: string }, relative: string) => {
+  const root = remoteRoot(at.environmentId, at.projectId)
+  return relative === '' ? root : `${root}/${relative}`
+}
+
+// Copy, move and trash run on one machine at a time, inside one of its projects.
+const sameProject = (paths: ReadonlyArray<string>) => {
+  const [first, ...rest] = paths.map(projectPath)
+  if (!first) throw new Error(t`Nothing to change.`)
+  if (rest.some((at) => at.environmentId !== first.environmentId || at.projectId !== first.projectId)) {
+    throw new Error(t`Copy and move work within one project on another computer.`)
+  }
+  return { ...first, relatives: [first, ...rest].map((at) => at.relative) }
+}
+
+const isMixed = (paths: ReadonlyArray<string>) => paths.some(isRemotePath) && !paths.every(isRemotePath)
+
+export const createAt = async (path: string, directory: boolean) => {
+  if (!isRemotePath(path)) return directory ? ipc.fsCreateDir(path) : ipc.fsCreateFile(path)
+  const at = projectPath(path)
+  await fileResult(at.environmentId, { type: 'fileCreate', projectId: at.projectId, path: at.relative, directory })
+}
+
+export const renameAt = async (path: string, name: string) => {
+  if (!isRemotePath(path)) return ipc.fsRename(path, name)
+  const at = projectPath(path)
+  const result = await fileResult(at.environmentId, {
+    type: 'fileRename',
+    projectId: at.projectId,
+    path: at.relative,
+    name
+  })
+  if (result.type !== 'fileRename') throw new Error(t`The other computer did not rename it.`)
+  return inProject(at, result.path)
+}
+
+export const trashAt = async (paths: Array<string>) => {
+  if (!paths.some(isRemotePath)) return ipc.fsTrash(paths)
+  if (isMixed(paths)) throw new Error(t`Copy and move work within one project on another computer.`)
+  const at = sameProject(paths)
+  await fileResult(at.environmentId, { type: 'fileTrash', projectId: at.projectId, paths: at.relatives })
+}
+
+export const transferAt = async (
+  paths: Array<string>,
+  folder: string,
+  mode: FileTransferMode
+): Promise<Array<MovedPath>> => {
+  const all = [...paths, folder]
+  if (!all.some(isRemotePath)) return mode === 'copy' ? ipc.fsCopy(paths, folder) : ipc.fsMove(paths, folder)
+  if (isMixed(all)) throw new Error(t`Copy and move work within one project on another computer.`)
+  const at = sameProject(all)
+  const result = await fileResult(at.environmentId, {
+    type: 'fileTransfer',
+    projectId: at.projectId,
+    paths: at.relatives.slice(0, -1),
+    folder: at.relatives.at(-1) ?? '',
+    mode
+  })
+  if (result.type !== 'fileTransfer') throw new Error(t`The other computer did not copy them.`)
+  return result.moves.map((move) => ({ from: inProject(at, move.from), to: inProject(at, move.to) }))
+}
+
+const fileListeners = new Set<(paths: Array<string>) => void>()
+
+// Local changes come from the folder watcher, a remote project's from its machine's `filesChanged` events.
+export const onFilesChanged = async (handler: (paths: Array<string>) => void) => {
+  const stopLocal = await ipc.onFsChanged(handler)
+  fileListeners.add(handler)
+  return () => {
+    stopLocal()
+    fileListeners.delete(handler)
+  }
+}
+
+const folderWatchCounts = new Map<string, number>()
+
+const sendFolderWatch = (at: RemotePath, type: 'fileWatch' | 'fileUnwatch') => {
+  if (at.projectId === null || !isConnected(environmentById(at.environmentId)?.status)) return
+  ipc
+    .environmentRequest(at.environmentId, { type, projectId: at.projectId })
+    .then((outcome) => {
+      if (outcome.status === 'error') console.error('Could not watch remote files', outcome.error.message)
+    })
+    .catch((error: unknown) => console.error('Could not watch remote files', error))
+}
+
+// Returns the cleanup; a local folder stays watched until another replaces it, as before.
+export const watchFolder = (root: string) => {
+  const at = parseRemotePath(root)
+  if (!at) {
+    ipc.watchDir(root).catch((error: unknown) => console.error('Watch failed', error))
+    return () => undefined
+  }
+  const count = folderWatchCounts.get(root) ?? 0
+  folderWatchCounts.set(root, count + 1)
+  if (count === 0) sendFolderWatch(at, 'fileWatch')
+  return () => {
+    const left = (folderWatchCounts.get(root) ?? 1) - 1
+    if (left > 0) {
+      folderWatchCounts.set(root, left)
+      return
+    }
+    folderWatchCounts.delete(root)
+    sendFolderWatch(at, 'fileUnwatch')
+  }
+}
+
 export const renameEnvironment = async (id: string, name: string) => {
   try {
     await ipc.environmentRename(id, name)
@@ -550,6 +705,38 @@ export const readFileAt = (path: string) => (isRemotePath(path) ? readRemoteFile
 
 export const writeFileAt = (path: string, text: string) =>
   isRemotePath(path) ? writeRemoteFile(path, text) : ipc.writeFile(path, text)
+
+export const updateEnvironment = async (environment: Environment) => {
+  const name = environment.name
+  try {
+    const version = await ipc.environmentUpdate(environment.id)
+    if (version === null) toast.info(t`Mood Code on ${name} is already up to date. Update this Mac instead.`)
+    else toast.success(t`Updating Mood Code on ${name} to ${version}. It reconnects once it restarts.`)
+  } catch (error) {
+    toast.error(t`Could not update ${name}`, { description: errorText(error) })
+  }
+}
+
+export type FolderListing = { home: string; path: string; folders: Array<string> }
+
+export const listRemoteFolders = async (environmentId: string, path: string): Promise<FolderListing | string> => {
+  const outcome = await relayToEnvironment(environmentId, { type: 'desktopFolderList', path })
+  if (outcome.status === 'error') return outcome.error.message
+  if (outcome.result.type !== 'desktopFolderList') return t`The other computer did not list its folders.`
+  const { home, folders } = outcome.result
+  return { home, path: outcome.result.path, folders }
+}
+
+export const addRemoteProject = async (environmentId: string, path: string): Promise<Project | string> => {
+  const outcome = await relayToEnvironment(environmentId, { type: 'desktopProjectAdd', path })
+  if (outcome.status === 'error') return outcome.error.message
+  if (outcome.result.type !== 'desktopProjectAdd') return t`The other computer did not add the project.`
+  const project = toLocalProject(environmentId, asProject(outcome.result.project))
+  useWorkspace.setState((state) => ({
+    projects: [...state.projects.filter((candidate) => candidate.id !== project.id), project]
+  }))
+  return project
+}
 
 export const openTerminalOn = (environment: Environment) => {
   useSettingsDialog.getState().close()

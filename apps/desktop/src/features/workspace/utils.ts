@@ -3,6 +3,7 @@ import { useLingui } from '@lingui/react/macro'
 import { open } from '@tauri-apps/plugin-dialog'
 import { useEffect, useMemo } from 'react'
 import { toast } from 'sonner'
+import { useAddProject, useEnvironments } from '@/features/environments/store'
 import { isRemoteThread, refuseOnRemote, remoteSettle, remoteSnooze } from '@/features/environments/utils'
 import { NEW_THREAD_PROJECT } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
@@ -432,14 +433,22 @@ export const lookUpMissingProjectIcons = () => {
   }
 }
 
-export const pickProjectFolder = async () => {
-  const selected = await open({ directory: true, multiple: false, title: t`Add project folder` })
-  if (typeof selected !== 'string') return null
-  const { project, isNew } = useWorkspace.getState().addProject(selected, newProjectColor())
+export const addProjectAt = (path: string) => {
+  const { project, isNew } = useWorkspace.getState().addProject(path, newProjectColor())
   if (isNew) void loadProjectIcon(project)
-  if (project.archived) useWorkspace.getState().updateProject(project.id, { archived: false })
-  return project
+  if (!project.archived) return project
+  useWorkspace.getState().updateProject(project.id, { archived: false })
+  return { ...project, archived: false }
 }
+
+export const pickLocalProjectFolder = async () => {
+  const selected = await open({ directory: true, multiple: false, title: t`Add project folder` })
+  return typeof selected === 'string' ? addProjectAt(selected) : null
+}
+
+// With another environment the user first says which machine the folder is on.
+export const pickProjectFolder = (): Promise<Project | null> =>
+  useEnvironments.getState().environments.length === 0 ? pickLocalProjectFolder() : useAddProject.getState().ask()
 
 export const setProjectArchived = (project: Project, archived: boolean) => {
   const workspace = useWorkspace.getState()

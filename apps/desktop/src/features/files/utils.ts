@@ -12,7 +12,7 @@ import { toast } from 'sonner'
 import { useEditor } from '@/features/editor/store'
 import { followMovedFiles, tabsUnder } from '@/features/editor/utils'
 import { isRemotePath } from '@/features/environments/mirror'
-import { refuseOnRemote } from '@/features/environments/utils'
+import { createAt, refuseOnRemote, renameAt, transferAt, trashAt } from '@/features/environments/utils'
 import { gitChange } from '@/features/git/utils'
 import { useSearch } from '@/features/search/store'
 import { useSettings } from '@/features/settings/store'
@@ -22,7 +22,6 @@ import type { Command, CommandRun } from '@/features/shortcuts/types'
 import { keys } from '@/features/shortcuts/utils'
 import { copyToClipboard } from '@/features/sidebar/utils'
 import { commandTabKey, newTerminal } from '@/features/terminal/utils'
-import { ipc } from '@/lib/ipc'
 import type { DirEntry, GitFile, MovedPath } from '@/lib/ipc'
 import { FOLDER_CHANGE_PRIORITY, MAX_STICKY_ROWS, ROW_HEIGHT, STICKY_MAX_SHARE } from './constants'
 import { baseName, isInside, joinPath, parentFolder, relativeTo } from './paths'
@@ -210,7 +209,6 @@ export const useSelectedPath = () => {
 }
 
 export const startDraft = (root: string, path: string | null, kind: FileDraft['kind']) => {
-  if (isRemotePath(root)) return refuseOnRemote()
   const files = useFiles.getState()
   const parent = creationParent(root, path, files.children)
   for (let folder = parent; folder !== root && isInside(root, folder); folder = parentFolder(folder))
@@ -228,9 +226,9 @@ export const draftNameError = (name: string) => {
 export const createDraft = async (draft: FileDraft, name: string): Promise<string | null> => {
   const path = joinPath(draft.parent, name)
   try {
-    await (draft.kind === 'file' ? ipc.fsCreateFile(path) : ipc.fsCreateDir(path))
+    await createAt(path, draft.kind === 'dir')
   } catch (error) {
-    return String(error)
+    return errorText(error)
   }
   const files = useFiles.getState()
   files.setDraft(null)
@@ -248,6 +246,9 @@ export const revealInFinder = (path: string) => {
     toast.error(t`Could not reveal ${name}: ${reason}`)
   })
 }
+
+// Tauri commands reject with the message itself, remote requests with an Error.
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 const entryAt = (path: string) => useFiles.getState().children[parentFolder(path)]?.find((entry) => entry.path === path)
 
@@ -284,7 +285,6 @@ const selectPaste = (root: string, folder: string, moves: ReadonlyArray<MovedPat
 }
 
 export const pasteInto = async (item: TreeItem) => {
-  if (isRemotePath(item.root)) return refuseOnRemote()
   const files = useFiles.getState()
   const { clipboard } = files
   if (!clipboard) return
@@ -297,22 +297,21 @@ export const pasteInto = async (item: TreeItem) => {
   }
   try {
     if (clipboard.mode === 'cut') {
-      const moves = await ipc.fsMove(clipboard.paths, folder)
+      const moves = await transferAt(clipboard.paths, folder, 'move')
       followMoves(moves)
       files.setClipboard(null)
       selectPaste(item.root, folder, moves)
     } else {
-      selectPaste(item.root, folder, await ipc.fsCopy(clipboard.paths, folder))
+      selectPaste(item.root, folder, await transferAt(clipboard.paths, folder, 'copy'))
     }
   } catch (error) {
-    const reason = String(error)
+    const reason = errorText(error)
     toast.error(t`Could not paste: ${reason}`)
   }
   await useFiles.getState().refreshLoaded()
 }
 
 export const startRename = (item: TreeItem) => {
-  if (isRemotePath(item.root)) return refuseOnRemote()
   if (item.path === item.root) return
   selectPath(item.path)
   useFiles.getState().setRenaming(item.path)
@@ -322,9 +321,9 @@ export const startRename = (item: TreeItem) => {
 export const renameItem = async (path: string, name: string): Promise<string | null> => {
   let renamed: string
   try {
-    renamed = await ipc.fsRename(path, name)
+    renamed = await renameAt(path, name)
   } catch (error) {
-    return String(error)
+    return errorText(error)
   }
   followMoves([{ from: path, to: renamed }])
   const files = useFiles.getState()
@@ -343,7 +342,6 @@ export const unsavedUnder = (paths: ReadonlyArray<string>) => {
 }
 
 export const requestTrash = (item: TreeItem) => {
-  if (isRemotePath(item.root)) return refuseOnRemote()
   if (item.path === item.root) return
   const paths = [item.path]
   if (useSettings.getState().confirmTrash || unsavedUnder(paths).length > 0) useFiles.getState().setTrashing(paths)
@@ -354,9 +352,9 @@ export const trashItems = async (paths: Array<string>) => {
   const files = useFiles.getState()
   files.setTrashing(null)
   try {
-    await ipc.fsTrash(paths)
+    await trashAt(paths)
   } catch (error) {
-    const reason = String(error)
+    const reason = errorText(error)
     toast.error(t`Could not move to the Trash: ${reason}`)
     return
   }

@@ -9,6 +9,7 @@ export const STATUS_LABELS = {
   connected: msg`Connected`,
   offline: msg`Offline`,
   needsUpdate: msg`Needs update`,
+  updating: msg`Updating…`,
   revoked: msg`Access revoked`
 } as const
 

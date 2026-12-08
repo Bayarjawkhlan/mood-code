@@ -1,7 +1,7 @@
 import { Fragment, useEffect } from 'react'
 import { useGroupRef } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
-import { ipc } from '@/lib/ipc'
+import { onFilesChanged } from '@/features/environments/utils'
 import { useEditor } from '../store'
 import { isOpenBuffer, reloadIfClean } from '../utils'
 import { EditorGroup } from './editor-group'
@@ -15,7 +15,7 @@ export const EditorPanel = () => {
   const panelGroupRef = useGroupRef()
 
   useEffect(() => {
-    const unlisten = ipc.onFsChanged((paths) => {
+    const unlisten = onFilesChanged((paths) => {
       for (const path of paths) if (isOpenBuffer(path)) void reloadIfClean(path)
     })
     return () => {

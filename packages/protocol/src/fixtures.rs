@@ -121,6 +121,8 @@ fn exactly_the_desktop_commands_are_desktop_only() {
             "fileUnwatch",
             "desktopFolderList",
             "desktopProjectAdd",
+            "desktopMirror",
+            "desktopLoad",
             "appUpdate",
             "desktopUnpair",
         ],

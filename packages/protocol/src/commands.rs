@@ -2,8 +2,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::views::{
-    ApprovalView, ChatItemView, FileEntry, ModelPick, ProjectView, PromptImage, ProviderView,
-    QuestionView, SnoozeOption, SubThreadView, TerminalView, ThreadStatus, ThreadSummary,
+    ApprovalView, ChatItemView, EnvironmentChoice, FileEntry, ModelPick, ProjectView, PromptImage,
+    ProviderView, QuestionView, SnoozeOption, SubThreadView, TerminalView, ThreadStatus,
+    ThreadSummary,
 };
 
 pub const DEFAULT_TRANSCRIPT_LIMIT: u32 = 50;
@@ -171,6 +172,13 @@ pub enum Command {
         #[cfg_attr(feature = "ts", ts(optional))]
         max_bytes: Option<u32>,
     },
+    // Where the desktop can run a thread's turns (`runsOn.v1`): this computer and its environments.
+    ListEnvironments,
+    // `environmentId` null runs the thread's next turns on the desktop itself; refused while a turn runs.
+    SetRunsOn {
+        thread_id: String,
+        environment_id: Option<String>,
+    },
     // Desktop clients only (`desktop.v1`). The JSON values are the remote desktop's own thread, project and prompt
     // shapes: a client connects only to a remote on its exact app version.
     DesktopSync,
@@ -246,6 +254,13 @@ pub enum Command {
     DesktopProjectAdd {
         path: String,
     },
+    // The folder that mirrors a client's project here (`~/.mood-code/mirrors/<projectId>`), added as a project.
+    DesktopMirror {
+        project_id: String,
+        name: String,
+    },
+    // Free memory and load, shown where a client picks where a thread runs.
+    DesktopLoad,
     // Runs the other app's own updater (check, download, install, restart); a client sends it when the versions differ.
     AppUpdate,
     // The sending desktop forgets this computer: its device record is removed, so its key no longer connects.
@@ -342,6 +357,10 @@ pub enum CommandResult {
         size: u64,
         truncated: bool,
     },
+    ListEnvironments {
+        environments: Vec<EnvironmentChoice>,
+    },
+    SetRunsOn,
     DesktopSync {
         #[cfg_attr(feature = "ts", ts(type = "Array<unknown>"))]
         projects: Vec<Value>,
@@ -393,6 +412,20 @@ pub enum CommandResult {
         #[cfg_attr(feature = "ts", ts(type = "unknown"))]
         project: Value,
     },
+    // `path` is absolute on the machine that answers.
+    DesktopMirror {
+        project_id: String,
+        path: String,
+    },
+    DesktopLoad {
+        cpus: u32,
+        #[serde(default)]
+        load: Option<f64>,
+        #[serde(default)]
+        free_memory: Option<u64>,
+        #[serde(default)]
+        total_memory: Option<u64>,
+    },
     // `version` is the update being installed; null when the app is already on the latest release.
     AppUpdate {
         version: Option<String>,
@@ -431,6 +464,8 @@ impl Command {
             | Self::FileUnwatch { .. }
             | Self::DesktopFolderList { .. }
             | Self::DesktopProjectAdd { .. }
+            | Self::DesktopMirror { .. }
+            | Self::DesktopLoad
             | Self::AppUpdate
             | Self::DesktopUnpair => true,
             Self::Hello { .. }
@@ -457,6 +492,8 @@ impl Command {
             | Self::TerminalClose { .. }
             | Self::FileList { .. }
             | Self::FileRead { .. }
+            | Self::ListEnvironments
+            | Self::SetRunsOn { .. }
             | Self::Unknown => false,
         }
     }

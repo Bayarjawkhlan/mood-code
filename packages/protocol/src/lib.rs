@@ -33,4 +33,5 @@ pub mod capability {
     pub const DESKTOP: &str = "desktop.v1";
     pub const NEW_THREAD: &str = "newThread.v1";
     pub const PROMPT_IMAGES: &str = "promptImages.v1";
+    pub const RUNS_ON: &str = "runsOn.v1";
 }

@@ -296,6 +296,27 @@ export const commands = [
     "path": "code/app"
   },
   {
+    "type": "desktopMirror",
+    "projectId": "3f2b9c1e-aa01",
+    "name": "mood-code"
+  },
+  {
+    "type": "desktopLoad"
+  },
+  {
+    "type": "listEnvironments"
+  },
+  {
+    "type": "setRunsOn",
+    "threadId": "thr-1",
+    "environmentId": "env-1"
+  },
+  {
+    "type": "setRunsOn",
+    "threadId": "thr-1",
+    "environmentId": null
+  },
+  {
     "type": "appUpdate"
   },
   {
@@ -364,7 +385,11 @@ export const results = [
         "queued": 1,
         "subThreadsRunning": 1,
         "limit": null,
-        "preview": "Running the login tests in a loop to catch the flake"
+        "preview": "Running the login tests in a loop to catch the flake",
+        "runsOn": {
+          "environmentId": "env-1",
+          "name": "Linux box"
+        }
       },
       {
         "id": "thr-2",
@@ -813,6 +838,51 @@ export const results = [
       "name": "app",
       "path": "/Users/me/code/app"
     }
+  },
+  {
+    "type": "desktopMirror",
+    "projectId": "p9",
+    "path": "/Users/me/.mood-code/mirrors/3f2b9c1e-aa01"
+  },
+  {
+    "type": "desktopLoad",
+    "cpus": 10,
+    "load": 2.5,
+    "freeMemory": 8589934592,
+    "totalMemory": 34359738368
+  },
+  {
+    "type": "desktopLoad",
+    "cpus": 4,
+    "load": null,
+    "freeMemory": null,
+    "totalMemory": null
+  },
+  {
+    "type": "listEnvironments",
+    "environments": [
+      {
+        "environmentId": null,
+        "name": "Studio Mac",
+        "connected": true,
+        "canRun": true
+      },
+      {
+        "environmentId": "env-1",
+        "name": "Linux box",
+        "connected": true,
+        "canRun": true
+      },
+      {
+        "environmentId": "env-2",
+        "name": "Laptop",
+        "connected": false,
+        "canRun": false
+      }
+    ]
+  },
+  {
+    "type": "setRunsOn"
   },
   {
     "type": "appUpdate",

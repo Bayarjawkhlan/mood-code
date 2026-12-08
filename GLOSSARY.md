@@ -99,6 +99,7 @@ install it.
 
 **Simulator**: an iOS simulator (Xcode's `simctl`) or an Android virtual device (the SDK's `emulator`) that Mood Code
 lists in Settings → Simulators and opens in its own window, Simulator.app's or the emulator's, never in Mood Code's.
+A thread's agent can drive a booted one with the simulator tools.
 Not a **Device**: that word is kept for pairing a real phone.
 
 **Paired device**: a phone the user allowed to control Mood Code over the network, listed in Settings → Devices with

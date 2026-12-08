@@ -143,7 +143,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   and Android virtual device with its state, Open, Shut down and, for a shut-down iOS simulator, Erase after a
   confirm. The top bar's phone button, the command **Open simulator…** and **Window → Open Simulator…** open a
   searchable picker; a picked device boots in its own window (Simulator.app, Device Hub from Xcode 27, or the
-  emulator's window), never in Mood Code's. Switches: the top-bar button, and cold boot for Android emulators.
+  emulator's window), never in Mood Code's. Switches: **Agents can use simulators**, the top-bar button, and cold boot
+  for Android emulators.
+- **Simulator tools for agents** (spec `desktop/0032`): with **Agents can use simulators** on (the default) and Xcode
+  or the Android SDK found, every new thread's agent gets `simulator_*` tools on Mood Code's built-in MCP server: list,
+  boot (in its own window), install and launch an app, open a URL, read the screen as an accessibility tree with
+  element refs, tap, type, swipe, press keys, take a screenshot (returned as an image) and shut down. They run Callstack's
+  `agent-device` (pinned, checksummed, downloaded on first use with Node 22.12 or newer); the tools that act ask under
+  Supervised. A simulator tool call shows as a card naming the action and device; a screenshot shows inside it and
+  opens in the image viewer.
 - **About and updates** (spec `desktop/0022`): Settings → About shows the version, build, Tauri and webview versions
   and links, and checks GitHub releases for a signed update (at launch, every 6 hours, or **Check for Updates…**),
   downloads it with progress and restarts into it. `pnpm release` tags a version; a workflow builds draft releases for

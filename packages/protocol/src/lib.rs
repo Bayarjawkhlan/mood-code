@@ -2,6 +2,7 @@ pub mod commands;
 pub mod envelope;
 pub mod errors;
 pub mod events;
+pub mod git;
 pub mod pull_requests;
 pub mod settings;
 pub mod views;
@@ -42,4 +43,5 @@ pub mod capability {
     pub const USAGE: &str = "usage.v1";
     pub const WORKTREE: &str = "worktree.v1";
     pub const PULL_REQUESTS: &str = "pullRequests.v1";
+    pub const GIT: &str = "git.v1";
 }

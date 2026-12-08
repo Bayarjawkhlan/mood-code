@@ -273,6 +273,23 @@
   },
   { "type": "getPullRequest", "pullRequest": { "repo": "acme/app", "number": 41, "title": "Fix the build", "state": "closed", "url": "https://github.com/acme/app/pull/41", "author": null, "createdAt": 1765152000000, "updatedAt": 1765152000000, "baseRef": "main", "headRef": "fix/build", "additions": 0, "deletions": 0, "changedFiles": 0, "body": "", "labels": [], "reviewers": [], "checks": [], "review": null, "activity": [], "files": null, "merge": { "methods": [], "deleteBranch": false, "canMerge": false }, "viewer": "octocat" } },
   { "type": "actOnPullRequest" },
+  { "type": "gitStatus", "status": { "isRepo": true, "branch": "feat/login", "upstream": "origin/feat/login", "remote": "origin", "defaultBranch": "main", "ahead": 2, "behind": 0, "worktree": false, "files": [
+    { "path": "src/app.ts", "change": "modified", "staged": false, "added": 12, "removed": 3 },
+    { "path": "logo.png", "change": "added", "staged": true, "added": null, "removed": null },
+    { "path": "notes.txt", "change": "untracked", "staged": false, "added": 4, "removed": 0 }
+  ], "omitted": 0 } },
+  { "type": "gitDiff", "path": "src/app.ts", "patch": "@@ -1,2 +1,2 @@\n-const a = 1\n+const a = 2\n const b = 3\n", "binary": false, "truncated": false },
+  { "type": "gitDiff", "path": "logo.png", "patch": null, "binary": true, "truncated": false },
+  { "type": "gitBranches", "current": "feat/login", "defaultBranch": "main", "branches": [
+    { "name": "feat/login", "isRemote": false, "isCurrent": true, "ahead": 2, "behind": 0, "committedAt": 1765000000000 },
+    { "name": "origin/main", "isRemote": true, "isCurrent": false, "ahead": 0, "behind": 0, "committedAt": 1764900000000 }
+  ] },
+  { "type": "gitGenerateMessage", "message": "fix(app): keep the title" },
+  { "type": "gitCommit", "hash": "a1b2c3d", "summary": "fix(app): keep the title", "push": null },
+  { "type": "gitCommit", "hash": "a1b2c3d", "summary": "fix(app): keep the title", "push": { "remote": "origin", "branch": "feat/login", "setUpstream": true, "pullRequestUrl": "https://github.com/acme/app/pull/43" } },
+  { "type": "gitPush", "push": { "remote": "origin", "branch": "feat/login", "setUpstream": false, "pullRequestUrl": null } },
+  { "type": "gitDiscard" },
+  { "type": "gitSwitchBranch" },
   { "type": "terminalList", "terminals": [{ "terminalId": "term-1", "title": "zsh", "cols": 80, "rows": 24 }] },
   { "type": "terminalOpen", "terminalId": "term-2" },
   { "type": "terminalInput" },

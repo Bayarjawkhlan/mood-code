@@ -112,6 +112,14 @@ environment only answers `listPullRequestRepos` with its projects' repositories.
 GitHub turned off in its settings) come back as `invalidState` with a message the phone shows as it is. Times are
 milliseconds since the epoch.
 
+A desktop that lists `git.v1` runs git on a thread's folder (its worktree, else its project) with the same code as
+its Git tab: `gitStatus` (branch, upstream, remote, ahead and behind, changed files with their line counts),
+`gitDiff` (one file's unified diff against HEAD), `gitBranches`, `gitGenerateMessage` (its commit message
+generator), `gitCommit` (every change or the chosen paths, then optionally push or push and open a pull request),
+`gitPush` (sets the upstream when missing, never forced), `gitDiscard` (one file; an untracked file goes to the
+Trash) and `gitSwitchBranch` (refused on a worktree thread). Everything but status, diff and branches is refused with
+`invalidState` while an agent works in that folder.
+
 ## Plaintext signals are advisory
 
 WebSocket close codes (4403 included) and `hsError` frames travel in plaintext, so anyone on the path can forge them.

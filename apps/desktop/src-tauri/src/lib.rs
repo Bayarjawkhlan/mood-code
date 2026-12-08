@@ -2,6 +2,7 @@ mod agents;
 mod app;
 mod appearance;
 mod automation;
+mod environments;
 mod error;
 mod formatter;
 mod git;
@@ -19,6 +20,7 @@ mod workspace;
 pub fn run() {
     let providers = providers::Providers::default();
     let remote = remote::Remote::default();
+    let environments = environments::Environments::default();
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -44,6 +46,7 @@ pub fn run() {
         .manage(automation::limit_resume::LimitResumes::default())
         .manage(app::updates::Updates::default())
         .manage(remote.clone())
+        .manage(environments.clone())
         .on_window_event(terminal::on_window_event)
         .on_page_load(remote::on_page_load)
         .on_window_event(app::tray::on_window_event)
@@ -58,6 +61,7 @@ pub fn run() {
             automation::limit_resume::start(app.handle());
             git::source_control::warm_git_probe(app.handle());
             remote.init(app.handle(), app::store::data_dir(app.handle())?);
+            environments.init(app.handle(), app::store::data_dir(app.handle())?);
             Ok(())
         });
     #[cfg(target_os = "macos")]
@@ -218,6 +222,14 @@ pub fn run() {
             remote::remote_publish,
             remote::remote_file_list,
             remote::remote_file_read,
+            environments::environments_list,
+            environments::environments_attach,
+            environments::environment_probe,
+            environments::environment_pair,
+            environments::environment_rename,
+            environments::environment_remove,
+            environments::environment_reconnect,
+            environments::environment_request,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
@@ -227,6 +239,7 @@ pub fn run() {
                 app.state::<agents::SessionHost>().kill_servers_now();
                 app.state::<lsp::LanguageServers>().kill_all_now();
                 app.state::<remote::Remote>().shutdown();
+                environments::shutdown(app);
             }
             app::tray::on_run_event(app, event);
         });

@@ -166,6 +166,7 @@ type SettingsSectionComponent =
   | 'sourceControl'
   | 'simulators'
   | 'devices'
+  | 'environments'
   | 'usage'
   | 'about'
 

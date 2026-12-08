@@ -650,6 +650,7 @@ export type RemoteServerState =
   | { state: 'error'; message: string }
 type RemoteAddress = { ip: string; kind: 'lan' | 'tailscale'; interface: string }
 export type RemotePeer = 'lan' | 'tailscale' | 'local' | 'other'
+export type RemoteDeviceKind = 'phone' | 'desktop'
 // `fingerprint` is the first 8 base32 characters of the SHA-256 of the phone's public key, also shown on the phone.
 export type RemoteDevice = {
   id: string
@@ -659,9 +660,17 @@ export type RemoteDevice = {
   lastSeenAt: number | null
   fingerprint: string
   connection: RemotePeer | null
+  kind: RemoteDeviceKind
 }
-type RemotePairRequest = { requestId: string; deviceName: string; platform: string; fingerprint: string }
+type RemotePairRequest = {
+  requestId: string
+  deviceName: string
+  platform: string
+  fingerprint: string
+  kind: RemoteDeviceKind
+}
 type RemotePairing = {
+  kind: RemoteDeviceKind | null
   expiresAt: number | null
   request: RemotePairRequest | null
   paired: { deviceId: string; name: string } | null
@@ -679,11 +688,50 @@ export type RemoteStatus = {
   dispatcher: boolean
 }
 export type RemoteConfigPatch = Partial<Pick<RemoteStatus, 'enabled' | 'port' | 'listen' | 'customAddresses'>>
-export type RemotePairStart = { link: string; svg: string; expiresAt: number }
+// `svg` is empty and `code` set for a desktop pairing; `fingerprint` is this computer's own key.
+export type RemotePairStart = {
+  link: string
+  svg: string
+  expiresAt: number
+  code: string | null
+  fingerprint: string
+}
 export type RemoteBridgeMessage =
   | { type: 'command'; dispatchId: number; deviceId: string; command: Command }
   | { type: 'watchSet'; threadIds: Array<string> }
-  | { type: 'connections'; count: number }
+  | { type: 'connections'; count: number; desktops: number }
+
+export type EnvironmentStatus =
+  | { state: 'connecting' }
+  | { state: 'connected'; appVersion: string; address: string }
+  | { state: 'offline'; error: string | null; retryAt: number | null }
+  | { state: 'needsUpdate'; remoteVersion: string; localVersion: string }
+  | { state: 'revoked' }
+export type Environment = {
+  id: string
+  name: string
+  machineName: string
+  addresses: Array<string>
+  port: number
+  via: 'link'
+  addedAt: number
+  fingerprint: string
+  status: EnvironmentStatus
+}
+// `fingerprint` is the remote's key, `deviceFingerprint` this Mac's; both screens show them for comparing.
+export type EnvironmentProbe = {
+  addresses: Array<string>
+  port: number
+  code: string
+  key: string
+  machineName: string
+  fingerprint: string
+  deviceFingerprint: string
+}
+export type EnvironmentMessage =
+  | { type: 'listed'; environments: Array<Environment> }
+  | { type: 'status'; id: string; status: EnvironmentStatus }
+  | { type: 'event'; id: string; event: RemoteEvent }
 
 export const ipc = {
   fontsList: () => invoke<Array<FontFamily>>('fonts_list'),
@@ -932,7 +980,7 @@ export const ipc = {
   remoteStatus: () => invoke<RemoteStatus>('remote_status'),
   // Saves remote.json and starts, restarts or stops the server to match.
   remoteConfigure: (patch: RemoteConfigPatch) => invoke<RemoteStatus>('remote_configure', { patch }),
-  remotePairStart: () => invoke<RemotePairStart>('remote_pair_start'),
+  remotePairStart: (kind: RemoteDeviceKind) => invoke<RemotePairStart>('remote_pair_start', { kind }),
   remotePairCancel: () => invoke<void>('remote_pair_cancel'),
   // False when the phone stopped waiting before the answer.
   remotePairAnswer: (requestId: string, allow: boolean) => invoke<boolean>('remote_pair_answer', { requestId, allow }),
@@ -949,5 +997,19 @@ export const ipc = {
   remoteFileList: (root: string, path: string) => invoke<Outcome>('remote_file_list', { root, path }),
   remoteFileRead: (root: string, path: string, maxBytes: number | null) =>
     invoke<Outcome>('remote_file_read', { root, path, maxBytes }),
-  onRemoteChanged: (handler: () => void) => listen('remote-changed', () => handler())
+  onRemoteChanged: (handler: () => void) => listen('remote-changed', () => handler()),
+  environmentsList: () => invoke<Array<Environment>>('environments_list'),
+  environmentsAttach: (onMessage: (message: EnvironmentMessage) => void) => {
+    const channel = new Channel<EnvironmentMessage>()
+    channel.onmessage = onMessage
+    return invoke<Array<Environment>>('environments_attach', { onMessage: channel })
+  },
+  // `host` is a host, host:port or a pasted desktop pairing link (then `code` is ignored).
+  environmentProbe: (host: string, code: string) => invoke<EnvironmentProbe>('environment_probe', { host, code }),
+  // Resolves once the other computer allowed it, or rejects; it waits up to a minute for Allow.
+  environmentPair: (probe: EnvironmentProbe) => invoke<Environment>('environment_pair', { probe }),
+  environmentRename: (id: string, name: string) => invoke<void>('environment_rename', { id, name }),
+  environmentRemove: (id: string) => invoke<void>('environment_remove', { id }),
+  environmentReconnect: (id: string) => invoke<void>('environment_reconnect', { id }),
+  environmentRequest: (id: string, command: Command) => invoke<Outcome>('environment_request', { id, command })
 }

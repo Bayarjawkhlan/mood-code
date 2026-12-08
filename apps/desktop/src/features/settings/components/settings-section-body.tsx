@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Button } from '@/components/ui/button'
+import { EnvironmentsSection } from '@/features/environments/components/environments-section'
 import { FormattersSection } from '@/features/formatter/components/formatters-section'
 import { LanguageServerStatus } from '@/features/language-server/components/language-server-status'
 import { MemorySection } from '@/features/memory/components/memory-section'
@@ -64,6 +65,8 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       return <SimulatorsSection rows={section.rows} />
     case 'devices':
       return <DevicesSection />
+    case 'environments':
+      return <EnvironmentsSection />
     case 'about':
       return <AboutSection rows={section.rows} />
     case 'usage':

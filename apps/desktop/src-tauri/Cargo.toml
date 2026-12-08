@@ -49,7 +49,7 @@ zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2
 fontdb = { version = "0.24.0", default-features = false, features = ["fs", "memmap"] }
 tauri-plugin-updater = "2.14.1"
 mood-protocol = { version = "0.1.0", path = "../../../packages/protocol", features = ["crypto"] }
-tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect", "handshake"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 if-addrs = "0.16.0"
 qrcode = { version = "0.15.0", default-features = false, features = ["std", "svg"] }
@@ -76,7 +76,6 @@ libc = "0.2.191"
 
 [dev-dependencies]
 chrono-tz = "0.10.4"
-tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect"] }
 
 [lints.clippy]
 self_named_module_files = "warn"

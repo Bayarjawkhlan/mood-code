@@ -1,0 +1,329 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Duration;
+
+use futures_util::{SinkExt, StreamExt};
+use mood_protocol::handshake::{
+    DeviceMode, PublicKey, StaticSecret, decode, device_hs1, random_secret,
+};
+use mood_protocol::{
+    Body, Command, CommandResult, Envelope, ErrorCode, Event, Outcome, PROTOCOL_VERSION,
+    ProtocolError,
+};
+use tokio::sync::{Notify, mpsc, oneshot, watch};
+use tokio::time::{Instant, sleep, timeout_at};
+use tokio_tungstenite::tungstenite::Message;
+
+use super::config::SavedEnvironment;
+use super::socket;
+use super::{EnvironmentStatus, Environments};
+use crate::remote::now_millis;
+
+const STEP_WAIT: Duration = Duration::from_secs(10);
+const PING_EVERY: Duration = Duration::from_secs(20);
+const SILENCE_LIMIT: Duration = Duration::from_secs(45);
+const FIRST_RETRY: Duration = Duration::from_secs(1);
+const MAX_RETRY: Duration = Duration::from_secs(30);
+const UPDATE_RECHECK: Duration = Duration::from_secs(5 * 60);
+
+pub struct Request {
+    pub command: Command,
+    pub reply: oneshot::Sender<Outcome>,
+}
+
+pub struct Handle {
+    pub requests: mpsc::Sender<Request>,
+    pub stop: watch::Sender<bool>,
+    pub poke: Arc<Notify>,
+}
+
+pub(crate) enum Ended {
+    Closed(String),
+    NeedsUpdate { remote_version: String },
+    Revoked,
+    Stopped,
+}
+
+pub fn offline(message: impl Into<String>) -> Outcome {
+    Outcome::Error {
+        error: ProtocolError::new(ErrorCode::DesktopNotReady, message),
+    }
+}
+
+pub fn next_retry(previous: Option<Duration>) -> Duration {
+    previous.map_or(FIRST_RETRY, |delay| (delay * 2).min(MAX_RETRY))
+}
+
+pub fn spawn(environments: Environments, id: String) -> Handle {
+    let (requests, receiver) = mpsc::channel(64);
+    let (stop, stopped) = watch::channel(false);
+    let poke = Arc::new(Notify::new());
+    tauri::async_runtime::spawn(run(environments, id, receiver, stopped, Arc::clone(&poke)));
+    Handle {
+        requests,
+        stop,
+        poke,
+    }
+}
+
+async fn stop_signal(stopped: &mut watch::Receiver<bool>) {
+    let _ = stopped.wait_for(|stop| *stop).await;
+}
+
+async fn wait(delay: Duration, poke: &Notify, stopped: &mut watch::Receiver<bool>) -> bool {
+    tokio::select! {
+        () = sleep(delay) => true,
+        () = poke.notified() => true,
+        () = stop_signal(stopped) => false,
+    }
+}
+
+// Reconnects with backoff until the environment is removed; a version mismatch or revocation waits longer.
+async fn run(
+    environments: Environments,
+    id: String,
+    mut requests: mpsc::Receiver<Request>,
+    mut stopped: watch::Receiver<bool>,
+    poke: Arc<Notify>,
+) {
+    let mut delay = None;
+    loop {
+        if *stopped.borrow() {
+            return;
+        }
+        let Some(saved) = environments.saved(&id) else {
+            return;
+        };
+        let Ok(key) = environments.loaded_key().await else {
+            environments.set_status(&id, EnvironmentStatus::offline("No pairing key.", None));
+            if !wait(MAX_RETRY, &poke, &mut stopped).await {
+                return;
+            }
+            continue;
+        };
+        environments.set_status(&id, EnvironmentStatus::Connecting);
+        let ended = session(
+            &environments,
+            &saved,
+            &key,
+            &mut requests,
+            &mut stopped,
+            &mut delay,
+        )
+        .await;
+        let pause = match ended {
+            Ended::Stopped => return,
+            Ended::Revoked => {
+                environments.set_status(&id, EnvironmentStatus::Revoked);
+                Duration::MAX
+            }
+            Ended::NeedsUpdate { remote_version } => {
+                environments.set_status(
+                    &id,
+                    EnvironmentStatus::NeedsUpdate {
+                        remote_version,
+                        local_version: environments.app_version(),
+                    },
+                );
+                UPDATE_RECHECK
+            }
+            Ended::Closed(error) => {
+                let next = next_retry(delay);
+                delay = Some(next);
+                let retry_at = now_millis() + next.as_millis() as u64;
+                environments.set_status(&id, EnvironmentStatus::offline(error, Some(retry_at)));
+                next
+            }
+        };
+        let paused = if pause == Duration::MAX {
+            tokio::select! {
+                () = poke.notified() => true,
+                () = stop_signal(&mut stopped) => false,
+            }
+        } else {
+            wait(pause, &poke, &mut stopped).await
+        };
+        if !paused {
+            return;
+        }
+    }
+}
+
+pub(crate) async fn session(
+    environments: &Environments,
+    saved: &SavedEnvironment,
+    key: &StaticSecret,
+    requests: &mut mpsc::Receiver<Request>,
+    stopped: &mut watch::Receiver<bool>,
+    delay: &mut Option<Duration>,
+) -> Ended {
+    let Ok(remote) = decode::<32>(&saved.remote_key).map(PublicKey::from) else {
+        return Ended::Closed("The saved key of this environment is damaged.".into());
+    };
+    let (mut ws, address) = match socket::open(&saved.addresses, saved.port).await {
+        Ok(opened) => opened,
+        Err(error) => return Ended::Closed(error.to_string()),
+    };
+    let Ok(ephemeral) = random_secret() else {
+        return Ended::Closed("No random source.".into());
+    };
+    let mode = DeviceMode::Connect {
+        device_id: saved.device_id.clone(),
+    };
+    let Ok((hs1, handshake)) = device_hs1(&remote, key.clone(), ephemeral, PROTOCOL_VERSION, mode)
+    else {
+        return Ended::Closed("The handshake could not start.".into());
+    };
+    if ws
+        .send(Message::text(String::from_utf8_lossy(&hs1).into_owned()))
+        .await
+        .is_err()
+    {
+        return Ended::Closed("The other computer closed the connection.".into());
+    }
+    let hs2 = match socket::next_text(&mut ws, Instant::now() + STEP_WAIT).await {
+        Ok(hs2) => hs2,
+        Err(error) => return Ended::Closed(error.to_string()),
+    };
+    let keys = match handshake.finish(hs2.as_bytes()) {
+        Ok((_, keys)) => keys,
+        Err(error) => return Ended::Closed(socket::handshake_error(error).to_string()),
+    };
+    let (mut sealer, mut opener) = keys.into_device_ciphers();
+    let hello = Envelope::request(
+        "hello",
+        Command::Hello {
+            device_id: saved.device_id.clone(),
+            protocol_version: PROTOCOL_VERSION,
+            app_version: environments.app_version(),
+            platform: std::env::consts::OS.into(),
+        },
+    );
+    if let Err(error) = socket::send_sealed(&mut ws, &mut sealer, &hello).await {
+        return Ended::Closed(error.to_string());
+    }
+    let remote_version =
+        match socket::next_sealed(&mut ws, &mut opener, Instant::now() + STEP_WAIT).await {
+            Ok(Envelope {
+                body:
+                    Body::Reply {
+                        outcome: Outcome::Ok { result },
+                        ..
+                    },
+                ..
+            }) => match *result {
+                CommandResult::Hello { app_version, .. } => app_version,
+                _ => return Ended::Closed("The other computer did not say hello.".into()),
+            },
+            Ok(_) => return Ended::Closed("The other computer did not say hello.".into()),
+            Err(error) => return Ended::Closed(error.to_string()),
+        };
+    if remote_version != environments.app_version() {
+        let _ = ws.close(None).await;
+        return Ended::NeedsUpdate { remote_version };
+    }
+    *delay = None;
+    environments.set_status(
+        &saved.id,
+        EnvironmentStatus::Connected {
+            app_version: remote_version,
+            address,
+        },
+    );
+
+    let mut pending: HashMap<String, oneshot::Sender<Outcome>> = HashMap::new();
+    let mut next_id: u64 = 0;
+    let mut ping = tokio::time::interval_at(Instant::now() + PING_EVERY, PING_EVERY);
+    let mut heard = Instant::now();
+    loop {
+        tokio::select! {
+            () = stop_signal(stopped) => {
+                let _ = ws.close(None).await;
+                return Ended::Stopped;
+            }
+            request = requests.recv() => {
+                let Some(request) = request else { return Ended::Stopped };
+                next_id += 1;
+                let id = format!("r{next_id}");
+                let envelope = Envelope::request(id.clone(), request.command);
+                if let Err(error) = socket::send_sealed(&mut ws, &mut sealer, &envelope).await {
+                    let _ = request.reply.send(offline(error.to_string()));
+                    return Ended::Closed(error.to_string());
+                }
+                pending.insert(id, request.reply);
+            }
+            message = ws.next() => {
+                heard = Instant::now();
+                let frame = match message {
+                    Some(Ok(Message::Binary(frame))) => frame,
+                    Some(Ok(Message::Ping(_) | Message::Pong(_) | Message::Frame(_))) => continue,
+                    Some(Ok(Message::Text(_))) => return Ended::Closed("The other computer sent a plaintext frame.".into()),
+                    Some(Ok(Message::Close(_))) | None | Some(Err(_)) => {
+                        return Ended::Closed("The connection closed.".into());
+                    }
+                };
+                let envelope = match socket::open_sealed(&mut opener, &frame) {
+                    Ok(envelope) => envelope,
+                    Err(error) => {
+                        let _ = ws.close(None).await;
+                        return Ended::Closed(error.to_string());
+                    }
+                };
+                match envelope.body {
+                    Body::Reply { id, outcome } => {
+                        if let Some(reply) = pending.remove(&id) {
+                            let _ = reply.send(outcome);
+                        }
+                    }
+                    // Only the encrypted notice means revoked; a 4403 close is plaintext and only retried.
+                    Body::Event { event: Event::DeviceRevoked { .. } } => return Ended::Revoked,
+                    Body::Event { event } => environments.forward(&saved.id, event),
+                    Body::Request { .. } => {}
+                }
+            }
+            _ = ping.tick() => {
+                if heard.elapsed() > SILENCE_LIMIT {
+                    return Ended::Closed("The other computer stopped answering.".into());
+                }
+                if ws.send(Message::Ping(Vec::new().into())).await.is_err() {
+                    return Ended::Closed("The connection closed.".into());
+                }
+            }
+        }
+    }
+}
+
+pub async fn request(handle_tx: mpsc::Sender<Request>, command: Command, name: &str) -> Outcome {
+    let (reply, answer) = oneshot::channel();
+    if handle_tx.send(Request { command, reply }).await.is_err() {
+        return offline(format!("{name} is offline."));
+    }
+    let deadline = Instant::now() + Duration::from_secs(30);
+    match timeout_at(deadline, answer).await {
+        Ok(Ok(outcome)) => outcome,
+        Ok(Err(_)) => offline(format!("{name} went offline.")),
+        Err(_) => Outcome::Error {
+            error: ProtocolError::new(
+                ErrorCode::Timeout,
+                format!("{name} did not answer in time."),
+            ),
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn retries_double_up_to_thirty_seconds() {
+        let mut delay = None;
+        let mut seen = Vec::new();
+        for _ in 0..7 {
+            let next = next_retry(delay);
+            seen.push(next.as_secs());
+            delay = Some(next);
+        }
+        assert_eq!(seen, vec![1, 2, 4, 8, 16, 30, 30]);
+    }
+}

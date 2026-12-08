@@ -18,6 +18,7 @@ import {
   MonitorSmartphoneIcon,
   PaletteIcon,
   PencilIcon,
+  ServerIcon,
   ShieldCheckIcon,
   ShieldOffIcon,
   SmartphoneIcon,
@@ -688,7 +689,16 @@ export const SETTINGS_SECTIONS = [
     icon: MonitorSmartphoneIcon,
     rows: [],
     component: 'devices',
-    keywords: msg`devices phone phones mobile remote pair pairing paired qr code scan revoke unpair tailscale lan wifi network port listen address connect connection key reset`
+    keywords: msg`devices phone phones mobile remote pair pairing paired qr code scan revoke unpair tailscale lan wifi network port listen address connect connection key reset desktop`
+  },
+  {
+    id: 'environments',
+    label: msg`Environments`,
+    group: msg`Mood Code`,
+    icon: ServerIcon,
+    rows: [],
+    component: 'environments',
+    keywords: msg`environments environment remote computer mac machine server another desktop pair link code connect ssh offline reconnect rename remove`
   },
   {
     id: 'about',

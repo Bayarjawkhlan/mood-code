@@ -57,8 +57,21 @@ type CircleProps = {
   color?: string
 }
 
-export function GlassCircle({ icon, onPress, size = 44, label, disabled, color }: CircleProps) {
+type FaceProps = { icon: IconName; size?: number; color?: string; disabled?: boolean }
+
+// The look of `GlassCircle` without its press handling, for triggers whose taps a native menu owns.
+export function GlassCircleFace({ icon, size = 44, color, disabled }: FaceProps) {
   const theme = useTheme()
+  return (
+    <Glass interactive style={{ width: size, height: size, borderRadius: size / 2 }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={icon} size={size * 0.45} color={disabled ? theme.textDisabled : (color ?? theme.text)} />
+      </View>
+    </Glass>
+  )
+}
+
+export function GlassCircle({ icon, onPress, size = 44, label, disabled, color }: CircleProps) {
   return (
     <Pressable
       onPress={onPress}
@@ -68,11 +81,7 @@ export function GlassCircle({ icon, onPress, size = 44, label, disabled, color }
       hitSlop={6}
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
-      <Glass interactive style={{ width: size, height: size, borderRadius: size / 2 }}>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={icon} size={size * 0.45} color={disabled ? theme.textDisabled : (color ?? theme.text)} />
-        </View>
-      </Glass>
+      <GlassCircleFace icon={icon} size={size} color={color} disabled={disabled} />
     </Pressable>
   )
 }

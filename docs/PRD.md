@@ -165,7 +165,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   lists the LAN and Tailscale addresses, pairs a phone by QR after an Allow with matching fingerprints, and lists and
   revokes paired devices. A paired phone lists, reads and drives threads (send, start, stop, approve, answer the
   agent's questions, snooze, settle) with live updates, opens project terminals that also show as desktop tabs, and reads project files, all
-  while the window is hidden. `packages/protocol/bin/mood-remote.ts` does the same from a terminal.
+  while the window is hidden. `packages/protocol/bin/mood-remote.ts` does the same from a terminal. The phone's thread
+  list filters by environment (remembered across launches) and project in native menus, turns its header into the
+  search field, and swipes a row to Settle or Snooze; a full swipe settles (spec `native/0040`). The phone has no
+  schedules.
 - **Environments** (spec `_root/0033`): another computer running Mood Code becomes an environment of this window. On it,
   Settings → Devices → **Pair a desktop** shows a single-use 16-character code (5 minutes) and a link; here, Settings →
   Environments → **Add environment** takes the address and code or the link, both screens show the key fingerprints, and

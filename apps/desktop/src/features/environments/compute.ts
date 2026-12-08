@@ -68,7 +68,7 @@ export const isMirrorProject = (environmentId: string, remoteProjectId: string |
 
 export const isComputeRunning = (threadId: string) => runs.has(threadId)
 
-export const shadowOwner = (environmentId: string, remoteThreadId: string) =>
+const shadowOwner = (environmentId: string, remoteThreadId: string) =>
   shadowOwners.get(remoteKey(environmentId, remoteThreadId)) ?? null
 
 const projectOf = (thread: Thread) =>

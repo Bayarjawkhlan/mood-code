@@ -756,7 +756,7 @@ export type SyncRequest = {
 
 export type SyncOutReport = { files: number; sent: number; deleted: number; full: boolean }
 
-export type SyncConflictKind = 'changed' | 'deleted' | 'unsafe'
+type SyncConflictKind = 'changed' | 'deleted' | 'unsafe'
 
 export type SyncBackReport = {
   written: Array<string>

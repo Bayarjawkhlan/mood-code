@@ -508,6 +508,15 @@ function answer(command: Command, connection: Connection): Answer {
     case 'desktopAnswerQuestion':
     case 'desktopTerminalOpen':
     case 'fileWrite':
+    case 'fileCreate':
+    case 'fileRename':
+    case 'fileTrash':
+    case 'fileTransfer':
+    case 'fileWatch':
+    case 'fileUnwatch':
+    case 'desktopFolderList':
+    case 'desktopProjectAdd':
+    case 'appUpdate':
       return { error: { code: 'badRequest', message: 'Only a paired desktop can do that.', retryable: false } }
   }
 }

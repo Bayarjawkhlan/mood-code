@@ -146,6 +146,14 @@ export const PairDialog = ({ kind, open, onOpenChange }: PairDialogProps) => {
                 )}
               </DialogDescription>
             </DialogHeader>
+            {request.kind === 'desktop' ? (
+              <p className='text-[13px] text-foreground'>
+                <Trans>
+                  Allowing it gives {request.deviceName} full access to this computer: it can open terminals here, and
+                  read, change and delete files in your home folder.
+                </Trans>
+              </p>
+            ) : null}
             <div className='flex flex-col items-center gap-1 py-4'>
               <span className='font-mono text-2xl tracking-[0.2em] text-foreground'>
                 {splitFingerprint(request.fingerprint)}
@@ -179,7 +187,7 @@ export const PairDialog = ({ kind, open, onOpenChange }: PairDialogProps) => {
                 <button
                   type='button'
                   onClick={() => code.code && void copyPairCode(code.code)}
-                  className='rounded-md px-2 font-mono text-3xl tracking-[0.2em] text-foreground hover:bg-accent'
+                  className='rounded-md px-2 font-mono text-2xl tracking-[0.12em] text-foreground hover:bg-accent'
                 >
                   {code.code}
                 </button>

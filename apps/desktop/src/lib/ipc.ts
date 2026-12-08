@@ -740,6 +740,7 @@ export type SshProbe = {
   key: string
   fingerprint: string
   deviceFingerprint: string
+  turnedOn: boolean
 }
 export type EnvironmentMessage =
   | { type: 'listed'; environments: Array<Environment> }
@@ -1047,7 +1048,7 @@ export const ipc = {
     invoke<SshProbe>('environment_ssh_probe', { host, user, port }),
   environmentSshPair: (probe: SshProbe) => invoke<Environment>('environment_ssh_pair', { probe }),
   environmentRename: (id: string, name: string) => invoke<void>('environment_rename', { id, name }),
-  environmentRemove: (id: string) => invoke<void>('environment_remove', { id }),
+  environmentRemove: (id: string) => invoke<boolean>('environment_remove', { id }),
   environmentReconnect: (id: string) => invoke<void>('environment_reconnect', { id }),
   environmentRequest: (id: string, command: Command) => invoke<Outcome>('environment_request', { id, command }),
   // Over SSH only: resolves with the version the other app is installing, or null when it is already up to date.

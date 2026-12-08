@@ -677,9 +677,17 @@ export const renameEnvironment = async (id: string, name: string) => {
 
 export const removeEnvironment = async (environment: Environment) => {
   try {
-    await ipc.environmentRemove(environment.id)
+    const isUnpaired = await ipc.environmentRemove(environment.id)
     const name = environment.name
-    toast.success(t`Removed ${name}`, { description: t`Revoke this Mac in its Settings → Devices too.` })
+    if (isUnpaired) {
+      toast.success(t`Removed ${name}`, { description: t`${name} no longer trusts this computer.` })
+    } else {
+      toast.warning(t`Removed ${name}, but it still trusts this computer`, {
+        description: t`${name} could not be reached. On ${name}, open Settings → Devices and revoke this computer.`,
+        duration: Infinity,
+        closeButton: true
+      })
+    }
   } catch (error) {
     toast.error(t`Could not remove the environment`, { description: errorText(error) })
   }

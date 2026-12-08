@@ -191,6 +191,14 @@ export const AddEnvironmentDialog = ({ open, onOpenChange }: AddEnvironmentDialo
                 refuses to connect if it ever changes.
               </Trans>
             </p>
+            {step.probe.turnedOn ? (
+              <p className='rounded-md border px-3 py-2 text-left text-xs text-pretty text-foreground'>
+                <Trans>
+                  Phone and desktop access was off in Mood Code on {step.probe.machineName}. It is now on there, for
+                  this computer only (SSH): Settings → Devices → Allow mobile connections.
+                </Trans>
+              </p>
+            ) : null}
           </div>
         ) : (
           <Tabs value={method} onValueChange={(value) => setMethod(value as AddMethod)} className='gap-4'>
@@ -242,7 +250,7 @@ export const AddEnvironmentDialog = ({ open, onOpenChange }: AddEnvironmentDialo
                       id='environment-code'
                       autoComplete='off'
                       spellCheck={false}
-                      placeholder='ABCD-EFGH'
+                      placeholder='ABCD-EFGH-JKLM-NPQR'
                       value={code}
                       disabled={isBusy}
                       onChange={(event) => setCode(event.target.value.toUpperCase())}

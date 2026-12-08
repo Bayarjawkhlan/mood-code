@@ -365,13 +365,17 @@ msgstr "{name} (Diff)"
 msgid "{name} {version} is installed"
 msgstr "{name} {version} ist installiert"
 
-#: src/features/remote/utils.ts:1005
+#: src/features/remote/utils.ts:1006
 msgid "{name} can no longer connect"
 msgstr "{name} kann sich nicht mehr verbinden"
 
-#: src/features/remote/utils.ts:952
+#: src/features/remote/utils.ts:953
 msgid "{name} connected"
 msgstr "{name} verbunden"
+
+#: src/features/environments/utils.ts:686
+msgid "{name} could not be reached. On {name}, open Settings → Devices and revoke this computer."
+msgstr "{name} war nicht erreichbar. Öffne auf {name} Einstellungen → Geräte und widerrufe diesen Computer."
 
 #: src/features/formatter/utils.ts:86
 msgid "{name} could not format {file}"
@@ -429,6 +433,10 @@ msgstr "{name} ist nicht installiert."
 #: src/features/simulators/utils.ts:120
 msgid "{name} is open"
 msgstr "{name} ist geöffnet"
+
+#: src/features/environments/utils.ts:683
+msgid "{name} no longer trusts this computer."
+msgstr "{name} vertraut diesem Computer nicht mehr."
 
 #: src/features/formatter/utils.ts:79
 msgid "{name} took too long"
@@ -908,7 +916,7 @@ msgstr "{name} hinzugefügt"
 msgid "Added after the program on every run. Quote an argument that has spaces."
 msgstr "Wird bei jedem Start hinter dem Programm angehängt. Argumente mit Leerzeichen in Anführungszeichen setzen."
 
-#: src/features/environments/components/add-environment-dialog.tsx:222
+#: src/features/environments/components/add-environment-dialog.tsx:230
 msgid "Address or link"
 msgstr "Adresse oder Link"
 
@@ -975,7 +983,7 @@ msgstr "Alle Projekte"
 msgid "All providers"
 msgstr "Alle Anbieter"
 
-#: src/features/remote/components/pair-dialog.tsx:160
+#: src/features/remote/components/pair-dialog.tsx:168
 msgid "Allow"
 msgstr "Erlauben"
 
@@ -1006,6 +1014,11 @@ msgstr "Erlaube nur, wenn der andere Computer diesen Code für seinen eigenen Sc
 #: src/features/remote/components/pair-dialog.tsx:145
 msgid "Allow only if the phone in your hand shows this code. The phone waits up to a minute."
 msgstr "Erlaube nur, wenn das Telefon in deiner Hand diesen Code anzeigt. Das Telefon wartet bis zu eine Minute."
+
+#. placeholder {0}: request.deviceName
+#: src/features/remote/components/pair-dialog.tsx:151
+msgid "Allowing it gives {0} full access to this computer: it can open terminals here, and read, change and delete files in your home folder."
+msgstr "Wenn du erlaubst, bekommt {0} vollen Zugriff auf diesen Computer: Er kann hier Terminals öffnen und Dateien in deinem Benutzerordner lesen, ändern und löschen."
 
 #: src/features/settings/constants.ts:587
 msgid "Also list weekly limits that apply to one model, such as Opus or Spark."
@@ -1365,7 +1378,7 @@ msgstr "Eingabe aus dem Cache"
 
 #: src/features/composer/components/access-picker.tsx:123
 #: src/features/editor/components/save-changes-dialog.tsx:76
-#: src/features/environments/components/add-environment-dialog.tsx:343
+#: src/features/environments/components/add-environment-dialog.tsx:351
 #: src/features/environments/components/add-project-dialog.tsx:222
 #: src/features/environments/components/environments-section.tsx:183
 #: src/features/files/components/trash-dialog.tsx:46
@@ -2063,7 +2076,7 @@ msgstr "Vor dem Löschen eines Threads bestätigen"
 msgid "Confirm before moving files to Trash"
 msgstr "Vor dem Verschieben in den Papierkorb nachfragen"
 
-#: src/features/environments/components/add-environment-dialog.tsx:357
+#: src/features/environments/components/add-environment-dialog.tsx:365
 msgid "Connect"
 msgstr "Verbinden"
 
@@ -2076,7 +2089,7 @@ msgstr "Verbunden"
 msgid "Connected · {0}"
 msgstr "Verbunden · {0}"
 
-#: src/features/environments/components/add-environment-dialog.tsx:333
+#: src/features/environments/components/add-environment-dialog.tsx:341
 msgid "Connecting over SSH; starting Mood Code there can take a minute…"
 msgstr "Verbinde über SSH; Mood Code dort zu starten, kann eine Minute dauern…"
 
@@ -2180,8 +2193,8 @@ msgid "Copy Line Up"
 msgstr "Zeile nach oben kopieren"
 
 #: src/features/pull-requests/components/pr-detail.tsx:268
-#: src/features/remote/components/pair-dialog.tsx:208
-#: src/features/remote/components/pair-dialog.tsx:247
+#: src/features/remote/components/pair-dialog.tsx:216
+#: src/features/remote/components/pair-dialog.tsx:255
 msgid "Copy link"
 msgstr "Link kopieren"
 
@@ -2232,7 +2245,7 @@ msgstr "Kosten nach Art"
 msgid "Could not add the provider"
 msgstr "Anbieter konnte nicht hinzugefügt werden"
 
-#: src/features/remote/utils.ts:998
+#: src/features/remote/utils.ts:999
 msgid "Could not answer the phone"
 msgstr "Das Telefon konnte nicht beantwortet werden"
 
@@ -2261,7 +2274,7 @@ msgstr "Bild konnte nicht angehängt werden: {reason}"
 msgid "Could not attach: {reason}"
 msgstr "Anhängen fehlgeschlagen: {reason}"
 
-#: src/features/remote/utils.ts:975
+#: src/features/remote/utils.ts:976
 msgid "Could not change mobile connections"
 msgstr "Mobile Verbindungen konnten nicht geändert werden"
 
@@ -2291,7 +2304,7 @@ msgstr "Anmeldung konnte nicht geprüft werden: {detail}"
 msgid "Could not clear the terminal history"
 msgstr "Terminal-Verlauf konnte nicht gelöscht werden"
 
-#: src/features/remote/utils.ts:1029
+#: src/features/remote/utils.ts:1030
 #: src/features/response-links/components/code-block-frame.tsx:26
 msgid "Could not copy the code"
 msgstr "Code konnte nicht kopiert werden"
@@ -2301,7 +2314,7 @@ msgstr "Code konnte nicht kopiert werden"
 msgid "Could not copy the command"
 msgstr "Befehl konnte nicht kopiert werden"
 
-#: src/features/remote/utils.ts:1023
+#: src/features/remote/utils.ts:1024
 msgid "Could not copy the link"
 msgstr "Link konnte nicht kopiert werden"
 
@@ -2376,7 +2389,7 @@ msgstr "In den Papierkorb legen fehlgeschlagen: {reason}"
 msgid "Could not open {name}"
 msgstr "{name} konnte nicht geöffnet werden"
 
-#: src/features/remote/utils.ts:1036
+#: src/features/remote/utils.ts:1037
 #: src/features/simulators/utils.ts:202
 #: src/features/source-control/utils.ts:168
 msgid "Could not open the page"
@@ -2419,7 +2432,7 @@ msgstr "Aktualisieren fehlgeschlagen."
 msgid "Could not remove {name}"
 msgstr "{name} konnte nicht entfernt werden"
 
-#: src/features/environments/utils.ts:684
+#: src/features/environments/utils.ts:692
 msgid "Could not remove the environment"
 msgstr "Umgebung konnte nicht entfernt werden"
 
@@ -2431,7 +2444,7 @@ msgstr "Zeitplan-Ordner konnte nicht entfernt werden: {detail}"
 msgid "Could not rename the environment"
 msgstr "Umgebung konnte nicht umbenannt werden"
 
-#: src/features/remote/utils.ts:1016
+#: src/features/remote/utils.ts:1017
 msgid "Could not reset the pairing key"
 msgstr "Kopplungsschlüssel konnte nicht zurückgesetzt werden"
 
@@ -2439,7 +2452,7 @@ msgstr "Kopplungsschlüssel konnte nicht zurückgesetzt werden"
 msgid "Could not reveal {name}: {reason}"
 msgstr "{name} konnte nicht im Finder gezeigt werden: {reason}"
 
-#: src/features/remote/utils.ts:1007
+#: src/features/remote/utils.ts:1008
 msgid "Could not revoke the device"
 msgstr "Gerät konnte nicht widerrufen werden"
 
@@ -2480,7 +2493,7 @@ msgstr "Dateien vor diesem Prompt konnten nicht gesichert werden"
 msgid "Could not stage"
 msgstr "Stagen fehlgeschlagen"
 
-#: src/features/remote/utils.ts:984
+#: src/features/remote/utils.ts:985
 msgid "Could not start pairing"
 msgstr "Kopplung konnte nicht gestartet werden"
 
@@ -2514,7 +2527,7 @@ msgstr "Rückgängig machen fehlgeschlagen: {reason}"
 msgid "Could not unstage"
 msgstr "Unstagen fehlgeschlagen"
 
-#: src/features/environments/utils.ts:716
+#: src/features/environments/utils.ts:724
 msgid "Could not update {name}"
 msgstr "{name} konnte nicht aktualisiert werden"
 
@@ -2565,8 +2578,8 @@ msgstr "{name} erstellt und gewechselt"
 msgid "Created by me"
 msgstr "Von mir erstellt"
 
-#: src/features/remote/components/pair-dialog.tsx:194
-#: src/features/remote/components/pair-dialog.tsx:241
+#: src/features/remote/components/pair-dialog.tsx:202
+#: src/features/remote/components/pair-dialog.tsx:249
 msgid "Creating a code…"
 msgstr "Code wird erstellt…"
 
@@ -2826,7 +2839,7 @@ msgstr "Gelöschter Zeitplan"
 msgid "Deletes Mood Code’s copy in its own data folder. A {name} installed elsewhere on this Mac is not touched, and {language} files use it if there is one."
 msgstr "Löscht die Kopie von Mood Code in dessen eigenem Datenordner. Ein anderswo auf diesem Mac installiertes {name} bleibt unberührt, und {language}-Dateien nutzen es, falls vorhanden."
 
-#: src/features/remote/components/pair-dialog.tsx:157
+#: src/features/remote/components/pair-dialog.tsx:165
 #: src/features/threads/components/request-panel.tsx:301
 msgid "Deny"
 msgstr "Ablehnen"
@@ -3230,7 +3243,7 @@ msgstr "Jede Farbe der App, des Editors, des Git-Status und des Terminals. Die V
 msgid "Every paired phone disconnects and has to scan a new QR code. This cannot be undone."
 msgstr "Alle gekoppelten Telefone werden getrennt und müssen einen neuen QR-Code scannen. Das kann nicht rückgängig gemacht werden."
 
-#: src/features/remote/utils.ts:1014
+#: src/features/remote/utils.ts:1015
 msgid "Every phone has to pair again."
 msgstr "Jedes Telefon muss erneut gekoppelt werden."
 
@@ -3255,7 +3268,7 @@ msgid "Experiment"
 msgstr "Experiment"
 
 #. placeholder {0}: countdown(code.expiresAt - now)
-#: src/features/remote/components/pair-dialog.tsx:240
+#: src/features/remote/components/pair-dialog.tsx:248
 msgid "Expires in {0}"
 msgstr "Läuft ab in {0}"
 
@@ -3428,11 +3441,11 @@ msgstr "Später beenden"
 msgid "Finished"
 msgstr "Fertig"
 
-#: src/features/remote/components/pair-dialog.tsx:191
+#: src/features/remote/components/pair-dialog.tsx:199
 msgid "Finishing on the other computer…"
 msgstr "Wird auf dem anderen Computer abgeschlossen…"
 
-#: src/features/remote/components/pair-dialog.tsx:238
+#: src/features/remote/components/pair-dialog.tsx:246
 msgid "Finishing on the phone…"
 msgstr "Wird am Telefon abgeschlossen…"
 
@@ -3541,7 +3554,7 @@ msgstr "Entfernen"
 msgid "Found at {0}"
 msgstr "Gefunden unter {0}"
 
-#: src/features/environments/components/add-environment-dialog.tsx:308
+#: src/features/environments/components/add-environment-dialog.tsx:316
 msgid "From ssh config"
 msgstr "Aus der ssh-Konfiguration"
 
@@ -3799,7 +3812,7 @@ msgstr "Homebrew wurde nicht gefunden, daher wurde die Download-Seite geöffnet.
 msgid "Host names or IPs added to the QR code, for a VPN or a port forward. A port forward opens this port to the internet; connections still need a paired phone and are encrypted."
 msgstr "Hostnamen oder IPs, die dem QR-Code hinzugefügt werden, für ein VPN oder eine Portweiterleitung. Eine Portweiterleitung öffnet diesen Port zum Internet; Verbindungen brauchen weiterhin ein gekoppeltes Telefon und sind verschlüsselt."
 
-#: src/features/environments/components/add-environment-dialog.tsx:273
+#: src/features/environments/components/add-environment-dialog.tsx:281
 msgid "Host or alias"
 msgstr "Host oder Alias"
 
@@ -4201,8 +4214,8 @@ msgid "its thread was deleted"
 msgstr "sein Thread wurde gelöscht"
 
 #: src/features/environments/components/environments-section.tsx:175
-msgid "Its threads leave this window and its key is forgotten. Nothing changes on the other computer; revoke this Mac there in Settings → Devices."
-msgstr "Seine Threads verschwinden aus diesem Fenster und sein Schlüssel wird vergessen. Auf dem anderen Computer ändert sich nichts; widerrufe diesen Mac dort unter Einstellungen → Geräte."
+msgid "Its threads leave this window, and the other computer is asked to stop trusting this one. Nothing else changes there."
+msgstr "Seine Threads verschwinden aus diesem Fenster, und der andere Computer wird gebeten, diesem nicht mehr zu vertrauen. Sonst ändert sich dort nichts."
 
 #: src/features/git/components/changes-list.tsx:97
 msgid "Its unstaged changes are lost. This cannot be undone."
@@ -4271,11 +4284,11 @@ msgstr "Sprache"
 msgid "Language features"
 msgstr "Sprachfunktionen"
 
-#: src/features/remote/utils.ts:1065
+#: src/features/remote/utils.ts:1066
 msgid "last seen {age} ago"
 msgstr "zuletzt gesehen vor {age}"
 
-#: src/features/remote/utils.ts:1065
+#: src/features/remote/utils.ts:1066
 msgid "last seen just now"
 msgstr "zuletzt gerade eben gesehen"
 
@@ -4339,7 +4352,7 @@ msgid "Listen on"
 msgstr "Lauscht auf"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1046
+#: src/features/remote/utils.ts:1047
 msgid "Listening on port {0}."
 msgstr "Lauscht auf Port {0}."
 
@@ -4633,11 +4646,11 @@ msgstr "Mood Code ist auf dem neuesten Stand."
 msgid "Mood Code on {0} has this key:"
 msgstr "Mood Code auf {0} hat diesen Schlüssel:"
 
-#: src/features/environments/utils.ts:713
+#: src/features/environments/utils.ts:721
 msgid "Mood Code on {name} is already up to date. Update this Mac instead."
 msgstr "Mood Code auf {name} ist schon aktuell. Aktualisiere stattdessen diesen Mac."
 
-#: src/features/environments/components/add-environment-dialog.tsx:266
+#: src/features/environments/components/add-environment-dialog.tsx:274
 msgid "Mood Code uses your ssh, its keys and ~/.ssh/config, and starts Mood Code over there when it is not running. Log in with a key; passwords are not asked for."
 msgstr "Mood Code nutzt dein ssh, seine Schlüssel und ~/.ssh/config und startet Mood Code dort, wenn es nicht läuft. Melde dich mit einem Schlüssel an; nach Passwörtern wird nicht gefragt."
 
@@ -4783,7 +4796,7 @@ msgstr "Benötigt Xcode, siehe oben."
 msgid "Neutral"
 msgstr "Neutral"
 
-#: src/features/remote/utils.ts:1063
+#: src/features/remote/utils.ts:1064
 msgid "never connected"
 msgstr "nie verbunden"
 
@@ -5391,11 +5404,11 @@ msgstr "Offline"
 msgid "Oldest"
 msgstr "Älteste"
 
-#: src/features/environments/components/add-environment-dialog.tsx:215
+#: src/features/environments/components/add-environment-dialog.tsx:223
 msgid "On the other computer, open Settings → Devices → Pair a desktop. Enter its address and code, or paste its link."
 msgstr "Öffne auf dem anderen Computer Einstellungen → Geräte → Desktop koppeln. Gib seine Adresse und den Code ein oder füge seinen Link ein."
 
-#: src/features/remote/components/pair-dialog.tsx:171
+#: src/features/remote/components/pair-dialog.tsx:179
 msgid "On the other Mac, open Settings → Environments → Add environment and enter this computer’s address and code, or paste the link."
 msgstr "Öffne auf dem anderen Mac Einstellungen → Umgebungen → Umgebung hinzufügen und gib die Adresse und den Code dieses Computers ein oder füge den Link ein."
 
@@ -5625,17 +5638,17 @@ msgctxt "key"
 msgid "Page up"
 msgstr "Bild auf"
 
-#: src/features/environments/components/add-environment-dialog.tsx:348
+#: src/features/environments/components/add-environment-dialog.tsx:356
 msgid "Pair"
 msgstr "Koppeln"
 
 #: src/features/remote/components/devices-section.tsx:261
-#: src/features/remote/components/pair-dialog.tsx:168
+#: src/features/remote/components/pair-dialog.tsx:176
 msgid "Pair a desktop"
 msgstr "Desktop koppeln"
 
 #: src/features/remote/components/devices-section.tsx:264
-#: src/features/remote/components/pair-dialog.tsx:216
+#: src/features/remote/components/pair-dialog.tsx:224
 msgid "Pair a phone"
 msgstr "Telefon koppeln"
 
@@ -5656,23 +5669,23 @@ msgstr "Gekoppelte Telefone können deine Threads, Terminals und Projektdateien 
 msgid "Paired with {0}"
 msgstr "Gekoppelt mit {0}"
 
-#: src/features/environments/components/add-environment-dialog.tsx:239
+#: src/features/environments/components/add-environment-dialog.tsx:247
 msgid "Pairing code"
 msgstr "Kopplungscode"
 
-#: src/features/remote/utils.ts:1028
+#: src/features/remote/utils.ts:1029
 msgid "Pairing code copied"
 msgstr "Kopplungscode kopiert"
 
-#: src/features/remote/utils.ts:1014
+#: src/features/remote/utils.ts:1015
 msgid "Pairing key reset"
 msgstr "Kopplungsschlüssel zurückgesetzt"
 
-#: src/features/remote/utils.ts:1022
+#: src/features/remote/utils.ts:1023
 msgid "Pairing link copied"
 msgstr "Kopplungslink kopiert"
 
-#: src/features/remote/components/pair-dialog.tsx:229
+#: src/features/remote/components/pair-dialog.tsx:237
 msgid "Pairing QR code"
 msgstr "QR-Code zum Koppeln"
 
@@ -5753,6 +5766,11 @@ msgstr "Berechtigungen: {currentLabel}"
 msgid "Phone access on · {connected} connected"
 msgstr "Telefonzugriff an · {connected} verbunden"
 
+#. placeholder {0}: step.probe.machineName
+#: src/features/environments/components/add-environment-dialog.tsx:196
+msgid "Phone and desktop access was off in Mood Code on {0}. It is now on there, for this computer only (SSH): Settings → Devices → Allow mobile connections."
+msgstr "Der Zugriff für Telefone und Desktops war in Mood Code auf {0} aus. Er ist dort jetzt an, nur für diesen Computer (SSH): Einstellungen → Geräte → Mobile Verbindungen erlauben."
+
 #: src/features/models/utils.ts:155
 msgid "Pick a model to use fast mode."
 msgstr "Wähle ein Modell, um den schnellen Modus zu nutzen."
@@ -5814,13 +5832,13 @@ msgstr "Abspielen"
 msgid "Popular"
 msgstr "Beliebt"
 
-#: src/features/environments/components/add-environment-dialog.tsx:317
+#: src/features/environments/components/add-environment-dialog.tsx:325
 #: src/features/remote/components/devices-section.tsx:223
 msgid "Port"
 msgstr "Port"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1048
+#: src/features/remote/utils.ts:1049
 msgid "Port in use: another app already listens on {0}. Pick another port."
 msgstr "Port belegt: Eine andere App lauscht bereits auf {0}. Wähle einen anderen Port."
 
@@ -6230,11 +6248,11 @@ msgstr "Remote"
 msgid "Remote environment"
 msgstr "Remote-Umgebung"
 
-#: src/features/environments/utils.ts:747
+#: src/features/environments/utils.ts:755
 msgid "remote link"
 msgstr "Remote-Link"
 
-#: src/features/environments/components/add-environment-dialog.tsx:199
+#: src/features/environments/components/add-environment-dialog.tsx:207
 msgid "Remote link"
 msgstr "Remote-Link"
 
@@ -6314,9 +6332,13 @@ msgstr "Entfernen…"
 msgid "Removed"
 msgstr "Entfernt"
 
-#: src/features/environments/utils.ts:682
+#: src/features/environments/utils.ts:683
 msgid "Removed {name}"
 msgstr "{name} entfernt"
+
+#: src/features/environments/utils.ts:685
+msgid "Removed {name}, but it still trusts this computer"
+msgstr "{name} entfernt, vertraut diesem Computer aber noch"
 
 #: src/features/memory/utils.ts:80
 msgid "Removed from memory: {label}"
@@ -6575,10 +6597,6 @@ msgstr "Widerrufen"
 msgid "Revoke {0}?"
 msgstr "{0} widerrufen?"
 
-#: src/features/environments/utils.ts:682
-msgid "Revoke this Mac in its Settings → Devices too."
-msgstr "Widerrufe diesen Mac auch dort unter Einstellungen → Geräte."
-
 #: src/features/threads/components/edit-from-here-dialog.tsx:47
 msgid "Rewind the chat to before this message. Your prompt and attachments return to the composer. “Revert files too” also undoes the file changes made since then."
 msgstr "Setze den Chat auf den Stand vor dieser Nachricht zurück. Dein Prompt und die Anhänge kehren ins Nachrichtenfeld zurück. „Auch Dateien zurücksetzen“ macht zusätzlich die seitdem erfolgten Dateiänderungen rückgängig."
@@ -6720,11 +6738,11 @@ msgstr "Im Gedächtnis gespeichert: {label}"
 msgid "Scales text and spacing across the app. 14 is the standard size."
 msgstr "Skaliert Text und Abstände in der ganzen App. 14 ist die Standardgröße."
 
-#: src/features/remote/utils.ts:995
+#: src/features/remote/utils.ts:996
 msgid "Scan the code again on the phone."
 msgstr "Scanne den Code erneut am Telefon."
 
-#: src/features/remote/components/pair-dialog.tsx:219
+#: src/features/remote/components/pair-dialog.tsx:227
 msgid "Scan this code with the Mood Code app. The phone has to reach this computer on one of its addresses."
 msgstr "Scanne diesen Code mit der Mood-Code-App. Das Telefon muss diesen Computer über eine seiner Adressen erreichen."
 
@@ -7302,7 +7320,7 @@ msgid "simulators simulator emulators emulator mobile ios iphone ipad android av
 msgstr "simulatoren simulator emulatoren emulator mobil mobile ios iphone ipad android avd virtuelles gerät virtual device xcode simctl adb sdk starten boot herunterfahren shut down löschen erase kaltstart cold boot agents agent-device werkzeuge tools tippen tap bildschirmfoto screenshot"
 
 #. placeholder {0}: countdown(code.expiresAt - now)
-#: src/features/remote/components/pair-dialog.tsx:193
+#: src/features/remote/components/pair-dialog.tsx:201
 msgid "Single use. Expires in {0}"
 msgstr "Einmalig gültig. Läuft ab in {0}"
 
@@ -7439,11 +7457,11 @@ msgstr "Terminal teilen"
 msgid "Squash and merge"
 msgstr "Squashen und mergen"
 
-#: src/features/environments/components/add-environment-dialog.tsx:202
+#: src/features/environments/components/add-environment-dialog.tsx:210
 msgid "SSH"
 msgstr "SSH"
 
-#: src/features/environments/utils.ts:750
+#: src/features/environments/utils.ts:758
 msgid "SSH {target}"
 msgstr "SSH {target}"
 
@@ -7578,11 +7596,11 @@ msgstr "Wird gestoppt"
 msgid "Stopping {name}"
 msgstr "{name} wird gestoppt"
 
-#: src/features/environments/components/add-environment-dialog.tsx:280
+#: src/features/environments/components/add-environment-dialog.tsx:288
 msgid "studio.local"
 msgstr "studio.local"
 
-#: src/features/environments/components/add-environment-dialog.tsx:229
+#: src/features/environments/components/add-environment-dialog.tsx:237
 msgid "studio.local or 192.168.1.20:47321"
 msgstr "studio.local oder 192.168.1.20:47321"
 
@@ -7894,7 +7912,7 @@ msgstr "Das Modell, mit dem ein neuer Thread startet, aus der Liste des Standard
 msgid "The other computer"
 msgstr "Der andere Computer"
 
-#: src/features/environments/utils.ts:733
+#: src/features/environments/utils.ts:741
 msgid "The other computer did not add the project."
 msgstr "Der andere Computer hat das Projekt nicht hinzugefügt."
 
@@ -7902,7 +7920,7 @@ msgstr "Der andere Computer hat das Projekt nicht hinzugefügt."
 msgid "The other computer did not copy them."
 msgstr "Der andere Computer hat sie nicht kopiert."
 
-#: src/features/environments/utils.ts:725
+#: src/features/environments/utils.ts:733
 msgid "The other computer did not list its folders."
 msgstr "Der andere Computer hat seine Ordner nicht aufgelistet."
 
@@ -7922,7 +7940,7 @@ msgstr "Der andere Computer hat diesen Mac unter Einstellungen → Geräte wider
 msgid "The phone button beside Usage. The command palette and Window → Open Simulator… work either way."
 msgstr "Der Telefon-Button neben der Nutzung. Die Befehlspalette und Fenster → Simulator öffnen… funktionieren in beiden Fällen."
 
-#: src/features/remote/utils.ts:995
+#: src/features/remote/utils.ts:996
 msgid "The phone stopped waiting"
 msgstr "Das Telefon wartet nicht mehr"
 
@@ -8025,7 +8043,7 @@ msgid "This computer only (SSH)"
 msgstr "Nur dieser Computer (SSH)"
 
 #. placeholder {0}: splitFingerprint(code.fingerprint)
-#: src/features/remote/components/pair-dialog.tsx:198
+#: src/features/remote/components/pair-dialog.tsx:206
 msgid "This computer’s key: <0>{0}</0>"
 msgstr "Schlüssel dieses Computers: <0>{0}</0>"
 
@@ -8475,7 +8493,7 @@ msgstr "Branch wird aktualisiert…"
 msgid "Updating labels…"
 msgstr "Labels werden aktualisiert…"
 
-#: src/features/environments/utils.ts:714
+#: src/features/environments/utils.ts:722
 msgid "Updating Mood Code on {name} to {version}. It reconnects once it restarts."
 msgstr "Mood Code auf {name} wird auf {version} aktualisiert. Es verbindet sich wieder, sobald es neu gestartet ist."
 
@@ -8561,7 +8579,7 @@ msgstr "Wird für einen neuen Thread verwendet, wenn das Konto des Standardmodel
 msgid "Used in every project, ahead of the built-in formatter. The higher one wins when two claim a file."
 msgstr "In jedem Projekt verwendet, vor dem integrierten Formatierer. Der weiter oben gewinnt, wenn zwei dieselbe Datei beanspruchen."
 
-#: src/features/environments/components/add-environment-dialog.tsx:302
+#: src/features/environments/components/add-environment-dialog.tsx:310
 msgid "Username"
 msgstr "Benutzername"
 

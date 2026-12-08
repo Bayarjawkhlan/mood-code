@@ -173,8 +173,8 @@ const EnvironmentRow = ({ environment }: { environment: Environment }) => {
             </AlertDialogTitle>
             <AlertDialogDescription>
               <Trans>
-                Its threads leave this window and its key is forgotten. Nothing changes on the other computer; revoke
-                this Mac there in Settings → Devices.
+                Its threads leave this window, and the other computer is asked to stop trusting this one. Nothing else
+                changes there.
               </Trans>
             </AlertDialogDescription>
           </AlertDialogHeader>

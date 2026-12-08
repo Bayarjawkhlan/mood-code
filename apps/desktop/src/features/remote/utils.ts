@@ -818,6 +818,7 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       return handleDesktopCommand(command)
     case 'desktopFolderList':
     case 'appUpdate':
+    case 'desktopUnpair':
     case 'terminalInput':
     case 'terminalResize':
     case 'hello':

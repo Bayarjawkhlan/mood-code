@@ -12,6 +12,8 @@ import {
   toComposerImages
 } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
+import { addProjectAt } from '@/features/workspace/utils'
+import { ipc } from '@/lib/ipc'
 import { DESKTOP_THREAD_MAX_BYTES } from './constants'
 import { fitThread, parseChoice, parsePrompt, pendingList, threadHead } from './desktop-sync'
 import type { DesktopCommand, DesktopInput } from './types'
@@ -120,6 +122,15 @@ export const handleDesktopCommand = async (command: DesktopCommand): Promise<Out
       }
       await answerQuestion(command.threadId, command.requestId, command.answers)
       return ok({ type: 'desktopAnswerQuestion' })
+    }
+    case 'desktopProjectAdd': {
+      let folder: string
+      try {
+        folder = await ipc.remoteProjectFolder(command.path)
+      } catch (error) {
+        return failure('badRequest', String(error))
+      }
+      return ok({ type: 'desktopProjectAdd', project: addProjectAt(folder) })
     }
   }
 }

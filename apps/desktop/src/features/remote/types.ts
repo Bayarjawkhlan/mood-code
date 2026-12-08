@@ -39,6 +39,7 @@ export type DesktopCommand = Extract<
       | 'desktopStart'
       | 'desktopSetChoice'
       | 'desktopAnswerQuestion'
+      | 'desktopProjectAdd'
   }
 >
 

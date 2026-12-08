@@ -21,8 +21,10 @@ import { useEnvironments } from '@/features/environments/store'
 import {
   fetchRemoteThread,
   relayToEnvironment,
+  relayedTerminalCount,
   releaseRemoteThread,
-  retainRemoteThread
+  retainRemoteThread,
+  trackRelayedTerminal
 } from '@/features/environments/utils'
 import { useProviders } from '@/features/models/store'
 import { latestPullRequest } from '@/features/pull-requests/utils'
@@ -524,7 +526,7 @@ const opening = new Map<string, number>()
 const openTerminalCount = (deviceId: string) => {
   const ids = [...(phoneTerminalIds.get(deviceId) ?? [])].filter(isPtyOpen)
   phoneTerminalIds.set(deviceId, new Set(ids))
-  return ids.length + (opening.get(deviceId) ?? 0)
+  return ids.length + relayedTerminalCount(deviceId) + (opening.get(deviceId) ?? 0)
 }
 
 const openTerminalFor = async (deviceId: string, cwd: string, cwdKey: string, cols: number, rows: number) => {
@@ -548,10 +550,29 @@ const remoteProjectKey = (projectId: string) => {
   return project ? parseRemoteKey(project.id) : null
 }
 
-const NOT_ON_REMOTE = 'Terminals on remote environments are not available from the phone yet.'
+// The phone gets this Mac's relay ids for the other machine's terminals, so its later input comes back here.
+const relayTerminals = async (environmentId: string, terminalIds: Array<string>) => {
+  const ids = await ipc.remoteTerminalRelay(environmentId, terminalIds)
+  return ids.map((id) => (id === null ? null : String(id)))
+}
+
+const relayTerminalOpen = async (deviceId: string, environmentId: string, command: Command) => {
+  if (openTerminalCount(deviceId) >= MAX_PHONE_TERMINALS) {
+    return failure('rateLimited', `A phone can keep at most ${MAX_PHONE_TERMINALS} terminals open. Close one first.`)
+  }
+  const outcome = await relayToEnvironment(environmentId, command)
+  if (outcome.status !== 'ok' || outcome.result.type !== 'terminalOpen') return outcome
+  const [relayed] = await relayTerminals(environmentId, [outcome.result.terminalId])
+  if (relayed === null || relayed === undefined) {
+    void relayToEnvironment(environmentId, { type: 'terminalClose', terminalId: outcome.result.terminalId })
+    return failure('rateLimited', 'Too many terminals are open on other computers. Close one first.')
+  }
+  trackRelayedTerminal(environmentId, outcome.result.terminalId, deviceId)
+  return ok({ type: 'terminalOpen', terminalId: relayed })
+}
 
 // A phone's command on another environment's thread or project goes there with that machine's own ids.
-const relayCommand = async (command: Command): Promise<Outcome | null> => {
+const relayCommand = async (command: Command, deviceId: string): Promise<Outcome | null> => {
   switch (command.type) {
     case 'sendPrompt':
     case 'interrupt':
@@ -576,17 +597,33 @@ const relayCommand = async (command: Command): Promise<Outcome | null> => {
       const key = remoteProjectKey(command.projectId)
       return key ? relayToEnvironment(key.environmentId, { ...command, projectId: key.id }) : null
     }
-    case 'terminalList':
-      return remoteProjectOf(command.projectId) ? ok({ type: 'terminalList', terminals: [] }) : null
-    case 'terminalOpen':
-      return remoteProjectOf(command.projectId) ? failure('badRequest', NOT_ON_REMOTE) : null
+    case 'terminalList': {
+      const key = remoteProjectKey(command.projectId)
+      if (!key) return null
+      const outcome = await relayToEnvironment(key.environmentId, { ...command, projectId: key.id })
+      if (outcome.status !== 'ok' || outcome.result.type !== 'terminalList') return outcome
+      const listed = outcome.result.terminals
+      const ids = await relayTerminals(
+        key.environmentId,
+        listed.map((terminal) => terminal.terminalId)
+      )
+      const terminals = listed.flatMap((terminal, at) => {
+        const terminalId = ids[at]
+        return terminalId ? [{ ...terminal, terminalId }] : []
+      })
+      return ok({ type: 'terminalList', terminals })
+    }
+    case 'terminalOpen': {
+      const key = remoteProjectKey(command.projectId)
+      return key ? relayTerminalOpen(deviceId, key.environmentId, { ...command, projectId: key.id }) : null
+    }
     default:
       return null
   }
 }
 
 const handleCommand = async (command: Command, deviceId: string): Promise<Outcome> => {
-  const relayed = await relayCommand(command)
+  const relayed = await relayCommand(command, deviceId)
   if (relayed) return relayed
   switch (command.type) {
     case 'listProjects':
@@ -743,13 +780,44 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       if (!project) return noProject(command.projectId)
       return ipc.remoteFileRead(project.path, command.path, command.maxBytes ?? null)
     }
+    case 'fileCreate': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      return ipc.remoteFileCreate(project.path, command.path, command.directory)
+    }
+    case 'fileRename': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      return ipc.remoteFileRename(project.path, command.path, command.name)
+    }
+    case 'fileTrash': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      return ipc.remoteFileTrash(project.path, command.paths)
+    }
+    case 'fileTransfer': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      return ipc.remoteFileTransfer(project.path, command.paths, command.folder, command.mode)
+    }
+    case 'fileWatch': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      return ipc.remoteFilesWatch(deviceId, project.id, project.path)
+    }
+    case 'fileUnwatch':
+      await ipc.remoteFilesUnwatch(deviceId, command.projectId)
+      return ok({ type: 'fileUnwatch' })
     case 'desktopSync':
     case 'desktopThread':
     case 'desktopSend':
     case 'desktopStart':
     case 'desktopSetChoice':
     case 'desktopAnswerQuestion':
+    case 'desktopProjectAdd':
       return handleDesktopCommand(command)
+    case 'desktopFolderList':
+    case 'appUpdate':
     case 'terminalInput':
     case 'terminalResize':
     case 'hello':

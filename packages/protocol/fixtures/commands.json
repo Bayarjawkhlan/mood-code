@@ -11,6 +11,16 @@
   { "type": "unwatchThread", "threadId": "thr-1" },
   { "type": "sendPrompt", "threadId": "thr-1", "text": "Run the tests again" },
   { "type": "startThread", "projectId": "proj-1", "text": "Fix the flaky login test" },
+  {
+    "type": "startThread",
+    "projectId": "proj-1",
+    "text": "What is in this screenshot?",
+    "choice": { "providerId": "claude:default", "model": "claude-opus-5-5", "effort": "high" },
+    "images": [{ "name": "screen.png", "mediaType": "image/png", "dataBase64": "iVBORw0KGgo=" }]
+  },
+  { "type": "startThread", "text": "Plan a trip to Oslo" },
+  { "type": "newThreadOptions", "projectId": "proj-1" },
+  { "type": "newThreadOptions" },
   { "type": "interrupt", "threadId": "thr-1" },
   { "type": "answerApproval", "threadId": "thr-1", "requestId": "req-9", "decision": "once" },
   { "type": "answerQuestion", "threadId": "thr-1", "requestId": "req-11", "answers": ["Blue", "Cheese, Ham"] },

@@ -27,6 +27,7 @@ import {
   trackRelayedTerminal
 } from '@/features/environments/utils'
 import { useProviders } from '@/features/models/store'
+import { pickerModels } from '@/features/models/utils'
 import { latestPullRequest } from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
 import { closePtyTerminal, isPtyOpen, openPhoneTerminal, phoneTerminals } from '@/features/terminal/utils'
@@ -40,7 +41,8 @@ import {
   projectThreadChoice,
   startThread,
   stopTurn,
-  submitPrompt
+  submitPrompt,
+  toComposerImages
 } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, Project, SubThread, Thread } from '@/features/workspace/types'
@@ -69,6 +71,7 @@ import type {
 } from '@/lib/ipc'
 import {
   APPROVAL_DETAIL_MAX_BYTES,
+  CATALOG_WAIT_MS,
   MAX_PHONE_TERMINALS,
   MAX_SNOOZE_MS,
   MESSAGE_TEXT_MAX_BYTES,
@@ -84,6 +87,7 @@ import {
 } from './constants'
 import { desktopInput, handleDesktopCommand, isLocal } from './desktop'
 import { baselineWatched, diffDesktop } from './desktop-sync'
+import { choiceFromPick, providerViews, toModelPick, validImages } from './new-thread'
 import { useRemote } from './store'
 import type {
   DesktopPublished,
@@ -550,6 +554,17 @@ const remoteProjectKey = (projectId: string) => {
   return project ? parseRemoteKey(project.id) : null
 }
 
+// The model menu lists only loaded catalogs, so the sheet waits briefly for the rest.
+const loadCatalogs = async () => {
+  const { instances, catalogs, loadCatalog } = useProviders.getState()
+  const missing = instances.filter((instance) => instance.enabled && !catalogs[instance.id])
+  if (missing.length === 0) return
+  await Promise.race([
+    Promise.all(missing.map((instance) => loadCatalog(instance.id))),
+    new Promise((resolve) => setTimeout(resolve, CATALOG_WAIT_MS))
+  ])
+}
+
 // The phone gets this Mac's relay ids for the other machine's terminals, so its later input comes back here.
 const relayTerminals = async (environmentId: string, terminalIds: Array<string>) => {
   const ids = await ipc.remoteTerminalRelay(environmentId, terminalIds)
@@ -583,8 +598,12 @@ const relayCommand = async (command: Command, deviceId: string): Promise<Outcome
       const key = remoteThreadKey(command.threadId)
       return key ? relayToEnvironment(key.environmentId, { ...command, threadId: key.id }) : null
     }
+    case 'newThreadOptions': {
+      const key = command.projectId === undefined ? null : remoteProjectKey(command.projectId)
+      return key ? relayToEnvironment(key.environmentId, { ...command, projectId: key.id }) : null
+    }
     case 'startThread': {
-      const key = remoteProjectKey(command.projectId)
+      const key = command.projectId === undefined ? null : remoteProjectKey(command.projectId)
       if (!key) return null
       const outcome = await relayToEnvironment(key.environmentId, { ...command, projectId: key.id })
       if (outcome.status !== 'ok' || outcome.result.type !== 'startThread') return outcome
@@ -677,12 +696,36 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       }
       return ok({ type: 'sendPrompt', disposition })
     }
+    case 'newThreadOptions': {
+      const project = command.projectId === undefined ? null : projectOf(command.projectId)
+      if (project === undefined) return noProject(command.projectId ?? '')
+      const [, status] = await Promise.all([
+        loadCatalogs(),
+        project ? ipc.gitStatus(project.path).catch(() => null) : Promise.resolve(null)
+      ])
+      const { instances, catalogs } = useProviders.getState()
+      return ok({
+        type: 'newThreadOptions',
+        providers: providerViews(instances, (instance) => pickerModels(instance, catalogs[instance.id])),
+        choice: toModelPick(projectThreadChoice(project, Date.now())),
+        branch: status?.branch ?? null
+      })
+    }
     case 'startThread': {
-      const project = projectOf(command.projectId)
-      if (!project) return noProject(command.projectId)
-      if (command.text.trim() === '') return failure('badRequest', 'The prompt is empty.')
-      const choice = projectThreadChoice(project, Date.now())
-      const thread = startThread(project.id, choice, { text: command.text, images: [], attachments: [] })
+      const project = command.projectId === undefined ? null : projectOf(command.projectId)
+      if (project === undefined) return noProject(command.projectId ?? '')
+      const images = command.images ?? []
+      if (command.text.trim() === '' && images.length === 0) return failure('badRequest', 'The prompt is empty.')
+      if (!validImages(images)) return failure('badRequest', 'Only images can be attached.')
+      const usual = projectThreadChoice(project, Date.now())
+      const choice = command.choice ? choiceFromPick(usual, command.choice, useProviders.getState().instances) : usual
+      if (!choice) return failure('badRequest', 'That model is not available on this computer.')
+      const submission = {
+        text: command.text,
+        images: toComposerImages({ text: command.text, images }),
+        attachments: []
+      }
+      const thread = startThread(project?.id ?? null, choice, submission)
       return ok({ type: 'startThread', threadId: thread.id })
     }
     case 'interrupt': {

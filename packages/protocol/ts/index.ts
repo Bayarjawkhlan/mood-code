@@ -10,6 +10,7 @@ export const CAPABILITY_TERMINAL = 'terminal.v1'
 export const CAPABILITY_FILES = 'files.v1'
 export const CAPABILITY_QUESTIONS = 'questions.v1'
 export const CAPABILITY_DESKTOP = 'desktop.v1'
+export const CAPABILITY_NEW_THREAD = 'newThread.v1'
 
 export const MAX_HANDSHAKE_FRAME_BYTES = 4 * 1024
 export const MAX_FRAME_BYTES = 4 * 1024 * 1024

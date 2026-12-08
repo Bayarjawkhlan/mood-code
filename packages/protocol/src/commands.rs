@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::views::{
-    ApprovalView, ChatItemView, FileEntry, ProjectView, QuestionView, SnoozeOption, SubThreadView,
-    TerminalView, ThreadStatus, ThreadSummary,
+    ApprovalView, ChatItemView, FileEntry, ModelPick, ProjectView, PromptImage, ProviderView,
+    QuestionView, SnoozeOption, SubThreadView, TerminalView, ThreadStatus, ThreadSummary,
 };
 
 pub const DEFAULT_TRANSCRIPT_LIMIT: u32 = 50;
@@ -94,9 +94,24 @@ pub enum Command {
         thread_id: String,
         text: String,
     },
+    // `projectId` missing starts a thread without a project; that, `choice` and `images` need `newThread.v1`.
     StartThread {
-        project_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        project_id: Option<String>,
         text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        choice: Option<ModelPick>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<Vec<PromptImage>>", optional))]
+        images: Vec<PromptImage>,
+    },
+    // What the new thread sheet offers for a project, or for no project when `projectId` is missing.
+    NewThreadOptions {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        project_id: Option<String>,
     },
     Interrupt {
         thread_id: String,
@@ -288,6 +303,12 @@ pub enum CommandResult {
     StartThread {
         thread_id: String,
     },
+    // `choice` is what the desktop would start with; `branch` is the project's checked-out branch.
+    NewThreadOptions {
+        providers: Vec<ProviderView>,
+        choice: Option<ModelPick>,
+        branch: Option<String>,
+    },
     Interrupt,
     AnswerApproval,
     AnswerQuestion,
@@ -418,6 +439,7 @@ impl Command {
             | Self::UnwatchThread { .. }
             | Self::SendPrompt { .. }
             | Self::StartThread { .. }
+            | Self::NewThreadOptions { .. }
             | Self::Interrupt { .. }
             | Self::AnswerApproval { .. }
             | Self::AnswerQuestion { .. }

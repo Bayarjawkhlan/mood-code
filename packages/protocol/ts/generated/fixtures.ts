@@ -61,6 +61,34 @@ export const commands = [
     "text": "Fix the flaky login test"
   },
   {
+    "type": "startThread",
+    "projectId": "proj-1",
+    "text": "What is in this screenshot?",
+    "choice": {
+      "providerId": "claude:default",
+      "model": "claude-opus-5-5",
+      "effort": "high"
+    },
+    "images": [
+      {
+        "name": "screen.png",
+        "mediaType": "image/png",
+        "dataBase64": "iVBORw0KGgo="
+      }
+    ]
+  },
+  {
+    "type": "startThread",
+    "text": "Plan a trip to Oslo"
+  },
+  {
+    "type": "newThreadOptions",
+    "projectId": "proj-1"
+  },
+  {
+    "type": "newThreadOptions"
+  },
+  {
     "type": "interrupt",
     "threadId": "thr-1"
   },
@@ -460,6 +488,46 @@ export const results = [
   {
     "type": "startThread",
     "threadId": "thr-3"
+  },
+  {
+    "type": "newThreadOptions",
+    "providers": [
+      {
+        "id": "claude:default",
+        "name": "Claude",
+        "agent": "claude",
+        "models": [
+          {
+            "id": "claude-opus-5-5",
+            "name": "Claude Opus 5.5",
+            "efforts": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "defaultEffort": "medium"
+          },
+          {
+            "id": "claude-haiku-5-5",
+            "name": "Claude Haiku 5.5",
+            "efforts": [],
+            "defaultEffort": null
+          }
+        ]
+      }
+    ],
+    "choice": {
+      "providerId": "claude:default",
+      "model": "claude-opus-5-5",
+      "effort": null
+    },
+    "branch": "main"
+  },
+  {
+    "type": "newThreadOptions",
+    "providers": [],
+    "choice": null,
+    "branch": null
   },
   {
     "type": "interrupt"

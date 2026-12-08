@@ -517,6 +517,11 @@ export const events = [
       "queued": 0,
       "subThreadsRunning": 0,
       "limit": null,
+      "pullRequest": {
+        "repo": "acme/app",
+        "number": 3,
+        "state": "merged"
+      },
       "preview": "Done."
     }
   },

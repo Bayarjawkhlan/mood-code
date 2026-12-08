@@ -19,6 +19,25 @@ pub struct LimitView {
     pub resets_at: Option<u64>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum PullRequestState {
+    Open,
+    Draft,
+    Merged,
+    Closed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct PullRequestView {
+    pub repo: String,
+    pub number: u32,
+    pub state: PullRequestState,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
@@ -46,6 +65,10 @@ pub struct ThreadSummary {
     pub sub_threads_running: u32,
     #[serde(default)]
     pub limit: Option<LimitView>,
+    // The pull request linked last; older desktops never send it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub pull_request: Option<PullRequestView>,
     pub preview: String,
 }
 

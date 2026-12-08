@@ -118,6 +118,9 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
   setViewingThread: (viewingThreadId) => set({ viewingThreadId }),
   createThread: (projectId, agent, choice) => {
     const now = Date.now()
+    const runsOn = get().projects.find(
+      (project) => project.id === projectId && project.environmentId === undefined
+    )?.lastRunsOn
     const thread: Thread = {
       id: newId(),
       projectId,
@@ -140,7 +143,8 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
       queue: [],
       unread: false,
       items: [],
-      subThreads: []
+      subThreads: [],
+      ...(runsOn !== undefined && { runsOn })
     }
     set((state) => ({
       threads: [thread, ...state.threads],

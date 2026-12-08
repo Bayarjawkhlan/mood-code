@@ -53,7 +53,7 @@ import { msg, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { isRemotePath } from '@/features/environments/mirror'
 import { readFileAt, refuseOnRemote, writeFileAt } from '@/features/environments/utils'
-import { isInside, movedPath } from '@/features/files/paths'
+import { isInside, joinPath, movedPath } from '@/features/files/paths'
 import { revealInFinder } from '@/features/files/utils'
 import { formatDocument } from '@/features/formatter/utils'
 import { languageFeatures } from '@/features/language-server/extensions'
@@ -694,10 +694,24 @@ export const readOnlyExtensions = (fontSize: number, wrap: boolean, showLineNumb
   diffTheme
 ]
 
-export const loadDiffBuffer = async (id: string, root: string, relativePath: string, path: string) => {
+const readOrNull = (path: string) => ipc.readFile(path).catch(() => null)
+
+const fileVersions = async (root: string, relativePath: string, originalPath: string | undefined) => {
+  if (originalPath === undefined) return ipc.gitFileVersions(root, relativePath)
+  const [original, modified] = await Promise.all([readOrNull(originalPath), readOrNull(joinPath(root, relativePath))])
+  return { original, modified }
+}
+
+export const loadDiffBuffer = async (
+  id: string,
+  root: string,
+  relativePath: string,
+  path: string,
+  originalPath?: string
+) => {
   const existing = diffBuffers.get(id)
   if (existing) return existing
-  const versions = await ipc.gitFileVersions(root, relativePath)
+  const versions = await fileVersions(root, relativePath, originalPath)
   const raced = diffBuffers.get(id)
   if (raced) return raced
   const modified = versions.modified === null ? null : docText(versions.modified)
@@ -749,12 +763,12 @@ export const diffExtensions = (id: string, fontSize: number, wrap: boolean, show
   return { original, modified }
 }
 
-export const reloadDiffIfClean = async (id: string, root: string, relativePath: string) => {
+export const reloadDiffIfClean = async (id: string, root: string, relativePath: string, originalPath?: string) => {
   const buffer = diffBuffers.get(id)
   if (!buffer || useEditor.getState().dirty[id]) return
   let versions: { original: string | null; modified: string | null }
   try {
-    versions = await ipc.gitFileVersions(root, relativePath)
+    versions = await fileVersions(root, relativePath, originalPath)
   } catch {
     return
   }

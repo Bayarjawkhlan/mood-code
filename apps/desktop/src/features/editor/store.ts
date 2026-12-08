@@ -24,6 +24,7 @@ type EditorStore = {
   openFile: (path: string) => void
   openToSide: (path: string) => void
   openDiff: (root: string, relativePath: string) => void
+  openCompare: (root: string, relativePath: string, originalPath: string) => void
   openTab: (tab: EditorTab) => void
   removeTabs: (targets: ReadonlyArray<TabRef>) => void
   retargetTabs: (moves: ReadonlyArray<MovedPath>) => void
@@ -118,6 +119,21 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       relativePath,
       mode: diffLayout,
       hideWhitespace: diffHideWhitespace
+    })
+  },
+  openCompare: (root, relativePath, originalPath) => {
+    const path = joinPath(root, relativePath)
+    const { diffLayout, diffHideWhitespace } = useSettings.getState()
+    get().openTab({
+      kind: 'diff',
+      id: `compare:${originalPath}`,
+      path,
+      name: baseName(path),
+      root,
+      relativePath,
+      mode: diffLayout,
+      hideWhitespace: diffHideWhitespace,
+      originalPath
     })
   },
   openTab: (tab) =>

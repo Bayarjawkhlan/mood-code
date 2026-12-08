@@ -39,7 +39,7 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
   const [error, setError] = useState<string | null>(null)
   const [isDeleted, setIsDeleted] = useState(false)
 
-  const { id, root, relativePath, path, mode, hideWhitespace } = tab
+  const { id, root, relativePath, path, mode, hideWhitespace, originalPath } = tab
 
   const revision = useSyncExternalStore(subscribeDiffs, () => diffRevision(id))
 
@@ -51,7 +51,7 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
 
     const show = async () => {
       try {
-        const buffer = await loadDiffBuffer(id, root, relativePath, path)
+        const buffer = await loadDiffBuffer(id, root, relativePath, path, originalPath)
         if (cancelled) return
         setError(null)
         setIsDeleted(buffer.modified === null)
@@ -112,6 +112,7 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
     root,
     relativePath,
     path,
+    originalPath,
     mode,
     hideWhitespace,
     fontSize,
@@ -123,8 +124,8 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
 
   // A commit, checkout or save elsewhere changes either side; reload unless the user has unsaved edits here.
   useEffect(() => {
-    void reloadDiffIfClean(id, root, relativePath)
-  }, [id, root, relativePath, gitStatus])
+    void reloadDiffIfClean(id, root, relativePath, originalPath)
+  }, [id, root, relativePath, originalPath, gitStatus])
 
   const handleModeChange = (value: string) => {
     if (value !== 'split' && value !== 'inline') return

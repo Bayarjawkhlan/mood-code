@@ -16,6 +16,7 @@ import type {
   ThreadSummary
 } from '@mood-code/protocol'
 import { DEFAULT_TRANSCRIPT_LIMIT, MAX_TRANSCRIPT_LIMIT } from '@mood-code/protocol'
+import { computeBlocker } from '@/features/environments/compute'
 import { parseRemoteKey, remoteKey } from '@/features/environments/mirror'
 import { useEnvironments } from '@/features/environments/store'
 import {
@@ -37,6 +38,7 @@ import type { PendingApproval, PendingQuestion } from '@/features/threads/types'
 import {
   answerApproval,
   answerQuestion,
+  changeRunsOn,
   isRunning,
   projectThreadChoice,
   startThread,
@@ -151,6 +153,22 @@ const environmentNameOf = (environmentId: string | undefined) =>
           environmentId
       }
 
+const runsOnOf = (thread: Thread): Pick<ThreadSummary, 'runsOn'> => {
+  if (thread.runsOn === undefined || thread.environmentId !== undefined) return {}
+  const environment = useEnvironments.getState().environments.find((candidate) => candidate.id === thread.runsOn)
+  return { runsOn: { environmentId: thread.runsOn, name: environment?.name ?? thread.runsOn } }
+}
+
+const environmentChoices = () => [
+  { environmentId: null, name: useRemote.getState().status?.machineName ?? '', connected: true, canRun: true },
+  ...useEnvironments.getState().environments.map((environment) => ({
+    environmentId: environment.id,
+    name: environment.name,
+    connected: environment.status.state === 'connected',
+    canRun: environment.status.state === 'connected' && environment.via === 'ssh'
+  }))
+]
+
 const toThreadSummary = (thread: Thread, { approvals, questions }: Pending, now: number): ThreadSummary => ({
   id: thread.id,
   projectId: thread.projectId,
@@ -170,7 +188,8 @@ const toThreadSummary = (thread: Thread, { approvals, questions }: Pending, now:
   limit: thread.limit ? { resetsAt: thread.limit.resetsAt } : null,
   ...pullRequestOf(thread),
   preview: previewOf(thread.items),
-  ...environmentNameOf(thread.environmentId)
+  ...environmentNameOf(thread.environmentId),
+  ...runsOnOf(thread)
 })
 
 const toProjectView = (project: Project): ProjectView => ({
@@ -865,7 +884,26 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
     case 'desktopSetChoice':
     case 'desktopAnswerQuestion':
     case 'desktopProjectAdd':
+    case 'desktopMirror':
       return handleDesktopCommand(command)
+    case 'listEnvironments':
+      return ok({ type: 'listEnvironments', environments: environmentChoices() })
+    case 'setRunsOn': {
+      const thread = liveThread(command.threadId)
+      if (!thread) return noThread(command.threadId)
+      if (thread.environmentId !== undefined) {
+        return failure('badRequest', 'That thread belongs to another computer and always runs there.')
+      }
+      if (isRunning(thread)) return failure('invalidState', 'Change where it runs after this turn.')
+      const target = command.environmentId
+      if (target !== null) {
+        const blocker = computeBlocker(thread, target)
+        if (blocker) return failure('invalidState', blocker)
+      }
+      changeRunsOn(thread.id, target)
+      return ok({ type: 'setRunsOn' })
+    }
+    case 'desktopLoad':
     case 'desktopFolderList':
     case 'appUpdate':
     case 'desktopUnpair':

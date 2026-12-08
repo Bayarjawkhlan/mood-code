@@ -70,6 +70,16 @@ Chromium runtimes. One Tauri app cuts that memory.
   command's output links it to the thread: a `#n` badge on the row (also on the phone) and a card under the message;
   nothing opens by itself. Data comes from `gh`; the dialog refreshes every 60 s, linked states every 5 minutes and
   on focus.
+- **Review notes** (spec `desktop/0050`): in a diff (a Git tab diff tab or a pull request's Code tab) hovering a line
+  shows a `+` in the gutter; a click, or a drag over several lines, opens a note editor under the lines (⌘↵ saves),
+  and saved notes stay inline with edit and delete. Notes collect per project (per pull request in the dialog) in a
+  pending review, kept across files and restarts, shown as a bar "n notes · Send to agent · Discard" above the diff
+  and in the Git tab. Send to agent sends one prompt (per note: `path:lines`, the quoted lines, the note) to the
+  thread that edited those files (a pull request's linked thread), else the thread on screen, or to one picked from
+  the menu; a working agent gets it queued. In a pull request, Post to GitHub posts the notes as a review with line
+  comments; notes on lines GitHub's diff does not show go in the review's text. A note whose quoted lines changed
+  follows them when they only moved, otherwise it is marked outdated and kept. Notes on removed lines need the side by
+  side layout.
 - **Thread chat navigation**: with two or more prompts, a slim rail of marks on the chat's left edge, one per
   prompt; hovering shows the prompt and the turn's last reply, clicking scrolls to the prompt and flashes it, and the
   marks of the turns in view are lit with the current one emphasised. Subagents started together fold into one card

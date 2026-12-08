@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatCount } from '@/features/git/utils'
+import { ReviewBar } from '@/features/review-notes/components/review-bar'
+import { reviewKey } from '@/features/review-notes/store'
+import type { ReviewTarget } from '@/features/review-notes/types'
 import { ipc } from '@/lib/ipc'
 import type { PrDetail, PrFileStatus, PrFiles } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
@@ -18,7 +21,7 @@ const STATUS_LETTERS: Record<PrFileStatus, { letter: string; className: string }
   renamed: { letter: 'R', className: 'text-git-modified' }
 }
 
-export const PrCodeTab = ({ pr }: { pr: PrDetail }) => {
+export const PrCodeTab = ({ pr, root }: { pr: PrDetail; root: string | null }) => {
   const { t } = useLingui()
 
   const [load, setLoad] = useState<Load | null>(null)
@@ -47,61 +50,77 @@ export const PrCodeTab = ({ pr }: { pr: PrDetail }) => {
   }
   const files = current?.files.files ?? null
   const file = files?.find((candidate) => candidate.path === selected) ?? files?.[0] ?? null
+  const target: ReviewTarget = { kind: 'pr', repo: pr.repo, number: pr.number, root }
   return (
-    <div className='flex h-full min-h-0'>
-      <ScrollArea className='w-72 shrink-0 border-r [&_[data-slot=scroll-area-viewport]>div]:block!'>
-        {files === null ? (
-          <div className='flex flex-col gap-2 p-3'>
-            {Array.from({ length: 6 }, (_, index) => (
-              <Skeleton key={index} className='h-4 w-full' />
-            ))}
-          </div>
-        ) : (
-          <ul aria-label={t`Changed files`} className='flex flex-col p-1'>
-            {files.map((candidate) => {
-              const status = STATUS_LETTERS[candidate.status]
-              const name = candidate.path.split('/').at(-1) ?? candidate.path
-              return (
-                <li key={candidate.path}>
-                  <button
-                    type='button'
-                    title={candidate.path}
-                    aria-current={candidate === file ? 'true' : undefined}
-                    onClick={() => setSelected(candidate.path)}
-                    className={cn(
-                      'flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs focus-ring hover:bg-accent/60',
-                      candidate === file && 'bg-accent'
-                    )}
-                  >
-                    <span className={cn('w-3 shrink-0 font-mono font-semibold', status.className)}>
-                      {status.letter}
-                    </span>
-                    <span className='flex min-w-0 flex-1 flex-col'>
-                      <span className='truncate text-foreground'>{name}</span>
-                      <span className='truncate text-[11px] text-muted-foreground'>{candidate.path}</span>
-                    </span>
-                    <span className='flex shrink-0 gap-1 font-mono tabular-nums'>
-                      <span className='text-diff-added'>+{formatCount(candidate.additions)}</span>
-                      <span className='text-diff-deleted'>−{formatCount(candidate.deletions)}</span>
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </ScrollArea>
-      <div className='flex min-w-0 flex-1 flex-col'>
-        {file && current?.status === 'ready' ? (
-          <>
-            <div className='flex h-8 shrink-0 items-center gap-2 border-b px-3 text-xs text-muted-foreground'>
-              <span className='min-w-0 truncate' title={file.path}>
-                {file.previousPath ? `${file.previousPath} → ${file.path}` : file.path}
-              </span>
+    <div className='flex h-full min-h-0 flex-col'>
+      {current?.status === 'ready' ? (
+        <ReviewBar
+          target={target}
+          github={{ head: pr.headOid, base: current.files.mergeBase, files: current.files.files }}
+        />
+      ) : null}
+      <div className='flex min-h-0 flex-1'>
+        <ScrollArea className='w-72 shrink-0 border-r [&_[data-slot=scroll-area-viewport]>div]:block!'>
+          {files === null ? (
+            <div className='flex flex-col gap-2 p-3'>
+              {Array.from({ length: 6 }, (_, index) => (
+                <Skeleton key={index} className='h-4 w-full' />
+              ))}
             </div>
-            <PrFileDiff key={file.path} repo={pr.repo} base={current.files.mergeBase} head={pr.headOid} file={file} />
-          </>
-        ) : null}
+          ) : (
+            <ul aria-label={t`Changed files`} className='flex flex-col p-1'>
+              {files.map((candidate) => {
+                const status = STATUS_LETTERS[candidate.status]
+                const name = candidate.path.split('/').at(-1) ?? candidate.path
+                return (
+                  <li key={candidate.path}>
+                    <button
+                      type='button'
+                      title={candidate.path}
+                      aria-current={candidate === file ? 'true' : undefined}
+                      onClick={() => setSelected(candidate.path)}
+                      className={cn(
+                        'flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs focus-ring hover:bg-accent/60',
+                        candidate === file && 'bg-accent'
+                      )}
+                    >
+                      <span className={cn('w-3 shrink-0 font-mono font-semibold', status.className)}>
+                        {status.letter}
+                      </span>
+                      <span className='flex min-w-0 flex-1 flex-col'>
+                        <span className='truncate text-foreground'>{name}</span>
+                        <span className='truncate text-[11px] text-muted-foreground'>{candidate.path}</span>
+                      </span>
+                      <span className='flex shrink-0 gap-1 font-mono tabular-nums'>
+                        <span className='text-diff-added'>+{formatCount(candidate.additions)}</span>
+                        <span className='text-diff-deleted'>−{formatCount(candidate.deletions)}</span>
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </ScrollArea>
+        <div className='flex min-w-0 flex-1 flex-col'>
+          {file && current?.status === 'ready' ? (
+            <>
+              <div className='flex h-8 shrink-0 items-center gap-2 border-b px-3 text-xs text-muted-foreground'>
+                <span className='min-w-0 truncate' title={file.path}>
+                  {file.previousPath ? `${file.previousPath} → ${file.path}` : file.path}
+                </span>
+              </div>
+              <PrFileDiff
+                key={file.path}
+                repo={pr.repo}
+                base={current.files.mergeBase}
+                head={pr.headOid}
+                file={file}
+                reviewKey={reviewKey(target)}
+              />
+            </>
+          ) : null}
+        </div>
       </div>
     </div>
   )

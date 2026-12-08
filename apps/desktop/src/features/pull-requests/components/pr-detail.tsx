@@ -164,7 +164,7 @@ export const PrDetailView = ({ pr, root }: PrDetailViewProps) => {
           <PrTimelineTab pr={detail} busy={busy} onAction={handleAction} />
         </TabsContent>
         <TabsContent value='code' className='min-h-0 flex-1'>
-          <PrCodeTab pr={detail} />
+          <PrCodeTab pr={detail} root={root} />
         </TabsContent>
       </Tabs>
       {isMergeOpen ? (

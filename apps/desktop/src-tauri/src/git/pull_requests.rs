@@ -353,6 +353,29 @@ pub enum PrAction {
     RerunFailed {
         run_ids: Vec<u64>,
     },
+    // A "Comment" review with line comments, pinned to the head commit the lines were read from.
+    Review {
+        commit_id: String,
+        body: String,
+        comments: Vec<ReviewComment>,
+    },
+}
+
+#[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum DiffSide {
+    Left,
+    Right,
+}
+
+#[derive(Deserialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewComment {
+    path: String,
+    side: DiffSide,
+    start_line: u32,
+    line: u32,
+    body: String,
 }
 
 #[derive(Debug, PartialEq)]
@@ -1117,8 +1140,65 @@ fn action_calls(repo: &str, number: u64, action: &PrAction) -> AppResult<Vec<GhC
                 })
                 .collect()
         }
+        PrAction::Review {
+            commit_id,
+            body,
+            comments,
+        } => vec![review_call(repo, number, commit_id, body, comments)?],
     };
     Ok(calls)
+}
+
+fn review_call(
+    repo: &str,
+    number: u64,
+    commit_id: &str,
+    body: &str,
+    comments: &[ReviewComment],
+) -> AppResult<GhCall> {
+    if !is_revision(commit_id) {
+        return Err(AppError::msg(format!("Not a commit: {commit_id}")));
+    }
+    if comments.is_empty() && body.trim().is_empty() {
+        return Err(AppError::msg("The review has no comments"));
+    }
+    let mut lines = Vec::with_capacity(comments.len());
+    for comment in comments {
+        if comment.line == 0 || comment.start_line == 0 || comment.start_line > comment.line {
+            return Err(AppError::msg(format!("Bad line range in {}", comment.path)));
+        }
+        let mut entry = serde_json::json!({
+            "path": comment.path,
+            "side": comment.side,
+            "line": comment.line,
+            "body": comment.body,
+        });
+        // GitHub refuses a `start_line` equal to `line`.
+        if comment.start_line < comment.line {
+            entry["start_line"] = comment.start_line.into();
+            entry["start_side"] = serde_json::to_value(comment.side)?;
+        }
+        lines.push(entry);
+    }
+    let mut payload = serde_json::json!({
+        "commit_id": commit_id,
+        "event": "COMMENT",
+        "comments": lines,
+    });
+    if !body.trim().is_empty() {
+        payload["body"] = body.into();
+    }
+    Ok(GhCall {
+        args: strings(&[
+            "api",
+            "--method",
+            "POST",
+            &format!("repos/{repo}/pulls/{number}/reviews"),
+            "--input",
+            "-",
+        ]),
+        stdin: Some(payload.to_string()),
+    })
 }
 
 async fn gh_in(
@@ -1715,5 +1795,90 @@ mod tests {
         let action: PrAction =
             serde_json::from_str(r#"{"type":"rerunFailed","runIds":[1]}"#).unwrap();
         assert_eq!(action, PrAction::RerunFailed { run_ids: vec![1] });
+        let action: PrAction = serde_json::from_str(
+            r#"{"type":"review","commitId":"ab","body":"","comments":[{"path":"a.ts","side":"RIGHT","startLine":2,"line":4,"body":"Why?"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            action,
+            PrAction::Review {
+                commit_id: "ab".into(),
+                body: String::new(),
+                comments: vec![ReviewComment {
+                    path: "a.ts".into(),
+                    side: DiffSide::Right,
+                    start_line: 2,
+                    line: 4,
+                    body: "Why?".into()
+                }]
+            }
+        );
+    }
+
+    fn comment(side: DiffSide, start_line: u32, line: u32) -> ReviewComment {
+        ReviewComment {
+            path: "src/a.ts".into(),
+            side,
+            start_line,
+            line,
+            body: "Rename this".into(),
+        }
+    }
+
+    #[test]
+    fn review_posts_line_comments_as_json_on_stdin() {
+        let commit = "a".repeat(40);
+        let calls = args(
+            "o/r",
+            PrAction::Review {
+                commit_id: commit.clone(),
+                body: String::new(),
+                comments: vec![
+                    comment(DiffSide::Right, 3, 5),
+                    comment(DiffSide::Left, 7, 7),
+                ],
+            },
+        );
+        assert_eq!(calls.len(), 1);
+        assert_eq!(
+            calls[0].0,
+            "api --method POST repos/o/r/pulls/3/reviews --input -"
+        );
+        let sent: Value = serde_json::from_str(calls[0].1.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            sent,
+            serde_json::json!({
+                "commit_id": commit,
+                "event": "COMMENT",
+                "comments": [
+                    { "path": "src/a.ts", "side": "RIGHT", "start_line": 3, "start_side": "RIGHT", "line": 5, "body": "Rename this" },
+                    { "path": "src/a.ts", "side": "LEFT", "line": 7, "body": "Rename this" }
+                ]
+            })
+        );
+    }
+
+    #[test]
+    fn review_refuses_bad_input() {
+        let review = |commit_id: &str, comments: Vec<ReviewComment>| PrAction::Review {
+            commit_id: commit_id.into(),
+            body: String::new(),
+            comments,
+        };
+        let commit = "b".repeat(40);
+        let refused = |action: PrAction| action_calls("o/r", 3, &action).is_err();
+        assert!(refused(review(
+            "--input",
+            vec![comment(DiffSide::Right, 1, 1)]
+        )));
+        assert!(refused(review(&commit, Vec::new())));
+        assert!(refused(review(
+            &commit,
+            vec![comment(DiffSide::Right, 4, 2)]
+        )));
+        assert!(refused(review(
+            &commit,
+            vec![comment(DiffSide::Right, 0, 0)]
+        )));
     }
 }

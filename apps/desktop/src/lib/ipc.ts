@@ -228,6 +228,8 @@ export type PrBrief = {
   author: string | null
 }
 export type MergeMethod = 'squash' | 'merge' | 'rebase'
+// `side` is GitHub's: LEFT is the base version, RIGHT the head. Lines are 1-based and inclusive.
+export type PrReviewComment = { path: string; side: 'LEFT' | 'RIGHT'; startLine: number; line: number; body: string }
 export type PrAction =
   | { type: 'merge'; method: MergeMethod; deleteBranch: boolean }
   | { type: 'close' }
@@ -242,6 +244,7 @@ export type PrAction =
   | { type: 'updateBranch' }
   | { type: 'checkout' }
   | { type: 'rerunFailed'; runIds: Array<number> }
+  | { type: 'review'; commitId: string; body: string; comments: Array<PrReviewComment> }
 
 export type AgentKind = 'claude' | 'codex' | 'opencode' | 'gemini' | 'muse'
 export type Access = 'supervised' | 'autoEdits' | 'auto' | 'full'

@@ -10,6 +10,7 @@ import {
 } from '@/features/memory/store'
 import { hydrateProviders, initProviders, providersSnapshot, useProviders } from '@/features/models/store'
 import { parseChoice } from '@/features/models/utils'
+import { hydrateReviewNotes, reviewNotesSnapshot, useReviewNotes } from '@/features/review-notes/store'
 import { RIGHT_SIDEBAR_TABS } from '@/features/right-sidebar/constants'
 import type { RightSidebarTabId } from '@/features/right-sidebar/types'
 import { hydrateSchedules, schedulesSnapshot, useSchedules } from '@/features/schedules/store'
@@ -71,17 +72,22 @@ type PersistedState = {
   splits: ReturnType<typeof splitsSnapshot>
   schedules: ReturnType<typeof schedulesSnapshot>
   memory: ReturnType<typeof memorySnapshot>
+  reviewNotes: ReturnType<typeof reviewNotesSnapshot>
 }
 
-// The providers, formatter, shortcuts, splits, schedules and memory slices are validated by their own stores when
-// hydrated.
-type LoadedState = Omit<PersistedState, 'providers' | 'formatter' | 'shortcuts' | 'splits' | 'schedules' | 'memory'> & {
+// The providers, formatter, shortcuts, splits, schedules, memory and review notes slices are validated by their own
+// stores when hydrated.
+type LoadedState = Omit<
+  PersistedState,
+  'providers' | 'formatter' | 'shortcuts' | 'splits' | 'schedules' | 'memory' | 'reviewNotes'
+> & {
   providers: unknown
   formatter: unknown
   shortcuts: unknown
   splits: unknown
   schedules: unknown
   memory: unknown
+  reviewNotes: unknown
 }
 
 type Parsed = { kind: 'empty' } | { kind: 'loaded'; state: LoadedState } | { kind: 'unreadable'; reason: string }
@@ -487,7 +493,8 @@ const parseState = (stored: unknown, home: string | null): Parsed => {
       shortcuts: raw.shortcuts,
       splits: raw.splits,
       schedules: raw.schedules,
-      memory: raw.memory
+      memory: raw.memory,
+      reviewNotes: raw.reviewNotes
     }
   }
 }
@@ -534,7 +541,8 @@ const snapshot = (): PersistedState => {
     shortcuts: shortcutsSnapshot(),
     splits: splitsSnapshot(),
     schedules: schedulesSnapshot(),
-    memory: memorySnapshot()
+    memory: memorySnapshot(),
+    reviewNotes: reviewNotesSnapshot()
   }
 }
 
@@ -592,6 +600,7 @@ export const hydrate = async (): Promise<string | null> => {
     hydrateSchedules(parsed.state.schedules, workspace.threads)
     hydrateSplits(parsed.state.splits, workspace.threads)
     hydrateMemory(parsed.state.memory, workspace.threads)
+    hydrateReviewNotes(parsed.state.reviewNotes)
   }
   void initProviders()
 
@@ -615,6 +624,9 @@ export const hydrate = async (): Promise<string | null> => {
   })
   useMemory.subscribe((state, previous) => {
     if (PERSISTED_MEMORY_KEYS.some((key) => state[key] !== previous[key])) save()
+  })
+  useReviewNotes.subscribe((state, previous) => {
+    if (state.reviews !== previous.reviews) save()
   })
   useSplits.subscribe((state, previous) => {
     if (state.splits !== previous.splits || state.focused !== previous.focused) save()

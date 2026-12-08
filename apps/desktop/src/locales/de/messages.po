@@ -166,6 +166,10 @@ msgstr "{comments, plural, one {# Kommentar} other {# Kommentare}}"
 msgid "{count, plural, one {# image} other {# images}}"
 msgstr "{count, plural, one {# Bild} other {# Bilder}}"
 
+#: src/features/review-notes/components/review-bar.tsx:138
+msgid "{count, plural, one {# note} other {# notes}}"
+msgstr "{count, plural, one {# Notiz} other {# Notizen}}"
+
 #: src/features/usage/components/spend-view.tsx:52
 msgid "{count, plural, one {# session} other {# sessions}}"
 msgstr "{count, plural, one {# Sitzung} other {# Sitzungen}}"
@@ -467,6 +471,10 @@ msgstr "{name}: {reason}"
 msgid "{namespace} · {downloads} downloads · {license}"
 msgstr "{namespace} · {downloads} Downloads · {license}"
 
+#: src/features/review-notes/components/review-bar.tsx:141
+msgid "{outdated} outdated"
+msgstr "{outdated} veraltet"
+
 #: src/features/pull-requests/components/pr-summary-tab.tsx:186
 msgid "{passed} of {total} passed"
 msgstr "{passed} von {total} bestanden"
@@ -647,6 +655,10 @@ msgstr "#{number} von {author} · aktualisiert {age}"
 #: src/features/editor/components/editor-group.tsx:67
 msgid "<0/> to open a file"
 msgstr "<0/>, um eine Datei zu öffnen"
+
+#: src/features/review-notes/components/note-card.tsx:118
+msgid "⌘↵ to save"
+msgstr "⌘↵ zum Speichern"
 
 #: src/features/settings/constants.ts:124
 msgid "⌘Enter"
@@ -856,6 +868,10 @@ msgstr "Nächstes Vorkommen hinzufügen"
 #: src/features/menu-bar/constants.ts:94
 msgid "Add Next Occurrence"
 msgstr "Nächstes Vorkommen hinzufügen"
+
+#: src/features/review-notes/components/note-card.tsx:124
+msgid "Add note"
+msgstr "Notiz hinzufügen"
 
 #: src/features/settings/components/snooze-presets-editor.tsx:282
 msgid "Add option"
@@ -1402,6 +1418,7 @@ msgstr "Eingabe aus dem Cache"
 #: src/features/pull-requests/components/pr-detail.tsx:188
 #: src/features/remote/components/device-row.tsx:72
 #: src/features/remote/components/devices-section.tsx:309
+#: src/features/review-notes/components/note-card.tsx:121
 #: src/features/schedules/components/delete-schedule-dialog.tsx:39
 #: src/features/schedules/components/import-dialog.tsx:112
 #: src/features/schedules/components/schedule-dialog.tsx:219
@@ -1464,7 +1481,7 @@ msgstr "Tastenkürzel für {title} ändern, aktuell keines"
 msgid "Change…"
 msgstr "Ändern…"
 
-#: src/features/pull-requests/components/pr-code-tab.tsx:60
+#: src/features/pull-requests/components/pr-code-tab.tsx:71
 msgid "Changed files"
 msgstr "Geänderte Dateien"
 
@@ -1473,7 +1490,7 @@ msgstr "Geänderte Dateien"
 msgid "Changes"
 msgstr "Änderungen"
 
-#: src/features/pull-requests/components/pr-file-diff.tsx:110
+#: src/features/pull-requests/components/pr-file-diff.tsx:114
 msgid "Changes in {path}"
 msgstr "Änderungen in {path}"
 
@@ -1592,7 +1609,7 @@ msgstr "{name} wird geprüft…"
 msgid "Checking for updates…"
 msgstr "Suche nach Updates…"
 
-#: src/features/git/components/git-tab.tsx:59
+#: src/features/git/components/git-tab.tsx:60
 msgid "Checking git…"
 msgstr "Git wird geprüft…"
 
@@ -1665,6 +1682,11 @@ msgstr "Modell wählen"
 #: src/features/right-sidebar/components/project-picker.tsx:51
 msgid "Choose a project"
 msgstr "Projekt wählen"
+
+#: src/features/review-notes/components/review-bar.tsx:157
+#: src/features/review-notes/components/review-bar.tsx:159
+msgid "Choose a thread"
+msgstr "Thread wählen"
 
 #: src/features/files/utils.ts:221
 msgid "Choose another name."
@@ -2720,6 +2742,7 @@ msgstr "Standard"
 #: src/features/models/components/picker-efforts.tsx:35
 #: src/features/models/components/picker-efforts.tsx:72
 #: src/features/models/utils.ts:176
+#: src/features/review-notes/components/review-bar.tsx:61
 #: src/features/settings/components/add-provider-dialog.tsx:237
 #: src/features/settings/components/provider-detail.tsx:293
 msgid "Default"
@@ -2806,6 +2829,11 @@ msgstr "Datei löschen"
 #: src/features/settings/components/provider-detail.tsx:332
 msgid "Delete instance"
 msgstr "Instanz löschen"
+
+#: src/features/review-notes/components/note-card.tsx:39
+#: src/features/review-notes/components/note-card.tsx:42
+msgid "Delete note"
+msgstr "Notiz löschen"
 
 #: src/features/pull-requests/components/merge-dialog.tsx:63
 msgid "Delete the branch after merging"
@@ -2934,7 +2962,7 @@ msgstr "Diff-Farben"
 msgid "diff diffs layout split side by side inline stacked unified whitespace wrap line numbers gutter context expanded collapsed unchanged fold colours colors red green blue orange colorblind additions deletions"
 msgstr "diff diffs layout ansicht split nebeneinander side by side inline gestapelt stacked unified leerzeichen whitespace umbrechen wrap zeilennummern line numbers gutter kontext context ausgeklappt expanded eingeklappt collapsed unverändert unchanged falten fold farben colours colors rot red grün green blau blue orange farbenblind colorblind hinzufügungen additions löschungen deletions"
 
-#: src/features/editor/components/diff-editor.tsx:152
+#: src/features/editor/components/diff-editor.tsx:159
 #: src/features/settings/constants.ts:448
 msgid "Diff layout"
 msgstr "Diff-Layout"
@@ -2952,6 +2980,7 @@ msgid "Disabled"
 msgstr "Deaktiviert"
 
 #: src/features/git/components/changes-list.tsx:106
+#: src/features/review-notes/components/review-bar.tsx:179
 #: src/features/schedules/components/proposal-card.tsx:31
 #: src/features/settings/components/provider-env.tsx:100
 msgid "Discard"
@@ -3135,6 +3164,11 @@ msgstr "Ab hier bearbeiten?"
 #: src/features/pull-requests/components/pr-summary-tab.tsx:87
 msgid "Edit labels"
 msgstr "Labels bearbeiten"
+
+#: src/features/review-notes/components/note-card.tsx:34
+#: src/features/review-notes/components/note-card.tsx:35
+msgid "Edit note"
+msgstr "Notiz bearbeiten"
 
 #: src/features/scripts/components/script-dialog.tsx:104
 msgid "Edit project script"
@@ -3646,9 +3680,13 @@ msgstr "Xcode holen"
 msgid "Gets the file’s text on stdin and prints the formatted text on stdout. <0>{file}</0> passes the file’s path. Runs in the project folder; stopped after 20 s."
 msgstr "Erhält den Text der Datei über stdin und gibt den formatierten Text über stdout aus. <0>{file}</0> übergibt den Pfad der Datei. Läuft im Projektordner; wird nach 20 s abgebrochen."
 
-#: src/features/pull-requests/utils.ts:198
+#: src/features/pull-requests/utils.ts:200
 msgid "gh could not finish this on #{number}"
 msgstr "gh konnte das bei #{number} nicht abschließen"
+
+#: src/features/review-notes/utils.ts:142
+msgid "gh could not post the review on #{number}"
+msgstr "gh konnte das Review auf #{number} nicht veröffentlichen"
 
 #: src/features/menu-bar/constants.ts:109
 #: src/features/right-sidebar/constants.ts:11
@@ -3761,11 +3799,11 @@ msgstr "Grün"
 msgid "Has a question for you"
 msgstr "Hat eine Frage an dich"
 
-#: src/features/editor/components/diff-editor.tsx:140
+#: src/features/editor/components/diff-editor.tsx:147
 msgid "HEAD → deleted"
 msgstr "HEAD → gelöscht"
 
-#: src/features/editor/components/diff-editor.tsx:140
+#: src/features/editor/components/diff-editor.tsx:147
 msgid "HEAD → working tree"
 msgstr "HEAD → Arbeitsverzeichnis"
 
@@ -3801,8 +3839,8 @@ msgstr "Erfolgreiche ausblenden"
 msgid "Hide terminal"
 msgstr "Terminal ausblenden"
 
-#: src/features/editor/components/diff-editor.tsx:141
-#: src/features/editor/components/diff-editor.tsx:146
+#: src/features/editor/components/diff-editor.tsx:148
+#: src/features/editor/components/diff-editor.tsx:153
 #: src/features/settings/constants.ts:453
 msgid "Hide whitespace changes"
 msgstr "Leerraumänderungen ausblenden"
@@ -4025,11 +4063,11 @@ msgstr "Inaktivität erledigt keinen Thread, dessen letzte Antwort du nicht geö
 msgid "Indigo"
 msgstr "Indigo"
 
-#: src/features/git/components/git-tab.tsx:67
+#: src/features/git/components/git-tab.tsx:68
 msgid "Initialize one to track changes, commit and push from here."
 msgstr "Initialisiere eines, um hier Änderungen zu verfolgen, zu committen und zu pushen."
 
-#: src/features/git/components/git-tab.tsx:73
+#: src/features/git/components/git-tab.tsx:74
 msgid "Initialize repository"
 msgstr "Repository initialisieren"
 
@@ -4037,8 +4075,8 @@ msgstr "Repository initialisieren"
 msgid "Initialized a git repository"
 msgstr "Git-Repository initialisiert"
 
-#: src/features/editor/components/diff-editor.tsx:158
-#: src/features/editor/components/diff-editor.tsx:159
+#: src/features/editor/components/diff-editor.tsx:165
+#: src/features/editor/components/diff-editor.tsx:166
 #: src/features/settings/constants.ts:135
 msgid "Inline"
 msgstr "Inline"
@@ -4377,9 +4415,17 @@ msgstr "Hell"
 msgid "Limits"
 msgstr "Limits"
 
+#: src/features/review-notes/components/note-card.tsx:15
+msgid "Line {lines}"
+msgstr "Zeile {lines}"
+
 #: src/features/settings/constants.ts:463
 msgid "Line numbers"
 msgstr "Zeilennummern"
+
+#: src/features/review-notes/components/note-card.tsx:15
+msgid "Lines {lines}"
+msgstr "Zeilen {lines}"
 
 #: src/features/pull-requests/components/pr-detail.tsx:266
 msgid "Link"
@@ -4407,7 +4453,7 @@ msgstr "Mehr laden"
 msgid "Loading"
 msgstr "Wird geladen"
 
-#: src/features/git/components/git-tab.tsx:59
+#: src/features/git/components/git-tab.tsx:60
 msgid "Loading git status…"
 msgstr "Git-Status wird geladen…"
 
@@ -5288,6 +5334,10 @@ msgstr "Noch kein Terminal in {folderName}."
 msgid "No thread matches."
 msgstr "Kein passender Thread."
 
+#: src/features/review-notes/components/review-bar.tsx:111
+msgid "No thread to send the notes to. Start one first."
+msgstr "Kein Thread, an den die Notizen gehen können. Starte zuerst einen."
+
 #: src/features/sidebar/components/threads-view.tsx:179
 msgid "No threads match “{query}”."
 msgstr "Keine Threads für „{query}“."
@@ -5295,6 +5345,10 @@ msgstr "Keine Threads für „{query}“."
 #: src/features/sidebar/components/threads-view.tsx:207
 msgid "No threads yet"
 msgstr "Noch keine Threads"
+
+#: src/features/review-notes/components/review-bar.tsx:51
+msgid "No threads yet. Start one to send it notes."
+msgstr "Noch keine Threads. Starte einen, um ihm Notizen zu schicken."
 
 #: src/features/usage/components/usage-dashboard.tsx:177
 msgid "No usage found"
@@ -5692,6 +5746,11 @@ msgstr "Andere"
 msgid "Other fonts"
 msgstr "Weitere Schriften"
 
+#: src/features/review-notes/components/note-card.tsx:30
+#: src/features/review-notes/components/review-bar.tsx:89
+msgid "Outdated"
+msgstr "Veraltet"
+
 #: src/features/usage/components/spend-view.tsx:90
 #: src/features/usage/constants.ts:27
 msgid "Output"
@@ -5819,6 +5878,10 @@ msgstr "Pausiert"
 msgid "Paused; nothing runs until you resume it."
 msgstr "Pausiert; nichts läuft, bis du ihn fortsetzt."
 
+#: src/features/review-notes/components/review-bar.tsx:131
+msgid "Pending review"
+msgstr "Offenes Review"
+
 #: src/features/settings/constants.ts:643
 msgid "Percent of each limit left, or percent used."
 msgstr "Prozent des jeweils verbleibenden Limits oder Prozent der Nutzung."
@@ -5917,6 +5980,15 @@ msgstr "Port"
 #: src/features/remote/utils.ts:1092
 msgid "Port in use: another app already listens on {0}. Pick another port."
 msgstr "Port belegt: Eine andere App lauscht bereits auf {0}. Wähle einen anderen Port."
+
+#: src/features/review-notes/components/review-bar.tsx:175
+msgid "Post to GitHub"
+msgstr "Auf GitHub veröffentlichen"
+
+#: src/features/pull-requests/utils.ts:186
+#: src/features/review-notes/utils.ts:122
+msgid "Posting review comments…"
+msgstr "Review-Kommentare werden veröffentlicht…"
 
 #: src/features/settings/constants.ts:246
 #: src/features/settings/constants.ts:285
@@ -6283,8 +6355,8 @@ msgid "Redo"
 msgstr "Wiederholen"
 
 #: src/features/files/components/files-tab.tsx:42
-#: src/features/git/components/git-tab.tsx:45
-#: src/features/git/components/git-tab.tsx:48
+#: src/features/git/components/git-tab.tsx:46
+#: src/features/git/components/git-tab.tsx:49
 #: src/features/issues/components/issues-toolbar.tsx:160
 #: src/features/pull-requests/components/pr-detail.tsx:236
 #: src/features/pull-requests/components/pr-toolbar.tsx:151
@@ -6655,6 +6727,23 @@ msgstr "Auch Dateien zurücksetzen"
 msgid "Review"
 msgstr "Prüfen"
 
+#: src/features/pull-requests/utils.ts:186
+#: src/features/review-notes/utils.ts:138
+msgid "Review comments posted"
+msgstr "Review-Kommentare veröffentlicht"
+
+#: src/features/review-notes/components/note-card.tsx:107
+msgid "Review note"
+msgstr "Review-Notiz"
+
+#: src/features/review-notes/utils.ts:82
+msgid "Review notes discarded"
+msgstr "Review-Notizen verworfen"
+
+#: src/features/review-notes/utils.ts:100
+msgid "Review queued for {title}"
+msgstr "Review für {title} eingereiht"
+
 #: src/features/pull-requests/constants.ts:20
 #: src/features/pull-requests/constants.ts:65
 msgid "Review requested"
@@ -6663,6 +6752,10 @@ msgstr "Review angefragt"
 #: src/features/pull-requests/components/pr-row.tsx:102
 msgid "Review required"
 msgstr "Review erforderlich"
+
+#: src/features/review-notes/utils.ts:100
+msgid "Review sent to {title}"
+msgstr "Review an {title} gesendet"
 
 #: src/features/pull-requests/components/pr-summary-tab.tsx:46
 msgid "Reviewers"
@@ -6789,6 +6882,7 @@ msgstr "Gleiche Zeit wie eine Option darüber"
 #: src/features/environments/components/environments-section.tsx:72
 #: src/features/formatter/components/custom-formatter-dialog.tsx:140
 #: src/features/menu-bar/constants.ts:51
+#: src/features/review-notes/components/note-card.tsx:124
 #: src/features/schedules/components/schedule-dialog.tsx:222
 #: src/features/scripts/components/script-dialog.tsx:209
 #: src/features/settings/components/provider-env.tsx:103
@@ -7080,6 +7174,14 @@ msgstr "Jetzt senden"
 msgid "Send test"
 msgstr "Test senden"
 
+#: src/features/review-notes/components/review-bar.tsx:154
+msgid "Send to agent"
+msgstr "An den Agenten senden"
+
+#: src/features/review-notes/components/review-bar.tsx:166
+msgid "Send to thread"
+msgstr "An Thread senden"
+
 #: src/features/settings/constants.ts:405
 msgid "Send with"
 msgstr "Senden mit"
@@ -7318,8 +7420,8 @@ msgstr "Wird heruntergefahren"
 msgid "Shutting down…"
 msgstr "Wird heruntergefahren…"
 
-#: src/features/editor/components/diff-editor.tsx:153
-#: src/features/editor/components/diff-editor.tsx:154
+#: src/features/editor/components/diff-editor.tsx:160
+#: src/features/editor/components/diff-editor.tsx:161
 #: src/features/settings/constants.ts:134
 msgid "Side by side"
 msgstr "Nebeneinander"
@@ -7492,7 +7594,7 @@ msgstr "Sortierung"
 msgid "Sound"
 msgstr "Ton"
 
-#: src/features/git/components/git-tab.tsx:41
+#: src/features/git/components/git-tab.tsx:42
 #: src/features/settings/constants.ts:688
 msgid "Source control"
 msgstr "Versionsverwaltung"
@@ -8179,7 +8281,7 @@ msgstr "diesem Ordner"
 msgid "This folder is empty."
 msgstr "Dieser Ordner ist leer."
 
-#: src/features/git/components/git-tab.tsx:64
+#: src/features/git/components/git-tab.tsx:65
 #: src/features/threads/utils.ts:228
 msgid "This folder is not a git repository"
 msgstr "Dieser Ordner ist kein Git-Repository"
@@ -8490,6 +8592,7 @@ msgstr "Nicht committete Änderungen"
 #: src/features/memory/components/memory-chat-line.tsx:40
 #: src/features/memory/utils.ts:202
 #: src/features/menu-bar/constants.ts:19
+#: src/features/review-notes/utils.ts:83
 #: src/features/scripts/utils.ts:55
 #: src/features/settings/utils.ts:113
 #: src/features/shortcuts/components/keybindings-section.tsx:129
@@ -8935,6 +9038,10 @@ msgstr "Lange Zeilen in Diff-Tabs umbrechen, statt seitlich zu scrollen."
 msgid "Wrench"
 msgstr "Schraubenschlüssel"
 
+#: src/features/review-notes/components/note-card.tsx:108
+msgid "Write a note for the agent…"
+msgstr "Schreib eine Notiz für den Agenten…"
+
 #: src/features/settings/constants.ts:695
 msgid "Writes commit messages for ✨ and for Commit & push when the message box is empty."
 msgstr "Schreibt Commit-Nachrichten für ✨ und für „Commit & Push“, wenn das Nachrichtenfeld leer ist."
@@ -8991,15 +9098,15 @@ msgstr "Du hast {currentVersion}."
 msgid "Your changes are lost if you don’t save them."
 msgstr "Deine Änderungen gehen verloren, wenn du sie nicht speicherst."
 
-#: src/lib/persist.ts:578
+#: src/lib/persist.ts:586
 msgid "Your saved state could not be read or moved aside, so changes in this run are not saved. {reason}"
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen oder beiseitegelegt werden, daher werden Änderungen in dieser Sitzung nicht gespeichert. {reason}"
 
-#: src/lib/persist.ts:573
+#: src/lib/persist.ts:581
 msgid "Your saved state could not be read, so Mood Code started fresh."
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen werden, daher startet Mood Code neu."
 
-#: src/lib/persist.ts:572
+#: src/lib/persist.ts:580
 msgid "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen werden, daher startet Mood Code neu. Die alte Datei bleibt als {backup} erhalten."
 

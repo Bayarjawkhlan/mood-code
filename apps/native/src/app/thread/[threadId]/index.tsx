@@ -18,6 +18,7 @@ import { loadOlder, loadTail, unwatchThread, watchThread } from '@/connection/sy
 import { ApprovalCard } from '@/features/chat/approval-card'
 import { ChatItem } from '@/features/chat/chat-item'
 import { Composer } from '@/features/chat/composer'
+import { QuestionCard } from '@/features/chat/question-card'
 import { showActions } from '@/lib/action-sheet'
 import { elapsed } from '@/lib/time'
 import { useKeyboardVisible } from '@/lib/use-keyboard-visible'
@@ -140,6 +141,11 @@ export default function ThreadScreen() {
   const footer = (
     <View style={{ paddingHorizontal: SIDE, gap: 12, paddingBottom: 12 }}>
       {running ? <WorkingLine since={subThreadId ? null : (thread?.turnStartedAt ?? null)} /> : null}
+      {subThreadId
+        ? null
+        : detail.questions.map((question) => (
+            <QuestionCard key={question.requestId} threadId={threadId} question={question} />
+          ))}
       {subThreadId
         ? null
         : detail.approvals.map((approval) => (

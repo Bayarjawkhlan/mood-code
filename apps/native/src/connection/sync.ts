@@ -74,6 +74,19 @@ function handleEvent(event: Event) {
         approvals: detail.approvals.filter((approval) => approval.requestId !== event.requestId)
       }))
       return
+    case 'questionRequested':
+      assertShape(isRecord(event.question) && typeof event.question.requestId === 'string', event.type)
+      patchDetail(event.threadId, (detail) => ({
+        ...detail,
+        questions: [...detail.questions.filter((q) => q.requestId !== event.question.requestId), event.question]
+      }))
+      return
+    case 'questionResolved':
+      patchDetail(event.threadId, (detail) => ({
+        ...detail,
+        questions: detail.questions.filter((question) => question.requestId !== event.requestId)
+      }))
+      return
     case 'turnEnded':
       patchThread(event.threadId, { turnStartedAt: null })
       return
@@ -158,7 +171,12 @@ async function loadDetail(threadId: string) {
   try {
     const result = await active.request({ type: 'getThread', threadId })
     upsertThread(result.thread)
-    setDetail(threadId, { approvals: result.approvals, queued: result.queued, subThreads: result.subThreads })
+    setDetail(threadId, {
+      approvals: result.approvals,
+      questions: result.questions ?? [],
+      queued: result.queued,
+      subThreads: result.subThreads
+    })
   } catch {
     // The thread list and transcript still render; the detail fills in on the next reconnect.
   }

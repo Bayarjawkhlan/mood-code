@@ -419,6 +419,8 @@ function answer(command: Command, connection: Connection): Answer {
       stream(threadId, assistantId, text, 1900, () => endTurn(threadId, 'done', 'Generated the new signing key.'))
       return { result: { type: 'answerApproval' } }
     }
+    case 'answerQuestion':
+      return { error: { code: 'notFound', message: 'The mock desktop asks no questions.', retryable: false } }
     case 'getSnoozeOptions':
       return { result: { type: 'getSnoozeOptions', options: snoozeOptions() } }
     case 'snooze':

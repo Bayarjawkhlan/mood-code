@@ -94,6 +94,15 @@ function StatusLabel({ thread, now }: { thread: ThreadSummary; now: number }) {
         </Txt>
       </View>
     )
+  if ((thread.pendingQuestions ?? 0) > 0 && thread.pendingApprovals === 0)
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+        <Icon name='bubble' size={15} color={theme.warning} />
+        <Txt variant='meta' weight='semibold' color={theme.warning}>
+          <Trans>Needs input</Trans>
+        </Txt>
+      </View>
+    )
   if (thread.status === 'waitingApproval' || thread.pendingApprovals > 0)
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>

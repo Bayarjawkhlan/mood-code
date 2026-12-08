@@ -24,7 +24,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   its short name (1–3 letters) on one of twelve colours, picked at random when it is added; both are editable in
   Settings → Projects, which can also detect the icon again or remove it (spec `desktop/0017`).
 - **Right sidebar**: project picker and four tabs. Files (tree with New File, New Folder, Refresh, Collapse), Search
-  (ripgrep's libraries, match case / whole word / regex, include and exclude globs, streamed and cancellable), Git
+  (ripgrep's libraries, match case / whole word / regex, include and exclude globs, streamed and cancellable; the
+  tree, Search and ⌘P skip `.git`, `.DS_Store` and `Thumbs.db`, spec `desktop/0026`), Git
   (branch, Commit & push with Commit / Push / Create PR, changes against origin, commit box with a generated message,
   default-branch guard, GitHub issues dialog) and Scripts (named project commands, each run in its own terminal tab,
   with optional shortcuts). A formatter found missing on save shows here as an alert that installs it.
@@ -35,7 +36,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   time, soonest first). Archived threads leave the list and are restored or deleted from
   Settings → Archive (spec `desktop/0015`). Drag a thread to a split's left or right edge to open it in a new split
   there, or onto a split to show it there (desktop/ui/0006).
-  Long-lived CLI connections, queue, rewind and fork, side questions, per-thread model and effort. A Claude or Codex
+  Long-lived CLI connections, queue, rewind and fork, side questions, per-thread model and effort. Messages and the
+  composer share one centred column per split; the thread's card and ⋯ menu (project, Project settings, Fork, branch,
+  Commit & push, changes) float above it (spec `desktop/0026`). A Claude or Codex
   turn stopped by a usage limit shows when the limit resets; the thread can resume on its own a minute after, and
   can snooze until then (spec `desktop/0018`).
 - **Agent replies**: file paths the agent writes as inline code or links, and the files named on tool cards, are links
@@ -52,7 +55,8 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Providers**: Claude Code, Codex, OpenCode (`opencode serve`), Gemini CLI (ACP) and Muse Code (`muse acp`) as
   provider instances with their own binary, config folder, launch arguments, environment (secrets in the keychain) and
   model list (favourites, order, hidden, custom). Operations a CLI can't do are hidden. Usage meters for Claude and
-  Codex.
+  Codex; on macOS the Claude sign-in is read through `/usr/bin/security`, which its keychain item trusts, and kept
+  for the app's run (spec `desktop/0026`).
 - **Memory**: a Markdown vault at `~/.mood-code/vault` (global, `me/`, per project). The first prompt carries the note
   labels; agents read notes through a built-in MCP server; a strict curator (Claude Haiku by default) saves at most
   three changes after a thread idles or settles, each with Undo. Settings → Memory turns it off.

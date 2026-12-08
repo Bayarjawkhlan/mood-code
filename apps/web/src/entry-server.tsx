@@ -1,8 +1,6 @@
-import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { renderToString } from 'react-dom/server'
-
+import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { NAV, pageMeta } from '@/lib/site'
-
 import { createAppRouter } from './router'
 
 export const ROUTES = [...NAV.map((item) => item.to), '/404']

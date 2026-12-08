@@ -1,18 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  EyeIcon,
-  EyeOffIcon,
-  PlusIcon,
-  SearchIcon,
-  StarIcon,
-  XIcon,
-  ZapIcon
-} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -30,7 +18,17 @@ import {
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { ModelPrefs, ProviderCapabilities, ProviderInstance, ProviderInstanceStatus } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  EyeIcon,
+  EyeOffIcon,
+  PlusIcon,
+  SearchIcon,
+  StarIcon,
+  XIcon,
+  ZapIcon
+} from 'lucide-react'
 import { DetailSection } from './detail-section'
 
 type ProviderModelsProps = {
@@ -42,14 +40,14 @@ type ProviderModelsProps = {
 type IconActionProps = { label: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }
 
 const IconAction = ({ label, disabled, onClick, children }: IconActionProps) => (
-  <IconTooltip label={label} side="top">
+  <IconTooltip label={label} side='top'>
     <Button
-      variant="ghost"
-      size="icon-xs"
+      variant='ghost'
+      size='icon-xs'
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="text-muted-foreground hover:text-foreground"
+      className='text-muted-foreground hover:text-foreground'
     >
       {children}
     </Button>
@@ -113,17 +111,17 @@ export const ProviderModels = ({ instance, status, capabilities }: ProviderModel
     if (catalog) return null
     if (catalogLoad?.status === 'loading') {
       return (
-        <p className="flex items-center gap-2 px-4 py-3 text-xs text-muted-foreground">
-          <Spinner className="size-3" />
+        <p className='flex items-center gap-2 px-4 py-3 text-xs text-muted-foreground'>
+          <Spinner className='size-3' />
           <Trans>Asking the CLI for its models…</Trans>
         </p>
       )
     }
     if (catalogLoad?.status === 'failed') {
-      return <p className="px-4 py-3 text-xs break-words text-muted-foreground">{catalogLoad.message}</p>
+      return <p className='px-4 py-3 text-xs break-words text-muted-foreground'>{catalogLoad.message}</p>
     }
     return signedIn ? null : (
-      <p className="px-4 py-3 text-xs text-muted-foreground">
+      <p className='px-4 py-3 text-xs text-muted-foreground'>
         <Trans>The CLI’s models show once it is installed and signed in. Custom models can be added now.</Trans>
       </p>
     )
@@ -133,7 +131,7 @@ export const ProviderModels = ({ instance, status, capabilities }: ProviderModel
     <DetailSection
       title={t`Models`}
       action={
-        <InputGroup className="h-7 w-48">
+        <InputGroup className='h-7 w-48'>
           <InputGroupAddon>
             <SearchIcon />
           </InputGroupAddon>
@@ -143,15 +141,15 @@ export const ProviderModels = ({ instance, status, capabilities }: ProviderModel
             placeholder={t`Filter`}
             aria-label={t`Filter models`}
             spellCheck={false}
-            autoComplete="off"
-            className="md:text-[13px]"
+            autoComplete='off'
+            className='md:text-[13px]'
           />
         </InputGroup>
       }
     >
       {renderNotice()}
       {shown.length > 0 ? (
-        <ul className="flex flex-col py-1">
+        <ul className='flex flex-col py-1'>
           {shown.map((entry) => {
             const index = entries.indexOf(entry)
             const { model } = entry
@@ -164,7 +162,7 @@ export const ProviderModels = ({ instance, status, capabilities }: ProviderModel
                 )}
               >
                 <button
-                  type="button"
+                  type='button'
                   aria-label={
                     entry.isFavorite
                       ? t`Remove ${model.displayName} from favorites`
@@ -177,23 +175,28 @@ export const ProviderModels = ({ instance, status, capabilities }: ProviderModel
                     entry.isFavorite && 'text-git-modified hover:text-git-modified'
                   )}
                 >
-                  <StarIcon className="size-3.5" fill={entry.isFavorite ? 'currentColor' : 'none'} />
+                  <StarIcon className='size-3.5' fill={entry.isFavorite ? 'currentColor' : 'none'} />
                 </button>
-                <span className={cn('truncate text-[13px]', entry.isHidden ? 'line-through decoration-muted-foreground/60' : 'text-foreground')}>
+                <span
+                  className={cn(
+                    'truncate text-[13px]',
+                    entry.isHidden ? 'line-through decoration-muted-foreground/60' : 'text-foreground'
+                  )}
+                >
                   {model.displayName}
                 </span>
                 {model.displayName === model.id ? null : (
-                  <span className="truncate font-mono text-[11px] text-muted-foreground">{model.id}</span>
+                  <span className='truncate font-mono text-[11px] text-muted-foreground'>{model.id}</span>
                 )}
                 {showsFast && model.supportsFast ? (
-                  <ZapIcon className="size-3 shrink-0 text-muted-foreground" aria-label={t`Fast mode`} />
+                  <ZapIcon className='size-3 shrink-0 text-muted-foreground' aria-label={t`Fast mode`} />
                 ) : null}
                 {entry.isCustom ? (
-                  <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] font-normal">
+                  <Badge variant='secondary' className='h-4.5 px-1.5 text-[10px] font-normal'>
                     <Trans>Custom</Trans>
                   </Badge>
                 ) : null}
-                <span className="ml-auto flex shrink-0 items-center gap-0.5 opacity-60 group-hover:opacity-100 group-focus-within:opacity-100">
+                <span className='ml-auto flex shrink-0 items-center gap-0.5 opacity-60 group-focus-within:opacity-100 group-hover:opacity-100'>
                   <IconAction
                     label={t`Move up`}
                     disabled={index === 0}
@@ -225,30 +228,30 @@ export const ProviderModels = ({ instance, status, capabilities }: ProviderModel
           })}
         </ul>
       ) : query ? (
-        <p className="px-4 py-3 text-xs text-muted-foreground">
+        <p className='px-4 py-3 text-xs text-muted-foreground'>
           <Trans>No models match “{filter.trim()}”.</Trans>
         </p>
       ) : null}
-      <form onSubmit={handleAddCustom} className="flex items-center gap-1.5 px-3 py-2">
+      <form onSubmit={handleAddCustom} className='flex items-center gap-1.5 px-3 py-2'>
         <Input
           value={customId}
           onChange={(event) => setCustomId(event.target.value)}
           placeholder={t`Model id`}
           aria-label={t`Custom model id`}
           spellCheck={false}
-          autoComplete="off"
-          className="h-8 w-48 font-mono md:text-[13px]"
+          autoComplete='off'
+          className='h-8 w-48 font-mono md:text-[13px]'
         />
         <Input
           value={customName}
           onChange={(event) => setCustomName(event.target.value)}
           placeholder={t`Display name (optional)`}
           aria-label={t`Custom model display name`}
-          autoComplete="off"
-          className="h-8 min-w-0 flex-1 md:text-[13px]"
+          autoComplete='off'
+          className='h-8 min-w-0 flex-1 md:text-[13px]'
         />
-        <Button type="submit" variant="outline" size="sm" disabled={customId.trim() === ''}>
-          <PlusIcon data-icon="inline-start" />
+        <Button type='submit' variant='outline' size='sm' disabled={customId.trim() === ''}>
+          <PlusIcon data-icon='inline-start' />
           <Trans>Add custom model</Trans>
         </Button>
       </form>

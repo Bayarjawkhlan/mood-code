@@ -1,9 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { create } from 'zustand'
-
 import type { ModelChoice } from '@/features/models/types'
 import type { AgentKind } from '@/lib/ipc'
-
 import type { LocationKey, Project, ProjectChoice, ProjectColorId, ProjectId, Thread } from './types'
 
 type WorkspaceStore = {

@@ -1,6 +1,5 @@
 import { useLingui } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
-
 import {
   Command,
   CommandDialog,
@@ -14,7 +13,6 @@ import { FileIcon } from '@/features/files/components/file-icon'
 import { baseName, joinPath } from '@/features/files/utils'
 import { useActiveProject } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
-
 import { useEditor } from '../store'
 
 const MAX_RESULTS = 60
@@ -72,22 +70,22 @@ export const QuickOpen = () => {
       description={t`Search files in the project`}
     >
       <Command shouldFilter={false}>
-      <CommandInput
-        placeholder={project ? t`Search ${projectName}…` : t`Open a project first`}
-        value={query}
-        onValueChange={setQuery}
-      />
-      <CommandList>
-        <CommandEmpty>{t`No files found.`}</CommandEmpty>
-        <CommandGroup>
-          {results.map((file) => (
-            <CommandItem key={file} value={file} onSelect={() => handleSelect(file)}>
-              <FileIcon name={baseName(file)} />
-              <span className="truncate">{file}</span>
-            </CommandItem>
-          ))}
-        </CommandGroup>
-      </CommandList>
+        <CommandInput
+          placeholder={project ? t`Search ${projectName}…` : t`Open a project first`}
+          value={query}
+          onValueChange={setQuery}
+        />
+        <CommandList>
+          <CommandEmpty>{t`No files found.`}</CommandEmpty>
+          <CommandGroup>
+            {results.map((file) => (
+              <CommandItem key={file} value={file} onSelect={() => handleSelect(file)}>
+                <FileIcon name={baseName(file)} />
+                <span className='truncate'>{file}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        </CommandList>
       </Command>
     </CommandDialog>
   )

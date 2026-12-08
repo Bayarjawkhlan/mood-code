@@ -1,18 +1,10 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { GaugeIcon, XIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
-
 import { Button } from '@/components/ui/button'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
-import { CLOCK, formatClock, formatDate, isSameDay, useDateFormat, WEEKDAY_DAY } from '@/lib/dates'
-
-import {
-  cancelLimitResume,
-  dismissLimit,
-  resumeAfterLimitNow,
-  scheduleLimitResume,
-  useThreadField
-} from '../utils'
+import { CLOCK, WEEKDAY_DAY, formatClock, formatDate, isSameDay, useDateFormat } from '@/lib/dates'
+import { GaugeIcon, XIcon } from 'lucide-react'
+import { cancelLimitResume, dismissLimit, resumeAfterLimitNow, scheduleLimitResume, useThreadField } from '../utils'
 
 const NOW_TICK_MS = 30_000
 
@@ -53,31 +45,31 @@ export const LimitNotice = ({ threadId }: LimitNoticeProps) => {
           : t`Resets ${resetTime}`
   return (
     <div
-      role="status"
-      className="mb-2 flex items-center gap-2 rounded-lg border border-git-modified/40 bg-git-modified/10 px-3 py-1.5 text-xs text-muted-foreground"
+      role='status'
+      className='mb-2 flex items-center gap-2 rounded-lg border border-git-modified/40 bg-git-modified/10 px-3 py-1.5 text-xs text-muted-foreground'
     >
-      <GaugeIcon aria-hidden className="size-3.5 shrink-0 text-git-modified" />
-      <span className="min-w-0 flex-1 truncate">
-        <span className="text-foreground">
+      <GaugeIcon aria-hidden className='size-3.5 shrink-0 text-git-modified' />
+      <span className='min-w-0 flex-1 truncate'>
+        <span className='text-foreground'>
           <Trans>Usage limit reached.</Trans>
         </span>{' '}
         {message}
       </span>
       {resumeAt !== null ? (
-        <Button variant="ghost" size="xs" onClick={() => cancelLimitResume(threadId)}>
+        <Button variant='ghost' size='xs' onClick={() => cancelLimitResume(threadId)}>
           <Trans>Cancel auto-resume</Trans>
         </Button>
       ) : resetsAt !== null && !hasReset ? (
-        <Button variant="ghost" size="xs" onClick={() => void scheduleLimitResume(threadId)}>
+        <Button variant='ghost' size='xs' onClick={() => void scheduleLimitResume(threadId)}>
           <Trans>Resume at reset</Trans>
         </Button>
       ) : (
-        <Button variant="ghost" size="xs" onClick={() => resumeAfterLimitNow(threadId)}>
+        <Button variant='ghost' size='xs' onClick={() => resumeAfterLimitNow(threadId)}>
           <Trans>Resume now</Trans>
         </Button>
       )}
       <IconTooltip label={t`Dismiss`}>
-        <Button variant="ghost" size="icon-xs" aria-label={t`Dismiss`} onClick={() => dismissLimit(threadId)}>
+        <Button variant='ghost' size='icon-xs' aria-label={t`Dismiss`} onClick={() => dismissLimit(threadId)}>
           <XIcon />
         </Button>
       </IconTooltip>

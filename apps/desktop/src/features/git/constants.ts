@@ -1,6 +1,5 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
-
 import type { ChangeGroup, CommitPlan, GitChange } from './types'
 
 export const CHANGE_TEXT: Record<GitChange, string> = {

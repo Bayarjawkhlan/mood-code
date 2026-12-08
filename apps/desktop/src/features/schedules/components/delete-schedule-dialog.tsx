@@ -1,5 +1,4 @@
 import { Trans } from '@lingui/react/macro'
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,7 +9,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
-
 import type { Schedule } from '../types'
 import { deleteSchedule } from '../utils'
 
@@ -40,7 +38,7 @@ export const DeleteScheduleDialog = ({ schedule, open, onOpenChange }: DeleteSch
           <AlertDialogCancel>
             <Trans>Cancel</Trans>
           </AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={() => void deleteSchedule(schedule.id)}>
+          <AlertDialogAction variant='destructive' onClick={() => void deleteSchedule(schedule.id)}>
             <Trans>Delete</Trans>
           </AlertDialogAction>
         </AlertDialogFooter>

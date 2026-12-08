@@ -1,15 +1,13 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { ChevronDownIcon, ZapIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { AgentLogo } from '@/features/threads/components/agent-logo'
 import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { AgentLogo } from '@/features/threads/components/agent-logo'
 import type { AgentKind, ProviderInstance } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-
+import { ChevronDownIcon, ZapIcon } from 'lucide-react'
 import { MODEL_SHORTCUT_COUNT } from '../constants'
 import { useProviders } from '../store'
 import type { ModelChoice, PickerRow, PickerTab } from '../types'
@@ -163,9 +161,9 @@ export const ModelPicker = ({
   const trigger = (
     <PopoverTrigger asChild>
       <Button
-        type="button"
-        variant="ghost"
-        size="sm"
+        type='button'
+        variant='ghost'
+        size='sm'
         disabled={disabled}
         aria-label={label}
         data-model-picker
@@ -178,9 +176,9 @@ export const ModelPicker = ({
         {currentInstance ? <AgentLogo agent={currentInstance.kind} /> : null}
         {showsLogoOnly ? null : (
           <>
-            <span className="truncate text-foreground">{choiceName}</span>
-            {current?.fast ? <ZapIcon className="size-3 text-foreground" aria-label={t`Fast`} /> : null}
-            <ChevronDownIcon className="size-3 opacity-60" />
+            <span className='truncate text-foreground'>{choiceName}</span>
+            {current?.fast ? <ZapIcon className='size-3 text-foreground' aria-label={t`Fast`} /> : null}
+            <ChevronDownIcon className='size-3 opacity-60' />
           </>
         )}
       </Button>
@@ -189,30 +187,30 @@ export const ModelPicker = ({
   return (
     <Popover open={isOpen} onOpenChange={handleOpenChange}>
       {showsLogoOnly ? (
-        <IconTooltip label={label} side="top">
+        <IconTooltip label={label} side='top'>
           {trigger}
         </IconTooltip>
       ) : (
         trigger
       )}
       <PopoverContent
-        side="top"
-        align="end"
+        side='top'
+        align='end'
         sideOffset={8}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           searchRef.current?.focus()
         }}
         onKeyDown={handleKeyDown}
-        data-shortcut-context="palette"
-        className="w-[640px] max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0 text-[13px]"
+        data-shortcut-context='palette'
+        className='w-[640px] max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0 text-[13px]'
       >
         {instances.length === 0 || !current ? (
-          <div className="flex flex-col items-start gap-2 px-4 py-6">
-            <span className="text-foreground">
+          <div className='flex flex-col items-start gap-2 px-4 py-6'>
+            <span className='text-foreground'>
               {instances.length === 0 ? t`No provider is turned on.` : t`No provider of this agent is turned on.`}
             </span>
-            <Button variant="outline" size="sm" onClick={handleOpenProviders}>
+            <Button variant='outline' size='sm' onClick={handleOpenProviders}>
               <Trans>Open Settings → Providers</Trans>
             </Button>
           </div>

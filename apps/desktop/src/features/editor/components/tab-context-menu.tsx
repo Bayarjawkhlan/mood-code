@@ -1,6 +1,5 @@
 import { Trans } from '@lingui/react/macro'
 import type { ComponentProps, ReactNode } from 'react'
-
 import {
   ContextMenu,
   ContextMenuContent,
@@ -11,19 +10,9 @@ import {
 } from '@/components/ui/context-menu'
 import { useCommandKeys } from '@/features/shortcuts/store'
 import { formatCombo } from '@/features/shortcuts/utils'
-
 import { useEditor } from '../store'
 import type { EditorTab } from '../types'
-import {
-  closeAll,
-  closeOthers,
-  closeSaved,
-  closeTab,
-  copyPath,
-  copyRelativePath,
-  revealTab,
-  splitTab
-} from '../utils'
+import { closeAll, closeOthers, closeSaved, closeTab, copyPath, copyRelativePath, revealTab, splitTab } from '../utils'
 
 type CommandItemProps = ComponentProps<typeof ContextMenuItem> & { command: string }
 
@@ -51,35 +40,35 @@ export const TabContextMenu = ({ groupId, tab, children }: TabContextMenuProps) 
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-      <ContextMenuContent className="min-w-60">
-        <CommandItem command="editor.closeTab" onSelect={() => closeTab(ref)}>
+      <ContextMenuContent className='min-w-60'>
+        <CommandItem command='editor.closeTab' onSelect={() => closeTab(ref)}>
           <Trans>Close</Trans>
         </CommandItem>
-        <CommandItem command="editor.closeOthers" disabled={tabCount < 2} onSelect={() => closeOthers(ref)}>
+        <CommandItem command='editor.closeOthers' disabled={tabCount < 2} onSelect={() => closeOthers(ref)}>
           <Trans>Close Others</Trans>
         </CommandItem>
-        <CommandItem command="editor.closeSaved" disabled={savedCount === 0} onSelect={() => closeSaved(groupId)}>
+        <CommandItem command='editor.closeSaved' disabled={savedCount === 0} onSelect={() => closeSaved(groupId)}>
           <Trans>Close Saved</Trans>
         </CommandItem>
-        <CommandItem command="editor.closeAll" onSelect={() => closeAll(groupId)}>
+        <CommandItem command='editor.closeAll' onSelect={() => closeAll(groupId)}>
           <Trans>Close All</Trans>
         </CommandItem>
         <ContextMenuSeparator />
-        <CommandItem command="editor.copyPath" onSelect={() => copyPath(tab)}>
+        <CommandItem command='editor.copyPath' onSelect={() => copyPath(tab)}>
           <Trans>Copy Path</Trans>
         </CommandItem>
-        <CommandItem command="editor.copyRelativePath" onSelect={() => copyRelativePath(tab)}>
+        <CommandItem command='editor.copyRelativePath' onSelect={() => copyRelativePath(tab)}>
           <Trans>Copy Relative Path</Trans>
         </CommandItem>
         <ContextMenuSeparator />
-        <CommandItem command="editor.revealInFinder" onSelect={() => revealTab(tab)}>
+        <CommandItem command='editor.revealInFinder' onSelect={() => revealTab(tab)}>
           <Trans>Reveal in Finder</Trans>
         </CommandItem>
         <ContextMenuSeparator />
-        <CommandItem command="editor.splitLeft" onSelect={() => splitTab(ref, 'left')}>
+        <CommandItem command='editor.splitLeft' onSelect={() => splitTab(ref, 'left')}>
           <Trans>Split Left</Trans>
         </CommandItem>
-        <CommandItem command="editor.splitRight" onSelect={() => splitTab(ref, 'right')}>
+        <CommandItem command='editor.splitRight' onSelect={() => splitTab(ref, 'right')}>
           <Trans>Split Right</Trans>
         </CommandItem>
       </ContextMenuContent>

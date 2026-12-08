@@ -1,9 +1,7 @@
 import { create } from 'zustand'
-
 import { themeScheme, writeUserThemes } from '@/features/themes/utils'
-import { activateLanguage } from '@/lib/i18n'
 import { DEFAULT_SNOOZE_PRESETS } from '@/features/workspace/constants'
-
+import { activateLanguage } from '@/lib/i18n'
 import {
   CHAT_WIDTH_OPTIONS,
   DEFAULT_CODE_FONT,

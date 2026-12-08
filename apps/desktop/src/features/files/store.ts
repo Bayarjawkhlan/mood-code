@@ -1,7 +1,6 @@
 import { create } from 'zustand'
-
-import { type DirEntry, ipc } from '@/lib/ipc'
-
+import { ipc } from '@/lib/ipc'
+import type { DirEntry } from '@/lib/ipc'
 import type { FileDraft, TreeSelection } from './types'
 
 type FilesStore = {

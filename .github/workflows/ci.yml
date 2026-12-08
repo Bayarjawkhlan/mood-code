@@ -2,52 +2,240 @@ name: CI
 
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
-  check:
-    # macOS is the platform the app is developed on; the release workflow builds the others.
-    runs-on: macos-latest
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      js: ${{ github.event_name != 'pull_request' || steps.filter.outputs.js == 'true' }}
+      rust: ${{ github.event_name != 'pull_request' || steps.filter.outputs.rust == 'true' }}
+      native: ${{ github.event_name != 'pull_request' || steps.filter.outputs.native == 'true' }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        if: github.event_name == 'pull_request'
+        id: filter
         with:
-          version: 12
+          # Every pattern must match, so each filter is one positive glob followed by exclusions.
+          predicate-quantifier: every
+          filters: |
+            js:
+              - '**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!.agents/**'
+              - '!.github/ISSUE_TEMPLATE/**'
+              - '!apps/desktop/src-tauri/**'
+            rust:
+              - '{apps/desktop/src-tauri/**,packages/protocol/**,deny.toml,package.json,.github/workflows/ci.yml}'
+              - '!**/*.md'
+            native:
+              - '{apps/native/**,packages/protocol/**,package.json,pnpm-lock.yaml,pnpm-workspace.yaml,.github/workflows/ci.yml}'
+              - '!**/*.md'
 
-      - uses: actions/setup-node@v4
+  js:
+    needs: changes
+    if: needs.changes.outputs.js == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
 
-      - uses: dtolnay/rust-toolchain@stable
+      # gen:check runs the ts-rs export through cargo.
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: packages/protocol -> target
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm fmt:check
+      - run: pnpm lint
+      - run: pnpm check-types
+      - run: pnpm build
+      - run: pnpm test:js
+      - run: pnpm knip
+      - run: pnpm gen:check
+
+  rust:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           components: rustfmt, clippy
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            apps/desktop/src-tauri -> target
+            packages/protocol -> target
+
+      - run: pnpm install --frozen-lockfile
+
+      # Writes apps/desktop/dist, which tauri::generate_context! needs for clippy and test.
+      - run: pnpm --filter @mood-code/desktop run build
+
+      - run: pnpm lint:rust
+      - run: pnpm test:rust
+
+      - name: cargo deny (desktop)
+        if: runner.os == 'Linux'
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          manifest-path: apps/desktop/src-tauri/Cargo.toml
+
+      - name: cargo deny (protocol)
+        if: runner.os == 'Linux'
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          manifest-path: packages/protocol/Cargo.toml
+
+  native:
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm dlx expo-doctor@1.21.9
+      - run: pnpm exec expo export --platform ios --output-dir ${{ runner.temp }}/export-ios
+      - run: pnpm exec expo export --platform android --output-dir ${{ runner.temp }}/export-android
+
+      - name: Fingerprint
+        run: |
+          pnpm exec fingerprint fingerprint:generate | node -e 'let s="";process.stdin.on("data",(d)=>(s+=d)).on("end",()=>console.log(JSON.parse(s).hash))' > "$RUNNER_TEMP/fingerprint"
+          echo "hash=$(cat "$RUNNER_TEMP/fingerprint")" >> "$GITHUB_OUTPUT"
+        id: fingerprint
+
+      # main saves its fingerprint; pull requests restore the newest one to compare against.
+      - name: Save main's fingerprint
+        if: github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/fingerprint
+          key: native-fingerprint-main-${{ github.sha }}
+
+      - name: Restore main's fingerprint
+        if: github.event_name != 'push'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/fingerprint-main
+          key: native-fingerprint-main-
+          restore-keys: native-fingerprint-main-
+
+      # Informational only: a changed fingerprint means the next phone build needs a new native binary.
+      - name: Fingerprint summary
+        env:
+          HASH: ${{ steps.fingerprint.outputs.hash }}
+        run: |
+          main_file="$RUNNER_TEMP/fingerprint-main"
+          {
+            echo "### Native fingerprint"
+            echo "This change: \`$HASH\`"
+            if [ -f "$main_file" ]; then
+              main_hash="$(cat "$main_file")"
+              echo "main: \`$main_hash\`"
+              if [ "$main_hash" = "$HASH" ]; then
+                echo "Unchanged: JS-only, an update can ship it."
+              else
+                echo "Changed: the native app needs a new build."
+              fi
+            else
+              echo "main: not cached yet."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  desktop-bundle:
+    needs: changes
+    # Personal repos get no merge queue, so the bundle builds gate every PR that touches app code.
+    if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: apps/desktop/src-tauri -> target
 
       - run: pnpm install --frozen-lockfile
+      - run: pnpm tauri build --debug
 
-      - run: pnpm check-types
-
-      # Also writes apps/desktop/dist, which tauri::generate_context! needs for clippy and test.
-      - run: pnpm build
-
-      - name: cargo fmt
-        working-directory: apps/desktop/src-tauri
-        run: cargo fmt --check
-
-      - name: cargo clippy
-        working-directory: apps/desktop/src-tauri
-        run: cargo clippy --all-targets -- -D warnings
-
-      - name: cargo test
-        working-directory: apps/desktop/src-tauri
-        run: cargo test
+  check:
+    needs: [changes, js, rust, native, desktop-bundle]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every needed job succeeded or was skipped
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: |
+          echo "A needed job failed or was cancelled."
+          exit 1

@@ -1,10 +1,8 @@
 import { t } from '@lingui/core/macro'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { open } from '@tauri-apps/plugin-dialog'
-import { FolderOpenIcon, LogInIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,13 +19,13 @@ import { SignInCommand } from '@/features/models/components/sign-in-command'
 import { signInInTerminal, useProviders } from '@/features/models/store'
 import type { InstanceUsage } from '@/features/models/types'
 import { errorMessage, formatAge, formatArgs, parseArgs, providerLabel, statusLine } from '@/features/models/utils'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
 import { threadChoice } from '@/features/threads/utils'
-import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ProviderInstance, ProviderInstanceDraft, ProviderInstanceStatus } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-
+import { FolderOpenIcon, LogInIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
 import { ColorSwatches } from './color-swatches'
 import { CommitInput } from './commit-input'
 import { DetailSection } from './detail-section'
@@ -120,32 +118,32 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
   const notice = usage && status?.signedIn && !isUsageLoading ? usageNotice(instance, usage, now) : null
   const id = (name: string) => `provider-${name}`
   return (
-    <div className="flex min-h-0 min-w-0 flex-col">
-      <header className="flex h-11 shrink-0 items-center gap-2.5 border-b pr-2 pl-4">
-        <AgentLogo agent={instance.kind} className="size-4" />
-        <h3 className="truncate text-[13px] font-medium text-foreground">{instance.displayName}</h3>
-        <span className="truncate text-xs text-muted-foreground">
+    <div className='flex min-h-0 min-w-0 flex-col'>
+      <header className='flex h-11 shrink-0 items-center gap-2.5 border-b pr-2 pl-4'>
+        <AgentLogo agent={instance.kind} className='size-4' />
+        <h3 className='truncate text-[13px] font-medium text-foreground'>{instance.displayName}</h3>
+        <span className='truncate text-xs text-muted-foreground'>
           {kindLabel}
           {status?.version ? ` · v${status.version}` : ''}
         </span>
-        <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
+        <span className='ml-auto shrink-0 text-xs text-muted-foreground tabular-nums'>
           {isDetecting ? t`Checking…` : status ? t`Checked ${formatAge(status.checkedAt, now)}` : null}
         </span>
-        <IconTooltip label={t`Check the version and sign-in again`} side="top">
+        <IconTooltip label={t`Check the version and sign-in again`} side='top'>
           <Button
-            variant="ghost"
-            size="icon-sm"
+            variant='ghost'
+            size='icon-sm'
             aria-label={t`Check again`}
             disabled={isDetecting}
             onClick={() => void handleRefresh()}
-            className="text-muted-foreground"
+            className='text-muted-foreground'
           >
             <RefreshCwIcon className={cn(isDetecting && 'animate-spin')} />
           </Button>
         </IconTooltip>
       </header>
 
-      <div className="flex min-h-0 flex-col gap-6 overflow-y-auto p-4">
+      <div className='flex min-h-0 flex-col gap-6 overflow-y-auto p-4'>
         <DetailSection title={t`Status`}>
           <SettingsRowFrame
             id={id('status')}
@@ -162,23 +160,23 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
                       : t`Checking…`
             }
           >
-            <span className="flex items-center gap-2">
-              <StatusDot state={status?.state} className="size-2" />
+            <span className='flex items-center gap-2'>
+              <StatusDot state={status?.state} className='size-2' />
               {signInCommand ? (
-                <Button variant="outline" size="sm" onClick={() => signInInTerminal(instance, signInCommand)}>
-                  <LogInIcon data-icon="inline-start" />
+                <Button variant='outline' size='sm' onClick={() => signInInTerminal(instance, signInCommand)}>
+                  <LogInIcon data-icon='inline-start' />
                   <Trans>Sign in</Trans>
                 </Button>
               ) : null}
             </span>
           </SettingsRowFrame>
           {status?.state === 'notInstalled' ? (
-            <div className="px-4 py-3">
+            <div className='px-4 py-3'>
               <SignInCommand command={status.installHint} />
             </div>
           ) : null}
           {signInCommand ? (
-            <div className="px-4 py-3">
+            <div className='px-4 py-3'>
               <SignInCommand command={signInCommand} />
             </div>
           ) : null}
@@ -193,7 +191,7 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
             <CommitInput
               id={id('name')}
               value={instance.displayName}
-              className="w-56"
+              className='w-56'
               onCommit={(displayName) => save({ displayName })}
             />
           </SettingsRowFrame>
@@ -225,11 +223,13 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
             </SettingsRowFrame>
             {instance.usageAccess && status?.signedIn ? (
               <>
-                {notice ? <p className="px-4 py-2.5 text-xs leading-5 text-muted-foreground">{notice}</p> : null}
+                {notice ? <p className='px-4 py-2.5 text-xs leading-5 text-muted-foreground'>{notice}</p> : null}
                 {(usage?.windows ?? []).map((limit) => (
                   <UsageMeter
                     key={
-                      limit.kind === 'weeklyModel' || limit.kind === 'other' ? `${limit.kind}:${limit.label}` : limit.kind
+                      limit.kind === 'weeklyModel' || limit.kind === 'other'
+                        ? `${limit.kind}:${limit.label}`
+                        : limit.kind
                     }
                     limit={limit}
                     provider={instance.kind}
@@ -237,7 +237,7 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
                   />
                 ))}
                 {usage?.windows.length ? null : (
-                  <p className="px-4 py-3 text-xs text-muted-foreground">
+                  <p className='px-4 py-3 text-xs text-muted-foreground'>
                     {usage?.status === 'fresh'
                       ? t`This sign-in reports no usage limits.`
                       : isUsageLoading || !usage
@@ -262,7 +262,7 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
               id={id('binary')}
               value={instance.binaryPath ?? ''}
               placeholder={kindInfo?.program}
-              className="w-64 font-mono"
+              className='w-64 font-mono'
               onCommit={(value) => save({ binaryPath: value.trim() === '' ? null : value })}
             />
           </SettingsRowFrame>
@@ -274,7 +274,7 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
                 {kindInfo?.configEnv ? (
                   <>
                     <Trans>
-                      Sets <code className="font-mono">{kindInfo.configEnv}</code>.
+                      Sets <code className='font-mono'>{kindInfo.configEnv}</code>.
                     </Trans>{' '}
                   </>
                 ) : null}
@@ -286,21 +286,21 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
               </>
             }
           >
-            <span className="flex items-center gap-1">
+            <span className='flex items-center gap-1'>
               <CommitInput
                 id={id('config')}
                 value={instance.configDir ?? ''}
                 placeholder={t`Default`}
-                className="w-56 font-mono"
+                className='w-56 font-mono'
                 onCommit={(value) => save({ configDir: value.trim() === '' ? null : value })}
               />
               <IconTooltip label={t`Choose a folder`}>
                 <Button
-                  variant="ghost"
-                  size="icon-sm"
+                  variant='ghost'
+                  size='icon-sm'
                   aria-label={t`Choose a folder`}
                   onClick={() => void handlePickFolder()}
-                  className="text-muted-foreground"
+                  className='text-muted-foreground'
                 >
                   <FolderOpenIcon />
                 </Button>
@@ -315,8 +315,8 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
             <CommitInput
               id={id('args')}
               value={formatArgs(instance.launchArgs)}
-              placeholder="--flag value"
-              className="w-64 font-mono"
+              placeholder='--flag value'
+              className='w-64 font-mono'
               onCommit={(value) => save({ launchArgs: parseArgs(value) })}
             />
           </SettingsRowFrame>
@@ -338,13 +338,13 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
           >
             <Button
               id={id('delete')}
-              variant="outline"
-              size="sm"
+              variant='outline'
+              size='sm'
               disabled={isLastOfKind}
               onClick={() => setIsDeleting(true)}
-              className="text-destructive"
+              className='text-destructive'
             >
-              <Trash2Icon data-icon="inline-start" />
+              <Trash2Icon data-icon='inline-start' />
               <Trans>Delete</Trans>
             </Button>
           </SettingsRowFrame>
@@ -377,7 +377,7 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
             <AlertDialogCancel>
               <Trans>Cancel</Trans>
             </AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => void handleDelete()}>
+            <AlertDialogAction variant='destructive' onClick={() => void handleDelete()}>
               <Trans>Delete</Trans>
             </AlertDialogAction>
           </AlertDialogFooter>

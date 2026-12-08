@@ -1,11 +1,9 @@
 import { useLingui } from '@lingui/react/macro'
-import { GaugeIcon } from 'lucide-react'
 import { useState } from 'react'
-
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { UsageList } from '@/features/settings/components/usage-list'
 import { useSettings } from '@/features/settings/store'
-
+import { GaugeIcon } from 'lucide-react'
 import { BarButton } from './bar-button'
 
 export const UsagePopover = () => {
@@ -23,8 +21,8 @@ export const UsagePopover = () => {
           <GaugeIcon />
         </BarButton>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[440px] gap-0 p-0">
-        {isOpen ? <UsageList className="max-h-[70vh] overflow-y-auto" /> : null}
+      <PopoverContent align='end' className='w-[440px] gap-0 p-0'>
+        {isOpen ? <UsageList className='max-h-[70vh] overflow-y-auto' /> : null}
       </PopoverContent>
     </Popover>
   )

@@ -1,6 +1,6 @@
 import { useLingui } from '@lingui/react/macro'
-import { type Ref, useEffect, useRef, useState } from 'react'
-
+import { useEffect, useRef, useState } from 'react'
+import type { Ref } from 'react'
 import { AccessPicker } from '@/features/composer/components/access-picker'
 import { BranchSwitcher } from '@/features/composer/components/branch-switcher'
 import { Composer } from '@/features/composer/components/composer'
@@ -9,8 +9,8 @@ import { ModelPicker } from '@/features/models/components/model-picker'
 import { useCapabilities, useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { useSettings } from '@/features/settings/store'
-import { type AgentKind, ipc } from '@/lib/ipc'
-
+import { ipc } from '@/lib/ipc'
+import type { AgentKind } from '@/lib/ipc'
 import { COMPACT_COMPOSER_PX, SIDE_QUESTION_ENTRY } from '../constants'
 import { choiceProvider, useDictation, useIsFolderBusy } from '../utils'
 
@@ -77,7 +77,7 @@ export const ThreadComposer = ({
   const commands = capabilities?.sideQuestion ? [SIDE_QUESTION_ENTRY, ...cliCommands] : cliCommands
   const listFiles = projectPath ? () => ipc.listFiles(projectPath) : undefined
   return (
-    <div ref={rootRef} className="flex min-w-0 flex-col">
+    <div ref={rootRef} className='flex min-w-0 flex-col'>
       <Composer
         ref={composerRef}
         autoFocus={autoFocus}
@@ -102,7 +102,7 @@ export const ThreadComposer = ({
           />
         }
       />
-      <div className="flex min-w-0 items-center justify-end gap-0.5 pt-1">
+      <div className='flex min-w-0 items-center justify-end gap-0.5 pt-1'>
         {projectPath ? <BranchSwitcher root={projectPath} isBusy={isFolderBusy} isCompact={isCompact} /> : null}
         <AccessPicker
           value={choice.access}

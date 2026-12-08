@@ -1,15 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import {
-  ChevronDownIcon,
-  CloudUploadIcon,
-  FileDiffIcon,
-  GitBranchIcon,
-  GitCommitHorizontalIcon,
-  GitPullRequestIcon,
-  UploadIcon
-} from 'lucide-react'
 import { useState } from 'react'
-
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
@@ -19,7 +9,15 @@ import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { GITHUB_OFF } from '@/features/source-control/constants'
 import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-
+import {
+  ChevronDownIcon,
+  CloudUploadIcon,
+  FileDiffIcon,
+  GitBranchIcon,
+  GitCommitHorizontalIcon,
+  GitPullRequestIcon,
+  UploadIcon
+} from 'lucide-react'
 import { useGit } from '../store'
 import { formatCount, pushOnly, startCommit } from '../utils'
 import { BranchPicker } from './branch-picker'
@@ -57,46 +55,46 @@ export const GitActions = ({ root, className }: { root: string; className?: stri
     <div className={cn('flex flex-col rounded-lg border bg-background/40 p-1', className)}>
       <Popover open={isPickerOpen} onOpenChange={setIsPickerOpen}>
         <PopoverTrigger asChild>
-          <button type="button" className={ROW} disabled={busy !== null} aria-label={t`Branch: ${branchName}`}>
+          <button type='button' className={ROW} disabled={busy !== null} aria-label={t`Branch: ${branchName}`}>
             {busy?.action === 'checkout' || busy?.action === 'branch' ? <Spinner /> : <GitBranchIcon />}
-            <span className="min-w-0 flex-1 truncate">{branch ?? t`Detached HEAD`}</span>
+            <span className='min-w-0 flex-1 truncate'>{branch ?? t`Detached HEAD`}</span>
             {current && (current.ahead > 0 || current.behind > 0) ? (
-              <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
+              <span className='shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums'>
                 {current.ahead > 0 ? `↑${current.ahead}` : ''}
                 {current.behind > 0 ? ` ↓${current.behind}` : ''}
               </span>
             ) : null}
-            <ChevronDownIcon className="size-3.5!" />
+            <ChevronDownIcon className='size-3.5!' />
           </button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-72 gap-0 p-1">
+        <PopoverContent align='start' className='w-72 gap-0 p-1'>
           <BranchPicker root={root} onDone={() => setIsPickerOpen(false)} />
         </PopoverContent>
       </Popover>
-      <div className="flex items-center gap-0.5">
+      <div className='flex items-center gap-0.5'>
         <button
-          type="button"
+          type='button'
           className={cn(ROW, 'flex-1')}
           disabled={busy !== null}
           onClick={() => startCommit(root, 'commitPush')}
         >
           {isShipping ? <Spinner /> : <CloudUploadIcon />}
-          <span className="truncate">{isShipping ? (busy.step ?? t`Working…`) : t`Commit & push`}</span>
+          <span className='truncate'>{isShipping ? (busy.step ?? t`Working…`) : t`Commit & push`}</span>
         </button>
         <DropdownMenu>
           <IconTooltip label={t`More push actions`}>
             <DropdownMenuTrigger asChild>
               <button
-                type="button"
+                type='button'
                 aria-label={t`More push actions`}
                 disabled={busy !== null}
-                className="focus-ring flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground disabled:opacity-50 aria-expanded:bg-sidebar-accent"
+                className='flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground focus-ring hover:bg-sidebar-accent hover:text-foreground disabled:opacity-50 aria-expanded:bg-sidebar-accent'
               >
-                <ChevronDownIcon className="size-3.5" />
+                <ChevronDownIcon className='size-3.5' />
               </button>
             </DropdownMenuTrigger>
           </IconTooltip>
-          <DropdownMenuContent align="end" className="min-w-48">
+          <DropdownMenuContent align='end' className='min-w-48'>
             <DropdownMenuItem onSelect={() => startCommit(root, 'commit')}>
               <GitCommitHorizontalIcon />
               <Trans>Commit</Trans>
@@ -115,7 +113,7 @@ export const GitActions = ({ root, className }: { root: string; className?: stri
                     </DropdownMenuItem>
                   </div>
                 </TooltipTrigger>
-                <TooltipContent side="left">{ghHint}</TooltipContent>
+                <TooltipContent side='left'>{ghHint}</TooltipContent>
               </Tooltip>
             ) : (
               <DropdownMenuItem onSelect={() => startCommit(root, 'createPr')}>
@@ -128,16 +126,16 @@ export const GitActions = ({ root, className }: { root: string; className?: stri
       </div>
       <div className={cn(ROW, 'hover:bg-transparent')}>
         <FileDiffIcon />
-        <span className="min-w-0 flex-1 truncate">
+        <span className='min-w-0 flex-1 truncate'>
           {summary === null ? t`Changes` : summary.base ? t`Changes vs ${base}` : t`Uncommitted changes`}
         </span>
         {summary ? (
-          <span className="flex shrink-0 gap-1.5 font-mono text-xs tabular-nums">
-            <span className="text-diff-added">+{formatCount(summary.added)}</span>
-            <span className="text-diff-deleted">−{formatCount(summary.removed)}</span>
+          <span className='flex shrink-0 gap-1.5 font-mono text-xs tabular-nums'>
+            <span className='text-diff-added'>+{formatCount(summary.added)}</span>
+            <span className='text-diff-deleted'>−{formatCount(summary.removed)}</span>
           </span>
         ) : (
-          <Spinner className="size-3.5" />
+          <Spinner className='size-3.5' />
         )}
       </div>
     </div>

@@ -1,12 +1,11 @@
 import { EditorView } from '@codemirror/view'
 import { msg } from '@lingui/core/macro'
-
 import { revealInFile } from '@/features/editor/utils'
 import { useLayout } from '@/features/shell/store'
 import { registerCommands } from '@/features/shortcuts/store'
 import { keys } from '@/features/shortcuts/utils'
-import { ipc, type SearchFile, type SearchMatch, type SearchQuery } from '@/lib/ipc'
-
+import { ipc } from '@/lib/ipc'
+import type { SearchFile, SearchMatch, SearchQuery } from '@/lib/ipc'
 import { useSearch } from './store'
 
 type SearchState = ReturnType<typeof useSearch.getState>

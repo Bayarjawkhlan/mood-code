@@ -1,7 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { Columns2Icon, EraserIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react'
-import { type ReactNode, useEffect, useRef } from 'react'
-
+import { useEffect, useRef } from 'react'
+import type { ReactNode } from 'react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,7 +18,7 @@ import { BarButton } from '@/features/shell/components/bar-button'
 import { useLayout } from '@/features/shell/store'
 import { keys } from '@/features/shortcuts/utils'
 import { useActiveLocation } from '@/features/workspace/utils'
-
+import { Columns2Icon, EraserIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react'
 import { DEFAULT_TERMINAL_FONT_SIZE, MAX_PANES_PER_TAB } from '../constants'
 import { useTerminals } from '../store'
 import {
@@ -97,12 +96,12 @@ export const TerminalPanel = () => {
   const folderName = location?.name ?? t`this folder`
   const isSplit = (activeTab?.paneIds.length ?? 0) > 1
   return (
-    <section data-terminal-panel aria-label={t`Terminal`} className="flex h-full min-h-0 flex-col bg-background">
-      <div className="flex h-9 shrink-0 items-stretch border-b bg-sidebar">
+    <section data-terminal-panel aria-label={t`Terminal`} className='flex h-full min-h-0 flex-col bg-background'>
+      <div className='flex h-9 shrink-0 items-stretch border-b bg-sidebar'>
         <div
-          role="tablist"
+          role='tablist'
           aria-label={t`Terminals`}
-          className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none]"
+          className='flex min-w-0 flex-1 [scrollbar-width:none] items-stretch overflow-x-auto'
         >
           {tabs.map((tab) => (
             <TerminalTab
@@ -116,13 +115,13 @@ export const TerminalPanel = () => {
             />
           ))}
         </div>
-        <div className="flex shrink-0 items-center gap-0.5 px-1">
-          <BarButton label={t`New terminal`} command="terminal.new" onClick={() => newTerminal(cwd)}>
+        <div className='flex shrink-0 items-center gap-0.5 px-1'>
+          <BarButton label={t`New terminal`} command='terminal.new' onClick={() => newTerminal(cwd)}>
             <PlusIcon />
           </BarButton>
           <BarButton
             label={t`Split terminal`}
-            command="terminal.split"
+            command='terminal.split'
             disabled={!activeTab || activeTab.paneIds.length >= MAX_PANES_PER_TAB}
             onClick={() => activeTab && splitTerminal(activeTab.id, cwd)}
           >
@@ -138,20 +137,20 @@ export const TerminalPanel = () => {
           </BarButton>
           <BarButton
             label={t`Kill terminal`}
-            command="terminal.kill"
+            command='terminal.kill'
             disabled={!activeTab}
             onClick={() => activeTab && askToClose({ kind: 'pane', id: activeTab.activePaneId })}
           >
             <Trash2Icon />
           </BarButton>
-          <BarButton label={t`Hide terminal`} command="view.toggleTerminal" onClick={toggleTerminal}>
+          <BarButton label={t`Hide terminal`} command='view.toggleTerminal' onClick={toggleTerminal}>
             <XIcon />
           </BarButton>
         </div>
       </div>
       {activeTab ? (
         isSplit ? (
-          <ResizablePanelGroup key={activeTab.id} orientation="horizontal" className="min-h-0 flex-1">
+          <ResizablePanelGroup key={activeTab.id} orientation='horizontal' className='min-h-0 flex-1'>
             {activeTab.paneIds.map((paneId, index) => (
               <PaneSlot key={paneId} index={index}>
                 <TerminalView tabId={activeTab.id} paneId={paneId} isSplit />
@@ -159,7 +158,7 @@ export const TerminalPanel = () => {
             ))}
           </ResizablePanelGroup>
         ) : (
-          <div className="min-h-0 flex-1">
+          <div className='min-h-0 flex-1'>
             <TerminalView
               key={activeTab.activePaneId}
               tabId={activeTab.id}
@@ -169,18 +168,18 @@ export const TerminalPanel = () => {
           </div>
         )
       ) : tabCount === 0 ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
+        <div className='flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-xs text-muted-foreground'>
           <p>
             <Trans>No terminal in {folderName} yet.</Trans>
           </p>
-          <Button variant="secondary" size="sm" onClick={() => newTerminal(cwd)}>
+          <Button variant='secondary' size='sm' onClick={() => newTerminal(cwd)}>
             <PlusIcon />
             <Trans>New terminal</Trans>
           </Button>
         </div>
       ) : null}
       <AlertDialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
-        <AlertDialogContent size="sm">
+        <AlertDialogContent size='sm'>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {confirmingTitle ? t`Close ${confirmingTitle}?` : t`Close this terminal?`}
@@ -193,7 +192,7 @@ export const TerminalPanel = () => {
             <AlertDialogCancel>
               <Trans>Cancel</Trans>
             </AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={confirmClose}>
+            <AlertDialogAction variant='destructive' onClick={confirmClose}>
               <Trans>Close</Trans>
             </AlertDialogAction>
           </AlertDialogFooter>

@@ -1,20 +1,18 @@
 import '@xterm/xterm/css/xterm.css'
-
 import { msg, t } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
-import { type IDecoration, type IMarker, type ITheme, Terminal } from '@xterm/xterm'
+import { Terminal } from '@xterm/xterm'
+import type { IDecoration, IMarker, ITheme } from '@xterm/xterm'
 import { toast } from 'sonner'
-
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { registerCommands } from '@/features/shortcuts/store'
 import { keys } from '@/features/shortcuts/utils'
 import { useWorkspace } from '@/features/workspace/store'
-import { findProject, useActiveThreadId } from '@/features/workspace/utils'
-import { ipc, type TerminalEvent } from '@/lib/ipc'
-
+import { ipc } from '@/lib/ipc'
+import type { TerminalEvent } from '@/lib/ipc'
 import {
   ANSI_COLOURS,
   DEFAULT_TERMINAL_FONT_SIZE,
@@ -586,12 +584,15 @@ export const splitTerminal = (tabId: string, cwd: string | null) => {
 }
 
 // Known only in shells with the OSC 133 integration; others always read as idle.
-export const isPaneBusy = (paneId: string) => panes.get(paneId)?.prompt === 'running'
+const isPaneBusy = (paneId: string) => panes.get(paneId)?.prompt === 'running'
 
-export const isTabBusy = (tabId: string) =>
-  useTerminals.getState().tabs.find((item) => item.id === tabId)?.paneIds.some(isPaneBusy) ?? false
+const isTabBusy = (tabId: string) =>
+  useTerminals
+    .getState()
+    .tabs.find((item) => item.id === tabId)
+    ?.paneIds.some(isPaneBusy) ?? false
 
-export const closeTab = (tabId: string) => {
+const closeTab = (tabId: string) => {
   const tab = useTerminals.getState().tabs.find((item) => item.id === tabId)
   tab?.paneIds.forEach(removePane)
 }
@@ -615,8 +616,6 @@ export const clearPane = (paneId: string) => {
   pane?.term.clear()
   pane?.term.focus()
 }
-
-export const focusPane = (paneId: string) => panes.get(paneId)?.term.focus()
 
 export const focusActivePane = () => {
   const { tabs, activeTabId } = useTerminals.getState()
@@ -654,16 +653,6 @@ export const watchTerminalFocus = () =>
 
 export const isInTerminal = (target: EventTarget | null) =>
   target instanceof Element && target.closest('.xterm') !== null
-
-export const useTerminalCwd = () => {
-  const threadId = useActiveThreadId()
-  return useWorkspace((state) => {
-    const thread = state.threads.find((item) => item.id === threadId)
-    if (!thread) return findProject(state.projects, state.draftProject)?.path ?? null
-    if (thread.projectId === null) return thread.scratchPath
-    return state.projects.find((project) => project.id === thread.projectId)?.path ?? null
-  })
-}
 
 const activeRoot = () => {
   const { projects, activeProjectKey } = useWorkspace.getState()

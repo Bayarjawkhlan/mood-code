@@ -1,7 +1,6 @@
 import { Trans } from '@lingui/react/macro'
-import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
-
+import { useNavigate } from '@tanstack/react-router'
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
 import { useCapabilities, useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
@@ -10,7 +9,6 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { UserItem } from '@/features/workspace/types'
 import { useThreadLocation } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
-
 import { STICK_TO_BOTTOM_PX } from '../constants'
 import {
   changeChoice,
@@ -109,7 +107,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
 
   if (!items || !subThreads || !queue || !agent) {
     return (
-      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+      <div className='flex h-full items-center justify-center text-sm text-muted-foreground'>
         <Trans>Thread not found.</Trans>
       </div>
     )
@@ -120,7 +118,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
   const hasCard = layout === 'single'
   // A lone thread gets the floating card when it has room beside the chat; splits and narrow panes get the header.
   return (
-    <div className="@container relative flex h-full flex-col">
+    <div className='@container relative flex h-full flex-col'>
       <ThreadHeader
         threadId={threadId}
         subThreads={subThreads}
@@ -134,16 +132,16 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
           location={location}
           subThreads={subThreads}
           onFork={onFork}
-          className="absolute top-3 right-4 z-10 hidden @min-[1000px]:flex"
+          className='absolute top-3 right-4 z-10 hidden @min-[1000px]:flex'
         />
       ) : null}
-      <div className="relative min-h-0 flex-1">
+      <div className='relative min-h-0 flex-1'>
         <div
           ref={scrollRef}
           onScroll={handleScroll}
           className={cn('h-full overflow-y-auto', hasCard && '@min-[1000px]:pt-3 @min-[1000px]:pr-72')}
         >
-          <div className="mx-auto flex max-w-(--chat-width) flex-col gap-3 px-4 pt-2 pb-6">
+          <div className='mx-auto flex max-w-(--chat-width) flex-col gap-3 px-4 pt-2 pb-6'>
             <ChatTranscript
               threadId={threadId}
               items={items}
@@ -157,7 +155,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
         </div>
         <PromptRail items={items} scrollRef={scrollRef} onJump={handleJump} />
       </div>
-      <div className="mx-auto w-full max-w-(--chat-width) shrink-0 px-4 pb-4">
+      <div className='mx-auto w-full max-w-(--chat-width) shrink-0 px-4 pb-4'>
         <LimitNotice threadId={threadId} />
         <ParkedNotice threadId={threadId} />
         <PromptQueue

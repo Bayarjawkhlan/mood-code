@@ -1,0 +1,81 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "semi": false,
+  "singleQuote": true,
+  "jsxSingleQuote": true,
+  "trailingComma": "none",
+  "bracketSpacing": true,
+  "endOfLine": "lf",
+  "printWidth": 120,
+  "sortPackageJson": false,
+  "sortImports": {
+    "newlinesBetween": false,
+    "ignoreCase": false,
+    "customGroups": [
+      { "groupName": "node", "elementNamePattern": ["node:**"] },
+      { "groupName": "react", "elementNamePattern": ["react"] },
+      { "groupName": "react-dom", "elementNamePattern": ["react-dom"] },
+      { "groupName": "tanstack", "elementNamePattern": ["@tanstack/**"] },
+      { "groupName": "workspace", "elementNamePattern": ["@mood-code/**"] },
+      { "groupName": "alias", "elementNamePattern": ["@/**"] },
+      { "groupName": "icons", "elementNamePattern": ["lucide-react"] },
+      { "groupName": "relative", "elementNamePattern": [".", "..", "./**", "../**"] },
+      { "groupName": "bare", "elementNamePattern": ["*"] }
+    ],
+    "groups": ["unknown", "node", "react", "react-dom", "tanstack", "bare", "workspace", "alias", "icons", "relative"]
+  },
+  "sortTailwindcss": { "functions": ["cn", "cva"], "attributes": ["containerClassName"] },
+  "ignorePatterns": [
+    "**/*.{md,mdx}",
+    "**/*.toml",
+    "**/routeTree.gen.ts",
+    "**/components/ui/**",
+    "**/src-tauri/**",
+    ".agents/**",
+    "apps/desktop/src/styles/themes.css",
+    "apps/desktop/scripts/themes/source/**",
+    "apps/web/src/data/licenses.json",
+    "packages/protocol/ts/generated/**",
+    "packages/protocol/fixtures/**",
+    "packages/protocol/test-vectors/**"
+  ],
+  "overrides": [
+    {
+      "files": ["apps/desktop/**"],
+      "options": {
+        "sortTailwindcss": {
+          "stylesheet": "./apps/desktop/src/styles/globals.css",
+          "functions": ["cn", "cva"],
+          "attributes": ["containerClassName"]
+        }
+      }
+    },
+    {
+      "files": ["apps/web/**"],
+      "options": {
+        "sortTailwindcss": {
+          "stylesheet": "./apps/web/src/styles/globals.css",
+          "functions": ["cn", "cva"],
+          "attributes": ["containerClassName"]
+        }
+      }
+    },
+    {
+      "files": ["apps/native/**"],
+      "options": {
+        "sortImports": {
+          "newlinesBetween": true,
+          "ignoreCase": false,
+          "customGroups": [
+            { "groupName": "react", "elementNamePattern": ["react"] },
+            { "groupName": "react-native", "elementNamePattern": ["react-native"] },
+            { "groupName": "alias", "elementNamePattern": ["@/**"] },
+            { "groupName": "relative", "elementNamePattern": [".", "..", "./**", "../**"] }
+          ],
+          "groups": ["react", "react-native", "unknown", "alias", "relative"]
+        },
+        "sortTailwindcss": false
+      }
+    }
+  ]
+}

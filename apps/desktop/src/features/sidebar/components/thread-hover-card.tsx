@@ -1,7 +1,5 @@
 import { useLingui } from '@lingui/react/macro'
-import { BotIcon, GitBranchIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
-
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useProviders } from '@/features/models/store'
 import { choiceLabel, providerLabel } from '@/features/models/utils'
@@ -13,7 +11,7 @@ import type { Project, Thread } from '@/features/workspace/types'
 import { runningSubagents, subagentsRunningLabel } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-
+import { BotIcon, GitBranchIcon } from 'lucide-react'
 import { HOVER_CARD_DELAY_MS } from '../constants'
 
 type ThreadHoverCardProps = { thread: Thread; project: Project | null; children: React.ReactElement }
@@ -24,10 +22,10 @@ export const ThreadHoverCard = ({ thread, project, children }: ThreadHoverCardPr
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <TooltipContent
-        side="right"
-        align="start"
+        side='right'
+        align='start'
         sideOffset={8}
-        className="flex max-w-80 min-w-48 flex-col items-stretch gap-2 rounded-lg px-3 py-2.5"
+        className='flex max-w-80 min-w-48 flex-col items-stretch gap-2 rounded-lg px-3 py-2.5'
       >
         <HoverCardBody thread={thread} project={project} />
       </TooltipContent>
@@ -40,9 +38,7 @@ type HoverCardBodyProps = { thread: Thread; project: Project | null }
 const HoverCardBody = ({ thread, project }: HoverCardBodyProps) => {
   const { t } = useLingui()
   const root = useWorkspace((state) => threadRootIn(state.projects, thread))
-  const models = useProviders((state) =>
-    thread.choice ? state.catalogs[thread.choice.instanceId]?.models : undefined
-  )
+  const models = useProviders((state) => (thread.choice ? state.catalogs[thread.choice.instanceId]?.models : undefined))
 
   const [branch, setBranch] = useState<string | null>(null)
 
@@ -61,19 +57,19 @@ const HoverCardBody = ({ thread, project }: HoverCardBodyProps) => {
   const running = runningSubagents(thread)
   return (
     <>
-      <span className="truncate text-[0.8125rem] font-medium text-foreground">{thread.title}</span>
-      <div className="flex flex-col gap-1.5 text-[0.8125rem] text-muted-foreground">
-        <CardLine icon={<ProjectAvatar project={project} size="sm" />}>{project?.name ?? t`No project`}</CardLine>
+      <span className='truncate text-[0.8125rem] font-medium text-foreground'>{thread.title}</span>
+      <div className='flex flex-col gap-1.5 text-[0.8125rem] text-muted-foreground'>
+        <CardLine icon={<ProjectAvatar project={project} size='sm' />}>{project?.name ?? t`No project`}</CardLine>
         {branch ? (
-          <CardLine icon={<GitBranchIcon className="size-4" />} className="text-muted-foreground/80">
+          <CardLine icon={<GitBranchIcon className='size-4' />} className='text-muted-foreground/80'>
             {branch}
           </CardLine>
         ) : null}
-        <CardLine icon={<AgentLogo agent={thread.agent} className="size-4" />}>
+        <CardLine icon={<AgentLogo agent={thread.agent} className='size-4' />}>
           {thread.choice ? choiceLabel(thread.choice, models) : providerLabel(thread.agent)}
         </CardLine>
         {running > 0 ? (
-          <CardLine icon={<BotIcon className="size-4" />}>{subagentsRunningLabel(running)}</CardLine>
+          <CardLine icon={<BotIcon className='size-4' />}>{subagentsRunningLabel(running)}</CardLine>
         ) : null}
       </div>
     </>
@@ -84,7 +80,7 @@ type CardLineProps = { icon: React.ReactNode; className?: string; children: Reac
 
 const CardLine = ({ icon, className, children }: CardLineProps) => (
   <span className={cn('flex min-w-0 items-center gap-2', className)}>
-    <span className="flex size-4 shrink-0 items-center justify-center">{icon}</span>
-    <span className="min-w-0 truncate">{children}</span>
+    <span className='flex size-4 shrink-0 items-center justify-center'>{icon}</span>
+    <span className='min-w-0 truncate'>{children}</span>
   </span>
 )

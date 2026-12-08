@@ -2,16 +2,15 @@ import { t } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
-
 import { useProviders } from '@/features/models/store'
 import { refOf } from '@/features/models/utils'
 import { useSettings } from '@/features/settings/store'
 import { commitInstanceOf, commitProvider } from '@/features/settings/utils'
 import { i18n } from '@/lib/i18n'
-import { type InstanceRef, type GitBranch, type GitCommitResult, type GitStatus, ipc } from '@/lib/ipc'
-
+import { ipc } from '@/lib/ipc'
+import type { GitBranch, GitCommitResult, GitStatus, InstanceRef } from '@/lib/ipc'
 import { useGit } from './store'
-import type { ChangedFile, ChangeGroup, CommitPlan, GitAction, GitChange } from './types'
+import type { ChangeGroup, ChangedFile, CommitPlan, GitAction, GitChange } from './types'
 
 export const gitChange = (code: string): GitChange => {
   if (code === '??') return 'untracked'
@@ -132,7 +131,7 @@ export const generateIntoBox = (root: string) =>
   })
 
 // `feat(git): Add the Git tab` → `feat/add-the-git-tab`.
-export const featureBranchName = (message: string) => {
+const featureBranchName = (message: string) => {
   const summary = message.split('\n')[0] ?? ''
   const match = /^([a-zA-Z]+)(?:\([^)]*\))?!?:\s*(.*)$/.exec(summary)
   const type = match?.[1]?.toLowerCase() ?? 'feat'
@@ -163,7 +162,7 @@ const ship = async (root: string, plan: CommitPlan, step: Step, commit: GitCommi
     pushed = await ipc.gitPush(root)
   } catch (error) {
     const reason = errorText(error)
-    throw new Error(commit ? t`Committed ${hash}, but the push failed: ${reason}` : reason)
+    throw new Error(commit ? t`Committed ${hash}, but the push failed: ${reason}` : reason, { cause: error })
   }
   const target = `${pushed.remote}/${pushed.branch}`
   if (plan !== 'createPr') {
@@ -178,7 +177,7 @@ const ship = async (root: string, plan: CommitPlan, step: Step, commit: GitCommi
     url = await ipc.ghPrCreate(root)
   } catch (error) {
     const reason = errorText(error)
-    throw new Error(t`Pushed to ${target}, but gh could not open the pull request: ${reason}`)
+    throw new Error(t`Pushed to ${target}, but gh could not open the pull request: ${reason}`, { cause: error })
   }
   await openUrl(url)
   toast.success(t`Pull request opened`, { description: url })

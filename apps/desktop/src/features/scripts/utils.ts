@@ -1,24 +1,16 @@
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
-
 import { useLayout } from '@/features/shell/store'
 import { RESERVED_COMBOS } from '@/features/shortcuts/constants'
 import { useShortcuts } from '@/features/shortcuts/store'
 import type { Command, KeyCombo } from '@/features/shortcuts/types'
 import { formatCombo, isTypingSafe, keysOf, parseCombo } from '@/features/shortcuts/utils'
 import { useTerminals } from '@/features/terminal/store'
-import {
-  commandInput,
-  openCommandTab,
-  type PaneActivity,
-  removePane,
-  replaceTabShell,
-  sendToPane
-} from '@/features/terminal/utils'
+import { commandInput, openCommandTab, removePane, replaceTabShell, sendToPane } from '@/features/terminal/utils'
+import type { PaneActivity } from '@/features/terminal/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
 import { translate } from '@/lib/i18n'
-
 import { SCRIPT_COMMAND_PREFIX, SCRIPT_ICONS, STOP_GRACE_MS } from './constants'
 import { useScripts } from './store'
 import type { ProjectScript, ScriptDraft, ScriptIconId, ScriptRun } from './types'

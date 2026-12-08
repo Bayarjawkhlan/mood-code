@@ -15,7 +15,7 @@ pnpm install
 pnpm app          # tauri dev
 ```
 
-Checks: `pnpm check-types`, `pnpm build`, and `cargo test` / `cargo clippy` in `apps/desktop/src-tauri/`.
+Checks: `pnpm check`.
 
 The repo is a pnpm workspace. The desktop app lives in `apps/desktop/`; run the scripts above from the repo root.
 The website (home, download, privacy, licenses) is in `apps/web/`: `pnpm dev:web`, see its [README](apps/web/README.md).
@@ -28,5 +28,5 @@ never touched, for example `MOOD_CODE_DATA_DIR=/tmp/mood-dev pnpm app`.
 
 ## Docs
 
-Start at [AGENTS.md](AGENTS.md). Product: [docs/PRD.md](docs/PRD.md). Rules: `docs/rules/`. Decisions: `docs/adr/`.
-Plans: `docs/specs/`. Cutting a release and the updater: [docs/release.md](docs/release.md).
+Start at [AGENTS.md](AGENTS.md); each app has its own. Product: [docs/PRD.md](docs/PRD.md). Decisions: `docs/adr/`.
+Plans: `docs/specs/`. Cutting a release and the updater: [desktop release](apps/desktop/docs/knowledge/release.md).

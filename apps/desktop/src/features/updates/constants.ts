@@ -1,11 +1,10 @@
 import { msg } from '@lingui/core/macro'
-
 import { ISSUES_URL } from '@/features/shortcuts/constants'
 
-export const REPO_URL = 'https://github.com/Bayarjawkhlan/mood-code'
+const REPO_URL = 'https://github.com/Bayarjawkhlan/mood-code'
 
-// The landing site (apps/web) until it has its own domain; see apps/web/README.md.
-export const SITE_URL = 'https://mood-code.pages.dev'
+// The landing site (apps/web) until it has its own domain; see apps/web/docs/knowledge/architecture.md.
+const SITE_URL = 'https://mood-code.pages.dev'
 
 export const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
 

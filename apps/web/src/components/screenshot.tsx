@@ -8,7 +8,7 @@ export const Screenshot = ({ className, style, cropOnPhone = false, ...props }: 
     style={style}
   >
     <img
-      decoding="async"
+      decoding='async'
       className={`block h-auto ${cropOnPhone ? 'w-[190%] max-w-none sm:w-full sm:max-w-full' : 'w-full'}`}
       {...props}
     />

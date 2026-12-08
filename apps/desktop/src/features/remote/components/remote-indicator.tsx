@@ -1,9 +1,7 @@
 import { useLingui } from '@lingui/react/macro'
-import { RadioTowerIcon } from 'lucide-react'
-
 import { useSettingsDialog } from '@/features/settings/store'
 import { BarButton } from '@/features/shell/components/bar-button'
-
+import { RadioTowerIcon } from 'lucide-react'
 import { useRemote } from '../store'
 
 export const RemoteIndicator = () => {

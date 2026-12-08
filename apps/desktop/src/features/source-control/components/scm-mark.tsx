@@ -1,5 +1,4 @@
 import { cn } from '@/lib/utils'
-
 import type { MarkTone, ScmRow } from '../types'
 
 // Paths from simple-icons (CC0).
@@ -36,7 +35,7 @@ export const ScmMark = ({ icon, tone, className }: ScmMarkProps) => {
   const { path, color } = ICONS[icon]
   return (
     <span className={cn('relative inline-flex size-5 shrink-0 items-center justify-center', className)}>
-      <svg viewBox="0 0 24 24" aria-hidden className="size-4 fill-current text-foreground/85">
+      <svg viewBox='0 0 24 24' aria-hidden className='size-4 fill-current text-foreground/85'>
         <path d={path} style={color ? { fill: color } : undefined} />
       </svg>
       <span

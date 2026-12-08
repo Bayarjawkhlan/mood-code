@@ -6,7 +6,7 @@
 
 ## Summary
 
-`apps/mobile` is an Expo (React Native) app for iPhone and Android that pairs with a Mood Code desktop by QR and then
+`apps/native` (first `apps/mobile`) is an Expo (React Native) app for iPhone and Android that pairs with a Mood Code desktop by QR and then
 lists its threads, shows a thread's chat live, sends prompts, starts threads, stops turns, answers approvals,
 snoozes and settles threads, opens a project's terminal and browses and reads its files. It talks only to the
 desktop, over the encrypted protocol of spec 0021 (`@mood-code/protocol`), with no account and no server. The native
@@ -23,8 +23,8 @@ terminal itself; those are designed here in the same style.
 ## Acceptance criteria
 
 - **AC-1 Stack**: Expo SDK (newest stable), Expo Router with typed routes, TypeScript strict, in the pnpm workspace as
-  `@mood-code/mobile`, importing `@mood-code/protocol` and `@mood-code/protocol/client` from source. Runs in Expo Go
-  for everything except what needs a dev client (none planned). `pnpm dev:mobile` starts Metro. `pnpm check-types`
+  `@mood-code/native`, importing `@mood-code/protocol` and `@mood-code/protocol/client` from source. Runs as a development
+  build (`expo-dev-client`, [ADR 0018](../../../adr/0018-native-development-builds.md)); it ran in Expo Go before. `pnpm dev:native` starts Metro. `pnpm check-types`
   covers it.
 - **AC-2 Pairing**: first launch shows a welcome screen with **Scan QR code** (camera, `expo-camera`) and **Paste
   link**. Scanning a `moodcode://pair#…` link (also opened as a deep link) creates the device key pair, stores it in
@@ -65,10 +65,10 @@ terminal itself; those are designed here in the same style.
 
 ## Design
 
-- `apps/mobile/app/`: `_layout.tsx` (providers, connection), `(onboarding)/welcome.tsx`, `pair.tsx`,
+- `apps/native/src/app/`: `_layout.tsx` (providers, connection), `(onboarding)/welcome.tsx`, `pair.tsx`,
   `(main)/index.tsx` (threads), `thread/[threadId].tsx`, `thread/[threadId]/files.tsx`, `file.tsx`,
   `terminal/[terminalId].tsx`, `new-thread.tsx` (sheet), `settings.tsx` (sheet).
-- `apps/mobile/src/`: `connection/` (a single client from `@mood-code/protocol/client`, desktops store in secure
+- `apps/native/src/`: `connection/` (a single client from `@mood-code/protocol/client`, desktops store in secure
   store, reconnect), `stores/` (Zustand: threads by id, transcripts by thread with paging and the streaming merge,
   approvals), `components/`, `theme/` (tokens from screens.md), `lib/`.
 - The protocol client gets its random bytes from `expo-crypto`. No other network access.

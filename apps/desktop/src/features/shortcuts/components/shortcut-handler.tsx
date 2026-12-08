@@ -1,12 +1,10 @@
 import { t } from '@lingui/core/macro'
-import { useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
+import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
-
 import { watchMenuBar } from '@/features/menu-bar/utils'
 import { useSettingsDialog } from '@/features/settings/store'
 import { isInTerminal } from '@/features/terminal/utils'
-
 // Registers the app-wide commands; without this import they never reach the registry.
 import '../commands'
 import { useShortcuts } from '../store'

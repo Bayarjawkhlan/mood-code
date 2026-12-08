@@ -1,5 +1,4 @@
 import type { SplitPage } from '@/features/splits/types'
-
 import { SchedulePage } from './schedule-page'
 import { SchedulesView } from './schedules-view'
 

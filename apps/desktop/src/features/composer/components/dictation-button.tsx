@@ -1,11 +1,9 @@
 import { useLingui } from '@lingui/react/macro'
-import { MicIcon } from 'lucide-react'
-
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { cn } from '@/lib/utils'
-
+import { MicIcon } from 'lucide-react'
 import type { DictationState } from '../types'
 
 const RING_RADIUS = 9
@@ -29,11 +27,11 @@ export const DictationButton = ({ state, progress, onClick }: DictationButtonPro
   }[state]
 
   return (
-    <IconTooltip label={label} command="thread.dictate" side="top">
+    <IconTooltip label={label} command='thread.dictate' side='top'>
       <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
+        type='button'
+        variant='ghost'
+        size='icon-sm'
         aria-label={label}
         aria-pressed={state === 'recording'}
         disabled={state === 'downloading' || state === 'transcribing'}
@@ -44,19 +42,19 @@ export const DictationButton = ({ state, progress, onClick }: DictationButtonPro
         )}
       >
         {state === 'downloading' ? (
-          <svg viewBox="0 0 24 24" className="size-4.5 -rotate-90" aria-hidden>
-            <circle cx="12" cy="12" r={RING_RADIUS} fill="none" stroke="var(--border)" strokeWidth="2.5" />
+          <svg viewBox='0 0 24 24' className='size-4.5 -rotate-90' aria-hidden>
+            <circle cx='12' cy='12' r={RING_RADIUS} fill='none' stroke='var(--border)' strokeWidth='2.5' />
             <circle
-              cx="12"
-              cy="12"
+              cx='12'
+              cy='12'
               r={RING_RADIUS}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
+              fill='none'
+              stroke='currentColor'
+              strokeWidth='2.5'
+              strokeLinecap='round'
               strokeDasharray={RING_LENGTH}
               strokeDashoffset={RING_LENGTH * (1 - percent / 100)}
-              className="transition-[stroke-dashoffset] duration-300"
+              className='transition-[stroke-dashoffset] duration-300'
             />
           </svg>
         ) : state === 'transcribing' ? (

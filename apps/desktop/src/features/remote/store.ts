@@ -1,6 +1,6 @@
 import { create } from 'zustand'
-
-import { ipc, type RemoteStatus } from '@/lib/ipc'
+import { ipc } from '@/lib/ipc'
+import type { RemoteStatus } from '@/lib/ipc'
 
 // Not persisted: Rust owns remote.json; this mirrors `remote_status` for Settings → Devices.
 type RemoteStore = {

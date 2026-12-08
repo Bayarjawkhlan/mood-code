@@ -1,5 +1,4 @@
 import type { ProjectId } from '@/features/workspace/types'
-
 import type { CURATOR_KINDS } from './constants'
 
 export type CuratorKind = (typeof CURATOR_KINDS)[number]

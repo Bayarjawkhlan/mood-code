@@ -1,9 +1,8 @@
 import { useLingui } from '@lingui/react/macro'
-import { type KeyboardEvent, type MouseEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
-
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent, MouseEvent, RefObject } from 'react'
 import type { ChatItem } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
-
 import {
   PROMPT_FLASH_MS,
   PROMPT_RAIL_MIN_PROMPTS,
@@ -196,10 +195,10 @@ export const PromptRail = ({ items, scrollRef, onJump }: PromptRailProps) => {
   const reply = preview?.reply ? markdownPlainText(preview.reply) : ''
   const jumpTarget = preview?.prompt ?? railItems[view.current ?? 0]?.prompt ?? ''
   return (
-    <div className="pointer-events-none absolute inset-y-0 left-0 z-20 w-0 select-none">
+    <div className='pointer-events-none absolute inset-y-0 left-0 z-20 w-0 select-none'>
       <button
         ref={railRef}
-        type="button"
+        type='button'
         aria-label={t`Jump to prompt: ${jumpTarget}`}
         className="pointer-events-auto absolute top-1/2 -translate-y-1/2 cursor-pointer rounded-sm before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
         style={{
@@ -238,16 +237,16 @@ export const PromptRail = ({ items, scrollRef, onJump }: PromptRailProps) => {
       </button>
       {preview ? (
         <div
-          className="absolute -translate-y-1/2"
+          className='absolute -translate-y-1/2'
           style={{
             left: isWide ? 44 : 30,
             top: `calc(50% + (${railTopPercent(shownActive ?? 0, count) / 100} - 0.5) * ${railHeight}px)`,
             width: 'min(20rem, calc(100cqw - 3rem))'
           }}
         >
-          <div className="rounded-xl border bg-popover p-3 text-popover-foreground shadow-xl shadow-black/25">
-            <div className="truncate text-sm font-medium">{preview.prompt}</div>
-            {reply ? <div className="mt-1 line-clamp-3 text-sm text-muted-foreground">{reply}</div> : null}
+          <div className='rounded-xl border bg-popover p-3 text-popover-foreground shadow-xl shadow-black/25'>
+            <div className='truncate text-sm font-medium'>{preview.prompt}</div>
+            {reply ? <div className='mt-1 line-clamp-3 text-sm text-muted-foreground'>{reply}</div> : null}
           </div>
         </div>
       ) : null}

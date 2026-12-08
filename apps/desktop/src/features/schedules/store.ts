@@ -1,10 +1,8 @@
 import { create } from 'zustand'
-
 import type { ModelChoice } from '@/features/models/types'
 import { defaultInstanceId, parseChoice } from '@/features/models/utils'
 import type { Thread } from '@/features/workspace/types'
 import type { Repeat } from '@/lib/ipc'
-
 import { HISTORY_LIMIT } from './constants'
 import type { RunStatus, Schedule, ScheduleRun } from './types'
 
@@ -145,8 +143,7 @@ const parseSchedule = (raw: unknown, threads: ReadonlyMap<string, Thread>): Sche
   const choice = parseChoice(raw.choice)
   const repeat = parseRepeat(raw.repeat)
   const createdAt = numberOr(raw.createdAt, Date.now())
-  const chatThreadId =
-    typeof raw.chatThreadId === 'string' && threads.has(raw.chatThreadId) ? raw.chatThreadId : null
+  const chatThreadId = typeof raw.chatThreadId === 'string' && threads.has(raw.chatThreadId) ? raw.chatThreadId : null
   return {
     id: raw.id,
     name: raw.name,

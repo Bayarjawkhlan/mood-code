@@ -1,19 +1,18 @@
 import { plural, t } from '@lingui/core/macro'
-import { useNavigate } from '@tanstack/react-router'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
 import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
-
 import type { ComposerImage, ComposerSubmission, DictationState } from '@/features/composer/types'
 import {
+  WHISPER_SAMPLE_RATE,
   attachmentMention,
   commandName,
   isGrantableDir,
   outsideDirs,
   replaceAttachmentTokens,
-  useMicrophoneCapture,
-  WHISPER_SAMPLE_RATE
+  useMicrophoneCapture
 } from '@/features/composer/utils'
 import { baseName } from '@/features/files/utils'
 import { memoryRequestFor } from '@/features/memory/utils'
@@ -32,30 +31,23 @@ import type {
   ProjectId,
   Prompt,
   QueuedPrompt,
-  Thread,
   SubThread,
   SubThreadStatus,
+  Thread,
   TurnStatus,
   UserItem
 } from '@/features/workspace/types'
-import {
-  formatDuration,
-  lastActivityAt,
-  threadBucket,
-  snoozeThread,
-  titleFromPrompt
-} from '@/features/workspace/utils'
-import {
-  type AgentKind,
-  type InstanceRef,
-  type ApprovalDecision,
-  ipc,
-  type ProviderInstance,
-  type SessionEvent,
-  type SessionInfo,
-  type SessionOptions
+import { formatDuration, lastActivityAt, snoozeThread, threadBucket, titleFromPrompt } from '@/features/workspace/utils'
+import { ipc } from '@/lib/ipc'
+import type {
+  AgentKind,
+  ApprovalDecision,
+  InstanceRef,
+  ProviderInstance,
+  SessionEvent,
+  SessionInfo,
+  SessionOptions
 } from '@/lib/ipc'
-
 import {
   DELTA_FLUSH_MS,
   LIMIT_RESUME_PROMPT,
@@ -90,7 +82,7 @@ export const defaultChoice = (agent: AgentKind): ModelChoice => {
 
 // A disabled or deleted instance cannot start a thread: its choice moves to an enabled instance, of the same kind
 // if any. Before the instances load nothing is known to be missing, so the choice stays.
-export const usableChoice = (
+const usableChoice = (
   choice: ModelChoice,
   instances: ReadonlyArray<ProviderInstance> = useProviders.getState().instances
 ): ModelChoice => {
@@ -111,7 +103,7 @@ export const newThreadChoice = (): ModelChoice => {
   return usableChoice(lastChoice ? { ...lastChoice, access } : defaultChoice(defaultAgent))
 }
 
-export const isOutOfUsage = (usage: InstanceUsage | undefined, now: number) =>
+const isOutOfUsage = (usage: InstanceUsage | undefined, now: number) =>
   usage?.windows.some((limit) => limit.usedFraction >= 1 && (limit.resetsAt === null || limit.resetsAt > now)) === true
 
 type FallbackSource = {
@@ -121,7 +113,7 @@ type FallbackSource = {
   fallbackModel: string
 }
 
-export const usageFallback = (choice: ModelChoice, source: FallbackSource, now: number): ModelChoice | null => {
+const usageFallback = (choice: ModelChoice, source: FallbackSource, now: number): ModelChoice | null => {
   const fallback = source.instances.find((instance) => instance.id === source.fallbackInstance && instance.enabled)
   if (!fallback || fallback.id === choice.instanceId) return null
   if (!isOutOfUsage(source.usage[choice.instanceId], now) || isOutOfUsage(source.usage[fallback.id], now)) return null
@@ -247,7 +239,7 @@ const toPrompt = (submission: ComposerSubmission, root: string | null): Prompt =
 })
 
 // The prompt that owns the item: forking from a reply forks from the turn that produced it.
-export const turnPromptOf = (items: Array<ChatItem>, itemId: string) => {
+const turnPromptOf = (items: Array<ChatItem>, itemId: string) => {
   const index = items.findIndex((item) => item.id === itemId)
   if (index === -1) return null
   const promptIndex = items.findLastIndex((item, position) => position <= index && item.kind === 'user')
@@ -541,7 +533,10 @@ export const deleteThread = (threadId: string) => {
   if (!thread) return
   // Closing the process ends a Claude turn, but a Codex turn lives on in the shared app server until interrupted.
   if (isRunning(thread) && opened.has(threadId)) {
-    interruptsBeforeClose.set(threadId, ipc.sessionInterrupt(threadId).catch(() => undefined))
+    interruptsBeforeClose.set(
+      threadId,
+      ipc.sessionInterrupt(threadId).catch(() => undefined)
+    )
   }
   if (thread.limit?.resumeAt != null) void clearLimitTimer(threadId)
   const workspace = useWorkspace.getState()
@@ -635,7 +630,7 @@ const runTurn = async (threadId: string, prompt: Prompt) => {
   live.lastError = null
   live.limit = null
   live.streaming.clear()
-  if (thread.limit?.resumeAt != null) clearLimitTimer(threadId)
+  if (thread.limit?.resumeAt != null) void clearLimitTimer(threadId)
   change(threadId, (current) => ({
     ...current,
     limit: undefined,
@@ -1196,7 +1191,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const AUTO_SETTLE_INTERVAL_MS = 60 * 60 * 1000
 
 // Snoozed threads and the one on screen are left alone: the user already chose when to come back to them.
-export const autoSettleThreads = (now: number) => {
+const autoSettleThreads = (now: number) => {
   const { autoSettle, autoSettleDays, autoSettleKeepUnread } = useSettings.getState()
   if (!autoSettle) return
   const { threads, viewingThreadId, settleThreads } = useWorkspace.getState()
@@ -1254,9 +1249,7 @@ export const scheduleLimitResume = async (threadId: string) => {
 }
 
 export const cancelLimitResume = (threadId: string) => {
-  change(threadId, (current) =>
-    current.limit ? { ...current, limit: { ...current.limit, resumeAt: null } } : current
-  )
+  change(threadId, (current) => (current.limit ? { ...current, limit: { ...current.limit, resumeAt: null } } : current))
   void clearLimitTimer(threadId)
 }
 

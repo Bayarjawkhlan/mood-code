@@ -1,8 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { RotateCcwIcon, XIcon } from 'lucide-react'
-import { Dialog as DialogPrimitive } from 'radix-ui'
 import { useLayoutEffect, useRef, useState } from 'react'
-
+import { Dialog as DialogPrimitive } from 'radix-ui'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -19,7 +17,7 @@ import { keys } from '@/features/shortcuts/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-
+import { RotateCcwIcon, XIcon } from 'lucide-react'
 import { useSettings, useSettingsDialog } from '../store'
 import type { SettingsSection } from '../types'
 import { getSection, isSectionDefault, restoreSectionDefaults, searchRows } from '../utils'
@@ -37,9 +35,7 @@ export const SettingsDialog = () => {
   const close = useSettingsDialog((state) => state.close)
   const openProject = useSettingsDialog((state) => state.openProject)
   const projectId = useSettingsDialog((state) => state.projectId)
-  const projectName = useWorkspace(
-    (state) => state.projects.find((project) => project.id === projectId)?.name ?? null
-  )
+  const projectName = useWorkspace((state) => state.projects.find((project) => project.id === projectId)?.name ?? null)
   const settings = useSettings()
 
   const contentRef = useRef<HTMLDivElement>(null)
@@ -102,7 +98,7 @@ export const SettingsDialog = () => {
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogPortal>
-        <DialogOverlay className="modal-overlay" />
+        <DialogOverlay className='modal-overlay' />
         <DialogPrimitive.Content
           ref={contentRef}
           aria-describedby={undefined}
@@ -114,7 +110,7 @@ export const SettingsDialog = () => {
           onEscapeKeyDown={handleEscapeKeyDown}
           onInteractOutside={handleInteractOutside}
           onKeyDown={handleKeyDown}
-          className="fixed top-1/2 left-1/2 z-50 grid h-[88vh] w-[92vw] max-w-[1200px] -translate-x-1/2 -translate-y-1/2 grid-cols-[232px_minmax(0,1fr)] overflow-hidden rounded-xl bg-background text-[13px] text-foreground shadow-[0_16px_48px_-12px_rgb(0_0_0/0.5)] ring-1 ring-foreground/10 outline-none duration-150 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-[0.98] data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-[0.98]"
+          className='fixed top-1/2 left-1/2 z-50 grid h-[88vh] w-[92vw] max-w-[1200px] -translate-x-1/2 -translate-y-1/2 grid-cols-[232px_minmax(0,1fr)] overflow-hidden rounded-xl bg-background text-[13px] text-foreground shadow-[0_16px_48px_-12px_rgb(0_0_0/0.5)] ring-1 ring-foreground/10 duration-150 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-[0.98] data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-[0.98]'
         >
           <SettingsNav
             section={section}
@@ -125,13 +121,13 @@ export const SettingsDialog = () => {
             onSelect={handleSelect}
           />
 
-          <div className="flex min-h-0 min-w-0 flex-col">
-            <header className="flex h-12 shrink-0 items-center gap-2 border-b pr-2 pl-6">
-              <DialogTitle className="sr-only">
+          <div className='flex min-h-0 min-w-0 flex-col'>
+            <header className='flex h-12 shrink-0 items-center gap-2 border-b pr-2 pl-6'>
+              <DialogTitle className='sr-only'>
                 <Trans>Settings</Trans>
               </DialogTitle>
-              <Breadcrumb className="min-w-0 flex-1">
-                <BreadcrumbList className="text-[13px]">
+              <Breadcrumb className='min-w-0 flex-1'>
+                <BreadcrumbList className='text-[13px]'>
                   <BreadcrumbItem>
                     <Trans>Settings</Trans>
                   </BreadcrumbItem>
@@ -140,14 +136,14 @@ export const SettingsDialog = () => {
                     <>
                       <BreadcrumbItem>
                         <BreadcrumbLink asChild>
-                          <button type="button" onClick={() => openProject(null)}>
+                          <button type='button' onClick={() => openProject(null)}>
                             {translate(current.label)}
                           </button>
                         </BreadcrumbLink>
                       </BreadcrumbItem>
                       <BreadcrumbSeparator>/</BreadcrumbSeparator>
                       <BreadcrumbItem>
-                        <BreadcrumbPage className="max-w-64 truncate">{projectName}</BreadcrumbPage>
+                        <BreadcrumbPage className='max-w-64 truncate'>{projectName}</BreadcrumbPage>
                       </BreadcrumbItem>
                     </>
                   ) : (
@@ -159,26 +155,26 @@ export const SettingsDialog = () => {
               </Breadcrumb>
               {isSearching || current.rows.length === 0 ? null : (
                 <Button
-                  variant="ghost"
-                  size="sm"
+                  variant='ghost'
+                  size='sm'
                   disabled={isSectionDefault(settings, section)}
                   onClick={() => restoreSectionDefaults(section)}
-                  className="text-[13px] text-muted-foreground"
+                  className='text-[13px] text-muted-foreground'
                 >
-                  <RotateCcwIcon data-icon="inline-start" />
+                  <RotateCcwIcon data-icon='inline-start' />
                   <Trans>Restore defaults</Trans>
                 </Button>
               )}
               <IconTooltip label={t`Close settings`} combo={ESCAPE}>
                 <DialogClose asChild>
-                  <Button variant="ghost" size="icon-sm" aria-label={t`Close settings`}>
+                  <Button variant='ghost' size='icon-sm' aria-label={t`Close settings`}>
                     <XIcon />
                   </Button>
                 </DialogClose>
               </IconTooltip>
             </header>
 
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className='min-h-0 flex-1 overflow-y-auto'>
               <div
                 className={cn(
                   'mx-auto flex flex-col gap-8 px-8 py-8',
@@ -188,26 +184,26 @@ export const SettingsDialog = () => {
                 {isSearching ? (
                   matches.length > 0 ? (
                     matches.map((match) => (
-                      <section key={match.section.id} className="flex flex-col gap-3">
-                        <h2 className="px-4 text-sm font-medium text-foreground">{translate(match.section.label)}</h2>
+                      <section key={match.section.id} className='flex flex-col gap-3'>
+                        <h2 className='px-4 text-sm font-medium text-foreground'>{translate(match.section.label)}</h2>
                         <SettingsSectionBody section={match.section} rows={match.isWhole ? undefined : match.rows} />
                       </section>
                     ))
                   ) : (
-                    <Empty className="py-16">
+                    <Empty className='py-16'>
                       <EmptyHeader>
-                        <EmptyTitle className="text-[13px]">
+                        <EmptyTitle className='text-[13px]'>
                           <Trans>No settings match “{query.trim()}”</Trans>
                         </EmptyTitle>
-                        <EmptyDescription className="text-xs">
+                        <EmptyDescription className='text-xs'>
                           <Trans>Try a shorter or different word.</Trans>
                         </EmptyDescription>
                       </EmptyHeader>
                     </Empty>
                   )
                 ) : (
-                  <section className="flex flex-col gap-3">
-                    <h2 className="px-4 text-sm font-medium text-foreground">{translate(current.label)}</h2>
+                  <section className='flex flex-col gap-3'>
+                    <h2 className='px-4 text-sm font-medium text-foreground'>{translate(current.label)}</h2>
                     <SettingsSectionBody section={current} />
                   </section>
                 )}

@@ -1,6 +1,5 @@
 import type { LocationKey } from '@/features/workspace/types'
 import type { ResolvedPath } from '@/lib/ipc'
-
 import type { SHELL_LANGUAGES } from './constants'
 
 // `line` and `column` are 1-based, as written after the path.

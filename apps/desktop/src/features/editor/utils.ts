@@ -11,15 +11,19 @@ import {
   selectParentSyntax
 } from '@codemirror/commands'
 import {
+  HighlightStyle,
+  LRLanguage,
+  LanguageDescription,
+  LanguageSupport,
   bracketMatching,
   foldGutter,
   foldKeymap,
-  HighlightStyle,
   indentOnInput,
   syntaxHighlighting
 } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
-import { type DiffConfig, diff } from '@codemirror/merge'
+import { diff } from '@codemirror/merge'
+import type { DiffConfig } from '@codemirror/merge'
 import {
   highlightSelectionMatches,
   openSearchPanel,
@@ -27,38 +31,26 @@ import {
   selectNextOccurrence,
   selectSelectionMatches
 } from '@codemirror/search'
+import { Annotation, Compartment, EditorState, RangeSetBuilder, Text, Transaction } from '@codemirror/state'
+import type { ChangeSet, ChangeSpec, Extension } from '@codemirror/state'
 import {
-  Annotation,
-  type ChangeSet,
-  type ChangeSpec,
-  Compartment,
-  EditorState,
-  type Extension,
-  RangeSetBuilder,
-  Text,
-  Transaction
-} from '@codemirror/state'
-import {
-  crosshairCursor,
   Decoration,
-  type DecorationSet,
+  EditorView,
+  ViewPlugin,
+  crosshairCursor,
   drawSelection,
   dropCursor,
-  EditorView,
   highlightActiveLineGutter,
   highlightSpecialChars,
   keymap,
   lineNumbers,
-  rectangularSelection,
-  ViewPlugin,
-  type ViewUpdate
+  rectangularSelection
 } from '@codemirror/view'
-import { LanguageDescription, LanguageSupport, LRLanguage } from '@codemirror/language'
+import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { styleTags, tags } from '@lezer/highlight'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
-
 import { revealInFinder } from '@/features/files/utils'
 import { formatDocument } from '@/features/formatter/utils'
 import { isDarkTheme, useSettings } from '@/features/settings/store'
@@ -67,19 +59,12 @@ import type { Command, CommandRun } from '@/features/shortcuts/types'
 import { keys } from '@/features/shortcuts/utils'
 import { copyToClipboard } from '@/features/sidebar/utils'
 import { useWorkspace } from '@/features/workspace/store'
-import {
-  type Box,
-  boxOf,
-  type DropSide,
-  dropZoneAt,
-  halfOf,
-  type PointerStart,
-  trackPointerDrag
-} from '@/lib/drop-zones'
+import { boxOf, dropZoneAt, halfOf, trackPointerDrag } from '@/lib/drop-zones'
+import type { Box, DropSide, PointerStart } from '@/lib/drop-zones'
 import { ipc } from '@/lib/ipc'
-
 import { MAX_EDITOR_GROUPS } from './constants'
-import { newGroupId, type TabDestination, useEditor } from './store'
+import { newGroupId, useEditor } from './store'
+import type { TabDestination } from './store'
 import type { CloseRequest, DragTarget, EditorReveal, EditorTab, TabDrag, TabRef } from './types'
 
 // One slot per editor group showing the file: its own state keeps that group's selection and undo history. `view` is
@@ -237,45 +222,43 @@ const highlightStyle = HighlightStyle.define([
   { tag: [tags.meta], color: 'var(--code-attribute)' }
 ])
 
-const editorTheme = EditorView.theme(
-  {
-    '&': { height: '100%', backgroundColor: 'var(--background)', color: 'var(--foreground)' },
-    '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.6' },
-    '.cm-content': { caretColor: 'var(--code-cursor)' },
-    '.cm-gutters': { backgroundColor: 'var(--background)', color: 'var(--code-line-number)', border: 'none' },
-    '.cm-activeLine': { backgroundColor: 'var(--code-line-highlight)' },
-    '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--code-line-number-active)' },
-    '.cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection': {
-      backgroundColor: 'var(--code-selection) !important'
-    },
-    '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--code-cursor)', borderLeftWidth: '2px' },
-    '.cm-selectionMatch': {
-      backgroundColor: 'color-mix(in srgb, var(--code-selection) 55%, transparent)',
-      outline: '1px solid var(--code-selection)',
-      borderRadius: '2px'
-    },
-    '&.cm-focused .cm-matchingBracket': { backgroundColor: 'var(--accent)', outline: '1px solid var(--border)' },
-    '.cm-panels': { backgroundColor: 'var(--sidebar)', color: 'var(--foreground)', borderColor: 'var(--border)' },
-    '.cm-textfield': {
-      backgroundColor: 'var(--input-background)',
-      border: '1px solid var(--input)',
-      borderRadius: '4px'
-    },
-    '.cm-button': { backgroundImage: 'none', backgroundColor: 'var(--secondary)', border: '1px solid var(--border)' },
-    '.cm-tooltip': {
-      backgroundColor: 'var(--popover)',
-      color: 'var(--popover-foreground)',
-      borderColor: 'var(--border)'
-    },
-    '.cm-tooltip-autocomplete ul li[aria-selected]': {
-      backgroundColor: 'var(--accent)',
-      color: 'var(--accent-foreground)'
-    },
-    '.cm-foldPlaceholder': { backgroundColor: 'var(--muted)', border: 'none', color: 'var(--muted-foreground)' },
-    '.cm-foldGutter .cm-gutterElement': { opacity: '0', transition: 'opacity 150ms' },
-    '.cm-gutters:hover .cm-foldGutter .cm-gutterElement': { opacity: '1' }
-  }
-)
+const editorTheme = EditorView.theme({
+  '&': { height: '100%', backgroundColor: 'var(--background)', color: 'var(--foreground)' },
+  '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.6' },
+  '.cm-content': { caretColor: 'var(--code-cursor)' },
+  '.cm-gutters': { backgroundColor: 'var(--background)', color: 'var(--code-line-number)', border: 'none' },
+  '.cm-activeLine': { backgroundColor: 'var(--code-line-highlight)' },
+  '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--code-line-number-active)' },
+  '.cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection': {
+    backgroundColor: 'var(--code-selection) !important'
+  },
+  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--code-cursor)', borderLeftWidth: '2px' },
+  '.cm-selectionMatch': {
+    backgroundColor: 'color-mix(in srgb, var(--code-selection) 55%, transparent)',
+    outline: '1px solid var(--code-selection)',
+    borderRadius: '2px'
+  },
+  '&.cm-focused .cm-matchingBracket': { backgroundColor: 'var(--accent)', outline: '1px solid var(--border)' },
+  '.cm-panels': { backgroundColor: 'var(--sidebar)', color: 'var(--foreground)', borderColor: 'var(--border)' },
+  '.cm-textfield': {
+    backgroundColor: 'var(--input-background)',
+    border: '1px solid var(--input)',
+    borderRadius: '4px'
+  },
+  '.cm-button': { backgroundImage: 'none', backgroundColor: 'var(--secondary)', border: '1px solid var(--border)' },
+  '.cm-tooltip': {
+    backgroundColor: 'var(--popover)',
+    color: 'var(--popover-foreground)',
+    borderColor: 'var(--border)'
+  },
+  '.cm-tooltip-autocomplete ul li[aria-selected]': {
+    backgroundColor: 'var(--accent)',
+    color: 'var(--accent-foreground)'
+  },
+  '.cm-foldPlaceholder': { backgroundColor: 'var(--muted)', border: 'none', color: 'var(--muted-foreground)' },
+  '.cm-foldGutter .cm-gutterElement': { opacity: '0', transition: 'opacity 150ms' },
+  '.cm-gutters:hover .cm-foldGutter .cm-gutterElement': { opacity: '1' }
+})
 
 const activeLine = Decoration.line({ class: 'cm-activeLine' })
 
@@ -363,7 +346,7 @@ ipc.homeDir().then(
 )
 
 // Relative to the deepest project that contains the file, else to the home folder.
-export const displayPath = (path: string) => {
+const displayPath = (path: string) => {
   const root = projectRootOf(path)
   if (root) return path.slice(root.length + 1)
   if (homeFolder && path.startsWith(`${homeFolder}/`)) return `~/${path.slice(homeFolder.length + 1)}`
@@ -380,7 +363,7 @@ export const tabTooltip = (tab: EditorTab) => {
   return tab.kind === 'diff' ? t`${path} (changes since HEAD)` : path
 }
 
-export const formatTab = async (tabId: string) => {
+const formatTab = async (tabId: string) => {
   const tab = useEditor
     .getState()
     .groups.flatMap((group) => group.tabs)
@@ -395,7 +378,7 @@ export const formatTab = async (tabId: string) => {
   replaceText(tabId, formatted)
 }
 
-export const saveFile = async (path: string) => {
+const saveFile = async (path: string) => {
   const buffer = buffers.get(path)
   if (!buffer) return
   if (useSettings.getState().formatOnSave) await formatTab(path)
@@ -470,9 +453,7 @@ const baseExtensions = (path: string, fontSize: number, wrap: boolean): Extensio
 ]
 
 const isOpenIn = (groupId: string, docId: string) =>
-  useEditor
-    .getState()
-    .groups.some((group) => group.id === groupId && group.tabs.some((tab) => tab.id === docId))
+  useEditor.getState().groups.some((group) => group.id === groupId && group.tabs.some((tab) => tab.id === docId))
 
 // A group opening a file another group already has gets a copy of the current document, not the file on disk.
 export const loadBuffer = async (path: string, groupId: string, fontSize: number, wrap: boolean) => {
@@ -608,29 +589,27 @@ const isDiffUnsaved = ({ modified, saved }: DiffBuffer) => modified !== null && 
 const tint = (token: string, percent: number) => `color-mix(in srgb, var(${token}) ${percent}%, transparent)`
 
 // `&.cm-editor` adds a class so these beat the merge package's light and dark base themes.
-const diffTheme = EditorView.theme(
-  {
-    '&.cm-editor.cm-merge-a .cm-changedLine, &.cm-editor .cm-deletedChunk': {
-      backgroundColor: tint('--diff-deleted', 10)
-    },
-    '&.cm-editor.cm-merge-b .cm-changedLine, &.cm-editor .cm-inlineChangedLine': {
-      backgroundColor: tint('--diff-added', 10)
-    },
-    '&.cm-editor.cm-merge-a .cm-changedText, &.cm-editor .cm-deletedChunk .cm-deletedText': {
-      background: tint('--diff-deleted', 30)
-    },
-    '&.cm-editor.cm-merge-b .cm-changedText': { background: tint('--diff-added', 30) },
-    '&.cm-editor.cm-merge-a .cm-changedLineGutter, &.cm-editor .cm-deletedLineGutter': {
-      background: 'var(--diff-deleted)'
-    },
-    '&.cm-editor.cm-merge-b .cm-changedLineGutter': { background: 'var(--diff-added)' },
-    '&.cm-editor .cm-collapsedLines': {
-      color: 'var(--muted-foreground)',
-      background: 'var(--sidebar)',
-      fontFamily: 'var(--font-sans)'
-    }
+const diffTheme = EditorView.theme({
+  '&.cm-editor.cm-merge-a .cm-changedLine, &.cm-editor .cm-deletedChunk': {
+    backgroundColor: tint('--diff-deleted', 10)
+  },
+  '&.cm-editor.cm-merge-b .cm-changedLine, &.cm-editor .cm-inlineChangedLine': {
+    backgroundColor: tint('--diff-added', 10)
+  },
+  '&.cm-editor.cm-merge-a .cm-changedText, &.cm-editor .cm-deletedChunk .cm-deletedText': {
+    background: tint('--diff-deleted', 30)
+  },
+  '&.cm-editor.cm-merge-b .cm-changedText': { background: tint('--diff-added', 30) },
+  '&.cm-editor.cm-merge-a .cm-changedLineGutter, &.cm-editor .cm-deletedLineGutter': {
+    background: 'var(--diff-deleted)'
+  },
+  '&.cm-editor.cm-merge-b .cm-changedLineGutter': { background: 'var(--diff-added)' },
+  '&.cm-editor .cm-collapsedLines': {
+    color: 'var(--muted-foreground)',
+    background: 'var(--sidebar)',
+    fontFamily: 'var(--font-sans)'
   }
-)
+})
 
 const readOnlyExtensions = (fontSize: number, wrap: boolean, showLineNumbers: boolean): Extension => [
   viewExtensions(fontSize, wrap, showLineNumbers),
@@ -651,7 +630,7 @@ export const loadDiffBuffer = async (id: string, root: string, relativePath: str
   return buffer
 }
 
-export const saveDiff = async (id: string) => {
+const saveDiff = async (id: string) => {
   const buffer = diffBuffers.get(id)
   if (!buffer || buffer.modified === null) return
   if (useSettings.getState().formatOnSave) await formatTab(id)
@@ -733,7 +712,7 @@ const refsOf = (groupId: string, tabs: ReadonlyArray<EditorTab>): Array<TabRef> 
   tabs.map((tab) => ({ groupId, tabId: tab.id }))
 
 // Only the last open copy of a dirty document asks; a copy closing while another stays open never does.
-export const requestClose = (targets: ReadonlyArray<TabRef>) => {
+const requestClose = (targets: ReadonlyArray<TabRef>) => {
   const { groups, dirty, removeTabs, setClosing } = useEditor.getState()
   const isTarget = (groupId: string, tabId: string) =>
     targets.some((target) => target.groupId === groupId && target.tabId === tabId)
@@ -779,7 +758,7 @@ export const copyRelativePath = (tab: EditorTab) => void copyToClipboard(display
 
 export const revealTab = (tab: EditorTab) => revealInFinder(tab.path)
 
-export const moveTab = (from: TabRef, to: TabDestination) => {
+const moveTab = (from: TabRef, to: TabDestination) => {
   moveSlot(from.tabId, from.groupId, to.groupId)
   useEditor.getState().transferTab(from, to, 'move')
 }

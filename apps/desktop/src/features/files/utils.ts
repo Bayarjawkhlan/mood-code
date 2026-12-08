@@ -1,19 +1,18 @@
 import { t } from '@lingui/core/macro'
+import { revealItemInDir } from '@tauri-apps/plugin-opener'
 import {
   file as defaultFileIcon,
+  folder as defaultFolderIcon,
   fileExtensions,
   fileNames,
-  folder as defaultFolderIcon,
   folderNames
 } from 'material-icon-theme/dist/material-icons.json'
-import { revealItemInDir } from '@tauri-apps/plugin-opener'
 import { useEffect, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
-
 import { useEditor } from '@/features/editor/store'
 import { gitChange } from '@/features/git/utils'
-import { type DirEntry, type GitFile, ipc } from '@/lib/ipc'
-
+import { ipc } from '@/lib/ipc'
+import type { DirEntry, GitFile } from '@/lib/ipc'
 import { FOLDER_CHANGE_PRIORITY, MAX_STICKY_ROWS, ROW_HEIGHT, STICKY_MAX_SHARE } from './constants'
 import { useFiles } from './store'
 import type { FileDraft, GitDecorations, StickyRow, TreeRow } from './types'
@@ -174,12 +173,13 @@ export const findScrollParent = (element: HTMLElement) => {
 export const offsetWithin = (element: HTMLElement, scroller: HTMLElement) =>
   element.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
 
-export const parentFolder = (path: string) => path.replace(/[\\/][^\\/]*$/, '')
+const parentFolder = (path: string) => path.replace(/[\\/][^\\/]*$/, '')
 
-export const isInside = (root: string, path: string) => path === root || path.startsWith(`${root.replace(/[\\/]$/, '')}/`)
+export const isInside = (root: string, path: string) =>
+  path === root || path.startsWith(`${root.replace(/[\\/]$/, '')}/`)
 
 // A selected folder takes the new entry; a selected file puts it beside itself, like VS Code.
-export const creationParent = (root: string, path: string | null, children: Record<string, Array<DirEntry>>) => {
+const creationParent = (root: string, path: string | null, children: Record<string, Array<DirEntry>>) => {
   if (path === null || !isInside(root, path) || path === root) return root
   const parent = parentFolder(path)
   const entry = children[parent]?.find((item) => item.path === path)

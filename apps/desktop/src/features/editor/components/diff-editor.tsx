@@ -1,17 +1,16 @@
-import { type DiffConfig, MergeView, unifiedMergeView } from '@codemirror/merge'
+import { MergeView, unifiedMergeView } from '@codemirror/merge'
+import type { DiffConfig } from '@codemirror/merge'
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { useLingui } from '@lingui/react/macro'
-import { Columns2Icon, PilcrowIcon, RowsIcon } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-
 import { Toggle } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useGit } from '@/features/git/store'
 import { DIFF_CONTEXT_OPTIONS } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
-
+import { Columns2Icon, PilcrowIcon, RowsIcon } from 'lucide-react'
 import { useEditor } from '../store'
 import type { DiffMode, DiffTab } from '../types'
 import {
@@ -133,46 +132,40 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-8 shrink-0 items-center gap-2 border-b px-3 text-xs text-muted-foreground">
-        <span className="min-w-0 truncate" title={path}>
+    <div className='flex min-h-0 flex-1 flex-col'>
+      <div className='flex h-8 shrink-0 items-center gap-2 border-b px-3 text-xs text-muted-foreground'>
+        <span className='min-w-0 truncate' title={path}>
           {relativePath}
         </span>
-        <span className="shrink-0">{isDeleted ? t`HEAD → deleted` : t`HEAD → working tree`}</span>
+        <span className='shrink-0'>{isDeleted ? t`HEAD → deleted` : t`HEAD → working tree`}</span>
         <IconTooltip label={t`Hide whitespace changes`}>
           <Toggle
-            size="sm"
+            size='sm'
             pressed={hideWhitespace}
             onPressedChange={(pressed) => setDiffView({ groupId, tabId: id }, { hideWhitespace: pressed })}
             aria-label={t`Hide whitespace changes`}
-            className="ml-auto h-6 px-1.5"
+            className='ml-auto h-6 px-1.5'
           >
-            <PilcrowIcon className="size-3.5" />
+            <PilcrowIcon className='size-3.5' />
           </Toggle>
         </IconTooltip>
-        <ToggleGroup
-          type="single"
-          size="sm"
-          value={mode}
-          onValueChange={handleModeChange}
-          aria-label={t`Diff layout`}
-        >
+        <ToggleGroup type='single' size='sm' value={mode} onValueChange={handleModeChange} aria-label={t`Diff layout`}>
           <IconTooltip label={t`Side by side`}>
-            <ToggleGroupItem value="split" aria-label={t`Side by side`} className="h-6 px-1.5">
-              <Columns2Icon className="size-3.5" />
+            <ToggleGroupItem value='split' aria-label={t`Side by side`} className='h-6 px-1.5'>
+              <Columns2Icon className='size-3.5' />
             </ToggleGroupItem>
           </IconTooltip>
           <IconTooltip label={t`Inline`}>
-            <ToggleGroupItem value="inline" aria-label={t`Inline`} className="h-6 px-1.5">
-              <RowsIcon className="size-3.5" />
+            <ToggleGroupItem value='inline' aria-label={t`Inline`} className='h-6 px-1.5'>
+              <RowsIcon className='size-3.5' />
             </ToggleGroupItem>
           </IconTooltip>
         </ToggleGroup>
       </div>
-      <div className="relative min-h-0 flex-1 select-text">
-        <div ref={hostRef} className="absolute inset-0 overflow-auto" />
+      <div className='relative min-h-0 flex-1 select-text'>
+        <div ref={hostRef} className='absolute inset-0 overflow-auto' />
         {error ? (
-          <div className="absolute inset-0 flex items-center justify-center bg-background p-6 text-center text-sm text-muted-foreground">
+          <div className='absolute inset-0 flex items-center justify-center bg-background p-6 text-center text-sm text-muted-foreground'>
             {error}
           </div>
         ) : null}

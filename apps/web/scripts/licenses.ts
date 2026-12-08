@@ -39,7 +39,11 @@ const normalizeLicense = (raw: string | null | undefined) => {
 
 const normalizeUrl = (raw: string | undefined | null) => {
   if (!raw) return null
-  let url = raw.trim().replace(/^git\+/, '').replace(/\.git$/, '').replace(/#.*$/, '')
+  let url = raw
+    .trim()
+    .replace(/^git\+/, '')
+    .replace(/\.git$/, '')
+    .replace(/#.*$/, '')
   url = url.replace(/^git:\/\//, 'https://').replace(/^ssh:\/\/git@/, 'https://')
   url = url.replace(/^git@([^:]+):/, 'https://$1/')
   if (/^github:/.test(url)) url = url.replace(/^github:/, 'https://github.com/')
@@ -72,10 +76,7 @@ const npmEntries = (dir: string): Array<Entry> => {
       name: item.name,
       versions: item.versions,
       license: normalizeLicense(item.license),
-      url:
-        npmRepository(item.paths[0]) ??
-        normalizeUrl(item.homepage) ??
-        `https://www.npmjs.com/package/${item.name}`,
+      url: npmRepository(item.paths[0]) ?? normalizeUrl(item.homepage) ?? `https://www.npmjs.com/package/${item.name}`,
       ecosystem: 'npm'
     }))
 }
@@ -116,7 +117,10 @@ const merge = (entries: Array<Entry>) => {
     else known.versions = [...new Set([...known.versions, ...entry.versions])]
   }
   return [...byKey.values()]
-    .map((entry) => ({ ...entry, versions: entry.versions.sort((a, b) => a.localeCompare(b, 'en', { numeric: true })) }))
+    .map((entry) => ({
+      ...entry,
+      versions: entry.versions.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+    }))
     .sort((a, b) => a.name.localeCompare(b.name, 'en') || a.ecosystem.localeCompare(b.ecosystem))
 }
 

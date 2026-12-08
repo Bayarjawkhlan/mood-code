@@ -1,7 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-
 import { cn } from '@/lib/utils'
-
 import { useTerminals } from '../store'
 import { attachPane, detachPane } from '../utils'
 
@@ -29,7 +27,7 @@ export const TerminalView = ({ tabId, paneId, isSplit }: TerminalViewProps) => {
       ref={containerRef}
       onFocus={() => setActivePane(tabId, paneId)}
       className={cn(
-        'h-full min-h-0 min-w-0 bg-background py-1.5 pl-3 pr-1',
+        'h-full min-h-0 min-w-0 bg-background py-1.5 pr-1 pl-3',
         isSplit && 'focus-within:ring-1 focus-within:ring-ring focus-within:ring-inset'
       )}
     />

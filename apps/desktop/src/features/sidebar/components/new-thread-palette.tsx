@@ -1,7 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { FolderPlusIcon, PinIcon } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
-
 import {
   Command,
   CommandEmpty,
@@ -23,7 +21,7 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { ProjectChoice } from '@/features/workspace/types'
 import { paletteProjects, pickProjectFolder, useDefaultThreadProject } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
-
+import { FolderPlusIcon, PinIcon } from 'lucide-react'
 import { projectItemValue, useStartDraft } from '../utils'
 
 const NO_PROJECT_VALUE = 'no project scratch'
@@ -89,9 +87,9 @@ export const NewThreadPalette = () => {
       <DialogContent
         showCloseButton={false}
         onCloseAutoFocus={handleCloseAutoFocus}
-        className="top-1/3 translate-y-0 overflow-hidden rounded-[16px]! p-0 sm:max-w-xl"
+        className='top-1/3 translate-y-0 overflow-hidden rounded-[16px]! p-0 sm:max-w-xl'
       >
-        <DialogHeader className="sr-only">
+        <DialogHeader className='sr-only'>
           <DialogTitle>
             <Trans>New thread</Trans>
           </DialogTitle>
@@ -104,10 +102,10 @@ export const NewThreadPalette = () => {
             defaultProject ? projectItemValue(defaultProject) : isNoProjectDefault ? NO_PROJECT_VALUE : undefined
           }
           onKeyDown={handleKeyDown}
-          className="rounded-[16px]!"
+          className='rounded-[16px]!'
         >
           <CommandInput placeholder={t`New thread in…`} />
-          <CommandList className="max-h-96">
+          <CommandList className='max-h-96'>
             <CommandEmpty>
               <Trans>No project matches.</Trans>
             </CommandEmpty>
@@ -118,16 +116,16 @@ export const NewThreadPalette = () => {
                     key={project.id}
                     value={projectItemValue(project)}
                     onSelect={() => handleChoose(project.id)}
-                    className="gap-2.5"
+                    className='gap-2.5'
                   >
-                    <ProjectAvatar project={project} size="md" />
-                    <span className="shrink-0 font-medium">{project.name}</span>
-                    <span className="min-w-0 truncate text-xs text-muted-foreground">{project.path}</span>
+                    <ProjectAvatar project={project} size='md' />
+                    <span className='shrink-0 font-medium'>{project.name}</span>
+                    <span className='min-w-0 truncate text-xs text-muted-foreground'>{project.path}</span>
                     {project.pinned ? (
                       <PinIcon
-                        role="img"
+                        role='img'
                         aria-label={t`Pinned`}
-                        className="ml-auto size-3 shrink-0 fill-current text-muted-foreground"
+                        className='ml-auto size-3 shrink-0 fill-current text-muted-foreground'
                       />
                     ) : null}
                     {index < PROJECT_SHORTCUT_COUNT ? (
@@ -142,25 +140,25 @@ export const NewThreadPalette = () => {
                 value={NO_PROJECT_VALUE}
                 keywords={[t`No project`]}
                 onSelect={() => handleChoose(NO_PROJECT)}
-                className="gap-2.5"
+                className='gap-2.5'
               >
-                <ProjectAvatar project={null} size="md" />
-                <span className="font-medium">
+                <ProjectAvatar project={null} size='md' />
+                <span className='font-medium'>
                   <Trans>No project</Trans>
                 </span>
-                <span className="min-w-0 truncate text-xs text-muted-foreground">
+                <span className='min-w-0 truncate text-xs text-muted-foreground'>
                   <Trans>Runs in an empty scratch folder</Trans>
                 </span>
                 {noProjectKeys ? <CommandShortcut>{formatCombo(noProjectKeys)}</CommandShortcut> : null}
               </CommandItem>
               <CommandItem
-                value="add project folder"
+                value='add project folder'
                 keywords={[t`Add project…`]}
                 onSelect={() => void handleAddProject()}
-                className="gap-2.5"
+                className='gap-2.5'
               >
-                <span className="flex size-5 items-center justify-center text-muted-foreground">
-                  <FolderPlusIcon className="size-3.5" />
+                <span className='flex size-5 items-center justify-center text-muted-foreground'>
+                  <FolderPlusIcon className='size-3.5' />
                 </span>
                 <span>
                   <Trans>Add project…</Trans>
@@ -168,17 +166,17 @@ export const NewThreadPalette = () => {
               </CommandItem>
             </CommandGroup>
           </CommandList>
-          <div className="-mx-1 -mb-1 flex items-center gap-3 border-t px-4 py-2 text-[11px] text-muted-foreground">
-            <span className="flex items-center gap-1">
+          <div className='-mx-1 -mb-1 flex items-center gap-3 border-t px-4 py-2 text-[11px] text-muted-foreground'>
+            <span className='flex items-center gap-1'>
               <Kbd>↑</Kbd>
               <Kbd>↓</Kbd>
               <Trans>to move</Trans>
             </span>
-            <span className="flex items-center gap-1">
+            <span className='flex items-center gap-1'>
               <Kbd>↵</Kbd>
               <Trans>to start</Trans>
             </span>
-            <span className="flex items-center gap-1">
+            <span className='flex items-center gap-1'>
               <Kbd>esc</Kbd>
               <Trans>to close</Trans>
             </span>

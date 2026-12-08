@@ -1,5 +1,4 @@
 import type { ComponentProps } from 'react'
-
 import { IconButton } from '@/features/shortcuts/components/icon-button'
 import { cn } from '@/lib/utils'
 

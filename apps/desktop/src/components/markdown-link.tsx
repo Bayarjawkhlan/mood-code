@@ -1,7 +1,6 @@
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { ComponentProps } from 'react'
 import type { ExtraProps } from 'react-markdown'
-
 import { cn } from '@/lib/utils'
 
 const isWebUrl = (url: string | undefined): url is string =>

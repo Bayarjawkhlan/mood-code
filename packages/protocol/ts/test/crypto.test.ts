@@ -1,17 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
-
-import {
-  CAPABILITY_FILES,
-  CAPABILITY_TERMINAL,
-  CAPABILITY_THREADS,
-  CLOSE_CODES,
-  MAX_FRAME_BYTES,
-  MAX_HANDSHAKE_FRAME_BYTES,
-  MIN_PROTOCOL_VERSION,
-  PROTOCOL_VERSION
-} from '../index.ts'
 import {
   CipherError,
   HandshakeError,
@@ -37,10 +26,19 @@ import {
   parseHs1,
   toBase64Url,
   utf8Decode,
-  utf8Encode,
-  type Acceptance,
-  type DeviceMode
+  utf8Encode
 } from '../client/index.ts'
+import type { Acceptance, DeviceMode } from '../client/index.ts'
+import {
+  CAPABILITY_FILES,
+  CAPABILITY_TERMINAL,
+  CAPABILITY_THREADS,
+  CLOSE_CODES,
+  MAX_FRAME_BYTES,
+  MAX_HANDSHAKE_FRAME_BYTES,
+  MIN_PROTOCOL_VERSION,
+  PROTOCOL_VERSION
+} from '../index.ts'
 
 type VectorFrame = {
   direction: 'deviceToDesktop' | 'desktopToDevice'

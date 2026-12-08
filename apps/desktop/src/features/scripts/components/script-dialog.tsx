@@ -1,7 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { ChevronDownIcon, TriangleAlertIcon } from 'lucide-react'
-import { type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useState } from 'react'
-
+import { useEffect, useState } from 'react'
+import type { FormEvent, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -28,7 +27,7 @@ import type { KeyCombo } from '@/features/shortcuts/types'
 import { comboFromEvent, heldModifiers, speakCombo } from '@/features/shortcuts/utils'
 import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-
+import { ChevronDownIcon, TriangleAlertIcon } from 'lucide-react'
 import { SCRIPT_ICONS, SCRIPT_RECORDER_ID } from '../constants'
 import type { ProjectScript, ScriptIconId } from '../types'
 import { saveScript, scriptIcon, shortcutProblem } from '../utils'
@@ -99,8 +98,8 @@ export const ScriptDialog = ({ projectId, script, onClose }: ScriptDialogProps) 
   const spoken = shortcut ? speakCombo(shortcut) : ''
   return (
     <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
-      <DialogContent className="sm:max-w-md">
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <DialogContent className='sm:max-w-md'>
+        <form onSubmit={handleSubmit} className='flex flex-col gap-4'>
           <DialogHeader>
             <DialogTitle>{script ? <Trans>Edit project script</Trans> : <Trans>Add project script</Trans>}</DialogTitle>
             <DialogDescription>
@@ -110,21 +109,21 @@ export const ScriptDialog = ({ projectId, script, onClose }: ScriptDialogProps) 
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="script-name">
+          <div className='flex flex-col gap-1.5'>
+            <Label htmlFor='script-name'>
               <Trans>Name</Trans>
             </Label>
-            <div className="flex gap-1.5">
+            <div className='flex gap-1.5'>
               <DropdownMenu>
                 <IconTooltip label={t`Choose icon`}>
                   <DropdownMenuTrigger asChild>
-                    <Button type="button" variant="outline" className="h-8 gap-1 px-2" aria-label={t`Icon`}>
+                    <Button type='button' variant='outline' className='h-8 gap-1 px-2' aria-label={t`Icon`}>
                       <Icon />
-                      <ChevronDownIcon className="size-3 text-muted-foreground" />
+                      <ChevronDownIcon className='size-3 text-muted-foreground' />
                     </Button>
                   </DropdownMenuTrigger>
                 </IconTooltip>
-                <DropdownMenuContent align="start">
+                <DropdownMenuContent align='start'>
                   <DropdownMenuRadioGroup value={icon} onValueChange={(value) => setIcon(value as ScriptIconId)}>
                     {SCRIPT_ICONS.map((item) => (
                       <DropdownMenuRadioItem key={item.id} value={item.id}>
@@ -136,24 +135,24 @@ export const ScriptDialog = ({ projectId, script, onClose }: ScriptDialogProps) 
                 </DropdownMenuContent>
               </DropdownMenu>
               <Input
-                id="script-name"
+                id='script-name'
                 autoFocus
                 value={name}
-                placeholder="dev"
-                autoComplete="off"
+                placeholder='dev'
+                autoComplete='off'
                 spellCheck={false}
                 onChange={(event) => setName(event.target.value)}
               />
             </div>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="script-shortcut">
+          <div className='flex flex-col gap-1.5'>
+            <Label htmlFor='script-shortcut'>
               <Trans>Shortcut</Trans>
             </Label>
             <button
-              id="script-shortcut"
-              type="button"
+              id='script-shortcut'
+              type='button'
               aria-label={
                 isRecording
                   ? t`Recording a shortcut. Press the keys, Escape cancels, Backspace removes it.`
@@ -164,7 +163,7 @@ export const ScriptDialog = ({ projectId, script, onClose }: ScriptDialogProps) 
               onClick={() => setIsRecording((recording) => !recording)}
               onBlur={() => setIsRecording(false)}
               className={cn(
-                'input-field focus-ring flex h-8 cursor-default items-center px-2 text-left text-[13px] text-muted-foreground',
+                'flex h-8 cursor-default items-center input-field px-2 text-left text-[13px] text-muted-foreground focus-ring',
                 isRecording && 'border-ring bg-accent text-foreground',
                 problem && 'border-destructive'
               )}
@@ -172,7 +171,7 @@ export const ScriptDialog = ({ projectId, script, onClose }: ScriptDialogProps) 
               {isRecording ? (
                 <span>{held ? `${held}…` : t`Press keys… (Backspace clears)`}</span>
               ) : shortcut ? (
-                <ComboKeys combo={shortcut} className="bg-transparent text-foreground" />
+                <ComboKeys combo={shortcut} className='bg-transparent text-foreground' />
               ) : (
                 <span>
                   <Trans>None. Click to record</Trans>
@@ -180,33 +179,33 @@ export const ScriptDialog = ({ projectId, script, onClose }: ScriptDialogProps) 
               )}
             </button>
             {problem ? (
-              <p role="alert" className="flex items-center gap-1.5 text-xs text-foreground">
-                <TriangleAlertIcon className="size-3.5 shrink-0 text-destructive" />
+              <p role='alert' className='flex items-center gap-1.5 text-xs text-foreground'>
+                <TriangleAlertIcon className='size-3.5 shrink-0 text-destructive' />
                 {problem}
               </p>
             ) : null}
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="script-command">
+          <div className='flex flex-col gap-1.5'>
+            <Label htmlFor='script-command'>
               <Trans>Command</Trans>
             </Label>
             <Textarea
-              id="script-command"
+              id='script-command'
               value={command}
-              placeholder="pnpm dev"
+              placeholder='pnpm dev'
               spellCheck={false}
               onChange={(event) => setCommand(event.target.value)}
               onKeyDown={handleCommandKeyDown}
-              className="min-h-20 font-mono text-xs"
+              className='min-h-20 font-mono text-xs'
             />
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type='button' variant='outline' onClick={onClose}>
               <Trans>Cancel</Trans>
             </Button>
-            <Button type="submit" disabled={!canSave}>
+            <Button type='submit' disabled={!canSave}>
               <Trans>Save</Trans>
             </Button>
           </DialogFooter>

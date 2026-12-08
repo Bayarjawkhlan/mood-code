@@ -1,5 +1,10 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { useNeedsApproval } from '@/features/threads/store'
+import { useWorkspace } from '@/features/workspace/store'
+import { useDateFormat } from '@/lib/dates'
+import { cn } from '@/lib/utils'
 import {
   CircleCheckIcon,
   CircleStopIcon,
@@ -9,13 +14,6 @@ import {
   SkipForwardIcon,
   SparklesIcon
 } from 'lucide-react'
-
-import { useNeedsApproval } from '@/features/threads/store'
-import { IconTooltip } from '@/features/shortcuts/components/icon-button'
-import { useWorkspace } from '@/features/workspace/store'
-import { useDateFormat } from '@/lib/dates'
-import { cn } from '@/lib/utils'
-
 import type { Schedule, ScheduleRun } from '../types'
 import { formatWhen, improveFromRun, runStatusLabel } from '../utils'
 
@@ -26,15 +24,15 @@ export const ScheduleHistory = ({ schedule, className }: ScheduleHistoryProps) =
   const now = Date.now()
   return (
     <section aria-label={t`History`} className={cn('flex min-h-0 flex-col', className)}>
-      <h2 className="px-3 pt-3 pb-1.5 text-xs font-medium text-muted-foreground">
+      <h2 className='px-3 pt-3 pb-1.5 text-xs font-medium text-muted-foreground'>
         <Trans>History</Trans>
       </h2>
       {schedule.history.length === 0 ? (
-        <p className="px-3 text-xs text-muted-foreground">
+        <p className='px-3 text-xs text-muted-foreground'>
           <Trans>No runs yet.</Trans>
         </p>
       ) : (
-        <ol className="flex min-h-0 flex-col overflow-y-auto px-1.5 pb-2">
+        <ol className='flex min-h-0 flex-col overflow-y-auto px-1.5 pb-2'>
           {schedule.history.map((run) => (
             <HistoryRow key={run.id} scheduleId={schedule.id} run={run} now={now} />
           ))}
@@ -59,33 +57,33 @@ const HistoryRow = ({ scheduleId, run, now }: HistoryRowProps) => {
   const content = (
     <>
       <RunStatusIcon run={run} needsApproval={needsApproval} />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[13px]">{formatWhen(run.startedAt, now)}</span>
-        <span className="truncate text-[11px] text-muted-foreground">{detail ? `${label} · ${detail}` : label}</span>
+      <span className='flex min-w-0 flex-1 flex-col'>
+        <span className='truncate text-[13px]'>{formatWhen(run.startedAt, now)}</span>
+        <span className='truncate text-[11px] text-muted-foreground'>{detail ? `${label} · ${detail}` : label}</span>
       </span>
     </>
   )
   return (
-    <li className="group/run relative flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-accent/50">
+    <li className='group/run relative flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-accent/50'>
       {run.threadId && threadExists ? (
         <Link
-          to="/threads/$threadId"
+          to='/threads/$threadId'
           params={{ threadId: run.threadId }}
           title={t`Open the run’s thread`}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+          className='flex min-w-0 flex-1 items-center gap-2 rounded focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none'
         >
           {content}
         </Link>
       ) : (
-        <span className="flex min-w-0 flex-1 items-center gap-2">{content}</span>
+        <span className='flex min-w-0 flex-1 items-center gap-2'>{content}</span>
       )}
       {threadExists && run.status !== 'running' && run.status !== 'skipped' ? (
         <IconTooltip label={t`Improve from this run`}>
           <button
-            type="button"
+            type='button'
             aria-label={t`Improve from this run`}
             onClick={() => void improveFromRun(scheduleId, run.id)}
-            className="icon-action hidden shrink-0 group-focus-within/run:flex group-hover/run:flex"
+            className='icon-action hidden shrink-0 group-focus-within/run:flex group-hover/run:flex'
           >
             <SparklesIcon />
           </button>

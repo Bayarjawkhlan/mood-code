@@ -28,13 +28,13 @@ export const AgentLogo = ({ agent, className }: AgentLogoProps) => {
   const logo = LOGOS[agent]
   return (
     <svg
-      viewBox="0 0 24 24"
-      role="img"
+      viewBox='0 0 24 24'
+      role='img'
       aria-label={logo.label}
       className={cn('size-3.5 shrink-0', logo.className, className)}
     >
       <title>{logo.label}</title>
-      <path d={logo.path} fill="currentColor" />
+      <path d={logo.path} fill='currentColor' />
     </svg>
   )
 }

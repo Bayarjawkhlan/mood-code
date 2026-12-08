@@ -1,7 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { ChevronDownIcon } from 'lucide-react'
 import { useState } from 'react'
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,6 +17,7 @@ import { ACCESS_OPTIONS } from '@/features/settings/constants'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useTranslate } from '@/lib/i18n'
 import type { Access } from '@/lib/ipc'
+import { ChevronDownIcon } from 'lucide-react'
 
 type AccessPickerProps = { value: Access; onChange: (access: Access) => void; isCompact?: boolean }
 
@@ -51,16 +50,16 @@ export const AccessPicker = ({ value, onChange, isCompact }: AccessPickerProps) 
   const trigger = (
     <PopoverTrigger asChild>
       <Button
-        variant="ghost"
+        variant='ghost'
         size={isCompact ? 'icon-xs' : 'xs'}
         aria-label={label}
-        className="text-muted-foreground hover:text-foreground"
+        className='text-muted-foreground hover:text-foreground'
       >
         <CurrentIcon />
         {isCompact ? null : (
           <>
             {currentLabel}
-            <ChevronDownIcon className="opacity-60" />
+            <ChevronDownIcon className='opacity-60' />
           </>
         )}
       </Button>
@@ -70,40 +69,40 @@ export const AccessPicker = ({ value, onChange, isCompact }: AccessPickerProps) 
     <>
       <Popover open={isOpen} onOpenChange={setIsOpen}>
         {isCompact ? (
-          <IconTooltip label={label} side="top">
+          <IconTooltip label={label} side='top'>
             {trigger}
           </IconTooltip>
         ) : (
           trigger
         )}
-        <PopoverContent side="top" align="end" className="flex w-72 flex-col gap-2.5 p-3">
-          <div className="text-xs font-medium text-muted-foreground">
+        <PopoverContent side='top' align='end' className='flex w-72 flex-col gap-2.5 p-3'>
+          <div className='text-xs font-medium text-muted-foreground'>
             <Trans>Permissions</Trans>
           </div>
           <ToggleGroup
-            type="single"
-            size="sm"
+            type='single'
+            size='sm'
             spacing={0}
             value={value}
             onValueChange={handleValueChange}
             aria-label={t`Access level`}
-            className="grid w-full grid-cols-4 rounded-md bg-muted/50 p-0.5"
+            className='grid w-full grid-cols-4 rounded-md bg-muted/50 p-0.5'
           >
             {ACCESS_OPTIONS.map((option) => (
               <IconTooltip key={option.id} label={translate(option.label)}>
                 <ToggleGroupItem
                   value={option.id}
                   aria-label={translate(option.label)}
-                  className="h-7 w-full rounded-[5px]! text-muted-foreground data-[state=on]:bg-foreground/12 data-[state=on]:text-foreground"
+                  className='h-7 w-full rounded-[5px]! text-muted-foreground data-[state=on]:bg-foreground/12 data-[state=on]:text-foreground'
                 >
-                  <option.icon className="size-3.5" />
+                  <option.icon className='size-3.5' />
                 </ToggleGroupItem>
               </IconTooltip>
             ))}
           </ToggleGroup>
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[13px] font-medium">{currentLabel}</span>
-            <span className="text-xs text-muted-foreground">{translate(current.description)}</span>
+          <div className='flex flex-col gap-0.5'>
+            <span className='text-[13px] font-medium'>{currentLabel}</span>
+            <span className='text-xs text-muted-foreground'>{translate(current.description)}</span>
           </div>
         </PopoverContent>
       </Popover>
@@ -123,7 +122,7 @@ export const AccessPicker = ({ value, onChange, isCompact }: AccessPickerProps) 
             <AlertDialogCancel>
               <Trans>Cancel</Trans>
             </AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={handleConfirmFull}>
+            <AlertDialogAction variant='destructive' onClick={handleConfirmFull}>
               <Trans>Use Full access</Trans>
             </AlertDialogAction>
           </AlertDialogFooter>

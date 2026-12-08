@@ -1,22 +1,14 @@
 import type { Completion, CompletionContext, CompletionResult, CompletionSource } from '@codemirror/autocomplete'
 import { HighlightStyle, syntaxTree } from '@codemirror/language'
-import { Annotation, type EditorState, Facet, RangeSetBuilder, StateEffect, StateField } from '@codemirror/state'
-import {
-  Decoration,
-  type DecorationSet,
-  EditorView,
-  MatchDecorator,
-  ViewPlugin,
-  type ViewUpdate,
-  WidgetType
-} from '@codemirror/view'
+import { Annotation, Facet, RangeSetBuilder, StateEffect, StateField } from '@codemirror/state'
+import type { EditorState } from '@codemirror/state'
+import { Decoration, EditorView, MatchDecorator, ViewPlugin, WidgetType } from '@codemirror/view'
+import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { t } from '@lingui/core/macro'
 import { useCallback, useEffect, useRef, useState } from 'react'
-
 import { translate } from '@/lib/i18n'
 import type { ImageInput } from '@/lib/ipc'
-
 import type { ComposerAttachment, ComposerCommand, ComposerImage } from './types'
 
 export const WHISPER_SAMPLE_RATE = 16_000
@@ -46,85 +38,83 @@ export const composerHighlight = HighlightStyle.define([
   { tag: tags.attributeName, color: 'var(--code-attribute)' }
 ])
 
-export const composerTheme = EditorView.theme(
-  {
-    '&': { maxHeight: '40vh', backgroundColor: 'transparent', color: 'var(--foreground)', fontSize: '14px' },
-    '&.cm-focused': { outline: 'none' },
-    '.cm-scroller': { overflow: 'auto', fontFamily: 'var(--font-sans)', lineHeight: '1.6' },
-    '.cm-content': { minHeight: '3.2em', padding: '0', caretColor: 'var(--code-cursor)', userSelect: 'text' },
-    '.cm-line': { padding: '0' },
-    '.cm-placeholder': { color: 'var(--muted-foreground)' },
-    '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--code-cursor)', borderLeftWidth: '2px' },
-    '.cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection': {
-      backgroundColor: 'var(--code-selection) !important'
-    },
-    '.cm-mention': { color: 'var(--code-function)' },
-    '.cm-skill-chip': {
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: '3px',
-      padding: '0 5px',
-      borderRadius: '5px',
-      color: 'var(--ring)',
-      backgroundColor: 'color-mix(in oklab, var(--ring) 14%, transparent)',
-      fontWeight: '500'
-    },
-    '.cm-skill-chip svg': { width: '12px', height: '12px', flexShrink: '0' },
-    '.cm-file-chip': {
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: '4px',
-      maxWidth: '20rem',
-      padding: '0 6px',
-      borderRadius: '5px',
-      color: 'var(--foreground)',
-      backgroundColor: 'var(--muted)',
-      verticalAlign: 'bottom'
-    },
-    '.cm-file-chip svg': { width: '12px', height: '12px', flexShrink: '0', color: 'var(--muted-foreground)' },
-    '.cm-file-chip-name': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-    '.cm-file-chip-size': { flexShrink: '0', color: 'var(--muted-foreground)', fontSize: '0.85em' },
-    '.cm-tooltip': {
-      backgroundColor: 'var(--popover)',
-      color: 'var(--popover-foreground)',
-      border: '1px solid var(--border)',
-      borderRadius: '8px',
-      boxShadow: '0 8px 24px rgb(0 0 0 / 0.35)',
-      overflow: 'hidden'
-    },
-    '.cm-tooltip.cm-tooltip-autocomplete > ul': {
-      minWidth: '20rem',
-      maxWidth: '34rem',
-      maxHeight: '18rem',
-      padding: '4px',
-      fontFamily: 'var(--font-sans)',
-      fontSize: '13px'
-    },
-    '.cm-tooltip.cm-tooltip-autocomplete > ul > li': {
-      display: 'flex',
-      alignItems: 'baseline',
-      gap: '8px',
-      padding: '4px 8px',
-      borderRadius: '5px',
-      lineHeight: '1.5'
-    },
-    '.cm-tooltip-autocomplete ul li[aria-selected]': {
-      backgroundColor: 'var(--accent)',
-      color: 'var(--accent-foreground)'
-    },
-    '.cm-completionLabel': { whiteSpace: 'nowrap' },
-    '.cm-completionMatchedText': { textDecoration: 'none', color: 'var(--code-function)' },
-    '.cm-completionDetail': { marginLeft: '0', fontStyle: 'normal', color: 'var(--muted-foreground)' },
-    '.cm-completionDescription': {
-      marginLeft: 'auto',
-      paddingLeft: '12px',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
-      whiteSpace: 'nowrap',
-      color: 'var(--muted-foreground)'
-    }
+export const composerTheme = EditorView.theme({
+  '&': { maxHeight: '40vh', backgroundColor: 'transparent', color: 'var(--foreground)', fontSize: '14px' },
+  '&.cm-focused': { outline: 'none' },
+  '.cm-scroller': { overflow: 'auto', fontFamily: 'var(--font-sans)', lineHeight: '1.6' },
+  '.cm-content': { minHeight: '3.2em', padding: '0', caretColor: 'var(--code-cursor)', userSelect: 'text' },
+  '.cm-line': { padding: '0' },
+  '.cm-placeholder': { color: 'var(--muted-foreground)' },
+  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--code-cursor)', borderLeftWidth: '2px' },
+  '.cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection': {
+    backgroundColor: 'var(--code-selection) !important'
+  },
+  '.cm-mention': { color: 'var(--code-function)' },
+  '.cm-skill-chip': {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '3px',
+    padding: '0 5px',
+    borderRadius: '5px',
+    color: 'var(--ring)',
+    backgroundColor: 'color-mix(in oklab, var(--ring) 14%, transparent)',
+    fontWeight: '500'
+  },
+  '.cm-skill-chip svg': { width: '12px', height: '12px', flexShrink: '0' },
+  '.cm-file-chip': {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    maxWidth: '20rem',
+    padding: '0 6px',
+    borderRadius: '5px',
+    color: 'var(--foreground)',
+    backgroundColor: 'var(--muted)',
+    verticalAlign: 'bottom'
+  },
+  '.cm-file-chip svg': { width: '12px', height: '12px', flexShrink: '0', color: 'var(--muted-foreground)' },
+  '.cm-file-chip-name': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  '.cm-file-chip-size': { flexShrink: '0', color: 'var(--muted-foreground)', fontSize: '0.85em' },
+  '.cm-tooltip': {
+    backgroundColor: 'var(--popover)',
+    color: 'var(--popover-foreground)',
+    border: '1px solid var(--border)',
+    borderRadius: '8px',
+    boxShadow: '0 8px 24px rgb(0 0 0 / 0.35)',
+    overflow: 'hidden'
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul': {
+    minWidth: '20rem',
+    maxWidth: '34rem',
+    maxHeight: '18rem',
+    padding: '4px',
+    fontFamily: 'var(--font-sans)',
+    fontSize: '13px'
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul > li': {
+    display: 'flex',
+    alignItems: 'baseline',
+    gap: '8px',
+    padding: '4px 8px',
+    borderRadius: '5px',
+    lineHeight: '1.5'
+  },
+  '.cm-tooltip-autocomplete ul li[aria-selected]': {
+    backgroundColor: 'var(--accent)',
+    color: 'var(--accent-foreground)'
+  },
+  '.cm-completionLabel': { whiteSpace: 'nowrap' },
+  '.cm-completionMatchedText': { textDecoration: 'none', color: 'var(--code-function)' },
+  '.cm-completionDetail': { marginLeft: '0', fontStyle: 'normal', color: 'var(--muted-foreground)' },
+  '.cm-completionDescription': {
+    marginLeft: 'auto',
+    paddingLeft: '12px',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    color: 'var(--muted-foreground)'
   }
-)
+})
 
 // Lookbehind keeps the preceding space out of the decorated range.
 const mentionDecorator = new MatchDecorator({
@@ -299,7 +289,7 @@ export const replaceAttachmentTokens = (
 
 const SIZE_UNITS = ['KB', 'MB', 'GB', 'TB']
 
-export const formatSize = (bytes: number) => {
+const formatSize = (bytes: number) => {
   if (bytes < 1024) return `${bytes} B`
   let value = bytes / 1024
   let unit = 0

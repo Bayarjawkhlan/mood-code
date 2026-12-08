@@ -1,20 +1,19 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
-import { ChevronDownIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
 import { useIssues } from '@/features/issues/store'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
-import { ThreadComposer } from '@/features/threads/components/thread-composer'
-import { defaultChoice, pickNewThreadChoice, startThread, useThreadNavigator } from '@/features/threads/utils'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { takeStartupSplit } from '@/features/splits/utils'
+import { ThreadComposer } from '@/features/threads/components/thread-composer'
+import { defaultChoice, pickNewThreadChoice, startThread, useThreadNavigator } from '@/features/threads/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import { useDraftProject } from '@/features/workspace/utils'
+import { ChevronDownIcon } from 'lucide-react'
 
 export const Route = createFileRoute('/')({
   beforeLoad: ({ preload }) => {
@@ -91,31 +90,31 @@ function Page() {
     Date.now()
   )
   return (
-    <div data-drop-zone className="flex h-full flex-col items-center justify-center px-6 pb-[12vh]">
-      <div data-shortcut-context="thread" className="flex w-full max-w-2xl flex-col gap-5">
-        <h1 className="flex flex-wrap items-center justify-center gap-x-1.5 text-center text-xl leading-9 font-medium tracking-tight text-muted-foreground">
+    <div data-drop-zone className='flex h-full flex-col items-center justify-center px-6 pb-[12vh]'>
+      <div data-shortcut-context='thread' className='flex w-full max-w-2xl flex-col gap-5'>
+        <h1 className='flex flex-wrap items-center justify-center gap-x-1.5 text-center text-xl leading-9 font-medium tracking-tight text-muted-foreground'>
           {project ? (
             <>
               <span>
-                <Trans context="home heading, before the project">What should we build in</Trans>
+                <Trans context='home heading, before the project'>What should we build in</Trans>
               </span>
-              <span className="group/project relative inline-flex max-w-[min(28rem,100%)] min-w-0 items-center">
-                <IconTooltip label={t`Change project`} command="thread.new">
+              <span className='group/project relative inline-flex max-w-[min(28rem,100%)] min-w-0 items-center'>
+                <IconTooltip label={t`Change project`} command='thread.new'>
                   <button
-                    type="button"
+                    type='button'
                     onClick={() => setPaletteOpen(true)}
-                    className="inline-flex min-w-0 items-center gap-1.5 rounded-md pr-0.5 pl-1 text-foreground hover:bg-accent"
+                    className='inline-flex min-w-0 items-center gap-1.5 rounded-md pr-0.5 pl-1 text-foreground hover:bg-accent'
                   >
-                    <ProjectAvatar project={project} size="md" />
-                    <span className="truncate font-semibold">{project.name}</span>
+                    <ProjectAvatar project={project} size='md' />
+                    <span className='truncate font-semibold'>{project.name}</span>
                   </button>
                 </IconTooltip>
-                <span className="shrink-0">
-                  <Trans context="home heading, after the project">?</Trans>
+                <span className='shrink-0'>
+                  <Trans context='home heading, after the project'>?</Trans>
                 </span>
                 <ChevronDownIcon
                   aria-hidden
-                  className="pointer-events-none absolute left-full ml-1 size-3.5 opacity-0 transition-opacity group-focus-within/project:opacity-60 group-hover/project:opacity-60"
+                  className='pointer-events-none absolute left-full ml-1 size-3.5 opacity-0 transition-opacity group-focus-within/project:opacity-60 group-hover/project:opacity-60'
                 />
               </span>
             </>
@@ -124,15 +123,15 @@ function Page() {
               <span>
                 <Trans>What should we build?</Trans>
               </span>
-              <IconTooltip label={t`Change project`} command="thread.new">
+              <IconTooltip label={t`Change project`} command='thread.new'>
                 <button
-                  type="button"
+                  type='button'
                   onClick={() => setPaletteOpen(true)}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-[13px] font-medium tracking-normal text-foreground hover:bg-accent"
+                  className='inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-[13px] font-medium tracking-normal text-foreground hover:bg-accent'
                 >
-                  <ProjectAvatar project={null} size="sm" />
+                  <ProjectAvatar project={null} size='sm' />
                   <Trans>No project</Trans>
-                  <ChevronDownIcon className="size-3.5 text-muted-foreground" />
+                  <ChevronDownIcon className='size-3.5 text-muted-foreground' />
                 </button>
               </IconTooltip>
             </>
@@ -147,12 +146,12 @@ function Page() {
           onSubmit={handleSubmit}
         />
         {fallback ? (
-          <p className="text-center text-xs text-muted-foreground">
+          <p className='text-center text-xs text-muted-foreground'>
             <Trans>The default model’s account is out of usage, so this thread starts on the fallback model.</Trans>
           </p>
         ) : null}
         {project ? null : (
-          <p className="text-center text-xs text-muted-foreground">
+          <p className='text-center text-xs text-muted-foreground'>
             <Trans>The agent works in an empty scratch folder made for this thread.</Trans>
           </p>
         )}

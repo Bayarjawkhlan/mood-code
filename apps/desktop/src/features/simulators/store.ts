@@ -1,7 +1,5 @@
 import { create } from 'zustand'
-
 import type { SimPlatform, SimulatorTools } from '@/lib/ipc'
-
 import type { DeviceAction, DeviceKey, DeviceList } from './types'
 
 type SimulatorsStore = {

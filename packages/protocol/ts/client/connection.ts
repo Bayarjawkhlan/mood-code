@@ -1,13 +1,7 @@
-import { CLOSE_CODES, MAX_FRAME_BYTES, type Envelope } from '../index.ts'
-import {
-  deviceCiphers,
-  deviceHs1,
-  generateKeyPair,
-  systemRandomBytes,
-  type DeviceMode,
-  type KeyPair,
-  type RandomBytes
-} from './crypto.ts'
+import { CLOSE_CODES, MAX_FRAME_BYTES } from '../index.ts'
+import type { Envelope } from '../index.ts'
+import { deviceCiphers, deviceHs1, generateKeyPair, systemRandomBytes } from './crypto.ts'
+import type { DeviceMode, KeyPair, RandomBytes } from './crypto.ts'
 import { utf8Decode, utf8Encode, wipe } from './encoding.ts'
 import { parseEnvelope } from './envelope.ts'
 import { ConnectionClosedError, HandshakeError } from './errors.ts'
@@ -17,6 +11,7 @@ export type SocketEvent = { readonly data?: unknown; readonly code?: number; rea
 type SocketEventType = 'open' | 'message' | 'close' | 'error'
 
 // Method syntax and `unknown` events keep the DOM and Node WebSocket types assignable without an adapter.
+/* oxlint-disable typescript/method-signature-style */
 export type WebSocketLike = {
   readonly readyState: number
   binaryType: string
@@ -25,9 +20,10 @@ export type WebSocketLike = {
   addEventListener(type: SocketEventType, listener: (event: unknown) => void): void
   removeEventListener(type: SocketEventType, listener: (event: unknown) => void): void
 }
+/* oxlint-enable typescript/method-signature-style */
 
 function socketEvent(event: unknown): SocketEvent {
-  return typeof event === 'object' && event !== null ? (event as SocketEvent) : {}
+  return typeof event === 'object' && event !== null ? event : {}
 }
 
 function asError(error: unknown): Error {

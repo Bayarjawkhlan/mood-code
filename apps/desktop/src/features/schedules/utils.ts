@@ -2,9 +2,10 @@ import { plural, t } from '@lingui/core/macro'
 import { open } from '@tauri-apps/plugin-dialog'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
+import { useSettings } from '@/features/settings/store'
+import { useSplits } from '@/features/splits/store'
 import { useApprovals } from '@/features/threads/store'
 import {
   answerApproval,
@@ -14,21 +15,12 @@ import {
   stopTurn,
   submitPrompt
 } from '@/features/threads/utils'
-import { useSettings } from '@/features/settings/store'
-import { useSplits } from '@/features/splits/store'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, ProjectId, ScheduleLink, Thread } from '@/features/workspace/types'
 import { newProjectColor } from '@/features/workspace/utils'
-import {
-  type ImportableTask,
-  ipc,
-  type Repeat,
-  type ScheduleEntry,
-  type ScheduleFire,
-  type ScheduleFiles
-} from '@/lib/ipc'
-import { formatClock, formatDate, WEEKDAY_DAY } from '@/lib/dates'
-
+import { WEEKDAY_DAY, formatClock, formatDate } from '@/lib/dates'
+import { ipc } from '@/lib/ipc'
+import type { ImportableTask, Repeat, ScheduleEntry, ScheduleFiles, ScheduleFire } from '@/lib/ipc'
 import {
   APPROVAL_TIMEOUT_MS,
   DEFAULT_CRON,
@@ -135,7 +127,7 @@ export const pickFolder = async () => {
 
 // Repeat editing
 
-export const repeatTime = (repeat: Repeat) => {
+const repeatTime = (repeat: Repeat) => {
   switch (repeat.type) {
     case 'daily':
     case 'weekdays':
@@ -369,7 +361,7 @@ const handleFire = (fire: ScheduleFire) => {
   })
 }
 
-export const isScheduleShown = (scheduleId: string) =>
+const isScheduleShown = (scheduleId: string) =>
   useSplits.getState().splits.some((split) => split.page?.kind === 'schedule' && split.page.scheduleId === scheduleId)
 
 // `failure` ends a run that is still going; the turn is being stopped, so its own end is not waited for.
@@ -447,7 +439,10 @@ const watchApprovals = (byThread: Record<string, ReadonlyArray<unknown>>) => {
   }
   for (const threadId of waiting) {
     if (!approvalTimers.has(threadId)) {
-      approvalTimers.set(threadId, setTimeout(() => timeOutApproval(threadId), APPROVAL_TIMEOUT_MS))
+      approvalTimers.set(
+        threadId,
+        setTimeout(() => timeOutApproval(threadId), APPROVAL_TIMEOUT_MS)
+      )
     }
   }
 }
@@ -612,7 +607,7 @@ const itemText = (item: ChatItem) => {
   }
 }
 
-export const transcriptText = (items: Array<ChatItem>) => {
+const transcriptText = (items: Array<ChatItem>) => {
   const text = items.map(itemText).filter(Boolean).join('\n\n')
   return text.length > TRANSCRIPT_LIMIT ? text.slice(-TRANSCRIPT_LIMIT) : text
 }

@@ -69,7 +69,7 @@ ids as before.
 ## Cost
 
 - The agent host takes a `sessionId` that is a thread's id, so readers of `agents/` and `ipc.ts` have to know the
-  rule above (stated in [agents.md](../rules/rust/agents.md)).
+  rule above (stated in [agents.md](../../apps/desktop/docs/rules/rust/agents.md)).
 - `persist.ts` carries the key migration for as long as version 4 files may exist.
 - A downgrade to a build before this change starts fresh, with the state kept as a backup file.
 - Older specs and ADRs say "session" for what is now a thread.

@@ -24,7 +24,6 @@ import {
   SquareTerminalIcon,
   WandSparklesIcon
 } from 'lucide-react'
-
 import type { SettingsSectionDef } from './types'
 
 export const ACCESS_OPTIONS = [
@@ -200,9 +199,48 @@ export const THEMES = [
 
 // Languages Whisper transcribes well enough to offer; labels come from Intl.DisplayNames.
 export const VOICE_LANGUAGE_CODES = [
-  'ar', 'bg', 'ca', 'cs', 'da', 'de', 'el', 'en', 'es', 'et', 'fa', 'fi', 'fr', 'he', 'hi', 'hr', 'hu', 'id', 'it',
-  'ja', 'kk', 'ko', 'lt', 'lv', 'mn', 'ms', 'nl', 'no', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'sr', 'sv', 'th', 'tr',
-  'uk', 'ur', 'vi', 'zh'
+  'ar',
+  'bg',
+  'ca',
+  'cs',
+  'da',
+  'de',
+  'el',
+  'en',
+  'es',
+  'et',
+  'fa',
+  'fi',
+  'fr',
+  'he',
+  'hi',
+  'hr',
+  'hu',
+  'id',
+  'it',
+  'ja',
+  'kk',
+  'ko',
+  'lt',
+  'lv',
+  'mn',
+  'ms',
+  'nl',
+  'no',
+  'pl',
+  'pt',
+  'ro',
+  'ru',
+  'sk',
+  'sl',
+  'sr',
+  'sv',
+  'th',
+  'tr',
+  'uk',
+  'ur',
+  'vi',
+  'zh'
 ] as const
 
 export const SETTINGS_SECTIONS = [
@@ -651,7 +689,7 @@ export const SETTINGS_SECTIONS = [
     component: 'about',
     keywords: msg`about version update updates upgrade release releases release notes changelog build commit tauri webview licence licences license licenses github website report issue`
   }
-] as const satisfies readonly SettingsSectionDef[]
+] as const satisfies ReadonlyArray<SettingsSectionDef>
 
 // Mirrors MODEL_SIZE in src-tauri/src/voice.rs; the backend only reports a size once the file is on disk.
 export const VOICE_MODEL_BYTES = 147_951_465

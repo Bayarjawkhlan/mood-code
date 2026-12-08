@@ -112,7 +112,7 @@ Why over Biome: React Compiler rules, the Expo ESLint rules, `eslint-disable` st
 it), and t3code runs the same pair on a React and React Native monorepo.
 
 What Biome has instead: stable 2.x, one tool, and Mood Code's own formatter already detects a project's Prettier or
-Biome but not oxfmt ([spec 0013](../0013-formatters.md)). Editing this repo inside Mood Code would use the bundled
+Biome but not oxfmt ([spec 0013](../../desktop/0013-formatters.md)). Editing this repo inside Mood Code would use the bundled
 Prettier. If that matters more than the rules above, pick Biome.
 
 `.oxfmtrc.json` (defaults: [reference](https://oxc.rs/docs/guide/usage/formatter/config-file-reference.md)):
@@ -189,7 +189,7 @@ type-aware linting; leave it to review for now.
 }
 ```
 
-The xterm packages are read by [`xterm-assets.mts`](../../../../apps/mobile/scripts/xterm-assets.mts), which knip does
+The xterm packages are read by [`xterm-assets.mts`](../../../../apps/native/scripts/xterm-assets.mts), which knip does
 not trace. **Measured** with this config: 1 unused file, 12 unused dependencies, 1 unlisted (`expo-updates`, from
 `app.json`), 76 unused exports, 38 unused types. Verify each dependency before removing it: some are imported only by
 shadcn components nothing uses yet.

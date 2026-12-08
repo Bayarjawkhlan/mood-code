@@ -1,5 +1,4 @@
 import type { Scheme } from '@/lib/theme-map'
-
 import type { THEME_SORTS } from './constants'
 
 export type UserTheme = {

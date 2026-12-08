@@ -5,7 +5,7 @@
 
 ## Context
 
-A phone app (`apps/mobile`) will drive the desktop app's threads over a WebSocket (ADR 0016). The desktop server is
+A phone app (`apps/native`, then `apps/mobile`) will drive the desktop app's threads over a WebSocket (ADR 0016). The desktop server is
 Rust; the phone, the desktop web view (which carries out the commands) and a Node test client are TypeScript. Every
 message must mean the same thing on every side, and the desktop must refuse a phone too old or too new for it.
 

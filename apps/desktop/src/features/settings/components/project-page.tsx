@@ -1,7 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { CheckIcon, FolderOpenIcon, ImageIcon, ScanSearchIcon, ShapesIcon, XIcon } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
-
+import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -13,9 +12,9 @@ import { ModelPicker } from '@/features/models/components/model-picker'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { ProjectScriptsSection } from '@/features/scripts/components/project-scripts-section'
-import { newThreadChoice } from '@/features/threads/utils'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { ClearHistoryButton } from '@/features/terminal/components/clear-history-button'
+import { newThreadChoice } from '@/features/threads/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { RemoveProjectDialog } from '@/features/workspace/components/remove-project-dialog'
 import { PROJECT_COLORS, PROJECT_ICONS } from '@/features/workspace/constants'
@@ -35,7 +34,7 @@ import {
 import { useTranslate } from '@/lib/i18n'
 import type { Access } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-
+import { CheckIcon, FolderOpenIcon, ImageIcon, ScanSearchIcon, ShapesIcon, XIcon } from 'lucide-react'
 import { ACCESS_OPTIONS } from '../constants'
 import { useSettings } from '../store'
 import { SettingsRowFrame } from './settings-card'
@@ -67,12 +66,12 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
   const hasImage = project.image !== null || (project.icon ?? null) !== null
   const id = (name: string) => `project-${name}`
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-3 px-4">
-        <ProjectAvatar project={project} size="lg" />
-        <div className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-medium text-foreground">{project.name}</span>
-          <span className="truncate text-xs text-muted-foreground">{project.path}</span>
+    <div className='flex flex-col gap-6'>
+      <div className='flex items-center gap-3 px-4'>
+        <ProjectAvatar project={project} size='lg' />
+        <div className='flex min-w-0 flex-col'>
+          <span className='truncate text-sm font-medium text-foreground'>{project.name}</span>
+          <span className='truncate text-xs text-muted-foreground'>{project.path}</span>
         </div>
       </div>
 
@@ -135,18 +134,18 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
           title={t`Agent and model`}
           description={defaults ? t`New threads in this project start here.` : t`Follows the last model you picked.`}
         >
-          <div className="flex items-center gap-1">
+          <div className='flex items-center gap-1'>
             {defaults ? (
               <Button
-                variant="ghost"
-                size="xs"
+                variant='ghost'
+                size='xs'
                 onClick={() => updateProject(project.id, { threadDefaults: null })}
-                className="text-muted-foreground"
+                className='text-muted-foreground'
               >
                 <Trans>Reset</Trans>
               </Button>
             ) : null}
-            <ModelPicker value={defaults} onChange={handleModelChange} className="border" />
+            <ModelPicker value={defaults} onChange={handleModelChange} className='border' />
           </div>
         </SettingsRowFrame>
         <SettingsRowFrame
@@ -160,17 +159,17 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
             <SelectTrigger
               id={id('access')}
               aria-describedby={`${id('access')}-description`}
-              className="w-44 text-[13px]"
+              className='w-44 text-[13px]'
             >
               <SelectValue>{translate(ACCESS_OPTIONS.find((option) => option.id === access)?.label ?? '')}</SelectValue>
             </SelectTrigger>
-            <SelectContent position="popper" align="end" className="w-72">
+            <SelectContent position='popper' align='end' className='w-72'>
               <SelectGroup>
                 {ACCESS_OPTIONS.map((option) => (
-                  <SelectItem key={option.id} value={option.id} className="py-1.5">
-                    <span className="flex flex-col items-start gap-0.5">
-                      <span className="text-[13px]">{translate(option.label)}</span>
-                      <span className="text-xs text-muted-foreground">{translate(option.description)}</span>
+                  <SelectItem key={option.id} value={option.id} className='py-1.5'>
+                    <span className='flex flex-col items-start gap-0.5'>
+                      <span className='text-[13px]'>{translate(option.label)}</span>
+                      <span className='text-xs text-muted-foreground'>{translate(option.description)}</span>
                     </span>
                   </SelectItem>
                 ))}
@@ -182,8 +181,8 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
 
       <ProjectMemoryGroup project={project} />
 
-      <section className="flex flex-col gap-2">
-        <h3 className="px-4 text-xs font-medium text-muted-foreground">
+      <section className='flex flex-col gap-2'>
+        <h3 className='px-4 text-xs font-medium text-muted-foreground'>
           <Trans>Scripts</Trans>
         </h3>
         <ProjectScriptsSection projectId={project.id} />
@@ -193,16 +192,16 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
         <SettingsRowFrame
           id={id('folder')}
           title={t`Location`}
-          description={<span className="font-mono">{project.path}</span>}
+          description={<span className='font-mono'>{project.path}</span>}
         >
           <Button
             id={id('folder')}
             aria-describedby={`${id('folder')}-description`}
-            variant="outline"
-            size="sm"
+            variant='outline'
+            size='sm'
             onClick={() => revealInFinder(project.path)}
           >
-            <FolderOpenIcon data-icon="inline-start" />
+            <FolderOpenIcon data-icon='inline-start' />
             <Trans>Reveal in Finder</Trans>
           </Button>
         </SettingsRowFrame>
@@ -229,8 +228,8 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
           <Button
             id={id('remove')}
             aria-describedby={`${id('remove')}-description`}
-            variant="destructive"
-            size="sm"
+            variant='destructive'
+            size='sm'
             onClick={() => setIsRemoving(true)}
           >
             <Trans>Remove…</Trans>
@@ -250,9 +249,9 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
 type GroupProps = { title: string; children: ReactNode }
 
 const Group = ({ title, children }: GroupProps) => (
-  <section className="flex flex-col gap-2">
-    <h3 className="px-4 text-xs font-medium text-muted-foreground">{title}</h3>
-    <div className="divide-y rounded-lg border bg-card">{children}</div>
+  <section className='flex flex-col gap-2'>
+    <h3 className='px-4 text-xs font-medium text-muted-foreground'>{title}</h3>
+    <div className='divide-y rounded-lg border bg-card'>{children}</div>
   </section>
 )
 
@@ -288,8 +287,8 @@ const ProjectNameInput = ({ id, project }: ProjectNameInputProps) => {
       onBlur={handleCommit}
       onKeyDown={handleKeyDown}
       spellCheck={false}
-      autoComplete="off"
-      className="w-52 md:text-[13px]"
+      autoComplete='off'
+      className='w-52 md:text-[13px]'
     />
   )
 }
@@ -321,8 +320,8 @@ const ProjectInitialsInput = ({ id, project }: ProjectInitialsInputProps) => {
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <ProjectAvatar project={project} size="lg" showInitials />
+    <div className='flex items-center gap-2'>
+      <ProjectAvatar project={project} size='lg' showInitials />
       <Input
         id={id}
         aria-describedby={`${id}-description`}
@@ -334,8 +333,8 @@ const ProjectInitialsInput = ({ id, project }: ProjectInitialsInputProps) => {
         onBlur={() => setFocusedValue(null)}
         onKeyDown={handleKeyDown}
         spellCheck={false}
-        autoComplete="off"
-        className="w-20 text-center md:text-[13px]"
+        autoComplete='off'
+        className='w-20 text-center md:text-[13px]'
       />
     </div>
   )
@@ -352,16 +351,16 @@ const ProjectColorSwatches = ({ id, project }: ProjectColorSwatchesProps) => {
   return (
     <div
       id={id}
-      role="radiogroup"
+      role='radiogroup'
       aria-label={t`Colour`}
       aria-describedby={`${id}-description`}
-      className="grid grid-cols-6 gap-1.5"
+      className='grid grid-cols-6 gap-1.5'
     >
       {PROJECT_COLORS.map((color) => (
         <IconTooltip key={color.id} label={translate(color.label)}>
           <button
-            type="button"
-            role="radio"
+            type='button'
+            role='radio'
             aria-checked={current === color.id}
             aria-label={translate(color.label)}
             onClick={() => updateProject(project.id, { color: color.id })}
@@ -371,7 +370,7 @@ const ProjectColorSwatches = ({ id, project }: ProjectColorSwatchesProps) => {
               current === color.id && 'ring-2 ring-foreground/70 ring-offset-2 ring-offset-card'
             )}
           >
-            {current === color.id ? <CheckIcon className="size-3.5" strokeWidth={3} /> : null}
+            {current === color.id ? <CheckIcon className='size-3.5' strokeWidth={3} /> : null}
           </button>
         </IconTooltip>
       ))}
@@ -392,47 +391,47 @@ const ProjectIconControl = ({ id, project }: ProjectIconControlProps) => {
 
   const hasImage = project.image !== null || (project.icon ?? null) !== null
   return (
-    <div id={id} aria-describedby={`${id}-description`} className="flex flex-wrap items-center justify-end gap-1">
-      <Button variant="ghost" size="sm" onClick={() => void detectProjectIcon(project)}>
-        <ScanSearchIcon data-icon="inline-start" />
+    <div id={id} aria-describedby={`${id}-description`} className='flex flex-wrap items-center justify-end gap-1'>
+      <Button variant='ghost' size='sm' onClick={() => void detectProjectIcon(project)}>
+        <ScanSearchIcon data-icon='inline-start' />
         <Trans>Detect icon again</Trans>
       </Button>
       <Popover open={isPicking} onOpenChange={setIsPicking}>
         <PopoverTrigger asChild>
-          <Button variant="ghost" size="sm">
-            <ShapesIcon data-icon="inline-start" />
+          <Button variant='ghost' size='sm'>
+            <ShapesIcon data-icon='inline-start' />
             <Trans>Choose icon</Trans>
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="grid w-auto grid-cols-4 gap-1 p-2">
+        <PopoverContent align='end' className='grid w-auto grid-cols-4 gap-1 p-2'>
           {PROJECT_ICONS.map((option) => {
             const Icon = option.icon
             return (
               <IconTooltip key={option.id} label={translate(option.label)}>
                 <button
-                  type="button"
+                  type='button'
                   aria-label={translate(option.label)}
                   aria-pressed={project.icon === option.id}
                   onClick={() => handlePick(option.id)}
                   className={cn(
-                    'flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-ring',
+                    'flex size-9 items-center justify-center rounded-md text-muted-foreground focus-ring hover:bg-accent hover:text-foreground',
                     project.icon === option.id && 'bg-accent text-foreground'
                   )}
                 >
-                  <Icon className="size-4" />
+                  <Icon className='size-4' />
                 </button>
               </IconTooltip>
             )
           })}
         </PopoverContent>
       </Popover>
-      <Button variant="ghost" size="sm" onClick={() => void changeProjectImage(project)}>
-        <ImageIcon data-icon="inline-start" />
+      <Button variant='ghost' size='sm' onClick={() => void changeProjectImage(project)}>
+        <ImageIcon data-icon='inline-start' />
         <Trans>Choose file…</Trans>
       </Button>
       {hasImage ? (
-        <Button variant="ghost" size="sm" onClick={() => void removeProjectImage(project)}>
-          <XIcon data-icon="inline-start" />
+        <Button variant='ghost' size='sm' onClick={() => void removeProjectImage(project)}>
+          <XIcon data-icon='inline-start' />
           <Trans>Remove</Trans>
         </Button>
       ) : null}

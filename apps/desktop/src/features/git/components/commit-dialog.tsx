@@ -1,6 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
-
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -13,7 +12,6 @@ import {
 import { Kbd } from '@/components/ui/kbd'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/lib/i18n'
-
 import { PLAN_LABELS } from '../constants'
 import { useGit } from '../store'
 import type { CommitDraft } from '../types'
@@ -43,7 +41,7 @@ const CommitDialogBody = ({ root, draft, onClose }: CommitDialogBodyProps) => {
   const canSubmit = message.trim() !== ''
   return (
     <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className='sm:max-w-xl'>
         <DialogHeader>
           <DialogTitle>
             <Trans>Commit message</Trans>
@@ -64,15 +62,15 @@ const CommitDialogBody = ({ root, draft, onClose }: CommitDialogBodyProps) => {
           }}
           aria-label={t`Commit message`}
           placeholder={t`feat(scope): what changed`}
-          className="min-h-32 font-mono text-xs"
+          className='min-h-32 font-mono text-xs'
         />
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant='outline' onClick={onClose}>
             <Trans>Cancel</Trans>
           </Button>
           <Button onClick={handleSubmit} disabled={!canSubmit}>
             {translate(PLAN_LABELS[draft.plan])}
-            <Kbd className="bg-primary-foreground/15 text-primary-foreground">⌘↵</Kbd>
+            <Kbd className='bg-primary-foreground/15 text-primary-foreground'>⌘↵</Kbd>
           </Button>
         </DialogFooter>
       </DialogContent>

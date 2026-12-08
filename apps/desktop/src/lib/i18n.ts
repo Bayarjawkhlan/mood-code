@@ -1,11 +1,11 @@
-import { i18n, type MessageDescriptor, setupI18n } from '@lingui/core'
+import { i18n, setupI18n } from '@lingui/core'
+import type { MessageDescriptor } from '@lingui/core'
 import { useLingui } from '@lingui/react'
 import { useCallback } from 'react'
-
 import { messages as de } from '@/locales/de/messages.po'
 import { messages as en } from '@/locales/en/messages.po'
 
-export const LOCALES = ['en', 'de'] as const
+const LOCALES = ['en', 'de'] as const
 
 export type Locale = (typeof LOCALES)[number]
 
@@ -22,8 +22,7 @@ const systemLocale = (): Locale => {
   return 'en'
 }
 
-export const resolveLocale = (language: Locale | 'system'): Locale =>
-  language === 'system' ? systemLocale() : language
+const resolveLocale = (language: Locale | 'system'): Locale => (language === 'system' ? systemLocale() : language)
 
 // Dates follow the OS region when it speaks the app's language, so English on a British Mac stays en-GB.
 export const formattingLocale = () => {

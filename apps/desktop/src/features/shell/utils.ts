@@ -1,6 +1,5 @@
-import { useRouter, useRouterState } from '@tanstack/react-router'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
-
+import { useRouter, useRouterState } from '@tanstack/react-router'
 import { ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from './constants'
 
 export const useHistoryNav = () => {

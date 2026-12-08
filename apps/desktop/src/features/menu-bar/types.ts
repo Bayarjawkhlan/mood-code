@@ -1,5 +1,4 @@
 import type { MessageDescriptor } from '@lingui/core'
-
 import type { KeyCombo } from '@/features/shortcuts/types'
 import type { NativeMenuItem, TopMenu } from '@/lib/ipc'
 

@@ -1,10 +1,8 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { DownloadIcon } from 'lucide-react'
-
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import type { FormatterTool } from '@/lib/ipc'
-
+import { DownloadIcon } from 'lucide-react'
 import { FORMATTERS } from '../constants'
 import { useFormatter } from '../store'
 import { downloadFormatter, formatSize } from '../utils'
@@ -32,8 +30,8 @@ export const DownloadButton = ({ tool, size, buttonSize = 'sm', onInstalled }: D
     const doneSize = formatSize(done)
     const totalSize = formatSize(total)
     return (
-      <div className="flex w-44 flex-col gap-1 text-[11px] text-muted-foreground">
-        <span className="tabular-nums">
+      <div className='flex w-44 flex-col gap-1 text-[11px] text-muted-foreground'>
+        <span className='tabular-nums'>
           <Trans>
             Downloading · {doneSize} of {totalSize}
           </Trans>
@@ -44,8 +42,8 @@ export const DownloadButton = ({ tool, size, buttonSize = 'sm', onInstalled }: D
   }
 
   return (
-    <Button variant="outline" size={buttonSize} onClick={() => void handleClick()}>
-      <DownloadIcon data-icon="inline-start" />
+    <Button variant='outline' size={buttonSize} onClick={() => void handleClick()}>
+      <DownloadIcon data-icon='inline-start' />
       {download?.status === 'failed' ? t`Try again` : t`Install ${name}`} ({formatSize(size)})
     </Button>
   )

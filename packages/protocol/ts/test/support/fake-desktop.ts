@@ -1,14 +1,4 @@
 import {
-  CAPABILITY_THREADS,
-  CLOSE_CODES,
-  PROTOCOL_VERSION,
-  type Command,
-  type CommandResult,
-  type Envelope,
-  type Event,
-  type ProtocolError
-} from '../../index.ts'
-import {
   HandshakeError,
   desktopCiphers,
   generateKeyPair,
@@ -20,10 +10,11 @@ import {
   toBase64Url,
   unsupportedVersionFrame,
   utf8Decode,
-  utf8Encode,
-  type Acceptance,
-  type KeyPair
+  utf8Encode
 } from '../../client/index.ts'
+import type { Acceptance, KeyPair } from '../../client/index.ts'
+import { CAPABILITY_THREADS, CLOSE_CODES, PROTOCOL_VERSION } from '../../index.ts'
+import type { Command, CommandResult, Envelope, Event, ProtocolError } from '../../index.ts'
 import type { DesktopEnd } from './memory-socket.ts'
 
 export type FakeDesktopState = {

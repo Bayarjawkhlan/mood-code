@@ -1,13 +1,11 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { RotateCcwIcon, SearchIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { useTranslate } from '@/lib/i18n'
-
+import { RotateCcwIcon, SearchIcon } from 'lucide-react'
 import { CATEGORY_LABELS, SECOND_STEP_MS } from '../constants'
 import { useShortcuts } from '../store'
 import type { KeyBinding } from '../types'
@@ -138,9 +136,9 @@ export const KeybindingsSection = () => {
   const groups = groupByCategory(visible)
   const trimmed = query.trim()
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex items-center gap-2">
-        <InputGroup className="h-8 flex-1">
+    <div className='flex flex-col gap-5'>
+      <div className='flex items-center gap-2'>
+        <InputGroup className='h-8 flex-1'>
           <InputGroupAddon>
             <SearchIcon />
           </InputGroupAddon>
@@ -150,23 +148,23 @@ export const KeybindingsSection = () => {
             placeholder={t`Search commands or keys`}
             aria-label={t`Search keyboard shortcuts`}
             spellCheck={false}
-            autoComplete="off"
-            className="md:text-[13px]"
+            autoComplete='off'
+            className='md:text-[13px]'
           />
         </InputGroup>
         <Button
-          variant="ghost"
-          size="sm"
+          variant='ghost'
+          size='sm'
           disabled={Object.keys(overrides).length === 0}
           onClick={handleResetAll}
-          className="text-[13px] text-muted-foreground"
+          className='text-[13px] text-muted-foreground'
         >
-          <RotateCcwIcon data-icon="inline-start" />
+          <RotateCcwIcon data-icon='inline-start' />
           <Trans>Reset all</Trans>
         </Button>
       </div>
 
-      <p className="px-1 text-xs text-muted-foreground">
+      <p className='px-1 text-xs text-muted-foreground'>
         <Trans>
           Click a shortcut, then press the new keys. For a two-step shortcut, press the second key within a second.
           Escape cancels, Backspace removes the shortcut.
@@ -180,12 +178,12 @@ export const KeybindingsSection = () => {
           <section
             key={group.category}
             aria-labelledby={`keys-group-${group.category}`}
-            className="flex flex-col gap-2"
+            className='flex flex-col gap-2'
           >
-            <h3 id={`keys-group-${group.category}`} className="px-1 text-xs font-medium text-muted-foreground">
+            <h3 id={`keys-group-${group.category}`} className='px-1 text-xs font-medium text-muted-foreground'>
               {translate(CATEGORY_LABELS[group.category])}
             </h3>
-            <div className="divide-y rounded-lg border bg-card">
+            <div className='divide-y rounded-lg border bg-card'>
               {group.commands.map((command) => (
                 <KeybindingRow key={command.id} command={command} held={held} onAnnounce={setAnnouncement} />
               ))}
@@ -193,19 +191,19 @@ export const KeybindingsSection = () => {
           </section>
         ))
       ) : (
-        <Empty className="py-16">
+        <Empty className='py-16'>
           <EmptyHeader>
-            <EmptyTitle className="text-[13px]">
+            <EmptyTitle className='text-[13px]'>
               <Trans>No command matches “{trimmed}”</Trans>
             </EmptyTitle>
-            <EmptyDescription className="text-xs">
+            <EmptyDescription className='text-xs'>
               <Trans>Search by name, or by keys like ⌘J.</Trans>
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}
 
-      <div role="status" aria-live="polite" className="sr-only">
+      <div role='status' aria-live='polite' className='sr-only'>
         {announcement}
       </div>
     </div>

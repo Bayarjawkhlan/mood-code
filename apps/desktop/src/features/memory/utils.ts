@@ -1,7 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { open } from '@tauri-apps/plugin-dialog'
 import { toast } from 'sonner'
-
 import { useEditor } from '@/features/editor/store'
 import { useProviders } from '@/features/models/store'
 import { refOf } from '@/features/models/utils'
@@ -9,8 +8,8 @@ import { useSettingsDialog } from '@/features/settings/store'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, Project, Thread } from '@/features/workspace/types'
 import { translate } from '@/lib/i18n'
-import { type CurateRequest, ipc, type MemoryChange, type MemoryNote, type MemoryRequest } from '@/lib/ipc'
-
+import { ipc } from '@/lib/ipc'
+import type { CurateRequest, MemoryChange, MemoryNote, MemoryRequest } from '@/lib/ipc'
 import {
   CURATOR_IDLE_MS,
   CURATOR_KINDS,
@@ -26,7 +25,7 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 export const isCuratorKind = (kind: string): kind is CuratorKind => CURATOR_KINDS.some((option) => option === kind)
 
-export const isMemoryOn = (thread: Pick<Thread, 'projectId'>) => {
+const isMemoryOn = (thread: Pick<Thread, 'projectId'>) => {
   const { enabled, disabledProjects } = useMemory.getState()
   return enabled && (thread.projectId === null || !disabledProjects.includes(thread.projectId))
 }
@@ -40,7 +39,7 @@ const projectOf = (thread: Thread) => {
 export const memoryRequestFor = (thread: Thread): MemoryRequest | null =>
   isMemoryOn(thread) ? { project: projectOf(thread) } : null
 
-export const curatorInstance = () => {
+const curatorInstance = () => {
   const { instances, defaultInstance } = useProviders.getState()
   const { curatorInstanceId } = useMemory.getState()
   const chosen = instances.find((instance) => instance.id === curatorInstanceId && isCuratorKind(instance.kind))
@@ -243,9 +242,7 @@ export const showProjectNotes = async (project: Project) => {
 
 export const groupNotes = (notes: ReadonlyArray<MemoryNote>, query: string) => {
   const needle = query.trim().toLowerCase()
-  const matching = needle
-    ? notes.filter((note) => `${note.label} ${note.path}`.toLowerCase().includes(needle))
-    : notes
+  const matching = needle ? notes.filter((note) => `${note.label} ${note.path}`.toLowerCase().includes(needle)) : notes
   const groups = new Map<string, Array<MemoryNote>>()
   for (const note of matching) groups.set(note.scope, [...(groups.get(note.scope) ?? []), note])
   const rank = (scope: string) => (scope === 'me' ? 0 : scope === 'notes' ? 1 : 2)

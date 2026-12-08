@@ -1,7 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { ChevronRightIcon } from 'lucide-react'
-import { type KeyboardEvent, type MouseEvent, useEffect, useMemo, useRef, useState } from 'react'
-
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent, MouseEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   ContextMenu,
@@ -14,7 +13,7 @@ import { useEditor } from '@/features/editor/store'
 import { useGit } from '@/features/git/store'
 import type { GitChange } from '@/features/git/types'
 import { cn } from '@/lib/utils'
-
+import { ChevronRightIcon } from 'lucide-react'
 import {
   GIT_CHANGE_STYLES,
   INDENT,
@@ -72,7 +71,7 @@ const TreeRowButton = ({
   const nameChange = change ?? containedChange ?? (isIgnored ? 'ignored' : undefined)
   return (
     <button
-      type="button"
+      type='button'
       role={isSticky ? undefined : 'treeitem'}
       aria-level={isSticky ? undefined : depth + 1}
       aria-expanded={entry.isDir && !isSticky ? isOpen : undefined}
@@ -96,11 +95,11 @@ const TreeRowButton = ({
             <span
               key={level}
               aria-hidden
-              className="pointer-events-none absolute inset-y-0 w-px bg-sidebar-border"
+              className='pointer-events-none absolute inset-y-0 w-px bg-sidebar-border'
               style={{ left: ROW_PADDING + level * INDENT + TWISTIE_WIDTH / 2 }}
             />
           ))}
-      <span className="flex shrink-0 items-center justify-center" style={{ width: TWISTIE_WIDTH }}>
+      <span className='flex shrink-0 items-center justify-center' style={{ width: TWISTIE_WIDTH }}>
         {entry.isDir ? (
           <ChevronRightIcon className={cn('size-4 text-muted-foreground', isOpen && 'rotate-90')} />
         ) : null}
@@ -164,13 +163,13 @@ const DraftRow = ({ draft, top, depth }: DraftRowProps) => {
 
   return (
     <div
-      className="absolute inset-x-0 z-20 flex items-center pr-2"
+      className='absolute inset-x-0 z-20 flex items-center pr-2'
       style={{ top, height: ROW_HEIGHT, paddingLeft: ROW_PADDING + depth * INDENT + TWISTIE_WIDTH }}
     >
       <FileIcon
         name={name || (draft.kind === 'dir' ? 'folder' : 'file')}
         isDir={draft.kind === 'dir'}
-        className="mr-1.5"
+        className='mr-1.5'
       />
       <input
         autoFocus
@@ -188,15 +187,15 @@ const DraftRow = ({ draft, top, depth }: DraftRowProps) => {
           if (!name.trim()) setDraft(null)
         }}
         className={cn(
-          'input-field h-[20px] min-w-0 flex-1 px-1 text-[13px]',
+          'h-[20px] min-w-0 flex-1 input-field px-1 text-[13px]',
           error && 'border-destructive focus-within:border-destructive'
         )}
       />
       {error ? (
         <p
-          id="file-draft-error"
-          role="alert"
-          className="absolute top-full right-2 z-30 rounded-b-md border border-t-0 border-destructive bg-popover px-2 py-1 text-[12px] text-destructive"
+          id='file-draft-error'
+          role='alert'
+          className='absolute top-full right-2 z-30 rounded-b-md border border-t-0 border-destructive bg-popover px-2 py-1 text-[12px] text-destructive'
           style={{ left: ROW_PADDING + depth * INDENT + TWISTIE_WIDTH + 20 }}
         >
           {error}
@@ -420,28 +419,28 @@ export const FileTree = ({ root, name }: FileTreeProps) => {
       <ContextMenuTrigger asChild>
         <div
           ref={treeRef}
-          role="tree"
+          role='tree'
           aria-label={t`${name} files`}
-          className="relative"
+          className='relative'
           style={rowCount > 0 ? { height: rowCount * ROW_HEIGHT } : undefined}
           onKeyDown={handleKeyDown}
           onContextMenu={handleContextMenu}
         >
           {rootEntries === undefined && rootError ? (
-            <div className="flex flex-col items-start gap-2 p-3 text-xs">
-              <p className="break-all text-muted-foreground">{rootError}</p>
-              <Button variant="outline" size="xs" onClick={() => void loadDir(root)}>
+            <div className='flex flex-col items-start gap-2 p-3 text-xs'>
+              <p className='break-all text-muted-foreground'>{rootError}</p>
+              <Button variant='outline' size='xs' onClick={() => void loadDir(root)}>
                 <Trans>Try again</Trans>
               </Button>
             </div>
           ) : null}
           {rootEntries === undefined && !rootError ? (
-            <p className="p-3 text-xs text-muted-foreground">
+            <p className='p-3 text-xs text-muted-foreground'>
               <Trans>Loading…</Trans>
             </p>
           ) : null}
           {rootEntries?.length === 0 && draftIndex === null ? (
-            <p className="p-3 text-xs text-muted-foreground">
+            <p className='p-3 text-xs text-muted-foreground'>
               <Trans>This folder is empty.</Trans>
             </p>
           ) : null}
@@ -453,7 +452,7 @@ export const FileTree = ({ root, name }: FileTreeProps) => {
               depth={draftDepth}
             />
           ) : null}
-          <div aria-hidden className="sticky top-0 z-10 h-0">
+          <div aria-hidden className='sticky top-0 z-10 h-0'>
             {sticky.map(({ index, top }, slot) => {
               const row = rows[index]
               return row
@@ -472,7 +471,7 @@ export const FileTree = ({ root, name }: FileTreeProps) => {
           })}
         </div>
       </ContextMenuTrigger>
-      <ContextMenuContent className="min-w-48" onCloseAutoFocus={handleMenuCloseAutoFocus}>
+      <ContextMenuContent className='min-w-48' onCloseAutoFocus={handleMenuCloseAutoFocus}>
         <ContextMenuItem onSelect={() => startDraft(root, menuTarget, 'file')}>
           <Trans>New File…</Trans>
         </ContextMenuItem>

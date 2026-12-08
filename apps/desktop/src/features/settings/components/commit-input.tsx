@@ -1,5 +1,4 @@
 import { useState } from 'react'
-
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 
@@ -46,7 +45,7 @@ export const CommitInput = ({ id, value, placeholder, describedBy, className, on
       placeholder={placeholder}
       aria-describedby={describedBy}
       spellCheck={false}
-      autoComplete="off"
+      autoComplete='off'
       onChange={(event) => setDraft(event.target.value)}
       onBlur={() => void handleCommit()}
       onKeyDown={handleKeyDown}

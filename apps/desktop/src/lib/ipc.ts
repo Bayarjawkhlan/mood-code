@@ -1,9 +1,9 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { homeDir } from '@tauri-apps/api/path'
-import type { Command, Event as RemoteEvent, Outcome } from '@mood-code/protocol'
+import type { Command, Outcome, Event as RemoteEvent } from '@mood-code/protocol'
 
-export type UpdatesMode = 'ready' | 'development' | 'unconfigured'
+type UpdatesMode = 'ready' | 'development' | 'unconfigured'
 export type AppAbout = { version: string; tauriVersion: string; webviewVersion: string | null; updates: UpdatesMode }
 // `date` is the release's RFC 3339 `pub_date` from latest.json.
 export type UpdateInfo = { version: string; currentVersion: string; notes: string | null; date: string | null }
@@ -40,7 +40,7 @@ export type GitTool =
   | { type: 'ready'; version: string; path: string }
   | { type: 'missing'; reason: GitMissingReason; detail: string | null; homebrew: boolean }
 export type ScmProvider = 'github' | 'gitlab' | 'forgejo' | 'azureDevops'
-export type ScmState =
+type ScmState =
   | { type: 'missing' }
   | { type: 'signedOut' }
   | { type: 'signedIn'; account: string | null }
@@ -69,12 +69,12 @@ export type SimDevice = {
   kind: SimDeviceKind
 }
 export type IosMissingReason = 'noDeveloperTools' | 'commandLineToolsOnly' | 'broken'
-export type IosTool =
+type IosTool =
   | { type: 'ready'; xcode: string | null; developerDir: string }
   | { type: 'missing'; reason: IosMissingReason; detail: string | null }
   | { type: 'unsupported' }
 // `install` is a shell command for a terminal tab, null without Homebrew.
-export type AndroidTool =
+type AndroidTool =
   | { type: 'ready'; sdk: string | null; emulatorVersion: string | null; adb: boolean; adbVersion: string | null }
   | { type: 'missing'; install: string | null }
 export type SimulatorTools = { ios: IosTool; android: AndroidTool; homebrew: boolean }
@@ -106,7 +106,7 @@ export type IssueQuery = {
   labels: Array<string>
   after: string | null
 }
-export type IssueComment = { author: string | null; body: string; createdAt: string; url: string }
+type IssueComment = { author: string | null; body: string; createdAt: string; url: string }
 export type IssueDetail = {
   number: number
   title: string
@@ -177,11 +177,11 @@ export type ProviderKindInfo = {
 }
 
 // `value` is null for a secret; its value lives in the macOS keychain.
-export type ProviderEnvVar = { name: string; value: string | null; secret: boolean }
+type ProviderEnvVar = { name: string; value: string | null; secret: boolean }
 // For a secret, `value` null keeps the value already saved.
 export type ProviderEnvVarInput = { name: string; value: string | null; secret: boolean }
 
-export type CustomModel = { id: string; displayName: string }
+type CustomModel = { id: string; displayName: string }
 // `order` lists model ids in the owner's order; models missing from it follow in the CLI's order.
 export type ModelPrefs = {
   favorites: Array<string>
@@ -246,7 +246,7 @@ export type UsageWindow = (
   resetsAt: number | null
 }
 
-export type Usage = { windows: Array<UsageWindow>; fetchedAt: number; source: 'api' | 'cli' }
+type Usage = { windows: Array<UsageWindow>; fetchedAt: number; source: 'api' | 'cli' }
 
 export type UsageRead =
   | { type: 'fresh'; usage: Usage }
@@ -312,7 +312,7 @@ export type OpenSessionRequest = {
   memory: MemoryRequest | null
 }
 
-export type MemoryProject = { name: string; path: string }
+type MemoryProject = { name: string; path: string }
 export type MemoryRequest = { project: MemoryProject | null }
 // Paths are vault-relative without `.md` (`me/preferences`); `index` is the index file the note is listed in.
 export type MemoryUndo = {
@@ -341,7 +341,7 @@ export type CatalogModel = {
   defaultEffort: string | null
   supportsFast: boolean
 }
-export type CatalogCommand = { name: string; description: string; argumentHint: string }
+type CatalogCommand = { name: string; description: string; argumentHint: string }
 export type Catalog = {
   models: Array<CatalogModel>
   commands: Array<CatalogCommand>
@@ -418,7 +418,7 @@ export type Repeat =
   | { type: 'custom'; cron: string }
 // `after` (Unix ms): due times at or before it are already handled.
 export type ScheduleEntry = { id: string; repeat: Repeat; enabled: boolean; after: number; running: boolean }
-export type ScheduleFireKind = 'run' | 'runLate' | 'skippedRunning'
+type ScheduleFireKind = 'run' | 'runLate' | 'skippedRunning'
 export type ScheduleFire = { scheduleId: string; dueAt: number; firedAt: number; kind: ScheduleFireKind }
 export type ScheduleFiles = { instructions: string; proposed: string | null }
 export type ImportableTask = { folder: string; name: string; description: string; instructions: string }
@@ -465,7 +465,7 @@ export type ThemeExtension = {
   license: string
   icon: string | null
 }
-export type ThemeContribution = { label: string | null; uiTheme: string | null; path: string }
+type ThemeContribution = { label: string | null; uiTheme: string | null; path: string }
 // `files`: the package's JSON and plist text by VSIX path (`extension/themes/x.json`).
 export type ThemePackage = {
   id: string
@@ -481,7 +481,7 @@ export type RemoteServerState =
   | { state: 'listening'; port: number }
   | { state: 'portInUse'; port: number }
   | { state: 'error'; message: string }
-export type RemoteAddress = { ip: string; kind: 'lan' | 'tailscale'; interface: string }
+type RemoteAddress = { ip: string; kind: 'lan' | 'tailscale'; interface: string }
 export type RemotePeer = 'lan' | 'tailscale' | 'local' | 'other'
 // `fingerprint` is the first 8 base32 characters of the SHA-256 of the phone's public key, also shown on the phone.
 export type RemoteDevice = {
@@ -493,8 +493,8 @@ export type RemoteDevice = {
   fingerprint: string
   connection: RemotePeer | null
 }
-export type RemotePairRequest = { requestId: string; deviceName: string; platform: string; fingerprint: string }
-export type RemotePairing = {
+type RemotePairRequest = { requestId: string; deviceName: string; platform: string; fingerprint: string }
+type RemotePairing = {
   expiresAt: number | null
   request: RemotePairRequest | null
   paired: { deviceId: string; name: string } | null
@@ -511,9 +511,7 @@ export type RemoteStatus = {
   pairing: RemotePairing
   dispatcher: boolean
 }
-export type RemoteConfigPatch = Partial<
-  Pick<RemoteStatus, 'enabled' | 'port' | 'listen' | 'customAddresses'>
->
+export type RemoteConfigPatch = Partial<Pick<RemoteStatus, 'enabled' | 'port' | 'listen' | 'customAddresses'>>
 export type RemotePairStart = { link: string; svg: string; expiresAt: number }
 export type RemoteBridgeMessage =
   | { type: 'command'; dispatchId: number; deviceId: string; command: Command }
@@ -571,8 +569,7 @@ export const ipc = {
   issuesLabels: (root: string) => invoke<Array<IssueLabel>>('issues_labels', { root }),
   projectIcon: (root: string) => invoke<FoundIcon | null>('project_icon', { root }),
   imageDataUrl: (path: string) => invoke<string>('image_data_url', { path }),
-  saveProjectIcon: (projectId: string, dataUrl: string) =>
-    invoke<string>('save_project_icon', { projectId, dataUrl }),
+  saveProjectIcon: (projectId: string, dataUrl: string) => invoke<string>('save_project_icon', { projectId, dataUrl }),
   readProjectIcon: (projectId: string) => invoke<string | null>('read_project_icon', { projectId }),
   removeProjectIcon: (projectId: string) => invoke<void>('remove_project_icon', { projectId }),
   scratchDir: (threadId: string) => invoke<string>('scratch_dir', { threadId }),
@@ -627,8 +624,7 @@ export const ipc = {
     invoke<ProviderInstance>('provider_set_models', { id, models }),
   usageRead: (account: AccountRef) => invoke<UsageRead>('usage_read', { account }),
   // Returns when the resume fires (Unix ms): a minute after `resetsAt`, or after now when that has passed.
-  limitResumeSet: (threadId: string, resetsAt: number) =>
-    invoke<number>('limit_resume_set', { threadId, resetsAt }),
+  limitResumeSet: (threadId: string, resetsAt: number) => invoke<number>('limit_resume_set', { threadId, resetsAt }),
   limitResumeClear: (threadId: string) => invoke<void>('limit_resume_clear', { threadId }),
   onLimitResumeDue: (handler: (threadId: string) => void) =>
     listen<string>('limit-resume-due', (event) => handler(event.payload)),
@@ -676,8 +672,7 @@ export const ipc = {
     invoke<FormatterRoute>('format_resolve', { root, path, config }),
   formatText: (root: string, path: string, text: string, config: FormatterConfig) =>
     invoke<string>('format_text', { root, path, text, config }),
-  prettierConfig: (root: string, path: string) =>
-    invoke<Record<string, unknown>>('prettier_config', { root, path }),
+  prettierConfig: (root: string, path: string) => invoke<Record<string, unknown>>('prettier_config', { root, path }),
   formattersStatus: (root: string | null) => invoke<FormattersStatus>('formatters_status', { root }),
   formatterDownload: (tool: FormatterTool, onProgress: (progress: FormatterDownloadProgress) => void) => {
     const channel = new Channel<FormatterDownloadProgress>()
@@ -729,8 +724,7 @@ export const ipc = {
   memoryVault: () => invoke<string>('memory_vault'),
   memoryNotes: () => invoke<Array<MemoryNote>>('memory_notes'),
   // Project path → its vault folder; a project that never ran a thread with memory is missing.
-  memoryProjectFolders: (paths: Array<string>) =>
-    invoke<Record<string, string>>('memory_project_folders', { paths }),
+  memoryProjectFolders: (paths: Array<string>) => invoke<Record<string, string>>('memory_project_folders', { paths }),
   memoryDelete: (path: string) => invoke<MemoryChange>('memory_delete', { path }),
   memoryUndo: (undo: MemoryUndo) => invoke<void>('memory_undo', { undo }),
   // Runs the curator once; resolves to the changes it made, usually none.
@@ -741,8 +735,7 @@ export const ipc = {
   remotePairStart: () => invoke<RemotePairStart>('remote_pair_start'),
   remotePairCancel: () => invoke<void>('remote_pair_cancel'),
   // False when the phone stopped waiting before the answer.
-  remotePairAnswer: (requestId: string, allow: boolean) =>
-    invoke<boolean>('remote_pair_answer', { requestId, allow }),
+  remotePairAnswer: (requestId: string, allow: boolean) => invoke<boolean>('remote_pair_answer', { requestId, allow }),
   remoteRevoke: (deviceId: string) => invoke<void>('remote_revoke', { deviceId }),
   remoteResetKey: () => invoke<void>('remote_reset_key'),
   // Attaching again replaces the channel; until a page attaches, phones get desktopNotReady.

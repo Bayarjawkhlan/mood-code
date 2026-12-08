@@ -1,9 +1,9 @@
 import { t } from '@lingui/core/macro'
-
 import { THEMES } from '@/features/settings/constants'
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/store'
 import type { ThemePackage } from '@/lib/ipc'
 import {
+  TOKEN_NAMES,
   guessScheme,
   isHex,
   isT3Palette,
@@ -12,15 +12,11 @@ import {
   mapTheme,
   normalizeHex,
   parseJsonc,
-  type Scheme,
   schemeOf,
   t3PaletteTheme,
-  themeBlock,
-  type ThemeSource,
-  TOKEN_NAMES,
-  type TokenColor
+  themeBlock
 } from '@/lib/theme-map'
-
+import type { Scheme, ThemeSource, TokenColor } from '@/lib/theme-map'
 import { MAX_THEME_LABEL, USER_THEMES_STYLE_ID } from './constants'
 import type { PackageThemes, ThemeDraft, UserTheme } from './types'
 
@@ -35,7 +31,7 @@ const cleanLabel = (value: unknown, fallback: string) => {
   return label || fallback
 }
 
-export const cleanTokens = (raw: unknown): Record<string, string> => {
+const cleanTokens = (raw: unknown): Record<string, string> => {
   if (!isRecord(raw)) return {}
   return Object.fromEntries(
     TOKEN_NAMES.flatMap((name) => {
@@ -87,7 +83,7 @@ export const writeStyle = (id: string, css: string) => {
   if (!existing) document.head.append(style)
 }
 
-export const userThemeCss = (themes: ReadonlyArray<UserTheme>) =>
+const userThemeCss = (themes: ReadonlyArray<UserTheme>) =>
   themes.map((theme) => themeCss(theme.id, theme.scheme, theme.tokens)).join('\n\n')
 
 export const writeUserThemes = (themes: ReadonlyArray<UserTheme>) =>
@@ -105,8 +101,7 @@ export const tokensOf = (id: string): Record<string, string> => {
   return tokens
 }
 
-const tokensFrom = (source: ThemeSource, scheme: Scheme) =>
-  Object.fromEntries(mapTheme({ scheme, ...source }).values)
+const tokensFrom = (source: ThemeSource, scheme: Scheme) => Object.fromEntries(mapTheme({ scheme, ...source }).values)
 
 const plistValue = (element: Element): unknown => {
   const children = [...element.children]
@@ -130,14 +125,14 @@ const plistValue = (element: Element): unknown => {
 }
 
 // A `.tmTheme` is a plist whose `settings` array holds the same rules as `tokenColors`.
-const parseTmTheme = (xml: string): TokenColor[] => {
+const parseTmTheme = (xml: string): Array<TokenColor> => {
   const document = new DOMParser().parseFromString(xml, 'application/xml')
   const root = document.querySelector('parsererror') ? null : document.documentElement.firstElementChild
   const theme = root ? plistValue(root) : null
   if (!isRecord(theme) || !Array.isArray(theme.settings)) {
     throw new Error(t`A token colour file is not a TextMate theme`)
   }
-  return theme.settings.flatMap((rule): TokenColor[] => {
+  return theme.settings.flatMap((rule): Array<TokenColor> => {
     if (!isRecord(rule) || !isRecord(rule.settings)) return []
     const { foreground, background } = rule.settings
     return [
@@ -202,7 +197,7 @@ const fromVsCode = (text: string, name: unknown, type: unknown): ThemeDraft => {
       }
     })
   } catch (error) {
-    throw new Error(errorText(error).includes('another format') ? includeHint() : errorText(error))
+    throw new Error(errorText(error).includes('another format') ? includeHint() : errorText(error), { cause: error })
   }
   const scheme = schemeOf(type) ?? guessScheme(source)
   return {

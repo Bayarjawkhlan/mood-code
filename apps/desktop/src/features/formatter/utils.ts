@@ -1,13 +1,12 @@
 import { t } from '@lingui/core/macro'
 import type { Options, Plugin } from 'prettier'
 import { toast } from 'sonner'
-
 import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { commandTabKey, openCommandTab } from '@/features/terminal/utils'
 import { i18n } from '@/lib/i18n'
-import { type CustomFormatter, type FormatError, type FormatterConfig, type FormatterTool, ipc } from '@/lib/ipc'
-
+import { ipc } from '@/lib/ipc'
+import type { CustomFormatter, FormatError, FormatterConfig, FormatterTool } from '@/lib/ipc'
 import { FORMATTERS } from './constants'
 import { useFormatter } from './store'
 
@@ -98,7 +97,7 @@ const formatWithBundledPrettier = async (root: string, path: string, text: strin
     // A file type none of the bundled parsers knows has no formatter, which is not a failure.
     if (error instanceof Error && error.name === 'UndefinedParserError') return null
     // Prettier appends a code frame after the first line; the toast keeps the message.
-    throw new Error(errorText(error).split('\n')[0])
+    throw new Error(errorText(error).split('\n')[0], { cause: error })
   }
 }
 

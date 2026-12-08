@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-
 import type { DirGrantRequest, PendingApproval } from './types'
 
 const NONE: Array<PendingApproval> = []

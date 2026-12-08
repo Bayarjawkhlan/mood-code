@@ -1,7 +1,5 @@
 import { create } from 'zustand'
-
 import type { RightSidebarTabId } from '@/features/right-sidebar/types'
-
 import {
   DEFAULT_EDITOR_WIDTH,
   DEFAULT_RIGHT_SIDEBAR_WIDTH,

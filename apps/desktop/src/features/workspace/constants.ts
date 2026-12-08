@@ -9,7 +9,6 @@ import {
   FolderIcon,
   Gamepad2Icon,
   GlobeIcon,
-  type LucideIcon,
   PackageIcon,
   PaletteIcon,
   RocketIcon,
@@ -19,7 +18,7 @@ import {
   SquareTerminalIcon,
   WrenchIcon
 } from 'lucide-react'
-
+import type { LucideIcon } from 'lucide-react'
 import type { SnoozePreset } from './types'
 
 export const NO_PROJECT = 'none'

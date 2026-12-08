@@ -1,0 +1,57 @@
+# Connection
+
+How the phone pairs with a desktop and stays in step with it. The protocol itself is in
+[packages/protocol](../../../../packages/protocol/README.md).
+
+| File                                | Owns                                                                   |
+| ----------------------------------- | ---------------------------------------------------------------------- |
+| `src/connection/session.ts`         | The one live client: connect, reconnect, pairing, switch and forget    |
+| `src/connection/socket.ts`          | Opening a WebSocket among several addresses; catching bad frames       |
+| `src/connection/sync.ts`            | Events and fetches into the stores; watched threads; terminal output   |
+| `src/connection/storage.ts`         | Secure storage                                                         |
+| `src/lib/pair-link.ts`              | Parsing and checking a pairing link                                    |
+| `src/features/pairing/pending-link.ts` | Handing a parsed link to the pair screen                            |
+
+## Pairing
+
+1. A link arrives from the scanner, the paste field or a deep link. It carries a single-use secret, so it is passed to
+   the pair screen in memory, never as a route param.
+2. `startPairing()` creates the device key if there is none, shows its fingerprint and refuses an expired link.
+3. It opens the link's addresses and runs the handshake in `pair` mode, waiting up to 75 s for **Allow** on the desktop.
+4. It saves the desktop record (identified by the desktop's public key), makes it the active one and keeps the
+   connection.
+
+## Socket and session
+
+- `openFirst()` tries the addresses 300 ms apart; the first to open wins and the rest are closed.
+- One client at a time, for the active desktop. `request()` fails with `OfflineError` when there is none.
+- The status in the `connection` store is `idle`, `connecting`, `connected` (over LAN or Tailscale) or `offline` with a
+  problem and a message.
+- A `generation` counter is bumped on every switch, forget, pairing and manual retry. Async work from an older
+  generation must drop its result.
+
+## Reconnect
+
+- Backoff from 1 s, doubling to 30 s, with ±20% jitter. A desktop that seems to have unpaired the phone, or speaks
+  another protocol version, is retried every 30 s.
+- The last address that worked is tried first.
+- It also retries at once when the app comes to the front while offline, and on **Retry now** or pull to refresh.
+
+## What may forget a desktop
+
+Close codes and `hsError` frames travel in plaintext and can be forged: they are shown to the user and nothing more.
+Only the encrypted `deviceRevoked` event removes a desktop automatically.
+
+## Sync
+
+- On every connection: projects, threads and snooze options are fetched, and each watched thread is watched again with
+  its details and the newest 50 transcript items.
+- A thread screen calls `watchThread` and `unwatchThread`; the calls are counted, so two screens can share a thread.
+- Older pages are fetched with `before`; a `staleCursor` error or a `transcriptReset` event reloads the newest page.
+- Unknown events from a newer desktop are ignored. A malformed one drops the connection and reconnects.
+
+## Secure storage
+
+`expo-secure-store`, readable after the first unlock and never moved to another device. It holds the device key (one
+for all desktops), one record per paired desktop, the list of their ids and the app settings. Forgetting the last
+desktop deletes the key too, so the next pairing starts fresh.

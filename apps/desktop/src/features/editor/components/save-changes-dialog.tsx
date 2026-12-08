@@ -1,7 +1,6 @@
 import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useRef } from 'react'
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,7 +12,6 @@ import {
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
 import { FileIcon } from '@/features/files/components/file-icon'
-
 import { useEditor } from '../store'
 import { discardAndClose, saveAndClose, tabLabel, tabTooltip } from '../utils'
 
@@ -48,7 +46,7 @@ export const SaveChangesDialog = () => {
   const unsavedCount = unsaved.length
   return (
     <AlertDialog open={closing !== null} onOpenChange={handleOpenChange}>
-      <AlertDialogContent className="data-[size=default]:sm:max-w-md" onOpenAutoFocus={handleOpenAutoFocus}>
+      <AlertDialogContent className='data-[size=default]:sm:max-w-md' onOpenAutoFocus={handleOpenAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>
             {single
@@ -60,18 +58,18 @@ export const SaveChangesDialog = () => {
           </AlertDialogDescription>
         </AlertDialogHeader>
         {single ? null : (
-          <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto text-sm">
+          <ul className='flex max-h-48 flex-col gap-1 overflow-y-auto text-sm'>
             {unsaved.map((tab) => (
-              <li key={tab.id} className="flex min-w-0 items-center gap-1.5" title={tabTooltip(tab)}>
-                <FileIcon name={tab.name} className="size-3.5 shrink-0" />
-                <span className="truncate">{tabLabel(tab)}</span>
-                <span className="truncate text-xs text-muted-foreground">{tabTooltip(tab)}</span>
+              <li key={tab.id} className='flex min-w-0 items-center gap-1.5' title={tabTooltip(tab)}>
+                <FileIcon name={tab.name} className='size-3.5 shrink-0' />
+                <span className='truncate'>{tabLabel(tab)}</span>
+                <span className='truncate text-xs text-muted-foreground'>{tabTooltip(tab)}</span>
               </li>
             ))}
           </ul>
         )}
         <AlertDialogFooter>
-          <AlertDialogAction variant="outline" className="sm:mr-auto" onClick={handleDiscard}>
+          <AlertDialogAction variant='outline' className='sm:mr-auto' onClick={handleDiscard}>
             {single ? <Trans>Don’t save</Trans> : <Trans>Don’t Save</Trans>}
           </AlertDialogAction>
           <AlertDialogCancel>

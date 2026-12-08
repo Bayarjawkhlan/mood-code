@@ -1,0 +1,49 @@
+# Desktop architecture
+
+A Tauri 2 window around a React single-page app. Rust owns every file, process and network call; the web view owns the
+app's state and decides what happens next.
+
+## Entry files
+
+| File                      | Does                                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------------- |
+| `src-tauri/src/main.rs`   | Runs the memory MCP server when started with `--memory-mcp`; otherwise fixes `PATH` and runs  |
+| `src-tauri/src/lib.rs`    | `run()`: plugins, managed state, startup work, and the `generate_handler!` list               |
+| `src/main.tsx`            | Loads the saved state with `hydrate()`, then renders, so saved threads never flash            |
+| `src/routes/__root.tsx`   | The app shell, and where the app-wide watchers start (remote, scheduler, updates, memory, …)  |
+
+The folders behind them are in [UI structure](../rules/ui/structure.md) and
+[Rust structure](../rules/rust/structure.md).
+
+## Routes
+
+- `/`: the new thread page. On startup it redirects to what the focused split last showed.
+- `/threads`: a layout route that renders the thread splits. Its children (a thread, a sub-thread, the schedules pages)
+  have no component: the URL only says what the focused split shows.
+- Settings is a dialog, not a route.
+
+## State
+
+- Zustand stores in the web view hold the state. `src/lib/persist.ts` saves the persisted part to `state.json`, shortly
+  after a store changes, with a version number and migrations ([ADR 0005](../../../../docs/adr/0005-json-state-file.md)).
+- `state.json` is in the app data folder (`src-tauri/src/app/store.rs`). A file that can't be read is moved aside to
+  `state.json.bak-<time>` and the app starts fresh.
+- Rust keeps its own files beside it, such as `providers.json` and `remote.json`. Folders the user opens (schedules,
+  the memory vault) are in `~/.mood-code`.
+- `MOOD_CODE_DATA_DIR` moves both folders, so a test run never touches real data.
+
+## Commands and events
+
+Every call goes through `ipc` in `src/lib/ipc.ts`. A command that streams gets its own channel: agent sessions,
+terminals, search, downloads and the phone bridge. Broadcasts are global events: `fs-changed`, `menu-command`,
+`quit-requested`, `quit-hold-released`, `schedule-fired`, `schedule-files-changed`, `limit-resume-due` and
+`remote-changed`. When to use which: [IPC](../rules/rust/ipc.md).
+
+## Processes and background work
+
+- **Agents**: `SessionHost` (`src-tauri/src/agents/host.rs`) keeps a long-lived CLI process, or a session on a shared
+  server, per thread, and streams its events to the web view. See [Agent CLIs](../rules/rust/agents.md).
+- **Terminals**: pty shells owned by `src-tauri/src/terminal/`.
+- **Timers**: schedules and usage-limit resumes are timed in `src-tauri/src/automation/`, which only emits an event;
+  the web view starts the run. Closing the window hides it to the tray, so the web view stays alive.
+- **Phone server**: off until turned on in Settings → Devices ([phone remote](../rules/rust/remote.md)).

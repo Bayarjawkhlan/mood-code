@@ -1,11 +1,9 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { BrainIcon } from 'lucide-react'
-
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { SettingsRowFrame } from '@/features/settings/components/settings-card'
 import type { Project } from '@/features/workspace/types'
-
+import { BrainIcon } from 'lucide-react'
 import { useMemory } from '../store'
 import { showProjectNotes } from '../utils'
 
@@ -21,11 +19,11 @@ export const ProjectMemoryGroup = ({ project }: ProjectMemoryGroupProps) => {
 
   const id = `project-memory-${project.id}`
   return (
-    <section className="flex flex-col gap-2">
-      <h3 className="px-4 text-xs font-medium text-muted-foreground">
+    <section className='flex flex-col gap-2'>
+      <h3 className='px-4 text-xs font-medium text-muted-foreground'>
         <Trans>Memory</Trans>
       </h3>
-      <div className="divide-y rounded-lg border bg-card">
+      <div className='divide-y rounded-lg border bg-card'>
         <SettingsRowFrame
           id={id}
           title={t`Use memory in this project`}
@@ -48,8 +46,8 @@ export const ProjectMemoryGroup = ({ project }: ProjectMemoryGroupProps) => {
           title={t`Project notes`}
           description={t`What the memory vault keeps about this project.`}
         >
-          <Button id={`${id}-notes`} variant="outline" size="sm" onClick={handleShowNotes}>
-            <BrainIcon data-icon="inline-start" />
+          <Button id={`${id}-notes`} variant='outline' size='sm' onClick={handleShowNotes}>
+            <BrainIcon data-icon='inline-start' />
             <Trans>Show its memory</Trans>
           </Button>
         </SettingsRowFrame>

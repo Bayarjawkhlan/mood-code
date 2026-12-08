@@ -1,6 +1,4 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { ArrowDownUpIcon, CheckIcon, FilterIcon, RefreshCwIcon, SearchIcon } from 'lucide-react'
-
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -19,7 +17,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useTranslate } from '@/lib/i18n'
 import type { IssueLabel, IssueSort, IssueStateFilter } from '@/lib/ipc'
-
+import { ArrowDownUpIcon, CheckIcon, FilterIcon, RefreshCwIcon, SearchIcon } from 'lucide-react'
 import { SORT_OPTIONS, STATE_OPTIONS } from '../constants'
 import type { IssueFilters } from '../types'
 import { labelStyle } from '../utils'
@@ -60,8 +58,8 @@ export const IssuesToolbar = ({
   const sortOption = SORT_OPTIONS.find((option) => option.id === filters.sort)
   const sortLabel = sortOption ? translate(sortOption.label) : t`Sort`
   return (
-    <div className="flex shrink-0 items-center gap-2 border-b px-4 py-2">
-      <InputGroup className="h-8 max-w-md flex-1">
+    <div className='flex shrink-0 items-center gap-2 border-b px-4 py-2'>
+      <InputGroup className='h-8 max-w-md flex-1'>
         <InputGroupAddon>
           <SearchIcon />
         </InputGroupAddon>
@@ -76,12 +74,12 @@ export const IssuesToolbar = ({
       </InputGroup>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="sm" variant="outline">
+          <Button size='sm' variant='outline'>
             <ArrowDownUpIcon />
             {sortLabel}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="min-w-44">
+        <DropdownMenuContent align='start' className='min-w-44'>
           <DropdownMenuRadioGroup
             value={filters.sort}
             onValueChange={(value) => onFilters({ sort: value as IssueSort })}
@@ -96,41 +94,41 @@ export const IssuesToolbar = ({
       </DropdownMenu>
       <Popover>
         <PopoverTrigger asChild>
-          <Button size="sm" variant="outline">
+          <Button size='sm' variant='outline'>
             <FilterIcon />
             <Trans>Filters</Trans>
             {activeFilters > 0 ? (
-              <Badge variant="secondary" className="h-4 min-w-4 px-1 text-[10px] tabular-nums">
+              <Badge variant='secondary' className='h-4 min-w-4 px-1 text-[10px] tabular-nums'>
                 {activeFilters}
               </Badge>
             ) : null}
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="flex w-72 flex-col gap-3 p-3">
+        <PopoverContent align='start' className='flex w-72 flex-col gap-3 p-3'>
           <ToggleGroup
-            type="single"
-            variant="outline"
-            size="sm"
+            type='single'
+            variant='outline'
+            size='sm'
             value={filters.state}
             onValueChange={(value) => (value ? onFilters({ state: value as IssueStateFilter }) : null)}
             aria-label={t`State`}
-            className="w-full"
+            className='w-full'
           >
             {STATE_OPTIONS.map((option) => (
-              <ToggleGroupItem key={option.id} value={option.id} className="flex-1">
+              <ToggleGroupItem key={option.id} value={option.id} className='flex-1'>
                 {translate(option.label)}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <div className="flex flex-col gap-2">
-            <Label className="gap-2 font-normal">
+          <div className='flex flex-col gap-2'>
+            <Label className='gap-2 font-normal'>
               <Checkbox
                 checked={filters.assignedToMe}
                 onCheckedChange={(checked) => onFilters({ assignedToMe: checked === true })}
               />
               <Trans>Assigned to me</Trans>
             </Label>
-            <Label className="gap-2 font-normal">
+            <Label className='gap-2 font-normal'>
               <Checkbox
                 checked={filters.createdByMe}
                 onCheckedChange={(checked) => onFilters({ createdByMe: checked === true })}
@@ -138,9 +136,9 @@ export const IssuesToolbar = ({
               <Trans>Created by me</Trans>
             </Label>
           </div>
-          <Command className="rounded-md border bg-transparent">
+          <Command className='rounded-md border bg-transparent'>
             <CommandInput placeholder={t`Filter labels`} />
-            <CommandList className="max-h-52">
+            <CommandList className='max-h-52'>
               <CommandEmpty>{labels === null ? t`Loading labels…` : t`No label matches.`}</CommandEmpty>
               <CommandGroup>
                 {(labels ?? []).map((label) => (
@@ -148,10 +146,10 @@ export const IssuesToolbar = ({
                     <span
                       aria-hidden
                       style={{ backgroundColor: labelStyle(label.color).backgroundColor }}
-                      className="size-2.5 shrink-0 rounded-full"
+                      className='size-2.5 shrink-0 rounded-full'
                     />
-                    <span className="min-w-0 flex-1 truncate">{label.name}</span>
-                    {filters.labels.includes(label.name) ? <CheckIcon className="size-3.5" /> : null}
+                    <span className='min-w-0 flex-1 truncate'>{label.name}</span>
+                    {filters.labels.includes(label.name) ? <CheckIcon className='size-3.5' /> : null}
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -161,12 +159,12 @@ export const IssuesToolbar = ({
       </Popover>
       <IconTooltip label={t`Refresh`}>
         <Button
-          size="icon-sm"
-          variant="ghost"
+          size='icon-sm'
+          variant='ghost'
           aria-label={t`Refresh issues`}
           disabled={isLoading}
           onClick={onRefresh}
-          className="ml-auto"
+          className='ml-auto'
         >
           <RefreshCwIcon className={isLoading ? 'animate-spin' : undefined} />
         </Button>

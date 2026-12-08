@@ -1,14 +1,23 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
-
 import type { GitMissingReason, ScmProvider } from '@/lib/ipc'
-
 import type { ScmRow } from './types'
 
-export const SCM_PROVIDERS = ['github', 'gitlab', 'forgejo', 'azureDevops'] as const satisfies ReadonlyArray<ScmProvider>
+export const SCM_PROVIDERS = [
+  'github',
+  'gitlab',
+  'forgejo',
+  'azureDevops'
+] as const satisfies ReadonlyArray<ScmProvider>
 
 // Bitbucket has no official CLI, so it is listed without a switch.
-export const SCM_ROWS = ['github', 'gitlab', 'forgejo', 'bitbucket', 'azureDevops'] as const satisfies ReadonlyArray<ScmRow>
+export const SCM_ROWS = [
+  'github',
+  'gitlab',
+  'forgejo',
+  'bitbucket',
+  'azureDevops'
+] as const satisfies ReadonlyArray<ScmRow>
 
 type ProviderInfo = {
   name: string

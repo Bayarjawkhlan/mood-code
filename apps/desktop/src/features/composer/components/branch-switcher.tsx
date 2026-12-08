@@ -1,7 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { CheckIcon, ChevronDownIcon, GitBranchIcon, GitBranchPlusIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
-
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -9,7 +7,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useGit } from '@/features/git/store'
 import { checkoutBranch, createBranch } from '@/features/git/utils'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
-import { type GitBranch, type GitBranches, ipc } from '@/lib/ipc'
+import { ipc } from '@/lib/ipc'
+import type { GitBranch, GitBranches } from '@/lib/ipc'
+import { CheckIcon, ChevronDownIcon, GitBranchIcon, GitBranchPlusIcon } from 'lucide-react'
 
 type BranchSwitcherProps = { root: string; isBusy: boolean; isCompact?: boolean }
 
@@ -66,17 +66,17 @@ export const BranchSwitcher = ({ root, isBusy, isCompact }: BranchSwitcherProps)
   const label = t`Branch: ${branchName}`
   const trigger = (
     <Button
-      variant="ghost"
+      variant='ghost'
       size={isCompact ? 'icon-xs' : 'xs'}
       disabled={isBusy || busy !== null}
       aria-label={label}
-      className="max-w-56 min-w-0 text-muted-foreground hover:text-foreground"
+      className='max-w-56 min-w-0 text-muted-foreground hover:text-foreground'
     >
       <GitBranchIcon />
       {isCompact ? null : (
         <>
-          <span className="truncate">{branches.current ?? t`Detached HEAD`}</span>
-          <ChevronDownIcon className="opacity-60" />
+          <span className='truncate'>{branches.current ?? t`Detached HEAD`}</span>
+          <ChevronDownIcon className='opacity-60' />
         </>
       )}
     </Button>
@@ -85,11 +85,11 @@ export const BranchSwitcher = ({ root, isBusy, isCompact }: BranchSwitcherProps)
     return (
       <Tooltip>
         <TooltipTrigger asChild>
-          <span tabIndex={0} className="inline-flex rounded-md focus-ring">
+          <span tabIndex={0} className='inline-flex rounded-md focus-ring'>
             {trigger}
           </span>
         </TooltipTrigger>
-        <TooltipContent side="top">
+        <TooltipContent side='top'>
           <Trans>Switch branches when the threads running in this folder finish</Trans>
         </TooltipContent>
       </Tooltip>
@@ -99,16 +99,16 @@ export const BranchSwitcher = ({ root, isBusy, isCompact }: BranchSwitcherProps)
   return (
     <Popover open={isOpen} onOpenChange={handleOpenChange}>
       {isCompact ? (
-        <IconTooltip label={label} side="top">
+        <IconTooltip label={label} side='top'>
           <PopoverTrigger asChild>{trigger}</PopoverTrigger>
         </IconTooltip>
       ) : (
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       )}
-      <PopoverContent side="top" align="end" className="w-72 p-0">
-        <Command className="bg-transparent">
+      <PopoverContent side='top' align='end' className='w-72 p-0'>
+        <Command className='bg-transparent'>
           <CommandInput autoFocus value={search} onValueChange={setSearch} placeholder={t`Search or create a branch`} />
-          <CommandList className="max-h-72">
+          <CommandList className='max-h-72'>
             <CommandEmpty>
               <Trans>No branch matches.</Trans>
             </CommandEmpty>
@@ -116,7 +116,7 @@ export const BranchSwitcher = ({ root, isBusy, isCompact }: BranchSwitcherProps)
               <CommandGroup>
                 <CommandItem value={`create ${name}`} onSelect={() => void handleCreate(name)}>
                   <GitBranchPlusIcon />
-                  <span className="min-w-0 flex-1 truncate">
+                  <span className='min-w-0 flex-1 truncate'>
                     <Trans>Create branch {name}</Trans>
                   </span>
                 </CommandItem>
@@ -132,10 +132,10 @@ export const BranchSwitcher = ({ root, isBusy, isCompact }: BranchSwitcherProps)
                     onSelect={() => (isCurrent ? handleOpenChange(false) : void handleCheckout(branch))}
                   >
                     <GitBranchIcon />
-                    <span className="min-w-0 flex-1 truncate">{branch.name}</span>
+                    <span className='min-w-0 flex-1 truncate'>{branch.name}</span>
                     {isCurrent ? (
-                      <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                        <CheckIcon className="size-3" />
+                      <span className='flex shrink-0 items-center gap-1 text-xs text-muted-foreground'>
+                        <CheckIcon className='size-3' />
                         <Trans>current</Trans>
                       </span>
                     ) : null}

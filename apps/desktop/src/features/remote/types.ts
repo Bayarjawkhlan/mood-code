@@ -1,5 +1,4 @@
 import type { ChatItemView, Event, ThreadSummary } from '@mood-code/protocol'
-
 import type { PendingApproval } from '@/features/threads/types'
 import type { ChatItem, SubThread, Thread } from '@/features/workspace/types'
 

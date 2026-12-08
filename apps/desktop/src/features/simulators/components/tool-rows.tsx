@@ -1,12 +1,10 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { DownloadIcon, ExternalLinkIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-
+import { DownloadIcon, ExternalLinkIcon } from 'lucide-react'
 import { IOS_MISSING_TEXT, LINKS } from '../constants'
 import { useSimulators } from '../store'
 import { installAndroidStudio, openLink } from '../utils'
@@ -23,9 +21,9 @@ type ToolRowProps = {
 }
 
 const ToolRow = ({ name, tone, versions, isMissing, description, action }: ToolRowProps) => (
-  <div className="flex items-center gap-6 px-4 py-3">
-    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <div className="flex min-w-0 flex-wrap items-center gap-2 text-[13px] leading-5">
+  <div className='flex items-center gap-6 px-4 py-3'>
+    <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+      <div className='flex min-w-0 flex-wrap items-center gap-2 text-[13px] leading-5'>
         <span
           aria-hidden
           className={cn(
@@ -35,26 +33,26 @@ const ToolRow = ({ name, tone, versions, isMissing, description, action }: ToolR
             tone === 'off' && 'bg-muted-foreground/40'
           )}
         />
-        <span className="font-medium text-foreground">{name}</span>
+        <span className='font-medium text-foreground'>{name}</span>
         {versions.map((version) => (
-          <code key={version} className="font-mono text-xs text-muted-foreground tabular-nums">
+          <code key={version} className='font-mono text-xs text-muted-foreground tabular-nums'>
             {version}
           </code>
         ))}
         {isMissing ? (
-          <Badge variant="outline" className="text-[11px] text-muted-foreground">
+          <Badge variant='outline' className='text-[11px] text-muted-foreground'>
             <Trans>Missing</Trans>
           </Badge>
         ) : null}
       </div>
-      <div className="text-xs leading-5 text-pretty break-words text-muted-foreground">{description}</div>
+      <div className='text-xs leading-5 text-pretty break-words text-muted-foreground'>{description}</div>
     </div>
-    {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}
+    {action ? <div className='flex shrink-0 items-center gap-2'>{action}</div> : null}
   </div>
 )
 
 const Command = ({ text }: { text: string }) => (
-  <code className="rounded bg-muted px-1 py-px font-mono text-[11px] text-foreground select-text">{text}</code>
+  <code className='rounded bg-muted px-1 py-px font-mono text-[11px] text-foreground select-text'>{text}</code>
 )
 
 export const XcodeRow = () => {
@@ -65,14 +63,14 @@ export const XcodeRow = () => {
   if (ios?.type === 'unsupported') return null
 
   if (ios === null) {
-    return <ToolRow name="Xcode" tone="off" versions={[]} isMissing={false} description={t`Checking…`} />
+    return <ToolRow name='Xcode' tone='off' versions={[]} isMissing={false} description={t`Checking…`} />
   }
   if (ios.type === 'ready') {
     const { developerDir } = ios
     return (
       <ToolRow
-        name="Xcode"
-        tone="ready"
+        name='Xcode'
+        tone='ready'
         versions={ios.xcode ? [ios.xcode] : []}
         isMissing={false}
         description={t`simctl available · ${developerDir}`}
@@ -81,8 +79,8 @@ export const XcodeRow = () => {
   }
   return (
     <ToolRow
-      name="Xcode"
-      tone="attention"
+      name='Xcode'
+      tone='attention'
       versions={[]}
       isMissing
       description={[
@@ -93,8 +91,8 @@ export const XcodeRow = () => {
         .filter(Boolean)
         .join(' ')}
       action={
-        <Button variant="outline" size="sm" onClick={() => void openLink(LINKS.xcode)}>
-          <ExternalLinkIcon data-icon="inline-start" />
+        <Button variant='outline' size='sm' onClick={() => void openLink(LINKS.xcode)}>
+          <ExternalLinkIcon data-icon='inline-start' />
           <Trans>Get Xcode</Trans>
         </Button>
       }
@@ -107,7 +105,7 @@ export const AndroidRow = () => {
   const android = useSimulators((state) => state.tools?.android ?? null)
 
   if (android === null) {
-    return <ToolRow name="Android SDK" tone="off" versions={[]} isMissing={false} description={t`Checking…`} />
+    return <ToolRow name='Android SDK' tone='off' versions={[]} isMissing={false} description={t`Checking…`} />
   }
   if (android.type === 'ready') {
     const versions = [
@@ -116,7 +114,7 @@ export const AndroidRow = () => {
     ]
     return (
       <ToolRow
-        name="Android SDK"
+        name='Android SDK'
         tone={android.adb ? 'ready' : 'attention'}
         versions={versions}
         isMissing={false}
@@ -131,8 +129,8 @@ export const AndroidRow = () => {
   const { install } = android
   return (
     <ToolRow
-      name="Android SDK"
-      tone="attention"
+      name='Android SDK'
+      tone='attention'
       versions={[]}
       isMissing
       description={
@@ -147,13 +145,13 @@ export const AndroidRow = () => {
       }
       action={
         install ? (
-          <Button variant="outline" size="sm" onClick={() => installAndroidStudio(install)}>
-            <DownloadIcon data-icon="inline-start" />
+          <Button variant='outline' size='sm' onClick={() => installAndroidStudio(install)}>
+            <DownloadIcon data-icon='inline-start' />
             <Trans>Install</Trans>
           </Button>
         ) : (
-          <Button variant="outline" size="sm" onClick={() => void openLink(LINKS.androidStudio)}>
-            <ExternalLinkIcon data-icon="inline-start" />
+          <Button variant='outline' size='sm' onClick={() => void openLink(LINKS.androidStudio)}>
+            <ExternalLinkIcon data-icon='inline-start' />
             <Trans>Get Android Studio</Trans>
           </Button>
         )

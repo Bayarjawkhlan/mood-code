@@ -1,15 +1,14 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { ChevronDownIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
-
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { FontFamily } from '@/lib/ipc'
-
+import { ChevronDownIcon } from 'lucide-react'
 import { DEFAULT_CODE_FONT, DEFAULT_INTERFACE_FONT } from '../constants'
 import { useSettings } from '../store'
-import { firstFamily, type FontKind, fontStack, loadFonts, quoteFamily } from '../utils'
+import { firstFamily, fontStack, loadFonts, quoteFamily } from '../utils'
+import type { FontKind } from '../utils'
 
 type FontPickerProps = { kind: FontKind; id: string; describedBy: string }
 
@@ -69,21 +68,21 @@ export const FontPicker = ({ kind, id, describedBy }: FontPickerProps) => {
         <Button
           id={id}
           aria-describedby={describedBy}
-          variant="outline"
-          role="combobox"
+          variant='outline'
+          role='combobox'
           aria-expanded={open}
-          className="w-56 justify-between text-[13px] font-normal"
+          className='w-56 justify-between text-[13px] font-normal'
         >
-          <span className="truncate" style={{ fontFamily: value }}>
+          <span className='truncate' style={{ fontFamily: value }}>
             {current}
           </span>
-          <ChevronDownIcon className="size-4 text-muted-foreground" />
+          <ChevronDownIcon className='size-4 text-muted-foreground' />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 p-0">
+      <PopoverContent align='end' className='w-72 p-0'>
         <Command>
           <CommandInput value={search} onValueChange={setSearch} placeholder={t`Search fonts…`} />
-          <CommandList className="max-h-80">
+          <CommandList className='max-h-80'>
             <CommandEmpty>{fonts ? t`No installed font matches.` : t`Reading installed fonts…`}</CommandEmpty>
             {query && !isListed ? (
               <CommandGroup>
@@ -93,9 +92,13 @@ export const FontPicker = ({ kind, id, describedBy }: FontPickerProps) => {
               </CommandGroup>
             ) : null}
             <CommandGroup>
-              <CommandItem value={`default ${defaultLabel}`} data-checked={isDefault} onSelect={() => handlePick(fallback)}>
+              <CommandItem
+                value={`default ${defaultLabel}`}
+                data-checked={isDefault}
+                onSelect={() => handlePick(fallback)}
+              >
                 <span style={{ fontFamily: fallback }}>{defaultLabel}</span>
-                <span className="text-xs text-muted-foreground">
+                <span className='text-xs text-muted-foreground'>
                   <Trans>default</Trans>
                 </span>
               </CommandItem>
@@ -110,7 +113,7 @@ export const FontPicker = ({ kind, id, describedBy }: FontPickerProps) => {
                       data-checked={!isDefault && current === font.family}
                       onSelect={() => handlePick(fontStack(font.family, kind))}
                     >
-                      <span className="truncate text-[14px]" style={{ fontFamily: quoteFamily(font.family) }}>
+                      <span className='truncate text-[14px]' style={{ fontFamily: quoteFamily(font.family) }}>
                         {font.family}
                       </span>
                     </CommandItem>

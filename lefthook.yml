@@ -1,0 +1,15 @@
+pre-commit:
+  piped: true
+  jobs:
+    - name: fmt
+      glob: '*.{ts,tsx,mts,js,mjs,json,css}'
+      run: pnpm exec oxfmt --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+    - name: lint
+      glob: '*.{ts,tsx,mts,js,mjs}'
+      run: pnpm exec oxlint --report-unused-disable-directives --no-error-on-unmatched-pattern {staged_files}
+    - name: rustfmt
+      glob: '*.rs'
+      run: >-
+        cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --check &&
+        cargo fmt --manifest-path packages/protocol/Cargo.toml --check

@@ -1,9 +1,7 @@
 import { create } from 'zustand'
-
 import { baseName, joinPath } from '@/features/files/utils'
 import { useSettings } from '@/features/settings/store'
 import type { DropSide } from '@/lib/drop-zones'
-
 import { MAX_CLOSED_TABS, MAX_EDITOR_GROUPS } from './constants'
 import type { CloseRequest, DiffTab, EditorGroup, EditorTab, TabDrag, TabMode, TabRef } from './types'
 
@@ -153,8 +151,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       )
       return settle(groups, groupId)
     }),
-  focusGroup: (groupId) =>
-    set((state) => (state.focusedGroupId === groupId ? state : settle(state.groups, groupId))),
+  focusGroup: (groupId) => set((state) => (state.focusedGroupId === groupId ? state : settle(state.groups, groupId))),
   setDirty: (id, isDirty) =>
     set((state) => (state.dirty[id] === isDirty ? state : { dirty: { ...state.dirty, [id]: isDirty } })),
   setClosing: (closing) => set({ closing }),

@@ -1,14 +1,13 @@
 import { msg, t } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { toast } from 'sonner'
-
 import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { registerCommands } from '@/features/shortcuts/store'
 import { commandTabKey, openCommandTab } from '@/features/terminal/utils'
 import { translate } from '@/lib/i18n'
-import { ipc, type SimDevice, type SimPlatform, type SimulatorTools } from '@/lib/ipc'
-
+import { ipc } from '@/lib/ipc'
+import type { SimDevice, SimPlatform, SimulatorTools } from '@/lib/ipc'
 import {
   DEVICE_HUB_HINT,
   IOS_RUNTIME_INSTALL,
@@ -45,7 +44,7 @@ const pollWhileChanging = (devices: Array<SimDevice>) => {
   }, TRANSITION_POLL_MS)
 }
 
-export const loadDevices = async (platform: SimPlatform) => {
+const loadDevices = async (platform: SimPlatform) => {
   const { tools, lists, setList } = useSimulators.getState()
   if (!isReady(tools, platform)) {
     setList(platform, { type: 'unavailable' })

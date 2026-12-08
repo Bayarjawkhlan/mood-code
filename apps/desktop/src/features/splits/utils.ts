@@ -1,5 +1,4 @@
 import { locationKeyOf, useWorkspace } from '@/features/workspace/store'
-
 import { MAX_SPLITS } from './constants'
 import { pageKey, useSplits } from './store'
 import type { Split } from './types'

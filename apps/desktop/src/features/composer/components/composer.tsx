@@ -9,15 +9,13 @@ import {
 import { syntaxHighlighting } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import { Compartment, EditorState } from '@codemirror/state'
-import { drawSelection, EditorView, keymap, placeholder as placeholderText } from '@codemirror/view'
+import { EditorView, drawSelection, keymap, placeholder as placeholderText } from '@codemirror/view'
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { PhysicalPosition } from '@tauri-apps/api/dpi'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { open } from '@tauri-apps/plugin-dialog'
-import { ArrowUpIcon, FileIcon, FolderIcon, PaperclipIcon, SquareIcon } from 'lucide-react'
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { colorScheme } from '@/features/editor/utils'
@@ -26,7 +24,7 @@ import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { keys } from '@/features/shortcuts/utils'
 import { ipc } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-
+import { ArrowUpIcon, FileIcon, FolderIcon, PaperclipIcon, SquareIcon } from 'lucide-react'
 import type { ComposerAttachment, ComposerImage, ComposerProps } from '../types'
 import {
   attachedFiles,
@@ -43,8 +41,8 @@ import {
   mentionHighlight,
   mentionSource,
   readImageFiles,
-  registerComposer,
   recallAnnotation,
+  registerComposer,
   renderCompletionDescription,
   replaceDoc,
   skillChips,
@@ -52,7 +50,6 @@ import {
   tokenPaths,
   unchipBackward
 } from '../utils'
-
 import { DictationButton } from './dictation-button'
 import { ImageThumbnails } from './image-thumbnails'
 
@@ -423,23 +420,23 @@ export const Composer = ({
       )}
     >
       {images.length > 0 && <ImageThumbnails images={images} onRemove={handleRemoveImage} />}
-      <div ref={hostRef} onMouseDown={handleCardMouseDown} className="min-w-0 px-4 pt-3 pb-1 select-text" />
-      <div onMouseDown={handleCardMouseDown} className="flex items-center gap-1 px-2 pt-1 pb-2">
+      <div ref={hostRef} onMouseDown={handleCardMouseDown} className='min-w-0 px-4 pt-3 pb-1 select-text' />
+      <div onMouseDown={handleCardMouseDown} className='flex items-center gap-1 px-2 pt-1 pb-2'>
         <DropdownMenu>
-          <IconTooltip label={t`Attach files or a folder`} side="top">
+          <IconTooltip label={t`Attach files or a folder`} side='top'>
             <DropdownMenuTrigger asChild>
               <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
+                type='button'
+                variant='ghost'
+                size='icon-sm'
                 aria-label={t`Attach`}
-                className="rounded-full text-muted-foreground hover:text-foreground"
+                className='rounded-full text-muted-foreground hover:text-foreground'
               >
                 <PaperclipIcon />
               </Button>
             </DropdownMenuTrigger>
           </IconTooltip>
-          <DropdownMenuContent side="top" align="start" onCloseAutoFocus={(event) => event.preventDefault()}>
+          <DropdownMenuContent side='top' align='start' onCloseAutoFocus={(event) => event.preventDefault()}>
             <DropdownMenuItem onSelect={() => void handlePick('files')}>
               <FileIcon />
               <Trans>Files…</Trans>
@@ -450,26 +447,22 @@ export const Composer = ({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <div onMouseDown={handleCardMouseDown} className="flex-1 self-stretch" />
+        <div onMouseDown={handleCardMouseDown} className='flex-1 self-stretch' />
         {modelSlot}
         {onDictateStart && onDictateStop && (
-          <DictationButton
-            state={dictationState}
-            progress={dictationProgress}
-            onClick={() => void handleDictate()}
-          />
+          <DictationButton state={dictationState} progress={dictationProgress} onClick={() => void handleDictate()} />
         )}
         {showStop ? (
-          <IconTooltip label={t`Stop`} command="thread.stop" side="top">
+          <IconTooltip label={t`Stop`} command='thread.stop' side='top'>
             <Button
-              type="button"
-              variant="secondary"
-              size="icon-sm"
+              type='button'
+              variant='secondary'
+              size='icon-sm'
               aria-label={t`Stop`}
               onClick={onStop}
-              className="rounded-full"
+              className='rounded-full'
             >
-              <SquareIcon className="size-3 fill-current" />
+              <SquareIcon className='size-3 fill-current' />
             </Button>
           </IconTooltip>
         ) : (
@@ -477,17 +470,17 @@ export const Composer = ({
             label={isRunning ? t`Queue` : t`Send`}
             command={sendWith === 'modEnter' ? 'thread.send' : undefined}
             combo={sendWith === 'enter' ? ENTER : undefined}
-            side="top"
+            side='top'
           >
             {/* A disabled button fires no pointer events, so the wrapper keeps the tooltip working. */}
-            <span className="inline-flex">
+            <span className='inline-flex'>
               <Button
-                type="button"
-                size="icon-sm"
+                type='button'
+                size='icon-sm'
                 aria-label={isRunning ? t`Queue message` : t`Send`}
                 disabled={!canSend}
                 onClick={() => submit()}
-                className="rounded-full"
+                className='rounded-full'
               >
                 <ArrowUpIcon />
               </Button>

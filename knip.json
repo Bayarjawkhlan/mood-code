@@ -1,0 +1,12 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreDependencies": ["@xterm/xterm", "@xterm/addon-fit", "expo-updates"],
+  "workspaces": {
+    "apps/desktop": {
+      "entry": ["src/components/ui/**/*.tsx", "src/hooks/use-mobile.ts"]
+    },
+    "apps/web": {
+      "entry": ["src/entry-server.tsx"]
+    }
+  }
+}

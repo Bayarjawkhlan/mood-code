@@ -1,9 +1,7 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { EllipsisIcon, EraserIcon, PlayIcon, PowerIcon } from 'lucide-react'
 import { useState } from 'react'
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,7 +17,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslate } from '@/lib/i18n'
 import type { SimDevice } from '@/lib/ipc'
-
+import { EllipsisIcon, EraserIcon, PlayIcon, PowerIcon } from 'lucide-react'
 import { useSimulators } from '../store'
 import type { DeviceAction } from '../types'
 import { deviceKey, eraseDevice, isRunning, openDevice, shutDownDevice } from '../utils'
@@ -59,7 +57,7 @@ const EraseDialog = ({ device, open, onOpenChange }: EraseDialogProps) => {
           <AlertDialogCancel>
             <Trans>Cancel</Trans>
           </AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={() => void eraseDevice(device)}>
+          <AlertDialogAction variant='destructive' onClick={() => void eraseDevice(device)}>
             <Trans>Erase</Trans>
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -81,25 +79,25 @@ export const DeviceRow = ({ device, showRuntime }: DeviceRowProps) => {
   const running = isRunning(device)
   const isIos = device.platform === 'ios'
   return (
-    <div className="flex min-h-11 items-center gap-3 px-4 py-1.5">
-      <DeviceLabel device={device} showRuntime={showRuntime} className="flex-1" />
-      <div className="flex shrink-0 items-center gap-1">
+    <div className='flex min-h-11 items-center gap-3 px-4 py-1.5'>
+      <DeviceLabel device={device} showRuntime={showRuntime} className='flex-1' />
+      <div className='flex shrink-0 items-center gap-1'>
         {action ? (
-          <span className="flex items-center gap-1.5 px-2 text-xs text-muted-foreground" aria-live="polite">
-            <Spinner className="size-3.5" />
+          <span className='flex items-center gap-1.5 px-2 text-xs text-muted-foreground' aria-live='polite'>
+            <Spinner className='size-3.5' />
             {translate(ACTION_LABEL[action])}
           </span>
         ) : (
           <>
             {running ? (
-              <Button variant="ghost" size="sm" onClick={() => void shutDownDevice(device)}>
-                <PowerIcon data-icon="inline-start" />
+              <Button variant='ghost' size='sm' onClick={() => void shutDownDevice(device)}>
+                <PowerIcon data-icon='inline-start' />
                 <Trans>Shut down</Trans>
               </Button>
             ) : null}
             {running && !isIos ? null : (
-              <Button variant="outline" size="sm" onClick={() => void openDevice(device)}>
-                <PlayIcon data-icon="inline-start" />
+              <Button variant='outline' size='sm' onClick={() => void openDevice(device)}>
+                <PlayIcon data-icon='inline-start' />
                 {running ? <Trans>Show</Trans> : <Trans>Open</Trans>}
               </Button>
             )}
@@ -108,18 +106,13 @@ export const DeviceRow = ({ device, showRuntime }: DeviceRowProps) => {
         {isIos ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t`More for ${name}`}
-                className="text-muted-foreground"
-              >
+              <Button variant='ghost' size='icon-sm' aria-label={t`More for ${name}`} className='text-muted-foreground'>
                 <EllipsisIcon />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align='end'>
               <DropdownMenuItem
-                variant="destructive"
+                variant='destructive'
                 disabled={device.state !== 'shutdown' || action !== undefined}
                 onSelect={() => setIsEraseOpen(true)}
               >

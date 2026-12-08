@@ -1,7 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { MinusIcon, PlusIcon, XIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
-
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
@@ -22,7 +20,7 @@ import {
   snoozeUnitLabel,
   splitSnoozeMinutes
 } from '@/features/workspace/utils'
-
+import { MinusIcon, PlusIcon, XIcon } from 'lucide-react'
 import { useSettings } from '../store'
 
 const AFTER = 'after'
@@ -58,10 +56,10 @@ const AmountInput = ({ amount, unit, label, onChange }: AmountInputProps) => {
 
   return (
     // A stepper button at its bound is disabled, and InputGroup would dim the whole field for it.
-    <InputGroup className="h-8 w-28 has-disabled:bg-(--input-background) has-disabled:opacity-100 dark:has-disabled:bg-(--input-background)">
+    <InputGroup className='h-8 w-28 has-disabled:bg-(--input-background) has-disabled:opacity-100 dark:has-disabled:bg-(--input-background)'>
       <InputGroupAddon>
         <InputGroupButton
-          size="icon-xs"
+          size='icon-xs'
           aria-label={t`Fewer ${label}`}
           disabled={amount <= 1}
           onClick={() => onChange(amount - 1)}
@@ -71,18 +69,18 @@ const AmountInput = ({ amount, unit, label, onChange }: AmountInputProps) => {
       </InputGroupAddon>
       <InputGroupInput
         aria-label={label}
-        inputMode="numeric"
+        inputMode='numeric'
         value={draft}
         onChange={(event) => setDraft(event.target.value.replace(/\D/g, ''))}
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key === 'Enter') commit()
         }}
-        className="text-center tabular-nums md:text-[13px]"
+        className='text-center tabular-nums md:text-[13px]'
       />
-      <InputGroupAddon align="inline-end">
+      <InputGroupAddon align='inline-end'>
         <InputGroupButton
-          size="icon-xs"
+          size='icon-xs'
           aria-label={t`More ${label}`}
           disabled={amount >= max}
           onClick={() => onChange(amount + 1)}
@@ -112,18 +110,18 @@ const PresetFields = ({ preset, index, onChange }: PresetFieldsProps) => {
   const position = index + 1
   const unitName = snoozeUnitLabel(unit.id, 2)
   return (
-    <div className="flex items-center gap-2">
+    <div className='flex items-center gap-2'>
       <Select value={when} onValueChange={handleWhenChange}>
-        <SelectTrigger aria-label={t`Option ${position}: when`} className="w-32 text-[13px]">
+        <SelectTrigger aria-label={t`Option ${position}: when`} className='w-32 text-[13px]'>
           <SelectValue>{when === AFTER ? t`In` : snoozeDayLabel(when)}</SelectValue>
         </SelectTrigger>
-        <SelectContent position="popper" align="start">
+        <SelectContent position='popper' align='start'>
           <SelectGroup>
-            <SelectItem value={AFTER} className="text-[13px]">
+            <SelectItem value={AFTER} className='text-[13px]'>
               <Trans>In</Trans>
             </SelectItem>
             {SNOOZE_DAYS.map((day) => (
-              <SelectItem key={day} value={day} className="text-[13px]">
+              <SelectItem key={day} value={day} className='text-[13px]'>
                 {snoozeDayLabel(day)}
               </SelectItem>
             ))}
@@ -145,13 +143,13 @@ const PresetFields = ({ preset, index, onChange }: PresetFieldsProps) => {
               if (picked) onChange({ kind: 'after', minutes: clampMinutes(amount * picked.minutes) })
             }}
           >
-            <SelectTrigger aria-label={t`Option ${position}: unit`} className="w-28 text-[13px]">
+            <SelectTrigger aria-label={t`Option ${position}: unit`} className='w-28 text-[13px]'>
               <SelectValue>{snoozeUnitLabel(unit.id, amount)}</SelectValue>
             </SelectTrigger>
-            <SelectContent position="popper" align="start">
+            <SelectContent position='popper' align='start'>
               <SelectGroup>
                 {SNOOZE_UNITS.map((candidate) => (
-                  <SelectItem key={candidate.id} value={candidate.id} className="text-[13px]">
+                  <SelectItem key={candidate.id} value={candidate.id} className='text-[13px]'>
                     {snoozeUnitLabel(candidate.id, amount)}
                   </SelectItem>
                 ))}
@@ -161,17 +159,17 @@ const PresetFields = ({ preset, index, onChange }: PresetFieldsProps) => {
         </>
       ) : (
         <>
-          <span className="text-xs text-muted-foreground">
+          <span className='text-xs text-muted-foreground'>
             <Trans>at</Trans>
           </span>
           <Input
-            type="time"
+            type='time'
             aria-label={t`Option ${position}: time`}
             value={preset.time}
             onChange={(event) => {
               if (/^\d\d:\d\d$/.test(event.target.value)) onChange({ ...preset, time: event.target.value })
             }}
-            className="w-28 tabular-nums md:text-[13px]"
+            className='w-28 tabular-nums md:text-[13px]'
           />
         </>
       )}
@@ -231,28 +229,28 @@ export const SnoozePresetsEditor = ({ id, describedBy }: SnoozePresetsEditorProp
   return (
     <div
       id={id}
-      role="group"
+      role='group'
       aria-describedby={describedBy}
       onBlur={handleBlur}
-      className="flex w-full flex-col gap-1.5"
+      className='flex w-full flex-col gap-1.5'
     >
       {presets.map((preset, index) => {
         const preview = previews[index]
         return (
-          <div key={index} role="group" aria-label={t`Snooze option ${index + 1}`} className="flex items-center gap-2">
+          <div key={index} role='group' aria-label={t`Snooze option ${index + 1}`} className='flex items-center gap-2'>
             <PresetFields preset={preset} index={index} onChange={(next) => handleChange(index, next)} />
-            <div className="ml-auto flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+            <div className='ml-auto flex min-w-0 items-center gap-2 text-xs text-muted-foreground'>
               {preview && 'label' in preview ? (
-                <span className="truncate">
-                  <span className="text-foreground">{preview.label}</span>
-                  <span className="ps-2 tabular-nums">{preview.when}</span>
+                <span className='truncate'>
+                  <span className='text-foreground'>{preview.label}</span>
+                  <span className='ps-2 tabular-nums'>{preview.when}</span>
                 </span>
               ) : (
-                <span className="truncate">{preview?.note}</span>
+                <span className='truncate'>{preview?.note}</span>
               )}
               <Button
-                variant="ghost"
-                size="icon-xs"
+                variant='ghost'
+                size='icon-xs'
                 aria-label={t`Remove snooze option ${index + 1}`}
                 disabled={presets.length <= 1}
                 onClick={() => handleRemove(index)}
@@ -263,7 +261,7 @@ export const SnoozePresetsEditor = ({ id, describedBy }: SnoozePresetsEditorProp
           </div>
         )
       })}
-      <p className="pt-1 text-xs text-muted-foreground">
+      <p className='pt-1 text-xs text-muted-foreground'>
         {menu.length > 0 ? (
           <Trans>Menu now: {menu.join(' · ')}</Trans>
         ) : (
@@ -272,13 +270,13 @@ export const SnoozePresetsEditor = ({ id, describedBy }: SnoozePresetsEditorProp
       </p>
       <div>
         <Button
-          variant="ghost"
-          size="sm"
+          variant='ghost'
+          size='sm'
           disabled={presets.length >= MAX_SNOOZE_PRESETS}
           onClick={handleAdd}
-          className="text-[13px] text-muted-foreground"
+          className='text-[13px] text-muted-foreground'
         >
-          <PlusIcon data-icon="inline-start" />
+          <PlusIcon data-icon='inline-start' />
           <Trans>Add option</Trans>
         </Button>
       </div>

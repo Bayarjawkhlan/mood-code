@@ -1,10 +1,8 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { Link } from '@tanstack/react-router'
-import { ChevronRightIcon, ClockIcon, FolderPlusIcon, SearchIcon, SquarePenIcon, XIcon } from 'lucide-react'
 import { useState } from 'react'
-
+import { Link } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -17,7 +15,7 @@ import type { ParkedBucket, ProjectChoice } from '@/features/workspace/types'
 import { findProject, pickProjectFolder } from '@/features/workspace/utils'
 import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-
+import { ChevronRightIcon, ClockIcon, FolderPlusIcon, SearchIcon, SquarePenIcon, XIcon } from 'lucide-react'
 import { PARKED_PAGE_SIZE } from '../constants'
 import { threadsByBucket, useStartDraft } from '../utils'
 import { ProjectFilter } from './project-filter'
@@ -51,25 +49,25 @@ export const ThreadsView = ({ now }: ThreadsViewProps) => {
   const parked = (['snoozed', 'settled'] as const).filter((bucket) => byBucket[bucket].length > 0)
   const filterName = filter === NO_PROJECT ? null : findProject(projects, filter)?.name
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center gap-1 px-1.5 pt-1.5 pb-1">
-        <div className="relative min-w-0 flex-1">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+    <div className='flex min-h-0 flex-1 flex-col'>
+      <div className='flex shrink-0 items-center gap-1 px-1.5 pt-1.5 pb-1'>
+        <div className='relative min-w-0 flex-1'>
+          <SearchIcon className='pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground' />
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             onKeyDown={(event) => event.key === 'Escape' && setSearch('')}
             placeholder={t`Search`}
             aria-label={t`Search threads`}
-            className="input-field h-7 w-full pr-6 pl-7 text-[13px]"
+            className='h-7 w-full input-field pr-6 pl-7 text-[13px]'
           />
           {search ? (
             <IconTooltip label={t`Clear search`}>
               <button
-                type="button"
+                type='button'
                 aria-label={t`Clear search`}
                 onClick={() => setSearch('')}
-                className="icon-action absolute top-1/2 right-1 -translate-y-1/2"
+                className='absolute top-1/2 right-1 icon-action -translate-y-1/2'
               >
                 <XIcon />
               </button>
@@ -79,26 +77,26 @@ export const ThreadsView = ({ now }: ThreadsViewProps) => {
         <ProjectFilter />
         <IconTooltip label={t`Schedules`}>
           <Link
-            to="/threads/schedules"
+            to='/threads/schedules'
             aria-label={t`Schedules`}
-            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+            className='flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'
           >
-            <ClockIcon className="size-4" />
+            <ClockIcon className='size-4' />
           </Link>
         </IconTooltip>
-        <IconTooltip label={t`New thread`} command="thread.new">
+        <IconTooltip label={t`New thread`} command='thread.new'>
           <button
-            type="button"
+            type='button'
             aria-label={t`New thread`}
             onClick={() => setPaletteOpen(true)}
-            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+            className='flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'
           >
-            <SquarePenIcon className="size-4" />
+            <SquarePenIcon className='size-4' />
           </button>
         </IconTooltip>
       </div>
 
-      <ScrollArea className="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!">
+      <ScrollArea className='min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!'>
         <div className={cn('flex flex-col gap-1 pt-1.5 pr-2.5 pl-1.5', parked.length > 0 ? 'pb-1.5' : 'pb-2.5')}>
           {byBucket.active.map((thread) => (
             <ThreadRow key={thread.id} thread={thread} now={now} />
@@ -117,31 +115,31 @@ export const ThreadsView = ({ now }: ThreadsViewProps) => {
       </ScrollArea>
 
       {parked.length > 0 ? (
-        <div className="flex max-h-[55%] shrink-0 flex-col gap-1 overflow-y-auto px-1.5 pt-1 pb-2.5">
+        <div className='flex max-h-[55%] shrink-0 flex-col gap-1 overflow-y-auto px-1.5 pt-1 pb-2.5'>
           {parked.map((bucket) => {
             const rows = byBucket[bucket]
             const shown = showAll[bucket] ? rows : rows.slice(0, PARKED_PAGE_SIZE)
             const hidden = rows.length - shown.length
             return (
-              <section key={bucket} aria-label={translate(PARKED_LABEL[bucket])} className="flex flex-col gap-1">
+              <section key={bucket} aria-label={translate(PARKED_LABEL[bucket])} className='flex flex-col gap-1'>
                 <button
-                  type="button"
+                  type='button'
                   aria-expanded={expanded[bucket]}
                   onClick={() => handleToggle(bucket)}
-                  className="flex h-8 w-full shrink-0 items-center gap-1 rounded-lg px-2.5 text-[0.8125rem] text-muted-foreground hover:text-foreground"
+                  className='flex h-8 w-full shrink-0 items-center gap-1 rounded-lg px-2.5 text-[0.8125rem] text-muted-foreground hover:text-foreground'
                 >
                   <ChevronRightIcon className={cn('size-3.5 transition-transform', expanded[bucket] && 'rotate-90')} />
                   {translate(PARKED_LABEL[bucket])}
-                  <span className="ml-auto tabular-nums">{rows.length}</span>
+                  <span className='ml-auto tabular-nums'>{rows.length}</span>
                 </button>
                 {expanded[bucket]
                   ? shown.map((thread) => <ParkedRow key={thread.id} thread={thread} bucket={bucket} now={now} />)
                   : null}
                 {expanded[bucket] && hidden > 0 ? (
                   <button
-                    type="button"
+                    type='button'
                     onClick={() => setShowAll((current) => ({ ...current, [bucket]: true }))}
-                    className="h-8 shrink-0 rounded-lg px-2.5 text-left text-[0.8125rem] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+                    className='h-8 shrink-0 rounded-lg px-2.5 text-left text-[0.8125rem] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'
                   >
                     <Trans>Show {hidden} more</Trans>
                   </button>
@@ -177,26 +175,26 @@ const ListEmpty = ({ hasThreads, query, filter, filterName, onShowAll, onNewThre
 
   if (query) {
     return (
-      <p className="px-2 py-3 text-[12px] text-muted-foreground">
+      <p className='px-2 py-3 text-[12px] text-muted-foreground'>
         <Trans>No threads match “{query}”.</Trans>
       </p>
     )
   }
   if (filter !== null) {
     return (
-      <Empty className="gap-3 p-4">
+      <Empty className='gap-3 p-4'>
         <EmptyHeader>
-          <EmptyDescription className="text-[12px]">
+          <EmptyDescription className='text-[12px]'>
             {filterName ? t`No active threads in ${filterName}` : t`No active threads without a project`}
           </EmptyDescription>
         </EmptyHeader>
-        <EmptyContent className="gap-1">
-          <Button size="sm" onClick={() => startDraft(filter)} className="max-w-full">
-            <span className="truncate">
+        <EmptyContent className='gap-1'>
+          <Button size='sm' onClick={() => startDraft(filter)} className='max-w-full'>
+            <span className='truncate'>
               {filterName ? t`New thread in ${filterName}` : t`New thread without a project`}
             </span>
           </Button>
-          <Button variant="link" size="sm" onClick={onShowAll} className="text-muted-foreground">
+          <Button variant='link' size='sm' onClick={onShowAll} className='text-muted-foreground'>
             <Trans>Show all projects</Trans>
           </Button>
         </EmptyContent>
@@ -204,18 +202,18 @@ const ListEmpty = ({ hasThreads, query, filter, filterName, onShowAll, onNewThre
     )
   }
   return (
-    <Empty className="gap-3 p-4">
+    <Empty className='gap-3 p-4'>
       <EmptyHeader>
-        <EmptyTitle className="text-[13px]">{hasThreads ? t`No active threads` : t`No threads yet`}</EmptyTitle>
-        <EmptyDescription className="text-[12px]">
+        <EmptyTitle className='text-[13px]'>{hasThreads ? t`No active threads` : t`No threads yet`}</EmptyTitle>
+        <EmptyDescription className='text-[12px]'>
           <Trans>Start one in a project or in a scratch folder.</Trans>
         </EmptyDescription>
       </EmptyHeader>
-      <EmptyContent className="flex-row flex-wrap justify-center gap-2">
-        <Button variant="secondary" size="sm" onClick={onNewThread}>
+      <EmptyContent className='flex-row flex-wrap justify-center gap-2'>
+        <Button variant='secondary' size='sm' onClick={onNewThread}>
           <Trans>New thread</Trans> {newThreadKeys ? <ComboKeys combo={newThreadKeys} /> : null}
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => void handleAddProject()}>
+        <Button variant='ghost' size='sm' onClick={() => void handleAddProject()}>
           <FolderPlusIcon />
           <Trans>Add project…</Trans>
         </Button>

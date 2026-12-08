@@ -1,19 +1,18 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { FolderOpenIcon, PencilIcon, SearchIcon, Trash2Icon } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { revealInFinder } from '@/features/files/utils'
 import { useProviders } from '@/features/models/store'
-import { CHEAPEST_MODEL } from '@/features/settings/constants'
 import { SettingsRowFrame } from '@/features/settings/components/settings-card'
+import { CHEAPEST_MODEL } from '@/features/settings/constants'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useWorkspace } from '@/features/workspace/store'
-import { ipc, type MemoryNote } from '@/lib/ipc'
-
+import { ipc } from '@/lib/ipc'
+import type { MemoryNote } from '@/lib/ipc'
+import { FolderOpenIcon, PencilIcon, SearchIcon, Trash2Icon } from 'lucide-react'
 import { useMemory } from '../store'
 import {
   chooseVaultFolder,
@@ -57,58 +56,58 @@ export const MemorySection = () => {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="divide-y rounded-lg border bg-card">
+    <div className='flex flex-col gap-6'>
+      <div className='divide-y rounded-lg border bg-card'>
         <SettingsRowFrame
-          id="memory-enabled"
+          id='memory-enabled'
           title={t`Use Mood Code memory`}
           description={t`Threads start with the labels of saved notes and get tools to read them; a cheap model saves what stays useful. Turn it off if you keep your own memory.`}
         >
           <Switch
-            id="memory-enabled"
-            aria-describedby="memory-enabled-description"
+            id='memory-enabled'
+            aria-describedby='memory-enabled-description'
             checked={isEnabled}
             onCheckedChange={(enabled) => update({ enabled })}
           />
         </SettingsRowFrame>
         <SettingsRowFrame
-          id="memory-vault"
+          id='memory-vault'
           title={t`Vault location`}
-          description={<span className="font-mono break-all">{vaultPath ?? '…'}</span>}
+          description={<span className='font-mono break-all'>{vaultPath ?? '…'}</span>}
         >
-          <div className="flex items-center gap-1">
+          <div className='flex items-center gap-1'>
             {vaultDir !== null ? (
-              <Button variant="ghost" size="sm" onClick={() => update({ vaultDir: null })}>
+              <Button variant='ghost' size='sm' onClick={() => update({ vaultDir: null })}>
                 <Trans>Default</Trans>
               </Button>
             ) : null}
             <Button
-              variant="ghost"
-              size="sm"
+              variant='ghost'
+              size='sm'
               disabled={vaultPath === null}
               onClick={() => vaultPath && revealInFinder(vaultPath)}
             >
-              <FolderOpenIcon data-icon="inline-start" />
+              <FolderOpenIcon data-icon='inline-start' />
               <Trans>Reveal</Trans>
             </Button>
-            <Button id="memory-vault" variant="outline" size="sm" onClick={() => void handleChangeVault()}>
+            <Button id='memory-vault' variant='outline' size='sm' onClick={() => void handleChangeVault()}>
               <Trans>Change…</Trans>
             </Button>
           </div>
         </SettingsRowFrame>
         <SettingsRowFrame
-          id="memory-curator"
+          id='memory-curator'
           title={t`Curator`}
           description={t`The provider that decides, after a thread has been idle for 10 minutes or is settled, what is worth keeping.`}
         >
-          <CuratorInstanceSelect id="memory-curator" />
+          <CuratorInstanceSelect id='memory-curator' />
         </SettingsRowFrame>
         <SettingsRowFrame
-          id="memory-curator-model"
+          id='memory-curator-model'
           title={t`Curator model`}
           description={t`Cheapest is fast and low-cost.`}
         >
-          <CuratorModelSelect id="memory-curator-model" />
+          <CuratorModelSelect id='memory-curator-model' />
         </SettingsRowFrame>
       </div>
 
@@ -133,16 +132,16 @@ const CuratorInstanceSelect = ({ id }: SelectProps) => {
         update({ curatorInstanceId: value === DEFAULT_INSTANCE ? null : value, curatorModel: '' })
       }
     >
-      <SelectTrigger id={id} aria-describedby={`${id}-description`} className="w-52 text-[13px]">
+      <SelectTrigger id={id} aria-describedby={`${id}-description`} className='w-52 text-[13px]'>
         <SelectValue />
       </SelectTrigger>
-      <SelectContent position="popper" align="end">
+      <SelectContent position='popper' align='end'>
         <SelectGroup>
-          <SelectItem value={DEFAULT_INSTANCE} className="text-[13px]">
+          <SelectItem value={DEFAULT_INSTANCE} className='text-[13px]'>
             <Trans>Default Claude</Trans>
           </SelectItem>
           {choices.map((instance) => (
-            <SelectItem key={instance.id} value={instance.id} className="text-[13px]">
+            <SelectItem key={instance.id} value={instance.id} className='text-[13px]'>
               {instance.displayName}
             </SelectItem>
           ))}
@@ -180,21 +179,21 @@ const CuratorModelSelect = ({ id }: SelectProps) => {
       value={curatorModel === '' ? CHEAPEST : curatorModel}
       onValueChange={(value) => update({ curatorModel: value === CHEAPEST ? '' : value })}
     >
-      <SelectTrigger id={id} aria-describedby={`${id}-description`} className="w-52 text-[13px]">
+      <SelectTrigger id={id} aria-describedby={`${id}-description`} className='w-52 text-[13px]'>
         <SelectValue />
       </SelectTrigger>
-      <SelectContent position="popper" align="end" className="max-h-80">
+      <SelectContent position='popper' align='end' className='max-h-80'>
         <SelectGroup>
-          <SelectItem value={CHEAPEST} className="text-[13px]">
+          <SelectItem value={CHEAPEST} className='text-[13px]'>
             <Trans>Cheapest ({cheapest})</Trans>
           </SelectItem>
           {isListed ? null : (
-            <SelectItem value={curatorModel} className="text-[13px]">
+            <SelectItem value={curatorModel} className='text-[13px]'>
               {curatorModel}
             </SelectItem>
           )}
           {models.map((model) => (
-            <SelectItem key={model.id} value={model.id} className="text-[13px]">
+            <SelectItem key={model.id} value={model.id} className='text-[13px]'>
               {model.displayName}
             </SelectItem>
           ))}
@@ -234,50 +233,50 @@ const MemoryNotes = ({ vaultPath }: MemoryNotesProps) => {
   }, [projects, notes])
   const groups = groupNotes(notes ?? [], query)
   return (
-    <section className="flex flex-col gap-2">
-      <div className="flex items-center gap-2 px-4">
-        <h3 className="flex-1 text-xs font-medium text-muted-foreground">
+    <section className='flex flex-col gap-2'>
+      <div className='flex items-center gap-2 px-4'>
+        <h3 className='flex-1 text-xs font-medium text-muted-foreground'>
           <Trans>Notes</Trans>
         </h3>
-        <div className="relative w-64">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <div className='relative w-64'>
+          <SearchIcon className='pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground' />
           <Input
             aria-label={t`Search memory notes`}
             placeholder={t`Search notes`}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             spellCheck={false}
-            autoComplete="off"
-            className="h-7 pl-7 md:text-[13px]"
+            autoComplete='off'
+            className='h-7 pl-7 md:text-[13px]'
           />
         </div>
       </div>
       {notes === null ? null : groups.length === 0 ? (
-        <div className="rounded-lg border bg-card px-4 py-6 text-center text-xs text-muted-foreground">
+        <div className='rounded-lg border bg-card px-4 py-6 text-center text-xs text-muted-foreground'>
           {notes.length === 0
             ? t`Nothing saved yet. The curator adds notes after threads go idle, or ask an agent to remember something.`
             : t`No notes match.`}
         </div>
       ) : (
         groups.map(([scope, scopeNotes]) => (
-          <div key={scope} className="flex flex-col gap-1">
-            <h4 className="px-4 pt-1 text-xs text-muted-foreground">{scopeLabel(scope, projectNames)}</h4>
-            <ul className="divide-y rounded-lg border bg-card">
+          <div key={scope} className='flex flex-col gap-1'>
+            <h4 className='px-4 pt-1 text-xs text-muted-foreground'>{scopeLabel(scope, projectNames)}</h4>
+            <ul className='divide-y rounded-lg border bg-card'>
               {scopeNotes.map((note) => {
                 const { label } = note
                 return (
-                  <li key={note.path} className="flex items-center gap-3 px-4 py-2">
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-[13px] text-foreground">{note.label}</span>
-                      <span className="truncate font-mono text-[11px] text-muted-foreground">
+                  <li key={note.path} className='flex items-center gap-3 px-4 py-2'>
+                    <div className='flex min-w-0 flex-1 flex-col'>
+                      <span className='truncate text-[13px] text-foreground'>{note.label}</span>
+                      <span className='truncate font-mono text-[11px] text-muted-foreground'>
                         {note.path}
                         {note.date ? ` · ${note.date}` : ''}
                       </span>
                     </div>
                     <IconTooltip label={t`Edit`}>
                       <Button
-                        variant="ghost"
-                        size="icon-sm"
+                        variant='ghost'
+                        size='icon-sm'
                         aria-label={t`Edit ${label}`}
                         onClick={() => openNote(note)}
                       >
@@ -286,11 +285,11 @@ const MemoryNotes = ({ vaultPath }: MemoryNotesProps) => {
                     </IconTooltip>
                     <IconTooltip label={t`Delete`}>
                       <Button
-                        variant="ghost"
-                        size="icon-sm"
+                        variant='ghost'
+                        size='icon-sm'
                         aria-label={t`Delete ${label}`}
                         onClick={() => void deleteNote(note, refresh)}
-                        className="text-muted-foreground hover:text-destructive"
+                        className='text-muted-foreground hover:text-destructive'
                       >
                         <Trash2Icon />
                       </Button>

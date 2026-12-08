@@ -1,6 +1,5 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
-
 import type { AgentKind } from '@/lib/ipc'
 
 export const PROVIDERS = [

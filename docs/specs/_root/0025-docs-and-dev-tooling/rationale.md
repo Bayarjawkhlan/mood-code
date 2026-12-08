@@ -41,8 +41,8 @@ tooling. Decisions came out of a question-and-answer session on 2026-12-07 and 2
 **CI shape.**
 - One job, as today: simple, but slow, and it can't skip unaffected work.
 - Many required jobs: every new job is a settings change, and skipped jobs block merges.
-- **Chosen**: a `changes` job, a job per area, and one required `check` gate, as t3code does. A merge queue re-runs
-  the gate on the combined result.
+- **Chosen**: a `changes` job, a job per area, and one required `check` gate, as t3code does. A strict status check
+  (the branch must contain the latest `main`) re-runs the gate on the combined result.
 
 **Phone app runtime.**
 - Expo Go: zero setup, but limited to Expo Go's modules and unlike a store build.
@@ -54,8 +54,8 @@ The repo now holds three apps with different stacks, so rules must live next to 
 are truly shared (product, decisions, plans, glossary, git and code style) stay in one place so they don't fork.
 Tooling copies what the reference projects proved, and leaves out what solves problems this repo doesn't have
 (worktree port clashes, test sharding, remote caches). CI optimizes for one property: a merged change has passed
-every check on top of the current `main`. That's why there is one gate job, a merge queue, and branch protection that
-binds the owner too.
+every check on top of the current `main`. That's why there is one gate job, a strict
+up-to-date check, and branch protection that binds the owner too.
 
 ## References
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-
-import { decodePairLink, encodePairLink, PAIR_LINK_PREFIX, type PairLinkData } from '../client/index.ts'
+import { PAIR_LINK_PREFIX, decodePairLink, encodePairLink } from '../client/index.ts'
+import type { PairLinkData } from '../client/index.ts'
 
 const data: PairLinkData = {
   v: 1,

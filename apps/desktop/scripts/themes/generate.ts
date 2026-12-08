@@ -1,20 +1,17 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-
 import {
+  SELECTION_TEXT_MIN,
   loadTheme,
   mapTheme,
-  type Mapping,
   scope,
-  type Scheme,
-  SELECTION_TEXT_MIN,
   selectionTextContrast,
   t3PaletteTheme,
   themeBlock,
-  type ThemeSource,
   ui
 } from '../../src/lib/theme-map.ts'
+import type { Mapping, Scheme, ThemeSource } from '../../src/lib/theme-map.ts'
 
 type Variant = Mapping & { id: string; scheme: Scheme; load: () => ThemeSource }
 
@@ -51,7 +48,7 @@ const THEME_FAMILY = {
 }
 
 // Ids are the `theme` setting's values (`THEMES` in src/features/settings/constants.ts); the first is `:root`.
-const VARIANTS: readonly Variant[] = [
+const VARIANTS: ReadonlyArray<Variant> = [
   { id: 'theme', load: vscode('theme/Theme.json'), scheme: 'dark', ...THEME_FAMILY },
   { id: 'theme-darker', load: vscode('theme/ThemeDarker.json'), scheme: 'dark', ...THEME_FAMILY },
   { id: 'github-dark-default', load: vscode('primer/dark-default.json'), scheme: 'dark' },

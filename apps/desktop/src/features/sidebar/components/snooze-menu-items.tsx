@@ -14,7 +14,7 @@ export const SnoozeDropdownItems = ({ threadId }: SnoozeMenuItemsProps) => {
   return snoozeChoices(presets, new Date()).map((choice) => (
     <DropdownMenuItem key={choice.id} onSelect={() => snoozeThread(threadId, snoozeChoiceUntil(choice))}>
       {choice.label}
-      <DropdownMenuShortcut className="tabular-nums">{choice.when}</DropdownMenuShortcut>
+      <DropdownMenuShortcut className='tabular-nums'>{choice.when}</DropdownMenuShortcut>
     </DropdownMenuItem>
   ))
 }
@@ -26,7 +26,7 @@ export const SnoozeContextItems = ({ threadId }: SnoozeMenuItemsProps) => {
   return snoozeChoices(presets, new Date()).map((choice) => (
     <ContextMenuItem key={choice.id} onSelect={() => snoozeThread(threadId, snoozeChoiceUntil(choice))}>
       {choice.label}
-      <ContextMenuShortcut className="tabular-nums">{choice.when}</ContextMenuShortcut>
+      <ContextMenuShortcut className='tabular-nums'>{choice.when}</ContextMenuShortcut>
     </ContextMenuItem>
   ))
 }

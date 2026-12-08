@@ -1,7 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { CheckIcon, ChevronDownIcon, FolderPlusIcon, PinIcon } from 'lucide-react'
 import { useState } from 'react'
-
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { projectItemValue } from '@/features/sidebar/utils'
@@ -9,6 +7,7 @@ import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ActiveLocation } from '@/features/workspace/types'
 import { paletteProjects, pickProjectFolder, useScratchLocation } from '@/features/workspace/utils'
+import { CheckIcon, ChevronDownIcon, FolderPlusIcon, PinIcon } from 'lucide-react'
 
 const NO_PROJECT_ITEM = 'no project scratch folder'
 
@@ -39,21 +38,21 @@ export const ProjectPicker = ({ location }: { location: ActiveLocation | null })
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
         <button
-          type="button"
+          type='button'
           aria-label={t`Project: ${projectName}. Change project`}
-          className="focus-ring flex h-7 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-foreground hover:bg-sidebar-accent aria-expanded:bg-sidebar-accent"
+          className='flex h-7 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-foreground focus-ring hover:bg-sidebar-accent aria-expanded:bg-sidebar-accent'
         >
-          <ProjectAvatar project={location?.project ?? null} size="md" />
-          <span className="truncate font-medium" title={location?.root}>
+          <ProjectAvatar project={location?.project ?? null} size='md' />
+          <span className='truncate font-medium' title={location?.root}>
             {location?.name ?? t`Choose a project`}
           </span>
-          <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
+          <ChevronDownIcon className='size-3.5 shrink-0 text-muted-foreground' />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 p-0">
+      <PopoverContent align='start' className='w-72 p-0'>
         <Command defaultValue={current}>
           <CommandInput placeholder={t`Switch project…`} />
-          <CommandList className="max-h-80">
+          <CommandList className='max-h-80'>
             <CommandEmpty>
               <Trans>No project matches.</Trans>
             </CommandEmpty>
@@ -65,18 +64,18 @@ export const ProjectPicker = ({ location }: { location: ActiveLocation | null })
                     value={projectItemValue(project)}
                     title={project.path}
                     onSelect={() => handleChoose(project.id)}
-                    className="gap-2"
+                    className='gap-2'
                   >
-                    <ProjectAvatar project={project} size="sm" />
-                    <span className="min-w-0 flex-1 truncate">{project.name}</span>
+                    <ProjectAvatar project={project} size='sm' />
+                    <span className='min-w-0 flex-1 truncate'>{project.name}</span>
                     {project.pinned ? (
                       <PinIcon
-                        role="img"
+                        role='img'
                         aria-label={t`Pinned`}
-                        className="size-3 fill-current text-muted-foreground"
+                        className='size-3 fill-current text-muted-foreground'
                       />
                     ) : null}
-                    {location?.key === project.id ? <CheckIcon className="size-3.5" /> : null}
+                    {location?.key === project.id ? <CheckIcon className='size-3.5' /> : null}
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -88,21 +87,21 @@ export const ProjectPicker = ({ location }: { location: ActiveLocation | null })
                 disabled={scratchPath === null}
                 title={scratchPath ?? t`Start a thread without a project first`}
                 onSelect={() => scratchPath && handleChoose(scratchPath)}
-                className="gap-2"
+                className='gap-2'
               >
-                <ProjectAvatar project={null} size="sm" />
-                <span className="min-w-0 flex-1 truncate">
+                <ProjectAvatar project={null} size='sm' />
+                <span className='min-w-0 flex-1 truncate'>
                   <Trans>No project</Trans>
                 </span>
-                {isScratch ? <CheckIcon className="size-3.5" /> : null}
+                {isScratch ? <CheckIcon className='size-3.5' /> : null}
               </CommandItem>
               <CommandItem
-                value="add project folder"
+                value='add project folder'
                 keywords={[t`Add project…`]}
                 onSelect={() => void handleAddProject()}
-                className="gap-2"
+                className='gap-2'
               >
-                <FolderPlusIcon className="text-muted-foreground" />
+                <FolderPlusIcon className='text-muted-foreground' />
                 <Trans>Add project…</Trans>
               </CommandItem>
             </CommandGroup>

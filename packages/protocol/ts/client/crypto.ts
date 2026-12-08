@@ -1,18 +1,14 @@
 import nacl from 'tweetnacl'
-
-import {
-  MAX_FRAME_BYTES,
-  MAX_HANDSHAKE_FRAME_BYTES,
-  MIN_PROTOCOL_VERSION,
-  PROTOCOL_VERSION,
-  type AcceptPayload,
-  type ConnectPayload,
-  type ErrorCode,
-  type HandshakeFrame,
-  type HandshakeMode,
-  type Hs1,
-  type Hs2,
-  type PairPayload
+import { MAX_FRAME_BYTES, MAX_HANDSHAKE_FRAME_BYTES, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION } from '../index.ts'
+import type {
+  AcceptPayload,
+  ConnectPayload,
+  ErrorCode,
+  HandshakeFrame,
+  HandshakeMode,
+  Hs1,
+  Hs2,
+  PairPayload
 } from '../index.ts'
 import { bytesEqual, concatBytes, fromBase64Url, toBase64Url, utf8Decode, utf8Encode, wipe } from './encoding.ts'
 import { isRecord } from './envelope.ts'

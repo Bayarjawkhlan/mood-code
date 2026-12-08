@@ -1,0 +1,59 @@
+import type { ReactNode } from 'react'
+
+import { StyleSheet, View } from 'react-native'
+
+import { BlurView } from 'expo-blur'
+import { router } from 'expo-router'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+
+import { GlassCircle } from '@/components/glass'
+import { Txt } from '@/components/text'
+import { useTheme } from '@/theme/use-theme'
+
+const HEADER_HEIGHT = 60
+
+type Props = { title: string; subtitle?: string; right?: ReactNode; onBack?: () => void }
+
+export function ScreenHeader({ title, subtitle, right, onBack }: Props) {
+  const theme = useTheme()
+  const insets = useSafeAreaInsets()
+  return (
+    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 }}>
+      <BlurView
+        intensity={40}
+        tint={theme.scheme === 'dark' ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight'}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.background, opacity: 0.72 }]} />
+      <View
+        style={{
+          paddingTop: insets.top,
+          height: insets.top + HEADER_HEIGHT,
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingHorizontal: 16,
+          gap: 12
+        }}
+      >
+        <GlassCircle icon='chevronLeft' label='Back' onPress={onBack ?? (() => router.back())} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Txt variant='navTitle' weight='bold' numberOfLines={1} accessibilityRole='header'>
+            {title}
+          </Txt>
+          {subtitle ? (
+            <Txt variant='caption' tone='secondary' numberOfLines={1}>
+              {subtitle}
+            </Txt>
+          ) : null}
+        </View>
+        {right}
+      </View>
+      <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.separator }} />
+    </View>
+  )
+}
+
+export function useHeaderInset() {
+  const insets = useSafeAreaInsets()
+  return insets.top + HEADER_HEIGHT
+}

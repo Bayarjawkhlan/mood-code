@@ -1,7 +1,6 @@
 import type { ModelChoice } from '@/features/models/types'
 import type { ProjectScript } from '@/features/scripts/types'
 import type { AgentKind, MemoryChange, PendingStart, SubagentStatus } from '@/lib/ipc'
-
 import type { NO_PROJECT, PROJECT_COLORS, PROJECT_ICONS, SNOOZE_DAYS, SNOOZE_UNITS } from './constants'
 
 export type ProjectId = string & { readonly __brand: 'ProjectId' }

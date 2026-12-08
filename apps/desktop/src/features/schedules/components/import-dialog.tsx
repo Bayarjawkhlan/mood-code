@@ -2,7 +2,6 @@ import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -13,8 +12,8 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
-import { type ImportableTask, ipc } from '@/lib/ipc'
-
+import { ipc } from '@/lib/ipc'
+import type { ImportableTask } from '@/lib/ipc'
 import { importTasks } from '../utils'
 
 type ImportDialogProps = { onClose: () => void }
@@ -64,7 +63,7 @@ export const ImportDialog = ({ onClose }: ImportDialogProps) => {
   const count = chosen.size
   return (
     <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className='sm:max-w-lg'>
         <DialogHeader>
           <DialogTitle>
             <Trans>Import from Claude desktop</Trans>
@@ -77,31 +76,31 @@ export const ImportDialog = ({ onClose }: ImportDialogProps) => {
             </Trans>
           </DialogDescription>
         </DialogHeader>
-        <div className="flex max-h-80 flex-col gap-1 overflow-y-auto">
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        <div className='flex max-h-80 flex-col gap-1 overflow-y-auto'>
+          {error ? <p className='text-sm text-destructive'>{error}</p> : null}
           {tasks === null && !error ? (
-            <p className="text-sm text-muted-foreground">
+            <p className='text-sm text-muted-foreground'>
               <Trans>Looking for tasks…</Trans>
             </p>
           ) : null}
           {tasks?.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
+            <p className='text-sm text-muted-foreground'>
               <Trans>No tasks in ~/.claude/scheduled-tasks.</Trans>
             </p>
           ) : null}
           {tasks?.map((task) => (
             <label
               key={task.folder}
-              className="flex cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 hover:bg-accent/50"
+              className='flex cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 hover:bg-accent/50'
             >
               <Checkbox
-                className="mt-0.5"
+                className='mt-0.5'
                 checked={chosen.has(task.folder)}
                 onCheckedChange={(checked) => handleToggle(task.folder, checked === true)}
               />
-              <span className="flex min-w-0 flex-col">
-                <span className="truncate text-[13px] font-medium">{task.name}</span>
-                <span className="line-clamp-2 text-xs text-muted-foreground">
+              <span className='flex min-w-0 flex-col'>
+                <span className='truncate text-[13px] font-medium'>{task.name}</span>
+                <span className='line-clamp-2 text-xs text-muted-foreground'>
                   {task.description || t`No description`}
                 </span>
               </span>
@@ -109,10 +108,10 @@ export const ImportDialog = ({ onClose }: ImportDialogProps) => {
           ))}
         </div>
         <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type='button' variant='ghost' onClick={onClose}>
             <Trans>Cancel</Trans>
           </Button>
-          <Button type="button" disabled={chosen.size === 0 || isImporting} onClick={() => void handleImport()}>
+          <Button type='button' disabled={chosen.size === 0 || isImporting} onClick={() => void handleImport()}>
             {chosen.size > 0 ? <Trans>Import {count}</Trans> : <Trans>Import</Trans>}
           </Button>
         </DialogFooter>

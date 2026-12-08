@@ -1,5 +1,4 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
@@ -7,7 +6,6 @@ import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, Thread } from '@/features/workspace/types'
 import { listOrderAt, paletteProjects } from '@/features/workspace/utils'
-
 import { MAX_SPLITS } from '../constants'
 import { useSplits } from '../store'
 
@@ -52,9 +50,9 @@ export const SplitThreadPicker = () => {
     <Dialog open={isOpen} onOpenChange={setOpen}>
       <DialogContent
         showCloseButton={false}
-        className="top-1/3 translate-y-0 overflow-hidden rounded-[16px]! p-0 sm:max-w-xl"
+        className='top-1/3 translate-y-0 overflow-hidden rounded-[16px]! p-0 sm:max-w-xl'
       >
-        <DialogHeader className="sr-only">
+        <DialogHeader className='sr-only'>
           <DialogTitle>
             <Trans>Open thread in split</Trans>
           </DialogTitle>
@@ -62,9 +60,9 @@ export const SplitThreadPicker = () => {
             <Trans>Pick a thread from any project to show next to this one</Trans>
           </DialogDescription>
         </DialogHeader>
-        <Command className="rounded-[16px]!">
+        <Command className='rounded-[16px]!'>
           <CommandInput placeholder={t`Open in split…`} />
-          <CommandList className="max-h-96">
+          <CommandList className='max-h-96'>
             <CommandEmpty>
               <Trans>No thread matches.</Trans>
             </CommandEmpty>
@@ -75,11 +73,11 @@ export const SplitThreadPicker = () => {
                     key={thread.id}
                     value={`${thread.title} ${group.project?.name ?? noProject} ${thread.id}`}
                     onSelect={() => handleChoose(thread.id)}
-                    className="gap-2.5"
+                    className='gap-2.5'
                   >
-                    <ProjectAvatar project={group.project} size="md" />
-                    <span className="min-w-0 flex-1 truncate">{thread.title}</span>
-                    <AgentLogo agent={thread.agent} className="size-3.5 shrink-0 text-muted-foreground" />
+                    <ProjectAvatar project={group.project} size='md' />
+                    <span className='min-w-0 flex-1 truncate'>{thread.title}</span>
+                    <AgentLogo agent={thread.agent} className='size-3.5 shrink-0 text-muted-foreground' />
                   </CommandItem>
                 ))}
               </CommandGroup>

@@ -2,15 +2,15 @@
 
 export type Scheme = 'dark' | 'light'
 
-export type TokenColor = { scope?: string | string[]; settings?: { foreground?: string; background?: string } }
+export type TokenColor = { scope?: string | Array<string>; settings?: { foreground?: string; background?: string } }
 
-export type ThemeSource = { colors: Record<string, string>; tokenColors: TokenColor[] }
+export type ThemeSource = { colors: Record<string, string>; tokenColors: Array<TokenColor> }
 
 export type Theme = ThemeSource & { scheme: Scheme }
 
 export type Resolve = (theme: Theme) => string
 
-type Lift = { min: number; on: readonly string[] }
+type Lift = { min: number; on: ReadonlyArray<string> }
 
 type Token = { name: string; resolve: Resolve; lift?: Lift } | 'gap'
 
@@ -19,7 +19,7 @@ export type Mapping = {
   lifts?: Readonly<Record<string, string>>
 }
 
-export type Lifted = { name: string; from: string; fromRatio: number; to: string; toRatio: number; min: number }
+type Lifted = { name: string; from: string; fromRatio: number; to: string; toRatio: number; min: number }
 
 type Rgb = [number, number, number]
 
@@ -30,7 +30,7 @@ export const isHex = (value: unknown): value is string => typeof value === 'stri
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-export const parseHex = (hex: string): { rgb: Rgb; alpha: number } => {
+const parseHex = (hex: string): { rgb: Rgb; alpha: number } => {
   const digits = hex.replace('#', '')
   const full = digits.length <= 4 ? [...digits].map((digit) => digit + digit).join('') : digits
   const channel = (index: number) => parseInt(full.slice(index * 2, index * 2 + 2), 16)
@@ -38,19 +38,25 @@ export const parseHex = (hex: string): { rgb: Rgb; alpha: number } => {
 }
 
 const toHex = (rgb: Rgb) =>
-  `#${rgb.map((value) => Math.round(Math.min(255, Math.max(0, value))).toString(16).padStart(2, '0')).join('')}`
+  `#${rgb
+    .map((value) =>
+      Math.round(Math.min(255, Math.max(0, value)))
+        .toString(16)
+        .padStart(2, '0')
+    )
+    .join('')}`
 
 export const normalizeHex = (hex: string) => {
   const digits = hex.replace('#', '').toLowerCase()
   return `#${digits.length <= 4 ? [...digits].map((digit) => digit + digit).join('') : digits}`
 }
 
-export const mix = (color: string, target: string, amount: number) => {
+const mix = (color: string, target: string, amount: number) => {
   const [from, to] = [parseHex(color).rgb, parseHex(target).rgb]
   return toHex(from.map((value, index) => value + ((to[index] ?? 0) - value) * amount) as Rgb)
 }
 
-export const flatten = (color: string, background: string) => {
+const flatten = (color: string, background: string) => {
   const { rgb, alpha } = parseHex(color)
   if (alpha === 1) return color.toLowerCase()
   const base = parseHex(background).rgb
@@ -65,7 +71,7 @@ const luminance = (hex: string) => {
   return 0.2126 * (linear[0] ?? 0) + 0.7152 * (linear[1] ?? 0) + 0.0722 * (linear[2] ?? 0)
 }
 
-export const contrast = (a: string, b: string) => {
+const contrast = (a: string, b: string) => {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x)
   return ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05)
 }
@@ -88,7 +94,7 @@ const oklchToHex = (l: number, c: number, h: number) => {
   return toHex(linear.map(gamma) as Rgb)
 }
 
-export const parseColor = (value: unknown): string | null => {
+const parseColor = (value: unknown): string | null => {
   if (isHex(value)) return normalizeHex(value)
   if (typeof value !== 'string') return null
   const match = /^oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+)\s*\)$/i.exec(value.trim())
@@ -100,8 +106,8 @@ export const parseColor = (value: unknown): string | null => {
 const WHITESPACE = new Set([' ', '\t', '\n', '\r'])
 
 // One pass on purpose: a regex here backtracks quadratically on unterminated comments. Mirrored in themes.rs.
-export const stripJsonc = (text: string) => {
-  const out: string[] = []
+const stripJsonc = (text: string) => {
+  const out: Array<string> = []
   let comma = -1
   let index = 0
   while (index < text.length) {
@@ -149,13 +155,13 @@ export const joinRelative = (fromFile: string, relative: string): string | null 
 type Reader = {
   read: (path: string) => string
   // `.tmTheme` token files are plist XML; only the app can read them (DOMParser).
-  readTokenColors?: (path: string) => TokenColor[]
+  readTokenColors?: (path: string) => Array<TokenColor>
 }
 
 const MAX_INCLUDE_DEPTH = 8
 
 // Included files come first, so the including theme's colours and rules win, as in VS Code.
-export const loadTheme = (path: string, reader: Reader, seen: readonly string[] = []): ThemeSource => {
+export const loadTheme = (path: string, reader: Reader, seen: ReadonlyArray<string> = []): ThemeSource => {
   if (seen.includes(path)) throw new Error(`Theme includes contain a cycle at ${path}`)
   if (seen.length >= MAX_INCLUDE_DEPTH) throw new Error('Theme includes are nested too deeply')
   const file = parseJsonc(reader.read(path))
@@ -179,13 +185,13 @@ export const loadTheme = (path: string, reader: Reader, seen: readonly string[] 
 }
 
 // Security boundary: nothing but hex values and well-shaped rules may reach CSS from an imported file.
-export const themeSource = (file: Record<string, unknown>): ThemeSource => {
+const themeSource = (file: Record<string, unknown>): ThemeSource => {
   const colors: Record<string, string> = {}
   if (isRecord(file.colors)) {
     for (const [key, value] of Object.entries(file.colors)) if (isHex(value)) colors[key] = value
   }
   const rules = Array.isArray(file.tokenColors) ? file.tokenColors : []
-  const tokenColors = rules.slice(0, 4000).flatMap((rule): TokenColor[] => {
+  const tokenColors = rules.slice(0, 4000).flatMap((rule): Array<TokenColor> => {
     if (!isRecord(rule) || !isRecord(rule.settings)) return []
     const scope =
       typeof rule.scope === 'string'
@@ -208,7 +214,7 @@ export const themeSource = (file: Record<string, unknown>): ThemeSource => {
 }
 
 // VS Code's own defaults for keys a theme leaves out: its colour registries and the git extension's package.json.
-export const DEFAULTS: Readonly<Record<string, Record<Scheme, string>>> = {
+const DEFAULTS: Readonly<Record<string, Record<Scheme, string>>> = {
   foreground: { dark: '#cccccc', light: '#616161' },
   descriptionForeground: { dark: '#ccccccb3', light: '#717171' },
   'editor.background': { dark: '#1e1e1e', light: '#fffffe' },
@@ -252,7 +258,7 @@ export const DEFAULTS: Readonly<Record<string, Record<Scheme, string>>> = {
 
 // A fully transparent value counts as unset (Dark Modern's secondary button).
 export const ui =
-  (...keys: string[]): Resolve =>
+  (...keys: Array<string>): Resolve =>
   (theme) => {
     const own = keys.map((key) => theme.colors[key]).find((value) => isHex(value) && parseHex(value).alpha > 0)
     const value = own ?? keys.map((key) => DEFAULTS[key]?.[theme.scheme]).find(Boolean)
@@ -301,11 +307,11 @@ const text = { min: 4.5, on: SELECTED_ROW_SURFACES }
 
 const ring = { min: 3, on: FOCUS_SURFACES }
 
-export const SELECTION_MIN = 1.8
+const SELECTION_MIN = 1.8
 
 export const SELECTION_TEXT_MIN = 3
 
-const TOKENS: readonly Token[] = [
+const TOKENS: ReadonlyArray<Token> = [
   { name: '--background', resolve: ui('editor.background') },
   { name: '--foreground', resolve: ui('editor.foreground') },
   { name: '--card', resolve: ui('editorWidget.background') },
@@ -395,7 +401,7 @@ const TOKENS: readonly Token[] = [
   }))
 ]
 
-export const TOKEN_GROUPS: readonly (readonly string[])[] = TOKENS.reduce<string[][]>(
+export const TOKEN_GROUPS: ReadonlyArray<ReadonlyArray<string>> = TOKENS.reduce<Array<Array<string>>>(
   (groups, token) => {
     if (token === 'gap') groups.push([])
     else groups.at(-1)?.push(token.name)
@@ -404,7 +410,7 @@ export const TOKEN_GROUPS: readonly (readonly string[])[] = TOKENS.reduce<string
   [[]]
 )
 
-export const TOKEN_NAMES: readonly string[] = TOKEN_GROUPS.flat()
+export const TOKEN_NAMES: ReadonlyArray<string> = TOKEN_GROUPS.flat()
 
 export type TokenValues = Map<string, string>
 
@@ -416,10 +422,10 @@ export const mapTheme = (theme: Theme, mapping: Mapping = {}) => {
   // A see-through surface is checked over both bases it sits on.
   const surfaces = (name: string) =>
     ['--background', '--sidebar'].map((base) => flatten(values.get(name) ?? '', values.get(base) ?? '#000000'))
-  const worstOn = (color: string, on: readonly string[]) =>
+  const worstOn = (color: string, on: ReadonlyArray<string>) =>
     Math.min(...on.flatMap(surfaces).map((surface) => contrast(color, surface)))
   const target = theme.scheme === 'dark' ? '#ffffff' : '#000000'
-  const lifted: Lifted[] = []
+  const lifted: Array<Lifted> = []
   for (const token of TOKENS) {
     if (token === 'gap' || !token.lift) continue
     const { min, on } = token.lift

@@ -1,5 +1,25 @@
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useState } from 'react'
 import { useNavigate, useParams } from '@tanstack/react-router'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+  ContextMenuTrigger
+} from '@/components/ui/context-menu'
+import { useCapabilities } from '@/features/models/store'
+import { useSettings, useSettingsDialog } from '@/features/settings/store'
+import { useSplits } from '@/features/splits/store'
+import { useCanOpenInSplit } from '@/features/splits/utils'
+import { forkThread } from '@/features/threads/utils'
+import { useWorkspace } from '@/features/workspace/store'
+import type { Thread } from '@/features/workspace/types'
+import { setThreadArchived, setThreadPinned, settleThread } from '@/features/workspace/utils'
+import { ipc } from '@/lib/ipc'
 import {
   AlarmClockIcon,
   ArchiveIcon,
@@ -14,28 +34,6 @@ import {
   Settings2Icon,
   Trash2Icon
 } from 'lucide-react'
-import { useState } from 'react'
-
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
-  ContextMenuTrigger
-} from '@/components/ui/context-menu'
-import { useCapabilities } from '@/features/models/store'
-import { forkThread } from '@/features/threads/utils'
-import { useSettings, useSettingsDialog } from '@/features/settings/store'
-import { useSplits } from '@/features/splits/store'
-import { useCanOpenInSplit } from '@/features/splits/utils'
-import { useWorkspace } from '@/features/workspace/store'
-import type { Thread } from '@/features/workspace/types'
-import { setThreadArchived, setThreadPinned, settleThread } from '@/features/workspace/utils'
-import { ipc } from '@/lib/ipc'
-
 import { copyToClipboard, requestDeleteThread } from '../utils'
 import { DeleteThreadDialog } from './delete-thread-dialog'
 import { SnoozeContextItems } from './snooze-menu-items'
@@ -90,7 +88,7 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
     <>
       <ContextMenu onOpenChange={handleOpenChange}>
         <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-        <ContextMenuContent className="min-w-48">
+        <ContextMenuContent className='min-w-48'>
           <ContextMenuItem disabled={!canOpenInSplit} onSelect={handleOpenInSplit}>
             <Columns2Icon />
             <Trans>Open in split</Trans>
@@ -129,7 +127,7 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
               <AlarmClockIcon />
               <Trans>Snooze</Trans>
             </ContextMenuSubTrigger>
-            <ContextMenuSubContent className="min-w-56">
+            <ContextMenuSubContent className='min-w-56'>
               <SnoozeContextItems threadId={thread.id} />
             </ContextMenuSubContent>
           </ContextMenuSub>
@@ -138,15 +136,12 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
             {isSettled ? t`Restore` : t`Settle`}
           </ContextMenuItem>
           <ContextMenuSeparator />
-          <ContextMenuItem
-            disabled={thread.turnStartedAt !== null}
-            onSelect={() => setThreadArchived(thread.id, true)}
-          >
+          <ContextMenuItem disabled={thread.turnStartedAt !== null} onSelect={() => setThreadArchived(thread.id, true)}>
             <ArchiveIcon />
             <Trans>Archive thread</Trans>
           </ContextMenuItem>
           <ContextMenuItem
-            variant="destructive"
+            variant='destructive'
             onSelect={() => requestDeleteThread(thread.id, () => setDeleting(true))}
           >
             <Trash2Icon />

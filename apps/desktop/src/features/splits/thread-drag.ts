@@ -1,13 +1,12 @@
 import { useNavigate } from '@tanstack/react-router'
 import { create } from 'zustand'
-
 import { newId } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
-import { type Box, boxOf, dropZoneAt, halfOf, trackPointerDrag } from '@/lib/drop-zones'
-
+import { boxOf, dropZoneAt, halfOf, trackPointerDrag } from '@/lib/drop-zones'
+import type { Box } from '@/lib/drop-zones'
 import { MAX_SPLITS } from './constants'
 import { useSplits } from './store'
-import type { ThreadDrag, ThreadDropTarget, Split } from './types'
+import type { Split, ThreadDrag, ThreadDropTarget } from './types'
 
 export const useThreadDrag = create<{ drag: ThreadDrag | null }>()(() => ({ drag: null }))
 

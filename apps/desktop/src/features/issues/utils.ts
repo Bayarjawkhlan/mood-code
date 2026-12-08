@@ -1,8 +1,6 @@
 import { t } from '@lingui/core/macro'
-
-import { formatDateTime, timeAgo as ageOf } from '@/lib/dates'
+import { timeAgo as ageOf, formatDateTime } from '@/lib/dates'
 import type { GhStatus, IssueDetail } from '@/lib/ipc'
-
 import type { GhProblem } from './types'
 
 export const ghProblem = (status: GhStatus): GhProblem | null =>

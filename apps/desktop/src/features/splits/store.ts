@@ -1,8 +1,6 @@
 import { create } from 'zustand'
-
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
-
 import { MAX_SPLITS } from './constants'
 import type { Split, SplitPage } from './types'
 

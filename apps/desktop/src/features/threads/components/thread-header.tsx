@@ -1,7 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { BotIcon, ChevronDownIcon, ChevronLeftIcon, MessageCircleQuestionIcon, MessageSquareIcon } from 'lucide-react'
-
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -18,9 +16,9 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { SubThread } from '@/features/workspace/types'
 import { runningSubagents, useThreadLocation } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
-
-import { ThreadActionsMenu } from './thread-actions-menu'
+import { BotIcon, ChevronDownIcon, ChevronLeftIcon, MessageCircleQuestionIcon, MessageSquareIcon } from 'lucide-react'
 import { SubThreadStatusBadge } from './sub-thread-status'
+import { ThreadActionsMenu } from './thread-actions-menu'
 
 type ThreadHeaderProps = {
   threadId: string
@@ -60,20 +58,20 @@ export const ThreadHeader = ({
   return (
     <div className={cn('flex h-9 shrink-0 items-center gap-1 px-3', className)}>
       {showTitle ? (
-        <span className="mr-1 flex min-w-0 flex-1 items-center gap-1.5 text-[0.875rem]">
-          <ProjectAvatar project={location?.project ?? null} size="sm" />
-          <span className="max-w-32 shrink-0 truncate text-muted-foreground">{location?.name ?? t`No project`}</span>
-          <span className="text-muted-foreground/60">/</span>
+        <span className='mr-1 flex min-w-0 flex-1 items-center gap-1.5 text-[0.875rem]'>
+          <ProjectAvatar project={location?.project ?? null} size='sm' />
+          <span className='max-w-32 shrink-0 truncate text-muted-foreground'>{location?.name ?? t`No project`}</span>
+          <span className='text-muted-foreground/60'>/</span>
           {current ? (
             <>
               <Link
-                to="/threads/$threadId"
+                to='/threads/$threadId'
                 params={{ threadId }}
-                className="max-w-40 shrink-0 truncate text-muted-foreground hover:text-foreground"
+                className='max-w-40 shrink-0 truncate text-muted-foreground hover:text-foreground'
               >
                 {title}
               </Link>
-              <span className="text-muted-foreground/60">/</span>
+              <span className='text-muted-foreground/60'>/</span>
             </>
           ) : null}
           <span className={cn('truncate font-medium', isFocused ? 'text-foreground' : 'text-muted-foreground')}>
@@ -82,8 +80,8 @@ export const ThreadHeader = ({
         </span>
       ) : null}
       {current && !showTitle ? (
-        <Button variant="ghost" size="xs" asChild className="text-muted-foreground">
-          <Link to="/threads/$threadId" params={{ threadId }} className="text-[0.8125rem]">
+        <Button variant='ghost' size='xs' asChild className='text-muted-foreground'>
+          <Link to='/threads/$threadId' params={{ threadId }} className='text-[0.8125rem]'>
             <ChevronLeftIcon />
             <Trans>Main chat</Trans>
           </Link>
@@ -93,19 +91,19 @@ export const ThreadHeader = ({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
-              variant="ghost"
-              size="xs"
+              variant='ghost'
+              size='xs'
               disabled={count === 0}
-              className="min-w-0 shrink text-[0.8125rem] text-muted-foreground"
+              className='min-w-0 shrink text-[0.8125rem] text-muted-foreground'
             >
-              <span className="truncate">{subThreadsLabel}</span>
+              <span className='truncate'>{subThreadsLabel}</span>
               {count > 0 ? <ChevronDownIcon /> : null}
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-80">
+          <DropdownMenuContent align='start' className='w-80'>
             <DropdownMenuItem onSelect={() => void navigate({ to: '/threads/$threadId', params: { threadId } })}>
               <MessageSquareIcon />
-              <span className="truncate">
+              <span className='truncate'>
                 <Trans>Main chat</Trans>
               </span>
             </DropdownMenuItem>
@@ -127,7 +125,7 @@ export const ThreadHeader = ({
                     }
                   >
                     <Icon />
-                    <span className="min-w-0 flex-1 truncate">{sub.title}</span>
+                    <span className='min-w-0 flex-1 truncate'>{sub.title}</span>
                     <SubThreadStatusBadge status={sub.status} />
                   </DropdownMenuItem>
                 )
@@ -136,7 +134,7 @@ export const ThreadHeader = ({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
-      {showTitle ? null : <div className="flex-1" />}
+      {showTitle ? null : <div className='flex-1' />}
       <ThreadActionsMenu threadId={threadId} location={location} onFork={onFork} />
     </div>
   )

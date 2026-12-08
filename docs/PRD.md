@@ -11,7 +11,7 @@ An open-source, desktop-only app (not monetised) that puts three tools in one li
 Problem: developers run an agent harness and a separate editor side by side, usually two Electron apps and two
 Chromium runtimes. One Tauri app cuts that memory.
 
-## What works today (specs 0002–0016, 0018–0020, 0022, 0024, ui/0001–0008, 2026-12-07)
+## What works today (desktop specs 0002–0016, 0018–0020, 0022, 0024, desktop/ui/0001–0008, 2026-12-07)
 
 - **Layout**: left sidebar (threads only) | up to three thread splits | editor area with the bottom panel
   (terminal) under it | full-height right sidebar. The editor area fills when no thread is open; threads fill when
@@ -22,7 +22,7 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Project icons**: adding a project scans its folder (bounded depth, entries and time) for a favicon, app icon,
   logo, `icons` folder, Tauri, iOS or Android icon and uses the best square one. Without one, the project's tile shows
   its short name (1–3 letters) on one of twelve colours, picked at random when it is added; both are editable in
-  Settings → Projects, which can also detect the icon again or remove it (spec `_root/0017`).
+  Settings → Projects, which can also detect the icon again or remove it (spec `desktop/0017`).
 - **Right sidebar**: project picker and four tabs. Files (tree with New File, New Folder, Refresh, Collapse), Search
   (ripgrep's libraries, match case / whole word / regex, include and exclude globs, streamed and cancellable), Git
   (branch, Commit & push with Commit / Push / Create PR, changes against origin, commit box with a generated message,
@@ -33,20 +33,20 @@ Chromium runtimes. One Tauri app cuts that memory.
   with the project, branch, model and running subagents. Right-click: Open in split, Copy path, Copy branch, Project
   settings, Pin, Snooze, Settle, Archive, Delete. Snooze menus list the user's snooze options (durations or day and
   time, soonest first). Archived threads leave the list and are restored or deleted from
-  Settings → Archive (spec `_root/0015`). Drag a thread to a split's left or right edge to open it in a new split
-  there, or onto a split to show it there (ui/0006).
+  Settings → Archive (spec `desktop/0015`). Drag a thread to a split's left or right edge to open it in a new split
+  there, or onto a split to show it there (desktop/ui/0006).
   Long-lived CLI connections, queue, rewind and fork, side questions, per-thread model and effort. A Claude or Codex
   turn stopped by a usage limit shows when the limit resets; the thread can resume on its own a minute after, and
-  can snooze until then (spec `_root/0018`).
+  can snooze until then (spec `desktop/0018`).
 - **Agent replies**: file paths the agent writes as inline code or links, and the files named on tool cards, are links
   when the file exists (`src/greet.ts:42` too): a click opens the file at that line and selects it in the Files tree.
   Code blocks have Copy; `bash`, `sh`, `zsh`, `shell` and `console` blocks also have Run, which runs the command in a
-  new terminal tab in the thread's folder (spec `_root/0014`).
+  new terminal tab in the thread's folder (spec `desktop/0014`).
 - **Thread chat navigation**: with two or more prompts, a slim rail of marks on the chat's left edge, one per
   prompt; hovering shows the prompt and the turn's last reply, clicking scrolls to the prompt and flashes it, and the
   marks of the turns in view are lit with the current one emphasised. Subagents started together fold into one card
   ("3 subagents", "2 working · 1 done", elapsed time) that stays open while any runs; each entry shows its live
-  activity and opens its sub-thread (spec `ui/0008`).
+  activity and opens its sub-thread (spec `desktop/ui/0008`).
 - **Composer**: access level (Supervised, Auto-accept edits, Auto, Full access) with inline approval cards; branch
   switcher; attach files and folders (folders outside the project only after a confirm); `/skill` chips.
 - **Providers**: Claude Code, Codex, OpenCode (`opencode serve`), Gemini CLI (ACP) and Muse Code (`muse acp`) as
@@ -61,12 +61,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   diff to apply or discard; Claude desktop scheduled tasks import paused.
 - **Terminal**: PTY tabs per project, numbered Terminal 1, 2, 3 within the project and renumbered as tabs close;
   rename by double-click or the tab's right-click menu (an empty name brings the number back); a tab opened to run
-  one command (a project script) is named after it (spec `ui/0007`). Warp-style ghost suggestions from a per-project
+  one command (a project script) is named after it (spec `desktop/ui/0007`). Warp-style ghost suggestions from a per-project
   SQLite history (5,000 commands per project) through zsh and bash shell integration.
 - **Editor**: CodeMirror 6 tabs, atomic save, ⌘P, ⌘F, diff tabs (layout, whitespace, wrap, line numbers, context
   lines and red and green or blue and orange colours set in Settings → Diffs). Two editor groups side by side (Split Left / Right
   copies a tab; both copies edit one document), tabs dragged to reorder, to the other group or to an edge to split, and
-  a tab menu: close others / saved / all, copy path and relative path, reveal in Finder (spec `ui/0004`). Format on
+  a tab menu: close others / saved / all, copy path and relative path, reveal in Finder (spec `desktop/ui/0004`). Format on
   save: a project's own Prettier or Biome, else the user's custom formatters, else one built-in per language
   (Prettier, Ruff, rustfmt, gofmt, google-java-format, clang-format, CSharpier, swift-format, ktlint, shfmt). Ruff,
   clang-format, shfmt and google-java-format download into Mood Code's data folder on first need, pinned and
@@ -75,12 +75,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   Darker from the owner's Cursor theme, five GitHub themes, VS Code's Dark Modern, Light Modern and Monokai, and T3
   Code's Ocean, Grove, Iris and Ember (each Dark and Light). Create theme edits every colour from any starting theme
   with a live preview; Add theme imports a VS Code theme from Open VSX, a file, pasted JSON or a link; user themes can
-  be edited, duplicated and deleted (spec `_root/0016`). The editor selection stays visible in every theme, focused or
+  be edited, duplicated and deleted (spec `desktop/0016`). The editor selection stays visible in every theme, focused or
   not. Interface font and code font pickers list the installed fonts; interface font size; ⌘+ / ⌘- / ⌘0 zoom.
 - **Shortcuts**: one registry of commands with Cursor's keys where Cursor has the action, else T3 Code's, else our
-  own (spec `ui/0003`); keys act by focus (terminal, then editor, then app), are rebindable in Settings → Keybindings,
+  own (spec `desktop/ui/0003`); keys act by focus (terminal, then editor, then app), are rebindable in Settings → Keybindings,
   and every icon-only button shows its name and current keys in a tooltip. A shortcut can be two steps, VS Code style
-  (⌘R then W, spec `ui/0005`): a corner hint waits for the second key, Escape cancels, and the menu bar shows such
+  (⌘R then W, spec `desktop/ui/0005`): a corner hint waits for the second key, Escape cancels, and the menu bar shows such
   keys in the item title.
 - **Settings**: grouped Preferences (General, Appearance, Chat, Editor, Diffs, Formatters, Terminal, Keybindings,
   Voice) and Agents (Threads, Providers, Usage, Projects, Archive, Memory, Source control); notifications,
@@ -90,31 +90,31 @@ Chromium runtimes. One Tauri app cuts that memory.
   page per project (short name, colour, icon, pin, archive, defaults, scripts, terminal history, memory, remove); a
   Formatters page (per-language formatter, install and uninstall, switches, custom formatters, reset of declined
   install prompts).
-- **Source control** (spec `_root/0019`): Settings → Source control shows Git (version, or why it is missing) and
+- **Source control** (spec `desktop/0019`): Settings → Source control shows Git (version, or why it is missing) and
   the source control providers GitHub, GitLab, Forgejo / Gitea and Azure DevOps (Bitbucket listed as coming soon),
   each with its CLI version, sign-in state, Install, Sign in and an on/off switch. Switching on a missing provider
   installs it with Homebrew in a terminal tab, shows "Installing…", and turns it on when the CLI appears. Switching
   GitHub off disables Issues and Create PR. When git is missing (including macOS without the Command Line Tools),
   the Git tab shows an alert with Install (`xcode-select --install`, or Homebrew), Check again, and git commands stop
   running instead of failing.
-- **Simulators** (spec `_root/0020`): Settings → Simulators shows Xcode (`simctl`) and the Android SDK (`emulator`,
+- **Simulators** (spec `desktop/0020`): Settings → Simulators shows Xcode (`simctl`) and the Android SDK (`emulator`,
   `adb`) with versions, or what is missing and how to get it, and lists every iOS simulator (by runtime, newest first)
   and Android virtual device with its state, Open, Shut down and, for a shut-down iOS simulator, Erase after a
   confirm. The top bar's phone button, the command **Open simulator…** and **Window → Open Simulator…** open a
   searchable picker; a picked device boots in its own window (Simulator.app, Device Hub from Xcode 27, or the
   emulator's window), never in Mood Code's. Switches: the top-bar button, and cold boot for Android emulators.
-- **About and updates** (spec `_root/0022`): Settings → About shows the version, build, Tauri and webview versions
+- **About and updates** (spec `desktop/0022`): Settings → About shows the version, build, Tauri and webview versions
   and links, and checks GitHub releases for a signed update (at launch, every 6 hours, or **Check for Updates…**),
   downloads it with progress and restarts into it. `pnpm release` tags a version; a workflow builds draft releases for
-  macOS, Windows and Linux ([release.md](release.md)).
+  macOS, Windows and Linux ([release.md](../apps/desktop/docs/knowledge/release.md)).
 
-- **Phone remote** (spec `_root/0021`): Settings → Devices turns on an encrypted WebSocket server (off by default),
+- **Phone remote** (spec `desktop/0021`): Settings → Devices turns on an encrypted WebSocket server (off by default),
   lists the LAN and Tailscale addresses, pairs a phone by QR after an Allow with matching fingerprints, and lists and
   revokes paired devices. A paired phone lists, reads and drives threads (send, start, stop, approve, snooze,
   settle) with live updates, opens project terminals that also show as desktop tabs, and reads project files, all
   while the window is hidden. `packages/protocol/bin/mood-remote.ts` does the same from a terminal.
 
-- **Languages and time format** (spec `_root/0024`): the desktop app speaks English and German (Lingui, PO catalogs),
+- **Languages and time format** (spec `desktop/0024`): the desktop app speaks English and German (Lingui, PO catalogs),
   picked in Settings → Appearance → Language (System, English, Deutsch) and applied at once, native menu bar included.
   Time format (System, 12-hour, 24-hour) drives every clock time and date the app prints.
 

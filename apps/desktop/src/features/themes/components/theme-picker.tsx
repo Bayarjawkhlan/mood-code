@@ -1,9 +1,7 @@
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { CopyIcon, EllipsisIcon, PaintbrushIcon, PlusIcon } from 'lucide-react'
-import { RadioGroup as RadioGroupPrimitive } from 'radix-ui'
 import { useState } from 'react'
-
+import { RadioGroup as RadioGroupPrimitive } from 'radix-ui'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,7 +26,7 @@ import { THEMES } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
 import { copyToClipboard } from '@/features/sidebar/utils'
 import { useTranslate } from '@/lib/i18n'
-
+import { CopyIcon, EllipsisIcon, PaintbrushIcon, PlusIcon } from 'lucide-react'
 import type { ThemeEditorTarget, UserTheme } from '../types'
 import { deleteTheme, duplicateTheme, exportTheme } from '../utils'
 import { AddThemeDialog } from './add-theme-dialog'
@@ -63,12 +61,12 @@ export const ThemePicker = ({ id, describedBy }: ThemePickerProps) => {
 
   const deletingLabel = deleting?.label ?? ''
   return (
-    <div className="flex w-full flex-col gap-3">
-      <div className="flex items-center justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={() => setEditor({ mode: 'create', base: theme })}>
+    <div className='flex w-full flex-col gap-3'>
+      <div className='flex items-center justify-end gap-2'>
+        <Button variant='outline' size='sm' onClick={() => setEditor({ mode: 'create', base: theme })}>
           <PaintbrushIcon /> <Trans>Create theme</Trans>
         </Button>
-        <Button variant="outline" size="sm" onClick={() => setIsAdding(true)}>
+        <Button variant='outline' size='sm' onClick={() => setIsAdding(true)}>
           <PlusIcon /> <Trans>Add theme</Trans>
         </Button>
       </div>
@@ -78,42 +76,42 @@ export const ThemePicker = ({ id, describedBy }: ThemePickerProps) => {
         aria-describedby={describedBy}
         value={theme}
         onValueChange={(value) => update({ theme: value })}
-        className="gap-4"
+        className='gap-4'
       >
         {groups.map((group) => (
-          <div key={group.key} role="group" aria-labelledby={`${id}-${group.key}`} className="flex flex-col gap-2">
-            <span id={`${id}-${group.key}`} className="text-xs font-medium text-muted-foreground">
+          <div key={group.key} role='group' aria-labelledby={`${id}-${group.key}`} className='flex flex-col gap-2'>
+            <span id={`${id}-${group.key}`} className='text-xs font-medium text-muted-foreground'>
               {translate(group.label)}
             </span>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2">
+            <div className='grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2'>
               {group.cards.map((card) => {
                 const { label } = card
                 return (
-                  <div key={card.id} className="group/card relative">
+                  <div key={card.id} className='group/card relative'>
                     <RadioGroupPrimitive.Item
                       value={card.id}
                       title={card.user?.origin ?? undefined}
-                      className="group flex w-full flex-col items-stretch gap-1.5 rounded-lg p-1 focus-ring"
+                      className='group flex w-full flex-col items-stretch gap-1.5 rounded-lg p-1 focus-ring'
                     >
-                      <span className="w-full overflow-hidden rounded-md ring-1 ring-border group-hover:ring-foreground/30 group-aria-checked:ring-2 group-aria-checked:ring-ring">
+                      <span className='w-full overflow-hidden rounded-md ring-1 ring-border group-hover:ring-foreground/30 group-aria-checked:ring-2 group-aria-checked:ring-ring'>
                         {/* The preview takes the theme's own variables, whatever theme the app shows. */}
-                        <span data-theme={card.id} aria-hidden className="flex h-14 w-full">
-                          <span className="w-1/3 bg-sidebar" />
-                          <span className="flex flex-1 flex-col bg-background">
-                            <span className="h-2.5 bg-titlebar" />
-                            <span className="flex flex-1 flex-col justify-center gap-1.5 px-2">
-                              <span className="h-1 w-4/5 rounded-full bg-(--code-keyword)" />
-                              <span className="h-1 w-1/2 rounded-full bg-(--code-selection)" />
-                              <span className="h-1 w-2/3 rounded-full bg-(--code-function)" />
+                        <span data-theme={card.id} aria-hidden className='flex h-14 w-full'>
+                          <span className='w-1/3 bg-sidebar' />
+                          <span className='flex flex-1 flex-col bg-background'>
+                            <span className='h-2.5 bg-titlebar' />
+                            <span className='flex flex-1 flex-col justify-center gap-1.5 px-2'>
+                              <span className='h-1 w-4/5 rounded-full bg-(--code-keyword)' />
+                              <span className='h-1 w-1/2 rounded-full bg-(--code-selection)' />
+                              <span className='h-1 w-2/3 rounded-full bg-(--code-function)' />
                             </span>
                           </span>
                         </span>
                       </span>
-                      <span className="truncate px-1 text-center text-xs leading-4 text-muted-foreground group-aria-checked:text-foreground">
+                      <span className='truncate px-1 text-center text-xs leading-4 text-muted-foreground group-aria-checked:text-foreground'>
                         {card.label}
                       </span>
                     </RadioGroupPrimitive.Item>
-                    <div className="absolute top-2 right-2 opacity-0 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 has-aria-expanded:opacity-100">
+                    <div className='absolute top-2 right-2 opacity-0 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 has-aria-expanded:opacity-100'>
                       {card.user ? (
                         <UserThemeMenu
                           theme={card.user}
@@ -124,8 +122,8 @@ export const ThemePicker = ({ id, describedBy }: ThemePickerProps) => {
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <Button
-                              variant="secondary"
-                              size="icon-xs"
+                              variant='secondary'
+                              size='icon-xs'
                               aria-label={t`Customise ${label}`}
                               onClick={() => setEditor({ mode: 'create', base: card.id })}
                             >
@@ -162,7 +160,7 @@ export const ThemePicker = ({ id, describedBy }: ThemePickerProps) => {
               <Trans>Cancel</Trans>
             </AlertDialogCancel>
             <AlertDialogAction
-              variant="destructive"
+              variant='destructive'
               onClick={() => {
                 if (deleting) deleteTheme(deleting.id)
                 setDeleting(null)
@@ -185,11 +183,11 @@ const UserThemeMenu = ({ theme, onEdit, onDelete }: UserThemeMenuProps) => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="secondary" size="icon-xs" aria-label={t`${label} actions`}>
+        <Button variant='secondary' size='icon-xs' aria-label={t`${label} actions`}>
           <EllipsisIcon />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
+      <DropdownMenuContent align='end' className='w-44'>
         <DropdownMenuItem onSelect={onEdit}>
           <Trans>Edit</Trans>
         </DropdownMenuItem>
@@ -200,7 +198,7 @@ const UserThemeMenu = ({ theme, onEdit, onDelete }: UserThemeMenuProps) => {
           <Trans>Copy theme JSON</Trans>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+        <DropdownMenuItem variant='destructive' onSelect={onDelete}>
           <Trans>Delete</Trans>
         </DropdownMenuItem>
       </DropdownMenuContent>

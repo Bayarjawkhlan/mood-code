@@ -1,9 +1,7 @@
 import '@/styles/globals.css'
-
-import { RouterProvider } from '@tanstack/react-router'
-import { StrictMode } from 'react'
 import { createRoot, hydrateRoot } from 'react-dom/client'
-
+import { StrictMode } from 'react'
+import { RouterProvider } from '@tanstack/react-router'
 import { createAppRouter } from './router'
 
 const router = createAppRouter()

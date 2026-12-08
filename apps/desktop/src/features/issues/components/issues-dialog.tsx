@@ -1,6 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
-
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -10,8 +9,8 @@ import { useGit } from '@/features/git/store'
 import { useSettingsDialog } from '@/features/settings/store'
 import { useStartDraft } from '@/features/sidebar/utils'
 import type { Project } from '@/features/workspace/types'
-import { type GhStatus, type IssueDetail as Issue, type IssueLabel, type IssueSummary, ipc } from '@/lib/ipc'
-
+import { ipc } from '@/lib/ipc'
+import type { GhStatus, IssueDetail as Issue, IssueLabel, IssueSummary } from '@/lib/ipc'
 import { DEFAULT_FILTERS, SEARCH_DEBOUNCE_MS } from '../constants'
 import { useIssues } from '../store'
 import type { IssueFilters } from '../types'
@@ -142,13 +141,13 @@ export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps
   const total = current?.status === 'ready' ? current.total : 0
   return (
     <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
-      <DialogContent className="flex h-[90vh] w-[90vw] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none">
-        <div className="flex shrink-0 items-center border-b px-4 py-3 pr-12">
-          <DialogTitle className="truncate text-sm font-semibold">{t`Issues · ${repo}`}</DialogTitle>
-          <DialogDescription className="sr-only">{t`GitHub issues of ${repo}`}</DialogDescription>
+      <DialogContent className='flex h-[90vh] w-[90vw] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none'>
+        <div className='flex shrink-0 items-center border-b px-4 py-3 pr-12'>
+          <DialogTitle className='truncate text-sm font-semibold'>{t`Issues · ${repo}`}</DialogTitle>
+          <DialogDescription className='sr-only'>{t`GitHub issues of ${repo}`}</DialogDescription>
         </div>
         {gh === null ? (
-          <div className="flex flex-1 items-center justify-center">
+          <div className='flex flex-1 items-center justify-center'>
             <Spinner />
           </div>
         ) : problem ? (
@@ -164,24 +163,24 @@ export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps
               onFilters={(patch) => setFilters((previous) => ({ ...previous, ...patch }))}
               onRefresh={() => setReloads((count) => count + 1)}
             />
-            <div className="flex min-h-0 flex-1">
-              <ScrollArea className="min-h-0 min-w-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!">
+            <div className='flex min-h-0 flex-1'>
+              <ScrollArea className='min-h-0 min-w-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!'>
                 {current === null ? (
                   <ul aria-label={t`Loading issues`} aria-busy>
                     {Array.from({ length: SKELETON_ROWS }, (_, index) => (
-                      <li key={index} className="flex items-start gap-2.5 border-b px-4 py-3">
-                        <Skeleton className="size-4 rounded-full" />
-                        <div className="flex flex-1 flex-col gap-1.5">
-                          <Skeleton className="h-4 w-2/3" />
-                          <Skeleton className="h-3 w-1/4" />
+                      <li key={index} className='flex items-start gap-2.5 border-b px-4 py-3'>
+                        <Skeleton className='size-4 rounded-full' />
+                        <div className='flex flex-1 flex-col gap-1.5'>
+                          <Skeleton className='h-4 w-2/3' />
+                          <Skeleton className='h-3 w-1/4' />
                         </div>
                       </li>
                     ))}
                   </ul>
                 ) : current.status === 'failed' ? (
-                  <p className="p-4 text-sm text-destructive select-text">{current.message}</p>
+                  <p className='p-4 text-sm text-destructive select-text'>{current.message}</p>
                 ) : current.issues.length === 0 ? (
-                  <p className="p-4 text-sm text-muted-foreground">
+                  <p className='p-4 text-sm text-muted-foreground'>
                     <Trans>No issues under these filters.</Trans>
                   </p>
                 ) : (
@@ -197,10 +196,10 @@ export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps
                         />
                       ))}
                     </ul>
-                    <div className="flex items-center justify-center gap-3 p-3 text-xs text-muted-foreground">
-                      <span className="tabular-nums">{t`${shown} of ${total}`}</span>
+                    <div className='flex items-center justify-center gap-3 p-3 text-xs text-muted-foreground'>
+                      <span className='tabular-nums'>{t`${shown} of ${total}`}</span>
                       {current.nextCursor ? (
-                        <Button size="sm" variant="outline" disabled={current.isLoadingMore} onClick={handleLoadMore}>
+                        <Button size='sm' variant='outline' disabled={current.isLoadingMore} onClick={handleLoadMore}>
                           {current.isLoadingMore ? <Spinner /> : null}
                           <Trans>Load more</Trans>
                         </Button>

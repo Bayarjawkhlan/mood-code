@@ -1,0 +1,57 @@
+# Web architecture
+
+Vite, React 19, TanStack Router file routes and Tailwind v4. The build prerenders every page to static HTML, so there
+is no server; the pages hydrate in the browser.
+
+## Routes
+
+| Path        | File                       | Shows                                         |
+| ----------- | -------------------------- | --------------------------------------------- |
+| `/`         | `src/routes/index.tsx`     | Home                                          |
+| `/download` | `src/routes/download.tsx`  | The latest release's installers               |
+| `/mobile`   | `src/routes/mobile.tsx`    | The phone app                                 |
+| `/privacy`  | `src/routes/privacy.tsx`   | Privacy policy                                |
+| `/licenses` | `src/routes/licenses.tsx`  | Open source packages the app is built from    |
+
+`src/routes/__root.tsx` is the layout (header, footer, 404). `src/lib/site.ts` holds `NAV` and `PAGES` (each page's
+title and description). The prerender builds its route list from `NAV`, so a new page needs a route file and an entry
+in both.
+
+The download page fetches GitHub's latest release in the browser; `src/lib/releases.ts` matches the asset names that
+the release workflow produces (see the desktop's [release doc](../../../desktop/docs/knowledge/release.md)).
+
+## Prerender
+
+`build` runs four steps: a type check, a client build, an SSR build of `src/entry-server.tsx` into `dist-ssr/`, then
+`scripts/prerender.ts`. The script renders each route into the client build's `index.html`, writes one HTML file per
+route (`index.html`, `download.html`, …) and `404.html`, and deletes `dist-ssr/`. It fails when a route renders as not
+found.
+
+Hydration is easy to break: `src/main.tsx` loads the route's lazy chunk before hydrating, and the prerender moves
+React's image preload hints out of `#root` into the head.
+
+## `SITE_URL`
+
+Set `SITE_URL` (for example `https://mood-code.pages.dev`) when building for production. It adds canonical links and
+the share image; without it, pages skip both.
+
+## Licenses
+
+`src/data/licenses.json` is generated and committed. Regenerate it after changing dependencies:
+
+```sh
+pnpm --filter @mood-code/web run licenses
+```
+
+`scripts/licenses.ts` reads `pnpm licenses list --json --prod` for `apps/desktop` and `apps/web`, and `cargo metadata`
+for `apps/desktop/src-tauri` (dev-dependencies left out), so it needs pnpm and cargo but no extra tools. The phone
+app's packages are not in this list.
+
+## Deploy to Cloudflare Pages
+
+- Build command: `pnpm --filter @mood-code/web build`
+- Build output directory: `apps/web/dist`
+- Root directory: the repo root, so the workspace lockfile is used.
+- Environment: `NODE_VERSION=24`, and `SITE_URL` once the domain is known.
+
+Pages serves `download.html` at `/download` and `404.html` for unknown paths, so no `_redirects` file is needed.

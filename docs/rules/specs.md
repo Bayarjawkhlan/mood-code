@@ -2,10 +2,22 @@
 
 ## Where things go
 
-- `docs/rules/`: how the code is written now. Architecture and conventions only, never a feature description.
-- `docs/adr/`: one short record per hard-to-reverse decision: the context, the decision, why, and what it costs.
-- `docs/specs/`: plans for a change that is proposed or in progress. `docs/specs/ui/` for frontend-only work,
-  `docs/specs/rust/` for backend-only work, `docs/specs/_root/` for anything that spans both.
+- `docs/rules/` and each app's `docs/rules/`: how the code is written now. Architecture and conventions only, never a
+  feature description.
+- `docs/knowledge/` and each app's `docs/knowledge/`: how an area works today.
+- `docs/adr/`: one short record per hard-to-reverse decision: the context, the decision, why, and what it costs. One
+  number sequence for the whole repo.
+- `docs/specs/`: plans for a change that is proposed or in progress, by scope:
+
+  | Folder                     | For                              |
+  | -------------------------- | -------------------------------- |
+  | `docs/specs/_root/`        | Work that spans apps             |
+  | `docs/specs/desktop/`      | The desktop app, both sides      |
+  | `docs/specs/desktop/ui/`   | Desktop frontend only            |
+  | `docs/specs/desktop/rust/` | Desktop backend only             |
+  | `docs/specs/native/`       | The phone app only               |
+  | `docs/specs/web/`          | The website only                 |
+
 - `docs/PRD.md`: what the product does and is meant to do. Update it when a feature lands or changes.
 - Nowhere else: no specs in tool folders (`.claude/`, `.agents/`), the repo root or a temp folder.
 

@@ -1,13 +1,12 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { DownloadIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
-import { type VoiceDownloadProgress, type VoiceModelStatus, ipc } from '@/lib/ipc'
-
+import { ipc } from '@/lib/ipc'
+import type { VoiceDownloadProgress, VoiceModelStatus } from '@/lib/ipc'
+import { DownloadIcon } from 'lucide-react'
 import { VOICE_MODEL_BYTES } from '../constants'
 import { formatMegabytes } from '../utils'
 import { SettingsRowFrame } from './settings-card'
@@ -60,13 +59,13 @@ export const VoiceModelRow = () => {
         const total = state.progress?.total ?? VOICE_MODEL_BYTES
         const done = state.progress?.downloaded ?? 0
         return (
-          <span className="flex flex-col gap-1.5 pt-0.5">
+          <span className='flex flex-col gap-1.5 pt-0.5'>
             <span>
               <Trans>
                 Downloading · {formatMegabytes(done)} of {formatMegabytes(total)}
               </Trans>
             </span>
-            <Progress value={(done / total) * 100} className="max-w-80" aria-label={t`Download progress`} />
+            <Progress value={(done / total) * 100} className='max-w-80' aria-label={t`Download progress`} />
           </span>
         )
       }
@@ -78,12 +77,17 @@ export const VoiceModelRow = () => {
   const canDownload = (state.kind === 'ready' && !state.status.installed) || state.kind === 'failed'
 
   return (
-    <SettingsRowFrame id="voice-model" title={t`Speech model (Whisper base)`} description={description()}>
+    <SettingsRowFrame id='voice-model' title={t`Speech model (Whisper base)`} description={description()}>
       {state.kind === 'checking' || state.kind === 'downloading' ? (
-        <Spinner className="size-4 text-muted-foreground" />
+        <Spinner className='size-4 text-muted-foreground' />
       ) : canDownload ? (
-        <Button aria-describedby="voice-model-description" variant="outline" size="sm" onClick={() => void handleDownload()}>
-          <DownloadIcon data-icon="inline-start" />
+        <Button
+          aria-describedby='voice-model-description'
+          variant='outline'
+          size='sm'
+          onClick={() => void handleDownload()}
+        >
+          <DownloadIcon data-icon='inline-start' />
           {state.kind === 'failed' ? t`Try again` : t`Download`}
         </Button>
       ) : null}

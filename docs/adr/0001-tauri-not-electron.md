@@ -22,4 +22,4 @@ Tauri 2: a Rust backend and the system webview (WKWebView on macOS) for a React 
 ## Cost
 
 - Webview differences between macOS, Windows and Linux must be tested on each.
-- Every system call crosses IPC; the IPC layer must stay small and typed (see `docs/rules/rust/ipc.md`).
+- Every system call crosses IPC; the IPC layer must stay small and typed (see `apps/desktop/docs/rules/rust/ipc.md`).

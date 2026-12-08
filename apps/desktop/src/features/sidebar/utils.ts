@@ -1,10 +1,9 @@
 import { t } from '@lingui/core/macro'
-import { useNavigate } from '@tanstack/react-router'
 import { useCallback } from 'react'
+import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
-
-import { deleteThread } from '@/features/threads/utils'
 import { useSettings } from '@/features/settings/store'
+import { deleteThread } from '@/features/threads/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, ProjectChoice, Thread, ThreadBucket } from '@/features/workspace/types'
@@ -12,11 +11,10 @@ import {
   lastActivityAt,
   listOrderAt,
   runningSubagents,
-  threadBucket,
-  subagentsRunningLabel
+  subagentsRunningLabel,
+  threadBucket
 } from '@/features/workspace/utils'
 import { formatDateTime, timeAgo } from '@/lib/dates'
-
 import { ALL_PROJECTS_VALUE, NO_PROJECT_VALUE } from './constants'
 
 export const threadsByBucket = (

@@ -8,7 +8,7 @@
 
 ADR 0011 fixed the app at ten themes with no import and no user-made theme. On 2026-12-07 the owner asked for T3
 Code's Ocean, Grove, Iris and Ember, for a Create theme editor, and for Add theme, which brings in another extension's
-theme the way T3 Code does (spec `_root/0016`).
+theme the way T3 Code does (spec `desktop/0016`).
 
 ## Decision
 

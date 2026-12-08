@@ -1,7 +1,5 @@
 import { t } from '@lingui/core/macro'
-
 import { searchText, translate } from '@/lib/i18n'
-
 import { CATEGORY_LABELS, COMMAND_CATEGORIES, MODIFIERS, NAMED_KEYS, OLD_DEFAULTS } from './constants'
 import type {
   Command,
@@ -132,8 +130,7 @@ export const commandForKeys = (
 ) => {
   const matches = commands
     .filter(
-      (command) =>
-        startsWith(keysOf(command, overrides), typed) && !(command.unless && chain.includes(command.unless))
+      (command) => startsWith(keysOf(command, overrides), typed) && !(command.unless && chain.includes(command.unless))
     )
     .sort((a, b) => Number(isOverridden(b, overrides)) - Number(isOverridden(a, overrides)))
   for (const context of chain) {

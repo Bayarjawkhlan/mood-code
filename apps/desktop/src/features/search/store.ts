@@ -1,7 +1,5 @@
 import { create } from 'zustand'
-
 import type { SearchFile } from '@/lib/ipc'
-
 import type { SearchOptions, SearchStatus, SearchToggleId } from './types'
 
 type SearchStore = {

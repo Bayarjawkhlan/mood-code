@@ -1,17 +1,13 @@
 import type { MessageDescriptor } from '@lingui/core'
 import type { useNavigate } from '@tanstack/react-router'
-
 import type { Label } from '@/lib/i18n'
-
-import type { COMMAND_CATEGORIES, COMMAND_WHENS, MODIFIERS } from './constants'
+import type { COMMAND_CATEGORIES, COMMAND_WHENS } from './constants'
 
 // One or two steps joined by a space ("Meta+KeyR KeyW"); a single combo is a one-step binding.
 export type KeyBinding = string & { readonly __binding: true }
 
 // Canonical form: modifiers in ⌃⌥⇧⌘ order, then the physical key code, joined by "+" ("Shift+Meta+KeyP").
 export type KeyCombo = KeyBinding & { readonly __combo: true }
-
-export type Modifier = (typeof MODIFIERS)[number]['name']
 
 export type CommandCategory = (typeof COMMAND_CATEGORIES)[number]
 
@@ -47,7 +43,8 @@ export type Command = {
 export type KeyOverrides = Record<string, KeyBinding | null>
 
 export type RecordHint =
-  { kind: 'reserved'; combo: KeyCombo; action: MessageDescriptor } | { kind: 'noModifier'; combo: KeyCombo }
+  | { kind: 'reserved'; combo: KeyCombo; action: MessageDescriptor }
+  | { kind: 'noModifier'; combo: KeyCombo }
 
 export type Recorder =
   | { kind: 'idle' }

@@ -1,20 +1,20 @@
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from 'react'
-
 import { useEditor } from '@/features/editor/store'
 import { revealInFile } from '@/features/editor/utils'
 import { isInside, revealInFinder, revealInTree } from '@/features/files/utils'
-import { threadRootIn } from '@/features/threads/utils'
 import { useLayout } from '@/features/shell/store'
 import { newTerminal } from '@/features/terminal/utils'
+import { threadRootIn } from '@/features/threads/utils'
 import { locationKeyOf, useWorkspace } from '@/features/workspace/store'
 import type { LocationKey } from '@/features/workspace/types'
-import { ipc, type ResolvedPath } from '@/lib/ipc'
-
+import { ipc } from '@/lib/ipc'
+import type { ResolvedPath } from '@/lib/ipc'
 import { CHECK_DELAY_MS, MAX_CHECK_BATCH, MAX_PATH_LENGTH, RECHECK_DELAY_MS, SHELL_LANGUAGES } from './constants'
 import type { PathCheck, PathRef, PathScope, ShellLanguage } from './types'
 
 const NOT_A_PATH = /[\s*?<>|"'`{};,!^\\]/
 // Control and bidi characters don't show in the block but the shell acts on them, so such a block gets no Run.
+// oxlint-disable-next-line no-control-regex -- matching control characters is the point
 const HIDDEN_CONTROL = /[\x00-\x08\x0b-\x1f\x7f\u202a-\u202e\u2066-\u2069]/
 const WEB_OR_SCHEME = /^(?:[a-z][a-z\d+.-]*:\/\/|(?:mailto|tel|data|javascript|about):)/i
 const LINE_SUFFIX = /:(\d+)(?::(\d+))?$/
@@ -96,7 +96,10 @@ const runChecks = async () => {
     batches.map(async ({ root, chunk }) => {
       let results: Array<ResolvedPath | null>
       try {
-        results = await ipc.fsResolvePaths(root, chunk.map((check) => check.raw))
+        results = await ipc.fsResolvePaths(
+          root,
+          chunk.map((check) => check.raw)
+        )
       } catch (error) {
         console.error('Could not check paths', error)
         recheckTimer ??= setTimeout(recheck, RECHECK_DELAY_MS * 10)
@@ -170,13 +173,6 @@ export const usePathTarget = (raw: string | null, root: string | null) => {
   return result
 }
 
-const resolvePath = async (ref: PathRef, root: string | null) => {
-  const known = checks.get(checkKey(root, ref.raw))?.result
-  if (known !== undefined) return known
-  const [found] = await ipc.fsResolvePaths(root, [ref.raw])
-  return found ?? null
-}
-
 export const PathScopeContext = createContext<PathScope | null>(null)
 
 export const usePathScope = () => useContext(PathScopeContext)
@@ -225,20 +221,6 @@ export const openResolvedPath = (target: ResolvedPath, ref: PathRef, scope: Path
     revealInFinder(target.path)
   }
   if (location !== null) revealInTree(target.path)
-}
-
-export const openPathLink = async (href: string, scope: PathScope | null) => {
-  const ref = parsePathRef(href, true)
-  if (!ref) return false
-  try {
-    const target = await resolvePath(ref, scope?.root ?? null)
-    if (!target) return false
-    openResolvedPath(target, ref, scope)
-    return true
-  } catch (error) {
-    console.error('Could not open the path', href, error)
-    return false
-  }
 }
 
 const isShellLanguage = (language: string): language is ShellLanguage =>

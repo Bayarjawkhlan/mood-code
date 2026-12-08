@@ -1,5 +1,4 @@
 import { cn } from '@/lib/utils'
-
 import { PROJECT_ICONS } from '../constants'
 import type { Project } from '../types'
 import { projectColor, projectShortName, projectTileStyle, useProjectImageUrl } from '../utils'
@@ -43,12 +42,12 @@ export const ProjectAvatar = ({ project, size = 'sm', showInitials = false, clas
     const Icon = chosen.icon
     return (
       <span aria-hidden className={base} style={tile}>
-        <Icon className="size-[70%]" strokeWidth={2} />
+        <Icon className='size-[70%]' strokeWidth={2} />
       </span>
     )
   }
   if (imageUrl) {
-    return <img src={imageUrl} alt="" draggable={false} className={cn(base, 'object-contain')} />
+    return <img src={imageUrl} alt='' draggable={false} className={cn(base, 'object-contain')} />
   }
   const initials = projectShortName(project)
   return (

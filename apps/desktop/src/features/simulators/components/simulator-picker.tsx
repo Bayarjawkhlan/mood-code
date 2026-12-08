@@ -1,14 +1,12 @@
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { SettingsIcon } from 'lucide-react'
-
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
 import { translate } from '@/lib/i18n'
 import type { SimDevice, SimPlatform } from '@/lib/ipc'
-
+import { SettingsIcon } from 'lucide-react'
 import { PLATFORMS } from '../constants'
 import { useSimulators } from '../store'
 import type { DeviceList } from '../types'
@@ -66,8 +64,8 @@ export const SimulatorPicker = () => {
     .filter((problem) => problem !== null)
   return (
     <Dialog open={isOpen} onOpenChange={setPickerOpen}>
-      <DialogContent showCloseButton={false} className="top-1/3 translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl">
-        <DialogHeader className="sr-only">
+      <DialogContent showCloseButton={false} className='top-1/3 translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl'>
+        <DialogHeader className='sr-only'>
           <DialogTitle>
             <Trans>Open simulator</Trans>
           </DialogTitle>
@@ -77,11 +75,11 @@ export const SimulatorPicker = () => {
         </DialogHeader>
         <Command>
           <CommandInput placeholder={t`Open a simulator or emulator…`} />
-          <CommandList className="max-h-96">
+          <CommandList className='max-h-96'>
             <CommandEmpty>
               {isLoading ? (
-                <span className="flex items-center justify-center gap-2">
-                  <Spinner className="size-3.5" />
+                <span className='flex items-center justify-center gap-2'>
+                  <Spinner className='size-3.5' />
                   <Trans>Looking for devices…</Trans>
                 </span>
               ) : groups.length === 0 ? (
@@ -104,9 +102,9 @@ export const SimulatorPicker = () => {
                       <DeviceLabel
                         device={device}
                         showRuntime={group.isRunning || device.platform === 'android'}
-                        className="flex-1"
+                        className='flex-1'
                       />
-                      {busy[key] ? <Spinner className="ml-auto size-3.5" /> : null}
+                      {busy[key] ? <Spinner className='ml-auto size-3.5' /> : null}
                     </CommandItem>
                   )
                 })}
@@ -114,12 +112,12 @@ export const SimulatorPicker = () => {
             ))}
           </CommandList>
         </Command>
-        <div className="flex items-center gap-3 border-t px-3 py-2 text-xs text-muted-foreground">
-          <span className="min-w-0 flex-1 truncate">
+        <div className='flex items-center gap-3 border-t px-3 py-2 text-xs text-muted-foreground'>
+          <span className='min-w-0 flex-1 truncate'>
             {problems.length > 0 ? problems.join(' ') : t`Opens in its own window, outside Mood Code.`}
           </span>
-          <Button variant="ghost" size="sm" onClick={openSimulatorSettings}>
-            <SettingsIcon data-icon="inline-start" />
+          <Button variant='ghost' size='sm' onClick={openSimulatorSettings}>
+            <SettingsIcon data-icon='inline-start' />
             <Trans>Simulator settings</Trans>
           </Button>
         </div>

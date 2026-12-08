@@ -4,7 +4,7 @@ export type DropZone = DropSide | 'center'
 
 export type Box = { left: number; top: number; width: number; height: number }
 
-export const EDGE_SHARE = 0.2
+const EDGE_SHARE = 0.2
 
 const DRAG_THRESHOLD = 4
 

@@ -1,14 +1,12 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { DownloadIcon, ExternalLinkIcon, RotateCwIcon, SquareTerminalIcon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import type { GitTool } from '@/lib/ipc'
 import { translate } from '@/lib/i18n'
+import type { GitTool } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-
+import { DownloadIcon, ExternalLinkIcon, RotateCwIcon, SquareTerminalIcon } from 'lucide-react'
 import { GIT_INSTALL, GIT_MISSING_TEXT } from '../constants'
 import { useSourceControl } from '../store'
 import { checkGitAgain, installGit, openGitDownload, showInstallTerminal } from '../utils'
@@ -38,12 +36,12 @@ export const GitInstallActions = ({ git, size = 'sm', className }: GitInstallAct
     <div className={cn('flex flex-wrap items-center gap-1.5', className)}>
       {isInstalling ? (
         <>
-          <span className="flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
-            <Spinner className="size-3.5" />
+          <span className='flex items-center gap-1.5 text-xs text-muted-foreground' aria-live='polite'>
+            <Spinner className='size-3.5' />
             <Trans>Installing…</Trans>
           </span>
-          <Button variant="ghost" size={size} onClick={() => showInstallTerminal('git')}>
-            <SquareTerminalIcon data-icon="inline-start" />
+          <Button variant='ghost' size={size} onClick={() => showInstallTerminal('git')}>
+            <SquareTerminalIcon data-icon='inline-start' />
             <Trans>Show terminal</Trans>
           </Button>
         </>
@@ -51,7 +49,7 @@ export const GitInstallActions = ({ git, size = 'sm', className }: GitInstallAct
         <>
           {offersTools ? (
             <Button size={size} onClick={() => installGit(GIT_INSTALL.commandLineTools)}>
-              <DownloadIcon data-icon="inline-start" />
+              <DownloadIcon data-icon='inline-start' />
               <Trans>Install</Trans>
             </Button>
           ) : null}
@@ -61,20 +59,20 @@ export const GitInstallActions = ({ git, size = 'sm', className }: GitInstallAct
               variant={offersTools ? 'outline' : 'default'}
               onClick={() => installGit(GIT_INSTALL.homebrew)}
             >
-              {offersTools ? null : <DownloadIcon data-icon="inline-start" />}
+              {offersTools ? null : <DownloadIcon data-icon='inline-start' />}
               {offersTools ? <Trans>Install with Homebrew</Trans> : <Trans>Install</Trans>}
             </Button>
           ) : null}
           {canInstall && !offersTools && !offersHomebrew ? (
             <Button size={size} onClick={() => void openGitDownload(GIT_INSTALL.download)}>
-              <ExternalLinkIcon data-icon="inline-start" />
+              <ExternalLinkIcon data-icon='inline-start' />
               <Trans>Get Git</Trans>
             </Button>
           ) : null}
         </>
       )}
-      <Button variant="ghost" size={size} disabled={isChecking} onClick={() => void handleCheck()}>
-        {isChecking ? <Spinner data-icon="inline-start" /> : <RotateCwIcon data-icon="inline-start" />}
+      <Button variant='ghost' size={size} disabled={isChecking} onClick={() => void handleCheck()}>
+        {isChecking ? <Spinner data-icon='inline-start' /> : <RotateCwIcon data-icon='inline-start' />}
         <Trans>Check again</Trans>
       </Button>
     </div>

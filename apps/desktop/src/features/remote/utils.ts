@@ -15,8 +15,8 @@ import type {
   ThreadSummary
 } from '@mood-code/protocol'
 import { DEFAULT_TRANSCRIPT_LIMIT, MAX_TRANSCRIPT_LIMIT } from '@mood-code/protocol'
-
 import { useSettings } from '@/features/settings/store'
+import { closePtyTerminal, isPtyOpen, openPhoneTerminal, phoneTerminals } from '@/features/terminal/utils'
 import { useApprovals } from '@/features/threads/store'
 import type { PendingApproval } from '@/features/threads/types'
 import {
@@ -27,11 +27,8 @@ import {
   stopTurn,
   submitPrompt
 } from '@/features/threads/utils'
-import { closePtyTerminal, isPtyOpen, openPhoneTerminal, phoneTerminals } from '@/features/terminal/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, Project, SubThread, Thread } from '@/features/workspace/types'
-import { compactAge } from '@/lib/dates'
-import { translate } from '@/lib/i18n'
 import {
   lastActivityAt,
   listOrderAt,
@@ -39,27 +36,28 @@ import {
   projectShortName,
   runningSubagents,
   settleThread,
-  snoozeChoices,
   snoozeChoiceUntil,
+  snoozeChoices,
   snoozeThread
 } from '@/features/workspace/utils'
-import {
-  ipc,
-  type RemoteBridgeMessage,
-  type RemoteConfigPatch,
-  type RemoteDevice,
-  type RemotePeer,
-  type RemoteServerState,
-  type RemoteStatus
+import { compactAge } from '@/lib/dates'
+import { translate } from '@/lib/i18n'
+import { ipc } from '@/lib/ipc'
+import type {
+  RemoteBridgeMessage,
+  RemoteConfigPatch,
+  RemoteDevice,
+  RemotePeer,
+  RemoteServerState,
+  RemoteStatus
 } from '@/lib/ipc'
-
 import {
   APPROVAL_DETAIL_MAX_BYTES,
   MAX_PHONE_TERMINALS,
   MAX_SNOOZE_MS,
   MESSAGE_TEXT_MAX_BYTES,
-  PREVIEW_MAX_CHARS,
   PEER_LABELS,
+  PREVIEW_MAX_CHARS,
   PUBLISH_INTERVAL_MS,
   RUNNING_SUMMARY_INTERVAL_MS,
   SNOOZE_RECHECK_TICKS,
@@ -69,7 +67,7 @@ import {
   TRANSCRIPT_PAGE_MAX_BYTES
 } from './constants'
 import { useRemote } from './store'
-import type { Published, PublishedTranscript, PublishInput, PublishResult, TranscriptKey } from './types'
+import type { PublishInput, PublishResult, Published, PublishedTranscript, TranscriptKey } from './types'
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
@@ -77,7 +75,7 @@ const decoder = new TextDecoder()
 const byteLength = (text: string) => encoder.encode(text).length
 
 // Cuts on a UTF-8 boundary: a split character decodes to U+FFFD, which is dropped.
-export const clipBytes = (text: string, maxBytes: number) => {
+const clipBytes = (text: string, maxBytes: number) => {
   if (text.length * 3 <= maxBytes) return { text, truncated: false }
   const bytes = encoder.encode(text)
   if (bytes.length <= maxBytes) return { text, truncated: false }
@@ -86,7 +84,7 @@ export const clipBytes = (text: string, maxBytes: number) => {
 
 const NO_APPROVALS: ReadonlyArray<PendingApproval> = []
 
-export const threadStatus = (thread: Thread, approvals: number, now: number): ThreadStatus => {
+const threadStatus = (thread: Thread, approvals: number, now: number): ThreadStatus => {
   if (approvals > 0) return 'waitingApproval'
   if (thread.turnStartedAt !== null) return 'running'
   if (thread.settledAt !== null) return 'settled'
@@ -105,11 +103,7 @@ const previewOf = (items: ReadonlyArray<ChatItem>) => {
   return ''
 }
 
-export const toThreadSummary = (
-  thread: Thread,
-  approvals: ReadonlyArray<PendingApproval>,
-  now: number
-): ThreadSummary => ({
+const toThreadSummary = (thread: Thread, approvals: ReadonlyArray<PendingApproval>, now: number): ThreadSummary => ({
   id: thread.id,
   projectId: thread.projectId,
   title: thread.title,
@@ -128,7 +122,7 @@ export const toThreadSummary = (
   preview: previewOf(thread.items)
 })
 
-export const toProjectView = (project: Project): ProjectView => ({
+const toProjectView = (project: Project): ProjectView => ({
   id: project.id,
   name: project.name,
   path: project.path,
@@ -138,7 +132,7 @@ export const toProjectView = (project: Project): ProjectView => ({
   archived: project.archived === true
 })
 
-export const toSubThreadView = (sub: SubThread): SubThreadView => ({
+const toSubThreadView = (sub: SubThread): SubThreadView => ({
   id: sub.id,
   kind: sub.kind,
   title: sub.title,
@@ -148,7 +142,7 @@ export const toSubThreadView = (sub: SubThread): SubThreadView => ({
   endedAt: sub.endedAt ?? null
 })
 
-export const toApprovalView = (approval: PendingApproval): ApprovalView => ({
+const toApprovalView = (approval: PendingApproval): ApprovalView => ({
   requestId: approval.requestId,
   kind: approval.kind,
   tool: approval.tool,
@@ -157,7 +151,7 @@ export const toApprovalView = (approval: PendingApproval): ApprovalView => ({
 
 const MEMORY_VERBS = { added: 'Saved', updated: 'Updated', removed: 'Removed' } as const
 
-export const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>): ChatItemView => {
+const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>): ChatItemView => {
   switch (item.kind) {
     case 'user': {
       const { text, truncated } = clipBytes(item.text, MESSAGE_TEXT_MAX_BYTES)
@@ -203,11 +197,10 @@ export const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThre
   }
 }
 
-export type TranscriptPage =
-  { ok: true; items: Array<ChatItemView>; hasMore: boolean } | { ok: false; reason: 'staleCursor' }
+type TranscriptPage = { ok: true; items: Array<ChatItemView>; hasMore: boolean } | { ok: false; reason: 'staleCursor' }
 
 // Oldest first; `before` is an item id, and the page stops early once it would pass the byte budget.
-export const transcriptPage = (
+const transcriptPage = (
   items: ReadonlyArray<ChatItem>,
   subThreads: ReadonlyArray<SubThread>,
   before: string | null,
@@ -232,10 +225,10 @@ export const transcriptPage = (
   return { ok: true, items: page.reverse(), hasMore: start > 0 }
 }
 
-export const transcriptKey = (threadId: string, subThreadId: string | null): TranscriptKey =>
+const transcriptKey = (threadId: string, subThreadId: string | null): TranscriptKey =>
   subThreadId === null ? threadId : `${threadId}/${subThreadId}`
 
-export const emptyPublished = (): Published => ({ threads: new Map(), approvals: new Map(), transcripts: new Map() })
+const emptyPublished = (): Published => ({ threads: new Map(), approvals: new Map(), transcripts: new Map() })
 
 const sameView = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -290,7 +283,7 @@ const transcriptEvents = (
   return { events, next: { items, views, subThreads } }
 }
 
-export const baselineTranscript = (
+const baselineTranscript = (
   items: ReadonlyArray<ChatItem>,
   subThreads: ReadonlyArray<SubThread>
 ): PublishedTranscript => ({ items, views: items.map((item) => toChatItemView(item, subThreads)), subThreads })
@@ -314,7 +307,7 @@ const approvalEvents = (
 }
 
 // Threads are compared by identity, so only threads that changed since the last tick are projected again.
-export const diffPublished = (
+const diffPublished = (
   previous: Published,
   input: PublishInput,
   nextEpoch: (key: TranscriptKey) => string

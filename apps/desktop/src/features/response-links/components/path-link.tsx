@@ -1,9 +1,8 @@
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { type ComponentProps, Fragment, type KeyboardEvent, type MouseEvent, type ReactNode, useMemo } from 'react'
+import { Fragment, useMemo } from 'react'
+import type { ComponentProps, KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import type { ExtraProps } from 'react-markdown'
-
 import type { ResolvedPath } from '@/lib/ipc'
-
 import type { PathRef, PathScope } from '../types'
 import { openResolvedPath, parsePathRef, usePathScope, usePathTarget } from '../utils'
 
@@ -24,12 +23,12 @@ const PathAnchor = ({ target, pathRef, scope, children }: PathAnchorProps) => {
   const location = pathRef.line === null ? '' : `:${pathRef.line}${pathRef.column === null ? '' : `:${pathRef.column}`}`
   return (
     <span
-      role="link"
+      role='link'
       tabIndex={0}
       title={`${target.path}${location}`}
       onClick={handleOpen}
       onKeyDown={handleKeyDown}
-      className="path-link"
+      className='path-link'
     >
       {children}
     </span>
@@ -45,7 +44,7 @@ const usePathLink = (text: string | null, isHref = false) => {
 
 type PathLinkProps = { href: string | undefined; children: ReactNode }
 
-export const PathLink = ({ href, children }: PathLinkProps) => {
+const PathLink = ({ href, children }: PathLinkProps) => {
   const link = usePathLink(href ?? null, true)
 
   if (!link) return <>{children}</>
@@ -105,7 +104,7 @@ const DetailPath = ({ text }: { text: string }) => {
 
 // Codex lists every file of an edit in one detail, joined with ", ".
 export const ToolDetailPaths = ({ detail }: { detail: string }) => (
-  <span className="truncate font-mono">
+  <span className='truncate font-mono'>
     {detail.split(', ').map((part, index) => (
       <Fragment key={index}>
         {index > 0 ? ', ' : null}

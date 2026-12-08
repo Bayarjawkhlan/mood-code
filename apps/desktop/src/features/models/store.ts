@@ -1,26 +1,23 @@
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { create } from 'zustand'
-
 import { useSettingsDialog } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { commandTabKey, openCommandTab } from '@/features/terminal/utils'
-
-import {
-  type AgentKind,
-  type Catalog,
-  type InstanceRef,
-  ipc,
-  type ModelPrefs,
-  type ProviderCapabilities,
-  type ProviderEnvVarInput,
-  type ProviderInstance,
-  type ProviderInstanceDraft,
-  type ProviderInstanceStatus,
-  type ProviderKindInfo,
-  type UsageWindow
+import { ipc } from '@/lib/ipc'
+import type {
+  AgentKind,
+  Catalog,
+  InstanceRef,
+  ModelPrefs,
+  ProviderCapabilities,
+  ProviderEnvVarInput,
+  ProviderInstance,
+  ProviderInstanceDraft,
+  ProviderInstanceStatus,
+  ProviderKindInfo,
+  UsageWindow
 } from '@/lib/ipc'
-
 import { SIGN_IN_POLL_MS, SIGN_IN_WATCH_MS } from './constants'
 import type { CatalogLoad, InstanceUsage, ModelChoice, ProvidersSnapshot, UsageStatus } from './types'
 import { draftOf, errorMessage, isSignedIn, parseProvidersSnapshot, refOf } from './utils'
@@ -321,15 +318,13 @@ const watchSignIn = (instance: ProviderInstance) => {
 // The settings dialog closes so the terminal tab can take the keyboard; the sign-in is checked in the background.
 export const signInInTerminal = (instance: ProviderInstance, command: string) => {
   const { displayName } = instance
-  openCommandTab(
-    t`Sign in · ${displayName}`,
-    null,
-    commandTabKey(),
-    `${command}\r`,
-    (activity) => {
-      if (activity !== 'running') void useProviders.getState().detect([instance.id]).catch(() => undefined)
-    }
-  )
+  openCommandTab(t`Sign in · ${displayName}`, null, commandTabKey(), `${command}\r`, (activity) => {
+    if (activity !== 'running')
+      void useProviders
+        .getState()
+        .detect([instance.id])
+        .catch(() => undefined)
+  })
   useLayout.getState().setTerminalOpen(true)
   useSettingsDialog.getState().close()
   watchSignIn(instance)

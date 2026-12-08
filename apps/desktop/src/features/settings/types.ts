@@ -1,10 +1,8 @@
 import type { MessageDescriptor } from '@lingui/core'
-import type { LucideIcon } from 'lucide-react'
-
 import type { UserTheme } from '@/features/themes/types'
 import type { SnoozePreset } from '@/features/workspace/types'
 import type { Access, AgentKind, CustomFormatter, FormatterTool, ScmProvider } from '@/lib/ipc'
-
+import type { LucideIcon } from 'lucide-react'
 import type {
   CHAT_WIDTH_OPTIONS,
   COMMIT_AGENT_OPTIONS,
@@ -16,38 +14,35 @@ import type {
   QUIT_OPTIONS,
   SEND_WITH_OPTIONS,
   SETTINGS_SECTIONS,
-  THEMES,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
   USAGE_DISPLAY_OPTIONS
 } from './constants'
 
-export type ThemeId = (typeof THEMES)[number]['id']
+type NotificationMode = (typeof NOTIFICATION_OPTIONS)[number]['id']
 
-export type NotificationMode = (typeof NOTIFICATION_OPTIONS)[number]['id']
-
-export type QuitMode = (typeof QUIT_OPTIONS)[number]['id']
+type QuitMode = (typeof QUIT_OPTIONS)[number]['id']
 
 export type TimeFormat = (typeof TIME_FORMAT_OPTIONS)[number]['id']
 
 export type ThreadTimes = (typeof THREAD_TIME_OPTIONS)[number]['id']
 
-export type Language = (typeof LANGUAGE_OPTIONS)[number]['id']
+type Language = (typeof LANGUAGE_OPTIONS)[number]['id']
 
-export type ChatWidth = (typeof CHAT_WIDTH_OPTIONS)[number]['id']
+type ChatWidth = (typeof CHAT_WIDTH_OPTIONS)[number]['id']
 
-export type SendWith = (typeof SEND_WITH_OPTIONS)[number]['id']
+type SendWith = (typeof SEND_WITH_OPTIONS)[number]['id']
 
 export type ToolCallsMode = (typeof TOOL_CALL_OPTIONS)[number]['id']
 
-export type DiffLayout = (typeof DIFF_LAYOUT_OPTIONS)[number]['id']
+type DiffLayout = (typeof DIFF_LAYOUT_OPTIONS)[number]['id']
 
-export type DiffContext = (typeof DIFF_CONTEXT_OPTIONS)[number]['id']
+type DiffContext = (typeof DIFF_CONTEXT_OPTIONS)[number]['id']
 
-export type DiffColors = (typeof DIFF_COLOR_OPTIONS)[number]['id']
+type DiffColors = (typeof DIFF_COLOR_OPTIONS)[number]['id']
 
-export type UsageDisplay = (typeof USAGE_DISPLAY_OPTIONS)[number]['id']
+type UsageDisplay = (typeof USAGE_DISPLAY_OPTIONS)[number]['id']
 
 export type CommitAgent = (typeof COMMIT_AGENT_OPTIONS)[number]['id']
 
@@ -149,13 +144,13 @@ export type SettingsSectionDef = {
   label: MessageDescriptor
   group: MessageDescriptor | null
   icon: LucideIcon
-  rows: readonly SettingsRowDef[]
+  rows: ReadonlyArray<SettingsRowDef>
   component?: SettingsSectionComponent
   // English and translated keywords both match, whatever the language.
   keywords?: MessageDescriptor
 }
 
-export type SettingsSectionComponent =
+type SettingsSectionComponent =
   | 'providers'
   | 'voice'
   | 'keybindings'

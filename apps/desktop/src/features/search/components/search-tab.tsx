@@ -1,8 +1,7 @@
 import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { EllipsisIcon, RefreshCwIcon } from 'lucide-react'
-import { type KeyboardEvent, useEffect, useRef } from 'react'
-
+import { useEffect, useRef } from 'react'
+import type { KeyboardEvent } from 'react'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Spinner } from '@/components/ui/spinner'
 import { Toggle } from '@/components/ui/toggle'
@@ -10,7 +9,7 @@ import type { RightSidebarTabProps } from '@/features/right-sidebar/types'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-
+import { EllipsisIcon, RefreshCwIcon } from 'lucide-react'
 import { SEARCH_DEBOUNCE_MS, SEARCH_TOGGLES } from '../constants'
 import { useSearch } from '../store'
 import { cancelSearch, searchKey, startSearch } from '../utils'
@@ -61,10 +60,10 @@ export const SearchTab = ({ location }: RightSidebarTabProps) => {
 
   const isInvalid = status === 'error'
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 flex-col gap-1.5 px-2 pt-2 pb-1.5">
-        <div className="flex items-center gap-1">
-          <InputGroup className="h-7 flex-1">
+    <div className='flex min-h-0 flex-1 flex-col'>
+      <div className='flex shrink-0 flex-col gap-1.5 px-2 pt-2 pb-1.5'>
+        <div className='flex items-center gap-1'>
+          <InputGroup className='h-7 flex-1'>
             <InputGroupInput
               ref={inputRef}
               value={query}
@@ -73,16 +72,16 @@ export const SearchTab = ({ location }: RightSidebarTabProps) => {
               aria-describedby={isInvalid ? 'search-error' : undefined}
               placeholder={t`Search`}
               spellCheck={false}
-              autoComplete="off"
+              autoComplete='off'
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={handleKeyDown}
-              className="h-7 text-[13px]"
+              className='h-7 text-[13px]'
             />
-            <InputGroupAddon align="inline-end" className="gap-0.5 py-0">
+            <InputGroupAddon align='inline-end' className='gap-0.5 py-0'>
               {SEARCH_TOGGLES.map((toggle) => (
                 <IconTooltip key={toggle.id} label={translate(toggle.label)}>
                   <Toggle
-                    size="sm"
+                    size='sm'
                     aria-label={translate(toggle.label)}
                     pressed={options[toggle.id]}
                     onPressedChange={() => toggleOption(toggle.id)}
@@ -96,7 +95,7 @@ export const SearchTab = ({ location }: RightSidebarTabProps) => {
           </InputGroup>
           <IconTooltip label={t`Files to include and exclude`}>
             <Toggle
-              size="sm"
+              size='sm'
               aria-label={t`Files to include and exclude`}
               pressed={showFilters}
               onPressedChange={setShowFilters}
@@ -107,48 +106,48 @@ export const SearchTab = ({ location }: RightSidebarTabProps) => {
           </IconTooltip>
         </div>
         {isInvalid ? (
-          <p id="search-error" role="alert" className="px-0.5 text-[12px] break-words text-destructive">
+          <p id='search-error' role='alert' className='px-0.5 text-[12px] break-words text-destructive'>
             {error}
           </p>
         ) : null}
         {showFilters ? (
           <>
-            <InputGroup className="h-7">
+            <InputGroup className='h-7'>
               <InputGroupInput
                 value={include}
                 aria-label={t`Files to include`}
                 placeholder={t`files to include (e.g. src, *.ts)`}
                 spellCheck={false}
-                autoComplete="off"
+                autoComplete='off'
                 onChange={(event) => setInclude(event.target.value)}
-                className="h-7 text-[12px]"
+                className='h-7 text-[12px]'
               />
             </InputGroup>
-            <InputGroup className="h-7">
+            <InputGroup className='h-7'>
               <InputGroupInput
                 value={exclude}
                 aria-label={t`Files to exclude`}
                 placeholder={t`files to exclude (e.g. *.test.ts, dist)`}
                 spellCheck={false}
-                autoComplete="off"
+                autoComplete='off'
                 onChange={(event) => setExclude(event.target.value)}
-                className="h-7 text-[12px]"
+                className='h-7 text-[12px]'
               />
             </InputGroup>
           </>
         ) : null}
       </div>
-      <div className="flex h-6 shrink-0 items-center gap-1.5 pr-1.5 pl-3 text-[12px] text-muted-foreground">
+      <div className='flex h-6 shrink-0 items-center gap-1.5 pr-1.5 pl-3 text-[12px] text-muted-foreground'>
         <SearchSummaryText />
-        {status === 'searching' ? <Spinner className="size-3" /> : null}
-        <span className="flex-1" />
+        {status === 'searching' ? <Spinner className='size-3' /> : null}
+        <span className='flex-1' />
         {query ? (
           <IconTooltip label={t`Search again`}>
             <button
-              type="button"
+              type='button'
               aria-label={t`Search again`}
               onClick={() => void startSearch(root)}
-              className="icon-action size-6! focus-ring"
+              className='icon-action size-6! focus-ring'
             >
               <RefreshCwIcon />
             </button>
@@ -180,7 +179,7 @@ const SearchSummaryText = () => {
   const fileCount = plural(files.length, { one: '# file', other: '# files' })
   const summary = t`${results} in ${fileCount}`
   return (
-    <span className="truncate" aria-live="polite">
+    <span className='truncate' aria-live='polite'>
       {limited ? t`${summary} (results limited to the first 2,000)` : summary}
     </span>
   )

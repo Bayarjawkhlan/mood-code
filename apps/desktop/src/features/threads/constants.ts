@@ -1,6 +1,5 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
-
 import type { ComposerCommand } from '@/features/composer/types'
 import type { SubThreadStatus } from '@/features/workspace/types'
 

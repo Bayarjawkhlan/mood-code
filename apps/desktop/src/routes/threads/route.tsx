@@ -1,14 +1,14 @@
-import { createFileRoute, useMatch, useNavigate, useParams } from '@tanstack/react-router'
 import { Fragment, useEffect, useState } from 'react'
-import { type Layout, type LayoutChangedMeta, useGroupRef } from 'react-resizable-panels'
-
+import { createFileRoute, useMatch, useNavigate, useParams } from '@tanstack/react-router'
+import { useGroupRef } from 'react-resizable-panels'
+import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
-import { useThreadNavigator } from '@/features/threads/utils'
 import { SplitPane } from '@/features/splits/components/split-pane'
 import { SplitThreadPicker } from '@/features/splits/components/split-thread-picker'
 import { MIN_SPLIT_WIDTH } from '@/features/splits/constants'
 import { useSplits } from '@/features/splits/store'
 import { isRestoredFocus, splitKey, splitsLayout, takeStartupSplit } from '@/features/splits/utils'
+import { useThreadNavigator } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 
 export const Route = createFileRoute('/threads')({
@@ -62,8 +62,7 @@ function Page() {
     }
     if (target.page?.kind === 'schedule') {
       const pageId = target.page.scheduleId
-      if (pageId !== scheduleId)
-        void navigate({ to: '/threads/schedules/$scheduleId', params: { scheduleId: pageId } })
+      if (pageId !== scheduleId) void navigate({ to: '/threads/schedules/$scheduleId', params: { scheduleId: pageId } })
       return
     }
     if (target.threadId === threadId && target.subId === (subThreadId ?? null)) return
@@ -112,7 +111,7 @@ function Page() {
   return (
     <>
       <ResizablePanelGroup
-        orientation="horizontal"
+        orientation='horizontal'
         groupRef={groupRef}
         defaultLayout={defaultLayout}
         onLayoutChanged={handleLayoutChanged}

@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-
-import { CLOSE_CODES, PROTOCOL_VERSION, type Event } from '../index.ts'
 import {
   ConnectionClosedError,
   HandshakeError,
   RequestError,
   connect,
   generateKeyPair,
-  openSecureChannel,
-  type KeyPair
+  openSecureChannel
 } from '../client/index.ts'
-import { fakeDesktopState, issuePairToken, serveFakeDesktop, type FakeDesktopState } from './support/fake-desktop.ts'
+import type { KeyPair } from '../client/index.ts'
+import { CLOSE_CODES, PROTOCOL_VERSION } from '../index.ts'
+import type { Event } from '../index.ts'
+import { fakeDesktopState, issuePairToken, serveFakeDesktop } from './support/fake-desktop.ts'
+import type { FakeDesktopState } from './support/fake-desktop.ts'
 import { memorySocketPair } from './support/memory-socket.ts'
 
 const appInfo = { appVersion: '0.1.0', platform: 'node' }

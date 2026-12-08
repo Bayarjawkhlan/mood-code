@@ -1,7 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { Columns2Icon, PencilIcon, XIcon } from 'lucide-react'
-import { type KeyboardEvent, useRef, useState } from 'react'
-
+import { useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -14,7 +13,7 @@ import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useCommandKeys } from '@/features/shortcuts/store'
 import { formatCombo } from '@/features/shortcuts/utils'
 import { cn } from '@/lib/utils'
-
+import { Columns2Icon, PencilIcon, XIcon } from 'lucide-react'
 import { MAX_PANES_PER_TAB, MAX_TERMINAL_TITLE_LENGTH } from '../constants'
 import type { TerminalTab as Tab } from '../types'
 import { renameTerminal } from '../utils'
@@ -80,35 +79,35 @@ export const TerminalTab = ({ tab, title, isActive, onSelect, onSplit, onClose }
               onFocus={(event) => event.currentTarget.select()}
               onBlur={(event) => handleCommit(event.currentTarget.value)}
               onKeyDown={handleKeyDown}
-              className="h-6 w-32 rounded border bg-input-background px-1.5 text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className='bg-input-background h-6 w-32 rounded border px-1.5 text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring'
             />
           ) : (
             <button
-              type="button"
-              role="tab"
+              type='button'
+              role='tab'
               aria-selected={isActive}
               title={t`Double-click to rename`}
               onClick={onSelect}
               onDoubleClick={() => setIsRenaming(true)}
-              className="flex h-6 items-center gap-1.5 rounded px-0.5 whitespace-nowrap outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className='flex h-6 items-center gap-1.5 rounded px-0.5 whitespace-nowrap outline-none focus-visible:ring-1 focus-visible:ring-ring'
             >
               {title}
-              {tab.paneIds.length > 1 ? <Columns2Icon aria-label={t`split`} className="size-3" /> : null}
+              {tab.paneIds.length > 1 ? <Columns2Icon aria-label={t`split`} className='size-3' /> : null}
             </button>
           )}
           <IconTooltip label={t`Close ${title}`}>
             <button
-              type="button"
+              type='button'
               aria-label={t`Close ${title}`}
               onClick={onClose}
-              className="flex size-5 items-center justify-center rounded outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring"
+              className='flex size-5 items-center justify-center rounded outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring'
             >
-              <XIcon className="size-3" />
+              <XIcon className='size-3' />
             </button>
           </IconTooltip>
         </div>
       </ContextMenuTrigger>
-      <ContextMenuContent className="min-w-48" onCloseAutoFocus={handleMenuCloseFocus}>
+      <ContextMenuContent className='min-w-48' onCloseAutoFocus={handleMenuCloseFocus}>
         <ContextMenuItem
           onSelect={() => {
             renameRequested.current = true
@@ -123,7 +122,7 @@ export const TerminalTab = ({ tab, title, isActive, onSelect, onSplit, onClose }
           {splitKeys ? <ContextMenuShortcut>{formatCombo(splitKeys)}</ContextMenuShortcut> : null}
         </ContextMenuItem>
         <ContextMenuSeparator />
-        <ContextMenuItem variant="destructive" onSelect={onClose}>
+        <ContextMenuItem variant='destructive' onSelect={onClose}>
           <XIcon />
           <Trans>Close Terminal</Trans>
         </ContextMenuItem>

@@ -2,7 +2,6 @@ import { t } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react'
 import { Trans } from '@lingui/react/macro'
 import { useState } from 'react'
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,7 +13,6 @@ import {
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-
 import { clearTerminalHistory } from '../utils'
 
 type ClearHistoryButtonProps = {
@@ -34,11 +32,11 @@ export const ClearHistoryButton = ({ id, describedBy, scope, projectName }: Clea
 
   return (
     <>
-      <Button id={id} aria-describedby={describedBy} variant="outline" size="sm" onClick={() => setIsConfirming(true)}>
+      <Button id={id} aria-describedby={describedBy} variant='outline' size='sm' onClick={() => setIsConfirming(true)}>
         <Trans>Clear…</Trans>
       </Button>
       <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
-        <AlertDialogContent size="sm">
+        <AlertDialogContent size='sm'>
           <AlertDialogHeader>
             <AlertDialogTitle>
               <Trans>Clear terminal history?</Trans>
@@ -54,7 +52,7 @@ export const ClearHistoryButton = ({ id, describedBy, scope, projectName }: Clea
             <AlertDialogCancel>
               <Trans>Cancel</Trans>
             </AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => void clearTerminalHistory(scope)}>
+            <AlertDialogAction variant='destructive' onClick={() => void clearTerminalHistory(scope)}>
               <Trans>Clear history</Trans>
             </AlertDialogAction>
           </AlertDialogFooter>

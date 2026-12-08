@@ -1,8 +1,8 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
-import { GlassesIcon, type LucideIcon, SmartphoneIcon, TabletIcon, TvIcon, WatchIcon } from 'lucide-react'
-
 import type { IosMissingReason, SimDeviceKind, SimDeviceState, SimPlatform } from '@/lib/ipc'
+import { GlassesIcon, SmartphoneIcon, TabletIcon, TvIcon, WatchIcon } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 
 export const PLATFORMS = ['ios', 'android'] as const satisfies ReadonlyArray<SimPlatform>
 

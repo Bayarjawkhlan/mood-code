@@ -1,6 +1,6 @@
 import type { Box, DropSide } from '@/lib/drop-zones'
 
-export type FileTab = { kind: 'file'; id: string; path: string; name: string }
+type FileTab = { kind: 'file'; id: string; path: string; name: string }
 
 // `mode` and `hideWhitespace` start from Settings → Editor when the tab opens, then belong to the tab.
 export type DiffTab = {

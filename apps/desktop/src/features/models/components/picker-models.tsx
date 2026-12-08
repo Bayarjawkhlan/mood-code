@@ -1,14 +1,12 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { CheckIcon, RotateCwIcon, StarIcon } from 'lucide-react'
-
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
 import { Spinner } from '@/components/ui/spinner'
-import { AgentLogo } from '@/features/threads/components/agent-logo'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { AgentLogo } from '@/features/threads/components/agent-logo'
 import type { ProviderInstance, ProviderInstanceStatus } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-
+import { CheckIcon, RotateCwIcon, StarIcon } from 'lucide-react'
 import { MODEL_SHORTCUT_COUNT } from '../constants'
 import type { CatalogLoad, ModelChoice, PickerRow, PickerTab } from '../types'
 import { instanceSummary } from '../utils'
@@ -30,7 +28,7 @@ type PickerModelsProps = {
 }
 
 const Message = ({ children }: { children: React.ReactNode }) => (
-  <div className="flex flex-col gap-2.5 px-4 py-6 text-[13px] text-muted-foreground">{children}</div>
+  <div className='flex flex-col gap-2.5 px-4 py-6 text-[13px] text-muted-foreground'>{children}</div>
 )
 
 export const PickerModels = ({
@@ -50,24 +48,26 @@ export const PickerModels = ({
   const { t } = useLingui()
   const renderStatus = () => {
     if (tab.kind === 'favorites') {
-      return rows.length === 0 ? <Message>
+      return rows.length === 0 ? (
+        <Message>
           <Trans>No favorites yet. Star a model to keep it here.</Trans>
-        </Message> : null
+        </Message>
+      ) : null
     }
     if (!tabInstance) return null
     const name = tabInstance.displayName
     const summary = tabStatus ? instanceSummary(tabInstance, tabStatus) : ''
     const retry = (label: string) => (
-      <Button variant="outline" size="sm" className="self-start" onClick={() => onRetry(tabInstance)}>
-        <RotateCwIcon data-icon="inline-start" />
+      <Button variant='outline' size='sm' className='self-start' onClick={() => onRetry(tabInstance)}>
+        <RotateCwIcon data-icon='inline-start' />
         {label}
       </Button>
     )
     if (!tabStatus) {
       return (
         <Message>
-          <span className="flex items-center gap-2">
-            <Spinner className="size-3.5" />
+          <span className='flex items-center gap-2'>
+            <Spinner className='size-3.5' />
             <Trans>Checking {name}…</Trans>
           </span>
         </Message>
@@ -76,7 +76,7 @@ export const PickerModels = ({
     if (tabStatus.state === 'notInstalled') {
       return (
         <Message>
-          <span className="text-foreground">
+          <span className='text-foreground'>
             <Trans>{name} is not installed.</Trans>
           </span>
           <span>
@@ -90,7 +90,7 @@ export const PickerModels = ({
     if (tabStatus.state !== 'authenticated') {
       return (
         <Message>
-          <span className="text-foreground">
+          <span className='text-foreground'>
             <Trans>{summary} is not signed in.</Trans>
           </span>
           <span>
@@ -104,10 +104,10 @@ export const PickerModels = ({
     if (catalogLoad?.status === 'failed') {
       return (
         <Message>
-          <span className="text-foreground">
+          <span className='text-foreground'>
             <Trans>Could not load the model list.</Trans>
           </span>
-          <span className="break-words">{catalogLoad.message}</span>
+          <span className='break-words'>{catalogLoad.message}</span>
           {retry(t`Try again`)}
         </Message>
       )
@@ -115,8 +115,8 @@ export const PickerModels = ({
     if (!isCatalogLoaded) {
       return (
         <Message>
-          <span className="flex items-center gap-2">
-            <Spinner className="size-3.5" />
+          <span className='flex items-center gap-2'>
+            <Spinner className='size-3.5' />
             <Trans>Asking the CLI for its models…</Trans>
           </span>
         </Message>
@@ -132,11 +132,11 @@ export const PickerModels = ({
   const status = renderStatus()
 
   return (
-    <Command className="rounded-none! bg-transparent p-0" loop>
-      <CommandInput ref={searchRef} placeholder={t`Search models…`} className="md:text-[13px]" />
+    <Command className='rounded-none! bg-transparent p-0' loop>
+      <CommandInput ref={searchRef} placeholder={t`Search models…`} className='md:text-[13px]' />
       {status ?? (
-        <CommandList className="max-h-none min-h-0 flex-1 p-1">
-          <CommandEmpty className="py-6 text-[13px] text-muted-foreground">
+        <CommandList className='max-h-none min-h-0 flex-1 p-1'>
+          <CommandEmpty className='py-6 text-[13px] text-muted-foreground'>
             <Trans>No models match.</Trans>
           </CommandEmpty>
           {rows.map((row, index) => {
@@ -151,25 +151,28 @@ export const PickerModels = ({
                 keywords={[row.model.displayName, row.model.id, row.instance.displayName]}
                 disabled={isDisabled}
                 onSelect={() => onPick(row)}
-                className={cn('group h-8 gap-2 rounded-md px-2 text-[13px]', row.needsNewThread && 'text-muted-foreground')}
+                className={cn(
+                  'group h-8 gap-2 rounded-md px-2 text-[13px]',
+                  row.needsNewThread && 'text-muted-foreground'
+                )}
               >
                 <span className={cn('flex', row.needsNewThread && 'opacity-50')}>
                   <AgentLogo agent={row.instance.kind} />
                 </span>
-                <span className="truncate">{row.model.displayName}</span>
-                {isSelected ? <CheckIcon className="size-3.5 text-muted-foreground" /> : null}
+                <span className='truncate'>{row.model.displayName}</span>
+                {isSelected ? <CheckIcon className='size-3.5 text-muted-foreground' /> : null}
                 {tab.kind === 'favorites' ? (
-                  <span className="truncate text-xs text-muted-foreground">{row.instance.displayName}</span>
+                  <span className='truncate text-xs text-muted-foreground'>{row.instance.displayName}</span>
                 ) : null}
-                <span className="ml-auto flex shrink-0 items-center gap-1.5">
+                <span className='ml-auto flex shrink-0 items-center gap-1.5'>
                   {row.needsNewThread ? (
-                    <span className="hidden text-xs group-data-selected:inline">
+                    <span className='hidden text-xs group-data-selected:inline'>
                       <Trans>Start a new thread with this model</Trans>
                     </span>
                   ) : (
-                    <IconTooltip label={isFavorite ? t`Remove from favorites` : t`Add to favorites`} side="left">
+                    <IconTooltip label={isFavorite ? t`Remove from favorites` : t`Add to favorites`} side='left'>
                       <button
-                        type="button"
+                        type='button'
                         aria-label={
                           isFavorite ? t`Remove ${modelName} from favorites` : t`Add ${modelName} to favorites`
                         }
@@ -183,12 +186,15 @@ export const PickerModels = ({
                           isFavorite && 'text-git-modified opacity-100 hover:text-git-modified'
                         )}
                       >
-                        <StarIcon className="pointer-events-none size-3.5" fill={isFavorite ? 'currentColor' : 'none'} />
+                        <StarIcon
+                          className='pointer-events-none size-3.5'
+                          fill={isFavorite ? 'currentColor' : 'none'}
+                        />
                       </button>
                     </IconTooltip>
                   )}
                   {index < MODEL_SHORTCUT_COUNT ? (
-                    <CommandShortcut className="ml-0 rounded bg-muted px-1 py-0.5 text-[11px] tracking-normal">
+                    <CommandShortcut className='ml-0 rounded bg-muted px-1 py-0.5 text-[11px] tracking-normal'>
                       ⌘{index + 1}
                     </CommandShortcut>
                   ) : null}

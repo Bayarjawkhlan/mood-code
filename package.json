@@ -2,15 +2,45 @@
   "name": "mood-code",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "app": "pnpm --filter @mood-code/desktop run app",
     "tauri": "pnpm --filter @mood-code/desktop run tauri",
     "themes": "pnpm --filter @mood-code/desktop run themes",
+    "release": "node scripts/release.ts",
+    "dev": "pnpm run --parallel \"/^(app|dev:web|dev:native)$/\"",
     "dev:desktop": "pnpm --filter @mood-code/desktop run dev",
     "dev:web": "pnpm --filter @mood-code/web --fail-if-no-match run dev",
-    "dev:mobile": "pnpm --filter @mood-code/mobile --fail-if-no-match run dev",
+    "dev:native": "pnpm --filter @mood-code/native --fail-if-no-match run dev",
+    "native:ios": "pnpm --filter @mood-code/native --fail-if-no-match run ios",
+    "native:android": "pnpm --filter @mood-code/native --fail-if-no-match run android",
     "build": "pnpm --recursive run build",
     "check-types": "pnpm --recursive run check-types",
-    "release": "node scripts/release.ts"
+    "lint": "oxlint --type-aware --report-unused-disable-directives",
+    "lint:fix": "oxlint --type-aware --report-unused-disable-directives --fix",
+    "lint:rust": "cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --check && cargo fmt --manifest-path packages/protocol/Cargo.toml --check && cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets -- -D warnings && cargo clippy --manifest-path packages/protocol/Cargo.toml --all-targets --all-features -- -D warnings",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "knip": "knip",
+    "test": "pnpm test:js && pnpm test:rust",
+    "test:js": "vitest run && pnpm --recursive run test",
+    "test:rust": "cargo test --manifest-path packages/protocol/Cargo.toml --features crypto && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml",
+    "gen:check": "pnpm --filter @mood-code/protocol run gen && git diff --exit-code -- packages/protocol/ts/generated && test -z \"$(git ls-files --others --exclude-standard -- packages/protocol/ts/generated)\"",
+    "check": "pnpm fmt:check && pnpm lint && pnpm check-types && pnpm build && pnpm lint:rust && pnpm test && pnpm knip && pnpm gen:check",
+    "clean": "rm -rf node_modules apps/*/node_modules packages/*/node_modules apps/*/dist apps/web/dist-ssr apps/native/.expo",
+    "prepare": "lefthook install"
+  },
+  "devDependencies": {
+    "@stylistic/eslint-plugin": "6.0.1",
+    "eslint-plugin-expo": "1.2.1",
+    "knip": "6.51.1",
+    "lefthook": "2.3.1",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "vitest": "5.1.2"
   }
 }

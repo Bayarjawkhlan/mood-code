@@ -1,10 +1,8 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { CodeIcon } from 'lucide-react'
-
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { ComboKeys } from '@/features/shortcuts/components/combo-keys'
 import { useCommandKeys } from '@/features/shortcuts/store'
-
+import { CodeIcon } from 'lucide-react'
 import { useEditor } from '../store'
 import { CodeEditor } from './code-editor'
 import { DiffEditor } from './diff-editor'
@@ -32,12 +30,12 @@ export const EditorGroup = ({ groupId }: EditorGroupProps) => {
       data-editor-group={groupId}
       onPointerDownCapture={handleFocus}
       onFocusCapture={handleFocus}
-      className="flex h-full min-w-0 flex-col bg-background"
+      className='flex h-full min-w-0 flex-col bg-background'
     >
       {group.tabs.length > 0 ? (
         <div
           data-tab-row={groupId}
-          className="flex h-9 shrink-0 items-stretch overflow-x-auto bg-sidebar select-none [scrollbar-width:none]"
+          className='flex h-9 shrink-0 [scrollbar-width:none] items-stretch overflow-x-auto bg-sidebar select-none'
         >
           {group.tabs.map((tab) => (
             <EditorTab
@@ -48,7 +46,7 @@ export const EditorGroup = ({ groupId }: EditorGroupProps) => {
               isGroupFocused={isFocused}
             />
           ))}
-          <div className="min-w-4 flex-1 border-b" />
+          <div className='min-w-4 flex-1 border-b' />
         </div>
       ) : null}
       {activeTab?.kind === 'diff' ? (
@@ -56,9 +54,9 @@ export const EditorGroup = ({ groupId }: EditorGroupProps) => {
       ) : activeTab ? (
         <CodeEditor groupId={groupId} path={activeTab.path} />
       ) : (
-        <Empty className="flex-1">
+        <Empty className='flex-1'>
           <EmptyHeader>
-            <EmptyMedia variant="icon">
+            <EmptyMedia variant='icon'>
               <CodeIcon />
             </EmptyMedia>
             <EmptyTitle>

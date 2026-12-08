@@ -1,10 +1,8 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
-
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useProviders } from '@/features/models/store'
 import { effortLabel, pickerModels } from '@/features/models/utils'
-
 import { useSettings } from '../store'
 import { commitInstanceOf } from '../utils'
 
@@ -49,15 +47,15 @@ export const DefaultAgentSelect = ({ id, describedBy }: DefaultSelectProps) => {
 
   return (
     <Select value={current} onValueChange={handleChange}>
-      <SelectTrigger id={id} aria-describedby={describedBy} className="w-52 text-[13px]">
+      <SelectTrigger id={id} aria-describedby={describedBy} className='w-52 text-[13px]'>
         <SelectValue placeholder={t`No connection`} />
       </SelectTrigger>
-      <SelectContent position="popper" align="end">
+      <SelectContent position='popper' align='end'>
         <SelectGroup>
           {instances
             .filter((instance) => instance.enabled)
             .map((instance) => (
-              <SelectItem key={instance.id} value={instance.id} className="text-[13px]">
+              <SelectItem key={instance.id} value={instance.id} className='text-[13px]'>
                 {instance.displayName}
               </SelectItem>
             ))}
@@ -87,21 +85,21 @@ export const DefaultModelSelect = ({ id, describedBy }: DefaultSelectProps) => {
 
   return (
     <Select disabled={!instance} value={defaultModel === '' ? CLI_DEFAULT : defaultModel} onValueChange={handleChange}>
-      <SelectTrigger id={id} aria-describedby={describedBy} className="w-52 text-[13px]">
+      <SelectTrigger id={id} aria-describedby={describedBy} className='w-52 text-[13px]'>
         <SelectValue />
       </SelectTrigger>
-      <SelectContent position="popper" align="end" className="max-h-80">
+      <SelectContent position='popper' align='end' className='max-h-80'>
         <SelectGroup>
-          <SelectItem value={CLI_DEFAULT} className="text-[13px]">
+          <SelectItem value={CLI_DEFAULT} className='text-[13px]'>
             <Trans>CLI default</Trans>
           </SelectItem>
           {isListed ? null : (
-            <SelectItem value={defaultModel} className="text-[13px]">
+            <SelectItem value={defaultModel} className='text-[13px]'>
               {defaultModel}
             </SelectItem>
           )}
           {models.map((model) => (
-            <SelectItem key={model.id} value={model.id} className="text-[13px]">
+            <SelectItem key={model.id} value={model.id} className='text-[13px]'>
               {model.displayName}
             </SelectItem>
           ))}
@@ -132,16 +130,16 @@ export const DefaultEffortSelect = ({ id, describedBy }: DefaultSelectProps) => 
       value={defaultEffort === '' || !efforts.includes(defaultEffort) ? CLI_DEFAULT : defaultEffort}
       onValueChange={handleChange}
     >
-      <SelectTrigger id={id} aria-describedby={describedBy} className="w-52 text-[13px]">
+      <SelectTrigger id={id} aria-describedby={describedBy} className='w-52 text-[13px]'>
         <SelectValue />
       </SelectTrigger>
-      <SelectContent position="popper" align="end">
+      <SelectContent position='popper' align='end'>
         <SelectGroup>
-          <SelectItem value={CLI_DEFAULT} className="text-[13px]">
+          <SelectItem value={CLI_DEFAULT} className='text-[13px]'>
             {model?.defaultEffort ? t`Default (${effortLabel(model.defaultEffort)})` : t`CLI default`}
           </SelectItem>
           {efforts.map((effort) => (
-            <SelectItem key={effort} value={effort} className="text-[13px]">
+            <SelectItem key={effort} value={effort} className='text-[13px]'>
               {effortLabel(effort)}
             </SelectItem>
           ))}
@@ -175,20 +173,20 @@ export const FallbackModelSelect = ({ id, describedBy }: DefaultSelectProps) => 
   const models = instance ? pickerModels(instance, catalog) : []
   const isListed = fallbackModel === '' || models.some((model) => model.id === fallbackModel)
   return (
-    <div className="flex items-center gap-2">
+    <div className='flex items-center gap-2'>
       <Select value={instance?.id ?? NO_FALLBACK} onValueChange={handleInstanceChange}>
-        <SelectTrigger id={id} aria-describedby={describedBy} className="w-40 text-[13px]">
+        <SelectTrigger id={id} aria-describedby={describedBy} className='w-40 text-[13px]'>
           <SelectValue />
         </SelectTrigger>
-        <SelectContent position="popper" align="end">
+        <SelectContent position='popper' align='end'>
           <SelectGroup>
-            <SelectItem value={NO_FALLBACK} className="text-[13px]">
+            <SelectItem value={NO_FALLBACK} className='text-[13px]'>
               <Trans>None</Trans>
             </SelectItem>
             {instances
               .filter((candidate) => candidate.enabled)
               .map((candidate) => (
-                <SelectItem key={candidate.id} value={candidate.id} className="text-[13px]">
+                <SelectItem key={candidate.id} value={candidate.id} className='text-[13px]'>
                   {candidate.displayName}
                 </SelectItem>
               ))}
@@ -197,21 +195,21 @@ export const FallbackModelSelect = ({ id, describedBy }: DefaultSelectProps) => 
       </Select>
       {instance ? (
         <Select value={fallbackModel === '' ? CLI_DEFAULT : fallbackModel} onValueChange={handleModelChange}>
-          <SelectTrigger aria-label={t`Fallback model`} className="w-44 text-[13px]">
+          <SelectTrigger aria-label={t`Fallback model`} className='w-44 text-[13px]'>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent position="popper" align="end" className="max-h-80">
+          <SelectContent position='popper' align='end' className='max-h-80'>
             <SelectGroup>
-              <SelectItem value={CLI_DEFAULT} className="text-[13px]">
+              <SelectItem value={CLI_DEFAULT} className='text-[13px]'>
                 <Trans>CLI default</Trans>
               </SelectItem>
               {isListed ? null : (
-                <SelectItem value={fallbackModel} className="text-[13px]">
+                <SelectItem value={fallbackModel} className='text-[13px]'>
                   {fallbackModel}
                 </SelectItem>
               )}
               {models.map((model) => (
-                <SelectItem key={model.id} value={model.id} className="text-[13px]">
+                <SelectItem key={model.id} value={model.id} className='text-[13px]'>
                   {model.displayName}
                 </SelectItem>
               ))}

@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-
 import { DEFAULTS_VERSION, RESERVED_COMBOS } from './constants'
 import type { Command, KeyBinding, KeyCombo, KeyOverrides, Recorder, ShortcutsSnapshot } from './types'
 import {

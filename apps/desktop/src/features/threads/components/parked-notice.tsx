@@ -1,11 +1,9 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { AlarmClockIcon, ArchiveIcon, CheckIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
-
 import { Button } from '@/components/ui/button'
 import { setThreadArchived } from '@/features/workspace/utils'
 import { formatDateTime, useDateFormat } from '@/lib/dates'
-
+import { AlarmClockIcon, ArchiveIcon, CheckIcon } from 'lucide-react'
 import { unparkThread, useThreadField } from '../utils'
 
 const NOW_TICK_MS = 30_000
@@ -41,14 +39,14 @@ export const ParkedNotice = ({ threadId }: ParkedNoticeProps) => {
       : t`Snoozed until ${snoozedAt}. Sending a prompt brings it back.`
   return (
     <div
-      role="status"
-      className="mb-2 flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground"
+      role='status'
+      className='mb-2 flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground'
     >
-      <Icon aria-hidden className="size-3.5 shrink-0" />
-      <span className="min-w-0 flex-1 truncate">{message}</span>
+      <Icon aria-hidden className='size-3.5 shrink-0' />
+      <span className='min-w-0 flex-1 truncate'>{message}</span>
       <Button
-        variant="ghost"
-        size="xs"
+        variant='ghost'
+        size='xs'
         onClick={() => (isArchived ? setThreadArchived(threadId, false) : unparkThread(threadId))}
       >
         {isArchived || isSettled ? <Trans>Restore</Trans> : <Trans>Wake</Trans>}

@@ -1,8 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { Trash2Icon } from 'lucide-react'
 import { useState } from 'react'
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,7 +17,7 @@ import { Switch } from '@/components/ui/switch'
 import { useSettings } from '@/features/settings/store'
 import { useTranslate } from '@/lib/i18n'
 import type { FormatterToolStatus } from '@/lib/ipc'
-
+import { Trash2Icon } from 'lucide-react'
 import { BUNDLED_PRETTIER_VERSION, FORMATTERS } from '../constants'
 import { setFormatterEnabled, uninstallFormatter } from '../utils'
 import { DownloadButton } from './download-button'
@@ -60,40 +58,40 @@ export const FormatterRow = ({ status, onChanged }: FormatterRowProps) => {
   const found = location(status)
   const isMissing = status.kind !== 'bundled' && status.source === null
   return (
-    <div className="flex flex-col gap-2 px-4 py-3">
-      <div className="flex items-center gap-6">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <div className="flex items-center gap-2 text-[13px] leading-5">
-            <span className="text-foreground">{language}</span>
-            <span className="text-muted-foreground">·</span>
-            <span className="font-medium text-foreground">{info.name}</span>
-            {version ? <span className="text-xs text-muted-foreground tabular-nums">{version}</span> : null}
+    <div className='flex flex-col gap-2 px-4 py-3'>
+      <div className='flex items-center gap-6'>
+        <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+          <div className='flex items-center gap-2 text-[13px] leading-5'>
+            <span className='text-foreground'>{language}</span>
+            <span className='text-muted-foreground'>·</span>
+            <span className='font-medium text-foreground'>{info.name}</span>
+            {version ? <span className='text-xs text-muted-foreground tabular-nums'>{version}</span> : null}
             {isMissing ? (
-              <Badge variant="outline" className="text-[11px] text-muted-foreground">
+              <Badge variant='outline' className='text-[11px] text-muted-foreground'>
                 <Trans>Missing</Trans>
               </Badge>
             ) : (
-              <Badge variant="secondary" className="text-[11px]">
+              <Badge variant='secondary' className='text-[11px]'>
                 <Trans>Installed</Trans>
               </Badge>
             )}
           </div>
           <div
             id={`${id}-description`}
-            className="truncate text-xs leading-4 text-muted-foreground"
+            className='truncate text-xs leading-4 text-muted-foreground'
             title={found ?? ''}
           >
             {info.files}
             {found ? ` · ${found}` : ''}
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-3">
+        <div className='flex shrink-0 items-center gap-3'>
           {status.kind === 'download' && status.source !== 'managed' && status.download ? (
             <DownloadButton tool={status.tool} size={status.download.size} onInstalled={onChanged} />
           ) : null}
           {status.source === 'managed' ? (
-            <Button variant="ghost" size="sm" onClick={() => setIsConfirming(true)}>
-              <Trash2Icon data-icon="inline-start" />
+            <Button variant='ghost' size='sm' onClick={() => setIsConfirming(true)}>
+              <Trash2Icon data-icon='inline-start' />
               <Trans>Uninstall</Trans>
             </Button>
           ) : null}
@@ -107,13 +105,13 @@ export const FormatterRow = ({ status, onChanged }: FormatterRowProps) => {
         </div>
       </div>
       {isMissing && info.install ? (
-        <div className="flex flex-col gap-1">
-          <InstallCommand tool={status.tool} command={info.install.command} className="max-w-xl" />
-          <span className="text-[11px] text-muted-foreground">{translate(info.install.note)}</span>
+        <div className='flex flex-col gap-1'>
+          <InstallCommand tool={status.tool} command={info.install.command} className='max-w-xl' />
+          <span className='text-[11px] text-muted-foreground'>{translate(info.install.note)}</span>
         </div>
       ) : null}
       {isMissing && status.kind === 'download' && !status.download ? (
-        <span className="text-[11px] text-muted-foreground">
+        <span className='text-[11px] text-muted-foreground'>
           <Trans>{name} has no build for this Mac. Add it as a custom formatter below.</Trans>
         </span>
       ) : null}
@@ -134,7 +132,7 @@ export const FormatterRow = ({ status, onChanged }: FormatterRowProps) => {
             <AlertDialogCancel>
               <Trans>Cancel</Trans>
             </AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => void handleUninstall()}>
+            <AlertDialogAction variant='destructive' onClick={() => void handleUninstall()}>
               <Trans>Uninstall</Trans>
             </AlertDialogAction>
           </AlertDialogFooter>

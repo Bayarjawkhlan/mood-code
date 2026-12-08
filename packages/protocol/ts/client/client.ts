@@ -1,15 +1,9 @@
-import {
-  PROTOCOL_VERSION,
-  type Command,
-  type Envelope,
-  type Event,
-  type EventOf,
-  type EventType,
-  type ProtocolError,
-  type ResultFor
-} from '../index.ts'
-import { checkedRandomBytes, systemRandomBytes, type RandomBytes } from './crypto.ts'
-import { openSecureChannel, type HandshakeOptions, type SecureChannel, type WebSocketLike } from './connection.ts'
+import { PROTOCOL_VERSION } from '../index.ts'
+import type { Command, Envelope, Event, EventOf, EventType, ProtocolError, ResultFor } from '../index.ts'
+import { openSecureChannel } from './connection.ts'
+import type { HandshakeOptions, SecureChannel, WebSocketLike } from './connection.ts'
+import { checkedRandomBytes, systemRandomBytes } from './crypto.ts'
+import type { RandomBytes } from './crypto.ts'
 import { ConnectionClosedError, RequestError } from './errors.ts'
 
 export type ClientOptions = { requestTimeoutMs?: number; randomBytes?: RandomBytes }

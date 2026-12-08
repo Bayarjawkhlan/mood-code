@@ -2,23 +2,21 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { hostname } from 'node:os'
-
-import { CLOSE_CODES, type ApprovalDecision, type Command, type Event, type ResultFor } from '../ts/index.ts'
 import {
   ConnectionClosedError,
   HandshakeError,
-  RequestError,
   PAIR_LINK_PREFIX,
+  RequestError,
   connect,
   decodePairLink,
   fromBase64Url,
   generateKeyPair,
   keyPairFromSecret,
-  toBase64Url,
-  type DeviceMode,
-  type ProtocolClient,
-  type WebSocketLike
+  toBase64Url
 } from '../ts/client/index.ts'
+import type { DeviceMode, ProtocolClient, WebSocketLike } from '../ts/client/index.ts'
+import { CLOSE_CODES } from '../ts/index.ts'
+import type { ApprovalDecision, Command, Event, ResultFor } from '../ts/index.ts'
 
 type Stored = {
   machineName: string
@@ -115,7 +113,7 @@ const tapped = (socket: WebSocket, mode: 'tamper' | 'replay' | null): { socket: 
       return socket.binaryType
     },
     set binaryType(value) {
-      socket.binaryType = value as typeof socket.binaryType
+      socket.binaryType = value
     },
     send(data) {
       if (typeof data !== 'string' && tap.first === null) {
@@ -211,7 +209,7 @@ const pair = async (link: string, flags: Flags) => {
     deviceName: text(flags, 'name') ?? `mood-remote on ${hostname()}`,
     platform: 'node'
   }
-  const { client, hello } = await connect(socket as unknown as WebSocketLike, {
+  const { client, hello } = await connect(socket, {
     ...appInfo,
     desktopPublicKey: fromBase64Url(data.k),
     deviceKey: { publicKey: deviceKey.publicKey.slice(), secretKey: deviceKey.secretKey.slice() },

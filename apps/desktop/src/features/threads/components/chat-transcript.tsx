@@ -1,7 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { GitForkIcon, PencilIcon } from 'lucide-react'
-import { memo, type ReactNode, useEffect, useMemo, useState } from 'react'
-
+import { memo, useEffect, useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { MemoryChatLine } from '@/features/memory/components/memory-chat-line'
@@ -12,9 +11,9 @@ import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { ChatItem, SubThread, UserItem } from '@/features/workspace/types'
 import { formatDuration } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
-
+import { GitForkIcon, PencilIcon } from 'lucide-react'
 import { usePendingApprovals } from '../store'
-import { answerApproval, filterTranscript, transcriptRows, useThreadField, useSkillNames } from '../utils'
+import { answerApproval, filterTranscript, transcriptRows, useSkillNames, useThreadField } from '../utils'
 import { ApprovalCard, ChatItemView } from './chat-items'
 import { SubThreadCard } from './sub-thread-card'
 import { SubagentGroup } from './subagent-group'
@@ -28,14 +27,7 @@ type ChatTranscriptProps = {
   onForkFrom?: (itemId: string) => void
 }
 
-export const ChatTranscript = ({
-  threadId,
-  items,
-  subThreads,
-  isRunning,
-  onEdit,
-  onForkFrom
-}: ChatTranscriptProps) => {
+export const ChatTranscript = ({ threadId, items, subThreads, isRunning, onEdit, onForkFrom }: ChatTranscriptProps) => {
   const { t } = useLingui()
 
   const skillNames = useSkillNames(threadId)
@@ -100,7 +92,7 @@ const PendingApprovals = ({ threadId }: PendingApprovalsProps) => {
         />
       ))}
       {/* Always mounted: a live region inserted together with its text is not announced. */}
-      <div aria-live="assertive" className="sr-only">
+      <div aria-live='assertive' className='sr-only'>
         {latest ? t`${latestTool} needs approval` : ''}
       </div>
     </>
@@ -126,7 +118,7 @@ const ChatRow = memo(({ threadId, item, skillNames, subThread, editBlocked, onEd
       return subThread ? <SubThreadCard threadId={threadId} subThread={subThread} /> : null
     case 'user':
       return (
-        <MessageActions align="end">
+        <MessageActions align='end'>
           <ChatItemView item={item} skillNames={skillNames} />
           {onEdit ? (
             <ActionButton label={t`Edit from here`} blocked={editBlocked} onClick={() => onEdit(item)}>
@@ -146,7 +138,7 @@ const ChatRow = memo(({ threadId, item, skillNames, subThread, editBlocked, onEd
       )
     case 'assistant':
       return onForkFrom ? (
-        <MessageActions align="start">
+        <MessageActions align='start'>
           <ChatItemView item={item} />
           <ActionButton label={t`Fork from here`} blocked={null} onClick={() => onForkFrom(item.id)}>
             <GitForkIcon />
@@ -182,16 +174,16 @@ const MessageActions = ({ align, children: [message, ...actions] }: MessageActio
 type ActionButtonProps = { label: string; blocked: string | null; onClick: () => void; children: ReactNode }
 
 const ActionButton = ({ label, blocked, onClick, children }: ActionButtonProps) => (
-  <IconTooltip label={blocked ?? label} side="top">
-    <span className="inline-flex">
+  <IconTooltip label={blocked ?? label} side='top'>
+    <span className='inline-flex'>
       <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
+        type='button'
+        variant='ghost'
+        size='icon-xs'
         aria-label={label}
         disabled={blocked !== null}
         onClick={onClick}
-        className="text-muted-foreground hover:text-foreground"
+        className='text-muted-foreground hover:text-foreground'
       >
         {children}
       </Button>
@@ -211,9 +203,9 @@ export const WorkingIndicator = ({ startedAt }: WorkingIndicatorProps) => {
 
   const duration = formatDuration(now - startedAt)
   return (
-    <div className="flex items-center gap-2 text-xs text-muted-foreground" role="status">
-      <Spinner className="size-3" />
-      <span className="tabular-nums">
+    <div className='flex items-center gap-2 text-xs text-muted-foreground' role='status'>
+      <Spinner className='size-3' />
+      <span className='tabular-nums'>
         <Trans>Working · {duration}</Trans>
       </span>
     </div>

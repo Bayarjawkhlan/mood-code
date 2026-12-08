@@ -1,20 +1,18 @@
 import { Trans } from '@lingui/react/macro'
-import { ChevronRightIcon, DownloadIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslate } from '@/lib/i18n'
 import type { SimPlatform } from '@/lib/ipc'
-
+import { ChevronRightIcon, DownloadIcon } from 'lucide-react'
 import { useSimulators } from '../store'
 import type { RuntimeGroup } from '../types'
 import { groupDevices, installIosRuntime } from '../utils'
 import { DeviceRow } from './device-row'
 
 const Note = ({ children }: { children: ReactNode }) => (
-  <div className="flex min-h-11 items-center gap-3 px-4 py-3 text-xs leading-5 text-pretty text-muted-foreground">
+  <div className='flex min-h-11 items-center gap-3 px-4 py-3 text-xs leading-5 text-pretty text-muted-foreground'>
     {children}
   </div>
 )
@@ -22,13 +20,13 @@ const Note = ({ children }: { children: ReactNode }) => (
 const EmptyNote = ({ platform }: { platform: SimPlatform }) =>
   platform === 'ios' ? (
     <Note>
-      <span className="flex-1">
+      <span className='flex-1'>
         <Trans>
           No simulators yet. Add an iOS runtime in Xcode → Settings → Components, or get the latest one here.
         </Trans>
       </span>
-      <Button variant="outline" size="sm" onClick={installIosRuntime}>
-        <DownloadIcon data-icon="inline-start" />
+      <Button variant='outline' size='sm' onClick={installIosRuntime}>
+        <DownloadIcon data-icon='inline-start' />
         <Trans>Get iOS runtime</Trans>
       </Button>
     </Note>
@@ -41,18 +39,16 @@ const EmptyNote = ({ platform }: { platform: SimPlatform }) =>
 const Group = ({ group, platform }: { group: RuntimeGroup; platform: SimPlatform }) => {
   const translate = useTranslate()
   const showRuntime = platform === 'android' || group.isRunning
-  const rows = group.devices.map((device) => (
-    <DeviceRow key={device.id} device={device} showRuntime={showRuntime} />
-  ))
+  const rows = group.devices.map((device) => <DeviceRow key={device.id} device={device} showRuntime={showRuntime} />)
   if (group.title === null) return <>{rows}</>
   return (
-    <Collapsible defaultOpen={group.isOpen} className="group/runtime">
-      <CollapsibleTrigger className="flex w-full items-center gap-2 px-4 py-2 text-left text-xs font-medium text-muted-foreground hover:text-foreground">
-        <ChevronRightIcon className="size-3.5 transition-transform group-data-[state=open]/runtime:rotate-90" />
+    <Collapsible defaultOpen={group.isOpen} className='group/runtime'>
+      <CollapsibleTrigger className='flex w-full items-center gap-2 px-4 py-2 text-left text-xs font-medium text-muted-foreground hover:text-foreground'>
+        <ChevronRightIcon className='size-3.5 transition-transform group-data-[state=open]/runtime:rotate-90' />
         {translate(group.title)}
-        <span className="font-normal tabular-nums">{group.devices.length}</span>
+        <span className='font-normal tabular-nums'>{group.devices.length}</span>
       </CollapsibleTrigger>
-      <CollapsibleContent className="divide-y border-t">{rows}</CollapsibleContent>
+      <CollapsibleContent className='divide-y border-t'>{rows}</CollapsibleContent>
     </Collapsible>
   )
 }
@@ -64,7 +60,7 @@ export const DeviceList = ({ platform }: { platform: SimPlatform }) => {
     case 'loading':
       return (
         <Note>
-          <Spinner className="size-3.5" />
+          <Spinner className='size-3.5' />
           <Trans>Looking for devices…</Trans>
         </Note>
       )

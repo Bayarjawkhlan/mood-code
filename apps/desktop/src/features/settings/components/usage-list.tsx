@@ -1,11 +1,9 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
-
 import { useProviders } from '@/features/models/store'
 import { formatAge, isSignedIn } from '@/features/models/utils'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
 import { cn } from '@/lib/utils'
-
 import { useSettings, useSettingsDialog } from '../store'
 import { UsageMeter } from './usage-meter'
 
@@ -43,7 +41,7 @@ export const UsageList = ({ className }: UsageListProps) => {
   )
   if (metered.length === 0) {
     return (
-      <p className="px-4 py-3 text-xs text-muted-foreground">
+      <p className='px-4 py-3 text-xs text-muted-foreground'>
         <Trans>No Claude or Codex instance reads usage. Turn it on in Settings → Providers.</Trans>
       </p>
     )
@@ -64,19 +62,19 @@ export const UsageList = ({ className }: UsageListProps) => {
             ? t`Updated ${formatAge(read.fetchedAt, now)}`
             : null
         return (
-          <section key={instance.id} aria-label={label} className="py-1">
-            <div className="flex items-center gap-2 px-4 pt-2">
-              <AgentLogo agent={instance.kind} className="size-3.5" />
-              <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{label}</span>
+          <section key={instance.id} aria-label={label} className='py-1'>
+            <div className='flex items-center gap-2 px-4 pt-2'>
+              <AgentLogo agent={instance.kind} className='size-3.5' />
+              <span className='min-w-0 flex-1 truncate text-[13px] text-foreground'>{label}</span>
               {updated ? (
-                <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{updated}</span>
+                <span className='shrink-0 text-[11px] text-muted-foreground tabular-nums'>{updated}</span>
               ) : null}
             </div>
             {!isSignedIn(status) ? (
               <button
-                type="button"
+                type='button'
                 onClick={handleOpenProviders}
-                className="px-4 py-2 text-left text-xs text-muted-foreground hover:text-foreground"
+                className='px-4 py-2 text-left text-xs text-muted-foreground hover:text-foreground'
               >
                 <Trans>Not signed in. Open Settings to sign in.</Trans>
               </button>
@@ -90,7 +88,7 @@ export const UsageList = ({ className }: UsageListProps) => {
                 />
               ))
             ) : (
-              <p className="px-4 py-2 text-xs text-muted-foreground">
+              <p className='px-4 py-2 text-xs text-muted-foreground'>
                 {read?.status === 'fresh' ? t`No usage limits reported.` : t`Reading usage…`}
               </p>
             )}

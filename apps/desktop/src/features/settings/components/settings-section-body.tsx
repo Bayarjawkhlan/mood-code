@@ -1,14 +1,12 @@
 import { useLingui } from '@lingui/react/macro'
-
 import { FormattersSection } from '@/features/formatter/components/formatters-section'
 import { MemorySection } from '@/features/memory/components/memory-section'
 import { DevicesSection } from '@/features/remote/components/devices-section'
-import { AboutSection } from '@/features/updates/components/about-section'
+import { KeybindingsSection } from '@/features/shortcuts/components/keybindings-section'
 import { SimulatorsSection } from '@/features/simulators/components/simulators-section'
 import { SourceControlSection } from '@/features/source-control/components/source-control-section'
-import { KeybindingsSection } from '@/features/shortcuts/components/keybindings-section'
 import { ClearHistoryButton } from '@/features/terminal/components/clear-history-button'
-
+import { AboutSection } from '@/features/updates/components/about-section'
 import type { SettingsRowDef, SettingsSectionDef } from '../types'
 import { componentOf } from '../utils'
 import { ArchiveSection } from './archive-section'
@@ -21,7 +19,7 @@ import { VoiceModelRow } from './voice-model-row'
 type SettingsSectionBodyProps = {
   section: SettingsSectionDef
   // Only these rows, as search narrows them; omitted shows the whole section.
-  rows?: readonly SettingsRowDef[]
+  rows?: ReadonlyArray<SettingsRowDef>
 }
 
 export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps) => {
@@ -61,7 +59,7 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
     case 'usage':
       return (
         <>
-          <div className="rounded-lg border bg-card">
+          <div className='rounded-lg border bg-card'>
             <UsageList />
           </div>
           <SettingsCard rows={section.rows} />
@@ -71,11 +69,11 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       return (
         <SettingsCard rows={section.rows}>
           <SettingsRowFrame
-            id="terminal-history"
+            id='terminal-history'
             title={t`Clear terminal history`}
             description={t`Forget the commands run in Mood Code’s terminals, for all projects.`}
           >
-            <ClearHistoryButton id="terminal-history" describedBy="terminal-history-description" scope={null} />
+            <ClearHistoryButton id='terminal-history' describedBy='terminal-history-description' scope={null} />
           </SettingsRowFrame>
         </SettingsCard>
       )

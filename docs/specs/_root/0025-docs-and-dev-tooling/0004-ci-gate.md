@@ -1,4 +1,4 @@
-# 0004. The pull request gate: CI, merge queue, branch protection, supply chain
+# 0004. The pull request gate: CI, branch protection, supply chain
 
 Part of [0025](index.md). Reference: t3code's `ci.yml` and Terax's CI (research sections 2 and 3).
 
@@ -16,12 +16,15 @@ Part of [0025](index.md). Reference: t3code's `ci.yml` and Terax's CI (research 
   | `js` | ubuntu | install with frozen lockfile, `fmt:check`, `lint` (type-aware), `check-types`, `build` (web and desktop frontend), `test:js`, `knip`, `gen:check` |
   | `rust` | macOS, ubuntu, windows matrix | toolchain with rustfmt and clippy, `rust-cache`, the Linux Tauri system packages on ubuntu, frontend `build` (needed by `generate_context!`), `lint:rust`, `test:rust` |
   | `native` | ubuntu | install, `npx expo-doctor`, `expo export` for ios and android, Expo fingerprint compared with `main` and printed in the job summary |
-  | `desktop-bundle` | macOS, ubuntu, windows matrix, `merge_group` only | unsigned `tauri build --debug` |
+  | `desktop-bundle` | macOS, ubuntu, windows matrix, when `js` or `rust` changed | unsigned `tauri build --debug` |
   | `check` | ubuntu, `if: always()` | fails unless every needed job succeeded or was skipped by `changes` |
 
 - **AC-4 One required check**: branch protection on `main` requires only `check`. Adding a job never needs a
   settings change.
-- **AC-5 Merge queue** on `main`: squash merges, the `check` job required in the queue, merge-group size 1 to 5.
+- **AC-5 Up to date before merge**: GitHub offers merge queues only to organization repos, and this repo is personal.
+  Instead, the ruleset's required status check is strict: a pull request must contain the latest `main`, and `check`
+  must pass on that state. The workflow keeps its `merge_group` trigger, so a merge queue can be turned on if the repo
+  moves to an organization.
 - **AC-6 Branch protection on `main`**:
   - pull request required, 0 approvals while you're the only maintainer, conversations resolved;
   - linear history; no force push; no deletion;
@@ -59,7 +62,7 @@ Part of [0025](index.md). Reference: t3code's `ci.yml` and Terax's CI (research 
 3. Add the contributor files and `pr-title.yml`. **AC-9**
 4. Show the owner the exact settings list:
    - branch protection and the required `check`;
-   - the merge queue;
+   - strict status checks (branch up to date before merge);
    - approval for first-time contributors;
    - squash merge only, with the PR title as the default commit message;
    - Renovate and CodeQL enabled.

@@ -1,7 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { version as prettierVersion } from 'prettier/package.json'
-
 import type { Label } from '@/lib/i18n'
 import type { FormatterTool } from '@/lib/ipc'
 

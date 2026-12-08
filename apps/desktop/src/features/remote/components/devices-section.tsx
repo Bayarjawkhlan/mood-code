@@ -1,7 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { XIcon } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
-
+import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,7 +18,7 @@ import { Switch } from '@/components/ui/switch'
 import { SettingsRowFrame } from '@/features/settings/components/settings-card'
 import { useTranslate } from '@/lib/i18n'
 import type { RemoteListenMode, RemoteStatus } from '@/lib/ipc'
-
+import { XIcon } from 'lucide-react'
 import { ADDRESS_REFRESH_MS, DEFAULT_PORT, LISTEN_OPTIONS, MAX_CUSTOM_ADDRESSES } from '../constants'
 import { useRemote } from '../store'
 import { cleanAddress, configureRemote, openTailscale, resetPairingKey, serverText } from '../utils'
@@ -29,15 +28,15 @@ import { PairPhoneDialog } from './pair-phone-dialog'
 type GroupProps = { title: string; description?: string; action?: ReactNode; children: ReactNode }
 
 const Group = ({ title, description, action, children }: GroupProps) => (
-  <div className="flex flex-col gap-3">
-    <div className="flex min-h-7 items-end gap-3 px-4">
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <h3 className="text-[13px] font-medium text-foreground">{title}</h3>
-        {description ? <p className="text-xs text-pretty text-muted-foreground">{description}</p> : null}
+  <div className='flex flex-col gap-3'>
+    <div className='flex min-h-7 items-end gap-3 px-4'>
+      <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+        <h3 className='text-[13px] font-medium text-foreground'>{title}</h3>
+        {description ? <p className='text-xs text-pretty text-muted-foreground'>{description}</p> : null}
       </div>
       {action}
     </div>
-    <div className="divide-y overflow-hidden rounded-lg border bg-card">{children}</div>
+    <div className='divide-y overflow-hidden rounded-lg border bg-card'>{children}</div>
   </div>
 )
 
@@ -52,16 +51,16 @@ const PortInput = ({ port }: { port: number }) => {
 
   return (
     <Input
-      id="remote-port"
-      aria-describedby="remote-port-description"
-      inputMode="numeric"
+      id='remote-port'
+      aria-describedby='remote-port-description'
+      inputMode='numeric'
       value={text}
       onChange={(event) => setText(event.target.value.replace(/\D/g, '').slice(0, 5))}
       onBlur={() => void handleApply()}
       onKeyDown={(event) => {
         if (event.key === 'Enter') event.currentTarget.blur()
       }}
-      className="w-24 text-right text-[13px] tabular-nums"
+      className='w-24 text-right text-[13px] tabular-nums'
     />
   )
 }
@@ -79,23 +78,23 @@ const CustomAddresses = ({ addresses }: { addresses: Array<string> }) => {
   const isFull = addresses.length >= MAX_CUSTOM_ADDRESSES
   return (
     <SettingsRowFrame
-      id="remote-custom-address"
+      id='remote-custom-address'
       title={t`Custom addresses`}
       description={t`Host names or IPs added to the QR code, for a VPN or a port forward. A port forward opens this port to the internet; connections still need a paired phone and are encrypted.`}
       stacked
     >
-      <div className="flex w-full flex-col gap-2">
+      <div className='flex w-full flex-col gap-2'>
         {addresses.length > 0 ? (
-          <ul className="flex flex-wrap gap-1.5">
+          <ul className='flex flex-wrap gap-1.5'>
             {addresses.map((address) => (
               <li
                 key={address}
-                className="flex items-center gap-1 rounded-md border bg-background py-0.5 pr-0.5 pl-2 font-mono text-xs"
+                className='flex items-center gap-1 rounded-md border bg-background py-0.5 pr-0.5 pl-2 font-mono text-xs'
               >
                 {address}
                 <Button
-                  variant="ghost"
-                  size="icon-xs"
+                  variant='ghost'
+                  size='icon-xs'
                   aria-label={t`Remove ${address}`}
                   onClick={() =>
                     void configureRemote({ customAddresses: addresses.filter((item) => item !== address) })
@@ -108,22 +107,22 @@ const CustomAddresses = ({ addresses }: { addresses: Array<string> }) => {
           </ul>
         ) : null}
         <form
-          className="flex gap-2"
+          className='flex gap-2'
           onSubmit={(event) => {
             event.preventDefault()
             void handleAdd()
           }}
         >
           <Input
-            id="remote-custom-address"
-            aria-describedby="remote-custom-address-description"
+            id='remote-custom-address'
+            aria-describedby='remote-custom-address-description'
             placeholder={isFull ? t`At most ${MAX_CUSTOM_ADDRESSES} addresses` : t`mac.example.com or 203.0.113.7`}
             disabled={isFull}
             value={text}
             onChange={(event) => setText(event.target.value)}
-            className="text-[13px]"
+            className='text-[13px]'
           />
-          <Button type="submit" variant="secondary" disabled={isFull || text.trim() === ''}>
+          <Button type='submit' variant='secondary' disabled={isFull || text.trim() === ''}>
             <Trans>Add</Trans>
           </Button>
         </form>
@@ -139,19 +138,19 @@ const Addresses = ({ status }: { status: RemoteStatus }) => {
   return (
     <Group title={t`Addresses`} description={t`A phone connects to one of these on port ${status.port}.`}>
       {shown.map((address) => (
-        <div key={address.ip} className="flex min-h-11 items-center gap-3 px-4 py-2 text-[13px]">
-          <span className="flex-1 font-mono">{address.ip}</span>
-          <span className="text-xs text-muted-foreground">
+        <div key={address.ip} className='flex min-h-11 items-center gap-3 px-4 py-2 text-[13px]'>
+          <span className='flex-1 font-mono'>{address.ip}</span>
+          <span className='text-xs text-muted-foreground'>
             {address.kind === 'tailscale' ? 'Tailscale' : `LAN · ${address.interface}`}
           </span>
         </div>
       ))}
       {tailscale ? null : (
-        <div className="flex min-h-11 items-center gap-3 px-4 py-2 text-[13px]">
-          <span className="flex-1 text-muted-foreground">
+        <div className='flex min-h-11 items-center gap-3 px-4 py-2 text-[13px]'>
+          <span className='flex-1 text-muted-foreground'>
             <Trans>Tailscale not running</Trans>
           </span>
-          <Button variant="ghost" size="sm" onClick={() => void openTailscale()}>
+          <Button variant='ghost' size='sm' onClick={() => void openTailscale()}>
             <Trans>Get Tailscale</Trans>
           </Button>
         </div>
@@ -184,15 +183,15 @@ export const DevicesSection = () => {
   }, [refresh])
 
   if (!status) {
-    return <p className="px-4 text-xs text-muted-foreground">{error ?? t`Loading…`}</p>
+    return <p className='px-4 text-xs text-muted-foreground'>{error ?? t`Loading…`}</p>
   }
 
   const server = serverText(status.server)
   return (
-    <div className="flex flex-col gap-8">
-      <div className="divide-y rounded-lg border bg-card">
+    <div className='flex flex-col gap-8'>
+      <div className='divide-y rounded-lg border bg-card'>
         <SettingsRowFrame
-          id="remote-enabled"
+          id='remote-enabled'
           title={t`Allow mobile connections`}
           description={
             <>
@@ -213,21 +212,21 @@ export const DevicesSection = () => {
           }
         >
           <Switch
-            id="remote-enabled"
-            aria-describedby="remote-enabled-description"
+            id='remote-enabled'
+            aria-describedby='remote-enabled-description'
             checked={status.enabled}
             onCheckedChange={(enabled) => void configureRemote({ enabled })}
           />
         </SettingsRowFrame>
         <SettingsRowFrame
-          id="remote-port"
+          id='remote-port'
           title={t`Port`}
           description={t`Applied when you leave the field. The default is ${DEFAULT_PORT}.`}
         >
           <PortInput key={status.port} port={status.port} />
         </SettingsRowFrame>
         <SettingsRowFrame
-          id="remote-listen"
+          id='remote-listen'
           title={t`Listen on`}
           description={t`Tailscale only accepts phones on your tailnet and ignores the local network.`}
         >
@@ -235,13 +234,13 @@ export const DevicesSection = () => {
             value={status.listen}
             onValueChange={(listen) => void configureRemote({ listen: listen as RemoteListenMode })}
           >
-            <SelectTrigger id="remote-listen" aria-describedby="remote-listen-description" className="w-44 text-[13px]">
+            <SelectTrigger id='remote-listen' aria-describedby='remote-listen-description' className='w-44 text-[13px]'>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent position="popper" align="end">
+            <SelectContent position='popper' align='end'>
               <SelectGroup>
                 {LISTEN_OPTIONS.map((option) => (
-                  <SelectItem key={option.id} value={option.id} className="text-[13px]">
+                  <SelectItem key={option.id} value={option.id} className='text-[13px]'>
                     {translate(option.label)}
                   </SelectItem>
                 ))}
@@ -257,7 +256,7 @@ export const DevicesSection = () => {
         title={t`Paired devices`}
         description={t`Each phone pairs once by scanning a QR code; Revoke disconnects it for good.`}
         action={
-          <Button size="sm" disabled={!isListening} onClick={() => setIsPairing(true)}>
+          <Button size='sm' disabled={!isListening} onClick={() => setIsPairing(true)}>
             <Trans>Pair a phone</Trans>
           </Button>
         }
@@ -265,19 +264,19 @@ export const DevicesSection = () => {
         {status.devices.length > 0 ? (
           status.devices.map((device) => <DeviceRow key={device.id} device={device} now={now} />)
         ) : (
-          <p className="px-4 py-3 text-xs text-muted-foreground">
+          <p className='px-4 py-3 text-xs text-muted-foreground'>
             {isListening ? t`No phones paired yet.` : t`Turn on Allow mobile connections to pair a phone.`}
           </p>
         )}
       </Group>
 
-      <div className="rounded-lg border bg-card">
+      <div className='rounded-lg border bg-card'>
         <SettingsRowFrame
-          id="remote-reset"
+          id='remote-reset'
           title={t`Reset pairing key`}
           description={t`Makes a new key for this computer and unpairs every phone.`}
         >
-          <Button id="remote-reset" variant="outline" size="sm" onClick={() => setIsResetting(true)}>
+          <Button id='remote-reset' variant='outline' size='sm' onClick={() => setIsResetting(true)}>
             <Trans>Reset…</Trans>
           </Button>
         </SettingsRowFrame>
@@ -298,7 +297,7 @@ export const DevicesSection = () => {
             <AlertDialogCancel>
               <Trans>Cancel</Trans>
             </AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => void resetPairingKey()}>
+            <AlertDialogAction variant='destructive' onClick={() => void resetPairingKey()}>
               <Trans>Reset</Trans>
             </AlertDialogAction>
           </AlertDialogFooter>

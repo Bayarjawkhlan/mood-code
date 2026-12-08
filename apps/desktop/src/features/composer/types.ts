@@ -1,5 +1,4 @@
 import type { ReactNode, Ref } from 'react'
-
 import type { Label } from '@/lib/i18n'
 
 export type ComposerImage = {

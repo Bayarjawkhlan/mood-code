@@ -1,11 +1,9 @@
 import { useLingui } from '@lingui/react/macro'
-import { StarIcon } from 'lucide-react'
-
-import { AgentLogo } from '@/features/threads/components/agent-logo'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { AgentLogo } from '@/features/threads/components/agent-logo'
 import type { ProviderInstance, ProviderInstanceStatus } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-
+import { StarIcon } from 'lucide-react'
 import type { PickerTab } from '../types'
 import { instanceBadges, instanceSummary, isSignedIn } from '../utils'
 
@@ -26,25 +24,25 @@ export const PickerRail = ({ tab, instances, statuses, needsNewThread, onTabChan
 
   return (
     <div
-      role="tablist"
-      aria-orientation="vertical"
+      role='tablist'
+      aria-orientation='vertical'
       aria-label={t`Providers`}
-      className="flex min-h-0 flex-col items-center gap-1 overflow-y-auto border-r bg-sidebar/60 py-2"
+      className='flex min-h-0 flex-col items-center gap-1 overflow-y-auto border-r bg-sidebar/60 py-2'
     >
-      <IconTooltip label={t`Favorites`} side="right">
+      <IconTooltip label={t`Favorites`} side='right'>
         <button
-          type="button"
-          role="tab"
+          type='button'
+          role='tab'
           aria-selected={tab.kind === 'favorites'}
           aria-label={t`Favorites`}
           onClick={() => onTabChange({ kind: 'favorites' })}
           className={cn(RAIL_BUTTON, tab.kind === 'favorites' && 'bg-muted text-foreground')}
         >
-          <StarIcon className="size-4" fill={tab.kind === 'favorites' ? 'currentColor' : 'none'} />
+          <StarIcon className='size-4' fill={tab.kind === 'favorites' ? 'currentColor' : 'none'} />
         </button>
       </IconTooltip>
 
-      <div className="my-1 h-px w-6 shrink-0 bg-border" />
+      <div className='my-1 h-px w-6 shrink-0 bg-border' />
 
       {instances.map((instance) => {
         const isActive = tab.kind === 'instance' && tab.instanceId === instance.id
@@ -54,33 +52,29 @@ export const PickerRail = ({ tab, instances, statuses, needsNewThread, onTabChan
         const label = signedIn || !status ? summary : t`${summary} · not signed in`
         const badge = badges[instance.id]
         return (
-          <IconTooltip key={instance.id} label={label} side="right">
+          <IconTooltip key={instance.id} label={label} side='right'>
             <button
-              type="button"
-              role="tab"
+              type='button'
+              role='tab'
               aria-selected={isActive}
               aria-label={label}
               onClick={() => onTabChange({ kind: 'instance', instanceId: instance.id })}
-              className={cn(
-                RAIL_BUTTON,
-                isActive && 'bg-muted',
-                needsNewThread(instance) && !isActive && 'opacity-55'
-              )}
+              className={cn(RAIL_BUTTON, isActive && 'bg-muted', needsNewThread(instance) && !isActive && 'opacity-55')}
             >
-              <AgentLogo agent={instance.kind} className="size-4" />
+              <AgentLogo agent={instance.kind} className='size-4' />
               {badge ? (
                 <span
-                  className="absolute right-0.5 bottom-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-sm bg-background px-0.5 text-[9px] leading-none font-semibold text-muted-foreground ring-1 ring-border"
+                  className='absolute right-0.5 bottom-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-sm bg-background px-0.5 text-[9px] leading-none font-semibold text-muted-foreground ring-1 ring-border'
                   style={instance.color ? { color: instance.color } : undefined}
                 >
                   {badge}
                 </span>
               ) : null}
               {signedIn || !status ? null : (
-                <span className="absolute top-1 right-1 size-1.5 rounded-full bg-git-modified" aria-hidden />
+                <span className='absolute top-1 right-1 size-1.5 rounded-full bg-git-modified' aria-hidden />
               )}
               {isActive ? (
-                <span className="absolute top-2 -right-[5px] h-5 w-[2px] rounded-full bg-foreground/70" aria-hidden />
+                <span className='absolute top-2 -right-[5px] h-5 w-[2px] rounded-full bg-foreground/70' aria-hidden />
               ) : null}
             </button>
           </IconTooltip>

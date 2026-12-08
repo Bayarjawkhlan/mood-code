@@ -1,14 +1,13 @@
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
-
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { ThemePicker } from '@/features/themes/components/theme-picker'
-import { type Label, useTranslate } from '@/lib/i18n'
+import { useTranslate } from '@/lib/i18n'
+import type { Label } from '@/lib/i18n'
 import type { Access } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-
 import {
   ACCESS_OPTIONS,
   AUTO_SETTLE_DAYS,
@@ -56,13 +55,13 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'terminalFontSize':
       return (
         <Select value={String(settings[field])} onValueChange={(value) => settings.update({ [field]: Number(value) })}>
-          <SelectTrigger id={id} aria-describedby={describedBy} className="w-44 text-[13px]">
+          <SelectTrigger id={id} aria-describedby={describedBy} className='w-44 text-[13px]'>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent position="popper" align="end">
+          <SelectContent position='popper' align='end'>
             <SelectGroup>
               {FONT_SIZES.map((size) => (
-                <SelectItem key={size} value={String(size)} className="text-[13px]">
+                <SelectItem key={size} value={String(size)} className='text-[13px]'>
                   <Trans>{size} px</Trans>
                 </SelectItem>
               ))}
@@ -110,13 +109,13 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
           value={String(settings.interfaceFontSize)}
           onValueChange={(value) => settings.update({ interfaceFontSize: Number(value) })}
         >
-          <SelectTrigger id={id} aria-describedby={describedBy} className="w-44 text-[13px]">
+          <SelectTrigger id={id} aria-describedby={describedBy} className='w-44 text-[13px]'>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent position="popper" align="end">
+          <SelectContent position='popper' align='end'>
             <SelectGroup>
               {INTERFACE_FONT_SIZES.map((size) => (
-                <SelectItem key={size} value={String(size)} className="text-[13px]">
+                <SelectItem key={size} value={String(size)} className='text-[13px]'>
                   {size === DEFAULT_SETTINGS.interfaceFontSize ? t`${size} (standard)` : size}
                 </SelectItem>
               ))}
@@ -125,20 +124,20 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
         </Select>
       )
     case 'codeFontFamily':
-      return <FontPicker kind="code" id={id} describedBy={describedBy} />
+      return <FontPicker kind='code' id={id} describedBy={describedBy} />
     case 'interfaceFontFamily':
-      return <FontPicker kind="interface" id={id} describedBy={describedBy} />
+      return <FontPicker kind='interface' id={id} describedBy={describedBy} />
     case 'userThemes':
     case 'skippedUpdateVersion':
       return null
     case 'autoSettleDays':
       return (
-        <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+        <div className='flex items-center gap-2 text-[13px] text-muted-foreground'>
           <Input
             id={id}
             aria-describedby={describedBy}
-            type="number"
-            inputMode="numeric"
+            type='number'
+            inputMode='numeric'
             min={AUTO_SETTLE_DAYS.min}
             max={AUTO_SETTLE_DAYS.max}
             step={1}
@@ -148,9 +147,9 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
               const days = event.target.valueAsNumber
               if (Number.isFinite(days)) settings.update({ autoSettleDays: clampSettleDays(days) })
             }}
-            className="w-20 tabular-nums md:text-[13px]"
+            className='w-20 tabular-nums md:text-[13px]'
           />
-          <Plural value={settings.autoSettleDays} one="day" other="days" />
+          <Plural value={settings.autoSettleDays} one='day' other='days' />
         </div>
       )
     case 'confirmDeleteThread':
@@ -187,13 +186,13 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       const options = voiceLanguageOptions()
       return (
         <Select value={settings.voiceLanguage} onValueChange={(value) => settings.update({ voiceLanguage: value })}>
-          <SelectTrigger id={id} aria-describedby={describedBy} className="w-52 text-[13px]">
+          <SelectTrigger id={id} aria-describedby={describedBy} className='w-52 text-[13px]'>
             <SelectValue>{options.find((option) => option.id === settings.voiceLanguage)?.label}</SelectValue>
           </SelectTrigger>
-          <SelectContent position="popper" align="end" className="max-h-80">
+          <SelectContent position='popper' align='end' className='max-h-80'>
             <SelectGroup>
               {options.map((option) => (
-                <SelectItem key={option.id} value={option.id} className="text-[13px]">
+                <SelectItem key={option.id} value={option.id} className='text-[13px]'>
                   {option.label}
                 </SelectItem>
               ))}
@@ -212,7 +211,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
           placeholder={t`Conventional commits, e.g. feat(ui): …`}
           spellCheck={false}
           rows={3}
-          className="min-h-16 w-72 resize-y md:text-[13px]"
+          className='min-h-16 w-72 resize-y md:text-[13px]'
         />
       )
     case 'commitAgent':
@@ -228,8 +227,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
           onChange={(event) => settings.update({ terminalShell: event.target.value })}
           placeholder={t`Login shell`}
           spellCheck={false}
-          autoComplete="off"
-          className="w-52 font-mono md:text-[13px]"
+          autoComplete='off'
+          className='w-52 font-mono md:text-[13px]'
         />
       )
     case 'defaultAgent':
@@ -240,16 +239,16 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       const current = ACCESS_OPTIONS.find((option) => option.id === settings.access)
       return (
         <Select value={settings.access} onValueChange={(value) => settings.update({ access: value as Access })}>
-          <SelectTrigger id={id} aria-describedby={describedBy} className="w-44 text-[13px]">
+          <SelectTrigger id={id} aria-describedby={describedBy} className='w-44 text-[13px]'>
             <SelectValue>{current ? translate(current.label) : null}</SelectValue>
           </SelectTrigger>
-          <SelectContent position="popper" align="end" className="w-72">
+          <SelectContent position='popper' align='end' className='w-72'>
             <SelectGroup>
               {ACCESS_OPTIONS.map((option) => (
-                <SelectItem key={option.id} value={option.id} className="py-1.5">
-                  <span className="flex flex-col items-start gap-0.5">
-                    <span className="text-[13px]">{translate(option.label)}</span>
-                    <span className="text-xs text-muted-foreground">{translate(option.description)}</span>
+                <SelectItem key={option.id} value={option.id} className='py-1.5'>
+                  <span className='flex flex-col items-start gap-0.5'>
+                    <span className='text-[13px]'>{translate(option.label)}</span>
+                    <span className='text-xs text-muted-foreground'>{translate(option.description)}</span>
                   </span>
                 </SelectItem>
               ))}
@@ -297,14 +296,14 @@ const OptionSelect = <F extends OptionFieldName>({ field, options, id, described
       <SelectTrigger id={id} aria-describedby={describedBy} className={cn('text-[13px]', wide ? 'w-72' : 'w-44')}>
         <SelectValue>{translate(options.find((option) => option.id === value)?.label ?? '')}</SelectValue>
       </SelectTrigger>
-      <SelectContent position="popper" align="end">
+      <SelectContent position='popper' align='end'>
         <SelectGroup>
           {options.map((option) => (
-            <SelectItem key={option.id} value={option.id} className="text-[13px]">
+            <SelectItem key={option.id} value={option.id} className='text-[13px]'>
               {option.hint ? (
-                <span className="flex flex-col items-start gap-0.5">
+                <span className='flex flex-col items-start gap-0.5'>
                   <span>{translate(option.label)}</span>
-                  <span className="text-xs text-muted-foreground">{translate(option.hint)}</span>
+                  <span className='text-xs text-muted-foreground'>{translate(option.hint)}</span>
                 </span>
               ) : (
                 translate(option.label)
@@ -329,26 +328,26 @@ const DiffColorsSelect = ({ id, describedBy }: { id: string; describedBy: string
   }
 
   const swatches = (option: (typeof DIFF_COLOR_OPTIONS)[number]) => (
-    <span aria-hidden className="flex items-center gap-1">
-      <span className="size-2 rounded-full" style={{ backgroundColor: option.deleted }} />
-      <span className="size-2 rounded-full" style={{ backgroundColor: option.added }} />
+    <span aria-hidden className='flex items-center gap-1'>
+      <span className='size-2 rounded-full' style={{ backgroundColor: option.deleted }} />
+      <span className='size-2 rounded-full' style={{ backgroundColor: option.added }} />
     </span>
   )
   const current = DIFF_COLOR_OPTIONS.find((option) => option.id === value) ?? DIFF_COLOR_OPTIONS[0]
   return (
     <Select value={value} onValueChange={handleChange}>
-      <SelectTrigger id={id} aria-describedby={describedBy} className="w-44 text-[13px]">
+      <SelectTrigger id={id} aria-describedby={describedBy} className='w-44 text-[13px]'>
         <SelectValue>
-          <span className="flex items-center gap-2">
+          <span className='flex items-center gap-2'>
             {swatches(current)}
             {translate(current.label)}
           </span>
         </SelectValue>
       </SelectTrigger>
-      <SelectContent position="popper" align="end">
+      <SelectContent position='popper' align='end'>
         <SelectGroup>
           {DIFF_COLOR_OPTIONS.map((option, index) => (
-            <SelectItem key={option.id} value={option.id} className="text-[13px]">
+            <SelectItem key={option.id} value={option.id} className='text-[13px]'>
               {swatches(option)}
               {index === 0 ? t`${translate(option.label)} (default)` : translate(option.label)}
             </SelectItem>

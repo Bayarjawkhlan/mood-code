@@ -1,9 +1,7 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
-
 import { THREAD_JUMP_COUNT } from '@/features/shortcuts/constants'
 import type { NativeMenuItem } from '@/lib/ipc'
-
 import type { MenuDef, MenuItemDef } from './types'
 
 const command = (title: MessageDescriptor, commandId: string): MenuItemDef => ({

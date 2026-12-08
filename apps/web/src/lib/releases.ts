@@ -8,7 +8,7 @@ export const PLATFORMS = [
 
 export type Platform = (typeof PLATFORMS)[number]['id']
 
-export type Asset = { name: string; url: string; size: number }
+type Asset = { name: string; url: string; size: number }
 export type Release = { tag: string; url: string; publishedAt: string; assets: Array<Asset> }
 export type Download = Asset & { label: string }
 
@@ -41,7 +41,7 @@ const parseAsset = (raw: unknown): Asset | null => {
   return { name, url, size: typeof size === 'number' ? size : 0 }
 }
 
-export const parseRelease = (raw: unknown): Release | null => {
+const parseRelease = (raw: unknown): Release | null => {
   if (!isRecord(raw) || typeof raw.tag_name !== 'string' || typeof raw.html_url !== 'string') return null
   if (!Array.isArray(raw.assets)) return null
   const assets = raw.assets.map(parseAsset).filter((asset): asset is Asset => asset !== null)

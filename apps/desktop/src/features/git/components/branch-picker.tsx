@@ -1,13 +1,12 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { ArrowLeftIcon, CheckIcon, CloudIcon, GitBranchIcon, GitBranchPlusIcon } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
-
+import { useState } from 'react'
+import type { FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Input } from '@/components/ui/input'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { GitBranch } from '@/lib/ipc'
-
+import { ArrowLeftIcon, CheckIcon, CloudIcon, GitBranchIcon, GitBranchPlusIcon } from 'lucide-react'
 import { useGit } from '../store'
 import { checkoutBranch, createBranch, localName } from '../utils'
 
@@ -37,13 +36,13 @@ export const BranchPicker = ({ root, onDone }: BranchPickerProps) => {
   const base = branches?.current ?? 'HEAD'
   if (newName !== null) {
     return (
-      <form onSubmit={handleCreate} className="flex flex-col gap-2 p-1">
-        <div className="flex items-center gap-1.5 text-xs font-medium">
+      <form onSubmit={handleCreate} className='flex flex-col gap-2 p-1'>
+        <div className='flex items-center gap-1.5 text-xs font-medium'>
           <IconTooltip label={t`Back to branches`}>
             <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
+              type='button'
+              variant='ghost'
+              size='icon-xs'
               aria-label={t`Back to branches`}
               onClick={() => setNewName(null)}
             >
@@ -56,11 +55,11 @@ export const BranchPicker = ({ root, onDone }: BranchPickerProps) => {
           autoFocus
           value={newName}
           onChange={(event) => setNewName(event.target.value)}
-          placeholder="feat/my-change"
+          placeholder='feat/my-change'
           aria-label={t`Branch name`}
-          className="h-8"
+          className='h-8'
         />
-        <Button type="submit" size="sm" disabled={!newName.trim() || busy !== null}>
+        <Button type='submit' size='sm' disabled={!newName.trim() || busy !== null}>
           <GitBranchPlusIcon />
           <Trans>Create and switch</Trans>
         </Button>
@@ -74,9 +73,9 @@ export const BranchPicker = ({ root, onDone }: BranchPickerProps) => {
   // A remote branch that already has a local twin adds nothing to the list.
   const remote = branches?.branches.filter((branch) => branch.isRemote && !localNames.has(localName(branch))) ?? []
   return (
-    <Command className="bg-transparent">
+    <Command className='bg-transparent'>
       <CommandInput autoFocus value={search} onValueChange={setSearch} placeholder={t`Search branches`} />
-      <CommandList className="max-h-72">
+      <CommandList className='max-h-72'>
         <CommandEmpty>
           <Trans>No branch matches.</Trans>
         </CommandEmpty>
@@ -96,14 +95,14 @@ export const BranchPicker = ({ root, onDone }: BranchPickerProps) => {
                 onSelect={() => (branch.name === current ? onDone() : handleCheckout(branch))}
               >
                 <GitBranchIcon />
-                <span className="min-w-0 flex-1 truncate">{branch.name}</span>
+                <span className='min-w-0 flex-1 truncate'>{branch.name}</span>
                 {branch.ahead > 0 || branch.behind > 0 ? (
-                  <span className="shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums">
+                  <span className='shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums'>
                     {branch.ahead > 0 ? `↑${branch.ahead}` : ''}
                     {branch.behind > 0 ? ` ↓${branch.behind}` : ''}
                   </span>
                 ) : null}
-                {branch.name === current ? <CheckIcon className="text-foreground" /> : null}
+                {branch.name === current ? <CheckIcon className='text-foreground' /> : null}
               </CommandItem>
             ))}
           </CommandGroup>
@@ -118,7 +117,7 @@ export const BranchPicker = ({ root, onDone }: BranchPickerProps) => {
                 onSelect={() => handleCheckout(branch)}
               >
                 <CloudIcon />
-                <span className="min-w-0 flex-1 truncate">{branch.name}</span>
+                <span className='min-w-0 flex-1 truncate'>{branch.name}</span>
               </CommandItem>
             ))}
           </CommandGroup>

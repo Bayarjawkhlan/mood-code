@@ -1,8 +1,7 @@
 import { create } from 'zustand'
-
 import { useSourceControl } from '@/features/source-control/store'
-import { type GhStatus, type GitBranches, type GitDiffSummary, type GitStatus, ipc } from '@/lib/ipc'
-
+import { ipc } from '@/lib/ipc'
+import type { GhStatus, GitBranches, GitDiffSummary, GitStatus } from '@/lib/ipc'
 import type { BranchGuard, CommitDraft, GitBusy } from './types'
 
 type GitStore = {

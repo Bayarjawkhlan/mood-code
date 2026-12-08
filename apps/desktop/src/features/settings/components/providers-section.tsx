@@ -1,10 +1,8 @@
 import { Trans } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
-
 import { USAGE_REFRESH_MS } from '@/features/models/constants'
 import { useProviders } from '@/features/models/store'
 import { isSignedIn } from '@/features/models/utils'
-
 import { AddProviderDialog } from './add-provider-dialog'
 import { ProviderDetail } from './provider-detail'
 import { ProviderList } from './provider-list'
@@ -42,7 +40,7 @@ export const ProvidersSection = () => {
 
   const selected = instances.find((instance) => instance.id === selectedId) ?? instances[0]
   return (
-    <div className="grid min-h-[600px] grid-cols-[248px_minmax(0,1fr)] overflow-hidden rounded-lg border bg-card">
+    <div className='grid min-h-[600px] grid-cols-[248px_minmax(0,1fr)] overflow-hidden rounded-lg border bg-card'>
       <ProviderList
         instances={instances}
         statuses={statuses}
@@ -59,15 +57,11 @@ export const ProvidersSection = () => {
           onDeleted={() => setSelectedId(null)}
         />
       ) : (
-        <p className="p-6 text-xs text-muted-foreground">
+        <p className='p-6 text-xs text-muted-foreground'>
           <Trans>Loading providers…</Trans>
         </p>
       )}
-      <AddProviderDialog
-        open={isAdding}
-        onOpenChange={setIsAdding}
-        onCreated={(id) => setSelectedId(id)}
-      />
+      <AddProviderDialog open={isAdding} onOpenChange={setIsAdding} onCreated={(id) => setSelectedId(id)} />
     </div>
   )
 }

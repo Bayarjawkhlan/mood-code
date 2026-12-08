@@ -1,10 +1,8 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { RotateCcwIcon, TriangleAlertIcon } from 'lucide-react'
-
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-
+import { RotateCcwIcon, TriangleAlertIcon } from 'lucide-react'
 import { useShortcuts } from '../store'
 import type { Command, KeyBinding } from '../types'
 import {
@@ -26,7 +24,7 @@ const ConflictText = ({ combo, otherKeys, other }: ConflictTextProps) => {
   const translate = useTranslate()
   const keys = formatCombo(combo)
   const overlapped = otherKeys && otherKeys !== combo ? formatCombo(otherKeys) : null
-  const name = <span className="font-medium">{other ? translate(other.title) : <Trans>another command</Trans>}</span>
+  const name = <span className='font-medium'>{other ? translate(other.title) : <Trans>another command</Trans>}</span>
   return overlapped ? (
     <Trans>
       {keys} overlaps {overlapped}, the shortcut for {name}. Replace it and that command will have none.
@@ -113,27 +111,27 @@ export const KeybindingRow = ({ command, held, onAnnounce }: KeybindingRowProps)
   const recordingLabel = firstStep ? `${formatStep(firstStep)} …` : held ? `${held}…` : t`Press keys…`
   const spokenKeys = combo ? speakCombo(combo) : null
   return (
-    <div className="flex flex-col">
-      <div className="flex min-h-12 items-center gap-3 px-4 py-2">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-[13px] leading-5 text-foreground">{title}</span>
-          {context ? <span className="text-xs leading-4 text-muted-foreground">{context}</span> : null}
+    <div className='flex flex-col'>
+      <div className='flex min-h-12 items-center gap-3 px-4 py-2'>
+        <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+          <span className='truncate text-[13px] leading-5 text-foreground'>{title}</span>
+          {context ? <span className='text-xs leading-4 text-muted-foreground'>{context}</span> : null}
         </div>
         {isOverridden(command, overrides) ? (
           <IconTooltip label={defaultLabel ? t`Reset to ${defaultLabel}` : t`Reset to no shortcut`}>
             <Button
-              variant="ghost"
-              size="icon-sm"
+              variant='ghost'
+              size='icon-sm'
               aria-label={spokenDefault ? t`Reset ${title} to ${spokenDefault}` : t`Reset ${title} to no shortcut`}
               onClick={handleReset}
-              className="text-muted-foreground hover:text-foreground"
+              className='text-muted-foreground hover:text-foreground'
             >
               <RotateCcwIcon />
             </Button>
           </IconTooltip>
         ) : null}
         <button
-          type="button"
+          type='button'
           data-keys-for={command.id}
           aria-label={
             isRecording
@@ -145,16 +143,16 @@ export const KeybindingRow = ({ command, held, onAnnounce }: KeybindingRowProps)
           onClick={handleKeysClick}
           onBlur={handleBlur}
           className={cn(
-            'input-field focus-ring flex h-7 min-w-32 shrink-0 cursor-default items-center justify-end gap-1 px-1.5 text-xs text-muted-foreground hover:border-input',
+            'flex h-7 min-w-32 shrink-0 cursor-default items-center justify-end gap-1 input-field px-1.5 text-xs text-muted-foreground focus-ring hover:border-input',
             isRecording && 'border-ring bg-accent text-foreground'
           )}
         >
           {isRecording ? (
-            <span className="px-1">{recordingLabel}</span>
+            <span className='px-1'>{recordingLabel}</span>
           ) : combo ? (
-            <ComboKeys combo={combo} className="bg-transparent text-foreground" />
+            <ComboKeys combo={combo} className='bg-transparent text-foreground' />
           ) : (
-            <span className="px-1">
+            <span className='px-1'>
               <Trans>None</Trans>
             </span>
           )}
@@ -162,23 +160,23 @@ export const KeybindingRow = ({ command, held, onAnnounce }: KeybindingRowProps)
       </div>
 
       {hint ? (
-        <p className="flex items-center gap-2 px-4 pb-2.5 text-xs text-foreground">
-          <TriangleAlertIcon className="size-3.5 shrink-0 text-muted-foreground" />
+        <p className='flex items-center gap-2 px-4 pb-2.5 text-xs text-foreground'>
+          <TriangleAlertIcon className='size-3.5 shrink-0 text-muted-foreground' />
           {hintText(hint, formatCombo)}
         </p>
       ) : null}
 
       {recorder.kind === 'conflict' && isMine ? (
-        <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 text-xs text-foreground">
-          <TriangleAlertIcon className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1">
+        <div role='alert' className='flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 text-xs text-foreground'>
+          <TriangleAlertIcon className='size-3.5 shrink-0 text-muted-foreground' />
+          <span className='min-w-0 flex-1'>
             <ConflictText combo={recorder.combo} otherKeys={otherKeys} other={conflictWith} />
           </span>
-          <span className="flex gap-1.5">
-            <Button size="sm" variant="secondary" autoFocus onClick={handleReplace}>
+          <span className='flex gap-1.5'>
+            <Button size='sm' variant='secondary' autoFocus onClick={handleReplace}>
               <Trans>Replace</Trans>
             </Button>
-            <Button size="sm" variant="ghost" onClick={handleCancelConflict}>
+            <Button size='sm' variant='ghost' onClick={handleCancelConflict}>
               <Trans>Cancel</Trans>
             </Button>
           </span>

@@ -1,7 +1,6 @@
 import { useLingui } from '@lingui/react'
 import { Trans } from '@lingui/react/macro'
 import { useRef } from 'react'
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,7 +14,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { FileSnapshot } from '@/features/workspace/types'
-
 import { revertBlockedReason as blockedReasonOf } from '../utils'
 
 type EditFromHereDialogProps = {
@@ -40,7 +38,7 @@ export const EditFromHereDialog = ({ open, fileSnapshot, onOpenChange, onConfirm
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className="data-[size=default]:sm:max-w-lg" onOpenAutoFocus={handleOpenAutoFocus}>
+      <AlertDialogContent className='data-[size=default]:sm:max-w-lg' onOpenAutoFocus={handleOpenAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>
             <Trans>Edit from here?</Trans>
@@ -59,8 +57,8 @@ export const EditFromHereDialog = ({ open, fileSnapshot, onOpenChange, onConfirm
           {revertBlockedReason ? (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span tabIndex={0} className="inline-flex">
-                  <Button variant="destructive" disabled className="w-full">
+                <span tabIndex={0} className='inline-flex'>
+                  <Button variant='destructive' disabled className='w-full'>
                     <Trans>Revert files too</Trans>
                   </Button>
                 </span>
@@ -68,7 +66,7 @@ export const EditFromHereDialog = ({ open, fileSnapshot, onOpenChange, onConfirm
               <TooltipContent>{revertBlockedReason}</TooltipContent>
             </Tooltip>
           ) : (
-            <AlertDialogAction variant="destructive" onClick={() => onConfirm(true)}>
+            <AlertDialogAction variant='destructive' onClick={() => onConfirm(true)}>
               <Trans>Revert files too</Trans>
             </AlertDialogAction>
           )}

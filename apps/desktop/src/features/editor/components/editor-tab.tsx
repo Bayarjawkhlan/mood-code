@@ -1,11 +1,9 @@
 import { useLingui } from '@lingui/react/macro'
-import { XIcon } from 'lucide-react'
 import type { MouseEvent, PointerEvent } from 'react'
-
 import { FileIcon } from '@/features/files/components/file-icon'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { cn } from '@/lib/utils'
-
+import { XIcon } from 'lucide-react'
 import { useEditor } from '../store'
 import type { EditorTab as EditorTabData } from '../types'
 import { closeTab, startTabDrag, tabLabel, tabTooltip } from '../utils'
@@ -50,16 +48,16 @@ export const EditorTab = ({ groupId, tab, isActive, isGroupFocused }: EditorTabP
         )}
       >
         <button
-          type="button"
-          className="flex items-center gap-1.5 whitespace-nowrap"
+          type='button'
+          className='flex items-center gap-1.5 whitespace-nowrap'
           onClick={() => setActive(groupId, tab.id)}
         >
-          <FileIcon name={tab.name} className="size-3.5" />
+          <FileIcon name={tab.name} className='size-3.5' />
           {label}
         </button>
-        <IconTooltip label={t`Close tab`} command="editor.closeTab">
+        <IconTooltip label={t`Close tab`} command='editor.closeTab'>
           <button
-            type="button"
+            type='button'
             aria-label={t`Close ${label}`}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={() => closeTab(ref)}
@@ -68,7 +66,7 @@ export const EditorTab = ({ groupId, tab, isActive, isGroupFocused }: EditorTabP
               !isActive && !isDirty && 'invisible group-hover/tab:visible'
             )}
           >
-            {isDirty ? <span className="size-2 rounded-full bg-foreground group-hover/tab:hidden" /> : null}
+            {isDirty ? <span className='size-2 rounded-full bg-foreground group-hover/tab:hidden' /> : null}
             <XIcon className={cn('size-3', isDirty && 'hidden group-hover/tab:block')} />
           </button>
         </IconTooltip>

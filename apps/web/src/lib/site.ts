@@ -1,4 +1,4 @@
-export const REPO = 'Bayarjawkhlan/mood-code'
+const REPO = 'Bayarjawkhlan/mood-code'
 export const REPO_URL = `https://github.com/${REPO}`
 export const RELEASES_URL = `${REPO_URL}/releases`
 export const LATEST_RELEASE_API = `https://api.github.com/repos/${REPO}/releases/latest`
@@ -13,7 +13,7 @@ export const NAV = [
 
 export type PagePath = (typeof NAV)[number]['to']
 
-export const PAGES: Record<PagePath, { title: string; description: string }> = {
+const PAGES: Record<PagePath, { title: string; description: string }> = {
   '/': {
     title: 'Mood Code: Claude Code and Codex with an editor and terminal',
     description:
@@ -39,7 +39,7 @@ export const PAGES: Record<PagePath, { title: string; description: string }> = {
   }
 }
 
-export const NOT_FOUND_PAGE = {
+const NOT_FOUND_PAGE = {
   title: 'Page not found: Mood Code',
   description: 'This page does not exist.'
 }

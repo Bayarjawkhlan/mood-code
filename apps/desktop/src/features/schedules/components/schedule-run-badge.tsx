@@ -1,8 +1,6 @@
 import { useLingui } from '@lingui/react/macro'
-import { ClockIcon } from 'lucide-react'
-
 import { cn } from '@/lib/utils'
-
+import { ClockIcon } from 'lucide-react'
 import { useSchedules } from '../store'
 
 type ScheduleRunBadgeProps = { scheduleId: string; className?: string }
@@ -20,8 +18,8 @@ export const ScheduleRunBadge = ({ scheduleId, className }: ScheduleRunBadgeProp
         className
       )}
     >
-      <ClockIcon aria-hidden className="size-3 shrink-0" />
-      <span className="truncate">{label}</span>
+      <ClockIcon aria-hidden className='size-3 shrink-0' />
+      <span className='truncate'>{label}</span>
     </span>
   )
 }

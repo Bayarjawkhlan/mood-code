@@ -1,11 +1,10 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { CornerDownLeftIcon, GripVerticalIcon, ImageIcon, PencilIcon, XIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-
 import { Button } from '@/components/ui/button'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { QueuedPrompt } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
+import { CornerDownLeftIcon, GripVerticalIcon, ImageIcon, PencilIcon, XIcon } from 'lucide-react'
 
 type Drag = { id: string; beforeId: string | null }
 
@@ -83,18 +82,18 @@ export const PromptQueue = ({ queue, isRunning, onEdit, onRemove, onMove, onSend
   const insertBefore = drag && drag.beforeId !== nextId(queue, drag.id) ? (drag.beforeId ?? 'end') : null
   const queued = queue.length
   return (
-    <div className="mx-3 rounded-t-xl border border-b-0 bg-card/60 px-1.5 pt-1.5 pb-1">
-      <div className="px-2 pb-1 text-[11px] font-medium text-muted-foreground">
+    <div className='mx-3 rounded-t-xl border border-b-0 bg-card/60 px-1.5 pt-1.5 pb-1'>
+      <div className='px-2 pb-1 text-[11px] font-medium text-muted-foreground'>
         {isRunning ? (
           <Trans>Queued · {queued}</Trans>
         ) : (
           <Trans>
             Queued · {queued}
-            <span className="font-normal"> · paused until you send</span>
+            <span className='font-normal'> · paused until you send</span>
           </Trans>
         )}
       </div>
-      <ol ref={listRef} className="flex flex-col">
+      <ol ref={listRef} className='flex flex-col'>
         {queue.map((item) => (
           <li
             key={item.id}
@@ -106,17 +105,17 @@ export const PromptQueue = ({ queue, isRunning, onEdit, onRemove, onMove, onSend
                 'before:absolute before:inset-x-1 before:-top-px before:h-0.5 before:rounded-full before:bg-ring'
             )}
           >
-            <IconTooltip label={t`Drag to reorder`} side="left">
+            <IconTooltip label={t`Drag to reorder`} side='left'>
               <button
-                type="button"
+                type='button'
                 aria-label={t`Drag to reorder`}
                 onPointerDown={(event) => handleGripDown(event, item.id)}
                 onPointerMove={handleGripMove}
                 onPointerUp={handleGripUp}
                 onPointerCancel={() => setDrag(null)}
-                className="mt-1 flex size-5 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground/60 hover:text-foreground active:cursor-grabbing"
+                className='mt-1 flex size-5 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground/60 hover:text-foreground active:cursor-grabbing'
               >
-                <GripVerticalIcon className="size-3.5" />
+                <GripVerticalIcon className='size-3.5' />
               </button>
             </IconTooltip>
             {editing?.item.id === item.id ? (
@@ -128,59 +127,59 @@ export const PromptQueue = ({ queue, isRunning, onEdit, onRemove, onMove, onSend
                 onKeyDown={handleEditKeyDown}
                 onBlur={commitEdit}
                 aria-label={t`Queued prompt`}
-                className="input-field min-w-0 flex-1 resize-none px-2 py-1 text-[13px] leading-5"
+                className='min-w-0 flex-1 resize-none input-field px-2 py-1 text-[13px] leading-5'
               />
             ) : (
               <button
-                type="button"
+                type='button'
                 onClick={() => setEditing({ item, text: item.text })}
                 title={t`Click to edit`}
-                className="min-w-0 flex-1 cursor-text truncate py-1 text-left text-[13px] leading-5"
+                className='min-w-0 flex-1 cursor-text truncate py-1 text-left text-[13px] leading-5'
               >
                 {item.text || (
-                  <span className="text-muted-foreground">
+                  <span className='text-muted-foreground'>
                     <Trans>(images only)</Trans>
                   </span>
                 )}
               </button>
             )}
             {item.images.length > 0 ? (
-              <span className="mt-1.5 flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground">
-                <ImageIcon className="size-3" />
+              <span className='mt-1.5 flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground'>
+                <ImageIcon className='size-3' />
                 {item.images.length}
               </span>
             ) : null}
-            <div className="mt-0.5 flex shrink-0 items-center gap-0.5 opacity-0 group-focus-within/queue:opacity-100 group-hover/queue:opacity-100">
+            <div className='mt-0.5 flex shrink-0 items-center gap-0.5 opacity-0 group-focus-within/queue:opacity-100 group-hover/queue:opacity-100'>
               <Button
-                type="button"
-                variant="ghost"
-                size="xs"
+                type='button'
+                variant='ghost'
+                size='xs'
                 onClick={() => onSendNow(item.id)}
-                className="text-muted-foreground hover:text-foreground"
+                className='text-muted-foreground hover:text-foreground'
               >
                 <CornerDownLeftIcon />
                 <Trans>Send now</Trans>
               </Button>
-              <IconTooltip label={t`Edit`} side="top">
+              <IconTooltip label={t`Edit`} side='top'>
                 <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
+                  type='button'
+                  variant='ghost'
+                  size='icon-xs'
                   aria-label={t`Edit`}
                   onClick={() => setEditing({ item, text: item.text })}
-                  className="text-muted-foreground hover:text-foreground"
+                  className='text-muted-foreground hover:text-foreground'
                 >
                   <PencilIcon />
                 </Button>
               </IconTooltip>
-              <IconTooltip label={t`Remove`} side="top">
+              <IconTooltip label={t`Remove`} side='top'>
                 <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
+                  type='button'
+                  variant='ghost'
+                  size='icon-xs'
                   aria-label={t`Remove from queue`}
                   onClick={() => onRemove(item.id)}
-                  className="text-muted-foreground hover:text-destructive"
+                  className='text-muted-foreground hover:text-destructive'
                 >
                   <XIcon />
                 </Button>
@@ -189,7 +188,7 @@ export const PromptQueue = ({ queue, isRunning, onEdit, onRemove, onMove, onSend
           </li>
         ))}
       </ol>
-      {insertBefore === 'end' ? <div className="mx-1 h-0.5 rounded-full bg-ring" /> : null}
+      {insertBefore === 'end' ? <div className='mx-1 h-0.5 rounded-full bg-ring' /> : null}
     </div>
   )
 }

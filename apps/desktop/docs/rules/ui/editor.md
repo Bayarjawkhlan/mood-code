@@ -1,0 +1,54 @@
+# Editor
+
+The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
+
+- The panel holds one or two **editor groups** (never "splits", which hold threads), side by side in resizable
+  panels, each with its own tab row. The store keeps `groups` (left to right), `focusedGroupId` (the group used last:
+  ⌘W, ⌘S, the tab commands and every file that opens target it) and `activePath` (its active tab). A tab is addressed
+  by `TabRef { groupId, tabId }`; the tab id is the document id, so `dirty` is keyed by it and shared by copies. A
+  group whose last tab closes or moves out is removed. Spec
+  [ui/0004](../../../../../docs/specs/desktop/ui/0004-editor-tabs-and-groups.md).
+- CodeMirror 6, one `EditorView` per group and one `EditorState` per (file, group): a file buffer has one slot per
+  group that shows it. Switching tabs swaps the state (`attachView` / `detachView`), which keeps undo history and
+  selection per group.
+- A file open in both groups is one document. A local change is forwarded to the other slot (into its view, or onto
+  its stored state) with the `synced` annotation and `addToHistory: false`, so it is never forwarded back and undo
+  stays per group. Diff copies forward between their live views the same way. Moving a tab re-keys its slot, so undo
+  travels with it; a store subscription drops slots and buffers whose tab is gone. Never give two views one state.
+- Buffers live in a module-level map in `features/editor/utils.ts`, not in React or Zustand. The editor store holds
+  only groups, tabs, focus, dirty flags, the close request and the drag in progress.
+- Closing goes through `requestClose(targets)`: only the last open copy of a dirty document asks, and one dialog lists
+  every unsaved file of a Close Others or Close All.
+- Tab dragging uses pointer events: `trackPointerDrag`, `dropZoneAt` (left / right 20% of the panel) and
+  `DropOverlay` from `lib/drop-zones.ts` and `components/drop-overlay.tsx`, shared with any other drag onto a split
+  area. HTML5 drag and drop is not used.
+- Settings that change at runtime (font size, word wrap, language) go through a `Compartment` and are applied with
+  `reconfigure`, never by rebuilding the state.
+- Languages load on demand from `@codemirror/language-data`: each grammar is its own chunk, fetched the first time a
+  file of that type opens. Do not import a language package statically.
+- Colours come from the `--code-*` variables in `themes.css` (see [theming.md](theming.md)); the editor has no theme
+  of its own.
+- The editor panel is not rendered while no tab is open (`useLayout().editorOpen === 'auto'`). Opening a file or
+  closing the last tab resets it to `'auto'`; the top-bar toggle and `⌥⌘B` set `'shown'` or `'hidden'`. Its width in
+  pixels lives in `useLayout().editorWidth`.
+- Saving writes through `ipc.writeFile` (atomic in Rust), formatting first when format on save is on.
+- Formatting goes through `formatDocument` (`features/formatter/utils.ts`), which sends the formatter settings with
+  every call. Rust (`formatter/`) picks the formatter: a project's own Prettier or Biome, then the first enabled
+  custom formatter, then the built-in one for the language. Only the bundled Prettier runs in the web view.
+  [spec 0013](../../../../../docs/specs/desktop/0013-formatters.md).
+- Every shortcut is a command in the registry (`features/shortcuts`), never a CodeMirror or window key binding.
+  A feature registers its commands with `registerCommands`; `<ShortcutHandler />` dispatches them from one
+  capture-phase listener, and Settings → Keybindings rebinds them. Every command has a `when`
+  (`always | terminal | editor | composer | thread`); editor keys (`⌘S`, `⇧⌥F`, `⌘W`, `⌘F`) use `when: 'editor'`,
+  which matches focus inside `[data-shortcut-context="editor"]`. A key bound in two contexts acts by focus: `⌘W`
+  kills the terminal in the terminal and closes the tab in the editor. The macOS menu (`features/menu-bar`) replays
+  its keys into the web view, so `⌘W` never closes the window. A binding may be two steps (`keys('Meta+KeyR KeyW')`):
+  the handler swallows the first step, shows a corner hint, and runs or cancels on the next key
+  ([spec ui/0005](../../../../../docs/specs/desktop/ui/0005-two-step-keys.md)). The defaults are
+  [spec ui/0003](../../../../../docs/specs/desktop/ui/0003-final-keybindings.md).
+- Closing the last copy of a dirty tab asks Save, Don't save or Cancel in an in-app dialog. `window.confirm`, `alert`
+  and `prompt` return at once in WKWebView, so the app never uses them.
+- When a file changes on disk (`fs-changed` event) and its buffer is clean, it reloads as one minimal change kept out
+  of undo history, so selections and scroll stay; a dirty buffer is left alone. The panel holds the one listener, so
+  a file shown in both groups reloads once. A diff buffer carries a `revision`; every view of it rebuilds when it moves.
+- Planned: LSP diagnostics and hover through a Rust language-server host. See the [PRD](../../../../../docs/PRD.md).

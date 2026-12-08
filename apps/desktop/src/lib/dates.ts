@@ -1,9 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react'
-
 import { useSettings } from '@/features/settings/store'
 import type { TimeFormat } from '@/features/settings/types'
-
 import { formattingLocale } from './i18n'
 
 const HOUR_CYCLES: Record<TimeFormat, Intl.DateTimeFormatOptions['hourCycle']> = {
@@ -15,7 +13,7 @@ const HOUR_CYCLES: Record<TimeFormat, Intl.DateTimeFormatOptions['hourCycle']> =
 export const CLOCK: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' }
 export const DAY: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }
 export const WEEKDAY_DAY: Intl.DateTimeFormatOptions = { weekday: 'short', month: 'short', day: 'numeric' }
-export const DATE_TIME: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' }
+const DATE_TIME: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' }
 export const MEDIUM_DATE: Intl.DateTimeFormatOptions = { dateStyle: 'medium' }
 
 export const formatDate = (time: number | Date, options: Intl.DateTimeFormatOptions) =>

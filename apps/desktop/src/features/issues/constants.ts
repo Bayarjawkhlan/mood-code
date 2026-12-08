@@ -1,8 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
-
 import type { IssueState } from '@/lib/ipc'
-
 import type { IssueFilters } from './types'
 
 export const SEARCH_DEBOUNCE_MS = 300

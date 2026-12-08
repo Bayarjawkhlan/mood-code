@@ -58,7 +58,7 @@ export const DeleteThreadDialog = ({ thread, open, onOpenChange }: DeleteThreadD
         <AlertDialogCancel>
           <Trans>Cancel</Trans>
         </AlertDialogCancel>
-        <AlertDialogAction variant="destructive" onClick={() => deleteThread(thread.id)}>
+        <AlertDialogAction variant='destructive' onClick={() => deleteThread(thread.id)}>
           <Trans>Delete</Trans>
         </AlertDialogAction>
       </AlertDialogFooter>

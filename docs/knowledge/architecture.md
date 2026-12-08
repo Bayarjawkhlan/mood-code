@@ -1,0 +1,44 @@
+# Architecture
+
+How the apps fit together. Each app's own architecture doc covers its inside.
+
+| Part                 | What it is                                                | Details                                                                  |
+| -------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `apps/desktop`       | The product: threads, editor, terminal, git               | [desktop architecture](../../apps/desktop/docs/knowledge/architecture.md) |
+| `apps/native`        | The phone app, a remote control for a paired desktop      | [native architecture](../../apps/native/docs/knowledge/architecture.md)   |
+| `apps/web`           | The static website; it reads releases from GitHub         | [web architecture](../../apps/web/docs/knowledge/architecture.md)         |
+| `packages/protocol`  | The phone ↔ desktop protocol, in Rust and TypeScript      | [README](../../packages/protocol/README.md)                              |
+
+## The protocol package
+
+The Rust crate in `packages/protocol/src/` defines every envelope, command, result, event and view once. ts-rs
+generates the TypeScript types into `packages/protocol/ts/generated/`, which is committed. The rule for regenerating
+them is in the desktop's [phone remote rules](../../apps/desktop/docs/rules/rust/remote.md).
+
+| Who                | Uses                                                                                    |
+| ------------------ | --------------------------------------------------------------------------------------- |
+| Desktop backend    | The `mood-protocol` crate, with its handshake and cipher (`crypto` feature)             |
+| Desktop frontend   | `@mood-code/protocol`: the generated types and constants                                |
+| Phone app          | `@mood-code/protocol`, and `@mood-code/protocol/client`: the handshake, cipher, client  |
+
+## The phone remote, end to end
+
+The phone connects straight to the desktop over `ws://`, on the local network or Tailscale. There is no server or
+account in between; the frames are encrypted by the protocol, not by TLS
+([ADR 0016](../adr/0016-direct-encrypted-phone-connection.md)).
+
+1. The user turns the server on in the desktop's Settings → Devices (`apps/desktop/src-tauri/src/remote/`).
+2. Pairing shows a QR code holding a `moodcode://pair#…` link: the desktop's addresses, port, public key and a
+   single-use secret.
+3. The phone scans it, makes its own key pair, tries the addresses and runs the MCR1 handshake. The desktop asks the
+   user to Allow it, comparing key fingerprints.
+4. The phone sends `hello`. From then on it sends commands and receives results and events.
+5. A command reaches the desktop's `server.rs`; `bridge.rs` answers a few itself and passes the rest to the web view,
+   where `src/features/remote/utils.ts` calls the same functions the desktop UI calls.
+6. Changes flow back: the web view diffs its stores and publishes events; Rust mirrors terminal output. The phone's
+   `src/connection/sync.ts` writes them into its own stores.
+
+The phone holds no data of its own beyond its key, the paired desktops and its settings: threads, transcripts and
+files are read from the desktop. The server's rules and limits are in
+[phone remote](../../apps/desktop/docs/rules/rust/remote.md); the phone's side is in
+[connection](../../apps/native/docs/knowledge/connection.md).

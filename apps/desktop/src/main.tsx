@@ -1,18 +1,15 @@
 import '@/styles/globals.css'
-
 import { I18nProvider } from '@lingui/react'
-import { createRouter, RouterProvider } from '@tanstack/react-router'
-import { LucideProvider } from 'lucide-react'
-import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
+import { StrictMode, useEffect } from 'react'
+import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
-
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { isDarkTheme, useSettings } from '@/features/settings/store'
 import { activateLanguage, i18n } from '@/lib/i18n'
 import { hydrate } from '@/lib/persist'
-
+import { LucideProvider } from 'lucide-react'
 import { routeTree } from './routeTree.gen'
 
 const router = createRouter({ routeTree, defaultPreload: 'intent' })
@@ -30,7 +27,9 @@ if (!root) throw new Error('Missing #root element')
 // router.load(), so the Toaster lives here and the notice waits for the first commit.
 const StartupNotice = ({ message }: { message: string }) => {
   useEffect(() => {
-    const timer = setTimeout(() => toast.error(message, { id: 'startup-notice', duration: Infinity, closeButton: true }))
+    const timer = setTimeout(() =>
+      toast.error(message, { id: 'startup-notice', duration: Infinity, closeButton: true })
+    )
     return () => clearTimeout(timer)
   }, [message])
   return null
@@ -38,7 +37,7 @@ const StartupNotice = ({ message }: { message: string }) => {
 
 const AppToaster = () => {
   const theme = useSettings((state) => state.theme)
-  return <Toaster theme={isDarkTheme(theme) ? 'dark' : 'light'} position="bottom-right" />
+  return <Toaster theme={isDarkTheme(theme) ? 'dark' : 'light'} position='bottom-right' />
 }
 
 // State loads before the first render so persisted threads never flash.

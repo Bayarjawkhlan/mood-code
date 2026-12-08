@@ -1,9 +1,7 @@
 import { useLingui } from '@lingui/react/macro'
-
 import { SchedulePane } from '@/features/schedules/components/schedule-pane'
-import { ThreadChat } from '@/features/threads/components/thread-chat'
 import { SubThreadView } from '@/features/threads/components/sub-thread-view'
-
+import { ThreadChat } from '@/features/threads/components/thread-chat'
 import type { Split } from '../types'
 import { focusSplit } from '../utils'
 
@@ -22,15 +20,15 @@ export const SplitPane = ({ split, index, isFocused, isSplit }: SplitPaneProps) 
   return (
     <section
       aria-label={t`Thread split`}
-      data-shortcut-context="thread"
+      data-shortcut-context='thread'
       data-focused={isFocused || undefined}
       data-drop-zone
       data-split-index={index}
       onPointerDownCapture={handlePointerDown}
       onFocusCapture={handleFocus}
-      className="flex h-full min-w-0 flex-col"
+      className='flex h-full min-w-0 flex-col'
     >
-      <div className="min-h-0 flex-1">
+      <div className='min-h-0 flex-1'>
         {split.page ? (
           <SchedulePane page={split.page} />
         ) : split.subId === null ? (

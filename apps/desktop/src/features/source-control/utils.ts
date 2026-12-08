@@ -1,22 +1,16 @@
 import { t } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { toast } from 'sonner'
-
 import { useGit } from '@/features/git/store'
 import { refreshAll } from '@/features/git/utils'
 import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { useTerminals } from '@/features/terminal/store'
-import { commandTabKey, openCommandTab, type PaneActivity } from '@/features/terminal/utils'
-import { ipc, type ScmProvider, type ScmProviderStatus } from '@/lib/ipc'
-
-import {
-  GIT_INSTALL_LIMIT_MS,
-  PROVIDER_INFO,
-  PROVIDER_INSTALL_LIMIT_MS,
-  RECHECK_MS,
-  SCM_PROVIDERS
-} from './constants'
+import { commandTabKey, openCommandTab } from '@/features/terminal/utils'
+import type { PaneActivity } from '@/features/terminal/utils'
+import { ipc } from '@/lib/ipc'
+import type { ScmProvider, ScmProviderStatus } from '@/lib/ipc'
+import { GIT_INSTALL_LIMIT_MS, PROVIDER_INFO, PROVIDER_INSTALL_LIMIT_MS, RECHECK_MS, SCM_PROVIDERS } from './constants'
 import { useSourceControl } from './store'
 import type { InstallTarget } from './types'
 
@@ -24,7 +18,7 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 const isUsable = (status: ScmProviderStatus) => status.state.type !== 'missing' && status.state.type !== 'needsSetup'
 
-export const loadProvider = async (provider: ScmProvider) => {
+const loadProvider = async (provider: ScmProvider) => {
   try {
     const status = await ipc.scmProviderStatus(provider)
     useSourceControl.getState().setProvider(status)

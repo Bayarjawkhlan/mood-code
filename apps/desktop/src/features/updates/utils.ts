@@ -1,9 +1,8 @@
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
-
 import { useSettings, useSettingsDialog } from '@/features/settings/store'
-import { type AppAbout, ipc, type UpdateInfo } from '@/lib/ipc'
-
+import { ipc } from '@/lib/ipc'
+import type { AppAbout, UpdateInfo } from '@/lib/ipc'
 import { AUTO_CHECK_INTERVAL_MS, MIN_CHECK_GAP_MS } from './constants'
 import { useUpdates } from './store'
 import type { UpdateStatus, UpdateStep } from './types'
@@ -30,10 +29,7 @@ const fail = (error: unknown, step: UpdateStep, update: UpdateInfo | null) =>
   useUpdates.setState({ status: { kind: 'error', message: errorMessage(error), step, update } })
 
 const isBusy = (status: UpdateStatus) =>
-  status.kind === 'checking' ||
-  status.kind === 'downloading' ||
-  status.kind === 'ready' ||
-  status.kind === 'installing'
+  status.kind === 'checking' || status.kind === 'downloading' || status.kind === 'ready' || status.kind === 'installing'
 
 const announce = (update: UpdateInfo) => {
   const { skippedUpdateVersion, update: save } = useSettings.getState()

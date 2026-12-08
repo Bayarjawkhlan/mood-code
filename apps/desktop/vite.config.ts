@@ -1,10 +1,10 @@
+import { lingui } from '@lingui/vite-plugin'
+import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 import process from 'node:process'
-import { lingui } from '@lingui/vite-plugin'
-import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
-import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 const host = process.env.TAURI_DEV_HOST
@@ -26,7 +26,8 @@ export default defineConfig(({ command }) => ({
   plugins: [
     tanstackRouter({ target: 'react', autoCodeSplitting: true }),
     react(),
-    lingui({ macroTransform: true }),
+    // An explicit path, so tools that load this file from the repo root (knip) find the Lingui config.
+    lingui({ macroTransform: true, configPath: path.resolve(import.meta.dirname, 'lingui.config.ts') }),
     tailwindcss()
   ],
   resolve: {
@@ -36,6 +37,7 @@ export default defineConfig(({ command }) => ({
   server: {
     port: 1420,
     strictPort: true,
+    // oxlint-disable-next-line typescript/prefer-nullish-coalescing -- an empty TAURI_DEV_HOST means no host
     host: host || false,
     hmr: host ? { protocol: 'ws', host, port: 1421 } : undefined,
     watch: { ignored: ['**/src-tauri/**'] }

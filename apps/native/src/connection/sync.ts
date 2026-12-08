@@ -1,0 +1,230 @@
+import type { Event } from '@mood-code/protocol'
+import type { ProtocolClient } from '@mood-code/protocol/client'
+
+import { useConnection } from '@/stores/connection'
+import { patchThread, removeThread, setThreads, upsertThread, useThreads } from '@/stores/threads'
+import {
+  appendItem,
+  markFailed,
+  markLoading,
+  patchDetail,
+  prependOlder,
+  setDetail,
+  setLoadingOlder,
+  setTail,
+  streamText,
+  transcriptKey,
+  updateItem,
+  useTranscripts
+} from '@/stores/transcripts'
+
+type TerminalListener = { output: (data: string) => void; exited: (code: number | null) => void }
+
+const PAGE = 50
+const watched = new Map<string, number>()
+const terminalListeners = new Map<string, Set<TerminalListener>>()
+let active: ProtocolClient | null = null
+let unsubscribe: (() => void) | null = null
+let onRevoked: ((reason: string | null) => void) | null = null
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function assertShape(condition: boolean, what: string): asserts condition {
+  if (!condition) throw new Error(`malformed ${what}`)
+}
+
+function handleEvent(event: Event) {
+  assertShape(isRecord(event) && typeof event.type === 'string', 'event')
+  switch (event.type) {
+    case 'threadCreated':
+    case 'threadUpdated':
+      assertShape(isRecord(event.thread) && typeof event.thread.id === 'string', event.type)
+      upsertThread(event.thread)
+      return
+    case 'threadRemoved':
+      removeThread(event.threadId)
+      return
+    case 'chatItemAppended':
+      assertShape(isRecord(event.item) && typeof event.item.id === 'string', event.type)
+      appendItem(transcriptKey(event.threadId, event.subThreadId), event.item)
+      return
+    case 'chatItemUpdated':
+      assertShape(isRecord(event.item) && typeof event.item.id === 'string', event.type)
+      updateItem(transcriptKey(event.threadId, event.subThreadId), event.item)
+      return
+    case 'chatItemStreaming':
+      assertShape(typeof event.append === 'string' && typeof event.itemId === 'string', event.type)
+      streamText(transcriptKey(event.threadId, event.subThreadId), event.itemId, event.append)
+      return
+    case 'transcriptReset':
+      void loadTail(event.threadId, event.subThreadId ?? null)
+      return
+    case 'permissionRequested':
+      assertShape(isRecord(event.approval) && typeof event.approval.requestId === 'string', event.type)
+      patchDetail(event.threadId, (detail) => ({
+        ...detail,
+        approvals: [...detail.approvals.filter((a) => a.requestId !== event.approval.requestId), event.approval]
+      }))
+      return
+    case 'permissionResolved':
+      patchDetail(event.threadId, (detail) => ({
+        ...detail,
+        approvals: detail.approvals.filter((approval) => approval.requestId !== event.requestId)
+      }))
+      return
+    case 'turnEnded':
+      patchThread(event.threadId, { turnStartedAt: null })
+      return
+    case 'desktopStatus':
+      useConnection.setState((state) =>
+        state.hello ? { hello: { ...state.hello, desktopReady: event.ready } } : state
+      )
+      return
+    case 'error':
+      return
+    case 'terminalOutput':
+      assertShape(typeof event.data === 'string', event.type)
+      for (const listener of terminalListeners.get(event.terminalId) ?? []) listener.output(event.data)
+      return
+    case 'terminalExited':
+      for (const listener of terminalListeners.get(event.terminalId) ?? []) listener.exited(event.code)
+      return
+    case 'deviceRevoked':
+      onRevoked?.(event.reason ?? null)
+      return
+    default:
+      // Unknown events from a newer desktop are ignored, as the protocol requires.
+      return
+  }
+}
+
+async function loadInitial(client: ProtocolClient) {
+  const [projects, threads, snooze] = await Promise.allSettled([
+    client.request({ type: 'listProjects' }),
+    client.request({ type: 'listThreads' }),
+    client.request({ type: 'getSnoozeOptions' })
+  ])
+  if (client !== active) return
+  if (projects.status === 'fulfilled' && Array.isArray(projects.value.projects))
+    useThreads.setState({ projects: projects.value.projects })
+  if (threads.status === 'fulfilled' && Array.isArray(threads.value.threads)) setThreads(threads.value.threads)
+  else if (threads.status === 'rejected') useThreads.setState({ error: String(threads.reason), loaded: true })
+  if (snooze.status === 'fulfilled' && Array.isArray(snooze.value.options))
+    useThreads.setState({ snoozeOptions: snooze.value.options })
+}
+
+export async function refreshThreads() {
+  if (active) await loadInitial(active)
+}
+
+export function attachClient(
+  client: ProtocolClient,
+  handlers: { fault: () => void; revoked: (reason: string | null) => void }
+) {
+  const onFault = handlers.fault
+  unsubscribe?.()
+  active = client
+  onRevoked = handlers.revoked
+  unsubscribe = client.onEvent((event) => {
+    try {
+      handleEvent(event)
+    } catch {
+      onFault()
+    }
+  })
+  void loadInitial(client).catch(onFault)
+  for (const threadId of watched.keys()) void rewatch(client, threadId)
+}
+
+export function detachClient() {
+  unsubscribe?.()
+  unsubscribe = null
+  active = null
+}
+
+async function rewatch(client: ProtocolClient, threadId: string) {
+  try {
+    await client.request({ type: 'watchThread', threadId })
+  } catch {
+    return
+  }
+  await Promise.all([loadDetail(threadId), loadTail(threadId, null)])
+}
+
+async function loadDetail(threadId: string) {
+  if (!active) return
+  try {
+    const result = await active.request({ type: 'getThread', threadId })
+    upsertThread(result.thread)
+    setDetail(threadId, { approvals: result.approvals, queued: result.queued, subThreads: result.subThreads })
+  } catch {
+    // The thread list and transcript still render; the detail fills in on the next reconnect.
+  }
+}
+
+export async function loadTail(threadId: string, subThreadId: string | null) {
+  const key = transcriptKey(threadId, subThreadId)
+  if (!active) return
+  markLoading(key)
+  try {
+    const result = await active.request({
+      type: 'getTranscript',
+      threadId,
+      ...(subThreadId ? { subThreadId } : {}),
+      limit: PAGE
+    })
+    setTail(key, result.items, result.hasMore, result.epoch)
+  } catch (error) {
+    markFailed(key, error instanceof Error ? error.message : String(error))
+  }
+}
+
+export async function loadOlder(threadId: string, subThreadId: string | null) {
+  const key = transcriptKey(threadId, subThreadId)
+  const transcript = useTranscripts.getState().transcripts[key]
+  const oldest = transcript?.items[0]
+  if (!active || !transcript || !oldest || !transcript.hasMore || transcript.loadingOlder) return
+  setLoadingOlder(key, true)
+  try {
+    const result = await active.request({
+      type: 'getTranscript',
+      threadId,
+      ...(subThreadId ? { subThreadId } : {}),
+      before: oldest.id,
+      limit: PAGE
+    })
+    prependOlder(key, result.items, result.hasMore)
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'staleCursor') void loadTail(threadId, subThreadId)
+    else setLoadingOlder(key, false)
+  }
+}
+
+export function watchThread(threadId: string) {
+  const count = watched.get(threadId) ?? 0
+  watched.set(threadId, count + 1)
+  if (count > 0 || !active) return
+  void rewatch(active, threadId)
+}
+
+export function unwatchThread(threadId: string) {
+  const count = watched.get(threadId) ?? 0
+  if (count > 1) {
+    watched.set(threadId, count - 1)
+    return
+  }
+  watched.delete(threadId)
+  void active?.request({ type: 'unwatchThread', threadId }).catch(() => undefined)
+}
+
+export function listenTerminal(terminalId: string, listener: TerminalListener) {
+  const set = terminalListeners.get(terminalId) ?? new Set()
+  set.add(listener)
+  terminalListeners.set(terminalId, set)
+  return () => {
+    set.delete(listener)
+    if (set.size === 0) terminalListeners.delete(terminalId)
+  }
+}

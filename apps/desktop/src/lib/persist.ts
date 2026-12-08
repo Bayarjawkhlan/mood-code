@@ -1,32 +1,30 @@
 import { t } from '@lingui/core/macro'
-
 import { isGrantableDir } from '@/features/composer/utils'
 import { formatterSnapshot, hydrateFormatter, useFormatter } from '@/features/formatter/store'
+import {
+  PERSISTED_MEMORY_KEYS,
+  hydrateMemory,
+  memorySnapshot,
+  parseMemoryChange,
+  useMemory
+} from '@/features/memory/store'
 import { hydrateProviders, initProviders, providersSnapshot, useProviders } from '@/features/models/store'
 import { parseChoice } from '@/features/models/utils'
+import { RIGHT_SIDEBAR_TABS } from '@/features/right-sidebar/constants'
+import type { RightSidebarTabId } from '@/features/right-sidebar/types'
+import { hydrateSchedules, schedulesSnapshot, useSchedules } from '@/features/schedules/store'
+import { parseScript } from '@/features/scripts/utils'
 import { AGENT_OPTIONS, COMMIT_AGENT_OPTIONS, FONT_SIZES } from '@/features/settings/constants'
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/store'
 import type { Settings } from '@/features/settings/types'
 import { parseAccess, parseSettingsAdditions } from '@/features/settings/utils'
-import { parseScript } from '@/features/scripts/utils'
-import { isKnownTheme } from '@/features/themes/utils'
-import { RIGHT_SIDEBAR_TABS } from '@/features/right-sidebar/constants'
-import type { RightSidebarTabId } from '@/features/right-sidebar/types'
 import { ZOOM_MAX, ZOOM_MIN } from '@/features/shell/constants'
 import { useLayout } from '@/features/shell/store'
 import { hydrateShortcuts, shortcutsSnapshot, useShortcuts } from '@/features/shortcuts/store'
-import { hydrateSchedules, schedulesSnapshot, useSchedules } from '@/features/schedules/store'
-import {
-  hydrateMemory,
-  memorySnapshot,
-  parseMemoryChange,
-  PERSISTED_MEMORY_KEYS,
-  useMemory
-} from '@/features/memory/store'
 import { hydrateSplits, splitsSnapshot, useSplits } from '@/features/splits/store'
+import { isKnownTheme } from '@/features/themes/utils'
 import { NO_PROJECT, PROJECT_COLORS, PROJECT_ICONS } from '@/features/workspace/constants'
 import { locationKeyOf, useProjectIcons, useWorkspace } from '@/features/workspace/store'
-import { assignMissingColors, cleanInitials } from '@/features/workspace/utils'
 import type {
   ChatItem,
   FileSnapshot,
@@ -35,13 +33,14 @@ import type {
   PromptImage,
   QueuedPrompt,
   ScheduleLink,
+  SubThread,
   Thread,
   ThreadLimit,
-  SubThread,
   TurnStatus
 } from '@/features/workspace/types'
-
-import { type AgentKind, ipc, type PendingStart, type SubagentStatus } from './ipc'
+import { assignMissingColors, cleanInitials } from '@/features/workspace/utils'
+import { ipc } from './ipc'
+import type { AgentKind, PendingStart, SubagentStatus } from './ipc'
 
 const STATE_VERSION = 5
 
@@ -74,10 +73,7 @@ type PersistedState = {
 
 // The providers, formatter, shortcuts, splits, schedules and memory slices are validated by their own stores when
 // hydrated.
-type LoadedState = Omit<
-  PersistedState,
-  'providers' | 'formatter' | 'shortcuts' | 'splits' | 'schedules' | 'memory'
-> & {
+type LoadedState = Omit<PersistedState, 'providers' | 'formatter' | 'shortcuts' | 'splits' | 'schedules' | 'memory'> & {
   providers: unknown
   formatter: unknown
   shortcuts: unknown
@@ -119,9 +115,17 @@ const parseProject = (raw: unknown): Project | null => {
     pinned: raw.pinned === true,
     lastUsedAt: numberOr(raw.lastUsedAt, null),
     scripts: parseList(raw.scripts, parseScript),
-    icon: oneOf(raw.icon, PROJECT_ICONS.map((icon) => icon.id), null),
+    icon: oneOf(
+      raw.icon,
+      PROJECT_ICONS.map((icon) => icon.id),
+      null
+    ),
     initials: initials === '' ? null : initials,
-    color: oneOf(raw.color, PROJECT_COLORS.map((color) => color.id), null),
+    color: oneOf(
+      raw.color,
+      PROJECT_COLORS.map((color) => color.id),
+      null
+    ),
     archived: raw.archived === true,
     threadDefaults: parseChoice(raw.threadDefaults)
   }
@@ -205,11 +209,7 @@ const parseQueued = (raw: unknown): QueuedPrompt | null => {
 
 // A turn cannot outlive the app, so a thread saved mid-run is restored as stopped.
 // `home` null (unreadable) drops every saved extra folder: none can be checked against the grant rules.
-const parseThread = (
-  raw: unknown,
-  projectIds: ReadonlyMap<string, ProjectId>,
-  home: string | null
-): Thread | null => {
+const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, home: string | null): Thread | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string') return null
   const createdAt = numberOr(raw.createdAt, Date.now())
   const updatedAt = numberOr(raw.updatedAt, createdAt)
@@ -324,10 +324,14 @@ const parseLayout = (raw: unknown): PersistedState['layout'] => {
 }
 
 // A state without `activeProjectKey` (before version 4) starts on the last thread's project.
-const parseActiveProjectKey = (raw: Json, projects: Array<Project>, threads: Array<Thread>, lastThreadId: string | null) => {
+const parseActiveProjectKey = (
+  raw: Json,
+  projects: Array<Project>,
+  threads: Array<Thread>,
+  lastThreadId: string | null
+) => {
   const key = stringOr(raw.activeProjectKey, null)
-  const isKnown =
-    projects.some((project) => project.id === key) || threads.some((thread) => thread.scratchPath === key)
+  const isKnown = projects.some((project) => project.id === key) || threads.some((thread) => thread.scratchPath === key)
   if (key !== null && isKnown) return key
   const lastThread = threads.find((thread) => thread.id === lastThreadId)
   return lastThread ? locationKeyOf(lastThread) : null
@@ -475,13 +479,7 @@ const snapshot = (): PersistedState => {
   }
 }
 
-const PERSISTED_WORKSPACE_KEYS = [
-  'projects',
-  'threads',
-  'projectFilter',
-  'lastThreadId',
-  'activeProjectKey'
-] as const
+const PERSISTED_WORKSPACE_KEYS = ['projects', 'threads', 'projectFilter', 'lastThreadId', 'activeProjectKey'] as const
 const PERSISTED_PROVIDER_KEYS = ['usage', 'lastChoice'] as const
 
 // Older states kept project images as data URLs; each is written out once and replaced by its file path.

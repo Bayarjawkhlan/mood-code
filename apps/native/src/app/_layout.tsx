@@ -1,0 +1,104 @@
+import { useEffect, useMemo } from 'react'
+
+import { Appearance } from 'react-native'
+
+import { useFonts } from 'expo-font'
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
+import * as SplashScreen from 'expo-splash-screen'
+import { StatusBar } from 'expo-status-bar'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
+
+import { initSession } from '@/connection/session'
+import { useConnection } from '@/stores/connection'
+import { FONTS, FONT_ASSETS } from '@/theme/fonts'
+import { useTheme } from '@/theme/use-theme'
+
+void SplashScreen.preventAutoHideAsync()
+
+async function bootstrap() {
+  // Inline env check, not MOCK_DESKTOP: Metro only drops the mock from release bundles when it can fold this file's condition.
+  if (process.env.EXPO_PUBLIC_MOCK_DESKTOP === '1') (await import('@/dev/mock-desktop')).installMockDesktop()
+  await initSession()
+}
+
+let started = false
+
+export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts(FONT_ASSETS)
+  const ready = useConnection((state) => state.ready)
+  const appearance = useConnection((state) => state.settings.appearance)
+  const theme = useTheme()
+
+  useEffect(() => {
+    if (started) return
+    started = true
+    void bootstrap()
+  }, [])
+
+  useEffect(() => {
+    Appearance.setColorScheme(appearance === 'system' ? 'unspecified' : appearance)
+  }, [appearance])
+
+  const loaded = (fontsLoaded || fontError !== null) && ready
+  useEffect(() => {
+    if (loaded) void SplashScreen.hideAsync()
+  }, [loaded])
+
+  const navigationTheme = useMemo(() => {
+    const base = theme.scheme === 'dark' ? DarkTheme : DefaultTheme
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        primary: theme.tint,
+        background: theme.background,
+        card: theme.background,
+        text: theme.text,
+        border: theme.separator
+      }
+    }
+  }, [theme])
+
+  if (!loaded) return null
+
+  const sheet = {
+    presentation: 'formSheet' as const,
+    sheetGrabberVisible: true,
+    sheetAllowedDetents: [0.92],
+    sheetCornerRadius: 34,
+    headerShown: false,
+    contentStyle: { backgroundColor: theme.background }
+  }
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider value={navigationTheme}>
+        <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
+        <Stack
+          screenOptions={{
+            contentStyle: { backgroundColor: theme.background },
+            headerShadowVisible: false,
+            headerBackButtonDisplayMode: 'minimal',
+            headerTintColor: theme.text,
+            headerTitleStyle: { fontFamily: FONTS.bold, color: theme.text }
+          }}
+        >
+          <Stack.Screen name='(main)/index' options={{ headerShown: false }} />
+          <Stack.Screen name='(onboarding)/welcome' options={{ headerShown: false, animation: 'fade' }} />
+          <Stack.Screen
+            name='(onboarding)/scan'
+            options={{ title: 'Scan QR code', headerTransparent: true, headerTintColor: '#FFFFFF' }}
+          />
+          <Stack.Screen name='pair' options={{ headerShown: false, gestureEnabled: false }} />
+          <Stack.Screen name='new-thread' options={sheet} />
+          <Stack.Screen name='settings' options={sheet} />
+          <Stack.Screen name='licenses' options={{ ...sheet, headerShown: true, title: 'Licenses' }} />
+          <Stack.Screen name='thread/[threadId]/index' options={{ headerShown: false }} />
+          <Stack.Screen name='thread/[threadId]/files' options={{ headerShown: false }} />
+          <Stack.Screen name='thread/[threadId]/file' options={{ headerShown: false }} />
+          <Stack.Screen name='terminal/[terminalId]' options={{ headerShown: false }} />
+        </Stack>
+      </ThemeProvider>
+    </GestureHandlerRootView>
+  )
+}

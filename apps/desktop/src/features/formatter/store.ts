@@ -1,7 +1,5 @@
 import { create } from 'zustand'
-
 import type { CustomFormatter, FormatterTool } from '@/lib/ipc'
-
 import { FORMATTER_TOOLS } from './constants'
 import type { DownloadState, FormatterSnapshot, MissingTool } from './types'
 

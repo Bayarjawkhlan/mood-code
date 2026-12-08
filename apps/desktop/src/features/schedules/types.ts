@@ -1,6 +1,5 @@
 import type { ModelChoice } from '@/features/models/types'
 import type { Repeat } from '@/lib/ipc'
-
 import type { REPEAT_KINDS } from './constants'
 
 export type RepeatKind = (typeof REPEAT_KINDS)[number]['id']

@@ -1,18 +1,10 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
-import {
-  BrainIcon,
-  CalendarClockIcon,
-  KeyboardIcon,
-  type LucideIcon,
-  PaletteIcon,
-  SearchIcon,
-  SquareTerminalIcon
-} from 'lucide-react'
-
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { DiffPreview } from '@/components/diff-preview'
 import { GithubMark } from '@/components/github-mark'
 import { Screenshot } from '@/components/screenshot'
 import { REPO_URL } from '@/lib/site'
+import { BrainIcon, CalendarClockIcon, KeyboardIcon, PaletteIcon, SearchIcon, SquareTerminalIcon } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 
 const AGENTS = ['Claude Code', 'Codex', 'OpenCode', 'Gemini CLI', 'Muse Code']
 
@@ -69,168 +61,168 @@ const EXTRAS: ReadonlyArray<{ icon: LucideIcon; title: string; body: string }> =
 ]
 
 const SectionHeading = ({ eyebrow, title, body }: { eyebrow: string; title: string; body: string }) => (
-  <div className="max-w-2xl">
-    <p className="eyebrow mb-3">{eyebrow}</p>
-    <h2 className="text-3xl font-semibold tracking-tight text-balance text-primary md:text-4xl">{title}</h2>
-    <p className="mt-4 text-base text-pretty text-muted-foreground md:text-lg">{body}</p>
+  <div className='max-w-2xl'>
+    <p className='mb-3 eyebrow'>{eyebrow}</p>
+    <h2 className='text-3xl font-semibold tracking-tight text-balance text-primary md:text-4xl'>{title}</h2>
+    <p className='mt-4 text-base text-pretty text-muted-foreground md:text-lg'>{body}</p>
   </div>
 )
 
 const Home = () => (
   <>
-    <section className="overflow-hidden pt-16 pb-20 md:pt-24 md:pb-28">
-      <div className="wrap">
-        <div className="max-w-3xl">
-          <p className="eyebrow enter">Open source desktop app</p>
+    <section className='overflow-hidden pt-16 pb-20 md:pt-24 md:pb-28'>
+      <div className='wrap'>
+        <div className='max-w-3xl'>
+          <p className='enter eyebrow'>Open source desktop app</p>
           <h1
-            className="enter mt-4 text-4xl font-semibold tracking-tight text-balance text-primary sm:text-5xl md:text-6xl"
+            className='mt-4 enter text-4xl font-semibold tracking-tight text-balance text-primary sm:text-5xl md:text-6xl'
             style={{ animationDelay: '60ms' }}
           >
             A desktop harness for Claude Code and Codex
           </h1>
           <p
-            className="enter mt-6 max-w-2xl text-lg text-pretty text-muted-foreground md:text-xl"
+            className='mt-6 max-w-2xl enter text-lg text-pretty text-muted-foreground md:text-xl'
             style={{ animationDelay: '120ms' }}
           >
-            Run agent threads side by side, read and edit the code they change in a Zed-like editor, and keep a
-            terminal below it. One Tauri window instead of two Electron apps.
+            Run agent threads side by side, read and edit the code they change in a Zed-like editor, and keep a terminal
+            below it. One Tauri window instead of two Electron apps.
           </p>
-          <div className="enter mt-8 flex flex-col gap-3 sm:flex-row" style={{ animationDelay: '180ms' }}>
-            <Link to="/download" className="btn-primary px-5">
+          <div className='mt-8 flex enter flex-col gap-3 sm:flex-row' style={{ animationDelay: '180ms' }}>
+            <Link to='/download' className='btn-primary px-5'>
               Download Mood Code
             </Link>
-            <a href={REPO_URL} className="btn-secondary px-5">
-              <GithubMark className="size-4" />
+            <a href={REPO_URL} className='btn-secondary px-5'>
+              <GithubMark className='size-4' />
               See the source
             </a>
           </div>
-          <p className="enter mt-6 text-sm text-muted-foreground" style={{ animationDelay: '240ms' }}>
+          <p className='mt-6 enter text-sm text-muted-foreground' style={{ animationDelay: '240ms' }}>
             Free. No account, no analytics. Uses the agent CLIs you are already signed in to.
           </p>
         </div>
         <Screenshot
-          className="enter mt-14 md:mt-16"
+          className='mt-14 enter md:mt-16'
           style={{ animationDelay: '300ms' }}
           cropOnPhone
-          src="/screenshots/app-dark.webp"
-          alt="Mood Code with a Claude Code thread that added rate limiting to an invoices API, the thread list on the left and the Git tab on the right"
+          src='/screenshots/app-dark.webp'
+          alt='Mood Code with a Claude Code thread that added rate limiting to an invoices API, the thread list on the left and the Git tab on the right'
           width={2400}
           height={1515}
-          fetchPriority="high"
+          fetchPriority='high'
         />
       </div>
     </section>
 
-    <section id="threads" className="border-t py-20 md:py-28">
-      <div className="wrap grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-16">
+    <section id='threads' className='border-t py-20 md:py-28'>
+      <div className='wrap grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-16'>
         <div>
           <SectionHeading
-            eyebrow="Threads"
-            title="Every agent CLI in one thread list"
-            body="Mood Code drives the official command line tools you are signed in to, so your own plan, models and limits apply."
+            eyebrow='Threads'
+            title='Every agent CLI in one thread list'
+            body='Mood Code drives the official command line tools you are signed in to, so your own plan, models and limits apply.'
           />
-          <ul className="mt-6 flex flex-wrap gap-2" aria-label="Supported agents">
+          <ul className='mt-6 flex flex-wrap gap-2' aria-label='Supported agents'>
             {AGENTS.map((agent) => (
-              <li key={agent} className="rounded-md border bg-card px-3 py-1.5 font-mono text-xs text-primary">
+              <li key={agent} className='rounded-md border bg-card px-3 py-1.5 font-mono text-xs text-primary'>
                 {agent}
               </li>
             ))}
           </ul>
-          <dl className="mt-10 grid gap-x-8 gap-y-6 sm:grid-cols-2">
+          <dl className='mt-10 grid gap-x-8 gap-y-6 sm:grid-cols-2'>
             {THREAD_FEATURES.map((feature) => (
               <div key={feature.title}>
-                <dt className="font-medium text-primary">{feature.title}</dt>
-                <dd className="mt-1.5 text-sm text-muted-foreground">{feature.body}</dd>
+                <dt className='font-medium text-primary'>{feature.title}</dt>
+                <dd className='mt-1.5 text-sm text-muted-foreground'>{feature.body}</dd>
               </div>
             ))}
           </dl>
         </div>
-        <div className="mx-auto w-full max-w-md lg:max-w-none">
+        <div className='mx-auto w-full max-w-md lg:max-w-none'>
           <Screenshot
-            src="/screenshots/threads.webp"
-            alt="The thread list with four threads from Claude Code and Codex, each with its project, title and time worked"
+            src='/screenshots/threads.webp'
+            alt='The thread list with four threads from Claude Code and Codex, each with its project, title and time worked'
             width={545}
             height={700}
-            loading="lazy"
-            className="mx-auto max-w-xs"
+            loading='lazy'
+            className='mx-auto max-w-xs'
           />
         </div>
       </div>
     </section>
 
-    <section id="editor" className="border-t py-20 md:py-28">
-      <div className="wrap">
+    <section id='editor' className='border-t py-20 md:py-28'>
+      <div className='wrap'>
         <SectionHeading
-          eyebrow="Editor and Git"
-          title="A code editor and Git beside every thread"
+          eyebrow='Editor and Git'
+          title='A code editor and Git beside every thread'
           body="CodeMirror tabs with ⌘P and ⌘F, two editor groups, diff tabs and format on save with the project's own Prettier or Biome. Commit, push and open a pull request from the Git tab."
         />
-        <div className="mt-12 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className='mt-12 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]'>
           <DiffPreview />
           <Screenshot
-            src="/screenshots/git-panel.webp"
-            alt="The Git tab on branch rate-limit-invoices with two changed files and a Commit button"
+            src='/screenshots/git-panel.webp'
+            alt='The Git tab on branch rate-limit-invoices with two changed files and a Commit button'
             width={597}
             height={860}
-            loading="lazy"
-            className="mx-auto hidden w-full max-w-72 lg:block"
+            loading='lazy'
+            className='mx-auto hidden w-full max-w-72 lg:block'
           />
         </div>
       </div>
     </section>
 
-    <section id="themes" className="border-t py-20 md:py-28">
-      <div className="wrap">
+    <section id='themes' className='border-t py-20 md:py-28'>
+      <div className='wrap'>
         <SectionHeading
-          eyebrow="Themes"
-          title="Eighteen themes for the app, editor and terminal"
+          eyebrow='Themes'
+          title='Eighteen themes for the app, editor and terminal'
           body="GitHub, VS Code's Modern and Monokai, T3 Code's palettes and our own dark default. Import any VS Code theme from Open VSX, a file or a link."
         />
         <Screenshot
-          className="mt-12"
+          className='mt-12'
           cropOnPhone
-          src="/screenshots/app-light.webp"
-          alt="Mood Code in the GitHub Light Default theme with the Files tab open"
+          src='/screenshots/app-light.webp'
+          alt='Mood Code in the GitHub Light Default theme with the Files tab open'
           width={2400}
           height={1515}
-          loading="lazy"
+          loading='lazy'
         />
       </div>
     </section>
 
-    <section id="features" className="border-t py-20 md:py-28">
-      <div className="wrap">
+    <section id='features' className='border-t py-20 md:py-28'>
+      <div className='wrap'>
         <SectionHeading
-          eyebrow="Also included"
-          title="Terminal, search, memory and schedules"
-          body="The parts of a coding day that usually need another app, kept in the same window."
+          eyebrow='Also included'
+          title='Terminal, search, memory and schedules'
+          body='The parts of a coding day that usually need another app, kept in the same window.'
         />
-        <ul className="mt-12 grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-2 lg:grid-cols-3">
+        <ul className='mt-12 grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-2 lg:grid-cols-3'>
           {EXTRAS.map(({ icon: Icon, title, body }) => (
-            <li key={title} className="bg-background p-6">
-              <Icon className="size-5 text-accent" strokeWidth={1.5} aria-hidden="true" />
-              <h3 className="mt-4 font-medium text-primary">{title}</h3>
-              <p className="mt-1.5 text-sm text-muted-foreground">{body}</p>
+            <li key={title} className='bg-background p-6'>
+              <Icon className='size-5 text-accent' strokeWidth={1.5} aria-hidden='true' />
+              <h3 className='mt-4 font-medium text-primary'>{title}</h3>
+              <p className='mt-1.5 text-sm text-muted-foreground'>{body}</p>
             </li>
           ))}
         </ul>
       </div>
     </section>
 
-    <section className="border-t bg-card py-20 md:py-28">
-      <div className="wrap flex flex-col items-start gap-8 md:flex-row md:items-end md:justify-between">
-        <div className="max-w-xl">
-          <h2 className="text-3xl font-semibold tracking-tight text-primary md:text-4xl">Mood Code is free to use</h2>
-          <p className="mt-4 text-muted-foreground md:text-lg">
-            Download a release for macOS, Windows or Linux, or build it from source with pnpm and Rust. A phone app
-            that pairs by QR code is on the way.
+    <section className='border-t bg-card py-20 md:py-28'>
+      <div className='wrap flex flex-col items-start gap-8 md:flex-row md:items-end md:justify-between'>
+        <div className='max-w-xl'>
+          <h2 className='text-3xl font-semibold tracking-tight text-primary md:text-4xl'>Mood Code is free to use</h2>
+          <p className='mt-4 text-muted-foreground md:text-lg'>
+            Download a release for macOS, Windows or Linux, or build it from source with pnpm and Rust. A phone app that
+            pairs by QR code is on the way.
           </p>
         </div>
-        <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-          <Link to="/download" className="btn-primary px-5">
+        <div className='flex w-full flex-col gap-3 sm:w-auto sm:flex-row'>
+          <Link to='/download' className='btn-primary px-5'>
             Download Mood Code
           </Link>
-          <Link to="/mobile" className="btn-secondary px-5">
+          <Link to='/mobile' className='btn-secondary px-5'>
             Read about the phone app
           </Link>
         </div>

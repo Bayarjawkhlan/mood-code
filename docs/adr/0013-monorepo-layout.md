@@ -15,7 +15,7 @@ one `package.json`. A mobile app, a web app and a shared protocol package are pl
   `pnpm-lock.yaml` at the root covers every package.
 - The desktop app is the `@mood-code/desktop` package in `apps/desktop/`: `src/`, `src-tauri/`, `index.html`,
   `vite.config.ts`, `tsconfig.json`, `tsconfig.node.json`, `public/`, `components.json`, its `package.json` and
-  `scripts/themes/`. The later apps go in `apps/mobile/` and `apps/web/`, shared code in `packages/` (first
+  `scripts/themes/`. The later apps go in `apps/mobile/` (now `apps/native/`, [ADR 0017](0017-native-folder-and-per-app-docs.md)) and `apps/web/`, shared code in `packages/` (first
   `packages/protocol/`).
 - The root holds what belongs to the whole repo: `docs/`, `AGENTS.md`, `CLAUDE.md`, `GLOSSARY.md`, `README.md`,
   `.agents/`, `.claude/`, `.vscode/`, `skills-lock.json`, `.gitignore`, the lockfile and a private `mood-code`

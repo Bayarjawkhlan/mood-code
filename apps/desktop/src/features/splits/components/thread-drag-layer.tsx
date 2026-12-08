@@ -1,7 +1,5 @@
 import { createPortal } from 'react-dom'
-
 import { DropOverlay } from '@/components/drop-overlay'
-
 import { useThreadDrag } from '../thread-drag'
 
 export const ThreadDragLayer = () => {
@@ -15,7 +13,7 @@ export const ThreadDragLayer = () => {
       {createPortal(
         <div
           aria-hidden
-          className="pointer-events-none fixed z-50 max-w-64 truncate rounded-md border bg-popover px-2 py-1 text-sm text-popover-foreground shadow-md"
+          className='pointer-events-none fixed z-50 max-w-64 truncate rounded-md border bg-popover px-2 py-1 text-sm text-popover-foreground shadow-md'
           style={{ left: drag.x + 12, top: drag.y + 12 }}
         >
           {drag.title}

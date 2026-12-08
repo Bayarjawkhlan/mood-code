@@ -1,17 +1,14 @@
 import { plural, t } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
-import { useParams } from '@tanstack/react-router'
 import { open } from '@tauri-apps/plugin-dialog'
 import { useEffect, useMemo } from 'react'
 import { toast } from 'sonner'
-
 import { NEW_THREAD_PROJECT } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
 import type { ThreadTimes } from '@/features/settings/types'
-import { compactAge, DAY, formatClock, formatDate, isSameDay } from '@/lib/dates'
+import { DAY, compactAge, formatClock, formatDate, isSameDay } from '@/lib/dates'
 import { formattingLocale } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
-
 import { NO_PROJECT, PROJECT_COLORS, PROJECT_INITIALS_MAX, SNOOZE_UNITS, WEEKDAYS } from './constants'
 import { useProjectIcons, useWorkspace } from './store'
 import type {
@@ -22,12 +19,12 @@ import type {
   ProjectColorId,
   ProjectIconId,
   ProjectId,
-  Thread,
-  ThreadBucket,
   SnoozeChoice,
   SnoozeDay,
   SnoozePreset,
-  SnoozeUnit
+  SnoozeUnit,
+  Thread,
+  ThreadBucket
 } from './types'
 
 export const threadBucket = (thread: Thread, now: number): ThreadBucket => {
@@ -199,6 +196,7 @@ export const cleanInitials = (text: string) =>
     .join('')
 
 export const projectShortName = (project: Pick<Project, 'name' | 'initials'>) =>
+  // oxlint-disable-next-line typescript/prefer-nullish-coalescing -- empty initials fall back too
   project.initials ? project.initials : projectInitials(project.name)
 
 const hashedColor = (id: string): ProjectColor => {
@@ -210,7 +208,7 @@ const hashedColor = (id: string): ProjectColor => {
 export const projectColor = (project: Pick<Project, 'id' | 'color'>): ProjectColor =>
   PROJECT_COLORS.find((color) => color.id === project.color) ?? hashedColor(project.id)
 
-// 55% over the surface; text stays at 5.3:1 or more on every theme's surfaces (spec `_root/0017`).
+// 55% over the surface; text stays at 5.3:1 or more on every theme's surfaces (spec `desktop/0017`).
 export const projectTileStyle = (color: ProjectColor) => {
   const tint = (hex: string) => `color-mix(in srgb, ${hex} 55%, transparent)`
   return {
@@ -273,19 +271,11 @@ export const paletteProjects = (projects: Array<Project>) =>
     .filter((project) => project.archived !== true)
     .sort(
       (a, b) =>
-        Number(b.pinned) - Number(a.pinned) ||
-        (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0) ||
-        a.name.localeCompare(b.name)
+        Number(b.pinned) - Number(a.pinned) || (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0) || a.name.localeCompare(b.name)
     )
 
 export const findProject = (projects: Array<Project>, choice: ProjectChoice | null) =>
   choice === null || choice === NO_PROJECT ? null : (projects.find((project) => project.id === choice) ?? null)
-
-export const useActiveThreadId = () => {
-  const params = useParams({ strict: false })
-  const lastThreadId = useWorkspace((state) => state.lastThreadId)
-  return params.threadId ?? lastThreadId
-}
 
 export const useActiveProject = () =>
   useWorkspace((state) => state.projects.find((project) => project.id === state.activeProjectKey) ?? null)
@@ -319,10 +309,7 @@ export const useScratchLocation = () =>
     if (viewing?.projectId === null && viewing.scratchPath) return viewing.scratchPath
     const latest = state.threads
       .filter((thread) => thread.projectId === null && thread.scratchPath !== null)
-      .reduce<Thread | null>(
-        (best, thread) => (best && listOrderAt(best) >= listOrderAt(thread) ? best : thread),
-        null
-      )
+      .reduce<Thread | null>((best, thread) => (best && listOrderAt(best) >= listOrderAt(thread) ? best : thread), null)
     return latest?.scratchPath ?? null
   })
 

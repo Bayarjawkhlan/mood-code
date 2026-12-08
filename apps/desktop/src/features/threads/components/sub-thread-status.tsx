@@ -2,7 +2,6 @@ import { Spinner } from '@/components/ui/spinner'
 import type { SubThreadStatus } from '@/features/workspace/types'
 import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-
 import { SUB_THREAD_STATUS_LABELS } from '../constants'
 
 type SubThreadStatusBadgeProps = { status: SubThreadStatus; className?: string }
@@ -18,7 +17,7 @@ export const SubThreadStatusBadge = ({ status, className }: SubThreadStatusBadge
         className
       )}
     >
-      {status === 'running' ? <Spinner className="size-3" /> : null}
+      {status === 'running' ? <Spinner className='size-3' /> : null}
       {translate(SUB_THREAD_STATUS_LABELS[status])}
     </span>
   )

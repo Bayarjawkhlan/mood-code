@@ -1,14 +1,12 @@
 import { useLingui } from '@lingui/react/macro'
 import { Link, useMatch, useParams } from '@tanstack/react-router'
-import { ClockIcon } from 'lucide-react'
-
 import { Separator } from '@/components/ui/separator'
 import { useSchedules } from '@/features/schedules/store'
 import { useSplits } from '@/features/splits/store'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import { findProject, useActiveLocation, useDraftProject } from '@/features/workspace/utils'
-
+import { ClockIcon } from 'lucide-react'
 import { useLayout } from '../store'
 import { PanelToggles } from './panel-toggles'
 import { TitleRowContent } from './title-row'
@@ -42,61 +40,61 @@ export const TopBar = ({ hasThreadArea }: { hasThreadArea: boolean }) => {
   const hasProjectContext = isStartPage || threadTitle !== null
   const title = threadTitle ?? t`New thread`
   return (
-    <header data-tauri-drag-region="deep" className="flex h-11 shrink-0 items-center gap-2 border-b bg-titlebar px-2">
+    <header data-tauri-drag-region='deep' className='flex h-11 shrink-0 items-center gap-2 border-b bg-titlebar px-2'>
       {sidebarOpen ? null : (
         <>
           <TitleRowContent />
-          <Separator orientation="vertical" className="mx-1 data-vertical:h-4 data-vertical:self-center" />
+          <Separator orientation='vertical' className='mx-1 data-vertical:h-4 data-vertical:self-center' />
         </>
       )}
-      <div className="flex min-w-0 flex-1 items-center gap-2 px-1">
+      <div className='flex min-w-0 flex-1 items-center gap-2 px-1'>
         {!hasThreadArea ? (
           <>
-            <ProjectAvatar project={location?.project ?? null} size="md" />
-            <span className="truncate font-medium text-foreground">{location?.name ?? t`No project`}</span>
+            <ProjectAvatar project={location?.project ?? null} size='md' />
+            <span className='truncate font-medium text-foreground'>{location?.name ?? t`No project`}</span>
           </>
         ) : isSchedulePage ? (
           <>
-            <ClockIcon className="size-4 shrink-0 text-muted-foreground" />
+            <ClockIcon className='size-4 shrink-0 text-muted-foreground' />
             {scheduleName === null ? (
-              <span className="truncate font-medium text-foreground">{t`Schedules`}</span>
+              <span className='truncate font-medium text-foreground'>{t`Schedules`}</span>
             ) : (
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="shrink-0 text-muted-foreground">{t`Schedules`}</span>
-                <span className="text-muted-foreground/60">/</span>
-                <span className="truncate font-medium text-foreground">{scheduleName}</span>
+              <span className='flex min-w-0 items-center gap-1.5'>
+                <span className='shrink-0 text-muted-foreground'>{t`Schedules`}</span>
+                <span className='text-muted-foreground/60'>/</span>
+                <span className='truncate font-medium text-foreground'>{scheduleName}</span>
               </span>
             )}
           </>
         ) : isSplit && threadId !== undefined ? null : hasProjectContext ? (
           <>
-            <ProjectAvatar project={project} size="md" />
-            <span className="flex min-w-0 items-center gap-1.5">
-              <span className="max-w-48 shrink-0 truncate text-muted-foreground">{project?.name ?? t`No project`}</span>
-              <span className="text-muted-foreground/60">/</span>
+            <ProjectAvatar project={project} size='md' />
+            <span className='flex min-w-0 items-center gap-1.5'>
+              <span className='max-w-48 shrink-0 truncate text-muted-foreground'>{project?.name ?? t`No project`}</span>
+              <span className='text-muted-foreground/60'>/</span>
               {subThreadTitle !== null && threadId !== undefined ? (
                 <>
                   <Link
-                    to="/threads/$threadId"
+                    to='/threads/$threadId'
                     params={{ threadId }}
-                    className="max-w-64 shrink-0 truncate text-muted-foreground hover:text-foreground"
+                    className='max-w-64 shrink-0 truncate text-muted-foreground hover:text-foreground'
                   >
                     {title}
                   </Link>
-                  <span className="text-muted-foreground/60">/</span>
-                  <span className="truncate font-medium text-foreground">{subThreadTitle}</span>
+                  <span className='text-muted-foreground/60'>/</span>
+                  <span className='truncate font-medium text-foreground'>{subThreadTitle}</span>
                 </>
               ) : (
-                <span className="truncate font-medium text-foreground">{title}</span>
+                <span className='truncate font-medium text-foreground'>{title}</span>
               )}
             </span>
           </>
         ) : (
-          <span className="truncate font-medium text-foreground">{title}</span>
+          <span className='truncate font-medium text-foreground'>{title}</span>
         )}
       </div>
       {rightSidebarOpen ? null : (
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className='flex shrink-0 items-center gap-0.5'>
           <PanelToggles />
         </div>
       )}

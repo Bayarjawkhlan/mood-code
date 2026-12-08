@@ -1,11 +1,9 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useNavigate } from '@tanstack/react-router'
 import { useRef } from 'react'
-
+import { useNavigate } from '@tanstack/react-router'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { searchText, useTranslate } from '@/lib/i18n'
-
 import { CATEGORY_LABELS } from '../constants'
 import { useShortcuts } from '../store'
 import type { Command as AppCommand } from '../types'
@@ -43,9 +41,9 @@ export const CommandPalette = () => {
       <DialogContent
         showCloseButton={false}
         onCloseAutoFocus={handleCloseAutoFocus}
-        className="top-1/3 translate-y-0 overflow-hidden p-0 sm:max-w-xl"
+        className='top-1/3 translate-y-0 overflow-hidden p-0 sm:max-w-xl'
       >
-        <DialogHeader className="sr-only">
+        <DialogHeader className='sr-only'>
           <DialogTitle>
             <Trans>Command palette</Trans>
           </DialogTitle>
@@ -55,7 +53,7 @@ export const CommandPalette = () => {
         </DialogHeader>
         <Command>
           <CommandInput placeholder={t`Type a command…`} />
-          <CommandList className="max-h-96">
+          <CommandList className='max-h-96'>
             <CommandEmpty>
               <Trans>No command matches.</Trans>
             </CommandEmpty>
@@ -71,9 +69,9 @@ export const CommandPalette = () => {
                       keywords={[searchText(command.title), searchText(CATEGORY_LABELS[command.category])]}
                       onSelect={() => handleSelect(command)}
                     >
-                      <span className="truncate">{translate(command.title)}</span>
-                      {context ? <span className="truncate text-xs text-muted-foreground">{context}</span> : null}
-                      <span data-slot="command-shortcut" className="ml-auto flex shrink-0">
+                      <span className='truncate'>{translate(command.title)}</span>
+                      {context ? <span className='truncate text-xs text-muted-foreground'>{context}</span> : null}
+                      <span data-slot='command-shortcut' className='ml-auto flex shrink-0'>
                         {combo ? <ComboKeys combo={combo} /> : null}
                       </span>
                     </CommandItem>

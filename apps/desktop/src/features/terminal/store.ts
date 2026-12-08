@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-
 import type { CloseTarget, ProjectTerminalTab, TerminalTab } from './types'
 
 type TerminalStore = {

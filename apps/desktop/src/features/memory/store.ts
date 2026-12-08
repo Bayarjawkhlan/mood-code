@@ -1,8 +1,6 @@
 import { create } from 'zustand'
-
 import type { ProjectId, Thread } from '@/features/workspace/types'
 import type { MemoryChange, MemoryChangeKind } from '@/lib/ipc'
-
 import type { MemorySettings, MemorySnapshot } from './types'
 
 const DEFAULTS: MemorySettings = {

@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-
 import type { ScriptRun, ScriptRunStatus } from './types'
 
 type ScriptsStore = {

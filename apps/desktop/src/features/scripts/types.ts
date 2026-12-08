@@ -1,5 +1,4 @@
 import type { KeyCombo } from '@/features/shortcuts/types'
-
 import type { SCRIPT_ICONS } from './constants'
 
 export type ScriptIconId = (typeof SCRIPT_ICONS)[number]['id']

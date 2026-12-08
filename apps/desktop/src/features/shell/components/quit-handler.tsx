@@ -3,7 +3,6 @@ import { useLingui } from '@lingui/react'
 import { Plural, Trans } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,9 +20,7 @@ import { ipc } from '@/lib/ipc'
 export const QuitHandler = () => {
   useLingui()
   const quitMode = useSettings((state) => state.quitMode)
-  const runningCount = useWorkspace(
-    (state) => state.threads.filter((thread) => thread.turnStartedAt !== null).length
-  )
+  const runningCount = useWorkspace((state) => state.threads.filter((thread) => thread.turnStartedAt !== null).length)
 
   const [isAsking, setIsAsking] = useState(false)
 
@@ -49,7 +46,7 @@ export const QuitHandler = () => {
 
   return (
     <AlertDialog open={isAsking} onOpenChange={setIsAsking}>
-      <AlertDialogContent size="sm">
+      <AlertDialogContent size='sm'>
         <AlertDialogHeader>
           <AlertDialogTitle>
             <Trans>Quit Mood Code?</Trans>
@@ -60,8 +57,8 @@ export const QuitHandler = () => {
             ) : (
               <Plural
                 value={runningCount}
-                one="# thread is still working and will be stopped."
-                other="# threads are still working and will be stopped."
+                one='# thread is still working and will be stopped.'
+                other='# threads are still working and will be stopped.'
               />
             )}
           </AlertDialogDescription>

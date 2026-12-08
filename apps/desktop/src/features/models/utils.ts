@@ -1,5 +1,4 @@
 import { t } from '@lingui/core/macro'
-
 import { parseAccess } from '@/features/settings/utils'
 import { translate } from '@/lib/i18n'
 import type {
@@ -13,7 +12,6 @@ import type {
   ProviderInstanceStatus,
   UsageWindow
 } from '@/lib/ipc'
-
 import { EFFORT_LABELS, PROVIDERS, SECOND_FOLDER_STEM, WINDOW_LENGTHS_MS } from './constants'
 import type {
   InstanceUsage,
@@ -25,7 +23,7 @@ import type {
   UsageStatus
 } from './types'
 
-export const favoriteKey = (instanceId: string, model: string) => `${instanceId}:${model}`
+const favoriteKey = (instanceId: string, model: string) => `${instanceId}:${model}`
 
 // Instance ids are built by providers.rs as `<kind>:<default | config folder | uuid>`.
 export const defaultInstanceId = (kind: AgentKind) => `${kind}:default`
@@ -253,8 +251,7 @@ export const windowLength = (window: UsageWindow): number | null => {
   }
 }
 
-export const percentLeft = (window: UsageWindow) =>
-  Math.round(Math.min(1, Math.max(0, 1 - window.usedFraction)) * 100)
+export const percentLeft = (window: UsageWindow) => Math.round(Math.min(1, Math.max(0, 1 - window.usedFraction)) * 100)
 
 export const formatDuration = (ms: number) => {
   const minutes = Math.max(0, Math.round(ms / 60_000))

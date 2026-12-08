@@ -1,15 +1,13 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useDateFormat } from '@/lib/dates'
 import { useTranslate } from '@/lib/i18n'
 import type { Repeat } from '@/lib/ipc'
-
 import { REPEAT_KINDS, WEEKDAYS } from '../constants'
-import type { RepeatKind } from '../types'
-import { formatWhen, type RepeatPreview, repeatOfKind, timeValue, timeZoneName, weekdayName, withTime } from '../utils'
+import { formatWhen, repeatOfKind, timeValue, timeZoneName, weekdayName, withTime } from '../utils'
+import type { RepeatPreview } from '../utils'
 
 type RepeatFieldProps = {
   value: Repeat
@@ -24,7 +22,7 @@ export const RepeatField = ({ value, preview, onChange }: RepeatFieldProps) => {
 
   const handleKindChange = (next: string) => {
     const kind = REPEAT_KINDS.find((option) => option.id === next)?.id
-    if (kind) onChange(repeatOfKind(kind as RepeatKind, value))
+    if (kind) onChange(repeatOfKind(kind, value))
   }
 
   const handleMinuteChange = (text: string) => {
@@ -38,16 +36,16 @@ export const RepeatField = ({ value, preview, onChange }: RepeatFieldProps) => {
   const next = preview.times.map((time) => formatWhen(time, now)).join(' · ') || '…'
   const zone = timeZoneName()
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className='flex flex-col gap-2'>
+      <div className='flex flex-wrap items-center gap-2'>
         <Select value={value.type} onValueChange={handleKindChange}>
-          <SelectTrigger id="schedule-repeat" className="w-32 text-[13px]">
+          <SelectTrigger id='schedule-repeat' className='w-32 text-[13px]'>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent position="popper" align="start">
+          <SelectContent position='popper' align='start'>
             <SelectGroup>
               {REPEAT_KINDS.map((option) => (
-                <SelectItem key={option.id} value={option.id} className="text-[13px]">
+                <SelectItem key={option.id} value={option.id} className='text-[13px]'>
                   {translate(option.label)}
                 </SelectItem>
               ))}
@@ -55,15 +53,15 @@ export const RepeatField = ({ value, preview, onChange }: RepeatFieldProps) => {
           </SelectContent>
         </Select>
         {value.type === 'hourly' ? (
-          <Label className="gap-1.5 font-normal text-muted-foreground">
+          <Label className='gap-1.5 font-normal text-muted-foreground'>
             <Trans>at minute</Trans>
             <Input
-              type="number"
+              type='number'
               min={0}
               max={59}
               value={value.minute}
               onChange={(event) => handleMinuteChange(event.target.value)}
-              className="w-16"
+              className='w-16'
             />
           </Label>
         ) : null}
@@ -72,13 +70,13 @@ export const RepeatField = ({ value, preview, onChange }: RepeatFieldProps) => {
             value={String(value.weekday)}
             onValueChange={(weekday) => onChange({ ...value, weekday: Number(weekday) })}
           >
-            <SelectTrigger aria-label={t`Weekday`} className="w-32 text-[13px]">
+            <SelectTrigger aria-label={t`Weekday`} className='w-32 text-[13px]'>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent position="popper" align="start">
+            <SelectContent position='popper' align='start'>
               <SelectGroup>
                 {WEEKDAYS.map((weekday) => (
-                  <SelectItem key={weekday} value={String(weekday)} className="text-[13px]">
+                  <SelectItem key={weekday} value={String(weekday)} className='text-[13px]'>
                     {weekdayName(weekday)}
                   </SelectItem>
                 ))}
@@ -88,11 +86,11 @@ export const RepeatField = ({ value, preview, onChange }: RepeatFieldProps) => {
         ) : null}
         {value.type === 'daily' || value.type === 'weekdays' || value.type === 'weekly' ? (
           <Input
-            type="time"
+            type='time'
             aria-label={t`Time`}
             value={timeValue(value.hour, value.minute)}
             onChange={(event) => onChange(withTime(value, event.target.value))}
-            className="w-28"
+            className='w-28'
           />
         ) : null}
         {value.type === 'custom' ? (
@@ -100,27 +98,27 @@ export const RepeatField = ({ value, preview, onChange }: RepeatFieldProps) => {
             aria-label={t`Cron pattern`}
             aria-invalid={!isValid}
             value={value.cron}
-            placeholder="0 9 * * 1-5"
+            placeholder='0 9 * * 1-5'
             spellCheck={false}
-            autoComplete="off"
+            autoComplete='off'
             onChange={(event) => onChange({ type: 'custom', cron: event.target.value })}
-            className="w-44 font-mono"
+            className='w-44 font-mono'
           />
         ) : null}
       </div>
       {value.type === 'manual' ? (
-        <p className="text-xs text-muted-foreground">
+        <p className='text-xs text-muted-foreground'>
           <Trans>Runs only when you press Run now.</Trans>
         </p>
       ) : (
-        <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+        <div className='flex flex-col gap-0.5 text-xs text-muted-foreground'>
           {value.type === 'custom' ? (
             <span>
               <Trans>Minute, hour, day of month, month, day of week.</Trans>
             </span>
           ) : null}
           {preview.error ? (
-            <span className="text-destructive">{preview.error}</span>
+            <span className='text-destructive'>{preview.error}</span>
           ) : (
             <span>
               <Trans>Next: {next}</Trans>

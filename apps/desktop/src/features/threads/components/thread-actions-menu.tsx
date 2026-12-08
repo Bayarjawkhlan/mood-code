@@ -1,24 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import {
-  ArchiveIcon,
-  ArchiveRestoreIcon,
-  CloudUploadIcon,
-  Columns2Icon,
-  CopyIcon,
-  FileDiffIcon,
-  FolderOpenIcon,
-  GitBranchIcon,
-  GitCommitHorizontalIcon,
-  GitForkIcon,
-  MoreHorizontalIcon,
-  PinIcon,
-  PinOffIcon,
-  Settings2Icon,
-  UploadIcon,
-  XIcon
-} from 'lucide-react'
 import { useRef, useState } from 'react'
-
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -42,7 +23,24 @@ import { useSplits } from '@/features/splits/store'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import type { ActiveLocation } from '@/features/workspace/types'
 import { setThreadArchived, setThreadPinned } from '@/features/workspace/utils'
-
+import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
+  CloudUploadIcon,
+  Columns2Icon,
+  CopyIcon,
+  FileDiffIcon,
+  FolderOpenIcon,
+  GitBranchIcon,
+  GitCommitHorizontalIcon,
+  GitForkIcon,
+  MoreHorizontalIcon,
+  PinIcon,
+  PinOffIcon,
+  Settings2Icon,
+  UploadIcon,
+  XIcon
+} from 'lucide-react'
 import { useThreadPlacement } from '../utils'
 
 type ThreadActionsMenuProps = {
@@ -90,18 +88,18 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
         <IconTooltip label={t`Thread actions`}>
           <PopoverAnchor asChild>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-xs" aria-label={t`Thread actions`} className="text-muted-foreground">
+              <Button variant='ghost' size='icon-xs' aria-label={t`Thread actions`} className='text-muted-foreground'>
                 <MoreHorizontalIcon />
               </Button>
             </DropdownMenuTrigger>
           </PopoverAnchor>
         </IconTooltip>
-        <DropdownMenuContent align="end" className="w-64" onCloseAutoFocus={handleMenuCloseAutoFocus}>
+        <DropdownMenuContent align='end' className='w-64' onCloseAutoFocus={handleMenuCloseAutoFocus}>
           {location ? (
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="flex min-w-0 items-center gap-2">
-                <ProjectAvatar project={location.project} size="sm" />
-                <span className="truncate">{location.name}</span>
+              <DropdownMenuLabel className='flex min-w-0 items-center gap-2'>
+                <ProjectAvatar project={location.project} size='sm' />
+                <span className='truncate'>{location.name}</span>
               </DropdownMenuLabel>
               <DropdownMenuItem onSelect={() => revealInFinder(location.root)}>
                 <FolderOpenIcon />
@@ -125,7 +123,7 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
               <DropdownMenuGroup>
                 <DropdownMenuItem disabled={isBusy} onSelect={handleOpenBranches}>
                   <GitBranchIcon />
-                  <span className="min-w-0 flex-1 truncate">{status.branch ?? t`Detached HEAD`}</span>
+                  <span className='min-w-0 flex-1 truncate'>{status.branch ?? t`Detached HEAD`}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem disabled={isBusy} onSelect={() => startCommit(root, 'commitPush')}>
                   <CloudUploadIcon />
@@ -140,14 +138,14 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
                   <Trans>Push</Trans>
                 </DropdownMenuItem>
                 {summary ? (
-                  <DropdownMenuLabel className="flex items-center gap-2 font-normal text-muted-foreground">
-                    <FileDiffIcon className="size-4" />
-                    <span className="min-w-0 flex-1 truncate">
+                  <DropdownMenuLabel className='flex items-center gap-2 font-normal text-muted-foreground'>
+                    <FileDiffIcon className='size-4' />
+                    <span className='min-w-0 flex-1 truncate'>
                       {base ? t`Changes vs ${base}` : t`Uncommitted changes`}
                     </span>
-                    <span className="flex shrink-0 gap-1.5 font-mono text-xs tabular-nums">
-                      <span className="text-diff-added">+{formatCount(summary.added)}</span>
-                      <span className="text-diff-deleted">−{formatCount(summary.removed)}</span>
+                    <span className='flex shrink-0 gap-1.5 font-mono text-xs tabular-nums'>
+                      <span className='text-diff-added'>+{formatCount(summary.added)}</span>
+                      <span className='text-diff-deleted'>−{formatCount(summary.removed)}</span>
                     </span>
                   </DropdownMenuLabel>
                 ) : null}
@@ -192,7 +190,7 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
         </DropdownMenuContent>
       </DropdownMenu>
       {root !== null ? (
-        <PopoverContent align="end" className="w-72 gap-0 p-1">
+        <PopoverContent align='end' className='w-72 gap-0 p-1'>
           <BranchPicker root={root} onDone={() => setBranchOpen(false)} />
         </PopoverContent>
       ) : null}

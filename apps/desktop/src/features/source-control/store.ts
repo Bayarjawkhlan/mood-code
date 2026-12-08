@@ -1,11 +1,10 @@
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { create } from 'zustand'
-
 import { useSettingsDialog } from '@/features/settings/store'
 import { translate } from '@/lib/i18n'
-import { type GitTool, ipc, type ScmProvider, type ScmProviderStatus } from '@/lib/ipc'
-
+import { ipc } from '@/lib/ipc'
+import type { GitTool, ScmProvider, ScmProviderStatus } from '@/lib/ipc'
 import { DEFAULT_SCM_PROVIDERS, GIT_MISSING_TEXT, SCM_PROVIDERS } from './constants'
 import type { InstallTarget } from './types'
 

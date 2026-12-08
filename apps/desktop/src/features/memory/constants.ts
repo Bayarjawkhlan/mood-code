@@ -1,8 +1,5 @@
 import { msg } from '@lingui/core/macro'
 
-// Mirrors CLAUDE_CHEAP_MODEL in src-tauri/src/git.rs, which the curator uses when no model is set.
-export const CURATOR_DEFAULT_MODEL = 'haiku'
-
 export const CURATOR_KINDS = ['claude', 'codex'] as const
 
 export const CURATOR_IDLE_MS = 10 * 60 * 1000

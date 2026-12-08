@@ -1,9 +1,7 @@
 import { Fragment, useEffect } from 'react'
 import { useGroupRef } from 'react-resizable-panels'
-
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { ipc } from '@/lib/ipc'
-
 import { useEditor } from '../store'
 import { isOpenBuffer, reloadIfClean } from '../utils'
 import { EditorGroup } from './editor-group'
@@ -47,8 +45,8 @@ export const EditorPanel = () => {
 
   const groupIds = groupIdsKey.split(',')
   return (
-    <div data-shortcut-context="editor" data-editor-panel className="flex h-full min-w-0 flex-col bg-background">
-      <ResizablePanelGroup orientation="horizontal" groupRef={panelGroupRef} className="min-h-0 flex-1">
+    <div data-shortcut-context='editor' data-editor-panel className='flex h-full min-w-0 flex-col bg-background'>
+      <ResizablePanelGroup orientation='horizontal' groupRef={panelGroupRef} className='min-h-0 flex-1'>
         {groupIds.map((id, index) => (
           <Fragment key={id}>
             {index > 0 ? <ResizableHandle /> : null}

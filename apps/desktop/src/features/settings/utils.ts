@@ -1,7 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
-
 import { parseCustomFormatters, parseFormatterTools } from '@/features/formatter/store'
 import { parseScmProviders } from '@/features/source-control/store'
 import { parseUserThemes } from '@/features/themes/utils'
@@ -13,8 +12,8 @@ import {
 } from '@/features/workspace/constants'
 import type { SnoozePreset } from '@/features/workspace/types'
 import { i18n, searchText, translate } from '@/lib/i18n'
-import { type Access, type AgentKind, type FontFamily, ipc, type ProviderInstance } from '@/lib/ipc'
-
+import { ipc } from '@/lib/ipc'
+import type { Access, AgentKind, FontFamily, ProviderInstance } from '@/lib/ipc'
 import {
   ACCESS_OPTIONS,
   AUTO_SETTLE_DAYS,
@@ -39,18 +38,11 @@ import {
   VOICE_LANGUAGE_CODES
 } from './constants'
 import { DEFAULT_SETTINGS, useSettings } from './store'
-import type {
-  CommitAgent,
-  Settings,
-  SettingsField,
-  SettingsRowDef,
-  SettingsSection,
-  SettingsSectionDef
-} from './types'
+import type { CommitAgent, Settings, SettingsField, SettingsRowDef, SettingsSection, SettingsSectionDef } from './types'
 
 type SectionEntry = (typeof SETTINGS_SECTIONS)[number]
 
-const rowsOf = (section: SectionEntry): readonly SettingsRowDef[] => section.rows
+const rowsOf = (section: SectionEntry): ReadonlyArray<SettingsRowDef> => section.rows
 
 export const componentOf = (section: SettingsSectionDef) => section.component ?? null
 
@@ -58,12 +50,15 @@ export const getSection = (id: SettingsSection): SectionEntry =>
   SETTINGS_SECTIONS.find((section) => section.id === id) ?? SETTINGS_SECTIONS[0]
 
 export const navGroups = () =>
-  SETTINGS_SECTIONS.reduce<{ label: SectionEntry['group']; sections: SectionEntry[] }[]>((groups, section) => {
-    const last = groups.at(-1)
-    if (last && last.label.id === section.group.id) last.sections.push(section)
-    else groups.push({ label: section.group, sections: [section] })
-    return groups
-  }, [])
+  SETTINGS_SECTIONS.reduce<Array<{ label: SectionEntry['group']; sections: Array<SectionEntry> }>>(
+    (groups, section) => {
+      const last = groups.at(-1)
+      if (last && last.label.id === section.group.id) last.sections.push(section)
+      else groups.push({ label: section.group, sections: [section] })
+      return groups
+    },
+    []
+  )
 
 export const searchRows = (query: string) => {
   const needle = query.trim().toLowerCase()
@@ -85,7 +80,7 @@ export const searchRows = (query: string) => {
   }).filter((match) => match.isWhole || match.rows.length > 0)
 }
 
-export const rowGroups = (rows: readonly SettingsRowDef[]) =>
+export const rowGroups = (rows: ReadonlyArray<SettingsRowDef>) =>
   rows.reduce<Array<{ label: MessageDescriptor | null; rows: Array<SettingsRowDef> }>>((groups, row) => {
     const label = row.group ?? null
     const last = groups.at(-1)
@@ -94,10 +89,10 @@ export const rowGroups = (rows: readonly SettingsRowDef[]) =>
     return groups
   }, [])
 
-const pick = (source: Settings, fields: SettingsField[]) =>
+const pick = (source: Settings, fields: Array<SettingsField>) =>
   Object.fromEntries(fields.map((field) => [field, source[field]])) as Partial<Settings>
 
-export const sectionFields = (id: SettingsSection) => rowsOf(getSection(id)).map((row) => row.field)
+const sectionFields = (id: SettingsSection) => rowsOf(getSection(id)).map((row) => row.field)
 
 // Lists load from state.json as new arrays, so they compare by value.
 const sameValue = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
@@ -183,7 +178,7 @@ const parseSnoozePreset = (raw: unknown): SnoozePreset | null => {
 }
 
 // An empty or unreadable list falls back to the defaults, so every snooze menu has choices.
-export const parseSnoozePresets = (raw: unknown): Array<SnoozePreset> => {
+const parseSnoozePresets = (raw: unknown): Array<SnoozePreset> => {
   const presets = Array.isArray(raw)
     ? raw.map(parseSnoozePreset).filter((preset): preset is SnoozePreset => preset !== null)
     : []

@@ -2,17 +2,19 @@
 
 ## TypeScript
 
-- Formatting: 2 spaces, single quotes, no semicolons, 120 columns. Match the file you are in.
+- Formatting is oxfmt's, configured in `.oxfmtrc.json`: run `pnpm fmt` instead of formatting by hand.
 - `any` is not allowed. Prefer inferred types; derive types from constants (`(typeof THEMES)[number]['id']`) instead of
   repeating string unions.
 - Discriminated unions for anything with variants (`AgentEvent`, `ChatItem`), and a `switch` that covers every case.
 - Import app code through `@/` (`@/*` → `./src/*`), never long relative paths across features.
-- Use `??`, not `||`, for fallbacks.
+- Use `??`, not `||`, for fallbacks (lint: `typescript/prefer-nullish-coalescing`).
+- Handle every promise (lint: `typescript/no-floating-promises` and `typescript/no-misused-promises`). These three
+  rules need type information, so they run in `pnpm lint`, not in the pre-commit hook.
 
 ## Rust
 
 - `cargo fmt` owns formatting; `cargo clippy` must be clean. Edition 2024.
-- See [rust/conventions.md](rust/conventions.md) for errors, async and naming.
+- See [Rust conventions](../../apps/desktop/docs/rules/rust/conventions.md) for errors, async and naming.
 
 ## Comments
 

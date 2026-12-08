@@ -1,10 +1,8 @@
 import { useLingui } from '@lingui/react/macro'
-import { RotateCcwIcon } from 'lucide-react'
-
 import { PROVIDER_ACCENTS } from '@/features/models/constants'
 import { formatDuration, percentLeft, windowLength, windowTitle } from '@/features/models/utils'
 import type { AgentKind, UsageWindow } from '@/lib/ipc'
-
+import { RotateCcwIcon } from 'lucide-react'
 import { useSettings } from '../store'
 
 type UsageMeterProps = { limit: UsageWindow; provider: AgentKind; now: number }
@@ -25,23 +23,23 @@ export const UsageMeter = ({ limit, provider, now }: UsageMeterProps) => {
   const summary = resetsIn === null ? `${shown}% ${word}` : t`${shown}% ${word}, resets in ${formatDuration(resetsIn)}`
 
   return (
-    <div className="grid grid-cols-[150px_minmax(0,1fr)] items-center gap-6 px-4 py-3">
-      <div className="flex min-w-0 flex-col">
-        <span className="truncate text-[13px] text-foreground">{windowTitle(limit)}</span>
-        <span className="flex items-baseline gap-1.5">
-          <span className="text-2xl leading-8 font-medium tabular-nums text-foreground">{shown}%</span>
-          <span className="text-xs text-muted-foreground">{word}</span>
+    <div className='grid grid-cols-[150px_minmax(0,1fr)] items-center gap-6 px-4 py-3'>
+      <div className='flex min-w-0 flex-col'>
+        <span className='truncate text-[13px] text-foreground'>{windowTitle(limit)}</span>
+        <span className='flex items-baseline gap-1.5'>
+          <span className='text-2xl leading-8 font-medium text-foreground tabular-nums'>{shown}%</span>
+          <span className='text-xs text-muted-foreground'>{word}</span>
         </span>
       </div>
 
       <div
-        role="img"
+        role='img'
         aria-label={`${windowTitle(limit)}: ${summary}`}
-        className="relative h-7 overflow-hidden rounded-md bg-muted/60"
+        className='relative h-7 overflow-hidden rounded-md bg-muted/60'
         style={{ backgroundImage: USED_HATCH }}
       >
         <div
-          className="absolute inset-y-0 left-0 rounded-l-md"
+          className='absolute inset-y-0 left-0 rounded-l-md'
           style={{
             width: `${shown}%`,
             backgroundColor: `color-mix(in oklab, ${PROVIDER_ACCENTS[provider]} 45%, var(--card))`
@@ -50,13 +48,13 @@ export const UsageMeter = ({ limit, provider, now }: UsageMeterProps) => {
         {timeLeft === null ? null : (
           <div
             title={t`Time left in this window`}
-            className="absolute inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground/80"
+            className='absolute inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground/80'
             style={{ left: `${timeLeft * 100}%` }}
           />
         )}
         {resetsIn === null ? null : (
-          <span className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 text-[11px] leading-4 tabular-nums text-foreground">
-            <RotateCcwIcon className="size-3 text-muted-foreground" aria-hidden />
+          <span className='absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 text-[11px] leading-4 text-foreground tabular-nums'>
+            <RotateCcwIcon className='size-3 text-muted-foreground' aria-hidden />
             {formatDuration(resetsIn)}
           </span>
         )}

@@ -1,9 +1,7 @@
 import type { ComponentProps, ReactElement, ReactNode } from 'react'
-
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-
 import { useCommandKeys } from '../store'
 import type { KeyBinding } from '../types'
 import { ComboKeys } from './combo-keys'
@@ -27,7 +25,7 @@ export const IconTooltip = ({ label, command, combo, side = 'bottom', children }
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side={side} className="flex items-center gap-2">
+      <TooltipContent side={side} className='flex items-center gap-2'>
         {label}
         {keys ? <ComboKeys combo={keys} /> : null}
       </TooltipContent>
@@ -58,7 +56,7 @@ export const IconButton = ({
 }: IconButtonProps) => (
   <IconTooltip label={label} command={command} combo={combo} side={side}>
     {/* A disabled button fires no pointer events, so the wrapper keeps the tooltip working. */}
-    <span className="inline-flex">
+    <span className='inline-flex'>
       <Button
         variant={variant}
         size={size}

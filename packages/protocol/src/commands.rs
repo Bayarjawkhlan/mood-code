@@ -1,6 +1,10 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::pull_requests::{
+    PullRequestAction, PullRequestDetail, PullRequestRepo, PullRequestScope,
+    PullRequestStateFilter, PullRequestSummary,
+};
 use crate::settings::{
     AccountActionKind, ProviderLimitsView, ServerSettingsView, SettingChange, UsageRange, UsageView,
 };
@@ -166,6 +170,34 @@ pub enum Command {
         range: UsageRange,
     },
     GetUsageLimits,
+    // `project_ids` narrows the list to those projects' repositories; absent means every project.
+    ListPullRequests {
+        state: PullRequestStateFilter,
+        scope: PullRequestScope,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
+        labels: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        author: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        project_ids: Option<Vec<String>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        after: Option<String>,
+    },
+    // A desktop asks its environments this to list their projects' pull requests with its own `gh`.
+    ListPullRequestRepos,
+    GetPullRequest {
+        repo: String,
+        number: u64,
+    },
+    ActOnPullRequest {
+        repo: String,
+        number: u64,
+        action: PullRequestAction,
+    },
     TerminalList {
         project_id: String,
     },
@@ -379,6 +411,22 @@ pub enum CommandResult {
     GetUsageLimits {
         providers: Vec<ProviderLimitsView>,
     },
+    // `total` counts every match on GitHub; `next_cursor` is null on the last page.
+    ListPullRequests {
+        pull_requests: Vec<PullRequestSummary>,
+        total: u32,
+        #[serde(default)]
+        next_cursor: Option<String>,
+        viewer: String,
+        repos: Vec<PullRequestRepo>,
+    },
+    ListPullRequestRepos {
+        repos: Vec<PullRequestRepo>,
+    },
+    GetPullRequest {
+        pull_request: PullRequestDetail,
+    },
+    ActOnPullRequest,
     TerminalList {
         terminals: Vec<TerminalView>,
     },
@@ -536,6 +584,10 @@ impl Command {
             | Self::AccountAction { .. }
             | Self::GetUsage { .. }
             | Self::GetUsageLimits
+            | Self::ListPullRequests { .. }
+            | Self::ListPullRequestRepos
+            | Self::GetPullRequest { .. }
+            | Self::ActOnPullRequest { .. }
             | Self::TerminalList { .. }
             | Self::TerminalOpen { .. }
             | Self::TerminalInput { .. }

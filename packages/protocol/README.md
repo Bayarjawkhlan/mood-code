@@ -104,6 +104,14 @@ phone, is broadcast as `serverSettingsChanged`.
 A desktop that lists `usage.v1` answers `getUsage` (cost and processed tokens over a range, per hour for `24h` and per
 day otherwise, and per provider) and `getUsageLimits` (each signed-in account's session and weekly windows).
 
+A desktop that lists `pullRequests.v1` answers `listPullRequests` (GitHub pull requests of its projects' repositories,
+its environments' included, 30 a page with a cursor, filtered by state, scope, labels, author and projects),
+`getPullRequest` (body, checks, reviewers, activity and changed files with GitHub's patch per file) and
+`actOnPullRequest` (merge with a method, approve, request changes, comment). It runs them with its own `gh`, so an
+environment only answers `listPullRequestRepos` with its projects' repositories. Failures (`gh` missing or signed out,
+GitHub turned off in its settings) come back as `invalidState` with a message the phone shows as it is. Times are
+milliseconds since the epoch.
+
 ## Plaintext signals are advisory
 
 WebSocket close codes (4403 included) and `hsError` frames travel in plaintext, so anyone on the path can forge them.

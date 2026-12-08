@@ -41,7 +41,7 @@ account in between; the frames are encrypted by the protocol, not by TLS
 ### A desktop as the client
 
 A second Mac uses the same server as an environment ([ADR 0019](../adr/0019-environments-reuse-the-phone-protocol.md)).
-Pair a desktop issues an 8-character code instead of a QR: the client fetches the server's key with a plaintext
+Pair a desktop issues a 16-character code instead of a QR: the client fetches the server's key with a plaintext
 `keyRequest` (answered only while a code is live), derives the pairing token from the code, and both screens show
 the fingerprints to compare before Allow. The paired device has kind `desktop`, which unlocks the `desktop*` commands
 and events: whole Thread and Project values, since both ends must run the same app version.
@@ -59,7 +59,7 @@ with `desktopFolderList` and adds the folder with `desktopProjectAdd`. On a vers
 makes the next session send `appUpdate` before the version check closes it; the remote runs its own updater and
 restarts, and the client retries until the versions match.
 
-Over SSH the client runs the system `ssh` (`environments/ssh.rs`; `MOOD_CODE_SSH` swaps the program in tests): a
+Over SSH the client runs the system `ssh` (`environments/ssh.rs`; `MOOD_CODE_SSH` swaps the program in debug builds): a
 shell script sent on stdin reads `listening.json` from the other app's data dir (port, key, name), starts the app if
 needed, and for pairing writes a single-use grant to `ssh-grants/`. The server redeems a grant only from a loopback
 peer and pairs it as a desktop without Allow, since the SSH login already proved the account. Each session then

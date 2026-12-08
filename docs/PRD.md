@@ -162,29 +162,31 @@ Chromium runtimes. One Tauri app cuts that memory.
   revokes paired devices. A paired phone lists, reads and drives threads (send, start, stop, approve, answer the
   agent's questions, snooze, settle) with live updates, opens project terminals that also show as desktop tabs, and reads project files, all
   while the window is hidden. `packages/protocol/bin/mood-remote.ts` does the same from a terminal.
-- **Environments** (spec `_root/0033`): another computer running Mood Code becomes an environment of this
-  window. On it, Settings → Devices → **Pair a desktop** shows a single-use 8-character code (5 minutes) and a link;
-  here, Settings → Environments → **Add environment** takes the address and code or the link, both screens show the
-  key fingerprints, and the other computer Allows it. Cancelling while it waits abandons the pairing. The **SSH** tab
-  takes a host (suggested from `~/.ssh/config`), username and port, runs the system `ssh` with keys only, starts Mood
-  Code there when it is not running (hidden; `xvfb-run` on Linux), shows the other computer's key to confirm, and pairs
-  through a forwarded port without Allow; the tunnel reopens with backoff. Settings → Devices → Listen on **This
-  computer only (SSH)** keeps the server off the network. The paired desktop is listed and revoked like a phone.
-  Environments list their status (connecting, connected, offline with retry, needs update when the versions differ,
-  updating, revoked), machine and accounts, and can be renamed, reconnected and removed. When the other computer runs
-  a different version and is reached over SSH, **Update** has its own updater check, download and restart, and the
-  link reconnects when both versions match. Their projects show in the new thread palette and the project filter
-  under the environment's name; **Add project** asks which computer when there are environments, then browses the
-  other computer's folders under its home. Their threads list in the sidebar with the environment's name and are
-  driven from here (send, start, stop, model and access changes, approvals, Questions, settle, snooze). Offline
-  environments keep their threads listed, greyed, and readable. A remote project's files open, edit and save in the
-  file tree and editor; the tree creates, renames, copies, moves and trashes them on the other computer (its Trash)
-  and refreshes when they change there. Its terminals (and **Open terminal** on the Environments page, in the other
-  computer's home folder) run there as bottom panel tabs. Git, Search, Scripts, formatters and language servers are not
-  available on remote projects yet. A paired phone sees the environments' projects and threads too, named by
-  environment when there are two or more, its new thread sheet asks the environment first, and its terminals on a
-  remote project run on that computer through this one; forks, pins, archive and queue edits on remote threads come
-  later.
+- **Environments** (spec `_root/0033`): another computer running Mood Code becomes an environment of this window. On it,
+  Settings → Devices → **Pair a desktop** shows a single-use 16-character code (5 minutes) and a link; here, Settings →
+  Environments → **Add environment** takes the address and code or the link, both screens show the key fingerprints, and
+  the other computer Allows it; its Allow dialog says the pairing gives that desktop terminals and files there.
+  Cancelling while it waits abandons the pairing. The **SSH** tab takes a host (suggested from `~/.ssh/config`),
+  username and port, runs the system `ssh` with keys only, starts Mood Code there when it is not running (hidden;
+  `xvfb-run` on Linux), turns its server on for this computer only when adding finds it off and says so (a later
+  reconnect never does), shows the other computer's key to confirm, and pairs through a forwarded port without Allow;
+  the tunnel reopens with backoff. Settings → Devices → Listen on **This computer only (SSH)** keeps the server off the
+  network. The paired desktop is listed and revoked like a phone. Environments list their status (connecting, connected,
+  offline with retry, needs update when the versions differ, updating, revoked), machine and accounts, and can be
+  renamed, reconnected and removed; removing one asks it to forget this computer, and when it cannot be reached the
+  toast says to revoke this computer there. When the other computer runs a different version and is reached over SSH,
+  **Update** has its own updater check, download and restart, and the link reconnects when both versions match. Their
+  projects show in the new thread palette and the project filter under the environment's name; **Add project** asks
+  which computer when there are environments, then browses the other computer's folders under its home. Their threads
+  list in the sidebar with the environment's name and are driven from here (send, start, stop, model and access changes,
+  approvals, Questions, settle, snooze). Offline environments keep their threads listed, greyed, and readable. A remote
+  project's files open, edit and save in the file tree and editor; the tree creates, renames, copies, moves and trashes
+  them on the other computer (its Trash) and refreshes when they change there. Its terminals (and **Open terminal** on
+  the Environments page, in the other computer's home folder) run there as bottom panel tabs. Git, Search, Scripts,
+  formatters and language servers are not available on remote projects yet. A paired phone sees the environments'
+  projects and threads too, named by environment when there are two or more, its new thread sheet asks the environment
+  first, and its terminals on a remote project run on that computer through this one; forks, pins, archive and queue
+  edits on remote threads come later.
 
 - **Languages and time format** (spec `desktop/0024`): the desktop app speaks English and German (Lingui, PO catalogs),
   picked in Settings → Appearance → Language (System, English, Deutsch) and applied at once, native menu bar included.

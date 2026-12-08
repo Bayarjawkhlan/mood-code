@@ -33,3 +33,21 @@ first need that logic moved to Rust or run in an embedded JavaScript runtime.
 - A Linux box needs a display stack (`webkit2gtk`, `xvfb`) to run the app; a bare server cannot host an environment yet.
 - The remote machine runs a full app with its memory cost.
 - The protocol grows desktop-only messages that phones ignore.
+
+## Security review 2026-12-08
+
+- The desktop pairing code is 16 characters (80 bits), shown as `ABCD-EFGH-JKLM-NPQR`. The hs1 token id is an unsalted
+  hash of the code, so anyone who sees hs1 can test guesses offline; 40 bits was too few for that. The Allow dialog
+  for a desktop now says that pairing gives it terminals and files on this computer.
+- `is_desktop_only` is an exhaustive match for commands and events, and a test checks every fixture against the list.
+- Removing an environment sends `desktopUnpair` so the remote forgets this computer's device record; when the remote
+  is offline, the toast asks the user to revoke this computer there.
+- Remote file writes go through the folder's descriptor (`openat`, `renameat`), so swapping a folder above it for a
+  symlink cannot move the write out of the project. The folder browser refuses dot folders, and home itself cannot
+  be added as a project.
+- Link addresses and the SSH target from the web view are validated again in Rust. Adding over SSH turns the remote
+  server on (This computer only) only when it is off and tells the user; a reconnect never changes it. `pgrep` only
+  looks at the user's own processes, the tunnel's stderr is drained, `MOOD_CODE_SSH` works in debug builds only, and
+  the client key is cloned instead of copied out as bytes.
+- Open decision for the owner: replacing code pairing with a PAKE (SPAKE2 or CPace), which would remove the offline
+  guessing attack instead of making it expensive.

@@ -60,12 +60,13 @@ clients that arrive through an SSH tunnel.
 - From a phone, a `sendPrompt` or `startThread` whose text starts with `/` (after spaces) gets `badRequest`: agent
   CLIs read it as a command (`/model`, `/permissions`). `bridge.rs` refuses it before it reaches the web view.
 - `desktop*` commands from a phone get `badRequest`, and desktop-only events never reach a phone (`hub.rs`).
-- Every pairing waits for **Allow** on the desktop; there is no setting to skip it. A desktop code is 40 bits, so the
-  fingerprints on both screens are what stops a stranger who guessed it; the key request is answered only while a
-  code is live. The one exception is an SSH grant: a file in `ssh-grants/` owned by this user and not writable by
+- Every pairing waits for **Allow** on the desktop; there is no setting to skip it. A desktop code is 80 bits because
+  hs1's token id lets anyone who sees it test guesses offline; the fingerprints on both screens are the second check,
+  and the key request is answered only while a code is live. The one exception is an SSH grant: a file in `ssh-grants/` owned by this user and not writable by
   others, at most 10 minutes old, redeemed once and only from a loopback peer. It pairs a desktop, never a phone.
 - `fileWrite`, `fileCreate`, `fileRename`, `fileTrash`, `fileTransfer`, `fileWatch`, `desktopTerminalOpen`,
-  `desktopFolderList`, `desktopProjectAdd` and `appUpdate` are desktop-only. A write replaces an existing regular file
+  `desktopFolderList`, `desktopProjectAdd`, `appUpdate` and `desktopUnpair` are desktop-only; `is_desktop_only` is an
+  exhaustive match, so a new command does not compile until it is classed. A write replaces an existing regular file
   atomically, never creates folders, never follows a symlink, and is refused over 2 MiB. Create, rename, trash, copy
   and move never follow the item's own final symlink and refuse a folder outside the root; trash uses the remote's
   Trash. The folder browser lists real folders under the remote's home only, without dot folders.

@@ -174,5 +174,33 @@
     ]
   },
   { "type": "fileRead", "path": "src/main.rs", "text": "fn main() {}\n", "binary": false, "size": 13, "truncated": false },
-  { "type": "fileRead", "path": "icon.png", "text": null, "binary": true, "size": 20480, "truncated": false }
+  { "type": "fileRead", "path": "icon.png", "text": null, "binary": true, "size": 20480, "truncated": false },
+  {
+    "type": "desktopSync",
+    "projects": [{ "id": "p1", "name": "app", "path": "/Users/me/app" }],
+    "threads": [{ "id": "t1", "projectId": "p1", "title": "Fix the build", "items": [], "subThreads": [] }],
+    "pending": [
+      {
+        "threadId": "t1",
+        "approvals": [{ "requestId": "a1", "kind": "command", "tool": "Bash", "detail": "ls" }],
+        "questions": []
+      }
+    ],
+    "providers": { "instances": [], "statuses": {} }
+  },
+  {
+    "type": "desktopThread",
+    "thread": {
+      "id": "t1",
+      "projectId": "p1",
+      "title": "Fix the build",
+      "items": [{ "id": "i1", "kind": "assistant", "text": "Done." }],
+      "subThreads": []
+    },
+    "omitted": 0
+  },
+  { "type": "desktopSend", "disposition": "queued" },
+  { "type": "desktopStart", "threadId": "t2" },
+  { "type": "desktopSetChoice" },
+  { "type": "desktopAnswerQuestion" }
 ]

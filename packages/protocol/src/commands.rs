@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::views::{
     ApprovalView, ChatItemView, FileEntry, ProjectView, QuestionView, SnoozeOption, SubThreadView,
@@ -133,6 +134,35 @@ pub enum Command {
         #[cfg_attr(feature = "ts", ts(optional))]
         max_bytes: Option<u32>,
     },
+    // Desktop clients only (`desktop.v1`). The JSON values are the remote desktop's own thread, project and prompt
+    // shapes: a client connects only to a remote on its exact app version.
+    DesktopSync,
+    DesktopThread {
+        thread_id: String,
+    },
+    DesktopSend {
+        thread_id: String,
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        prompt: Value,
+    },
+    DesktopStart {
+        project_id: String,
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        choice: Value,
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        prompt: Value,
+    },
+    DesktopSetChoice {
+        thread_id: String,
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        choice: Value,
+    },
+    // `answers` is null when the user dismissed the questions.
+    DesktopAnswerQuestion {
+        thread_id: String,
+        request_id: String,
+        answers: Option<Vec<String>>,
+    },
     // Lets the desktop parse the request id of a command it doesn't know and answer `unknownCommand`.
     #[serde(other)]
     #[cfg_attr(feature = "ts", ts(skip))]
@@ -219,4 +249,52 @@ pub enum CommandResult {
         size: u64,
         truncated: bool,
     },
+    DesktopSync {
+        #[cfg_attr(feature = "ts", ts(type = "Array<unknown>"))]
+        projects: Vec<Value>,
+        #[cfg_attr(feature = "ts", ts(type = "Array<unknown>"))]
+        threads: Vec<Value>,
+        pending: Vec<DesktopPending>,
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        providers: Value,
+    },
+    // `omitted` counts the oldest items left out to keep the reply under the frame limit.
+    DesktopThread {
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        thread: Value,
+        omitted: u32,
+    },
+    DesktopSend {
+        disposition: Disposition,
+    },
+    DesktopStart {
+        thread_id: String,
+    },
+    DesktopSetChoice,
+    DesktopAnswerQuestion,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct DesktopPending {
+    pub thread_id: String,
+    #[cfg_attr(feature = "ts", ts(type = "Array<unknown>"))]
+    pub approvals: Vec<Value>,
+    #[cfg_attr(feature = "ts", ts(type = "Array<unknown>"))]
+    pub questions: Vec<Value>,
+}
+
+impl Command {
+    pub fn is_desktop_only(&self) -> bool {
+        matches!(
+            self,
+            Self::DesktopSync
+                | Self::DesktopThread { .. }
+                | Self::DesktopSend { .. }
+                | Self::DesktopStart { .. }
+                | Self::DesktopSetChoice { .. }
+                | Self::DesktopAnswerQuestion { .. }
+        )
+    }
 }

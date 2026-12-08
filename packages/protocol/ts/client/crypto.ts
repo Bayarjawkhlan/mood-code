@@ -19,6 +19,11 @@ export const LABEL_K2 = 'mcr1/k2'
 export const LABEL_TRANSPORT = 'mcr1/session'
 export const TOKEN_ID_BYTES = 16
 export const PAIR_SECRET_BYTES = 32
+export const LABEL_CODE_TOKEN = 'mcr1/code-token'
+export const LABEL_CODE_SECRET = 'mcr1/code-secret'
+export const PAIR_CODE_CHARS = 8
+// No I, O, 0 or 1, so a code read off another screen is never mistyped; 32 symbols give 40 bits.
+export const PAIR_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export const KEY_BYTES = 32
 export const TAG_BYTES = 16
 export const MAX_PLAINTEXT_BYTES = MAX_FRAME_BYTES - TAG_BYTES
@@ -260,9 +265,41 @@ export function parseHandshakeFrame(raw: string): HandshakeFrame {
         ...(max === undefined ? {} : { max })
       }
     }
+    case 'keyRequest':
+      return { kind: 'keyRequest', protocolVersion: field(value, 'protocolVersion', 'number') }
+    case 'desktopKey':
+      return { kind: 'desktopKey', k: field(value, 'k', 'string'), n: field(value, 'n', 'string') }
     default:
       throw new HandshakeError('unexpectedFrame', 'unknown handshake frame kind')
   }
+}
+
+export function normalizePairCode(code: string): string | null {
+  const cleaned = code.replace(/[\s-]/g, '').toUpperCase()
+  const valid = cleaned.length === PAIR_CODE_CHARS && [...cleaned].every((char) => PAIR_CODE_ALPHABET.includes(char))
+  return valid ? cleaned : null
+}
+
+// The pair token and secret of a desktop pairing code, so a code typed by hand is enough to run pair mode.
+export function codeToken(code: string): { tokenId: Uint8Array; pairSecret: Uint8Array } {
+  const normalized = normalizePairCode(code)
+  if (normalized === null) throw new HandshakeError('malformed', 'not a pairing code')
+  const token = kdf(LABEL_CODE_TOKEN, utf8Encode(normalized))
+  const tokenId = token.slice(0, TOKEN_ID_BYTES)
+  wipe(token)
+  return { tokenId, pairSecret: kdf(LABEL_CODE_SECRET, utf8Encode(normalized)) }
+}
+
+export function keyRequestFrame(protocolVersion: number = PROTOCOL_VERSION): string {
+  const frame: HandshakeFrame = { kind: 'keyRequest', protocolVersion }
+  return JSON.stringify(frame)
+}
+
+export function parseDesktopKey(raw: string): { publicKey: Uint8Array; machineName: string } {
+  const frame = parseHandshakeFrame(raw)
+  if (frame.kind === 'hsError') throw new HandshakeError('refused', frame.message, frame)
+  if (frame.kind !== 'desktopKey') throw new HandshakeError('unexpectedFrame', 'expected desktopKey')
+  return { publicKey: decodeKey(frame.k), machineName: frame.n }
 }
 
 function parsePayload(plaintext: Uint8Array): Record<string, unknown> {

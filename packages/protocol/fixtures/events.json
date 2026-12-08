@@ -83,5 +83,24 @@
   { "type": "terminalOutput", "terminalId": "term-1", "data": "total 48\r\ndrwxr-xr-x  12 me  staff  384 .\r\n" },
   { "type": "terminalExited", "terminalId": "term-1", "code": 0 },
   { "type": "deviceRevoked", "reason": "Removed on the desktop" },
-  { "type": "deviceRevoked" }
+  { "type": "deviceRevoked" },
+  {
+    "type": "desktopThreadChanged",
+    "thread": { "id": "t1", "projectId": "p1", "title": "Fix the build", "items": [], "subThreads": [] }
+  },
+  {
+    "type": "desktopItems",
+    "threadId": "t1",
+    "items": [{ "id": "i1", "kind": "assistant", "text": "Done." }],
+    "removed": [],
+    "reset": false
+  },
+  { "type": "desktopItems", "threadId": "t1", "subThreadId": "s1", "items": [], "removed": [], "reset": true },
+  {
+    "type": "desktopPending",
+    "pending": { "threadId": "t1", "approvals": [], "questions": [{ "requestId": "q1", "questions": [] }] }
+  },
+  { "type": "desktopProjects", "projects": [{ "id": "p1", "name": "app", "path": "/Users/me/app" }] },
+  { "type": "desktopThreadRemoved", "threadId": "t1" },
+  { "type": "desktopProviders", "providers": { "instances": [], "statuses": [], "models": {}, "lastChoice": null } }
 ]

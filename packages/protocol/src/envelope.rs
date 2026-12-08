@@ -94,6 +94,25 @@ pub enum HandshakeFrame {
     Hs1(Hs1),
     Hs2(Hs2),
     HsError(HsError),
+    // Pairing a desktop by code: the client asks for the remote's static key in plaintext, then closes.
+    KeyRequest(KeyRequest),
+    DesktopKey(DesktopKey),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct KeyRequest {
+    pub protocol_version: u16,
+}
+
+// Unauthenticated: the client shows the key's fingerprint, the remote shows its own, and the user compares them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct DesktopKey {
+    pub k: String,
+    pub n: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

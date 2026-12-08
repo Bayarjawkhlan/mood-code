@@ -132,6 +132,63 @@ export const commands = [
     "projectId": "proj-1",
     "path": "src/main.rs",
     "maxBytes": 65536
+  },
+  {
+    "type": "desktopSync"
+  },
+  {
+    "type": "desktopThread",
+    "threadId": "t1"
+  },
+  {
+    "type": "desktopSend",
+    "threadId": "t1",
+    "prompt": {
+      "text": "fix the build",
+      "images": []
+    }
+  },
+  {
+    "type": "desktopStart",
+    "projectId": "p1",
+    "choice": {
+      "instanceId": "claude",
+      "model": null,
+      "effort": null,
+      "fast": false,
+      "ultracode": false,
+      "access": "ask"
+    },
+    "prompt": {
+      "text": "fix the build",
+      "images": []
+    }
+  },
+  {
+    "type": "desktopSetChoice",
+    "threadId": "t1",
+    "choice": {
+      "instanceId": "claude",
+      "model": null,
+      "effort": null,
+      "fast": false,
+      "ultracode": false,
+      "access": "ask"
+    }
+  },
+  {
+    "type": "desktopAnswerQuestion",
+    "threadId": "t1",
+    "requestId": "q1",
+    "answers": [
+      "Yes"
+    ]
+  },
+  {
+    "type": "desktopAnswerQuestion",
+    "threadId": "t1",
+    "requestId": "q1",
+    "answers": null
   }
 ] satisfies Array<Command>
 
@@ -474,6 +531,74 @@ export const results = [
     "binary": true,
     "size": 20480,
     "truncated": false
+  },
+  {
+    "type": "desktopSync",
+    "projects": [
+      {
+        "id": "p1",
+        "name": "app",
+        "path": "/Users/me/app"
+      }
+    ],
+    "threads": [
+      {
+        "id": "t1",
+        "projectId": "p1",
+        "title": "Fix the build",
+        "items": [],
+        "subThreads": []
+      }
+    ],
+    "pending": [
+      {
+        "threadId": "t1",
+        "approvals": [
+          {
+            "requestId": "a1",
+            "kind": "command",
+            "tool": "Bash",
+            "detail": "ls"
+          }
+        ],
+        "questions": []
+      }
+    ],
+    "providers": {
+      "instances": [],
+      "statuses": {}
+    }
+  },
+  {
+    "type": "desktopThread",
+    "thread": {
+      "id": "t1",
+      "projectId": "p1",
+      "title": "Fix the build",
+      "items": [
+        {
+          "id": "i1",
+          "kind": "assistant",
+          "text": "Done."
+        }
+      ],
+      "subThreads": []
+    },
+    "omitted": 0
+  },
+  {
+    "type": "desktopSend",
+    "disposition": "queued"
+  },
+  {
+    "type": "desktopStart",
+    "threadId": "t2"
+  },
+  {
+    "type": "desktopSetChoice"
+  },
+  {
+    "type": "desktopAnswerQuestion"
   }
 ] satisfies Array<CommandResult>
 
@@ -664,6 +789,73 @@ export const events = [
   },
   {
     "type": "deviceRevoked"
+  },
+  {
+    "type": "desktopThreadChanged",
+    "thread": {
+      "id": "t1",
+      "projectId": "p1",
+      "title": "Fix the build",
+      "items": [],
+      "subThreads": []
+    }
+  },
+  {
+    "type": "desktopItems",
+    "threadId": "t1",
+    "items": [
+      {
+        "id": "i1",
+        "kind": "assistant",
+        "text": "Done."
+      }
+    ],
+    "removed": [],
+    "reset": false
+  },
+  {
+    "type": "desktopItems",
+    "threadId": "t1",
+    "subThreadId": "s1",
+    "items": [],
+    "removed": [],
+    "reset": true
+  },
+  {
+    "type": "desktopPending",
+    "pending": {
+      "threadId": "t1",
+      "approvals": [],
+      "questions": [
+        {
+          "requestId": "q1",
+          "questions": []
+        }
+      ]
+    }
+  },
+  {
+    "type": "desktopProjects",
+    "projects": [
+      {
+        "id": "p1",
+        "name": "app",
+        "path": "/Users/me/app"
+      }
+    ]
+  },
+  {
+    "type": "desktopThreadRemoved",
+    "threadId": "t1"
+  },
+  {
+    "type": "desktopProviders",
+    "providers": {
+      "instances": [],
+      "statuses": [],
+      "models": {},
+      "lastChoice": null
+    }
   }
 ] satisfies Array<Event>
 
@@ -743,6 +935,15 @@ export const handshake = [
     "kind": "hsError",
     "code": "notFound",
     "message": "unknown device"
+  },
+  {
+    "kind": "keyRequest",
+    "protocolVersion": 1
+  },
+  {
+    "kind": "desktopKey",
+    "k": "j0mEPJnlZ7KxMwnKcDw4Xbpw0BqbUcAWJn7-0uoXg3w",
+    "n": "Studio"
   }
 ] satisfies Array<HandshakeFrame>
 

@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
+use crate::commands::DesktopPending;
 use crate::errors::ProtocolError;
 use crate::views::{ApprovalView, ChatItemView, QuestionView, ThreadSummary};
 
@@ -106,6 +108,37 @@ pub enum Event {
         #[cfg_attr(feature = "ts", ts(optional))]
         reason: Option<String>,
     },
+    // Sent only to paired desktops. A thread without its transcript: `items` and each sub-thread's `items` are empty.
+    DesktopThreadChanged {
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        thread: Value,
+    },
+    DesktopThreadRemoved {
+        thread_id: String,
+    },
+    // Sent only to desktops watching the thread. `items` are upserts in order, new ids last; `reset` means the list
+    // changed some other way and the client fetches the thread again.
+    DesktopItems {
+        thread_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        sub_thread_id: Option<String>,
+        #[cfg_attr(feature = "ts", ts(type = "Array<unknown>"))]
+        items: Vec<Value>,
+        removed: Vec<String>,
+        reset: bool,
+    },
+    DesktopPending {
+        pending: DesktopPending,
+    },
+    DesktopProjects {
+        #[cfg_attr(feature = "ts", ts(type = "Array<unknown>"))]
+        projects: Vec<Value>,
+    },
+    DesktopProviders {
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        providers: Value,
+    },
     // Clients ignore events from a newer desktop instead of failing the whole frame.
     #[serde(other)]
     #[cfg_attr(feature = "ts", ts(skip))]
@@ -113,6 +146,18 @@ pub enum Event {
 }
 
 impl Event {
+    pub fn is_desktop_only(&self) -> bool {
+        matches!(
+            self,
+            Self::DesktopThreadChanged { .. }
+                | Self::DesktopThreadRemoved { .. }
+                | Self::DesktopItems { .. }
+                | Self::DesktopPending { .. }
+                | Self::DesktopProjects { .. }
+                | Self::DesktopProviders { .. }
+        )
+    }
+
     pub fn thread_id(&self) -> Option<&str> {
         match self {
             Self::ThreadCreated { thread } | Self::ThreadUpdated { thread } => Some(&thread.id),
@@ -125,12 +170,18 @@ impl Event {
             | Self::PermissionResolved { thread_id, .. }
             | Self::QuestionRequested { thread_id, .. }
             | Self::QuestionResolved { thread_id, .. }
-            | Self::TurnEnded { thread_id, .. } => Some(thread_id),
+            | Self::TurnEnded { thread_id, .. }
+            | Self::DesktopItems { thread_id, .. }
+            | Self::DesktopThreadRemoved { thread_id } => Some(thread_id),
+            Self::DesktopPending { pending } => Some(&pending.thread_id),
             Self::Error { thread_id, .. } => thread_id.as_deref(),
             Self::DesktopStatus { .. }
             | Self::TerminalOutput { .. }
             | Self::TerminalExited { .. }
             | Self::DeviceRevoked { .. }
+            | Self::DesktopThreadChanged { .. }
+            | Self::DesktopProjects { .. }
+            | Self::DesktopProviders { .. }
             | Self::Unknown => None,
         }
     }

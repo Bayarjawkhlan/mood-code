@@ -500,6 +500,13 @@ function answer(command: Command, connection: Connection): Answer {
       if (!file) return notFound(`file ${path}`)
       return { result: { type: 'fileRead', path, ...file } }
     }
+    case 'desktopSync':
+    case 'desktopThread':
+    case 'desktopSend':
+    case 'desktopStart':
+    case 'desktopSetChoice':
+    case 'desktopAnswerQuestion':
+      return { error: { code: 'badRequest', message: 'Only a paired desktop can do that.', retryable: false } }
   }
 }
 

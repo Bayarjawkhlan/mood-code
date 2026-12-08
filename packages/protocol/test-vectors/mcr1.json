@@ -162,6 +162,42 @@
     "tagBytes": 16,
     "tokenIdBytes": 16
   },
+  "pairCodes": {
+    "alphabet": "ABCDEFGHJKLMNPQRSTUVWXYZ23456789",
+    "derived": [
+      {
+        "code": "ABCDEFGH",
+        "pairSecret": "DMN0fmVYh2WNfNWQdKiqDDsnWpwnfappQaeO-fR4r8g",
+        "tokenId": "XzGjAiqoj4NUwRnusLK16Q"
+      },
+      {
+        "code": "WXYZ2345",
+        "pairSecret": "pTO-Jnc6Nc6VO1U1WspG-iv_IF8lLLsMOIg5M5cTSX8",
+        "tokenId": "4rqM6aKbs-MLwj67Jfb_xA"
+      },
+      {
+        "code": "abcd-efgh",
+        "pairSecret": "DMN0fmVYh2WNfNWQdKiqDDsnWpwnfappQaeO-fR4r8g",
+        "tokenId": "XzGjAiqoj4NUwRnusLK16Q"
+      }
+    ],
+    "desktopKey": "{\"kind\":\"desktopKey\",\"k\":\"AWPCX2ioa7CSxD8YIYIYjFruYqyRuncS0vje7JK0A14\",\"n\":\"Studio\"}",
+    "invalid": [
+      "ABCDEFG",
+      "ABCDEFGHJ",
+      "ABCDEFG0",
+      "ABCDEFGI",
+      "ABCDEFG1",
+      "ABCDEFGO",
+      ""
+    ],
+    "keyRequest": "{\"kind\":\"keyRequest\",\"protocolVersion\":1}",
+    "labels": {
+      "secret": "mcr1/code-secret",
+      "token": "mcr1/code-token"
+    },
+    "length": 8
+  },
   "smallOrderPoints": [
     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
     "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",

@@ -4,14 +4,19 @@ import { describe, test } from 'node:test'
 import {
   CipherError,
   HandshakeError,
+  LABEL_CODE_SECRET,
+  LABEL_CODE_TOKEN,
   LABEL_K1,
   LABEL_K2,
   LABEL_TRANSPORT,
   MAX_PLAINTEXT_BYTES,
+  PAIR_CODE_ALPHABET,
+  PAIR_CODE_CHARS,
   PAIR_SECRET_BYTES,
   TAG_BYTES,
   TOKEN_ID_BYTES,
   checkedRandomBytes,
+  codeToken,
   createOpener,
   createSealer,
   deriveK1,
@@ -22,7 +27,11 @@ import {
   dh,
   fromBase64Url,
   keyPairFromSecret,
+  keyRequestFrame,
+  normalizePairCode,
   openHs1,
+  parseDesktopKey,
+  parseHandshakeFrame,
   parseHs1,
   toBase64Url,
   utf8Decode,
@@ -76,6 +85,15 @@ const vectors = JSON.parse(readFileSync(new URL('../../test-vectors/mcr1.json', 
   cases: Array<VectorCase>
   smallOrderPoints: Array<string>
   base64url: { valid: Array<{ text: string; hex: string }>; invalid: Array<string> }
+  pairCodes: {
+    alphabet: string
+    length: number
+    labels: { token: string; secret: string }
+    derived: Array<{ code: string; tokenId: string; pairSecret: string }>
+    invalid: Array<string>
+    keyRequest: string
+    desktopKey: string
+  }
 }
 
 const b = fromBase64Url
@@ -382,5 +400,47 @@ describe('input checks', () => {
     const handshake = start({})()
     handshake.discard()
     assert.throws(() => handshake.finish(pairVector.hs2), isFailure('unexpectedFrame'))
+  })
+})
+
+describe('desktop pairing codes', () => {
+  const codes = vectors.pairCodes
+
+  test('the alphabet, length and labels match Rust', () => {
+    assert.equal(codes.alphabet, PAIR_CODE_ALPHABET)
+    assert.equal(codes.length, PAIR_CODE_CHARS)
+    assert.equal(codes.labels.token, LABEL_CODE_TOKEN)
+    assert.equal(codes.labels.secret, LABEL_CODE_SECRET)
+  })
+
+  test('a code derives the same token id and pair secret as Rust', () => {
+    for (const { code, tokenId, pairSecret } of codes.derived) {
+      const derived = codeToken(code)
+      assert.equal(toBase64Url(derived.tokenId), tokenId, code)
+      assert.equal(toBase64Url(derived.pairSecret), pairSecret, code)
+    }
+  })
+
+  test('codes Rust refuses are refused', () => {
+    for (const code of codes.invalid) {
+      assert.equal(normalizePairCode(code), null, code)
+      assert.throws(() => codeToken(code), isFailure('malformed'))
+    }
+    assert.equal(normalizePairCode(' wxyz-2345 '), 'WXYZ2345')
+  })
+
+  test('the key request and the desktop key frames match Rust byte for byte', () => {
+    assert.equal(keyRequestFrame(PROTOCOL_VERSION), codes.keyRequest)
+    assert.deepEqual(parseHandshakeFrame(codes.keyRequest), { kind: 'keyRequest', protocolVersion: PROTOCOL_VERSION })
+    const desktop = vectors.cases[0]
+    if (!desktop) assert.fail('expected a vector case')
+    const { publicKey, machineName } = parseDesktopKey(codes.desktopKey)
+    assert.equal(toBase64Url(publicKey), desktop.desktopPublic)
+    assert.equal(machineName, 'Studio')
+    assert.throws(() => parseDesktopKey(codes.keyRequest), isFailure('unexpectedFrame'))
+    assert.throws(
+      () => parseDesktopKey('{"kind":"hsError","code":"notFound","message":"no code"}'),
+      isFailure('refused')
+    )
   })
 })

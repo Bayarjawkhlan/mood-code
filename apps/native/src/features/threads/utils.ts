@@ -4,9 +4,14 @@ import type { EnvironmentFilter } from '@/connection/storage'
 
 export type ThreadFilter = { projectId: string | null; environment: EnvironmentFilter | null; query: string }
 
+// A desktop thread whose turns run on one of its environments counts as running there.
+export function whereItRuns(thread: ThreadSummary): string | null {
+  return thread.runsOn?.name ?? thread.environmentName ?? null
+}
+
 function matches(thread: ThreadSummary, filter: ThreadFilter) {
   if (filter.projectId && thread.projectId !== filter.projectId) return false
-  if (filter.environment && (thread.environmentName ?? null) !== filter.environment.environment) return false
+  if (filter.environment && whereItRuns(thread) !== filter.environment.environment) return false
   const query = filter.query.trim().toLowerCase()
   return !query || thread.title.toLowerCase().includes(query)
 }
@@ -26,10 +31,20 @@ export function splitThreads(threads: Record<string, ThreadSummary>, filter: Thr
 
 // The desktop's own projects have no environment name; null stands for them. Two or more means the desktop relays
 // threads from other computers, so lists name the machine and a new thread asks which one runs it.
-export function environmentNames(projects: readonly ProjectView[]): (string | null)[] {
+export function environmentNames(
+  projects: readonly ProjectView[],
+  threads: readonly ThreadSummary[] = []
+): (string | null)[] {
   const names = new Set<string | null>([null])
   for (const project of projects) if (!project.archived) names.add(project.environmentName ?? null)
+  for (const thread of threads) if (thread.runsOn) names.add(thread.runsOn.name)
   return [...names]
+}
+
+// Under an environment filter, a desktop project stays pickable while one of its threads runs there.
+export function projectRunsOn(project: ProjectView, environment: string | null, threads: readonly ThreadSummary[]) {
+  if ((project.environmentName ?? null) === environment) return true
+  return threads.some((thread) => thread.projectId === project.id && whereItRuns(thread) === environment)
 }
 
 // A saved environment the desktop no longer reaches falls back to every environment.

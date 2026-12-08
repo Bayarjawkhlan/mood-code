@@ -6,8 +6,7 @@ import type { Components, ExtraProps } from 'react-markdown'
 import remarkBreaks from 'remark-breaks'
 import remarkGfm from 'remark-gfm'
 import { Button } from '@/components/ui/button'
-import { SkillChip } from '@/features/composer/components/skill-chip'
-import { skillSegments } from '@/features/composer/utils'
+import { PromptView } from '@/features/composer/components/prompt-view'
 import { CodeBlockFrame } from '@/features/response-links/components/code-block-frame'
 import { ChatLink, InlineCodePath, ToolDetailPaths } from '@/features/response-links/components/path-link'
 import type { ChatItem } from '@/features/workspace/types'
@@ -67,27 +66,9 @@ export const ChatItemView = memo(({ item, skillNames = NO_SKILLS }: ChatItemView
       return (
         <div
           data-prompt-id={item.id}
-          className='ml-auto flex max-w-[85%] flex-col gap-2 rounded-lg bg-secondary px-3 py-2 text-sm transition-shadow duration-500 data-[flash=true]:ring-2 data-[flash=true]:ring-ring'
+          className='ml-auto w-fit max-w-[85%] min-w-0 rounded-lg bg-secondary px-3 py-2 transition-shadow duration-500 data-[flash=true]:ring-2 data-[flash=true]:ring-ring'
         >
-          {item.images.length > 0 ? (
-            <div className='flex flex-wrap gap-1.5'>
-              {item.images.map((image, index) => (
-                <img
-                  key={index}
-                  src={`data:${image.mediaType};base64,${image.dataBase64}`}
-                  alt={image.name}
-                  className='size-16 rounded-md border object-cover'
-                />
-              ))}
-            </div>
-          ) : null}
-          {item.text ? (
-            <div className='whitespace-pre-wrap select-text'>
-              {skillSegments(item.text, skillNames).map((segment, index) =>
-                segment.kind === 'skill' ? <SkillChip key={index} name={segment.name} /> : segment.text
-              )}
-            </div>
-          ) : null}
+          <PromptView text={item.text} images={item.images} names={skillNames} />
         </div>
       )
     case 'assistant':

@@ -541,7 +541,7 @@ msgstr "{title} behält sein Tastenkürzel"
 msgid "{title}. {detail}"
 msgstr "{title}. {detail}"
 
-#: src/features/threads/components/chat-items.tsx:188
+#: src/features/threads/components/chat-items.tsx:169
 msgid "{tool} needs approval"
 msgstr "{tool} braucht Genehmigung"
 
@@ -852,7 +852,7 @@ msgstr "Alle Projekte"
 msgid "Allow"
 msgstr "Erlauben"
 
-#: src/features/threads/components/chat-items.tsx:192
+#: src/features/threads/components/chat-items.tsx:173
 msgid "Allow {tool}?"
 msgstr "{tool} erlauben?"
 
@@ -860,7 +860,7 @@ msgstr "{tool} erlauben?"
 msgid "Allow commands and edits without prompts."
 msgstr "Befehle und Änderungen ohne Nachfrage erlauben."
 
-#: src/features/threads/components/chat-items.tsx:213
+#: src/features/threads/components/chat-items.tsx:194
 msgid "Allow for this thread"
 msgstr "Für diesen Thread erlauben"
 
@@ -868,7 +868,7 @@ msgstr "Für diesen Thread erlauben"
 msgid "Allow mobile connections"
 msgstr "Mobile Verbindungen erlauben"
 
-#: src/features/threads/components/chat-items.tsx:209
+#: src/features/threads/components/chat-items.tsx:190
 msgid "Allow once"
 msgstr "Einmal erlauben"
 
@@ -969,7 +969,7 @@ msgstr "Fragen"
 msgid "Ask a side question without interrupting the turn"
 msgstr "Stelle eine Zwischenfrage, ohne den Durchlauf zu unterbrechen"
 
-#: src/features/composer/components/composer.tsx:84
+#: src/features/composer/components/composer.tsx:93
 msgid "Ask anything. @ to mention a file, / for commands"
 msgstr "Frag etwas. @ erwähnt eine Datei, / öffnet Befehle"
 
@@ -1018,23 +1018,23 @@ msgstr "bei Minute"
 msgid "At most {MAX_CUSTOM_ADDRESSES} addresses"
 msgstr "Höchstens {MAX_CUSTOM_ADDRESSES} Adressen"
 
-#: src/features/composer/components/composer.tsx:443
+#: src/features/composer/components/composer.tsx:510
 msgid "Attach"
 msgstr "Anhängen"
 
-#: src/features/composer/components/composer.tsx:399
+#: src/features/composer/components/composer.tsx:455
 msgid "Attach files"
 msgstr "Dateien anhängen"
 
-#: src/features/composer/components/composer.tsx:437
+#: src/features/composer/components/composer.tsx:504
 msgid "Attach files or a folder"
 msgstr "Dateien oder einen Ordner anhängen"
 
-#: src/features/composer/components/composer.tsx:400
+#: src/features/composer/components/composer.tsx:456
 msgid "Attach folders"
 msgstr "Ordner anhängen"
 
-#: src/features/composer/components/image-thumbnails.tsx:15
+#: src/features/composer/components/image-thumbnails.tsx:20
 msgid "Attached images"
 msgstr "Angehängte Bilder"
 
@@ -1459,6 +1459,7 @@ msgstr "Zum Bearbeiten klicken"
 #: src/components/ui/dialog.tsx:81
 #: src/components/ui/dialog.tsx:122
 #: src/components/ui/sheet.tsx:80
+#: src/features/composer/components/image-viewer.tsx:94
 #: src/features/editor/components/tab-context-menu.tsx:24
 #: src/features/menu-bar/constants.ts:54
 #: src/features/terminal/components/terminal-panel.tsx:196
@@ -1565,6 +1566,10 @@ msgstr "Code und Editor"
 #: src/features/settings/constants.ts:320
 msgid "Code font"
 msgstr "Code-Schrift"
+
+#: src/features/composer/utils.ts:619
+msgid "Code language: {label}"
+msgstr "Codesprache: {label}"
 
 #: src/features/settings/constants.ts:666
 msgid "Cold boot Android emulators"
@@ -1875,11 +1880,11 @@ msgstr "Vorschlag konnte nicht angewendet werden: {detail}"
 msgid "Could not ask for improvements: {detail}"
 msgstr "Verbesserungen konnten nicht angefragt werden: {detail}"
 
-#: src/features/composer/components/composer.tsx:383
+#: src/features/composer/components/composer.tsx:439
 msgid "Could not attach the image: {reason}"
 msgstr "Bild konnte nicht angehängt werden: {reason}"
 
-#: src/features/composer/components/composer.tsx:197
+#: src/features/composer/components/composer.tsx:228
 msgid "Could not attach: {reason}"
 msgstr "Anhängen fehlgeschlagen: {reason}"
 
@@ -1994,7 +1999,7 @@ msgstr "{name} konnte nicht geöffnet werden"
 msgid "Could not open the page"
 msgstr "Seite konnte nicht geöffnet werden"
 
-#: src/features/composer/components/composer.tsx:404
+#: src/features/composer/components/composer.tsx:460
 msgid "Could not open the picker: {reason}"
 msgstr "Auswahl konnte nicht geöffnet werden: {reason}"
 
@@ -2392,7 +2397,7 @@ msgid "Deletes Mood Code’s copy in its own data folder. A {name} installed els
 msgstr "Löscht die Kopie von Mood Code in dessen eigenem Datenordner. Ein anderswo auf diesem Mac installiertes {name} bleibt unberührt, und {language}-Dateien nutzen es, falls vorhanden."
 
 #: src/features/remote/components/pair-phone-dialog.tsx:135
-#: src/features/threads/components/chat-items.tsx:223
+#: src/features/threads/components/chat-items.tsx:204
 msgid "Deny"
 msgstr "Ablehnen"
 
@@ -2448,7 +2453,7 @@ msgstr "Diktieren"
 msgid "Dictation"
 msgstr "Diktat"
 
-#: src/features/composer/components/composer.tsx:215
+#: src/features/composer/components/composer.tsx:246
 msgid "Dictation failed: {reason}"
 msgstr "Diktat fehlgeschlagen: {reason}"
 
@@ -2785,7 +2790,7 @@ msgid "Extra High"
 msgstr "Extrahoch"
 
 #: src/features/sidebar/utils.ts:55
-#: src/features/threads/components/chat-items.tsx:116
+#: src/features/threads/components/chat-items.tsx:97
 msgid "failed"
 msgstr "fehlgeschlagen"
 
@@ -2827,7 +2832,7 @@ msgstr "feat(scope): what changed"
 msgid "Fewer {label}"
 msgstr "Weniger {label}"
 
-#: src/features/composer/utils.ts:490
+#: src/features/composer/utils.ts:919
 msgid "file"
 msgstr "Datei"
 
@@ -2870,7 +2875,7 @@ msgstr "einzuschließende Dateien (z. B. src, *.ts)"
 msgid "Files to include and exclude"
 msgstr "Dateien ein- und ausschließen"
 
-#: src/features/composer/components/composer.tsx:453
+#: src/features/composer/components/composer.tsx:523
 msgid "Files…"
 msgstr "Dateien…"
 
@@ -2961,7 +2966,7 @@ msgstr "Ordnername"
 msgid "Folder the schedule runs in"
 msgstr "Ordner, in dem der Zeitplan läuft"
 
-#: src/features/composer/components/composer.tsx:457
+#: src/features/composer/components/composer.tsx:527
 msgid "Folder…"
 msgstr "Ordner…"
 
@@ -3321,6 +3326,10 @@ msgstr "ignoriert"
 #: src/features/issues/components/issue-markdown.tsx:16
 msgid "Image"
 msgstr "Bild"
+
+#: src/features/composer/components/image-viewer.tsx:52
+msgid "Image {position}"
+msgstr "Bild {position}"
 
 #. placeholder {0}: project.name
 #: src/features/workspace/utils.ts:437
@@ -3848,7 +3857,7 @@ msgstr "Menü jetzt: {0}"
 msgid "Menu now: no options left for today"
 msgstr "Menü jetzt: keine Optionen mehr für heute"
 
-#: src/features/composer/components/composer.tsx:85
+#: src/features/composer/components/composer.tsx:94
 msgid "Message"
 msgstr "Nachricht"
 
@@ -4201,6 +4210,10 @@ msgstr "Weiter"
 msgid "Next {weekday}"
 msgstr "Nächsten {weekday}"
 
+#: src/features/composer/components/image-viewer.tsx:81
+msgid "Next image"
+msgstr "Nächstes Bild"
+
 #: src/features/schedules/components/schedule-page.tsx:174
 msgid "Next run: {when}"
 msgstr "Nächster Durchlauf: {when}"
@@ -4343,6 +4356,10 @@ msgstr "Keine Issues für diese Filter."
 #: src/features/issues/components/issues-toolbar.tsx:142
 msgid "No label matches."
 msgstr "Kein Label gefunden."
+
+#: src/features/composer/components/language-picker.tsx:57
+msgid "No language matches."
+msgstr "Keine Sprache passt."
 
 #: src/features/threads/components/sub-thread-view.tsx:57
 msgid "No messages were reported."
@@ -4610,7 +4627,7 @@ msgstr "Ein bis drei Buchstaben, angezeigt, wenn das Projekt kein Bild und kein 
 msgid "Only Apple’s Command Line Tools are installed, and they have no simulators."
 msgstr "Nur die Command Line Tools von Apple sind installiert, und sie enthalten keine Simulatoren."
 
-#: src/features/composer/components/composer.tsx:378
+#: src/features/composer/components/composer.tsx:434
 msgid "Only images can be attached: {names}"
 msgstr "Nur Bilder können angehängt werden: {names}"
 
@@ -4625,6 +4642,10 @@ msgstr "Öffnen"
 msgctxt "issue state"
 msgid "Open"
 msgstr "Offen"
+
+#: src/features/composer/components/image-thumbnails.tsx:31
+msgid "Open {name}"
+msgstr "{name} öffnen"
 
 #: src/features/editor/components/editor-group.tsx:71
 msgid "Open a file from the file tree"
@@ -4836,7 +4857,7 @@ msgstr "Einsetzen"
 msgid "Paste file"
 msgstr "Datei einsetzen"
 
-#: src/features/composer/utils.ts:496
+#: src/features/composer/utils.ts:925
 msgid "pasted image"
 msgstr "eingefügtes Bild"
 
@@ -4933,6 +4954,12 @@ msgstr "angeheftet"
 msgid "Pinned"
 msgstr "Angeheftet"
 
+#: src/features/composer/components/language-picker.tsx:62
+#: src/features/composer/components/language-picker.tsx:68
+#: src/features/composer/utils.ts:587
+msgid "Plain text"
+msgstr "Nur Text"
+
 #: src/features/scripts/constants.ts:5
 msgid "Play"
 msgstr "Abspielen"
@@ -4969,6 +4996,10 @@ msgstr "Tasten drücken…"
 #: src/features/scripts/components/script-dialog.tsx:172
 msgid "Press keys… (Backspace clears)"
 msgstr "Tasten drücken… (Backspace löscht)"
+
+#: src/features/composer/components/image-viewer.tsx:68
+msgid "Previous image"
+msgstr "Vorheriges Bild"
 
 #: src/features/editor/utils.ts:1028
 msgid "Previous tab"
@@ -5090,7 +5121,7 @@ msgstr "Auf {target} gepusht, aber gh konnte den Pull Request nicht öffnen: {re
 msgid "Pushing…"
 msgstr "Push läuft…"
 
-#: src/features/composer/components/composer.tsx:481
+#: src/features/composer/components/composer.tsx:551
 msgid "Queue"
 msgstr "Einreihen"
 
@@ -5098,7 +5129,7 @@ msgstr "Einreihen"
 msgid "Queue a follow-up. {sendKey} adds it to the list"
 msgstr "Folge-Prompt einreihen. {sendKey} fügt ihn der Liste hinzu"
 
-#: src/features/composer/components/composer.tsx:491
+#: src/features/composer/components/composer.tsx:561
 msgid "Queue message"
 msgstr "Nachricht einreihen"
 
@@ -5267,7 +5298,7 @@ msgstr "{address} entfernen"
 msgid "Remove {modelName} from favorites"
 msgstr "{modelName} aus Favoriten entfernen"
 
-#: src/features/composer/components/image-thumbnails.tsx:28
+#: src/features/composer/components/image-thumbnails.tsx:41
 msgid "Remove {name}"
 msgstr "{name} entfernen"
 
@@ -5283,7 +5314,7 @@ msgstr "Aus Favoriten entfernen"
 msgid "Remove from queue"
 msgstr "Aus Warteschlange entfernen"
 
-#: src/features/composer/components/image-thumbnails.tsx:25
+#: src/features/composer/components/image-thumbnails.tsx:38
 msgid "Remove image"
 msgstr "Bild entfernen"
 
@@ -5588,7 +5619,7 @@ msgstr "Läuft · {0}"
 msgid "Running · {name}"
 msgstr "Läuft · {name}"
 
-#: src/features/threads/components/chat-items.tsx:111
+#: src/features/threads/components/chat-items.tsx:92
 msgid "running…"
 msgstr "läuft…"
 
@@ -5785,6 +5816,10 @@ msgstr "Issues suchen, z. B. crash label:bug"
 msgid "Search keyboard shortcuts"
 msgstr "Tastenkürzel durchsuchen"
 
+#: src/features/composer/components/language-picker.tsx:54
+msgid "Search languages"
+msgstr "Sprachen suchen"
+
 #: src/features/memory/components/memory-section.tsx:244
 msgid "Search memory notes"
 msgstr "Gedächtnisnotizen durchsuchen"
@@ -5866,8 +5901,8 @@ msgctxt "key"
 msgid "Semicolon"
 msgstr "Semikolon"
 
-#: src/features/composer/components/composer.tsx:481
-#: src/features/composer/components/composer.tsx:491
+#: src/features/composer/components/composer.tsx:551
+#: src/features/composer/components/composer.tsx:561
 msgid "Send"
 msgstr "Senden"
 
@@ -6043,9 +6078,17 @@ msgstr "Gedächtnis anzeigen"
 msgid "Show keyboard shortcuts"
 msgstr "Tastenkürzel anzeigen"
 
+#: src/features/composer/components/prompt-view.tsx:103
+msgid "Show less"
+msgstr "Weniger anzeigen"
+
 #: src/features/settings/constants.ts:396
 msgid "Show line numbers beside both sides of a diff."
 msgstr "Zeilennummern neben beiden Seiten eines Diffs anzeigen."
+
+#: src/features/composer/components/prompt-view.tsx:103
+msgid "Show more"
+msgstr "Mehr anzeigen"
 
 #: src/features/settings/constants.ts:579
 msgid "Show per-model weekly limits"
@@ -6381,8 +6424,8 @@ msgstr "Status"
 msgid "still running"
 msgstr "läuft noch"
 
-#: src/features/composer/components/composer.tsx:467
-#: src/features/composer/components/composer.tsx:472
+#: src/features/composer/components/composer.tsx:537
+#: src/features/composer/components/composer.tsx:542
 #: src/features/menu-bar/constants.ts:152
 #: src/features/scripts/components/script-list.tsx:63
 #: src/features/scripts/components/script-list.tsx:99

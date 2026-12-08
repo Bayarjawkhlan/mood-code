@@ -101,6 +101,9 @@ Not a **Device**: that word is kept for pairing a real phone.
 its name, platform and key fingerprint. It reads and drives threads, terminals and project files until it is
 revoked or the pairing key is reset.
 
+**Phone app**: Mood Code on an iPhone or Android phone. Once paired, it lists and drives the desktop's threads,
+terminals and project files. "Native" names only its folder and package, and "mobile app" is not a term.
+
 **Pairing**: adding a paired device: the phone scans a single-use QR code from Settings → Devices (valid 5 minutes),
 and the user allows it after checking that both screens show the same fingerprint.
 

@@ -16,6 +16,14 @@ import type {
   ThreadSummary
 } from '@mood-code/protocol'
 import { DEFAULT_TRANSCRIPT_LIMIT, MAX_TRANSCRIPT_LIMIT } from '@mood-code/protocol'
+import { parseRemoteKey, remoteKey } from '@/features/environments/mirror'
+import { useEnvironments } from '@/features/environments/store'
+import {
+  fetchRemoteThread,
+  relayToEnvironment,
+  releaseRemoteThread,
+  retainRemoteThread
+} from '@/features/environments/utils'
 import { useProviders } from '@/features/models/store'
 import { latestPullRequest } from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
@@ -128,6 +136,15 @@ const pullRequestOf = (thread: Thread): Pick<ThreadSummary, 'pullRequest'> => {
   return linked?.state ? { pullRequest: { repo: linked.repo, number: linked.number, state: linked.state } } : {}
 }
 
+const environmentNameOf = (environmentId: string | undefined) =>
+  environmentId === undefined
+    ? {}
+    : {
+        environmentName:
+          useEnvironments.getState().environments.find((environment) => environment.id === environmentId)?.name ??
+          environmentId
+      }
+
 const toThreadSummary = (thread: Thread, { approvals, questions }: Pending, now: number): ThreadSummary => ({
   id: thread.id,
   projectId: thread.projectId,
@@ -146,17 +163,19 @@ const toThreadSummary = (thread: Thread, { approvals, questions }: Pending, now:
   subThreadsRunning: runningSubagents(thread),
   limit: thread.limit ? { resetsAt: thread.limit.resetsAt } : null,
   ...pullRequestOf(thread),
-  preview: previewOf(thread.items)
+  preview: previewOf(thread.items),
+  ...environmentNameOf(thread.environmentId)
 })
 
 const toProjectView = (project: Project): ProjectView => ({
   id: project.id,
   name: project.name,
-  path: project.path,
+  path: project.remotePath ?? project.path,
   shortName: projectShortName(project),
   color: projectColor(project).id,
   pinned: project.pinned,
-  archived: project.archived === true
+  archived: project.archived === true,
+  ...environmentNameOf(project.environmentId)
 })
 
 const toSubThreadView = (sub: SubThread): SubThreadView => ({
@@ -458,16 +477,18 @@ const failure = (code: ErrorCode, message: string): Outcome => ({
   error: { code, message, retryable: false }
 })
 
+// A phone sees remote environments' threads too: this desktop relays to them (spec _root/0033, AC-9).
 const liveThread = (threadId: string) =>
-  useWorkspace
-    .getState()
-    .threads.find((thread) => thread.id === threadId && thread.archivedAt === null && isLocal(thread))
+  useWorkspace.getState().threads.find((thread) => thread.id === threadId && thread.archivedAt === null)
 
 const noThread = (threadId: string) => failure('notFound', `No thread ${threadId}`)
 const noProject = (projectId: string) => failure('notFound', `No project ${projectId}`)
 
 const projectOf = (projectId: string) =>
   useWorkspace.getState().projects.find((candidate) => candidate.id === projectId && isLocal(candidate))
+
+const remoteProjectOf = (projectId: string) =>
+  useWorkspace.getState().projects.find((candidate) => candidate.id === projectId && !isLocal(candidate))
 
 const pendingOf = (threadId: string) => useApprovals.getState().byThread[threadId] ?? NO_APPROVALS
 
@@ -487,10 +508,7 @@ const listThreads = (projectId: string | null, statuses: ReadonlyArray<ThreadSta
   const now = Date.now()
   return useWorkspace
     .getState()
-    .threads.filter(
-      (thread) =>
-        thread.archivedAt === null && isLocal(thread) && (projectId === null || thread.projectId === projectId)
-    )
+    .threads.filter((thread) => thread.archivedAt === null && (projectId === null || thread.projectId === projectId))
     .sort((a, b) => Number(b.pinnedAt !== null) - Number(a.pinnedAt !== null) || listOrderAt(b) - listOrderAt(a))
     .map((thread) =>
       toThreadSummary(thread, { approvals: pendingOf(thread.id), questions: questionsOf(thread.id) }, now)
@@ -509,10 +527,10 @@ const openTerminalCount = (deviceId: string) => {
   return ids.length + (opening.get(deviceId) ?? 0)
 }
 
-const openTerminalFor = async (deviceId: string, project: Project, cols: number, rows: number) => {
+const openTerminalFor = async (deviceId: string, cwd: string, cwdKey: string, cols: number, rows: number) => {
   opening.set(deviceId, (opening.get(deviceId) ?? 0) + 1)
   try {
-    const ptyId = await openPhoneTerminal(project.path, project.id, cols, rows)
+    const ptyId = await openPhoneTerminal(cwd, cwdKey, cols, rows)
     if (ptyId !== null) phoneTerminalIds.set(deviceId, new Set([...(phoneTerminalIds.get(deviceId) ?? []), ptyId]))
     return ptyId
   } finally {
@@ -520,12 +538,61 @@ const openTerminalFor = async (deviceId: string, project: Project, cols: number,
   }
 }
 
+const remoteThreadKey = (threadId: string) => {
+  const thread = liveThread(threadId)
+  return thread?.environmentId === undefined ? null : parseRemoteKey(thread.id)
+}
+
+const remoteProjectKey = (projectId: string) => {
+  const project = remoteProjectOf(projectId)
+  return project ? parseRemoteKey(project.id) : null
+}
+
+const NOT_ON_REMOTE = 'Terminals on remote environments are not available from the phone yet.'
+
+// A phone's command on another environment's thread or project goes there with that machine's own ids.
+const relayCommand = async (command: Command): Promise<Outcome | null> => {
+  switch (command.type) {
+    case 'sendPrompt':
+    case 'interrupt':
+    case 'answerApproval':
+    case 'answerQuestion':
+    case 'snooze':
+    case 'settle': {
+      const key = remoteThreadKey(command.threadId)
+      return key ? relayToEnvironment(key.environmentId, { ...command, threadId: key.id }) : null
+    }
+    case 'startThread': {
+      const key = remoteProjectKey(command.projectId)
+      if (!key) return null
+      const outcome = await relayToEnvironment(key.environmentId, { ...command, projectId: key.id })
+      if (outcome.status !== 'ok' || outcome.result.type !== 'startThread') return outcome
+      const threadId = remoteKey(key.environmentId, outcome.result.threadId)
+      await fetchRemoteThread(threadId)
+      return ok({ type: 'startThread', threadId })
+    }
+    case 'fileList':
+    case 'fileRead': {
+      const key = remoteProjectKey(command.projectId)
+      return key ? relayToEnvironment(key.environmentId, { ...command, projectId: key.id }) : null
+    }
+    case 'terminalList':
+      return remoteProjectOf(command.projectId) ? ok({ type: 'terminalList', terminals: [] }) : null
+    case 'terminalOpen':
+      return remoteProjectOf(command.projectId) ? failure('badRequest', NOT_ON_REMOTE) : null
+    default:
+      return null
+  }
+}
+
 const handleCommand = async (command: Command, deviceId: string): Promise<Outcome> => {
+  const relayed = await relayCommand(command)
+  if (relayed) return relayed
   switch (command.type) {
     case 'listProjects':
       return ok({
         type: 'listProjects',
-        projects: useWorkspace.getState().projects.filter(isLocal).map(toProjectView)
+        projects: useWorkspace.getState().projects.map(toProjectView)
       })
     case 'listThreads':
       return ok({ type: 'listThreads', threads: listThreads(command.projectId ?? null, command.statuses ?? null) })
@@ -641,9 +708,23 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
         const message = `A phone can keep at most ${MAX_PHONE_TERMINALS} terminals open. Close one first.`
         return failure('rateLimited', message)
       }
-      const ptyId = await openTerminalFor(deviceId, project, command.cols, command.rows)
+      const ptyId = await openTerminalFor(deviceId, project.path, project.id, command.cols, command.rows)
       if (ptyId === null) return failure('internal', 'The terminal could not start.')
       return ok({ type: 'terminalOpen', terminalId: String(ptyId) })
+    }
+    case 'desktopTerminalOpen': {
+      if (openTerminalCount(deviceId) >= MAX_PHONE_TERMINALS) {
+        return failure('rateLimited', `At most ${MAX_PHONE_TERMINALS} terminals at once. Close one first.`)
+      }
+      const home = await ipc.homeDir()
+      const ptyId = await openTerminalFor(deviceId, home, home, command.cols, command.rows)
+      if (ptyId === null) return failure('internal', 'The terminal could not start.')
+      return ok({ type: 'desktopTerminalOpen', terminalId: String(ptyId) })
+    }
+    case 'fileWrite': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      return ipc.remoteFileWrite(project.path, command.path, command.text)
     }
     case 'terminalClose': {
       const ptyId = Number(command.terminalId)
@@ -689,7 +770,7 @@ let dirty = false
 let ticks = 0
 
 const publishInput = () => ({
-  threads: useWorkspace.getState().threads.filter(isLocal),
+  threads: useWorkspace.getState().threads,
   approvals: useApprovals.getState().byThread,
   questions: useQuestions.getState().byThread,
   watched,
@@ -743,9 +824,20 @@ const setDesktops = (count: number) => {
   desktops = count
 }
 
+let relayedWatches = new Set<string>()
+
+// A phone watching another environment's thread makes this desktop watch it there, so its transcript streams in.
+const relayWatches = (threadIds: ReadonlySet<string>) => {
+  const wanted = new Set([...threadIds].filter((threadId) => remoteThreadKey(threadId) !== null))
+  for (const threadId of wanted) if (!relayedWatches.has(threadId)) retainRemoteThread(threadId)
+  for (const threadId of relayedWatches) if (!wanted.has(threadId)) releaseRemoteThread(threadId)
+  relayedWatches = wanted
+}
+
 // A newly watched thread is published as it is now, before the phone's next request reads its transcript.
 const setWatched = (threadIds: Array<string>) => {
   watched = new Set(threadIds)
+  relayWatches(watched)
   if (timer === null) return
   const transcripts = new Map(published.transcripts)
   for (const key of transcripts.keys()) {

@@ -1,7 +1,7 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use mood_protocol::handshake::{StaticSecret, decode, encode, random_secret};
+use mood_protocol::handshake::{StaticSecret, Zeroizing, decode, encode, random_secret};
 
 use crate::error::{AppError, AppResult};
 
@@ -56,7 +56,8 @@ pub fn load_or_create(store: &KeyStore) -> AppResult<StaticSecret> {
 
 pub fn replace(store: &KeyStore) -> AppResult<StaticSecret> {
     let secret = random()?;
-    write(store, &encode(&secret.to_bytes()))?;
+    let bytes = Zeroizing::new(secret.to_bytes());
+    write(store, &Zeroizing::new(encode(&bytes[..])))?;
     Ok(secret)
 }
 

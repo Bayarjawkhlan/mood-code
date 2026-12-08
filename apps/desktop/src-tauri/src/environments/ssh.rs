@@ -11,7 +11,8 @@ use tokio::time::{Instant, sleep, timeout};
 use crate::error::{AppError, AppResult};
 use crate::remote::grants::{GRANTS_DIR, LISTENING_FILE};
 
-// Lets a test run point at a stand-in for `ssh`; nothing else sets it.
+// Lets a test run point at a stand-in for `ssh`; release builds ignore it.
+#[cfg(debug_assertions)]
 const PROGRAM_ENV: &str = "MOOD_CODE_SSH";
 const IDENTIFIER: &str = "io.github.bayarjawkhlan.moodcode";
 const OUTPUT_PREFIX: &str = "mood-code-";
@@ -47,10 +48,16 @@ pub struct Listening {
     pub key: String,
     pub name: String,
     pub version: String,
+    // Set when the script turned on the other app's server (This computer only), so the user can be told.
+    #[serde(skip)]
+    pub turned_on: bool,
 }
 
 pub enum Bootstrap<'a> {
+    // Adding an environment: may turn on the other app's server for SSH, and says so.
     Status,
+    // A later session: never changes the other app's settings.
+    Reconnect,
     Grant {
         token_hex: &'a str,
         secret_hex: &'a str,
@@ -272,8 +279,25 @@ pub fn tunnel_args(target: &SshTarget, local_port: u16, remote_port: u16) -> Vec
 
 // Runs in the other machine's `sh` from stdin, so the grant's secret is never on a command line there.
 pub fn bootstrap_script(mode: &Bootstrap<'_>) -> String {
+    // Turning the server on keeps it off the network (localhost) even if it once listened on all addresses.
+    let setup = match mode {
+        Bootstrap::Reconnect => {
+            r#"  if [ ! -f "$dir/remote.json" ] || grep -q '"enabled": *false' "$dir/remote.json"; then say "state:disabled"; exit 0; fi
+"#
+        }
+        Bootstrap::Status | Bootstrap::Grant { .. } => {
+            r#"  if [ ! -f "$dir/remote.json" ]; then
+    printf '{"version":1,"enabled":true,"listen":"localhost"}' > "$dir/remote.json.tmp" && mv "$dir/remote.json.tmp" "$dir/remote.json" || exit 1
+    say "changed:on"
+  elif grep -q '"enabled": *false' "$dir/remote.json"; then
+    sed -e 's/"enabled": *false/"enabled": true/' -e 's/"listen": *"[a-z]*"/"listen": "localhost"/' "$dir/remote.json" > "$dir/remote.json.tmp" && mv "$dir/remote.json.tmp" "$dir/remote.json" || exit 1
+    say "changed:on"
+  fi
+"#
+        }
+    };
     let grant = match mode {
-        Bootstrap::Status => String::new(),
+        Bootstrap::Status | Bootstrap::Reconnect => String::new(),
         Bootstrap::Grant {
             token_hex,
             secret_hex,
@@ -297,14 +321,10 @@ listening() {{
   [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
 }}
 if ! listening; then
-  if pgrep -x mood-code >/dev/null 2>&1 || pgrep -x "Mood Code" >/dev/null 2>&1; then say "state:off"; exit 0; fi
+  me=$(id -u)
+  if pgrep -u "$me" -x mood-code >/dev/null 2>&1 || pgrep -u "$me" -x "Mood Code" >/dev/null 2>&1; then say "state:off"; exit 0; fi
   mkdir -p "$dir" || exit 1
-  if [ ! -f "$dir/remote.json" ]; then
-    printf '{{"version":1,"enabled":true,"listen":"localhost"}}' > "$dir/remote.json.tmp" && mv "$dir/remote.json.tmp" "$dir/remote.json"
-  elif grep -q '"enabled": *false' "$dir/remote.json"; then
-    sed -e 's/"enabled": *false/"enabled": true/' -e 's/"listen": *"[a-z]*"/"listen": "localhost"/' "$dir/remote.json" > "$dir/remote.json.tmp" && mv "$dir/remote.json.tmp" "$dir/remote.json"
-  fi
-  if [ "$os" = Darwin ]; then
+{setup}  if [ "$os" = Darwin ]; then
     if [ -n "${{MOOD_CODE_DATA_DIR:-}}" ]; then open -g -a "Mood Code" --env "MOOD_CODE_DATA_DIR=$dir" --args --hidden
     else open -g -a "Mood Code" --args --hidden; fi || {{ say "state:missing"; exit 0; }}
   else
@@ -326,20 +346,32 @@ fi
 }
 
 pub fn parse_output(output: &str, host: &str) -> AppResult<Listening> {
+    let mut turned_on = false;
     for line in output.lines() {
         let Some(rest) = line.trim().strip_prefix(OUTPUT_PREFIX) else {
             continue;
         };
+        if rest == "changed:on" {
+            turned_on = true;
+            continue;
+        }
         if let Some(json) = rest.strip_prefix("listening:") {
-            return serde_json::from_str(json).map_err(|_| {
+            let listening: Listening = serde_json::from_str(json).map_err(|_| {
                 AppError::msg(format!(
                     "Mood Code on {host} answered with something unexpected."
                 ))
+            })?;
+            return Ok(Listening {
+                turned_on,
+                ..listening
             });
         }
         let message = match rest.strip_prefix("state:").unwrap_or(rest) {
             "off" => format!(
                 "Mood Code is open on {host} but does not accept connections. There, turn on Settings → Devices → Allow mobile connections (This computer only is enough for SSH)."
+            ),
+            "disabled" => format!(
+                "Phone and desktop access is off in Mood Code on {host}. There, turn on Settings → Devices → Allow mobile connections (This computer only is enough for SSH)."
             ),
             "missing" => format!("Mood Code is not installed on {host}. Install it there first."),
             "nodisplay" => format!(
@@ -395,9 +427,11 @@ pub fn ssh_error(stderr: &str, host: &str) -> AppError {
 }
 
 fn program() -> OsString {
-    std::env::var_os(PROGRAM_ENV)
-        .filter(|program| !program.is_empty())
-        .unwrap_or_else(|| "ssh".into())
+    #[cfg(debug_assertions)]
+    if let Some(program) = std::env::var_os(PROGRAM_ENV).filter(|program| !program.is_empty()) {
+        return program;
+    }
+    "ssh".into()
 }
 
 pub async fn bootstrap(target: &SshTarget, mode: &Bootstrap<'_>) -> AppResult<Listening> {
@@ -462,6 +496,12 @@ pub async fn open_tunnel(target: &SshTarget, remote_port: u16) -> AppResult<Tunn
             .await
             .is_ok()
         {
+            // A full pipe would stall ssh, so whatever it prints from now on is read and dropped.
+            if let Some(mut pipe) = child.stderr.take() {
+                tauri::async_runtime::spawn(async move {
+                    let _ = tokio::io::copy(&mut pipe, &mut tokio::io::sink()).await;
+                });
+            }
             return Ok(Tunnel {
                 port,
                 _child: child,
@@ -661,5 +701,102 @@ Match host foo
             *crate::remote::grants::redeem(dir.path(), &token_id, now).unwrap(),
             [0xcd; 32]
         );
+    }
+
+    // Stand-ins for uname, pgrep and open, so the script takes the macOS path, sees no app and "starts" one that
+    // reports this test process as its pid, without launching anything.
+    #[cfg(unix)]
+    fn run_setup(mode: &Bootstrap<'_>, config: Option<&str>) -> (String, Option<String>) {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let bin = tempfile::tempdir().unwrap();
+        let listening = format!(
+            "{{\"pid\":{},\"port\":47400,\"key\":\"KEY\",\"name\":\"Studio\",\"version\":\"0.1.0\"}}",
+            std::process::id()
+        );
+        for (name, body) in [
+            ("uname", "echo Darwin".to_owned()),
+            ("pgrep", "exit 1".to_owned()),
+            (
+                "open",
+                format!("printf '%s' '{listening}' > \"$MOOD_CODE_DATA_DIR/{LISTENING_FILE}\""),
+            ),
+        ] {
+            let path = bin.path().join(name);
+            std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        if let Some(config) = config {
+            std::fs::write(dir.path().join("remote.json"), config).unwrap();
+        }
+        let output = std::process::Command::new("sh")
+            .arg("-s")
+            .env("MOOD_CODE_DATA_DIR", dir.path())
+            .env(
+                "PATH",
+                format!(
+                    "{}:{}",
+                    bin.path().display(),
+                    std::env::var("PATH").unwrap()
+                ),
+            )
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .and_then(|mut child| {
+                use std::io::Write;
+                child
+                    .stdin
+                    .take()
+                    .unwrap()
+                    .write_all(bootstrap_script(mode).as_bytes())?;
+                child.wait_with_output()
+            })
+            .unwrap();
+        (
+            String::from_utf8_lossy(&output.stdout).into_owned(),
+            std::fs::read_to_string(dir.path().join("remote.json")).ok(),
+        )
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn adding_turns_the_server_on_for_localhost_and_says_so() {
+        let (stdout, config) = run_setup(
+            &Bootstrap::Status,
+            Some(r#"{"version":1,"enabled":false,"listen":"all","port":47400}"#),
+        );
+        assert!(parse_output(&stdout, "studio").unwrap().turned_on);
+        assert_eq!(
+            config.as_deref(),
+            Some(r#"{"version":1,"enabled": true,"listen": "localhost","port":47400}"#)
+        );
+        let (stdout, config) = run_setup(&Bootstrap::Status, None);
+        assert!(parse_output(&stdout, "studio").unwrap().turned_on);
+        assert!(config.unwrap().contains(r#""listen":"localhost""#));
+        let on = r#"{"version":1,"enabled":true,"listen":"all"}"#;
+        let (stdout, config) = run_setup(&Bootstrap::Status, Some(on));
+        assert!(!parse_output(&stdout, "studio").unwrap().turned_on);
+        assert_eq!(config.as_deref(), Some(on));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_reconnect_never_turns_the_server_back_on() {
+        let off = r#"{"version":1,"enabled":false,"listen":"all"}"#;
+        let (stdout, config) = run_setup(&Bootstrap::Reconnect, Some(off));
+        assert!(
+            parse_output(&stdout, "studio")
+                .unwrap_err()
+                .to_string()
+                .contains("access is off")
+        );
+        assert_eq!(config.as_deref(), Some(off));
+        let (stdout, config) = run_setup(&Bootstrap::Reconnect, None);
+        assert!(parse_output(&stdout, "studio").is_err());
+        assert_eq!(config, None);
+        let on = r#"{"version":1,"enabled":true,"listen":"localhost"}"#;
+        let (stdout, _) = run_setup(&Bootstrap::Reconnect, Some(on));
+        assert!(!parse_output(&stdout, "studio").unwrap().turned_on);
     }
 }

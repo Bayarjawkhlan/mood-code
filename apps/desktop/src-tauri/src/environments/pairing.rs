@@ -15,6 +15,8 @@ use crate::error::{AppError, AppResult};
 use crate::remote::config::DEFAULT_PORT;
 use crate::remote::pairing::fingerprint;
 
+// A computer lists its LAN, Tailscale and custom addresses; a few dozen is already far more than any has.
+const MAX_ADDRESSES: usize = 32;
 const DESKTOP_LINK_PREFIX: &str = "moodcode://desktop#";
 // The remote waits up to 60 s for Allow before it answers hs2.
 const ALLOW_WAIT: Duration = Duration::from_secs(75);
@@ -57,7 +59,7 @@ pub struct Paired {
 }
 
 fn bad_code() -> AppError {
-    AppError::msg("A pairing code is 8 letters and digits, like ABCD-EFGH.")
+    AppError::msg("A pairing code is 16 letters and digits, like ABCD-EFGH-JKLM-NPQR.")
 }
 
 fn parse_link(link: &str, now: u64) -> AppResult<Target> {
@@ -81,7 +83,7 @@ fn parse_link(link: &str, now: u64) -> AppResult<Target> {
         return Err(AppError::msg("That pairing link has no address."));
     }
     Ok(Target {
-        addresses: data.a,
+        addresses: clean_addresses(&data.a)?,
         port: data.p,
         code,
         key: Some(data.k),
@@ -124,6 +126,22 @@ fn parse_host(input: &str) -> AppResult<(String, u16)> {
         return Err(invalid());
     }
     Ok((host, port))
+}
+
+// A link and a probe come from outside Rust, and each address ends up inside a ws:// URL.
+pub fn clean_addresses(addresses: &[String]) -> AppResult<Vec<String>> {
+    if addresses.len() > MAX_ADDRESSES {
+        return Err(AppError::msg("That pairing link lists too many addresses."));
+    }
+    addresses
+        .iter()
+        .map(|address| match parse_host(address) {
+            Ok((host, _)) if host == address.trim().to_ascii_lowercase() => Ok(host),
+            _ => Err(AppError::msg(format!(
+                "\"{address}\" is not a host name or IP address."
+            ))),
+        })
+        .collect()
 }
 
 pub fn parse_input(host_or_link: &str, code: &str, now: u64) -> AppResult<Target> {
@@ -296,8 +314,8 @@ mod tests {
 
     #[test]
     fn host_and_code_need_a_valid_code() {
-        let target = parse_input("studio", "abcd-efgh", 0).unwrap();
-        assert_eq!(target.code, "ABCDEFGH");
+        let target = parse_input("studio", "abcd-efgh-jklm-npqr", 0).unwrap();
+        assert_eq!(target.code, "ABCDEFGHJKLMNPQR");
         assert_eq!(target.key, None);
         assert!(parse_input("studio", "ABC", 0).is_err());
     }
@@ -306,14 +324,24 @@ mod tests {
     fn a_pasted_link_fills_host_code_and_key() {
         let key = encode(&[9; 32]);
         let data = serde_json::json!({ "v": 1, "n": "Studio", "a": ["192.168.1.9", "100.64.0.9"], "p": 47400,
-            "k": key, "c": "WXYZ2345", "x": 1000 });
+            "k": key, "c": "WXYZ2345ABCDEFGH", "x": 1000 });
         let target = parse_input(&link(&data), "", 10).unwrap();
         assert_eq!(target.addresses, vec!["192.168.1.9", "100.64.0.9"]);
         assert_eq!(target.port, 47400);
-        assert_eq!(target.code, "WXYZ2345");
-        assert_eq!(target.key, Some(key));
+        assert_eq!(target.code, "WXYZ2345ABCDEFGH");
+        assert_eq!(target.key.as_ref(), Some(&key));
         assert!(parse_input(&link(&data), "", 1000).is_err());
         assert!(parse_input(&format!("{DESKTOP_LINK_PREFIX}!!"), "", 10).is_err());
         assert!(parse_input("moodcode://pair#abc", "", 10).is_err());
+        for bad in ["evil/path", "host:80", "a b", "[::1]", "x@y", ""] {
+            let data = serde_json::json!({ "v": 1, "n": "Studio", "a": ["192.168.1.9", bad], "p": 47400,
+                "k": key, "c": "WXYZ2345ABCDEFGH", "x": 1000 });
+            assert!(parse_input(&link(&data), "", 10).is_err(), "{bad}");
+        }
+        assert_eq!(
+            clean_addresses(&["Studio.local".into(), "fe80::1".into()]).unwrap(),
+            vec!["studio.local", "fe80::1"]
+        );
+        assert!(clean_addresses(&vec!["10.0.0.1".to_owned(); MAX_ADDRESSES + 1]).is_err());
     }
 }

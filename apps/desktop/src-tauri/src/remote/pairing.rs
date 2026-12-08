@@ -147,10 +147,14 @@ pub fn desktop_link(data: &DesktopLinkData) -> AppResult<String> {
     ))
 }
 
-// Shown as ABCD-EFGH; the dash and case are dropped again when the code is typed.
+// Shown as ABCD-EFGH-JKLM-NPQR; the dashes and case are dropped again when the code is typed.
 pub fn display_code(code: &str) -> String {
-    let (first, second) = code.split_at(code.len() / 2);
-    format!("{first}-{second}")
+    let chars: Vec<char> = code.chars().collect();
+    chars
+        .chunks(4)
+        .map(|group| group.iter().collect::<String>())
+        .collect::<Vec<_>>()
+        .join("-")
 }
 
 pub fn qr_svg(link: &str) -> AppResult<String> {
@@ -408,7 +412,7 @@ mod tests {
         let pairing = Pairing::default();
         assert!(!pairing.desktop_code_active(0));
         let (code, expires_at) = pairing.issue_desktop(0).unwrap();
-        assert_eq!(code.len(), 8);
+        assert_eq!(code.len(), 16);
         assert!(pairing.desktop_code_active(1));
         assert!(!pairing.desktop_code_active(expires_at));
         let (token, secret) = code_token(&display_code(&code).to_lowercase()).unwrap();
@@ -452,7 +456,7 @@ mod tests {
             a: vec!["192.168.1.2".into()],
             p: 47321,
             k: "key".into(),
-            c: "ABCDEFGH".into(),
+            c: "ABCDEFGHJKLMNPQR".into(),
             x: 9,
         };
         assert!(
@@ -460,6 +464,6 @@ mod tests {
                 .unwrap()
                 .starts_with(DESKTOP_LINK_PREFIX)
         );
-        assert_eq!(display_code("ABCDEFGH"), "ABCD-EFGH");
+        assert_eq!(display_code("ABCDEFGHJKLMNPQR"), "ABCD-EFGH-JKLM-NPQR");
     }
 }

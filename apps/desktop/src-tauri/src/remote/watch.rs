@@ -1,6 +1,6 @@
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use mood_protocol::Event;
@@ -43,6 +43,29 @@ fn take(pending: &Mutex<BTreeSet<String>>) -> Vec<String> {
 }
 
 impl FileWatches {
+    fn lock(&self) -> AppResult<MutexGuard<'_, HashMap<(ConnId, String), Watch>>> {
+        self.0
+            .lock()
+            .map_err(|_| AppError::msg("File watching is unavailable."))
+    }
+
+    fn has_room(
+        watches: &HashMap<(ConnId, String), Watch>,
+        conn: ConnId,
+        project_id: &str,
+    ) -> AppResult<bool> {
+        if watches.contains_key(&(conn, project_id.to_owned())) {
+            return Ok(false);
+        }
+        if watches.keys().filter(|(id, _)| *id == conn).count() >= MAX_WATCHES_PER_CONN {
+            return Err(AppError::msg(format!(
+                "A desktop can watch at most {MAX_WATCHES_PER_CONN} projects at once."
+            )));
+        }
+        Ok(true)
+    }
+
+    // Blocking: a recursive watch walks the whole tree, so it runs off the async runtime and outside the lock.
     pub fn watch(
         &self,
         conn: ConnId,
@@ -50,18 +73,8 @@ impl FileWatches {
         root: &Path,
         send: impl Fn(Event) + Send + 'static,
     ) -> AppResult<()> {
-        let mut watches = self
-            .0
-            .lock()
-            .map_err(|_| AppError::msg("File watching is unavailable."))?;
-        let key = (conn, project_id.clone());
-        if watches.contains_key(&key) {
+        if !Self::has_room(&*self.lock()?, conn, &project_id)? {
             return Ok(());
-        }
-        if watches.keys().filter(|(id, _)| *id == conn).count() >= MAX_WATCHES_PER_CONN {
-            return Err(AppError::msg(format!(
-                "A desktop can watch at most {MAX_WATCHES_PER_CONN} projects at once."
-            )));
         }
         let root: PathBuf = root.canonicalize()?;
         let pending = Arc::new(Mutex::new(BTreeSet::new()));
@@ -83,7 +96,12 @@ impl FileWatches {
                 }
             })?;
         watcher.watch(&root, RecursiveMode::Recursive)?;
+        let mut watches = self.lock()?;
+        if !Self::has_room(&watches, conn, &project_id)? {
+            return Ok(());
+        }
         let (stop, mut stopped) = oneshot::channel::<()>();
+        let key = (conn, project_id.clone());
         tauri::async_runtime::spawn(async move {
             let mut tick = tokio::time::interval(FLUSH_EVERY);
             loop {
@@ -110,16 +128,29 @@ impl FileWatches {
         Ok(())
     }
 
+    // The watchers are dropped after the lock is released; stopping one can wait on the OS.
     pub fn unwatch(&self, conn: ConnId, project_id: &str) {
-        if let Ok(mut watches) = self.0.lock() {
-            watches.remove(&(conn, project_id.to_owned()));
-        }
+        let removed = self
+            .0
+            .lock()
+            .ok()
+            .and_then(|mut watches| watches.remove(&(conn, project_id.to_owned())));
+        drop(removed);
     }
 
     pub fn forget_conn(&self, conn: ConnId) {
-        if let Ok(mut watches) = self.0.lock() {
-            watches.retain(|(id, _), _| *id != conn);
-        }
+        let removed: Vec<Watch> = match self.0.lock() {
+            Ok(mut watches) => {
+                let keys: Vec<_> = watches
+                    .keys()
+                    .filter(|(id, _)| *id == conn)
+                    .cloned()
+                    .collect();
+                keys.iter().filter_map(|key| watches.remove(key)).collect()
+            }
+            Err(_) => Vec::new(),
+        };
+        drop(removed);
     }
 }
 

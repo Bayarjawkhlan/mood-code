@@ -243,6 +243,14 @@ pub async fn handle_request(session: &Session, id: String, command: Command) {
         },
         Command::DesktopFolderList { path } => list_folders(session, id, path).await,
         Command::AppUpdate => update(session, id).await,
+        Command::DesktopUnpair => match session.remote.forget_device(&session.device_id) {
+            Ok(()) => {
+                // Queued before the close, so the client hears that it went through.
+                session.reply_ok(id, CommandResult::DesktopUnpair);
+                session.remote.disconnect_device(&session.device_id);
+            }
+            Err(error) => session.reply_error(id, ErrorCode::Internal, error.to_string()),
+        },
         command => dispatch(session, id, command),
     }
 }

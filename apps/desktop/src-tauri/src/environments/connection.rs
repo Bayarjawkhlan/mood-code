@@ -65,7 +65,7 @@ struct Route {
 async fn route(saved: &SavedEnvironment) -> crate::error::AppResult<Route> {
     match (saved.via, &saved.ssh) {
         (Via::Ssh, Some(target)) => {
-            let listening = ssh::bootstrap(target, &Bootstrap::Status).await?;
+            let listening = ssh::bootstrap(target, &Bootstrap::Reconnect).await?;
             let tunnel = ssh::open_tunnel(target, listening.port).await?;
             Ok(Route {
                 addresses: vec!["127.0.0.1".into()],

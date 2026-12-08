@@ -29,6 +29,7 @@ use ssh::{Bootstrap, SshHost, SshTarget};
 
 // An SSH session to start the app, the hello and the updater's check, each bounded on its own.
 const UPDATE_WAIT: std::time::Duration = std::time::Duration::from_secs(120);
+const UNPAIR_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(
@@ -90,6 +91,8 @@ pub struct SshProbe {
     key: String,
     fingerprint: String,
     device_fingerprint: String,
+    #[serde(default)]
+    turned_on: bool,
 }
 
 struct NewEnvironment {
@@ -446,6 +449,15 @@ impl Environments {
         Ok(())
     }
 
+    // Best effort: an offline environment keeps trusting this computer until it is revoked there.
+    async fn unpair(&self, id: &str) -> bool {
+        let request = self.request(id, Command::DesktopUnpair);
+        matches!(
+            tokio::time::timeout(UNPAIR_WAIT, request).await,
+            Ok(Outcome::Ok { .. })
+        )
+    }
+
     fn remove(&self, id: &str) -> AppResult<()> {
         self.update_config(|config| {
             config
@@ -504,9 +516,13 @@ pub async fn environment_pair(
 ) -> AppResult<EnvironmentView> {
     let environments = environments.inner().clone();
     let key = environments.loaded_key().await?;
+    let probe = Probe {
+        addresses: pairing::clean_addresses(&probe.addresses)?,
+        ..probe
+    };
     let work = pairing::pair(
         &probe,
-        StaticSecret::from(key.to_bytes()),
+        StaticSecret::clone(&key),
         machine_name(),
         environments.app_version(),
     );
@@ -563,6 +579,7 @@ pub async fn environment_ssh_probe(
         key: listening.key,
         fingerprint: fingerprint(&remote),
         device_fingerprint: environments.device_fingerprint(&key),
+        turned_on: listening.turned_on,
     })
 }
 
@@ -579,7 +596,11 @@ pub async fn environment_ssh_pair(
     let pair_secret =
         random_bytes::<PAIR_SECRET_BYTES>().map_err(|error| AppError::msg(error.to_string()))?;
     let (token_hex, secret_hex) = (hex(&token_id[..]), hex(&pair_secret[..]));
-    let target = probe.target.clone();
+    let target = ssh::clean_target(
+        &probe.target.host,
+        probe.target.user.as_deref().unwrap_or(""),
+        probe.target.port,
+    )?;
     let device_name = machine_name();
     let app_version = environments.app_version();
     let work = async {
@@ -603,7 +624,7 @@ pub async fn environment_ssh_pair(
             tunnel.port,
             &probe.key,
             grant,
-            StaticSecret::from(key.to_bytes()),
+            StaticSecret::clone(&key),
             device_name,
             app_version,
         )
@@ -618,7 +639,7 @@ pub async fn environment_ssh_pair(
         key: probe.key,
         device_id: paired.device_id,
         via: Via::Ssh,
-        ssh: Some(probe.target),
+        ssh: Some(target),
     };
     blocking(move || environments.add(new)).await
 }
@@ -637,9 +658,11 @@ pub async fn environment_rename(
 pub async fn environment_remove(
     environments: State<'_, Environments>,
     id: String,
-) -> AppResult<()> {
+) -> AppResult<bool> {
     let environments = environments.inner().clone();
-    blocking(move || environments.remove(&id)).await
+    let unpaired = environments.unpair(&id).await;
+    blocking(move || environments.remove(&id)).await?;
+    Ok(unpaired)
 }
 
 #[tauri::command]

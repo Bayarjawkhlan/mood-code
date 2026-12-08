@@ -566,13 +566,22 @@ impl Remote {
     }
 
     fn revoke(&self, device_id: &str) -> AppResult<()> {
+        self.forget_device(device_id)?;
+        self.disconnect_device(device_id);
+        Ok(())
+    }
+
+    pub(crate) fn forget_device(&self, device_id: &str) -> AppResult<()> {
         self.update_config(|config| {
             config.devices.retain(|device| device.id != device_id);
             Ok(())
         })?;
+        Ok(())
+    }
+
+    pub(crate) fn disconnect_device(&self, device_id: &str) {
         self.close_device(device_id);
         self.connections_changed();
-        Ok(())
     }
 
     fn reset_key(&self) -> AppResult<()> {
@@ -772,16 +781,20 @@ pub async fn remote_files_watch(
             error: ProtocolError::new(ErrorCode::InvalidState, "That device is not connected."),
         });
     };
-    let sender = remote.inner().clone();
-    let watched = remote
-        .0
-        .file_watches
-        .watch(conn, project_id, Path::new(&root), move |event| {
-            sender
-                .0
-                .hub
-                .send(conn, mood_protocol::Envelope::event(event));
-        });
+    let remote = remote.inner().clone();
+    let watched = blocking(move || {
+        let sender = remote.clone();
+        remote
+            .0
+            .file_watches
+            .watch(conn, project_id, Path::new(&root), move |event| {
+                sender
+                    .0
+                    .hub
+                    .send(conn, mood_protocol::Envelope::event(event));
+            })
+    })
+    .await;
     Ok(match watched {
         Ok(()) => outcome(Ok(CommandResult::FileWatch)),
         Err(error) => Outcome::Error {
@@ -796,10 +809,15 @@ pub async fn remote_files_unwatch(
     device_id: String,
     project_id: String,
 ) -> AppResult<()> {
-    if let Some(conn) = remote.0.hub.conn_of(&device_id) {
+    let Some(conn) = remote.0.hub.conn_of(&device_id) else {
+        return Ok(());
+    };
+    let remote = remote.inner().clone();
+    blocking(move || {
         remote.0.file_watches.unwatch(conn, &project_id);
-    }
-    Ok(())
+        Ok(())
+    })
+    .await
 }
 
 // The folder a paired desktop chose for a new project, checked again to be inside home.

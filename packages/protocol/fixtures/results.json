@@ -187,6 +187,8 @@
   },
   { "type": "snooze" },
   { "type": "settle" },
+  { "type": "listArchivedThreads", "threads": [] },
+  { "type": "archive" },
   { "type": "terminalList", "terminals": [{ "terminalId": "term-1", "title": "zsh", "cols": 80, "rows": 24 }] },
   { "type": "terminalOpen", "terminalId": "term-2" },
   { "type": "terminalInput" },

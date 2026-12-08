@@ -1,5 +1,6 @@
 import {
   type ApprovalView,
+  CAPABILITY_ARCHIVE,
   CAPABILITY_FILES,
   CAPABILITY_NEW_THREAD,
   CAPABILITY_PROMPT_IMAGES,
@@ -70,6 +71,7 @@ const desktopKey = keyPairFromSecret(sha512(utf8Encode('mood-code mock desktop')
 const pairTokens = new Map<string, Uint8Array>()
 const connections = new Set<Connection>()
 const threads = new Map<string, ThreadSummary>()
+const archived = new Map<string, ThreadSummary>()
 const transcripts = new Map<string, ChatItemView[]>()
 const approvals = new Map<string, ApprovalView[]>()
 const subThreads = new Map<string, SubThreadView[]>()
@@ -84,6 +86,21 @@ function seed() {
   seeded = true
   const now = Date.now()
   for (const thread of mockThreads(now)) threads.set(thread.id, thread)
+  const sample = threads.values().next().value
+  if (sample) {
+    const old = now - 9 * 24 * 60 * 60 * 1000
+    archived.set('thr-archived', {
+      ...sample,
+      id: 'thr-archived',
+      title: 'Spike: sync over SQLite',
+      status: 'idle',
+      pinned: false,
+      unread: false,
+      turnStartedAt: null,
+      lastActivityAt: old,
+      settledAt: old
+    })
+  }
   for (const [id, items] of Object.entries(mockTranscripts())) transcripts.set(id, items)
   for (const [id, list] of Object.entries(MOCK_APPROVALS)) approvals.set(id, list)
   for (const [id, list] of Object.entries(MOCK_SUBTHREADS)) subThreads.set(id, list)
@@ -488,6 +505,18 @@ function answer(command: Command, connection: Connection): Answer {
           : { status: 'idle', settledAt: null }
       )
       return { result: { type: 'settle' } }
+    case 'listArchivedThreads':
+      return { result: { type: 'listArchivedThreads', threads: [...archived.values()] } }
+    case 'archive': {
+      const from = command.archived ? threads : archived
+      const to = command.archived ? archived : threads
+      const thread = from.get(command.threadId)
+      if (!thread) return notFound(`thread ${command.threadId}`)
+      from.delete(thread.id)
+      to.set(thread.id, thread)
+      broadcast(command.archived ? { type: 'threadRemoved', threadId: thread.id } : { type: 'threadCreated', thread })
+      return { result: { type: 'archive' } }
+    }
     case 'terminalList':
       return {
         result: {
@@ -650,7 +679,8 @@ function serve(end: DesktopEnd) {
                 CAPABILITY_TERMINAL,
                 CAPABILITY_FILES,
                 CAPABILITY_NEW_THREAD,
-                CAPABILITY_PROMPT_IMAGES
+                CAPABILITY_PROMPT_IMAGES,
+                CAPABILITY_ARCHIVE
               ],
               desktopReady: true,
               serverTime: Date.now()

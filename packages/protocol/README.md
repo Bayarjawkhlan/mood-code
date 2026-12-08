@@ -86,6 +86,10 @@ capability before sending any of them: an older desktop refuses a `startThread` 
 A desktop that lists `promptImages.v1` takes `images` on `sendPrompt`, and a prompt with images and no text. An older
 desktop ignores the field and sends the text alone, so a client checks the capability before offering to attach.
 
+A desktop that lists `archive.v1` answers `listArchivedThreads` (its own archived threads, newest first; environments
+keep theirs) and takes `archive` with `archived: false` or `true`. An unarchived thread comes back through the usual
+`threadCreated` event.
+
 ## Plaintext signals are advisory
 
 WebSocket close codes (4403 included) and `hsError` frames travel in plaintext, so anyone on the path can forge them.

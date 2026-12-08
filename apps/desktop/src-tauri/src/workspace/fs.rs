@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fs::OpenOptions;
 use std::io::{ErrorKind, Write};
 use std::path::{Component, Path, PathBuf};
@@ -26,6 +26,12 @@ pub struct DirEntry {
     is_ignored: bool,
 }
 
+const HIDDEN_NAMES: [&str; 3] = [".git", ".DS_Store", "Thumbs.db"];
+
+pub fn is_hidden(name: &OsStr) -> bool {
+    HIDDEN_NAMES.iter().any(|hidden| name == *hidden)
+}
+
 #[derive(Default)]
 pub struct WatcherState(Mutex<Option<notify::RecommendedWatcher>>);
 
@@ -36,7 +42,7 @@ fn walker(root: &Path) -> WalkBuilder {
         .git_ignore(true)
         .git_global(true)
         .require_git(false)
-        .filter_entry(|entry| entry.file_name() != ".git");
+        .filter_entry(|entry| !is_hidden(entry.file_name()));
     builder
 }
 
@@ -62,7 +68,7 @@ fn read_entries(root: &Path) -> AppResult<Vec<DirEntry>> {
         .collect();
     let mut entries: Vec<DirEntry> = listing
         .filter_map(Result::ok)
-        .filter(|entry| entry.file_name() != ".git")
+        .filter(|entry| !is_hidden(&entry.file_name()))
         .map(|entry| {
             let name = entry.file_name();
             DirEntry {
@@ -322,7 +328,7 @@ pub fn watch_dir(app: AppHandle, state: State<'_, WatcherState>, path: String) -
         let paths: Vec<String> = event
             .paths
             .iter()
-            .filter(|path| !path.components().any(|part| part.as_os_str() == ".git"))
+            .filter(|path| !path.components().any(|part| is_hidden(part.as_os_str())))
             .filter(|path| !path.to_string_lossy().ends_with(".mood-tmp"))
             .map(|path| path.to_string_lossy().into_owned())
             .collect();
@@ -387,8 +393,20 @@ mod tests {
     }
 
     #[test]
+    fn is_hidden_matches_only_os_junk_and_dot_git() {
+        for name in [".git", ".DS_Store", "Thumbs.db"] {
+            assert!(is_hidden(OsStr::new(name)), "{name}");
+        }
+        for name in [".env", ".gitignore", ".github", "ds_store", "thumbs.db.bak"] {
+            assert!(!is_hidden(OsStr::new(name)), "{name}");
+        }
+    }
+
+    #[test]
     fn read_entries_flags_ignored_entries_and_hides_dot_git() {
         let dir = project("flags");
+        dir.write(".DS_Store", "");
+        dir.write("src/Thumbs.db", "");
         let entries = read_entries(&dir.0).unwrap();
         assert_eq!(
             listing(&entries),
@@ -495,6 +513,8 @@ mod tests {
     #[test]
     fn walk_files_excludes_ignored_files() {
         let dir = project("walk");
+        dir.write(".DS_Store", "");
+        dir.write("src/.DS_Store", "");
         let mut files = walk_files(&dir.0);
         files.sort();
         assert_eq!(files, vec![".gitignore", "README.md", "src/main.ts"]);

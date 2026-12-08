@@ -13,6 +13,7 @@ use tauri::State;
 use tauri::ipc::Channel;
 
 use crate::error::{AppError, AppResult, blocking};
+use crate::workspace::fs::is_hidden;
 
 pub const MAX_MATCHES: usize = 2_000;
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
@@ -266,7 +267,7 @@ pub fn search_tree(
         .git_global(true)
         .require_git(false)
         .filter_entry(move |entry| {
-            entry.file_name() != ".git"
+            !is_hidden(entry.file_name())
                 && exclude
                     .as_ref()
                     .is_none_or(|set| !set.is_match(relative(&filter_root, entry.path())))
@@ -395,6 +396,7 @@ mod tests {
         fs::write(root.join("build/out.ts"), "useLayout\n").unwrap();
         fs::write(root.join("debug.log"), "useLayout\n").unwrap();
         fs::write(root.join(".git/config"), "useLayout\n").unwrap();
+        fs::write(root.join("src/.DS_Store"), "useLayout\n").unwrap();
         fs::write(root.join("image.bin"), b"useLayout\0\x01\x02useLayout").unwrap();
         dir
     }
@@ -428,7 +430,7 @@ mod tests {
     }
 
     #[test]
-    fn respects_gitignore_and_skips_git_and_binary_files() {
+    fn respects_gitignore_and_skips_git_hidden_and_binary_files() {
         let dir = tree();
         let (summary, found) = run(dir.path(), &query("useLayout"));
         assert_eq!(paths(&found), ["src/app.ts", "src/nested/view.tsx"]);

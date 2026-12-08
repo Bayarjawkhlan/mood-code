@@ -145,15 +145,25 @@ fn include_matcher(root: &Path) -> Gitignore {
     builder.build().unwrap_or_else(|_| Gitignore::empty())
 }
 
+#[cfg(unix)]
+fn copy_link(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(fs::read_link(from)?, to)
+}
+
+// Making a link on Windows needs extra rights, so the file it points to is copied instead.
+#[cfg(not(unix))]
+fn copy_link(from: &Path, to: &Path) -> std::io::Result<()> {
+    fs::copy(from, to).map(|_| ())
+}
+
 fn copy_entry(from: &Path, to: &Path) -> AppResult<()> {
     let meta = fs::symlink_metadata(from)?;
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent)?;
     }
     if meta.file_type().is_symlink() {
-        let target = fs::read_link(from)?;
         if fs::symlink_metadata(to).is_err() {
-            std::os::unix::fs::symlink(target, to)?;
+            copy_link(from, to)?;
         }
     } else if meta.is_dir() {
         fs::create_dir_all(to)?;

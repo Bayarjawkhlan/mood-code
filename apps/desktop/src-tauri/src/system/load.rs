@@ -9,6 +9,12 @@ pub struct Load {
     pub total_memory: Option<u64>,
 }
 
+#[cfg(not(unix))]
+fn load_average() -> Option<f64> {
+    None
+}
+
+#[cfg(unix)]
 fn load_average() -> Option<f64> {
     let mut samples = [0f64; 3];
     // SAFETY: getloadavg writes at most `nelem` doubles into the buffer it is given.

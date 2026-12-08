@@ -17,6 +17,10 @@ const SOUNDS: [(&str, &[u8]); 7] = [
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    not(target_os = "macos"),
+    allow(dead_code, reason = "only macOS can ask; elsewhere it stays unknown")
+)]
 pub enum NotificationPermission {
     Granted,
     Denied,

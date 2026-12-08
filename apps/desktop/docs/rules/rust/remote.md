@@ -19,7 +19,9 @@ handshake is encrypted; the protocol, its types and the handshake live in `packa
 | `hub.rs`       | Live connections: one per device, their queues, watched threads and subscribed terminals        |
 | `bridge.rs`    | Commands to the web view and replies back, publishing events to phones                          |
 | `terminals.rs` | Mirroring pty output to subscribed phones, with a 64 KiB scrollback                             |
-| `files.rs`     | `fileList`, `fileRead` and `fileWrite` inside a project root                                    |
+| `files.rs`     | File reads, writes, create, rename, trash, copy and move inside a project root; home folders    |
+| `watch.rs`     | `fileWatch`: one watcher per connection and project, batched `filesChanged` events              |
+| `relay.rs`     | Local ids (2^31 and up) for a phone's terminals on an environment, and where each one runs      |
 | `grants.rs`    | `listening.json` for a client over SSH, and redeeming its single-use grants in `ssh-grants/`    |
 
 The web view side is `src/features/remote/`: `utils.ts` (the dispatcher, projections, the publisher, `watchRemote()`
@@ -36,8 +38,10 @@ clients that arrive through an SSH tunnel.
 
 1. A connection is unauthenticated until its first encrypted frame is a `hello` from the device the handshake named.
    Until then it gets no events, saves nothing and counts against the 8 pre-auth sockets and the 10 s deadline.
-2. `bridge.rs` answers `hello`, `ping`, `watchThread`, `unwatchThread`, `terminalInput` and `terminalResize` itself.
-   Every other command goes to the web view over the bridge channel and comes back through `remote_reply`.
+2. `bridge.rs` answers `hello`, `ping`, `watchThread`, `unwatchThread`, `terminalInput`, `terminalResize`,
+   `desktopFolderList` and `appUpdate` itself, and forwards a relayed terminal's input, resize and close to its
+   environment. Every other command goes to the web view over the bridge channel and comes back through
+   `remote_reply`.
 3. The page attaches with `remote_attach` (a channel Rust calls into). Without one, commands get `desktopNotReady`; a
    page reload detaches it in `on_page_load`.
 4. While a phone is connected, the web view diffs its stores every 150 ms and sends events with `remote_publish`.
@@ -60,8 +64,11 @@ clients that arrive through an SSH tunnel.
   fingerprints on both screens are what stops a stranger who guessed it; the key request is answered only while a
   code is live. The one exception is an SSH grant: a file in `ssh-grants/` owned by this user and not writable by
   others, at most 10 minutes old, redeemed once and only from a loopback peer. It pairs a desktop, never a phone.
-- `fileWrite` and `desktopTerminalOpen` are desktop-only. A write replaces an existing regular file atomically, never
-  creates folders, never follows a symlink, and is refused over 2 MiB.
+- `fileWrite`, `fileCreate`, `fileRename`, `fileTrash`, `fileTransfer`, `fileWatch`, `desktopTerminalOpen`,
+  `desktopFolderList`, `desktopProjectAdd` and `appUpdate` are desktop-only. A write replaces an existing regular file
+  atomically, never creates folders, never follows a symlink, and is refused over 2 MiB. Create, rename, trash, copy
+  and move never follow the item's own final symlink and refuse a folder outside the root; trash uses the remote's
+  Trash. The folder browser lists real folders under the remote's home only, without dot folders.
 - The device record is checked again before every command, so a revoked phone loses access on its next request.
   Revoking sends the encrypted `deviceRevoked` event, then closes with 4403.
 - Never log keys, pairing secrets, tokens, links or decrypted payloads, and never put them in an error.
@@ -80,6 +87,9 @@ clients that arrive through an SSH tunnel.
   | Handshakes per address (counted once admitted)   | 20 a minute            | `server.rs`                |
   | User, assistant and notice text in a view        | 64 KB, `textTruncated` | `features/remote/`         |
   | File text, JSON-encoded                          | 2 MiB                  | `files.rs`                 |
+  | Watched projects per connection                  | 8                      | `watch.rs`                 |
+  | `filesChanged` batch                             | 300 ms, 500 paths      | `watch.rs`                 |
+  | Relayed terminals on environments                | 256                    | `relay.rs`                 |
   | Terminals a phone opens                          | 8, then `rateLimited`  | `features/remote/utils.ts` |
   | `snooze.until`                                   | at most a year ahead   | `features/remote/utils.ts` |
 

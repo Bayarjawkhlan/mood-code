@@ -171,16 +171,20 @@ Chromium runtimes. One Tauri app cuts that memory.
   through a forwarded port without Allow; the tunnel reopens with backoff. Settings → Devices → Listen on **This
   computer only (SSH)** keeps the server off the network. The paired desktop is listed and revoked like a phone.
   Environments list their status (connecting, connected, offline with retry, needs update when the versions differ,
-  revoked), machine and accounts, and can be renamed, reconnected and removed. Their projects show in the new thread
-  palette and the project filter under the environment's name; their threads list in the sidebar with the
-  environment's name and are driven from here (send, start, stop, model and access changes, approvals, Questions,
-  settle, snooze). Offline environments keep their threads listed, greyed, and readable. A remote project's files
-  open, edit and save in the file tree and editor, and its terminals (and **Open terminal** on the Environments page,
-  in the other computer's home folder) run there as bottom panel tabs. Git, Search, Scripts, formatters, language
-  servers and creating, renaming or deleting files are not available on remote projects yet. A paired phone sees the
-  environments' projects and threads too, named by environment when there are two or more, and its new thread sheet
-  asks the environment first; phone terminals on remote projects, forks, pins, archive and queue edits on remote
-  threads, and updating over SSH come later.
+  updating, revoked), machine and accounts, and can be renamed, reconnected and removed. When the other computer runs
+  a different version and is reached over SSH, **Update** has its own updater check, download and restart, and the
+  link reconnects when both versions match. Their projects show in the new thread palette and the project filter
+  under the environment's name; **Add project** asks which computer when there are environments, then browses the
+  other computer's folders under its home. Their threads list in the sidebar with the environment's name and are
+  driven from here (send, start, stop, model and access changes, approvals, Questions, settle, snooze). Offline
+  environments keep their threads listed, greyed, and readable. A remote project's files open, edit and save in the
+  file tree and editor; the tree creates, renames, copies, moves and trashes them on the other computer (its Trash)
+  and refreshes when they change there. Its terminals (and **Open terminal** on the Environments page, in the other
+  computer's home folder) run there as bottom panel tabs. Git, Search, Scripts, formatters and language servers are not
+  available on remote projects yet. A paired phone sees the environments' projects and threads too, named by
+  environment when there are two or more, its new thread sheet asks the environment first, and its terminals on a
+  remote project run on that computer through this one; forks, pins, archive and queue edits on remote threads come
+  later.
 
 - **Languages and time format** (spec `desktop/0024`): the desktop app speaks English and German (Lingui, PO catalogs),
   picked in Settings → Appearance → Language (System, English, Deutsch) and applied at once, native menu bar included.

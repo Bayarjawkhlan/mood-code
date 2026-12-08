@@ -52,7 +52,12 @@ workspace store under `<environment id>~<remote id>`, never persisted, and the a
 and `features/workspace/utils.ts` route a remote thread to its environment. A remote project's `path` is
 `moodenv://<environment id>/<remote project id>` (`moodenv://<environment id>` is the remote home for a terminal): the
 file tree, editor and terminals read it with `parseRemotePath` and send `fileList`, `fileRead`, `fileWrite`,
-`terminalOpen` or `desktopTerminalOpen` instead of calling a local command; everything else refuses it.
+`fileCreate`, `fileRename`, `fileTrash`, `fileTransfer`, `terminalOpen` or `desktopTerminalOpen` instead of calling a
+local command; everything else refuses it. The shown Files root sends `fileWatch`, and the remote pushes batched
+`filesChanged` events to that connection until `fileUnwatch` or disconnect. **Add project** browses the remote's home
+with `desktopFolderList` and adds the folder with `desktopProjectAdd`. On a version mismatch over SSH, **Update**
+makes the next session send `appUpdate` before the version check closes it; the remote runs its own updater and
+restarts, and the client retries until the versions match.
 
 Over SSH the client runs the system `ssh` (`environments/ssh.rs`; `MOOD_CODE_SSH` swaps the program in tests): a
 shell script sent on stdin reads `listening.json` from the other app's data dir (port, key, name), starts the app if
@@ -62,6 +67,9 @@ forwards a local port to the server's with `ssh -N -L`.
 
 When a phone is connected, the main desktop also publishes its environments' projects and threads with
 `environmentName` set and relays the phone's commands on them to the owning environment (`features/remote/utils.ts`).
+A phone terminal on a remote project gets a local id of 2^31 or above (`remote/relay.rs`) that maps to the
+environment's terminal; its input, resize and close go straight from the bridge to that environment, and its output
+comes back through the same mirror as a local terminal's.
 
 The phone holds no data of its own beyond its key, the paired desktops and its settings: threads, transcripts and
 files are read from the desktop. The server's rules and limits are in

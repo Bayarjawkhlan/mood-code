@@ -21,7 +21,9 @@ Styles are inline objects with colours from the theme. No Tailwind, NativeWind o
 ## Native controls
 
 - Prefer the platform's own: action sheets and alerts, form sheets with grabbers (set in `_layout.tsx`),
-  `RefreshControl`, SF Symbols. No screen uses `@expo/ui` today; reach for it when a native control is missing here.
+  `RefreshControl`, SF Symbols, and `@expo/ui` for menus, pickers and toggles.
+- A menu opened from a button is `MenuView` from `@expo/ui/community/menu` (SwiftUI `Menu`, Compose dropdown). Its
+  trigger is a plain `View`, not a `Pressable`: on iOS SwiftUI owns the tap. Filter chips are `FilterMenu`.
 - Glass surfaces are `Glass`, `GlassCircle` and `GlassCapsule` (`src/components/glass.tsx`), which fall back to a solid
   surface where liquid glass is not available.
 - Rounded cards use `borderCurve: 'continuous'`.

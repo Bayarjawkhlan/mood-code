@@ -311,6 +311,10 @@ export function setLanguage(language: AppSettings['language']) {
   setSettings({ language })
 }
 
+export function setEnvironmentFilter(environmentFilter: AppSettings['environmentFilter']) {
+  setSettings({ environmentFilter })
+}
+
 export function switchDesktop(id: string) {
   if (useConnection.getState().settings.activeDesktopId === id && client) return
   generation++

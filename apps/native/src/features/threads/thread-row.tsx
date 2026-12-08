@@ -1,86 +1,19 @@
-import { memo, useRef } from 'react'
+import { memo } from 'react'
 
 import { Pressable, View } from 'react-native'
 
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { ProjectView, PullRequestView, ThreadSummary } from '@mood-code/protocol'
 import { router } from 'expo-router'
-import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable'
 
-import { Icon, type IconName } from '@/components/icon'
+import { Icon } from '@/components/icon'
 import { ProjectIcon } from '@/components/project-icon'
 import { ProviderMark } from '@/components/provider-mark'
 import { Spinner } from '@/components/spinner'
 import { Txt } from '@/components/text'
-import { chooseSnooze, settle, wake } from '@/features/threads/thread-actions'
+import { SwipeRow, useRowAccessibilityActions } from '@/features/threads/swipe-row'
 import { relativeTime, untilTime } from '@/lib/time'
 import { useTheme } from '@/theme/use-theme'
-
-type SwipeAction = { label: string; icon: IconName; color: string; onPress: () => void }
-
-function SwipeActions({ actions, close }: { actions: SwipeAction[]; close: () => void }) {
-  return (
-    <View style={{ flexDirection: 'row' }}>
-      {actions.map((action) => (
-        <Pressable
-          key={action.label}
-          accessibilityRole='button'
-          accessibilityLabel={action.label}
-          onPress={() => {
-            close()
-            action.onPress()
-          }}
-          style={({ pressed }) => ({
-            width: 82,
-            backgroundColor: action.color,
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 4,
-            opacity: pressed ? 0.8 : 1
-          })}
-        >
-          <Icon name={action.icon} size={20} color='#FFFFFF' />
-          <Txt variant='caption' weight='semibold' color='#FFFFFF'>
-            {action.label}
-          </Txt>
-        </Pressable>
-      ))}
-    </View>
-  )
-}
-
-function useSwipeActions(thread: ThreadSummary): SwipeAction[] {
-  const theme = useTheme()
-  const { t } = useLingui()
-  if (thread.status === 'settled' || thread.settledAt !== null)
-    return [{ label: t`Restore`, icon: 'arrowUp', color: theme.tint, onPress: () => void settle(thread, false) }]
-  const snooze: SwipeAction =
-    thread.status === 'snoozed'
-      ? { label: t`Wake`, icon: 'refresh', color: '#7A6FE0', onPress: () => void wake(thread) }
-      : { label: t`Snooze`, icon: 'snooze', color: '#7A6FE0', onPress: () => void chooseSnooze(thread) }
-  return [
-    snooze,
-    { label: t`Settle`, icon: 'checkCircle', color: theme.success, onPress: () => void settle(thread, true) }
-  ]
-}
-
-function Swipe({ thread, children }: { thread: ThreadSummary; children: React.ReactNode }) {
-  const ref = useRef<SwipeableMethods>(null)
-  const actions = useSwipeActions(thread)
-  const theme = useTheme()
-  return (
-    <ReanimatedSwipeable
-      ref={ref}
-      friction={1.6}
-      rightThreshold={40}
-      overshootRight={false}
-      childrenContainerStyle={{ backgroundColor: theme.background }}
-      renderRightActions={() => <SwipeActions actions={actions} close={() => ref.current?.close()} />}
-    >
-      {children}
-    </ReanimatedSwipeable>
-  )
-}
 
 function StatusLabel({ thread, now }: { thread: ThreadSummary; now: number }) {
   const theme = useTheme()
@@ -177,12 +110,14 @@ export const ThreadRow = memo(function ThreadRow({ thread, project, environment,
   const queued = thread.queued
   const preview = thread.preview || ' '
   const projectName = project?.name ?? t`No project`
+  const actions = useRowAccessibilityActions(thread)
   return (
-    <Swipe thread={thread}>
+    <SwipeRow thread={thread}>
       <Pressable
         onPress={() => router.push({ pathname: '/thread/[threadId]', params: { threadId: thread.id } })}
         accessibilityRole='button'
         accessibilityHint={t`Opens the thread`}
+        {...actions}
         style={({ pressed }) => ({ backgroundColor: pressed ? theme.surfaceGroup : theme.background })}
       >
         <View style={{ paddingLeft: 17, paddingTop: 15, paddingBottom: 14, paddingRight: 18, gap: 5 }}>
@@ -211,18 +146,20 @@ export const ThreadRow = memo(function ThreadRow({ thread, project, environment,
         </View>
       </Pressable>
       <View style={{ height: 0.5, backgroundColor: theme.separator, marginLeft: 17 }} />
-    </Swipe>
+    </SwipeRow>
   )
 })
 
 export const SettledRow = memo(function SettledRow({ thread, project, now }: RowProps) {
   const theme = useTheme()
   const { t } = useLingui()
+  const actions = useRowAccessibilityActions(thread)
   return (
-    <Swipe thread={thread}>
+    <SwipeRow thread={thread}>
       <Pressable
         onPress={() => router.push({ pathname: '/thread/[threadId]', params: { threadId: thread.id } })}
         accessibilityRole='button'
+        {...actions}
         style={({ pressed }) => ({ backgroundColor: pressed ? theme.surfaceGroup : theme.background })}
       >
         <View style={{ height: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 17, gap: 10 }}>
@@ -237,7 +174,7 @@ export const SettledRow = memo(function SettledRow({ thread, project, now }: Row
           </Txt>
         </View>
       </Pressable>
-    </Swipe>
+    </SwipeRow>
   )
 })
 

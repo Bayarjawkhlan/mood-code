@@ -4,46 +4,41 @@ import { msg } from '@lingui/core/macro'
 import type { SnoozeOption, ThreadSummary } from '@mood-code/protocol'
 
 import { errorMessage, request } from '@/connection/session'
-import { showActions } from '@/lib/action-sheet'
 import { i18n } from '@/locales/i18n'
-import { useThreads } from '@/stores/threads'
+import { upsertThread, useThreads } from '@/stores/threads'
 
 async function run(action: () => Promise<unknown>) {
   try {
     await action()
+    return true
   } catch (error) {
     Alert.alert(i18n._(msg`That did not work`), errorMessage(error))
+    return false
   }
 }
 
-export function settle(thread: ThreadSummary, settled: boolean) {
-  return run(() => request({ type: 'settle', threadId: thread.id, settled }))
+// Settling moves the row into the Settled section at once; the desktop's update confirms it, a failure puts it back.
+export async function settle(thread: ThreadSummary, settled: boolean) {
+  const optimistic = settled ? { ...thread, settledAt: Date.now() } : null
+  if (optimistic) upsertThread(optimistic)
+  const done = await run(() => request({ type: 'settle', threadId: thread.id, settled }))
+  if (!done && optimistic && useThreads.getState().threads[thread.id] === optimistic) upsertThread(thread)
 }
 
 export function wake(thread: ThreadSummary) {
   return run(() => request({ type: 'snooze', threadId: thread.id, until: null }))
 }
 
-// Each option's `until` is absolute, so the menu is fetched when it opens rather than reused from connect time.
-export async function chooseSnooze(thread: ThreadSummary) {
-  let options: SnoozeOption[]
+export function snooze(thread: ThreadSummary, option: SnoozeOption) {
+  return run(() => request({ type: 'snooze', threadId: thread.id, until: option.until }))
+}
+
+// Each option's `until` is absolute, so the menu's options are fetched again whenever a row's actions open.
+export async function refreshSnoozeOptions() {
   try {
-    options = (await request({ type: 'getSnoozeOptions' })).options
-  } catch (error) {
-    Alert.alert(i18n._(msg`That did not work`), errorMessage(error))
-    return
+    const { options } = await request({ type: 'getSnoozeOptions' })
+    useThreads.setState({ snoozeOptions: options })
+  } catch {
+    // The menu keeps the options fetched at connect time.
   }
-  useThreads.setState({ snoozeOptions: options })
-  if (options.length === 0) {
-    Alert.alert(i18n._(msg`Snooze`), i18n._(msg`The desktop has no snooze options set.`))
-    return
-  }
-  showActions(
-    i18n._(msg`Snooze until`),
-    options.map((option) => ({
-      label: option.label,
-      onPress: () => void run(() => request({ type: 'snooze', threadId: thread.id, until: option.until }))
-    })),
-    thread.title
-  )
 }

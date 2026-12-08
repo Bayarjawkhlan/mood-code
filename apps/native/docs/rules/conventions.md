@@ -29,7 +29,8 @@
 - Check the platform with `process.env.EXPO_OS`, or `Platform.select` for a value. There are no `.ios` or `.android`
   files.
 - Long lists use `FlatList`, with memoized rows when rows are costly.
-- A list of choices is `showActions` from `@/lib/action-sheet`: an action sheet on iOS, an alert on Android.
+- A choice known before the tap is a native menu ([styling](styling.md#native-controls)). A list fetched on the tap, or
+  a confirmation, is `showActions` from `@/lib/action-sheet`: an action sheet on iOS, an alert on Android.
 
 ## Text
 

@@ -1,9 +1,12 @@
 import type { ProjectView, ThreadSummary } from '@mood-code/protocol'
 
-export type ThreadFilter = { projectId: string | null; query: string }
+import type { EnvironmentFilter } from '@/connection/storage'
+
+export type ThreadFilter = { projectId: string | null; environment: EnvironmentFilter | null; query: string }
 
 function matches(thread: ThreadSummary, filter: ThreadFilter) {
   if (filter.projectId && thread.projectId !== filter.projectId) return false
+  if (filter.environment && (thread.environmentName ?? null) !== filter.environment.environment) return false
   const query = filter.query.trim().toLowerCase()
   return !query || thread.title.toLowerCase().includes(query)
 }
@@ -27,4 +30,12 @@ export function environmentNames(projects: readonly ProjectView[]): (string | nu
   const names = new Set<string | null>([null])
   for (const project of projects) if (!project.archived) names.add(project.environmentName ?? null)
   return [...names]
+}
+
+// A saved environment the desktop no longer reaches falls back to every environment.
+export function liveEnvironmentFilter(
+  saved: EnvironmentFilter | null,
+  environments: readonly (string | null)[]
+): EnvironmentFilter | null {
+  return saved && environments.includes(saved.environment) ? saved : null
 }

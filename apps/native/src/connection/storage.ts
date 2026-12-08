@@ -26,9 +26,22 @@ export type DesktopRecord = {
 
 export type Appearance = 'system' | 'light' | 'dark'
 
-export type AppSettings = { appearance: Appearance; language: Language; activeDesktopId: string | null }
+// `environment: null` is the desktop's own machine; a null filter shows every environment.
+export type EnvironmentFilter = { environment: string | null }
 
-export const DEFAULT_SETTINGS: AppSettings = { appearance: 'system', language: 'system', activeDesktopId: null }
+export type AppSettings = {
+  appearance: Appearance
+  language: Language
+  activeDesktopId: string | null
+  environmentFilter: EnvironmentFilter | null
+}
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  appearance: 'system',
+  language: 'system',
+  activeDesktopId: null,
+  environmentFilter: null
+}
 
 // Mock pairings live under their own keys so switching the dev flag never mixes them with real desktops.
 const PREFIX = MOCK_DESKTOP ? 'mock.' : ''

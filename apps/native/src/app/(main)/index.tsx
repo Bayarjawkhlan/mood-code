@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 
-import { Pressable, RefreshControl, View } from 'react-native'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { ThreadSummary } from '@mood-code/protocol'
@@ -8,16 +8,18 @@ import { Redirect, router } from 'expo-router'
 import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { FilterMenu, type FilterOption } from '@/components/filter-menu'
 import { GlassCapsule, GlassCircle } from '@/components/glass'
 import { Icon } from '@/components/icon'
 import { SearchField } from '@/components/search-field'
 import { PillButton, StateView } from '@/components/state-view'
 import { StatusCapsule } from '@/components/status-capsule'
 import { Txt } from '@/components/text'
-import { forgetDesktop, reconnectNow } from '@/connection/session'
+import { forgetDesktop, reconnectNow, setEnvironmentFilter } from '@/connection/session'
+import type { EnvironmentFilter } from '@/connection/storage'
 import { refreshThreads } from '@/connection/sync'
 import { SettledDivider, SettledRow, ThreadRow } from '@/features/threads/thread-row'
-import { environmentNames, splitThreads } from '@/features/threads/utils'
+import { environmentNames, liveEnvironmentFilter, splitThreads } from '@/features/threads/utils'
 import { showActions } from '@/lib/action-sheet'
 import { appear, disappear, reflow } from '@/lib/motion'
 import { useNow } from '@/lib/use-now'
@@ -43,33 +45,16 @@ function Wordmark() {
   )
 }
 
-function Chip({ label, onPress }: { label: string; onPress: () => void }) {
-  const theme = useTheme()
-  return (
-    <Pressable
-      onPress={onPress}
-      hitSlop={8}
-      accessibilityRole='button'
-      style={({ pressed }) => ({
-        height: 30,
-        paddingHorizontal: 12,
-        borderRadius: 15,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        borderWidth: 0.5,
-        borderColor: theme.glassBorder,
-        backgroundColor: theme.glass,
-        boxShadow: theme.scheme === 'dark' ? undefined : '0 1px 4px rgba(0, 0, 0, 0.05)',
-        opacity: pressed ? 0.6 : 1
-      })}
-    >
-      <Txt variant='meta' numberOfLines={1}>
-        {label}
-      </Txt>
-      <Icon name='chevronDown' size={11} color={theme.textSecondary} weight='semibold' />
-    </Pressable>
-  )
+const THIS_COMPUTER = 'self'
+const ENVIRONMENT = 'environment:'
+
+function environmentId(environment: string | null) {
+  return environment === null ? THIS_COMPUTER : ENVIRONMENT + environment
+}
+
+function environmentFromId(id: string | null): EnvironmentFilter | null {
+  if (id === null) return null
+  return { environment: id === THIS_COMPUTER ? null : id.slice(ENVIRONMENT.length) }
 }
 
 function OfflineBanner() {
@@ -138,6 +123,8 @@ export default function ThreadsScreen() {
   const threads = useThreads((state) => state.threads)
   const projects = useThreads((state) => state.projects)
   const loaded = useThreads((state) => state.loaded)
+  const savedEnvironment = useConnection((state) => state.settings.environmentFilter)
+  const desktopName = useActiveDesktop()?.machineName
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const [projectId, setProjectId] = useState<string | null>(null)
@@ -145,9 +132,25 @@ export default function ThreadsScreen() {
   const [refreshing, setRefreshing] = useState(false)
 
   const projectById = useMemo(() => new Map(projects.map((project) => [project.id, project])), [projects])
-  const machineName = useConnection((state) => state.hello?.machineName ?? '')
-  const showEnvironments = useMemo(() => environmentNames(projects).length > 1, [projects])
-  const { active, settled } = useMemo(() => splitThreads(threads, { projectId, query }), [threads, projectId, query])
+  const machineName = useConnection((state) => state.hello?.machineName)
+  const ownName = machineName ?? desktopName ?? t`This computer`
+  const environments = useMemo(() => environmentNames(projects), [projects])
+  const showEnvironments = environments.length > 1
+  const environment = loaded ? liveEnvironmentFilter(savedEnvironment, environments) : savedEnvironment
+  const environmentOptions: FilterOption[] = environments.map((name) => ({
+    id: environmentId(name),
+    label: name ?? ownName
+  }))
+  const projectOptions: FilterOption[] = projects
+    .filter((project) => !project.archived)
+    .filter((project) => !environment || (project.environmentName ?? null) === environment.environment)
+    .map((project) => ({ id: project.id, label: project.name }))
+  const projectFilter = projectOptions.some((option) => option.id === projectId) ? projectId : null
+  const filtered = environment !== null || projectFilter !== null
+  const { active, settled } = useMemo(
+    () => splitThreads(threads, { projectId: projectFilter, environment, query }),
+    [threads, projectFilter, environment, query]
+  )
   const showSettled = settledOpen || query.trim().length > 0
 
   const items = useMemo<Item[]>(() => {
@@ -167,63 +170,97 @@ export default function ThreadsScreen() {
     setRefreshing(false)
   }, [statusKind])
 
-  const chooseProject = () =>
-    showActions(t`Show threads from`, [
-      { label: t`All projects`, onPress: () => setProjectId(null) },
-      ...projects
-        .filter((project) => !project.archived)
-        .map((project) => ({ label: project.name, onPress: () => setProjectId(project.id) }))
-    ])
+  const closeSearch = () => {
+    setQuery('')
+    setSearching(false)
+  }
+
+  const clearFilters = () => {
+    setProjectId(null)
+    setEnvironmentFilter(null)
+  }
 
   if (desktops.length === 0) return <Redirect href='/welcome' />
 
-  const selectedProject = projectId ? projectById.get(projectId) : undefined
-
   const header = (
     <View style={{ paddingTop: insets.top + 8, paddingBottom: 6 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 17, paddingRight: 16, height: 52 }}>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Wordmark />
-          <StatusCapsule onPress={() => router.push('/settings')} />
-        </View>
-        <GlassCapsule
-          buttons={[
-            { icon: 'search', label: t`Search threads`, onPress: () => setSearching(true) },
-            { icon: 'settings', label: t`Settings`, onPress: () => router.push('/settings') }
-          ]}
-        />
+      <View style={{ height: 52 }}>
+        {searching ? (
+          <Animated.View
+            key='search'
+            entering={appear}
+            exiting={disappear}
+            style={[
+              StyleSheet.absoluteFill,
+              { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 17, paddingRight: 16 }
+            ]}
+          >
+            <SearchField
+              value={query}
+              onChangeText={setQuery}
+              placeholder={t`Search threads`}
+              autoFocus
+              style={{ flex: 1, height: 44, borderRadius: 22 }}
+            />
+            <GlassCircle icon='close' label={t`Close search`} onPress={closeSearch} />
+          </Animated.View>
+        ) : (
+          <Animated.View
+            key='title'
+            entering={appear}
+            exiting={disappear}
+            style={[
+              StyleSheet.absoluteFill,
+              { flexDirection: 'row', alignItems: 'center', paddingLeft: 17, paddingRight: 16 }
+            ]}
+          >
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Wordmark />
+              <StatusCapsule onPress={() => router.push('/settings')} />
+            </View>
+            <GlassCapsule
+              buttons={[
+                { icon: 'settings', label: t`Settings`, onPress: () => router.push('/settings') },
+                { icon: 'search', label: t`Search threads`, onPress: () => setSearching(true) }
+              ]}
+            />
+          </Animated.View>
+        )}
       </View>
-      {searching ? (
-        <Animated.View
-          entering={appear}
-          exiting={disappear}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 17, marginTop: 10 }}
-        >
-          <SearchField
-            value={query}
-            onChangeText={setQuery}
-            placeholder={t`Search threads`}
-            autoFocus
-            style={{ flex: 1, height: 44 }}
-          />
-          <GlassCircle
-            icon='close'
-            label={t`Close search`}
-            onPress={() => {
-              setQuery('')
-              setSearching(false)
-            }}
-          />
-        </Animated.View>
-      ) : null}
-      <Animated.ScrollView
-        layout={reflow}
+      <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 8, paddingHorizontal: 17, paddingVertical: 12 }}
+        keyboardShouldPersistTaps='handled'
+        contentContainerStyle={{ gap: 8, paddingHorizontal: 17, paddingVertical: 12, alignItems: 'center' }}
       >
-        <Chip label={selectedProject?.name ?? t`All projects`} onPress={chooseProject} />
-      </Animated.ScrollView>
+        <FilterMenu
+          header={t`Filter threads by environment`}
+          allLabel={t`All environments`}
+          options={environmentOptions}
+          selectedId={environment ? environmentId(environment.environment) : null}
+          onSelect={(id) => setEnvironmentFilter(environmentFromId(id))}
+        />
+        <FilterMenu
+          header={t`Filter threads by project`}
+          allLabel={t`All projects`}
+          options={projectOptions}
+          selectedId={projectFilter}
+          onSelect={setProjectId}
+        />
+        {filtered ? (
+          <Animated.View entering={appear} exiting={disappear}>
+            <Pressable
+              onPress={clearFilters}
+              hitSlop={10}
+              accessibilityRole='button'
+              accessibilityLabel={t`Clear filters`}
+              style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1, paddingHorizontal: 2 })}
+            >
+              <Icon name='xCircleFill' size={22} color={theme.textTertiary} />
+            </Pressable>
+          </Animated.View>
+        ) : null}
+      </ScrollView>
       {notice ? (
         <Animated.View entering={appear} exiting={disappear} layout={reflow}>
           <Pressable
@@ -270,7 +307,7 @@ export default function ThreadsScreen() {
                 <ThreadRow
                   thread={item.thread}
                   project={projectById.get(item.thread.projectId ?? '')}
-                  environment={showEnvironments ? (item.thread.environmentName ?? machineName) : undefined}
+                  environment={showEnvironments ? (item.thread.environmentName ?? ownName) : undefined}
                   now={now}
                 />
               )
@@ -289,11 +326,16 @@ export default function ThreadsScreen() {
             case 'empty':
               return (
                 <View style={{ paddingVertical: 48, paddingHorizontal: 40, alignItems: 'center', gap: 6 }}>
-                  <Txt weight='semibold'>{query ? t`No matching threads` : t`No active threads`}</Txt>
+                  <Txt weight='semibold'>{query || filtered ? t`No matching threads` : t`No active threads`}</Txt>
                   <Txt variant='meta' tone='secondary' style={{ textAlign: 'center' }}>
-                    {query ? t`Try another word, or clear the search.` : t`Start one with the compose button.`}
+                    {query
+                      ? t`Try another word, or clear the search.`
+                      : filtered
+                        ? t`No active threads match these filters.`
+                        : t`Start one with the compose button.`}
                   </Txt>
                   {query ? <PillButton label={t`Clear search`} onPress={() => setQuery('')} /> : null}
+                  {!query && filtered ? <PillButton label={t`Clear filters`} onPress={clearFilters} /> : null}
                 </View>
               )
           }

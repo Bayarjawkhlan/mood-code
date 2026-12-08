@@ -198,18 +198,6 @@ export const useSkillNames = (threadId: string) => {
 export const useThreadField = <K extends keyof Thread>(threadId: string, key: K) =>
   useWorkspace((state) => state.threads.find((thread) => thread.id === threadId)?.[key])
 
-export const useThreadPlacement = (threadId: string) => {
-  const pinnedAt = useThreadField(threadId, 'pinnedAt') ?? null
-  const settledAt = useThreadField(threadId, 'settledAt') ?? null
-  const archivedAt = useThreadField(threadId, 'archivedAt') ?? null
-  const turnStartedAt = useThreadField(threadId, 'turnStartedAt') ?? null
-  return {
-    isPinned: pinnedAt !== null && settledAt === null && archivedAt === null,
-    isArchived: archivedAt !== null,
-    isRunning: turnStartedAt !== null
-  }
-}
-
 export const promptHistory = (items: Array<ChatItem>) =>
   items.filter((item): item is UserItem => item.kind === 'user').map((item) => item.text)
 

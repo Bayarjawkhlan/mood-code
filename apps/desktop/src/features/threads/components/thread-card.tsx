@@ -7,26 +7,11 @@ import { useGitOverview } from '@/features/git/utils'
 import { useSettingsDialog } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { copyToClipboard } from '@/features/sidebar/utils'
-import { MAX_SPLITS } from '@/features/splits/constants'
-import { useSplits } from '@/features/splits/store'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import type { ActiveLocation, SubThread } from '@/features/workspace/types'
-import { runningSubagents, setThreadArchived, setThreadPinned } from '@/features/workspace/utils'
+import { runningSubagents } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
-import {
-  ArchiveIcon,
-  ArchiveRestoreIcon,
-  BotIcon,
-  Columns2Icon,
-  CopyIcon,
-  FolderOpenIcon,
-  GitForkIcon,
-  MessageCircleQuestionIcon,
-  PinIcon,
-  PinOffIcon,
-  Settings2Icon
-} from 'lucide-react'
-import { useThreadPlacement } from '../utils'
+import { BotIcon, CopyIcon, FolderOpenIcon, GitForkIcon, MessageCircleQuestionIcon, Settings2Icon } from 'lucide-react'
 import { SubThreadStatusBadge } from './sub-thread-status'
 
 const ROW =
@@ -48,16 +33,21 @@ export const ThreadCard = ({ threadId, location, subThreads, className, onFork }
 
   const root = location?.root ?? null
   const isRepo = useGit((state) => root !== null && state.root === root && state.status?.isRepo === true)
-  const canSplit = useSplits((state) => state.splits.length < MAX_SPLITS)
-  const setPickerOpen = useSplits((state) => state.setPickerOpen)
   const openProjectSettings = useSettingsDialog((state) => state.openProject)
-  const placement = useThreadPlacement(threadId)
 
   useGitOverview(root)
+
+  if (!location && !onFork && subThreads.length === 0) return null
 
   const running = runningSubagents({ subThreads })
   const count = subThreads.length
   const subThreadsLabel = running > 0 ? t`Sub-threads · ${count} · ${running} running` : t`Sub-threads · ${count}`
+  const forkRow = onFork ? (
+    <button type='button' className={ROW} onClick={onFork}>
+      <GitForkIcon />
+      <Trans>Fork thread</Trans>
+    </button>
+  ) : null
   return (
     <aside
       aria-label={t`Thread details`}
@@ -100,15 +90,18 @@ export const ThreadCard = ({ threadId, location, subThreads, className, onFork }
               <Trans>Project settings…</Trans>
             </button>
           ) : null}
+          {forkRow}
         </div>
-      ) : null}
+      ) : (
+        forkRow && <div className='flex flex-col p-1'>{forkRow}</div>
+      )}
       {isRepo && root !== null ? (
         <div className='border-t p-1'>
           <GitActions root={root} className='rounded-none border-0 bg-transparent p-0' />
         </div>
       ) : null}
       {subThreads.length > 0 ? (
-        <div className='flex flex-col border-t p-1'>
+        <div className='flex flex-col border-t p-1 first:border-t-0'>
           <span className='px-2 pt-1.5 pb-1 text-[0.75rem] text-muted-foreground'>{subThreadsLabel}</span>
           <div className='flex max-h-56 flex-col overflow-y-auto'>
             {subThreads.map((sub) => {
@@ -129,33 +122,6 @@ export const ThreadCard = ({ threadId, location, subThreads, className, onFork }
           </div>
         </div>
       ) : null}
-      <div className='flex flex-col border-t p-1'>
-        <button type='button' className={ROW} disabled={!canSplit} onClick={() => setPickerOpen(true)}>
-          <Columns2Icon />
-          <Trans>Open thread in split…</Trans>
-        </button>
-        {onFork ? (
-          <button type='button' className={ROW} onClick={onFork}>
-            <GitForkIcon />
-            <Trans>Fork thread</Trans>
-          </button>
-        ) : null}
-        {placement.isArchived ? null : (
-          <button type='button' className={ROW} onClick={() => setThreadPinned(threadId, !placement.isPinned)}>
-            {placement.isPinned ? <PinOffIcon /> : <PinIcon />}
-            {placement.isPinned ? <Trans>Unpin thread</Trans> : <Trans>Pin thread</Trans>}
-          </button>
-        )}
-        <button
-          type='button'
-          className={ROW}
-          disabled={placement.isRunning && !placement.isArchived}
-          onClick={() => setThreadArchived(threadId, !placement.isArchived)}
-        >
-          {placement.isArchived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
-          {placement.isArchived ? <Trans>Restore from archive</Trans> : <Trans>Archive thread</Trans>}
-        </button>
-      </div>
     </aside>
   )
 }

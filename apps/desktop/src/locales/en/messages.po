@@ -40,7 +40,7 @@ msgstr "“{title}”, its sub-threads and its scratch folder are removed from M
 msgid "“Not now” on a missing formatter stops asking in that project. Reset to be asked again."
 msgstr "“Not now” on a missing formatter stops asking in that project. Reset to be asked again."
 
-#: src/features/threads/utils.ts:605
+#: src/features/threads/utils.ts:593
 msgid "\"Revert files too\" will not be available for it. {reason}"
 msgstr "\"Revert files too\" will not be available for it. {reason}"
 
@@ -134,7 +134,7 @@ msgstr "{author} opened {opened}"
 msgid "{comments, plural, one {# comment} other {# comments}}"
 msgstr "{comments, plural, one {# comment} other {# comments}}"
 
-#: src/features/threads/utils.ts:1343
+#: src/features/threads/utils.ts:1331
 msgid "{count, plural, one {# image} other {# images}}"
 msgstr "{count, plural, one {# image} other {# images}}"
 
@@ -146,19 +146,19 @@ msgstr "{count, plural, one {# subagent running} other {# subagents running}}"
 msgid "{count, plural, one {Added {first}} other {Added # themes: {list}}}"
 msgstr "{count, plural, one {Added {first}} other {Added # themes: {list}}}"
 
-#: src/features/threads/utils.ts:1423
+#: src/features/threads/utils.ts:1411
 msgid "{count} done"
 msgstr "{count} done"
 
-#: src/features/threads/utils.ts:1425
+#: src/features/threads/utils.ts:1413
 msgid "{count} failed"
 msgstr "{count} failed"
 
-#: src/features/threads/utils.ts:1427
+#: src/features/threads/utils.ts:1415
 msgid "{count} stopped"
 msgstr "{count} stopped"
 
-#: src/features/threads/utils.ts:1421
+#: src/features/threads/utils.ts:1409
 msgid "{count} working"
 msgstr "{count} working"
 
@@ -225,7 +225,7 @@ msgstr "{id} is already in the list"
 msgid "{imported, plural, one {Imported # paused schedule} other {Imported # paused schedules}}"
 msgstr "{imported, plural, one {Imported # paused schedule} other {Imported # paused schedules}}"
 
-#: src/features/threads/utils.ts:1020
+#: src/features/threads/utils.ts:1008
 msgid "{instanceName} cannot take over a running thread; start a new thread to use it"
 msgstr "{instanceName} cannot take over a running thread; start a new thread to use it"
 
@@ -476,7 +476,7 @@ msgstr "{size} MB"
 msgid "{size} px"
 msgstr "{size} px"
 
-#: src/features/threads/utils.ts:978
+#: src/features/threads/utils.ts:966
 msgid "{sourceTitle} (fork)"
 msgstr "{sourceTitle} (fork)"
 
@@ -553,7 +553,7 @@ msgstr "{weekday}s at {time}"
 msgid "{years}y ago"
 msgstr "{years}y ago"
 
-#: src/features/threads/utils.ts:808
+#: src/features/threads/utils.ts:796
 msgid "/, the home folder and hidden folders in it are never granted; the agent gets the path only."
 msgstr "/, the home folder and hidden folders in it are never granted; the agent gets the path only."
 
@@ -950,8 +950,6 @@ msgid "archive archived threads hidden restore delete unarchive"
 msgstr "archive archived threads hidden restore delete unarchive"
 
 #: src/features/sidebar/components/thread-context-menu.tsx:141
-#: src/features/threads/components/thread-actions-menu.tsx:187
-#: src/features/threads/components/thread-card.tsx:156
 msgid "Archive thread"
 msgstr "Archive thread"
 
@@ -1230,7 +1228,7 @@ msgid "Changes"
 msgstr "Changes"
 
 #: src/features/git/components/git-actions.tsx:130
-#: src/features/threads/components/thread-actions-menu.tsx:144
+#: src/features/threads/components/thread-actions-menu.tsx:155
 msgid "Changes vs {base}"
 msgstr "Changes vs {base}"
 
@@ -1501,7 +1499,7 @@ msgid "Close settings"
 msgstr "Close settings"
 
 #: src/features/shortcuts/commands.ts:251
-#: src/features/threads/components/thread-actions-menu.tsx:164
+#: src/features/threads/components/thread-actions-menu.tsx:171
 msgid "Close split"
 msgstr "Close split"
 
@@ -1632,14 +1630,14 @@ msgstr "Comments"
 #: src/features/git/components/commit-box.tsx:68
 #: src/features/git/components/git-actions.tsx:100
 #: src/features/git/constants.ts:26
-#: src/features/threads/components/thread-actions-menu.tsx:134
+#: src/features/threads/components/thread-actions-menu.tsx:145
 msgid "Commit"
 msgstr "Commit"
 
 #: src/features/git/components/commit-box.tsx:72
 #: src/features/git/components/git-actions.tsx:82
 #: src/features/git/constants.ts:27
-#: src/features/threads/components/thread-actions-menu.tsx:130
+#: src/features/threads/components/thread-actions-menu.tsx:141
 msgid "Commit & push"
 msgstr "Commit & push"
 
@@ -1795,9 +1793,10 @@ msgstr "Copy link"
 
 #: src/features/editor/utils.ts:970
 #: src/features/sidebar/components/thread-context-menu.tsx:98
-#: src/features/threads/components/thread-actions-menu.tsx:110
-#: src/features/threads/components/thread-card.tsx:76
-#: src/features/threads/components/thread-card.tsx:79
+#: src/features/threads/components/thread-actions-menu.tsx:96
+#: src/features/threads/components/thread-actions-menu.tsx:99
+#: src/features/threads/components/thread-card.tsx:66
+#: src/features/threads/components/thread-card.tsx:69
 msgid "Copy path"
 msgstr "Copy path"
 
@@ -1827,11 +1826,11 @@ msgstr "Could not add the provider"
 msgid "Could not answer the phone"
 msgstr "Could not answer the phone"
 
-#: src/features/threads/utils.ts:824
+#: src/features/threads/utils.ts:812
 msgid "Could not answer: {reason}"
 msgstr "Could not answer: {reason}"
 
-#: src/features/threads/utils.ts:1037
+#: src/features/threads/utils.ts:1025
 msgid "Could not apply the model options: {reason}"
 msgstr "Could not apply the model options: {reason}"
 
@@ -1920,7 +1919,7 @@ msgstr "Could not discard the proposal: {detail}"
 msgid "Could not download the dictation model"
 msgstr "Could not download the dictation model"
 
-#: src/features/threads/utils.ts:931
+#: src/features/threads/utils.ts:919
 msgid "Could not edit from here: {reason}"
 msgstr "Could not edit from here: {reason}"
 
@@ -1928,7 +1927,7 @@ msgstr "Could not edit from here: {reason}"
 msgid "Could not erase {name}"
 msgstr "Could not erase {name}"
 
-#: src/features/threads/utils.ts:1001
+#: src/features/threads/utils.ts:989
 msgid "Could not fork: {reason}"
 msgstr "Could not fork: {reason}"
 
@@ -2023,7 +2022,7 @@ msgstr "Could not save the schedule: {detail}"
 msgid "Could not save: {reason}"
 msgstr "Could not save: {reason}"
 
-#: src/features/threads/utils.ts:1247
+#: src/features/threads/utils.ts:1235
 msgid "Could not schedule the resume: {reason}"
 msgstr "Could not schedule the resume: {reason}"
 
@@ -2031,7 +2030,7 @@ msgstr "Could not schedule the resume: {reason}"
 msgid "Could not shut down {name}"
 msgstr "Could not shut down {name}"
 
-#: src/features/threads/utils.ts:604
+#: src/features/threads/utils.ts:592
 msgid "Could not snapshot the files before this prompt"
 msgstr "Could not snapshot the files before this prompt"
 
@@ -2047,11 +2046,11 @@ msgstr "Could not start pairing"
 msgid "Could not start the terminal"
 msgstr "Could not start the terminal"
 
-#: src/features/threads/utils.ts:613
+#: src/features/threads/utils.ts:601
 msgid "Could not stop: {reason}"
 msgstr "Could not stop: {reason}"
 
-#: src/features/threads/utils.ts:1028
+#: src/features/threads/utils.ts:1016
 msgid "Could not switch instances: {reason}"
 msgstr "Could not switch instances: {reason}"
 
@@ -2363,7 +2362,7 @@ msgstr "detached HEAD"
 
 #: src/features/composer/components/branch-switcher.tsx:78
 #: src/features/git/components/git-actions.tsx:60
-#: src/features/threads/components/thread-actions-menu.tsx:126
+#: src/features/threads/components/thread-actions-menu.tsx:137
 msgid "Detached HEAD"
 msgstr "Detached HEAD"
 
@@ -2744,7 +2743,7 @@ msgstr "failed"
 #: src/features/schedules/utils.ts:107
 #: src/features/sidebar/components/thread-row.tsx:224
 #: src/features/threads/constants.ts:25
-#: src/features/threads/utils.ts:1096
+#: src/features/threads/utils.ts:1084
 msgid "Failed"
 msgstr "Failed"
 
@@ -2873,7 +2872,7 @@ msgstr "Find open-source VS Code themes on Open VSX."
 msgid "Finish later"
 msgstr "Finish later"
 
-#: src/features/threads/utils.ts:1096
+#: src/features/threads/utils.ts:1084
 msgid "Finished"
 msgstr "Finished"
 
@@ -2931,8 +2930,8 @@ msgid "Fork from here"
 msgstr "Fork from here"
 
 #: src/features/sidebar/components/thread-context-menu.tsx:122
-#: src/features/threads/components/thread-actions-menu.tsx:170
-#: src/features/threads/components/thread-card.tsx:140
+#: src/features/threads/components/thread-actions-menu.tsx:128
+#: src/features/threads/components/thread-card.tsx:48
 msgid "Fork thread"
 msgstr "Fork thread"
 
@@ -3971,7 +3970,7 @@ msgstr "Narrow"
 msgid "Needs approval"
 msgstr "Needs approval"
 
-#: src/features/threads/utils.ts:1109
+#: src/features/threads/utils.ts:1097
 msgid "Needs approval: {tool}"
 msgstr "Needs approval: {tool}"
 
@@ -4143,7 +4142,7 @@ msgstr "Next week"
 msgid "Next: {next}"
 msgstr "Next: {next}"
 
-#: src/features/threads/utils.ts:807
+#: src/features/threads/utils.ts:795
 msgid "No access granted to {paths}"
 msgstr "No access granted to {paths}"
 
@@ -4229,7 +4228,7 @@ msgstr "No favorites yet. Star a model to keep it here."
 msgid "No file open"
 msgstr "No file open"
 
-#: src/features/threads/utils.ts:223
+#: src/features/threads/utils.ts:211
 msgid "No file snapshot for this prompt"
 msgstr "No file snapshot for this prompt"
 
@@ -4529,8 +4528,8 @@ msgid "Only images can be attached: {names}"
 msgstr "Only images can be attached: {names}"
 
 #: src/features/simulators/components/device-row.tsx:101
-#: src/features/threads/utils.ts:1102
-#: src/features/threads/utils.ts:1112
+#: src/features/threads/utils.ts:1090
+#: src/features/threads/utils.ts:1100
 msgid "Open"
 msgstr "Open"
 
@@ -4604,11 +4603,6 @@ msgstr "Open the run’s thread"
 #: src/features/splits/components/split-thread-picker.tsx:57
 msgid "Open thread in split"
 msgstr "Open thread in split"
-
-#: src/features/threads/components/thread-actions-menu.tsx:159
-#: src/features/threads/components/thread-card.tsx:135
-msgid "Open thread in split…"
-msgstr "Open thread in split…"
 
 #: src/features/simulators/utils.ts:106
 msgid "Opening {name}…"
@@ -4739,8 +4733,8 @@ msgstr "pasted image"
 
 #: src/features/editor/utils.ts:757
 #: src/features/sidebar/components/thread-context-menu.tsx:96
-#: src/features/threads/components/thread-actions-menu.tsx:108
-#: src/features/threads/components/thread-card.tsx:80
+#: src/features/threads/components/thread-actions-menu.tsx:100
+#: src/features/threads/components/thread-card.tsx:70
 msgid "Path"
 msgstr "Path"
 
@@ -4808,8 +4802,6 @@ msgid "Pin {0}"
 msgstr "Pin {0}"
 
 #: src/features/sidebar/components/thread-context-menu.tsx:117
-#: src/features/threads/components/thread-actions-menu.tsx:179
-#: src/features/threads/components/thread-card.tsx:146
 msgid "Pin thread"
 msgstr "Pin thread"
 
@@ -4912,8 +4904,8 @@ msgstr "project rename icon image pin archive remove scripts defaults folder"
 
 #: src/features/sidebar/components/project-filter.tsx:219
 #: src/features/sidebar/components/thread-context-menu.tsx:112
-#: src/features/threads/components/thread-actions-menu.tsx:115
-#: src/features/threads/components/thread-card.tsx:100
+#: src/features/threads/components/thread-actions-menu.tsx:120
+#: src/features/threads/components/thread-card.tsx:90
 msgid "Project settings…"
 msgstr "Project settings…"
 
@@ -4937,7 +4929,7 @@ msgstr "Project’s own formatter"
 msgid "Projects"
 msgstr "Projects"
 
-#: src/features/threads/utils.ts:1342
+#: src/features/threads/utils.ts:1330
 msgid "Prompt"
 msgstr "Prompt"
 
@@ -4972,7 +4964,7 @@ msgid "Pull request opened"
 msgstr "Pull request opened"
 
 #: src/features/git/components/git-actions.tsx:104
-#: src/features/threads/components/thread-actions-menu.tsx:138
+#: src/features/threads/components/thread-actions-menu.tsx:149
 msgid "Push"
 msgstr "Push"
 
@@ -5339,11 +5331,6 @@ msgstr "Restore"
 msgid "Restore defaults"
 msgstr "Restore defaults"
 
-#: src/features/threads/components/thread-actions-menu.tsx:187
-#: src/features/threads/components/thread-card.tsx:156
-msgid "Restore from archive"
-msgstr "Restore from archive"
-
 #: src/features/schedules/components/schedule-card.tsx:65
 msgid "Resume"
 msgstr "Resume"
@@ -5383,8 +5370,9 @@ msgstr "Reveal"
 #: src/features/menu-bar/constants.ts:62
 #: src/features/settings/components/project-page.tsx:205
 #: src/features/threads/components/thread-actions-menu.tsx:106
-#: src/features/threads/components/thread-card.tsx:86
-#: src/features/threads/components/thread-card.tsx:89
+#: src/features/threads/components/thread-actions-menu.tsx:109
+#: src/features/threads/components/thread-card.tsx:76
+#: src/features/threads/components/thread-card.tsx:79
 msgid "Reveal in Finder"
 msgstr "Reveal in Finder"
 
@@ -5761,7 +5749,7 @@ msgstr "Semicolon"
 msgid "Send"
 msgstr "Send"
 
-#: src/features/threads/utils.ts:953
+#: src/features/threads/utils.ts:941
 msgid "Send a prompt before forking this thread"
 msgstr "Send a prompt before forking this thread"
 
@@ -5995,7 +5983,7 @@ msgstr "Side by side"
 #: src/features/shell/components/top-bar.tsx:27
 #: src/features/threads/components/sub-thread-card.tsx:21
 #: src/features/threads/components/sub-thread-view.tsx:39
-#: src/features/threads/components/thread-card.tsx:124
+#: src/features/threads/components/thread-card.tsx:117
 #: src/features/threads/components/thread-header.tsx:78
 msgid "Side question"
 msgstr "Side question"
@@ -6291,7 +6279,7 @@ msgstr "Stop dictation"
 msgid "Stop the current turn"
 msgstr "Stop the current turn"
 
-#: src/features/threads/utils.ts:923
+#: src/features/threads/utils.ts:911
 msgid "Stop the current turn before editing"
 msgstr "Stop the current turn before editing"
 
@@ -6306,7 +6294,7 @@ msgstr "stopped"
 #: src/features/schedules/utils.ts:109
 #: src/features/sidebar/components/thread-row.tsx:230
 #: src/features/threads/constants.ts:26
-#: src/features/threads/utils.ts:682
+#: src/features/threads/utils.ts:670
 msgid "Stopped"
 msgstr "Stopped"
 
@@ -6326,17 +6314,17 @@ msgstr "Stopping {name}"
 msgid "Sub-threads"
 msgstr "Sub-threads"
 
-#: src/features/threads/components/thread-card.tsx:60
+#: src/features/threads/components/thread-card.tsx:44
 #: src/features/threads/components/thread-header.tsx:57
 msgid "Sub-threads · {count}"
 msgstr "Sub-threads · {count}"
 
-#: src/features/threads/components/thread-card.tsx:60
+#: src/features/threads/components/thread-card.tsx:44
 #: src/features/threads/components/thread-header.tsx:56
 msgid "Sub-threads · {count} · {running} running"
 msgstr "Sub-threads · {count} · {running} running"
 
-#: src/features/threads/utils.ts:262
+#: src/features/threads/utils.ts:250
 msgid "Subagent"
 msgstr "Subagent"
 
@@ -6457,7 +6445,7 @@ msgstr "Text size in the code editor, in pixels."
 msgid "Text size in the terminal, in pixels."
 msgstr "Text size in the terminal, in pixels."
 
-#: src/features/threads/utils.ts:1014
+#: src/features/threads/utils.ts:1002
 msgid "That instance belongs to another agent; start a new thread to use it"
 msgstr "That instance belongs to another agent; start a new thread to use it"
 
@@ -6477,7 +6465,7 @@ msgstr "That JSON is not a VS Code, T3 Code or Mood Code theme."
 msgid "That Mood Code theme has no scheme or background."
 msgstr "That Mood Code theme has no scheme or background."
 
-#: src/features/threads/utils.ts:847
+#: src/features/threads/utils.ts:835
 msgid "That prompt was already sent, so your edit was queued as a new prompt"
 msgstr "That prompt was already sent, so your edit was queued as a new prompt"
 
@@ -6509,7 +6497,7 @@ msgstr "The Android SDK was not found."
 msgid "The attachments are outside this thread’s folder. Granting lets the agent read and edit these folders for the rest of the thread. Without it, the agent gets only the paths."
 msgstr "The attachments are outside this thread’s folder. Granting lets the agent read and edit these folders for the rest of the thread. Without it, the agent gets only the paths."
 
-#: src/features/threads/utils.ts:943
+#: src/features/threads/utils.ts:931
 msgid "The chat was rewound, but the files could not be reverted"
 msgstr "The chat was rewound, but the files could not be reverted"
 
@@ -6626,7 +6614,7 @@ msgstr "The terminal tab shows what went wrong."
 msgid "The theme is removed from Mood Code. If it is in use, the app switches back to Theme."
 msgstr "The theme is removed from Mood Code. If it is in use, the app switches back to Theme."
 
-#: src/features/threads/utils.ts:554
+#: src/features/threads/utils.ts:542
 msgid "The thread no longer exists."
 msgstr "The thread no longer exists."
 
@@ -6689,7 +6677,7 @@ msgid "This folder is empty."
 msgstr "This folder is empty."
 
 #: src/features/git/components/git-tab.tsx:62
-#: src/features/threads/utils.ts:221
+#: src/features/threads/utils.ts:209
 msgid "This folder is not a git repository"
 msgstr "This folder is not a git repository"
 
@@ -6697,7 +6685,7 @@ msgstr "This folder is not a git repository"
 msgid "This Mac"
 msgstr "This Mac"
 
-#: src/features/threads/utils.ts:961
+#: src/features/threads/utils.ts:949
 msgid "This message was sent before forking was supported"
 msgstr "This message was sent before forking was supported"
 
@@ -6713,7 +6701,7 @@ msgstr "This morning"
 msgid "this project"
 msgstr "this project"
 
-#: src/features/threads/utils.ts:881
+#: src/features/threads/utils.ts:869
 msgid "This provider has no side questions"
 msgstr "This provider has no side questions"
 
@@ -6741,7 +6729,7 @@ msgstr "This thread is settled. Sending a prompt brings it back."
 msgid "This thread runs in a scratch folder. Pick a project above to see and run its scripts."
 msgstr "This thread runs in a scratch folder. Pick a project above to see and run its scripts."
 
-#: src/features/threads/utils.ts:517
+#: src/features/threads/utils.ts:505
 msgid "This thread’s project was removed."
 msgstr "This thread’s project was removed."
 
@@ -6754,12 +6742,12 @@ msgstr "Thread"
 msgid "Thread {position}"
 msgstr "Thread {position}"
 
-#: src/features/threads/components/thread-actions-menu.tsx:88
-#: src/features/threads/components/thread-actions-menu.tsx:91
+#: src/features/threads/components/thread-actions-menu.tsx:79
+#: src/features/threads/components/thread-actions-menu.tsx:82
 msgid "Thread actions"
 msgstr "Thread actions"
 
-#: src/features/threads/components/thread-card.tsx:63
+#: src/features/threads/components/thread-card.tsx:53
 msgid "Thread details"
 msgstr "Thread details"
 
@@ -6910,7 +6898,7 @@ msgstr "Turned off: it is hidden from the model picker and cannot start threads.
 msgid "Type a command…"
 msgstr "Type a command…"
 
-#: src/features/threads/utils.ts:759
+#: src/features/threads/utils.ts:747
 msgid "Type a question after {slashCommand}"
 msgstr "Type a question after {slashCommand}"
 
@@ -6919,7 +6907,7 @@ msgid "Unchanged lines shown around each change. The rest fold into a bar you ca
 msgstr "Unchanged lines shown around each change. The rest fold into a bar you can click to expand."
 
 #: src/features/git/components/git-actions.tsx:130
-#: src/features/threads/components/thread-actions-menu.tsx:144
+#: src/features/threads/components/thread-actions-menu.tsx:155
 msgid "Uncommitted changes"
 msgstr "Uncommitted changes"
 
@@ -6966,8 +6954,6 @@ msgstr "Unpin {0}"
 #: src/features/sidebar/components/thread-context-menu.tsx:117
 #: src/features/sidebar/components/thread-row.tsx:171
 #: src/features/sidebar/components/thread-row.tsx:174
-#: src/features/threads/components/thread-actions-menu.tsx:179
-#: src/features/threads/components/thread-card.tsx:146
 msgid "Unpin thread"
 msgstr "Unpin thread"
 
@@ -7147,7 +7133,7 @@ msgstr "Violet"
 msgid "Voice"
 msgstr "Voice"
 
-#: src/features/threads/utils.ts:1145
+#: src/features/threads/utils.ts:1133
 msgid "Voice model ready. Click the microphone to dictate."
 msgstr "Voice model ready. Click the microphone to dictate."
 
@@ -7277,11 +7263,11 @@ msgstr "Worked"
 msgid "Worked {0}"
 msgstr "Worked {0}"
 
-#: src/features/threads/utils.ts:677
+#: src/features/threads/utils.ts:665
 msgid "Worked {duration}"
 msgstr "Worked {duration}"
 
-#: src/features/threads/utils.ts:679
+#: src/features/threads/utils.ts:667
 msgid "Worked {duration} · ${cost}"
 msgstr "Worked {duration} · ${cost}"
 

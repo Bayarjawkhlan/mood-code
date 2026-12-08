@@ -12,7 +12,8 @@
     "app": "tauri dev",
     "themes": "node scripts/themes/generate.ts",
     "i18n:extract": "lingui extract --clean",
-    "i18n:check": "node scripts/i18n-check.ts"
+    "i18n:check": "node scripts/i18n-check.ts",
+    "prices": "node scripts/prices/generate.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

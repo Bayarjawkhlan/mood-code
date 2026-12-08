@@ -26,7 +26,7 @@ keyed by the thread's id. So `SessionHost` and the `session_*` commands keep the
 | `claude/transcript.rs` | Finding a prompt in the CLI's transcript file when the ledger no longer has it               |
 | `claude/mod.rs`        | `ClaudeProcess`: spawn, stdin writer, stdout reader, control requests                        |
 | `codex/rpc.rs`         | JSON-RPC framing and the refusals for server requests                                        |
-| `codex/events.rs`      | app-server notifications → `SessionEvent`s, rate limits → usage windows (`providers/usage.rs`) |
+| `codex/events.rs`      | app-server notifications → `SessionEvent`s, rate limits → usage windows (`providers/usage/mod.rs`) |
 | `codex/rollout.rs`     | Copying a thread's rollout files from one `CODEX_HOME` to another                            |
 | `codex/mod.rs`         | `CodexServer` (one per account), thread and turn calls                                       |
 | `*/kind.rs`, `gemini.rs`, `muse.rs` | Each kind's `Provider` impl; Gemini's and Muse's ACP flags and access → mode mapping |

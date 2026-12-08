@@ -75,7 +75,11 @@ src/
   - `mod.rs`: provider instances (`Providers`, `providers.json`, migrated from `state.json` accounts), their
     detection (version, sign-in) and keychain-stored secret environment variables.
   - `accounts.rs`: detecting accounts per provider and inspecting a config folder (signed in, email, plan).
-  - `usage.rs`: `usage_read` and the one `UsageWindow` type that `SessionEvent::Usage` also uses.
+  - `usage/`: `mod.rs` holds `usage_read` and the one `UsageWindow` type that `SessionEvent::Usage` also uses. The
+    usage dashboard (spec `desktop/0030`): `scan.rs` (the record shape, finding log files, the per-file cache in
+    `usage-cache.json` keyed by size and modified time), one parser per CLI (`claude.rs`, `codex.rs`, `gemini.rs`,
+    `opencode.rs`), `prices.rs` (the bundled `prices.json`, made by `pnpm --filter @mood-code/desktop prices`) and
+    `dashboard.rs` (`usage_dashboard`: totals per range, provider, model and day).
 - `automation/`: timers that start or resume runs; the web view starts the run itself.
   - `scheduler.rs`: schedule timing (`Scheduler`, cron via `croner`), schedule folders under `user_dir`, and the
     Claude desktop task import. It only emits `schedule-fired`.

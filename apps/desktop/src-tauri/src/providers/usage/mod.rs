@@ -1,3 +1,11 @@
+mod claude;
+mod codex;
+pub mod dashboard;
+mod gemini;
+mod opencode;
+mod prices;
+pub mod scan;
+
 use std::collections::HashMap;
 use std::process::Stdio;
 use std::sync::{LazyLock, Mutex};

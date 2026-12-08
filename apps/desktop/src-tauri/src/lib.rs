@@ -27,6 +27,7 @@ pub fn run() {
         .manage(agents::RunsState::default())
         .manage(agents::SessionHost::new(providers.clone()))
         .manage(providers.clone())
+        .manage(providers::usage::scan::UsageLogs::default())
         .manage(workspace::fs::WatcherState::default())
         .manage(voice::VoiceState::default())
         .manage(formatter::FormatterDownloads::default())
@@ -153,6 +154,7 @@ pub fn run() {
             providers::accounts::accounts_detect,
             providers::accounts::account_inspect,
             providers::usage::usage_read,
+            providers::usage::dashboard::usage_dashboard,
             automation::limit_resume::limit_resume_set,
             automation::limit_resume::limit_resume_clear,
             git::checkpoints::checkpoint_create,

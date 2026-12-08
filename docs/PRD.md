@@ -196,8 +196,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   new thread view with the project's environment and branch and a composer that attaches photos, picks the model and
   effort, dictates and sends; the thread opens with the prompt already shown (spec `native/0041`). A thread's composer
   is one floating row (**+**, the prompt, mic, send) until the prompt wraps, then the prompt takes its own row above
-  the buttons; **+** attaches images from the photo library, the camera or Files (spec `native/0042`). The phone has no
-  schedules.
+  the buttons; **+** attaches images from the photo library, the camera or Files (spec `native/0042`). The gear opens
+  Settings as a sheet that pushes its own screens (spec `native/0043`): **Environments** (paired desktops with a status
+  dot, Forget, **+** to pair another, and the environments the desktop reaches), **Notifications** (in-app alerts while
+  connected for a thread that needs an answer or finished its turn; no push), **Appearance** (System, Light or Dark;
+  the desktop's themes as light and dark pairs shared through `packages/themes`; text size; terminal font size),
+  **Keyboard** (Return sends or inserts a new line), **Microphone** (dictation language), **Language**,
+  **Organization** (one list or by project, sort by activity or title, the Settled section collapsed, expanded or
+  hidden), **Thread behavior** (confirm before settling, open the last thread on launch), **Archived threads**
+  (search, unarchive) and **About**. All of it is stored on the phone. The phone has no schedules.
 - **Environments** (spec `_root/0033`): another computer running Mood Code becomes an environment of this window. On it,
   Settings → Devices → **Pair a desktop** shows a single-use 16-character code (5 minutes) and a link; here, Settings →
   Environments → **Add environment** takes the address and code or the link, both screens show the key fingerprints, and

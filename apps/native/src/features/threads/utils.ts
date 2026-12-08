@@ -1,6 +1,6 @@
 import type { ProjectView, ThreadSummary } from '@mood-code/protocol'
 
-import type { EnvironmentFilter } from '@/connection/storage'
+import type { EnvironmentFilter, ThreadSorting } from '@/connection/storage'
 
 export type ThreadFilter = { projectId: string | null; environment: EnvironmentFilter | null; query: string }
 
@@ -11,7 +11,11 @@ function matches(thread: ThreadSummary, filter: ThreadFilter) {
   return !query || thread.title.toLowerCase().includes(query)
 }
 
-export function splitThreads(threads: Record<string, ThreadSummary>, filter: ThreadFilter) {
+export function splitThreads(
+  threads: Record<string, ThreadSummary>,
+  filter: ThreadFilter,
+  sorting: ThreadSorting = 'activity'
+) {
   const active: ThreadSummary[] = []
   const settled: ThreadSummary[] = []
   for (const thread of Object.values(threads)) {
@@ -19,9 +23,26 @@ export function splitThreads(threads: Record<string, ThreadSummary>, filter: Thr
     if (thread.status === 'settled' || thread.settledAt !== null) settled.push(thread)
     else active.push(thread)
   }
-  active.sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.lastActivityAt - a.lastActivityAt)
-  settled.sort((a, b) => (b.settledAt ?? b.lastActivityAt) - (a.settledAt ?? a.lastActivityAt))
+  const byTitle = (a: ThreadSummary, b: ThreadSummary) => a.title.localeCompare(b.title)
+  active.sort(
+    (a, b) =>
+      Number(b.pinned) - Number(a.pinned) || (sorting === 'title' ? byTitle(a, b) : b.lastActivityAt - a.lastActivityAt)
+  )
+  settled.sort((a, b) =>
+    sorting === 'title' ? byTitle(a, b) : (b.settledAt ?? b.lastActivityAt) - (a.settledAt ?? a.lastActivityAt)
+  )
   return { active, settled }
+}
+
+// Groups keep the order of each project's first thread, so the sort still decides which group comes first.
+export function groupByProject(threads: readonly ThreadSummary[]) {
+  const groups = new Map<string | null, ThreadSummary[]>()
+  for (const thread of threads) {
+    const group = groups.get(thread.projectId)
+    if (group) group.push(thread)
+    else groups.set(thread.projectId, [thread])
+  }
+  return [...groups].map(([projectId, list]) => ({ projectId, threads: list }))
 }
 
 // The desktop's own projects have no environment name; null stands for them. Two or more means the desktop relays

@@ -13,6 +13,7 @@ const ICONS = {
   chevronUp: ['chevron.up', 'keyboard_arrow_up'],
   chevronRight: ['chevron.right', 'chevron_right'],
   chevronLeft: ['chevron.left', 'chevron_left'],
+  chevronUpDown: ['chevron.up.chevron.down', 'unfold_more'],
   close: ['xmark', 'close'],
   plus: ['plus', 'add'],
   terminal: ['apple.terminal', 'terminal'],
@@ -75,7 +76,15 @@ const ICONS = {
   halfCircle: ['circle.lefthalf.filled', 'contrast'],
   mic: ['mic', 'mic'],
   micFill: ['mic.fill', 'mic'],
-  laptop: ['laptopcomputer', 'laptop']
+  laptop: ['laptopcomputer', 'laptop'],
+  bell: ['bell', 'notifications'],
+  archive: ['archivebox', 'archive'],
+  unarchive: ['arrow.up.bin', 'unarchive'],
+  stack: ['square.stack', 'view_agenda'],
+  palette: ['paintpalette', 'palette'],
+  textSize: ['textformat.size', 'format_size'],
+  network: ['network', 'lan'],
+  returnKey: ['return', 'keyboard_return']
 } as const satisfies Record<string, readonly [SfName, MaterialName]>
 
 export type IconName = keyof typeof ICONS

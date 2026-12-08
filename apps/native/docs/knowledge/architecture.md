@@ -25,8 +25,9 @@ All in `src/app/`.
 | `thread/[threadId]/file.tsx`  | Read-only, highlighted file                                  |
 | `terminal/[terminalId].tsx`   | xterm in a WebView with a key bar                            |
 | `new-thread.tsx`              | Sheet: choose a project, then the first prompt in that sheet |
-| `settings.tsx`                | Sheet: desktops, appearance, language, key, about            |
-| `licenses.tsx`                | Sheet: open source licenses (a hand-kept list)               |
+| `settings/_layout.tsx`        | Sheet with its own stack: Settings pushes its screens inside |
+| `settings/index.tsx`          | The grouped settings list                                    |
+| `settings/*.tsx`              | One screen per row; `licenses.tsx` is a hand-kept list       |
 | `+native-intent.tsx`          | Turns a `moodcode://pair` deep link into the pair screen     |
 
 ## Stores
@@ -38,6 +39,7 @@ In `src/stores/`, in memory only:
 | `connection`  | Paired desktops, settings, connection status, the desktop's `hello`, pairing progress   |
 | `threads`     | Thread summaries by id, projects, snooze options                                        |
 | `transcripts` | Chat items per thread or sub-thread with paging; approvals, queue count and sub-threads |
+| `alerts`      | The in-app alert banner's current alert, raised from `threadUpdated` events             |
 
 What fills them is in [connection](connection.md). The terminal and file screens are shown only when the desktop's
 `hello` lists the `terminal.v1` or `files.v1` capability.

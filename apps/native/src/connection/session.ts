@@ -65,7 +65,7 @@ function updateDesktop(id: string, patch: Partial<DesktopRecord>) {
   if (record) void saveDesktop(record)
 }
 
-function setSettings(patch: Partial<AppSettings>) {
+export function setSettings(patch: Partial<AppSettings>) {
   const settings = { ...useConnection.getState().settings, ...patch }
   useConnection.setState({ settings })
   void saveSettings(settings)
@@ -305,6 +305,10 @@ export async function initSession() {
 
 export function setAppearance(appearance: AppSettings['appearance']) {
   setSettings({ appearance })
+}
+
+export function rememberLastThread(threadId: string) {
+  if (useConnection.getState().settings.lastThreadId !== threadId) setSettings({ lastThreadId: threadId })
 }
 
 export function setLanguage(language: AppSettings['language']) {

@@ -140,6 +140,11 @@ pub enum Command {
         thread_id: String,
         settled: bool,
     },
+    ListArchivedThreads,
+    Archive {
+        thread_id: String,
+        archived: bool,
+    },
     TerminalList {
         project_id: String,
     },
@@ -321,6 +326,10 @@ pub enum CommandResult {
     },
     Snooze,
     Settle,
+    ListArchivedThreads {
+        threads: Vec<ThreadSummary>,
+    },
+    Archive,
     TerminalList {
         terminals: Vec<TerminalView>,
     },
@@ -450,6 +459,8 @@ impl Command {
             | Self::GetSnoozeOptions
             | Self::Snooze { .. }
             | Self::Settle { .. }
+            | Self::ListArchivedThreads
+            | Self::Archive { .. }
             | Self::TerminalList { .. }
             | Self::TerminalOpen { .. }
             | Self::TerminalInput { .. }

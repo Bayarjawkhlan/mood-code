@@ -20,6 +20,7 @@ import { parseRemoteKey, remoteKey } from '@/features/environments/mirror'
 import { useEnvironments } from '@/features/environments/store'
 import {
   fetchRemoteThread,
+  isRemoteThread,
   relayToEnvironment,
   relayedTerminalCount,
   releaseRemoteThread,
@@ -52,6 +53,7 @@ import {
   projectColor,
   projectShortName,
   runningSubagents,
+  setThreadArchived,
   settleThread,
   snoozeChoiceUntil,
   snoozeChoices,
@@ -522,6 +524,18 @@ const listThreads = (projectId: string | null, statuses: ReadonlyArray<ThreadSta
     .filter((summary) => statuses === null || statuses.includes(summary.status))
 }
 
+// Only this computer's archived threads: environments keep their own archive.
+const listArchivedThreads = () => {
+  const now = Date.now()
+  return useWorkspace
+    .getState()
+    .threads.filter((thread) => thread.archivedAt !== null && !isRemoteThread(thread.id))
+    .sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0))
+    .map((thread) =>
+      toThreadSummary(thread, { approvals: pendingOf(thread.id), questions: questionsOf(thread.id) }, now)
+    )
+}
+
 const decisionOf = (decision: 'once' | 'thread' | 'deny') => (decision === 'thread' ? 'session' : decision)
 
 const phoneTerminalIds = new Map<string, Set<number>>()
@@ -594,7 +608,8 @@ const relayCommand = async (command: Command, deviceId: string): Promise<Outcome
     case 'answerApproval':
     case 'answerQuestion':
     case 'snooze':
-    case 'settle': {
+    case 'settle':
+    case 'archive': {
       const key = remoteThreadKey(command.threadId)
       return key ? relayToEnvironment(key.environmentId, { ...command, threadId: key.id }) : null
     }
@@ -782,6 +797,14 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       if (!liveThread(command.threadId)) return noThread(command.threadId)
       settleThread(command.threadId, command.settled)
       return ok({ type: 'settle' })
+    }
+    case 'listArchivedThreads':
+      return ok({ type: 'listArchivedThreads', threads: listArchivedThreads() })
+    case 'archive': {
+      const thread = useWorkspace.getState().threads.find((candidate) => candidate.id === command.threadId)
+      if (!thread || isRemoteThread(thread.id)) return noThread(command.threadId)
+      setThreadArchived(thread.id, command.archived)
+      return ok({ type: 'archive' })
     }
     case 'terminalList': {
       const project = projectOf(command.projectId)

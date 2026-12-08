@@ -1,5 +1,7 @@
 import { Text, type TextProps } from 'react-native'
 
+import { TEXT_SIZE } from '@/lib/text-size'
+import { useConnection } from '@/stores/connection'
 import { FONTS, type FontWeight } from '@/theme/fonts'
 import { useTheme } from '@/theme/use-theme'
 
@@ -27,6 +29,8 @@ type Props = TextProps & { variant?: TextVariant; weight?: FontWeight; tone?: To
 
 export function Txt({ variant = 'body', weight = 'regular', tone = 'primary', mono, color, style, ...rest }: Props) {
   const theme = useTheme()
+  const scale = useConnection((state) => state.settings.textSize) / TEXT_SIZE.default
+  const size = SIZES[variant]
   const tones: Record<ToneName, string> = {
     primary: theme.text,
     secondary: theme.textSecondary,
@@ -41,7 +45,7 @@ export function Txt({ variant = 'body', weight = 'regular', tone = 'primary', mo
     <Text
       {...rest}
       style={[
-        SIZES[variant],
+        scale === 1 ? size : { fontSize: size.fontSize * scale, lineHeight: Math.round(size.lineHeight * scale) },
         { color: color ?? tones[tone], fontFamily: mono ? FONTS.mono : FONTS[weight] },
         mono && weight !== 'regular' ? { fontWeight: '600' } : null,
         style

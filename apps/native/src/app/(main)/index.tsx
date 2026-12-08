@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 
@@ -19,7 +19,7 @@ import { forgetDesktop, reconnectNow, setEnvironmentFilter } from '@/connection/
 import type { EnvironmentFilter } from '@/connection/storage'
 import { refreshThreads } from '@/connection/sync'
 import { SettledDivider, SettledRow, ThreadRow } from '@/features/threads/thread-row'
-import { environmentNames, liveEnvironmentFilter, splitThreads } from '@/features/threads/utils'
+import { environmentNames, groupByProject, liveEnvironmentFilter, splitThreads } from '@/features/threads/utils'
 import { showActions } from '@/lib/action-sheet'
 import { appear, disappear, reflow } from '@/lib/motion'
 import { useNow } from '@/lib/use-now'
@@ -28,10 +28,14 @@ import { useThreads } from '@/stores/threads'
 import { useTheme } from '@/theme/use-theme'
 
 type Item =
+  | { type: 'group'; projectId: string | null }
   | { type: 'active'; thread: ThreadSummary }
   | { type: 'divider'; count: number }
   | { type: 'settled'; thread: ThreadSummary }
   | { type: 'empty' }
+
+// Only the first time the list loads after launch, not each time the phone reconnects.
+let launchHandled = false
 
 function Wordmark() {
   const theme = useTheme()
@@ -124,6 +128,11 @@ export default function ThreadsScreen() {
   const projects = useThreads((state) => state.projects)
   const loaded = useThreads((state) => state.loaded)
   const savedEnvironment = useConnection((state) => state.settings.environmentFilter)
+  const grouping = useConnection((state) => state.settings.threadGrouping)
+  const sorting = useConnection((state) => state.settings.threadSorting)
+  const settledSection = useConnection((state) => state.settings.settledSection)
+  const openLastThread = useConnection((state) => state.settings.openLastThread)
+  const lastThreadId = useConnection((state) => state.settings.lastThreadId)
   const desktopName = useActiveDesktop()?.machineName
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
@@ -148,20 +157,37 @@ export default function ThreadsScreen() {
   const projectFilter = projectOptions.some((option) => option.id === projectId) ? projectId : null
   const filtered = environment !== null || projectFilter !== null
   const { active, settled } = useMemo(
-    () => splitThreads(threads, { projectId: projectFilter, environment, query }),
-    [threads, projectFilter, environment, query]
+    () => splitThreads(threads, { projectId: projectFilter, environment, query }, sorting),
+    [threads, projectFilter, environment, query, sorting]
   )
-  const showSettled = settledOpen || query.trim().length > 0
+  const isSearch = query.trim().length > 0
+  const showSettled = settledSection === 'expanded' || settledOpen || isSearch
+  const listSettled = settledSection !== 'hidden' || isSearch
 
   const items = useMemo<Item[]>(() => {
-    const list: Item[] = active.map((thread) => ({ type: 'active', thread }))
+    const list: Item[] = []
+    if (grouping === 'project' && projectFilter === null) {
+      for (const group of groupByProject(active)) {
+        list.push({ type: 'group', projectId: group.projectId })
+        for (const thread of group.threads) list.push({ type: 'active', thread })
+      }
+    } else {
+      for (const thread of active) list.push({ type: 'active', thread })
+    }
     if (loaded && active.length === 0) list.push({ type: 'empty' })
-    if (settled.length > 0) {
+    if (listSettled && settled.length > 0) {
       list.push({ type: 'divider', count: settled.length })
       if (showSettled) for (const thread of settled) list.push({ type: 'settled', thread })
     }
     return list
-  }, [active, settled, showSettled, loaded])
+  }, [active, settled, showSettled, listSettled, loaded, grouping, projectFilter])
+
+  useEffect(() => {
+    if (!loaded || launchHandled) return
+    launchHandled = true
+    if (openLastThread && lastThreadId && threads[lastThreadId])
+      router.push({ pathname: '/thread/[threadId]', params: { threadId: lastThreadId } })
+  }, [loaded, openLastThread, lastThreadId, threads])
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true)
@@ -282,7 +308,18 @@ export default function ThreadsScreen() {
       <Animated.FlatList
         data={items}
         itemLayoutAnimation={reflow}
-        keyExtractor={(item) => (item.type === 'active' || item.type === 'settled' ? item.thread.id : item.type)}
+        keyExtractor={(item) => {
+          switch (item.type) {
+            case 'active':
+            case 'settled':
+              return item.thread.id
+            case 'group':
+              return `group:${item.projectId ?? ''}`
+            case 'divider':
+            case 'empty':
+              return item.type
+          }
+        }}
         ListHeaderComponent={header}
         keyboardShouldPersistTaps='handled'
         keyboardDismissMode='on-drag'
@@ -302,6 +339,19 @@ export default function ThreadsScreen() {
         }
         renderItem={({ item }) => {
           switch (item.type) {
+            case 'group':
+              return (
+                <Txt
+                  variant='meta'
+                  weight='medium'
+                  tone='secondary'
+                  numberOfLines={1}
+                  accessibilityRole='header'
+                  style={{ paddingHorizontal: 23, paddingTop: 18, paddingBottom: 6 }}
+                >
+                  {projectById.get(item.projectId ?? '')?.name ?? t`No project`}
+                </Txt>
+              )
             case 'active':
               return (
                 <ThreadRow

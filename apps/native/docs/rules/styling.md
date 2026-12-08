@@ -4,10 +4,11 @@ Styles are inline objects with colours from the theme. No Tailwind, NativeWind o
 
 ## Colours and theme
 
-- `useTheme()` (`src/theme/use-theme.ts`) returns the light or dark palette from the colour scheme. The appearance
-  setting overrides the system's scheme in `_layout.tsx`.
+- `useTheme()` (`src/theme/use-theme.ts`) returns the palette for the colour scheme and the chosen theme. The
+  appearance setting overrides the system's scheme in `_layout.tsx`.
 - `src/theme/palette.ts` holds every colour, including syntax, terminal and project colours. A new colour is added to
-  both palettes. The dark one follows the desktop's default theme.
+  both palettes and mapped from the desktop's tokens in `src/theme/themes.ts`. The default theme uses these palettes
+  as they are; the others are built from `packages/themes`, which `pnpm themes` writes with the desktop's CSS.
 - Take colours from the palette, not literals; white on a coloured surface and the camera screen are fine.
 
 ## Text and icons

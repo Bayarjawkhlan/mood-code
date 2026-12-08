@@ -15,6 +15,7 @@ import { Txt } from '@/components/text'
 import { errorMessage, request } from '@/connection/session'
 import { listenTerminal } from '@/connection/sync'
 import { type TerminalMessage, terminalHtml } from '@/features/terminal/terminal-html'
+import { TERMINAL_FONT_SIZE } from '@/lib/text-size'
 import { i18n } from '@/locales/i18n'
 import { useConnection } from '@/stores/connection'
 import { useTheme } from '@/theme/use-theme'
@@ -67,7 +68,8 @@ export default function TerminalScreen() {
   const [ctrl, setCtrl] = useState(false)
   const [exited, setExited] = useState<number | null | undefined>(undefined)
   const connected = useConnection((state) => state.status.kind === 'connected')
-  const html = useMemo(() => terminalHtml(theme.terminal), [theme.terminal])
+  const fontSize = useConnection((state) => state.settings.terminalFontSize) ?? TERMINAL_FONT_SIZE.default
+  const html = useMemo(() => terminalHtml(theme.terminal, fontSize), [theme.terminal, fontSize])
 
   const write = (data: string) => {
     if (!ready.current) {

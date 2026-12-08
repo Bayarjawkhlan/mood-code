@@ -36,6 +36,7 @@
     "apps/desktop/scripts/themes/source/**",
     "apps/web/src/data/licenses.json",
     "packages/protocol/ts/generated/**",
+    "packages/themes/themes.json",
     "packages/protocol/fixtures/**",
     "packages/protocol/test-vectors/**"
   ],

@@ -138,6 +138,14 @@ export const commands = [
     "settled": true
   },
   {
+    "type": "listArchivedThreads"
+  },
+  {
+    "type": "archive",
+    "threadId": "thr-1",
+    "archived": false
+  },
+  {
     "type": "terminalList",
     "projectId": "proj-1"
   },
@@ -632,6 +640,13 @@ export const results = [
   },
   {
     "type": "settle"
+  },
+  {
+    "type": "listArchivedThreads",
+    "threads": []
+  },
+  {
+    "type": "archive"
   },
   {
     "type": "terminalList",

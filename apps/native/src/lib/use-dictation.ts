@@ -16,7 +16,8 @@ function joined(before: string, spoken: string) {
   return /\s$/.test(before) ? before + spoken : `${before} ${spoken}`
 }
 
-export function useDictation(text: string, onText: (text: string) => void) {
+// `language` is a BCP 47 tag; null follows the phone's first language.
+export function useDictation(text: string, onText: (text: string) => void, language: string | null) {
   const [listening, setListening] = useState(false)
   const before = useRef('')
 
@@ -46,7 +47,7 @@ export function useDictation(text: string, onText: (text: string) => void) {
     before.current = text
     setListening(true)
     ExpoSpeechRecognitionModule.start({
-      lang: getLocales()[0]?.languageTag ?? 'en-US',
+      lang: language ?? getLocales()[0]?.languageTag ?? 'en-US',
       interimResults: true,
       continuous: true,
       addsPunctuation: true

@@ -13,7 +13,7 @@ import { ScreenHeader, useHeaderInset } from '@/components/screen-header'
 import { Spinner } from '@/components/spinner'
 import { StateView } from '@/components/state-view'
 import { Txt } from '@/components/text'
-import { errorMessage, request } from '@/connection/session'
+import { errorMessage, rememberLastThread, request } from '@/connection/session'
 import { loadOlder, loadTail, unwatchThread, watchThread } from '@/connection/sync'
 import { ApprovalCard } from '@/features/chat/approval-card'
 import { ChatItem } from '@/features/chat/chat-item'
@@ -109,6 +109,7 @@ export default function ThreadScreen() {
   useEffect(() => {
     watchThread(threadId)
     if (subThreadId) void loadTail(threadId, subThreadId)
+    else rememberLastThread(threadId)
     return () => unwatchThread(threadId)
   }, [threadId, subThreadId])
 

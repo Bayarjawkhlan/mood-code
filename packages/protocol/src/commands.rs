@@ -28,6 +28,23 @@ pub enum Disposition {
     Queued,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum FileTransferMode {
+    Copy,
+    Move,
+}
+
+// Paths relative to the project root; `to` may differ from the source name when the folder already had one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct FileMove {
+    pub from: String,
+    pub to: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(
@@ -175,6 +192,43 @@ pub enum Command {
         cols: u16,
         rows: u16,
     },
+    FileCreate {
+        project_id: String,
+        path: String,
+        directory: bool,
+    },
+    FileRename {
+        project_id: String,
+        path: String,
+        name: String,
+    },
+    // To the other computer's Trash, not deleted.
+    FileTrash {
+        project_id: String,
+        paths: Vec<String>,
+    },
+    FileTransfer {
+        project_id: String,
+        paths: Vec<String>,
+        folder: String,
+        mode: FileTransferMode,
+    },
+    // Changes under the project arrive as `filesChanged` until unwatched or the connection closes.
+    FileWatch {
+        project_id: String,
+    },
+    FileUnwatch {
+        project_id: String,
+    },
+    // Folders only, relative to the other computer's home folder; "" is home itself.
+    DesktopFolderList {
+        path: String,
+    },
+    DesktopProjectAdd {
+        path: String,
+    },
+    // Runs the other app's own updater (check, download, install, restart); a client sends it when the versions differ.
+    AppUpdate,
     // Lets the desktop parse the request id of a command it doesn't know and answer `unknownCommand`.
     #[serde(other)]
     #[cfg_attr(feature = "ts", ts(skip))]
@@ -291,6 +345,31 @@ pub enum CommandResult {
     DesktopTerminalOpen {
         terminal_id: String,
     },
+    FileCreate {
+        path: String,
+    },
+    FileRename {
+        path: String,
+    },
+    FileTrash,
+    FileTransfer {
+        moves: Vec<FileMove>,
+    },
+    FileWatch,
+    FileUnwatch,
+    DesktopFolderList {
+        home: String,
+        path: String,
+        folders: Vec<String>,
+    },
+    DesktopProjectAdd {
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        project: Value,
+    },
+    // `version` is the update being installed; null when the app is already on the latest release.
+    AppUpdate {
+        version: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -316,6 +395,73 @@ impl Command {
                 | Self::DesktopAnswerQuestion { .. }
                 | Self::FileWrite { .. }
                 | Self::DesktopTerminalOpen { .. }
+                | Self::FileCreate { .. }
+                | Self::FileRename { .. }
+                | Self::FileTrash { .. }
+                | Self::FileTransfer { .. }
+                | Self::FileWatch { .. }
+                | Self::FileUnwatch { .. }
+                | Self::DesktopFolderList { .. }
+                | Self::DesktopProjectAdd { .. }
+                | Self::AppUpdate
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn file_changes_folders_and_updates_are_desktop_only() {
+        let project_id = || "p1".to_owned();
+        for command in [
+            Command::FileCreate {
+                project_id: project_id(),
+                path: "a".into(),
+                directory: false,
+            },
+            Command::FileRename {
+                project_id: project_id(),
+                path: "a".into(),
+                name: "b".into(),
+            },
+            Command::FileTrash {
+                project_id: project_id(),
+                paths: vec!["a".into()],
+            },
+            Command::FileTransfer {
+                project_id: project_id(),
+                paths: vec!["a".into()],
+                folder: "src".into(),
+                mode: FileTransferMode::Move,
+            },
+            Command::FileWatch {
+                project_id: project_id(),
+            },
+            Command::FileUnwatch {
+                project_id: project_id(),
+            },
+            Command::DesktopFolderList { path: "".into() },
+            Command::DesktopProjectAdd {
+                path: "code/app".into(),
+            },
+            Command::AppUpdate,
+        ] {
+            assert!(command.is_desktop_only(), "{command:?}");
+        }
+        for command in [
+            Command::FileList {
+                project_id: project_id(),
+                path: "".into(),
+            },
+            Command::TerminalOpen {
+                project_id: project_id(),
+                cols: 80,
+                rows: 24,
+            },
+        ] {
+            assert!(!command.is_desktop_only(), "{command:?}");
+        }
     }
 }

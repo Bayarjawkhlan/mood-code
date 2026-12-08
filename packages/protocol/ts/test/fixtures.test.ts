@@ -9,3 +9,15 @@ for (const name of ['commands', 'results', 'events', 'envelopes', 'handshake'] a
     assert.deepEqual(fixtures[name], json, 'run `pnpm --filter @mood-code/protocol gen`')
   })
 }
+
+test('every command fixture has a result fixture of the same type', () => {
+  const answered = new Set(fixtures.results.map((result) => result.type))
+  const missing = fixtures.commands.map((command) => command.type).filter((type) => !answered.has(type))
+  assert.deepEqual(missing, [])
+})
+
+test('file changes name paths relative to the project', () => {
+  const changed = fixtures.events.find((event) => event.type === 'filesChanged')
+  assert.ok(changed)
+  assert.ok(changed.paths.every((path) => !path.startsWith('/')))
+})

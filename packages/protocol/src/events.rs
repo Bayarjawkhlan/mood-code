@@ -139,6 +139,11 @@ pub enum Event {
         #[cfg_attr(feature = "ts", ts(type = "unknown"))]
         providers: Value,
     },
+    // Paths relative to the project root, at most a few hundred per event; a client refreshes what it shows of them.
+    FilesChanged {
+        project_id: String,
+        paths: Vec<String>,
+    },
     // Clients ignore events from a newer desktop instead of failing the whole frame.
     #[serde(other)]
     #[cfg_attr(feature = "ts", ts(skip))]
@@ -155,6 +160,7 @@ impl Event {
                 | Self::DesktopPending { .. }
                 | Self::DesktopProjects { .. }
                 | Self::DesktopProviders { .. }
+                | Self::FilesChanged { .. }
         )
     }
 
@@ -182,7 +188,23 @@ impl Event {
             | Self::DesktopThreadChanged { .. }
             | Self::DesktopProjects { .. }
             | Self::DesktopProviders { .. }
+            | Self::FilesChanged { .. }
             | Self::Unknown => None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn file_changes_reach_only_desktops_and_name_no_thread() {
+        let event = Event::FilesChanged {
+            project_id: "p1".into(),
+            paths: vec!["src/main.rs".into()],
+        };
+        assert!(event.is_desktop_only());
+        assert_eq!(event.thread_id(), None);
     }
 }

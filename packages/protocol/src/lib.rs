@@ -14,7 +14,10 @@ mod fixtures;
 #[cfg(all(test, feature = "crypto"))]
 mod vectors;
 
-pub use commands::{ApprovalDecision, Command, CommandResult, DesktopPending, Disposition};
+pub use commands::{
+    ApprovalDecision, Command, CommandResult, DesktopPending, Disposition, FileMove,
+    FileTransferMode,
+};
 pub use envelope::{Body, Envelope, HandshakeFrame, Outcome};
 pub use errors::{ErrorCode, ProtocolError};
 pub use events::{Event, TurnStatus};

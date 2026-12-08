@@ -215,5 +215,15 @@
   { "type": "desktopSetChoice" },
   { "type": "fileWrite", "path": "src/main.rs", "size": 13 },
   { "type": "desktopTerminalOpen", "terminalId": "7" },
-  { "type": "desktopAnswerQuestion" }
+  { "type": "desktopAnswerQuestion" },
+  { "type": "fileCreate", "path": "src/lib" },
+  { "type": "fileRename", "path": "src/app.rs" },
+  { "type": "fileTrash" },
+  { "type": "fileTransfer", "moves": [{ "from": "README.md", "to": "docs/README copy.md" }] },
+  { "type": "fileWatch" },
+  { "type": "fileUnwatch" },
+  { "type": "desktopFolderList", "home": "/Users/me", "path": "code", "folders": ["app", "site"] },
+  { "type": "desktopProjectAdd", "project": { "id": "p3", "name": "app", "path": "/Users/me/code/app" } },
+  { "type": "appUpdate", "version": "0.4.0" },
+  { "type": "appUpdate", "version": null }
 ]

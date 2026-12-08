@@ -102,5 +102,6 @@
   },
   { "type": "desktopProjects", "projects": [{ "id": "p1", "name": "app", "path": "/Users/me/app" }] },
   { "type": "desktopThreadRemoved", "threadId": "t1" },
-  { "type": "desktopProviders", "providers": { "instances": [], "statuses": [], "models": {}, "lastChoice": null } }
+  { "type": "desktopProviders", "providers": { "instances": [], "statuses": [], "models": {}, "lastChoice": null } },
+  { "type": "filesChanged", "projectId": "p1", "paths": ["src/main.rs", "src/new"] }
 ]

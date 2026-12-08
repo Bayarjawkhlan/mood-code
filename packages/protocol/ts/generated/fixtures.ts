@@ -200,6 +200,63 @@ export const commands = [
     "type": "desktopTerminalOpen",
     "cols": 120,
     "rows": 32
+  },
+  {
+    "type": "fileCreate",
+    "projectId": "p1",
+    "path": "src/lib",
+    "directory": true
+  },
+  {
+    "type": "fileRename",
+    "projectId": "p1",
+    "path": "src/main.rs",
+    "name": "app.rs"
+  },
+  {
+    "type": "fileTrash",
+    "projectId": "p1",
+    "paths": [
+      "notes.txt",
+      "build"
+    ]
+  },
+  {
+    "type": "fileTransfer",
+    "projectId": "p1",
+    "paths": [
+      "README.md"
+    ],
+    "folder": "docs",
+    "mode": "copy"
+  },
+  {
+    "type": "fileTransfer",
+    "projectId": "p1",
+    "paths": [
+      "src/old.rs"
+    ],
+    "folder": "",
+    "mode": "move"
+  },
+  {
+    "type": "fileWatch",
+    "projectId": "p1"
+  },
+  {
+    "type": "fileUnwatch",
+    "projectId": "p1"
+  },
+  {
+    "type": "desktopFolderList",
+    "path": "code"
+  },
+  {
+    "type": "desktopProjectAdd",
+    "path": "code/app"
+  },
+  {
+    "type": "appUpdate"
   }
 ] satisfies Array<Command>
 
@@ -630,6 +687,57 @@ export const results = [
   },
   {
     "type": "desktopAnswerQuestion"
+  },
+  {
+    "type": "fileCreate",
+    "path": "src/lib"
+  },
+  {
+    "type": "fileRename",
+    "path": "src/app.rs"
+  },
+  {
+    "type": "fileTrash"
+  },
+  {
+    "type": "fileTransfer",
+    "moves": [
+      {
+        "from": "README.md",
+        "to": "docs/README copy.md"
+      }
+    ]
+  },
+  {
+    "type": "fileWatch"
+  },
+  {
+    "type": "fileUnwatch"
+  },
+  {
+    "type": "desktopFolderList",
+    "home": "/Users/me",
+    "path": "code",
+    "folders": [
+      "app",
+      "site"
+    ]
+  },
+  {
+    "type": "desktopProjectAdd",
+    "project": {
+      "id": "p3",
+      "name": "app",
+      "path": "/Users/me/code/app"
+    }
+  },
+  {
+    "type": "appUpdate",
+    "version": "0.4.0"
+  },
+  {
+    "type": "appUpdate",
+    "version": null
   }
 ] satisfies Array<CommandResult>
 
@@ -887,6 +995,14 @@ export const events = [
       "models": {},
       "lastChoice": null
     }
+  },
+  {
+    "type": "filesChanged",
+    "projectId": "p1",
+    "paths": [
+      "src/main.rs",
+      "src/new"
+    ]
   }
 ] satisfies Array<Event>
 

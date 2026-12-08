@@ -68,8 +68,11 @@ Over SSH the client picks a random token id and pair secret and writes them to t
 grant; pair mode then runs unchanged through the forwarded port, and the server skips Allow for that token only.
 
 A paired desktop (device kind `desktop`, capability `desktop.v1`) may send the `desktop*` commands, `fileWrite`
-(replace an existing project file, at most `MAX_FILE_WRITE_BYTES`) and `desktopTerminalOpen` (a shell in the home
-folder), and gets the `desktop*` events. Their thread and project payloads are the desktop app's own JSON (`unknown`
+(replace an existing project file, at most `MAX_FILE_WRITE_BYTES`), `fileCreate`, `fileRename`, `fileTrash`,
+`fileTransfer` (copy or move into a folder of the same project), `fileWatch` and `fileUnwatch`, `desktopTerminalOpen`
+(a shell in the home folder), `desktopFolderList` and `desktopProjectAdd` (browse the home folder and add a project)
+and `appUpdate` (run the app's own updater), and gets the `desktop*` events and `filesChanged` (paths relative to the
+project, for a watched project). Their thread and project payloads are the desktop app's own JSON (`unknown`
 in TypeScript): both ends must run the same app version, which the client checks at `hello`. `ProjectView` and
 `ThreadSummary` carry `environmentName` when the desktop relays them from one of its environments to a phone.
 

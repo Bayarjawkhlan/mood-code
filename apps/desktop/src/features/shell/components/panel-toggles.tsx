@@ -2,6 +2,7 @@ import { useLingui } from '@lingui/react/macro'
 import { RemoteIndicator } from '@/features/remote/components/remote-indicator'
 import { useSettingsDialog } from '@/features/settings/store'
 import { SimulatorButton } from '@/features/simulators/components/simulator-button'
+import { KeepAwakeIndicator } from '@/features/threads/components/keep-awake-indicator'
 import { cn } from '@/lib/utils'
 import { isIdeWindow } from '@/lib/window'
 import { PanelBottomIcon, PanelRightIcon, SettingsIcon } from 'lucide-react'
@@ -36,6 +37,7 @@ export const PanelToggles = ({ className }: { className?: string }) => {
       </BarButton>
       {isIdeWindow ? null : (
         <>
+          <KeepAwakeIndicator />
           <RemoteIndicator />
           <SimulatorButton />
           <UsagePopover />

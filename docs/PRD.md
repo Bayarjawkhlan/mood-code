@@ -103,7 +103,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   written (spec `desktop/0038`). Each image gets a chip in the text where it was added, kept in step with the
   thumbnails (removing either removes both, undo brings it back) and sent as `[Image #N]` in text order. A sent prompt
   shows in the thread in a read-only composer view, as plain text with its chips, long ones collapsed; clicking any
-  image opens a full-window viewer with ←/→ (spec `desktop/0028`).
+  image opens a full-window viewer with ←/→ (spec `desktop/0028`). In a Claude thread, a timer in the composer footer
+  counts down the 5 minutes the prompt cache stays warm after a turn ends, muted at 0:00 and hidden while a turn runs;
+  Settings → Chat turns it off (spec `desktop/0054`).
 - **Providers**: Claude Code, Codex, OpenCode (`opencode serve`), Gemini CLI (ACP) and Muse Code (`muse acp`) as
   provider instances with their own binary, config folder, launch arguments, environment (secrets in the keychain) and
   model list (favourites, order, hidden, custom). Operations a CLI can't do are hidden. Usage meters for Claude and
@@ -153,7 +155,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   keys in the item title.
 - **Settings**: grouped Preferences (General, Notifications, Appearance, Chat, Editor, Diffs, Formatters, Terminal,
   Keybindings, Voice) and Agents (Threads, Providers, Usage, Projects, Archive, Memory, Saved prompts, Source control);
-  confirmations, hold ⌘Q to quit, keep the Mac awake while agents work; Threads holds new thread defaults (agent,
+  confirmations, hold ⌘Q to quit, keep this Mac awake while agents are working (off by default; `caffeinate -i` while
+  any local thread or schedule run is in a turn, released when all are idle or on quit, a coffee cup in the top bar
+  while held, spec `desktop/0054`); Threads holds new thread defaults (agent,
   model, effort, a fallback model for an account out of usage, access, project), snooze options, usage limit resume
   and auto-settle (days, keep unread threads); Usage shows each account's limits as remaining or used; a Projects
   page per project (short name, colour, icon, pin, archive, defaults, scripts, terminal history, memory, remove); a

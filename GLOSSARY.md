@@ -22,6 +22,9 @@ only the provider CLI's own session, which a thread keeps open and resumes by it
 
 **Turn**: one prompt from the user and everything the agent does in reply until it finishes, fails or is stopped.
 
+**Prompt cache countdown**: the timer beside a Claude thread's composer showing how long the provider's prompt cache
+stays warm after the last turn, while a reply rereads the thread at the cached price.
+
 **Queue** (waiting list): prompts the user sent while a turn was running; they are sent one by one as turns end.
 
 **Sub-thread**: a conversation inside a thread with its own page. Either a **subagent run** (the agent delegated

@@ -79,7 +79,7 @@ import {
   SIDE_QUESTION_COMMAND
 } from './constants'
 import { answeredQuestions } from './questions'
-import { useApprovals, useDirGrants, useQuestionDrafts, useQuestions } from './store'
+import { useApprovals, useDirGrants, useKeepAwake, useQuestionDrafts, useQuestions } from './store'
 import type { PromptRailItem, RailView, TranscriptRow } from './types'
 
 const findInstance = (instanceId: string) =>
@@ -1359,7 +1359,13 @@ export const watchKeepAwake = () => {
       useWorkspace.getState().threads.some((thread) => isRunning(thread) && !isRemote(thread))
     if (wanted === isOn) return
     isOn = wanted
-    ipc.powerKeepAwake(wanted).catch((error: unknown) => console.error('Could not change keeping the Mac awake', error))
+    if (!wanted) useKeepAwake.setState({ isHeld: false })
+    ipc
+      .powerKeepAwake(wanted)
+      .then(() => {
+        if (wanted && isOn) useKeepAwake.setState({ isHeld: true })
+      })
+      .catch((error: unknown) => console.error('Could not change keeping the Mac awake', error))
   }
   sync()
   const stopWorkspace = useWorkspace.subscribe(sync)
@@ -1369,6 +1375,7 @@ export const watchKeepAwake = () => {
     stopSettings()
     if (isOn) ipc.powerKeepAwake(false).catch(() => undefined)
     isOn = false
+    useKeepAwake.setState({ isHeld: false })
   }
 }
 

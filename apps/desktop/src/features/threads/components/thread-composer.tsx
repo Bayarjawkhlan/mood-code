@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils'
 import { FolderIcon } from 'lucide-react'
 import { COMPACT_COMPOSER_PX, SIDE_QUESTION_ENTRY } from '../constants'
 import { choiceProvider, useDictation, useIsFolderBusy } from '../utils'
+import { CacheCountdown } from './cache-countdown'
 
 type ThreadComposerProps = {
   composerRef?: Ref<ComposerHandle>
@@ -30,6 +31,7 @@ type ThreadComposerProps = {
   projectId: string | null
   projectPath: string | null
   isRunning?: boolean
+  threadId?: string
   // Hidden rather than unmounted while the Questions panel takes its place, so the draft survives.
   isHidden?: boolean
   autoFocus?: boolean
@@ -52,6 +54,7 @@ export const ThreadComposer = ({
   projectId,
   projectPath,
   isRunning,
+  threadId,
   isHidden = false,
   autoFocus,
   history,
@@ -170,6 +173,7 @@ export const ThreadComposer = ({
             <OpenIdeWindowButton locationKey={locationKey} />
           </div>
         ) : null}
+        {threadId === undefined ? null : <CacheCountdown threadId={threadId} />}
         <div className='flex-1' />
         {projectPath ? <BranchSwitcher root={projectPath} isBusy={isFolderBusy} isCompact={isCompact} /> : null}
         <AccessPicker

@@ -40,7 +40,7 @@ msgstr "“{title}”, its sub-threads and its scratch folder are removed from M
 msgid "“Not now” on a missing formatter stops asking in that project. Reset to be asked again."
 msgstr "“Not now” on a missing formatter stops asking in that project. Reset to be asked again."
 
-#: src/features/threads/utils.ts:637
+#: src/features/threads/utils.ts:638
 msgid "\"Revert files too\" will not be available for it. {reason}"
 msgstr "\"Revert files too\" will not be available for it. {reason}"
 
@@ -64,12 +64,12 @@ msgid "{0, plural, one {# subagent} other {# subagents}}"
 msgstr "{0, plural, one {# subagent} other {# subagents}}"
 
 #. placeholder {0}: settings.autoSettleDays
-#: src/features/settings/components/setting-control.tsx:152
+#: src/features/settings/components/setting-control.tsx:153
 msgid "{0, plural, one {day} other {days}}"
 msgstr "{0, plural, one {day} other {days}}"
 
 #. placeholder {0}: translate(option.label)
-#: src/features/settings/components/setting-control.tsx:354
+#: src/features/settings/components/setting-control.tsx:357
 msgid "{0} (default)"
 msgstr "{0} (default)"
 
@@ -152,7 +152,7 @@ msgstr "{changedFiles, plural, one {# file} other {# files}}"
 msgid "{comments, plural, one {# comment} other {# comments}}"
 msgstr "{comments, plural, one {# comment} other {# comments}}"
 
-#: src/features/threads/utils.ts:1402
+#: src/features/threads/utils.ts:1403
 msgid "{count, plural, one {# image} other {# images}}"
 msgstr "{count, plural, one {# image} other {# images}}"
 
@@ -172,19 +172,19 @@ msgstr "{count, plural, one {Added {first}} other {Added # themes: {list}}}"
 msgid "{count, plural, one {Move # item to the Trash?} other {Move # items to the Trash?}}"
 msgstr "{count, plural, one {Move # item to the Trash?} other {Move # items to the Trash?}}"
 
-#: src/features/threads/utils.ts:1482
+#: src/features/threads/utils.ts:1483
 msgid "{count} done"
 msgstr "{count} done"
 
-#: src/features/threads/utils.ts:1484
+#: src/features/threads/utils.ts:1485
 msgid "{count} failed"
 msgstr "{count} failed"
 
-#: src/features/threads/utils.ts:1486
+#: src/features/threads/utils.ts:1487
 msgid "{count} stopped"
 msgstr "{count} stopped"
 
-#: src/features/threads/utils.ts:1480
+#: src/features/threads/utils.ts:1481
 msgid "{count} working"
 msgstr "{count} working"
 
@@ -255,7 +255,7 @@ msgstr "{id} is already in the list"
 msgid "{imported, plural, one {Imported # paused schedule} other {Imported # paused schedules}}"
 msgstr "{imported, plural, one {Imported # paused schedule} other {Imported # paused schedules}}"
 
-#: src/features/threads/utils.ts:1068
+#: src/features/threads/utils.ts:1069
 msgid "{instanceName} cannot take over a running thread; start a new thread to use it"
 msgstr "{instanceName} cannot take over a running thread; start a new thread to use it"
 
@@ -387,15 +387,15 @@ msgstr "{name} has no fast mode."
 msgid "{name} instructions"
 msgstr "{name} instructions"
 
-#: src/features/simulators/utils.ts:112
+#: src/features/simulators/utils.ts:114
 msgid "{name} is already running"
 msgstr "{name} is already running"
 
-#: src/features/simulators/utils.ts:115
+#: src/features/simulators/utils.ts:117
 msgid "{name} is booted"
 msgstr "{name} is booted"
 
-#: src/features/simulators/utils.ts:146
+#: src/features/simulators/utils.ts:148
 msgid "{name} is erased"
 msgstr "{name} is erased"
 
@@ -412,7 +412,7 @@ msgstr "{name} is not installed"
 msgid "{name} is not installed."
 msgstr "{name} is not installed."
 
-#: src/features/simulators/utils.ts:118
+#: src/features/simulators/utils.ts:120
 msgid "{name} is open"
 msgstr "{name} is open"
 
@@ -503,7 +503,7 @@ msgstr "{shown} of {total}"
 msgid "{shown}% {word}, resets in {0}"
 msgstr "{shown}% {word}, resets in {0}"
 
-#: src/features/settings/components/setting-control.tsx:119
+#: src/features/settings/components/setting-control.tsx:120
 msgid "{size} (standard)"
 msgstr "{size} (standard)"
 
@@ -511,11 +511,11 @@ msgstr "{size} (standard)"
 msgid "{size} MB"
 msgstr "{size} MB"
 
-#: src/features/settings/components/setting-control.tsx:65
+#: src/features/settings/components/setting-control.tsx:66
 msgid "{size} px"
 msgstr "{size} px"
 
-#: src/features/threads/utils.ts:1026
+#: src/features/threads/utils.ts:1027
 msgid "{sourceTitle} (fork)"
 msgstr "{sourceTitle} (fork)"
 
@@ -601,7 +601,7 @@ msgstr "{weekday}s at {time}"
 msgid "{years}y ago"
 msgstr "{years}y ago"
 
-#: src/features/threads/utils.ts:840
+#: src/features/threads/utils.ts:841
 msgid "/, the home folder and hidden folders in it are never granted; the agent gets the path only."
 msgstr "/, the home folder and hidden folders in it are never granted; the agent gets the path only."
 
@@ -718,11 +718,11 @@ msgstr "A VS Code, T3 Code or Mood Code theme .json"
 msgid "Abort"
 msgstr "Abort"
 
-#: src/features/settings/constants.ts:690
+#: src/features/settings/constants.ts:695
 msgid "About"
 msgstr "About"
 
-#: src/features/settings/constants.ts:701
+#: src/features/settings/constants.ts:706
 msgid "about version update updates upgrade release releases release notes changelog build commit tauri webview licence licences license licenses github website report issue"
 msgstr "about version update updates upgrade release releases release notes changelog build commit tauri webview licence licences license licenses github website report issue"
 
@@ -890,6 +890,10 @@ msgstr "Agent, model and access"
 msgid "Agents"
 msgstr "Agents"
 
+#: src/features/settings/constants.ts:667
+msgid "Agents can use simulators"
+msgstr "Agents can use simulators"
+
 #: src/features/issues/constants.ts:18
 #: src/features/pull-requests/constants.ts:26
 msgid "All"
@@ -982,7 +986,7 @@ msgstr "An agent runs the instructions on its own at the set times, as a new thr
 msgid "and"
 msgstr "and"
 
-#: src/features/simulators/constants.ts:11
+#: src/features/simulators/constants.ts:12
 msgid "Android emulators"
 msgstr "Android emulators"
 
@@ -1161,7 +1165,7 @@ msgstr "Auto-settle"
 msgid "Auto-settle inactive threads"
 msgstr "Auto-settle inactive threads"
 
-#: src/features/settings/constants.ts:696
+#: src/features/settings/constants.ts:701
 msgid "Automatically check for updates"
 msgstr "Automatically check for updates"
 
@@ -1216,11 +1220,15 @@ msgstr "Blue"
 msgid "Blue & orange"
 msgstr "Blue & orange"
 
-#: src/features/simulators/constants.ts:26
+#: src/features/simulators/constants.ts:59
+msgid "Boot simulator"
+msgstr "Boot simulator"
+
+#: src/features/simulators/constants.ts:27
 msgid "Booted"
 msgstr "Booted"
 
-#: src/features/simulators/constants.ts:25
+#: src/features/simulators/constants.ts:26
 msgid "Booting"
 msgstr "Booting"
 
@@ -1522,7 +1530,7 @@ msgstr "Checking…"
 msgid "Checks"
 msgstr "Checks"
 
-#: src/features/settings/constants.ts:697
+#: src/features/settings/constants.ts:702
 msgid "Checks at launch and every 6 hours, and says when a new version is ready to install."
 msgstr "Checks at launch and every 6 hours, and says when a new version is ready to install."
 
@@ -1791,7 +1799,7 @@ msgstr "Code font"
 msgid "Code language: {label}"
 msgstr "Code language: {label}"
 
-#: src/features/settings/constants.ts:672
+#: src/features/settings/constants.ts:677
 msgid "Cold boot Android emulators"
 msgstr "Cold boot Android emulators"
 
@@ -1999,7 +2007,7 @@ msgctxt "key"
 msgid "Control"
 msgstr "Control"
 
-#: src/features/settings/components/setting-control.tsx:213
+#: src/features/settings/components/setting-control.tsx:216
 msgid "Conventional commits, e.g. feat(ui): …"
 msgstr "Conventional commits, e.g. feat(ui): …"
 
@@ -2131,12 +2139,12 @@ msgstr "Could not add the provider"
 msgid "Could not answer the phone"
 msgstr "Could not answer the phone"
 
-#: src/features/threads/utils.ts:861
-#: src/features/threads/utils.ts:872
+#: src/features/threads/utils.ts:862
+#: src/features/threads/utils.ts:873
 msgid "Could not answer: {reason}"
 msgstr "Could not answer: {reason}"
 
-#: src/features/threads/utils.ts:1085
+#: src/features/threads/utils.ts:1086
 msgid "Could not apply the model options: {reason}"
 msgstr "Could not apply the model options: {reason}"
 
@@ -2230,11 +2238,11 @@ msgstr "Could not discard the proposal: {detail}"
 msgid "Could not download the dictation model"
 msgstr "Could not download the dictation model"
 
-#: src/features/threads/utils.ts:979
+#: src/features/threads/utils.ts:980
 msgid "Could not edit from here: {reason}"
 msgstr "Could not edit from here: {reason}"
 
-#: src/features/simulators/utils.ts:148
+#: src/features/simulators/utils.ts:150
 msgid "Could not erase {name}"
 msgstr "Could not erase {name}"
 
@@ -2242,7 +2250,7 @@ msgstr "Could not erase {name}"
 msgid "Could not find the definition: {reason}"
 msgstr "Could not find the definition: {reason}"
 
-#: src/features/threads/utils.ts:1049
+#: src/features/threads/utils.ts:1050
 msgid "Could not fork: {reason}"
 msgstr "Could not fork: {reason}"
 
@@ -2266,12 +2274,12 @@ msgstr "Could not load the model list."
 msgid "Could not move to the Trash: {reason}"
 msgstr "Could not move to the Trash: {reason}"
 
-#: src/features/simulators/utils.ts:127
+#: src/features/simulators/utils.ts:129
 msgid "Could not open {name}"
 msgstr "Could not open {name}"
 
 #: src/features/remote/utils.ts:824
-#: src/features/simulators/utils.ts:200
+#: src/features/simulators/utils.ts:202
 #: src/features/source-control/utils.ts:168
 msgid "Could not open the page"
 msgstr "Could not open the page"
@@ -2350,15 +2358,15 @@ msgstr "Could not save the schedule: {detail}"
 msgid "Could not save: {reason}"
 msgstr "Could not save: {reason}"
 
-#: src/features/threads/utils.ts:1305
+#: src/features/threads/utils.ts:1306
 msgid "Could not schedule the resume: {reason}"
 msgstr "Could not schedule the resume: {reason}"
 
-#: src/features/simulators/utils.ts:137
+#: src/features/simulators/utils.ts:139
 msgid "Could not shut down {name}"
 msgstr "Could not shut down {name}"
 
-#: src/features/threads/utils.ts:636
+#: src/features/threads/utils.ts:637
 msgid "Could not snapshot the files before this prompt"
 msgstr "Could not snapshot the files before this prompt"
 
@@ -2374,11 +2382,11 @@ msgstr "Could not start pairing"
 msgid "Could not start the terminal"
 msgstr "Could not start the terminal"
 
-#: src/features/threads/utils.ts:645
+#: src/features/threads/utils.ts:646
 msgid "Could not stop: {reason}"
 msgstr "Could not stop: {reason}"
 
-#: src/features/threads/utils.ts:1076
+#: src/features/threads/utils.ts:1077
 msgid "Could not switch instances: {reason}"
 msgstr "Could not switch instances: {reason}"
 
@@ -2746,15 +2754,15 @@ msgstr "Detect icon again"
 msgid "Development build"
 msgstr "Development build"
 
-#: src/features/simulators/constants.ts:45
+#: src/features/simulators/constants.ts:46
 msgid "Device Hub is open. Pick it under Available in its sidebar to see its screen."
 msgstr "Device Hub is open. Pick it under Available in its sidebar to see its screen."
 
-#: src/features/settings/constants.ts:681
+#: src/features/settings/constants.ts:686
 msgid "Devices"
 msgstr "Devices"
 
-#: src/features/settings/constants.ts:686
+#: src/features/settings/constants.ts:691
 msgid "devices phone phones mobile remote pair pairing paired qr code scan revoke unpair tailscale lan wifi network port listen address connect connection key reset"
 msgstr "devices phone phones mobile remote pair pairing paired qr code scan revoke unpair tailscale lan wifi network port listen address connect connection key reset"
 
@@ -2906,6 +2914,10 @@ msgstr "Downloading Mood Code {version}…"
 #: src/features/composer/components/dictation-button.tsx:24
 msgid "Downloading the voice model… {percent}%"
 msgstr "Downloading the voice model… {percent}%"
+
+#: src/features/simulators/components/agents-simulator-switch.tsx:38
+msgid "Downloads on first use"
+msgstr "Downloads on first use"
 
 #: src/features/pull-requests/constants.ts:28
 #: src/features/pull-requests/constants.ts:43
@@ -3125,7 +3137,8 @@ msgid "Extra High"
 msgstr "Extra High"
 
 #: src/features/sidebar/utils.ts:55
-#: src/features/threads/components/chat-items.tsx:94
+#: src/features/simulators/components/simulator-tool-card.tsx:75
+#: src/features/threads/components/chat-items.tsx:100
 msgid "failed"
 msgstr "failed"
 
@@ -3133,7 +3146,7 @@ msgstr "failed"
 #: src/features/schedules/utils.ts:109
 #: src/features/sidebar/components/thread-row.tsx:229
 #: src/features/threads/constants.ts:25
-#: src/features/threads/utils.ts:1145
+#: src/features/threads/utils.ts:1146
 msgid "Failed"
 msgstr "Failed"
 
@@ -3280,7 +3293,7 @@ msgstr "Find open-source VS Code themes on Open VSX."
 msgid "Finish later"
 msgstr "Finish later"
 
-#: src/features/threads/utils.ts:1145
+#: src/features/threads/utils.ts:1146
 msgid "Finished"
 msgstr "Finished"
 
@@ -3436,7 +3449,7 @@ msgid "Get Git"
 msgstr "Get Git"
 
 #: src/features/simulators/components/device-list.tsx:30
-#: src/features/simulators/utils.ts:197
+#: src/features/simulators/utils.ts:199
 msgid "Get iOS runtime"
 msgstr "Get iOS runtime"
 
@@ -3559,7 +3572,7 @@ msgstr "Grant access"
 msgid "Green"
 msgstr "Green"
 
-#: src/features/threads/utils.ts:1167
+#: src/features/threads/utils.ts:1168
 msgid "Has a question for you"
 msgstr "Has a question for you"
 
@@ -3778,11 +3791,11 @@ msgstr "In a thread"
 msgid "in every project and folder"
 msgstr "in every project and folder"
 
-#: src/features/simulators/utils.ts:123
+#: src/features/simulators/utils.ts:125
 msgid "In its emulator window. Booting can take a moment."
 msgstr "In its emulator window. Booting can take a moment."
 
-#: src/features/simulators/utils.ts:122
+#: src/features/simulators/utils.ts:124
 msgid "In Simulator. Booting can take a moment."
 msgstr "In Simulator. Booting can take a moment."
 
@@ -3854,9 +3867,13 @@ msgstr "Install {name}"
 msgid "Install {name}’s command-line tool, then switch it on"
 msgstr "Install {name}’s command-line tool, then switch it on"
 
-#: src/features/simulators/utils.ts:195
+#: src/features/simulators/utils.ts:197
 msgid "Install Android Studio"
 msgstr "Install Android Studio"
+
+#: src/features/simulators/constants.ts:60
+msgid "Install app"
+msgstr "Install app"
 
 #: src/features/source-control/utils.ts:163
 msgid "Install Git"
@@ -3948,7 +3965,7 @@ msgstr "Interface font size"
 msgid "Internet"
 msgstr "Internet"
 
-#: src/features/simulators/constants.ts:10
+#: src/features/simulators/constants.ts:11
 msgid "iOS simulators"
 msgstr "iOS simulators"
 
@@ -3999,7 +4016,7 @@ msgstr "it points outside the extension"
 msgid "Its config folder stays on disk."
 msgstr "Its config folder stays on disk."
 
-#: src/features/simulators/utils.ts:112
+#: src/features/simulators/utils.ts:114
 msgid "Its emulator window is open."
 msgstr "Its emulator window is open."
 
@@ -4090,6 +4107,10 @@ msgstr "last seen {age} ago"
 msgid "last seen just now"
 msgstr "last seen just now"
 
+#: src/features/simulators/constants.ts:61
+msgid "Launch app"
+msgstr "Launch app"
+
 #: src/features/settings/components/provider-detail.tsx:312
 msgid "Launch arguments"
 msgstr "Launch arguments"
@@ -4136,6 +4157,10 @@ msgstr "Line numbers"
 #: src/features/pull-requests/components/pr-detail.tsx:266
 msgid "Link"
 msgstr "Link"
+
+#: src/features/simulators/constants.ts:58
+msgid "List simulators"
+msgstr "List simulators"
 
 #: src/features/remote/components/devices-section.tsx:230
 msgid "Listen on"
@@ -4192,7 +4217,7 @@ msgstr "Local"
 msgid "Location"
 msgstr "Location"
 
-#: src/features/settings/components/setting-control.tsx:230
+#: src/features/settings/components/setting-control.tsx:233
 msgid "Login shell"
 msgstr "Login shell"
 
@@ -4392,8 +4417,8 @@ msgstr "modified"
 msgid "Monospace"
 msgstr "Monospace"
 
-#: src/features/settings/constants.ts:682
-#: src/features/settings/constants.ts:691
+#: src/features/settings/constants.ts:687
+#: src/features/settings/constants.ts:696
 msgid "Mood Code"
 msgstr "Mood Code"
 
@@ -4523,7 +4548,7 @@ msgstr "Narrow"
 msgid "Needs approval"
 msgstr "Needs approval"
 
-#: src/features/threads/utils.ts:1158
+#: src/features/threads/utils.ts:1159
 msgid "Needs approval: {tool}"
 msgstr "Needs approval: {tool}"
 
@@ -4546,6 +4571,10 @@ msgstr "Needs the .NET SDK."
 #: src/features/simulators/components/device-list.tsx:70
 msgid "Needs the Android SDK, above."
 msgstr "Needs the Android SDK, above."
+
+#: src/features/simulators/components/agents-simulator-switch.tsx:31
+msgid "Needs Xcode or the Android SDK"
+msgstr "Needs Xcode or the Android SDK"
 
 #: src/features/simulators/components/device-list.tsx:70
 msgid "Needs Xcode, above."
@@ -4666,6 +4695,10 @@ msgstr "New Thread Without Project"
 msgid "New threads"
 msgstr "New threads"
 
+#: src/features/settings/constants.ts:668
+msgid "New threads get tools to boot a simulator, launch apps, tap, type, read the screen and take screenshots. The device still opens in its own window."
+msgstr "New threads get tools to boot a simulator, launch apps, tap, type, read the screen and take screenshots. The device still opens in its own window."
+
 #: src/features/settings/components/project-page.tsx:135
 msgid "New threads in this project start here."
 msgstr "New threads in this project start here."
@@ -4717,7 +4750,7 @@ msgstr "Next week"
 msgid "Next: {next}"
 msgstr "Next: {next}"
 
-#: src/features/threads/utils.ts:839
+#: src/features/threads/utils.ts:840
 msgid "No access granted to {paths}"
 msgstr "No access granted to {paths}"
 
@@ -5150,7 +5183,7 @@ msgstr "One to three letters on the project’s tile. Clear it to use the name�
 msgid "One to three letters, shown when the project has no image or icon."
 msgstr "One to three letters, shown when the project has no image or icon."
 
-#: src/features/simulators/constants.ts:35
+#: src/features/simulators/constants.ts:36
 msgid "Only Apple’s Command Line Tools are installed, and they have no simulators."
 msgstr "Only Apple’s Command Line Tools are installed, and they have no simulators."
 
@@ -5159,9 +5192,9 @@ msgid "Only images can be attached: {names}"
 msgstr "Only images can be attached: {names}"
 
 #: src/features/simulators/components/device-row.tsx:101
-#: src/features/threads/utils.ts:1151
-#: src/features/threads/utils.ts:1161
-#: src/features/threads/utils.ts:1170
+#: src/features/threads/utils.ts:1152
+#: src/features/threads/utils.ts:1162
+#: src/features/threads/utils.ts:1171
 msgid "Open"
 msgstr "Open"
 
@@ -5178,6 +5211,7 @@ msgid "Open"
 msgstr "Open"
 
 #: src/features/composer/components/image-thumbnails.tsx:31
+#: src/features/simulators/components/simulator-tool-card.tsx:39
 msgid "Open {name}"
 msgstr "Open {name}"
 
@@ -5236,11 +5270,11 @@ msgstr "Open Settings → Providers"
 msgid "Open simulator"
 msgstr "Open simulator"
 
-#: src/features/settings/constants.ts:667
+#: src/features/settings/constants.ts:672
 msgid "Open simulator button in the top bar"
 msgstr "Open simulator button in the top bar"
 
-#: src/features/simulators/utils.ts:215
+#: src/features/simulators/utils.ts:217
 msgid "Open simulator…"
 msgstr "Open simulator…"
 
@@ -5264,13 +5298,17 @@ msgstr "Open to the side"
 msgid "Open to the Side"
 msgstr "Open to the Side"
 
+#: src/features/simulators/constants.ts:62
+msgid "Open URL"
+msgstr "Open URL"
+
 #: src/features/settings/components/settings-section-body.tsx:77
 #: src/features/shell/components/usage-popover.tsx:36
 #: src/features/usage/utils.ts:49
 msgid "Open usage dashboard"
 msgstr "Open usage dashboard"
 
-#: src/features/simulators/utils.ts:106
+#: src/features/simulators/utils.ts:108
 msgid "Opening {name}…"
 msgstr "Opening {name}…"
 
@@ -5323,7 +5361,7 @@ msgstr "or import a file"
 msgid "Orange"
 msgstr "Orange"
 
-#: src/features/simulators/utils.ts:171
+#: src/features/simulators/utils.ts:173
 msgid "Other"
 msgstr "Other"
 
@@ -5544,6 +5582,10 @@ msgstr "Port in use: another app already listens on {0}. Pick another port."
 msgid "Preferences"
 msgstr "Preferences"
 
+#: src/features/simulators/constants.ts:67
+msgid "Press key"
+msgstr "Press key"
+
 #: src/features/shortcuts/components/keybinding-row.tsx:111
 msgid "Press keys…"
 msgstr "Press keys…"
@@ -5631,7 +5673,7 @@ msgstr "Project’s own formatter"
 msgid "Projects"
 msgstr "Projects"
 
-#: src/features/threads/utils.ts:1401
+#: src/features/threads/utils.ts:1402
 msgid "Prompt"
 msgstr "Prompt"
 
@@ -5724,7 +5766,7 @@ msgstr "Pushing…"
 msgid "Question {position}"
 msgstr "Question {position}"
 
-#: src/features/threads/components/chat-items.tsx:124
+#: src/features/threads/components/chat-items.tsx:131
 #: src/features/threads/components/request-panel.tsx:186
 msgid "Questions"
 msgstr "Questions"
@@ -5794,6 +5836,10 @@ msgstr "Re-run failed checks"
 #: src/features/pull-requests/utils.ts:184
 msgid "Re-running failed checks…"
 msgstr "Re-running failed checks…"
+
+#: src/features/simulators/constants.ts:63
+msgid "Read screen"
+msgstr "Read screen"
 
 #: src/features/usage/components/usage-dashboard.tsx:128
 #: src/features/usage/components/usage-dashboard.tsx:132
@@ -6299,7 +6345,7 @@ msgstr "running"
 
 #: src/features/pull-requests/constants.ts:56
 #: src/features/schedules/utils.ts:105
-#: src/features/simulators/utils.ts:180
+#: src/features/simulators/utils.ts:182
 #: src/features/threads/constants.ts:23
 msgid "Running"
 msgstr "Running"
@@ -6313,7 +6359,8 @@ msgstr "Running · {0}"
 msgid "Running · {name}"
 msgstr "Running · {name}"
 
-#: src/features/threads/components/chat-items.tsx:89
+#: src/features/simulators/components/simulator-tool-card.tsx:70
+#: src/features/threads/components/chat-items.tsx:95
 msgid "running…"
 msgstr "running…"
 
@@ -6414,6 +6461,15 @@ msgstr "Schedules"
 #: src/features/themes/components/theme-editor-dialog.tsx:156
 msgid "Scheme"
 msgstr "Scheme"
+
+#: src/features/simulators/components/simulator-tool-card.tsx:34
+#: src/features/simulators/constants.ts:68
+msgid "Screenshot"
+msgstr "Screenshot"
+
+#: src/features/simulators/components/simulator-tool-card.tsx:34
+msgid "Screenshot of {device}"
+msgstr "Screenshot of {device}"
 
 #: src/features/menu-bar/constants.ts:110
 #: src/features/right-sidebar/constants.ts:12
@@ -6608,7 +6664,7 @@ msgstr "Semicolon"
 msgid "Send"
 msgstr "Send"
 
-#: src/features/threads/utils.ts:1001
+#: src/features/threads/utils.ts:1002
 msgid "Send a prompt before forking this thread"
 msgstr "Send a prompt before forking this thread"
 
@@ -6850,7 +6906,11 @@ msgstr "Shown in the thread list and the pickers."
 msgid "Shut down"
 msgstr "Shut down"
 
-#: src/features/simulators/constants.ts:27
+#: src/features/simulators/constants.ts:69
+msgid "Shut down simulator"
+msgstr "Shut down simulator"
+
+#: src/features/simulators/constants.ts:28
 msgid "Shutting down"
 msgstr "Shutting down"
 
@@ -6944,9 +7004,9 @@ msgstr "Simulator settings"
 msgid "Simulators"
 msgstr "Simulators"
 
-#: src/features/settings/constants.ts:677
-msgid "simulators simulator emulators emulator mobile ios iphone ipad android avd virtual device xcode simctl adb sdk boot shut down erase cold boot"
-msgstr "simulators simulator emulators emulator mobile ios iphone ipad android avd virtual device xcode simctl adb sdk boot shut down erase cold boot"
+#: src/features/settings/constants.ts:682
+msgid "simulators simulator emulators emulator mobile ios iphone ipad android avd virtual device xcode simctl adb sdk boot shut down erase cold boot agents agent-device tools tap screenshot"
+msgstr "simulators simulator emulators emulator mobile ios iphone ipad android avd virtual device xcode simctl adb sdk boot shut down erase cold boot agents agent-device tools tap screenshot"
 
 #: src/features/pull-requests/constants.ts:59
 msgid "Skipped"
@@ -7119,7 +7179,7 @@ msgstr "Start a thread without a project first"
 msgid "Start from"
 msgstr "Start from"
 
-#: src/features/settings/constants.ts:673
+#: src/features/settings/constants.ts:678
 msgid "Start from a fresh boot instead of the saved quick-boot snapshot. Slower, but fixes an emulator stuck at start."
 msgstr "Start from a fresh boot instead of the saved quick-boot snapshot. Slower, but fixes an emulator stuck at start."
 
@@ -7177,7 +7237,7 @@ msgstr "Stop dictation"
 msgid "Stop the current turn"
 msgstr "Stop the current turn"
 
-#: src/features/threads/utils.ts:971
+#: src/features/threads/utils.ts:972
 msgid "Stop the current turn before editing"
 msgstr "Stop the current turn before editing"
 
@@ -7192,7 +7252,7 @@ msgstr "stopped"
 #: src/features/schedules/utils.ts:111
 #: src/features/sidebar/components/thread-row.tsx:235
 #: src/features/threads/constants.ts:26
-#: src/features/threads/utils.ts:714
+#: src/features/threads/utils.ts:715
 msgid "Stopped"
 msgstr "Stopped"
 
@@ -7245,6 +7305,10 @@ msgstr "Supervised"
 #: src/features/settings/constants.ts:40
 msgid "Supported providers approve routine actions; others still ask."
 msgstr "Supported providers approve routine actions; others still ask."
+
+#: src/features/simulators/constants.ts:66
+msgid "Swipe"
+msgstr "Swipe"
 
 #: src/features/shortcuts/constants.ts:84
 msgid "Switch apps"
@@ -7300,6 +7364,10 @@ msgstr "Tailscale only"
 msgid "Tailscale only accepts phones on your tailnet and ignores the local network."
 msgstr "Tailscale only accepts phones on your tailnet and ignores the local network."
 
+#: src/features/simulators/constants.ts:64
+msgid "Tap"
+msgstr "Tap"
+
 #: src/features/workspace/constants.ts:33
 msgid "Teal"
 msgstr "Teal"
@@ -7351,7 +7419,7 @@ msgstr "Text size in the code editor, in pixels."
 msgid "Text size in the terminal, in pixels."
 msgstr "Text size in the terminal, in pixels."
 
-#: src/features/threads/utils.ts:1062
+#: src/features/threads/utils.ts:1063
 msgid "That instance belongs to another agent; start a new thread to use it"
 msgstr "That instance belongs to another agent; start a new thread to use it"
 
@@ -7371,7 +7439,7 @@ msgstr "That JSON is not a VS Code, T3 Code or Mood Code theme."
 msgid "That Mood Code theme has no scheme or background."
 msgstr "That Mood Code theme has no scheme or background."
 
-#: src/features/threads/utils.ts:895
+#: src/features/threads/utils.ts:896
 msgid "That prompt was already sent, so your edit was queued as a new prompt"
 msgstr "That prompt was already sent, so your edit was queued as a new prompt"
 
@@ -7407,7 +7475,7 @@ msgstr "The Android SDK was not found."
 msgid "The attachments are outside this thread’s folder. Granting lets the agent read and edit these folders for the rest of the thread. Without it, the agent gets only the paths."
 msgstr "The attachments are outside this thread’s folder. Granting lets the agent read and edit these folders for the rest of the thread. Without it, the agent gets only the paths."
 
-#: src/features/threads/utils.ts:991
+#: src/features/threads/utils.ts:992
 msgid "The chat was rewound, but the files could not be reverted"
 msgstr "The chat was rewound, but the files could not be reverted"
 
@@ -7492,7 +7560,7 @@ msgstr "The Mac does not go to sleep while a turn is running. The display may st
 msgid "The model a new thread starts with, from the default agent’s list."
 msgstr "The model a new thread starts with, from the default agent’s list."
 
-#: src/features/settings/constants.ts:668
+#: src/features/settings/constants.ts:673
 msgid "The phone button beside Usage. The command palette and Window → Open Simulator… work either way."
 msgstr "The phone button beside Usage. The command palette and Window → Open Simulator… work either way."
 
@@ -7516,7 +7584,7 @@ msgstr "The provider instance this thread used was deleted. Pick another model t
 msgid "The provider that decides, after a thread has been idle for 10 minutes or is settled, what is worth keeping."
 msgstr "The provider that decides, after a thread has been idle for 10 minutes or is settled, what is worth keeping."
 
-#: src/features/threads/components/chat-items.tsx:124
+#: src/features/threads/components/chat-items.tsx:131
 msgid "The questions went unanswered"
 msgstr "The questions went unanswered"
 
@@ -7615,7 +7683,7 @@ msgstr "This folder is not a git repository"
 msgid "This Mac"
 msgstr "This Mac"
 
-#: src/features/threads/utils.ts:1009
+#: src/features/threads/utils.ts:1010
 msgid "This message was sent before forking was supported"
 msgstr "This message was sent before forking was supported"
 
@@ -7631,7 +7699,7 @@ msgstr "This morning"
 msgid "this project"
 msgstr "this project"
 
-#: src/features/threads/utils.ts:929
+#: src/features/threads/utils.ts:930
 msgid "This provider has no side questions"
 msgstr "This provider has no side questions"
 
@@ -7852,11 +7920,15 @@ msgstr "Turn on Allow mobile connections to pair a phone."
 msgid "Turned off: it is hidden from the model picker and cannot start threads."
 msgstr "Turned off: it is hidden from the model picker and cannot start threads."
 
+#: src/features/simulators/constants.ts:65
+msgid "Type"
+msgstr "Type"
+
 #: src/features/shortcuts/components/command-palette.tsx:55
 msgid "Type a command…"
 msgstr "Type a command…"
 
-#: src/features/threads/utils.ts:791
+#: src/features/threads/utils.ts:792
 msgid "Type a question after {slashCommand}"
 msgstr "Type a question after {slashCommand}"
 
@@ -8161,7 +8233,7 @@ msgstr "Violet"
 msgid "Voice"
 msgstr "Voice"
 
-#: src/features/threads/utils.ts:1203
+#: src/features/threads/utils.ts:1204
 msgid "Voice model ready. Click the microphone to dictate."
 msgstr "Voice model ready. Click the microphone to dictate."
 
@@ -8291,11 +8363,11 @@ msgstr "Worked"
 msgid "Worked {0}"
 msgstr "Worked {0}"
 
-#: src/features/threads/utils.ts:709
+#: src/features/threads/utils.ts:710
 msgid "Worked {duration}"
 msgstr "Worked {duration}"
 
-#: src/features/threads/utils.ts:711
+#: src/features/threads/utils.ts:712
 msgid "Worked {duration} · ${cost}"
 msgstr "Worked {duration} · ${cost}"
 
@@ -8335,7 +8407,7 @@ msgstr "Written from your changes. Edit it before committing."
 msgid "Xcode 16 or later also includes it."
 msgstr "Xcode 16 or later also includes it."
 
-#: src/features/simulators/constants.ts:34
+#: src/features/simulators/constants.ts:35
 msgid "Xcode is not installed."
 msgstr "Xcode is not installed."
 
@@ -8343,7 +8415,7 @@ msgstr "Xcode is not installed."
 msgid "Xcode was not found."
 msgstr "Xcode was not found."
 
-#: src/features/simulators/constants.ts:36
+#: src/features/simulators/constants.ts:37
 msgid "Xcode’s simctl does not run."
 msgstr "Xcode’s simctl does not run."
 

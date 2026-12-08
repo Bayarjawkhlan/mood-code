@@ -3,6 +3,7 @@ import { msg } from '@lingui/core/macro'
 import type { IosMissingReason, SimDeviceKind, SimDeviceState, SimPlatform } from '@/lib/ipc'
 import { GlassesIcon, SmartphoneIcon, TabletIcon, TvIcon, WatchIcon } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import type { SimulatorAction } from './tool-call'
 
 export const PLATFORMS = ['ios', 'android'] as const satisfies ReadonlyArray<SimPlatform>
 
@@ -52,3 +53,18 @@ export const REFRESH_AFTER_MS = [4_000, 12_000, 30_000]
 export const TRANSITION_STATES: ReadonlyArray<SimDeviceState> = ['booting', 'shuttingDown']
 
 export const TRANSITION_POLL_MS = 3_000
+
+export const SIMULATOR_ACTION_LABEL: Record<SimulatorAction, MessageDescriptor> = {
+  list: msg`List simulators`,
+  boot: msg`Boot simulator`,
+  install_app: msg`Install app`,
+  launch_app: msg`Launch app`,
+  open_url: msg`Open URL`,
+  snapshot: msg`Read screen`,
+  tap: msg`Tap`,
+  type: msg`Type`,
+  swipe: msg`Swipe`,
+  press: msg`Press key`,
+  screenshot: msg`Screenshot`,
+  shutdown: msg`Shut down simulator`
+}

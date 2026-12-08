@@ -8,6 +8,8 @@ import remarkGfm from 'remark-gfm'
 import { PromptView } from '@/features/composer/components/prompt-view'
 import { CodeBlockFrame } from '@/features/response-links/components/code-block-frame'
 import { ChatLink, InlineCodePath, ToolDetailPaths } from '@/features/response-links/components/path-link'
+import { SimulatorToolCard } from '@/features/simulators/components/simulator-tool-card'
+import { simulatorCall } from '@/features/simulators/tool-call'
 import type { ChatItem } from '@/features/workspace/types'
 import { useHighlightedCode } from '@/hooks/use-highlighted-code'
 import { cn } from '@/lib/utils'
@@ -76,7 +78,11 @@ export const ChatItemView = memo(({ item, skillNames = NO_SKILLS }: ChatItemView
           </Markdown>
         </div>
       )
-    case 'tool':
+    case 'tool': {
+      const simulator = simulatorCall(item.name, item.detail, item.output)
+      if (simulator) {
+        return <SimulatorToolCard call={simulator} isRunning={item.output === null} isError={item.isError} />
+      }
       return (
         <details className='group rounded-md border bg-muted/40 text-xs'>
           <summary className='flex cursor-default list-none items-center gap-1.5 px-2 py-1.5 text-muted-foreground'>
@@ -102,6 +108,7 @@ export const ChatItemView = memo(({ item, skillNames = NO_SKILLS }: ChatItemView
           ) : null}
         </details>
       )
+    }
     case 'notice':
       return (
         <div

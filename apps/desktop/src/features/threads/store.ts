@@ -90,3 +90,5 @@ export const useDirGrants = create<DirGrantsStore>()((set, get) => ({
     request.resolve(granted)
   }
 }))
+
+export const useKeepAwake = create<{ isHeld: boolean }>()(() => ({ isHeld: false }))

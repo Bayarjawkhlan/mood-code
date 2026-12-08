@@ -233,6 +233,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
           projectId={projectId}
           projectPath={projectPath}
           isRunning={isRunning}
+          threadId={threadId}
           history={promptHistory(items)}
           threadProvider={agent}
           environmentId={environmentId}

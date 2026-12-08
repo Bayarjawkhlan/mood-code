@@ -74,6 +74,7 @@ export type Settings = {
   chatWidth: ChatWidth
   sendWith: SendWith
   toolCalls: ToolCallsMode
+  cacheCountdown: boolean
   codeFontFamily: string
   editorFontSize: number
   editorWordWrap: boolean

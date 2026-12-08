@@ -269,8 +269,8 @@ export const SETTINGS_SECTIONS = [
       },
       {
         field: 'keepAwake',
-        title: msg`Keep the Mac awake while agents work`,
-        description: msg`The Mac does not go to sleep while a turn is running. The display may still sleep.`
+        title: msg`Keep this Mac awake while agents are working`,
+        description: msg`The Mac does not go to sleep while a thread or schedule is running. The display may still sleep. A coffee cup in the top bar shows when it is held.`
       },
       {
         field: 'threadTimes',
@@ -278,7 +278,7 @@ export const SETTINGS_SECTIONS = [
         description: msg`How the thread list shows when a thread was last active.`
       }
     ],
-    keywords: msg`confirm quit sleep awake caffeinate time clock trash delete`
+    keywords: msg`confirm quit sleep awake caffeinate coffee time clock trash delete`
   },
   {
     id: 'notifications',
@@ -408,9 +408,14 @@ export const SETTINGS_SECTIONS = [
         field: 'toolCalls',
         title: msg`Tool calls`,
         description: msg`Final answers only keeps your prompts and the agent’s last reply of each turn, hiding tool calls and working notes.`
+      },
+      {
+        field: 'cacheCountdown',
+        title: msg`Prompt cache countdown`,
+        description: msg`In a Claude thread, a timer beside the composer counts down the minutes the prompt cache stays warm after a turn, while replying is cheapest.`
       }
     ],
-    keywords: msg`send enter composer tools transcript`
+    keywords: msg`send enter composer tools transcript cache timer countdown`
   },
   {
     id: 'editor',

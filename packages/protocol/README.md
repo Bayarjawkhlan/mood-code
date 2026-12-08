@@ -53,6 +53,21 @@ the expiry in milliseconds. The data stays in the URL fragment so a browser neve
 `encodePairLink` and `decodePairLink` in `@mood-code/protocol/client` read and write it; the desktop writes the same
 shape in `remote/pairing.rs`.
 
+## Pairing a desktop by code
+
+A desktop client pairs with a code instead of a QR: 8 characters from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, shown as
+`ABCD-EFGH`, single use, 5 minutes. `normalizePairCode` drops the dash and spaces and upper-cases it. The token id is
+the first 16 bytes of `KDF("mcr1/code-token", code)` and the pair secret is `KDF("mcr1/code-secret", code)`; pair
+mode then runs as usual. A client that has only the host sends the plaintext `{ "type": "keyRequest" }` as its first
+frame; the server answers `{ "type": "desktopKey", k, n }` only while a desktop code is live, then closes. The code
+has 40 bits, so both screens show the key fingerprints and the user compares them before Allow. The desktop link
+`moodcode://desktop#` carries `{ v, n, a, p, k, c, x }` (`c` the code) and skips the key request. Vectors are in
+`test-vectors/mcr1.json` under `pairCodes`.
+
+A paired desktop (device kind `desktop`, capability `desktop.v1`) may send the `desktop*` commands and gets the
+`desktop*` events. Their thread and project payloads are the desktop app's own JSON (`unknown` in TypeScript): both
+ends must run the same app version, which the client checks at `hello`.
+
 ## Plaintext signals are advisory
 
 WebSocket close codes (4403 included) and `hsError` frames travel in plaintext, so anyone on the path can forge them.

@@ -14,7 +14,7 @@ src/
   terminal/     terminal (mod.rs), history
   providers/    providers (mod.rs), accounts, usage
   automation/   scheduler, limit_resume
-  agents/  formatter/  lsp/  memory/  remote/
+  agents/  environments/  formatter/  lsp/  memory/  remote/
   simulators/  voice.rs
 ```
 
@@ -104,6 +104,10 @@ src/
   server).
 - `remote/`: the phone server, pairing and the bridge to the web view's dispatcher (spec `desktop/0021`); see
   [remote.md](remote.md).
+- `environments/`: this Mac as the client of other computers' servers (spec `_root/0033`). `config.rs`
+  (`environments.json`, written only here), `pairing.rs` (host, code and link input, the key request, pair mode),
+  `socket.rs` (sealed frames), `connection.rs` (one task per environment: connect, `hello`, version check, backoff),
+  `mod.rs` (`Environments` state and the `environment*` commands).
 - `simulators/`: iOS Simulator and Android Emulator devices. `mod.rs` (spec `desktop/0020`: tool lookup, device
   lists, open, shut down, erase), `engine.rs` (the pinned `agent-device` download into
   `<data dir>/simulator-agent/`, Node lookup, screenshots), `agent.rs` (the agents' simulator tools, spec

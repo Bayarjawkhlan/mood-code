@@ -28,8 +28,10 @@ The folders behind them are in [UI structure](../rules/ui/structure.md) and
   after a store changes, with a version number and migrations ([ADR 0005](../../../../docs/adr/0005-json-state-file.md)).
 - `state.json` is in the app data folder (`src-tauri/src/app/store.rs`). A file that can't be read is moved aside to
   `state.json.bak-<time>` and the app starts fresh.
-- Rust keeps its own files beside it, such as `providers.json` and `remote.json`. Folders the user opens (schedules,
-  the memory vault) are in `~/.mood-code`.
+- Rust keeps its own files beside it, such as `providers.json`, `remote.json` and `environments.json`. Folders the
+  user opens (schedules, the memory vault) are in `~/.mood-code`.
+- Remote environments' projects and threads sit in the workspace store with an `environmentId` and
+  `<environment id>~<remote id>` ids; `persist.ts` leaves them out, and they are read again on every connect.
 - `MOOD_CODE_DATA_DIR` moves both folders, so a test run never touches real data.
 
 ## Commands and events

@@ -12,9 +12,9 @@ handshake is encrypted; the protocol, its types and the handshake live in `packa
 | -------------- | ----------------------------------------------------------------------------------------------- |
 | `mod.rs`       | `Remote` (managed state), the `remote_*` commands, starting and stopping the server             |
 | `config.rs`    | `remote.json`: on/off, port, listen mode, custom addresses, paired devices                      |
-| `keys.rs`      | The desktop's static key: the keychain, or a 0600 file when `MOOD_CODE_DATA_DIR` is set         |
+| `keys.rs`      | Static keys (this server's, and the environments client's): keychain, or 0600 files in dev      |
 | `net.rs`       | LAN and Tailscale addresses (a 100.64/10 address counts only on a Tailscale interface)          |
-| `pairing.rs`   | Single-use tokens, the pairing link and QR, the Allow question, fingerprints                    |
+| `pairing.rs`   | Single-use tokens, the phone QR, the desktop code and link, the Allow question, fingerprints    |
 | `server.rs`    | Accept loop, pre-auth limits, the handshake, `hello`, the reader and writer task per connection |
 | `hub.rs`       | Live connections: one per device, their queues, watched threads and subscribed terminals        |
 | `bridge.rs`    | Commands to the web view and replies back, publishing events to phones                          |
@@ -22,8 +22,13 @@ handshake is encrypted; the protocol, its types and the handshake live in `packa
 | `files.rs`     | `fileList` and `fileRead` inside a project root                                                 |
 
 The web view side is `src/features/remote/`: `utils.ts` (the dispatcher, projections, the publisher, `watchRemote()`
-mounted in `__root.tsx`, the first-connect toast) and `components/` (Settings → Devices, and the top-bar indicator
-shown while the server listens).
+mounted in `__root.tsx`, the first-connect toast), `desktop.ts` and `desktop-sync.ts` (the `desktop*` commands and
+the diff behind the desktop-only events) and `components/` (Settings → Devices with `pair-dialog.tsx` for both
+kinds, and the top-bar indicator shown while the server listens).
+
+A paired desktop is a device of kind `desktop` (spec `_root/0033`, [ADR 0019](../../../../../docs/adr/0019-environments-reuse-the-phone-protocol.md)).
+Its client side is `src-tauri/src/environments/` (`environments.json`, pairing by code or link, one connection per
+environment) and `src/features/environments/`.
 
 ## Flow
 
@@ -45,10 +50,13 @@ shown while the server listens).
 - The protocol types are written once in `packages/protocol/src/` (repo root). After changing one, run
   `pnpm --filter @mood-code/protocol gen` and commit `ts/generated/`; `pnpm gen:check` fails on a stale copy.
 - A command from a phone calls the same function the desktop UI calls (`submitPrompt`, `answerApproval`, the
-  terminal feature's tabs). No command changes a thread's access level or model.
-- A `sendPrompt` or `startThread` whose text starts with `/` (after spaces) gets `badRequest`: agent CLIs read it as a
-  command (`/model`, `/permissions`). `bridge.rs` refuses it before it reaches the web view.
-- Every pairing waits for **Allow** on the desktop; there is no setting to skip it.
+  terminal feature's tabs). Only a paired desktop changes a thread's access level or model (`desktopSetChoice`).
+- From a phone, a `sendPrompt` or `startThread` whose text starts with `/` (after spaces) gets `badRequest`: agent
+  CLIs read it as a command (`/model`, `/permissions`). `bridge.rs` refuses it before it reaches the web view.
+- `desktop*` commands from a phone get `badRequest`, and desktop-only events never reach a phone (`hub.rs`).
+- Every pairing waits for **Allow** on the desktop; there is no setting to skip it. A desktop code is 40 bits, so the
+  fingerprints on both screens are what stops a stranger who guessed it; the key request is answered only while a
+  code is live.
 - The device record is checked again before every command, so a revoked phone loses access on its next request.
   Revoking sends the encrypted `deviceRevoked` event, then closes with 4403.
 - Never log keys, pairing secrets, tokens, links or decrypted payloads, and never put them in an error.

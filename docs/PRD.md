@@ -162,6 +162,16 @@ Chromium runtimes. One Tauri app cuts that memory.
   revokes paired devices. A paired phone lists, reads and drives threads (send, start, stop, approve, answer the
   agent's questions, snooze, settle) with live updates, opens project terminals that also show as desktop tabs, and reads project files, all
   while the window is hidden. `packages/protocol/bin/mood-remote.ts` does the same from a terminal.
+- **Environments** (spec `_root/0033`, phase 1): another computer running Mood Code becomes an environment of this
+  window. On it, Settings → Devices → **Pair a desktop** shows a single-use 8-character code (5 minutes) and a link;
+  here, Settings → Environments → **Add environment** takes the address and code or the link, both screens show the
+  key fingerprints, and the other computer Allows it. The paired desktop is listed and revoked like a phone.
+  Environments list their status (connecting, connected, offline with retry, needs update when the versions differ,
+  revoked), machine and accounts, and can be renamed, reconnected and removed. Their projects show in the new thread
+  palette and the project filter under the environment's name; their threads list in the sidebar with the
+  environment's name and are driven from here (send, start, stop, model and access changes, approvals, Questions,
+  settle, snooze). Offline environments keep their threads listed, greyed, and readable. SSH, remote terminals and
+  files, forks, pins, archive and queue edits on remote threads come later.
 
 - **Languages and time format** (spec `desktop/0024`): the desktop app speaks English and German (Lingui, PO catalogs),
   picked in Settings → Appearance → Language (System, English, Deutsch) and applied at once, native menu bar included.

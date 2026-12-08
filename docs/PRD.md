@@ -171,7 +171,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   search field, and swipes a row to Settle or Snooze; a full swipe settles (spec `native/0040`). A new thread starts
   in one bottom sheet: **Choose project** (or **No project**) with a search field, then the same sheet turns into the
   new thread view with the project's environment and branch and a composer that attaches photos, picks the model and
-  effort, dictates and sends; the thread opens with the prompt already shown (spec `native/0041`). The phone has no
+  effort, dictates and sends; the thread opens with the prompt already shown (spec `native/0041`). A thread's composer
+  is one floating row (**+**, the prompt, mic, send) until the prompt wraps, then the prompt takes its own row above
+  the buttons; **+** attaches images from the photo library, the camera or Files (spec `native/0042`). The phone has no
   schedules.
 - **Environments** (spec `_root/0033`): another computer running Mood Code becomes an environment of this window. On it,
   Settings → Devices → **Pair a desktop** shows a single-use 16-character code (5 minutes) and a link; here, Settings →

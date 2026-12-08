@@ -3,7 +3,8 @@ import type { ConfigContext, ExpoConfig } from 'expo/config'
 const easProjectId = process.env.EAS_PROJECT_ID
 
 // Every plugin that names a permission gets the same text: one set to false deletes the key another one needs.
-const CAMERA_PERMISSION = 'Mood Code uses the camera to scan the pairing code shown on your computer.'
+const CAMERA_PERMISSION =
+  'Mood Code uses the camera to scan the pairing code shown on your computer and to take photos for your prompts.'
 const MICROPHONE_PERMISSION = 'Mood Code uses the microphone to turn what you say into a prompt.'
 const SPEECH_PERMISSION = 'Mood Code turns what you say into text for your prompts.'
 const PHOTOS_PERMISSION = 'Mood Code attaches the photos you choose to a prompt.'
@@ -42,7 +43,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     de: {
       ios: {
         NSCameraUsageDescription:
-          'Mood Code nutzt die Kamera, um den Kopplungscode zu scannen, den dein Computer anzeigt.',
+          'Mood Code nutzt die Kamera, um den Kopplungscode zu scannen, den dein Computer anzeigt, und um Fotos für deine Prompts aufzunehmen.',
         NSLocalNetworkUsageDescription:
           'Mood Code verbindet sich über dein lokales Netzwerk mit der Mood-Code-App auf deinem Computer.',
         NSMicrophoneUsageDescription: 'Mood Code nutzt das Mikrofon, um Gesprochenes in einen Prompt zu verwandeln.',

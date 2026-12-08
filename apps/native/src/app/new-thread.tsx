@@ -21,9 +21,10 @@ import { SearchField } from '@/components/search-field'
 import { SheetHeader } from '@/components/sheet-header'
 import { Txt } from '@/components/text'
 import { request } from '@/connection/session'
-import { NewThreadComposer } from '@/features/threads/new-thread-composer'
+import { Composer } from '@/features/chat/composer'
+import { ModelMenu } from '@/features/threads/model-menu'
 import { environmentNames } from '@/features/threads/utils'
-import type { PickedImage } from '@/lib/pick-images'
+import { type PickedImage, promptImages } from '@/lib/pick-images'
 import { useKeyboardHeight } from '@/lib/use-keyboard-height'
 import { useCapability, useConnection } from '@/stores/connection'
 import { useThreads } from '@/stores/threads'
@@ -197,9 +198,7 @@ export default function NewThreadSheet() {
       ...(target ? { projectId: target.id } : {}),
       text,
       ...(canStart && pick ? { choice: pick } : {}),
-      ...(images.length > 0
-        ? { images: images.map(({ name, mediaType, dataBase64 }) => ({ name, mediaType, dataBase64 })) }
-        : {})
+      ...(images.length > 0 ? { images: promptImages(images) } : {})
     })
     seedTranscript(transcriptKey(result.threadId), {
       kind: 'user',
@@ -346,13 +345,20 @@ export default function NewThreadSheet() {
             ) : null}
           </View>
         ) : null}
-        <NewThreadComposer
+        <Composer
           placeholder={t`Ask anything…`}
+          inputLabel={t`First prompt`}
+          sendLabel={t`Start thread`}
+          failedTitle={t`Could not start the thread`}
           disabled={!connected}
           canAttach={canStart}
-          providers={options.providers}
-          pick={pick}
-          onPick={setPick}
+          autoFocus
+          alwaysStacked
+          accessory={
+            pick && options.providers.length > 0 ? (
+              <ModelMenu providers={options.providers} pick={pick} onPick={setPick} />
+            ) : null
+          }
           onSend={send}
         />
         {canStart ? null : (

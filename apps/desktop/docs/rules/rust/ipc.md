@@ -19,6 +19,6 @@ The frontend and Rust talk only through Tauri commands, one channel per streamin
 - Every wire type has one definition per side: the Rust struct and its TypeScript type in `ipc.ts`. Keep them in step
   in the same commit.
 - App commands need no capability entry; plugin APIs do (`src-tauri/capabilities/default.json`).
-- Paths cross IPC as absolute strings. The frontend joins paths only with `joinPath` from `features/files/utils.ts`.
+- Paths cross IPC as absolute strings. The frontend joins paths only with `joinPath` from `features/files/paths.ts`.
 - The CSP in `tauri.conf.json` exists because any script in the web view can call file and process commands; its
   `style-src` nonce stays off, since a nonce voids the `'unsafe-inline'` that shiki, xterm and Radix need.

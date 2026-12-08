@@ -1,4 +1,4 @@
-import { t } from '@lingui/core/macro'
+import { msg, t } from '@lingui/core/macro'
 import { revealItemInDir } from '@tauri-apps/plugin-opener'
 import {
   file as defaultFileIcon,
@@ -10,16 +10,22 @@ import {
 import { useEffect, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { useEditor } from '@/features/editor/store'
+import { followMovedFiles, tabsUnder } from '@/features/editor/utils'
 import { gitChange } from '@/features/git/utils'
+import { useSearch } from '@/features/search/store'
+import { useSettings } from '@/features/settings/store'
+import { useLayout } from '@/features/shell/store'
+import { registerCommands } from '@/features/shortcuts/store'
+import type { Command, CommandRun } from '@/features/shortcuts/types'
+import { keys } from '@/features/shortcuts/utils'
+import { copyToClipboard } from '@/features/sidebar/utils'
+import { commandTabKey, newTerminal } from '@/features/terminal/utils'
 import { ipc } from '@/lib/ipc'
-import type { DirEntry, GitFile } from '@/lib/ipc'
+import type { DirEntry, GitFile, MovedPath } from '@/lib/ipc'
 import { FOLDER_CHANGE_PRIORITY, MAX_STICKY_ROWS, ROW_HEIGHT, STICKY_MAX_SHARE } from './constants'
+import { baseName, isInside, joinPath, parentFolder, relativeTo } from './paths'
 import { useFiles } from './store'
-import type { FileDraft, GitDecorations, StickyRow, TreeRow } from './types'
-
-export const baseName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path
-
-export const joinPath = (root: string, relative: string) => `${root.replace(/[\\/]$/, '')}/${relative}`
+import type { FileDraft, GitDecorations, StickyRow, TreeItem, TreeRow } from './types'
 
 // VS Code matches icon theme names case-insensitively; the manifest keeps some keys capitalised (CLAUDE.md).
 const lowerKeys = (record: Record<string, string>) =>
@@ -173,11 +179,6 @@ export const findScrollParent = (element: HTMLElement) => {
 export const offsetWithin = (element: HTMLElement, scroller: HTMLElement) =>
   element.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
 
-const parentFolder = (path: string) => path.replace(/[\\/][^\\/]*$/, '')
-
-export const isInside = (root: string, path: string) =>
-  path === root || path.startsWith(`${root.replace(/[\\/]$/, '')}/`)
-
 // A selected folder takes the new entry; a selected file puts it beside itself, like VS Code.
 const creationParent = (root: string, path: string | null, children: Record<string, Array<DirEntry>>) => {
   if (path === null || !isInside(root, path) || path === root) return root
@@ -243,3 +244,187 @@ export const revealInFinder = (path: string) => {
     toast.error(t`Could not reveal ${name}: ${reason}`)
   })
 }
+
+const entryAt = (path: string) => useFiles.getState().children[parentFolder(path)]?.find((entry) => entry.path === path)
+
+export const treeItem = (root: string, path: string): TreeItem => ({
+  root,
+  path,
+  isDir: path === root || entryAt(path)?.isDir === true
+})
+
+const folderOf = (item: TreeItem) => (item.isDir ? item.path : parentFolder(item.path))
+
+const selectPath = (path: string) =>
+  useFiles.getState().setSelection({ path, activePath: useEditor.getState().activePath })
+
+export const copyItems = (paths: Array<string>) => useFiles.getState().setClipboard({ mode: 'copy', paths })
+
+export const cutItems = (paths: Array<string>) => useFiles.getState().setClipboard({ mode: 'cut', paths })
+
+const followMoves = (moves: ReadonlyArray<MovedPath>) => {
+  const changed = moves.filter((move) => move.from !== move.to)
+  if (changed.length === 0) return
+  followMovedFiles(changed)
+  useFiles.getState().followMoves(changed)
+}
+
+const intoItself = (sources: ReadonlyArray<string>, folder: string) =>
+  sources.find((source) => isInside(source, folder))
+
+const selectPaste = (root: string, folder: string, moves: ReadonlyArray<MovedPath>) => {
+  const first = moves[0]
+  if (!first) return
+  if (folder !== root) useFiles.getState().expand(folder)
+  revealInTree(first.to)
+}
+
+export const pasteInto = async (item: TreeItem) => {
+  const files = useFiles.getState()
+  const { clipboard } = files
+  if (!clipboard) return
+  const folder = folderOf(item)
+  const looping = intoItself(clipboard.paths, folder)
+  if (looping) {
+    const name = baseName(looping)
+    toast.error(clipboard.mode === 'cut' ? t`Cannot move ${name} into itself.` : t`Cannot copy ${name} into itself.`)
+    return
+  }
+  try {
+    if (clipboard.mode === 'cut') {
+      const moves = await ipc.fsMove(clipboard.paths, folder)
+      followMoves(moves)
+      files.setClipboard(null)
+      selectPaste(item.root, folder, moves)
+    } else {
+      selectPaste(item.root, folder, await ipc.fsCopy(clipboard.paths, folder))
+    }
+  } catch (error) {
+    const reason = String(error)
+    toast.error(t`Could not paste: ${reason}`)
+  }
+  await useFiles.getState().refreshLoaded()
+}
+
+export const startRename = (item: TreeItem) => {
+  if (item.path === item.root) return
+  selectPath(item.path)
+  useFiles.getState().setRenaming(item.path)
+}
+
+// Resolves to an error message for the name field, or null once the item has its new name.
+export const renameItem = async (path: string, name: string): Promise<string | null> => {
+  let renamed: string
+  try {
+    renamed = await ipc.fsRename(path, name)
+  } catch (error) {
+    return String(error)
+  }
+  followMoves([{ from: path, to: renamed }])
+  const files = useFiles.getState()
+  files.setRenaming(null)
+  selectPath(renamed)
+  await files.refreshLoaded()
+  return null
+}
+
+export const unsavedUnder = (paths: ReadonlyArray<string>) => {
+  const { dirty, groups } = useEditor.getState()
+  const unsaved = groups
+    .flatMap((group) => group.tabs)
+    .filter((tab) => dirty[tab.id] && paths.some((path) => isInside(path, tab.path)))
+  return [...new Set(unsaved.map((tab) => tab.name))]
+}
+
+export const requestTrash = (item: TreeItem) => {
+  if (item.path === item.root) return
+  const paths = [item.path]
+  if (useSettings.getState().confirmTrash || unsavedUnder(paths).length > 0) useFiles.getState().setTrashing(paths)
+  else void trashItems(paths)
+}
+
+export const trashItems = async (paths: Array<string>) => {
+  const files = useFiles.getState()
+  files.setTrashing(null)
+  try {
+    await ipc.fsTrash(paths)
+  } catch (error) {
+    const reason = String(error)
+    toast.error(t`Could not move to the Trash: ${reason}`)
+    return
+  }
+  useEditor.getState().removeTabs(tabsUnder(paths))
+  files.forget(paths)
+  await files.refreshLoaded()
+}
+
+export const openToSide = (item: TreeItem) => {
+  if (item.isDir) return
+  useEditor.getState().openToSide(item.path)
+  selectPath(item.path)
+}
+
+export const openInTerminal = (item: TreeItem) => {
+  newTerminal(folderOf(item), commandTabKey())
+  useLayout.getState().setTerminalOpen(true)
+}
+
+export const findInFolder = (item: TreeItem) => {
+  const folder = folderOf(item)
+  const search = useSearch.getState()
+  search.setInclude(folder === item.root ? '' : `${relativeTo(item.root, folder)}/**`)
+  search.setShowFilters(true)
+  search.requestFocus(null)
+  useLayout.getState().showRightSidebar('search')
+}
+
+export const copyItemPath = (item: TreeItem) => void copyToClipboard(item.path, t`Path`)
+
+export const copyRelativeItemPath = (item: TreeItem) =>
+  void copyToClipboard(relativeTo(item.root, item.path) || '.', t`Relative path`)
+
+// From the palette the target is whatever had focus before it opened, so the tree's selection stands in.
+const commandItem = (target: Element | null) => {
+  const tree =
+    target?.closest<HTMLElement>('[data-files-root]') ?? document.querySelector<HTMLElement>('[data-files-root]')
+  const root = tree?.dataset.filesRoot
+  if (!root) return null
+  const { selection } = useFiles.getState()
+  const activePath = useEditor.getState().activePath
+  const selected = selection && selection.activePath === activePath ? selection.path : activePath
+  const path = target?.closest<HTMLElement>('[data-path]')?.dataset.path ?? selected ?? root
+  return treeItem(root, isInside(root, path) ? path : root)
+}
+
+const filesCommand = (
+  id: string,
+  title: Command['title'],
+  combo: string | null,
+  action: (item: TreeItem) => unknown
+): Command => ({
+  id,
+  title,
+  category: 'Files',
+  defaultKeys: combo === null ? null : keys(combo),
+  when: 'files',
+  run: ({ target }: CommandRun) => {
+    const item = commandItem(target)
+    if (item) void action(item)
+  }
+})
+
+registerCommands([
+  filesCommand('files.newFile', msg`New file`, null, (item) => startDraft(item.root, item.path, 'file')),
+  filesCommand('files.newFolder', msg`New folder`, null, (item) => startDraft(item.root, item.path, 'dir')),
+  filesCommand('files.openToSide', msg`Open to the side`, 'Ctrl+Enter', openToSide),
+  filesCommand('files.revealInFinder', msg`Reveal in Finder`, 'Alt+Meta+KeyR', (item) => revealInFinder(item.path)),
+  filesCommand('files.openInTerminal', msg`Open in integrated terminal`, null, openInTerminal),
+  filesCommand('files.findInFolder', msg`Find in folder`, 'Alt+Shift+KeyF', findInFolder),
+  filesCommand('files.cut', msg`Cut file`, 'Meta+KeyX', (item) => item.path !== item.root && cutItems([item.path])),
+  filesCommand('files.copy', msg`Copy file`, 'Meta+KeyC', (item) => copyItems([item.path])),
+  filesCommand('files.paste', msg`Paste file`, 'Meta+KeyV', pasteInto),
+  filesCommand('files.copyPath', msg`Copy path`, 'Alt+Meta+KeyC', copyItemPath),
+  filesCommand('files.copyRelativePath', msg`Copy relative path`, 'Alt+Shift+Meta+KeyC', copyRelativeItemPath),
+  filesCommand('files.rename', msg`Rename file`, 'Enter', startRename),
+  filesCommand('files.delete', msg`Move to Trash`, 'Meta+Backspace', requestTrash)
+])

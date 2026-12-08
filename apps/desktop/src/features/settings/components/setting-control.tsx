@@ -154,6 +154,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       )
     case 'confirmDeleteThread':
     case 'confirmCloseTerminal':
+    case 'confirmTrash':
     case 'keepAwake':
     case 'diffHideWhitespace':
     case 'diffWordWrap':

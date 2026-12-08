@@ -51,6 +51,7 @@ export type Settings = {
   notifyToast: boolean
   confirmDeleteThread: boolean
   confirmCloseTerminal: boolean
+  confirmTrash: boolean
   quitMode: QuitMode
   keepAwake: boolean
   threadTimes: ThreadTimes

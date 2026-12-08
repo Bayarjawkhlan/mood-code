@@ -10,7 +10,7 @@ import {
   CommandList
 } from '@/components/ui/command'
 import { FileIcon } from '@/features/files/components/file-icon'
-import { baseName, joinPath } from '@/features/files/utils'
+import { baseName, joinPath } from '@/features/files/paths'
 import { useActiveProject } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import { useEditor } from '../store'

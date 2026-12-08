@@ -16,6 +16,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifyToast: true,
   confirmDeleteThread: true,
   confirmCloseTerminal: true,
+  confirmTrash: true,
   quitMode: 'hold',
   keepAwake: true,
   threadTimes: 'relative',

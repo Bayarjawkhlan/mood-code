@@ -11,6 +11,8 @@ export type UpdateProgress = { downloaded: number; total: number | null }
 
 export type DirEntry = { name: string; path: string; isDir: boolean; isIgnored: boolean }
 export type ResolvedPath = { path: string; isDir: boolean }
+// `to` equals `from` when a move had nothing to do: the item was already in that folder.
+export type MovedPath = { from: string; to: string }
 // `path` is relative to the project folder, with `/` separators.
 export type FoundIcon = { path: string; dataUrl: string }
 
@@ -531,6 +533,10 @@ export const ipc = {
   watchDir: (path: string) => invoke<void>('watch_dir', { path }),
   fsCreateFile: (path: string) => invoke<void>('fs_create_file', { path }),
   fsCreateDir: (path: string) => invoke<void>('fs_create_dir', { path }),
+  fsCopy: (sources: Array<string>, targetDir: string) => invoke<Array<MovedPath>>('fs_copy', { sources, targetDir }),
+  fsMove: (sources: Array<string>, targetDir: string) => invoke<Array<MovedPath>>('fs_move', { sources, targetDir }),
+  fsRename: (path: string, name: string) => invoke<string>('fs_rename', { path, name }),
+  fsTrash: (paths: Array<string>) => invoke<void>('fs_trash', { paths }),
   fsResolvePaths: (base: string | null, paths: Array<string>) =>
     invoke<Array<ResolvedPath | null>>('fs_resolve_paths', { base, paths }),
   gitStatus: (root: string) => invoke<GitStatus>('git_status', { root }),

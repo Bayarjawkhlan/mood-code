@@ -51,6 +51,7 @@ import { styleTags, tags } from '@lezer/highlight'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
+import { isInside, movedPath } from '@/features/files/paths'
 import { revealInFinder } from '@/features/files/utils'
 import { formatDocument } from '@/features/formatter/utils'
 import { isDarkTheme, useSettings } from '@/features/settings/store'
@@ -62,6 +63,7 @@ import { useWorkspace } from '@/features/workspace/store'
 import { boxOf, dropZoneAt, halfOf, trackPointerDrag } from '@/lib/drop-zones'
 import type { Box, DropSide, PointerStart } from '@/lib/drop-zones'
 import { ipc } from '@/lib/ipc'
+import type { MovedPath } from '@/lib/ipc'
 import { MAX_EDITOR_GROUPS } from './constants'
 import { newGroupId, useEditor } from './store'
 import type { TabDestination } from './store'
@@ -79,6 +81,9 @@ const buffers = new Map<string, Buffer>()
 const liveViews = new Map<string, Set<EditorView>>()
 
 let pendingReveal: (EditorReveal & { path: string }) | null = null
+
+// Unsaved text of a moved or renamed file, used instead of the disk text when its buffer opens at the new path.
+const carried = new Map<string, Text>()
 
 // Marks a change forwarded from another copy of the document, so it is not forwarded back.
 const synced = Annotation.define<boolean>()
@@ -470,15 +475,19 @@ export const loadBuffer = async (path: string, groupId: string, fontSize: number
   if (existing) return existing
   const first = buffer.slots.values().next().value
   const source = first ? stateOf(first) : null
+  const moved = source ? undefined : carried.get(path)
+  const doc = source?.doc ?? moved ?? buffer.saved
+  carried.delete(path)
   const slot: Slot = {
     state: EditorState.create({
-      doc: source?.doc ?? buffer.saved,
+      doc,
       selection: source?.selection,
       extensions: baseExtensions(path, fontSize, wrap)
     }),
     view: null
   }
   buffer.slots.set(groupId, slot)
+  if (moved) useEditor.getState().setDirty(path, isUnsaved(doc, buffer.saved))
   return slot
 }
 
@@ -759,6 +768,32 @@ export const copyPath = (tab: EditorTab) => void copyToClipboard(tab.path, t`Pat
 export const copyRelativePath = (tab: EditorTab) => void copyToClipboard(displayPath(tab.path), t`Relative path`)
 
 export const revealTab = (tab: EditorTab) => revealInFinder(tab.path)
+
+// Tabs move to the new paths; a moved file's unsaved text goes with it, though its undo history does not.
+export const followMovedFiles = (moves: ReadonlyArray<MovedPath>) => {
+  const { dirty, retargetTabs } = useEditor.getState()
+  for (const [path, buffer] of buffers) {
+    const target = movedPath(path, moves)
+    const doc = docOf(buffer)
+    if (target !== path && doc && dirty[path]) carried.set(target, doc)
+  }
+  for (const [id, buffer] of [...diffBuffers]) {
+    const target = movedPath(buffer.path, moves)
+    if (target === buffer.path) continue
+    diffBuffers.delete(id)
+    diffBuffers.set(`diff:${target}`, { ...buffer, path: target })
+  }
+  retargetTabs(moves)
+}
+
+export const tabsUnder = (paths: ReadonlyArray<string>) =>
+  useEditor
+    .getState()
+    .groups.flatMap((group) =>
+      group.tabs
+        .filter((tab) => paths.some((path) => isInside(path, tab.path)))
+        .map((tab) => ({ groupId: group.id, tabId: tab.id }))
+    )
 
 const moveTab = (from: TabRef, to: TabDestination) => {
   moveSlot(from.tabId, from.groupId, to.groupId)

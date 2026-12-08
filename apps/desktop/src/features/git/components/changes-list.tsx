@@ -11,7 +11,7 @@ import {
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
 import { useEditor } from '@/features/editor/store'
-import { baseName } from '@/features/files/utils'
+import { baseName } from '@/features/files/paths'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useTranslate } from '@/lib/i18n'
 import { MinusIcon, PlusIcon, Undo2Icon } from 'lucide-react'

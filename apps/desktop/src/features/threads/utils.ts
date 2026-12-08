@@ -14,7 +14,7 @@ import {
   replaceAttachmentTokens,
   useMicrophoneCapture
 } from '@/features/composer/utils'
-import { baseName } from '@/features/files/utils'
+import { baseName } from '@/features/files/paths'
 import { memoryRequestFor } from '@/features/memory/utils'
 import { capabilitiesOf, useProviders } from '@/features/models/store'
 import type { InstanceUsage, ModelChoice } from '@/features/models/types'

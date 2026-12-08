@@ -1,7 +1,8 @@
 import { create } from 'zustand'
-import { baseName, joinPath } from '@/features/files/utils'
+import { baseName, isInside, joinPath, movedPath, relativeTo } from '@/features/files/paths'
 import { useSettings } from '@/features/settings/store'
 import type { DropSide } from '@/lib/drop-zones'
+import type { MovedPath } from '@/lib/ipc'
 import { MAX_CLOSED_TABS, MAX_EDITOR_GROUPS } from './constants'
 import type { CloseRequest, DiffTab, EditorGroup, EditorTab, TabDrag, TabMode, TabRef } from './types'
 
@@ -21,9 +22,11 @@ type EditorStore = {
   quickOpen: boolean
   drag: TabDrag | null
   openFile: (path: string) => void
+  openToSide: (path: string) => void
   openDiff: (root: string, relativePath: string) => void
   openTab: (tab: EditorTab) => void
   removeTabs: (targets: ReadonlyArray<TabRef>) => void
+  retargetTabs: (moves: ReadonlyArray<MovedPath>) => void
   transferTab: (from: TabRef, to: TabDestination, mode: TabMode) => void
   reopenClosed: () => void
   setActive: (groupId: string, tabId: string) => void
@@ -69,6 +72,16 @@ const settle = (groups: Array<EditorGroup>, focusedGroupId: string) => {
   return { groups: next, focusedGroupId: focused.id, activePath: tabIn(focused, focused.activeId)?.path ?? null }
 }
 
+const fileTab = (path: string): EditorTab => ({ kind: 'file', id: path, path, name: baseName(path) })
+
+const retargeted = (tab: EditorTab, moves: ReadonlyArray<MovedPath>): EditorTab => {
+  const path = movedPath(tab.path, moves)
+  if (path === tab.path) return tab
+  if (tab.kind === 'file') return fileTab(path)
+  const relative = isInside(tab.root, path) ? relativeTo(tab.root, path) : tab.relativePath
+  return { ...tab, id: `diff:${path}`, path, name: baseName(path), relativePath: relative }
+}
+
 const FIRST_GROUP = emptyGroup(newGroupId())
 
 export const useEditor = create<EditorStore>()((set, get) => ({
@@ -80,7 +93,19 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   closed: [],
   quickOpen: false,
   drag: null,
-  openFile: (path) => get().openTab({ kind: 'file', id: path, path, name: baseName(path) }),
+  openFile: (path) => get().openTab(fileTab(path)),
+  openToSide: (path) =>
+    set((state) => {
+      const tab = fileTab(path)
+      const other = state.groups.find((group) => group.id !== state.focusedGroupId)
+      if (other)
+        return settle(
+          state.groups.map((group) => (group === other ? withTab(group, tab) : group)),
+          other.id
+        )
+      const created = withTab(emptyGroup(newGroupId()), tab)
+      return settle([...state.groups, created], created.id)
+    }),
   openDiff: (root, relativePath) => {
     const path = joinPath(root, relativePath)
     const { diffLayout, diffHideWhitespace } = useSettings.getState()
@@ -119,6 +144,23 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       const goneIds = new Set(gone.map((tab) => tab.id))
       const closed = [...state.closed.filter((tab) => !goneIds.has(tab.id)), ...gone].slice(-MAX_CLOSED_TABS)
       const dirty = Object.fromEntries(Object.entries(state.dirty).filter(([id]) => open.has(id)))
+      return { ...settle(groups, state.focusedGroupId), dirty, closed }
+    }),
+  retargetTabs: (moves) =>
+    set((state) => {
+      const groups = state.groups.map((group) => {
+        const tabs = group.tabs.map((tab) => retargeted(tab, moves))
+        const active = group.tabs.findIndex((tab) => tab.id === group.activeId)
+        return { ...group, tabs, activeId: tabs[active]?.id ?? group.activeId }
+      })
+      const open = new Map(state.groups.flatMap((group) => group.tabs.map((tab) => [tab.id, tab])))
+      const dirty = Object.fromEntries(
+        Object.entries(state.dirty).map(([id, isDirty]) => {
+          const tab = open.get(id)
+          return [tab ? retargeted(tab, moves).id : id, isDirty]
+        })
+      )
+      const closed = state.closed.map((tab) => retargeted(tab, moves))
       return { ...settle(groups, state.focusedGroupId), dirty, closed }
     }),
   transferTab: (from, to, mode) =>

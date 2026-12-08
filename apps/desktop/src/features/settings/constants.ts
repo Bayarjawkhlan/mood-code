@@ -271,6 +271,11 @@ export const SETTINGS_SECTIONS = [
         description: msg`Ask before closing or killing a terminal whose command is still running.`
       },
       {
+        field: 'confirmTrash',
+        title: msg`Confirm before moving files to Trash`,
+        description: msg`Ask before a file or folder in the Files tree goes to the Trash. Off, Delete and ⌘⌫ act at once.`
+      },
+      {
         field: 'quitMode',
         title: msg`Quit with ⌘Q`,
         description: msg`Holding ⌘Q for a second keeps a stray press from closing every running thread.`
@@ -286,7 +291,7 @@ export const SETTINGS_SECTIONS = [
         description: msg`How the thread list shows when a thread was last active.`
       }
     ],
-    keywords: msg`notifications confirm quit sleep awake caffeinate time clock`
+    keywords: msg`notifications confirm quit sleep awake caffeinate time clock trash delete`
   },
   {
     id: 'appearance',

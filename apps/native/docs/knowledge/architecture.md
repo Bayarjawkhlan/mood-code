@@ -1,6 +1,7 @@
 # Native architecture
 
-An Expo (React Native) app with Expo Router (typed routes), Zustand and TypeScript. It reads and drives a paired
+An Expo (React Native) app with Expo Router (typed routes), Zustand, Lingui ([translations](../rules/i18n.md)) and
+TypeScript. It reads and drives a paired
 desktop over `@mood-code/protocol`; it has no account, no server and no other network access. What it should do and
 look like: [spec 0023](../../../../docs/specs/_root/0023-mobile-app/index.md).
 
@@ -24,7 +25,7 @@ All in `src/app/`.
 | `thread/[threadId]/file.tsx`  | Read-only, highlighted file                                  |
 | `terminal/[terminalId].tsx`   | xterm in a WebView with a key bar                            |
 | `new-thread.tsx`              | Sheet: choose a project, write the first prompt              |
-| `settings.tsx`                | Sheet: desktops, appearance, key, about                      |
+| `settings.tsx`                | Sheet: desktops, appearance, language, key, about            |
 | `licenses.tsx`                | Sheet: open source licenses (a hand-kept list)               |
 | `+native-intent.tsx`          | Turns a `moodcode://pair` deep link into the pair screen     |
 

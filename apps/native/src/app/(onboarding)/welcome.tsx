@@ -2,8 +2,10 @@ import { useState } from 'react'
 
 import { Image, ScrollView, TextInput, View } from 'react-native'
 
+import { Trans, useLingui } from '@lingui/react/macro'
 import * as Clipboard from 'expo-clipboard'
 import { router } from 'expo-router'
+import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Icon } from '@/components/icon'
@@ -11,6 +13,7 @@ import { PillButton } from '@/components/state-view'
 import { Txt } from '@/components/text'
 import { MOCK_DESKTOP } from '@/dev/flag'
 import { linkProblemMessage, stagePairLink } from '@/features/pairing/pending-link'
+import { appear, disappear } from '@/lib/motion'
 import { useConnection } from '@/stores/connection'
 import { FONTS } from '@/theme/fonts'
 import { useTheme } from '@/theme/use-theme'
@@ -45,6 +48,7 @@ function Step({ number, text }: { number: number; text: string }) {
 export default function WelcomeScreen() {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
+  const { t } = useLingui()
   const hasDesktops = useConnection((state) => state.desktops.length > 0)
   const notice = useConnection((state) => state.notice)
   const [manual, setManual] = useState(false)
@@ -54,7 +58,7 @@ export default function WelcomeScreen() {
   const submitLink = (raw: string) => {
     const result = stagePairLink(raw)
     if (!result.ok) {
-      setProblem(linkProblemMessage(result.problem))
+      setProblem(linkProblemMessage(t, result.problem))
       setManual(true)
       return
     }
@@ -90,28 +94,32 @@ export default function WelcomeScreen() {
           Mood Code
         </Txt>
         <Txt tone='secondary' style={{ textAlign: 'center' }}>
-          Drive your desktop’s agent threads from your phone: read along, answer approvals, send prompts, open a
-          terminal and browse files.
+          <Trans>
+            Drive your desktop’s agent threads from your phone: read along, answer approvals, send prompts, open a
+            terminal and browse files.
+          </Trans>
         </Txt>
       </View>
 
       {notice ? (
-        <Txt variant='meta' tone='warning' selectable style={{ marginTop: 24, textAlign: 'center' }}>
-          {notice}
-        </Txt>
+        <Animated.View entering={appear} exiting={disappear}>
+          <Txt variant='meta' tone='warning' selectable style={{ marginTop: 24, textAlign: 'center' }}>
+            {notice}
+          </Txt>
+        </Animated.View>
       ) : null}
 
       <View style={{ marginTop: 36, gap: 14 }}>
-        <Step number={1} text='Open Mood Code on your computer.' />
-        <Step number={2} text='Go to Settings → Devices and turn on Allow mobile connections.' />
-        <Step number={3} text='Choose Pair a phone, then scan the code it shows.' />
+        <Step number={1} text={t`Open Mood Code on your computer.`} />
+        <Step number={2} text={t`Go to Settings → Devices and turn on Allow mobile connections.`} />
+        <Step number={3} text={t`Choose Pair a phone, then scan the code it shows.`} />
       </View>
 
       <View style={{ flex: 1, minHeight: 32 }} />
 
       <View style={{ gap: 2 }}>
         {manual ? (
-          <View style={{ gap: 8, marginBottom: 8 }}>
+          <Animated.View entering={appear} exiting={disappear} style={{ gap: 8, marginBottom: 8 }}>
             <TextInput
               value={text}
               onChangeText={setText}
@@ -134,32 +142,38 @@ export default function WelcomeScreen() {
               }}
             />
             {problem ? (
-              <Txt variant='meta' tone='danger' selectable>
-                {problem}
-              </Txt>
+              <Animated.View entering={appear} exiting={disappear}>
+                <Txt variant='meta' tone='danger' selectable>
+                  {problem}
+                </Txt>
+              </Animated.View>
             ) : null}
             <PillButton
-              label='Pair with this link'
+              label={t`Pair with this link`}
               kind='primary'
               grow
               disabled={!text.trim()}
               onPress={() => submitLink(text)}
             />
-          </View>
+          </Animated.View>
         ) : null}
         <PillButton
-          label='Scan QR code'
+          label={t`Scan QR code`}
           kind={manual ? 'secondary' : 'primary'}
           grow
           onPress={() => router.push('/scan')}
         />
-        {manual ? null : <PillButton label='Paste link' grow onPress={() => void pasteLink()} />}
-        {MOCK_DESKTOP ? <PillButton label='Use the demo desktop' grow onPress={() => void pairDemo()} /> : null}
-        {hasDesktops ? <PillButton label='Cancel' grow onPress={() => router.back()} /> : null}
+        {manual ? null : (
+          <Animated.View exiting={disappear}>
+            <PillButton label={t`Paste link`} grow onPress={() => void pasteLink()} />
+          </Animated.View>
+        )}
+        {MOCK_DESKTOP ? <PillButton label={t`Use the demo desktop`} grow onPress={() => void pairDemo()} /> : null}
+        {hasDesktops ? <PillButton label={t`Cancel`} grow onPress={() => router.back()} /> : null}
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', marginTop: 16 }}>
           <Icon name='shield' size={14} color={theme.textTertiary} />
           <Txt variant='caption' tone='tertiary'>
-            No account. The phone talks only to your computer, encrypted.
+            <Trans>No account. The phone talks only to your computer, encrypted.</Trans>
           </Txt>
         </View>
       </View>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, View } from 'react-native'
 
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { FileEntry } from '@mood-code/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -50,6 +51,7 @@ function sortEntries(entries: FileEntry[]) {
 
 export default function FilesScreen() {
   const theme = useTheme()
+  const { t } = useLingui()
   const insets = useSafeAreaInsets()
   const headerInset = useHeaderInset()
   const { threadId } = useLocalSearchParams<{ threadId: string }>()
@@ -177,7 +179,7 @@ export default function FilesScreen() {
             style={{ paddingLeft: 58 + item.depth * INDENT, paddingBottom: 8 }}
           >
             <Txt variant='caption' tone='danger'>
-              {item.folder.message} Tap to retry.
+              {item.folder.message} <Trans>Tap to retry.</Trans>
             </Txt>
           </Pressable>
         ) : null}
@@ -187,7 +189,7 @@ export default function FilesScreen() {
             tone='tertiary'
             style={{ paddingLeft: 58 + (item.depth + 1) * INDENT, paddingBottom: 8 }}
           >
-            Empty folder
+            <Trans>Empty folder</Trans>
           </Txt>
         ) : null}
       </View>
@@ -201,14 +203,14 @@ export default function FilesScreen() {
     >
       <View style={{ flex: 1 }}>
         {!projectId ? (
-          <StateView title='No project' message='This thread has no project, so there are no files to show.' />
+          <StateView title={t`No project`} message={t`This thread has no project, so there are no files to show.`} />
         ) : !root || root.state === 'loading' ? (
-          <StateView loading message='Loading files…' />
+          <StateView loading message={t`Loading files…`} />
         ) : root.state === 'error' ? (
           <StateView
-            title='Could not list files'
+            title={t`Could not list files`}
             message={root.message}
-            action={{ label: 'Try again', onPress: () => void load('') }}
+            action={{ label: t`Try again`, onPress: () => void load('') }}
           />
         ) : (
           <FlatList
@@ -220,7 +222,7 @@ export default function FilesScreen() {
             contentContainerStyle={{ paddingTop: headerInset + 6, paddingBottom: insets.bottom + 100 }}
             ListEmptyComponent={
               <Txt tone='secondary' style={{ textAlign: 'center', paddingTop: 60, paddingHorizontal: 40 }}>
-                {query ? 'No loaded file matches. Open more folders to search inside them.' : 'This folder is empty.'}
+                {query ? t`No loaded file matches. Open more folders to search inside them.` : t`This folder is empty.`}
               </Txt>
             }
           />
@@ -228,9 +230,9 @@ export default function FilesScreen() {
         <View
           style={{ position: 'absolute', left: 28, right: 28, bottom: keyboard ? 8 : Math.max(insets.bottom, 12) + 4 }}
         >
-          <SearchField value={query} onChangeText={setQuery} placeholder='Search files' style={{ height: 48 }} />
+          <SearchField value={query} onChangeText={setQuery} placeholder={t`Search files`} style={{ height: 48 }} />
         </View>
-        <ScreenHeader title='Files' subtitle={project?.name} />
+        <ScreenHeader title={t`Files`} subtitle={project?.name} />
       </View>
     </KeyboardAvoidingView>
   )

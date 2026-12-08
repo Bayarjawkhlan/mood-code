@@ -31,8 +31,20 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       backgroundColor: '#262A33'
     }
   },
+  // The English permission texts live in infoPlist and the expo-camera plugin; these are their German versions.
+  locales: {
+    de: {
+      ios: {
+        NSCameraUsageDescription:
+          'Mood Code nutzt die Kamera, um den Kopplungscode zu scannen, den dein Computer anzeigt.',
+        NSLocalNetworkUsageDescription:
+          'Mood Code verbindet sich über dein lokales Netzwerk mit der Mood-Code-App auf deinem Computer.'
+      }
+    }
+  },
   plugins: [
     'expo-router',
+    ['expo-localization', { supportedLocales: { ios: ['en', 'de'], android: ['en', 'de'] } }],
     'expo-status-bar',
     'expo-secure-store',
     'expo-font',

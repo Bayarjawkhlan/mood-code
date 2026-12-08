@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 
 import { StyleSheet, View } from 'react-native'
 
+import { useLingui } from '@lingui/react/macro'
 import { BlurView } from 'expo-blur'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -16,6 +17,7 @@ type Props = { title: string; subtitle?: string; right?: ReactNode; onBack?: () 
 
 export function ScreenHeader({ title, subtitle, right, onBack }: Props) {
   const theme = useTheme()
+  const { t } = useLingui()
   const insets = useSafeAreaInsets()
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 }}>
@@ -35,7 +37,7 @@ export function ScreenHeader({ title, subtitle, right, onBack }: Props) {
           gap: 12
         }}
       >
-        <GlassCircle icon='chevronLeft' label='Back' onPress={onBack ?? (() => router.back())} />
+        <GlassCircle icon='chevronLeft' label={t`Back`} onPress={onBack ?? (() => router.back())} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Txt variant='navTitle' weight='bold' numberOfLines={1} accessibilityRole='header'>
             {title}

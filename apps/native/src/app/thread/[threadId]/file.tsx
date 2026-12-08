@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { FlatList, ScrollView, Text, View, useWindowDimensions } from 'react-native'
 
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { ResultFor } from '@mood-code/protocol'
 import * as Clipboard from 'expo-clipboard'
 import { useLocalSearchParams } from 'expo-router'
@@ -35,6 +36,7 @@ function formatSize(bytes: number) {
 
 export default function FileScreen() {
   const theme = useTheme()
+  const { t } = useLingui()
   const insets = useSafeAreaInsets()
   const headerInset = useHeaderInset()
   const { width } = useWindowDimensions()
@@ -80,9 +82,9 @@ export default function FileScreen() {
 
   const menu = () =>
     showActions(name, [
-      { label: 'Copy path', onPress: () => void Clipboard.setStringAsync(path) },
+      { label: t`Copy path`, onPress: () => void Clipboard.setStringAsync(path) },
       ...(file?.text != null
-        ? [{ label: 'Copy contents', onPress: () => void Clipboard.setStringAsync(file.text ?? '') }]
+        ? [{ label: t`Copy contents`, onPress: () => void Clipboard.setStringAsync(file.text ?? '') }]
         : [])
     ])
 
@@ -102,14 +104,14 @@ export default function FileScreen() {
   )
 
   let body
-  if (!projectId) body = <StateView title='No project' message='This thread has no project.' />
+  if (!projectId) body = <StateView title={t`No project`} message={t`This thread has no project.`} />
   else if (error)
     body = (
       <StateView
-        title='Could not open the file'
+        title={t`Could not open the file`}
         message={error}
         action={{
-          label: 'Try again',
+          label: t`Try again`,
           onPress: () => {
             setError(null)
             setAttempt((count) => count + 1)
@@ -117,10 +119,13 @@ export default function FileScreen() {
         }}
       />
     )
-  else if (!file) body = <StateView loading message='Opening…' />
-  else if (file.binary || file.text === null)
-    body = <StateView title='Binary file' message={`${name} is ${formatSize(file.size)} and can't be shown as text.`} />
-  else
+  else if (!file) body = <StateView loading message={t`Opening…`} />
+  else if (file.binary || file.text === null) {
+    const size = formatSize(file.size)
+    body = <StateView title={t`Binary file`} message={t`${name} is ${size} and can’t be shown as text.`} />
+  } else {
+    const shown = formatSize(file.text.length)
+    const total = formatSize(file.size)
     body = (
       <ScrollView horizontal bounces={false} showsHorizontalScrollIndicator>
         <FlatList
@@ -139,14 +144,16 @@ export default function FileScreen() {
                 tone='secondary'
                 style={{ paddingLeft: GUTTER + 8, paddingTop: 12, width: width - GUTTER - 24 }}
               >
-                Showing the first {formatSize(file.text.length)} of {formatSize(file.size)}. Open it on the desktop to
-                see the rest.
+                <Trans>
+                  Showing the first {shown} of {total}. Open it on the desktop to see the rest.
+                </Trans>
               </Txt>
             ) : undefined
           }
         />
       </ScrollView>
     )
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.surfaceCode }}>
@@ -154,7 +161,7 @@ export default function FileScreen() {
       <ScreenHeader
         title={name}
         subtitle={subtitle}
-        right={<GlassCircle icon='ellipsis' label='File actions' onPress={menu} />}
+        right={<GlassCircle icon='ellipsis' label={t`File actions`} onPress={menu} />}
       />
     </View>
   )

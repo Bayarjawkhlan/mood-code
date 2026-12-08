@@ -9,6 +9,7 @@ import * as SecureStore from 'expo-secure-store'
 
 import { MOCK_DESKTOP } from '@/dev/flag'
 import { randomBytes } from '@/lib/random'
+import type { Language } from '@/locales/i18n'
 
 export type DesktopRecord = {
   id: string
@@ -25,9 +26,9 @@ export type DesktopRecord = {
 
 export type Appearance = 'system' | 'light' | 'dark'
 
-export type AppSettings = { appearance: Appearance; activeDesktopId: string | null }
+export type AppSettings = { appearance: Appearance; language: Language; activeDesktopId: string | null }
 
-const DEFAULT_SETTINGS: AppSettings = { appearance: 'system', activeDesktopId: null }
+export const DEFAULT_SETTINGS: AppSettings = { appearance: 'system', language: 'system', activeDesktopId: null }
 
 // Mock pairings live under their own keys so switching the dev flag never mixes them with real desktops.
 const PREFIX = MOCK_DESKTOP ? 'mock.' : ''

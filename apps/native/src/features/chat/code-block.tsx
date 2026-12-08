@@ -2,6 +2,7 @@ import { memo, useMemo, useState } from 'react'
 
 import { Pressable, ScrollView, Text, View } from 'react-native'
 
+import { useLingui } from '@lingui/react/macro'
 import * as Clipboard from 'expo-clipboard'
 
 import { Icon } from '@/components/icon'
@@ -26,6 +27,7 @@ export function CodeLine({ line, syntax, size = 14 }: { line: Line; syntax: Pale
 
 export const CodeBlock = memo(function CodeBlock({ code, language }: { code: string; language: string }) {
   const theme = useTheme()
+  const { t } = useLingui()
   const [copied, setCopied] = useState(false)
   const lines = useMemo(() => highlightLines(code, parserFor(language)), [code, language])
 
@@ -60,7 +62,7 @@ export const CodeBlock = memo(function CodeBlock({ code, language }: { code: str
       <Pressable
         onPress={copy}
         accessibilityRole='button'
-        accessibilityLabel={copied ? 'Copied' : 'Copy code'}
+        accessibilityLabel={copied ? t`Copied` : t`Copy code`}
         hitSlop={8}
         style={({ pressed }) => ({ position: 'absolute', top: 6, right: 6, padding: 6, opacity: pressed ? 0.5 : 0.8 })}
       >

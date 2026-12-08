@@ -2,6 +2,9 @@ import { memo, useState } from 'react'
 
 import { Pressable, ScrollView, View } from 'react-native'
 
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import type { ChatItemView, SubThreadStatus } from '@mood-code/protocol'
 import * as Clipboard from 'expo-clipboard'
 import { router } from 'expo-router'
@@ -33,7 +36,7 @@ function UserBubble({ text, imageCount }: { text: string; imageCount: number }) 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Icon name='photo' size={14} color={theme.textSecondary} />
             <Txt variant='small' tone='secondary'>
-              {imageCount === 1 ? '1 image' : `${imageCount} images`}
+              <Plural value={imageCount} one='# image' other='# images' />
             </Txt>
           </View>
         ) : null}
@@ -47,13 +50,14 @@ function UserBubble({ text, imageCount }: { text: string; imageCount: number }) 
 
 function AssistantFooter({ text }: { text: string }) {
   const theme = useTheme()
+  const { t } = useLingui()
   const [copied, setCopied] = useState(false)
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20, paddingTop: 12, paddingLeft: 4 }}>
       <Pressable
         hitSlop={10}
         accessibilityRole='button'
-        accessibilityLabel={copied ? 'Copied' : 'Copy reply'}
+        accessibilityLabel={copied ? t`Copied` : t`Copy reply`}
         onPress={async () => {
           await Clipboard.setStringAsync(text)
           setCopied(true)
@@ -68,6 +72,7 @@ function AssistantFooter({ text }: { text: string }) {
 
 function ToolRow({ item }: { item: Extract<ChatItemView, { kind: 'tool' }> }) {
   const theme = useTheme()
+  const { t } = useLingui()
   const [open, setOpen] = useState(false)
   const color = item.isError ? theme.danger : theme.textSecondary
   return (
@@ -76,7 +81,7 @@ function ToolRow({ item }: { item: Extract<ChatItemView, { kind: 'tool' }> }) {
         onPress={() => setOpen(!open)}
         accessibilityRole='button'
         accessibilityState={{ expanded: open }}
-        accessibilityHint={item.output === null ? undefined : 'Shows the tool output'}
+        accessibilityHint={item.output === null ? undefined : t`Shows the tool output`}
         style={({ pressed }) => ({
           flexDirection: 'row',
           alignItems: 'center',
@@ -118,13 +123,13 @@ function ToolRow({ item }: { item: Extract<ChatItemView, { kind: 'tool' }> }) {
           <ScrollView nestedScrollEnabled>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ padding: 12 }}>
               <Txt variant='codeSmall' mono selectable color={item.isError ? theme.danger : theme.syntax.text}>
-                {item.output || '(no output)'}
+                {item.output || t`(no output)`}
               </Txt>
             </ScrollView>
           </ScrollView>
           {item.outputTruncated ? (
             <Txt variant='caption' tone='secondary' style={{ paddingHorizontal: 12, paddingBottom: 8 }}>
-              Output truncated on the desktop.
+              <Trans>Output truncated on the desktop.</Trans>
             </Txt>
           ) : null}
         </View>
@@ -133,15 +138,16 @@ function ToolRow({ item }: { item: Extract<ChatItemView, { kind: 'tool' }> }) {
   )
 }
 
-const SUB_STATUS: Record<SubThreadStatus, string> = {
-  running: 'Working',
-  done: 'Done',
-  failed: 'Failed',
-  stopped: 'Stopped'
+const SUB_STATUS: Record<SubThreadStatus, MessageDescriptor> = {
+  running: msg`Working`,
+  done: msg`Done`,
+  failed: msg`Failed`,
+  stopped: msg`Stopped`
 }
 
 function SubThreadRow({ item, threadId }: { item: Extract<ChatItemView, { kind: 'subThread' }>; threadId: string }) {
   const theme = useTheme()
+  const { t } = useLingui()
   const icon: IconName = item.subKind === 'subagent' ? 'subagent' : 'branch'
   const statusColor =
     item.status === 'running' ? theme.working : item.status === 'failed' ? theme.danger : theme.textSecondary
@@ -151,7 +157,7 @@ function SubThreadRow({ item, threadId }: { item: Extract<ChatItemView, { kind: 
         router.push({ pathname: '/thread/[threadId]', params: { threadId, sub: item.subThreadId, title: item.title } })
       }
       accessibilityRole='button'
-      accessibilityHint='Opens the sub-thread'
+      accessibilityHint={t`Opens the sub-thread`}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
@@ -171,7 +177,7 @@ function SubThreadRow({ item, threadId }: { item: Extract<ChatItemView, { kind: 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
           {item.status === 'running' ? <Spinner color={theme.working} size={12} /> : null}
           <Txt variant='caption' color={statusColor}>
-            {item.subKind === 'subagent' ? 'Subagent' : 'Side thread'} · {SUB_STATUS[item.status]}
+            {item.subKind === 'subagent' ? t`Subagent` : t`Side thread`} · {t(SUB_STATUS[item.status])}
           </Txt>
         </View>
       </View>
@@ -182,6 +188,7 @@ function SubThreadRow({ item, threadId }: { item: Extract<ChatItemView, { kind: 
 
 export const ChatItem = memo(function ChatItem({ item, threadId, footer }: Props) {
   const theme = useTheme()
+  const { t } = useLingui()
   switch (item.kind) {
     case 'user':
       return <UserBubble text={item.text} imageCount={item.imageCount} />
@@ -210,7 +217,8 @@ export const ChatItem = memo(function ChatItem({ item, threadId, footer }: Props
           </Txt>
         </View>
       )
-    case 'memory':
+    case 'memory': {
+      const summary = item.summary
       return (
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start', paddingVertical: 2 }}>
           <Icon name='memory' size={14} color={theme.textSecondary} style={{ marginTop: 3 }} />
@@ -219,11 +227,11 @@ export const ChatItem = memo(function ChatItem({ item, threadId, footer }: Props
             tone='secondary'
             style={{ flex: 1, textDecorationLine: item.undone ? 'line-through' : 'none' }}
           >
-            {item.undone ? 'Memory undone: ' : 'Saved to memory: '}
-            {item.summary}
+            {item.undone ? t`Memory undone: ${summary}` : t`Saved to memory: ${summary}`}
           </Txt>
         </View>
       )
+    }
     default:
       return null
   }

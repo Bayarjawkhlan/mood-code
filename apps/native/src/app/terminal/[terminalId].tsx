@@ -2,6 +2,9 @@ import { type ComponentType, type Ref, useEffect, useMemo, useRef, useState } fr
 
 import { Alert, KeyboardAvoidingView, Pressable, ScrollView, View } from 'react-native'
 
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { WebView, type WebViewMessageEvent, type WebViewProps } from 'react-native-webview'
@@ -12,6 +15,7 @@ import { Txt } from '@/components/text'
 import { errorMessage, request } from '@/connection/session'
 import { listenTerminal } from '@/connection/sync'
 import { type TerminalMessage, terminalHtml } from '@/features/terminal/terminal-html'
+import { i18n } from '@/locales/i18n'
 import { useConnection } from '@/stores/connection'
 import { useTheme } from '@/theme/use-theme'
 
@@ -20,21 +24,22 @@ type WebViewHandle = { injectJavaScript: (script: string) => void }
 // The package types its class with props `WebViewProps & undefined`, which collapses to never under strict TS.
 const TerminalWebView = WebView as unknown as ComponentType<WebViewProps & { ref?: Ref<WebViewHandle> }>
 
-type Key = { label: string; icon?: IconName; data?: string; action?: 'ctrl' | 'hide' }
+// Key names (Esc, Tab, Ctrl) stay untranslated; `spoken` is what a screen reader says for an icon key.
+type Key = { label: string; spoken?: MessageDescriptor; icon?: IconName; data?: string; action?: 'ctrl' | 'hide' }
 
 const KEYS: Key[] = [
   { label: 'Esc', data: '\x1b' },
   { label: 'Tab', data: '\t' },
   { label: 'Ctrl', action: 'ctrl' },
-  { label: 'Up', icon: 'arrowUp', data: '\x1b[A' },
-  { label: 'Down', icon: 'arrowDown', data: '\x1b[B' },
-  { label: 'Left', icon: 'arrowLeft', data: '\x1b[D' },
-  { label: 'Right', icon: 'arrowRight', data: '\x1b[C' },
+  { label: 'Up', spoken: msg`Up`, icon: 'arrowUp', data: '\x1b[A' },
+  { label: 'Down', spoken: msg`Down`, icon: 'arrowDown', data: '\x1b[B' },
+  { label: 'Left', spoken: msg`Left`, icon: 'arrowLeft', data: '\x1b[D' },
+  { label: 'Right', spoken: msg`Right`, icon: 'arrowRight', data: '\x1b[C' },
   { label: '|', data: '|' },
   { label: '~', data: '~' },
   { label: '/', data: '/' },
   { label: '-', data: '-' },
-  { label: 'Hide keyboard', icon: 'keyboardDown', action: 'hide' }
+  { label: 'Hide keyboard', spoken: msg`Hide keyboard`, icon: 'keyboardDown', action: 'hide' }
 ]
 
 function withCtrl(data: string) {
@@ -47,6 +52,7 @@ function withCtrl(data: string) {
 
 export default function TerminalScreen() {
   const theme = useTheme()
+  const { t } = useLingui()
   const insets = useSafeAreaInsets()
   const headerInset = useHeaderInset()
   const { terminalId, title, projectName } = useLocalSearchParams<{
@@ -77,7 +83,8 @@ export default function TerminalScreen() {
         output: write,
         exited: (code) => {
           setExited(code)
-          write(`\r\n\x1b[2m[process exited${code === null ? '' : ` with code ${code}`}]\x1b[0m\r\n`)
+          const note = code === null ? i18n._(msg`process exited`) : i18n._(msg`process exited with code ${code}`)
+          write(`\r\n\x1b[2m[${note}]\x1b[0m\r\n`)
         }
       }),
     [terminalId]
@@ -134,15 +141,15 @@ export default function TerminalScreen() {
   }
 
   const close = () =>
-    Alert.alert('Close this terminal?', 'The shell on the desktop stops.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t`Close this terminal?`, t`The shell on the desktop stops.`, [
+      { text: t`Cancel`, style: 'cancel' },
       {
-        text: 'Close',
+        text: t`Close`,
         style: 'destructive',
         onPress: () =>
           void request({ type: 'terminalClose', terminalId })
             .then(() => router.back())
-            .catch((error: unknown) => Alert.alert('Could not close it', errorMessage(error)))
+            .catch((error: unknown) => Alert.alert(t`Could not close it`, errorMessage(error)))
       }
     ])
 
@@ -171,7 +178,9 @@ export default function TerminalScreen() {
         {!connected || exited !== undefined ? (
           <View style={{ paddingHorizontal: 16, paddingVertical: 8, backgroundColor: theme.surfaceGroup }}>
             <Txt variant='caption' tone='secondary'>
-              {exited !== undefined ? 'This shell has exited.' : 'Offline. Input resumes when the desktop reconnects.'}
+              {exited !== undefined
+                ? t`This shell has exited.`
+                : t`Offline. Input resumes when the desktop reconnects.`}
             </Txt>
           </View>
         ) : null}
@@ -196,7 +205,7 @@ export default function TerminalScreen() {
                   key={key.label}
                   onPress={() => press(key)}
                   accessibilityRole='button'
-                  accessibilityLabel={key.label}
+                  accessibilityLabel={key.spoken ? t(key.spoken) : key.label}
                   accessibilityState={key.action === 'ctrl' ? { selected: ctrl } : undefined}
                   style={({ pressed }) => ({
                     minWidth: 44,
@@ -223,12 +232,12 @@ export default function TerminalScreen() {
         </View>
       </KeyboardAvoidingView>
       <ScreenHeader
-        title={title ?? 'Terminal'}
+        title={title ?? t`Terminal`}
         subtitle={projectName}
         right={
           <Pressable onPress={close} hitSlop={8} accessibilityRole='button'>
             <Txt weight='semibold' tone='danger'>
-              Close
+              <Trans>Close</Trans>
             </Txt>
           </Pressable>
         }

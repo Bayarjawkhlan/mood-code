@@ -1,0 +1,828 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-08 16:29+0800\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: de\n"
+
+#: src/features/chat/chat-item.tsx:126
+msgid "(no output)"
+msgstr "(keine Ausgabe)"
+
+#: src/lib/time.ts:57
+msgid "{count}d"
+msgstr "{count} T."
+
+#: src/lib/time.ts:53
+msgid "{count}h"
+msgstr "{count} Std."
+
+#: src/lib/time.ts:49
+msgid "{count}m"
+msgstr "{count} Min."
+
+#: src/lib/time.ts:17
+msgid "{count}w"
+msgstr "{count} W."
+
+#: src/lib/time.ts:20
+msgid "{count}y"
+msgstr "{count} J."
+
+#: src/lib/time.ts:45
+msgid "{hours}h {rest}m"
+msgstr "{hours} Std. {rest} Min."
+
+#: src/features/chat/chat-item.tsx:39
+msgid "{imageCount, plural, one {# image} other {# images}}"
+msgstr "{imageCount, plural, one {# Bild} other {# Bilder}}"
+
+#: src/lib/time.ts:42
+msgid "{minutes}m {seconds}s"
+msgstr "{minutes} Min. {seconds} s"
+
+#: src/app/thread/[threadId]/file.tsx:125
+msgid "{name} is {size} and can’t be shown as text."
+msgstr "{name} ist {size} groß und kann nicht als Text angezeigt werden."
+
+#: src/features/chat/composer.tsx:77
+msgid "{queued, plural, one {# message queued · sends when this turn ends} other {# messages queued · sends when this turn ends}}"
+msgstr "{queued, plural, one {# Nachricht in Warteschlange · wird nach diesem Durchlauf gesendet} other {# Nachrichten in Warteschlange · werden nach diesem Durchlauf gesendet}}"
+
+#: src/features/threads/thread-row.tsx:171
+msgid "{queued} queued · {preview}"
+msgstr "{queued} in Warteschlange · {preview}"
+
+#: src/features/chat/composer.tsx:43
+msgid "{reason} Your message is still in the box."
+msgstr "{reason} Deine Nachricht steht noch im Eingabefeld."
+
+#: src/lib/time.ts:26
+msgid "{relative} ago"
+msgstr "vor {relative}"
+
+#: src/lib/time.ts:39
+msgid "{total}s"
+msgstr "{total} s"
+
+#: src/app/settings.tsx:183
+msgid "About"
+msgstr "Info"
+
+#: src/app/(main)/index.tsx:170
+#: src/app/(main)/index.tsx:223
+msgid "All projects"
+msgstr "Alle Projekte"
+
+#: src/app/(onboarding)/scan.tsx:31
+msgid "Allow camera"
+msgstr "Kamera erlauben"
+
+#: src/features/chat/approval-card.tsx:102
+msgid "Allow for this thread"
+msgstr "Für diesen Thread erlauben"
+
+#: src/features/chat/approval-card.tsx:100
+msgid "Allow once"
+msgstr "Einmal erlauben"
+
+#: src/app/settings.tsx:130
+msgid "Appearance"
+msgstr "Darstellung"
+
+#: src/app/thread/[threadId]/index.tsx:207
+msgid "Ask Claude…"
+msgstr "Claude fragen…"
+
+#: src/app/thread/[threadId]/index.tsx:207
+msgid "Ask Codex…"
+msgstr "Codex fragen…"
+
+#: src/components/screen-header.tsx:40
+msgid "Back"
+msgstr "Zurück"
+
+#: src/app/thread/[threadId]/file.tsx:125
+msgid "Binary file"
+msgstr "Binärdatei"
+
+#: src/app/(onboarding)/scan.tsx:27
+msgid "Camera access"
+msgstr "Kamerazugriff"
+
+#: src/app/(onboarding)/welcome.tsx:172
+#: src/app/pair.tsx:186
+#: src/app/settings.tsx:66
+#: src/app/terminal/[terminalId].tsx:145
+#: src/lib/action-sheet.ts:10
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: src/features/chat/approval-card.tsx:17
+msgid "Change files?"
+msgstr "Dateien ändern?"
+
+#: src/app/pair.tsx:133
+msgid "Choose Allow on the computer. Check that it shows the same key as below before you do."
+msgstr "Wähle am Computer „Erlauben“. Prüfe vorher, ob er denselben Schlüssel wie unten anzeigt."
+
+#: src/app/new-thread.tsx:102
+msgid "Choose another project"
+msgstr "Anderes Projekt wählen"
+
+#: src/app/(onboarding)/welcome.tsx:115
+msgid "Choose Pair a phone, then scan the code it shows."
+msgstr "Wähle „Telefon koppeln“ und scanne dann den angezeigten Code."
+
+#: src/app/new-thread.tsx:137
+msgid "Choose project"
+msgstr "Projekt wählen"
+
+#: src/app/(main)/index.tsx:287
+msgid "Clear search"
+msgstr "Suche löschen"
+
+#: src/app/settings.tsx:101
+#: src/app/terminal/[terminalId].tsx:147
+#: src/app/terminal/[terminalId].tsx:240
+msgid "Close"
+msgstr "Schließen"
+
+#: src/app/(main)/index.tsx:209
+msgid "Close search"
+msgstr "Suche schließen"
+
+#: src/app/terminal/[terminalId].tsx:144
+msgid "Close this terminal?"
+msgstr "Dieses Terminal schließen?"
+
+#: src/app/new-thread.tsx:157
+msgid "Connect to the desktop to see its projects."
+msgstr "Verbinde dich mit dem Desktop, um seine Projekte zu sehen."
+
+#: src/components/status-capsule.tsx:17
+msgid "Connected"
+msgstr "Verbunden"
+
+#: src/app/settings.tsx:46
+msgid "Connected · Local network"
+msgstr "Verbunden · Lokales Netzwerk"
+
+#: src/app/settings.tsx:46
+msgid "Connected · Tailscale"
+msgstr "Verbunden · Tailscale"
+
+#: src/components/status-capsule.tsx:20
+msgid "Connecting"
+msgstr "Verbinde"
+
+#: src/app/pair.tsx:123
+msgid "Connecting to {machine}"
+msgstr "Verbinde mit {machine}"
+
+#: src/app/pair.tsx:123
+msgid "Connecting to your computer"
+msgstr "Verbinde mit deinem Computer"
+
+#: src/app/settings.tsx:47
+msgid "Connecting…"
+msgstr "Verbinde…"
+
+#: src/components/status-capsule.tsx:29
+msgid "Connection: {label}"
+msgstr "Verbindung: {label}"
+
+#: src/features/chat/chat-item.tsx:60
+#: src/features/chat/code-block.tsx:65
+msgid "Copied"
+msgstr "Kopiert"
+
+#: src/features/chat/code-block.tsx:65
+msgid "Copy code"
+msgstr "Code kopieren"
+
+#: src/app/thread/[threadId]/file.tsx:87
+msgid "Copy contents"
+msgstr "Inhalt kopieren"
+
+#: src/app/thread/[threadId]/file.tsx:85
+msgid "Copy path"
+msgstr "Pfad kopieren"
+
+#: src/features/chat/chat-item.tsx:60
+msgid "Copy reply"
+msgstr "Antwort kopieren"
+
+#: src/app/terminal/[terminalId].tsx:152
+msgid "Could not close it"
+msgstr "Konnte nicht geschlossen werden"
+
+#: src/app/thread/[threadId]/files.tsx:211
+msgid "Could not list files"
+msgstr "Dateien konnten nicht aufgelistet werden"
+
+#: src/app/thread/[threadId]/index.tsx:163
+msgid "Could not load this thread"
+msgstr "Dieser Thread konnte nicht geladen werden"
+
+#: src/app/thread/[threadId]/index.tsx:79
+msgid "Could not open a terminal"
+msgstr "Terminal konnte nicht geöffnet werden"
+
+#: src/app/thread/[threadId]/file.tsx:111
+msgid "Could not open the file"
+msgstr "Datei konnte nicht geöffnet werden"
+
+#: src/features/chat/composer.tsx:54
+msgid "Could not stop the turn"
+msgstr "Durchlauf konnte nicht gestoppt werden"
+
+#: src/app/settings.tsx:30
+msgid "Dark"
+msgstr "Dunkel"
+
+#: src/features/chat/approval-card.tsx:107
+msgid "Deny"
+msgstr "Ablehnen"
+
+#: src/app/settings.tsx:187
+msgid "Desktop app"
+msgstr "Desktop-App"
+
+#: src/app/settings.tsx:104
+msgid "Desktops"
+msgstr "Desktops"
+
+#: src/features/chat/chat-item.tsx:143
+msgid "Done"
+msgstr "Fertig"
+
+#: src/app/terminal/[terminalId].tsx:35
+msgid "Down"
+msgstr "Nach unten"
+
+#: src/app/(onboarding)/welcome.tsx:97
+msgid "Drive your desktop’s agent threads from your phone: read along, answer approvals, send prompts, open a terminal and browse files."
+msgstr "Steuere die Agent-Threads deines Desktops vom Telefon aus: mitlesen, Genehmigungen beantworten, Prompts senden, ein Terminal öffnen und Dateien durchsehen."
+
+#: src/app/thread/[threadId]/files.tsx:192
+msgid "Empty folder"
+msgstr "Leerer Ordner"
+
+#: src/features/chat/chat-item.tsx:144
+msgid "Failed"
+msgstr "Fehlgeschlagen"
+
+#: src/app/thread/[threadId]/file.tsx:164
+msgid "File actions"
+msgstr "Dateiaktionen"
+
+#: src/app/thread/[threadId]/files.tsx:235
+#: src/app/thread/[threadId]/index.tsx:231
+msgid "Files"
+msgstr "Dateien"
+
+#: src/app/(onboarding)/welcome.tsx:114
+msgid "Go to Settings → Devices and turn on Allow mobile connections."
+msgstr "Öffne Einstellungen → Geräte und aktiviere „Mobile Verbindungen erlauben“."
+
+#: src/app/terminal/[terminalId].tsx:42
+msgid "Hide keyboard"
+msgstr "Tastatur ausblenden"
+
+#: src/lib/time.ts:24
+msgid "just now"
+msgstr "gerade eben"
+
+#: src/app/settings.tsx:147
+msgid "Language"
+msgstr "Sprache"
+
+#: src/app/settings.tsx:55
+msgid "Last seen {ago}"
+msgstr "Zuletzt gesehen {ago}"
+
+#: src/app/settings.tsx:54
+msgid "Last seen {ago} · Tailscale"
+msgstr "Zuletzt gesehen {ago} · Tailscale"
+
+#: src/app/terminal/[terminalId].tsx:36
+msgid "Left"
+msgstr "Nach links"
+
+#: src/app/_layout.tsx:61
+#: src/app/settings.tsx:188
+msgid "Licenses"
+msgstr "Lizenzen"
+
+#: src/app/settings.tsx:29
+msgid "Light"
+msgstr "Hell"
+
+#: src/app/thread/[threadId]/files.tsx:208
+msgid "Loading files…"
+msgstr "Dateien werden geladen…"
+
+#: src/app/thread/[threadId]/index.tsx:160
+msgid "Loading the thread…"
+msgstr "Thread wird geladen…"
+
+#: src/app/(main)/index.tsx:259
+msgid "Loading threads…"
+msgstr "Threads werden geladen…"
+
+#: src/app/settings.tsx:28
+#: src/app/settings.tsx:151
+msgid "Match system"
+msgstr "Wie System"
+
+#: src/features/chat/chat-item.tsx:230
+msgid "Memory undone: {summary}"
+msgstr "Gedächtnis rückgängig gemacht: {summary}"
+
+#: src/features/chat/composer.tsx:104
+msgid "Message"
+msgstr "Nachricht"
+
+#: src/app/licenses.tsx:39
+msgid "Mood Code is built on these open source projects. Their full license texts ship with their packages."
+msgstr "Mood Code baut auf diesen Open-Source-Projekten auf. Ihre vollständigen Lizenztexte liegen ihren Paketen bei."
+
+#: src/app/(onboarding)/scan.tsx:28
+msgid "Mood Code uses the camera only to read the pairing code on your computer’s screen."
+msgstr "Mood Code nutzt die Kamera nur, um den Kopplungscode auf dem Bildschirm deines Computers zu lesen."
+
+#: src/features/threads/thread-row.tsx:102
+msgid "Needs approval"
+msgstr "Genehmigung nötig"
+
+#: src/app/(main)/index.tsx:294
+#: src/app/new-thread.tsx:101
+msgid "New thread"
+msgstr "Neuer Thread"
+
+#: src/app/(onboarding)/welcome.tsx:176
+msgid "No account. The phone talks only to your computer, encrypted."
+msgstr "Kein Konto. Das Telefon spricht nur mit deinem Computer, verschlüsselt."
+
+#: src/app/(main)/index.tsx:283
+msgid "No active threads"
+msgstr "Keine aktiven Threads"
+
+#: src/app/thread/[threadId]/files.tsx:225
+msgid "No loaded file matches. Open more folders to search inside them."
+msgstr "Keine geladene Datei passt. Öffne weitere Ordner, um darin zu suchen."
+
+#: src/app/(main)/index.tsx:283
+msgid "No matching threads"
+msgstr "Keine passenden Threads"
+
+#: src/app/thread/[threadId]/index.tsx:186
+msgid "No messages yet."
+msgstr "Noch keine Nachrichten."
+
+#: src/app/pair.tsx:114
+msgid "No pairing link"
+msgstr "Kein Kopplungslink"
+
+#: src/app/thread/[threadId]/file.tsx:107
+#: src/app/thread/[threadId]/files.tsx:206
+#: src/features/threads/thread-row.tsx:159
+msgid "No project"
+msgstr "Kein Projekt"
+
+#: src/app/new-thread.tsx:158
+msgid "No project matches."
+msgstr "Kein Projekt passt."
+
+#: src/app/new-thread.tsx:156
+msgid "No projects on this desktop yet. Add one in Mood Code on the desktop."
+msgstr "Auf diesem Desktop gibt es noch keine Projekte. Füge eins in Mood Code auf dem Desktop hinzu."
+
+#: src/app/thread/[threadId]/index.tsx:65
+msgid "No shells are open for {projectName} yet."
+msgstr "Für {projectName} ist noch keine Shell offen."
+
+#: src/app/thread/[threadId]/index.tsx:66
+msgid "No shells are open for this project yet."
+msgstr "Für dieses Projekt ist noch keine Shell offen."
+
+#: src/app/settings.tsx:187
+msgid "Not connected"
+msgstr "Nicht verbunden"
+
+#: src/components/status-capsule.tsx:23
+msgid "Not paired"
+msgstr "Nicht gekoppelt"
+
+#: src/features/chat/composer.tsx:43
+msgid "Not sent"
+msgstr "Nicht gesendet"
+
+#: src/lib/time.ts:11
+#: src/lib/time.ts:31
+msgid "now"
+msgstr "jetzt"
+
+#: src/components/status-capsule.tsx:22
+msgid "Offline"
+msgstr "Offline"
+
+#: src/app/terminal/[terminalId].tsx:183
+msgid "Offline. Input resumes when the desktop reconnects."
+msgstr "Offline. Eingaben gehen weiter, sobald der Desktop wieder verbunden ist."
+
+#: src/app/(onboarding)/welcome.tsx:113
+msgid "Open Mood Code on your computer."
+msgstr "Öffne Mood Code auf deinem Computer."
+
+#: src/app/thread/[threadId]/index.tsx:75
+msgid "Open new terminal"
+msgstr "Neues Terminal öffnen"
+
+#: src/app/(onboarding)/scan.tsx:32
+msgid "Open Settings"
+msgstr "Einstellungen öffnen"
+
+#: src/app/thread/[threadId]/file.tsx:122
+msgid "Opening…"
+msgstr "Wird geöffnet…"
+
+#: src/features/chat/chat-item.tsx:160
+msgid "Opens the sub-thread"
+msgstr "Öffnet den Sub-Thread"
+
+#: src/features/threads/thread-row.tsx:151
+msgid "Opens the thread"
+msgstr "Öffnet den Thread"
+
+#: src/features/chat/chat-item.tsx:132
+msgid "Output truncated on the desktop."
+msgstr "Ausgabe auf dem Desktop gekürzt."
+
+#: src/app/settings.tsx:121
+msgid "Pair another desktop"
+msgstr "Weiteren Desktop koppeln"
+
+#: src/app/(onboarding)/welcome.tsx:152
+msgid "Pair with this link"
+msgstr "Mit diesem Link koppeln"
+
+#: src/app/settings.tsx:50
+msgid "Paired {ago}"
+msgstr "Gekoppelt {ago}"
+
+#: src/app/pair.tsx:138
+msgid "Paired with {machine}"
+msgstr "Gekoppelt mit {machine}"
+
+#: src/app/pair.tsx:138
+msgid "Paired with your computer"
+msgstr "Mit deinem Computer gekoppelt"
+
+#: src/app/(onboarding)/welcome.tsx:168
+msgid "Paste link"
+msgstr "Link einfügen"
+
+#: src/app/(onboarding)/scan.tsx:35
+msgid "Paste the link instead"
+msgstr "Stattdessen Link einfügen"
+
+#: src/app/(onboarding)/scan.tsx:76
+msgid "Point the camera at the code in Settings → Devices"
+msgstr "Richte die Kamera auf den Code unter Einstellungen → Geräte"
+
+#: src/app/terminal/[terminalId].tsx:86
+msgid "process exited"
+msgstr "Prozess beendet"
+
+#: src/app/terminal/[terminalId].tsx:86
+msgid "process exited with code {code}"
+msgstr "Prozess mit Code {code} beendet"
+
+#: src/app/settings.tsx:186
+msgid "Protocol"
+msgstr "Protokoll"
+
+#: src/features/chat/composer.tsx:121
+msgid "Queue message"
+msgstr "Nachricht einreihen"
+
+#: src/app/(main)/index.tsx:116
+#: src/app/settings.tsx:67
+msgid "Remove"
+msgstr "Entfernen"
+
+#: src/app/(main)/index.tsx:108
+#: src/app/settings.tsx:61
+msgid "Remove {name}?"
+msgstr "{name} entfernen?"
+
+#: src/app/(main)/index.tsx:109
+#: src/app/settings.tsx:91
+msgid "Remove desktop"
+msgstr "Desktop entfernen"
+
+#: src/features/threads/thread-row.tsx:56
+msgid "Restore"
+msgstr "Wiederherstellen"
+
+#: src/app/(main)/index.tsx:122
+msgid "Retry now"
+msgstr "Jetzt erneut versuchen"
+
+#: src/app/terminal/[terminalId].tsx:37
+msgid "Right"
+msgstr "Nach rechts"
+
+#: src/features/chat/approval-card.tsx:16
+msgid "Run a command?"
+msgstr "Befehl ausführen?"
+
+#: src/features/chat/chat-item.tsx:230
+msgid "Saved to memory: {summary}"
+msgstr "Im Gedächtnis gespeichert: {summary}"
+
+#: src/app/pair.tsx:179
+msgid "Scan a new code"
+msgstr "Neuen Code scannen"
+
+#: src/app/_layout.tsx:56
+#: src/app/(onboarding)/welcome.tsx:161
+msgid "Scan QR code"
+msgstr "QR-Code scannen"
+
+#: src/app/pair.tsx:117
+msgid "Scan the code on your computer again."
+msgstr "Scanne den Code auf deinem Computer erneut."
+
+#: src/app/thread/[threadId]/files.tsx:233
+msgid "Search files"
+msgstr "Dateien durchsuchen"
+
+#: src/app/new-thread.tsx:165
+msgid "Search projects"
+msgstr "Projekte durchsuchen"
+
+#: src/app/(main)/index.tsx:189
+#: src/app/(main)/index.tsx:203
+msgid "Search threads"
+msgstr "Threads durchsuchen"
+
+#: src/app/settings.tsx:171
+msgid "Security"
+msgstr "Sicherheit"
+
+#: src/features/chat/composer.tsx:121
+msgid "Send"
+msgstr "Senden"
+
+#: src/app/(main)/index.tsx:190
+#: src/app/settings.tsx:100
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: src/features/threads/thread-row.tsx:63
+msgid "Settle"
+msgstr "Erledigen"
+
+#: src/features/threads/thread-row.tsx:228
+msgid "Settled"
+msgstr "Erledigt"
+
+#: src/features/threads/thread-row.tsx:228
+msgid "Settled ({count})"
+msgstr "Erledigt ({count})"
+
+#: src/app/thread/[threadId]/index.tsx:62
+msgid "Shells running in {projectName}"
+msgstr "Laufende Shells in {projectName}"
+
+#: src/app/thread/[threadId]/index.tsx:63
+msgid "Shells running in this project"
+msgstr "Laufende Shells in diesem Projekt"
+
+#: src/app/(main)/index.tsx:169
+msgid "Show threads from"
+msgstr "Threads anzeigen aus"
+
+#: src/app/thread/[threadId]/file.tsx:147
+msgid "Showing the first {shown} of {total}. Open it on the desktop to see the rest."
+msgstr "Die ersten {shown} von {total} werden angezeigt. Öffne die Datei auf dem Desktop, um den Rest zu sehen."
+
+#: src/features/chat/chat-item.tsx:84
+msgid "Shows the tool output"
+msgstr "Zeigt die Tool-Ausgabe"
+
+#: src/features/chat/chat-item.tsx:180
+msgid "Side thread"
+msgstr "Neben-Thread"
+
+#: src/features/threads/thread-actions.ts:38
+#: src/features/threads/thread-row.tsx:60
+msgid "Snooze"
+msgstr "Zurückstellen"
+
+#: src/features/threads/thread-actions.ts:42
+msgid "Snooze until"
+msgstr "Zurückstellen bis"
+
+#: src/features/threads/thread-row.tsx:123
+msgid "Snoozed"
+msgstr "Zurückgestellt"
+
+#: src/features/threads/thread-row.tsx:123
+msgid "Snoozed · {until}"
+msgstr "Zurückgestellt · {until}"
+
+#: src/app/thread/[threadId]/index.tsx:179
+msgid "Start of the thread"
+msgstr "Anfang des Threads"
+
+#: src/app/(main)/index.tsx:285
+msgid "Start one with the compose button."
+msgstr "Starte einen mit der Schreiben-Taste."
+
+#: src/components/status-capsule.tsx:18
+msgid "Starting"
+msgstr "Startet"
+
+#: src/features/chat/composer.tsx:121
+msgid "Stop the turn"
+msgstr "Durchlauf stoppen"
+
+#: src/features/chat/chat-item.tsx:145
+msgid "Stopped"
+msgstr "Gestoppt"
+
+#: src/app/thread/[threadId]/index.tsx:135
+#: src/app/thread/[threadId]/index.tsx:136
+msgid "Sub-thread"
+msgstr "Sub-Thread"
+
+#: src/features/chat/chat-item.tsx:180
+msgid "Subagent"
+msgstr "Subagent"
+
+#: src/app/thread/[threadId]/files.tsx:182
+msgid "Tap to retry."
+msgstr "Zum erneuten Versuch tippen."
+
+#: src/app/terminal/[terminalId].tsx:235
+#: src/app/thread/[threadId]/index.tsx:68
+msgid "Terminal"
+msgstr "Terminal"
+
+#: src/app/thread/[threadId]/index.tsx:78
+msgid "Terminal {count}"
+msgstr "Terminal {count}"
+
+#: src/app/thread/[threadId]/index.tsx:225
+msgid "Terminals"
+msgstr "Terminals"
+
+#: src/app/thread/[threadId]/index.tsx:53
+msgid "Terminals unavailable"
+msgstr "Terminals nicht verfügbar"
+
+#: src/features/threads/thread-actions.ts:15
+#: src/features/threads/thread-actions.ts:33
+msgid "That did not work"
+msgstr "Das hat nicht geklappt"
+
+#: src/features/pairing/pending-link.ts:24
+msgid "That is not a Mood Code pairing link. On the computer, open Settings → Devices → Pair a phone."
+msgstr "Das ist kein Kopplungslink von Mood Code. Öffne am Computer Einstellungen → Geräte → Telefon koppeln."
+
+#: src/features/chat/approval-card.tsx:69
+msgid "The answer was not sent"
+msgstr "Die Antwort wurde nicht gesendet"
+
+#: src/features/threads/thread-actions.ts:38
+msgid "The desktop has no snooze options set."
+msgstr "Auf dem Desktop sind keine Zurückstell-Optionen eingerichtet."
+
+#: src/app/settings.tsx:180
+msgid "The desktop shows the same code under Settings → Devices."
+msgstr "Der Desktop zeigt denselben Code unter Einstellungen → Geräte."
+
+#: src/app/new-thread.tsx:127
+msgid "The desktop starts the thread with its default agent and settings for this project."
+msgstr "Der Desktop startet den Thread mit seinem Standard-Agenten und den Einstellungen für dieses Projekt."
+
+#: src/features/pairing/pending-link.ts:26
+msgid "The pairing link is incomplete. Copy it again from the desktop, or scan the QR code."
+msgstr "Der Kopplungslink ist unvollständig. Kopiere ihn erneut vom Desktop oder scanne den QR-Code."
+
+#: src/app/(main)/index.tsx:110
+msgid "The phone forgets this desktop. Pair again from its Settings → Devices."
+msgstr "Das Telefon vergisst diesen Desktop. Kopple erneut über seine Einstellungen → Geräte."
+
+#: src/app/terminal/[terminalId].tsx:144
+msgid "The shell on the desktop stops."
+msgstr "Die Shell auf dem Desktop wird beendet."
+
+#: src/app/thread/[threadId]/files.tsx:225
+msgid "This folder is empty."
+msgstr "Dieser Ordner ist leer."
+
+#: src/features/pairing/pending-link.ts:28
+msgid "This link comes from a newer Mood Code. Update the app on your phone."
+msgstr "Dieser Link stammt von einer neueren Version von Mood Code. Aktualisiere die App auf deinem Telefon."
+
+#: src/app/settings.tsx:63
+msgid "This phone forgets the desktop and its key. To use it again, pair from the desktop’s Settings → Devices. Also remove this phone there."
+msgstr "Dieses Telefon vergisst den Desktop und seinen Schlüssel. Um ihn wieder zu nutzen, kopple über Einstellungen → Geräte auf dem Desktop. Entferne dieses Telefon auch dort."
+
+#: src/app/pair.tsx:41
+#: src/app/settings.tsx:175
+msgid "This phone’s key"
+msgstr "Schlüssel dieses Telefons"
+
+#: src/app/terminal/[terminalId].tsx:182
+msgid "This shell has exited."
+msgstr "Diese Shell wurde beendet."
+
+#: src/app/thread/[threadId]/files.tsx:206
+msgid "This thread has no project, so there are no files to show."
+msgstr "Dieser Thread hat kein Projekt, daher gibt es keine Dateien zum Anzeigen."
+
+#: src/app/thread/[threadId]/file.tsx:107
+msgid "This thread has no project."
+msgstr "Dieser Thread hat kein Projekt."
+
+#: src/app/thread/[threadId]/index.tsx:135
+msgid "Thread"
+msgstr "Thread"
+
+#: src/app/pair.tsx:173
+#: src/app/thread/[threadId]/file.tsx:114
+#: src/app/thread/[threadId]/files.tsx:213
+#: src/app/thread/[threadId]/index.tsx:165
+msgid "Try again"
+msgstr "Erneut versuchen"
+
+#: src/app/(main)/index.tsx:285
+msgid "Try another word, or clear the search."
+msgstr "Versuche ein anderes Wort oder lösche die Suche."
+
+#: src/app/terminal/[terminalId].tsx:34
+msgid "Up"
+msgstr "Nach oben"
+
+#: src/features/threads/thread-row.tsx:112
+msgid "Usage limit"
+msgstr "Nutzungslimit"
+
+#: src/features/threads/thread-row.tsx:112
+msgid "Usage limit · {resets}"
+msgstr "Nutzungslimit · {resets}"
+
+#: src/features/chat/approval-card.tsx:18
+msgid "Use a tool?"
+msgstr "Ein Tool verwenden?"
+
+#: src/app/(onboarding)/welcome.tsx:171
+msgid "Use the demo desktop"
+msgstr "Demo-Desktop verwenden"
+
+#: src/app/settings.tsx:90
+msgid "Use this desktop"
+msgstr "Diesen Desktop verwenden"
+
+#: src/app/pair.tsx:130
+msgid "Waiting for approval on {machine}"
+msgstr "Warte auf Genehmigung auf {machine}"
+
+#: src/app/pair.tsx:130
+msgid "Waiting for approval on your computer"
+msgstr "Warte auf Genehmigung auf deinem Computer"
+
+#: src/app/(main)/index.tsx:259
+#: src/app/thread/[threadId]/index.tsx:160
+msgid "Waiting for the desktop…"
+msgstr "Warte auf den Desktop…"
+
+#: src/app/pair.tsx:163
+msgid "Waiting up to a minute…"
+msgstr "Wartet bis zu eine Minute…"
+
+#: src/features/threads/thread-row.tsx:59
+msgid "Wake"
+msgstr "Aufwecken"
+
+#: src/app/new-thread.tsx:115
+msgid "What should the agent do?"
+msgstr "Was soll der Agent tun?"
+
+#: src/app/thread/[threadId]/index.tsx:42
+#: src/features/chat/chat-item.tsx:142
+#: src/features/threads/thread-row.tsx:93
+msgid "Working"
+msgstr "Arbeitet"
+
+#: src/app/thread/[threadId]/index.tsx:42
+msgid "Working · {duration}"
+msgstr "Arbeitet · {duration}"

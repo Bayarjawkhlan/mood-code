@@ -10,6 +10,7 @@
 | `src/connection/`         | The socket, session, sync and secure storage                                     |
 | `src/stores/`             | Every Zustand store                                                              |
 | `src/theme/`              | Palette, fonts, `useTheme`                                                       |
+| `src/locales/`            | Lingui catalogs and `i18n.ts` ([translations](i18n.md))                          |
 | `src/lib/`                | Small helpers and hooks that no feature owns                                     |
 | `src/dev/`                | The mock desktop                                                                 |
 
@@ -18,11 +19,12 @@
 | From          | May import                                                                      |
 | ------------- | ------------------------------------------------------------------------------- |
 | `app/`        | Anything                                                                        |
-| `features/`   | `components`, `connection`, `stores`, `theme`, `lib`, other features            |
-| `components/` | `components`, `theme`, `stores`, `lib`; never `features` or `connection`        |
-| `connection/` | `stores`, `lib`                                                                 |
+| `features/`   | `components`, `connection`, `stores`, `theme`, `lib`, `locales`, other features |
+| `components/` | `components`, `theme`, `stores`, `lib`, `locales`; never `features` or `connection` |
+| `connection/` | `stores`, `lib`, types from `locales`                                           |
 | `stores/`     | Types from `connection`; never its functions                                    |
-| `lib/`, `theme/` | Packages and their own folder                                                |
+| `lib/`, `theme/` | Packages, their own folder and `locales`                                     |
+| `locales/`    | Packages and its own folder                                                     |
 
 `src/dev/flag.ts` is the only `dev/` file imported statically; the rest loads with `import()` behind the environment
 check ([architecture](../knowledge/architecture.md#mock-desktop)).

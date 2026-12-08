@@ -2,6 +2,9 @@ import { useState } from 'react'
 
 import { Alert, Pressable, ScrollView, View } from 'react-native'
 
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import type { ApprovalDecision, ApprovalKind, ApprovalView } from '@mood-code/protocol'
 
 import { Icon } from '@/components/icon'
@@ -9,10 +12,10 @@ import { Txt } from '@/components/text'
 import { errorMessage, request } from '@/connection/session'
 import { useTheme } from '@/theme/use-theme'
 
-const TITLES: Record<ApprovalKind, string> = {
-  command: 'Run a command?',
-  fileChange: 'Change files?',
-  tool: 'Use a tool?'
+const TITLES: Record<ApprovalKind, MessageDescriptor> = {
+  command: msg`Run a command?`,
+  fileChange: msg`Change files?`,
+  tool: msg`Use a tool?`
 }
 
 function DecisionButton({
@@ -54,6 +57,7 @@ function DecisionButton({
 
 export function ApprovalCard({ threadId, approval }: { threadId: string; approval: ApprovalView }) {
   const theme = useTheme()
+  const { t } = useLingui()
   const [sending, setSending] = useState(false)
 
   const answer = async (decision: ApprovalDecision) => {
@@ -62,7 +66,7 @@ export function ApprovalCard({ threadId, approval }: { threadId: string; approva
       await request({ type: 'answerApproval', threadId, requestId: approval.requestId, decision })
     } catch (error) {
       setSending(false)
-      Alert.alert('The answer was not sent', errorMessage(error))
+      Alert.alert(t`The answer was not sent`, errorMessage(error))
     }
   }
 
@@ -79,7 +83,7 @@ export function ApprovalCard({ threadId, approval }: { threadId: string; approva
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Icon name='hand' size={17} color={theme.warning} />
         <Txt weight='semibold' style={{ flex: 1 }}>
-          {TITLES[approval.kind]}
+          {t(TITLES[approval.kind])}
         </Txt>
         <Txt variant='caption' tone='secondary'>
           {approval.tool}
@@ -93,14 +97,14 @@ export function ApprovalCard({ threadId, approval }: { threadId: string; approva
         </ScrollView>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <DecisionButton label='Allow once' kind='primary' disabled={sending} onPress={() => void answer('once')} />
+        <DecisionButton label={t`Allow once`} kind='primary' disabled={sending} onPress={() => void answer('once')} />
         <DecisionButton
-          label='Allow for this thread'
+          label={t`Allow for this thread`}
           kind='secondary'
           disabled={sending}
           onPress={() => void answer('thread')}
         />
-        <DecisionButton label='Deny' kind='destructive' disabled={sending} onPress={() => void answer('deny')} />
+        <DecisionButton label={t`Deny`} kind='destructive' disabled={sending} onPress={() => void answer('deny')} />
       </View>
     </View>
   )

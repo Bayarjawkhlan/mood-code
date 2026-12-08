@@ -1,29 +1,58 @@
+import { msg } from '@lingui/core/macro'
+
+import type { Translate } from '@/locales/i18n'
+
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 
-export function relativeTime(at: number, now = Date.now()): string {
+export function relativeTime(t: Translate, at: number, now = Date.now()): string {
   const delta = Math.max(0, now - at)
-  if (delta < MINUTE) return 'now'
-  if (delta < HOUR) return `${Math.floor(delta / MINUTE)}m`
-  if (delta < DAY) return `${Math.floor(delta / HOUR)}h`
-  if (delta < 7 * DAY) return `${Math.floor(delta / DAY)}d`
-  if (delta < 365 * DAY) return `${Math.floor(delta / (7 * DAY))}w`
-  return `${Math.floor(delta / (365 * DAY))}y`
+  if (delta < MINUTE) return t(msg`now`)
+  if (delta < HOUR) return minutes(t, Math.floor(delta / MINUTE))
+  if (delta < DAY) return hours(t, Math.floor(delta / HOUR))
+  if (delta < 7 * DAY) return days(t, Math.floor(delta / DAY))
+  if (delta < 365 * DAY) {
+    const count = Math.floor(delta / (7 * DAY))
+    return t(msg`${count}w`)
+  }
+  const count = Math.floor(delta / (365 * DAY))
+  return t(msg`${count}y`)
 }
 
-export function untilTime(at: number, now = Date.now()): string {
+export function timeAgo(t: Translate, at: number, now = Date.now()): string {
+  if (now - at < MINUTE) return t(msg`just now`)
+  const relative = relativeTime(t, at, now)
+  return t(msg`${relative} ago`)
+}
+
+export function untilTime(t: Translate, at: number, now = Date.now()): string {
   const delta = at - now
-  if (delta <= 0) return 'now'
-  if (delta < HOUR) return `${Math.ceil(delta / MINUTE)}m`
-  if (delta < DAY) return `${Math.round(delta / HOUR)}h`
-  return `${Math.round(delta / DAY)}d`
+  if (delta <= 0) return t(msg`now`)
+  if (delta < HOUR) return minutes(t, Math.ceil(delta / MINUTE))
+  if (delta < DAY) return hours(t, Math.round(delta / HOUR))
+  return days(t, Math.round(delta / DAY))
 }
 
-export function elapsed(since: number, now = Date.now()): string {
-  const seconds = Math.max(0, Math.floor((now - since) / 1000))
-  if (seconds < 60) return `${seconds}s`
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes}m ${seconds % 60}s`
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
+export function elapsed(t: Translate, since: number, now = Date.now()): string {
+  const total = Math.max(0, Math.floor((now - since) / 1000))
+  if (total < 60) return t(msg`${total}s`)
+  const minutes = Math.floor(total / 60)
+  const seconds = total % 60
+  if (minutes < 60) return t(msg`${minutes}m ${seconds}s`)
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return t(msg`${hours}h ${rest}m`)
+}
+
+function minutes(t: Translate, count: number) {
+  return t(msg`${count}m`)
+}
+
+function hours(t: Translate, count: number) {
+  return t(msg`${count}h`)
+}
+
+function days(t: Translate, count: number) {
+  return t(msg`${count}d`)
 }

@@ -2,6 +2,7 @@ import { memo, useRef } from 'react'
 
 import { Pressable, View } from 'react-native'
 
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { ProjectView, ThreadSummary } from '@mood-code/protocol'
 import { router } from 'expo-router'
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable'
@@ -50,15 +51,16 @@ function SwipeActions({ actions, close }: { actions: SwipeAction[]; close: () =>
 
 function useSwipeActions(thread: ThreadSummary): SwipeAction[] {
   const theme = useTheme()
+  const { t } = useLingui()
   if (thread.status === 'settled' || thread.settledAt !== null)
-    return [{ label: 'Restore', icon: 'arrowUp', color: theme.tint, onPress: () => void settle(thread, false) }]
+    return [{ label: t`Restore`, icon: 'arrowUp', color: theme.tint, onPress: () => void settle(thread, false) }]
   const snooze: SwipeAction =
     thread.status === 'snoozed'
-      ? { label: 'Wake', icon: 'refresh', color: '#7A6FE0', onPress: () => void wake(thread) }
-      : { label: 'Snooze', icon: 'snooze', color: '#7A6FE0', onPress: () => void chooseSnooze(thread) }
+      ? { label: t`Wake`, icon: 'refresh', color: '#7A6FE0', onPress: () => void wake(thread) }
+      : { label: t`Snooze`, icon: 'snooze', color: '#7A6FE0', onPress: () => void chooseSnooze(thread) }
   return [
     snooze,
-    { label: 'Settle', icon: 'checkCircle', color: theme.success, onPress: () => void settle(thread, true) }
+    { label: t`Settle`, icon: 'checkCircle', color: theme.success, onPress: () => void settle(thread, true) }
   ]
 }
 
@@ -82,12 +84,13 @@ function Swipe({ thread, children }: { thread: ThreadSummary; children: React.Re
 
 function StatusLabel({ thread, now }: { thread: ThreadSummary; now: number }) {
   const theme = useTheme()
+  const { t } = useLingui()
   if (thread.status === 'running')
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
         <Spinner color={theme.working} />
         <Txt variant='meta' weight='semibold' color={theme.working}>
-          Working
+          <Trans>Working</Trans>
         </Txt>
       </View>
     )
@@ -96,33 +99,37 @@ function StatusLabel({ thread, now }: { thread: ThreadSummary; now: number }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
         <Icon name='approval' size={15} color={theme.warning} />
         <Txt variant='meta' weight='semibold' color={theme.warning}>
-          Needs approval
+          <Trans>Needs approval</Trans>
         </Txt>
       </View>
     )
-  if (thread.limit)
+  if (thread.limit) {
+    const resets = thread.limit.resetsAt ? untilTime(t, thread.limit.resetsAt, now) : null
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
         <Icon name='limit' size={14} color={theme.warning} />
         <Txt variant='meta' weight='semibold' color={theme.warning}>
-          Usage limit{thread.limit.resetsAt ? ` · ${untilTime(thread.limit.resetsAt, now)}` : ''}
+          {resets ? t`Usage limit · ${resets}` : t`Usage limit`}
         </Txt>
       </View>
     )
-  if (thread.status === 'snoozed')
+  }
+  if (thread.status === 'snoozed') {
+    const until = thread.snoozedUntil ? untilTime(t, thread.snoozedUntil, now) : null
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
         <Icon name='snooze' size={15} color={theme.textSecondary} />
         <Txt variant='meta' tone='secondary'>
-          {thread.snoozedUntil ? `Snoozed · ${untilTime(thread.snoozedUntil, now)}` : 'Snoozed'}
+          {until ? t`Snoozed · ${until}` : t`Snoozed`}
         </Txt>
       </View>
     )
+  }
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       {thread.unread ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.tint }} /> : null}
       <Txt variant='small' tone='secondary' style={{ fontVariant: ['tabular-nums'] }}>
-        {relativeTime(thread.lastActivityAt, now)}
+        {relativeTime(t, thread.lastActivityAt, now)}
       </Txt>
     </View>
   )
@@ -132,13 +139,16 @@ type RowProps = { thread: ThreadSummary; project: ProjectView | undefined; now: 
 
 export const ThreadRow = memo(function ThreadRow({ thread, project, now }: RowProps) {
   const theme = useTheme()
+  const { t } = useLingui()
   const faded = thread.status === 'running'
+  const queued = thread.queued
+  const preview = thread.preview || ' '
   return (
     <Swipe thread={thread}>
       <Pressable
         onPress={() => router.push({ pathname: '/thread/[threadId]', params: { threadId: thread.id } })}
         accessibilityRole='button'
-        accessibilityHint='Opens the thread'
+        accessibilityHint={t`Opens the thread`}
         style={({ pressed }) => ({ backgroundColor: pressed ? theme.surfaceGroup : theme.background })}
       >
         <View style={{ paddingLeft: 17, paddingTop: 15, paddingBottom: 14, paddingRight: 18, gap: 5 }}>
@@ -146,7 +156,7 @@ export const ThreadRow = memo(function ThreadRow({ thread, project, now }: RowPr
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: faded ? 0.55 : 1 }}>
               <ProjectIcon project={project} size={14} />
               <Txt variant='meta' tone='secondary' numberOfLines={1} style={{ flexShrink: 1 }}>
-                {project?.name ?? 'No project'}
+                {project?.name ?? t`No project`}
               </Txt>
               {thread.pinned ? <Icon name='pin' size={11} color={theme.textTertiary} /> : null}
             </View>
@@ -158,8 +168,7 @@ export const ThreadRow = memo(function ThreadRow({ thread, project, now }: RowPr
             </Txt>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
               <Txt variant='small' tone='secondary' numberOfLines={1} style={{ flex: 1 }}>
-                {thread.queued > 0 ? `${thread.queued} queued · ` : ''}
-                {thread.preview || ' '}
+                {thread.queued > 0 ? t`${queued} queued · ${preview}` : preview}
               </Txt>
               <ProviderMark agent={thread.agent} />
             </View>
@@ -173,6 +182,7 @@ export const ThreadRow = memo(function ThreadRow({ thread, project, now }: RowPr
 
 export const SettledRow = memo(function SettledRow({ thread, project, now }: RowProps) {
   const theme = useTheme()
+  const { t } = useLingui()
   return (
     <Swipe thread={thread}>
       <Pressable
@@ -188,7 +198,7 @@ export const SettledRow = memo(function SettledRow({ thread, project, now }: Row
             {thread.title}
           </Txt>
           <Txt variant='small' tone='secondary' mono>
-            {relativeTime(thread.settledAt ?? thread.lastActivityAt, now)}
+            {relativeTime(t, thread.settledAt ?? thread.lastActivityAt, now)}
           </Txt>
         </View>
       </Pressable>
@@ -206,6 +216,7 @@ export function SettledDivider({
   onPress: () => void
 }) {
   const theme = useTheme()
+  const { t } = useLingui()
   return (
     <Pressable
       onPress={onPress}
@@ -214,7 +225,7 @@ export function SettledDivider({
       style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 17, height: 54, gap: 12 }}
     >
       <Txt variant='meta' tone='secondary'>
-        {expanded ? 'Settled' : `Settled (${count})`}
+        {expanded ? t`Settled` : t`Settled (${count})`}
       </Txt>
       <View style={{ flex: 1, height: 1, backgroundColor: theme.rule }} />
       <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={13} color={theme.textSecondary} weight='semibold' />

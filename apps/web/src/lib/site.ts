@@ -13,15 +13,22 @@ export const NAV = [
 
 export type PagePath = (typeof NAV)[number]['to']
 
+export const HEADER_LINKS = [
+  { to: '/', hash: 'features', label: 'Features' },
+  { to: '/', hash: 'safety', label: 'Safety' },
+  { to: '/mobile', hash: undefined, label: 'Mobile' },
+  { to: '/', hash: 'faq', label: 'FAQ' }
+] as const
+
 const PAGES: Record<PagePath, { title: string; description: string }> = {
   '/': {
-    title: 'Mood Code: Claude Code and Codex with an editor and terminal',
+    title: 'Mood Code: Claude Code, Codex, an editor and a terminal in one window',
     description:
-      'A desktop app that runs Claude Code and Codex threads next to a code editor and a terminal, in one lightweight Tauri window. Free and open source.'
+      'A desktop app that runs Claude Code, Codex, OpenCode and Gemini CLI threads side by side, with a code editor, a terminal and Git in one small Tauri window. Free and open source.'
   },
   '/download': {
     title: 'Download Mood Code for macOS, Windows and Linux',
-    description: 'Get the latest Mood Code release from GitHub for macOS (Apple Silicon and Intel), Windows and Linux.'
+    description: 'Get the latest Mood Code release from GitHub for macOS (Apple silicon and Intel), Windows and Linux.'
   },
   '/mobile': {
     title: 'Mood Code for your phone',

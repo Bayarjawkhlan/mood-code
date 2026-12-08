@@ -2,25 +2,19 @@
 @import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
 
-/* Copied from the desktop's default theme (apps/desktop/src/styles/themes.css, `:root`); keep them in step by hand. */
 :root {
   color-scheme: dark;
-  --background: #282c34;
-  --foreground: #abb2bf;
-  --card: #21252b;
-  --primary: #d7dae0;
-  --primary-foreground: #21252b;
-  --secondary: #404754;
-  --muted: #2c313a;
-  --muted-foreground: #959ba7;
-  --border: #3e4452;
-  --input-background: #1d1f23;
-  --ring: #6b9cff;
-  --accent: #61afef;
-  --string: #89ca78;
-  --keyword: #d55fde;
-  --type: #e5c07b;
-  --deleted: #f47285;
+  --background: #000000;
+  --foreground: #ffffff;
+  --muted-foreground: #a3a3a3;
+  --border: rgb(255 255 255 / 0.12);
+  --surface: #0c0c0c;
+  --surface-raised: #161616;
+  --orange: #ff6b2c;
+  --blue: #3b82ff;
+  --lime: #b8f53d;
+  --red: #ff4d5e;
+  --ring: #3b82ff;
 }
 
 @theme inline {
@@ -28,20 +22,15 @@
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
-  --color-inset: var(--input-background);
+  --color-surface: var(--surface);
+  --color-raised: var(--surface-raised);
+  --color-orange: var(--orange);
+  --color-blue: var(--blue);
+  --color-lime: var(--lime);
+  --color-red: var(--red);
   --color-ring: var(--ring);
-  --color-accent: var(--accent);
-  --color-string: var(--string);
-  --color-keyword: var(--keyword);
-  --color-type: var(--type);
-  --color-deleted: var(--deleted);
 }
 
 @layer base {
@@ -50,7 +39,7 @@
   }
   html {
     @apply bg-background font-sans text-foreground antialiased;
-    scroll-padding-top: 4rem;
+    scroll-padding-top: 5rem;
   }
   body {
     @apply min-h-svh text-[15px] leading-relaxed;
@@ -60,69 +49,212 @@
     outline-offset: 2px;
   }
   ::selection {
-    background: #4b5363;
-    color: var(--primary);
+    background: var(--orange);
+    color: #000;
   }
 }
 
 @utility wrap {
-  @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
+  @apply mx-auto w-full max-w-7xl px-5 sm:px-8;
 }
 
 @utility btn {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition-[background-color,color,transform] duration-150 active:translate-y-px;
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium whitespace-nowrap transition-[background-color,color,border-color,transform] duration-150 ease-out hover:-translate-y-px active:translate-y-0 active:scale-[0.98];
 }
 
 @utility btn-primary {
-  @apply btn bg-primary text-primary-foreground hover:bg-white;
+  @apply btn bg-white text-black hover:bg-white/85;
 }
 
 @utility btn-secondary {
-  @apply btn border bg-card text-primary hover:bg-muted;
+  @apply btn border border-white/20 text-white hover:border-white/50 hover:bg-white/5;
 }
 
 @utility text-link {
-  @apply text-accent underline decoration-accent/40 underline-offset-4 transition-colors hover:decoration-accent;
+  @apply text-white underline decoration-blue decoration-2 underline-offset-4 transition-colors hover:text-blue;
 }
 
 @utility eyebrow {
-  @apply font-mono text-xs text-muted-foreground;
+  @apply font-mono text-xs font-medium text-muted-foreground;
+}
+
+@utility h-section {
+  @apply text-4xl font-semibold tracking-[-0.03em] text-balance sm:text-5xl lg:text-6xl;
 }
 
 @utility prose-page {
   & h2 {
-    @apply mt-12 mb-3 text-xl font-semibold tracking-tight text-primary;
+    @apply mt-14 mb-3 text-2xl font-semibold tracking-tight text-white;
   }
   & h3 {
-    @apply mt-6 mb-2 font-semibold text-primary;
+    @apply mt-6 mb-2 font-semibold text-white;
   }
   & p,
   & ul {
-    @apply mb-4 max-w-[68ch];
+    @apply mb-4 max-w-[68ch] text-[#d4d4d4];
   }
   & ul {
-    @apply list-disc space-y-1.5 pl-5 marker:text-muted-foreground;
+    @apply list-disc space-y-1.5 pl-5 marker:text-orange;
   }
   & a {
     @apply text-link;
   }
   & code {
-    @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em] text-primary;
+    @apply rounded bg-raised px-1 py-0.5 font-mono text-[0.85em] [overflow-wrap:anywhere] text-white;
   }
   & strong {
-    @apply font-semibold text-primary;
+    @apply font-semibold text-white;
   }
 }
 
 @keyframes enter {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(14px);
   }
 }
 
 @utility enter {
-  animation: enter 600ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: enter 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@utility marquee {
+  animation: marquee 40s linear infinite;
+  &:hover {
+    animation-play-state: paused;
+  }
+}
+
+/* Demo stage: base styles are the end state, so with reduced motion or no animation the finished UI shows. */
+@keyframes pointer-travel {
+  0% {
+    opacity: 0;
+    translate: var(--from-x, 180px) var(--from-y, 140px);
+  }
+  12% {
+    opacity: 1;
+    translate: var(--from-x, 180px) var(--from-y, 140px);
+  }
+  48% {
+    translate: 0 0;
+    scale: 1;
+  }
+  54% {
+    scale: 0.82;
+  }
+  60% {
+    scale: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 0;
+  }
+}
+
+@keyframes click-ring {
+  0%,
+  52% {
+    opacity: 0;
+    scale: 0.3;
+  }
+  56% {
+    opacity: 1;
+  }
+  80%,
+  100% {
+    opacity: 0;
+    scale: 2.4;
+  }
+}
+
+@keyframes show-late {
+  0%,
+  99% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes hide-late {
+  0%,
+  99% {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
+@keyframes press {
+  0%,
+  52% {
+    scale: 1;
+  }
+  56% {
+    scale: 0.94;
+  }
+  62%,
+  100% {
+    scale: 1;
+  }
+}
+
+@utility demo-pointer {
+  @apply pointer-events-none absolute top-1/2 left-1/2 z-20 opacity-0;
+}
+
+@utility demo-after {
+  grid-area: 1 / 1;
+}
+
+@utility demo-before {
+  grid-area: 1 / 1;
+  opacity: 0;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .demo-stage:not([data-play]) .demo-after {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .demo-stage:not([data-play]) .demo-before {
+    opacity: 1;
+    visibility: visible;
+  }
+  .demo-stage[data-play] .demo-pointer {
+    animation: pointer-travel 2.6s cubic-bezier(0.45, 0, 0.2, 1) 0.2s both;
+  }
+  .demo-stage[data-play] .demo-ring {
+    animation: click-ring 2.6s ease-out 0.2s both;
+  }
+  .demo-stage[data-play] .demo-after {
+    animation: show-late 1.6s linear;
+  }
+  .demo-stage[data-play] .demo-before {
+    animation: hide-late 1.6s linear;
+  }
+  .demo-stage[data-play] .demo-target {
+    animation: press 2.6s ease-out 0.2s;
+  }
+}
+
+details[open] > .faq-body {
+  animation: faq-open 220ms ease-out;
+}
+
+@keyframes faq-open {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -131,5 +263,6 @@
   *::after {
     animation: none !important;
     transition: none !important;
+    scroll-behavior: auto !important;
   }
 }

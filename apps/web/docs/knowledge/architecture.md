@@ -17,8 +17,9 @@ is no server; the pages hydrate in the browser.
 title and description). The prerender builds its route list from `NAV`, so a new page needs a route file and an entry
 in both.
 
-The download page fetches GitHub's latest release in the browser; `src/lib/releases.ts` matches the asset names that
-the release workflow produces (see the desktop's [release doc](../../../desktop/docs/knowledge/release.md)).
+The download page and the home page's Mac buttons fetch GitHub's latest release in the browser, one request per page
+(`src/lib/use-latest-release.ts`); `src/lib/releases.ts` matches the asset names that the release workflow produces
+(see the desktop's [release doc](../../../desktop/docs/knowledge/release.md)).
 
 ## Prerender
 
@@ -28,7 +29,8 @@ route (`index.html`, `download.html`, …) and `404.html`, and deletes `dist-ssr
 found.
 
 Hydration is easy to break: `src/main.tsx` loads the route's lazy chunk before hydrating, and the prerender moves
-React's image preload hints out of `#root` into the head.
+React's image preload hints out of `#root` into the head. It also preloads the Geist font file, which keeps the home
+page's first paint fast.
 
 ## `SITE_URL`
 

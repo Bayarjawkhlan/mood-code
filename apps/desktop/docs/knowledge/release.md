@@ -77,7 +77,7 @@ the `latest.json` asset before publishing.
   invisible. `latest.json` names the bundle and signature for each platform; the app downloads the one for its
   platform, checks the signature against the public key, installs it and restarts. It checks at launch and every 6
   hours (Settings → About → Automatically check for updates), and on **Check for Updates…** in the app menu.
-- **The download page** (`apps/web`, `/download`) reads `https://api.github.com/repos/Bayarjawkhlan/mood-code/releases/latest`
+- **The website's download page and the Mac buttons on its home page** (`apps/web`) read `https://api.github.com/repos/Bayarjawkhlan/mood-code/releases/latest`
   and matches the asset names tauri-action gives (`Mood Code_0.1.1_aarch64.dmg`, `_x64.dmg`, `_x64_en-US.msi`,
   `_x64-setup.exe`, `_amd64.AppImage`, `_amd64.deb`). It updates as soon as the release is published.
 

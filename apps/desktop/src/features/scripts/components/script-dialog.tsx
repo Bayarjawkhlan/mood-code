@@ -30,7 +30,8 @@ import { cn } from '@/lib/utils'
 import { ChevronDownIcon, TriangleAlertIcon } from 'lucide-react'
 import { SCRIPT_ICONS, SCRIPT_RECORDER_ID } from '../constants'
 import type { ProjectScript, ScriptIconId } from '../types'
-import { saveScript, scriptIcon, shortcutProblem } from '../utils'
+import { saveScript, shortcutProblem } from '../utils'
+import { ScriptIcon } from './script-icon'
 
 type ScriptDialogProps = { projectId: string; script: ProjectScript | null; onClose: () => void }
 
@@ -94,7 +95,6 @@ export const ScriptDialog = ({ projectId, script, onClose }: ScriptDialogProps) 
 
   const problem = shortcut ? shortcutProblem(shortcut, projectId, script?.id ?? null) : null
   const canSave = name.trim() !== '' && command.trim() !== '' && problem === null
-  const Icon = scriptIcon(icon)
   const spoken = shortcut ? speakCombo(shortcut) : ''
   return (
     <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
@@ -118,7 +118,7 @@ export const ScriptDialog = ({ projectId, script, onClose }: ScriptDialogProps) 
                 <IconTooltip label={t`Choose icon`}>
                   <DropdownMenuTrigger asChild>
                     <Button type='button' variant='outline' className='h-8 gap-1 px-2' aria-label={t`Icon`}>
-                      <Icon />
+                      <ScriptIcon id={icon} />
                       <ChevronDownIcon className='size-3 text-muted-foreground' />
                     </Button>
                   </DropdownMenuTrigger>

@@ -179,11 +179,13 @@ for (const vector of vectors.cases) {
 
     test('transport frames match in both directions', () => {
       const keys = { deviceToDesktop: b(vector.deviceToDesktop), desktopToDevice: b(vector.desktopToDevice) }
-      const device = deviceCiphers(keys)
-      const desktop = desktopCiphers(keys)
+      const deviceSide = deviceCiphers(keys)
+      const desktopSide = desktopCiphers(keys)
       for (const frame of vector.frames) {
         const [sealer, opener] =
-          frame.direction === 'deviceToDesktop' ? [device.sealer, desktop.opener] : [desktop.sealer, device.opener]
+          frame.direction === 'deviceToDesktop'
+            ? [deviceSide.sealer, desktopSide.opener]
+            : [desktopSide.sealer, deviceSide.opener]
         assert.equal(sealer.counter, frame.counter)
         assert.equal(toBase64Url(sealer.seal(utf8Encode(frame.plaintext))), frame.frame)
         assert.equal(utf8Decode(opener.open(b(frame.frame))), frame.plaintext)

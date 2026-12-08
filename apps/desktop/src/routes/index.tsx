@@ -13,7 +13,10 @@ import { defaultChoice, pickNewThreadChoice, startThread, useThreadNavigator } f
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import { useDraftProject } from '@/features/workspace/utils'
+import { useNow } from '@/hooks/use-now'
 import { ChevronDownIcon } from 'lucide-react'
+
+const NOW_TICK_MS = 30_000
 
 export const Route = createFileRoute('/')({
   beforeLoad: ({ preload }) => {
@@ -56,21 +59,30 @@ function Page() {
 
   const composerRef = useRef<ComposerHandle>(null)
   const [picked, setPicked] = useState<ModelChoice | null>(null)
+  const projectId = project?.id ?? null
+  const [pickedFor, setPickedFor] = useState(projectId)
+  const pendingDraft = draftPrompt && draftPrompt.projectId === project?.id ? draftPrompt : null
+  const [seenDraft, setSeenDraft] = useState<typeof pendingDraft>(null)
+  const now = useNow(NOW_TICK_MS)
 
   // Switching projects drops the pick, so a project's own new thread defaults apply.
-  const projectId = project?.id ?? null
-  useEffect(() => {
+  if (projectId !== pickedFor) {
+    setPickedFor(projectId)
     setPicked(null)
-  }, [projectId])
+  }
 
   // A thread started from a GitHub issue opens here with its prompt typed in, not sent, on the default agent.
+  if (pendingDraft !== seenDraft) {
+    setSeenDraft(pendingDraft)
+    if (pendingDraft) setPicked(defaultChoice(defaultAgent))
+  }
+
   useEffect(() => {
-    if (!draftPrompt || draftPrompt.projectId !== project?.id) return
-    composerRef.current?.setText(draftPrompt.text)
+    if (!pendingDraft) return
+    composerRef.current?.setText(pendingDraft.text)
     composerRef.current?.focus()
-    setPicked(defaultChoice(defaultAgent))
     useIssues.getState().setDraftPrompt(null)
-  }, [draftPrompt, project, defaultAgent])
+  }, [pendingDraft])
 
   useThreadNavigator()
 
@@ -87,7 +99,7 @@ function Page() {
 
   const { choice, fallback } = pickNewThreadChoice(
     { picked, project, lastChoice, defaultAccess, instances, usage, fallbackInstance, fallbackModel },
-    Date.now()
+    now
   )
   return (
     <div data-drop-zone className='flex h-full flex-col items-center justify-center px-6 pb-[12vh]'>

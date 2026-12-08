@@ -1,7 +1,8 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import type { ThreadLimit } from '@/features/workspace/types'
+import { useNow } from '@/hooks/use-now'
 import { CLOCK, WEEKDAY_DAY, formatClock, formatDate, isSameDay, useDateFormat } from '@/lib/dates'
 import { GaugeIcon, XIcon } from 'lucide-react'
 import { cancelLimitResume, dismissLimit, resumeAfterLimitNow, scheduleLimitResume, useThreadField } from '../utils'
@@ -14,22 +15,20 @@ const clock = (timestamp: number, now: number) =>
 type LimitNoticeProps = { threadId: string }
 
 export const LimitNotice = ({ threadId }: LimitNoticeProps) => {
-  const { t } = useLingui()
-  useDateFormat()
-
   const limit = useThreadField(threadId, 'limit')
   const turnStartedAt = useThreadField(threadId, 'turnStartedAt') ?? null
 
-  const [now, setNow] = useState(() => Date.now())
-
-  useEffect(() => {
-    if (!limit) return
-    setNow(Date.now())
-    const timer = setInterval(() => setNow(Date.now()), NOW_TICK_MS)
-    return () => clearInterval(timer)
-  }, [limit])
-
   if (!limit || turnStartedAt !== null) return null
+
+  return <LimitBanner key={limit.hitAt} threadId={threadId} limit={limit} />
+}
+
+type LimitBannerProps = { threadId: string; limit: ThreadLimit }
+
+const LimitBanner = ({ threadId, limit }: LimitBannerProps) => {
+  const { t } = useLingui()
+  useDateFormat()
+  const now = useNow(NOW_TICK_MS)
 
   const { resetsAt, resumeAt } = limit
   const hasReset = resetsAt !== null && resetsAt <= now

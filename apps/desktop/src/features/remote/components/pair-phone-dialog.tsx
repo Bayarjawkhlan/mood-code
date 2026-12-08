@@ -27,9 +27,19 @@ export const PairPhoneDialog = ({ open, onOpenChange }: PairPhoneDialogProps) =>
   const [round, setRound] = useState(0)
   const [now, setNow] = useState(Date.now)
   const [allowedAt, setAllowedAt] = useState<number | null>(null)
+  const [shownRound, setShownRound] = useState<number | null>(open ? round : null)
   const isOpen = useRef(open)
   const isMounted = useRef(false)
   const hadRequest = useRef(false)
+
+  const openRound = open ? round : null
+  if (openRound !== shownRound) {
+    setShownRound(openRound)
+    if (openRound !== null) {
+      setCode(null)
+      setAllowedAt(null)
+    }
+  }
 
   useEffect(() => {
     isMounted.current = true
@@ -45,8 +55,6 @@ export const PairPhoneDialog = ({ open, onOpenChange }: PairPhoneDialogProps) =>
   useEffect(() => {
     if (!open) return
     let isCurrent = true
-    setCode(null)
-    setAllowedAt(null)
     void startPairing().then((next) => {
       if (isCurrent) setCode(next)
     })

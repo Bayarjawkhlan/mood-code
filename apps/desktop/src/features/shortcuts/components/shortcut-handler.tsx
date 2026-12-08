@@ -43,17 +43,17 @@ export const ShortcutHandler = () => {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      const { recorder, commands, overrides, pendingKeys, setPendingKeys } = useShortcuts.getState()
+      const { recorder, commands, overrides, pendingKeys: pending, setPendingKeys } = useShortcuts.getState()
       if (recorder.kind === 'recording' || event.isComposing) return
       const target = event.target instanceof Element ? event.target : null
-      if (pendingKeys) {
+      if (pending) {
         if (MODIFIER_KEYS.has(event.key)) return
         swallow(event)
         if (event.repeat) return
         setPendingKeys(null)
         const second = comboFromEvent(event)
         if (!second || second === 'Escape') return
-        const typed = thenStep(pendingKeys, second)
+        const typed = thenStep(pending, second)
         const command = commandForKeys(Object.values(commands), overrides, typed, focusChain(event.target))
         if (command && keysOf(command, overrides) === typed) command.run({ target, navigate })
         return

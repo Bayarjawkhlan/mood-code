@@ -11,7 +11,7 @@ msgstr ""
 msgid " and "
 msgstr " and "
 
-#: src/routes/index.tsx:113
+#: src/routes/index.tsx:125
 msgctxt "home heading, after the project"
 msgid "?"
 msgstr "?"
@@ -44,7 +44,7 @@ msgstr "“Not now” on a missing formatter stops asking in that project. Reset
 msgid "\"Revert files too\" will not be available for it. {reason}"
 msgstr "\"Revert files too\" will not be available for it. {reason}"
 
-#: src/features/threads/components/prompt-queue.tsx:141
+#: src/features/threads/components/prompt-queue.tsx:142
 msgid "(images only)"
 msgstr "(images only)"
 
@@ -89,7 +89,7 @@ msgid "{0} settings"
 msgstr "{0} settings"
 
 #. placeholder {0}: request.deviceName
-#: src/features/remote/components/pair-phone-dialog.tsx:113
+#: src/features/remote/components/pair-phone-dialog.tsx:121
 msgid "{0} wants to control Mood Code"
 msgstr "{0} wants to control Mood Code"
 
@@ -179,7 +179,7 @@ msgstr "{days}d {restHours}h"
 msgid "{detail} Install runs <0/>"
 msgstr "{detail} Install runs <0/>"
 
-#: src/features/schedules/components/schedule-page.tsx:177
+#: src/features/schedules/components/schedule-page.tsx:180
 msgid "{displayName} (turned off)"
 msgstr "{displayName} (turned off)"
 
@@ -191,11 +191,11 @@ msgstr "{displayName} is signed in"
 msgid "{displayName} is turned off in Settings → Providers"
 msgstr "{displayName} is turned off in Settings → Providers"
 
-#: src/features/themes/components/add-theme-dialog.tsx:124
+#: src/features/themes/components/add-theme-dialog.tsx:123
 msgid "{displayName}: {detail}"
 msgstr "{displayName}: {detail}"
 
-#: src/features/themes/components/add-theme-dialog.tsx:119
+#: src/features/themes/components/add-theme-dialog.tsx:118
 msgid "{displayName}: could not read {failed}"
 msgstr "{displayName}: could not read {failed}"
 
@@ -234,7 +234,7 @@ msgid "{keys} already runs {name}."
 msgstr "{keys} already runs {name}."
 
 #: src/features/scripts/utils.ts:147
-#: src/features/shortcuts/utils.ts:249
+#: src/features/shortcuts/utils.ts:248
 msgid "{keys} is {action} on macOS. Pick another combination."
 msgstr "{keys} is {action} on macOS. Pick another combination."
 
@@ -251,7 +251,7 @@ msgid "{keys} overlaps {overlapped}, the shortcut for {name}. Replace it and tha
 msgstr "{keys} overlaps {overlapped}, the shortcut for {name}. Replace it and that command will have none."
 
 #: src/features/scripts/utils.ts:149
-#: src/features/shortcuts/utils.ts:253
+#: src/features/shortcuts/utils.ts:251
 msgid "{keys} would fire while you type. Add ⌘, ⌃ or ⌥."
 msgstr "{keys} would fire while you type. Add ⌘, ⌃ or ⌥."
 
@@ -337,7 +337,7 @@ msgstr "{name} connected"
 msgid "{name} could not format {file}"
 msgstr "{name} could not format {file}"
 
-#: src/features/files/components/file-tree.tsx:423
+#: src/features/files/components/file-tree.tsx:417
 msgid "{name} files"
 msgstr "{name} files"
 
@@ -410,7 +410,7 @@ msgstr "{name}, {status}, new run"
 msgid "{name}: {reason}"
 msgstr "{name}: {reason}"
 
-#: src/features/themes/components/add-theme-dialog.tsx:321
+#: src/features/themes/components/add-theme-dialog.tsx:320
 msgid "{namespace} · {downloads} downloads · {license}"
 msgstr "{namespace} · {downloads} downloads · {license}"
 
@@ -537,7 +537,7 @@ msgstr "{title} keeps its shortcut"
 msgid "{title}. {detail}"
 msgstr "{title}. {detail}"
 
-#: src/features/threads/components/chat-items.tsx:186
+#: src/features/threads/components/chat-items.tsx:188
 msgid "{tool} needs approval"
 msgstr "{tool} needs approval"
 
@@ -646,7 +646,7 @@ msgstr "A system notification when a thread finishes, fails or needs your approv
 msgid "A token colour file is not a TextMate theme"
 msgstr "A token colour file is not a TextMate theme"
 
-#: src/features/themes/components/add-theme-dialog.tsx:238
+#: src/features/themes/components/add-theme-dialog.tsx:237
 msgid "A VS Code, T3 Code or Mood Code theme .json"
 msgstr "A VS Code, T3 Code or Mood Code theme .json"
 
@@ -666,7 +666,7 @@ msgstr "about version update updates upgrade release releases release notes chan
 msgid "Accent"
 msgstr "Accent"
 
-#: src/features/schedules/components/schedule-page.tsx:214
+#: src/features/schedules/components/schedule-page.tsx:217
 msgid "Access"
 msgstr "Access"
 
@@ -676,8 +676,8 @@ msgstr "Access"
 msgid "Access level"
 msgstr "Access level"
 
-#: src/features/schedules/components/schedule-page.tsx:186
 #: src/features/schedules/components/schedule-page.tsx:189
+#: src/features/schedules/components/schedule-page.tsx:192
 msgid "Active"
 msgstr "Active"
 
@@ -715,7 +715,7 @@ msgstr "Add {modelName} to favorites"
 msgid "Add a folder to start threads in it."
 msgstr "Add a folder to start threads in it."
 
-#: src/features/themes/components/add-theme-dialog.tsx:161
+#: src/features/themes/components/add-theme-dialog.tsx:160
 msgid "Add a theme"
 msgstr "Add a theme"
 
@@ -729,7 +729,7 @@ msgstr "Add custom model"
 msgid "Add formatter"
 msgstr "Add formatter"
 
-#: src/features/editor/utils.ts:1010
+#: src/features/editor/utils.ts:1012
 msgid "Add next occurrence"
 msgstr "Add next occurrence"
 
@@ -737,7 +737,7 @@ msgstr "Add next occurrence"
 msgid "Add Next Occurrence"
 msgstr "Add Next Occurrence"
 
-#: src/features/settings/components/snooze-presets-editor.tsx:280
+#: src/features/settings/components/snooze-presets-editor.tsx:282
 msgid "Add option"
 msgstr "Add option"
 
@@ -750,7 +750,7 @@ msgid "Add project folder"
 msgstr "Add project folder"
 
 #: src/features/scripts/components/script-dialog.tsx:104
-#: src/features/scripts/components/script-list.tsx:159
+#: src/features/scripts/components/script-list.tsx:162
 msgid "Add project script"
 msgstr "Add project script"
 
@@ -774,7 +774,7 @@ msgstr "Add Project…"
 msgid "Add provider"
 msgstr "Add provider"
 
-#: src/features/themes/components/add-theme-dialog.tsx:270
+#: src/features/themes/components/add-theme-dialog.tsx:269
 #: src/features/themes/components/theme-picker.tsx:70
 msgid "Add theme"
 msgstr "Add theme"
@@ -799,7 +799,7 @@ msgstr "Added after the program on every run. Quote an argument that has spaces.
 msgid "Addresses"
 msgstr "Addresses"
 
-#: src/features/schedules/components/schedule-page.tsx:208
+#: src/features/schedules/components/schedule-page.tsx:211
 msgid "Agent"
 msgstr "Agent"
 
@@ -844,11 +844,11 @@ msgstr "All networks"
 msgid "All projects"
 msgstr "All projects"
 
-#: src/features/remote/components/pair-phone-dialog.tsx:130
+#: src/features/remote/components/pair-phone-dialog.tsx:138
 msgid "Allow"
 msgstr "Allow"
 
-#: src/features/threads/components/chat-items.tsx:190
+#: src/features/threads/components/chat-items.tsx:192
 msgid "Allow {tool}?"
 msgstr "Allow {tool}?"
 
@@ -856,7 +856,7 @@ msgstr "Allow {tool}?"
 msgid "Allow commands and edits without prompts."
 msgstr "Allow commands and edits without prompts."
 
-#: src/features/threads/components/chat-items.tsx:211
+#: src/features/threads/components/chat-items.tsx:213
 msgid "Allow for this thread"
 msgstr "Allow for this thread"
 
@@ -864,11 +864,11 @@ msgstr "Allow for this thread"
 msgid "Allow mobile connections"
 msgstr "Allow mobile connections"
 
-#: src/features/threads/components/chat-items.tsx:207
+#: src/features/threads/components/chat-items.tsx:209
 msgid "Allow once"
 msgstr "Allow once"
 
-#: src/features/remote/components/pair-phone-dialog.tsx:116
+#: src/features/remote/components/pair-phone-dialog.tsx:124
 msgid "Allow only if the phone in your hand shows this code. The phone waits up to a minute."
 msgstr "Allow only if the phone in your hand shows this code. The phone waits up to a minute."
 
@@ -1000,11 +1000,11 @@ msgstr "Assigned to me"
 msgid "Assignees: {assignees}"
 msgstr "Assignees: {assignees}"
 
-#: src/features/settings/components/snooze-presets-editor.tsx:163
+#: src/features/settings/components/snooze-presets-editor.tsx:165
 msgid "at"
 msgstr "at"
 
-#: src/features/schedules/components/repeat-field.tsx:57
+#: src/features/schedules/components/repeat-field.tsx:58
 msgid "at minute"
 msgstr "at minute"
 
@@ -1012,19 +1012,19 @@ msgstr "at minute"
 msgid "At most {MAX_CUSTOM_ADDRESSES} addresses"
 msgstr "At most {MAX_CUSTOM_ADDRESSES} addresses"
 
-#: src/features/composer/components/composer.tsx:432
+#: src/features/composer/components/composer.tsx:443
 msgid "Attach"
 msgstr "Attach"
 
-#: src/features/composer/components/composer.tsx:371
+#: src/features/composer/components/composer.tsx:399
 msgid "Attach files"
 msgstr "Attach files"
 
-#: src/features/composer/components/composer.tsx:426
+#: src/features/composer/components/composer.tsx:437
 msgid "Attach files or a folder"
 msgstr "Attach files or a folder"
 
-#: src/features/composer/components/composer.tsx:372
+#: src/features/composer/components/composer.tsx:400
 msgid "Attach folders"
 msgstr "Attach folders"
 
@@ -1186,7 +1186,7 @@ msgstr "Bundled with Mood Code"
 #: src/features/simulators/components/device-row.tsx:58
 #: src/features/terminal/components/clear-history-button.tsx:53
 #: src/features/terminal/components/terminal-panel.tsx:193
-#: src/features/themes/components/add-theme-dialog.tsx:267
+#: src/features/themes/components/add-theme-dialog.tsx:266
 #: src/features/themes/components/theme-editor-dialog.tsx:242
 #: src/features/themes/components/theme-picker.tsx:160
 #: src/features/threads/components/edit-from-here-dialog.tsx:55
@@ -1195,7 +1195,7 @@ msgstr "Bundled with Mood Code"
 msgid "Cancel"
 msgstr "Cancel"
 
-#: src/features/threads/components/limit-notice.tsx:60
+#: src/features/threads/components/limit-notice.tsx:59
 msgid "Cancel auto-resume"
 msgstr "Cancel auto-resume"
 
@@ -1207,8 +1207,8 @@ msgstr "Card text"
 msgid "Change image…"
 msgstr "Change image…"
 
-#: src/routes/index.tsx:102
-#: src/routes/index.tsx:126
+#: src/routes/index.tsx:114
+#: src/routes/index.tsx:138
 msgid "Change project"
 msgstr "Change project"
 
@@ -1370,7 +1370,7 @@ msgstr "Choose a project"
 msgid "Choose another name."
 msgstr "Choose another name."
 
-#: src/features/themes/components/add-theme-dialog.tsx:242
+#: src/features/themes/components/add-theme-dialog.tsx:241
 msgid "Choose file"
 msgstr "Choose file"
 
@@ -1437,7 +1437,7 @@ msgstr "CLI default"
 msgid "Click a shortcut, then press the new keys. For a two-step shortcut, press the second key within a second. Escape cancels, Backspace removes the shortcut."
 msgstr "Click a shortcut, then press the new keys. For a two-step shortcut, press the second key within a second. Escape cancels, Backspace removes the shortcut."
 
-#: src/features/threads/components/prompt-queue.tsx:136
+#: src/features/threads/components/prompt-queue.tsx:137
 msgid "Click to edit"
 msgstr "Click to edit"
 
@@ -1468,7 +1468,7 @@ msgstr "Close {title}"
 msgid "Close All"
 msgstr "Close All"
 
-#: src/features/editor/utils.ts:967
+#: src/features/editor/utils.ts:969
 msgid "Close all tabs"
 msgstr "Close all tabs"
 
@@ -1477,7 +1477,7 @@ msgstr "Close all tabs"
 msgid "Close issue"
 msgstr "Close issue"
 
-#: src/features/editor/utils.ts:964
+#: src/features/editor/utils.ts:966
 msgid "Close other tabs"
 msgstr "Close other tabs"
 
@@ -1491,7 +1491,7 @@ msgstr "Close Others"
 msgid "Close Saved"
 msgstr "Close Saved"
 
-#: src/features/editor/utils.ts:966
+#: src/features/editor/utils.ts:968
 msgid "Close saved tabs"
 msgstr "Close saved tabs"
 
@@ -1510,7 +1510,7 @@ msgid "Close Split"
 msgstr "Close Split"
 
 #: src/features/editor/components/editor-tab.tsx:58
-#: src/features/editor/utils.ts:963
+#: src/features/editor/utils.ts:965
 msgid "Close tab"
 msgstr "Close tab"
 
@@ -1773,7 +1773,7 @@ msgstr "Copy branch"
 msgid "Copy command"
 msgstr "Copy command"
 
-#: src/features/editor/utils.ts:1007
+#: src/features/editor/utils.ts:1009
 msgid "Copy line down"
 msgstr "Copy line down"
 
@@ -1781,7 +1781,7 @@ msgstr "Copy line down"
 msgid "Copy Line Down"
 msgstr "Copy Line Down"
 
-#: src/features/editor/utils.ts:1006
+#: src/features/editor/utils.ts:1008
 msgid "Copy line up"
 msgstr "Copy line up"
 
@@ -1789,11 +1789,11 @@ msgstr "Copy line up"
 msgid "Copy Line Up"
 msgstr "Copy Line Up"
 
-#: src/features/remote/components/pair-phone-dialog.tsx:169
+#: src/features/remote/components/pair-phone-dialog.tsx:177
 msgid "Copy link"
 msgstr "Copy link"
 
-#: src/features/editor/utils.ts:968
+#: src/features/editor/utils.ts:970
 #: src/features/sidebar/components/thread-context-menu.tsx:98
 #: src/features/threads/components/thread-actions-menu.tsx:110
 #: src/features/threads/components/thread-card.tsx:76
@@ -1806,7 +1806,7 @@ msgstr "Copy path"
 msgid "Copy Path"
 msgstr "Copy Path"
 
-#: src/features/editor/utils.ts:969
+#: src/features/editor/utils.ts:971
 msgid "Copy relative path"
 msgstr "Copy relative path"
 
@@ -1843,11 +1843,11 @@ msgstr "Could not apply the proposal: {detail}"
 msgid "Could not ask for improvements: {detail}"
 msgstr "Could not ask for improvements: {detail}"
 
-#: src/features/composer/components/composer.tsx:333
+#: src/features/composer/components/composer.tsx:383
 msgid "Could not attach the image: {reason}"
 msgstr "Could not attach the image: {reason}"
 
-#: src/features/composer/components/composer.tsx:354
+#: src/features/composer/components/composer.tsx:197
 msgid "Could not attach: {reason}"
 msgstr "Could not attach: {reason}"
 
@@ -1868,8 +1868,8 @@ msgstr "Could not check for updates."
 msgid "Could not check formatters: {message}"
 msgstr "Could not check formatters: {message}"
 
-#. placeholder {0}: String(error)
-#: src/features/settings/components/voice-model-row.tsx:32
+#. placeholder {0}: String(state.error)
+#: src/features/settings/components/voice-model-row.tsx:74
 msgid "Could not check the model: {0}"
 msgstr "Could not check the model: {0}"
 
@@ -1958,7 +1958,7 @@ msgstr "Could not open {name}"
 msgid "Could not open the page"
 msgstr "Could not open the page"
 
-#: src/features/composer/components/composer.tsx:376
+#: src/features/composer/components/composer.tsx:404
 msgid "Could not open the picker: {reason}"
 msgstr "Could not open the picker: {reason}"
 
@@ -1966,7 +1966,7 @@ msgstr "Could not open the picker: {reason}"
 msgid "Could not open the project's notes: {reason}"
 msgstr "Could not open the project's notes: {reason}"
 
-#: src/features/schedules/components/schedule-page.tsx:64
+#: src/features/schedules/components/schedule-page.tsx:66
 msgid "Could not open the schedule’s chat: {detail}"
 msgstr "Could not open the schedule’s chat: {detail}"
 
@@ -2115,7 +2115,7 @@ msgstr "Created and switched to {name}"
 msgid "Created by me"
 msgstr "Created by me"
 
-#: src/features/remote/components/pair-phone-dialog.tsx:163
+#: src/features/remote/components/pair-phone-dialog.tsx:171
 msgid "Creating a code…"
 msgstr "Creating a code…"
 
@@ -2123,7 +2123,7 @@ msgstr "Creating a code…"
 msgid "Creating branch…"
 msgstr "Creating branch…"
 
-#: src/features/schedules/components/repeat-field.tsx:98
+#: src/features/schedules/components/repeat-field.tsx:99
 msgid "Cron pattern"
 msgstr "Cron pattern"
 
@@ -2249,14 +2249,14 @@ msgstr "Default model"
 #: src/features/formatter/components/custom-formatter-list.tsx:124
 #: src/features/memory/components/memory-section.tsx:286
 #: src/features/schedules/components/delete-schedule-dialog.tsx:42
-#: src/features/schedules/components/schedule-page.tsx:99
-#: src/features/schedules/components/schedule-page.tsx:100
-#: src/features/scripts/components/script-list.tsx:108
+#: src/features/schedules/components/schedule-page.tsx:101
+#: src/features/schedules/components/schedule-page.tsx:102
+#: src/features/scripts/components/script-list.tsx:111
 #: src/features/settings/components/archive-section.tsx:139
 #: src/features/settings/components/provider-detail.tsx:348
 #: src/features/settings/components/provider-detail.tsx:381
 #: src/features/sidebar/components/delete-thread-dialog.tsx:62
-#: src/features/sidebar/components/thread-row.tsx:282
+#: src/features/sidebar/components/thread-row.tsx:284
 #: src/features/themes/components/theme-picker.tsx:169
 #: src/features/themes/components/theme-picker.tsx:202
 #: src/features/themes/components/theme-preview.tsx:124
@@ -2343,8 +2343,8 @@ msgstr "Deleted schedule"
 msgid "Deletes Mood Code’s copy in its own data folder. A {name} installed elsewhere on this Mac is not touched, and {language} files use it if there is one."
 msgstr "Deletes Mood Code’s copy in its own data folder. A {name} installed elsewhere on this Mac is not touched, and {language} files use it if there is one."
 
-#: src/features/remote/components/pair-phone-dialog.tsx:127
-#: src/features/threads/components/chat-items.tsx:221
+#: src/features/remote/components/pair-phone-dialog.tsx:135
+#: src/features/threads/components/chat-items.tsx:223
 msgid "Deny"
 msgstr "Deny"
 
@@ -2400,7 +2400,7 @@ msgstr "Dictate"
 msgid "Dictation"
 msgstr "Dictation"
 
-#: src/features/composer/components/composer.tsx:404
+#: src/features/composer/components/composer.tsx:215
 msgid "Dictation failed: {reason}"
 msgstr "Dictation failed: {reason}"
 
@@ -2447,8 +2447,8 @@ msgstr "Discard changes to {discardName}?"
 msgid "Discard changes to {name}"
 msgstr "Discard changes to {name}"
 
+#: src/features/threads/components/limit-notice.tsx:70
 #: src/features/threads/components/limit-notice.tsx:71
-#: src/features/threads/components/limit-notice.tsx:72
 msgid "Dismiss"
 msgstr "Dismiss"
 
@@ -2478,7 +2478,7 @@ msgid "Don’t Save"
 msgstr "Don’t Save"
 
 #: src/features/formatter/components/formatter-alert.tsx:59
-#: src/features/remote/components/pair-phone-dialog.tsx:105
+#: src/features/remote/components/pair-phone-dialog.tsx:113
 #: src/features/schedules/utils.ts:105
 #: src/features/settings/components/add-provider-dialog.tsx:273
 #: src/features/threads/constants.ts:24
@@ -2494,7 +2494,7 @@ msgctxt "key"
 msgid "Down arrow"
 msgstr "Down arrow"
 
-#: src/features/settings/components/voice-model-row.tsx:91
+#: src/features/settings/components/voice-model-row.tsx:93
 msgid "Download"
 msgstr "Download"
 
@@ -2537,8 +2537,8 @@ msgid "Drag {name} to reorder"
 msgstr "Drag {name} to reorder"
 
 #: src/features/formatter/components/custom-formatter-list.tsx:91
-#: src/features/threads/components/prompt-queue.tsx:108
-#: src/features/threads/components/prompt-queue.tsx:111
+#: src/features/threads/components/prompt-queue.tsx:109
+#: src/features/threads/components/prompt-queue.tsx:112
 msgid "Drag to reorder"
 msgstr "Drag to reorder"
 
@@ -2546,7 +2546,7 @@ msgstr "Drag to reorder"
 msgid "Duplicate"
 msgstr "Duplicate"
 
-#: src/features/settings/components/snooze-presets-editor.tsx:221
+#: src/features/settings/components/snooze-presets-editor.tsx:223
 msgid "Duplicate of an option above"
 msgstr "Duplicate of an option above"
 
@@ -2558,12 +2558,12 @@ msgstr "Each phone pairs once by scanning a QR code; Revoke disconnects it for g
 #: src/features/memory/components/memory-section.tsx:276
 #: src/features/menu-bar/constants.ts:66
 #: src/features/schedules/components/schedule-card.tsx:69
-#: src/features/schedules/components/schedule-page.tsx:94
-#: src/features/schedules/components/schedule-page.tsx:95
-#: src/features/scripts/components/script-list.tsx:48
+#: src/features/schedules/components/schedule-page.tsx:96
+#: src/features/schedules/components/schedule-page.tsx:97
+#: src/features/scripts/components/script-list.tsx:51
 #: src/features/themes/components/theme-picker.tsx:192
-#: src/features/threads/components/prompt-queue.tsx:163
-#: src/features/threads/components/prompt-queue.tsx:168
+#: src/features/threads/components/prompt-queue.tsx:164
+#: src/features/threads/components/prompt-queue.tsx:169
 msgid "Edit"
 msgstr "Edit"
 
@@ -2572,7 +2572,7 @@ msgid "Edit {label}"
 msgstr "Edit {label}"
 
 #: src/features/formatter/components/custom-formatter-list.tsx:117
-#: src/features/scripts/components/script-list.tsx:51
+#: src/features/scripts/components/script-list.tsx:54
 msgid "Edit {name}"
 msgstr "Edit {name}"
 
@@ -2600,7 +2600,7 @@ msgstr "Edit schedule"
 msgid "Edit theme"
 msgstr "Edit theme"
 
-#: src/features/scripts/components/script-list.tsx:104
+#: src/features/scripts/components/script-list.tsx:107
 msgid "Edit…"
 msgstr "Edit…"
 
@@ -2711,7 +2711,7 @@ msgstr "Every shortcut is back to its default"
 msgid "Everything outside code blocks and the terminal."
 msgstr "Everything outside code blocks and the terminal."
 
-#: src/features/editor/utils.ts:1005
+#: src/features/editor/utils.ts:1007
 msgid "Expand selection"
 msgstr "Expand selection"
 
@@ -2724,7 +2724,7 @@ msgid "Experiment"
 msgstr "Experiment"
 
 #. placeholder {0}: countdown(code.expiresAt - now)
-#: src/features/remote/components/pair-phone-dialog.tsx:162
+#: src/features/remote/components/pair-phone-dialog.tsx:170
 msgid "Expires in {0}"
 msgstr "Expires in {0}"
 
@@ -2742,7 +2742,7 @@ msgid "failed"
 msgstr "failed"
 
 #: src/features/schedules/utils.ts:107
-#: src/features/sidebar/components/thread-row.tsx:222
+#: src/features/sidebar/components/thread-row.tsx:224
 #: src/features/threads/constants.ts:25
 #: src/features/threads/utils.ts:1096
 msgid "Failed"
@@ -2775,7 +2775,7 @@ msgstr "Favorites"
 msgid "feat(scope): what changed"
 msgstr "feat(scope): what changed"
 
-#: src/features/settings/components/snooze-presets-editor.tsx:63
+#: src/features/settings/components/snooze-presets-editor.tsx:65
 msgid "Fewer {label}"
 msgstr "Fewer {label}"
 
@@ -2817,7 +2817,7 @@ msgstr "files to include (e.g. src, *.ts)"
 msgid "Files to include and exclude"
 msgstr "Files to include and exclude"
 
-#: src/features/composer/components/composer.tsx:442
+#: src/features/composer/components/composer.tsx:453
 msgid "Files…"
 msgstr "Files…"
 
@@ -2857,7 +2857,7 @@ msgstr "Final answers only keeps your prompts and the agent’s last reply of ea
 msgid "Find"
 msgstr "Find"
 
-#: src/features/editor/utils.ts:983
+#: src/features/editor/utils.ts:985
 msgid "Find in file"
 msgstr "Find in file"
 
@@ -2865,7 +2865,7 @@ msgstr "Find in file"
 msgid "Find in Files"
 msgstr "Find in Files"
 
-#: src/features/themes/components/add-theme-dialog.tsx:174
+#: src/features/themes/components/add-theme-dialog.tsx:173
 msgid "Find open-source VS Code themes on Open VSX."
 msgstr "Find open-source VS Code themes on Open VSX."
 
@@ -2877,7 +2877,7 @@ msgstr "Finish later"
 msgid "Finished"
 msgstr "Finished"
 
-#: src/features/remote/components/pair-phone-dialog.tsx:160
+#: src/features/remote/components/pair-phone-dialog.tsx:168
 msgid "Finishing on the phone…"
 msgstr "Finishing on the phone…"
 
@@ -2886,7 +2886,7 @@ msgid "Focused input"
 msgstr "Focused input"
 
 #: src/features/schedules/components/schedule-dialog.tsx:169
-#: src/features/schedules/components/schedule-page.tsx:195
+#: src/features/schedules/components/schedule-page.tsx:198
 #: src/features/settings/components/project-page.tsx:191
 #: src/features/workspace/constants.ts:90
 msgid "Folder"
@@ -2896,7 +2896,7 @@ msgstr "Folder"
 msgid "Folder the schedule runs in"
 msgstr "Folder the schedule runs in"
 
-#: src/features/composer/components/composer.tsx:446
+#: src/features/composer/components/composer.tsx:457
 msgid "Folder…"
 msgstr "Folder…"
 
@@ -2940,7 +2940,7 @@ msgstr "Fork thread"
 msgid "Format a file each time you save it. Settings → Formatters picks the formatter for each language."
 msgstr "Format a file each time you save it. Settings → Formatters picks the formatter for each language."
 
-#: src/features/editor/utils.ts:957
+#: src/features/editor/utils.ts:959
 msgid "Format document"
 msgstr "Format document"
 
@@ -3098,8 +3098,8 @@ msgstr "Go back"
 msgid "Go forward"
 msgstr "Go forward"
 
-#: src/features/editor/components/quick-open.tsx:69
-#: src/features/editor/utils.ts:938
+#: src/features/editor/components/quick-open.tsx:75
+#: src/features/editor/utils.ts:940
 msgid "Go to file"
 msgstr "Go to file"
 
@@ -3173,8 +3173,8 @@ msgstr "Hide whitespace changes"
 msgid "High"
 msgstr "High"
 
-#: src/features/schedules/components/schedule-history.tsx:26
 #: src/features/schedules/components/schedule-history.tsx:28
+#: src/features/schedules/components/schedule-history.tsx:30
 msgid "History"
 msgstr "History"
 
@@ -3292,13 +3292,13 @@ msgstr "Imported"
 msgid "Imported from T3 Code"
 msgstr "Imported from T3 Code"
 
-#: src/features/schedules/components/schedule-history.tsx:81
-#: src/features/schedules/components/schedule-history.tsx:84
+#: src/features/schedules/components/schedule-history.tsx:83
+#: src/features/schedules/components/schedule-history.tsx:86
 msgid "Improve from this run"
 msgstr "Improve from this run"
 
-#: src/features/settings/components/snooze-presets-editor.tsx:116
-#: src/features/settings/components/snooze-presets-editor.tsx:121
+#: src/features/settings/components/snooze-presets-editor.tsx:118
+#: src/features/settings/components/snooze-presets-editor.tsx:123
 msgid "In"
 msgstr "In"
 
@@ -3368,7 +3368,7 @@ msgstr "Inline"
 #: src/features/source-control/components/git-install-actions.tsx:53
 #: src/features/source-control/components/git-install-actions.tsx:63
 #: src/features/source-control/components/provider-row.tsx:130
-#: src/features/themes/components/add-theme-dialog.tsx:342
+#: src/features/themes/components/add-theme-dialog.tsx:341
 msgid "Install"
 msgstr "Install"
 
@@ -3416,7 +3416,7 @@ msgstr "Install Xcode from the App Store and open it once to add its simulators.
 
 #: src/features/formatter/components/formatter-row.tsx:75
 #: src/features/settings/components/add-provider-dialog.tsx:185
-#: src/features/themes/components/add-theme-dialog.tsx:342
+#: src/features/themes/components/add-theme-dialog.tsx:341
 msgid "Installed"
 msgstr "Installed"
 
@@ -3456,7 +3456,7 @@ msgid "Instances"
 msgstr "Instances"
 
 #: src/features/schedules/components/schedule-dialog.tsx:154
-#: src/features/schedules/components/schedule-page.tsx:116
+#: src/features/schedules/components/schedule-page.tsx:118
 msgid "Instructions"
 msgstr "Instructions"
 
@@ -3511,7 +3511,7 @@ msgstr "Issues: {githubOff}"
 msgid "Issues: this project has no GitHub remote"
 msgstr "Issues: this project has no GitHub remote"
 
-#: src/features/remote/components/pair-phone-dialog.tsx:97
+#: src/features/remote/components/pair-phone-dialog.tsx:105
 msgid "It can now see and drive your threads, terminals and files."
 msgstr "It can now see and drive your threads, terminals and files."
 
@@ -3674,10 +3674,10 @@ msgstr "Loading labels…"
 msgid "Loading providers…"
 msgstr "Loading providers…"
 
-#: src/features/files/components/file-tree.tsx:439
+#: src/features/files/components/file-tree.tsx:433
 #: src/features/remote/components/devices-section.tsx:186
 #: src/features/schedules/components/schedule-dialog.tsx:160
-#: src/features/schedules/components/schedule-page.tsx:120
+#: src/features/schedules/components/schedule-page.tsx:122
 msgid "Loading…"
 msgstr "Loading…"
 
@@ -3771,11 +3771,11 @@ msgid "memory vault notes remember curator labels obsidian"
 msgstr "memory vault notes remember curator labels obsidian"
 
 #. placeholder {0}: menu.join(' · ')
-#: src/features/settings/components/snooze-presets-editor.tsx:266
+#: src/features/settings/components/snooze-presets-editor.tsx:268
 msgid "Menu now: {0}"
 msgstr "Menu now: {0}"
 
-#: src/features/settings/components/snooze-presets-editor.tsx:268
+#: src/features/settings/components/snooze-presets-editor.tsx:270
 msgid "Menu now: no options left for today"
 msgstr "Menu now: no options left for today"
 
@@ -3812,7 +3812,7 @@ msgctxt "key"
 msgid "Minus"
 msgstr "Minus"
 
-#: src/features/schedules/components/repeat-field.tsx:117
+#: src/features/schedules/components/repeat-field.tsx:118
 msgid "Minute, hour, day of month, month, day of week."
 msgstr "Minute, hour, day of month, month, day of week."
 
@@ -3887,7 +3887,7 @@ msgstr "Mood Code’s copy · {path}"
 msgid "Mood Code’s git features are off until it works."
 msgstr "Mood Code’s git features are off until it works."
 
-#: src/features/settings/components/snooze-presets-editor.tsx:84
+#: src/features/settings/components/snooze-presets-editor.tsx:86
 msgid "More {label}"
 msgstr "More {label}"
 
@@ -3921,7 +3921,7 @@ msgstr "Most downloaded"
 msgid "Move down"
 msgstr "Move down"
 
-#: src/features/editor/utils.ts:1009
+#: src/features/editor/utils.ts:1011
 msgid "Move line down"
 msgstr "Move line down"
 
@@ -3929,7 +3929,7 @@ msgstr "Move line down"
 msgid "Move Line Down"
 msgstr "Move Line Down"
 
-#: src/features/editor/utils.ts:1008
+#: src/features/editor/utils.ts:1010
 msgid "Move line up"
 msgstr "Move line up"
 
@@ -4019,7 +4019,7 @@ msgstr "New File"
 msgid "New file name"
 msgstr "New file name"
 
-#: src/features/files/components/file-tree.tsx:476
+#: src/features/files/components/file-tree.tsx:480
 msgid "New File…"
 msgstr "New File…"
 
@@ -4031,7 +4031,7 @@ msgstr "New Folder"
 msgid "New folder name"
 msgstr "New folder name"
 
-#: src/features/files/components/file-tree.tsx:479
+#: src/features/files/components/file-tree.tsx:483
 msgid "New Folder…"
 msgstr "New Folder…"
 
@@ -4115,11 +4115,11 @@ msgstr "Next"
 msgid "Next {weekday}"
 msgstr "Next {weekday}"
 
-#: src/features/schedules/components/schedule-page.tsx:171
+#: src/features/schedules/components/schedule-page.tsx:174
 msgid "Next run: {when}"
 msgstr "Next run: {when}"
 
-#: src/features/editor/utils.ts:999
+#: src/features/editor/utils.ts:1001
 msgid "Next tab"
 msgstr "Next tab"
 
@@ -4139,7 +4139,7 @@ msgstr "Next Terminal"
 msgid "Next week"
 msgstr "Next week"
 
-#: src/features/schedules/components/repeat-field.tsx:124
+#: src/features/schedules/components/repeat-field.tsx:125
 msgid "Next: {next}"
 msgstr "Next: {next}"
 
@@ -4185,7 +4185,7 @@ msgstr "No Claude or Codex instance reads usage. Turn it on in Settings → Prov
 msgid "No colour"
 msgstr "No colour"
 
-#: src/features/themes/components/add-theme-dialog.tsx:302
+#: src/features/themes/components/add-theme-dialog.tsx:301
 msgid "No colour themes with an open licence match."
 msgstr "No colour themes with an open licence match."
 
@@ -4233,7 +4233,7 @@ msgstr "No file open"
 msgid "No file snapshot for this prompt"
 msgstr "No file snapshot for this prompt"
 
-#: src/features/editor/components/quick-open.tsx:79
+#: src/features/editor/components/quick-open.tsx:85
 msgid "No files found."
 msgstr "No files found."
 
@@ -4246,7 +4246,7 @@ msgstr "No icon found in {0}"
 msgid "No installed font matches."
 msgstr "No installed font matches."
 
-#: src/features/schedules/components/schedule-page.tsx:120
+#: src/features/schedules/components/schedule-page.tsx:122
 msgid "No instructions yet."
 msgstr "No instructions yet."
 
@@ -4301,13 +4301,13 @@ msgstr "No phones paired yet."
 #: src/features/sidebar/components/project-filter.tsx:108
 #: src/features/sidebar/components/thread-hover-card.tsx:62
 #: src/features/sidebar/components/thread-row.tsx:66
-#: src/features/sidebar/components/thread-row.tsx:262
+#: src/features/sidebar/components/thread-row.tsx:264
 #: src/features/splits/components/split-thread-picker.tsx:42
 #: src/features/splits/components/split-thread-picker.tsx:70
 #: src/features/threads/components/thread-header.tsx:63
 #: src/features/workspace/utils.ts:289
 #: src/features/workspace/utils.ts:301
-#: src/routes/index.tsx:133
+#: src/routes/index.tsx:145
 msgid "No project"
 msgstr "No project"
 
@@ -4333,7 +4333,7 @@ msgstr "No provider of this agent is turned on."
 msgid "No results"
 msgstr "No results"
 
-#: src/features/schedules/components/schedule-history.tsx:32
+#: src/features/schedules/components/schedule-history.tsx:34
 msgid "No runs yet."
 msgstr "No runs yet."
 
@@ -4341,7 +4341,7 @@ msgstr "No runs yet."
 msgid "No schedules yet"
 msgstr "No schedules yet"
 
-#: src/features/scripts/components/script-list.tsx:130
+#: src/features/scripts/components/script-list.tsx:133
 msgid "No scripts yet"
 msgstr "No scripts yet"
 
@@ -4524,7 +4524,7 @@ msgstr "One to three letters, shown when the project has no image or icon."
 msgid "Only Apple’s Command Line Tools are installed, and they have no simulators."
 msgstr "Only Apple’s Command Line Tools are installed, and they have no simulators."
 
-#: src/features/composer/components/composer.tsx:328
+#: src/features/composer/components/composer.tsx:378
 msgid "Only images can be attached: {names}"
 msgstr "Only images can be attached: {names}"
 
@@ -4544,7 +4544,7 @@ msgstr "Open"
 msgid "Open a file from the file tree"
 msgstr "Open a file from the file tree"
 
-#: src/features/editor/components/quick-open.tsx:74
+#: src/features/editor/components/quick-open.tsx:80
 msgid "Open a project first"
 msgstr "Open a project first"
 
@@ -4597,7 +4597,7 @@ msgstr "Open simulator…"
 msgid "Open Simulator…"
 msgstr "Open Simulator…"
 
-#: src/features/schedules/components/schedule-history.tsx:72
+#: src/features/schedules/components/schedule-history.tsx:74
 msgid "Open the run’s thread"
 msgstr "Open the run’s thread"
 
@@ -4631,19 +4631,19 @@ msgctxt "key"
 msgid "Option"
 msgstr "Option"
 
-#: src/features/settings/components/snooze-presets-editor.tsx:136
+#: src/features/settings/components/snooze-presets-editor.tsx:138
 msgid "Option {position}: {unitName}"
 msgstr "Option {position}: {unitName}"
 
-#: src/features/settings/components/snooze-presets-editor.tsx:167
+#: src/features/settings/components/snooze-presets-editor.tsx:169
 msgid "Option {position}: time"
 msgstr "Option {position}: time"
 
-#: src/features/settings/components/snooze-presets-editor.tsx:146
+#: src/features/settings/components/snooze-presets-editor.tsx:148
 msgid "Option {position}: unit"
 msgstr "Option {position}: unit"
 
-#: src/features/settings/components/snooze-presets-editor.tsx:115
+#: src/features/settings/components/snooze-presets-editor.tsx:117
 msgid "Option {position}: when"
 msgstr "Option {position}: when"
 
@@ -4651,11 +4651,11 @@ msgstr "Option {position}: when"
 msgid "Options"
 msgstr "Options"
 
-#: src/features/themes/components/add-theme-dialog.tsx:253
+#: src/features/themes/components/add-theme-dialog.tsx:252
 msgid "or https://…/theme.json"
 msgstr "or https://…/theme.json"
 
-#: src/features/themes/components/add-theme-dialog.tsx:229
+#: src/features/themes/components/add-theme-dialog.tsx:228
 msgid "or import a file"
 msgstr "or import a file"
 
@@ -4687,7 +4687,7 @@ msgid "Page up"
 msgstr "Page up"
 
 #: src/features/remote/components/devices-section.tsx:260
-#: src/features/remote/components/pair-phone-dialog.tsx:138
+#: src/features/remote/components/pair-phone-dialog.tsx:146
 msgid "Pair a phone"
 msgstr "Pair a phone"
 
@@ -4704,7 +4704,7 @@ msgid "Paired phones can read and drive your threads, terminals and project file
 msgstr "Paired phones can read and drive your threads, terminals and project files. Every connection is encrypted."
 
 #. placeholder {0}: paired.name
-#: src/features/remote/components/pair-phone-dialog.tsx:94
+#: src/features/remote/components/pair-phone-dialog.tsx:102
 msgid "Paired with {0}"
 msgstr "Paired with {0}"
 
@@ -4716,11 +4716,11 @@ msgstr "Pairing key reset"
 msgid "Pairing link copied"
 msgstr "Pairing link copied"
 
-#: src/features/remote/components/pair-phone-dialog.tsx:151
+#: src/features/remote/components/pair-phone-dialog.tsx:159
 msgid "Pairing QR code"
 msgstr "Pairing QR code"
 
-#: src/features/settings/components/snooze-presets-editor.tsx:220
+#: src/features/settings/components/snooze-presets-editor.tsx:222
 msgid "Passed for today"
 msgstr "Passed for today"
 
@@ -4737,7 +4737,7 @@ msgstr "Paste"
 msgid "pasted image"
 msgstr "pasted image"
 
-#: src/features/editor/utils.ts:755
+#: src/features/editor/utils.ts:757
 #: src/features/sidebar/components/thread-context-menu.tsx:96
 #: src/features/threads/components/thread-actions-menu.tsx:108
 #: src/features/threads/components/thread-card.tsx:80
@@ -4752,12 +4752,12 @@ msgstr "Paths only"
 msgid "Pause"
 msgstr "Pause"
 
-#: src/features/schedules/components/schedule-page.tsx:189
+#: src/features/schedules/components/schedule-page.tsx:192
 #: src/features/schedules/utils.ts:80
 msgid "Paused"
 msgstr "Paused"
 
-#: src/features/schedules/components/schedule-page.tsx:166
+#: src/features/schedules/components/schedule-page.tsx:169
 msgid "Paused; nothing runs until you resume it."
 msgstr "Paused; nothing runs until you resume it."
 
@@ -4835,7 +4835,7 @@ msgstr "Pinned"
 msgid "Play"
 msgstr "Play"
 
-#: src/features/themes/components/add-theme-dialog.tsx:191
+#: src/features/themes/components/add-theme-dialog.tsx:190
 msgid "Popular"
 msgstr "Popular"
 
@@ -4868,7 +4868,7 @@ msgstr "Press keys…"
 msgid "Press keys… (Backspace clears)"
 msgstr "Press keys… (Backspace clears)"
 
-#: src/features/editor/utils.ts:991
+#: src/features/editor/utils.ts:993
 msgid "Previous tab"
 msgstr "Previous tab"
 
@@ -4988,7 +4988,7 @@ msgstr "Pushed to {target}, but gh could not open the pull request: {reason}"
 msgid "Pushing…"
 msgstr "Pushing…"
 
-#: src/features/composer/components/composer.tsx:470
+#: src/features/composer/components/composer.tsx:481
 msgid "Queue"
 msgstr "Queue"
 
@@ -4996,19 +4996,19 @@ msgstr "Queue"
 msgid "Queue a follow-up. {sendKey} adds it to the list"
 msgstr "Queue a follow-up. {sendKey} adds it to the list"
 
-#: src/features/composer/components/composer.tsx:480
+#: src/features/composer/components/composer.tsx:491
 msgid "Queue message"
 msgstr "Queue message"
 
-#: src/features/threads/components/prompt-queue.tsx:88
+#: src/features/threads/components/prompt-queue.tsx:89
 msgid "Queued · {queued}"
 msgstr "Queued · {queued}"
 
-#: src/features/threads/components/prompt-queue.tsx:90
+#: src/features/threads/components/prompt-queue.tsx:91
 msgid "Queued · {queued}<0> · paused until you send</0>"
 msgstr "Queued · {queued}<0> · paused until you send</0>"
 
-#: src/features/threads/components/prompt-queue.tsx:129
+#: src/features/threads/components/prompt-queue.tsx:130
 msgid "Queued prompt"
 msgstr "Queued prompt"
 
@@ -5030,7 +5030,7 @@ msgctxt "key"
 msgid "Quote"
 msgstr "Quote"
 
-#: src/features/schedules/components/schedule-history.tsx:54
+#: src/features/schedules/components/schedule-history.tsx:56
 msgid "Ran late"
 msgstr "Ran late"
 
@@ -5113,7 +5113,7 @@ msgstr "Refresh issues"
 msgid "Relative"
 msgstr "Relative"
 
-#: src/features/editor/utils.ts:757
+#: src/features/editor/utils.ts:759
 msgid "Relative path"
 msgstr "Relative path"
 
@@ -5136,7 +5136,7 @@ msgstr "Remote"
 #: src/features/settings/components/project-page.tsx:435
 #: src/features/settings/components/provider-env.tsx:150
 #: src/features/sidebar/components/project-filter.tsx:225
-#: src/features/threads/components/prompt-queue.tsx:175
+#: src/features/threads/components/prompt-queue.tsx:176
 #: src/features/workspace/components/remove-project-dialog.tsx:53
 msgid "Remove"
 msgstr "Remove"
@@ -5176,7 +5176,7 @@ msgstr "Remove custom model"
 msgid "Remove from favorites"
 msgstr "Remove from favorites"
 
-#: src/features/threads/components/prompt-queue.tsx:180
+#: src/features/threads/components/prompt-queue.tsx:181
 msgid "Remove from queue"
 msgstr "Remove from queue"
 
@@ -5189,7 +5189,7 @@ msgid "Remove project"
 msgstr "Remove project"
 
 #. placeholder {0}: index + 1
-#: src/features/settings/components/snooze-presets-editor.tsx:254
+#: src/features/settings/components/snooze-presets-editor.tsx:256
 msgid "Remove snooze option {0}"
 msgstr "Remove snooze option {0}"
 
@@ -5230,7 +5230,7 @@ msgstr "Rename"
 msgid "renamed"
 msgstr "renamed"
 
-#: src/features/editor/utils.ts:975
+#: src/features/editor/utils.ts:977
 msgid "Reopen closed tab"
 msgstr "Reopen closed tab"
 
@@ -5239,7 +5239,7 @@ msgid "Reopen Closed Tab"
 msgstr "Reopen Closed Tab"
 
 #: src/features/schedules/components/schedule-dialog.tsx:211
-#: src/features/schedules/components/schedule-page.tsx:201
+#: src/features/schedules/components/schedule-page.tsx:204
 msgid "Repeat"
 msgstr "Repeat"
 
@@ -5262,7 +5262,7 @@ msgstr "Report an Issue…"
 msgid "Reset"
 msgstr "Reset"
 
-#: src/features/threads/components/limit-notice.tsx:44
+#: src/features/threads/components/limit-notice.tsx:43
 msgid "Reset {resetTime}"
 msgstr "Reset {resetTime}"
 
@@ -5286,7 +5286,7 @@ msgstr "Reset pairing key"
 msgid "Reset the pairing key?"
 msgstr "Reset the pairing key?"
 
-#: src/features/threads/components/limit-notice.tsx:42
+#: src/features/threads/components/limit-notice.tsx:41
 msgid "Reset time unknown. Resume by hand when the limit resets."
 msgstr "Reset time unknown. Resume by hand when the limit resets."
 
@@ -5306,11 +5306,11 @@ msgstr "Reset zoom"
 msgid "Reset…"
 msgstr "Reset…"
 
-#: src/features/threads/components/limit-notice.tsx:45
+#: src/features/threads/components/limit-notice.tsx:44
 msgid "Resets {resetTime}"
 msgstr "Resets {resetTime}"
 
-#: src/features/scripts/components/script-list.tsx:91
+#: src/features/scripts/components/script-list.tsx:94
 msgid "Restart"
 msgstr "Restart"
 
@@ -5330,7 +5330,7 @@ msgstr "Restart to update?"
 #: src/features/settings/components/archive-section.tsx:129
 #: src/features/settings/components/projects-section.tsx:77
 #: src/features/sidebar/components/thread-context-menu.tsx:136
-#: src/features/sidebar/components/thread-row.tsx:279
+#: src/features/sidebar/components/thread-row.tsx:281
 #: src/features/threads/components/parked-notice.tsx:52
 msgid "Restore"
 msgstr "Restore"
@@ -5352,15 +5352,15 @@ msgstr "Resume"
 msgid "Resume after usage limits"
 msgstr "Resume after usage limits"
 
-#: src/features/threads/components/limit-notice.tsx:64
+#: src/features/threads/components/limit-notice.tsx:63
 msgid "Resume at reset"
 msgstr "Resume at reset"
 
-#: src/features/threads/components/limit-notice.tsx:68
+#: src/features/threads/components/limit-notice.tsx:67
 msgid "Resume now"
 msgstr "Resume now"
 
-#: src/features/threads/components/limit-notice.tsx:40
+#: src/features/threads/components/limit-notice.tsx:39
 msgid "Resumes {resumeTime}"
 msgstr "Resumes {resumeTime}"
 
@@ -5378,8 +5378,8 @@ msgid "Reveal"
 msgstr "Reveal"
 
 #: src/features/editor/components/tab-context-menu.tsx:65
-#: src/features/editor/utils.ts:970
-#: src/features/files/components/file-tree.tsx:483
+#: src/features/editor/utils.ts:972
+#: src/features/files/components/file-tree.tsx:487
 #: src/features/menu-bar/constants.ts:62
 #: src/features/settings/components/project-page.tsx:205
 #: src/features/threads/components/thread-actions-menu.tsx:106
@@ -5434,12 +5434,12 @@ msgid "Rocket"
 msgstr "Rocket"
 
 #: src/features/response-links/components/code-block-frame.tsx:45
-#: src/features/scripts/components/script-list.tsx:72
-#: src/features/scripts/components/script-list.tsx:91
+#: src/features/scripts/components/script-list.tsx:75
+#: src/features/scripts/components/script-list.tsx:94
 msgid "Run"
 msgstr "Run"
 
-#: src/features/scripts/components/script-list.tsx:75
+#: src/features/scripts/components/script-list.tsx:78
 #: src/features/scripts/utils.ts:183
 msgid "Run {name}"
 msgstr "Run {name}"
@@ -5451,7 +5451,7 @@ msgid "Run in terminal"
 msgstr "Run in terminal"
 
 #: src/features/schedules/components/schedule-card.tsx:61
-#: src/features/schedules/components/schedule-page.tsx:106
+#: src/features/schedules/components/schedule-page.tsx:108
 msgid "Run now"
 msgstr "Run now"
 
@@ -5470,7 +5470,7 @@ msgid "Running"
 msgstr "Running"
 
 #. placeholder {0}: formatDuration(now - startedAt)
-#: src/features/sidebar/components/thread-row.tsx:197
+#: src/features/sidebar/components/thread-row.tsx:199
 msgid "Running · {0}"
 msgstr "Running · {0}"
 
@@ -5494,8 +5494,8 @@ msgstr "Runs in an empty scratch folder"
 msgid "Runs in every project, ahead of the built-in formatter for the same files. A project’s own Prettier or Biome still wins."
 msgstr "Runs in every project, ahead of the built-in formatter for the same files. A project’s own Prettier or Biome still wins."
 
-#: src/features/schedules/components/repeat-field.tsx:111
-#: src/features/schedules/components/schedule-page.tsx:168
+#: src/features/schedules/components/repeat-field.tsx:112
+#: src/features/schedules/components/schedule-page.tsx:171
 msgid "Runs only when you press Run now."
 msgstr "Runs only when you press Run now."
 
@@ -5503,12 +5503,12 @@ msgstr "Runs only when you press Run now."
 msgid "Runtime"
 msgstr "Runtime"
 
-#: src/features/settings/components/snooze-presets-editor.tsx:223
+#: src/features/settings/components/snooze-presets-editor.tsx:225
 msgid "Same time as an option above"
 msgstr "Same time as an option above"
 
 #: src/features/editor/components/save-changes-dialog.tsx:79
-#: src/features/editor/utils.ts:949
+#: src/features/editor/utils.ts:951
 #: src/features/formatter/components/custom-formatter-dialog.tsx:140
 #: src/features/menu-bar/constants.ts:51
 #: src/features/schedules/components/schedule-dialog.tsx:221
@@ -5525,7 +5525,7 @@ msgstr "Save All"
 msgid "Save changes to {singleName}?"
 msgstr "Save changes to {singleName}?"
 
-#: src/features/scripts/components/script-list.tsx:133
+#: src/features/scripts/components/script-list.tsx:136
 msgid "Save the commands you run often in {name}, like <0>pnpm dev</0> or <1>cargo test</1>. Each runs in a terminal tab of its own, with one click or a shortcut."
 msgstr "Save the commands you run often in {name}, like <0>pnpm dev</0> or <1>cargo test</1>. Each runs in a terminal tab of its own, with one click or a shortcut."
 
@@ -5549,7 +5549,7 @@ msgstr "Scales text and spacing across the app. 14 is the standard size."
 msgid "Scan the code again on the phone."
 msgstr "Scan the code again on the phone."
 
-#: src/features/remote/components/pair-phone-dialog.tsx:141
+#: src/features/remote/components/pair-phone-dialog.tsx:149
 msgid "Scan this code with the Mood Code app. The phone has to reach this computer on one of its addresses."
 msgstr "Scan this code with the Mood Code app. The phone has to reach this computer on one of its addresses."
 
@@ -5558,7 +5558,7 @@ msgstr "Scan this code with the Mood Code app. The phone has to reach this compu
 msgid "Schedule actions"
 msgstr "Schedule actions"
 
-#: src/features/schedules/components/schedule-page.tsx:71
+#: src/features/schedules/components/schedule-page.tsx:73
 msgid "Schedule not found."
 msgstr "Schedule not found."
 
@@ -5566,7 +5566,7 @@ msgstr "Schedule not found."
 msgid "Schedule run: {label}"
 msgstr "Schedule run: {label}"
 
-#: src/features/schedules/components/schedule-page.tsx:84
+#: src/features/schedules/components/schedule-page.tsx:86
 #: src/features/schedules/components/schedules-view.tsx:24
 #: src/features/shell/components/top-bar.tsx:60
 #: src/features/shell/components/top-bar.tsx:63
@@ -5591,7 +5591,7 @@ msgstr "Scripts"
 msgid "Scripts belong to a project"
 msgstr "Scripts belong to a project"
 
-#: src/features/scripts/components/script-list.tsx:141
+#: src/features/scripts/components/script-list.tsx:144
 msgid "Scripts of {name}"
 msgstr "Scripts of {name}"
 
@@ -5612,7 +5612,7 @@ msgstr "Scroll to start"
 msgid "Search"
 msgstr "Search"
 
-#: src/features/editor/components/quick-open.tsx:74
+#: src/features/editor/components/quick-open.tsx:80
 msgid "Search {projectName}…"
 msgstr "Search {projectName}…"
 
@@ -5638,11 +5638,11 @@ msgstr "Search by name, or by keys like ⌘J."
 msgid "Search commands or keys"
 msgstr "Search commands or keys"
 
-#: src/features/themes/components/add-theme-dialog.tsx:171
+#: src/features/themes/components/add-theme-dialog.tsx:170
 msgid "Search community themes"
 msgstr "Search community themes"
 
-#: src/features/editor/components/quick-open.tsx:70
+#: src/features/editor/components/quick-open.tsx:76
 msgid "Search files in the project"
 msgstr "Search files in the project"
 
@@ -5687,11 +5687,11 @@ msgstr "Search models…"
 msgid "Search notes"
 msgstr "Search notes"
 
-#: src/features/themes/components/add-theme-dialog.tsx:164
+#: src/features/themes/components/add-theme-dialog.tsx:163
 msgid "Search Open VSX for a VS Code colour theme, or import a theme file, JSON or link."
 msgstr "Search Open VSX for a VS Code colour theme, or import a theme file, JSON or link."
 
-#: src/features/themes/components/add-theme-dialog.tsx:183
+#: src/features/themes/components/add-theme-dialog.tsx:182
 msgid "Search Open VSX themes"
 msgstr "Search Open VSX themes"
 
@@ -5707,7 +5707,7 @@ msgstr "Search results"
 msgid "Search settings"
 msgstr "Search settings"
 
-#: src/features/themes/components/add-theme-dialog.tsx:182
+#: src/features/themes/components/add-theme-dialog.tsx:181
 msgid "Search themes…"
 msgstr "Search themes…"
 
@@ -5715,7 +5715,7 @@ msgstr "Search themes…"
 msgid "Search threads"
 msgstr "Search threads"
 
-#: src/features/themes/components/add-theme-dialog.tsx:293
+#: src/features/themes/components/add-theme-dialog.tsx:292
 msgid "Searching Open VSX…"
 msgstr "Searching Open VSX…"
 
@@ -5739,7 +5739,7 @@ msgstr "Select all"
 msgid "Select All"
 msgstr "Select All"
 
-#: src/features/editor/utils.ts:1013
+#: src/features/editor/utils.ts:1015
 msgid "Select all occurrences"
 msgstr "Select all occurrences"
 
@@ -5756,8 +5756,8 @@ msgctxt "key"
 msgid "Semicolon"
 msgstr "Semicolon"
 
-#: src/features/composer/components/composer.tsx:470
-#: src/features/composer/components/composer.tsx:480
+#: src/features/composer/components/composer.tsx:481
+#: src/features/composer/components/composer.tsx:491
 msgid "Send"
 msgstr "Send"
 
@@ -5777,7 +5777,7 @@ msgstr "Send message"
 msgid "Send Message"
 msgstr "Send Message"
 
-#: src/features/threads/components/prompt-queue.tsx:161
+#: src/features/threads/components/prompt-queue.tsx:162
 msgid "Send now"
 msgstr "Send now"
 
@@ -6106,7 +6106,7 @@ msgid "Snooze a thread stopped by a usage limit until the limit resets. Turn on 
 msgstr "Snooze a thread stopped by a usage limit until the limit resets. Turn on resume to continue it then."
 
 #. placeholder {0}: index + 1
-#: src/features/settings/components/snooze-presets-editor.tsx:240
+#: src/features/settings/components/snooze-presets-editor.tsx:242
 msgid "Snooze option {0}"
 msgstr "Snooze option {0}"
 
@@ -6131,8 +6131,8 @@ msgid "Some keys run more than one command"
 msgstr "Some keys run more than one command"
 
 #: src/features/issues/components/issues-toolbar.tsx:59
-#: src/features/themes/components/add-theme-dialog.tsx:201
-#: src/features/themes/components/add-theme-dialog.tsx:204
+#: src/features/themes/components/add-theme-dialog.tsx:200
+#: src/features/themes/components/add-theme-dialog.tsx:203
 msgid "Sort"
 msgstr "Sort"
 
@@ -6154,7 +6154,7 @@ msgctxt "key"
 msgid "Space"
 msgstr "Space"
 
-#: src/features/settings/components/voice-model-row.tsx:80
+#: src/features/settings/components/voice-model-row.tsx:82
 msgid "Speech model (Whisper base)"
 msgstr "Speech model (Whisper base)"
 
@@ -6166,7 +6166,7 @@ msgstr "Speed"
 msgid "split"
 msgstr "split"
 
-#: src/features/editor/utils.ts:971
+#: src/features/editor/utils.ts:973
 msgid "Split editor left"
 msgstr "Split editor left"
 
@@ -6174,7 +6174,7 @@ msgstr "Split editor left"
 msgid "Split Editor Left"
 msgstr "Split Editor Left"
 
-#: src/features/editor/utils.ts:972
+#: src/features/editor/utils.ts:974
 msgid "Split editor right"
 msgstr "Split editor right"
 
@@ -6271,15 +6271,15 @@ msgstr "Status"
 msgid "still running"
 msgstr "still running"
 
-#: src/features/composer/components/composer.tsx:456
-#: src/features/composer/components/composer.tsx:461
+#: src/features/composer/components/composer.tsx:467
+#: src/features/composer/components/composer.tsx:472
 #: src/features/menu-bar/constants.ts:152
-#: src/features/scripts/components/script-list.tsx:60
-#: src/features/scripts/components/script-list.tsx:96
+#: src/features/scripts/components/script-list.tsx:63
+#: src/features/scripts/components/script-list.tsx:99
 msgid "Stop"
 msgstr "Stop"
 
-#: src/features/scripts/components/script-list.tsx:63
+#: src/features/scripts/components/script-list.tsx:66
 msgid "Stop {name}"
 msgstr "Stop {name}"
 
@@ -6304,7 +6304,7 @@ msgid "stopped"
 msgstr "stopped"
 
 #: src/features/schedules/utils.ts:109
-#: src/features/sidebar/components/thread-row.tsx:228
+#: src/features/sidebar/components/thread-row.tsx:230
 #: src/features/threads/constants.ts:26
 #: src/features/threads/utils.ts:682
 msgid "Stopped"
@@ -6314,11 +6314,11 @@ msgstr "Stopped"
 msgid "Stopped waiting for the install"
 msgstr "Stopped waiting for the install"
 
-#: src/features/scripts/components/script-list.tsx:60
+#: src/features/scripts/components/script-list.tsx:63
 msgid "Stopping"
 msgstr "Stopping"
 
-#: src/features/scripts/components/script-list.tsx:63
+#: src/features/scripts/components/script-list.tsx:66
 msgid "Stopping {name}"
 msgstr "Stopping {name}"
 
@@ -6340,7 +6340,7 @@ msgstr "Sub-threads · {count} · {running} running"
 msgid "Subagent"
 msgstr "Subagent"
 
-#: src/features/schedules/components/schedule-page.tsx:224
+#: src/features/schedules/components/schedule-page.tsx:227
 msgid "Suggest improvements after each run"
 msgstr "Suggest improvements after each run"
 
@@ -6489,7 +6489,7 @@ msgstr "That run’s thread no longer exists"
 msgid "The agent will run commands and edit files anywhere your account can reach, without asking first."
 msgstr "The agent will run commands and edit files anywhere your account can reach, without asking first."
 
-#: src/routes/index.tsx:155
+#: src/routes/index.tsx:167
 msgid "The agent works in an empty scratch folder made for this thread."
 msgstr "The agent works in an empty scratch folder made for this thread."
 
@@ -6533,12 +6533,12 @@ msgstr "The command-line tool Mood Code uses for each host. Switching on a missi
 msgid "The connection a new thread starts with. Add or turn on connections in Providers."
 msgstr "The connection a new thread starts with. Add or turn on connections in Providers."
 
-#: src/routes/index.tsx:150
+#: src/routes/index.tsx:162
 msgid "The default model’s account is out of usage, so this thread starts on the fallback model."
 msgstr "The default model’s account is out of usage, so this thread starts on the fallback model."
 
-#. placeholder {0}: String(error)
-#: src/features/settings/components/voice-model-row.tsx:45
+#. placeholder {0}: String(state.error)
+#: src/features/settings/components/voice-model-row.tsx:75
 msgid "The download failed: {0}"
 msgstr "The download failed: {0}"
 
@@ -6639,7 +6639,7 @@ msgid "The working tree is clean."
 msgstr "The working tree is clean."
 
 #: src/features/settings/constants.ts:299
-#: src/features/themes/components/add-theme-dialog.tsx:148
+#: src/features/themes/components/add-theme-dialog.tsx:147
 #: src/features/themes/components/theme-picker.tsx:75
 msgid "Theme"
 msgstr "Theme"
@@ -6648,7 +6648,7 @@ msgstr "Theme"
 msgid "theme colours colors dark light darker github high contrast modern monokai ocean grove iris ember t3 create add import custom open vsx vs code font typeface typography monospace size width language english german deutsch time format clock 12-hour 24-hour am pm"
 msgstr "theme colours colors dark light darker github high contrast modern monokai ocean grove iris ember t3 create add import custom open vsx vs code font typeface typography monospace size width language english german deutsch time format clock 12-hour 24-hour am pm"
 
-#: src/features/themes/components/add-theme-dialog.tsx:235
+#: src/features/themes/components/add-theme-dialog.tsx:234
 msgid "Theme file"
 msgstr "Theme file"
 
@@ -6656,7 +6656,7 @@ msgstr "Theme file"
 msgid "Theme JSON"
 msgstr "Theme JSON"
 
-#: src/features/themes/components/add-theme-dialog.tsx:247
+#: src/features/themes/components/add-theme-dialog.tsx:246
 msgid "Theme JSON or link"
 msgstr "Theme JSON or link"
 
@@ -6684,7 +6684,7 @@ msgstr "This file is new, so discarding deletes it. This cannot be undone."
 msgid "this folder"
 msgstr "this folder"
 
-#: src/features/files/components/file-tree.tsx:444
+#: src/features/files/components/file-tree.tsx:438
 msgid "This folder is empty."
 msgstr "This folder is empty."
 
@@ -6793,7 +6793,7 @@ msgstr "threads new thread default agent model effort reasoning fallback out of 
 msgid "Threads start with the labels of saved notes and get tools to read them; a cheap model saves what stays useful. Turn it off if you keep your own memory."
 msgstr "Threads start with the labels of saved notes and get tools to read them; a cheap model saves what stays useful. Turn it off if you keep your own memory."
 
-#: src/features/schedules/components/repeat-field.tsx:90
+#: src/features/schedules/components/repeat-field.tsx:91
 msgid "Time"
 msgstr "Time"
 
@@ -6805,7 +6805,7 @@ msgstr "Time format"
 msgid "Time left in this window"
 msgstr "Time left in this window"
 
-#: src/features/schedules/components/repeat-field.tsx:128
+#: src/features/schedules/components/repeat-field.tsx:129
 msgid "Times are in {zone}."
 msgstr "Times are in {zone}."
 
@@ -6890,10 +6890,10 @@ msgstr "Transcribing…"
 msgid "Try a shorter or different word."
 msgstr "Try a shorter or different word."
 
-#: src/features/files/components/file-tree.tsx:433
+#: src/features/files/components/file-tree.tsx:427
 #: src/features/formatter/components/download-button.tsx:47
 #: src/features/models/components/picker-models.tsx:111
-#: src/features/settings/components/voice-model-row.tsx:91
+#: src/features/settings/components/voice-model-row.tsx:93
 #: src/features/updates/components/about-section.tsx:248
 msgid "Try again"
 msgstr "Try again"
@@ -6950,7 +6950,7 @@ msgstr "Uninstall {name}?"
 msgid "Unknown"
 msgstr "Unknown"
 
-#: src/features/schedules/components/schedule-page.tsx:175
+#: src/features/schedules/components/schedule-page.tsx:178
 msgid "Unknown provider"
 msgstr "Unknown provider"
 
@@ -6964,8 +6964,8 @@ msgid "Unpin {0}"
 msgstr "Unpin {0}"
 
 #: src/features/sidebar/components/thread-context-menu.tsx:117
-#: src/features/sidebar/components/thread-row.tsx:169
-#: src/features/sidebar/components/thread-row.tsx:172
+#: src/features/sidebar/components/thread-row.tsx:171
+#: src/features/sidebar/components/thread-row.tsx:174
 #: src/features/threads/components/thread-actions-menu.tsx:179
 #: src/features/threads/components/thread-card.tsx:146
 msgid "Unpin thread"
@@ -7041,7 +7041,7 @@ msgstr "Usage button in the top bar"
 msgid "Usage has not been read yet."
 msgstr "Usage has not been read yet."
 
-#: src/features/threads/components/limit-notice.tsx:54
+#: src/features/threads/components/limit-notice.tsx:53
 msgid "Usage limit reached."
 msgstr "Usage limit reached."
 
@@ -7163,7 +7163,7 @@ msgstr "Waiting for the first message…"
 msgid "Waiting for the install…"
 msgstr "Waiting for the install…"
 
-#: src/features/sidebar/components/thread-row.tsx:288
+#: src/features/sidebar/components/thread-row.tsx:290
 #: src/features/threads/components/parked-notice.tsx:52
 msgid "Wake"
 msgstr "Wake"
@@ -7177,7 +7177,7 @@ msgstr "Web"
 msgid "Website"
 msgstr "Website"
 
-#: src/features/schedules/components/repeat-field.tsx:73
+#: src/features/schedules/components/repeat-field.tsx:74
 msgid "Weekday"
 msgstr "Weekday"
 
@@ -7202,12 +7202,12 @@ msgstr "Weekly · {label}"
 msgid "Weekly at {time}"
 msgstr "Weekly at {time}"
 
-#: src/routes/index.tsx:99
+#: src/routes/index.tsx:111
 msgctxt "home heading, before the project"
 msgid "What should we build in"
 msgstr "What should we build in"
 
-#: src/routes/index.tsx:124
+#: src/routes/index.tsx:136
 msgid "What should we build?"
 msgstr "What should we build?"
 
@@ -7268,12 +7268,12 @@ msgstr "Window"
 msgid "Word wrap"
 msgstr "Word wrap"
 
-#: src/features/sidebar/components/thread-row.tsx:212
+#: src/features/sidebar/components/thread-row.tsx:214
 msgid "Worked"
 msgstr "Worked"
 
 #. placeholder {0}: formatDuration(thread.lastTurnDurationMs)
-#: src/features/sidebar/components/thread-row.tsx:216
+#: src/features/sidebar/components/thread-row.tsx:218
 msgid "Worked {0}"
 msgstr "Worked {0}"
 
@@ -7285,7 +7285,7 @@ msgstr "Worked {duration}"
 msgid "Worked {duration} · ${cost}"
 msgstr "Worked {duration} · ${cost}"
 
-#: src/features/threads/components/chat-transcript.tsx:209
+#: src/features/threads/components/chat-transcript.tsx:211
 msgid "Working · {duration}"
 msgstr "Working · {duration}"
 

@@ -1423,6 +1423,7 @@ mod tests {
         ));
     }
 
+    #[cfg(unix)]
     #[test]
     fn index_reads_do_not_follow_links_out_of_the_vault() {
         let (dir, vault) = vault();

@@ -1,5 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -34,17 +34,17 @@ export const SimulatorsSection = ({ rows }: { rows: ReadonlyArray<SettingsRowDef
   const translate = useTranslate()
   const tools = useSimulators((state) => state.tools)
 
-  const [isScanning, setIsScanning] = useState(false)
+  const [isScanning, setIsScanning] = useState(true)
 
-  const scan = useCallback(async () => {
+  useEffect(() => {
+    void loadSimulators().then(() => setIsScanning(false))
+  }, [])
+
+  const handleScan = async () => {
     setIsScanning(true)
     await loadSimulators()
     setIsScanning(false)
-  }, [])
-
-  useEffect(() => {
-    void scan()
-  }, [scan])
+  }
 
   return (
     <div className='flex flex-col gap-8'>
@@ -62,7 +62,7 @@ export const SimulatorsSection = ({ rows }: { rows: ReadonlyArray<SettingsRowDef
               size='icon-sm'
               aria-label={t`Check again`}
               disabled={isScanning}
-              onClick={() => void scan()}
+              onClick={() => void handleScan()}
               className='text-muted-foreground'
             >
               {isScanning ? <Spinner /> : <RefreshCwIcon />}

@@ -34,7 +34,6 @@ pub fn run() {
         .manage(workspace::search::Searches::default())
         .manage(system::power::KeepAwake::default())
         .manage(app::menu::QuitState::default())
-        .manage(app::menu::KeyRepeat::default())
         .manage(automation::scheduler::Scheduler::default())
         .manage(memory::Memory::default())
         .manage(appearance::fonts::Fonts::default())
@@ -60,6 +59,7 @@ pub fn run() {
         });
     #[cfg(target_os = "macos")]
     let builder = builder
+        .manage(app::menu::KeyRepeat::default())
         .menu(app::menu::app_menu)
         .on_menu_event(app::menu::on_menu_event);
     builder

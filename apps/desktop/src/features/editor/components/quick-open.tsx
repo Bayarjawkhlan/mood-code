@@ -40,10 +40,16 @@ export const QuickOpen = () => {
 
   const [files, setFiles] = useState<Array<string>>([])
   const [query, setQuery] = useState('')
+  const [shownProject, setShownProject] = useState<typeof project>(null)
+
+  const openProject = open ? (project ?? null) : null
+  if (openProject !== shownProject) {
+    setShownProject(openProject)
+    if (openProject) setQuery('')
+  }
 
   useEffect(() => {
     if (!open || !project) return
-    setQuery('')
     ipc.listFiles(project.path).then(setFiles, () => setFiles([]))
   }, [open, project])
 

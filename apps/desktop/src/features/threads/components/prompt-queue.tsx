@@ -26,15 +26,16 @@ export const PromptQueue = ({ queue, isRunning, onEdit, onRemove, onMove, onSend
   const listRef = useRef<HTMLOListElement>(null)
   const [dragState, setDrag] = useState<Drag | null>(null)
   const [editing, setEditing] = useState<{ item: QueuedPrompt; text: string } | null>(null)
+  const committedSentId = useRef<string | null>(null)
 
-  const isEditingSent = editing !== null && !queue.some((item) => item.id === editing.item.id)
-  // The row of a prompt sent mid-edit unmounts without a blur, so its edit is committed here.
+  const sentEdit = editing !== null && !queue.some((item) => item.id === editing.item.id) ? editing : null
+  // The row of a prompt sent mid-edit unmounts without a blur, so its edit is committed here, once.
   useEffect(() => {
-    if (!isEditingSent || !editing) return
-    const text = editing.text.trim()
-    if (text && text !== editing.item.text) onEdit(editing.item, text)
-    setEditing(null)
-  }, [isEditingSent, editing, onEdit])
+    if (!sentEdit || committedSentId.current === sentEdit.item.id) return
+    committedSentId.current = sentEdit.item.id
+    const text = sentEdit.text.trim()
+    if (text && text !== sentEdit.item.text) onEdit(sentEdit.item, text)
+  }, [sentEdit, onEdit])
 
   const drag = dragState && queue.some((item) => item.id === dragState.id) ? dragState : null
 

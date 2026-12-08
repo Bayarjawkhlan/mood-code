@@ -157,15 +157,15 @@ export const usePathTarget = (raw: string | null, root: string | null) => {
 
   useEffect(() => {
     if (raw === null) return
-    const key = checkKey(root, raw)
-    mounted.set(key, (mounted.get(key) ?? 0) + 1)
+    const mountKey = checkKey(root, raw)
+    mounted.set(mountKey, (mounted.get(mountKey) ?? 0) + 1)
     requestCheck(root, raw)
     return () => {
-      const count = (mounted.get(key) ?? 1) - 1
-      if (count > 0) mounted.set(key, count)
+      const count = (mounted.get(mountKey) ?? 1) - 1
+      if (count > 0) mounted.set(mountKey, count)
       else {
-        mounted.delete(key)
-        checks.delete(key)
+        mounted.delete(mountKey)
+        checks.delete(mountKey)
       }
     }
   }, [raw, root])

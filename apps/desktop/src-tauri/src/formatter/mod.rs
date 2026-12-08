@@ -669,6 +669,7 @@ pub(crate) mod tests {
             path
         }
 
+        #[cfg(unix)]
         pub fn executable(&self, relative: &str) -> PathBuf {
             use std::os::unix::fs::PermissionsExt;
             let path = self.write(relative, "#!/bin/sh\n");
@@ -676,6 +677,7 @@ pub(crate) mod tests {
             path
         }
 
+        #[cfg(unix)]
         pub fn link(&self, relative: &str, target: &str) {
             let link = self.root().join(relative);
             std::fs::create_dir_all(link.parent().unwrap()).unwrap();
@@ -683,6 +685,7 @@ pub(crate) mod tests {
         }
 
         // npm's layout: `.bin/<name>` links into the package.
+        #[cfg(unix)]
         pub fn install(&self, bin: &str) {
             self.write(&format!("node_modules/{bin}/bin/{bin}.js"), "");
             self.link(
@@ -691,6 +694,7 @@ pub(crate) mod tests {
             );
         }
 
+        #[cfg(unix)]
         pub fn git(&self, args: &[&str]) {
             let status = std::process::Command::new("git")
                 .args(args)
@@ -702,6 +706,7 @@ pub(crate) mod tests {
             assert!(status.success(), "git {args:?}");
         }
 
+        #[cfg(unix)]
         fn route(&self, relative: &str, config: &FormatterConfig) -> RouteInfo {
             route_info(&route(self.root(), &self.root().join(relative), config))
         }
@@ -751,6 +756,7 @@ pub(crate) mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn project_formatter_then_custom_then_builtin() {
         let project = Project::new();
@@ -895,6 +901,7 @@ pub(crate) mod tests {
         assert!(matches!(result, Err(FormatError::Failed { .. })));
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn a_timeout_kills_the_whole_process_group() {
         let project = Project::new();
@@ -927,6 +934,7 @@ pub(crate) mod tests {
         assert!(gone, "sleep {grandchild} outlived the timeout");
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn endless_output_stops_the_formatter_before_the_timeout() {
         let project = Project::new();
@@ -951,6 +959,7 @@ pub(crate) mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn probes_tell_a_slow_tool_from_a_broken_one() {
         let project = Project::new();
@@ -1003,6 +1012,7 @@ pub(crate) mod tests {
         ));
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn a_builtin_tool_on_the_path_formats_from_stdin() {
         let project = Project::new();

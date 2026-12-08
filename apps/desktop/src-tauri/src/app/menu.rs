@@ -1,11 +1,16 @@
 #[cfg(target_os = "macos")]
 use std::ptr::NonNull;
+#[cfg(target_os = "macos")]
+use std::sync::Arc;
+use std::sync::Mutex;
+#[cfg(target_os = "macos")]
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
 #[cfg(target_os = "macos")]
 use std::time::{Duration, Instant};
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+#[cfg(target_os = "macos")]
+use serde::Serialize;
 #[cfg(target_os = "macos")]
 use tauri::menu::{
     AboutMetadata, IsMenuItem, Menu, MenuBuilder, MenuEvent, MenuItem, MenuItemBuilder,
@@ -42,6 +47,7 @@ pub enum QuitMode {
 #[derive(Default)]
 pub struct QuitState {
     mode: Mutex<QuitMode>,
+    #[cfg(target_os = "macos")]
     holding: AtomicBool,
 }
 
@@ -53,6 +59,7 @@ impl QuitState {
 }
 
 // `app` items go right after About in the app menu, before Services.
+#[cfg(target_os = "macos")]
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MenuSpec {
@@ -60,6 +67,7 @@ pub struct MenuSpec {
     menus: Vec<TopMenu>,
 }
 
+#[cfg(target_os = "macos")]
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TopMenu {
@@ -68,6 +76,7 @@ pub struct TopMenu {
     items: Vec<MenuEntry>,
 }
 
+#[cfg(target_os = "macos")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum MenuRole {
@@ -75,6 +84,7 @@ pub enum MenuRole {
     Help,
 }
 
+#[cfg(target_os = "macos")]
 #[derive(Debug, Deserialize)]
 #[serde(
     tag = "type",
@@ -100,6 +110,7 @@ pub enum MenuEntry {
     },
 }
 
+#[cfg(target_os = "macos")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum NativeItem {
@@ -120,6 +131,7 @@ pub enum NativeItem {
 #[cfg(target_os = "macos")]
 type RoleMenus<R> = Vec<(MenuRole, Submenu<R>)>;
 
+#[cfg(target_os = "macos")]
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct MenuCommand {
@@ -287,26 +299,30 @@ fn debug_item<R: Runtime>(
     Ok(None)
 }
 
+#[cfg(target_os = "macos")]
 #[tauri::command]
 pub async fn menu_set<R: Runtime>(app: AppHandle<R>, spec: MenuSpec) -> AppResult<()> {
-    #[cfg(target_os = "macos")]
-    {
-        let (menu, roles) = spec_menu(&app, &spec)?;
-        app.set_menu(menu)?;
-        for (role, submenu) in roles {
-            match role {
-                MenuRole::Window => submenu.set_as_windows_menu_for_nsapp()?,
-                MenuRole::Help => submenu.set_as_help_menu_for_nsapp()?,
-            }
+    let (menu, roles) = spec_menu(&app, &spec)?;
+    app.set_menu(menu)?;
+    for (role, submenu) in roles {
+        match role {
+            MenuRole::Window => submenu.set_as_windows_menu_for_nsapp()?,
+            MenuRole::Help => submenu.set_as_help_menu_for_nsapp()?,
         }
     }
-    #[cfg(not(target_os = "macos"))]
-    let _ = (app, spec);
+    Ok(())
+}
+
+#[cfg(not(target_os = "macos"))]
+#[tauri::command]
+pub async fn menu_set(spec: serde::de::IgnoredAny) -> AppResult<()> {
+    let _ = spec;
     Ok(())
 }
 
 // A held key equivalent fires its item on every key repeat, and the menu event comes too late to read the key event,
 // so a monitor notes whether the key held now is repeating. The web view ignores repeats; replayed keys carry the flag.
+#[cfg(target_os = "macos")]
 #[derive(Default)]
 pub struct KeyRepeat(Arc<AtomicBool>);
 
@@ -471,6 +487,7 @@ mod tests {
         assert_eq!(QuitMode::default(), QuitMode::Hold);
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn menu_spec_reads_the_web_view_shape() {
         let spec: MenuSpec = serde_json::from_value(serde_json::json!({

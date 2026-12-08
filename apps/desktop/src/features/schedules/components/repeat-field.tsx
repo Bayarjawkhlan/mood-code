@@ -2,10 +2,11 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { useNow } from '@/hooks/use-now'
 import { useDateFormat } from '@/lib/dates'
 import { useTranslate } from '@/lib/i18n'
 import type { Repeat } from '@/lib/ipc'
-import { REPEAT_KINDS, WEEKDAYS } from '../constants'
+import { PREVIEW_REFRESH_MS, REPEAT_KINDS, WEEKDAYS } from '../constants'
 import { formatWhen, repeatOfKind, timeValue, timeZoneName, weekdayName, withTime } from '../utils'
 import type { RepeatPreview } from '../utils'
 
@@ -19,6 +20,7 @@ export const RepeatField = ({ value, preview, onChange }: RepeatFieldProps) => {
   const { t } = useLingui()
   const translate = useTranslate()
   useDateFormat()
+  const now = useNow(PREVIEW_REFRESH_MS)
 
   const handleKindChange = (next: string) => {
     const kind = REPEAT_KINDS.find((option) => option.id === next)?.id
@@ -32,7 +34,6 @@ export const RepeatField = ({ value, preview, onChange }: RepeatFieldProps) => {
   }
 
   const isValid = preview.error === null
-  const now = Date.now()
   const next = preview.times.map((time) => formatWhen(time, now)).join(' · ') || '…'
   const zone = timeZoneName()
   return (

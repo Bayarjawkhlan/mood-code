@@ -18,10 +18,12 @@ import { choiceLabel } from '@/features/models/utils'
 import { ACCESS_OPTIONS } from '@/features/settings/constants'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { ThreadChat } from '@/features/threads/components/thread-chat'
+import { useNow } from '@/hooks/use-now'
 import { useDateFormat } from '@/lib/dates'
 import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { ChevronRightIcon, PencilIcon, PlayIcon, Trash2Icon } from 'lucide-react'
+import { PREVIEW_REFRESH_MS } from '../constants'
 import { useSchedules } from '../store'
 import type { Schedule } from '../types'
 import {
@@ -158,10 +160,11 @@ const ScheduleSummary = ({ schedule }: ScheduleSummaryProps) => {
   const models = useProviders((state) => state.catalogs[schedule.choice.instanceId]?.models)
   const update = useSchedules((state) => state.update)
   const preview = useRepeatPreview(schedule.repeat, 1)
+  const now = useNow(PREVIEW_REFRESH_MS)
 
   const access = ACCESS_OPTIONS.find((option) => option.id === schedule.choice.access)
   const nextRun = preview.times[0]
-  const when = nextRun === undefined ? '' : formatWhen(nextRun, Date.now())
+  const when = nextRun === undefined ? '' : formatWhen(nextRun, now)
   const nextLabel = !schedule.enabled
     ? t`Paused; nothing runs until you resume it.`
     : schedule.repeat.type === 'manual'

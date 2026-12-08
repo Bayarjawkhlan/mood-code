@@ -321,12 +321,12 @@ const replaceText = (tabId: string, text: string) => {
   const file = buffers.get(tabId)
   if (file) return applyToFile(tabId, file, changes, true)
   const view = firstLiveView(tabId)
-  const diff = diffBuffers.get(tabId)
+  const diffBuffer = diffBuffers.get(tabId)
   if (view) {
     view.dispatch({ changes })
-  } else if (diff) {
-    diff.modified = docText(text)
-    useEditor.getState().setDirty(tabId, isDiffUnsaved(diff))
+  } else if (diffBuffer) {
+    diffBuffer.modified = docText(text)
+    useEditor.getState().setDirty(tabId, isDiffUnsaved(diffBuffer))
   }
 }
 
@@ -721,7 +721,9 @@ const requestClose = (targets: ReadonlyArray<TabRef>) => {
   )
   const unsaved = groups
     .flatMap((group) => group.tabs.filter((tab) => isTarget(group.id, tab.id)))
-    .filter((tab, index, all) => dirty[tab.id] && !kept.has(tab.id) && all.findIndex((t) => t.id === tab.id) === index)
+    .filter(
+      (tab, index, all) => dirty[tab.id] && !kept.has(tab.id) && all.findIndex((other) => other.id === tab.id) === index
+    )
   if (unsaved.length === 0) removeTabs(targets)
   else setClosing({ targets: [...targets], unsaved })
 }

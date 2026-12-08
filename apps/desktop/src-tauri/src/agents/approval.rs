@@ -368,7 +368,6 @@ mod tests {
         let outside = dir.path().join("outside");
         std::fs::create_dir_all(project.join("src")).unwrap();
         std::fs::create_dir_all(&outside).unwrap();
-        std::os::unix::fs::symlink(&outside, project.join("link")).unwrap();
         let roots = [project.clone()];
         let edit = AllowRule::Files("Edit".into());
         let at = |path: PathBuf| json!({ "file_path": path.to_string_lossy() });
@@ -376,7 +375,11 @@ mod tests {
         assert!(edit.allows("Edit", &at(project.join("new/dir/b.rs")), &roots));
         assert!(!edit.allows("Write", &at(project.join("src/a.rs")), &roots));
         assert!(!edit.allows("Edit", &at(outside.join("a.rs")), &roots));
-        assert!(!edit.allows("Edit", &at(project.join("link/a.rs")), &roots));
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&outside, project.join("link")).unwrap();
+            assert!(!edit.allows("Edit", &at(project.join("link/a.rs")), &roots));
+        }
         assert!(!edit.allows("Edit", &at(project.join("src/../../outside/a.rs")), &roots));
         assert!(!edit.allows("Edit", &at(project.join(".git/hooks/pre-commit")), &roots));
         assert!(!edit.allows("Edit", &at(project.join(".claude/settings.json")), &roots));

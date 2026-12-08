@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { NAV } from '@/lib/site'
 import { MenuIcon, XIcon } from 'lucide-react'
 
 export const SiteHeader = () => {
-  const [open, setOpen] = useState(false)
   const pathname = useRouterState({ select: (state) => state.location.pathname })
-
-  useEffect(() => setOpen(false), [pathname])
+  // Keyed to the path, so navigating closes the menu.
+  const [openOn, setOpenOn] = useState<string | null>(null)
+  const open = openOn === pathname
 
   return (
     <header className='sticky top-0 z-30 border-b bg-background'>
@@ -34,7 +34,7 @@ export const SiteHeader = () => {
           aria-expanded={open}
           aria-controls='mobile-menu'
           aria-label={open ? 'Close menu' : 'Open menu'}
-          onClick={() => setOpen((value) => !value)}
+          onClick={() => setOpenOn(open ? null : pathname)}
         >
           {open ? <XIcon className='size-5' /> : <MenuIcon className='size-5' />}
         </button>
@@ -52,7 +52,7 @@ export const SiteHeader = () => {
                   to={item.to}
                   className='flex min-h-14 items-center border-b text-lg text-muted-foreground data-[status=active]:text-primary'
                   activeOptions={{ exact: true }}
-                  onClick={() => setOpen(false)}
+                  onClick={() => setOpenOn(null)}
                 >
                   {item.label}
                 </Link>

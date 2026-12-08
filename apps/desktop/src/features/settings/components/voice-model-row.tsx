@@ -15,7 +15,7 @@ type ModelState =
   | { kind: 'checking' }
   | { kind: 'ready'; status: VoiceModelStatus }
   | { kind: 'downloading'; progress: VoiceDownloadProgress | null }
-  | { kind: 'failed'; message: string }
+  | { kind: 'failed'; step: 'check' | 'download'; error: unknown }
 
 export const VoiceModelRow = () => {
   const { t } = useLingui()
@@ -29,7 +29,7 @@ export const VoiceModelRow = () => {
         if (isCurrent) setState((previous) => (previous.kind === 'checking' ? { kind: 'ready', status } : previous))
       })
       .catch((error: unknown) => {
-        if (isCurrent) setState({ kind: 'failed', message: t`Could not check the model: ${String(error)}` })
+        if (isCurrent) setState({ kind: 'failed', step: 'check', error })
       })
     return () => {
       isCurrent = false
@@ -42,7 +42,7 @@ export const VoiceModelRow = () => {
       const status = await ipc.voiceModelDownload((progress) => setState({ kind: 'downloading', progress }))
       setState({ kind: 'ready', status })
     } catch (error) {
-      setState({ kind: 'failed', message: t`The download failed: ${String(error)}` })
+      setState({ kind: 'failed', step: 'download', error })
       toast.error(t`Could not download the dictation model`, { description: String(error) })
     }
   }
@@ -70,7 +70,9 @@ export const VoiceModelRow = () => {
         )
       }
       case 'failed':
-        return state.message
+        return state.step === 'check'
+          ? t`Could not check the model: ${String(state.error)}`
+          : t`The download failed: ${String(state.error)}`
     }
   }
 

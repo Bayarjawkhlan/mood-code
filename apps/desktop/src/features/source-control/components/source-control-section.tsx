@@ -1,5 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -51,17 +51,17 @@ export const SourceControlSection = ({ rows }: { rows: ReadonlyArray<SettingsRow
   const { t } = useLingui()
   const loadGit = useSourceControl((state) => state.loadGit)
 
-  const [isScanning, setIsScanning] = useState(false)
+  const [isScanning, setIsScanning] = useState(true)
 
-  const scan = useCallback(async () => {
+  useEffect(() => {
+    void Promise.all([loadGit({ force: true }), loadProviders()]).then(() => setIsScanning(false))
+  }, [loadGit])
+
+  const handleScan = async () => {
     setIsScanning(true)
     await Promise.all([loadGit({ force: true }), loadProviders()])
     setIsScanning(false)
-  }, [loadGit])
-
-  useEffect(() => {
-    void scan()
-  }, [scan])
+  }
 
   return (
     <div className='flex flex-col gap-8'>
@@ -74,7 +74,7 @@ export const SourceControlSection = ({ rows }: { rows: ReadonlyArray<SettingsRow
               size='icon-sm'
               aria-label={t`Check again`}
               disabled={isScanning}
-              onClick={() => void scan()}
+              onClick={() => void handleScan()}
               className='text-muted-foreground'
             >
               {isScanning ? <Spinner /> : <RefreshCwIcon />}

@@ -322,6 +322,7 @@ mod tests {
     use super::*;
     use crate::formatter::tests::Project;
 
+    #[cfg(unix)]
     fn found(project: &Project, relative: &str) -> Option<&'static str> {
         let path = project.root().join(relative);
         let extension = crate::formatter::extension(&path);
@@ -332,6 +333,7 @@ mod tests {
         resolve_prettier_config(project.root(), &project.root().join(relative)).unwrap()
     }
 
+    #[cfg(unix)]
     #[test]
     fn project_prettier_is_found_in_a_parent_package() {
         let project = Project::new();
@@ -341,6 +343,7 @@ mod tests {
         assert_eq!(found(&project, "main.rs"), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn committed_bin_entries_are_treated_as_missing() {
         let project = Project::new();
@@ -350,6 +353,7 @@ mod tests {
         assert_eq!(found(&project, "src/app.ts"), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn committed_link_targets_are_treated_as_missing() {
         let project = Project::new();
@@ -359,6 +363,7 @@ mod tests {
         assert_eq!(found(&project, "src/app.ts"), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn untracked_install_in_a_git_repo_is_used() {
         crate::git::source_control::assume_git_ready();
@@ -370,6 +375,7 @@ mod tests {
         assert_eq!(found(&project, "src/app.ts"), Some("Prettier"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn bin_files_that_are_not_package_manager_links_are_treated_as_missing() {
         let project = Project::new();
@@ -381,6 +387,7 @@ mod tests {
         assert_eq!(found(&project, "src/app.ts"), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn pnpm_shims_count_when_the_package_links_into_the_pnpm_store() {
         let project = Project::new();
@@ -403,6 +410,7 @@ mod tests {
         assert_eq!(found(&project, "src/app.ts"), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn biome_wins_over_prettier_only_with_a_config_and_a_supported_language() {
         let project = Project::new();
@@ -419,6 +427,7 @@ mod tests {
         assert_eq!(names, vec!["Biome", "Prettier"]);
     }
 
+    #[cfg(unix)]
     #[test]
     fn biome_with_its_formatter_off_is_not_used() {
         let project = Project::new();
@@ -427,6 +436,7 @@ mod tests {
         assert_eq!(found(&project, "src/app.ts"), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn tools_outside_the_project_root_are_ignored() {
         let project = Project::new();

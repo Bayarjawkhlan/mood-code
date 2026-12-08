@@ -35,7 +35,7 @@ const aliases: Record<string, keyof typeof languages> = {
   zsh: 'bash'
 }
 
-const code = (token: string) => `var(--code-${token})`
+const codeColor = (token: string) => `var(--code-${token})`
 
 const THEME_NAME = 'mood-dark'
 
@@ -71,23 +71,23 @@ const theme: ThemeRegistration = {
         'punctuation.support.type.property-name',
         'meta.object-literal.key'
       ],
-      settings: { foreground: code('variable') }
+      settings: { foreground: codeColor('variable') }
     },
     {
       scope: ['variable.language', 'variable.parameter.function.language.special'],
-      settings: { foreground: code('type') }
+      settings: { foreground: codeColor('type') }
     },
     {
       scope: ['punctuation', 'meta.brace'],
-      settings: { foreground: code('punctuation') }
+      settings: { foreground: codeColor('punctuation') }
     },
     {
       scope: ['keyword', 'storage', 'keyword.operator.new', 'keyword.operator.expression', 'keyword.operator.word'],
-      settings: { foreground: code('keyword') }
+      settings: { foreground: codeColor('keyword') }
     },
     {
       scope: ['keyword.operator', 'keyword.operator.assignment'],
-      settings: { foreground: code('operator') }
+      settings: { foreground: codeColor('operator') }
     },
     {
       scope: [
@@ -100,31 +100,31 @@ const theme: ThemeRegistration = {
         'keyword.operator.increment',
         'keyword.operator.decrement'
       ],
-      settings: { foreground: code('support') }
+      settings: { foreground: codeColor('support') }
     },
     {
       scope: ['string', 'punctuation.definition.string', 'markup.inline.raw', 'markup.fenced_code'],
-      settings: { foreground: code('string') }
+      settings: { foreground: codeColor('string') }
     },
     {
       scope: ['string.regexp', 'constant.character.escape', 'markup.underline.link'],
-      settings: { foreground: code('support') }
+      settings: { foreground: codeColor('support') }
     },
     {
       scope: ['punctuation.definition.template-expression', 'punctuation.section.embedded'],
-      settings: { foreground: code('keyword') }
+      settings: { foreground: codeColor('keyword') }
     },
     {
       scope: ['constant', 'keyword.other.unit', 'support.constant'],
-      settings: { foreground: code('number') }
+      settings: { foreground: codeColor('number') }
     },
     {
       scope: ['entity.name.function', 'variable.function', 'meta.function-call.generic', 'string.other.link'],
-      settings: { foreground: code('function') }
+      settings: { foreground: codeColor('function') }
     },
     {
       scope: ['support.function'],
-      settings: { foreground: code('support') }
+      settings: { foreground: codeColor('support') }
     },
     {
       scope: [
@@ -135,31 +135,31 @@ const theme: ThemeRegistration = {
         'support.type',
         'support.class'
       ],
-      settings: { foreground: code('type') }
+      settings: { foreground: codeColor('type') }
     },
     {
       scope: ['entity.other.attribute-name', 'meta.attribute', 'meta.decorator'],
-      settings: { foreground: code('attribute') }
+      settings: { foreground: codeColor('attribute') }
     },
     {
       scope: ['comment', 'punctuation.definition.comment', 'string.quoted.docstring'],
-      settings: { foreground: code('comment'), fontStyle: 'italic' }
+      settings: { foreground: codeColor('comment'), fontStyle: 'italic' }
     },
     {
       scope: ['markup.heading', 'entity.name.section'],
-      settings: { foreground: code('variable'), fontStyle: 'bold' }
+      settings: { foreground: codeColor('variable'), fontStyle: 'bold' }
     },
     {
       scope: ['markup.bold'],
-      settings: { foreground: code('number'), fontStyle: 'bold' }
+      settings: { foreground: codeColor('number'), fontStyle: 'bold' }
     },
     {
       scope: ['markup.italic'],
-      settings: { foreground: code('keyword'), fontStyle: 'italic' }
+      settings: { foreground: codeColor('keyword'), fontStyle: 'italic' }
     },
     {
       scope: ['markup.quote'],
-      settings: { foreground: code('comment'), fontStyle: 'italic' }
+      settings: { foreground: codeColor('comment'), fontStyle: 'italic' }
     },
     {
       scope: ['markup.strikethrough'],

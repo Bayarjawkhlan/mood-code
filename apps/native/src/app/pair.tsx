@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useState } from 'react'
 
 import { ActivityIndicator, Image, View } from 'react-native'
 
@@ -10,7 +10,6 @@ import { PillButton } from '@/components/state-view'
 import { Txt } from '@/components/text'
 import { clearPairing, startPairing } from '@/connection/session'
 import { takePairLink } from '@/features/pairing/pending-link'
-import type { PairLink } from '@/lib/pair-link'
 import { useConnection } from '@/stores/connection'
 import { useTheme } from '@/theme/use-theme'
 
@@ -36,7 +35,7 @@ function Fingerprint({ value }: { value: string }) {
         tone='secondary'
         style={{ letterSpacing: 0.8, textTransform: 'uppercase' }}
       >
-        This phone's key
+        This phone’s key
       </Txt>
       <Txt
         mono
@@ -54,13 +53,13 @@ export default function PairScreen() {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const pairing = useConnection((state) => state.pairing)
-  const link = useRef<PairLink | null>(null)
+  // Lazy, so the single-use link is taken once per mount.
+  const [link] = useState(takePairLink)
 
   useEffect(() => {
-    link.current = takePairLink()
-    if (link.current) void startPairing(link.current)
+    if (link) void startPairing(link)
     return clearPairing
-  }, [])
+  }, [link])
 
   useEffect(() => {
     if (pairing?.phase.kind !== 'paired') return
@@ -69,7 +68,7 @@ export default function PairScreen() {
   }, [pairing?.phase.kind])
 
   const machine = pairing?.machineName ?? 'your computer'
-  const phase = pairing?.phase ?? (link.current ? { kind: 'connecting' as const } : null)
+  const phase = pairing?.phase ?? (link ? { kind: 'connecting' as const } : null)
 
   return (
     <View
@@ -161,13 +160,8 @@ export default function PairScreen() {
       ) : null}
 
       <View style={{ flex: 1 }} />
-      {phase?.kind === 'failed' && phase.retry === 'again' && link.current ? (
-        <PillButton
-          label='Try again'
-          kind='primary'
-          grow
-          onPress={() => link.current && void startPairing(link.current)}
-        />
+      {phase?.kind === 'failed' && phase.retry === 'again' && link ? (
+        <PillButton label='Try again' kind='primary' grow onPress={() => void startPairing(link)} />
       ) : null}
       {phase === null || phase.kind === 'failed' ? (
         <PillButton

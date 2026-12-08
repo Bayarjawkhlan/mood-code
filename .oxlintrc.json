@@ -101,7 +101,6 @@
         "typescript/prefer-as-const": "error",
         "typescript/prefer-namespace-keyword": "error",
         "typescript/triple-slash-reference": "error",
-        // warn: components are arrow functions by convention, so memo() wrappers stay anonymous
         "react/display-name": "warn",
         "react/jsx-key": "error",
         "react/jsx-no-comment-textnodes": "error",
@@ -115,13 +114,11 @@
         "react/no-is-mounted": "error",
         "react/no-render-return-value": "error",
         "react/no-string-refs": "error",
-        // warn: apostrophes in prose read better than &apos;
         "react/no-unescaped-entities": "warn",
         "react/no-unknown-property": "error",
         "react/require-render-return": "error",
         "react/rules-of-hooks": "error",
         "react/exhaustive-deps": "warn",
-        // warn: React Compiler rules start at warn until the existing findings are reworked
         "react/set-state-in-effect": "warn",
         "react/immutability": "warn",
         "react/purity": "warn",
@@ -131,7 +128,7 @@
         "no-shadow": [
           "warn",
           {
-            "allow": [],
+            "allow": ["t"],
             "builtinGlobals": false,
             "hoist": "functions",
             "ignoreOnInitialization": false,
@@ -235,7 +232,6 @@
         "react/no-find-dom-node": "error",
         "react/no-is-mounted": "error",
         "react/no-render-return-value": "error",
-        // warn: apostrophes in prose read better than &apos;
         "react/no-string-refs": "error",
         "react/no-unescaped-entities": "warn",
         "react/no-unknown-property": "warn",
@@ -248,7 +244,6 @@
         "react/incompatible-library": "warn",
         "react/immutability": "error",
         "react/globals": "error",
-        // warn: pair.tsx reads a ref in render and file.tsx loads in an effect; reworking them changes behavior
         "react/refs": "warn",
         "react/set-state-in-effect": "warn",
         "react/error-boundaries": "error",

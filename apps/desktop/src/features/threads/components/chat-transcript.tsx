@@ -155,6 +155,8 @@ const ChatRow = memo(({ threadId, item, skillNames, subThread, editBlocked, onEd
   }
 })
 
+ChatRow.displayName = 'ChatRow'
+
 type MessageActionsProps = { align: 'start' | 'end'; children: [ReactNode, ...Array<ReactNode>] }
 
 const MessageActions = ({ align, children: [message, ...actions] }: MessageActionsProps) => (

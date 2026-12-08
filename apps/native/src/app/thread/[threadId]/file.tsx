@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { FlatList, ScrollView, Text, View, useWindowDimensions } from 'react-native'
 
@@ -45,19 +45,25 @@ export default function FileScreen() {
   const [file, setFile] = useState<Loaded | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    if (!projectId) return
-    setError(null)
-    try {
-      setFile(await request({ type: 'fileRead', projectId, path, maxBytes: MAX_BYTES }))
-    } catch (failure) {
-      setError(errorMessage(failure))
-    }
-  }, [projectId, path])
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    void load()
-  }, [load])
+    if (!projectId) return
+    let isCurrent = true
+    request({ type: 'fileRead', projectId, path, maxBytes: MAX_BYTES }).then(
+      (loaded) => {
+        if (!isCurrent) return
+        setError(null)
+        setFile(loaded)
+      },
+      (failure: unknown) => {
+        if (isCurrent) setError(errorMessage(failure))
+      }
+    )
+    return () => {
+      isCurrent = false
+    }
+  }, [projectId, path, attempt])
 
   const lines = useMemo<Line[]>(
     () => (file?.text == null ? [] : highlightLines(file.text, parserFor(path))),
@@ -102,7 +108,13 @@ export default function FileScreen() {
       <StateView
         title='Could not open the file'
         message={error}
-        action={{ label: 'Try again', onPress: () => void load() }}
+        action={{
+          label: 'Try again',
+          onPress: () => {
+            setError(null)
+            setAttempt((count) => count + 1)
+          }
+        }}
       />
     )
   else if (!file) body = <StateView loading message='Opening…' />

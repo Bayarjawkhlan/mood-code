@@ -106,7 +106,7 @@ pub fn git_ready_cached() -> bool {
     GIT_READY.load(Ordering::Relaxed)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub fn assume_git_ready() {
     GIT_READY.store(true, Ordering::Relaxed);
 }
@@ -481,11 +481,14 @@ pub async fn scm_provider_status(provider: ScmProvider) -> ScmProviderStatus {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
     use std::os::unix::process::ExitStatusExt;
+    #[cfg(unix)]
     use std::process::ExitStatus;
 
     use super::*;
 
+    #[cfg(unix)]
     fn finished(code: i32, stdout: &str, stderr: &str) -> Output {
         Output {
             status: ExitStatus::from_raw(code << 8),
@@ -494,6 +497,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     fn sh(command: &str) {
         let status = std::process::Command::new("/bin/sh")
             .args(["-c", command])
@@ -514,6 +518,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn git_version_and_command_line_tools_errors() {
         let path = Path::new("/usr/bin/git");
@@ -553,6 +558,7 @@ mod tests {
         assert!(!developer_dir_exists("\n"));
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn missing_cli_offers_homebrew_only_when_present() {
         let empty = tempfile::tempdir().unwrap();
@@ -581,6 +587,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn fake_install_then_sign_in() {
         let root = tempfile::tempdir().unwrap();

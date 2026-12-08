@@ -810,8 +810,10 @@ async fn detect(instance: Instance) -> InstanceStatus {
 pub(crate) mod secrets {
     use crate::error::AppResult;
 
+    #[cfg(target_os = "macos")]
     const SERVICE: &str = "Mood Code provider environment";
 
+    #[cfg(target_os = "macos")]
     fn account(instance_id: &str, name: &str) -> String {
         format!("{instance_id}/{name}")
     }

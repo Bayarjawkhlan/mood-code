@@ -30,6 +30,8 @@ export type Project = {
   archived?: boolean
   // What a new thread in this project starts with; null follows the last choice and Settings.
   threadDefaults?: ModelChoice | null
+  // Set on a remote environment's project, mirrored here and never saved; its id is `<environment>~<remote id>`.
+  environmentId?: string
 }
 
 export type PromptImage = { name: string; mediaType: string; dataBase64: string }
@@ -135,6 +137,8 @@ export type Thread = {
   unread: boolean
   items: Array<ChatItem>
   subThreads: Array<SubThread>
+  // Set on a thread that runs on a remote environment; mirrored like its project, never saved.
+  environmentId?: string
 }
 
 // A project id, or the scratch folder of a no-project thread.

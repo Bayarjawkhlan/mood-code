@@ -19,6 +19,7 @@ import { AccessPicker } from '@/features/composer/components/access-picker'
 import { ModelPicker } from '@/features/models/components/model-picker'
 import type { ModelChoice } from '@/features/models/types'
 import { useWorkspace } from '@/features/workspace/store'
+import { localProjects } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import type { Repeat } from '@/lib/ipc'
 import { FolderOpenIcon } from 'lucide-react'
@@ -105,7 +106,7 @@ export const ScheduleDialog = ({ schedule, onClose, onCreated }: ScheduleDialogP
 
   const canSave =
     name.trim() !== '' && description.trim() !== '' && instructions !== null && preview.error === null && !isSaving
-  const folderOptions = projects.map((project) => ({
+  const folderOptions = localProjects(projects).map((project) => ({
     path: project.path,
     label: project.name
   }))

@@ -7,6 +7,7 @@ import { GhSetup } from '@/features/issues/components/gh-setup'
 import { ghProblem } from '@/features/issues/utils'
 import { useSettingsDialog } from '@/features/settings/store'
 import { useWorkspace } from '@/features/workspace/store'
+import { localProjects } from '@/features/workspace/utils'
 import type { GhStatus } from '@/lib/ipc'
 import { ChevronRightIcon } from 'lucide-react'
 import { usePullRequests } from '../store'
@@ -36,7 +37,9 @@ const OpenDialog = () => {
   const [repoLoad, setRepoLoad] = useState<RepoLoad | null>(null)
 
   // Changes only when a project is added, removed or moved, not on every project edit.
-  const projectsKey = projects.map((project) => `${project.id}:${project.path}`).join('|')
+  const projectsKey = localProjects(projects)
+    .map((project) => `${project.id}:${project.path}`)
+    .join('|')
 
   useEffect(() => {
     let isCurrent = true
@@ -50,7 +53,7 @@ const OpenDialog = () => {
 
   useEffect(() => {
     let isCurrent = true
-    void projectRepos(useWorkspace.getState().projects).then((repos) => {
+    void projectRepos(localProjects(useWorkspace.getState().projects)).then((repos) => {
       if (isCurrent) setRepoLoad({ key: projectsKey, repos })
     })
     return () => {

@@ -5,6 +5,7 @@ import { AccessPicker } from '@/features/composer/components/access-picker'
 import { BranchSwitcher } from '@/features/composer/components/branch-switcher'
 import { Composer } from '@/features/composer/components/composer'
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
+import { RemoteModelPicker } from '@/features/environments/components/remote-model-picker'
 import { ModelPicker } from '@/features/models/components/model-picker'
 import { useCapabilities, useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
@@ -25,6 +26,8 @@ type ThreadComposerProps = {
   autoFocus?: boolean
   history?: Array<string>
   threadProvider?: AgentKind
+  // Set for a thread or draft on another computer: its agents and models come from there.
+  environmentId?: string
   onChoiceChange: (choice: ModelChoice) => void
   onStartNewThread?: (choice: ModelChoice) => void
   onSubmit: (submission: ComposerSubmission) => boolean
@@ -40,6 +43,7 @@ export const ThreadComposer = ({
   autoFocus,
   history,
   threadProvider,
+  environmentId,
   onChoiceChange,
   onStartNewThread,
   onSubmit,
@@ -49,7 +53,9 @@ export const ThreadComposer = ({
 
   const catalog = useProviders((state) => state.catalogs[choice.instanceId])
   const isCatalogLoading = useProviders((state) => state.catalogLoads[choice.instanceId] !== undefined)
-  const hasInstance = useProviders((state) => state.instances.some((instance) => instance.id === choice.instanceId))
+  const hasInstance = useProviders(
+    (state) => environmentId === undefined && state.instances.some((instance) => instance.id === choice.instanceId)
+  )
   const loadCatalog = useProviders((state) => state.loadCatalog)
   const capabilities = useCapabilities(threadProvider ?? choiceProvider(choice))
   const isFolderBusy = useIsFolderBusy(projectPath)
@@ -75,10 +81,11 @@ export const ThreadComposer = ({
     if (hasInstance && !catalog && !isCatalogLoading) void loadCatalog(choice.instanceId)
   }, [hasInstance, catalog, isCatalogLoading, loadCatalog, choice.instanceId])
 
-  const cliCommands = (catalog?.commands ?? []).filter(
+  const cliCommands = (environmentId === undefined ? (catalog?.commands ?? []) : []).filter(
     (command) => command.name.replace(/^\//, '') !== SIDE_QUESTION_ENTRY.name
   )
-  const commands = capabilities?.sideQuestion ? [SIDE_QUESTION_ENTRY, ...cliCommands] : cliCommands
+  const commands =
+    capabilities?.sideQuestion && environmentId === undefined ? [SIDE_QUESTION_ENTRY, ...cliCommands] : cliCommands
   const listFiles = projectPath ? () => ipc.listFiles(projectPath) : undefined
   return (
     <div ref={rootRef} className={cn('flex min-w-0 flex-col', isHidden && 'hidden')}>
@@ -97,13 +104,22 @@ export const ThreadComposer = ({
         onSubmit={onSubmit}
         onStop={onStop}
         modelSlot={
-          <ModelPicker
-            value={choice}
-            onChange={onChoiceChange}
-            threadProvider={threadProvider}
-            onStartNewThread={onStartNewThread}
-            isCompact={isCompact}
-          />
+          environmentId === undefined ? (
+            <ModelPicker
+              value={choice}
+              onChange={onChoiceChange}
+              threadProvider={threadProvider}
+              onStartNewThread={onStartNewThread}
+              isCompact={isCompact}
+            />
+          ) : (
+            <RemoteModelPicker
+              environmentId={environmentId}
+              value={choice}
+              onChange={onChoiceChange}
+              threadProvider={threadProvider}
+            />
+          )
         }
       />
       <div className='flex min-w-0 items-center justify-end gap-0.5 pt-1'>

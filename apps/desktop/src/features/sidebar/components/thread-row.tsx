@@ -8,6 +8,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
+import { useEnvironments } from '@/features/environments/store'
+import { isConnected, withEnvironment } from '@/features/environments/utils'
 import { PrThreadBadge } from '@/features/pull-requests/components/pr-thread-badge'
 import { latestPullRequest } from '@/features/pull-requests/utils'
 import { ScheduleRunBadge } from '@/features/schedules/components/schedule-run-badge'
@@ -35,6 +37,7 @@ import {
   AlarmClockIcon,
   BotIcon,
   CheckIcon,
+  CloudOffIcon,
   PinIcon,
   PinOffIcon,
   RotateCcwIcon,
@@ -57,6 +60,7 @@ export const ThreadRow = memo(({ thread, now }: ThreadRowProps) => {
   const { t } = useLingui()
 
   const project = useThreadProject(thread)
+  const environments = useEnvironments((state) => state.environments)
   const threadTimes = useSettings((state) => state.threadTimes)
   const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
   useDateFormat()
@@ -66,7 +70,10 @@ export const ThreadRow = memo(({ thread, now }: ThreadRowProps) => {
   const isActive = params.threadId === thread.id
   const isRunning = thread.turnStartedAt !== null
   const activityAt = lastActivityAt(thread)
-  const projectName = project?.name ?? t`No project`
+  const projectName = withEnvironment(project?.name ?? t`No project`, thread.environmentId, environments)
+  const isOffline =
+    thread.environmentId !== undefined &&
+    !isConnected(environments.find((environment) => environment.id === thread.environmentId)?.status)
   const subagents = runningSubagents(thread)
   const pullRequest = isGithubOn ? latestPullRequest(thread) : null
   return (
@@ -74,7 +81,8 @@ export const ThreadRow = memo(({ thread, now }: ThreadRowProps) => {
       <div
         className={cn(
           'group/row relative flex flex-col gap-1 rounded-lg px-2.5 py-2 hover:bg-sidebar-accent/60 has-data-[state=open]:bg-sidebar-accent/60',
-          isActive && 'bg-sidebar-accent hover:bg-sidebar-accent'
+          isActive && 'bg-sidebar-accent hover:bg-sidebar-accent',
+          isOffline && 'opacity-60'
         )}
       >
         <ThreadHoverCard thread={thread} project={project}>
@@ -91,6 +99,12 @@ export const ThreadRow = memo(({ thread, now }: ThreadRowProps) => {
           <ProjectAvatar project={project} size='sm' />
           {thread.pinnedAt !== null ? <UnpinButton threadId={thread.id} /> : null}
           <span className='min-w-0 flex-1 truncate'>{projectName}</span>
+          {isOffline ? (
+            <span className='flex shrink-0 items-center gap-0.5'>
+              <CloudOffIcon aria-hidden className='size-3' />
+              <Trans>Offline</Trans>
+            </span>
+          ) : null}
           {thread.schedule?.role === 'run' ? <ScheduleRunBadge scheduleId={thread.schedule.scheduleId} /> : null}
           <span
             onPointerEnter={isRunning ? undefined : showDateTitle(activityAt)}

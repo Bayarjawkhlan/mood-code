@@ -2,6 +2,9 @@ import { Trans } from '@lingui/react/macro'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
+import { EnvironmentNotice } from '@/features/environments/components/environment-notice'
+import { useEnvironment } from '@/features/environments/store'
+import { isConnected, useRemoteThread } from '@/features/environments/utils'
 import { useCapabilities, useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { NO_PROJECT } from '@/features/workspace/constants'
@@ -49,12 +52,18 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
   const savedChoice = useThreadField(threadId, 'choice') ?? null
   const turnStartedAt = useThreadField(threadId, 'turnStartedAt') ?? null
   const projectId = useThreadField(threadId, 'projectId') ?? null
-  const projectPath = useWorkspace((state) => state.projects.find((project) => project.id === projectId)?.path ?? null)
+  const environmentId = useThreadField(threadId, 'environmentId')
+  const environment = useEnvironment(environmentId)
+  // A remote thread's folder is on the other computer, so nothing here may read it.
+  const projectPath = useWorkspace((state) =>
+    environmentId === undefined ? (state.projects.find((project) => project.id === projectId)?.path ?? null) : null
+  )
   const setDraftProject = useWorkspace((state) => state.setDraftProject)
   const setDraftOpen = useWorkspace((state) => state.setDraftOpen)
   const capabilities = useCapabilities(agent)
   const location = useThreadLocation(threadId)
   const hasRequest = useHasPendingRequest(threadId)
+  useRemoteThread(threadId, environmentId)
 
   const composerRef = useRef<ComposerHandle>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -124,7 +133,9 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
   }
 
   const isRunning = turnStartedAt !== null
-  const onFork = capabilities?.fork ? () => void handleFork(null) : undefined
+  const isRemote = environmentId !== undefined
+  const isOffline = isRemote && !isConnected(environment?.status)
+  const onFork = capabilities?.fork && !isRemote ? () => void handleFork(null) : undefined
   const hasCard = layout === 'single'
   // A lone thread gets the floating card when it has room beside the chat; splits and narrow panes get the header.
   // With the card shown, the column narrows on both sides so it stays centred and never slides under the card.
@@ -162,8 +173,8 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
               items={items}
               subThreads={subThreads}
               isRunning={isRunning}
-              onEdit={capabilities?.rewind ? setEditing : undefined}
-              onForkFrom={capabilities?.fork ? handleForkFrom : undefined}
+              onEdit={capabilities?.rewind && !isRemote ? setEditing : undefined}
+              onForkFrom={capabilities?.fork && !isRemote ? handleForkFrom : undefined}
             />
             {turnStartedAt !== null ? <WorkingIndicator startedAt={turnStartedAt} /> : null}
           </div>
@@ -171,7 +182,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
         <PromptRail items={items} scrollRef={scrollRef} onJump={handleJump} />
       </div>
       <div className={cn(column, 'shrink-0 pb-4')}>
-        <LimitNotice threadId={threadId} />
+        {isRemote ? null : <LimitNotice threadId={threadId} />}
         <ParkedNotice threadId={threadId} />
         <PromptQueue
           queue={queue}
@@ -181,16 +192,20 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
           onMove={(itemId, beforeId) => moveQueued(threadId, itemId, beforeId)}
           onSendNow={(itemId) => sendQueuedNow(threadId, itemId)}
         />
-        <RequestPanel threadId={threadId} isRunning={isRunning} onStop={() => stopTurn(threadId)} />
+        {isOffline ? <EnvironmentNotice environmentId={environmentId} /> : null}
+        {isOffline ? null : (
+          <RequestPanel threadId={threadId} isRunning={isRunning} onStop={() => stopTurn(threadId)} />
+        )}
         <ThreadComposer
           composerRef={composerRef}
-          isHidden={hasRequest}
+          isHidden={hasRequest || isOffline}
           autoFocus={autoFocus}
           choice={savedChoice ?? defaultChoice(agent)}
           projectPath={projectPath}
           isRunning={isRunning}
           history={promptHistory(items)}
           threadProvider={agent}
+          environmentId={environmentId}
           onChoiceChange={(choice) => void changeChoice(threadId, choice)}
           onStartNewThread={handleStartNewThread}
           onSubmit={handleSubmit}

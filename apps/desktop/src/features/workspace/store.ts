@@ -103,10 +103,13 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
       const threads = thread?.unread
         ? state.threads.map((candidate) => (candidate.id === id ? { ...candidate, unread: false } : candidate))
         : state.threads
-      const follows = thread !== undefined && !options?.keepActiveProject
+      // A remote thread's project lives on another computer, so the local panels stay where they were.
+      const remote = thread?.environmentId !== undefined
+      const follows = thread !== undefined && !remote && !options?.keepActiveProject
       const focus = { draftOpen: false, activeProjectKey: follows ? locationKeyOf(thread) : state.activeProjectKey }
       if (state.lastThreadId === id) return { threads, ...focus }
-      return { threads, ...focus, lastThreadId: id, projects: markUsed(state.projects, thread?.projectId ?? null) }
+      const projects = remote ? state.projects : markUsed(state.projects, thread?.projectId ?? null)
+      return { threads, ...focus, lastThreadId: id, projects }
     }),
   setDraftProject: (draftProject) => set({ draftProject }),
   setDraftOpen: (draftOpen) => set({ draftOpen }),

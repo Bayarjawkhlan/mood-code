@@ -3,6 +3,7 @@ import { useLingui } from '@lingui/react/macro'
 import { open } from '@tauri-apps/plugin-dialog'
 import { useEffect, useMemo } from 'react'
 import { toast } from 'sonner'
+import { isRemoteThread, refuseOnRemote, remoteSettle, remoteSnooze } from '@/features/environments/utils'
 import { NEW_THREAD_PROJECT } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
 import type { ThreadTimes } from '@/features/settings/types'
@@ -161,21 +162,29 @@ export const snoozeChoiceUntil = (choice: SnoozeChoice) =>
   choice.preset.kind === 'after' ? Date.now() + choice.preset.minutes * MINUTE_MS : choice.until
 
 // A pin only means something in the active list, so parking a thread takes its pin away.
-export const setThreadPinned = (id: string, pinned: boolean) =>
+export const setThreadPinned = (id: string, pinned: boolean) => {
+  if (isRemoteThread(id)) return refuseOnRemote()
   useWorkspace
     .getState()
     .placeThread(id, pinned ? { pinnedAt: Date.now(), settledAt: null, snoozedUntil: null } : { pinnedAt: null })
+}
 
-export const settleThread = (id: string, settled: boolean) =>
+export const settleThread = (id: string, settled: boolean) => {
+  if (isRemoteThread(id)) return remoteSettle(id, settled)
   useWorkspace.getState().placeThread(id, settled ? { settledAt: Date.now(), pinnedAt: null } : { settledAt: null })
+}
 
-export const snoozeThread = (id: string, until: number | null) =>
+export const snoozeThread = (id: string, until: number | null) => {
+  if (isRemoteThread(id)) return remoteSnooze(id, until)
   useWorkspace
     .getState()
     .placeThread(id, until === null ? { snoozedUntil: null } : { snoozedUntil: until, pinnedAt: null })
+}
 
-export const setThreadArchived = (id: string, archived: boolean) =>
+export const setThreadArchived = (id: string, archived: boolean) => {
+  if (isRemoteThread(id)) return refuseOnRemote()
   useWorkspace.getState().placeThread(id, archived ? { archivedAt: Date.now(), pinnedAt: null } : { archivedAt: null })
+}
 
 export const runningSubagents = (thread: Pick<Thread, 'subThreads'>) =>
   thread.subThreads.filter((sub) => sub.kind === 'subagent' && sub.status === 'running').length
@@ -266,6 +275,9 @@ export const assignMissingColors = (projects: Array<Project>) => {
 }
 
 // Archived projects stay out of every picker until restored in Settings → Projects.
+export const localProjects = (projects: Array<Project>) =>
+  projects.filter((project) => project.environmentId === undefined)
+
 export const paletteProjects = (projects: Array<Project>) =>
   projects
     .filter((project) => project.archived !== true)
@@ -278,16 +290,23 @@ export const findProject = (projects: Array<Project>, choice: ProjectChoice | nu
   choice === null || choice === NO_PROJECT ? null : (projects.find((project) => project.id === choice) ?? null)
 
 export const useActiveProject = () =>
-  useWorkspace((state) => state.projects.find((project) => project.id === state.activeProjectKey) ?? null)
+  useWorkspace(
+    (state) =>
+      state.projects.find((project) => project.id === state.activeProjectKey && project.environmentId === undefined) ??
+      null
+  )
 
 export const useActiveLocation = (): ActiveLocation | null => {
   const { t } = useLingui()
   const key = useWorkspace((state) => state.activeProjectKey)
   const project = useActiveProject()
+  const remote = useWorkspace((state) =>
+    state.projects.some((item) => item.id === key && item.environmentId !== undefined)
+  )
   return useMemo(() => {
     if (project) return { key: project.id, root: project.path, name: project.name, project }
-    return key === null ? null : { key, root: key, name: t`No project`, project: null }
-  }, [key, project, t])
+    return key === null || remote ? null : { key, root: key, name: t`No project`, project: null }
+  }, [key, project, remote, t])
 }
 
 export const useThreadLocation = (threadId: string): ActiveLocation | null => {
@@ -296,6 +315,7 @@ export const useThreadLocation = (threadId: string): ActiveLocation | null => {
   const scratchPath = useWorkspace((state) => state.threads.find((item) => item.id === threadId)?.scratchPath ?? null)
   const project = useWorkspace((state) => findProject(state.projects, projectId))
   return useMemo(() => {
+    if (project?.environmentId !== undefined) return null
     if (project) return { key: project.id, root: project.path, name: project.name, project }
     return projectId === null && scratchPath !== null
       ? { key: scratchPath, root: scratchPath, name: t`No project`, project: null }
@@ -400,7 +420,9 @@ export const detectProjectIcon = async (project: Project) => {
 
 export const lookUpMissingProjectIcons = () => {
   for (const project of useWorkspace.getState().projects) {
-    if (project.image === null && project.imageCheckedAt === null) void loadProjectIcon(project)
+    if (project.image === null && project.imageCheckedAt === null && project.environmentId === undefined) {
+      void loadProjectIcon(project)
+    }
   }
 }
 

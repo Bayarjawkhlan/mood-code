@@ -492,14 +492,31 @@ const parseState = (stored: unknown, home: string | null): Parsed => {
   }
 }
 
+// Remote environments' projects and threads are mirrored live and never saved here.
+const localWorkspace = (state: WorkspaceState): PersistedState['workspace'] => {
+  const remoteProjects = new Set(
+    state.projects.filter((project) => project.environmentId !== undefined).map((p) => p.id)
+  )
+  const remoteThreads = new Set(state.threads.filter((thread) => thread.environmentId !== undefined).map((t) => t.id))
+  const localOr = <K extends string>(key: K | null, remote: Set<string>) =>
+    key !== null && remote.has(key) ? null : key
+  return {
+    projects: state.projects.filter((project) => !remoteProjects.has(project.id)),
+    threads: state.threads.filter((thread) => !remoteThreads.has(thread.id)),
+    projectFilter: localOr(state.projectFilter, remoteProjects),
+    lastThreadId: localOr(state.lastThreadId, remoteThreads),
+    activeProjectKey: localOr(state.activeProjectKey, remoteProjects)
+  }
+}
+
 const snapshot = (): PersistedState => {
   const { update: _update, ...settings } = useSettings.getState()
-  const { projects, threads, projectFilter, lastThreadId, activeProjectKey } = useWorkspace.getState()
+  const workspace = useWorkspace.getState()
   const layout = useLayout.getState()
   return {
     version: STATE_VERSION,
     settings,
-    workspace: { projects, threads, projectFilter, lastThreadId, activeProjectKey },
+    workspace: localWorkspace(workspace),
     layout: {
       ideView: layout.ideView,
       sidebarOpen: layout.sidebarOpen,

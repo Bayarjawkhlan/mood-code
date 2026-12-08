@@ -7,6 +7,7 @@ import { EditorPanel } from '@/features/editor/components/editor-panel'
 import { QuickOpen } from '@/features/editor/components/quick-open'
 import { SaveChangesDialog } from '@/features/editor/components/save-changes-dialog'
 import { useHasTabs } from '@/features/editor/store'
+import { watchEnvironments } from '@/features/environments/utils'
 import { useFiles } from '@/features/files/store'
 import { BranchGuardDialog } from '@/features/git/components/branch-guard-dialog'
 import { CommitDialog } from '@/features/git/components/commit-dialog'
@@ -81,6 +82,8 @@ function Page() {
   useEffect(() => watchLimitResumes(), [])
 
   useEffect(() => watchRemote(), [])
+
+  useEffect(() => watchEnvironments(), [])
 
   useEffect(() => watchPullRequests(), [])
 

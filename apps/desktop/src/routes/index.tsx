@@ -2,6 +2,9 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useRef, useState } from 'react'
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
+import { EnvironmentNotice } from '@/features/environments/components/environment-notice'
+import { useEnvironment, useEnvironments } from '@/features/environments/store'
+import { isConnected, remoteStart, withEnvironment } from '@/features/environments/utils'
 import { useIssues } from '@/features/issues/store'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
@@ -9,9 +12,10 @@ import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { takeStartupSplit } from '@/features/splits/utils'
 import { ThreadComposer } from '@/features/threads/components/thread-composer'
-import { defaultChoice, pickNewThreadChoice, startThread, useThreadNavigator } from '@/features/threads/utils'
+import { defaultChoice, pickNewThreadChoice, startThread, toPrompt, useThreadNavigator } from '@/features/threads/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
+import type { Project } from '@/features/workspace/types'
 import { useDraftProject } from '@/features/workspace/utils'
 import { useNow } from '@/hooks/use-now'
 import { ChevronDownIcon } from 'lucide-react'
@@ -56,6 +60,10 @@ function Page() {
   const defaultAgent = useSettings((state) => state.defaultAgent)
   const draftPrompt = useIssues((state) => state.draftPrompt)
   const project = useDraftProject()
+  const environmentId = project?.environmentId
+  const environments = useEnvironments((state) => state.environments)
+  const environment = useEnvironment(environmentId)
+  const remoteProviders = useEnvironments((state) => (environmentId ? state.providers[environmentId] : undefined))
 
   const composerRef = useRef<ComposerHandle>(null)
   const [picked, setPicked] = useState<ModelChoice | null>(null)
@@ -91,7 +99,17 @@ function Page() {
     useProviders.getState().setLastChoice(choice)
   }
 
+  const handleRemoteSubmit = async (remoteProject: Project, submission: ComposerSubmission) => {
+    const threadId = await remoteStart(remoteProject, remoteChoice, toPrompt(submission, null))
+    if (threadId) void navigate({ to: '/threads/$threadId', params: { threadId } })
+    else composerRef.current?.setText(submission.text)
+  }
+
   const handleSubmit = (submission: ComposerSubmission) => {
+    if (project && environmentId !== undefined) {
+      void handleRemoteSubmit(project, submission)
+      return true
+    }
     const thread = startThread(project?.id ?? null, choice, submission)
     void navigate({ to: '/threads/$threadId', params: { threadId: thread.id } })
     return true
@@ -101,6 +119,8 @@ function Page() {
     { picked, project, lastChoice, defaultAccess, instances, usage, fallbackInstance, fallbackModel },
     now
   )
+  const remoteChoice = picked ?? remoteProviders?.lastChoice ?? null
+  const projectName = project ? withEnvironment(project.name, environmentId, environments) : null
   return (
     <div data-drop-zone className='flex h-full flex-col items-center justify-center px-6 pb-[12vh]'>
       <div data-shortcut-context='thread' className='flex w-full max-w-2xl flex-col gap-5'>
@@ -118,7 +138,7 @@ function Page() {
                     className='inline-flex min-w-0 items-center gap-1.5 rounded-md pr-0.5 pl-1 text-foreground hover:bg-accent'
                   >
                     <ProjectAvatar project={project} size='md' />
-                    <span className='truncate font-semibold'>{project.name}</span>
+                    <span className='truncate font-semibold'>{projectName}</span>
                   </button>
                 </IconTooltip>
                 <span className='shrink-0'>
@@ -149,15 +169,29 @@ function Page() {
             </>
           )}
         </h1>
-        <ThreadComposer
-          autoFocus
-          composerRef={composerRef}
-          choice={choice}
-          projectPath={project?.path ?? null}
-          onChoiceChange={handleChoiceChange}
-          onSubmit={handleSubmit}
-        />
-        {fallback ? (
+        {environmentId !== undefined && !isConnected(environment?.status) ? (
+          <EnvironmentNotice environmentId={environmentId} />
+        ) : environmentId !== undefined ? (
+          <ThreadComposer
+            autoFocus
+            composerRef={composerRef}
+            choice={remoteChoice ?? choice}
+            projectPath={null}
+            environmentId={environmentId}
+            onChoiceChange={setPicked}
+            onSubmit={handleSubmit}
+          />
+        ) : (
+          <ThreadComposer
+            autoFocus
+            composerRef={composerRef}
+            choice={choice}
+            projectPath={project?.path ?? null}
+            onChoiceChange={handleChoiceChange}
+            onSubmit={handleSubmit}
+          />
+        )}
+        {fallback && environmentId === undefined ? (
           <p className='text-center text-xs text-muted-foreground'>
             <Trans>The default model’s account is out of usage, so this thread starts on the fallback model.</Trans>
           </p>

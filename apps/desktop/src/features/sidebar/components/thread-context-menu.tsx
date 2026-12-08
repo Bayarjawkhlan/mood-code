@@ -57,7 +57,8 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
   const [branch, setBranch] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
 
-  const root = thread.projectId === null ? thread.scratchPath : projectPath
+  const isRemote = thread.environmentId !== undefined
+  const root = isRemote ? null : thread.projectId === null ? thread.scratchPath : projectPath
 
   const handleOpenChange = (open: boolean) => {
     if (!open) return
@@ -105,7 +106,7 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
             <Trans>Copy branch</Trans>
           </ContextMenuItem>
           <ContextMenuItem
-            disabled={thread.projectId === null}
+            disabled={thread.projectId === null || isRemote}
             onSelect={() => thread.projectId && openProjectSettings(thread.projectId)}
           >
             <Settings2Icon />
@@ -117,7 +118,7 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
             {isPinned ? t`Unpin thread` : t`Pin thread`}
           </ContextMenuItem>
           {canFork ? (
-            <ContextMenuItem disabled={thread.externalId === null} onSelect={() => void handleFork()}>
+            <ContextMenuItem disabled={thread.externalId === null || isRemote} onSelect={() => void handleFork()}>
               <GitForkIcon />
               <Trans>Fork thread</Trans>
             </ContextMenuItem>

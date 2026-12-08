@@ -6,7 +6,7 @@ import { projectItemValue } from '@/features/sidebar/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ActiveLocation } from '@/features/workspace/types'
-import { paletteProjects, pickProjectFolder, useScratchLocation } from '@/features/workspace/utils'
+import { localProjects, paletteProjects, pickProjectFolder, useScratchLocation } from '@/features/workspace/utils'
 import { CheckIcon, ChevronDownIcon, FolderPlusIcon, PinIcon } from 'lucide-react'
 
 const NO_PROJECT_ITEM = 'no project scratch folder'
@@ -58,7 +58,7 @@ export const ProjectPicker = ({ location }: { location: ActiveLocation | null })
             </CommandEmpty>
             {projects.length > 0 ? (
               <CommandGroup heading={t`Projects`}>
-                {paletteProjects(projects).map((project) => (
+                {paletteProjects(localProjects(projects)).map((project) => (
                   <CommandItem
                     key={project.id}
                     value={projectItemValue(project)}

@@ -14,6 +14,18 @@ import {
   replaceAttachmentTokens,
   useMicrophoneCapture
 } from '@/features/composer/utils'
+import {
+  isRemote,
+  isRemoteThread,
+  refuseOnRemote,
+  remoteAnswerApproval,
+  remoteAnswerQuestion,
+  remoteSend,
+  remoteSetChoice,
+  remoteSettle,
+  remoteSnooze,
+  remoteStop
+} from '@/features/environments/utils'
 import { baseName } from '@/features/files/paths'
 import { memoryRequestFor } from '@/features/memory/utils'
 import { capabilitiesOf, useProviders } from '@/features/models/store'
@@ -169,11 +181,14 @@ const optionsOf = (
 
 export const isRunning = (thread: Thread) => thread.turnStartedAt !== null
 
+// Null for a remote thread: its folder is on the other machine, so nothing here reads or runs in it.
 export const threadRootIn = (projects: Array<Project>, thread: Thread) =>
-  thread.cwd ??
-  (thread.projectId === null
-    ? thread.scratchPath
-    : (projects.find((project) => project.id === thread.projectId)?.path ?? null))
+  isRemote(thread)
+    ? null
+    : (thread.cwd ??
+      (thread.projectId === null
+        ? thread.scratchPath
+        : (projects.find((project) => project.id === thread.projectId)?.path ?? null)))
 
 // A branch switch changes the files under every thread working in that folder, not only the one asking.
 export const useIsFolderBusy = (root: string | null) =>
@@ -221,7 +236,7 @@ export const toComposerImages = (prompt: Prompt): Array<ComposerImage> =>
     previewUrl: `data:${image.mediaType};base64,${image.dataBase64}`
   }))
 
-const toPrompt = (submission: ComposerSubmission, root: string | null): Prompt => ({
+export const toPrompt = (submission: ComposerSubmission, root: string | null): Prompt => ({
   text: replaceAttachmentTokens(submission.text, submission.attachments, (attachment) =>
     attachmentMention(attachment, root)
   ),
@@ -563,6 +578,7 @@ const interruptsBeforeClose = new Map<string, Promise<void>>()
 export const deleteThread = (threadId: string) => {
   const thread = findThread(threadId)
   if (!thread) return
+  if (isRemote(thread)) return refuseOnRemote()
   // Closing the process ends a Claude turn, but a Codex turn lives on in the shared app server until interrupted.
   if (isRunning(thread) && opened.has(threadId)) {
     interruptsBeforeClose.set(
@@ -779,6 +795,10 @@ const addExtraDirs = (thread: Thread, dirs: Array<string>) => {
 export const submitPrompt = (threadId: string, submission: ComposerSubmission) => {
   const thread = findThread(threadId)
   if (!thread) return false
+  if (isRemote(thread)) {
+    void remoteSend(threadId, toPrompt(submission, null))
+    return true
+  }
   const root = threadRoot(thread)
   const prompt = toPrompt(submission, root)
   const command =
@@ -807,6 +827,11 @@ export const submitPrompt = (threadId: string, submission: ComposerSubmission) =
 
 export const unparkThread = (threadId: string) => {
   const thread = findThread(threadId)
+  if (thread && isRemote(thread)) {
+    if (thread.settledAt !== null) remoteSettle(threadId, false)
+    else if (thread.snoozedUntil !== null) remoteSnooze(threadId, null)
+    return
+  }
   if (thread && (thread.settledAt !== null || thread.snoozedUntil !== null || thread.archivedAt !== null))
     useWorkspace.getState().updateThread(threadId, { settledAt: null, snoozedUntil: null, archivedAt: null })
 }
@@ -854,6 +879,7 @@ export const answerApproval = async (
   decision: ApprovalDecision,
   denyReason: string | null = null
 ) => {
+  if (isRemoteThread(threadId)) return remoteAnswerApproval(threadId, requestId, decision)
   try {
     await ipc.agentAnswerApproval(threadId, requestId, decision, denyReason)
   } catch (error) {
@@ -865,6 +891,7 @@ export const answerApproval = async (
 
 // `null` declines the questions.
 export const answerQuestion = async (threadId: string, requestId: string, answers: Array<string> | null) => {
+  if (isRemoteThread(threadId)) return remoteAnswerQuestion(threadId, requestId, answers)
   try {
     await ipc.agentAnswerQuestion(threadId, requestId, answers)
   } catch (error) {
@@ -877,6 +904,7 @@ export const answerQuestion = async (threadId: string, requestId: string, answer
 export const stopTurn = (threadId: string) => {
   const thread = findThread(threadId)
   if (!thread || !isRunning(thread)) return
+  if (isRemote(thread)) return remoteStop(threadId)
   liveState(threadId).stopRequested = true
   if (!opened.has(threadId)) return
   ipc.sessionInterrupt(threadId).catch(notifyStopFailed)
@@ -885,6 +913,7 @@ export const stopTurn = (threadId: string) => {
 export const updateQueued = (threadId: string, original: QueuedPrompt, text: string) => {
   const thread = findThread(threadId)
   if (!thread) return
+  if (isRemote(thread)) return refuseOnRemote()
   if (thread.queue.some((item) => item.id === original.id)) {
     change(threadId, (current) => ({
       ...current,
@@ -896,11 +925,14 @@ export const updateQueued = (threadId: string, original: QueuedPrompt, text: str
   toast(t`That prompt was already sent, so your edit was queued as a new prompt`)
 }
 
-export const removeQueued = (threadId: string, itemId: string) =>
+export const removeQueued = (threadId: string, itemId: string) => {
+  if (isRemoteThread(threadId)) return refuseOnRemote()
   change(threadId, (thread) => ({ ...thread, queue: thread.queue.filter((item) => item.id !== itemId) }))
+}
 
 // A `beforeId` no longer in the queue was sent during the drag, so the item takes its place at the front.
-export const moveQueued = (threadId: string, itemId: string, beforeId: string | null) =>
+export const moveQueued = (threadId: string, itemId: string, beforeId: string | null) => {
+  if (isRemoteThread(threadId)) return refuseOnRemote()
   change(threadId, (thread) => {
     const moved = thread.queue.find((item) => item.id === itemId)
     if (!moved) return thread
@@ -909,11 +941,13 @@ export const moveQueued = (threadId: string, itemId: string, beforeId: string | 
     queue.splice(Math.max(0, index), 0, moved)
     return { ...thread, queue }
   })
+}
 
 export const sendQueuedNow = (threadId: string, itemId: string) => {
   const thread = findThread(threadId)
   const item = thread?.queue.find((candidate) => candidate.id === itemId)
   if (!thread || !item) return
+  if (isRemote(thread)) return refuseOnRemote()
   if (isRunning(thread)) {
     liveState(threadId).sendNowId = itemId
     stopTurn(threadId)
@@ -968,6 +1002,10 @@ export const editFromHere = async (threadId: string, itemId: string, revertFiles
   const index = thread?.items.findIndex((item) => item.id === itemId) ?? -1
   const item = thread?.items[index]
   if (!thread || item?.kind !== 'user' || !item.messageId) return null
+  if (isRemote(thread)) {
+    refuseOnRemote()
+    return null
+  }
   if (isRunning(thread)) {
     toast.error(t`Stop the current turn before editing`)
     return null
@@ -998,6 +1036,10 @@ export const editFromHere = async (threadId: string, itemId: string, revertFiles
 export const forkThread = async (threadId: string, fromItemId: string | null) => {
   const source = findThread(threadId)
   if (!source) return null
+  if (isRemote(source)) {
+    refuseOnRemote()
+    return null
+  }
   if (!source.externalId) {
     toast.error(t`Send a prompt before forking this thread`)
     return null
@@ -1055,6 +1097,7 @@ export const forkThread = async (threadId: string, fromItemId: string | null) =>
 export const changeChoice = async (threadId: string, next: ModelChoice) => {
   const thread = findThread(threadId)
   if (!thread) return
+  if (isRemote(thread)) return remoteSetChoice(threadId, next)
   const current = threadChoice(thread)
   useProviders.getState().setLastChoice(next)
   if (next.instanceId !== current.instanceId) {
@@ -1091,7 +1134,7 @@ useWorkspace.subscribe((state, previous) => {
   if (state.threads === previous.threads || state.threads.length >= previous.threads.length) return
   const kept = new Set(state.threads.map((thread) => thread.id))
   for (const thread of previous.threads) {
-    if (kept.has(thread.id)) continue
+    if (kept.has(thread.id) || isRemote(thread)) continue
     const project = previous.projects.find((candidate) => candidate.id === thread.projectId)
     const interrupt = interruptsBeforeClose.get(thread.id) ?? Promise.resolve()
     interruptsBeforeClose.delete(thread.id)
@@ -1230,7 +1273,9 @@ export const useDictation = () => {
 export const watchKeepAwake = () => {
   let isOn = false
   const sync = () => {
-    const wanted = useSettings.getState().keepAwake && useWorkspace.getState().threads.some(isRunning)
+    const wanted =
+      useSettings.getState().keepAwake &&
+      useWorkspace.getState().threads.some((thread) => isRunning(thread) && !isRemote(thread))
     if (wanted === isOn) return
     isOn = wanted
     ipc.powerKeepAwake(wanted).catch((error: unknown) => console.error('Could not change keeping the Mac awake', error))
@@ -1258,6 +1303,7 @@ const autoSettleThreads = (now: number) => {
   const idle = threads.filter(
     (thread) =>
       threadBucket(thread, now) === 'active' &&
+      !isRemote(thread) &&
       thread.pinnedAt === null &&
       !(autoSettleKeepUnread && thread.unread) &&
       !isRunning(thread) &&

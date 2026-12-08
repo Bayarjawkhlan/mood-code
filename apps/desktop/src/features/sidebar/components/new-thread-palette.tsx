@@ -11,6 +11,8 @@ import {
 } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Kbd } from '@/components/ui/kbd'
+import { useEnvironments } from '@/features/environments/store'
+import { isConnected, remoteProjectGroups } from '@/features/environments/utils'
 import { NEW_THREAD_PROJECT } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
 import { useCommandKeys } from '@/features/shortcuts/store'
@@ -19,7 +21,7 @@ import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { NO_PROJECT, PROJECT_SHORTCUT_COUNT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ProjectChoice } from '@/features/workspace/types'
-import { paletteProjects, pickProjectFolder, useDefaultThreadProject } from '@/features/workspace/utils'
+import { localProjects, paletteProjects, pickProjectFolder, useDefaultThreadProject } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 import { FolderPlusIcon, PinIcon } from 'lucide-react'
 import { projectItemValue, useStartDraft } from '../utils'
@@ -31,6 +33,7 @@ export const NewThreadPalette = () => {
   const isOpen = useWorkspace((state) => state.paletteOpen)
   const setOpen = useWorkspace((state) => state.setPaletteOpen)
   const projects = useWorkspace((state) => state.projects)
+  const environments = useEnvironments((state) => state.environments)
   const defaultProject = useDefaultThreadProject()
   const isNoProjectDefault = useSettings((state) => state.newThreadProject === NEW_THREAD_PROJECT.none)
   const noProjectKeys = useCommandKeys('thread.newWithoutProject')
@@ -65,7 +68,8 @@ export const NewThreadPalette = () => {
     target?.focus()
   }
 
-  const ordered = paletteProjects(projects)
+  const ordered = paletteProjects(localProjects(projects))
+  const remoteGroups = remoteProjectGroups(projects, environments)
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
     if (!event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -135,6 +139,24 @@ export const NewThreadPalette = () => {
                 ))}
               </CommandGroup>
             ) : null}
+            {remoteGroups.map(({ environment, projects: group }) => (
+              <CommandGroup key={environment.id} heading={environment.name}>
+                {group.map((project) => (
+                  <CommandItem
+                    key={project.id}
+                    value={`${projectItemValue(project)} ${environment.name}`}
+                    onSelect={() => handleChoose(project.id)}
+                    className={cn('gap-2.5', !isConnected(environment.status) && 'opacity-60')}
+                  >
+                    <ProjectAvatar project={project} size='md' />
+                    <span className='shrink-0 font-medium'>{project.name}</span>
+                    <span className='min-w-0 truncate text-xs text-muted-foreground'>
+                      {environment.name} · {project.path}
+                    </span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ))}
             <CommandGroup forceMount>
               <CommandItem
                 value={NO_PROJECT_VALUE}

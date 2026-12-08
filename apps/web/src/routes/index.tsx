@@ -45,7 +45,7 @@ const Hero = () => (
     <div className='relative wrap flex flex-col items-center text-center'>
       <p className='flex enter items-center gap-2 rounded-full border border-white/15 px-3 py-1 text-sm text-muted-foreground'>
         <span className='rounded-full bg-orange px-2 py-0.5 text-[11px] font-semibold text-black'>Free</span>
-        Open source desktop app for macOS, Windows and Linux
+        Open source desktop app for macOS
       </p>
       <h1
         className='mt-7 max-w-6xl enter text-5xl leading-[1.02] font-semibold tracking-[-0.045em] text-balance sm:text-6xl lg:text-[5.25rem]'

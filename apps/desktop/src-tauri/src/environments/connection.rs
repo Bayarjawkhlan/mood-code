@@ -14,8 +14,9 @@ use tokio::sync::{Notify, mpsc, oneshot, watch};
 use tokio::time::{Instant, sleep, timeout_at};
 use tokio_tungstenite::tungstenite::Message;
 
-use super::config::SavedEnvironment;
+use super::config::{SavedEnvironment, Via};
 use super::socket;
+use super::ssh::{self, Bootstrap, Tunnel};
 use super::{EnvironmentStatus, Environments};
 use crate::remote::now_millis;
 
@@ -42,6 +43,35 @@ pub(crate) enum Ended {
     NeedsUpdate { remote_version: String },
     Revoked,
     Stopped,
+}
+
+struct Route {
+    addresses: Vec<String>,
+    port: u16,
+    label: Option<String>,
+    _tunnel: Option<Tunnel>,
+}
+
+// Over SSH every session starts the app there if it stopped, then opens a fresh tunnel that lives as long as it.
+async fn route(saved: &SavedEnvironment) -> crate::error::AppResult<Route> {
+    match (saved.via, &saved.ssh) {
+        (Via::Ssh, Some(target)) => {
+            let listening = ssh::bootstrap(target, &Bootstrap::Status).await?;
+            let tunnel = ssh::open_tunnel(target, listening.port).await?;
+            Ok(Route {
+                addresses: vec!["127.0.0.1".into()],
+                port: tunnel.port,
+                label: Some(format!("{} (SSH)", target.host)),
+                _tunnel: Some(tunnel),
+            })
+        }
+        _ => Ok(Route {
+            addresses: saved.addresses.clone(),
+            port: saved.port,
+            label: None,
+            _tunnel: None,
+        }),
+    }
 }
 
 pub fn offline(message: impl Into<String>) -> Outcome {
@@ -160,10 +190,19 @@ pub(crate) async fn session(
     let Ok(remote) = decode::<32>(&saved.remote_key).map(PublicKey::from) else {
         return Ended::Closed("The saved key of this environment is damaged.".into());
     };
-    let (mut ws, address) = match socket::open(&saved.addresses, saved.port).await {
+    let route = tokio::select! {
+        route = route(saved) => route,
+        () = stop_signal(stopped) => return Ended::Stopped,
+    };
+    let route = match route {
+        Ok(route) => route,
+        Err(error) => return Ended::Closed(error.to_string()),
+    };
+    let (mut ws, address) = match socket::open(&route.addresses, route.port).await {
         Ok(opened) => opened,
         Err(error) => return Ended::Closed(error.to_string()),
     };
+    let address = route.label.clone().unwrap_or(address);
     let Ok(ephemeral) = random_secret() else {
         return Ended::Closed("No random source.".into());
     };

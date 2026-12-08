@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use futures_util::SinkExt;
 use mood_protocol::handshake::{
-    DeviceMode, PublicKey, StaticSecret, code_token, decode, device_hs1, encode, key_request_frame,
-    normalize_pair_code, parse_desktop_key, random_secret,
+    DeviceMode, PairSecret, PublicKey, StaticSecret, TokenId, code_token, decode, device_hs1,
+    encode, key_request_frame, normalize_pair_code, parse_desktop_key, random_secret,
 };
 use mood_protocol::{Body, Command, CommandResult, Envelope, Outcome, PROTOCOL_VERSION};
 use serde::{Deserialize, Serialize};
@@ -176,16 +176,50 @@ pub async fn probe(target: Target, device: &StaticSecret) -> AppResult<Probe> {
     })
 }
 
-// Sends hello as well: the remote saves a pairing only after the first encrypted frame proves the key.
 pub async fn pair(
     probe: &Probe,
     device: StaticSecret,
     device_name: String,
     app_version: String,
 ) -> AppResult<Paired> {
-    let remote = PublicKey::from(decode::<32>(&probe.key).map_err(socket::handshake_error)?);
     let (token_id, pair_secret) = code_token(&probe.code).map_err(|_| bad_code())?;
-    let (mut ws, address) = socket::open(&probe.addresses, probe.port).await?;
+    let grant = Grant {
+        token_id,
+        pair_secret,
+    };
+    pair_at(
+        &probe.addresses,
+        probe.port,
+        &probe.key,
+        grant,
+        device,
+        device_name,
+        app_version,
+    )
+    .await
+}
+
+pub struct Grant {
+    pub token_id: TokenId,
+    pub pair_secret: PairSecret,
+}
+
+// Sends hello as well: the remote saves a pairing only after the first encrypted frame proves the key.
+pub async fn pair_at(
+    addresses: &[String],
+    port: u16,
+    key: &str,
+    grant: Grant,
+    device: StaticSecret,
+    device_name: String,
+    app_version: String,
+) -> AppResult<Paired> {
+    let remote = PublicKey::from(decode::<32>(key).map_err(socket::handshake_error)?);
+    let Grant {
+        token_id,
+        pair_secret,
+    } = grant;
+    let (mut ws, address) = socket::open(addresses, port).await?;
     let mode = DeviceMode::Pair {
         token_id,
         pair_secret,

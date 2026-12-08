@@ -257,7 +257,9 @@ fn dispatch(session: &Session, id: String, command: Command) {
         return not_ready(session, id);
     }
     let kind = match command {
-        Command::TerminalOpen { .. } => DispatchKind::TerminalOpen,
+        Command::TerminalOpen { .. } | Command::DesktopTerminalOpen { .. } => {
+            DispatchKind::TerminalOpen
+        }
         _ => DispatchKind::Plain,
     };
     let Some(dispatch_id) = bridge.begin(Dispatch {
@@ -305,7 +307,8 @@ pub fn reply(remote: &Remote, dispatch_id: u64, outcome: Outcome) {
     };
     if dispatch.kind == DispatchKind::TerminalOpen
         && let Outcome::Ok { result } = &outcome
-        && let CommandResult::TerminalOpen { terminal_id } = result.as_ref()
+        && let CommandResult::TerminalOpen { terminal_id }
+        | CommandResult::DesktopTerminalOpen { terminal_id } = result.as_ref()
         && let Ok(terminal) = terminal_id.parse::<u32>()
     {
         remote

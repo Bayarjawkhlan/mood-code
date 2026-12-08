@@ -2,24 +2,30 @@ pub(crate) mod config;
 pub(crate) mod connection;
 pub(crate) mod pairing;
 mod socket;
+pub(crate) mod ssh;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
-use mood_protocol::handshake::{PublicKey, StaticSecret, decode};
+use mood_protocol::handshake::{
+    PAIR_SECRET_BYTES, PublicKey, StaticSecret, TOKEN_ID_BYTES, decode, random_bytes,
+};
 use mood_protocol::{Command, Event, Outcome};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
+use tokio::sync::oneshot;
 
 use crate::error::{AppError, AppResult, blocking};
+use crate::remote::grants::hex;
 use crate::remote::keys::{self, CLIENT_KEY};
 use crate::remote::pairing::fingerprint;
 use crate::remote::{machine_name, now_millis};
 use config::{EnvironmentsConfig, SavedEnvironment, Via};
 use connection::Handle;
-use pairing::Probe;
+use pairing::{Grant, Probe};
+use ssh::{Bootstrap, SshHost, SshTarget};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(
@@ -62,9 +68,31 @@ pub struct EnvironmentView {
     addresses: Vec<String>,
     port: u16,
     via: Via,
+    ssh: Option<SshTarget>,
     added_at: u64,
     fingerprint: String,
     status: EnvironmentStatus,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SshProbe {
+    target: SshTarget,
+    machine_name: String,
+    port: u16,
+    key: String,
+    fingerprint: String,
+    device_fingerprint: String,
+}
+
+struct NewEnvironment {
+    machine_name: String,
+    addresses: Vec<String>,
+    port: u16,
+    key: String,
+    device_id: String,
+    via: Via,
+    ssh: Option<SshTarget>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -83,7 +111,7 @@ pub enum EnvironmentMessage {
     },
     Event {
         id: String,
-        event: Event,
+        event: Box<Event>,
     },
 }
 
@@ -98,6 +126,8 @@ struct Inner {
     statuses: Mutex<HashMap<String, EnvironmentStatus>>,
     handles: Mutex<HashMap<String, Handle>>,
     channel: Mutex<Option<Channel<EnvironmentMessage>>>,
+    // The Add dialog's pairing in flight; dropping or firing it abandons that pairing.
+    pairing: Mutex<Option<oneshot::Sender<()>>>,
 }
 
 #[derive(Clone, Default)]
@@ -218,7 +248,7 @@ impl Environments {
     fn forward(&self, id: &str, event: Event) {
         self.send(EnvironmentMessage::Event {
             id: id.to_owned(),
-            event,
+            event: Box::new(event),
         });
     }
 
@@ -242,6 +272,7 @@ impl Environments {
             addresses: saved.addresses.clone(),
             port: saved.port,
             via: saved.via,
+            ssh: saved.ssh.clone(),
             added_at: saved.added_at,
             fingerprint,
             status: self.status(&saved.id),
@@ -282,24 +313,22 @@ impl Environments {
         connection::request(sender, command, &saved.name).await
     }
 
-    fn add(&self, probe: &Probe, device_id: String, address: String) -> AppResult<EnvironmentView> {
-        let mut addresses = vec![address];
-        for other in &probe.addresses {
-            if !addresses.contains(other) {
-                addresses.push(other.clone());
-            }
-        }
-        let name = config::clean_name(&probe.machine_name)
-            .or_else(|_| config::clean_name(&addresses[0]))?;
+    fn add(&self, new: NewEnvironment) -> AppResult<EnvironmentView> {
+        let name = config::clean_name(&new.machine_name)
+            .or_else(|_| config::clean_name(new.addresses.first().map_or("", String::as_str)))
+            .or_else(|_| {
+                config::clean_name(new.ssh.as_ref().map_or("", |target| target.host.as_str()))
+            })?;
         let saved = SavedEnvironment {
             id: uuid::Uuid::new_v4().to_string(),
             name: name.clone(),
             machine_name: name,
-            addresses,
-            port: probe.port,
-            remote_key: probe.key.clone(),
-            device_id,
-            via: Via::Link,
+            addresses: new.addresses,
+            port: new.port,
+            remote_key: new.key,
+            device_id: new.device_id,
+            via: new.via,
+            ssh: new.ssh,
             added_at: now_millis(),
         };
         self.update_config(|config| {
@@ -309,6 +338,32 @@ impl Environments {
         self.start(&saved.id);
         self.listed();
         Ok(self.view(&saved))
+    }
+
+    // A newer attempt or Cancel ends this one; a pairing that finishes after either is never saved.
+    async fn cancellable<T>(&self, work: impl Future<Output = AppResult<T>>) -> AppResult<T> {
+        let (cancel, cancelled) = oneshot::channel();
+        *lock(&self.0.pairing)? = Some(cancel);
+        let result = tokio::select! {
+            result = work => result,
+            _ = cancelled => return Err(AppError::msg("Pairing was cancelled.")),
+        };
+        if lock(&self.0.pairing)?.take().is_none() {
+            return Err(AppError::msg("Pairing was cancelled."));
+        }
+        result
+    }
+
+    fn cancel_pairing(&self) {
+        if let Ok(mut pairing) = self.0.pairing.lock()
+            && let Some(cancel) = pairing.take()
+        {
+            let _ = cancel.send(());
+        }
+    }
+
+    fn device_fingerprint(&self, key: &StaticSecret) -> String {
+        fingerprint(PublicKey::from(key).as_bytes())
     }
 
     fn rename(&self, id: &str, name: &str) -> AppResult<()> {
@@ -382,16 +437,125 @@ pub async fn environment_pair(
     environments: State<'_, Environments>,
     probe: Probe,
 ) -> AppResult<EnvironmentView> {
+    let environments = environments.inner().clone();
     let key = environments.loaded_key().await?;
-    let paired = pairing::pair(
+    let work = pairing::pair(
         &probe,
         StaticSecret::from(key.to_bytes()),
         machine_name(),
         environments.app_version(),
-    )
-    .await?;
-    let saving = environments.inner().clone();
-    blocking(move || saving.add(&probe, paired.device_id, paired.address)).await
+    );
+    let paired = environments.cancellable(work).await?;
+    let mut addresses = vec![paired.address];
+    for other in &probe.addresses {
+        if !addresses.contains(other) {
+            addresses.push(other.clone());
+        }
+    }
+    let new = NewEnvironment {
+        machine_name: probe.machine_name,
+        addresses,
+        port: probe.port,
+        key: probe.key,
+        device_id: paired.device_id,
+        via: Via::Link,
+        ssh: None,
+    };
+    blocking(move || environments.add(new)).await
+}
+
+#[tauri::command]
+pub async fn environment_pair_cancel(environments: State<'_, Environments>) -> AppResult<()> {
+    environments.cancel_pairing();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn environment_ssh_hosts(app: AppHandle) -> AppResult<Vec<SshHost>> {
+    let home = app.path().home_dir()?;
+    blocking(move || Ok(ssh::read_hosts(&home))).await
+}
+
+#[tauri::command]
+pub async fn environment_ssh_probe(
+    environments: State<'_, Environments>,
+    host: String,
+    user: String,
+    port: Option<u16>,
+) -> AppResult<SshProbe> {
+    let environments = environments.inner().clone();
+    let target = ssh::clean_target(&host, &user, port)?;
+    let key = environments.loaded_key().await?;
+    let listening = environments
+        .cancellable(ssh::bootstrap(&target, &Bootstrap::Status))
+        .await?;
+    let remote = decode::<32>(&listening.key)
+        .map_err(|_| AppError::msg("The other computer's key could not be read."))?;
+    Ok(SshProbe {
+        target,
+        machine_name: listening.name,
+        port: listening.port,
+        key: listening.key,
+        fingerprint: fingerprint(&remote),
+        device_fingerprint: environments.device_fingerprint(&key),
+    })
+}
+
+// The key read over SSH when the user checked it must still be the key that answers through the tunnel.
+#[tauri::command]
+pub async fn environment_ssh_pair(
+    environments: State<'_, Environments>,
+    probe: SshProbe,
+) -> AppResult<EnvironmentView> {
+    let environments = environments.inner().clone();
+    let key = environments.loaded_key().await?;
+    let token_id =
+        random_bytes::<TOKEN_ID_BYTES>().map_err(|error| AppError::msg(error.to_string()))?;
+    let pair_secret =
+        random_bytes::<PAIR_SECRET_BYTES>().map_err(|error| AppError::msg(error.to_string()))?;
+    let (token_hex, secret_hex) = (hex(&token_id[..]), hex(&pair_secret[..]));
+    let target = probe.target.clone();
+    let device_name = machine_name();
+    let app_version = environments.app_version();
+    let work = async {
+        let mode = Bootstrap::Grant {
+            token_hex: &token_hex,
+            secret_hex: &secret_hex,
+        };
+        let listening = ssh::bootstrap(&target, &mode).await?;
+        if listening.key != probe.key {
+            return Err(AppError::msg(
+                "The other computer's key changed since you checked it. Start again.",
+            ));
+        }
+        let tunnel = ssh::open_tunnel(&target, listening.port).await?;
+        let grant = Grant {
+            token_id: *token_id,
+            pair_secret,
+        };
+        let paired = pairing::pair_at(
+            &["127.0.0.1".to_owned()],
+            tunnel.port,
+            &probe.key,
+            grant,
+            StaticSecret::from(key.to_bytes()),
+            device_name,
+            app_version,
+        )
+        .await?;
+        Ok((paired, listening.port))
+    };
+    let (paired, port) = environments.cancellable(work).await?;
+    let new = NewEnvironment {
+        machine_name: probe.machine_name,
+        addresses: Vec::new(),
+        port,
+        key: probe.key,
+        device_id: paired.device_id,
+        via: Via::Ssh,
+        ssh: Some(probe.target),
+    };
+    blocking(move || environments.add(new)).await
 }
 
 #[tauri::command]
@@ -438,5 +602,48 @@ pub fn shutdown(app: &AppHandle) {
         for handle in handles.values() {
             let _ = handle.stop.send(true);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_cancelled_pairing_never_returns_its_result() {
+        let environments = Environments::default();
+        let (allow, allowed) = oneshot::channel::<()>();
+        let waiting = environments.clone();
+        let pairing = tokio::spawn(async move {
+            waiting
+                .cancellable(async {
+                    let _ = allowed.await;
+                    Ok("paired")
+                })
+                .await
+        });
+        while lock(&environments.0.pairing).unwrap().is_none() {
+            tokio::task::yield_now().await;
+        }
+        environments.cancel_pairing();
+        let _ = allow.send(());
+        assert!(pairing.await.unwrap().is_err());
+
+        let finished = environments.cancellable(async { Ok("paired") }).await;
+        assert_eq!(finished.unwrap(), "paired");
+        assert!(lock(&environments.0.pairing).unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn a_pairing_that_finished_as_cancel_was_pressed_is_dropped() {
+        let environments = Environments::default();
+        let canceller = environments.clone();
+        let result = environments
+            .cancellable(async move {
+                canceller.cancel_pairing();
+                Ok("paired")
+            })
+            .await;
+        assert!(result.is_err());
     }
 }

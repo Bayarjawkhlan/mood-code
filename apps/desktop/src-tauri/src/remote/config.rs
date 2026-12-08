@@ -17,6 +17,8 @@ pub enum ListenMode {
     #[default]
     All,
     Tailscale,
+    // Reached only through an SSH tunnel from another desktop.
+    Localhost,
 }
 
 // Set by which pairing the device redeemed, never by what it claims; devices saved before desktops are phones.

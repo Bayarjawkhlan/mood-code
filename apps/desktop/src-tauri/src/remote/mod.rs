@@ -1,6 +1,7 @@
 mod bridge;
 pub mod config;
 mod files;
+pub mod grants;
 mod hub;
 pub mod keys;
 mod net;
@@ -340,6 +341,7 @@ impl Remote {
             ListenMode::Tailscale => net::tailscale_address(&net::addresses())
                 .map(IpAddr::V4)
                 .ok_or_else(|| "Tailscale is not running on this computer.".to_owned()),
+            ListenMode::Localhost => Ok(IpAddr::V4(Ipv4Addr::LOCALHOST)),
         }
     }
 
@@ -367,6 +369,7 @@ impl Remote {
                 Ok(started) => {
                     let port = started.port;
                     *running = Some(started);
+                    self.write_listening(port);
                     ServerState::Listening { port }
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => {
@@ -381,8 +384,32 @@ impl Remote {
         self.connections_changed();
     }
 
+    fn write_listening(&self, port: u16) {
+        let (Ok(data_dir), Some(key)) = (self.data_dir(), self.desktop_key()) else {
+            return;
+        };
+        let listening = grants::Listening {
+            pid: std::process::id(),
+            port,
+            key: encode(server::desktop_public_key(&key).as_bytes()),
+            name: machine_name(),
+            version: self.app_version(),
+        };
+        grants::write_listening(data_dir, &listening);
+    }
+
+    fn ssh_grant(
+        &self,
+        token_id: &mood_protocol::handshake::TokenId,
+    ) -> Option<mood_protocol::handshake::PairSecret> {
+        grants::redeem(self.data_dir().ok()?, token_id, now_millis() / 1000)
+    }
+
     // Live sessions and a phone waiting on Allow end too, not only the accept loop.
     fn stop_server(&self, running: &server::Running) {
+        if let Ok(data_dir) = self.data_dir() {
+            grants::remove_listening(data_dir);
+        }
         self.bump_generation();
         self.0.pairing.cancel();
         running.stop();
@@ -420,6 +447,9 @@ impl Remote {
     }
 
     pub fn shutdown(&self) {
+        if let Ok(data_dir) = self.data_dir() {
+            grants::remove_listening(data_dir);
+        }
         self.0.hub.close_all(close_code::GOING_AWAY, None);
     }
 
@@ -432,8 +462,10 @@ impl Remote {
     fn pair_addresses(config: &RemoteConfig, addresses: &[NetAddress]) -> Vec<String> {
         let mut list: Vec<String> = addresses
             .iter()
-            .filter(|address| {
-                config.listen == ListenMode::All || address.kind == net::AddressKind::Tailscale
+            .filter(|address| match config.listen {
+                ListenMode::All => true,
+                ListenMode::Tailscale => address.kind == net::AddressKind::Tailscale,
+                ListenMode::Localhost => false,
             })
             .map(|address| address.ip.clone())
             .collect();
@@ -644,6 +676,11 @@ pub async fn remote_reply(
 #[tauri::command]
 pub async fn remote_file_list(root: String, path: String) -> AppResult<Outcome> {
     blocking(move || Ok(outcome(files::list(Path::new(&root), &path)))).await
+}
+
+#[tauri::command]
+pub async fn remote_file_write(root: String, path: String, text: String) -> AppResult<Outcome> {
+    blocking(move || Ok(outcome(files::write(Path::new(&root), &path, &text)))).await
 }
 
 #[tauri::command]

@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use super::ssh::SshTarget;
 use crate::error::{AppError, AppResult};
 use crate::workspace::fs::write_atomic;
 
@@ -14,6 +15,7 @@ const MAX_NAME_CHARS: usize = 64;
 pub enum Via {
     #[default]
     Link,
+    Ssh,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -28,6 +30,9 @@ pub struct SavedEnvironment {
     pub device_id: String,
     #[serde(default)]
     pub via: Via,
+    // Set when `via` is SSH: `port` is then the server's port on the other machine, reached through a tunnel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ssh: Option<SshTarget>,
     pub added_at: u64,
 }
 
@@ -143,6 +148,25 @@ mod tests {
         );
         assert!(parse(br#"{"version":2}"#).is_err());
         assert!(parse(b"not json").is_err());
+    }
+
+    #[test]
+    fn an_ssh_environment_keeps_its_target() {
+        let raw = br#"{"version":1,"environments":[{"id":"e2","name":"Pi","machineName":"pi","addresses":[],
+            "port":47321,"remoteKey":"AAAA","deviceId":"d2","via":"ssh","ssh":{"host":"pi","user":"me","port":2222},
+            "addedAt":5}]}"#;
+        let config = parse(raw).unwrap();
+        let environment = config.get("e2").unwrap();
+        assert_eq!(environment.via, Via::Ssh);
+        let ssh = environment.ssh.as_ref().unwrap();
+        assert_eq!(
+            (ssh.host.as_str(), ssh.user.as_deref(), ssh.port),
+            ("pi", Some("me"), Some(2222))
+        );
+        assert_eq!(
+            parse(&serde_json::to_vec(&config).unwrap()).unwrap(),
+            config
+        );
     }
 
     #[test]

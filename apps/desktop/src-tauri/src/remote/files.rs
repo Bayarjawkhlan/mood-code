@@ -2,7 +2,7 @@ use std::fs::{File, OpenOptions};
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
-use mood_protocol::commands::MAX_FILE_READ_BYTES;
+use mood_protocol::commands::{MAX_FILE_READ_BYTES, MAX_FILE_WRITE_BYTES};
 use mood_protocol::views::{FileEntry, FileKind};
 use mood_protocol::{CommandResult, ErrorCode, ProtocolError};
 
@@ -238,6 +238,45 @@ pub fn read(root: &Path, path: &str, max_bytes: Option<u32>) -> FileResult {
     })
 }
 
+// The folder must exist inside the root and the file, when it exists, must be a regular file: the rename that makes
+// the write atomic would otherwise replace a symlink and write through nothing, or clobber a folder.
+pub fn write(root: &Path, path: &str, text: &str) -> FileResult {
+    if text.len() > MAX_FILE_WRITE_BYTES {
+        return Err(ProtocolError::new(
+            ErrorCode::BadRequest,
+            "That file is too large to save from another computer.",
+        ));
+    }
+    let root = root.canonicalize().map_err(|error| io_error(&error))?;
+    let clean = relative(path)?;
+    let name = clean.file_name().ok_or_else(not_a_file)?.to_owned();
+    let folder = root
+        .join(clean.parent().unwrap_or(Path::new("")))
+        .canonicalize()
+        .map_err(|error| io_error(&error))?;
+    if !folder.starts_with(&root) {
+        return Err(forbidden());
+    }
+    let target = folder.join(&name);
+    match target.symlink_metadata() {
+        Ok(metadata) if metadata.is_symlink() => return Err(forbidden()),
+        Ok(metadata) if !metadata.is_file() => return Err(not_a_file()),
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(io_error(&error)),
+    }
+    crate::workspace::fs::write_atomic(&target, text.as_bytes()).map_err(|_| {
+        ProtocolError::new(
+            ErrorCode::Internal,
+            "The computer could not save that file.",
+        )
+    })?;
+    Ok(CommandResult::FileWrite {
+        path: clean.to_string_lossy().replace('\\', "/"),
+        size: text.len() as u64,
+    })
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use std::os::unix::fs::symlink;
@@ -434,5 +473,53 @@ mod tests {
         assert!(serde_json::to_string(&text).unwrap().len() <= MAX_TEXT_JSON_BYTES + 2);
         assert_eq!(fit_json("a\"b", 3), "a\"");
         assert_eq!(fit_json("héllo", 100), "héllo");
+    }
+
+    #[test]
+    fn writes_stay_inside_the_project_and_never_follow_symlinks() {
+        let (root, outside) = project();
+        let CommandResult::FileWrite { path, size } =
+            write(root.path(), "src/main.rs", "fn main() { run() }\n").unwrap()
+        else {
+            panic!("not a write");
+        };
+        assert_eq!((path.as_str(), size), ("src/main.rs", 20));
+        assert_eq!(
+            std::fs::read_to_string(root.path().join("src/main.rs")).unwrap(),
+            "fn main() { run() }\n"
+        );
+        assert!(write(root.path(), "src/new.rs", "x").is_ok());
+        assert!(root.path().join("src/new.rs").is_file());
+        for path in [
+            "../x.txt",
+            "/tmp/x.txt",
+            "leak-dir/secret.txt",
+            "src/../../x",
+        ] {
+            assert_eq!(
+                code(write(root.path(), path, "x")),
+                ErrorCode::ForbiddenPath,
+                "{path}"
+            );
+        }
+        assert_eq!(
+            code(write(root.path(), "leak.txt", "x")),
+            ErrorCode::ForbiddenPath
+        );
+        assert_eq!(
+            std::fs::read_to_string(outside.path().join("secret.txt")).unwrap(),
+            "secret"
+        );
+        assert_eq!(code(write(root.path(), "src", "x")), ErrorCode::BadRequest);
+        assert_eq!(code(write(root.path(), "", "x")), ErrorCode::BadRequest);
+        assert_eq!(
+            code(write(root.path(), "missing/x.rs", "x")),
+            ErrorCode::NotFound
+        );
+        let huge = "x".repeat(MAX_FILE_WRITE_BYTES + 1);
+        assert_eq!(
+            code(write(root.path(), "big.txt", &huge)),
+            ErrorCode::BadRequest
+        );
     }
 }

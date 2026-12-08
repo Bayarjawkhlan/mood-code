@@ -400,10 +400,22 @@ async fn serve(
             (Admitted::Known { device_id }, hs2, keys)
         }
         HandshakeMode::Pair => {
-            let redeemed = received
-                .token_id()
-                .and_then(|token| remote.0.pairing.redeem(token, now_millis()));
-            let Some((secret, kind)) = redeemed else {
+            // An SSH grant only counts through the tunnel, which ends on this machine's loopback.
+            let redeemed = received.token_id().and_then(|token| {
+                remote
+                    .0
+                    .pairing
+                    .redeem(token, now_millis())
+                    .map(|(secret, kind)| (secret, kind, false))
+                    .or_else(|| {
+                        peer.ip()
+                            .is_loopback()
+                            .then(|| remote.ssh_grant(token))
+                            .flatten()
+                            .map(|secret| (secret, DeviceKind::Desktop, true))
+                    })
+            });
+            let Some((secret, kind, over_ssh)) = redeemed else {
                 let message = "This pairing code expired or was already used. Show a new one on the computer.";
                 refuse(
                     &mut ws,
@@ -427,9 +439,10 @@ async fn serve(
                 public_key: payload.device_pk.clone(),
                 kind,
             };
-            if !remote
-                .approve_pairing(&device, opened.device_public_key())
-                .await
+            if !over_ssh
+                && !remote
+                    .approve_pairing(&device, opened.device_public_key())
+                    .await
             {
                 let message = "The computer did not allow this device.";
                 refuse(
@@ -1361,6 +1374,7 @@ mod tests {
             remote_key: probe.key.clone(),
             device_id: paired.device_id,
             via: Via::Link,
+            ssh: None,
             added_at: 0,
         };
         let (requests, mut receiver) = tokio::sync::mpsc::channel(4);
@@ -1391,6 +1405,52 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_ssh_grant_pairs_a_desktop_once_without_asking() {
+        let desktop = desktop(true).await;
+        let token_id = [5u8; 16];
+        let secret = [6u8; 32];
+        let grants = desktop._dir.path().join(super::super::grants::GRANTS_DIR);
+        std::fs::create_dir_all(&grants).unwrap();
+        let expires = now_millis() / 1000 + 60;
+        let grant = format!("{} {expires}", super::super::grants::hex(&secret));
+        std::fs::write(
+            super::super::grants::grant_path(desktop._dir.path(), &token_id),
+            &grant,
+        )
+        .unwrap();
+        let mode = || DeviceMode::Pair {
+            token_id,
+            pair_secret: mood_protocol::handshake::PairSecret::new(secret),
+            device_name: "Laptop".into(),
+            platform: "macos".into(),
+        };
+        let (ws, handshake_state, hs2) = handshake(&desktop, random_secret().unwrap(), mode())
+            .await
+            .ok()
+            .unwrap();
+        let client = finish(ws, handshake_state, hs2).await;
+        let config = desktop.remote.config().unwrap();
+        assert_eq!(
+            config.device(&client.device_id).unwrap().kind,
+            DeviceKind::Desktop
+        );
+        assert!(
+            desktop
+                .remote
+                .0
+                .pairing
+                .status(now_millis())
+                .request
+                .is_none()
+        );
+        assert!(
+            handshake(&desktop, random_secret().unwrap(), mode())
+                .await
+                .is_err()
+        );
     }
 
     #[tokio::test(flavor = "multi_thread")]

@@ -5,6 +5,7 @@ use crate::app::store;
 use crate::error::AppResult;
 
 const MAIN_WINDOW: &str = "main";
+const HIDDEN_FLAG: &str = "--hidden";
 
 struct Theme {
     id: &'static str,
@@ -167,6 +168,10 @@ pub fn create_main(app: &AppHandle) -> tauri::Result<()> {
         builder = builder
             .background_color(saved.background)
             .initialization_script(init_script(&saved));
+    }
+    // Started over SSH as another desktop's environment: the web view runs, the window waits in the tray.
+    if std::env::args().any(|arg| arg == HIDDEN_FLAG) {
+        builder = builder.visible(false);
     }
     builder.build()?;
     Ok(())

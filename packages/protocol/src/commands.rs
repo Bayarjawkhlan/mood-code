@@ -90,9 +90,13 @@ pub enum Command {
     UnwatchThread {
         thread_id: String,
     },
+    // `images` needs `promptImages.v1`: an older desktop ignores the field and sends the text alone.
     SendPrompt {
         thread_id: String,
         text: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<Vec<PromptImage>>", optional))]
+        images: Vec<PromptImage>,
     },
     // `projectId` missing starts a thread without a project; that, `choice` and `images` need `newThread.v1`.
     StartThread {

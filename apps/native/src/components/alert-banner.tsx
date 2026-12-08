@@ -15,6 +15,8 @@ import { dismissAlert, useAlerts } from '@/stores/alerts'
 import { useTheme } from '@/theme/use-theme'
 
 const VISIBLE_MS = 5000
+// A failure carries the desktop's reason, which takes longer to read.
+const FAILURE_VISIBLE_MS = 9000
 
 export function AlertBanner() {
   const theme = useTheme()
@@ -24,16 +26,29 @@ export function AlertBanner() {
 
   useEffect(() => {
     if (!alert) return
-    const timer = setTimeout(() => dismissAlert(alert.id), VISIBLE_MS)
+    const timer = setTimeout(() => dismissAlert(alert.id), alert.kind === 'failure' ? FAILURE_VISIBLE_MS : VISIBLE_MS)
     return () => clearTimeout(timer)
   }, [alert])
 
   if (!alert) return null
 
+  const toast = alert.kind === 'success' || alert.kind === 'failure' ? alert : null
+  const threadId = alert.kind === 'needsInput' || alert.kind === 'finished' ? alert.threadId : null
+  const pullRequest = toast?.pullRequest
+
   const open = () => {
     dismissAlert(alert.id)
-    router.push({ pathname: '/thread/[threadId]', params: { threadId: alert.threadId } })
+    if (threadId !== null) {
+      router.push({ pathname: '/thread/[threadId]', params: { threadId } })
+    } else if (pullRequest) {
+      router.push({ pathname: '/pull', params: { repo: pullRequest.repo, number: String(pullRequest.number) } })
+    }
   }
+
+  const icon = alert.kind === 'needsInput' ? 'approval' : alert.kind === 'failure' ? 'warning' : 'checkCircle'
+  const tone = alert.kind === 'needsInput' ? theme.warning : alert.kind === 'failure' ? theme.danger : theme.success
+  const detail = toast ? toast.message : alert.kind === 'needsInput' ? t`Needs your answer` : t`Finished its turn`
+  const hint = !toast ? t`Opens the thread` : pullRequest ? t`Opens the pull request` : t`Dismisses the message`
 
   return (
     <Animated.View
@@ -45,24 +60,20 @@ export function AlertBanner() {
       <Pressable
         onPress={open}
         accessibilityRole='button'
-        accessibilityHint={t`Opens the thread`}
+        accessibilityHint={hint}
         style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
       >
         <Glass interactive style={{ borderRadius: 22, borderCurve: 'continuous' }}>
           <View
             style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 }}
           >
-            <Icon
-              name={alert.kind === 'needsInput' ? 'approval' : 'checkCircle'}
-              size={20}
-              color={alert.kind === 'needsInput' ? theme.warning : theme.success}
-            />
+            <Icon name={icon} size={20} color={tone} />
             <View style={{ flex: 1 }}>
               <Txt variant='meta' weight='semibold' numberOfLines={1}>
                 {alert.title}
               </Txt>
-              <Txt variant='caption' tone='secondary' numberOfLines={1}>
-                {alert.kind === 'needsInput' ? t`Needs your answer` : t`Finished its turn`}
+              <Txt variant='caption' tone='secondary' numberOfLines={alert.kind === 'failure' ? 4 : 2}>
+                {detail}
               </Txt>
             </View>
           </View>

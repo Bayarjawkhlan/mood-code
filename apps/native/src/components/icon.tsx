@@ -98,7 +98,9 @@ const ICONS = {
   checkCircleFill: ['checkmark.circle.fill', 'check_circle'],
   minusCircle: ['minus.circle', 'do_not_disturb_on'],
   eye: ['eye', 'visibility'],
-  safari: ['safari', 'open_in_browser']
+  safari: ['safari', 'open_in_browser'],
+  circle: ['circle', 'radio_button_unchecked'],
+  sparkles: ['sparkles', 'auto_awesome']
 } as const satisfies Record<string, readonly [SfName, MaterialName]>
 
 export type IconName = keyof typeof ICONS

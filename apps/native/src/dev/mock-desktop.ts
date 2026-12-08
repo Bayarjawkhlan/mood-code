@@ -4,8 +4,10 @@ import {
   CAPABILITY_FILES,
   CAPABILITY_NEW_THREAD,
   CAPABILITY_PROMPT_IMAGES,
+  CAPABILITY_SERVER_SETTINGS,
   CAPABILITY_TERMINAL,
   CAPABILITY_THREADS,
+  CAPABILITY_USAGE,
   CLOSE_CODES,
   type ChatItemView,
   type Command,
@@ -15,11 +17,16 @@ import {
   MAX_FILE_READ_BYTES,
   PROTOCOL_VERSION,
   type ProtocolError,
+  type ProviderLimitsView,
   type ProviderView,
+  type ServerSettingsView,
+  type SettingChange,
   type SnoozeOption,
   type SubThreadView,
   type TerminalView,
-  type ThreadSummary
+  type ThreadSummary,
+  type UsageRange,
+  type UsageView
 } from '@mood-code/protocol'
 import {
   type Acceptance,
@@ -316,6 +323,106 @@ const MOCK_PROVIDERS: ProviderView[] = [
   }
 ]
 
+const MOCK_TOGGLES = [
+  'commitAskDefaultBranch',
+  'commitEditFirst',
+  'snoozeUntilLimitReset',
+  'autoSettle',
+  'autoSettleKeepUnread',
+  'settleScheduleRuns',
+  'agentsUseSimulators',
+  'resumeAfterLimit',
+  'autoCheckUpdates'
+]
+
+let serverSettings: ServerSettingsView = {
+  access: 'autoEdits',
+  defaultModel: { providerId: 'claude:default', model: 'claude-opus-5-5', effort: null },
+  accounts: [
+    {
+      id: 'claude:default',
+      name: 'Claude',
+      agent: 'claude',
+      state: 'authenticated',
+      email: 'd•••@e•••.com',
+      plan: 'max',
+      canSignIn: false,
+      canSignOut: true
+    },
+    {
+      id: 'codex:default',
+      name: 'Codex',
+      agent: 'codex',
+      state: 'notSignedIn',
+      email: null,
+      plan: null,
+      canSignIn: true,
+      canSignOut: false
+    }
+  ],
+  toggles: MOCK_TOGGLES.map((key) => ({ key, value: key !== 'commitEditFirst' && key !== 'autoSettle' }))
+}
+
+function changeSetting(change: SettingChange): ServerSettingsView | null {
+  switch (change.setting) {
+    case 'access':
+      return { ...serverSettings, access: change.access }
+    case 'defaultModel':
+      return { ...serverSettings, defaultModel: change.pick ?? null }
+    case 'toggle':
+      if (!MOCK_TOGGLES.includes(change.key)) return null
+      return {
+        ...serverSettings,
+        toggles: serverSettings.toggles.map((toggle) =>
+          toggle.key === change.key ? { ...toggle, value: change.value } : toggle
+        )
+      }
+  }
+}
+
+function mockUsage(range: UsageRange): UsageView {
+  const hourly = range === '24h'
+  const count = { '24h': 24, '7d': 7, '30d': 30, '90d': 90 }[range]
+  const step = hourly ? 3_600_000 : 86_400_000
+  const start = Math.floor(Date.now() / step) * step - (count - 1) * step
+  const series = Array.from({ length: count }, (_, index) => {
+    const wave = Math.abs(Math.sin(index * 1.7)) * (index % 5 === 0 ? 3 : 1)
+    const tokens = Math.round(wave * (hourly ? 12_000_000 : 180_000_000))
+    return { start: start + index * step, cost: Math.round(tokens * 0.0004) / 100, tokens }
+  })
+  const tokens = series.reduce((sum, point) => sum + point.tokens, 0)
+  const cost = series.reduce((sum, point) => sum + (point.cost ?? 0), 0)
+  return {
+    range,
+    hourly,
+    total: { cost, tokens },
+    series,
+    providers: [
+      { agent: 'claude', name: 'Claude', cost: cost * 0.92, tokens: Math.round(tokens * 0.9) },
+      { agent: 'codex', name: 'Codex', cost: cost * 0.08, tokens: Math.round(tokens * 0.1) }
+    ],
+    scannedAt: Date.now()
+  }
+}
+
+function mockLimits(): ProviderLimitsView[] {
+  const now = Date.now()
+  return [
+    {
+      id: 'claude:default',
+      name: 'Claude',
+      agent: 'claude',
+      status: 'fresh',
+      windows: [
+        { kind: 'session', label: null, usedFraction: 0.54, resetsAt: now + 54 * 60_000 },
+        { kind: 'weekly', label: null, usedFraction: 0.74, resetsAt: now + (15 * 60 + 14) * 60_000 },
+        { kind: 'weeklyModel', label: 'Opus', usedFraction: 0, resetsAt: null }
+      ],
+      fetchedAt: now
+    }
+  ]
+}
+
 function notFound(what: string): Answer {
   return { error: { code: 'notFound', message: `no ${what}`, retryable: false } }
 }
@@ -517,6 +624,23 @@ function answer(command: Command, connection: Connection): Answer {
       broadcast(command.archived ? { type: 'threadRemoved', threadId: thread.id } : { type: 'threadCreated', thread })
       return { result: { type: 'archive' } }
     }
+    case 'getServerSettings':
+      return { result: { type: 'getServerSettings', settings: serverSettings } }
+    case 'setServerSetting': {
+      const next = changeSetting(command.change)
+      if (!next) return { error: { code: 'badRequest', message: 'not allowed', retryable: false } }
+      serverSettings = next
+      broadcast({ type: 'serverSettingsChanged', settings: next })
+      return { result: { type: 'setServerSetting', settings: next } }
+    }
+    case 'accountAction':
+      if (!serverSettings.accounts.some((account) => account.id === command.providerId))
+        return notFound(`account ${command.providerId}`)
+      return { result: { type: 'accountAction' } }
+    case 'getUsage':
+      return { result: { type: 'getUsage', usage: mockUsage(command.range) } }
+    case 'getUsageLimits':
+      return { result: { type: 'getUsageLimits', providers: mockLimits() } }
     case 'terminalList':
       return {
         result: {
@@ -680,7 +804,9 @@ function serve(end: DesktopEnd) {
                 CAPABILITY_FILES,
                 CAPABILITY_NEW_THREAD,
                 CAPABILITY_PROMPT_IMAGES,
-                CAPABILITY_ARCHIVE
+                CAPABILITY_ARCHIVE,
+                CAPABILITY_SERVER_SETTINGS,
+                CAPABILITY_USAGE
               ],
               desktopReady: true,
               serverTime: Date.now()

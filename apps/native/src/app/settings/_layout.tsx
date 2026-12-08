@@ -15,6 +15,13 @@ export default function SettingsLayout() {
       <Stack.Screen name='organization' />
       <Stack.Screen name='thread-behavior' />
       <Stack.Screen name='archived' />
+      <Stack.Screen name='provider-accounts' />
+      <Stack.Screen name='new-threads' />
+      <Stack.Screen name='default-model' />
+      <Stack.Screen name='source-control' />
+      <Stack.Screen name='agent-behavior' />
+      <Stack.Screen name='maintenance' />
+      <Stack.Screen name='usage' />
       <Stack.Screen name='about' />
       <Stack.Screen name='licenses' />
     </Stack>

@@ -40,6 +40,7 @@ In `src/stores/`, in memory only:
 | `threads`     | Thread summaries by id, projects, snooze options                                        |
 | `transcripts` | Chat items per thread or sub-thread with paging; approvals, queue count and sub-threads |
 | `alerts`      | The in-app alert banner's current alert, raised from `threadUpdated` events             |
+| `server-settings` | The paired desktop's settings view; `serverSettingsChanged` events replace it       |
 
 What fills them is in [connection](connection.md). The terminal and file screens are shown only when the desktop's
 `hello` lists the `terminal.v1` or `files.v1` capability.

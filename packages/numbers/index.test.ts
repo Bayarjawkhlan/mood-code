@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCompact, formatCompactDollars, formatDollars } from './numbers'
+import { formatCompact, formatCompactDollars, formatDollars } from './index'
 
 describe('formatCompact', () => {
   it('uses K, M, B and T at each boundary', () => {

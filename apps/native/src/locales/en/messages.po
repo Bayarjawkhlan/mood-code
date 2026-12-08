@@ -11,6 +11,10 @@ msgstr ""
 msgid "(no output)"
 msgstr "(no output)"
 
+#: src/app/settings/new-threads.tsx:70
+msgid "{accountName} · CLI default"
+msgstr "{accountName} · CLI default"
+
 #: src/lib/time.ts:57
 msgid "{count}d"
 msgstr "{count}d"
@@ -31,6 +35,11 @@ msgstr "{count}w"
 msgid "{count}y"
 msgstr "{count}y"
 
+#: src/features/usage/utils.ts:37
+msgid "{days}d {restHours}h"
+msgstr "{days}d {restHours}h"
+
+#: src/features/usage/utils.ts:34
 #: src/lib/time.ts:45
 msgid "{hours}h {rest}m"
 msgstr "{hours}h {rest}m"
@@ -38,6 +47,10 @@ msgstr "{hours}h {rest}m"
 #: src/features/chat/chat-item.tsx:39
 msgid "{imageCount, plural, one {# image} other {# images}}"
 msgstr "{imageCount, plural, one {# image} other {# images}}"
+
+#: src/features/usage/utils.ts:31
+msgid "{minutes}m"
+msgstr "{minutes}m"
 
 #: src/lib/time.ts:42
 msgid "{minutes}m {seconds}s"
@@ -47,7 +60,7 @@ msgstr "{minutes}m {seconds}s"
 msgid "{name} · {effort}"
 msgstr "{name} · {effort}"
 
-#: src/app/settings/archived.tsx:80
+#: src/app/settings/archived.tsx:58
 msgid "{name} · {when}"
 msgstr "{name} · {when}"
 
@@ -75,6 +88,14 @@ msgstr "{reason} Your message is still in the box."
 msgid "{relative} ago"
 msgstr "{relative} ago"
 
+#: src/app/settings/usage.tsx:212
+msgid "{shareText} of cost · {tokens} tokens"
+msgstr "{shareText} of cost · {tokens} tokens"
+
+#: src/app/settings/usage.tsx:213
+msgid "{shareText} of tokens · {tokens} tokens"
+msgstr "{shareText} of tokens · {tokens} tokens"
+
 #: src/lib/time.ts:39
 msgid "{total}s"
 msgstr "{total}s"
@@ -83,9 +104,21 @@ msgstr "{total}s"
 msgid "{value} pt"
 msgstr "{value} pt"
 
+#: src/app/settings/usage.tsx:177
+msgid "* if billed at full API rate"
+msgstr "* if billed at full API rate"
+
+#: src/features/settings/server-settings.tsx:52
+msgid "A finished schedule run moves to Settled."
+msgstr "A finished schedule run moves to Settled."
+
 #: src/app/settings/organization.tsx:18
 msgid "A heading for each project."
 msgstr "A heading for each project."
+
+#: src/app/settings/new-threads.tsx:88
+msgid "A new worktree for each thread comes in a later version."
+msgstr "A new worktree for each thread comes in a later version."
 
 #: src/app/settings/notifications.tsx:29
 msgid "A running thread finishes its turn."
@@ -99,14 +132,31 @@ msgstr "A Settled row you tap to open."
 msgid "A thread asks for an approval or an answer."
 msgstr "A thread asks for an approval or an answer."
 
+#: src/features/settings/server-settings.tsx:40
+msgid "A thread stopped by a usage limit is snoozed until the limit resets."
+msgstr "A thread stopped by a usage limit is snoozed until the limit resets."
+
 #: src/app/settings/about.tsx:28
-#: src/app/settings/index.tsx:87
+#: src/app/settings/index.tsx:117
 msgid "About Mood Code"
 msgstr "About Mood Code"
 
 #: src/app/settings/thread-behavior.tsx:16
 msgid "Actions"
 msgstr "Actions"
+
+#: src/app/settings/agent-behavior.tsx:14
+#: src/app/settings/index.tsx:107
+msgid "Agent behavior"
+msgstr "Agent behavior"
+
+#: src/features/settings/server-settings.tsx:55
+msgid "Agents can use simulators"
+msgstr "Agents can use simulators"
+
+#: src/app/settings/new-threads.tsx:53
+msgid "Agents in new threads will run commands and change files without asking. Use it only in projects you trust."
+msgstr "Agents in new threads will run commands and change files without asking. Use it only in projects you trust."
 
 #: src/app/settings/notifications.tsx:35
 msgid "Alerts show at the top of the screen while Mood Code is open and connected to the desktop, for threads you are not looking at. There are no push notifications: when the app is closed, nothing arrives."
@@ -124,6 +174,10 @@ msgstr "All projects"
 msgid "Allow camera"
 msgstr "Allow camera"
 
+#: src/app/settings/new-threads.tsx:32
+msgid "Allow commands and edits without prompts."
+msgstr "Allow commands and edits without prompts."
+
 #: src/features/chat/approval-card.tsx:102
 msgid "Allow for this thread"
 msgstr "Allow for this thread"
@@ -140,7 +194,7 @@ msgstr "Allow the camera for Mood Code in Settings."
 msgid "Allow the microphone and speech recognition for Mood Code in Settings."
 msgstr "Allow the microphone and speech recognition for Mood Code in Settings."
 
-#: src/app/settings/index.tsx:85
+#: src/app/settings/index.tsx:114
 msgid "App"
 msgstr "App"
 
@@ -153,7 +207,7 @@ msgstr "Appearance"
 msgid "Applies to the composer, with a hardware keyboard too. The phone cannot tell Shift-Return from Return, so Send message has no key for a new line."
 msgstr "Applies to the composer, with a hardware keyboard too. The phone cannot tell Shift-Return from Return, so Send message has no key for a new line."
 
-#: src/app/settings/archived.tsx:147
+#: src/app/settings/archived.tsx:125
 #: src/app/settings/index.tsx:79
 msgid "Archived threads"
 msgstr "Archived threads"
@@ -167,10 +221,38 @@ msgstr "Ask anything…"
 msgid "Ask before a swipe or an action settles a thread."
 msgstr "Ask before a swipe or an action settles a thread."
 
+#: src/app/settings/new-threads.tsx:21
+msgid "Ask before commands and file changes."
+msgstr "Ask before commands and file changes."
+
+#: src/features/settings/server-settings.tsx:31
+msgid "Ask before committing to the default branch"
+msgstr "Ask before committing to the default branch"
+
 #: src/features/chat/composer.tsx:139
 #: src/features/chat/composer.tsx:158
 msgid "Attach photos"
 msgstr "Attach photos"
+
+#: src/app/settings/new-threads.tsx:29
+msgid "Auto"
+msgstr "Auto"
+
+#: src/app/settings/new-threads.tsx:24
+msgid "Auto-accept edits"
+msgstr "Auto-accept edits"
+
+#: src/app/settings/new-threads.tsx:25
+msgid "Auto-approve edits, ask before other actions."
+msgstr "Auto-approve edits, ask before other actions."
+
+#: src/app/settings/agent-behavior.tsx:8
+msgid "Auto-settle"
+msgstr "Auto-settle"
+
+#: src/features/settings/server-settings.tsx:43
+msgid "Auto-settle inactive threads"
+msgstr "Auto-settle inactive threads"
 
 #: src/components/screen-header.tsx:40
 #: src/features/settings/settings-page.tsx:22
@@ -202,6 +284,8 @@ msgstr "Camera needs permission"
 #: src/app/new-thread.tsx:122
 #: src/app/pair.tsx:186
 #: src/app/settings/environments.tsx:87
+#: src/app/settings/new-threads.tsx:55
+#: src/app/settings/provider-accounts.tsx:58
 #: src/app/terminal/[terminalId].tsx:147
 #: src/features/threads/thread-actions.ts:27
 #: src/lib/action-sheet.ts:10
@@ -211,6 +295,14 @@ msgstr "Cancel"
 #: src/features/chat/approval-card.tsx:17
 msgid "Change files?"
 msgstr "Change files?"
+
+#: src/features/settings/server-settings.tsx:64
+msgid "Check for updates"
+msgstr "Check for updates"
+
+#: src/app/settings/provider-accounts.tsx:34
+msgid "Checking…"
+msgstr "Checking…"
 
 #: src/app/pair.tsx:133
 msgid "Choose Allow on the computer. Check that it shows the same key as below before you do."
@@ -242,6 +334,10 @@ msgstr "Clear filters"
 msgid "Clear search"
 msgstr "Clear search"
 
+#: src/app/settings/default-model.tsx:42
+msgid "CLI default"
+msgstr "CLI default"
+
 #: src/app/terminal/[terminalId].tsx:149
 #: src/app/terminal/[terminalId].tsx:242
 #: src/features/settings/settings-page.tsx:23
@@ -272,17 +368,33 @@ msgstr "Collapsed"
 msgid "Color scheme"
 msgstr "Color scheme"
 
+#: src/features/settings/server-settings.tsx:36
+msgid "Commit & push opens the generated message to change before it commits."
+msgstr "Commit & push opens the generated message to change before it commits."
+
+#: src/app/settings/source-control.tsx:6
+msgid "Commits"
+msgstr "Commits"
+
 #: src/app/settings/thread-behavior.tsx:19
 msgid "Confirm before settling"
 msgstr "Confirm before settling"
 
-#: src/app/settings/archived.tsx:126
+#: src/features/settings/server-settings.tsx:143
+msgid "Connect to the desktop to see and change its settings."
+msgstr "Connect to the desktop to see and change its settings."
+
+#: src/app/settings/archived.tsx:104
 msgid "Connect to the desktop to see its archived threads."
 msgstr "Connect to the desktop to see its archived threads."
 
 #: src/app/new-thread.tsx:269
 msgid "Connect to the desktop to see its projects."
 msgstr "Connect to the desktop to see its projects."
+
+#: src/app/settings/usage.tsx:83
+msgid "Connect to the desktop to see its usage."
+msgstr "Connect to the desktop to see its usage."
 
 #: src/app/settings/environments.tsx:71
 #: src/components/status-capsule.tsx:17
@@ -322,6 +434,10 @@ msgstr "Connection: {label}"
 msgid "Connections"
 msgstr "Connections"
 
+#: src/features/settings/server-settings.tsx:59
+msgid "Continue after usage limits"
+msgstr "Continue after usage limits"
+
 #: src/features/chat/chat-item.tsx:60
 #: src/features/chat/code-block.tsx:65
 msgid "Copied"
@@ -343,9 +459,21 @@ msgstr "Copy path"
 msgid "Copy reply"
 msgstr "Copy reply"
 
+#: src/app/settings/usage.tsx:134
+msgid "Cost"
+msgstr "Cost"
+
+#: src/features/usage/usage-chart.tsx:30
+msgid "Cost over time"
+msgstr "Cost over time"
+
 #: src/features/chat/composer.tsx:214
 msgid "Could not attach the photo"
 msgstr "Could not attach the photo"
+
+#: src/features/settings/server-settings.tsx:83
+msgid "Could not change the setting"
+msgstr "Could not change the setting"
 
 #: src/app/terminal/[terminalId].tsx:154
 msgid "Could not close it"
@@ -355,13 +483,25 @@ msgstr "Could not close it"
 msgid "Could not list files"
 msgstr "Could not list files"
 
-#: src/app/settings/archived.tsx:101
+#: src/app/settings/archived.tsx:79
 msgid "Could not load archived threads"
 msgstr "Could not load archived threads"
+
+#: src/app/settings/usage.tsx:252
+msgid "Could not load limits"
+msgstr "Could not load limits"
+
+#: src/features/settings/server-settings.tsx:109
+msgid "Could not load the desktop’s settings"
+msgstr "Could not load the desktop’s settings"
 
 #: src/app/thread/[threadId]/index.tsx:176
 msgid "Could not load this thread"
 msgstr "Could not load this thread"
+
+#: src/app/settings/usage.tsx:150
+msgid "Could not load usage"
+msgstr "Could not load usage"
 
 #: src/app/thread/[threadId]/index.tsx:81
 msgid "Could not open a terminal"
@@ -371,6 +511,18 @@ msgstr "Could not open a terminal"
 msgid "Could not open the file"
 msgstr "Could not open the file"
 
+#: src/app/settings/usage.tsx:269
+msgid "Could not refresh; showing the last values read."
+msgstr "Could not refresh; showing the last values read."
+
+#: src/app/settings/provider-accounts.tsx:49
+msgid "Could not sign out"
+msgstr "Could not sign out"
+
+#: src/app/settings/provider-accounts.tsx:49
+msgid "Could not start the sign-in"
+msgstr "Could not start the sign-in"
+
 #: src/app/new-thread.tsx:352
 msgid "Could not start the thread"
 msgstr "Could not start the thread"
@@ -379,9 +531,13 @@ msgstr "Could not start the thread"
 msgid "Could not stop the turn"
 msgstr "Could not stop the turn"
 
-#: src/app/settings/archived.tsx:119
+#: src/app/settings/archived.tsx:97
 msgid "Could not unarchive the thread"
 msgstr "Could not unarchive the thread"
+
+#: src/app/settings/new-threads.tsx:82
+msgid "Current checkout"
+msgstr "Current checkout"
 
 #: src/app/settings/appearance.tsx:340
 msgid "Custom font size"
@@ -395,10 +551,20 @@ msgstr "Dark"
 msgid "Default effort"
 msgstr "Default effort"
 
+#: src/app/settings/default-model.tsx:31
+#: src/app/settings/new-threads.tsx:90
 #: src/features/threads/model-menu.tsx:41
 #: src/features/threads/model-menu.tsx:66
 msgid "Default model"
 msgstr "Default model"
+
+#: src/app/settings/new-threads.tsx:101
+msgid "Default permissions"
+msgstr "Default permissions"
+
+#: src/app/settings/new-threads.tsx:79
+msgid "Default workspace"
+msgstr "Default workspace"
 
 #: src/features/chat/approval-card.tsx:107
 msgid "Deny"
@@ -502,6 +668,10 @@ msgstr "Filter threads by environment"
 msgid "Filter threads by project"
 msgstr "Filter threads by project"
 
+#: src/app/settings/provider-accounts.tsx:46
+msgid "Finish signing in to {name} on the desktop: a terminal tab there runs the sign-in, which may open its browser."
+msgstr "Finish signing in to {name} on the desktop: a terminal tab there runs the sign-in, which may open its browser."
+
 #: src/components/alert-banner.tsx:65
 msgid "Finished its turn"
 msgstr "Finished its turn"
@@ -525,6 +695,15 @@ msgstr "Forget {name}?"
 #: src/app/settings/environments.tsx:108
 msgid "Forget desktop"
 msgstr "Forget desktop"
+
+#: src/app/settings/new-threads.tsx:32
+#: src/app/settings/new-threads.tsx:56
+msgid "Full access"
+msgstr "Full access"
+
+#: src/app/settings/new-threads.tsx:52
+msgid "Give new threads full access?"
+msgstr "Give new threads full access?"
 
 #: src/app/(onboarding)/welcome.tsx:114
 msgid "Go to Settings → Devices and turn on Allow mobile connections."
@@ -550,6 +729,10 @@ msgstr "High"
 msgid "In-app alerts"
 msgstr "In-app alerts"
 
+#: src/features/settings/server-settings.tsx:48
+msgid "Inactivity does not settle a thread whose last reply you have not opened."
+msgstr "Inactivity does not settle a thread whose last reply you have not opened."
+
 #: src/app/settings/index.tsx:54
 #: src/app/settings/keyboard.tsx:25
 msgid "Insert new line"
@@ -562,6 +745,10 @@ msgstr "Interface"
 #: src/lib/time.ts:24
 msgid "just now"
 msgstr "just now"
+
+#: src/features/settings/server-settings.tsx:47
+msgid "Keep threads with unread replies"
+msgstr "Keep threads with unread replies"
 
 #: src/app/settings/index.tsx:53
 #: src/app/settings/keyboard.tsx:14
@@ -580,6 +767,10 @@ msgstr "Last activity"
 msgid "Launch"
 msgstr "Launch"
 
+#: src/features/usage/limit-card.tsx:71
+msgid "left"
+msgstr "left"
+
 #: src/app/terminal/[terminalId].tsx:37
 msgid "Left"
 msgstr "Left"
@@ -587,6 +778,10 @@ msgstr "Left"
 #: src/app/settings/about.tsx:52
 msgid "Legal"
 msgstr "Legal"
+
+#: src/features/settings/server-settings.tsx:35
+msgid "Let me edit the commit message first"
+msgstr "Let me edit the commit message first"
 
 #: src/app/settings/about.tsx:54
 #: src/app/settings/licenses.tsx:29
@@ -596,6 +791,14 @@ msgstr "Licenses"
 #: src/app/settings/appearance.tsx:281
 msgid "Light"
 msgstr "Light"
+
+#: src/app/settings/usage.tsx:80
+msgid "Limits"
+msgstr "Limits"
+
+#: src/app/settings/usage.tsx:258
+msgid "Limits show for Claude and Codex accounts that are signed in on the desktop."
+msgstr "Limits show for Claude and Codex accounts that are signed in on the desktop."
 
 #: src/app/thread/[threadId]/files.tsx:208
 msgid "Loading files…"
@@ -617,6 +820,11 @@ msgstr "Loading threads…"
 msgid "Low"
 msgstr "Low"
 
+#: src/app/settings/index.tsx:111
+#: src/app/settings/maintenance.tsx:10
+msgid "Maintenance"
+msgstr "Maintenance"
+
 #: src/app/settings/index.tsx:23
 msgid "Match system"
 msgstr "Match system"
@@ -624,6 +832,10 @@ msgstr "Match system"
 #: src/features/threads/model-menu.tsx:22
 msgid "Max"
 msgstr "Max"
+
+#: src/app/settings/usage.tsx:237
+msgid "Measure"
+msgstr "Measure"
 
 #: src/features/threads/model-menu.tsx:19
 msgid "Medium"
@@ -650,6 +862,7 @@ msgstr "Microphone"
 msgid "Minimal"
 msgstr "Minimal"
 
+#: src/app/settings/new-threads.tsx:94
 #: src/features/threads/model-menu.tsx:112
 msgid "Model"
 msgstr "Model"
@@ -684,9 +897,30 @@ msgstr "Needs your answer"
 msgid "New thread"
 msgstr "New thread"
 
+#: src/app/settings/index.tsx:95
+#: src/app/settings/new-threads.tsx:75
+msgid "New threads"
+msgstr "New threads"
+
+#: src/features/settings/server-settings.tsx:56
+msgid "New threads get tools to boot a simulator, tap, type and take screenshots."
+msgstr "New threads get tools to boot a simulator, tap, type and take screenshots."
+
+#: src/app/settings/provider-accounts.tsx:56
+msgid "New threads on {machine} cannot use this account until it signs in again."
+msgstr "New threads on {machine} cannot use this account until it signs in again."
+
+#: src/app/settings/default-model.tsx:57
+msgid "New threads start with this account and model. The desktop’s project settings can override it."
+msgstr "New threads start with this account and model. The desktop’s project settings can override it."
+
 #: src/app/(onboarding)/welcome.tsx:176
 msgid "No account. The phone talks only to your computer, encrypted."
 msgstr "No account. The phone talks only to your computer, encrypted."
+
+#: src/app/settings/default-model.tsx:34
+msgid "No accounts to choose from"
+msgstr "No accounts to choose from"
 
 #: src/app/(main)/index.tsx:379
 msgid "No active threads"
@@ -696,16 +930,20 @@ msgstr "No active threads"
 msgid "No active threads match these filters."
 msgstr "No active threads match these filters."
 
-#: src/app/settings/archived.tsx:137
+#: src/app/settings/archived.tsx:115
 msgid "No archived threads"
 msgstr "No archived threads"
+
+#: src/app/settings/usage.tsx:257
+msgid "No limits to show"
+msgstr "No limits to show"
 
 #: src/app/thread/[threadId]/files.tsx:225
 msgid "No loaded file matches. Open more folders to search inside them."
 msgstr "No loaded file matches. Open more folders to search inside them."
 
 #: src/app/(main)/index.tsx:379
-#: src/app/settings/archived.tsx:136
+#: src/app/settings/archived.tsx:114
 msgid "No matching threads"
 msgstr "No matching threads"
 
@@ -742,10 +980,20 @@ msgstr "No shells are open for {projectName} yet."
 msgid "No shells are open for this project yet."
 msgstr "No shells are open for this project yet."
 
+#: src/app/settings/usage.tsx:186
+msgid "No usage in this range."
+msgstr "No usage in this range."
+
 #: src/app/settings/about.tsx:35
-#: src/app/settings/archived.tsx:126
+#: src/app/settings/archived.tsx:104
+#: src/app/settings/usage.tsx:83
+#: src/features/settings/server-settings.tsx:143
 msgid "Not connected"
 msgstr "Not connected"
+
+#: src/app/settings/provider-accounts.tsx:30
+msgid "Not installed on the desktop."
+msgstr "Not installed on the desktop."
 
 #: src/lib/pick-images.ts:35
 msgid "Not now"
@@ -759,6 +1007,15 @@ msgstr "Not paired"
 msgid "Not sent"
 msgstr "Not sent"
 
+#: src/app/settings/new-threads.tsx:69
+msgid "Not set"
+msgstr "Not set"
+
+#: src/app/settings/provider-accounts.tsx:28
+#: src/app/settings/usage.tsx:275
+msgid "Not signed in."
+msgstr "Not signed in."
+
 #: src/app/settings/index.tsx:39
 #: src/app/settings/notifications.tsx:15
 msgid "Notifications"
@@ -768,6 +1025,10 @@ msgstr "Notifications"
 #: src/lib/time.ts:31
 msgid "now"
 msgstr "now"
+
+#: src/features/settings/server-settings.tsx:32
+msgid "Offers to check out a feature branch first when you commit on main."
+msgstr "Offers to check out a feature branch first when you commit on main."
 
 #: src/app/settings/environments.tsx:61
 #: src/app/settings/environments.tsx:75
@@ -786,6 +1047,10 @@ msgstr "Offline. Input resumes when the desktop reconnects."
 #: src/app/new-thread.tsx:320
 msgid "on {environment}"
 msgstr "on {environment}"
+
+#: src/features/usage/limit-card.tsx:35
+msgid "On pace"
+msgstr "On pace"
 
 #: src/app/settings/organization.tsx:17
 msgid "One list"
@@ -829,6 +1094,10 @@ msgstr "Organization"
 #: src/features/chat/chat-item.tsx:132
 msgid "Output truncated on the desktop."
 msgstr "Output truncated on the desktop."
+
+#: src/features/usage/limit-card.tsx:37
+msgid "Over pace"
+msgstr "Over pace"
 
 #: src/app/settings/environments.tsx:114
 msgid "Pair another desktop"
@@ -883,6 +1152,15 @@ msgstr "Projects and threads"
 msgid "Protocol"
 msgstr "Protocol"
 
+#: src/app/settings/index.tsx:89
+#: src/app/settings/provider-accounts.tsx:90
+msgid "Provider accounts"
+msgstr "Provider accounts"
+
+#: src/app/settings/usage.tsx:184
+msgid "Providers"
+msgstr "Providers"
+
 #: src/features/threads/thread-row.tsx:93
 msgid "Pull request #{number}"
 msgstr "Pull request #{number}"
@@ -891,9 +1169,25 @@ msgstr "Pull request #{number}"
 msgid "Queue message"
 msgstr "Queue message"
 
+#: src/app/settings/usage.tsx:236
+msgid "Range"
+msgstr "Range"
+
+#: src/app/settings/usage.tsx:170
+msgid "Raw token cost"
+msgstr "Raw token cost"
+
 #: src/app/settings/environments.tsx:140
 msgid "Reached through {activeName}"
 msgstr "Reached through {activeName}"
+
+#: src/app/settings/usage.tsx:249
+msgid "Reading limits…"
+msgstr "Reading limits…"
+
+#: src/app/settings/usage.tsx:147
+msgid "Reading the desktop’s usage logs…"
+msgstr "Reading the desktop’s usage logs…"
 
 #: src/app/(main)/index.tsx:105
 msgid "Remove"
@@ -910,6 +1204,10 @@ msgstr "Remove {name}?"
 #: src/app/(main)/index.tsx:98
 msgid "Remove desktop"
 msgstr "Remove desktop"
+
+#: src/features/usage/limit-card.tsx:76
+msgid "Resets in {until}"
+msgstr "Resets in {until}"
 
 #: src/features/threads/swipe-row.tsx:148
 #: src/features/threads/swipe-row.tsx:192
@@ -957,7 +1255,7 @@ msgstr "Scan QR code"
 msgid "Scan the code on your computer again."
 msgstr "Scan the code on your computer again."
 
-#: src/app/settings/archived.tsx:162
+#: src/app/settings/archived.tsx:140
 msgid "Search archived threads"
 msgstr "Search archived threads"
 
@@ -987,6 +1285,14 @@ msgstr "Send"
 msgid "Send message"
 msgstr "Send message"
 
+#: src/app/settings/index.tsx:85
+msgid "Server settings"
+msgstr "Server settings"
+
+#: src/features/usage/limit-card.tsx:20
+msgid "Session"
+msgstr "Session"
+
 #: src/app/(main)/index.tsx:249
 #: src/app/settings/index.tsx:29
 msgid "Settings"
@@ -997,6 +1303,10 @@ msgstr "Settings"
 #: src/features/threads/thread-actions.ts:28
 msgid "Settle"
 msgstr "Settle"
+
+#: src/features/settings/server-settings.tsx:51
+msgid "Settle finished schedule runs"
+msgstr "Settle finished schedule runs"
 
 #: src/features/threads/thread-actions.ts:24
 msgid "Settle this thread?"
@@ -1022,6 +1332,10 @@ msgstr "Settled threads always show under the others."
 msgid "Settled threads show only when you search."
 msgstr "Settled threads show only when you search."
 
+#: src/features/settings/server-settings.tsx:44
+msgid "Settles threads with no activity and no running turn, at launch and every hour."
+msgstr "Settles threads with no activity and no running turn, at launch and every hour."
+
 #: src/app/thread/[threadId]/index.tsx:64
 msgid "Shells running in {projectName}"
 msgstr "Shells running in {projectName}"
@@ -1038,13 +1352,42 @@ msgstr "Showing the first {shown} of {total}. Open it on the desktop to see the 
 msgid "Shows the tool output"
 msgstr "Shows the tool output"
 
-#: src/app/settings/archived.tsx:73
+#: src/app/settings/archived.tsx:51
 msgid "Shows the unarchive action"
 msgstr "Shows the unarchive action"
 
 #: src/features/chat/chat-item.tsx:180
 msgid "Side thread"
 msgstr "Side thread"
+
+#: src/app/settings/provider-accounts.tsx:76
+msgid "Sign in"
+msgstr "Sign in"
+
+#: src/app/settings/provider-accounts.tsx:59
+#: src/app/settings/provider-accounts.tsx:77
+msgid "Sign out"
+msgstr "Sign out"
+
+#: src/app/settings/provider-accounts.tsx:55
+msgid "Sign out of {name}?"
+msgstr "Sign out of {name}?"
+
+#: src/app/settings/provider-accounts.tsx:45
+msgid "Sign-in opened on {machine}"
+msgstr "Sign-in opened on {machine}"
+
+#: src/app/settings/provider-accounts.tsx:26
+msgid "Signed in."
+msgstr "Signed in."
+
+#: src/app/settings/provider-accounts.tsx:106
+msgid "Signing in runs the provider’s own sign-in on the desktop, which may need its browser. Emails stay hidden on the phone."
+msgstr "Signing in runs the provider’s own sign-in on the desktop, which may need its browser. Emails stay hidden on the phone."
+
+#: src/app/settings/agent-behavior.tsx:9
+msgid "Simulators"
+msgstr "Simulators"
 
 #: src/features/threads/swipe-row.tsx:95
 #: src/features/threads/swipe-row.tsx:101
@@ -1056,6 +1399,10 @@ msgstr "Snooze"
 #: src/features/threads/swipe-row.tsx:164
 msgid "Snooze until"
 msgstr "Snooze until"
+
+#: src/features/settings/server-settings.tsx:39
+msgid "Snooze until limits reset"
+msgstr "Snooze until limits reset"
 
 #: src/features/threads/thread-row.tsx:65
 msgid "Snoozed"
@@ -1069,6 +1416,11 @@ msgstr "Snoozed · {until}"
 msgid "Sort threads by"
 msgstr "Sort threads by"
 
+#: src/app/settings/index.tsx:101
+#: src/app/settings/source-control.tsx:10
+msgid "Source control"
+msgstr "Source control"
+
 #: src/app/settings/microphone.tsx:44
 msgid "Speech recognition"
 msgstr "Speech recognition"
@@ -1076,6 +1428,10 @@ msgstr "Speech recognition"
 #: src/app/new-thread.tsx:239
 msgid "Start a thread without a project"
 msgstr "Start a thread without a project"
+
+#: src/app/settings/new-threads.tsx:83
+msgid "Start new threads in the project’s own folder."
+msgstr "Start new threads in the project’s own folder."
 
 #: src/app/thread/[threadId]/index.tsx:192
 msgid "Start of the thread"
@@ -1121,6 +1477,14 @@ msgstr "Subagent"
 #: src/features/chat/question-card.tsx:205
 msgid "Submit"
 msgstr "Submit"
+
+#: src/app/settings/new-threads.tsx:21
+msgid "Supervised"
+msgstr "Supervised"
+
+#: src/app/settings/new-threads.tsx:30
+msgid "Supported providers approve routine actions; others still ask."
+msgstr "Supported providers approve routine actions; others still ask."
 
 #: src/app/settings/appearance.tsx:280
 msgid "System"
@@ -1181,6 +1545,18 @@ msgstr "The agent has a question"
 msgid "The answer was not sent"
 msgstr "The answer was not sent"
 
+#: src/app/settings/new-threads.tsx:114
+msgid "The composer on the desktop can still change a thread’s access."
+msgstr "The composer on the desktop can still change a thread’s access."
+
+#: src/features/settings/server-settings.tsx:65
+msgid "The desktop checks for a new Mood Code at launch and every 6 hours."
+msgstr "The desktop checks for a new Mood Code at launch and every 6 hours."
+
+#: src/app/settings/usage.tsx:273
+msgid "The desktop could not read this account’s sign-in."
+msgstr "The desktop could not read this account’s sign-in."
+
 #: src/features/threads/swipe-row.tsx:78
 msgid "The desktop has no snooze options set."
 msgstr "The desktop has no snooze options set."
@@ -1204,6 +1580,10 @@ msgstr "The phone forgets this desktop. Pair again from its Settings → Devices
 #: src/app/settings/appearance.tsx:319
 msgid "The quick brown fox jumps over the lazy dog."
 msgstr "The quick brown fox jumps over the lazy dog."
+
+#: src/app/settings/usage.tsx:271
+msgid "The saved sign-in has expired; running a prompt with this account renews it."
+msgstr "The saved sign-in has expired; running a prompt with this account renews it."
 
 #: src/app/terminal/[terminalId].tsx:146
 msgid "The shell on the desktop stops."
@@ -1229,9 +1609,17 @@ msgstr "This app"
 msgid "This computer"
 msgstr "This computer"
 
-#: src/app/settings/archived.tsx:131
+#: src/app/settings/archived.tsx:109
 msgid "This desktop’s Mood Code is too old to share its archived threads. Update it, then come back."
 msgstr "This desktop’s Mood Code is too old to share its archived threads. Update it, then come back."
+
+#: src/features/settings/server-settings.tsx:148
+msgid "This desktop’s Mood Code is too old to share its settings. Update it, then come back."
+msgstr "This desktop’s Mood Code is too old to share its settings. Update it, then come back."
+
+#: src/app/settings/usage.tsx:88
+msgid "This desktop’s Mood Code is too old to share its usage. Update it, then come back."
+msgstr "This desktop’s Mood Code is too old to share its usage. Update it, then come back."
 
 #: src/app/thread/[threadId]/files.tsx:225
 msgid "This folder is empty."
@@ -1283,13 +1671,25 @@ msgstr "Thread"
 msgid "Thread behavior"
 msgstr "Thread behavior"
 
-#: src/app/settings/archived.tsx:137
+#: src/app/settings/archived.tsx:115
 msgid "Threads you archive on the desktop will appear here."
 msgstr "Threads you archive on the desktop will appear here."
 
 #: src/app/settings/organization.tsx:22
 msgid "Title"
 msgstr "Title"
+
+#: src/app/settings/usage.tsx:135
+msgid "Tokens"
+msgstr "Tokens"
+
+#: src/features/usage/usage-chart.tsx:30
+msgid "Tokens over time"
+msgstr "Tokens over time"
+
+#: src/app/settings/usage.tsx:170
+msgid "Tokens processed"
+msgstr "Tokens processed"
 
 #: src/features/chat/composer.tsx:209
 msgid "Too much to send"
@@ -1307,7 +1707,7 @@ msgid "Try again"
 msgstr "Try again"
 
 #: src/app/(main)/index.tsx:382
-#: src/app/settings/archived.tsx:136
+#: src/app/settings/archived.tsx:114
 msgid "Try another word, or clear the search."
 msgstr "Try another word, or clear the search."
 
@@ -1315,21 +1715,45 @@ msgstr "Try another word, or clear the search."
 msgid "Turn finished"
 msgstr "Turn finished"
 
+#: src/app/settings/default-model.tsx:34
+msgid "Turn on a provider on the desktop, then come back."
+msgstr "Turn on a provider on the desktop, then come back."
+
+#: src/app/settings/provider-accounts.tsx:32
+msgid "Turned off on the desktop."
+msgstr "Turned off on the desktop."
+
 #: src/features/chat/question-card.tsx:170
 msgid "Type your own answer, or leave this blank to use the selected option"
 msgstr "Type your own answer, or leave this blank to use the selected option"
 
-#: src/app/settings/archived.tsx:63
+#: src/app/settings/archived.tsx:41
 msgid "Unarchive"
 msgstr "Unarchive"
+
+#: src/features/usage/limit-card.tsx:33
+msgid "Under pace"
+msgstr "Under pace"
 
 #: src/app/terminal/[terminalId].tsx:35
 msgid "Up"
 msgstr "Up"
 
-#: src/app/settings/archived.tsx:130
+#: src/app/settings/archived.tsx:108
+#: src/app/settings/usage.tsx:87
+#: src/features/settings/server-settings.tsx:147
 msgid "Update the desktop"
 msgstr "Update the desktop"
+
+#: src/app/settings/maintenance.tsx:6
+msgid "Updates"
+msgstr "Updates"
+
+#: src/app/settings/index.tsx:116
+#: src/app/settings/usage.tsx:79
+#: src/app/settings/usage.tsx:103
+msgid "Usage"
+msgstr "Usage"
 
 #: src/features/threads/thread-row.tsx:54
 msgid "Usage limit"
@@ -1338,6 +1762,14 @@ msgstr "Usage limit"
 #: src/features/threads/thread-row.tsx:54
 msgid "Usage limit · {resets}"
 msgstr "Usage limit · {resets}"
+
+#: src/app/settings/agent-behavior.tsx:7
+msgid "Usage limits"
+msgstr "Usage limits"
+
+#: src/app/settings/usage.tsx:107
+msgid "Usage or limits"
+msgstr "Usage or limits"
 
 #: src/features/chat/approval-card.tsx:18
 msgid "Use a tool?"
@@ -1377,6 +1809,14 @@ msgstr "Waiting up to a minute…"
 msgid "Wake"
 msgstr "Wake"
 
+#: src/features/usage/limit-card.tsx:22
+msgid "Weekly"
+msgstr "Weekly"
+
+#: src/features/usage/limit-card.tsx:24
+msgid "Weekly · {label}"
+msgstr "Weekly · {label}"
+
 #: src/app/new-thread.tsx:299
 msgid "What should we build in <0>{projectName}</0>?"
 msgstr "What should we build in <0>{projectName}</0>?"
@@ -1384,6 +1824,10 @@ msgstr "What should we build in <0>{projectName}</0>?"
 #: src/app/new-thread.tsx:313
 msgid "What should we build?"
 msgstr "What should we build?"
+
+#: src/features/settings/server-settings.tsx:60
+msgid "When a turn stops on a usage limit, the desktop sends “Continue” once the limit resets."
+msgstr "When a turn stops on a usage limit, the desktop sends “Continue” once the limit resets."
 
 #: src/app/thread/[threadId]/index.tsx:44
 #: src/features/chat/chat-item.tsx:142

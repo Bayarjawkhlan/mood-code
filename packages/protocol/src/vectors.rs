@@ -183,7 +183,11 @@ fn small_order_points() -> Value {
 }
 
 fn pair_codes() -> Value {
-    let codes = ["ABCDEFGH", "WXYZ2345", "abcd-efgh"];
+    let codes = [
+        "ABCDEFGHJKLMNPQR",
+        "WXYZ2345ABCDEFGH",
+        "abcd-efgh-jklm-npqr",
+    ];
     let derived: Vec<Value> = codes
         .iter()
         .map(|code| {
@@ -192,12 +196,13 @@ fn pair_codes() -> Value {
         })
         .collect();
     let invalid = [
-        "ABCDEFG",
-        "ABCDEFGHJ",
-        "ABCDEFG0",
-        "ABCDEFGI",
-        "ABCDEFG1",
-        "ABCDEFGO",
+        "ABCDEFGH",
+        "ABCDEFGHJKLMNPQ",
+        "ABCDEFGHJKLMNPQRS",
+        "ABCDEFGHJKLMNPQ0",
+        "ABCDEFGHJKLMNPQI",
+        "ABCDEFGHJKLMNPQ1",
+        "ABCDEFGHJKLMNPQO",
         "",
     ];
     for code in invalid {

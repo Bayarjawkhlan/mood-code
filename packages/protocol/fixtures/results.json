@@ -225,5 +225,6 @@
   { "type": "desktopFolderList", "home": "/Users/me", "path": "code", "folders": ["app", "site"] },
   { "type": "desktopProjectAdd", "project": { "id": "p3", "name": "app", "path": "/Users/me/code/app" } },
   { "type": "appUpdate", "version": "0.4.0" },
-  { "type": "appUpdate", "version": null }
+  { "type": "appUpdate", "version": null },
+  { "type": "desktopUnpair" }
 ]

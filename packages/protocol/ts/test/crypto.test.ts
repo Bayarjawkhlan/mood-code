@@ -426,7 +426,7 @@ describe('desktop pairing codes', () => {
       assert.equal(normalizePairCode(code), null, code)
       assert.throws(() => codeToken(code), isFailure('malformed'))
     }
-    assert.equal(normalizePairCode(' wxyz-2345 '), 'WXYZ2345')
+    assert.equal(normalizePairCode(' wxyz-2345-abcd-efgh '), 'WXYZ2345ABCDEFGH')
   })
 
   test('the key request and the desktop key frames match Rust byte for byte', () => {

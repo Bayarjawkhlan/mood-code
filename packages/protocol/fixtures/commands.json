@@ -52,5 +52,6 @@
   { "type": "fileUnwatch", "projectId": "p1" },
   { "type": "desktopFolderList", "path": "code" },
   { "type": "desktopProjectAdd", "path": "code/app" },
-  { "type": "appUpdate" }
+  { "type": "appUpdate" },
+  { "type": "desktopUnpair" }
 ]

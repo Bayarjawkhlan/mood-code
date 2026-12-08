@@ -21,8 +21,9 @@ export const TOKEN_ID_BYTES = 16
 export const PAIR_SECRET_BYTES = 32
 export const LABEL_CODE_TOKEN = 'mcr1/code-token'
 export const LABEL_CODE_SECRET = 'mcr1/code-secret'
-export const PAIR_CODE_CHARS = 8
-// No I, O, 0 or 1, so a code read off another screen is never mistyped; 32 symbols give 40 bits.
+export const PAIR_CODE_CHARS = 16
+// No I, O, 0 or 1, so a code read off another screen is never mistyped; 32 symbols give 80 bits, since the token id
+// in hs1 lets anyone who sees it test guesses offline.
 export const PAIR_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export const KEY_BYTES = 32
 export const TAG_BYTES = 16

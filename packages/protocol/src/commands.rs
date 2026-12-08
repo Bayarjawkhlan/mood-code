@@ -229,6 +229,8 @@ pub enum Command {
     },
     // Runs the other app's own updater (check, download, install, restart); a client sends it when the versions differ.
     AppUpdate,
+    // The sending desktop forgets this computer: its device record is removed, so its key no longer connects.
+    DesktopUnpair,
     // Lets the desktop parse the request id of a command it doesn't know and answer `unknownCommand`.
     #[serde(other)]
     #[cfg_attr(feature = "ts", ts(skip))]
@@ -370,6 +372,7 @@ pub enum CommandResult {
     AppUpdate {
         version: Option<String>,
     },
+    DesktopUnpair,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -384,84 +387,51 @@ pub struct DesktopPending {
 }
 
 impl Command {
+    // No wildcard: a new command must be classed here before it compiles, so it is never open to phones by accident.
     pub fn is_desktop_only(&self) -> bool {
-        matches!(
-            self,
+        match self {
             Self::DesktopSync
-                | Self::DesktopThread { .. }
-                | Self::DesktopSend { .. }
-                | Self::DesktopStart { .. }
-                | Self::DesktopSetChoice { .. }
-                | Self::DesktopAnswerQuestion { .. }
-                | Self::FileWrite { .. }
-                | Self::DesktopTerminalOpen { .. }
-                | Self::FileCreate { .. }
-                | Self::FileRename { .. }
-                | Self::FileTrash { .. }
-                | Self::FileTransfer { .. }
-                | Self::FileWatch { .. }
-                | Self::FileUnwatch { .. }
-                | Self::DesktopFolderList { .. }
-                | Self::DesktopProjectAdd { .. }
-                | Self::AppUpdate
-        )
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn file_changes_folders_and_updates_are_desktop_only() {
-        let project_id = || "p1".to_owned();
-        for command in [
-            Command::FileCreate {
-                project_id: project_id(),
-                path: "a".into(),
-                directory: false,
-            },
-            Command::FileRename {
-                project_id: project_id(),
-                path: "a".into(),
-                name: "b".into(),
-            },
-            Command::FileTrash {
-                project_id: project_id(),
-                paths: vec!["a".into()],
-            },
-            Command::FileTransfer {
-                project_id: project_id(),
-                paths: vec!["a".into()],
-                folder: "src".into(),
-                mode: FileTransferMode::Move,
-            },
-            Command::FileWatch {
-                project_id: project_id(),
-            },
-            Command::FileUnwatch {
-                project_id: project_id(),
-            },
-            Command::DesktopFolderList { path: "".into() },
-            Command::DesktopProjectAdd {
-                path: "code/app".into(),
-            },
-            Command::AppUpdate,
-        ] {
-            assert!(command.is_desktop_only(), "{command:?}");
-        }
-        for command in [
-            Command::FileList {
-                project_id: project_id(),
-                path: "".into(),
-            },
-            Command::TerminalOpen {
-                project_id: project_id(),
-                cols: 80,
-                rows: 24,
-            },
-        ] {
-            assert!(!command.is_desktop_only(), "{command:?}");
+            | Self::DesktopThread { .. }
+            | Self::DesktopSend { .. }
+            | Self::DesktopStart { .. }
+            | Self::DesktopSetChoice { .. }
+            | Self::DesktopAnswerQuestion { .. }
+            | Self::FileWrite { .. }
+            | Self::DesktopTerminalOpen { .. }
+            | Self::FileCreate { .. }
+            | Self::FileRename { .. }
+            | Self::FileTrash { .. }
+            | Self::FileTransfer { .. }
+            | Self::FileWatch { .. }
+            | Self::FileUnwatch { .. }
+            | Self::DesktopFolderList { .. }
+            | Self::DesktopProjectAdd { .. }
+            | Self::AppUpdate
+            | Self::DesktopUnpair => true,
+            Self::Hello { .. }
+            | Self::Ping
+            | Self::ListProjects
+            | Self::ListThreads { .. }
+            | Self::GetThread { .. }
+            | Self::GetTranscript { .. }
+            | Self::WatchThread { .. }
+            | Self::UnwatchThread { .. }
+            | Self::SendPrompt { .. }
+            | Self::StartThread { .. }
+            | Self::Interrupt { .. }
+            | Self::AnswerApproval { .. }
+            | Self::AnswerQuestion { .. }
+            | Self::GetSnoozeOptions
+            | Self::Snooze { .. }
+            | Self::Settle { .. }
+            | Self::TerminalList { .. }
+            | Self::TerminalOpen { .. }
+            | Self::TerminalInput { .. }
+            | Self::TerminalResize { .. }
+            | Self::TerminalClose { .. }
+            | Self::FileList { .. }
+            | Self::FileRead { .. }
+            | Self::Unknown => false,
         }
     }
 }

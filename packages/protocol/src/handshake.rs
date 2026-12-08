@@ -2,7 +2,7 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use sha2::{Digest, Sha512};
 pub use x25519_dalek::{PublicKey, StaticSecret};
-use zeroize::Zeroizing;
+pub use zeroize::Zeroizing;
 
 use crate::cipher::{Opener, Sealer, open_with, seal_with};
 use crate::envelope::{
@@ -20,8 +20,9 @@ pub const TOKEN_ID_BYTES: usize = 16;
 pub const PAIR_SECRET_BYTES: usize = 32;
 pub const LABEL_CODE_TOKEN: &[u8] = b"mcr1/code-token";
 pub const LABEL_CODE_SECRET: &[u8] = b"mcr1/code-secret";
-pub const PAIR_CODE_CHARS: usize = 8;
-// No I, O, 0 or 1, so a code read off another screen is never mistyped; 32 symbols give 40 bits.
+pub const PAIR_CODE_CHARS: usize = 16;
+// No I, O, 0 or 1, so a code read off another screen is never mistyped; 32 symbols give 80 bits, since the token id
+// in hs1 lets anyone who sees it test guesses offline.
 pub const PAIR_CODE_ALPHABET: &[u8; 32] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 pub type TokenId = [u8; TOKEN_ID_BYTES];
@@ -682,18 +683,19 @@ mod tests {
     #[test]
     fn pairing_codes_normalize_and_derive_a_stable_token() {
         assert_eq!(
-            normalize_pair_code(" abcd-efgh ").as_deref(),
-            Some("ABCDEFGH")
+            normalize_pair_code(" abcd-efgh-jklm-npqr ").as_deref(),
+            Some("ABCDEFGHJKLMNPQR")
         );
-        assert_eq!(normalize_pair_code("ABCDEFG"), None);
-        assert_eq!(normalize_pair_code("ABCDEFGHJ"), None);
-        assert_eq!(normalize_pair_code("ABCDEFG0"), None);
-        assert_eq!(normalize_pair_code("ABCDEFGI"), None);
-        let (token, secret) = code_token("abcd-efgh").unwrap();
-        let (again, same) = code_token("ABCDEFGH").unwrap();
+        assert_eq!(normalize_pair_code("ABCDEFGH"), None);
+        assert_eq!(normalize_pair_code("ABCDEFGHJKLMNPQ"), None);
+        assert_eq!(normalize_pair_code("ABCDEFGHJKLMNPQRS"), None);
+        assert_eq!(normalize_pair_code("ABCDEFGHJKLMNPQ0"), None);
+        assert_eq!(normalize_pair_code("ABCDEFGHJKLMNPQI"), None);
+        let (token, secret) = code_token("abcd-efgh-jklm-npqr").unwrap();
+        let (again, same) = code_token("ABCDEFGHJKLMNPQR").unwrap();
         assert_eq!(token, again);
         assert_eq!(*secret, *same);
-        let (other, _) = code_token("ABCDEFGJ").unwrap();
+        let (other, _) = code_token("ABCDEFGHJKLMNPQS").unwrap();
         assert_ne!(token, other);
         assert!(code_token("short").is_err());
         let code = random_pair_code().unwrap();
@@ -703,7 +705,7 @@ mod tests {
     #[test]
     fn a_code_pairing_runs_pair_mode_with_the_derived_token() {
         let desktop = secret(1);
-        let (token_id, pair_secret) = code_token("WXYZ2345").unwrap();
+        let (token_id, pair_secret) = code_token("WXYZ2345ABCDEFGH").unwrap();
         let mode = DeviceMode::Pair {
             token_id,
             pair_secret,
@@ -719,9 +721,9 @@ mod tests {
         )
         .unwrap();
         let received = ReceivedHs1::parse(&hs1).unwrap();
-        let (stored_token, stored_secret) = code_token("wxyz-2345").unwrap();
+        let (stored_token, stored_secret) = code_token("wxyz-2345-abcd-efgh").unwrap();
         assert_eq!(received.token_id(), Some(&stored_token));
-        let (wrong_token, wrong_secret) = code_token("WXYZ2346").unwrap();
+        let (wrong_token, wrong_secret) = code_token("WXYZ2345ABCDEFGJ").unwrap();
         assert_ne!(received.token_id(), Some(&wrong_token));
         assert!(matches!(
             ReceivedHs1::parse(&hs1)

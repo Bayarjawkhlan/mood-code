@@ -257,6 +257,9 @@ export const commands = [
   },
   {
     "type": "appUpdate"
+  },
+  {
+    "type": "desktopUnpair"
   }
 ] satisfies Array<Command>
 
@@ -738,6 +741,9 @@ export const results = [
   {
     "type": "appUpdate",
     "version": null
+  },
+  {
+    "type": "desktopUnpair"
   }
 ] satisfies Array<CommandResult>
 

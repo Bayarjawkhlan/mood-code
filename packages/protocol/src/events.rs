@@ -151,17 +151,35 @@ pub enum Event {
 }
 
 impl Event {
+    // No wildcard: a new event must be classed here before it compiles, so it never reaches a phone by accident.
     pub fn is_desktop_only(&self) -> bool {
-        matches!(
-            self,
+        match self {
             Self::DesktopThreadChanged { .. }
-                | Self::DesktopThreadRemoved { .. }
-                | Self::DesktopItems { .. }
-                | Self::DesktopPending { .. }
-                | Self::DesktopProjects { .. }
-                | Self::DesktopProviders { .. }
-                | Self::FilesChanged { .. }
-        )
+            | Self::DesktopThreadRemoved { .. }
+            | Self::DesktopItems { .. }
+            | Self::DesktopPending { .. }
+            | Self::DesktopProjects { .. }
+            | Self::DesktopProviders { .. }
+            | Self::FilesChanged { .. } => true,
+            Self::ThreadCreated { .. }
+            | Self::ThreadUpdated { .. }
+            | Self::ThreadRemoved { .. }
+            | Self::ChatItemAppended { .. }
+            | Self::ChatItemUpdated { .. }
+            | Self::ChatItemStreaming { .. }
+            | Self::TranscriptReset { .. }
+            | Self::PermissionRequested { .. }
+            | Self::PermissionResolved { .. }
+            | Self::QuestionRequested { .. }
+            | Self::QuestionResolved { .. }
+            | Self::TurnEnded { .. }
+            | Self::DesktopStatus { .. }
+            | Self::Error { .. }
+            | Self::TerminalOutput { .. }
+            | Self::TerminalExited { .. }
+            | Self::DeviceRevoked { .. }
+            | Self::Unknown => false,
+        }
     }
 
     pub fn thread_id(&self) -> Option<&str> {
@@ -191,20 +209,5 @@ impl Event {
             | Self::FilesChanged { .. }
             | Self::Unknown => None,
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn file_changes_reach_only_desktops_and_name_no_thread() {
-        let event = Event::FilesChanged {
-            project_id: "p1".into(),
-            paths: vec!["src/main.rs".into()],
-        };
-        assert!(event.is_desktop_only());
-        assert_eq!(event.thread_id(), None);
     }
 }

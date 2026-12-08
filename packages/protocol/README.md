@@ -55,26 +55,28 @@ shape in `remote/pairing.rs`.
 
 ## Pairing a desktop by code
 
-A desktop client pairs with a code instead of a QR: 8 characters from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, shown as
-`ABCD-EFGH`, single use, 5 minutes. `normalizePairCode` drops the dash and spaces and upper-cases it. The token id is
-the first 16 bytes of `KDF("mcr1/code-token", code)` and the pair secret is `KDF("mcr1/code-secret", code)`; pair
-mode then runs as usual. A client that has only the host sends the plaintext `{ "type": "keyRequest" }` as its first
-frame; the server answers `{ "type": "desktopKey", k, n }` only while a desktop code is live, then closes. The code
-has 40 bits, so both screens show the key fingerprints and the user compares them before Allow. The desktop link
-`moodcode://desktop#` carries `{ v, n, a, p, k, c, x }` (`c` the code) and skips the key request. Vectors are in
-`test-vectors/mcr1.json` under `pairCodes`.
+A desktop client pairs with a code instead of a QR: 16 characters from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, shown as
+`ABCD-EFGH-JKLM-NPQR`, single use, 5 minutes. `normalizePairCode` drops the dash and spaces and upper-cases it. The
+token id is the first 16 bytes of `KDF("mcr1/code-token", code)` and the pair secret is `KDF("mcr1/code-secret", code)`;
+pair mode then runs as usual. A client that has only the host sends the plaintext `{ "kind": "keyRequest" }` as its
+first frame; the server answers `{ "kind": "desktopKey", k, n }` only while a desktop code is live, then closes. The
+code has 80 bits because the token id in hs1 is an unsalted hash of it: anyone who sees hs1 can test guesses offline and
+race the real client within the 5 minutes. Both screens still show the key fingerprints and the user compares them
+before Allow. The desktop link `moodcode://desktop#` carries `{ v, n, a, p, k, c, x }` (`c` the code) and skips the key
+request. Vectors are in `test-vectors/mcr1.json` under `pairCodes`.
 
 Over SSH the client picks a random token id and pair secret and writes them to the other computer's data dir as a
 grant; pair mode then runs unchanged through the forwarded port, and the server skips Allow for that token only.
 
-A paired desktop (device kind `desktop`, capability `desktop.v1`) may send the `desktop*` commands, `fileWrite`
-(replace an existing project file, at most `MAX_FILE_WRITE_BYTES`), `fileCreate`, `fileRename`, `fileTrash`,
-`fileTransfer` (copy or move into a folder of the same project), `fileWatch` and `fileUnwatch`, `desktopTerminalOpen`
-(a shell in the home folder), `desktopFolderList` and `desktopProjectAdd` (browse the home folder and add a project)
-and `appUpdate` (run the app's own updater), and gets the `desktop*` events and `filesChanged` (paths relative to the
-project, for a watched project). Their thread and project payloads are the desktop app's own JSON (`unknown`
-in TypeScript): both ends must run the same app version, which the client checks at `hello`. `ProjectView` and
-`ThreadSummary` carry `environmentName` when the desktop relays them from one of its environments to a phone.
+A paired desktop (device kind `desktop`, capability `desktop.v1`) may send the `desktop*` commands, `fileWrite` (replace
+an existing project file, at most `MAX_FILE_WRITE_BYTES`), `fileCreate`, `fileRename`, `fileTrash`, `fileTransfer` (copy
+or move into a folder of the same project), `fileWatch` and `fileUnwatch`, `desktopTerminalOpen` (a shell in the home
+folder), `desktopFolderList` and `desktopProjectAdd` (browse the home folder and add a project), `appUpdate` (run the
+app's own updater) and `desktopUnpair` (the remote forgets this desktop's device record), and gets the `desktop*` events
+and `filesChanged` (paths relative to the project, for a watched project). Their thread and project payloads are the
+desktop app's own JSON (`unknown` in TypeScript): both ends must run the same app version, which the client checks at
+`hello`. `ProjectView` and `ThreadSummary` carry `environmentName` when the desktop relays them from one of its
+environments to a phone.
 
 ## Plaintext signals are advisory
 

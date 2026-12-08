@@ -166,29 +166,30 @@
     "alphabet": "ABCDEFGHJKLMNPQRSTUVWXYZ23456789",
     "derived": [
       {
-        "code": "ABCDEFGH",
-        "pairSecret": "DMN0fmVYh2WNfNWQdKiqDDsnWpwnfappQaeO-fR4r8g",
-        "tokenId": "XzGjAiqoj4NUwRnusLK16Q"
+        "code": "ABCDEFGHJKLMNPQR",
+        "pairSecret": "vrduC1hg63j42N04-JZD1Gy_rDuEXy1fiy-ESPWFsec",
+        "tokenId": "0UKaLWPfiqP7AGl9-TSX9A"
       },
       {
-        "code": "WXYZ2345",
-        "pairSecret": "pTO-Jnc6Nc6VO1U1WspG-iv_IF8lLLsMOIg5M5cTSX8",
-        "tokenId": "4rqM6aKbs-MLwj67Jfb_xA"
+        "code": "WXYZ2345ABCDEFGH",
+        "pairSecret": "v0BBAnyZjGCijeHtvOXq5kFmGvOrhon7kX5Va7XdgvU",
+        "tokenId": "ji6WBL8FQ8Mhbodx85SNvA"
       },
       {
-        "code": "abcd-efgh",
-        "pairSecret": "DMN0fmVYh2WNfNWQdKiqDDsnWpwnfappQaeO-fR4r8g",
-        "tokenId": "XzGjAiqoj4NUwRnusLK16Q"
+        "code": "abcd-efgh-jklm-npqr",
+        "pairSecret": "vrduC1hg63j42N04-JZD1Gy_rDuEXy1fiy-ESPWFsec",
+        "tokenId": "0UKaLWPfiqP7AGl9-TSX9A"
       }
     ],
     "desktopKey": "{\"kind\":\"desktopKey\",\"k\":\"AWPCX2ioa7CSxD8YIYIYjFruYqyRuncS0vje7JK0A14\",\"n\":\"Studio\"}",
     "invalid": [
-      "ABCDEFG",
-      "ABCDEFGHJ",
-      "ABCDEFG0",
-      "ABCDEFGI",
-      "ABCDEFG1",
-      "ABCDEFGO",
+      "ABCDEFGH",
+      "ABCDEFGHJKLMNPQ",
+      "ABCDEFGHJKLMNPQRS",
+      "ABCDEFGHJKLMNPQ0",
+      "ABCDEFGHJKLMNPQI",
+      "ABCDEFGHJKLMNPQ1",
+      "ABCDEFGHJKLMNPQO",
       ""
     ],
     "keyRequest": "{\"kind\":\"keyRequest\",\"protocolVersion\":1}",
@@ -196,7 +197,7 @@
       "secret": "mcr1/code-secret",
       "token": "mcr1/code-token"
     },
-    "length": 8
+    "length": 16
   },
   "smallOrderPoints": [
     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",

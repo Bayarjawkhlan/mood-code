@@ -51,7 +51,7 @@ function AppStack({ theme }: { theme: Palette }) {
         headerTitleStyle: { fontFamily: FONTS.bold, color: theme.text }
       }}
     >
-      <Stack.Screen name='(main)/index' options={{ headerShown: false }} />
+      <Stack.Screen name='(main)' options={{ headerShown: false }} />
       <Stack.Screen name='(onboarding)/welcome' options={{ headerShown: false, animation: 'fade' }} />
       <Stack.Screen
         name='(onboarding)/scan'
@@ -64,6 +64,9 @@ function AppStack({ theme }: { theme: Palette }) {
       <Stack.Screen name='thread/[threadId]/files' options={{ headerShown: false }} />
       <Stack.Screen name='thread/[threadId]/file' options={{ headerShown: false }} />
       <Stack.Screen name='terminal/[terminalId]' options={{ headerShown: false }} />
+      <Stack.Screen name='pull/index' options={{ headerShown: false }} />
+      <Stack.Screen name='pull/file' options={{ headerShown: false }} />
+      <Stack.Screen name='pull/reply' options={sheet} />
     </Stack>
   )
 }

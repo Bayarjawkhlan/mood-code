@@ -16,7 +16,12 @@ All in `src/app/`.
 
 | Route file                    | Screen                                                       |
 | ----------------------------- | ------------------------------------------------------------ |
+| `(main)/_layout.tsx`          | Native tab bar: Threads and Pulls                            |
 | `(main)/index.tsx`            | Threads list; goes to the welcome screen when nothing paired |
+| `(main)/pulls.tsx`            | GitHub pull requests of the desktop's projects, with filters |
+| `pull/index.tsx`              | One pull request: checks, files, activity, actions menu      |
+| `pull/file.tsx`               | One changed file's diff, from GitHub's patch                 |
+| `pull/reply.tsx`              | Sheet: comment, or request changes, on a pull request        |
 | `(onboarding)/welcome.tsx`    | First run and "pair another desktop": scan or paste a link   |
 | `(onboarding)/scan.tsx`       | QR scanner                                                   |
 | `pair.tsx`                    | Pairing progress and this phone's key fingerprint            |
@@ -41,6 +46,7 @@ In `src/stores/`, in memory only:
 | `transcripts` | Chat items per thread or sub-thread with paging; approvals, queue count and sub-threads |
 | `alerts`      | The in-app alert banner's current alert, raised from `threadUpdated` events             |
 | `server-settings` | The paired desktop's settings view; `serverSettingsChanged` events replace it       |
+| `pull-requests` | The last pull request list and each opened pull request, kept for offline reading     |
 
 What fills them is in [connection](connection.md). The terminal and file screens are shown only when the desktop's
 `hello` lists the `terminal.v1` or `files.v1` capability.

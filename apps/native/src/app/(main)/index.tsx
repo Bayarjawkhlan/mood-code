@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 
-import { Trans, useLingui } from '@lingui/react/macro'
+import { useLingui } from '@lingui/react/macro'
 import type { ThreadSummary } from '@mood-code/protocol'
 import { Redirect, router } from 'expo-router'
 import Animated from 'react-native-reanimated'
@@ -15,9 +15,11 @@ import { SearchField } from '@/components/search-field'
 import { PillButton, StateView } from '@/components/state-view'
 import { StatusCapsule } from '@/components/status-capsule'
 import { Txt } from '@/components/text'
-import { forgetDesktop, reconnectNow, setEnvironmentFilter } from '@/connection/session'
+import { Wordmark } from '@/components/wordmark'
+import { reconnectNow, setEnvironmentFilter } from '@/connection/session'
 import type { EnvironmentFilter } from '@/connection/storage'
 import { refreshThreads } from '@/connection/sync'
+import { OfflineBanner } from '@/features/pairing/offline-banner'
 import { SettledDivider, SettledRow, ThreadRow } from '@/features/threads/thread-row'
 import {
   environmentNames,
@@ -27,8 +29,8 @@ import {
   splitThreads,
   whereItRuns
 } from '@/features/threads/utils'
-import { showActions } from '@/lib/action-sheet'
 import { appear, disappear, reflow } from '@/lib/motion'
+import { TAB_BAR_HEIGHT } from '@/lib/tab-bar'
 import { useNow } from '@/lib/use-now'
 import { useActiveDesktop, useConnection } from '@/stores/connection'
 import { useThreads } from '@/stores/threads'
@@ -44,18 +46,6 @@ type Item =
 // Only the first time the list loads after launch, not each time the phone reconnects.
 let launchHandled = false
 
-function Wordmark() {
-  const theme = useTheme()
-  return (
-    <Txt variant='brand' weight='bold' color={theme.text} style={{ letterSpacing: -0.4 }}>
-      Mood{' '}
-      <Txt variant='brand' weight='medium' tone='secondary'>
-        Code
-      </Txt>
-    </Txt>
-  )
-}
-
 const THIS_COMPUTER = 'self'
 const ENVIRONMENT = 'environment:'
 
@@ -66,61 +56,6 @@ function environmentId(environment: string | null) {
 function environmentFromId(id: string | null): EnvironmentFilter | null {
   if (id === null) return null
   return { environment: id === THIS_COMPUTER ? null : id.slice(ENVIRONMENT.length) }
-}
-
-function OfflineBanner() {
-  const theme = useTheme()
-  const { t } = useLingui()
-  const status = useConnection((state) => state.status)
-  const desktop = useActiveDesktop()
-  if (status.kind !== 'offline' || !desktop) return null
-  const name = desktop.machineName
-  return (
-    <Animated.View
-      entering={appear}
-      exiting={disappear}
-      layout={reflow}
-      style={{
-        marginHorizontal: 17,
-        marginTop: 12,
-        padding: 14,
-        gap: 10,
-        borderRadius: 18,
-        borderCurve: 'continuous',
-        backgroundColor: status.problem === 'unpaired' ? theme.warningSurface : theme.surfaceGroup
-      }}
-    >
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Icon name={status.problem === 'unreachable' ? 'wifiOff' : 'warning'} size={18} color={theme.textSecondary} />
-        <Txt variant='meta' tone='secondary' selectable style={{ flex: 1 }}>
-          {status.message}
-        </Txt>
-      </View>
-      <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
-        {status.problem === 'unpaired' ? (
-          <Pressable
-            onPress={() =>
-              showActions(
-                t`Remove ${name}?`,
-                [{ label: t`Remove desktop`, destructive: true, onPress: () => void forgetDesktop(desktop.id) }],
-                t`The phone forgets this desktop. Pair again from its Settings → Devices.`
-              )
-            }
-            hitSlop={8}
-          >
-            <Txt variant='meta' weight='semibold' tone='danger'>
-              <Trans>Remove</Trans>
-            </Txt>
-          </Pressable>
-        ) : null}
-        <Pressable onPress={reconnectNow} hitSlop={8}>
-          <Txt variant='meta' weight='semibold' tone='tint'>
-            <Trans>Retry now</Trans>
-          </Txt>
-        </Pressable>
-      </View>
-    </Animated.View>
-  )
 }
 
 export default function ThreadsScreen() {
@@ -331,7 +266,7 @@ export default function ThreadsScreen() {
         ListHeaderComponent={header}
         keyboardShouldPersistTaps='handled'
         keyboardDismissMode='on-drag'
-        contentContainerStyle={{ paddingBottom: insets.bottom + 110 }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_HEIGHT + 90 }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.textSecondary} />
         }
@@ -399,7 +334,7 @@ export default function ThreadsScreen() {
           }
         }}
       />
-      <View style={{ position: 'absolute', right: 20, bottom: Math.max(insets.bottom, 21) }}>
+      <View style={{ position: 'absolute', right: 20, bottom: insets.bottom + TAB_BAR_HEIGHT + 12 }}>
         <GlassCircle icon='compose' label={t`New thread`} size={62} onPress={() => router.push('/new-thread')} />
       </View>
     </View>

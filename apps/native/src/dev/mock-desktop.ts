@@ -4,6 +4,7 @@ import {
   CAPABILITY_FILES,
   CAPABILITY_NEW_THREAD,
   CAPABILITY_PROMPT_IMAGES,
+  CAPABILITY_PULL_REQUESTS,
   CAPABILITY_RUNS_ON,
   CAPABILITY_SERVER_SETTINGS,
   CAPABILITY_TERMINAL,
@@ -60,6 +61,7 @@ import {
   mockTranscripts
 } from '@/dev/mock-data'
 import { mockList, mockRead } from '@/dev/mock-files'
+import { answerPullRequests } from '@/dev/mock-pull-requests'
 import { type MockShell, createMockShell } from '@/dev/mock-shell'
 import { randomBytes } from '@/lib/random'
 
@@ -669,6 +671,11 @@ function answer(command: Command, connection: Connection): Answer {
       return { result: { type: 'getUsage', usage: mockUsage(command.range) } }
     case 'getUsageLimits':
       return { result: { type: 'getUsageLimits', providers: mockLimits() } }
+    case 'listPullRequests':
+    case 'listPullRequestRepos':
+    case 'getPullRequest':
+    case 'actOnPullRequest':
+      return answerPullRequests(command)
     case 'terminalList':
       return {
         result: {
@@ -838,7 +845,8 @@ function serve(end: DesktopEnd) {
                 CAPABILITY_RUNS_ON,
                 CAPABILITY_UNREAD,
                 CAPABILITY_SERVER_SETTINGS,
-                CAPABILITY_USAGE
+                CAPABILITY_USAGE,
+                CAPABILITY_PULL_REQUESTS
               ],
               desktopReady: true,
               serverTime: Date.now()

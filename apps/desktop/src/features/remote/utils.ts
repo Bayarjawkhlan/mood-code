@@ -10,6 +10,7 @@ import type {
   Event,
   Outcome,
   ProjectView,
+  QuestionView,
   SubThreadView,
   ThreadStatus,
   ThreadSummary
@@ -17,10 +18,12 @@ import type {
 import { DEFAULT_TRANSCRIPT_LIMIT, MAX_TRANSCRIPT_LIMIT } from '@mood-code/protocol'
 import { useSettings } from '@/features/settings/store'
 import { closePtyTerminal, isPtyOpen, openPhoneTerminal, phoneTerminals } from '@/features/terminal/utils'
-import { useApprovals } from '@/features/threads/store'
-import type { PendingApproval } from '@/features/threads/types'
+import { questionsSummary } from '@/features/threads/questions'
+import { useApprovals, useQuestions } from '@/features/threads/store'
+import type { PendingApproval, PendingQuestion } from '@/features/threads/types'
 import {
   answerApproval,
+  answerQuestion,
   isRunning,
   projectThreadChoice,
   startThread,
@@ -83,9 +86,13 @@ const clipBytes = (text: string, maxBytes: number) => {
 }
 
 const NO_APPROVALS: ReadonlyArray<PendingApproval> = []
+const NO_QUESTIONS: ReadonlyArray<PendingQuestion> = []
 
-const threadStatus = (thread: Thread, approvals: number, now: number): ThreadStatus => {
-  if (approvals > 0) return 'waitingApproval'
+type Pending = { approvals: ReadonlyArray<PendingApproval>; questions: ReadonlyArray<PendingQuestion> }
+
+// A question waits on the user like an approval does; `pendingQuestions` tells the phone which one it is.
+const threadStatus = (thread: Thread, waiting: number, now: number): ThreadStatus => {
+  if (waiting > 0) return 'waitingApproval'
   if (thread.turnStartedAt !== null) return 'running'
   if (thread.settledAt !== null) return 'settled'
   if (thread.snoozedUntil !== null && thread.snoozedUntil > now) return 'snoozed'
@@ -103,12 +110,12 @@ const previewOf = (items: ReadonlyArray<ChatItem>) => {
   return ''
 }
 
-const toThreadSummary = (thread: Thread, approvals: ReadonlyArray<PendingApproval>, now: number): ThreadSummary => ({
+const toThreadSummary = (thread: Thread, { approvals, questions }: Pending, now: number): ThreadSummary => ({
   id: thread.id,
   projectId: thread.projectId,
   title: thread.title,
   agent: thread.agent,
-  status: threadStatus(thread, approvals.length, now),
+  status: threadStatus(thread, approvals.length + questions.length, now),
   turnStartedAt: thread.turnStartedAt,
   lastActivityAt: lastActivityAt(thread),
   unread: thread.unread,
@@ -116,6 +123,7 @@ const toThreadSummary = (thread: Thread, approvals: ReadonlyArray<PendingApprova
   snoozedUntil: thread.snoozedUntil,
   settledAt: thread.settledAt,
   pendingApprovals: approvals.length,
+  ...(questions.length > 0 && { pendingQuestions: questions.length }),
   queued: thread.queue.length,
   subThreadsRunning: runningSubagents(thread),
   limit: thread.limit ? { resetsAt: thread.limit.resetsAt } : null,
@@ -147,6 +155,11 @@ const toApprovalView = (approval: PendingApproval): ApprovalView => ({
   kind: approval.kind,
   tool: approval.tool,
   detail: clipBytes(approval.detail, APPROVAL_DETAIL_MAX_BYTES).text
+})
+
+const toQuestionView = (question: PendingQuestion): QuestionView => ({
+  requestId: question.requestId,
+  questions: question.questions
 })
 
 const MEMORY_VERBS = { added: 'Saved', updated: 'Updated', removed: 'Removed' } as const
@@ -187,6 +200,10 @@ const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>): C
     }
     case 'notice':
       return { kind: 'notice', id: item.id, text: clipBytes(item.text, MESSAGE_TEXT_MAX_BYTES).text, tone: item.tone }
+    case 'questions': {
+      const text = questionsSummary(item.questions, item.answers)
+      return { kind: 'notice', id: item.id, text: clipBytes(text, MESSAGE_TEXT_MAX_BYTES).text, tone: 'info' }
+    }
     case 'memory':
       return {
         kind: 'memory',
@@ -228,7 +245,12 @@ const transcriptPage = (
 const transcriptKey = (threadId: string, subThreadId: string | null): TranscriptKey =>
   subThreadId === null ? threadId : `${threadId}/${subThreadId}`
 
-const emptyPublished = (): Published => ({ threads: new Map(), approvals: new Map(), transcripts: new Map() })
+const emptyPublished = (): Published => ({
+  threads: new Map(),
+  approvals: new Map(),
+  questions: new Map(),
+  transcripts: new Map()
+})
 
 const sameView = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -306,29 +328,50 @@ const approvalEvents = (
   ]
 }
 
+const questionEvents = (
+  threadId: string,
+  previous: ReadonlyArray<PendingQuestion>,
+  current: ReadonlyArray<PendingQuestion>
+): Array<Event> => {
+  if (previous === current) return []
+  const had = new Set(previous.map((question) => question.requestId))
+  const has = new Set(current.map((question) => question.requestId))
+  return [
+    ...current
+      .filter((question) => !had.has(question.requestId))
+      .map((question): Event => ({ type: 'questionRequested', threadId, question: toQuestionView(question) })),
+    ...previous
+      .filter((question) => !has.has(question.requestId))
+      .map((question): Event => ({ type: 'questionResolved', threadId, requestId: question.requestId }))
+  ]
+}
+
 // Threads are compared by identity, so only threads that changed since the last tick are projected again.
 const diffPublished = (
   previous: Published,
   input: PublishInput,
   nextEpoch: (key: TranscriptKey) => string
 ): PublishResult => {
-  const { threads, approvals, watched, now } = input
+  const { threads, approvals, questions, watched, now } = input
   const events: Array<Event> = []
   const listEvents: Array<Event> = []
   const endedEvents: Array<Event> = []
-  const next: Published = { threads: new Map(), approvals: new Map(), transcripts: new Map() }
+  const next = emptyPublished()
 
   for (const thread of threads) {
     if (thread.archivedAt !== null) continue
     const pending = approvals[thread.id] ?? NO_APPROVALS
+    const asked = questions[thread.id] ?? NO_QUESTIONS
     const before = previous.threads.get(thread.id)
     const beforeApprovals = previous.approvals.get(thread.id) ?? NO_APPROVALS
+    const beforeQuestions = previous.questions.get(thread.id) ?? NO_QUESTIONS
     const snoozeEnded =
       before?.summary.status === 'snoozed' && thread.snoozedUntil !== null && thread.snoozedUntil <= now
-    if (before && before.thread === thread && beforeApprovals === pending && !snoozeEnded) {
+    const unchanged = before?.thread === thread && beforeApprovals === pending && beforeQuestions === asked
+    if (before && unchanged && !snoozeEnded) {
       next.threads.set(thread.id, before)
     } else {
-      const summary = toThreadSummary(thread, pending, now)
+      const summary = toThreadSummary(thread, { approvals: pending, questions: asked }, now)
       if (!before) {
         next.threads.set(thread.id, { thread, summary, sentAt: now })
         listEvents.push({ type: 'threadCreated', thread: summary })
@@ -350,6 +393,10 @@ const diffPublished = (
     if (pending.length > 0 || beforeApprovals.length > 0) {
       events.push(...approvalEvents(thread.id, beforeApprovals, pending))
       if (pending.length > 0) next.approvals.set(thread.id, pending)
+    }
+    if (asked.length > 0 || beforeQuestions.length > 0) {
+      events.push(...questionEvents(thread.id, beforeQuestions, asked))
+      if (asked.length > 0) next.questions.set(thread.id, asked)
     }
     if (!watched.has(thread.id)) continue
     const sources: Array<{ subThreadId: string | null; items: ReadonlyArray<ChatItem> }> = [
@@ -403,6 +450,8 @@ const projectOf = (projectId: string) =>
 
 const pendingOf = (threadId: string) => useApprovals.getState().byThread[threadId] ?? NO_APPROVALS
 
+const questionsOf = (threadId: string) => useQuestions.getState().byThread[threadId] ?? NO_QUESTIONS
+
 const bootId = crypto.randomUUID().slice(0, 8)
 const epochs = new Map<TranscriptKey, number>()
 
@@ -419,7 +468,9 @@ const listThreads = (projectId: string | null, statuses: ReadonlyArray<ThreadSta
     .getState()
     .threads.filter((thread) => thread.archivedAt === null && (projectId === null || thread.projectId === projectId))
     .sort((a, b) => Number(b.pinnedAt !== null) - Number(a.pinnedAt !== null) || listOrderAt(b) - listOrderAt(a))
-    .map((thread) => toThreadSummary(thread, pendingOf(thread.id), now))
+    .map((thread) =>
+      toThreadSummary(thread, { approvals: pendingOf(thread.id), questions: questionsOf(thread.id) }, now)
+    )
     .filter((summary) => statuses === null || statuses.includes(summary.status))
 }
 
@@ -455,10 +506,12 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       const thread = liveThread(command.threadId)
       if (!thread) return noThread(command.threadId)
       const pending = pendingOf(thread.id)
+      const asked = questionsOf(thread.id)
       return ok({
         type: 'getThread',
-        thread: toThreadSummary(thread, pending, Date.now()),
+        thread: toThreadSummary(thread, { approvals: pending, questions: asked }, Date.now()),
         approvals: pending.map(toApprovalView),
+        ...(asked.length > 0 && { questions: asked.map(toQuestionView) }),
         queued: thread.queue.length,
         subThreads: thread.subThreads.map(toSubThreadView)
       })
@@ -513,6 +566,18 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       }
       await answerApproval(command.threadId, command.requestId, decisionOf(command.decision))
       return ok({ type: 'answerApproval' })
+    }
+    case 'answerQuestion': {
+      const question = questionsOf(command.threadId).find((pending) => pending.requestId === command.requestId)
+      if (!question) return failure('notFound', 'That question was already answered.')
+      if (
+        command.answers.length !== question.questions.length ||
+        command.answers.some((answer) => answer.trim() === '')
+      ) {
+        return failure('badRequest', 'Every question needs an answer.')
+      }
+      await answerQuestion(command.threadId, command.requestId, command.answers)
+      return ok({ type: 'answerQuestion' })
     }
     case 'getSnoozeOptions': {
       const choices = snoozeChoices(useSettings.getState().snoozePresets, new Date())
@@ -590,6 +655,7 @@ let ticks = 0
 const publishInput = () => ({
   threads: useWorkspace.getState().threads,
   approvals: useApprovals.getState().byThread,
+  questions: useQuestions.getState().byThread,
   watched,
   now: Date.now()
 })
@@ -611,7 +677,11 @@ const startPublisher = () => {
   const markDirty = () => {
     dirty = true
   }
-  stopListening = [useWorkspace.subscribe(markDirty), useApprovals.subscribe(markDirty)]
+  stopListening = [
+    useWorkspace.subscribe(markDirty),
+    useApprovals.subscribe(markDirty),
+    useQuestions.subscribe(markDirty)
+  ]
   timer = setInterval(tick, PUBLISH_INTERVAL_MS)
 }
 

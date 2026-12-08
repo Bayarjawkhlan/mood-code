@@ -62,6 +62,10 @@ clients that arrive through an SSH tunnel.
 - Pull request commands (`src/features/remote/pull-requests.ts`) run this computer's `gh` and only on repositories
   of its projects or its environments' (`listPullRequestRepos`); label and author filters that could widen the search
   are refused. Patch text is capped per file and per reply (`pull-request-views.ts`).
+- Git commands (`src/features/remote/git.ts`) call the Git tab's own functions on the thread's folder. Every change is
+  refused while any agent works in that folder or the Git tab is busy there; push is never forced, discard sends an
+  untracked file to the Trash, and switching branch is refused on a worktree thread. `gitGenerateMessage`,
+  `gitCommit` and `gitPush` get a 7-minute dispatch timeout instead of 10 s (`bridge.rs`).
 - `desktop*` commands from a phone get `badRequest`, and desktop-only events never reach a phone (`hub.rs`).
 - A phone changes a desktop setting only through `setServerSetting`, which `settingsPatch` in
   `src/features/remote/settings.ts` checks against `PHONE_TOGGLES` and the known access levels and accounts. Add a

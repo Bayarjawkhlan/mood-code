@@ -118,7 +118,7 @@ const messageAgent = (): { account: InstanceRef; model: string | null } => {
   }
 }
 
-const generateMessage = (root: string) => {
+export const generateMessage = (root: string) => {
   const { account, model } = messageAgent()
   const hint = useSettings.getState().commitStyleHint.trim()
   return ipc.gitGenerateCommitMessage(root, account, model, hint === '' ? null : hint)

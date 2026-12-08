@@ -30,6 +30,8 @@ const UNTRACKED_COUNT_LIMIT: u64 = 8 * 1024 * 1024;
 const UNTRACKED_READ_FILES: usize = 40;
 const UNTRACKED_READ_BYTES: u64 = 4 * DIFF_BUDGET as u64;
 const UNTRACKED_FILE_BYTES: u64 = 64 * 1024;
+// One file's diff for the phone; the reply frame is 4 MiB and the phone renders every line.
+const PATCH_LIMIT: usize = 512 * 1024;
 pub(crate) const CLAUDE_CHEAP_MODEL: &str = "haiku";
 // The cheapest model the Codex CLI lists ("Fast and affordable model for easier tasks").
 pub(crate) const CODEX_CHEAP_MODEL: &str = "gpt-6-luna";
@@ -83,6 +85,24 @@ pub struct FileStat {
     // None for binary files.
     added: Option<u64>,
     removed: Option<u64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangeStats {
+    // Against HEAD, untracked files included, relative to the project folder.
+    files: Vec<FileStat>,
+    // The remote a push without an upstream goes to.
+    remote: Option<String>,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FilePatch {
+    // From the first hunk; None for a binary file.
+    patch: Option<String>,
+    binary: bool,
+    truncated: bool,
 }
 
 #[derive(Serialize)]
@@ -532,6 +552,99 @@ pub async fn git_diff_summary(root: String, probe: State<'_, GitProbe>) -> AppRe
     })
 }
 
+async fn push_remote(root: &str) -> AppResult<Option<String>> {
+    let remotes = run(root, &["remote"]).await?;
+    Ok(remotes
+        .lines()
+        .find(|name| *name == "origin")
+        .or_else(|| remotes.lines().next())
+        .map(str::to_string))
+}
+
+#[tauri::command]
+pub async fn git_changes(root: String, probe: State<'_, GitProbe>) -> AppResult<ChangeStats> {
+    probe.require().await?;
+    let text = if has_head(&root).await {
+        run(
+            &root,
+            &["diff", "HEAD", "--numstat", "-z", "--relative", "--"],
+        )
+        .await?
+    } else {
+        run(
+            &root,
+            &["diff", "--cached", "--numstat", "-z", "--relative"],
+        )
+        .await?
+    };
+    let mut files = parse_numstat(&text);
+    files.extend(untracked_stats(&root).await?);
+    Ok(ChangeStats {
+        files,
+        remote: push_remote(&root).await?,
+    })
+}
+
+fn patch_body(text: &str) -> FilePatch {
+    let start = if text.starts_with("@@") {
+        Some(0)
+    } else {
+        text.find("\n@@").map(|at| at + 1)
+    };
+    let Some(start) = start else {
+        let binary = text.lines().any(|line| line.starts_with("Binary files "));
+        return FilePatch {
+            patch: (!binary).then(String::new),
+            binary,
+            truncated: false,
+        };
+    };
+    let body = &text[start..];
+    if body.len() <= PATCH_LIMIT {
+        return FilePatch {
+            patch: Some(body.to_string()),
+            binary: false,
+            truncated: false,
+        };
+    }
+    let mut end = PATCH_LIMIT;
+    while !body.is_char_boundary(end) {
+        end -= 1;
+    }
+    let end = body[..end].rfind('\n').map_or(end, |at| at + 1);
+    FilePatch {
+        patch: Some(body[..end].to_string()),
+        binary: false,
+        truncated: true,
+    }
+}
+
+#[tauri::command]
+pub async fn git_file_patch(
+    root: String,
+    path: String,
+    probe: State<'_, GitProbe>,
+) -> AppResult<FilePatch> {
+    probe.require().await?;
+    check_paths(std::slice::from_ref(&path))?;
+    let tracked = succeeds(&root, &["ls-files", "--error-unmatch", "--", &path]).await;
+    let mut command = git(&root);
+    command.args(["diff", "--no-color", "--no-ext-diff", "--no-textconv"]);
+    if !tracked {
+        command.args(["--no-index", "--", "/dev/null", &path]);
+    } else if has_head(&root).await {
+        command.args(["HEAD", "--", &path]);
+    } else {
+        command.args(["--cached", "--", &path]);
+    }
+    let result = output(command, None, GIT_TIMEOUT).await?;
+    // `--no-index` exits 1 when the files differ, which is always for an untracked file.
+    if !matches!(result.status.code(), Some(0 | 1)) {
+        return Err(failure(&result, "git diff failed"));
+    }
+    Ok(patch_body(&String::from_utf8_lossy(&result.stdout)))
+}
+
 #[tauri::command]
 pub async fn git_branches(root: String, probe: State<'_, GitProbe>) -> AppResult<Branches> {
     probe.require().await?;
@@ -804,13 +917,9 @@ pub async fn git_push(root: String, probe: State<'_, GitProbe>) -> AppResult<Pus
             set_upstream: false,
         });
     }
-    let remotes = run(&root, &["remote"]).await?;
-    let remote = remotes
-        .lines()
-        .find(|name| *name == "origin")
-        .or_else(|| remotes.lines().next())
-        .ok_or_else(|| AppError::msg("This repository has no remote to push to"))?
-        .to_string();
+    let remote = push_remote(&root)
+        .await?
+        .ok_or_else(|| AppError::msg("This repository has no remote to push to"))?;
     run_with(
         &root,
         &["push", "-u", &remote, &branch],
@@ -1249,6 +1358,35 @@ pub async fn gh_pr_create(root: String, probe: State<'_, GitProbe>) -> AppResult
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn patches_start_at_the_first_hunk() {
+        let text = "diff --git a/a.ts b/a.ts\nindex 1..2 100644\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-a\n+b\n";
+        assert_eq!(
+            patch_body(text),
+            FilePatch {
+                patch: Some("@@ -1 +1 @@\n-a\n+b\n".into()),
+                binary: false,
+                truncated: false,
+            }
+        );
+        let binary = "diff --git a/l.png b/l.png\nBinary files a/l.png and b/l.png differ\n";
+        assert!(patch_body(binary).binary);
+        assert_eq!(patch_body("").patch.as_deref(), Some(""));
+    }
+
+    #[test]
+    fn long_patches_are_cut_on_a_line() {
+        let line = "+0123456789\n";
+        let text = format!(
+            "@@ -0,0 +1 @@\n{}",
+            line.repeat(PATCH_LIMIT / line.len() + 10)
+        );
+        let cut = patch_body(&text);
+        let patch = cut.patch.unwrap();
+        assert!(cut.truncated);
+        assert!(patch.len() <= PATCH_LIMIT && patch.ends_with('\n'));
+    }
 
     // `git status --porcelain=v1 -z --branch --untracked-files=all` run in the `app/` subfolder of a scratch repo.
     const STATUS: &str = "## main...origin/main\0M  README.md\0 M app/src/math.ts\0 M app/src/na\u{ef}ve file.txt\0 D other/notes.txt\0?? app/src/new.ts\0?? other/\u{fc}n\u{ef}.txt\0";

@@ -24,6 +24,8 @@
   Settings → Diffs → Diff colors sets `data-diff-colors="blueOrange"` on `<html>`.
 - `themes.css` is never edited by hand. `pnpm themes` runs `scripts/themes/generate.ts`. It reads the vendored theme
   files in `scripts/themes/source/` (`theme/`, `primer/`, `vscode/`, `t3code/`, each MIT with its licence alongside).
+  It also writes the same values to `packages/themes/themes.json`, which the phone app builds its palettes from;
+  commit both. A new built-in theme also gets a place in `THEME_FAMILIES` in `packages/themes/index.ts`.
 - The mapping lives in `src/lib/theme-map.ts`, shared by the generator (Node with type stripping: relative imports
   only, no enums or path aliases) and the app's theme import. It parses JSONC, follows VS Code's `include` chain, and
   maps each token (`TOKENS`) to a workbench colour or a `tokenColors` scope. Scopes match the way VS Code matches them

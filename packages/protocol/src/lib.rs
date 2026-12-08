@@ -36,4 +36,5 @@ pub mod capability {
     pub const ARCHIVE: &str = "archive.v1";
     pub const RUNS_ON: &str = "runsOn.v1";
     pub const UNREAD: &str = "unread.v1";
+    pub const WORKTREE: &str = "worktree.v1";
 }

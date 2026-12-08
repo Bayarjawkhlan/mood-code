@@ -38,6 +38,7 @@ import type {
   SubThread,
   Thread,
   ThreadLimit,
+  ThreadWorktree,
   TurnStatus
 } from '@/features/workspace/types'
 import { assignMissingColors, cleanInitials } from '@/features/workspace/utils'
@@ -135,7 +136,24 @@ const parseProject = (raw: unknown): Project | null => {
       null
     ),
     archived: raw.archived === true,
-    threadDefaults: parseChoice(raw.threadDefaults)
+    threadDefaults: parseChoice(raw.threadDefaults),
+    ...(raw.worktreeByDefault === true && { worktreeByDefault: true }),
+    ...(typeof raw.worktreeSetup === 'string' &&
+      raw.worktreeSetup.trim() !== '' && { worktreeSetup: raw.worktreeSetup })
+  }
+}
+
+const parseWorktree = (raw: unknown): { worktree?: ThreadWorktree } => {
+  if (!isRecord(raw) || typeof raw.base !== 'string' || typeof raw.branch !== 'string') return {}
+  const path = stringOr(raw.path, null)
+  const isAbsolute = path?.startsWith('/') === true
+  return {
+    worktree: {
+      base: raw.base,
+      branch: raw.branch,
+      path: isAbsolute ? path : null,
+      root: isAbsolute ? (stringOr(raw.root, null) ?? path) : null
+    }
   }
 }
 
@@ -251,6 +269,7 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     choice: parseChoice(raw.choice),
     extraDirs: parseList(raw.extraDirs, (dir) => (typeof dir === 'string' && isGrantableDir(dir, home) ? dir : null)),
     ...(typeof raw.cwd === 'string' && raw.cwd.startsWith('/') ? { cwd: raw.cwd } : {}),
+    ...parseWorktree(raw.worktree),
     ...parseScheduleLink(raw.schedule),
     ...parseLimit(raw.limit),
     ...parsePullRequests(raw.pullRequests),
@@ -371,7 +390,9 @@ const parseActiveProjectKey = (
   lastThreadId: string | null
 ) => {
   const key = stringOr(raw.activeProjectKey, null)
-  const isKnown = projects.some((project) => project.id === key) || threads.some((thread) => thread.scratchPath === key)
+  const isKnown =
+    projects.some((project) => project.id === key) ||
+    threads.some((thread) => thread.scratchPath === key || thread.worktree?.path === key)
   if (key !== null && isKnown) return key
   const lastThread = threads.find((thread) => thread.id === lastThreadId)
   return lastThread ? locationKeyOf(lastThread) : null

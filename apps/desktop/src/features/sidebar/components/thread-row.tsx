@@ -31,6 +31,7 @@ import {
   snoozeThread,
   subagentsRunningLabel
 } from '@/features/workspace/utils'
+import { WorktreeBadge } from '@/features/worktrees/components/worktree-badge'
 import { useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import {
@@ -99,6 +100,7 @@ export const ThreadRow = memo(({ thread, now }: ThreadRowProps) => {
           <ProjectAvatar project={project} size='sm' />
           {thread.pinnedAt !== null ? <UnpinButton threadId={thread.id} /> : null}
           <span className='min-w-0 flex-1 truncate'>{projectName}</span>
+          {thread.worktree ? <WorktreeBadge worktree={thread.worktree} className='max-w-28' /> : null}
           {isOffline ? (
             <span className='flex shrink-0 items-center gap-0.5'>
               <CloudOffIcon aria-hidden className='size-3' />

@@ -94,6 +94,12 @@ export const commands = [
     "text": "Plan a trip to Oslo"
   },
   {
+    "type": "startThread",
+    "projectId": "proj-1",
+    "text": "Try the new parser",
+    "worktreeBase": "main"
+  },
+  {
     "type": "newThreadOptions",
     "projectId": "proj-1"
   },
@@ -571,7 +577,8 @@ export const results = [
       "model": "claude-opus-5-5",
       "effort": null
     },
-    "branch": "main"
+    "branch": "main",
+    "worktreeDefault": true
   },
   {
     "type": "newThreadOptions",

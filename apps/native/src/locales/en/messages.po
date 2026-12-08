@@ -59,7 +59,7 @@ msgstr "{name} · change after this turn"
 msgid "{name} is {size} and can’t be shown as text."
 msgstr "{name} is {size} and can’t be shown as text."
 
-#: src/app/new-thread.tsx:257
+#: src/app/new-thread.tsx:270
 msgid "{name} on {environment}"
 msgstr "{name} on {environment}"
 
@@ -166,7 +166,7 @@ msgstr "Applies to the composer, with a hardware keyboard too. The phone cannot 
 msgid "Archived threads"
 msgstr "Archived threads"
 
-#: src/app/new-thread.tsx:349
+#: src/app/new-thread.tsx:383
 #: src/app/thread/[threadId]/index.tsx:224
 msgid "Ask anything…"
 msgstr "Ask anything…"
@@ -189,7 +189,7 @@ msgstr "Back"
 msgid "Binary file"
 msgstr "Binary file"
 
-#: src/app/new-thread.tsx:337
+#: src/app/new-thread.tsx:371
 msgid "Branch {branch}"
 msgstr "Branch {branch}"
 
@@ -206,8 +206,8 @@ msgid "Camera needs permission"
 msgstr "Camera needs permission"
 
 #: src/app/(onboarding)/welcome.tsx:172
-#: src/app/new-thread.tsx:111
-#: src/app/new-thread.tsx:122
+#: src/app/new-thread.tsx:117
+#: src/app/new-thread.tsx:128
 #: src/app/pair.tsx:186
 #: src/app/settings/environments.tsx:87
 #: src/app/terminal/[terminalId].tsx:147
@@ -224,8 +224,8 @@ msgstr "Change files?"
 msgid "Choose Allow on the computer. Check that it shows the same key as below before you do."
 msgstr "Choose Allow on the computer. Check that it shows the same key as below before you do."
 
-#: src/app/new-thread.tsx:289
-#: src/app/new-thread.tsx:305
+#: src/app/new-thread.tsx:302
+#: src/app/new-thread.tsx:318
 msgid "Choose another project"
 msgstr "Choose another project"
 
@@ -237,7 +237,7 @@ msgstr "Choose Files"
 msgid "Choose Pair a phone, then scan the code it shows."
 msgstr "Choose Pair a phone, then scan the code it shows."
 
-#: src/app/new-thread.tsx:230
+#: src/app/new-thread.tsx:243
 msgid "Choose project"
 msgstr "Choose project"
 
@@ -288,7 +288,7 @@ msgstr "Confirm before settling"
 msgid "Connect to the desktop to see its archived threads."
 msgstr "Connect to the desktop to see its archived threads."
 
-#: src/app/new-thread.tsx:269
+#: src/app/new-thread.tsx:282
 msgid "Connect to the desktop to see its projects."
 msgstr "Connect to the desktop to see its projects."
 
@@ -383,7 +383,7 @@ msgstr "Could not open a terminal"
 msgid "Could not open the file"
 msgstr "Could not open the file"
 
-#: src/app/new-thread.tsx:352
+#: src/app/new-thread.tsx:386
 msgid "Could not start the thread"
 msgstr "Could not start the thread"
 
@@ -518,7 +518,7 @@ msgstr "Filter threads by project"
 msgid "Finished its turn"
 msgstr "Finished its turn"
 
-#: src/app/new-thread.tsx:350
+#: src/app/new-thread.tsx:384
 msgid "First prompt"
 msgstr "First prompt"
 
@@ -706,9 +706,14 @@ msgid "Needs your answer"
 msgstr "Needs your answer"
 
 #: src/app/(main)/index.tsx:403
-#: src/app/new-thread.tsx:288
+#: src/app/new-thread.tsx:301
 msgid "New thread"
 msgstr "New thread"
+
+#: src/app/new-thread.tsx:352
+#: src/app/new-thread.tsx:365
+msgid "New worktree from {branch}"
+msgstr "New worktree from {branch}"
 
 #: src/app/(onboarding)/welcome.tsx:176
 msgid "No account. The phone talks only to your computer, encrypted."
@@ -744,19 +749,19 @@ msgid "No pairing link"
 msgstr "No pairing link"
 
 #: src/app/(main)/index.tsx:360
-#: src/app/new-thread.tsx:238
-#: src/app/new-thread.tsx:240
+#: src/app/new-thread.tsx:251
+#: src/app/new-thread.tsx:253
 #: src/app/thread/[threadId]/file.tsx:110
 #: src/app/thread/[threadId]/files.tsx:206
 #: src/features/threads/thread-row.tsx:114
 msgid "No project"
 msgstr "No project"
 
-#: src/app/new-thread.tsx:270
+#: src/app/new-thread.tsx:283
 msgid "No project matches."
 msgstr "No project matches."
 
-#: src/app/new-thread.tsx:268
+#: src/app/new-thread.tsx:281
 msgid "No projects on this desktop yet. Add one in Mood Code on the desktop."
 msgstr "No projects on this desktop yet. Add one in Mood Code on the desktop."
 
@@ -813,7 +818,7 @@ msgstr "Offline · seen {ago}"
 msgid "Offline. Input resumes when the desktop reconnects."
 msgstr "Offline. Input resumes when the desktop reconnects."
 
-#: src/app/new-thread.tsx:320
+#: src/app/new-thread.tsx:333
 msgid "on {environment}"
 msgstr "on {environment}"
 
@@ -1003,7 +1008,7 @@ msgstr "Search archived threads"
 msgid "Search files"
 msgstr "Search files"
 
-#: src/app/new-thread.tsx:275
+#: src/app/new-thread.tsx:288
 msgid "Search projects"
 msgstr "Search projects"
 
@@ -1111,7 +1116,7 @@ msgstr "Sort threads by"
 msgid "Speech recognition"
 msgstr "Speech recognition"
 
-#: src/app/new-thread.tsx:239
+#: src/app/new-thread.tsx:252
 msgid "Start a thread without a project"
 msgstr "Start a thread without a project"
 
@@ -1123,7 +1128,7 @@ msgstr "Start of the thread"
 msgid "Start one with the compose button."
 msgstr "Start one with the compose button."
 
-#: src/app/new-thread.tsx:351
+#: src/app/new-thread.tsx:385
 msgid "Start thread"
 msgstr "Start thread"
 
@@ -1134,6 +1139,10 @@ msgstr "Start where you left off instead of on the thread list."
 #: src/components/status-capsule.tsx:18
 msgid "Starting"
 msgstr "Starting"
+
+#: src/app/new-thread.tsx:353
+msgid "Starts the thread in its own checkout on a new branch"
+msgstr "Starts the thread in its own checkout on a new branch"
 
 #: src/features/chat/composer.tsx:266
 msgid "Stop dictation"
@@ -1227,7 +1236,7 @@ msgstr "The desktop has no snooze options set."
 msgid "The desktop shows the same code under Settings → Devices."
 msgstr "The desktop shows the same code under Settings → Devices."
 
-#: src/app/new-thread.tsx:366
+#: src/app/new-thread.tsx:400
 msgid "The desktop starts the thread with its default agent and settings for this project."
 msgstr "The desktop starts the thread with its default agent and settings for this project."
 
@@ -1417,11 +1426,11 @@ msgstr "Waiting up to a minute…"
 msgid "Wake"
 msgstr "Wake"
 
-#: src/app/new-thread.tsx:299
+#: src/app/new-thread.tsx:312
 msgid "What should we build in <0>{projectName}</0>?"
 msgstr "What should we build in <0>{projectName}</0>?"
 
-#: src/app/new-thread.tsx:313
+#: src/app/new-thread.tsx:326
 msgid "What should we build?"
 msgstr "What should we build?"
 

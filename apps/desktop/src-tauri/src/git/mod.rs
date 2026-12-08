@@ -2,6 +2,7 @@ pub mod checkpoints;
 pub mod issues;
 pub mod pull_requests;
 pub mod source_control;
+pub mod worktrees;
 
 use std::path::{Component, Path};
 use std::process::Stdio;

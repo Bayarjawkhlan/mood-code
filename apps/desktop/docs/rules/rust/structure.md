@@ -75,6 +75,8 @@ src/
   - `pull_requests.rs`: GitHub pull requests through `gh` (spec `desktop/0031`): list, detail, files, linked states
     and every action.
   - `checkpoints.rs`: git checkpoints of the work tree before each turn, restored by "Revert files too".
+  - `worktrees.rs`: a git worktree per thread (spec `desktop/0053`) under `<data dir>/worktrees/`: create with the
+    `.worktreeinclude` copy, state, merge (squash or merge commit, refused on conflicts), remove and list.
 - `terminal/`
   - `mod.rs`: PTY shells for the terminal panel (`Terminals`), output streamed in batches over a channel; an
     observer lets `remote/` mirror a shell's output to phones.

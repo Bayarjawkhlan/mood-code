@@ -251,6 +251,20 @@ Chromium runtimes. One Tauri app cuts that memory.
   If the environment drops mid-turn nothing is applied and the notice offers **Run on This Mac**. Pairing-link
   environments are listed but need SSH for now. The phone's thread composer has the same choice in a native menu,
   and its environment filter counts a thread where it runs.
+- **Worktree per thread** (spec `desktop/0053`): the new-thread composer's folder button picks **Current checkout** or
+  **New worktree** with a base branch (default the checked-out one); Settings → Projects → Worktrees sets the default
+  and an optional setup command. On the first send Mood Code runs `git worktree add` under
+  `<app data>/worktrees/<project id>/<slug>` on a new branch `mood/<slug>`, copies the git-ignored files that match the
+  project's `.worktreeinclude` (gitignore syntax, default `.env*`), and runs the setup command in a terminal tab. The
+  thread's agent, terminals, Files tree, Git tab, Quick Open and editor then use the worktree. The thread row and
+  header show the branch with a worktree icon. The thread menus offer **Merge into <base>** (squash or merge commit;
+  refused with the conflicting files, nothing touched, when the branches conflict or the worktree has uncommitted
+  changes), **Create pull request**, **Open worktree in Finder** and **Delete worktree**, which states the uncommitted
+  changes and unmerged commits first, asks a second time before losing uncommitted changes, is refused while the agent
+  runs, keeps an unmerged branch and prunes git's record. Archiving such a thread offers to delete its worktree;
+  Settings → Projects lists the project's worktrees with size, merged and stale (no thread uses it, or its folder is
+  gone) and Delete. A worktree thread runs on This Mac only. The phone's new thread sheet toggles **New worktree from
+  <branch>** on the branch line, defaulting to the project's setting.
 
 - **Languages and time format** (spec `desktop/0024`): the desktop app speaks English and German (Lingui, PO catalogs),
   picked in Settings → Appearance → Language (System, English, Deutsch) and applied at once, native menu bar included.
@@ -263,7 +277,7 @@ Chromium runtimes. One Tauri app cuts that memory.
 1. Terminal: command blocks from the shell marks, argument completion from Fig's MIT autocomplete specs.
 2. Editor intelligence: Problems panel, completions, clickable `file:line:col` in terminal output, Save As. More
    language servers downloaded per language, Zed-style; DAP last.
-3. Agents: diffs of agent edits in the editor, git worktree per thread, handing a thread between agents.
+3. Agents: diffs of agent edits in the editor, handing a thread between agents.
 
 ## Open questions
 

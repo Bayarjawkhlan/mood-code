@@ -39,6 +39,8 @@ The folders behind them are in [UI structure](../rules/ui/structure.md) and
   `path` is a `moodenv://` root (`features/environments/mirror.ts`) that no local command accepts; code that touches
   the disk checks `isRemotePath` and goes through the environment or refuses with "Not available on remote
   environments yet".
+- A location key (`activeProjectKey`, terminal tabs, editor scope) is a project id, a scratch folder, or a worktree
+  thread's worktree folder (`thread.worktree.path`); `worktreeOfKey` finds the thread and its project behind one.
 - While its server listens, Rust writes `listening.json` (pid, port, key, name, version) to the data dir for SSH
   clients, and removes it when the server stops.
 - `MOOD_CODE_DATA_DIR` moves both folders, so a test run never touches real data.

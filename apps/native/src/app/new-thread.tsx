@@ -3,7 +3,13 @@ import { type ReactNode, useMemo, useRef, useState } from 'react'
 import { FlatList, Pressable, View } from 'react-native'
 
 import { Trans, useLingui } from '@lingui/react/macro'
-import { CAPABILITY_NEW_THREAD, type ModelPick, type ProjectView, type ProviderView } from '@mood-code/protocol'
+import {
+  CAPABILITY_NEW_THREAD,
+  CAPABILITY_WORKTREE,
+  type ModelPick,
+  type ProjectView,
+  type ProviderView
+} from '@mood-code/protocol'
 import { router } from 'expo-router'
 import Animated, {
   SlideInLeft,
@@ -34,7 +40,7 @@ import { useTheme } from '@/theme/use-theme'
 // undefined while choosing; null is "No project".
 type Target = ProjectView | null | undefined
 
-type Options = { providers: ProviderView[]; branch: string | null }
+type Options = { providers: ProviderView[]; branch: string | null; worktreeDefault: boolean }
 
 const STEP_MS = 380
 
@@ -132,12 +138,14 @@ export default function NewThreadSheet() {
   const connected = useConnection((state) => state.status.kind === 'connected')
   const machineName = useConnection((state) => state.hello?.machineName ?? '')
   const canStart = useCapability(CAPABILITY_NEW_THREAD)
+  const canWorktree = useCapability(CAPABILITY_WORKTREE)
 
   const [query, setQuery] = useState('')
   const [target, setTarget] = useState<Target>(undefined)
   const [forward, setForward] = useState(true)
-  const [options, setOptions] = useState<Options>({ providers: [], branch: null })
+  const [options, setOptions] = useState<Options>({ providers: [], branch: null, worktreeDefault: false })
   const [pick, setPick] = useState<ModelPick | null>(null)
+  const [inWorktree, setInWorktree] = useState(false)
   const loadFor = useRef(0)
   const keyboard = useKeyboardHeight()
 
@@ -166,14 +174,17 @@ export default function NewThreadSheet() {
   // Options belong to the project; an answer for one chosen before is dropped.
   const loadOptions = (next: ProjectView | null) => {
     const ticket = ++loadFor.current
-    setOptions({ providers: [], branch: null })
+    setOptions({ providers: [], branch: null, worktreeDefault: false })
     setPick(null)
+    setInWorktree(false)
     if (!canStart || !connected) return
     request({ type: 'newThreadOptions', ...(next ? { projectId: next.id } : {}) })
       .then((result) => {
         if (ticket !== loadFor.current) return
-        setOptions({ providers: result.providers, branch: result.branch })
+        const worktreeDefault = result.worktreeDefault === true
+        setOptions({ providers: result.providers, branch: result.branch, worktreeDefault })
         setPick(result.choice)
+        setInWorktree(worktreeDefault && result.branch !== null)
       })
       .catch(() => {
         // The desktop still starts the thread with its own default model; only the menu and branch are missing.
@@ -193,12 +204,14 @@ export default function NewThreadSheet() {
   }
 
   const send = async (text: string, images: PickedImage[]) => {
+    const worktreeBase = canWorktree && inWorktree && target ? options.branch : null
     const result = await request({
       type: 'startThread',
       ...(target ? { projectId: target.id } : {}),
       text,
       ...(canStart && pick ? { choice: pick } : {}),
-      ...(images.length > 0 ? { images: promptImages(images) } : {})
+      ...(images.length > 0 ? { images: promptImages(images) } : {}),
+      ...(worktreeBase ? { worktreeBase } : {})
     })
     seedTranscript(transcriptKey(result.threadId), {
       kind: 'user',
@@ -331,7 +344,28 @@ export default function NewThreadSheet() {
                 {shortenPath(target.path)}
               </Txt>
             </View>
-            {branch ? (
+            {branch && canWorktree ? (
+              <Pressable
+                onPress={() => setInWorktree((current) => !current)}
+                accessibilityRole='switch'
+                accessibilityState={{ checked: inWorktree }}
+                accessibilityLabel={t`New worktree from ${branch}`}
+                accessibilityHint={t`Starts the thread in its own checkout on a new branch`}
+                hitSlop={8}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  flexShrink: 1,
+                  opacity: pressed ? 0.6 : 1
+                })}
+              >
+                <Icon name='branch' size={15} color={inWorktree ? theme.text : theme.textSecondary} />
+                <Txt variant='meta' tone={inWorktree ? 'primary' : 'secondary'} numberOfLines={1}>
+                  {inWorktree ? t`New worktree from ${branch}` : branch}
+                </Txt>
+              </Pressable>
+            ) : branch ? (
               <View
                 accessible
                 accessibilityLabel={t`Branch ${branch}`}

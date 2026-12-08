@@ -751,7 +751,8 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
         type: 'newThreadOptions',
         providers: providerViews(instances, (instance) => pickerModels(instance, catalogs[instance.id])),
         choice: toModelPick(projectThreadChoice(project, Date.now())),
-        branch: status?.branch ?? null
+        branch: status?.branch ?? null,
+        ...(project?.worktreeByDefault === true && status?.isRepo === true && { worktreeDefault: true })
       })
     }
     case 'startThread': {
@@ -768,7 +769,9 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
         images: toComposerImages({ text: command.text, images }),
         attachments: []
       }
-      const thread = startThread(project?.id ?? null, choice, submission)
+      const worktreeBase = command.worktreeBase ?? null
+      if (worktreeBase !== null && !project) return failure('badRequest', 'A worktree needs a project.')
+      const thread = startThread(project?.id ?? null, choice, submission, worktreeBase)
       return ok({ type: 'startThread', threadId: thread.id })
     }
     case 'interrupt': {

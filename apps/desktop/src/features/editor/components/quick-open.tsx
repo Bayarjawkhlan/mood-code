@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/command'
 import { FileIcon } from '@/features/files/components/file-icon'
 import { baseName, joinPath } from '@/features/files/paths'
-import { useActiveProject } from '@/features/workspace/utils'
+import { useActiveProject, useActiveProjectRoot } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import { useEditor } from '../store'
 
@@ -37,6 +37,7 @@ export const QuickOpen = () => {
   const setOpen = useEditor((state) => state.setQuickOpen)
   const openFile = useEditor((state) => state.openFile)
   const project = useActiveProject()
+  const root = useActiveProjectRoot()
 
   const [files, setFiles] = useState<Array<string>>([])
   const [query, setQuery] = useState('')
@@ -49,13 +50,13 @@ export const QuickOpen = () => {
   }
 
   useEffect(() => {
-    if (!open || !project) return
-    ipc.listFiles(project.path).then(setFiles, () => setFiles([]))
-  }, [open, project])
+    if (!open || root === null) return
+    ipc.listFiles(root).then(setFiles, () => setFiles([]))
+  }, [open, root])
 
   const handleSelect = (relative: string) => {
-    if (!project) return
-    openFile(joinPath(project.path, relative))
+    if (root === null) return
+    openFile(joinPath(root, relative))
     setOpen(false)
   }
 

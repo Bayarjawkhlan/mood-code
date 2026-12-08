@@ -40,7 +40,14 @@ export type Project = {
   syncEnvFiles?: boolean
   // Set by the machine that holds a client's mirror of this project (`~/.mood-code/mirrors`).
   mirror?: boolean
+  // New threads start in their own worktree; missing is the current checkout.
+  worktreeByDefault?: boolean
+  // Run in a terminal tab after a new worktree is made, e.g. `pnpm install`.
+  worktreeSetup?: string
 }
+
+// `path` and `root` stay null until the thread's first send creates the worktree.
+export type ThreadWorktree = { base: string; branch: string; path: string | null; root: string | null }
 
 export type PromptImage = { name: string; mediaType: string; dataBase64: string }
 
@@ -160,6 +167,8 @@ export type Thread = {
   runsOn?: string
   // The thread on each environment that ran this thread's turns there, by environment id.
   computeThreads?: Record<string, string>
+  // Set on a thread that works in its own git worktree of the project instead of the project folder.
+  worktree?: ThreadWorktree
 }
 
 export type NoticeAction = { kind: 'runHere' }
@@ -176,6 +185,8 @@ export type ActiveLocation = {
   name: string
   project: Project | null
   environmentId?: string
+  // Set when the location is a thread's worktree: `key` and `root` are its folder, `project` the project it checks out.
+  branch?: string
 }
 
 export type ThreadBucket = 'active' | 'snoozed' | 'settled' | 'archived'

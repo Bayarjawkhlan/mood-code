@@ -44,6 +44,7 @@ import { watchUpdates } from '@/features/updates/utils'
 import { UsageDashboard } from '@/features/usage/components/usage-dashboard'
 import { useWorkspace } from '@/features/workspace/store'
 import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspace/utils'
+import { WorktreeDialogs } from '@/features/worktrees/components/worktree-dialogs'
 import { isIdeWindow } from '@/lib/window'
 
 // An IDE window shows only the editor, the bottom panel and the right sidebar, whatever its URL.
@@ -247,6 +248,7 @@ function Page() {
       <SimulatorPicker />
       <UsageDashboard />
       <PullRequestsDialog />
+      <WorktreeDialogs />
       <ThreadDragLayer />
       <QuitHandler />
     </>

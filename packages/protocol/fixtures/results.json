@@ -165,7 +165,8 @@
       }
     ],
     "choice": { "providerId": "claude:default", "model": "claude-opus-5-5", "effort": null },
-    "branch": "main"
+    "branch": "main",
+    "worktreeDefault": true
   },
   { "type": "newThreadOptions", "providers": [], "choice": null, "branch": null },
   { "type": "interrupt" },

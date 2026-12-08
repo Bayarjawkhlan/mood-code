@@ -1,6 +1,6 @@
 import { useLingui } from '@lingui/react/macro'
 import { useEffect, useRef, useState } from 'react'
-import type { Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { AccessPicker } from '@/features/composer/components/access-picker'
 import { BranchSwitcher } from '@/features/composer/components/branch-switcher'
 import { Composer } from '@/features/composer/components/composer'
@@ -36,6 +36,8 @@ type ThreadComposerProps = {
   // Where this Mac's thread runs its turns; undefined hides the picker (a remote thread, or no project).
   runsOn?: string | null
   onRunsOnChange?: (environmentId: string | null) => void
+  // Takes the folder label's place: the new-thread page's current checkout or new worktree choice.
+  workspaceSlot?: ReactNode
   onChoiceChange: (choice: ModelChoice) => void
   onStartNewThread?: (choice: ModelChoice) => void
   onSubmit: (submission: ComposerSubmission) => boolean
@@ -54,6 +56,7 @@ export const ThreadComposer = ({
   environmentId,
   runsOn,
   onRunsOnChange,
+  workspaceSlot,
   onChoiceChange,
   onStartNewThread,
   onSubmit,
@@ -151,8 +154,12 @@ export const ThreadComposer = ({
         ) : null}
         {projectPath && locationKey && environmentId === undefined ? (
           <div className='flex min-w-0 items-center gap-1 pl-2 text-xs text-muted-foreground'>
-            <FolderIcon className='size-3.5 shrink-0' />
-            {isCompact ? null : <span className='truncate'>{baseName(projectPath)}</span>}
+            {workspaceSlot ?? (
+              <>
+                <FolderIcon className='size-3.5 shrink-0' />
+                {isCompact ? null : <span className='truncate'>{baseName(projectPath)}</span>}
+              </>
+            )}
             <OpenIdeWindowButton locationKey={locationKey} />
           </div>
         ) : null}

@@ -14,11 +14,12 @@ import {
 import { NEW_THREAD_PROJECT } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
 import type { ThreadTimes } from '@/features/settings/types'
+import { offerWorktreeCleanup } from '@/features/worktrees/utils'
 import { DAY, compactAge, formatClock, formatDate, isSameDay } from '@/lib/dates'
 import { formattingLocale } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import { NO_PROJECT, PROJECT_COLORS, PROJECT_INITIALS_MAX, SNOOZE_UNITS, WEEKDAYS } from './constants'
-import { useProjectIcons, useWorkspace } from './store'
+import { projectIdOfKey, useProjectIcons, useWorkspace, worktreeOfKey } from './store'
 import type {
   ActiveLocation,
   Project,
@@ -198,6 +199,7 @@ export const setThreadUnread = (id: string, unread: boolean) => {
 export const setThreadArchived = (id: string, archived: boolean) => {
   if (isRemoteThread(id)) return refuseOnRemote()
   useWorkspace.getState().placeThread(id, archived ? { archivedAt: Date.now(), pinnedAt: null } : { archivedAt: null })
+  if (archived) offerWorktreeCleanup(id)
 }
 
 export const runningSubagents = (thread: Pick<Thread, 'subThreads'>) =>
@@ -304,9 +306,18 @@ export const findProject = (projects: Array<Project>, choice: ProjectChoice | nu
   choice === null || choice === NO_PROJECT ? null : (projects.find((project) => project.id === choice) ?? null)
 
 export const useActiveProject = () =>
+  useWorkspace((state) => {
+    const id = projectIdOfKey(state, state.activeProjectKey)
+    return state.projects.find((project) => project.id === id && project.environmentId === undefined) ?? null
+  })
+
+// The folder of the project in front: a worktree's own folder when a worktree thread put it there.
+export const useActiveProjectRoot = () =>
   useWorkspace(
     (state) =>
-      state.projects.find((project) => project.id === state.activeProjectKey && project.environmentId === undefined) ??
+      worktreeOfKey(state.threads, state.activeProjectKey)?.worktree?.path ??
+      state.projects.find((project) => project.id === state.activeProjectKey && project.environmentId === undefined)
+        ?.path ??
       null
   )
 
@@ -318,29 +329,53 @@ const projectLocation = (project: Project): ActiveLocation => ({
   ...(project.environmentId !== undefined && { environmentId: project.environmentId })
 })
 
+const worktreeLocation = (project: Project, path: string, branch: string): ActiveLocation => ({
+  key: path,
+  root: path,
+  name: project.name,
+  project,
+  branch
+})
+
 export const useActiveLocation = (): ActiveLocation | null => {
   const { t } = useLingui()
   const key = useWorkspace((state) => state.activeProjectKey)
   const project = useWorkspace((state) => state.projects.find((item) => item.id === key) ?? null)
+  const worktreeBranch = useWorkspace((state) => worktreeOfKey(state.threads, key)?.worktree?.branch ?? null)
+  const worktreeProject = useWorkspace((state) =>
+    findProject(state.projects, worktreeOfKey(state.threads, key)?.projectId ?? null)
+  )
   return useMemo(() => {
     if (project) return projectLocation(project)
+    if (key !== null && worktreeProject && worktreeBranch !== null) {
+      return worktreeLocation(worktreeProject, key, worktreeBranch)
+    }
     return key === null ? null : { key, root: key, name: t`No project`, project: null }
-  }, [key, project, t])
+  }, [key, project, worktreeProject, worktreeBranch, t])
 }
 
 export const useThreadLocation = (threadId: string): ActiveLocation | null => {
   const { t } = useLingui()
   const projectId = useWorkspace((state) => state.threads.find((item) => item.id === threadId)?.projectId ?? null)
   const scratchPath = useWorkspace((state) => state.threads.find((item) => item.id === threadId)?.scratchPath ?? null)
+  const worktreePath = useWorkspace(
+    (state) => state.threads.find((item) => item.id === threadId)?.worktree?.path ?? null
+  )
+  const worktreeBranch = useWorkspace(
+    (state) => state.threads.find((item) => item.id === threadId)?.worktree?.branch ?? null
+  )
   const project = useWorkspace((state) => findProject(state.projects, projectId))
   return useMemo(() => {
     // The thread card's Reveal in Finder and Copy path act on this Mac's disk.
     if (project?.environmentId !== undefined) return null
+    if (project && worktreePath !== null && worktreeBranch !== null) {
+      return worktreeLocation(project, worktreePath, worktreeBranch)
+    }
     if (project) return projectLocation(project)
     return projectId === null && scratchPath !== null
       ? { key: scratchPath, root: scratchPath, name: t`No project`, project: null }
       : null
-  }, [project, projectId, scratchPath, t])
+  }, [project, projectId, scratchPath, worktreePath, worktreeBranch, t])
 }
 
 export const useScratchLocation = () =>

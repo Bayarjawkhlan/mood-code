@@ -33,24 +33,35 @@ Chromium runtimes. One Tauri app cuts that memory.
   (ripgrep's libraries, match case / whole word / regex, include and exclude globs, streamed and cancellable; the
   tree, Search and ⌘P skip `.git`, `.DS_Store` and `Thumbs.db`, spec `desktop/0026`), Git
   (branch, Commit & push with Commit / Push / Create PR, changes against origin, commit box with a generated message,
-  default-branch guard, GitHub issues dialog) and Scripts (named project commands, each run in its own terminal tab,
+  default-branch guard, GitHub issues dialog, Pull requests) and Scripts (named project commands, each run in its own terminal tab,
   with optional shortcuts). A formatter found missing on save shows here as an alert that installs it.
 - **Threads**: flat list with search first, project filter, new thread; pinned threads first; Snoozed and Settled
-  docked at the bottom; ⌘1–⌘9 jump to threads. A row shows its running subagents count, and hovering it shows a card
-  with the project, branch, model and running subagents. Right-click: Open in split, Copy path, Copy branch, Project
+  docked at the bottom; ⌘1–⌘9 jump to threads. A row shows its running subagents count and its linked pull request
+  (`#3`, coloured by state), and hovering it shows a card with the project, branch, model, running subagents and the
+  linked pull requests' titles. Right-click: Open in split, Copy path, Copy branch, Project
   settings, Pin, Snooze, Settle, Archive, Delete. Snooze menus list the user's snooze options (durations or day and
   time, soonest first). Archived threads leave the list and are restored or deleted from
   Settings → Archive (spec `desktop/0015`). Drag a thread to a split's left or right edge to open it in a new split
   there, or onto a split to show it there (desktop/ui/0006).
   Long-lived CLI connections, queue, rewind and fork, side questions, per-thread model and effort. Messages and the
   composer share one centred column per split; the thread's card and ⋯ menu (project, Project settings, Fork, branch,
-  Commit & push, changes) float above it (spec `desktop/0026`). A Claude or Codex
+  Commit & push, Pull requests, changes) float above it (spec `desktop/0026`). A Claude or Codex
   turn stopped by a usage limit shows when the limit resets; the thread can resume on its own a minute after, and
   can snooze until then (spec `desktop/0018`).
 - **Agent replies**: file paths the agent writes as inline code or links, and the files named on tool cards, are links
   when the file exists (`src/greet.ts:42` too): a click opens the file at that line and selects it in the Files tree.
   Code blocks have Copy; `bash`, `sh`, `zsh`, `shell` and `console` blocks also have Run, which runs the command in a
   new terminal tab in the thread's folder (spec `desktop/0014`).
+- **Pull requests** (spec `desktop/0031`): one dialog, opened from the Git tab, the thread ⋯ menu or the palette,
+  lists the GitHub pull requests of every project (views Mine, Review requested, All open, Closed; search with
+  `label:`, `author:`, `is:draft`; sort; project and state filters) and opens one in place with a breadcrumb back:
+  Summary (editable reviewers and labels, description, checks with Re-run failed), Timeline (commits, comments,
+  reviews, a comment box) and Code (changed files in the diff view). Actions: Merge (squash, merge commit or rebase,
+  delete branch), Close / Reopen, Ready for review / Convert to draft, Comment, Approve, Request changes, Update
+  branch, Check out, Open on GitHub. A pull request link of the thread project's repository in an agent reply or a
+  command's output links it to the thread: a `#n` badge on the row (also on the phone) and a card under the message;
+  nothing opens by itself. Data comes from `gh`; the dialog refreshes every 60 s, linked states every 5 minutes and
+  on focus.
 - **Thread chat navigation**: with two or more prompts, a slim rail of marks on the chat's left edge, one per
   prompt; hovering shows the prompt and the turn's last reply, clicking scrolls to the prompt and flashes it, and the
   marks of the turns in view are lit with the current one emphasised. Subagents started together fold into one card
@@ -124,7 +135,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   the source control providers GitHub, GitLab, Forgejo / Gitea and Azure DevOps (Bitbucket listed as coming soon),
   each with its CLI version, sign-in state, Install, Sign in and an on/off switch. Switching on a missing provider
   installs it with Homebrew in a terminal tab, shows "Installing…", and turns it on when the CLI appears. Switching
-  GitHub off disables Issues and Create PR. When git is missing (including macOS without the Command Line Tools),
+  GitHub off disables Issues and Create PR and hides Pull requests. When git is missing (including macOS without the Command Line Tools),
   the Git tab shows an alert with Install (`xcode-select --install`, or Homebrew), Check again, and git commands stop
   running instead of failing.
 - **Simulators** (spec `desktop/0020`): Settings → Simulators shows Xcode (`simctl`) and the Android SDK (`emulator`,
@@ -155,8 +166,7 @@ Chromium runtimes. One Tauri app cuts that memory.
 1. Terminal: command blocks from the shell marks, argument completion from Fig's MIT autocomplete specs.
 2. Editor intelligence: Problems panel, completions, clickable `file:line:col` in terminal output, Save As. More
    language servers downloaded per language, Zed-style; DAP last.
-3. Agents: diffs of agent edits in the editor, git worktree per thread, PR flow (link a PR, watch CI and reviews),
-   handing a thread between agents.
+3. Agents: diffs of agent edits in the editor, git worktree per thread, handing a thread between agents.
 
 ## Open questions
 

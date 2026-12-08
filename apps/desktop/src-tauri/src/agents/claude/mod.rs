@@ -527,3 +527,59 @@ fn tail_text(tail: &StderrTail) -> String {
         .trim()
         .to_string()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::agents::approval::AllowRule;
+
+    // Captured from claude 2.1.339 launched as a Full access thread (`--permission-mode bypassPermissions
+    // --permission-prompt-tool stdio`): the CLI still asks, so the Questions panel works at every access level.
+    const FULL_ACCESS_QUESTION: &str = r#"{"type":"control_request","request_id":"2fff5c2d-45c6-4c36-8df2-7c82ac4ed80d","request":{"subtype":"can_use_tool","tool_name":"AskUserQuestion","display_name":"AskUserQuestion","input":{"questions":[{"question":"Which color do you choose?","header":"Color","options":[{"label":"Red","description":"Choose red."},{"label":"Blue","description":"Choose blue."}],"multiSelect":false},{"question":"Which toppings do you want?","header":"Toppings","options":[{"label":"Cheese","description":"Add cheese."},{"label":"Ham","description":"Add ham."},{"label":"Olives","description":"Add olives."}],"multiSelect":true}]},"tool_use_id":"toolu_0142oXs5bL2oAEasJQeTef77","requires_user_interaction":true}}"#;
+
+    #[test]
+    fn a_full_access_question_opens_the_panel_and_its_answer_reaches_the_cli() {
+        let Some(Incoming::ControlRequest {
+            request_id,
+            subtype,
+            request,
+        }) = protocol::classify(FULL_ACCESS_QUESTION)
+        else {
+            panic!("not a control request");
+        };
+        assert_eq!(subtype, "can_use_tool");
+        let ledger = SharedLedger::new(None);
+        // A remembered "Allow for this thread" rule for the tool must not answer a question on the user's behalf.
+        ledger
+            .lock()
+            .allowed
+            .push(AllowRule::Tool(question::CLAUDE_TOOL.into()));
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let sink = {
+            let events = events.clone();
+            SinkSlot::new(Arc::new(move |event| events.lock().unwrap().push(event)))
+        };
+        let (stdin, mut lines) = mpsc::unbounded_channel();
+        ask_permission(&request_id, &request, &stdin, &ledger, &sink);
+
+        assert!(lines.try_recv().is_err());
+        let emitted = events.lock().unwrap().clone();
+        let [SessionEvent::QuestionRequested { questions, .. }] = emitted.as_slice() else {
+            panic!("expected one question request, got {emitted:?}");
+        };
+        assert_eq!(questions.len(), 2);
+        assert!(ledger.lock().approvals.is_empty());
+
+        let pending = ledger.lock().questions.remove(&request_id).unwrap();
+        pending
+            .answer(&["Blue".into(), "Cheese, Olives".into()])
+            .unwrap();
+        let reply: Value = serde_json::from_str(&lines.try_recv().unwrap()).unwrap();
+        assert_eq!(reply["response"]["request_id"], request_id.as_str());
+        assert_eq!(reply["response"]["response"]["behavior"], "allow");
+        assert_eq!(
+            reply["response"]["response"]["updatedInput"]["answers"],
+            json!({ "Which color do you choose?": "Blue", "Which toppings do you want?": "Cheese, Olives" })
+        );
+    }
+}

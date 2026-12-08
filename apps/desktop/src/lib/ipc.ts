@@ -258,6 +258,30 @@ export type UsageRead =
   | { type: 'tokenExpired' }
   | { type: 'keychainDenied' }
 
+export type UsageRange = '24h' | '7d' | '30d' | '90d'
+
+// `input` is the uncached input; `cacheWrite1h` is the part of `cacheWrite` kept for an hour.
+export type UsageTokens = { input: number; cacheWrite: number; cacheWrite1h: number; cacheRead: number; output: number }
+
+// USD. `savings` is what the cache reads would have cost as plain input.
+export type UsageCost = { input: number; cacheWrite: number; cacheRead: number; output: number; savings: number }
+
+// `cost` covers only priced models; `unpriced` counts the processed tokens of models with no price.
+export type UsageTotals = { tokens: UsageTokens; cost: UsageCost; unpriced: number; sessions: number }
+
+export type UsageDashboard = {
+  // Providers with usage in their logs over the last 90 days.
+  providers: Array<AgentKind>
+  hourly: boolean
+  total: UsageTotals
+  byProvider: Array<UsageTotals & { provider: AgentKind }>
+  // Hourly for the past 24 hours, daily otherwise; `start` is Unix ms.
+  series: Array<UsageTotals & { start: number }>
+  days: Array<UsageTotals & { start: number }>
+  models: Array<UsageTotals & { provider: AgentKind; model: string }>
+  scannedAt: number
+}
+
 export type VoiceModelStatus = { installed: boolean; sizeBytes: number | null; path: string | null }
 export type VoiceDownloadProgress = { downloaded: number; total: number }
 
@@ -652,6 +676,9 @@ export const ipc = {
   providerSetModels: (id: string, models: ModelPrefs) =>
     invoke<ProviderInstance>('provider_set_models', { id, models }),
   usageRead: (account: AccountRef) => invoke<UsageRead>('usage_read', { account }),
+  // Reads the agent CLIs' logs; `refresh` re-reads new or changed files, otherwise the last scan is reused.
+  usageDashboard: (range: UsageRange, provider: AgentKind | null, refresh: boolean) =>
+    invoke<UsageDashboard>('usage_dashboard', { range, provider, refresh }),
   // Returns when the resume fires (Unix ms): a minute after `resetsAt`, or after now when that has passed.
   limitResumeSet: (threadId: string, resetsAt: number) => invoke<number>('limit_resume_set', { threadId, resetsAt }),
   limitResumeClear: (threadId: string) => invoke<void>('limit_resume_clear', { threadId }),

@@ -33,6 +33,7 @@ import { watchTerminalFocus } from '@/features/terminal/utils'
 import { GrantDirsDialog } from '@/features/threads/components/grant-dirs-dialog'
 import { watchAutoSettle, watchKeepAwake, watchLimitResumes } from '@/features/threads/utils'
 import { watchUpdates } from '@/features/updates/utils'
+import { UsageDashboard } from '@/features/usage/components/usage-dashboard'
 import { useWorkspace } from '@/features/workspace/store'
 import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
@@ -228,6 +229,7 @@ function Page() {
       <NewThreadPalette />
       <SettingsDialog />
       <SimulatorPicker />
+      <UsageDashboard />
       <ThreadDragLayer />
       <QuitHandler />
     </>

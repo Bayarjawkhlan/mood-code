@@ -138,6 +138,10 @@ msgstr "{comments, plural, one {# comment} other {# comments}}"
 msgid "{count, plural, one {# image} other {# images}}"
 msgstr "{count, plural, one {# image} other {# images}}"
 
+#: src/features/usage/components/spend-view.tsx:51
+msgid "{count, plural, one {# session} other {# sessions}}"
+msgstr "{count, plural, one {# session} other {# sessions}}"
+
 #: src/features/workspace/utils.ts:184
 msgid "{count, plural, one {# subagent running} other {# subagents running}}"
 msgstr "{count, plural, one {# subagent running} other {# subagents running}}"
@@ -455,6 +459,10 @@ msgstr "{seconds}s"
 msgid "{section} settings restored to defaults"
 msgstr "{section} settings restored to defaults"
 
+#: src/features/usage/components/spend-view.tsx:100
+msgid "{sessions} · API estimate"
+msgstr "{sessions} · API estimate"
+
 #: src/features/issues/components/issues-dialog.tsx:200
 msgid "{shown} of {total}"
 msgstr "{shown} of {total}"
@@ -542,6 +550,10 @@ msgstr "{title}. {detail}"
 msgid "{tool} needs approval"
 msgstr "{tool} needs approval"
 
+#: src/features/usage/components/spend-view.tsx:103
+msgid "{unpriced} tokens are from models with no price and are left out of the cost."
+msgstr "{unpriced} tokens are from models with no price and are left out of the cost."
+
 #: src/features/editor/components/save-changes-dialog.tsx:54
 msgid "{unsavedCount, plural, one {Save changes to # file?} other {Save changes to # files?}}"
 msgstr "{unsavedCount, plural, one {Save changes to # file?} other {Save changes to # files?}}"
@@ -594,6 +606,10 @@ msgstr "25 lines"
 msgid "3 lines"
 msgstr "3 lines"
 
+#: src/features/usage/constants.ts:6
+msgid "30 days"
+msgstr "30 days"
+
 #: src/features/settings/constants.ts:145
 msgid "5 lines"
 msgstr "5 lines"
@@ -601,6 +617,14 @@ msgstr "5 lines"
 #: src/features/models/utils.ts:230
 msgid "5-hour"
 msgstr "5-hour"
+
+#: src/features/usage/constants.ts:5
+msgid "7 days"
+msgstr "7 days"
+
+#: src/features/usage/constants.ts:7
+msgid "90 days"
+msgstr "90 days"
 
 #: src/features/terminal/components/terminal-panel.tsx:188
 msgid "A command is still running in it and will be stopped."
@@ -844,6 +868,11 @@ msgstr "All networks"
 #: src/features/sidebar/components/project-filter.tsx:100
 msgid "All projects"
 msgstr "All projects"
+
+#: src/features/usage/components/usage-dashboard.tsx:106
+#: src/features/usage/components/usage-dashboard.tsx:113
+msgid "All providers"
+msgstr "All providers"
 
 #: src/features/remote/components/pair-phone-dialog.tsx:138
 msgid "Allow"
@@ -1151,6 +1180,14 @@ msgstr "Branch name"
 msgid "Branch: {branchName}"
 msgstr "Branch: {branchName}"
 
+#: src/features/usage/components/spend-view.tsx:169
+msgid "Break down by"
+msgstr "Break down by"
+
+#: src/features/usage/components/spend-view.tsx:168
+msgid "Breakdown"
+msgstr "Breakdown"
+
 #: src/features/menu-bar/constants.ts:28
 msgid "Bring All to Front"
 msgstr "Bring All to Front"
@@ -1173,6 +1210,22 @@ msgstr "Built-in formatters"
 #: src/features/formatter/components/formatter-row.tsx:29
 msgid "Bundled with Mood Code"
 msgstr "Bundled with Mood Code"
+
+#: src/features/usage/constants.ts:25
+msgid "Cache read"
+msgstr "Cache read"
+
+#: src/features/usage/components/spend-view.tsx:90
+msgid "Cache savings"
+msgstr "Cache savings"
+
+#: src/features/usage/constants.ts:26
+msgid "Cache write"
+msgstr "Cache write"
+
+#: src/features/usage/components/spend-view.tsx:87
+msgid "Cached input"
+msgstr "Cached input"
 
 #: src/features/composer/components/access-picker.tsx:123
 #: src/features/editor/components/save-changes-dialog.tsx:76
@@ -1414,6 +1467,10 @@ msgstr "Choose Model…"
 msgid "Choose…"
 msgstr "Choose…"
 
+#: src/features/usage/components/usage-dashboard.tsx:180
+msgid "Claude Code, Codex, OpenCode and Gemini CLI write their token counts to log files on this Mac. None has written any in the last 90 days."
+msgstr "Claude Code, Codex, OpenCode and Gemini CLI write their token counts to log files on this Mac. None has written any in the last 90 days."
+
 #: src/features/models/components/picker-footer.tsx:85
 msgid "Claude's Ultracode mode for this thread"
 msgstr "Claude's Ultracode mode for this thread"
@@ -1432,7 +1489,7 @@ msgid "Clear terminal"
 msgstr "Clear terminal"
 
 #: src/features/settings/components/project-page.tsx:210
-#: src/features/settings/components/settings-section-body.tsx:80
+#: src/features/settings/components/settings-section-body.tsx:89
 msgid "Clear terminal history"
 msgstr "Clear terminal history"
 
@@ -1539,6 +1596,11 @@ msgstr "Close Terminal"
 #: src/features/terminal/components/terminal-panel.tsx:185
 msgid "Close this terminal?"
 msgstr "Close this terminal?"
+
+#: src/features/usage/components/usage-dashboard.tsx:139
+#: src/features/usage/components/usage-dashboard.tsx:141
+msgid "Close usage dashboard"
+msgstr "Close usage dashboard"
 
 #: src/features/shortcuts/commands.ts:75
 msgid "Close window"
@@ -1864,6 +1926,16 @@ msgstr "Copy Relative Path"
 msgid "Copy theme JSON"
 msgstr "Copy theme JSON"
 
+#: src/features/usage/components/breakdown-table.tsx:31
+#: src/features/usage/constants.ts:13
+msgid "Cost"
+msgstr "Cost"
+
+#: src/features/usage/components/spend-view.tsx:153
+#: src/features/usage/components/spend-view.tsx:155
+msgid "Cost by type"
+msgstr "Cost by type"
+
 #: src/features/settings/components/add-provider-dialog.tsx:113
 msgid "Could not add the provider"
 msgstr "Could not add the provider"
@@ -2041,6 +2113,10 @@ msgstr "Could not quit: {reason}"
 #: src/features/schedules/utils.ts:261
 msgid "Could not read the instructions: {detail}"
 msgstr "Could not read the instructions: {detail}"
+
+#: src/features/usage/components/usage-dashboard.tsx:165
+msgid "Could not read the usage logs"
+msgstr "Could not read the usage logs"
 
 #: src/features/settings/components/provider-detail.tsx:53
 msgid "Could not refresh."
@@ -2258,6 +2334,14 @@ msgstr "Daily"
 msgid "Daily at {time}"
 msgstr "Daily at {time}"
 
+#: src/features/usage/components/spend-view.tsx:58
+msgid "Daily cost"
+msgstr "Daily cost"
+
+#: src/features/usage/components/spend-view.tsx:58
+msgid "Daily tokens"
+msgstr "Daily tokens"
+
 #: src/features/settings/components/project-page.tsx:222
 #: src/features/settings/components/provider-detail.tsx:329
 msgid "Danger zone"
@@ -2271,6 +2355,11 @@ msgstr "Dark"
 #: src/features/workspace/constants.ts:95
 msgid "Database"
 msgstr "Database"
+
+#: src/features/usage/components/spend-view.tsx:171
+#: src/features/usage/constants.ts:20
+msgid "Day"
+msgstr "Day"
 
 #: src/features/settings/constants.ts:541
 msgid "Days of inactivity before auto-settle"
@@ -3024,7 +3113,7 @@ msgstr "font size wrap language server lsp typescript javascript hover errors di
 msgid "Forget the commands run in Mood Code’s terminals in this project."
 msgstr "Forget the commands run in Mood Code’s terminals in this project."
 
-#: src/features/settings/components/settings-section-body.tsx:81
+#: src/features/settings/components/settings-section-body.tsx:90
 msgid "Forget the commands run in Mood Code’s terminals, for all projects."
 msgstr "Forget the commands run in Mood Code’s terminals, for all projects."
 
@@ -3339,6 +3428,14 @@ msgstr "Hourly"
 msgid "Hourly at :{minute}"
 msgstr "Hourly at :{minute}"
 
+#: src/features/usage/components/spend-view.tsx:58
+msgid "Hourly cost"
+msgstr "Hourly cost"
+
+#: src/features/usage/components/spend-view.tsx:58
+msgid "Hourly tokens"
+msgstr "Hourly tokens"
+
 #: src/features/language-server/components/language-server-notice.tsx:25
 msgid "Hover, errors and Go to Definition are off: Node.js was not found. Install Node.js, then restart the TypeScript server."
 msgstr "Hover, errors and Go to Definition are off: Node.js was not found. Install Node.js, then restart the TypeScript server."
@@ -3507,6 +3604,10 @@ msgstr "Initialized a git repository"
 #: src/features/settings/constants.ts:139
 msgid "Inline"
 msgstr "Inline"
+
+#: src/features/usage/constants.ts:24
+msgid "Input"
+msgstr "Input"
 
 #: src/features/simulators/components/tool-rows.tsx:150
 #: src/features/source-control/components/git-install-actions.tsx:53
@@ -3785,6 +3886,10 @@ msgstr "Licenses"
 msgid "Light"
 msgstr "Light"
 
+#: src/features/usage/constants.ts:15
+msgid "Limits"
+msgstr "Limits"
+
 #: src/features/settings/constants.ts:401
 msgid "Line numbers"
 msgstr "Line numbers"
@@ -3977,6 +4082,11 @@ msgstr "Missing {path}"
 #: src/features/workspace/constants.ts:93
 msgid "Mobile app"
 msgstr "Mobile app"
+
+#: src/features/usage/components/spend-view.tsx:171
+#: src/features/usage/constants.ts:19
+msgid "Model"
+msgstr "Model"
 
 #: src/features/settings/components/provider-models.tsx:239
 msgid "Model id"
@@ -4564,6 +4674,14 @@ msgstr "No threads match “{query}”."
 msgid "No threads yet"
 msgstr "No threads yet"
 
+#: src/features/usage/components/usage-dashboard.tsx:177
+msgid "No usage found"
+msgstr "No usage found"
+
+#: src/features/usage/components/breakdown-table.tsx:17
+msgid "No usage in this range."
+msgstr "No usage in this range."
+
 #: src/features/settings/components/usage-list.tsx:92
 msgid "No usage limits reported."
 msgstr "No usage limits reported."
@@ -4821,6 +4939,12 @@ msgstr "Open to the side"
 msgid "Open to the Side"
 msgstr "Open to the Side"
 
+#: src/features/settings/components/settings-section-body.tsx:77
+#: src/features/shell/components/usage-popover.tsx:36
+#: src/features/usage/utils.ts:49
+msgid "Open usage dashboard"
+msgstr "Open usage dashboard"
+
 #: src/features/simulators/utils.ts:106
 msgid "Opening {name}…"
 msgstr "Opening {name}…"
@@ -4882,6 +5006,11 @@ msgstr "Other"
 msgid "Other fonts"
 msgstr "Other fonts"
 
+#: src/features/usage/components/spend-view.tsx:89
+#: src/features/usage/constants.ts:27
+msgid "Output"
+msgstr "Output"
+
 #: src/features/scripts/constants.ts:11
 #: src/features/workspace/constants.ts:98
 msgid "Package"
@@ -4938,6 +5067,10 @@ msgstr "Passed for today"
 #: src/features/settings/constants.ts:653
 msgid "Passed to the model that writes commit messages. Leave empty for conventional commits."
 msgstr "Passed to the model that writes commit messages. Leave empty for conventional commits."
+
+#: src/features/usage/constants.ts:4
+msgid "Past 24h"
+msgstr "Past 24h"
 
 #: src/features/editor/components/editor-context-menu.tsx:69
 #: src/features/files/components/file-tree.tsx:372
@@ -5114,6 +5247,11 @@ msgstr "Previous Terminal"
 msgid "Primary"
 msgstr "Primary"
 
+#: src/features/usage/components/spend-view.tsx:86
+#: src/features/usage/components/spend-view.tsx:96
+msgid "Processed tokens"
+msgstr "Processed tokens"
+
 #: src/features/right-sidebar/components/right-sidebar.tsx:46
 #: src/features/settings/components/project-page.tsx:78
 #: src/features/settings/constants.ts:510
@@ -5269,9 +5407,18 @@ msgstr "Quote"
 msgid "Ran late"
 msgstr "Ran late"
 
+#: src/features/usage/components/usage-dashboard.tsx:149
+msgid "Range"
+msgstr "Range"
+
 #: src/features/themes/constants.ts:15
 msgid "Rating"
 msgstr "Rating"
+
+#: src/features/usage/components/usage-dashboard.tsx:128
+#: src/features/usage/components/usage-dashboard.tsx:132
+msgid "Read the logs again"
+msgstr "Read the logs again"
 
 #: src/features/settings/components/provider-detail.tsx:215
 msgid "Read usage limits"
@@ -5280,6 +5427,10 @@ msgstr "Read usage limits"
 #: src/features/settings/components/font-picker.tsx:86
 msgid "Reading installed fonts…"
 msgstr "Reading installed fonts…"
+
+#: src/features/usage/components/dashboard-skeleton.tsx:8
+msgid "Reading the agents’ logs…"
+msgstr "Reading the agents’ logs…"
 
 #: src/features/settings/components/provider-detail.tsx:244
 #: src/features/settings/components/usage-list.tsx:92
@@ -6104,6 +6255,14 @@ msgstr "Settle threads with no activity and no running turn, at launch and every
 msgid "Settled"
 msgstr "Settled"
 
+#: src/features/usage/components/breakdown-table.tsx:34
+msgid "Share"
+msgstr "Share"
+
+#: src/features/usage/components/breakdown-table.tsx:28
+msgid "Share bar"
+msgstr "Share bar"
+
 #: src/features/settings/constants.ts:435
 msgid "Shell"
 msgstr "Shell"
@@ -6138,6 +6297,7 @@ msgid "Shortcut, now none. Press to record."
 msgstr "Shortcut, now none. Press to record."
 
 #: src/features/simulators/components/device-row.tsx:101
+#: src/features/usage/components/usage-dashboard.tsx:150
 msgid "Show"
 msgstr "Show"
 
@@ -7156,6 +7316,16 @@ msgstr "Toggle terminal"
 msgid "Toggle Terminal"
 msgstr "Toggle Terminal"
 
+#: src/features/usage/components/breakdown-table.tsx:37
+#: src/features/usage/constants.ts:14
+msgid "Tokens"
+msgstr "Tokens"
+
+#: src/features/usage/components/spend-view.tsx:153
+#: src/features/usage/components/spend-view.tsx:155
+msgid "Tokens by type"
+msgstr "Tokens by type"
+
 #: src/features/workspace/utils.ts:99
 #: src/features/workspace/utils.ts:114
 msgid "Tomorrow"
@@ -7177,6 +7347,14 @@ msgstr "Tool calls"
 msgid "Tools"
 msgstr "Tools"
 
+#: src/features/usage/components/spend-view.tsx:96
+msgid "Total cost"
+msgstr "Total cost"
+
+#: src/features/usage/components/spend-view.tsx:143
+msgid "Totals"
+msgstr "Totals"
+
 #: src/features/composer/components/dictation-button.tsx:26
 msgid "Transcribing…"
 msgstr "Transcribing…"
@@ -7190,6 +7368,7 @@ msgstr "Try a shorter or different word."
 #: src/features/models/components/picker-models.tsx:111
 #: src/features/settings/components/voice-model-row.tsx:93
 #: src/features/updates/components/about-section.tsx:248
+#: src/features/usage/components/usage-dashboard.tsx:170
 msgid "Try again"
 msgstr "Try again"
 
@@ -7237,6 +7416,10 @@ msgstr "TypeScript server"
 msgid "TypeScript server: {name}"
 msgstr "TypeScript server: {name}"
 
+#: src/features/usage/components/spend-view.tsx:88
+msgid "Uncached input"
+msgstr "Uncached input"
+
 #: src/features/settings/constants.ts:407
 msgid "Unchanged lines shown around each change. The rest fold into a bar you can click to expand."
 msgstr "Unchanged lines shown around each change. The rest fold into a bar you can click to expand."
@@ -7272,6 +7455,10 @@ msgstr "Uninstall {name}?"
 #: src/features/updates/components/about-section.tsx:305
 msgid "Unknown"
 msgstr "Unknown"
+
+#: src/features/usage/components/spend-view.tsx:66
+msgid "Unknown model"
+msgstr "Unknown model"
 
 #: src/features/schedules/components/schedule-page.tsx:178
 msgid "Unknown provider"
@@ -7354,13 +7541,18 @@ msgstr "Updating…"
 
 #: src/features/settings/components/provider-detail.tsx:212
 #: src/features/settings/constants.ts:574
-#: src/features/shell/components/usage-popover.tsx:20
+#: src/features/shell/components/usage-popover.tsx:27
+#: src/features/usage/components/usage-dashboard.tsx:93
 msgid "Usage"
 msgstr "Usage"
 
 #: src/features/settings/constants.ts:590
 msgid "Usage button in the top bar"
 msgstr "Usage button in the top bar"
+
+#: src/features/usage/components/usage-dashboard.tsx:88
+msgid "Usage dashboard"
+msgstr "Usage dashboard"
 
 #: src/features/settings/components/provider-detail.tsx:53
 msgid "Usage has not been read yet."

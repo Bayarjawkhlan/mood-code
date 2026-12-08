@@ -1,4 +1,5 @@
-import { useLingui } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
+import { Button } from '@/components/ui/button'
 import { FormattersSection } from '@/features/formatter/components/formatters-section'
 import { LanguageServerStatus } from '@/features/language-server/components/language-server-status'
 import { MemorySection } from '@/features/memory/components/memory-section'
@@ -8,6 +9,8 @@ import { SimulatorsSection } from '@/features/simulators/components/simulators-s
 import { SourceControlSection } from '@/features/source-control/components/source-control-section'
 import { ClearHistoryButton } from '@/features/terminal/components/clear-history-button'
 import { AboutSection } from '@/features/updates/components/about-section'
+import { openUsageDashboard } from '@/features/usage/utils'
+import { ChartAreaIcon } from 'lucide-react'
 import type { SettingsRowDef, SettingsSectionDef } from '../types'
 import { componentOf } from '../utils'
 import { ArchiveSection } from './archive-section'
@@ -68,6 +71,12 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
         <>
           <div className='rounded-lg border bg-card'>
             <UsageList />
+            <div className='border-t p-2'>
+              <Button variant='ghost' size='sm' className='text-[13px]' onClick={openUsageDashboard}>
+                <ChartAreaIcon data-icon='inline-start' />
+                <Trans>Open usage dashboard</Trans>
+              </Button>
+            </div>
           </div>
           <SettingsCard rows={section.rows} />
         </>

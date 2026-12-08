@@ -3,6 +3,7 @@ pub(crate) mod connection;
 pub(crate) mod pairing;
 mod socket;
 pub(crate) mod ssh;
+pub(crate) mod sync;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -140,6 +141,8 @@ struct Inner {
     pairing: Mutex<Option<oneshot::Sender<()>>>,
     // Answered by the next session that finds the other app on another version.
     updates: Mutex<HashMap<String, oneshot::Sender<Outcome>>>,
+    // One sync at a time per environment and project, so two turns never interleave their manifests.
+    syncs: Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>,
 }
 
 #[derive(Clone, Default)]
@@ -174,6 +177,62 @@ impl Environments {
             .data_dir
             .get()
             .ok_or_else(|| AppError::msg("Environments are still starting."))
+    }
+
+    fn ssh_target(&self, id: &str) -> AppResult<SshTarget> {
+        let saved = self
+            .saved(id)
+            .ok_or_else(|| AppError::msg("That environment was removed."))?;
+        match (saved.via, saved.ssh) {
+            (Via::Ssh, Some(target)) => Ok(target),
+            _ => Err(AppError::msg(format!(
+                "Running this Mac's projects on {} needs an SSH connection for now. Add it again over SSH.",
+                saved.name
+            ))),
+        }
+    }
+
+    fn sync_lock(&self, state_dir: &std::path::Path) -> AppResult<Arc<tokio::sync::Mutex<()>>> {
+        Ok(Arc::clone(
+            lock(&self.0.syncs)?
+                .entry(state_dir.to_path_buf())
+                .or_default(),
+        ))
+    }
+
+    async fn sync_paths(
+        &self,
+        app: &AppHandle,
+        id: &str,
+        project_id: &str,
+        root: String,
+        remote_dir: String,
+    ) -> AppResult<sync::Paths> {
+        if !sync::valid_remote_dir(&remote_dir, project_id) {
+            return Err(AppError::msg(
+                "The other computer's mirror folder has characters syncing does not support yet.",
+            ));
+        }
+        let state_dir = sync::state_dir(self.data_dir()?, id, project_id)?;
+        let roots = crate::workspace::fs::known_roots(app)?;
+        let root = blocking(move || {
+            let root = PathBuf::from(root).canonicalize()?;
+            let is_project = roots
+                .iter()
+                .filter_map(|known| known.canonicalize().ok())
+                .any(|known| known == root);
+            if is_project {
+                Ok(root)
+            } else {
+                Err(AppError::msg("Only a project's folder can be synced."))
+            }
+        })
+        .await?;
+        Ok(sync::Paths {
+            root,
+            state_dir,
+            remote_dir,
+        })
     }
 
     fn config(&self) -> AppResult<EnvironmentsConfig> {
@@ -691,6 +750,70 @@ pub async fn environment_request(
 ) -> AppResult<Outcome> {
     let environments = environments.inner().clone();
     Ok(environments.request(&id, command).await)
+}
+
+#[tauri::command]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each is one field of the sync request from the web view"
+)]
+pub async fn environment_sync_out(
+    app: AppHandle,
+    environments: State<'_, Environments>,
+    id: String,
+    project_id: String,
+    root: String,
+    remote_dir: String,
+    env_files: bool,
+    turn_id: String,
+) -> AppResult<sync::SyncOutReport> {
+    let environments = environments.inner().clone();
+    let target = environments.ssh_target(&id)?;
+    let paths = environments
+        .sync_paths(&app, &id, &project_id, root, remote_dir)
+        .await?;
+    let guard = environments.sync_lock(&paths.state_dir)?;
+    let _held = guard.lock().await;
+    sync::sync_out(&target, &paths, env_files, &turn_id).await
+}
+
+#[tauri::command]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each is one field of the sync request from the web view"
+)]
+pub async fn environment_sync_back(
+    app: AppHandle,
+    environments: State<'_, Environments>,
+    id: String,
+    project_id: String,
+    root: String,
+    remote_dir: String,
+    env_files: bool,
+    turn_id: String,
+) -> AppResult<sync::SyncBackReport> {
+    let environments = environments.inner().clone();
+    let target = environments.ssh_target(&id)?;
+    let paths = environments
+        .sync_paths(&app, &id, &project_id, root, remote_dir)
+        .await?;
+    let guard = environments.sync_lock(&paths.state_dir)?;
+    let _held = guard.lock().await;
+    sync::sync_back(&target, &paths, env_files, &turn_id).await
+}
+
+#[tauri::command]
+pub async fn environment_sync_abandon(
+    environments: State<'_, Environments>,
+    id: String,
+    project_id: String,
+    turn_id: String,
+) -> AppResult<()> {
+    let environments = environments.inner().clone();
+    let state_dir = sync::state_dir(environments.data_dir()?, &id, &project_id)?;
+    let guard = environments.sync_lock(&state_dir)?;
+    let _held = guard.lock().await;
+    blocking(move || sync::abandon(&state_dir, &turn_id)).await
 }
 
 pub fn shutdown(app: &AppHandle) {

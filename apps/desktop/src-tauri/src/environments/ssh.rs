@@ -232,7 +232,7 @@ pub fn clean_target(host: &str, user: &str, port: Option<u16>) -> AppResult<SshT
 }
 
 // BatchMode: ssh never stops to ask for a password or a host key, which this window could not answer.
-fn base_args(target: &SshTarget) -> Vec<String> {
+pub fn connection_args(target: &SshTarget) -> Vec<String> {
     let mut args = vec![
         "-o".into(),
         "BatchMode=yes".into(),
@@ -249,7 +249,7 @@ fn base_args(target: &SshTarget) -> Vec<String> {
 }
 
 pub fn bootstrap_args(target: &SshTarget) -> Vec<String> {
-    let mut args = base_args(target);
+    let mut args = connection_args(target);
     args.extend([
         "-T".into(),
         "--".into(),
@@ -260,7 +260,7 @@ pub fn bootstrap_args(target: &SshTarget) -> Vec<String> {
 }
 
 pub fn tunnel_args(target: &SshTarget, local_port: u16, remote_port: u16) -> Vec<String> {
-    let mut args = base_args(target);
+    let mut args = connection_args(target);
     args.extend([
         "-N".into(),
         "-o".into(),
@@ -426,7 +426,7 @@ pub fn ssh_error(stderr: &str, host: &str) -> AppError {
     AppError::msg(message)
 }
 
-fn program() -> OsString {
+pub(crate) fn program() -> OsString {
     #[cfg(debug_assertions)]
     if let Some(program) = std::env::var_os(PROGRAM_ENV).filter(|program| !program.is_empty()) {
         return program;

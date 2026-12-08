@@ -240,6 +240,7 @@ pub fn run() {
             remote::remote_files_watch,
             remote::remote_files_unwatch,
             remote::remote_project_folder,
+            remote::remote_mirror_folder,
             remote::remote_terminal_relay,
             environments::environments_list,
             environments::environments_attach,
@@ -253,6 +254,9 @@ pub fn run() {
             environments::environment_remove,
             environments::environment_reconnect,
             environments::environment_request,
+            environments::environment_sync_out,
+            environments::environment_sync_back,
+            environments::environment_sync_abandon,
             environments::environment_update,
         ])
         .build(tauri::generate_context!())

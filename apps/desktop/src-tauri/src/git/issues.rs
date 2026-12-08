@@ -58,7 +58,7 @@ pub struct IssueQuery {
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Label {
-    name: String,
+    pub(crate) name: String,
     color: String,
 }
 
@@ -214,7 +214,7 @@ fn issue_state(state: &str, reason: Option<&str>) -> IssueState {
     }
 }
 
-fn is_repo_part(part: &str) -> bool {
+pub(crate) fn is_repo_part(part: &str) -> bool {
     !part.is_empty()
         && !part.starts_with(['-', '.'])
         && part
@@ -223,7 +223,7 @@ fn is_repo_part(part: &str) -> bool {
 }
 
 // The host must be github.com itself: `scheme://[user@]github.com[:port]/path` or `[user@]github.com:path`.
-fn parse_github_remote(url: &str) -> Option<String> {
+pub(crate) fn parse_github_remote(url: &str) -> Option<String> {
     let url = url.trim();
     let (authority, rest) = match url.split_once("://") {
         Some((_, after)) => after.split_once('/')?,
@@ -242,9 +242,9 @@ fn parse_github_remote(url: &str) -> Option<String> {
     (is_repo_part(owner) && is_repo_part(name)).then(|| format!("{owner}/{name}"))
 }
 
-// `git config --get-regexp` lines are "remote.<name>.url <url>"; origin wins, else the first GitHub remote.
-fn github_repo_from_config(text: &str) -> Option<String> {
-    let remotes: Vec<(&str, String)> = text
+// `git config --get-regexp` lines are "remote.<name>.url <url>"; origin comes first, then the others in config order.
+fn github_repos_from_config(text: &str) -> Vec<String> {
+    let mut remotes: Vec<(&str, String)> = text
         .lines()
         .filter_map(|line| {
             let (key, url) = line.split_once(' ')?;
@@ -252,18 +252,25 @@ fn github_repo_from_config(text: &str) -> Option<String> {
             Some((name, parse_github_remote(url)?))
         })
         .collect();
-    remotes
-        .iter()
-        .find(|(name, _)| *name == "origin")
-        .or_else(|| remotes.first())
-        .map(|(_, repo)| repo.clone())
+    remotes.sort_by_key(|(name, _)| *name != "origin");
+    let mut repos: Vec<String> = Vec::new();
+    for (_, repo) in remotes {
+        if !repos.iter().any(|known| known.eq_ignore_ascii_case(&repo)) {
+            repos.push(repo);
+        }
+    }
+    repos
+}
+
+pub(crate) async fn github_repos(root: &str) -> Vec<String> {
+    run(root, &["config", "--get-regexp", r"^remote\..*\.url$"])
+        .await
+        .map(|text| github_repos_from_config(&text))
+        .unwrap_or_default()
 }
 
 async fn github_repo(root: &str) -> Option<String> {
-    let text = run(root, &["config", "--get-regexp", r"^remote\..*\.url$"])
-        .await
-        .ok()?;
-    github_repo_from_config(&text)
+    github_repos(root).await.into_iter().next()
 }
 
 async fn require_repo(root: &str) -> AppResult<String> {
@@ -375,7 +382,7 @@ fn parse_issue(text: &str) -> AppResult<IssueDetail> {
     })
 }
 
-async fn run_gh(root: &str, args: &[&str]) -> AppResult<String> {
+pub(crate) async fn run_gh(root: &str, args: &[&str]) -> AppResult<String> {
     let mut command = gh();
     command.args(args).current_dir(root);
     let result = output(command, None, GH_TIMEOUT).await?;
@@ -495,6 +502,10 @@ mod tests {
         );
     }
 
+    fn github_repo_from_config(text: &str) -> Option<String> {
+        github_repos_from_config(text).into_iter().next()
+    }
+
     #[test]
     fn origin_wins_over_other_remotes() {
         let config = "remote.upstream.url https://github.com/up/repo.git\nremote.origin.url git@github.com:me/repo.git\n";
@@ -505,6 +516,8 @@ mod tests {
             github_repo_from_config("remote.origin.url /tmp/bare.git\n"),
             None
         );
+        let config = "remote.fork.url git@github.com:me/repo.git\nremote.origin.url https://github.com/up/repo\nremote.dup.url https://github.com/Up/Repo.git\n";
+        assert_eq!(github_repos_from_config(config), vec!["up/repo", "me/repo"]);
     }
 
     #[test]

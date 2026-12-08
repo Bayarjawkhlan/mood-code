@@ -15,8 +15,8 @@ use mood_protocol::envelope::{
 };
 use mood_protocol::handshake::{
     Acceptance, HandshakeError, Hs1Payload, OpenedHs1, PublicKey, ReceivedHs1, StaticSecret,
-    TransportKeys, decode, hs_error_frame, is_supported_version, random_secret,
-    unsupported_version_frame,
+    TransportKeys, decode, desktop_key_frame, hs_error_frame, is_key_request, is_supported_version,
+    random_secret, unsupported_version_frame,
 };
 use mood_protocol::{Body, Command, CommandResult, Envelope, ErrorCode, Outcome, ProtocolError};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
@@ -28,6 +28,7 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::protocol::{CloseFrame, WebSocketConfig};
 
+use super::config::DeviceKind;
 use super::hub::{ConnHandle, ConnId, Outgoing, QUEUE_LEN};
 use super::net::{PeerKind, peer_kind};
 use super::pairing::{APPROVAL_TIMEOUT_SECS, fingerprint};
@@ -49,6 +50,8 @@ const MAX_PLATFORM_CHARS: usize = 32;
 const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 const WRITER_GRACE: Duration = Duration::from_secs(5);
 const NOT_PAIRED: &str = "This phone is not paired with this computer.";
+const NO_DESKTOP_CODE: &str =
+    "No pairing code is showing on that computer. Open Settings → Devices → Pair a desktop there.";
 
 type Socket = WebSocketStream<Budgeted<TcpStream>>;
 
@@ -275,10 +278,11 @@ fn clip(text: &str, max: usize) -> String {
     }
 }
 
-struct NewDevice {
-    name: String,
-    platform: String,
-    public_key: String,
+pub struct NewDevice {
+    pub name: String,
+    pub platform: String,
+    pub public_key: String,
+    pub kind: DeviceKind,
 }
 
 enum Admitted {
@@ -342,6 +346,15 @@ async fn serve(
         refuse(&mut ws, None, close_code::BAD_FRAME).await;
         return;
     };
+    if is_key_request(raw.as_bytes()) {
+        let frame = if remote.0.pairing.desktop_code_active(now_millis()) {
+            desktop_key_frame(&desktop_public_key(&key), &super::machine_name())
+        } else {
+            hs_error_frame(ErrorCode::NotFound, NO_DESKTOP_CODE)
+        };
+        refuse(&mut ws, Some(frame), 1000).await;
+        return;
+    }
     let Ok(received) = ReceivedHs1::parse(raw.as_bytes()) else {
         refuse(&mut ws, None, close_code::BAD_FRAME).await;
         return;
@@ -387,10 +400,10 @@ async fn serve(
             (Admitted::Known { device_id }, hs2, keys)
         }
         HandshakeMode::Pair => {
-            let secret = received
+            let redeemed = received
                 .token_id()
                 .and_then(|token| remote.0.pairing.redeem(token, now_millis()));
-            let Some(secret) = secret else {
+            let Some((secret, kind)) = redeemed else {
                 let message = "This pairing code expired or was already used. Show a new one on the computer.";
                 refuse(
                     &mut ws,
@@ -412,12 +425,13 @@ async fn serve(
                 name: clip(&payload.device_name, MAX_NAME_CHARS),
                 platform: clip(&payload.platform, MAX_PLATFORM_CHARS),
                 public_key: payload.device_pk.clone(),
+                kind,
             };
             if !remote
-                .approve_pairing(&device.name, &device.platform, opened.device_public_key())
+                .approve_pairing(&device, opened.device_public_key())
                 .await
             {
-                let message = "The computer did not allow this phone.";
+                let message = "The computer did not allow this device.";
                 refuse(
                     &mut ws,
                     Some(hs_error_frame(ErrorCode::InvalidState, message)),
@@ -497,17 +511,16 @@ async fn serve(
         Admitted::Pairing { device, .. } => {
             let saving = remote.clone();
             let (id, name) = (device_id.clone(), device.name.clone());
-            let saved = crate::error::blocking(move || {
-                saving.add_device(&id, name, device.platform, device.public_key, generation)
-            })
-            .await;
+            let saved =
+                crate::error::blocking(move || saving.add_device(&id, device, generation)).await;
             if saved.is_err() {
                 refuse(&mut ws, None, 1011).await;
                 return;
             }
-            remote.0.pairing.paired(device_id.clone(), device.name);
+            remote.0.pairing.paired(device_id.clone(), name);
         }
     }
+    let desktop = remote.device_kind(&device_id) == Some(DeviceKind::Desktop);
 
     budget.store(usize::MAX, Ordering::Release);
     drop(permit);
@@ -528,6 +541,7 @@ async fn serve(
         peer: peer_kind(peer.ip()),
         version,
         generation,
+        desktop,
     };
     run_session(remote, ws, sealer, opener, session, stopped).await;
 }
@@ -537,6 +551,7 @@ struct SessionStart {
     peer: PeerKind,
     version: u16,
     generation: u64,
+    desktop: bool,
 }
 
 async fn run_session(
@@ -552,6 +567,7 @@ async fn run_session(
         peer,
         version,
         generation,
+        desktop,
     } = start;
     let (sink, stream) = ws.split();
     let (tx, rx) = mpsc::channel(QUEUE_LEN);
@@ -563,6 +579,7 @@ async fn run_session(
         ConnHandle::new(
             device_id.clone(),
             peer,
+            desktop,
             tx,
             close.clone(),
             Arc::clone(&queued),
@@ -588,6 +605,7 @@ async fn run_session(
         conn,
         device_id: device_id.clone(),
         version,
+        desktop,
         in_flight: Arc::new(AtomicUsize::new(0)),
         window: (Instant::now(), 0),
         close: close.clone(),
@@ -683,6 +701,7 @@ pub struct Session {
     pub conn: ConnId,
     pub device_id: String,
     pub version: u16,
+    pub desktop: bool,
     pub in_flight: Arc<AtomicUsize>,
     window: (Instant, u32),
     close: watch::Sender<Option<u16>>,
@@ -1210,6 +1229,170 @@ mod tests {
         assert_eq!(desktop.remote.0.hub.watch_set(), vec!["t1".to_owned()]);
     }
 
+    async fn fetch_key(port: u16) -> Result<(PublicKey, String), HandshakeError> {
+        let mut ws = open_socket(port).await;
+        ws.send(Message::text(
+            String::from_utf8(mood_protocol::handshake::key_request_frame(
+                PROTOCOL_VERSION,
+            ))
+            .unwrap(),
+        ))
+        .await
+        .unwrap();
+        let Some(Message::Text(frame)) = next(&mut ws).await else {
+            panic!("expected a key frame")
+        };
+        mood_protocol::handshake::parse_desktop_key(frame.as_bytes())
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_desktop_pairs_by_code_and_only_it_gets_desktop_commands() {
+        let desktop = desktop(false).await;
+        assert!(fetch_key(desktop.port).await.is_err());
+        let (code, _) = desktop
+            .remote
+            .0
+            .pairing
+            .issue_desktop(now_millis())
+            .unwrap();
+        let (key, _) = fetch_key(desktop.port).await.unwrap();
+        assert_eq!(key, desktop_pk(&desktop));
+        let (token_id, pair_secret) =
+            mood_protocol::handshake::code_token(&code.to_lowercase()).unwrap();
+        let mode = DeviceMode::Pair {
+            token_id,
+            pair_secret,
+            device_name: "Studio".into(),
+            platform: "macos".into(),
+        };
+        let (ws, handshake, hs2) = handshake(&desktop, random_secret().unwrap(), mode)
+            .await
+            .ok()
+            .unwrap();
+        let mut client = finish(ws, handshake, hs2).await;
+        let config = desktop.remote.config().unwrap();
+        assert_eq!(
+            config.device(&client.device_id).unwrap().kind,
+            DeviceKind::Desktop
+        );
+        assert!(fetch_key(desktop.port).await.is_err());
+        let Outcome::Error { error } = request(&mut client, Command::DesktopSync).await else {
+            panic!("expected desktopNotReady");
+        };
+        assert_eq!(error.code, ErrorCode::DesktopNotReady);
+
+        let mut phone = paired_phone(&desktop, random_secret().unwrap()).await;
+        let Outcome::Error { error } = request(&mut phone, Command::DesktopSync).await else {
+            panic!("expected a refusal");
+        };
+        assert_eq!(error.code, ErrorCode::BadRequest);
+        let slash = Command::SendPrompt {
+            thread_id: "t1".into(),
+            text: "/model opus".into(),
+        };
+        let Outcome::Error { error } = request(&mut phone, slash).await else {
+            panic!("expected a refusal");
+        };
+        assert_eq!(error.code, ErrorCode::BadRequest);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_environment_client_pairs_by_code_end_to_end() {
+        use crate::environments::pairing;
+        let desktop = desktop(false).await;
+        let (code, _) = desktop
+            .remote
+            .0
+            .pairing
+            .issue_desktop(now_millis())
+            .unwrap();
+        let host = format!("127.0.0.1:{}", desktop.port);
+        let target = pairing::parse_input(&host, &code, now_millis()).unwrap();
+        let device = StaticSecret::from([9; 32]);
+        let probe = pairing::probe(target, &device).await.unwrap();
+        assert_eq!(
+            decode::<32>(&probe.key).unwrap(),
+            *desktop_pk(&desktop).as_bytes()
+        );
+        let paired = pairing::pair(&probe, device, "Studio".into(), "0.0.0".into())
+            .await
+            .unwrap();
+        let config = desktop.remote.config().unwrap();
+        assert_eq!(
+            config.device(&paired.device_id).unwrap().kind,
+            DeviceKind::Desktop
+        );
+        assert!(
+            pairing::pair(
+                &probe,
+                StaticSecret::from([3; 32]),
+                "Again".into(),
+                "0.0.0".into()
+            )
+            .await
+            .is_err()
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_paired_environment_connects_and_gets_answers() {
+        use crate::environments::config::{SavedEnvironment, Via};
+        use crate::environments::{Environments, connection, pairing};
+        let desktop = desktop(false).await;
+        let (code, _) = desktop
+            .remote
+            .0
+            .pairing
+            .issue_desktop(now_millis())
+            .unwrap();
+        let host = format!("127.0.0.1:{}", desktop.port);
+        let target = pairing::parse_input(&host, &code, now_millis()).unwrap();
+        let key = StaticSecret::from([9; 32]);
+        let probe = pairing::probe(target, &key).await.unwrap();
+        let paired = pairing::pair(&probe, key.clone(), "Studio".into(), "0.0.0".into())
+            .await
+            .unwrap();
+        let saved = SavedEnvironment {
+            id: "e1".into(),
+            name: "Studio".into(),
+            machine_name: probe.machine_name.clone(),
+            addresses: probe.addresses.clone(),
+            port: probe.port,
+            remote_key: probe.key.clone(),
+            device_id: paired.device_id,
+            via: Via::Link,
+            added_at: 0,
+        };
+        let (requests, mut receiver) = tokio::sync::mpsc::channel(4);
+        let (stop, mut stopped) = tokio::sync::watch::channel(false);
+        let session = tokio::spawn(async move {
+            let environments = Environments::default();
+            let mut delay = None;
+            connection::session(
+                &environments,
+                &saved,
+                &key,
+                &mut receiver,
+                &mut stopped,
+                &mut delay,
+            )
+            .await;
+        });
+        let outcome = connection::request(requests.clone(), Command::Ping, "Studio").await;
+        assert!(matches!(outcome, Outcome::Ok { .. }), "{outcome:?}");
+        let Outcome::Error { error } =
+            connection::request(requests, Command::DesktopSync, "Studio").await
+        else {
+            panic!("expected desktopNotReady without a window");
+        };
+        assert_eq!(error.code, ErrorCode::DesktopNotReady);
+        stop.send(true).unwrap();
+        timeout(Duration::from_secs(5), session)
+            .await
+            .unwrap()
+            .unwrap();
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn an_unsupported_version_gets_the_range_and_4426() {
         let desktop = desktop(false).await;
@@ -1470,6 +1653,7 @@ mod tests {
             public_key: mood_protocol::handshake::encode(key.as_bytes()),
             paired_at: 0,
             last_seen_at: None,
+            kind: DeviceKind::Phone,
         };
         assert_eq!(decode_public_key(&device.public_key), Some(key));
         assert_eq!(decode_public_key("short"), None);

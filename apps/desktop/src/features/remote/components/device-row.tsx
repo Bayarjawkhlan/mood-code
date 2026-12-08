@@ -13,7 +13,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { MEDIUM_DATE, formatDate, formatDateTime, useDateFormat } from '@/lib/dates'
 import type { RemoteDevice } from '@/lib/ipc'
-import { SmartphoneIcon } from 'lucide-react'
+import { LaptopIcon, SmartphoneIcon } from 'lucide-react'
 import { lastSeenText, peerLabel, revokeDevice } from '../utils'
 
 type DeviceRowProps = { device: RemoteDevice; now: number }
@@ -26,9 +26,10 @@ export const DeviceRow = ({ device, now }: DeviceRowProps) => {
 
   const paired = formatDate(device.pairedAt, MEDIUM_DATE)
   const seen = lastSeenText(device, now)
+  const Icon = device.kind === 'desktop' ? LaptopIcon : SmartphoneIcon
   return (
     <div className='flex min-h-14 items-center gap-3 px-4 py-3'>
-      <SmartphoneIcon aria-hidden className='size-4 shrink-0 text-muted-foreground' />
+      <Icon aria-hidden className='size-4 shrink-0 text-muted-foreground' />
       <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
         <div className='flex items-center gap-2 text-[13px] leading-5 text-foreground'>
           <span className='truncate'>{device.name}</span>
@@ -54,9 +55,16 @@ export const DeviceRow = ({ device, now }: DeviceRowProps) => {
               <Trans>Revoke {device.name}?</Trans>
             </AlertDialogTitle>
             <AlertDialogDescription>
-              <Trans>
-                It disconnects now and can no longer control Mood Code. To use it again, pair it with a new QR code.
-              </Trans>
+              {device.kind === 'desktop' ? (
+                <Trans>
+                  It disconnects now and can no longer use this computer as an environment. To use it again, pair it
+                  with a new code.
+                </Trans>
+              ) : (
+                <Trans>
+                  It disconnects now and can no longer control Mood Code. To use it again, pair it with a new QR code.
+                </Trans>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

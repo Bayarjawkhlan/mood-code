@@ -16,6 +16,7 @@ import type {
   ThreadSummary
 } from '@mood-code/protocol'
 import { DEFAULT_TRANSCRIPT_LIMIT, MAX_TRANSCRIPT_LIMIT } from '@mood-code/protocol'
+import { useProviders } from '@/features/models/store'
 import { latestPullRequest } from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
 import { closePtyTerminal, isPtyOpen, openPhoneTerminal, phoneTerminals } from '@/features/terminal/utils'
@@ -51,6 +52,7 @@ import type {
   RemoteBridgeMessage,
   RemoteConfigPatch,
   RemoteDevice,
+  RemoteDeviceKind,
   RemotePeer,
   RemoteServerState,
   RemoteStatus
@@ -70,8 +72,17 @@ import {
   TOOL_OUTPUT_MAX_BYTES,
   TRANSCRIPT_PAGE_MAX_BYTES
 } from './constants'
+import { desktopInput, handleDesktopCommand, isLocal } from './desktop'
+import { baselineWatched, diffDesktop } from './desktop-sync'
 import { useRemote } from './store'
-import type { PublishInput, PublishResult, Published, PublishedTranscript, TranscriptKey } from './types'
+import type {
+  DesktopPublished,
+  PublishInput,
+  PublishResult,
+  Published,
+  PublishedTranscript,
+  TranscriptKey
+} from './types'
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
@@ -448,13 +459,15 @@ const failure = (code: ErrorCode, message: string): Outcome => ({
 })
 
 const liveThread = (threadId: string) =>
-  useWorkspace.getState().threads.find((thread) => thread.id === threadId && thread.archivedAt === null)
+  useWorkspace
+    .getState()
+    .threads.find((thread) => thread.id === threadId && thread.archivedAt === null && isLocal(thread))
 
 const noThread = (threadId: string) => failure('notFound', `No thread ${threadId}`)
 const noProject = (projectId: string) => failure('notFound', `No project ${projectId}`)
 
 const projectOf = (projectId: string) =>
-  useWorkspace.getState().projects.find((candidate) => candidate.id === projectId)
+  useWorkspace.getState().projects.find((candidate) => candidate.id === projectId && isLocal(candidate))
 
 const pendingOf = (threadId: string) => useApprovals.getState().byThread[threadId] ?? NO_APPROVALS
 
@@ -474,7 +487,10 @@ const listThreads = (projectId: string | null, statuses: ReadonlyArray<ThreadSta
   const now = Date.now()
   return useWorkspace
     .getState()
-    .threads.filter((thread) => thread.archivedAt === null && (projectId === null || thread.projectId === projectId))
+    .threads.filter(
+      (thread) =>
+        thread.archivedAt === null && isLocal(thread) && (projectId === null || thread.projectId === projectId)
+    )
     .sort((a, b) => Number(b.pinnedAt !== null) - Number(a.pinnedAt !== null) || listOrderAt(b) - listOrderAt(a))
     .map((thread) =>
       toThreadSummary(thread, { approvals: pendingOf(thread.id), questions: questionsOf(thread.id) }, now)
@@ -507,7 +523,10 @@ const openTerminalFor = async (deviceId: string, project: Project, cols: number,
 const handleCommand = async (command: Command, deviceId: string): Promise<Outcome> => {
   switch (command.type) {
     case 'listProjects':
-      return ok({ type: 'listProjects', projects: useWorkspace.getState().projects.map(toProjectView) })
+      return ok({
+        type: 'listProjects',
+        projects: useWorkspace.getState().projects.filter(isLocal).map(toProjectView)
+      })
     case 'listThreads':
       return ok({ type: 'listThreads', threads: listThreads(command.projectId ?? null, command.statuses ?? null) })
     case 'getThread': {
@@ -643,6 +662,13 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       if (!project) return noProject(command.projectId)
       return ipc.remoteFileRead(project.path, command.path, command.maxBytes ?? null)
     }
+    case 'desktopSync':
+    case 'desktopThread':
+    case 'desktopSend':
+    case 'desktopStart':
+    case 'desktopSetChoice':
+    case 'desktopAnswerQuestion':
+      return handleDesktopCommand(command)
     case 'terminalInput':
     case 'terminalResize':
     case 'hello':
@@ -654,6 +680,8 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
 }
 
 let published = emptyPublished()
+let desktopPublished: DesktopPublished | null = null
+let desktops = 0
 let watched = new Set<string>()
 let timer: ReturnType<typeof setInterval> | null = null
 let stopListening: Array<() => void> = []
@@ -661,7 +689,7 @@ let dirty = false
 let ticks = 0
 
 const publishInput = () => ({
-  threads: useWorkspace.getState().threads,
+  threads: useWorkspace.getState().threads.filter(isLocal),
   approvals: useApprovals.getState().byThread,
   questions: useQuestions.getState().byThread,
   watched,
@@ -674,6 +702,11 @@ const tick = () => {
   dirty = false
   const { events, next } = diffPublished(published, publishInput(), nextEpoch)
   published = next
+  if (desktops > 0) {
+    const desktop = diffDesktop(desktopPublished, desktopInput(watched))
+    desktopPublished = desktop.next
+    events.push(...desktop.events)
+  }
   if (events.length > 0)
     ipc.remotePublish(events).catch((error: unknown) => console.error('Remote publish failed', error))
 }
@@ -688,7 +721,8 @@ const startPublisher = () => {
   stopListening = [
     useWorkspace.subscribe(markDirty),
     useApprovals.subscribe(markDirty),
-    useQuestions.subscribe(markDirty)
+    useQuestions.subscribe(markDirty),
+    useProviders.subscribe(markDirty)
   ]
   timer = setInterval(tick, PUBLISH_INTERVAL_MS)
 }
@@ -699,6 +733,14 @@ const stopPublisher = () => {
   stopListening.forEach((stop) => stop())
   stopListening = []
   published = emptyPublished()
+  desktopPublished = null
+}
+
+// A desktop client asks for everything with desktopSync when it connects; events start from what it got.
+const setDesktops = (count: number) => {
+  if (count > 0 && desktops === 0) desktopPublished = diffDesktop(null, desktopInput(watched)).next
+  if (count === 0) desktopPublished = null
+  desktops = count
 }
 
 // A newly watched thread is published as it is now, before the phone's next request reads its transcript.
@@ -717,6 +759,7 @@ const setWatched = (threadIds: Array<string>) => {
     }
   }
   published = { ...published, transcripts }
+  if (desktopPublished) desktopPublished = baselineWatched(desktopPublished, desktopInput(watched))
 }
 
 const handleBridgeMessage = (message: RemoteBridgeMessage) => {
@@ -724,6 +767,7 @@ const handleBridgeMessage = (message: RemoteBridgeMessage) => {
     case 'connections':
       if (message.count > 0) startPublisher()
       else stopPublisher()
+      setDesktops(message.desktops)
       return
     case 'watchSet':
       setWatched(message.threadIds)
@@ -773,9 +817,9 @@ export const configureRemote = async (patch: RemoteConfigPatch) => {
   }
 }
 
-export const startPairing = async () => {
+export const startPairing = async (kind: RemoteDeviceKind) => {
   try {
-    return await ipc.remotePairStart()
+    return await ipc.remotePairStart(kind)
   } catch (error) {
     toast.error(t`Could not start pairing`, { description: errorText(error) })
     return null
@@ -818,6 +862,14 @@ export const copyPairLink = (link: string) =>
     () => toast.success(t`Pairing link copied`),
     (error: unknown) => toast.error(t`Could not copy the link`, { description: errorText(error) })
   )
+
+export const copyPairCode = (code: string) =>
+  navigator.clipboard.writeText(code).then(
+    () => toast.success(t`Pairing code copied`),
+    (error: unknown) => toast.error(t`Could not copy the code`, { description: errorText(error) })
+  )
+
+export const splitFingerprint = (fingerprint: string) => `${fingerprint.slice(0, 4)} ${fingerprint.slice(4)}`
 
 export const openTailscale = () =>
   openUrl(TAILSCALE_URL).catch((error: unknown) =>

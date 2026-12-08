@@ -1,10 +1,10 @@
 mod bridge;
-mod config;
+pub mod config;
 mod files;
 mod hub;
-mod keys;
+pub mod keys;
 mod net;
-mod pairing;
+pub mod pairing;
 mod server;
 mod terminals;
 
@@ -25,10 +25,10 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::error::{AppError, AppResult, blocking};
 use crate::terminal::{Mirrored, Terminals};
 use bridge::{Bridge, BridgeMessage};
-use config::{ConfigPatch, ListenMode, PairedDevice, RemoteConfig};
+use config::{ConfigPatch, DeviceKind, ListenMode, PairedDevice, RemoteConfig};
 use hub::Hub;
 use net::{NetAddress, PeerKind};
-use pairing::{PairLinkData, PairStart, Pairing, PairingStatus};
+use pairing::{DesktopLinkData, PairLinkData, PairStart, Pairing, PairingStatus};
 use server::{Gate, Lifecycle};
 
 const LAST_SEEN_EVERY_MS: u64 = 60_000;
@@ -63,6 +63,7 @@ pub struct DeviceStatus {
     last_seen_at: Option<u64>,
     fingerprint: String,
     connection: Option<PeerKind>,
+    kind: DeviceKind,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -207,10 +208,15 @@ impl Remote {
         if let Some(key) = self.desktop_key() {
             return Ok(key);
         }
-        let store = keys::store_for(self.data_dir()?);
+        let store = keys::store_for(self.data_dir()?, keys::SERVER_KEY);
         let key = Arc::new(keys::load_or_create(&store)?);
         *lock(&self.0.key)? = Some(Arc::clone(&key));
         Ok(key)
+    }
+
+    fn device_kind(&self, device_id: &str) -> Option<DeviceKind> {
+        let config = self.0.config.lock().ok()?;
+        config.device(device_id).map(|device| device.kind)
     }
 
     fn device_key(&self, device_id: &str) -> Option<PublicKey> {
@@ -219,14 +225,7 @@ impl Remote {
         server::decode_public_key(&device.public_key)
     }
 
-    fn add_device(
-        &self,
-        id: &str,
-        name: String,
-        platform: String,
-        public_key: String,
-        generation: u64,
-    ) -> AppResult<()> {
+    fn add_device(&self, id: &str, device: server::NewDevice, generation: u64) -> AppResult<()> {
         let now = now_millis();
         self.update_config(|config| {
             if self.generation() != generation {
@@ -234,11 +233,12 @@ impl Remote {
             }
             config.devices.push(PairedDevice {
                 id: id.to_owned(),
-                name,
-                platform,
-                public_key,
+                name: device.name,
+                platform: device.platform,
+                public_key: device.public_key,
                 paired_at: now,
                 last_seen_at: Some(now),
+                kind: device.kind,
             });
             Ok(())
         })?;
@@ -246,13 +246,14 @@ impl Remote {
         Ok(())
     }
 
-    async fn approve_pairing(&self, name: &str, platform: &str, device: &PublicKey) -> bool {
+    async fn approve_pairing(&self, device: &server::NewDevice, key: &PublicKey) -> bool {
         let request_id = uuid::Uuid::new_v4().to_string();
         let Some(answer) = self.0.pairing.ask(
             request_id.clone(),
-            name.to_owned(),
-            platform.to_owned(),
-            server::device_fingerprint(device),
+            device.name.clone(),
+            device.platform.clone(),
+            server::device_fingerprint(key),
+            device.kind,
         ) else {
             return false;
         };
@@ -284,6 +285,7 @@ impl Remote {
     fn connections_changed(&self) {
         self.0.bridge.send(BridgeMessage::Connections {
             count: self.0.hub.count(),
+            desktops: self.0.hub.desktop_count(),
         });
         self.changed();
     }
@@ -443,21 +445,43 @@ impl Remote {
         list
     }
 
-    fn start_pairing(&self) -> AppResult<PairStart> {
+    fn start_pairing(&self, kind: DeviceKind) -> AppResult<PairStart> {
         let ServerState::Listening { port } = self.server_state() else {
             return Err(AppError::msg(
-                "Turn on Allow mobile connections before pairing a phone.",
+                "Turn on Allow mobile connections before pairing a device.",
             ));
         };
         let key = self.load_key()?;
         let config = self.config()?;
+        let public_key = server::desktop_public_key(&key);
+        let fingerprint = server::device_fingerprint(&public_key);
+        if kind == DeviceKind::Desktop {
+            let (code, expires_at) = self.0.pairing.issue_desktop(now_millis())?;
+            let link = pairing::desktop_link(&DesktopLinkData {
+                v: mood_protocol::PROTOCOL_VERSION,
+                n: machine_name(),
+                a: Self::pair_addresses(&config, &net::addresses()),
+                p: port,
+                k: encode(public_key.as_bytes()),
+                c: code.clone(),
+                x: expires_at,
+            })?;
+            self.changed();
+            return Ok(PairStart {
+                link,
+                svg: String::new(),
+                expires_at,
+                code: Some(pairing::display_code(&code)),
+                fingerprint,
+            });
+        }
         let (token, secret, expires_at) = self.0.pairing.issue(now_millis())?;
         let data = PairLinkData {
             v: mood_protocol::PROTOCOL_VERSION,
             n: machine_name(),
             a: Self::pair_addresses(&config, &net::addresses()),
             p: port,
-            k: encode(server::desktop_public_key(&key).as_bytes()),
+            k: encode(public_key.as_bytes()),
             t: encode(&token),
             s: encode(&secret[..]),
             x: expires_at,
@@ -469,6 +493,8 @@ impl Remote {
             link,
             svg,
             expires_at,
+            code: None,
+            fingerprint,
         })
     }
 
@@ -484,7 +510,7 @@ impl Remote {
 
     fn reset_key(&self) -> AppResult<()> {
         self.bump_generation();
-        let store = keys::store_for(self.data_dir()?);
+        let store = keys::store_for(self.data_dir()?, keys::SERVER_KEY);
         let key = keys::replace(&store)?;
         *lock(&self.0.key)? = Some(Arc::new(key));
         self.0.pairing.cancel();
@@ -516,6 +542,7 @@ impl Remote {
                     .map(|key| server::device_fingerprint(&key))
                     .unwrap_or_default(),
                 connection: peers.get(&device.id).copied(),
+                kind: device.kind,
             })
             .collect();
         Ok(RemoteStatus {
@@ -553,9 +580,12 @@ pub async fn remote_configure(
 }
 
 #[tauri::command]
-pub async fn remote_pair_start(remote: State<'_, Remote>) -> AppResult<PairStart> {
+pub async fn remote_pair_start(
+    remote: State<'_, Remote>,
+    kind: Option<DeviceKind>,
+) -> AppResult<PairStart> {
     let remote = remote.inner().clone();
-    blocking(move || remote.start_pairing()).await
+    blocking(move || remote.start_pairing(kind.unwrap_or_default())).await
 }
 
 #[tauri::command]

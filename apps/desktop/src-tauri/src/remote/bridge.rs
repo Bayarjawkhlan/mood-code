@@ -18,6 +18,7 @@ const DISPATCH_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_THREAD_ID_BYTES: usize = 128;
 // Agent CLIs read a leading slash as a command (/model, /permissions); v1 never lets a phone change either.
 const SLASH_REFUSED: &str = "Slash commands aren't available from a phone";
+const DESKTOP_ONLY: &str = "Only a paired desktop can do that.";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(
@@ -36,6 +37,7 @@ pub enum BridgeMessage {
     },
     Connections {
         count: usize,
+        desktops: usize,
     },
 }
 
@@ -206,7 +208,10 @@ pub async fn handle_request(session: &Session, id: String, command: Command) {
             ErrorCode::UnknownCommand,
             "This computer does not know that command; update Mood Code.",
         ),
-        command if is_slash_prompt(&command) => {
+        command if command.is_desktop_only() && !session.desktop => {
+            session.reply_error(id, ErrorCode::BadRequest, DESKTOP_ONLY);
+        }
+        command if !session.desktop && is_slash_prompt(&command) => {
             session.reply_error(id, ErrorCode::BadRequest, SLASH_REFUSED);
         }
         command => dispatch(session, id, command),
@@ -321,7 +326,8 @@ pub fn publish(remote: &Remote, events: Vec<Event>) {
             Event::ChatItemAppended { thread_id, .. }
             | Event::ChatItemUpdated { thread_id, .. }
             | Event::ChatItemStreaming { thread_id, .. }
-            | Event::TranscriptReset { thread_id, .. } => hub.send_to_watchers(thread_id, &event),
+            | Event::TranscriptReset { thread_id, .. }
+            | Event::DesktopItems { thread_id, .. } => hub.send_to_watchers(thread_id, &event),
             Event::TerminalOutput { .. }
             | Event::TerminalExited { .. }
             | Event::DeviceRevoked { .. }
@@ -337,6 +343,7 @@ pub fn capabilities() -> Vec<String> {
         capability::TERMINAL,
         capability::FILES,
         capability::QUESTIONS,
+        capability::DESKTOP,
     ]
     .into_iter()
     .map(String::from)

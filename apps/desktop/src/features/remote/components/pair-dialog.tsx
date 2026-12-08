@@ -10,15 +10,23 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
-import type { RemotePairStart } from '@/lib/ipc'
+import type { RemoteDeviceKind, RemotePairStart } from '@/lib/ipc'
 import { CheckCircle2Icon, CopyIcon } from 'lucide-react'
 import { ALLOWED_WAIT_MS } from '../constants'
 import { useRemote } from '../store'
-import { answerPairing, cancelPairing, copyPairLink, countdown, startPairing } from '../utils'
+import {
+  answerPairing,
+  cancelPairing,
+  copyPairCode,
+  copyPairLink,
+  countdown,
+  splitFingerprint,
+  startPairing
+} from '../utils'
 
-type PairPhoneDialogProps = { open: boolean; onOpenChange: (open: boolean) => void }
+type PairDialogProps = { kind: RemoteDeviceKind; open: boolean; onOpenChange: (open: boolean) => void }
 
-export const PairPhoneDialog = ({ open, onOpenChange }: PairPhoneDialogProps) => {
+export const PairDialog = ({ kind, open, onOpenChange }: PairDialogProps) => {
   const { t } = useLingui()
   const request = useRemote((state) => state.status?.pairing.request ?? null)
   const paired = useRemote((state) => state.status?.pairing.paired ?? null)
@@ -55,7 +63,7 @@ export const PairPhoneDialog = ({ open, onOpenChange }: PairPhoneDialogProps) =>
   useEffect(() => {
     if (!open) return
     let isCurrent = true
-    void startPairing().then((next) => {
+    void startPairing(kind).then((next) => {
       if (isCurrent) setCode(next)
     })
     return () => {
@@ -65,7 +73,7 @@ export const PairPhoneDialog = ({ open, onOpenChange }: PairPhoneDialogProps) =>
         if (!isOpen.current || !isMounted.current) void cancelPairing()
       }, 0)
     }
-  }, [open, round])
+  }, [open, round, kind])
 
   useEffect(() => {
     if (!open) return
@@ -102,7 +110,11 @@ export const PairPhoneDialog = ({ open, onOpenChange }: PairPhoneDialogProps) =>
                 <Trans>Paired with {paired.name}</Trans>
               </DialogTitle>
               <DialogDescription>
-                <Trans>It can now see and drive your threads, terminals and files.</Trans>
+                {kind === 'desktop' ? (
+                  <Trans>It can now list and drive your projects and threads.</Trans>
+                ) : (
+                  <Trans>It can now see and drive your threads, terminals and files.</Trans>
+                )}
               </DialogDescription>
             </DialogHeader>
             <div className='flex justify-center py-6'>
@@ -118,15 +130,25 @@ export const PairPhoneDialog = ({ open, onOpenChange }: PairPhoneDialogProps) =>
           <>
             <DialogHeader>
               <DialogTitle>
-                <Trans>{request.deviceName} wants to control Mood Code</Trans>
+                {request.kind === 'desktop' ? (
+                  <Trans>{request.deviceName} wants to use this computer as an environment</Trans>
+                ) : (
+                  <Trans>{request.deviceName} wants to control Mood Code</Trans>
+                )}
               </DialogTitle>
               <DialogDescription>
-                <Trans>Allow only if the phone in your hand shows this code. The phone waits up to a minute.</Trans>
+                {request.kind === 'desktop' ? (
+                  <Trans>
+                    Allow only if the other computer shows this code for its own key. It waits up to a minute.
+                  </Trans>
+                ) : (
+                  <Trans>Allow only if the phone in your hand shows this code. The phone waits up to a minute.</Trans>
+                )}
               </DialogDescription>
             </DialogHeader>
             <div className='flex flex-col items-center gap-1 py-4'>
               <span className='font-mono text-2xl tracking-[0.2em] text-foreground'>
-                {request.fingerprint.slice(0, 4)} {request.fingerprint.slice(4)}
+                {splitFingerprint(request.fingerprint)}
               </span>
               <span className='text-xs text-muted-foreground'>{request.platform}</span>
             </div>
@@ -136,6 +158,54 @@ export const PairPhoneDialog = ({ open, onOpenChange }: PairPhoneDialogProps) =>
               </Button>
               <Button onClick={() => handleAnswer(true)}>
                 <Trans>Allow</Trans>
+              </Button>
+            </DialogFooter>
+          </>
+        ) : kind === 'desktop' ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>
+                <Trans>Pair a desktop</Trans>
+              </DialogTitle>
+              <DialogDescription>
+                <Trans>
+                  On the other Mac, open Settings → Environments → Add environment and enter this computer’s address and
+                  code, or paste the link.
+                </Trans>
+              </DialogDescription>
+            </DialogHeader>
+            <div className='flex flex-col items-center gap-2 py-4'>
+              {code?.code && allowedAt === null ? (
+                <button
+                  type='button'
+                  onClick={() => code.code && void copyPairCode(code.code)}
+                  className='rounded-md px-2 font-mono text-3xl tracking-[0.2em] text-foreground hover:bg-accent'
+                >
+                  {code.code}
+                </button>
+              ) : (
+                <Spinner className='my-2 text-muted-foreground' />
+              )}
+              <span className='text-xs text-muted-foreground tabular-nums'>
+                {allowedAt !== null
+                  ? t`Finishing on the other computer…`
+                  : code
+                    ? t`Single use. Expires in ${countdown(code.expiresAt - now)}`
+                    : t`Creating a code…`}
+              </span>
+              {code ? (
+                <span className='text-xs text-muted-foreground'>
+                  <Trans>
+                    This computer’s key:{' '}
+                    <span className='font-mono text-foreground'>{splitFingerprint(code.fingerprint)}</span>
+                  </Trans>
+                </span>
+              ) : null}
+            </div>
+            <DialogFooter>
+              <Button variant='outline' disabled={!code} onClick={() => code && void copyPairLink(code.link)}>
+                <CopyIcon />
+                <Trans>Copy link</Trans>
               </Button>
             </DialogFooter>
           </>

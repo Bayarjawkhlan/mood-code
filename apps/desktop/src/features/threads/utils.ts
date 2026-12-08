@@ -1,6 +1,4 @@
 import { plural, t } from '@lingui/core/macro'
-import { getCurrentWindow } from '@tauri-apps/api/window'
-import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
@@ -31,6 +29,8 @@ import { memoryRequestFor } from '@/features/memory/utils'
 import { capabilitiesOf, useProviders } from '@/features/models/store'
 import type { InstanceUsage, ModelChoice } from '@/features/models/types'
 import { defaultInstanceId, instanceIdKind, refOf } from '@/features/models/utils'
+import { turnEndEvent } from '@/features/notifications/rules'
+import { notify } from '@/features/notifications/utils'
 import { linkPullRequests } from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
 import type { ToolCallsMode } from '@/features/settings/types'
@@ -543,7 +543,7 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
       return
     case 'questionRequested':
       useQuestions.getState().add(threadId, { requestId: event.requestId, questions: event.questions })
-      void notifyQuestion(threadId)
+      void notifyNeedsInput(threadId, t`Has a question for you`)
       return
     case 'questionResolved':
       resolveQuestion(threadId, event.requestId, event.answers)
@@ -760,8 +760,8 @@ const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null) =
         : sub
     )
   }))
-  if (status !== 'stopped') void notifyTurnEnd(threadId, status, live.lastError)
   const limit = live.limit
+  if (status !== 'stopped') void notifyTurnEnd(threadId, status, live.lastError, limit !== null)
   live.limit = null
   if (status === 'failed' && limit) void stopOnLimit(threadId, limit.resetsAt)
 
@@ -1176,61 +1176,59 @@ export const useThreadNavigator = () => {
   }, [navigate])
 }
 
-let notificationPermission: Promise<boolean> | null = null
+export const openThreadById = (threadId: string) => showThread?.(threadId)
 
-const canNotify = () => {
-  notificationPermission ??= isPermissionGranted()
-    .then(async (granted) => granted || (await requestPermission()) === 'granted')
-    .catch((error: unknown) => {
-      console.error('Could not ask for notification permission', error)
-      return false
-    })
-  return notificationPermission
-}
+const threadTarget = (threadId: string) => ({ kind: 'thread', threadId }) as const
 
-const isWindowFocused = () =>
-  getCurrentWindow()
-    .isFocused()
-    .catch(() => document.hasFocus())
+const toastOpen = (threadId: string) => ({ label: t`Open`, onClick: () => showThread?.(threadId) })
 
-// Resolves to whether the window is focused, where the caller may show a toast as well.
-const notifySystem = async (title: string, body: string) => {
-  const { notifications } = useSettings.getState()
-  const isFocused = await isWindowFocused()
-  const wants = notifications === 'always' || (notifications === 'background' && !isFocused)
-  if (wants && (await canNotify())) sendNotification({ title, body })
-  return isFocused
-}
-
-const notifyTurnEnd = async (threadId: string, status: Exclude<TurnStatus, 'stopped'>, error: string | null) => {
+const notifyTurnEnd = async (
+  threadId: string,
+  status: Exclude<TurnStatus, 'stopped'>,
+  error: string | null,
+  isLimit: boolean
+) => {
   const thread = findThread(threadId)
   if (!thread) return
   const body = status === 'done' ? t`Finished` : (error?.split('\n')[0]?.trim() ?? '') || t`Failed`
-  const isFocused = await notifySystem(thread.title, body)
+  const isFocused = await notify({
+    event: turnEndEvent(status, isLimit),
+    title: thread.title,
+    body,
+    target: threadTarget(threadId),
+    isTargetShown: isThreadShown(threadId)
+  })
   if (!isFocused || !useSettings.getState().notifyToast || isThreadShown(threadId)) return
   const show = status === 'done' ? toast.success : toast.error
-  show(thread.title, {
-    description: body,
-    action: { label: t`Open`, onClick: () => showThread?.(threadId) }
+  show(thread.title, { description: body, action: toastOpen(threadId) })
+}
+
+const notifyNeedsInput = async (threadId: string, body: string) => {
+  const thread = findThread(threadId)
+  if (!thread) return
+  const isFocused = await notify({
+    event: 'needsInput',
+    title: thread.title,
+    body,
+    target: threadTarget(threadId),
+    isTargetShown: isThreadShown(threadId)
   })
+  if (!isFocused || !useSettings.getState().notifyToast || isThreadShown(threadId)) return
+  toast(thread.title, { description: body, action: toastOpen(threadId) })
 }
 
-const notifyApproval = async (threadId: string, tool: string) => {
-  const thread = findThread(threadId)
-  if (!thread) return
-  const body = t`Needs approval: ${tool}`
-  const isFocused = await notifySystem(thread.title, body)
-  if (!isFocused || !useSettings.getState().notifyToast || isThreadShown(threadId)) return
-  toast(thread.title, { description: body, action: { label: t`Open`, onClick: () => showThread?.(threadId) } })
-}
+const notifyApproval = (threadId: string, tool: string) => notifyNeedsInput(threadId, t`Needs approval: ${tool}`)
 
-const notifyQuestion = async (threadId: string) => {
+const notifyLimitResumed = (threadId: string) => {
   const thread = findThread(threadId)
   if (!thread) return
-  const body = t`Has a question for you`
-  const isFocused = await notifySystem(thread.title, body)
-  if (!isFocused || !useSettings.getState().notifyToast || isThreadShown(threadId)) return
-  toast(thread.title, { description: body, action: { label: t`Open`, onClick: () => showThread?.(threadId) } })
+  void notify({
+    event: 'usageLimit',
+    title: thread.title,
+    body: t`Usage limit reset, continuing`,
+    target: threadTarget(threadId),
+    isTargetShown: isThreadShown(threadId)
+  })
 }
 
 const pcmToBase64 = (samples: Float32Array) => {
@@ -1418,6 +1416,7 @@ const handleLimitResumeDue = (threadId: string) => {
   }
   liveState(threadId).autoResumedFor = thread.limit.resetsAt
   resumeAfterLimitNow(threadId)
+  notifyLimitResumed(threadId)
 }
 
 // Resumes saved before a restart are handed to Rust again; one whose time passed runs a minute later.

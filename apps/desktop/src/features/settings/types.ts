@@ -1,4 +1,5 @@
 import type { MessageDescriptor } from '@lingui/core'
+import type { NotificationSound } from '@/features/notifications/types'
 import type { UserTheme } from '@/features/themes/types'
 import type { SnoozePreset } from '@/features/workspace/types'
 import type { Access, AgentKind, CustomFormatter, FormatterTool, ScmProvider } from '@/lib/ipc'
@@ -10,7 +11,6 @@ import type {
   DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
   LANGUAGE_OPTIONS,
-  NOTIFICATION_OPTIONS,
   QUIT_OPTIONS,
   SEND_WITH_OPTIONS,
   SETTINGS_SECTIONS,
@@ -19,8 +19,6 @@ import type {
   TOOL_CALL_OPTIONS,
   USAGE_DISPLAY_OPTIONS
 } from './constants'
-
-type NotificationMode = (typeof NOTIFICATION_OPTIONS)[number]['id']
 
 type QuitMode = (typeof QUIT_OPTIONS)[number]['id']
 
@@ -47,8 +45,18 @@ type UsageDisplay = (typeof USAGE_DISPLAY_OPTIONS)[number]['id']
 export type CommitAgent = (typeof COMMIT_AGENT_OPTIONS)[number]['id']
 
 export type Settings = {
-  notifications: NotificationMode
+  notifyFinished: boolean
+  notifyNeedsInput: boolean
+  notifyFailed: boolean
+  notifyUsageLimit: boolean
+  notifyTerminalBell: boolean
+  notifyOnlyInBackground: boolean
+  notifySkipShownThread: boolean
+  notifySound: NotificationSound
+  // 0 to 100.
+  notifySoundVolume: number
   notifyToast: boolean
+  dockBadge: boolean
   confirmDeleteThread: boolean
   confirmCloseTerminal: boolean
   confirmTrash: boolean
@@ -168,6 +176,7 @@ type SettingsSectionComponent =
   | 'devices'
   | 'environments'
   | 'usage'
+  | 'notifications'
   | 'about'
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']

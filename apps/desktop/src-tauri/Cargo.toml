@@ -68,8 +68,11 @@ strip = true
 # Metal exists only on Apple platforms; whisper.cpp's CMake build fails with it on Linux and Windows.
 transcribe-rs = { version = "0.3.12", features = ["whisper-metal"] }
 block2 = "0.6.2"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSEvent"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSEvent", "NSSound"] }
 security-framework = "3.7.0"
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSData"] }
+objc2-user-notifications = { version = "0.3.2", default-features = false, features = ["std", "block2", "UNUserNotificationCenter", "UNNotificationSettings"] }
 
 [target."cfg(unix)".dependencies]
 libc = "0.2.191"

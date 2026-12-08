@@ -12,8 +12,17 @@ import {
 import type { Settings, SettingsSection } from './types'
 
 export const DEFAULT_SETTINGS: Settings = {
-  notifications: 'background',
+  notifyFinished: true,
+  notifyNeedsInput: true,
+  notifyFailed: true,
+  notifyUsageLimit: true,
+  notifyTerminalBell: false,
+  notifyOnlyInBackground: true,
+  notifySkipShownThread: false,
+  notifySound: 'off',
+  notifySoundVolume: 70,
   notifyToast: true,
+  dockBadge: true,
   confirmDeleteThread: true,
   confirmCloseTerminal: true,
   confirmTrash: true,

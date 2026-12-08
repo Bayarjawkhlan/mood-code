@@ -3,12 +3,13 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { NotificationSoundSelect } from '@/features/notifications/components/notification-sound-select'
+import { SoundVolumeSlider } from '@/features/notifications/components/sound-volume-slider'
 import { AgentsSimulatorSwitch } from '@/features/simulators/components/agents-simulator-switch'
 import { ThemePicker } from '@/features/themes/components/theme-picker'
 import { useTranslate } from '@/lib/i18n'
 import type { Label } from '@/lib/i18n'
 import type { Access } from '@/lib/ipc'
-import { cn } from '@/lib/utils'
 import {
   ACCESS_OPTIONS,
   AUTO_SETTLE_DAYS,
@@ -19,7 +20,6 @@ import {
   FONT_SIZES,
   INTERFACE_FONT_SIZES,
   LANGUAGE_OPTIONS,
-  NOTIFICATION_OPTIONS,
   QUIT_OPTIONS,
   SEND_WITH_OPTIONS,
   THREAD_TIME_OPTIONS,
@@ -70,8 +70,10 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
           </SelectContent>
         </Select>
       )
-    case 'notifications':
-      return <OptionSelect field={field} options={NOTIFICATION_OPTIONS} id={id} describedBy={describedBy} wide />
+    case 'notifySound':
+      return <NotificationSoundSelect id={id} describedBy={describedBy} />
+    case 'notifySoundVolume':
+      return <SoundVolumeSlider id={id} describedBy={describedBy} />
     case 'quitMode':
       return <OptionSelect field={field} options={QUIT_OPTIONS} id={id} describedBy={describedBy} />
     case 'threadTimes':
@@ -170,6 +172,14 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'autoSettle':
     case 'settleScheduleRuns':
     case 'notifyToast':
+    case 'notifyFinished':
+    case 'notifyNeedsInput':
+    case 'notifyFailed':
+    case 'notifyUsageLimit':
+    case 'notifyTerminalBell':
+    case 'notifyOnlyInBackground':
+    case 'notifySkipShownThread':
+    case 'dockBadge':
     case 'editorWordWrap':
     case 'formatOnSave':
     case 'languageFeatures':
@@ -266,7 +276,6 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
 }
 
 type OptionFieldName =
-  | 'notifications'
   | 'quitMode'
   | 'threadTimes'
   | 'timeFormat'
@@ -283,10 +292,9 @@ type OptionSelectProps<F extends OptionFieldName> = {
   options: ReadonlyArray<{ id: Settings[F]; label: Label; hint?: Label }>
   id: string
   describedBy: string
-  wide?: boolean
 }
 
-const OptionSelect = <F extends OptionFieldName>({ field, options, id, describedBy, wide }: OptionSelectProps<F>) => {
+const OptionSelect = <F extends OptionFieldName>({ field, options, id, describedBy }: OptionSelectProps<F>) => {
   const translate = useTranslate()
   const value = useSettings((state) => state[field])
   const update = useSettings((state) => state.update)
@@ -298,7 +306,7 @@ const OptionSelect = <F extends OptionFieldName>({ field, options, id, described
 
   return (
     <Select value={value} onValueChange={handleChange}>
-      <SelectTrigger id={id} aria-describedby={describedBy} className={cn('text-[13px]', wide ? 'w-72' : 'w-44')}>
+      <SelectTrigger id={id} aria-describedby={describedBy} className='w-44 text-[13px]'>
         <SelectValue>{translate(options.find((option) => option.id === value)?.label ?? '')}</SelectValue>
       </SelectTrigger>
       <SelectContent position='popper' align='end'>

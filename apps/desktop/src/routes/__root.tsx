@@ -14,6 +14,7 @@ import { BranchGuardDialog } from '@/features/git/components/branch-guard-dialog
 import { CommitDialog } from '@/features/git/components/commit-dialog'
 import { useGit } from '@/features/git/store'
 import { watchMemory } from '@/features/memory/utils'
+import { watchDockBadge, watchNotificationClicks } from '@/features/notifications/utils'
 import { PullRequestsDialog } from '@/features/pull-requests/components/pull-requests-dialog'
 import { watchPullRequests } from '@/features/pull-requests/utils'
 import { watchRemote } from '@/features/remote/utils'
@@ -33,9 +34,9 @@ import { NewThreadPalette } from '@/features/sidebar/components/new-thread-palet
 import { SimulatorPicker } from '@/features/simulators/components/simulator-picker'
 import { ThreadDragLayer } from '@/features/splits/components/thread-drag-layer'
 import { TerminalPanel } from '@/features/terminal/components/terminal-panel'
-import { watchTerminalFocus } from '@/features/terminal/utils'
+import { revealTerminalTab, watchTerminalFocus } from '@/features/terminal/utils'
 import { GrantDirsDialog } from '@/features/threads/components/grant-dirs-dialog'
-import { watchAutoSettle, watchKeepAwake, watchLimitResumes } from '@/features/threads/utils'
+import { openThreadById, watchAutoSettle, watchKeepAwake, watchLimitResumes } from '@/features/threads/utils'
 import { watchUpdates } from '@/features/updates/utils'
 import { UsageDashboard } from '@/features/usage/components/usage-dashboard'
 import { useWorkspace } from '@/features/workspace/store'
@@ -85,6 +86,10 @@ function Page() {
   useEffect(() => watchUpdates(), [])
 
   useEffect(() => watchLimitResumes(), [])
+
+  useEffect(() => watchNotificationClicks({ thread: openThreadById, terminal: revealTerminalTab }), [])
+
+  useEffect(() => watchDockBadge(), [])
 
   useEffect(() => watchRemote(), [])
 

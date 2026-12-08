@@ -9,6 +9,8 @@ export type AppAbout = { version: string; tauriVersion: string; webviewVersion: 
 export type UpdateInfo = { version: string; currentVersion: string; notes: string | null; date: string | null }
 export type UpdateProgress = { downloaded: number; total: number | null }
 
+export type NotificationPermission = 'granted' | 'denied' | 'unknown'
+
 export type DirEntry = { name: string; path: string; isDir: boolean; isIgnored: boolean }
 export type ResolvedPath = { path: string; isDir: boolean }
 // `to` equals `from` when a move had nothing to do: the item was already in that folder.
@@ -946,6 +948,10 @@ export const ipc = {
     listen<Array<string>>('fs-changed', (event) => handler(event.payload)),
   powerKeepAwake: (on: boolean) => invoke<void>('power_keep_awake', { on }),
   appSetQuitMode: (mode: QuitMode) => invoke<void>('app_set_quit_mode', { mode }),
+  // `volume` is 0 to 1.
+  notificationSoundPlay: (sound: string, volume: number) => invoke<void>('notification_sound_play', { sound, volume }),
+  notificationPermission: () => invoke<NotificationPermission>('notification_permission'),
+  notificationSettingsOpen: () => invoke<void>('notification_settings_open'),
   appQuit: () => invoke<void>('app_quit'),
   onQuitRequested: (handler: () => void) => listen('quit-requested', () => handler()),
   onQuitHoldReleased: (handler: () => void) => listen('quit-hold-released', () => handler()),
@@ -964,6 +970,7 @@ export const ipc = {
   onMenuCommand: (handler: (command: MenuCommand) => void) =>
     listen<MenuCommand>('menu-command', (event) => handler(event.payload)),
   windowClose: () => invoke<void>('window_close'),
+  windowShow: () => invoke<void>('window_show'),
   schedulerSync: (entries: Array<ScheduleEntry>) => invoke<void>('scheduler_sync', { entries }),
   // Rejects with a message when a custom cron pattern is invalid; empty for a manual repeat.
   schedulePreview: (repeat: Repeat, count: number) => invoke<Array<number>>('schedule_preview', { repeat, count }),

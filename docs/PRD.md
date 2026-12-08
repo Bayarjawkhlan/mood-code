@@ -16,7 +16,8 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Layout**: left sidebar (threads only) | up to three thread splits | editor area with the bottom panel
   (terminal) under it | full-height right sidebar. The editor area fills when no thread is open; threads fill when
   nothing on the right is open. Header toggles on the right: IDE view, bottom panel, right sidebar, open simulator,
-  usage, settings. IDE view (⌃⌘E, View menu; spec `desktop/0035`) hides the threads sidebar and the splits so the
+  usage, settings. The sidebar header reads `[sidebar toggle] Mood Code ← →`, after the traffic lights in a window
+  and from the left edge in full screen; with the sidebar collapsed it moves to the start of the top bar. IDE view (⌃⌘E, View menu; spec `desktop/0035`) hides the threads sidebar and the splits so the
   editor and the right sidebar fill the window; turning it off brings the thread layout back as it was, opening a
   thread or a new draft turns it off, and it survives a restart.
 - **Active project**: the project of the last focused split, or the one picked at the top of the right sidebar. It
@@ -44,8 +45,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   Settings → Archive (spec `desktop/0015`). Drag a thread to a split's left or right edge to open it in a new split
   there, or onto a split to show it there (desktop/ui/0006).
   Long-lived CLI connections, queue, rewind and fork, side questions, per-thread model and effort. Messages and the
-  composer share one centred column per split; the thread's card and ⋯ menu (project, Project settings, Fork, branch,
-  Commit & push, Pull requests, changes) float above it (spec `desktop/0026`). A Claude or Codex
+  composer share one centred column per split; the thread's card (project, Project settings, Fork, branch, Commit &
+  push, Pull requests, changes) floats beside a lone thread whenever it fits, else the top bar's Thread actions button
+  opens it as a popover; splits keep the ⋯ menu (specs `desktop/0026`, `desktop/0037`). A Claude or Codex
   turn stopped by a usage limit shows when the limit resets; the thread can resume on its own a minute after, and
   can snooze until then (spec `desktop/0018`).
 - **Agent replies**: file paths the agent writes as inline code or links, and the files named on tool cards, are links
@@ -89,7 +91,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   sessions, a line per provider, a daily (hourly for 24 hours) chart, totals with cache savings, cost or tokens by
   type, and a breakdown by model or day. It counts every session on this Mac from the CLIs' own logs (Claude Code,
   Codex, OpenCode, Gemini CLI, each account's folder included); cost is an estimate at API prices from a bundled table
-  built from LiteLLM's, and a model with no price shows "—" (spec `desktop/0030`).
+  built from LiteLLM's, and a model with no price shows "—" (spec `desktop/0030`). Counts read `950`, `1.2K`, `3.4M`,
+  `10.9B`, `1.2T` and cost `$4,394.92` in every language (spec `desktop/0037`).
 - **Memory**: a Markdown vault at `~/.mood-code/vault` (global, `me/`, per project). The first prompt carries the note
   labels; agents read notes through a built-in MCP server; a strict curator (Claude Haiku by default) saves at most
   three changes after a thread idles or settles, each with Undo. Settings → Memory turns it off.
@@ -109,7 +112,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   clang-format, shfmt and google-java-format download into Mood Code's data folder on first need, pinned and
   checksummed; the toolchain ones show their install command. TypeScript and JavaScript files get a language server
   per project (the project's own TypeScript, else a pinned, checksummed copy; spec `desktop/0034`): a hover card with
-  the signature, docs and errors, red and yellow underlines with gutter dots and scrollbar marks, ⌘-click, F12 and a
+  the signature, docs and errors, red and yellow underlines with gutter dots and scrollbar marks, ⌘-hover underlining the whole target (a
+  module string, a path, a URL, a name) and ⌘-click (a URL opens in the browser), F12 and a
   right-click Go to Definition (a picker for several results; `node_modules` and `.d.ts` files open read-only), F8 /
   ⇧F8 between problems, and Settings → Editor → Language features with the server's status and Restart server.
 - **Look**: eighteen dark and light themes for the whole app, editor and terminal: Theme (the default) and Theme

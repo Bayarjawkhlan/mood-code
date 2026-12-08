@@ -25,7 +25,7 @@ import { RememberedPanel } from '@/features/shell/components/remembered-panel'
 import { TitleRow } from '@/features/shell/components/title-row'
 import { TopBar } from '@/features/shell/components/top-bar'
 import { useLayout } from '@/features/shell/store'
-import { applyZoom } from '@/features/shell/utils'
+import { applyZoom, watchFullscreen } from '@/features/shell/utils'
 import { CommandPalette } from '@/features/shortcuts/components/command-palette'
 import { ShortcutHandler } from '@/features/shortcuts/components/shortcut-handler'
 import { AppSidebar } from '@/features/sidebar/components/app-sidebar'
@@ -76,6 +76,8 @@ function Page() {
   }, [])
 
   useEffect(() => watchTerminalFocus(), [])
+
+  useEffect(() => watchFullscreen(), [])
 
   useEffect(() => watchKeepAwake(), [])
 

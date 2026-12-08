@@ -1,6 +1,8 @@
 import { getCurrentWebview } from '@tauri-apps/api/webview'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useRouter, useRouterState } from '@tanstack/react-router'
-import { ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from './constants'
+import { FULLSCREEN_SETTLE_MS, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from './constants'
+import { useLayout } from './store'
 
 export const useHistoryNav = () => {
   const router = useRouter()
@@ -29,4 +31,26 @@ export const applyZoom = (zoom: number) => {
   getCurrentWebview()
     .setZoom(zoom)
     .catch((error: unknown) => console.error('Could not set the zoom level', error))
+}
+
+export const watchFullscreen = () => {
+  const window = getCurrentWindow()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const check = () => {
+    window
+      .isFullscreen()
+      .then((isFullscreen) => useLayout.getState().setFullscreen(isFullscreen))
+      .catch((error: unknown) => console.error('Could not read the full screen state', error))
+  }
+  check()
+  // macOS reports leaving full screen only after its animation's last resize, so check again once resizing stops.
+  const unlisten = window.onResized(() => {
+    check()
+    clearTimeout(timer)
+    timer = setTimeout(check, FULLSCREEN_SETTLE_MS)
+  })
+  return () => {
+    clearTimeout(timer)
+    void unlisten.then((stop) => stop())
+  }
 }

@@ -26,9 +26,10 @@ type ThreadCardProps = {
   subThreads: Array<SubThread>
   className?: string
   onFork?: () => void
+  onAction?: () => void
 }
 
-export const ThreadCard = ({ threadId, location, subThreads, className, onFork }: ThreadCardProps) => {
+export const ThreadCard = ({ threadId, location, subThreads, className, onFork, onAction }: ThreadCardProps) => {
   const { t } = useLingui()
 
   const root = location?.root ?? null
@@ -37,13 +38,23 @@ export const ThreadCard = ({ threadId, location, subThreads, className, onFork }
 
   useGitOverview(root)
 
+  const handleFork = () => {
+    onAction?.()
+    onFork?.()
+  }
+
+  const handleProjectSettings = (key: string) => {
+    onAction?.()
+    openProjectSettings(key)
+  }
+
   if (!location && !onFork && subThreads.length === 0) return null
 
   const running = runningSubagents({ subThreads })
   const count = subThreads.length
   const subThreadsLabel = running > 0 ? t`Sub-threads · ${count} · ${running} running` : t`Sub-threads · ${count}`
   const forkRow = onFork ? (
-    <button type='button' className={ROW} onClick={onFork}>
+    <button type='button' className={ROW} onClick={handleFork}>
       <GitForkIcon />
       <Trans>Fork thread</Trans>
     </button>
@@ -85,7 +96,7 @@ export const ThreadCard = ({ threadId, location, subThreads, className, onFork }
             </IconTooltip>
           </div>
           {location.project ? (
-            <button type='button' className={ROW} onClick={() => openProjectSettings(location.key)}>
+            <button type='button' className={ROW} onClick={() => handleProjectSettings(location.key)}>
               <Settings2Icon />
               <Trans>Project settings…</Trans>
             </button>
@@ -112,6 +123,7 @@ export const ThreadCard = ({ threadId, location, subThreads, className, onFork }
                   to='/threads/$threadId/$subThreadId'
                   params={{ threadId, subThreadId: sub.id }}
                   className={ROW}
+                  onClick={onAction}
                 >
                   <Icon />
                   <span className='min-w-0 flex-1 truncate'>{sub.kind === 'side' ? t`Side question` : sub.title}</span>

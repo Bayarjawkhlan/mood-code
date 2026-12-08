@@ -9,6 +9,7 @@ import { findProject, useActiveLocation, useDraftProject } from '@/features/work
 import { ClockIcon } from 'lucide-react'
 import { useLayout } from '../store'
 import { PanelToggles } from './panel-toggles'
+import { ThreadCardButton } from './thread-card-button'
 import { TitleRowContent } from './title-row'
 
 export const TopBar = ({ hasThreadArea }: { hasThreadArea: boolean }) => {
@@ -31,6 +32,7 @@ export const TopBar = ({ hasThreadArea }: { hasThreadArea: boolean }) => {
   const draftProject = useDraftProject()
   const sidebarOpen = useLayout((state) => state.sidebarOpen)
   const rightSidebarOpen = useLayout((state) => state.rightSidebarOpen)
+  const cardThreadId = useLayout((state) => state.threadCardOverflow)
   const location = useActiveLocation()
   const isSplit = useSplits((state) => state.splits.length > 1)
 
@@ -93,6 +95,9 @@ export const TopBar = ({ hasThreadArea }: { hasThreadArea: boolean }) => {
           <span className='truncate font-medium text-foreground'>{title}</span>
         )}
       </div>
+      {cardThreadId !== null && cardThreadId === threadId && subThreadId === undefined ? (
+        <ThreadCardButton threadId={cardThreadId} />
+      ) : null}
       {rightSidebarOpen ? null : (
         <div className='flex shrink-0 items-center gap-0.5'>
           <PanelToggles />

@@ -38,3 +38,10 @@ export const PROMPT_PREVIEW_CHARS = 1500
 
 // Sent when a thread resumes after its usage limit reset; the CLI still has the conversation.
 export const LIMIT_RESUME_PROMPT = 'Continue where you left off.'
+
+// The card is 16rem plus 1rem to the edge and 1rem to the chat, kept on both sides so the chat stays centred.
+// The column class in thread-chat.tsx repeats twice this (36rem); change both together.
+export const CARD_SIDE_REM = 18
+
+// The narrowest the chat column gets to make room for the card beside it.
+export const CARD_MIN_COLUMN_REM = 40

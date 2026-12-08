@@ -397,11 +397,11 @@ msgstr "{name} (diff)"
 msgid "{name} {version} is installed"
 msgstr "{name} {version} is installed"
 
-#: src/features/remote/utils.ts:1181
+#: src/features/remote/utils.ts:1190
 msgid "{name} can no longer connect"
 msgstr "{name} can no longer connect"
 
-#: src/features/remote/utils.ts:1128
+#: src/features/remote/utils.ts:1137
 msgid "{name} connected"
 msgstr "{name} connected"
 
@@ -2363,7 +2363,7 @@ msgstr "Cost by type"
 msgid "Could not add the provider"
 msgstr "Could not add the provider"
 
-#: src/features/remote/utils.ts:1174
+#: src/features/remote/utils.ts:1183
 msgid "Could not answer the phone"
 msgstr "Could not answer the phone"
 
@@ -2396,7 +2396,7 @@ msgstr "Could not attach: {reason}"
 msgid "Could not bring the changes back from {name}; nothing was applied. {reason}"
 msgstr "Could not bring the changes back from {name}; nothing was applied. {reason}"
 
-#: src/features/remote/utils.ts:1151
+#: src/features/remote/utils.ts:1160
 msgid "Could not change mobile connections"
 msgstr "Could not change mobile connections"
 
@@ -2426,7 +2426,7 @@ msgstr "Could not check the sign-in: {detail}"
 msgid "Could not clear the terminal history"
 msgstr "Could not clear the terminal history"
 
-#: src/features/remote/utils.ts:1205
+#: src/features/remote/utils.ts:1214
 #: src/features/response-links/components/code-block-frame.tsx:26
 msgid "Could not copy the code"
 msgstr "Could not copy the code"
@@ -2436,7 +2436,7 @@ msgstr "Could not copy the code"
 msgid "Could not copy the command"
 msgstr "Could not copy the command"
 
-#: src/features/remote/utils.ts:1199
+#: src/features/remote/utils.ts:1208
 msgid "Could not copy the link"
 msgstr "Could not copy the link"
 
@@ -2516,7 +2516,7 @@ msgid "Could not open the IDE window"
 msgstr "Could not open the IDE window"
 
 #: src/features/language-server/extensions.tsx:416
-#: src/features/remote/utils.ts:1212
+#: src/features/remote/utils.ts:1221
 #: src/features/simulators/utils.ts:202
 #: src/features/source-control/utils.ts:168
 msgid "Could not open the page"
@@ -2571,7 +2571,7 @@ msgstr "Could not remove the schedule folder: {detail}"
 msgid "Could not rename the environment"
 msgstr "Could not rename the environment"
 
-#: src/features/remote/utils.ts:1192
+#: src/features/remote/utils.ts:1201
 msgid "Could not reset the pairing key"
 msgstr "Could not reset the pairing key"
 
@@ -2579,7 +2579,7 @@ msgstr "Could not reset the pairing key"
 msgid "Could not reveal {name}: {reason}"
 msgstr "Could not reveal {name}: {reason}"
 
-#: src/features/remote/utils.ts:1183
+#: src/features/remote/utils.ts:1192
 msgid "Could not revoke the device"
 msgstr "Could not revoke the device"
 
@@ -2624,7 +2624,7 @@ msgstr "Could not snapshot the files before this prompt"
 msgid "Could not stage"
 msgstr "Could not stage"
 
-#: src/features/remote/utils.ts:1160
+#: src/features/remote/utils.ts:1169
 msgid "Could not start pairing"
 msgstr "Could not start pairing"
 
@@ -3410,7 +3410,7 @@ msgstr "Every finished thread is read."
 msgid "Every paired phone disconnects and has to scan a new QR code. This cannot be undone."
 msgstr "Every paired phone disconnects and has to scan a new QR code. This cannot be undone."
 
-#: src/features/remote/utils.ts:1190
+#: src/features/remote/utils.ts:1199
 msgid "Every phone has to pair again."
 msgstr "Every phone has to pair again."
 
@@ -4477,11 +4477,11 @@ msgstr "Language"
 msgid "Language features"
 msgstr "Language features"
 
-#: src/features/remote/utils.ts:1241
+#: src/features/remote/utils.ts:1250
 msgid "last seen {age} ago"
 msgstr "last seen {age} ago"
 
-#: src/features/remote/utils.ts:1241
+#: src/features/remote/utils.ts:1250
 msgid "last seen just now"
 msgstr "last seen just now"
 
@@ -4553,7 +4553,7 @@ msgid "Listen on"
 msgstr "Listen on"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1222
+#: src/features/remote/utils.ts:1231
 msgid "Listening on port {0}."
 msgstr "Listening on port {0}."
 
@@ -5039,7 +5039,7 @@ msgstr "Needs you"
 msgid "Neutral"
 msgstr "Neutral"
 
-#: src/features/remote/utils.ts:1239
+#: src/features/remote/utils.ts:1248
 msgid "never connected"
 msgstr "never connected"
 
@@ -5995,15 +5995,15 @@ msgstr "Paired with {0}"
 msgid "Pairing code"
 msgstr "Pairing code"
 
-#: src/features/remote/utils.ts:1204
+#: src/features/remote/utils.ts:1213
 msgid "Pairing code copied"
 msgstr "Pairing code copied"
 
-#: src/features/remote/utils.ts:1190
+#: src/features/remote/utils.ts:1199
 msgid "Pairing key reset"
 msgstr "Pairing key reset"
 
-#: src/features/remote/utils.ts:1198
+#: src/features/remote/utils.ts:1207
 msgid "Pairing link copied"
 msgstr "Pairing link copied"
 
@@ -6166,7 +6166,7 @@ msgid "Port"
 msgstr "Port"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1224
+#: src/features/remote/utils.ts:1233
 msgid "Port in use: another app already listens on {0}. Pick another port."
 msgstr "Port in use: another app already listens on {0}. Pick another port."
 
@@ -7127,7 +7127,7 @@ msgstr "Saved to memory: {label}"
 msgid "Scales text and spacing across the app. 14 is the standard size."
 msgstr "Scales text and spacing across the app. 14 is the standard size."
 
-#: src/features/remote/utils.ts:1171
+#: src/features/remote/utils.ts:1180
 msgid "Scan the code again on the phone."
 msgstr "Scan the code again on the phone."
 
@@ -8401,7 +8401,7 @@ msgstr "The other computer revoked this Mac in Settings → Devices. Remove it a
 msgid "The phone button beside Usage. The command palette and Window → Open Simulator… work either way."
 msgstr "The phone button beside Usage. The command palette and Window → Open Simulator… work either way."
 
-#: src/features/remote/utils.ts:1171
+#: src/features/remote/utils.ts:1180
 msgid "The phone stopped waiting"
 msgstr "The phone stopped waiting"
 

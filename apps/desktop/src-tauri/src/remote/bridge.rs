@@ -459,6 +459,7 @@ pub fn capabilities() -> Vec<String> {
         capability::UNREAD,
         capability::SERVER_SETTINGS,
         capability::USAGE,
+        capability::PULL_REQUESTS,
     ]
     .into_iter()
     .map(String::from)

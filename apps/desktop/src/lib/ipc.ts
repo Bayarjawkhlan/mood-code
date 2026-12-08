@@ -136,7 +136,7 @@ export type IssueDetail = {
 
 export type PrState = 'open' | 'draft' | 'merged' | 'closed'
 export type PrSort = 'updated' | 'created' | 'comments'
-export type PrView = 'mine' | 'reviewRequested' | 'allOpen' | 'closed'
+export type PrView = 'mine' | 'reviewRequested' | 'allOpen' | 'closed' | 'all'
 export type PrStateFilter = 'all' | 'open' | 'draft' | 'merged' | 'closed'
 export type ChecksState = 'passing' | 'failing' | 'pending'
 export type ReviewDecision = 'approved' | 'changesRequested' | 'required'
@@ -222,6 +222,8 @@ export type PrFile = {
   status: PrFileStatus
   additions: number
   deletions: number
+  // GitHub leaves it out for binary and very large files.
+  patch: string | null
 }
 export type PrFiles = { mergeBase: string; files: Array<PrFile> }
 export type PrRef = { repo: string; number: number }

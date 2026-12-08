@@ -62,6 +62,10 @@ approve routine actions and asks for the rest; **Full access** never asks. Set p
 
 **Approval**: a question the agent asks before a tool runs, answered with allow once, allow for this thread, or deny.
 
+**Question**: one to four multiple-choice questions the agent asks the user during a turn, each answered by picking
+options or typing an own answer; the answers go to the agent together once the user submits them. Not an
+**Approval**, which is only allow or deny before a tool runs.
+
 **Project script**: a named command saved for one project (for example `pnpm dev`), run from the Scripts tab or its
 shortcut in a terminal tab of its own.
 
@@ -100,6 +104,10 @@ Not a **Device**: that word is kept for pairing a real phone.
 **Paired device**: a phone the user allowed to control Mood Code over the network, listed in Settings → Devices with
 its name, platform and key fingerprint. It reads and drives threads, terminals and project files until it is
 revoked or the pairing key is reset.
+
+**Environment**: a machine that runs Mood Code's backend and can run threads. This Mac is the **local environment**;
+others are **remote environments**, added over SSH or by a remote link. A project belongs to one environment, and its
+threads, terminals and files live there. Not a **Paired device**: a phone drives environments, it never is one.
 
 **Phone app**: Mood Code on an iPhone or Android phone. Once paired, it lists and drives the desktop's threads,
 terminals and project files. "Native" names only its folder and package, and "mobile app" is not a term.

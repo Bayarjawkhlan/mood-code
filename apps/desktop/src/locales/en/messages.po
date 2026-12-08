@@ -1131,7 +1131,7 @@ msgstr "Ask"
 msgid "Ask a side question without interrupting the turn"
 msgstr "Ask a side question without interrupting the turn"
 
-#: src/features/composer/components/composer.tsx:93
+#: src/features/composer/components/composer.tsx:79
 msgid "Ask anything. @ to mention a file, / for commands"
 msgstr "Ask anything. @ to mention a file, / for commands"
 
@@ -1180,19 +1180,19 @@ msgstr "at minute"
 msgid "At most {MAX_CUSTOM_ADDRESSES} addresses"
 msgstr "At most {MAX_CUSTOM_ADDRESSES} addresses"
 
-#: src/features/composer/components/composer.tsx:510
+#: src/features/composer/components/composer.tsx:465
 msgid "Attach"
 msgstr "Attach"
 
-#: src/features/composer/components/composer.tsx:455
+#: src/features/composer/components/composer.tsx:417
 msgid "Attach files"
 msgstr "Attach files"
 
-#: src/features/composer/components/composer.tsx:504
+#: src/features/composer/components/composer.tsx:459
 msgid "Attach files or a folder"
 msgstr "Attach files or a folder"
 
-#: src/features/composer/components/composer.tsx:456
+#: src/features/composer/components/composer.tsx:418
 msgid "Attach folders"
 msgstr "Attach folders"
 
@@ -1874,10 +1874,6 @@ msgstr "Code and editor"
 msgid "Code font"
 msgstr "Code font"
 
-#: src/features/composer/utils.ts:620
-msgid "Code language: {label}"
-msgstr "Code language: {label}"
-
 #: src/features/settings/constants.ts:678
 msgid "Cold boot Android emulators"
 msgstr "Cold boot Android emulators"
@@ -2266,11 +2262,11 @@ msgstr "Could not apply the proposal: {detail}"
 msgid "Could not ask for improvements: {detail}"
 msgstr "Could not ask for improvements: {detail}"
 
-#: src/features/composer/components/composer.tsx:439
+#: src/features/composer/components/composer.tsx:401
 msgid "Could not attach the image: {reason}"
 msgstr "Could not attach the image: {reason}"
 
-#: src/features/composer/components/composer.tsx:228
+#: src/features/composer/components/composer.tsx:213
 msgid "Could not attach: {reason}"
 msgstr "Could not attach: {reason}"
 
@@ -2396,7 +2392,7 @@ msgstr "Could not open {name}"
 msgid "Could not open the page"
 msgstr "Could not open the page"
 
-#: src/features/composer/components/composer.tsx:460
+#: src/features/composer/components/composer.tsx:422
 msgid "Could not open the picker: {reason}"
 msgstr "Could not open the picker: {reason}"
 
@@ -2902,7 +2898,7 @@ msgstr "Dictate"
 msgid "Dictation"
 msgstr "Dictation"
 
-#: src/features/composer/components/composer.tsx:246
+#: src/features/composer/components/composer.tsx:231
 msgid "Dictation failed: {reason}"
 msgstr "Dictation failed: {reason}"
 
@@ -3330,7 +3326,7 @@ msgstr "feat(scope): what changed"
 msgid "Fewer {label}"
 msgstr "Fewer {label}"
 
-#: src/features/composer/utils.ts:923
+#: src/features/composer/utils.ts:577
 msgid "file"
 msgstr "file"
 
@@ -3373,7 +3369,7 @@ msgstr "files to include (e.g. src, *.ts)"
 msgid "Files to include and exclude"
 msgstr "Files to include and exclude"
 
-#: src/features/composer/components/composer.tsx:523
+#: src/features/composer/components/composer.tsx:478
 msgid "Files…"
 msgstr "Files…"
 
@@ -3469,7 +3465,7 @@ msgstr "Folder name"
 msgid "Folder the schedule runs in"
 msgstr "Folder the schedule runs in"
 
-#: src/features/composer/components/composer.tsx:527
+#: src/features/composer/components/composer.tsx:482
 msgid "Folder…"
 msgstr "Folder…"
 
@@ -4524,7 +4520,7 @@ msgstr "Merges {headRef} into {baseRef} on GitHub."
 msgid "Merging…"
 msgstr "Merging…"
 
-#: src/features/composer/components/composer.tsx:94
+#: src/features/composer/components/composer.tsx:80
 msgid "Message"
 msgstr "Message"
 
@@ -5098,10 +5094,6 @@ msgstr "No label matches."
 msgid "No labels"
 msgstr "No labels"
 
-#: src/features/composer/components/language-picker.tsx:57
-msgid "No language matches."
-msgstr "No language matches."
-
 #: src/features/pull-requests/components/pick-popover.tsx:53
 msgid "No match."
 msgstr "No match."
@@ -5433,7 +5425,7 @@ msgstr "One to three letters, shown when the project has no image or icon."
 msgid "Only Apple’s Command Line Tools are installed, and they have no simulators."
 msgstr "Only Apple’s Command Line Tools are installed, and they have no simulators."
 
-#: src/features/composer/components/composer.tsx:434
+#: src/features/composer/components/composer.tsx:396
 msgid "Only images can be attached: {names}"
 msgstr "Only images can be attached: {names}"
 
@@ -5717,7 +5709,7 @@ msgstr "Paste"
 msgid "Paste file"
 msgstr "Paste file"
 
-#: src/features/composer/utils.ts:929
+#: src/features/composer/utils.ts:583
 msgid "pasted image"
 msgstr "pasted image"
 
@@ -5818,12 +5810,6 @@ msgstr "pinned"
 #: src/features/sidebar/components/new-thread-palette.tsx:131
 msgid "Pinned"
 msgstr "Pinned"
-
-#: src/features/composer/components/language-picker.tsx:62
-#: src/features/composer/components/language-picker.tsx:68
-#: src/features/composer/utils.ts:588
-msgid "Plain text"
-msgstr "Plain text"
 
 #: src/features/scripts/constants.ts:5
 msgid "Play"
@@ -6044,7 +6030,7 @@ msgstr "Question {position}"
 msgid "Questions"
 msgstr "Questions"
 
-#: src/features/composer/components/composer.tsx:551
+#: src/features/composer/components/composer.tsx:506
 msgid "Queue"
 msgstr "Queue"
 
@@ -6052,7 +6038,7 @@ msgstr "Queue"
 msgid "Queue a follow-up. {sendKey} adds it to the list"
 msgstr "Queue a follow-up. {sendKey} adds it to the list"
 
-#: src/features/composer/components/composer.tsx:561
+#: src/features/composer/components/composer.tsx:516
 msgid "Queue message"
 msgstr "Queue message"
 
@@ -6878,10 +6864,6 @@ msgstr "Search issues, e.g. crash label:bug"
 msgid "Search keyboard shortcuts"
 msgstr "Search keyboard shortcuts"
 
-#: src/features/composer/components/language-picker.tsx:54
-msgid "Search languages"
-msgstr "Search languages"
-
 #: src/features/memory/components/memory-section.tsx:245
 msgid "Search memory notes"
 msgstr "Search memory notes"
@@ -6971,8 +6953,8 @@ msgctxt "key"
 msgid "Semicolon"
 msgstr "Semicolon"
 
-#: src/features/composer/components/composer.tsx:551
-#: src/features/composer/components/composer.tsx:561
+#: src/features/composer/components/composer.tsx:506
+#: src/features/composer/components/composer.tsx:516
 msgid "Send"
 msgstr "Send"
 
@@ -7161,7 +7143,7 @@ msgstr "Show its memory"
 msgid "Show keyboard shortcuts"
 msgstr "Show keyboard shortcuts"
 
-#: src/features/composer/components/prompt-view.tsx:103
+#: src/features/composer/components/prompt-view.tsx:101
 msgid "Show less"
 msgstr "Show less"
 
@@ -7169,7 +7151,7 @@ msgstr "Show less"
 msgid "Show line numbers beside both sides of a diff."
 msgstr "Show line numbers beside both sides of a diff."
 
-#: src/features/composer/components/prompt-view.tsx:103
+#: src/features/composer/components/prompt-view.tsx:101
 msgid "Show more"
 msgstr "Show more"
 
@@ -7544,8 +7526,8 @@ msgstr "Status"
 msgid "still running"
 msgstr "still running"
 
-#: src/features/composer/components/composer.tsx:537
-#: src/features/composer/components/composer.tsx:542
+#: src/features/composer/components/composer.tsx:492
+#: src/features/composer/components/composer.tsx:497
 #: src/features/menu-bar/constants.ts:153
 #: src/features/scripts/components/script-list.tsx:63
 #: src/features/scripts/components/script-list.tsx:99

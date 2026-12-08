@@ -12,8 +12,6 @@ import { ImageViewer } from './image-viewer'
 
 const COLLAPSED_PX = 288
 
-const NO_ACTION = () => {}
-
 type PromptViewProps = {
   text: string
   images: ReadonlyArray<PromptImage>
@@ -62,7 +60,7 @@ export const PromptView = ({ text, images, names }: PromptViewProps) => {
           colorScheme(),
           namesCompartment.current.of(skillNames.of(namesRef.current)),
           chipImages.of(new Map(chips.map((chip) => [chip.id, chip]))),
-          composerActions.of({ openImage: (id) => setViewerIndex(Number(id)), pickLanguage: NO_ACTION })
+          composerActions.of({ openImage: (id) => setViewerIndex(Number(id)) })
         ]
       })
     })

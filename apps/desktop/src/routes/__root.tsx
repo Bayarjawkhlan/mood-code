@@ -7,7 +7,8 @@ import { EditorPanel } from '@/features/editor/components/editor-panel'
 import { QuickOpen } from '@/features/editor/components/quick-open'
 import { SaveChangesDialog } from '@/features/editor/components/save-changes-dialog'
 import { useHasTabs } from '@/features/editor/store'
-import { watchEnvironments } from '@/features/environments/utils'
+import { AddProjectDialog } from '@/features/environments/components/add-project-dialog'
+import { onFilesChanged, watchEnvironments, watchFolder } from '@/features/environments/utils'
 import { useFiles } from '@/features/files/store'
 import { BranchGuardDialog } from '@/features/git/components/branch-guard-dialog'
 import { CommitDialog } from '@/features/git/components/commit-dialog'
@@ -39,7 +40,6 @@ import { watchUpdates } from '@/features/updates/utils'
 import { UsageDashboard } from '@/features/usage/components/usage-dashboard'
 import { useWorkspace } from '@/features/workspace/store'
 import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspace/utils'
-import { ipc } from '@/lib/ipc'
 
 export const Route = createRootRoute({ component: Page })
 
@@ -113,12 +113,12 @@ function Page() {
   useEffect(() => {
     resetFiles()
     void refreshGit(rootPath)
-    if (rootPath) ipc.watchDir(rootPath).catch((error: unknown) => console.error('Watch failed', error))
+    return shownRoot ? watchFolder(shownRoot) : undefined
   }, [shownRoot, rootPath, resetFiles, refreshGit])
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
-    const unlisten = ipc.onFsChanged(() => {
+    const unlisten = onFilesChanged(() => {
       clearTimeout(timer)
       timer = setTimeout(() => {
         void refreshFiles()
@@ -228,6 +228,7 @@ function Page() {
       <ShortcutHandler />
       <QuickOpen />
       <SaveChangesDialog />
+      <AddProjectDialog />
       <GrantDirsDialog />
       {rootPath === null ? null : (
         <>

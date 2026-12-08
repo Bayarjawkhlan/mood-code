@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Spinner } from '@/components/ui/spinner'
 import { instanceSummary } from '@/features/models/utils'
 import { Group } from '@/features/remote/components/devices-section'
 import { splitFingerprint } from '@/features/remote/utils'
@@ -22,6 +23,7 @@ import { cn } from '@/lib/utils'
 import { LaptopIcon, MonitorIcon } from 'lucide-react'
 import { useEnvironments } from '../store'
 import {
+  canUpdateRemotely,
   isConnected,
   openTerminalOn,
   providersOf,
@@ -30,6 +32,7 @@ import {
   renameEnvironment,
   statusDetail,
   statusLabel,
+  updateEnvironment,
   viaLabel
 } from '../utils'
 import { AddEnvironmentDialog } from './add-environment-dialog'
@@ -79,9 +82,16 @@ const EnvironmentRow = ({ environment }: { environment: Environment }) => {
 
   const [isRenaming, setIsRenaming] = useState(false)
   const [isRemoving, setIsRemoving] = useState(false)
+  const [isUpdating, setIsUpdating] = useState(false)
+
+  const handleUpdate = async () => {
+    setIsUpdating(true)
+    await updateEnvironment(environment)
+    setIsUpdating(false)
+  }
 
   const connected = isConnected(environment.status)
-  const detail = statusDetail(environment.status)
+  const detail = statusDetail(environment)
   const added = formatDate(environment.addedAt, MEDIUM_DATE)
   const accounts = connected ? providersOf(providers) : []
   return (
@@ -101,7 +111,7 @@ const EnvironmentRow = ({ environment }: { environment: Environment }) => {
                     'size-1.5 rounded-full',
                     connected
                       ? 'bg-git-added'
-                      : environment.status.state === 'connecting'
+                      : environment.status.state === 'connecting' || environment.status.state === 'updating'
                         ? 'bg-git-modified'
                         : 'bg-destructive'
                   )}
@@ -113,7 +123,14 @@ const EnvironmentRow = ({ environment }: { environment: Environment }) => {
               <Button variant='ghost' size='sm' onClick={() => openTerminalOn(environment)}>
                 <Trans>Open terminal</Trans>
               </Button>
-            ) : (
+            ) : null}
+            {canUpdateRemotely(environment) ? (
+              <Button variant='secondary' size='sm' disabled={isUpdating} onClick={() => void handleUpdate()}>
+                {isUpdating ? <Spinner /> : null}
+                <Trans>Update</Trans>
+              </Button>
+            ) : null}
+            {connected || environment.status.state === 'updating' ? null : (
               <Button variant='ghost' size='sm' onClick={() => void reconnectEnvironment(environment.id)}>
                 <Trans>Try again</Trans>
               </Button>
@@ -128,7 +145,11 @@ const EnvironmentRow = ({ environment }: { environment: Environment }) => {
         )}
       </div>
       <div className='flex flex-col gap-1 pl-7 text-xs text-muted-foreground'>
-        {detail ? <span className={cn(!connected && 'text-destructive')}>{detail}</span> : null}
+        {detail ? (
+          <span className={cn(!connected && environment.status.state !== 'updating' && 'text-destructive')}>
+            {detail}
+          </span>
+        ) : null}
         <span className='truncate'>
           {environment.machineName} · {viaLabel(environment)} · {t`added ${added}`} ·{' '}
           <span className='font-mono'>{splitFingerprint(environment.fingerprint)}</span>

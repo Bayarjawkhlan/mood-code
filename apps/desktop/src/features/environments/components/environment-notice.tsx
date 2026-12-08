@@ -12,7 +12,7 @@ export const EnvironmentNotice = ({ environmentId }: EnvironmentNoticeProps) => 
 
   const name = environment?.name ?? t`The other computer`
   const label = environment ? statusLabel(environment.status) : t`Removed`
-  const detail = environment ? statusDetail(environment.status) : null
+  const detail = environment ? statusDetail(environment) : null
   return (
     <div role='status' className='flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs'>
       <CloudOffIcon aria-hidden className='size-3.5 shrink-0 text-muted-foreground' />

@@ -56,7 +56,7 @@ function AppStack() {
         options={{ title: t`Scan QR code`, headerTransparent: true, headerTintColor: '#FFFFFF' }}
       />
       <Stack.Screen name='pair' options={{ headerShown: false, gestureEnabled: false }} />
-      <Stack.Screen name='new-thread' options={sheet} />
+      <Stack.Screen name='new-thread' options={{ ...sheet, sheetAllowedDetents: [1] }} />
       <Stack.Screen name='settings' options={sheet} />
       <Stack.Screen name='licenses' options={{ ...sheet, headerShown: true, title: t`Licenses` }} />
       <Stack.Screen name='thread/[threadId]/index' options={{ headerShown: false }} />

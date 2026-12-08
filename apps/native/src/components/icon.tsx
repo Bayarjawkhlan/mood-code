@@ -72,7 +72,10 @@ const ICONS = {
   keyboard: ['keyboard', 'keyboard'],
   sun: ['sun.max', 'light_mode'],
   moon: ['moon', 'dark_mode'],
-  halfCircle: ['circle.lefthalf.filled', 'contrast']
+  halfCircle: ['circle.lefthalf.filled', 'contrast'],
+  mic: ['mic', 'mic'],
+  micFill: ['mic.fill', 'mic'],
+  laptop: ['laptopcomputer', 'laptop']
 } as const satisfies Record<string, readonly [SfName, MaterialName]>
 
 export type IconName = keyof typeof ICONS

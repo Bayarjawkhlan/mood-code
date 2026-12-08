@@ -47,7 +47,7 @@ msgstr "{minutes} Min. {seconds} s"
 msgid "{name} · {effort}"
 msgstr "{name} · {effort}"
 
-#: src/features/threads/environment-menu.tsx:80
+#: src/features/threads/environment-menu.tsx:79
 msgid "{name} · change after this turn"
 msgstr "{name} · nach diesem Durchlauf ändern"
 
@@ -75,7 +75,7 @@ msgstr "{reason} Deine Nachricht steht noch im Eingabefeld."
 msgid "{relative} ago"
 msgstr "vor {relative}"
 
-#: src/features/threads/environment-menu.tsx:52
+#: src/features/threads/environment-menu.tsx:51
 msgid "{title} · {reason}"
 msgstr "{title} · {reason}"
 
@@ -272,7 +272,7 @@ msgstr "Antwort kopieren"
 msgid "Could not attach the photo"
 msgstr "Foto konnte nicht angehängt werden"
 
-#: src/features/threads/environment-menu.tsx:65
+#: src/features/threads/environment-menu.tsx:64
 msgid "Could not change where it runs"
 msgstr "Konnte nicht ändern, wo er läuft"
 
@@ -500,7 +500,7 @@ msgstr "Genehmigung nötig"
 msgid "Needs input"
 msgstr "Eingabe nötig"
 
-#: src/features/threads/environment-menu.tsx:49
+#: src/features/threads/environment-menu.tsx:48
 msgid "needs SSH for now"
 msgstr "braucht vorerst SSH"
 
@@ -582,7 +582,7 @@ msgstr "Nicht gesendet"
 msgid "now"
 msgstr "jetzt"
 
-#: src/features/threads/environment-menu.tsx:49
+#: src/features/threads/environment-menu.tsx:48
 msgid "offline"
 msgstr "offline"
 
@@ -719,11 +719,11 @@ msgstr "Nach rechts"
 msgid "Run a command?"
 msgstr "Befehl ausführen?"
 
-#: src/features/threads/environment-menu.tsx:91
+#: src/features/threads/environment-menu.tsx:90
 msgid "Run the agent on"
 msgstr "Agent ausführen auf"
 
-#: src/features/threads/environment-menu.tsx:73
+#: src/features/threads/environment-menu.tsx:72
 msgid "Runs on"
 msgstr "Läuft auf"
 
@@ -934,8 +934,8 @@ msgid "The shell on the desktop stops."
 msgstr "Die Shell auf dem Desktop wird beendet."
 
 #: src/app/(main)/index.tsx:142
-#: src/features/threads/environment-menu.tsx:45
-#: src/features/threads/environment-menu.tsx:48
+#: src/features/threads/environment-menu.tsx:44
+#: src/features/threads/environment-menu.tsx:47
 msgid "This computer"
 msgstr "Dieser Computer"
 

@@ -210,7 +210,7 @@ msgstr "{count} stopped"
 msgid "{count} working"
 msgstr "{count} working"
 
-#: src/features/environments/compute.ts:382
+#: src/features/environments/compute.ts:385
 msgid "{cpus, plural, one {# CPU} other {# CPUs}}"
 msgstr "{cpus, plural, one {# CPU} other {# CPUs}}"
 
@@ -263,7 +263,7 @@ msgstr "{duration} ago"
 msgid "{failed} of {total} failed"
 msgstr "{failed} of {total} failed"
 
-#: src/features/environments/compute.ts:385
+#: src/features/environments/compute.ts:388
 msgid "{free} GB free · {cores}"
 msgstr "{free} GB free · {cores}"
 
@@ -474,7 +474,7 @@ msgstr "{name} took too long"
 msgid "{name} was not installed"
 msgstr "{name} was not installed"
 
-#: src/features/environments/compute.ts:363
+#: src/features/environments/compute.ts:366
 msgid "{name} went offline during this turn. Nothing from it was applied here."
 msgstr "{name} went offline during this turn. Nothing from it was applied here."
 
@@ -886,7 +886,7 @@ msgstr "Add environment"
 msgid "Add formatter"
 msgstr "Add formatter"
 
-#: src/features/editor/utils.ts:1152
+#: src/features/editor/utils.ts:1149
 msgid "Add next occurrence"
 msgstr "Add next occurrence"
 
@@ -1832,7 +1832,7 @@ msgstr "Close {title}"
 msgid "Close All"
 msgstr "Close All"
 
-#: src/features/editor/utils.ts:1109
+#: src/features/editor/utils.ts:1106
 msgid "Close all tabs"
 msgstr "Close all tabs"
 
@@ -1841,7 +1841,7 @@ msgstr "Close all tabs"
 msgid "Close issue"
 msgstr "Close issue"
 
-#: src/features/editor/utils.ts:1106
+#: src/features/editor/utils.ts:1103
 msgid "Close other tabs"
 msgstr "Close other tabs"
 
@@ -1859,7 +1859,7 @@ msgstr "Close pull request"
 msgid "Close Saved"
 msgstr "Close Saved"
 
-#: src/features/editor/utils.ts:1108
+#: src/features/editor/utils.ts:1105
 msgid "Close saved tabs"
 msgstr "Close saved tabs"
 
@@ -1878,7 +1878,7 @@ msgid "Close Split"
 msgstr "Close Split"
 
 #: src/features/editor/components/editor-tab.tsx:58
-#: src/features/editor/utils.ts:1105
+#: src/features/editor/utils.ts:1102
 msgid "Close tab"
 msgstr "Close tab"
 
@@ -2250,7 +2250,7 @@ msgstr "Copy error"
 msgid "Copy file"
 msgstr "Copy file"
 
-#: src/features/editor/utils.ts:1149
+#: src/features/editor/utils.ts:1146
 msgid "Copy line down"
 msgstr "Copy line down"
 
@@ -2258,7 +2258,7 @@ msgstr "Copy line down"
 msgid "Copy Line Down"
 msgstr "Copy Line Down"
 
-#: src/features/editor/utils.ts:1148
+#: src/features/editor/utils.ts:1145
 msgid "Copy line up"
 msgstr "Copy line up"
 
@@ -2272,7 +2272,7 @@ msgstr "Copy Line Up"
 msgid "Copy link"
 msgstr "Copy link"
 
-#: src/features/editor/utils.ts:1110
+#: src/features/editor/utils.ts:1107
 #: src/features/files/utils.ts:432
 #: src/features/sidebar/components/thread-context-menu.tsx:99
 #: src/features/threads/components/thread-actions-menu.tsx:99
@@ -2289,7 +2289,7 @@ msgstr "Copy path"
 msgid "Copy Path"
 msgstr "Copy Path"
 
-#: src/features/editor/utils.ts:1111
+#: src/features/editor/utils.ts:1108
 #: src/features/files/utils.ts:433
 msgid "Copy relative path"
 msgstr "Copy relative path"
@@ -2348,7 +2348,7 @@ msgstr "Could not attach the image: {reason}"
 msgid "Could not attach: {reason}"
 msgstr "Could not attach: {reason}"
 
-#: src/features/environments/compute.ts:162
+#: src/features/environments/compute.ts:165
 msgid "Could not bring the changes back from {name}; nothing was applied. {reason}"
 msgstr "Could not bring the changes back from {name}; nothing was applied. {reason}"
 
@@ -2539,7 +2539,7 @@ msgstr "Could not reveal {name}: {reason}"
 msgid "Could not revoke the device"
 msgstr "Could not revoke the device"
 
-#: src/features/environments/compute.ts:262
+#: src/features/environments/compute.ts:265
 msgid "Could not run this turn on {name}: {reason}"
 msgstr "Could not run this turn on {name}: {reason}"
 
@@ -2560,7 +2560,7 @@ msgid "Could not save the schedule: {detail}"
 msgstr "Could not save the schedule: {detail}"
 
 #: src/features/editor/utils.ts:413
-#: src/features/editor/utils.ts:738
+#: src/features/editor/utils.ts:735
 msgid "Could not save: {reason}"
 msgstr "Could not save: {reason}"
 
@@ -3356,7 +3356,7 @@ msgstr "Every shortcut is back to its default"
 msgid "Everything outside code blocks and the terminal."
 msgstr "Everything outside code blocks and the terminal."
 
-#: src/features/editor/utils.ts:1147
+#: src/features/editor/utils.ts:1144
 msgid "Expand selection"
 msgstr "Expand selection"
 
@@ -3518,7 +3518,7 @@ msgstr "Final answers only keeps your prompts and the agent’s last reply of ea
 msgid "Find"
 msgstr "Find"
 
-#: src/features/editor/utils.ts:1125
+#: src/features/editor/utils.ts:1122
 msgid "Find in file"
 msgstr "Find in file"
 
@@ -3617,7 +3617,7 @@ msgstr "Fork thread"
 msgid "Format a file each time you save it. Settings → Formatters picks the formatter for each language."
 msgstr "Format a file each time you save it. Settings → Formatters picks the formatter for each language."
 
-#: src/features/editor/utils.ts:1099
+#: src/features/editor/utils.ts:1096
 msgid "Format document"
 msgstr "Format document"
 
@@ -3801,7 +3801,7 @@ msgid "Go to Definition"
 msgstr "Go to Definition"
 
 #: src/features/editor/components/quick-open.tsx:75
-#: src/features/editor/utils.ts:1080
+#: src/features/editor/utils.ts:1077
 msgid "Go to file"
 msgstr "Go to file"
 
@@ -4819,7 +4819,7 @@ msgstr "Move “{name}” to the Trash?"
 msgid "Move down"
 msgstr "Move down"
 
-#: src/features/editor/utils.ts:1151
+#: src/features/editor/utils.ts:1148
 msgid "Move line down"
 msgstr "Move line down"
 
@@ -4827,7 +4827,7 @@ msgstr "Move line down"
 msgid "Move Line Down"
 msgstr "Move Line Down"
 
-#: src/features/editor/utils.ts:1150
+#: src/features/editor/utils.ts:1147
 msgid "Move line up"
 msgstr "Move line up"
 
@@ -4993,7 +4993,7 @@ msgstr "New Terminal"
 #: src/features/sidebar/components/threads-view.tsx:87
 #: src/features/sidebar/components/threads-view.tsx:90
 #: src/features/sidebar/components/threads-view.tsx:214
-#: src/features/workspace/store.ts:127
+#: src/features/workspace/store.ts:128
 #: src/features/workspace/utils.ts:41
 msgid "New thread"
 msgstr "New thread"
@@ -5061,7 +5061,7 @@ msgstr "Next image"
 msgid "Next run: {when}"
 msgstr "Next run: {when}"
 
-#: src/features/editor/utils.ts:1141
+#: src/features/editor/utils.ts:1138
 msgid "Next tab"
 msgstr "Next tab"
 
@@ -5888,7 +5888,7 @@ msgstr "Paste file"
 msgid "pasted image"
 msgstr "pasted image"
 
-#: src/features/editor/utils.ts:869
+#: src/features/editor/utils.ts:866
 #: src/features/files/utils.ts:387
 #: src/features/sidebar/components/thread-context-menu.tsx:97
 #: src/features/threads/components/thread-actions-menu.tsx:103
@@ -6041,7 +6041,7 @@ msgstr "Press keys… (Backspace clears)"
 msgid "Previous image"
 msgstr "Previous image"
 
-#: src/features/editor/utils.ts:1133
+#: src/features/editor/utils.ts:1130
 msgid "Previous tab"
 msgstr "Previous tab"
 
@@ -6401,7 +6401,7 @@ msgstr "Refresh pull requests"
 msgid "Relative"
 msgstr "Relative"
 
-#: src/features/editor/utils.ts:871
+#: src/features/editor/utils.ts:868
 #: src/features/files/utils.ts:390
 msgid "Relative path"
 msgstr "Relative path"
@@ -6558,7 +6558,7 @@ msgstr "Rename…"
 msgid "renamed"
 msgstr "renamed"
 
-#: src/features/editor/utils.ts:1117
+#: src/features/editor/utils.ts:1114
 msgid "Reopen closed tab"
 msgstr "Reopen closed tab"
 
@@ -6723,7 +6723,7 @@ msgid "Reveal"
 msgstr "Reveal"
 
 #: src/features/editor/components/tab-context-menu.tsx:44
-#: src/features/editor/utils.ts:1112
+#: src/features/editor/utils.ts:1109
 #: src/features/files/components/file-tree.tsx:314
 #: src/features/files/components/file-tree.tsx:353
 #: src/features/files/utils.ts:426
@@ -6895,7 +6895,7 @@ msgid "Same time as an option above"
 msgstr "Same time as an option above"
 
 #: src/features/editor/components/save-changes-dialog.tsx:79
-#: src/features/editor/utils.ts:1091
+#: src/features/editor/utils.ts:1088
 #: src/features/environments/components/environments-section.tsx:72
 #: src/features/formatter/components/custom-formatter-dialog.tsx:140
 #: src/features/ide-window/components/close-window-guard.tsx:81
@@ -7147,7 +7147,7 @@ msgstr "Select all"
 msgid "Select All"
 msgstr "Select All"
 
-#: src/features/editor/utils.ts:1155
+#: src/features/editor/utils.ts:1152
 msgid "Select all occurrences"
 msgstr "Select all occurrences"
 
@@ -7639,7 +7639,7 @@ msgstr "Speed"
 msgid "split"
 msgstr "split"
 
-#: src/features/editor/utils.ts:1113
+#: src/features/editor/utils.ts:1110
 msgid "Split editor left"
 msgstr "Split editor left"
 
@@ -7647,7 +7647,7 @@ msgstr "Split editor left"
 msgid "Split Editor Left"
 msgstr "Split Editor Left"
 
-#: src/features/editor/utils.ts:1114
+#: src/features/editor/utils.ts:1111
 msgid "Split editor right"
 msgstr "Split editor right"
 
@@ -8165,7 +8165,7 @@ msgstr "The other computer did not copy them."
 msgid "The other computer did not list its folders."
 msgstr "The other computer did not list its folders."
 
-#: src/features/environments/compute.ts:240
+#: src/features/environments/compute.ts:243
 msgid "The other computer did not make the mirror folder."
 msgstr "The other computer did not make the mirror folder."
 
@@ -8181,7 +8181,7 @@ msgstr "The other computer did not send the file."
 msgid "The other computer did not send the thread."
 msgstr "The other computer did not send the thread."
 
-#: src/features/environments/compute.ts:202
+#: src/features/environments/compute.ts:205
 msgid "The other computer did not start the thread."
 msgstr "The other computer did not start the thread."
 

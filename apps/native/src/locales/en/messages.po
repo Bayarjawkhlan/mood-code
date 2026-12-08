@@ -47,7 +47,7 @@ msgstr "{minutes}m {seconds}s"
 msgid "{name} · {effort}"
 msgstr "{name} · {effort}"
 
-#: src/features/threads/environment-menu.tsx:80
+#: src/features/threads/environment-menu.tsx:79
 msgid "{name} · change after this turn"
 msgstr "{name} · change after this turn"
 
@@ -75,7 +75,7 @@ msgstr "{reason} Your message is still in the box."
 msgid "{relative} ago"
 msgstr "{relative} ago"
 
-#: src/features/threads/environment-menu.tsx:52
+#: src/features/threads/environment-menu.tsx:51
 msgid "{title} · {reason}"
 msgstr "{title} · {reason}"
 
@@ -272,7 +272,7 @@ msgstr "Copy reply"
 msgid "Could not attach the photo"
 msgstr "Could not attach the photo"
 
-#: src/features/threads/environment-menu.tsx:65
+#: src/features/threads/environment-menu.tsx:64
 msgid "Could not change where it runs"
 msgstr "Could not change where it runs"
 
@@ -500,7 +500,7 @@ msgstr "Needs approval"
 msgid "Needs input"
 msgstr "Needs input"
 
-#: src/features/threads/environment-menu.tsx:49
+#: src/features/threads/environment-menu.tsx:48
 msgid "needs SSH for now"
 msgstr "needs SSH for now"
 
@@ -582,7 +582,7 @@ msgstr "Not sent"
 msgid "now"
 msgstr "now"
 
-#: src/features/threads/environment-menu.tsx:49
+#: src/features/threads/environment-menu.tsx:48
 msgid "offline"
 msgstr "offline"
 
@@ -719,11 +719,11 @@ msgstr "Right"
 msgid "Run a command?"
 msgstr "Run a command?"
 
-#: src/features/threads/environment-menu.tsx:91
+#: src/features/threads/environment-menu.tsx:90
 msgid "Run the agent on"
 msgstr "Run the agent on"
 
-#: src/features/threads/environment-menu.tsx:73
+#: src/features/threads/environment-menu.tsx:72
 msgid "Runs on"
 msgstr "Runs on"
 
@@ -934,8 +934,8 @@ msgid "The shell on the desktop stops."
 msgstr "The shell on the desktop stops."
 
 #: src/app/(main)/index.tsx:142
-#: src/features/threads/environment-menu.tsx:45
-#: src/features/threads/environment-menu.tsx:48
+#: src/features/threads/environment-menu.tsx:44
+#: src/features/threads/environment-menu.tsx:47
 msgid "This computer"
 msgstr "This computer"
 

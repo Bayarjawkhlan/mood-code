@@ -73,6 +73,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   model list (favourites, order, hidden, custom). Operations a CLI can't do are hidden. Usage meters for Claude and
   Codex; on macOS the Claude sign-in is read through `/usr/bin/security`, which its keychain item trusts, and kept
   for the app's run (spec `desktop/0026`).
+- **Usage dashboard**: the top bar's usage popup, Settings → Usage and the command palette open a full-window dialog
+  with Cost, Tokens and Limits over the past 24 hours, 7, 30 or 90 days, for all providers or one: the total with its
+  sessions, a line per provider, a daily (hourly for 24 hours) chart, totals with cache savings, cost or tokens by
+  type, and a breakdown by model or day. It counts every session on this Mac from the CLIs' own logs (Claude Code,
+  Codex, OpenCode, Gemini CLI, each account's folder included); cost is an estimate at API prices from a bundled table
+  built from LiteLLM's, and a model with no price shows "—" (spec `desktop/0030`).
 - **Memory**: a Markdown vault at `~/.mood-code/vault` (global, `me/`, per project). The first prompt carries the note
   labels; agents read notes through a built-in MCP server; a strict curator (Claude Haiku by default) saves at most
   three changes after a thread idles or settles, each with Undo. Settings → Memory turns it off.

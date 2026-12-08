@@ -4,6 +4,7 @@ use serde_json::Value;
 use tokio::sync::mpsc;
 
 use super::ledger::SharedLedger;
+use super::question::PendingQuestion;
 use super::{ApprovalDecision, ApprovalKind, SessionEvent, tool_detail, truncate};
 use crate::error::{AppError, AppResult};
 
@@ -109,6 +110,8 @@ pub struct Replies {
     pub once: String,
     pub session: String,
     pub deny: String,
+    // Where in `deny` a reason the user typed goes; `None` when the provider takes no reason.
+    pub reason_at: Option<&'static str>,
 }
 
 #[derive(Debug)]
@@ -120,11 +123,18 @@ pub struct PendingApproval {
 
 impl PendingApproval {
     // Returns the rule to keep when the answer is "for this session".
-    pub fn answer(self, decision: ApprovalDecision) -> AppResult<Option<AllowRule>> {
+    pub fn answer(
+        self,
+        decision: ApprovalDecision,
+        reason: Option<&str>,
+    ) -> AppResult<Option<AllowRule>> {
         let line = match decision {
             ApprovalDecision::Once => self.replies.once,
             ApprovalDecision::Session => self.replies.session,
-            ApprovalDecision::Deny => self.replies.deny,
+            ApprovalDecision::Deny => match (reason, self.replies.reason_at) {
+                (Some(reason), Some(pointer)) => with_reason(&self.replies.deny, pointer, reason),
+                _ => self.replies.deny,
+            },
         };
         self.stdin
             .send(line)
@@ -133,6 +143,17 @@ impl PendingApproval {
             .remember
             .filter(|_| decision == ApprovalDecision::Session))
     }
+}
+
+fn with_reason(line: &str, pointer: &str, reason: &str) -> String {
+    let Ok(mut value) = serde_json::from_str::<Value>(line) else {
+        return line.to_string();
+    };
+    match value.pointer_mut(pointer) {
+        Some(slot) => *slot = Value::String(reason.to_string()),
+        None => return line.to_string(),
+    }
+    value.to_string()
 }
 
 #[derive(Debug, PartialEq)]
@@ -156,27 +177,54 @@ impl Ask {
 
 // Requests the CLI dropped on its own (the turn ended or it sent a cancel) need no answer.
 pub fn expire_all(ledger: &SharedLedger) -> Vec<SessionEvent> {
-    let ids: Vec<String> = ledger.lock().approvals.drain().map(|(id, _)| id).collect();
-    ids.into_iter()
+    let (approvals, questions): (Vec<String>, Vec<String>) = {
+        let mut state = ledger.lock();
+        (
+            state.approvals.drain().map(|(id, _)| id).collect(),
+            state.questions.drain().map(|(id, _)| id).collect(),
+        )
+    };
+    approvals
+        .into_iter()
         .map(|request_id| SessionEvent::ApprovalResolved {
             request_id,
             decision: None,
         })
+        .chain(unanswered(questions))
         .collect()
 }
 
 pub fn deny_all(ledger: &SharedLedger) -> Vec<SessionEvent> {
-    let pending: Vec<(String, PendingApproval)> = ledger.lock().approvals.drain().collect();
-    pending
+    let (approvals, questions) = {
+        let mut state = ledger.lock();
+        let approvals: Vec<(String, PendingApproval)> = state.approvals.drain().collect();
+        let questions: Vec<(String, PendingQuestion)> = state.questions.drain().collect();
+        (approvals, questions)
+    };
+    let denied = approvals.into_iter().map(|(request_id, approval)| {
+        let _ = approval.answer(ApprovalDecision::Deny, None);
+        SessionEvent::ApprovalResolved {
+            request_id,
+            decision: Some(ApprovalDecision::Deny),
+        }
+    });
+    let declined = questions
         .into_iter()
-        .map(|(request_id, approval)| {
-            let _ = approval.answer(ApprovalDecision::Deny);
-            SessionEvent::ApprovalResolved {
-                request_id,
-                decision: Some(ApprovalDecision::Deny),
-            }
+        .map(|(request_id, question)| {
+            question.decline();
+            request_id
         })
-        .collect()
+        .collect();
+    denied.chain(unanswered(declined)).collect()
+}
+
+fn unanswered(request_ids: Vec<String>) -> impl Iterator<Item = SessionEvent> {
+    request_ids
+        .into_iter()
+        .map(|request_id| SessionEvent::QuestionResolved {
+            request_id,
+            answers: None,
+        })
 }
 
 pub fn claude_kind(tool: &str) -> ApprovalKind {
@@ -463,25 +511,42 @@ mod tests {
             replies: Replies {
                 once: "once".into(),
                 session: "session".into(),
-                deny: "deny".into(),
+                deny: r#"{"response":{"message":"no"}}"#.into(),
+                reason_at: Some("/response/message"),
             },
             remember: Some(AllowRule::Tool("Edit".into())),
             stdin: stdin.clone(),
         };
         assert_eq!(
-            pending(&stdin).answer(ApprovalDecision::Once).unwrap(),
+            pending(&stdin)
+                .answer(ApprovalDecision::Once, Some("ignored"))
+                .unwrap(),
             None
         );
         assert_eq!(
-            pending(&stdin).answer(ApprovalDecision::Session).unwrap(),
+            pending(&stdin)
+                .answer(ApprovalDecision::Session, None)
+                .unwrap(),
             Some(AllowRule::Tool("Edit".into()))
         );
         assert_eq!(
-            pending(&stdin).answer(ApprovalDecision::Deny).unwrap(),
+            pending(&stdin)
+                .answer(ApprovalDecision::Deny, None)
+                .unwrap(),
             None
         );
+        pending(&stdin)
+            .answer(ApprovalDecision::Deny, Some("use pnpm \"test\""))
+            .unwrap();
         assert_eq!(lines.try_recv().unwrap(), "once");
         assert_eq!(lines.try_recv().unwrap(), "session");
-        assert_eq!(lines.try_recv().unwrap(), "deny");
+        assert_eq!(
+            lines.try_recv().unwrap(),
+            r#"{"response":{"message":"no"}}"#
+        );
+        assert_eq!(
+            lines.try_recv().unwrap(),
+            r#"{"response":{"message":"use pnpm \"test\""}}"#
+        );
     }
 }

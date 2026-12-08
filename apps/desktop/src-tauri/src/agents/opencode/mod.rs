@@ -1024,6 +1024,7 @@ fn ask(
                 once: line("once"),
                 session: line("once"),
                 deny: line("reject"),
+                reason_at: None,
             },
             remember,
             stdin: replies.clone(),

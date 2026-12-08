@@ -129,6 +129,7 @@ pub fn run() {
             agents::host::session_interrupt,
             agents::host::session_set_options,
             agents::host::agent_answer_approval,
+            agents::host::agent_answer_question,
             agents::attachments::agent_inspect_paths,
             agents::host::session_rewind,
             agents::host::session_fork,

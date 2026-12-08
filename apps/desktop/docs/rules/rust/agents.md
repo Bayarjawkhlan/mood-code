@@ -19,6 +19,7 @@ keyed by the thread's id. So `SessionHost` and the `session_*` commands keep the
 | `host.rs`              | `SessionHost` (managed state), every `session_*` command, `provider_catalog`, idle reaping; dispatches on `Live` per kind |
 | `ledger.rs`            | Per-session state the reader tasks share: provider id, running turn, prompt anchors, approvals |
 | `approval.rs`          | Pending approvals, their prepared answers, Claude's "for this session" rules, card details   |
+| `question.rs`          | Agent questions (Claude `AskUserQuestion`, Codex `request_user_input`): parsing and answers  |
 | `attachments.rs`       | `agent_inspect_paths`: whether attached paths are folders, and small images as base64       |
 | `claude/protocol.rs`   | Launch arguments, control envelopes, user messages, `initialize` → `Catalog`                 |
 | `claude/parse.rs`      | stream-json lines → `SessionEvent`s                                                          |
@@ -57,9 +58,15 @@ keyed by the thread's id. So `SessionHost` and the `session_*` commands keep the
 5. When a CLI asks before a tool runs, the channel gets `approvalRequested { requestId, kind, tool, detail }` and the
    turn waits for `ipc.agentAnswerApproval(sessionId, requestId, 'once' | 'session' | 'deny')`. Every request ends
    with `approvalResolved { requestId, decision }`; `decision` is null when the CLI withdrew it or the turn ended.
-   `sessionInterrupt` denies whatever is pending first.
-6. A session with no running turn for 10 minutes loses its process. `sessionSend` reopens it with resume on its own.
-7. `sessionMoveAccount(sessionId, account)` moves the conversation to another account of the same provider and
+   `sessionInterrupt` denies whatever is pending first. A Deny may carry the user's reason
+   (`agentAnswerApproval(…, reason)`); only Claude passes it on.
+6. Questions arrive as `questionRequested { requestId, questions }` instead of an approval and wait for
+   `ipc.agentAnswerQuestion(sessionId, requestId, answers | null)`, one answer per question (labels joined with `, `,
+   or own text); every one ends with `questionResolved { requestId, answers }`, `answers` null when it went
+   unanswered. Claude gets them back as `updatedInput.answers` keyed by question text, Codex as `answers` keyed by
+   question id; the `AskUserQuestion` tool call and its result never reach the transcript.
+7. A session with no running turn for 10 minutes loses its process. `sessionSend` reopens it with resume on its own.
+8. `sessionMoveAccount(sessionId, account)` moves the conversation to another account of the same provider and
    resumes it there (`sessionOpen` with another account does the same). It fails while a turn runs.
 
 ## Providers

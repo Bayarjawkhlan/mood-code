@@ -10,6 +10,7 @@ mod muse;
 pub mod oneshot;
 mod opencode;
 pub mod provider;
+mod question;
 
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
@@ -213,6 +214,15 @@ pub enum SessionEvent {
     ApprovalResolved {
         request_id: String,
         decision: Option<ApprovalDecision>,
+    },
+    QuestionRequested {
+        request_id: String,
+        questions: Vec<question::QuestionPrompt>,
+    },
+    // `answers` is null when the request went away unanswered: declined, the turn ended or the CLI withdrew it.
+    QuestionResolved {
+        request_id: String,
+        answers: Option<Vec<String>>,
     },
     // A note the agent saved with the memory tool, shown like a curator change with its Undo.
     Memory {

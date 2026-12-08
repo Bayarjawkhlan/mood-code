@@ -332,10 +332,15 @@ pub fn publish(remote: &Remote, events: Vec<Event>) {
 }
 
 pub fn capabilities() -> Vec<String> {
-    [capability::THREADS, capability::TERMINAL, capability::FILES]
-        .into_iter()
-        .map(String::from)
-        .collect()
+    [
+        capability::THREADS,
+        capability::TERMINAL,
+        capability::FILES,
+        capability::QUESTIONS,
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect()
 }
 
 #[cfg(test)]

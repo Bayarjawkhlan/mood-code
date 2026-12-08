@@ -803,6 +803,7 @@ impl SessionHost {
         session_id: &str,
         request_id: &str,
         decision: ApprovalDecision,
+        reason: Option<&str>,
     ) -> AppResult<()> {
         let session = self.session(session_id)?;
         let pending = session
@@ -811,13 +812,38 @@ impl SessionHost {
             .approvals
             .remove(request_id)
             .ok_or_else(|| AppError::msg("The agent no longer waits for this answer"))?;
-        let remember = pending.answer(decision)?;
+        let remember = pending.answer(decision, reason)?;
         if let Some(rule) = remember {
             session.ledger.lock().allowed.push(rule);
         }
         session.sink.emit(SessionEvent::ApprovalResolved {
             request_id: request_id.to_string(),
             decision: Some(decision),
+        });
+        Ok(())
+    }
+
+    // `None` declines the questions.
+    pub fn answer_question(
+        &self,
+        session_id: &str,
+        request_id: &str,
+        answers: Option<Vec<String>>,
+    ) -> AppResult<()> {
+        let session = self.session(session_id)?;
+        let pending = session
+            .ledger
+            .lock()
+            .questions
+            .remove(request_id)
+            .ok_or_else(|| AppError::msg("The agent no longer waits for this answer"))?;
+        match &answers {
+            Some(answers) => pending.answer(answers)?,
+            None => pending.decline(),
+        }
+        session.sink.emit(SessionEvent::QuestionResolved {
+            request_id: request_id.to_string(),
+            answers,
         });
         Ok(())
     }
@@ -1367,8 +1393,20 @@ pub async fn agent_answer_approval(
     session_id: String,
     request_id: String,
     decision: ApprovalDecision,
+    reason: Option<String>,
 ) -> AppResult<()> {
-    host.answer_approval(&session_id, &request_id, decision)
+    let reason = reason.filter(|reason| !reason.trim().is_empty());
+    host.answer_approval(&session_id, &request_id, decision, reason.as_deref())
+}
+
+#[tauri::command]
+pub async fn agent_answer_question(
+    host: State<'_, SessionHost>,
+    session_id: String,
+    request_id: String,
+    answers: Option<Vec<String>>,
+) -> AppResult<()> {
+    host.answer_question(&session_id, &request_id, answers)
 }
 
 #[tauri::command]
@@ -1739,7 +1777,7 @@ mod tests {
                 unreachable!()
             };
             println!("asked: {kind:?} {tool} {detail}");
-            host.answer_approval("c1", &request_id, ApprovalDecision::Session)
+            host.answer_approval("c1", &request_id, ApprovalDecision::Session, None)
                 .unwrap();
             wait_for(&events, from, is_turn_done).await;
 
@@ -1898,7 +1936,7 @@ mod tests {
                 unreachable!()
             };
             println!("asked: {kind:?} {tool}\n{detail}");
-            host.answer_approval("x1", &request_id, ApprovalDecision::Deny)
+            host.answer_approval("x1", &request_id, ApprovalDecision::Deny, None)
                 .unwrap();
             wait_for(&events, from, is_turn_done).await;
             for event in events.lock().unwrap()[from..].iter() {
@@ -1997,7 +2035,7 @@ mod tests {
                 unreachable!()
             };
             println!("asked: {kind:?} {tool} {detail}");
-            host.answer_approval("o1", &request_id, ApprovalDecision::Session)
+            host.answer_approval("o1", &request_id, ApprovalDecision::Session, None)
                 .unwrap();
             println!(
                 "first turn: {:?}",

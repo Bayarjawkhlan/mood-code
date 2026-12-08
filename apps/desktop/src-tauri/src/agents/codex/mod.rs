@@ -21,6 +21,7 @@ use self::rpc::Incoming;
 use super::approval::{self, Ask, PendingApproval, Replies};
 use super::ledger::SharedLedger;
 use super::provider::Runtime;
+use super::question::{self, PendingQuestion};
 use super::{
     Access, AccountRef, ApprovalKind, Catalog, CatalogAccount, CatalogModel, SessionEvent,
     SessionOptions, SinkSlot, scratch_cwd, str_at,
@@ -157,7 +158,9 @@ impl CodexServer {
                         }
                     }
                     Some(Incoming::Request { id, method, params }) => {
-                        if !ask_approval(&routes, &stdin, &id, &method, &params) {
+                        if !ask_approval(&routes, &stdin, &id, &method, &params)
+                            && !ask_question(&routes, &stdin, &id, &method, &params)
+                        {
                             let _ = stdin.send(rpc::refusal(&id, &method));
                         }
                     }
@@ -443,6 +446,7 @@ fn ask_approval(
                 once: rpc::approval_reply(id, "accept"),
                 session: rpc::approval_reply(id, "acceptForSession"),
                 deny: rpc::approval_reply(id, "decline"),
+                reason_at: None,
             },
             remember: None,
             stdin: stdin.clone(),
@@ -458,6 +462,47 @@ fn ask_approval(
         detail,
     };
     route.sink.emit(ask.event());
+    true
+}
+
+// Shows `request_user_input` in the Questions panel; false when it is not one or names no known thread.
+fn ask_question(
+    routes: &Routes,
+    stdin: &mpsc::UnboundedSender<String>,
+    id: &Value,
+    method: &str,
+    params: &Value,
+) -> bool {
+    if method != question::CODEX_METHOD {
+        return false;
+    }
+    let questions = question::codex_questions(params);
+    let Some(route) = params["threadId"]
+        .as_str()
+        .and_then(|thread| routes.lock().ok()?.get(thread).cloned())
+        .filter(|_| !questions.is_empty())
+    else {
+        return false;
+    };
+    let request_id = match id {
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
+    };
+    let reply = {
+        let id = id.clone();
+        let params = params.clone();
+        Box::new(move |answers: Option<&[String]>| {
+            rpc::response(&id, question::codex_answers(&params, answers))
+        })
+    };
+    route.ledger.lock().questions.insert(
+        request_id.clone(),
+        PendingQuestion::new(questions.len(), reply, stdin.clone()),
+    );
+    route.sink.emit(SessionEvent::QuestionRequested {
+        request_id,
+        questions,
+    });
     true
 }
 

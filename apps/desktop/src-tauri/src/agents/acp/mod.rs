@@ -800,7 +800,7 @@ for line in sys.stdin:
         assert_eq!(detail, "touch a");
         let pending = ledger.lock().approvals.remove(&request_id).unwrap();
         pending
-            .answer(crate::agents::ApprovalDecision::Once)
+            .answer(crate::agents::ApprovalDecision::Once, None)
             .unwrap();
         wait_for(&events, |event| {
             matches!(event, SessionEvent::TurnDone { .. })

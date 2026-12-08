@@ -265,6 +265,7 @@ pub fn permission(request_id: &str, id: &Value, params: &Value) -> (Ask, Replies
         once: selected(id, once.clone()),
         session: selected(id, session_option(&options).or(once)),
         deny: selected(id, option_with(&options, &["reject_once", "reject_always"])),
+        reason_at: None,
     };
     (ask, replies)
 }

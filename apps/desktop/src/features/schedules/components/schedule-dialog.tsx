@@ -113,8 +113,8 @@ export const ScheduleDialog = ({ schedule, onClose, onCreated }: ScheduleDialogP
     folderOptions.unshift({ path: folder, label: folder })
   return (
     <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
-      <DialogContent className='max-h-[90vh] overflow-y-auto sm:max-w-xl'>
-        <form onSubmit={(event) => void handleSubmit(event)} className='flex flex-col gap-4'>
+      <DialogContent className='max-h-[90vh] grid-cols-[minmax(0,1fr)] overflow-x-hidden overflow-y-auto sm:max-w-xl'>
+        <form onSubmit={(event) => void handleSubmit(event)} className='flex min-w-0 flex-col gap-4'>
           <DialogHeader>
             <DialogTitle>{schedule ? <Trans>Edit schedule</Trans> : <Trans>New schedule</Trans>}</DialogTitle>
             <DialogDescription>
@@ -160,7 +160,7 @@ export const ScheduleDialog = ({ schedule, onClose, onCreated }: ScheduleDialogP
               placeholder={instructions === null ? t`Loading…` : t`What the agent should do on each run, in Markdown.`}
               spellCheck={false}
               onChange={(event) => setInstructions(event.target.value)}
-              className='min-h-48 font-mono text-xs'
+              className='max-h-[50vh] min-h-48 min-w-0 font-mono text-xs wrap-anywhere whitespace-pre-wrap'
             />
           </div>
 

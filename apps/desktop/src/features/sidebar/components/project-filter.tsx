@@ -189,7 +189,7 @@ const ProjectRow = ({ project, isChecked, onSelect, onRename, onRemove, onOpenSe
     <CommandItem
       value={projectItemValue(project)}
       onSelect={onSelect}
-      title={project.path}
+      title={project.remotePath ?? project.path}
       className='group/project gap-2 pr-1 has-data-[state=open]:bg-muted [&>svg:last-child]:hidden'
     >
       <ProjectAvatar project={project} size='sm' />

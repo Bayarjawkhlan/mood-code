@@ -1,5 +1,5 @@
 import type { ChatItem, Project, ProjectId, Thread } from '@/features/workspace/types'
-import type { RemoteKey } from './types'
+import type { RemoteKey, RemotePath } from './types'
 
 // Joins an environment id and a remote thread or project id; neither a UUID nor the remote's own ids contain it.
 const REMOTE_ID_SEPARATOR = '~'
@@ -12,9 +12,30 @@ export const parseRemoteKey = (key: string): RemoteKey | null => {
   return { environmentId: key.slice(0, at), id: key.slice(at + 1) }
 }
 
+const REMOTE_ROOT_SCHEME = 'moodenv://'
+
+// A remote project's folder as this window names it: tree, editor and terminal paths start with it.
+export const remoteRoot = (environmentId: string, projectId: string | null) =>
+  projectId === null ? `${REMOTE_ROOT_SCHEME}${environmentId}` : `${REMOTE_ROOT_SCHEME}${environmentId}/${projectId}`
+
+export const isRemotePath = (path: string) => path.startsWith(REMOTE_ROOT_SCHEME)
+
+export const parseRemotePath = (path: string): RemotePath | null => {
+  if (!isRemotePath(path)) return null
+  const [environmentId = '', projectId, ...parts] = path.slice(REMOTE_ROOT_SCHEME.length).split('/')
+  if (environmentId === '') return null
+  return {
+    environmentId,
+    projectId: projectId === undefined || projectId === '' ? null : projectId,
+    relative: parts.filter(Boolean).join('/')
+  }
+}
+
 export const toLocalProject = (environmentId: string, remote: Project): Project => ({
   ...remote,
   id: remoteKey(environmentId, remote.id) as ProjectId,
+  path: remoteRoot(environmentId, remote.id),
+  remotePath: remote.path,
   // Icons are read from the local disk, so a remote project shows its initials.
   image: null,
   imageCheckedAt: Date.now(),

@@ -51,6 +51,8 @@ import { styleTags, tags } from '@lezer/highlight'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
+import { isRemotePath } from '@/features/environments/mirror'
+import { readFileAt, refuseOnRemote, writeFileAt } from '@/features/environments/utils'
 import { isInside, movedPath } from '@/features/files/paths'
 import { revealInFinder } from '@/features/files/utils'
 import { formatDocument } from '@/features/formatter/utils'
@@ -386,6 +388,7 @@ const formatTab = async (tabId: string) => {
   if (!tab) return
   const root = tab.kind === 'diff' ? tab.root : projectRootOf(tab.path)
   const text = currentText(tabId)
+  if (isRemotePath(tab.path)) return
   if (!root || text === null) return
   const formatted = await formatDocument(root, tab.path, text)
   // Typing during a slow formatter wins over its output.
@@ -400,7 +403,7 @@ const saveFile = async (path: string) => {
   const written = docOf(buffer)
   if (!written) return
   try {
-    await ipc.writeFile(path, written.toString())
+    await writeFileAt(path, written.toString())
     buffer.saved = written
     saveDocument(path)
     // Typing during the write is not on disk, so it stays unsaved.
@@ -491,7 +494,7 @@ export const loadBuffer = async (path: string, groupId: string, fontSize: number
   if (ready) return ready
   let buffer = buffers.get(path)
   if (!buffer) {
-    const text = await ipc.readFile(path)
+    const text = await readFileAt(path)
     if (!isOpenIn(groupId, path)) return null
     buffer = buffers.get(path) ?? { saved: docText(text), slots: new Map() }
     buffers.set(path, buffer)
@@ -582,7 +585,7 @@ export const reloadIfClean = async (path: string) => {
   if (!buffer || useEditor.getState().dirty[path]) return
   let text: string
   try {
-    text = await ipc.readFile(path)
+    text = await readFileAt(path)
   } catch {
     return
   }
@@ -1018,7 +1021,7 @@ const withActiveTab = (action: (tab: EditorTab, ref: TabRef) => unknown) => () =
   if (group && tab) void action(tab, { groupId: group.id, tabId: tab.id })
 }
 
-export const formatActiveTab = withActiveTab((tab) => formatTab(tab.id))
+export const formatActiveTab = withActiveTab((tab) => (isRemotePath(tab.path) ? refuseOnRemote() : formatTab(tab.id)))
 
 const tabCommand = (
   id: string,

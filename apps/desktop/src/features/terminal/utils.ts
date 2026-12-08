@@ -6,6 +6,9 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { Terminal } from '@xterm/xterm'
 import type { IDecoration, IMarker, ITheme } from '@xterm/xterm'
 import { toast } from 'sonner'
+import type { Command, CommandResult } from '@mood-code/protocol'
+import { parseRemotePath, remoteRoot } from '@/features/environments/mirror'
+import type { RemotePath } from '@/features/environments/types'
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { registerCommands } from '@/features/shortcuts/store'
@@ -54,6 +57,11 @@ type Pane = {
   lastSuggestion: { prefix: string; command: string | null } | null
   suggestRequest: number
   onActivity: ((activity: PaneActivity) => void) | null
+  // Set for a shell on another environment: its output arrives as that environment's events.
+  remote: RemotePath | null
+  remoteId: string | null
+  outbox: string
+  isSending: boolean
 }
 
 // xterm instances live outside React so a hidden panel keeps its shells and scrollback.
@@ -94,7 +102,38 @@ const fontSize = () => useSettings.getState().terminalFontSize ?? DEFAULT_TERMIN
 
 const decode = (base64: string) => Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
 
+const requestRemote = async (pane: Pane, command: Command): Promise<CommandResult | string> => {
+  if (!pane.remote) return t`Not a remote terminal`
+  try {
+    const outcome = await ipc.environmentRequest(pane.remote.environmentId, command)
+    return outcome.status === 'ok' ? outcome.result : outcome.error.message
+  } catch (error) {
+    return String(error)
+  }
+}
+
+// One input request in flight per shell, so keystrokes arrive in order and fast typing stays under the rate limit.
+const flushRemote = (pane: Pane) => {
+  if (pane.isSending || pane.outbox === '' || pane.remoteId === null) return
+  const data = pane.outbox
+  pane.outbox = ''
+  pane.isSending = true
+  void requestRemote(pane, { type: 'terminalInput', terminalId: pane.remoteId, data }).then((result) => {
+    pane.isSending = false
+    if (typeof result === 'string') console.error('Remote terminal input failed', result)
+    flushRemote(pane)
+  })
+}
+
 const write = (pane: Pane, data: string) => {
+  if (pane.remote) {
+    if (pane.remoteId === null) pane.pending += data
+    else {
+      pane.outbox += data
+      flushRemote(pane)
+    }
+    return
+  }
   if (pane.ptyId === null) {
     pane.pending += data
     return
@@ -173,7 +212,11 @@ const createPane = (paneId: string, cwd: string | null) => {
     ghost: null,
     lastSuggestion: null,
     suggestRequest: 0,
-    onActivity: null
+    onActivity: null,
+    remote: cwd === null ? null : parseRemotePath(cwd),
+    remoteId: null,
+    outbox: '',
+    isSending: false
   }
   term.attachCustomKeyEventHandler((event) => handleKey(pane, event))
   term.parser.registerOscHandler(133, (data) => {
@@ -192,6 +235,10 @@ const createPane = (paneId: string, cwd: string | null) => {
   term.onData((data) => write(pane, data))
   term.onResize(({ cols, rows }) => {
     hideGhost(pane)
+    if (pane.remote && pane.remoteId !== null) {
+      void requestRemote(pane, { type: 'terminalResize', terminalId: pane.remoteId, cols, rows })
+      return
+    }
     if (pane.ptyId === null) return
     ipc.terminalResize(pane.ptyId, cols, rows).catch((error: unknown) => console.error('Terminal resize failed', error))
   })
@@ -345,8 +392,60 @@ export const clearTerminalHistory = async (scope: string | null) => {
   toast.success(t`Terminal history cleared`)
 }
 
+const startRemoteShell = async (paneId: string, pane: Pane, remote: RemotePath) => {
+  const { cols, rows } = pane.term
+  const result = await requestRemote(
+    pane,
+    remote.projectId === null
+      ? { type: 'desktopTerminalOpen', cols, rows }
+      : { type: 'terminalOpen', projectId: remote.projectId, cols, rows }
+  )
+  if (typeof result === 'string' || (result.type !== 'terminalOpen' && result.type !== 'desktopTerminalOpen')) {
+    toast.error(t`Could not start the terminal`, { description: typeof result === 'string' ? result : undefined })
+    removePane(paneId)
+    return
+  }
+  pane.remoteId = result.terminalId
+  if (pane.disposed) {
+    void requestRemote(pane, { type: 'terminalClose', terminalId: result.terminalId })
+    return
+  }
+  pane.outbox += pane.pending
+  pane.pending = ''
+  flushRemote(pane)
+}
+
+const remotePanes = (environmentId: string) =>
+  [...panes.entries()].filter(([, pane]) => pane.remote?.environmentId === environmentId)
+
+export const remoteTerminalOutput = (environmentId: string, terminalId: string, data: string) => {
+  for (const [, pane] of remotePanes(environmentId)) if (pane.remoteId === terminalId) pane.term.write(data)
+}
+
+export const remoteTerminalExited = (environmentId: string, terminalId: string) => {
+  for (const [paneId, pane] of remotePanes(environmentId)) if (pane.remoteId === terminalId) removePane(paneId)
+}
+
+export const remoteTerminalsOffline = (environmentId: string) => {
+  const notice = t`Connection lost. Reconnecting…`
+  for (const [, pane] of remotePanes(environmentId)) pane.term.write(`\r\n\x1b[2m${notice}\x1b[0m\r\n`)
+}
+
+// A resize subscribes again and replays the shell's recent output, so the old screen is cleared first.
+export const remoteTerminalsConnected = (environmentId: string) => {
+  for (const [paneId, pane] of remotePanes(environmentId)) {
+    if (pane.remoteId === null) continue
+    pane.term.reset()
+    const { cols, rows } = pane.term
+    void requestRemote(pane, { type: 'terminalResize', terminalId: pane.remoteId, cols, rows }).then((result) => {
+      if (typeof result === 'string') removePane(paneId)
+    })
+  }
+}
+
 const startShell = async (paneId: string, pane: Pane) => {
   pane.started = true
+  if (pane.remote) return startRemoteShell(paneId, pane, pane.remote)
   const shell = useSettings.getState().terminalShell ?? null
   const projectRoots = useWorkspace.getState().projects.map((project) => project.path)
   try {
@@ -421,6 +520,9 @@ const disposePane = (paneId: string) => {
   pane.observer?.disconnect()
   pane.host.remove()
   pane.term.dispose()
+  if (pane.remote && pane.remoteId !== null) {
+    void requestRemote(pane, { type: 'terminalClose', terminalId: pane.remoteId })
+  }
   if (pane.ptyId !== null) {
     ipc.terminalClose(pane.ptyId).catch((error: unknown) => console.error('Terminal close failed', error))
   }
@@ -546,6 +648,14 @@ export const closePtyTerminal = (ptyId: number) => {
 
 // Before the panel has first shown, `shownKey` is null and a tab filed under it would stay hidden.
 export const commandTabKey = () => useTerminals.getState().shownKey ?? useWorkspace.getState().activeProjectKey
+
+export const openEnvironmentTerminal = (environmentId: string, name: string) => {
+  const paneId = crypto.randomUUID()
+  createPane(paneId, remoteRoot(environmentId, null))
+  focusTarget = paneId
+  addTerminalTab(paneId, commandTabKey(), t`Terminal on ${name}`)
+  useLayout.getState().setTerminalOpen(true)
+}
 
 export const openCommandTab = (
   title: string,

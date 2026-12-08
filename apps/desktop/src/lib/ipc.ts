@@ -642,7 +642,7 @@ export type ThemePackage = {
   files: Record<string, string>
 }
 
-export type RemoteListenMode = 'all' | 'tailscale'
+export type RemoteListenMode = 'all' | 'tailscale' | 'localhost'
 export type RemoteServerState =
   | { state: 'off' }
   | { state: 'listening'; port: number }
@@ -713,7 +713,8 @@ export type Environment = {
   machineName: string
   addresses: Array<string>
   port: number
-  via: 'link'
+  via: 'link' | 'ssh'
+  ssh: SshTarget | null
   addedAt: number
   fingerprint: string
   status: EnvironmentStatus
@@ -725,6 +726,17 @@ export type EnvironmentProbe = {
   code: string
   key: string
   machineName: string
+  fingerprint: string
+  deviceFingerprint: string
+}
+type SshTarget = { host: string; user: string | null; port: number | null }
+export type SshHost = { alias: string; hostName: string | null; user: string | null; port: number | null }
+// Read over SSH from the other machine's running app; the user checks `fingerprint` before pairing.
+export type SshProbe = {
+  target: SshTarget
+  machineName: string
+  port: number
+  key: string
   fingerprint: string
   deviceFingerprint: string
 }
@@ -997,6 +1009,8 @@ export const ipc = {
   remoteFileList: (root: string, path: string) => invoke<Outcome>('remote_file_list', { root, path }),
   remoteFileRead: (root: string, path: string, maxBytes: number | null) =>
     invoke<Outcome>('remote_file_read', { root, path, maxBytes }),
+  remoteFileWrite: (root: string, path: string, text: string) =>
+    invoke<Outcome>('remote_file_write', { root, path, text }),
   onRemoteChanged: (handler: () => void) => listen('remote-changed', () => handler()),
   environmentsList: () => invoke<Array<Environment>>('environments_list'),
   environmentsAttach: (onMessage: (message: EnvironmentMessage) => void) => {
@@ -1008,6 +1022,12 @@ export const ipc = {
   environmentProbe: (host: string, code: string) => invoke<EnvironmentProbe>('environment_probe', { host, code }),
   // Resolves once the other computer allowed it, or rejects; it waits up to a minute for Allow.
   environmentPair: (probe: EnvironmentProbe) => invoke<Environment>('environment_pair', { probe }),
+  environmentPairCancel: () => invoke<void>('environment_pair_cancel'),
+  environmentSshHosts: () => invoke<Array<SshHost>>('environment_ssh_hosts'),
+  // Runs ssh with the user's agent and config; starts Mood Code there when it is not running.
+  environmentSshProbe: (host: string, user: string, port: number | null) =>
+    invoke<SshProbe>('environment_ssh_probe', { host, user, port }),
+  environmentSshPair: (probe: SshProbe) => invoke<Environment>('environment_ssh_pair', { probe }),
   environmentRename: (id: string, name: string) => invoke<void>('environment_rename', { id, name }),
   environmentRemove: (id: string) => invoke<void>('environment_remove', { id }),
   environmentReconnect: (id: string) => invoke<void>('environment_reconnect', { id }),

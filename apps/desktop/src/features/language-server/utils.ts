@@ -3,6 +3,7 @@ import type { Transport, WorkspaceFile } from '@codemirror/lsp-client'
 import { ChangeSet } from '@codemirror/state'
 import type { Text } from '@codemirror/state'
 import { t } from '@lingui/core/macro'
+import { isRemotePath } from '@/features/environments/mirror'
 import { useSettings } from '@/features/settings/store'
 import { projectRootOf } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
@@ -305,9 +306,11 @@ const scheduleSync = (connection: Connection) => {
   connection.syncTimer = setTimeout(() => connection.client?.sync(), SYNC_DELAY_MS)
 }
 
-export const rootFor = (path: string) => projectRootOf(path) ?? externalRoots.get(path) ?? null
+// A remote environment's file has no language server here: one would run on this Mac against no folder.
+export const rootFor = (path: string) =>
+  isRemotePath(path) ? null : (projectRootOf(path) ?? externalRoots.get(path) ?? null)
 
-export const isLanguagePath = (path: string) => languageIdOf(path) !== null
+export const isLanguagePath = (path: string) => !isRemotePath(path) && languageIdOf(path) !== null
 
 export const openDocument = (path: string, doc: Text) => {
   const languageId = languageIdOf(path)

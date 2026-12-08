@@ -23,12 +23,14 @@ import { LaptopIcon, MonitorIcon } from 'lucide-react'
 import { useEnvironments } from '../store'
 import {
   isConnected,
+  openTerminalOn,
   providersOf,
   reconnectEnvironment,
   removeEnvironment,
   renameEnvironment,
   statusDetail,
-  statusLabel
+  statusLabel,
+  viaLabel
 } from '../utils'
 import { AddEnvironmentDialog } from './add-environment-dialog'
 
@@ -107,7 +109,11 @@ const EnvironmentRow = ({ environment }: { environment: Environment }) => {
                 {statusLabel(environment.status)}
               </span>
             </div>
-            {connected ? null : (
+            {connected ? (
+              <Button variant='ghost' size='sm' onClick={() => openTerminalOn(environment)}>
+                <Trans>Open terminal</Trans>
+              </Button>
+            ) : (
               <Button variant='ghost' size='sm' onClick={() => void reconnectEnvironment(environment.id)}>
                 <Trans>Try again</Trans>
               </Button>
@@ -124,7 +130,7 @@ const EnvironmentRow = ({ environment }: { environment: Environment }) => {
       <div className='flex flex-col gap-1 pl-7 text-xs text-muted-foreground'>
         {detail ? <span className={cn(!connected && 'text-destructive')}>{detail}</span> : null}
         <span className='truncate'>
-          {environment.machineName} · {t`remote link`} · {t`added ${added}`} ·{' '}
+          {environment.machineName} · {viaLabel(environment)} · {t`added ${added}`} ·{' '}
           <span className='font-mono'>{splitFingerprint(environment.fingerprint)}</span>
         </span>
         {accounts.length > 0 ? (

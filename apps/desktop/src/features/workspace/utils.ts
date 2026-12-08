@@ -296,17 +296,22 @@ export const useActiveProject = () =>
       null
   )
 
+const projectLocation = (project: Project): ActiveLocation => ({
+  key: project.id,
+  root: project.path,
+  name: project.name,
+  project,
+  ...(project.environmentId !== undefined && { environmentId: project.environmentId })
+})
+
 export const useActiveLocation = (): ActiveLocation | null => {
   const { t } = useLingui()
   const key = useWorkspace((state) => state.activeProjectKey)
-  const project = useActiveProject()
-  const remote = useWorkspace((state) =>
-    state.projects.some((item) => item.id === key && item.environmentId !== undefined)
-  )
+  const project = useWorkspace((state) => state.projects.find((item) => item.id === key) ?? null)
   return useMemo(() => {
-    if (project) return { key: project.id, root: project.path, name: project.name, project }
-    return key === null || remote ? null : { key, root: key, name: t`No project`, project: null }
-  }, [key, project, remote, t])
+    if (project) return projectLocation(project)
+    return key === null ? null : { key, root: key, name: t`No project`, project: null }
+  }, [key, project, t])
 }
 
 export const useThreadLocation = (threadId: string): ActiveLocation | null => {
@@ -315,8 +320,9 @@ export const useThreadLocation = (threadId: string): ActiveLocation | null => {
   const scratchPath = useWorkspace((state) => state.threads.find((item) => item.id === threadId)?.scratchPath ?? null)
   const project = useWorkspace((state) => findProject(state.projects, projectId))
   return useMemo(() => {
+    // The thread card's Reveal in Finder and Copy path act on this Mac's disk.
     if (project?.environmentId !== undefined) return null
-    if (project) return { key: project.id, root: project.path, name: project.name, project }
+    if (project) return projectLocation(project)
     return projectId === null && scratchPath !== null
       ? { key: scratchPath, root: scratchPath, name: t`No project`, project: null }
       : null

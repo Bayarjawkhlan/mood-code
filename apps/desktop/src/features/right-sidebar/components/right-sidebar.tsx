@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { KeyboardEvent } from 'react'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+import { NOT_ON_REMOTE } from '@/features/environments/constants'
 import { FormatterAlert } from '@/features/formatter/components/formatter-alert'
 import { PanelToggles } from '@/features/shell/components/panel-toggles'
 import { useLayout } from '@/features/shell/store'
@@ -42,6 +43,11 @@ export const RightSidebar = () => {
 
   const active = RIGHT_SIDEBAR_TABS.find((item) => item.id === tab) ?? RIGHT_SIDEBAR_TABS[0]
   const Content = active.render
+  const isRemote = location?.environmentId !== undefined
+  // Only the file tree reaches another environment; the other tabs stay visible, dimmed, and say why.
+  const isUnavailable = (id: RightSidebarTabId) => isRemote && id !== 'files'
+  const tabLabel = (item: (typeof RIGHT_SIDEBAR_TABS)[number]) =>
+    isUnavailable(item.id) ? `${translate(item.label)} · ${translate(NOT_ON_REMOTE)}` : translate(item.label)
   return (
     <aside aria-label={t`Project`} className='flex h-full min-w-0 flex-col bg-sidebar text-sidebar-foreground'>
       <div data-tauri-drag-region='deep' className='flex h-11 shrink-0 items-center gap-1 px-2'>
@@ -50,26 +56,28 @@ export const RightSidebar = () => {
         </div>
         <PanelToggles />
       </div>
-      {location?.project ? <FormatterAlert key={location.project.id} project={location.project} /> : null}
+      {location?.project && !isRemote ? <FormatterAlert key={location.project.id} project={location.project} /> : null}
       <div
         role='tablist'
         aria-label={t`Project views`}
         className='flex h-9 shrink-0 items-center gap-0.5 border-b px-1.5'
       >
         {RIGHT_SIDEBAR_TABS.map((item) => (
-          <IconTooltip key={item.id} label={translate(item.label)} command={item.command}>
+          <IconTooltip key={item.id} label={tabLabel(item)} command={item.command}>
             <button
               type='button'
               role='tab'
               id={tabId(item.id)}
               aria-selected={item.id === active.id}
+              aria-disabled={isUnavailable(item.id) || undefined}
               aria-controls={PANEL_ID}
               tabIndex={item.id === active.id ? 0 : -1}
               onClick={() => setTab(item.id)}
               onKeyDown={handleTabKeyDown}
               className={cn(
                 'flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] text-muted-foreground focus-ring hover:bg-sidebar-accent hover:text-foreground',
-                item.id === active.id && 'bg-sidebar-accent text-foreground'
+                item.id === active.id && 'bg-sidebar-accent text-foreground',
+                isUnavailable(item.id) && 'opacity-50'
               )}
             >
               <item.icon className='size-3.5' />
@@ -79,7 +87,16 @@ export const RightSidebar = () => {
         ))}
       </div>
       <div role='tabpanel' id={PANEL_ID} aria-labelledby={tabId(active.id)} className='flex min-h-0 flex-1 flex-col'>
-        {location ? (
+        {location && isUnavailable(active.id) ? (
+          <Empty className='flex-1 justify-start gap-2 p-4 pt-8'>
+            <EmptyHeader>
+              <EmptyTitle className='text-[13px]'>{translate(NOT_ON_REMOTE)}</EmptyTitle>
+              <EmptyDescription className='text-[12px]'>
+                <Trans>{location.name} is on another environment. Its files and terminals work from here.</Trans>
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : location ? (
           <Content location={location} />
         ) : (
           <Empty className='flex-1 justify-start gap-2 p-4 pt-8'>

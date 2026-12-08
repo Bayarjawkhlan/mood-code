@@ -31,7 +31,8 @@ export const MAX_CUSTOM_ADDRESSES = 8
 
 export const LISTEN_OPTIONS = [
   { id: 'all', label: msg`All networks` },
-  { id: 'tailscale', label: msg`Tailscale only` }
+  { id: 'tailscale', label: msg`Tailscale only` },
+  { id: 'localhost', label: msg`This computer only (SSH)` }
 ] as const
 
 export const PEER_LABELS = { lan: 'LAN', tailscale: 'Tailscale', local: msg`This Mac`, other: msg`Internet` } as const

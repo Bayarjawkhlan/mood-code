@@ -47,7 +47,10 @@ function Page() {
   const { threadId } = useParams({ strict: false })
   const router = useRouter()
 
-  const rootPath = useActiveLocation()?.root ?? null
+  const location = useActiveLocation()
+  const shownRoot = location?.root ?? null
+  // Git, the folder watcher and the commit dialogs only work on this Mac's folders.
+  const rootPath = location?.environmentId === undefined ? shownRoot : null
   const hasEditor = useHasTabs()
   const resetFiles = useFiles((state) => state.reset)
   const refreshFiles = useFiles((state) => state.refreshLoaded)
@@ -111,7 +114,7 @@ function Page() {
     resetFiles()
     void refreshGit(rootPath)
     if (rootPath) ipc.watchDir(rootPath).catch((error: unknown) => console.error('Watch failed', error))
-  }, [rootPath, resetFiles, refreshGit])
+  }, [shownRoot, rootPath, resetFiles, refreshGit])
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatItem, Project, Thread } from '@/features/workspace/types'
-import { applyItemChange, mergeHead, parseRemoteKey, remoteKey, toLocalProject, toLocalThread } from './mirror'
+import {
+  applyItemChange,
+  mergeHead,
+  parseRemoteKey,
+  parseRemotePath,
+  remoteKey,
+  remoteRoot,
+  toLocalProject,
+  toLocalThread
+} from './mirror'
 
 const item = (id: string, text = id) => ({ id, kind: 'assistant', text }) as unknown as ChatItem
 
@@ -10,6 +19,20 @@ describe('remote keys', () => {
     expect(parseRemoteKey('local-id')).toBeNull()
     expect(parseRemoteKey('~x')).toBeNull()
     expect(parseRemoteKey('env~')).toBeNull()
+  })
+})
+
+describe('remote paths', () => {
+  it('name a project folder, a file under it, or the home folder', () => {
+    expect(parseRemotePath(`${remoteRoot('env', 'p1')}/src/main.rs`)).toEqual({
+      environmentId: 'env',
+      projectId: 'p1',
+      relative: 'src/main.rs'
+    })
+    expect(parseRemotePath(remoteRoot('env', 'p1'))).toEqual({ environmentId: 'env', projectId: 'p1', relative: '' })
+    expect(parseRemotePath(remoteRoot('env', null))).toEqual({ environmentId: 'env', projectId: null, relative: '' })
+    expect(parseRemotePath('/Users/me/moodenv://x')).toBeNull()
+    expect(parseRemotePath('moodenv://')).toBeNull()
   })
 })
 
@@ -39,8 +62,20 @@ describe('mirroring', () => {
     expect('cwd' in local).toBe(false)
     expect('schedule' in local).toBe(false)
 
-    const project = toLocalProject('env', { id: 'p1', image: 'x.png', scripts: [{}] } as unknown as Project)
-    expect(project).toMatchObject({ id: 'env~p1', image: null, scripts: [], environmentId: 'env' })
+    const project = toLocalProject('env', {
+      id: 'p1',
+      path: '/Users/me/app',
+      image: 'x.png',
+      scripts: [{}]
+    } as unknown as Project)
+    expect(project).toMatchObject({
+      id: 'env~p1',
+      path: 'moodenv://env/p1',
+      remotePath: '/Users/me/app',
+      image: null,
+      scripts: [],
+      environmentId: 'env'
+    })
   })
 
   it('keeps loaded transcripts when only the head changes', () => {

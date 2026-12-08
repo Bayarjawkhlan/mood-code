@@ -151,7 +151,7 @@ export const NewThreadPalette = () => {
                     <ProjectAvatar project={project} size='md' />
                     <span className='shrink-0 font-medium'>{project.name}</span>
                     <span className='min-w-0 truncate text-xs text-muted-foreground'>
-                      {environment.name} · {project.path}
+                      {environment.name} · {project.remotePath ?? project.path}
                     </span>
                   </CommandItem>
                 ))}

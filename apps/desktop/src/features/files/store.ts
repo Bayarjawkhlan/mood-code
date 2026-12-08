@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { ipc } from '@/lib/ipc'
+import { listDirAt } from '@/features/environments/utils'
 import type { DirEntry, MovedPath } from '@/lib/ipc'
 import { isInside, keysOutside, movedKeys, movedPath } from './paths'
 import type { FileClipboard, FileDraft, TreeSelection } from './types'
@@ -51,7 +51,7 @@ export const useFiles = create<FilesStore>()((set, get) => ({
   revealing: null,
   loadDir: async (path) => {
     try {
-      const entries = await ipc.listDir(path)
+      const entries = await listDirAt(path)
       set((state) => ({ children: { ...state.children, [path]: entries }, errors: without(state.errors, path) }))
     } catch (error) {
       console.error('Could not list folder', path, error)

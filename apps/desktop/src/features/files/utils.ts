@@ -11,6 +11,8 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { useEditor } from '@/features/editor/store'
 import { followMovedFiles, tabsUnder } from '@/features/editor/utils'
+import { isRemotePath } from '@/features/environments/mirror'
+import { refuseOnRemote } from '@/features/environments/utils'
 import { gitChange } from '@/features/git/utils'
 import { useSearch } from '@/features/search/store'
 import { useSettings } from '@/features/settings/store'
@@ -208,6 +210,7 @@ export const useSelectedPath = () => {
 }
 
 export const startDraft = (root: string, path: string | null, kind: FileDraft['kind']) => {
+  if (isRemotePath(root)) return refuseOnRemote()
   const files = useFiles.getState()
   const parent = creationParent(root, path, files.children)
   for (let folder = parent; folder !== root && isInside(root, folder); folder = parentFolder(folder))
@@ -238,6 +241,7 @@ export const createDraft = async (draft: FileDraft, name: string): Promise<strin
 }
 
 export const revealInFinder = (path: string) => {
+  if (isRemotePath(path)) return refuseOnRemote()
   revealItemInDir(path).catch((error: unknown) => {
     const name = baseName(path)
     const reason = String(error)
@@ -280,6 +284,7 @@ const selectPaste = (root: string, folder: string, moves: ReadonlyArray<MovedPat
 }
 
 export const pasteInto = async (item: TreeItem) => {
+  if (isRemotePath(item.root)) return refuseOnRemote()
   const files = useFiles.getState()
   const { clipboard } = files
   if (!clipboard) return
@@ -307,6 +312,7 @@ export const pasteInto = async (item: TreeItem) => {
 }
 
 export const startRename = (item: TreeItem) => {
+  if (isRemotePath(item.root)) return refuseOnRemote()
   if (item.path === item.root) return
   selectPath(item.path)
   useFiles.getState().setRenaming(item.path)
@@ -337,6 +343,7 @@ export const unsavedUnder = (paths: ReadonlyArray<string>) => {
 }
 
 export const requestTrash = (item: TreeItem) => {
+  if (isRemotePath(item.root)) return refuseOnRemote()
   if (item.path === item.root) return
   const paths = [item.path]
   if (useSettings.getState().confirmTrash || unsavedUnder(paths).length > 0) useFiles.getState().setTrashing(paths)
@@ -370,6 +377,7 @@ export const openInTerminal = (item: TreeItem) => {
 }
 
 export const findInFolder = (item: TreeItem) => {
+  if (isRemotePath(item.root)) return refuseOnRemote()
   const folder = folderOf(item)
   const search = useSearch.getState()
   search.setInclude(folder === item.root ? '' : `${relativeTo(item.root, folder)}/**`)

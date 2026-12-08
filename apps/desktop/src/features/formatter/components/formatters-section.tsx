@@ -3,10 +3,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
+import { NOT_ON_REMOTE } from '@/features/environments/constants'
 import { SettingsRowFrame } from '@/features/settings/components/settings-card'
 import { useSettings } from '@/features/settings/store'
 import { useWorkspace } from '@/features/workspace/store'
 import { useActiveLocation } from '@/features/workspace/utils'
+import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { FormattersStatus } from '@/lib/ipc'
 import { RotateCcwIcon } from 'lucide-react'
@@ -30,7 +32,8 @@ export const FormattersSection = () => {
   const [state, setState] = useState<StatusState>({ kind: 'loading' })
   const [reload, setReload] = useState(0)
 
-  const root = location?.project?.path ?? null
+  const isRemote = location?.environmentId !== undefined
+  const root = isRemote ? null : (location?.project?.path ?? null)
   useEffect(() => {
     let isCurrent = true
     ipc
@@ -48,13 +51,14 @@ export const FormattersSection = () => {
 
   const handleChanged = useCallback(() => setReload((value) => value + 1), [])
 
-  const project = location?.project ?? null
+  const project = isRemote ? null : (location?.project ?? null)
   const message = state.kind === 'failed' ? state.message : ''
   const found = state.kind === 'ready' ? state.status.project : []
   const projectName = project?.name ?? ''
   const foundNames = found.map((item) => item.name).join(t` and `)
-  const projectDescription =
-    project === null
+  const projectDescription = isRemote
+    ? translate(NOT_ON_REMOTE)
+    : project === null
       ? t`A project’s Prettier or Biome in node_modules wins over everything else. Open a project to see what it has.`
       : found.length > 0
         ? t`${projectName} has its own ${foundNames}, used for the files it formats.`

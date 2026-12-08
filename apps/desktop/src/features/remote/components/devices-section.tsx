@@ -228,7 +228,7 @@ export const DevicesSection = () => {
         <SettingsRowFrame
           id='remote-listen'
           title={t`Listen on`}
-          description={t`Tailscale only accepts phones on your tailnet and ignores the local network.`}
+          description={t`Tailscale only accepts phones on your tailnet and ignores the local network. This computer only takes nothing from the network: other desktops reach it over SSH.`}
         >
           <Select
             value={status.listen}
@@ -250,7 +250,7 @@ export const DevicesSection = () => {
         </SettingsRowFrame>
       </div>
 
-      {isListening ? <Addresses status={status} /> : null}
+      {isListening && status.listen !== 'localhost' ? <Addresses status={status} /> : null}
 
       <Group
         title={t`Paired devices`}

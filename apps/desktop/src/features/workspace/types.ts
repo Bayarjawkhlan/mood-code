@@ -30,8 +30,10 @@ export type Project = {
   archived?: boolean
   // What a new thread in this project starts with; null follows the last choice and Settings.
   threadDefaults?: ModelChoice | null
-  // Set on a remote environment's project, mirrored here and never saved; its id is `<environment>~<remote id>`.
+  // Set on a remote environment's project, mirrored here and never saved; its id is `<environment>~<remote id>`,
+  // its `path` a `moodenv://` root that no local command can open, and `remotePath` the folder on that machine.
   environmentId?: string
+  remotePath?: string
 }
 
 export type PromptImage = { name: string; mediaType: string; dataBase64: string }
@@ -144,7 +146,14 @@ export type Thread = {
 // A project id, or the scratch folder of a no-project thread.
 export type LocationKey = string
 
-export type ActiveLocation = { key: LocationKey; root: string; name: string; project: Project | null }
+// A remote project's `root` is its `moodenv://` path: files and terminals reach that machine, git and search do not.
+export type ActiveLocation = {
+  key: LocationKey
+  root: string
+  name: string
+  project: Project | null
+  environmentId?: string
+}
 
 export type ThreadBucket = 'active' | 'snoozed' | 'settled' | 'archived'
 

@@ -3,15 +3,40 @@ import { useEffect } from 'react'
 import { toast } from 'sonner'
 import type { Command, CommandResult, DesktopPending, Event, Outcome } from '@mood-code/protocol'
 import type { ModelChoice } from '@/features/models/types'
+import { useSettingsDialog } from '@/features/settings/store'
+import {
+  openEnvironmentTerminal,
+  remoteTerminalExited,
+  remoteTerminalOutput,
+  remoteTerminalsConnected,
+  remoteTerminalsOffline
+} from '@/features/terminal/utils'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import type { PendingApproval, PendingQuestion } from '@/features/threads/types'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, Project, Prompt, SubThread, Thread } from '@/features/workspace/types'
 import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
-import type { ApprovalDecision, Environment, EnvironmentMessage, EnvironmentProbe, EnvironmentStatus } from '@/lib/ipc'
-import { OMITTED_ITEM_ID, STATUS_LABELS } from './constants'
-import { applyItemChange, mergeHead, parseRemoteKey, remoteKey, toLocalProject, toLocalThread } from './mirror'
+import type {
+  ApprovalDecision,
+  DirEntry,
+  Environment,
+  EnvironmentMessage,
+  EnvironmentProbe,
+  EnvironmentStatus,
+  SshProbe
+} from '@/lib/ipc'
+import { HIDDEN_NAMES, NOT_ON_REMOTE, OMITTED_ITEM_ID, STATUS_LABELS } from './constants'
+import {
+  applyItemChange,
+  isRemotePath,
+  mergeHead,
+  parseRemoteKey,
+  parseRemotePath,
+  remoteKey,
+  toLocalProject,
+  toLocalThread
+} from './mirror'
 import { useEnvironments } from './store'
 import type { RemoteProviders } from './types'
 
@@ -69,9 +94,9 @@ export const statusDetail = (status: EnvironmentStatus) => {
   }
 }
 
-// Shown on things that only work on this Mac for now, such as forks, pins and queue edits.
+// Shown on things that only work on this Mac for now, such as forks, pins, queue edits, git and search.
 export const refuseOnRemote = () => {
-  toast.info(t`Not available on remote environments yet`)
+  toast.info(translate(NOT_ON_REMOTE))
 }
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -147,7 +172,7 @@ const clearPending = (environmentId: string) => {
 
 const watchCounts = new Map<string, number>()
 
-const fetchThread = async (threadId: string) => {
+export const fetchRemoteThread = async (threadId: string) => {
   const key = parseRemoteKey(threadId)
   if (!key) return
   const result = await requestEnvironment(key.environmentId, { type: 'desktopThread', threadId: key.id })
@@ -161,18 +186,18 @@ const watchRemote = async (threadId: string) => {
   const key = parseRemoteKey(threadId)
   if (!key) return
   const watched = await requestEnvironment(key.environmentId, { type: 'watchThread', threadId: key.id })
-  if (watched) await fetchThread(threadId)
+  if (watched) await fetchRemoteThread(threadId)
 }
 
 // Kept per thread, so two splits showing one remote thread watch it once and the last to close unwatches it.
-const retain = (threadId: string) => {
+export const retainRemoteThread = (threadId: string) => {
   const count = watchCounts.get(threadId) ?? 0
   watchCounts.set(threadId, count + 1)
   const key = parseRemoteKey(threadId)
   if (count === 0 && key && isConnected(environmentById(key.environmentId)?.status)) void watchRemote(threadId)
 }
 
-const release = (threadId: string) => {
+export const releaseRemoteThread = (threadId: string) => {
   const count = (watchCounts.get(threadId) ?? 1) - 1
   if (count > 0) {
     watchCounts.set(threadId, count)
@@ -188,8 +213,8 @@ const release = (threadId: string) => {
 export const useRemoteThread = (threadId: string, environmentId: string | undefined) => {
   useEffect(() => {
     if (environmentId === undefined) return
-    retain(threadId)
-    return () => release(threadId)
+    retainRemoteThread(threadId)
+    return () => releaseRemoteThread(threadId)
   }, [threadId, environmentId])
 }
 
@@ -215,7 +240,7 @@ const sync = async (environmentId: string) => {
 const applyItems = (environmentId: string, event: Extract<Event, { type: 'desktopItems' }>) => {
   const threadId = remoteKey(environmentId, event.threadId)
   if (event.reset) {
-    void fetchThread(threadId)
+    void fetchRemoteThread(threadId)
     return
   }
   const items = event.items as Array<ChatItem>
@@ -257,6 +282,12 @@ const applyEvent = (environmentId: string, event: Event) => {
     case 'desktopProviders':
       useEnvironments.getState().setProviders(environmentId, event.providers as RemoteProviders)
       return
+    case 'terminalOutput':
+      remoteTerminalOutput(environmentId, event.terminalId, event.data)
+      return
+    case 'terminalExited':
+      remoteTerminalExited(environmentId, event.terminalId)
+      return
     default:
       return
   }
@@ -271,7 +302,11 @@ const handleMessage = (message: EnvironmentMessage) => {
     case 'status': {
       const before = environmentById(message.id)?.status
       useEnvironments.getState().setStatus(message.id, message.status)
-      if (message.status.state === 'connected' && !isConnected(before)) void sync(message.id)
+      if (message.status.state === 'connected' && !isConnected(before)) {
+        void sync(message.id)
+        remoteTerminalsConnected(message.id)
+      }
+      if (message.status.state !== 'connected' && isConnected(before)) remoteTerminalsOffline(message.id)
       return
     }
     case 'event':
@@ -336,7 +371,7 @@ export const remoteStart = async (project: Project, choice: ModelChoice | null, 
   })
   if (result?.type !== 'desktopStart') return null
   const threadId = remoteKey(environmentId, result.threadId)
-  await fetchThread(threadId)
+  await fetchRemoteThread(threadId)
   return threadId
 }
 
@@ -387,15 +422,94 @@ export const probeEnvironment = async (host: string, code: string): Promise<Envi
   }
 }
 
+const added = (environment: Environment) => {
+  const name = environment.name
+  toast.success(t`Added ${name}`)
+  return environment
+}
+
 export const pairEnvironment = async (probe: EnvironmentProbe): Promise<Environment | string> => {
   try {
-    const environment = await ipc.environmentPair(probe)
-    const name = environment.name
-    toast.success(t`Added ${name}`)
-    return environment
+    return added(await ipc.environmentPair(probe))
   } catch (error) {
     return errorText(error)
   }
+}
+
+export const probeSshEnvironment = async (host: string, user: string, port: number | null) => {
+  try {
+    return await ipc.environmentSshProbe(host, user, port)
+  } catch (error) {
+    return errorText(error)
+  }
+}
+
+export const pairSshEnvironment = async (probe: SshProbe): Promise<Environment | string> => {
+  try {
+    return added(await ipc.environmentSshPair(probe))
+  } catch (error) {
+    return errorText(error)
+  }
+}
+
+// The other computer may still show Allow; once this is cancelled, allowing there pairs nothing here.
+export const cancelEnvironmentPairing = () =>
+  ipc.environmentPairCancel().catch((error: unknown) => console.error('Could not cancel pairing', error))
+
+export const loadSshHosts = () =>
+  ipc.environmentSshHosts().catch((error: unknown) => {
+    console.error('Could not read ~/.ssh/config', error)
+    return []
+  })
+
+export const relayToEnvironment = async (environmentId: string, command: Command): Promise<Outcome> => {
+  try {
+    return await ipc.environmentRequest(environmentId, command)
+  } catch (error) {
+    return { status: 'error', error: { code: 'desktopNotReady', message: errorText(error), retryable: true } }
+  }
+}
+
+const fileResult = async (environmentId: string, command: Command) => {
+  const outcome = await ipc.environmentRequest(environmentId, command)
+  if (outcome.status === 'error') throw new Error(outcome.error.message)
+  return outcome.result
+}
+
+const projectPath = (path: string) => {
+  const at = parseRemotePath(path)
+  if (!at?.projectId) throw new Error(t`That path is not in a project on the other computer.`)
+  return { ...at, projectId: at.projectId }
+}
+
+const listRemoteDir = async (path: string): Promise<Array<DirEntry>> => {
+  const at = projectPath(path)
+  const result = await fileResult(at.environmentId, { type: 'fileList', projectId: at.projectId, path: at.relative })
+  if (result.type !== 'fileList') return []
+  const folder = path.replace(/\/$/, '')
+  return result.entries
+    .filter((entry) => !HIDDEN_NAMES.has(entry.name))
+    .map((entry) => ({
+      name: entry.name,
+      path: `${folder}/${entry.name}`,
+      isDir: entry.kind === 'directory',
+      isIgnored: false
+    }))
+}
+
+// Only whole text files open: saving a cut-off read would drop the rest of the file over there.
+const readRemoteFile = async (path: string) => {
+  const at = projectPath(path)
+  const result = await fileResult(at.environmentId, { type: 'fileRead', projectId: at.projectId, path: at.relative })
+  if (result.type !== 'fileRead') throw new Error(t`The other computer did not send the file.`)
+  if (result.binary || result.text === null) throw new Error(t`Binary file: not shown in the editor`)
+  if (result.truncated) throw new Error(t`That file is too large to open from another computer.`)
+  return result.text
+}
+
+const writeRemoteFile = async (path: string, text: string) => {
+  const at = projectPath(path)
+  await fileResult(at.environmentId, { type: 'fileWrite', projectId: at.projectId, path: at.relative, text })
 }
 
 export const renameEnvironment = async (id: string, name: string) => {
@@ -429,3 +543,22 @@ export const providersOf = (providers: RemoteProviders | undefined) =>
       instance,
       status: providers?.statuses.find((status) => status.id === instance.id) ?? null
     }))
+
+export const listDirAt = (path: string) => (isRemotePath(path) ? listRemoteDir(path) : ipc.listDir(path))
+
+export const readFileAt = (path: string) => (isRemotePath(path) ? readRemoteFile(path) : ipc.readFile(path))
+
+export const writeFileAt = (path: string, text: string) =>
+  isRemotePath(path) ? writeRemoteFile(path, text) : ipc.writeFile(path, text)
+
+export const openTerminalOn = (environment: Environment) => {
+  useSettingsDialog.getState().close()
+  openEnvironmentTerminal(environment.id, environment.name)
+}
+
+export const viaLabel = (environment: Environment) => {
+  if (environment.via === 'link' || !environment.ssh) return t`remote link`
+  const { host, user } = environment.ssh
+  const target = user ? `${user}@${host}` : host
+  return t`SSH ${target}`
+}

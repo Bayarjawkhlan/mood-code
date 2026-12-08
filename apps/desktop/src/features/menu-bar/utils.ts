@@ -5,6 +5,7 @@ import { focusChain, formatCombo, keysOf, singleStep } from '@/features/shortcut
 import { i18n, translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { MenuCommand, MenuEntry, MenuSpec } from '@/lib/ipc'
+import { isIdeWindow } from '@/lib/window'
 import { APP_MENU_ITEMS, KEY_EVENT_VALUES, MENUS, NATIVE_COMBOS, NATIVE_TITLES } from './constants'
 import type { MenuAction, MenuItemDef } from './types'
 
@@ -142,6 +143,8 @@ export const watchMenuBar = (navigate: ReturnType<typeof useNavigate>) => {
     const { commands, overrides } = useShortcuts.getState()
     const menu = buildMenu(commands, overrides)
     actions = menu.actions
+    // The menu bar is the app's; the main window sets it, and an IDE window only answers its items.
+    if (isIdeWindow) return
     const json = JSON.stringify(menu.spec)
     if (json === sent) return
     sent = json

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Outlet, createRootRoute, useParams, useRouter } from '@tanstack/react-router'
+import { Outlet, createRootRoute, useParams } from '@tanstack/react-router'
 import { usePanelRef } from 'react-resizable-panels'
 import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
@@ -13,6 +13,8 @@ import { useFiles } from '@/features/files/store'
 import { BranchGuardDialog } from '@/features/git/components/branch-guard-dialog'
 import { CommitDialog } from '@/features/git/components/commit-dialog'
 import { useGit } from '@/features/git/store'
+import { IdeWorkbench } from '@/features/ide-window/components/ide-workbench'
+import { syncAcrossWindows, watchSettingsRequests } from '@/features/ide-window/utils'
 import { watchMemory } from '@/features/memory/utils'
 import { PullRequestsDialog } from '@/features/pull-requests/components/pull-requests-dialog'
 import { watchPullRequests } from '@/features/pull-requests/utils'
@@ -40,12 +42,13 @@ import { watchUpdates } from '@/features/updates/utils'
 import { UsageDashboard } from '@/features/usage/components/usage-dashboard'
 import { useWorkspace } from '@/features/workspace/store'
 import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspace/utils'
+import { isIdeWindow } from '@/lib/window'
 
-export const Route = createRootRoute({ component: Page })
+// An IDE window shows only the editor, the bottom panel and the right sidebar, whatever its URL.
+export const Route = createRootRoute({ component: isIdeWindow ? IdeWorkbench : Page })
 
 function Page() {
   const { threadId } = useParams({ strict: false })
-  const router = useRouter()
 
   const location = useActiveLocation()
   const shownRoot = location?.root ?? null
@@ -56,8 +59,7 @@ function Page() {
   const refreshFiles = useFiles((state) => state.refreshLoaded)
   const refreshGit = useGit((state) => state.refresh)
   const draftOpen = useWorkspace((state) => state.draftOpen)
-  const isIdeView = useLayout((state) => state.ideView !== null)
-  const sidebarOpen = useLayout((state) => state.sidebarOpen && state.ideView === null)
+  const sidebarOpen = useLayout((state) => state.sidebarOpen)
   const rightSidebarOpen = useLayout((state) => state.rightSidebarOpen)
   const terminalOpen = useLayout((state) => state.terminalOpen)
   const zoom = useLayout((state) => state.zoom)
@@ -96,17 +98,9 @@ function Page() {
 
   useEffect(() => startScheduler(), [])
 
-  // Opening a thread or a draft always navigates; IDE view turns off once the route has changed, since the thread area
-  // mounting on the old route would close the draft. The launch load has no `fromLocation` and keeps IDE view.
-  useEffect(
-    () =>
-      router.subscribe('onResolved', ({ fromLocation, toLocation }) => {
-        if (!fromLocation) return
-        const opensThread = toLocation.pathname.startsWith('/threads') || useWorkspace.getState().draftOpen
-        if (opensThread) useLayout.getState().leaveIdeView()
-      }),
-    [router]
-  )
+  useEffect(() => syncAcrossWindows(), [])
+
+  useEffect(() => watchSettingsRequests(), [])
 
   useEffect(() => {
     applyZoom(zoom)
@@ -152,9 +146,8 @@ function Page() {
     if (isUserInteraction && height) setTerminalHeight(height)
   }
 
-  const hasEditorPanel = hasEditor || isIdeView
-  const hasEditorArea = hasEditorPanel || terminalOpen
-  const hasThreadArea = !isIdeView && (threadId !== undefined || draftOpen || !hasEditorArea)
+  const hasEditorArea = hasEditor || terminalOpen
+  const hasThreadArea = threadId !== undefined || draftOpen || !hasEditorArea
   return (
     <>
       <ResizablePanelGroup orientation='horizontal' className='h-full' onLayoutChanged={handleOuterLayoutChanged}>
@@ -195,12 +188,12 @@ function Page() {
                     className='h-full'
                     onLayoutChanged={handleEditorAreaLayoutChanged}
                   >
-                    {hasEditorPanel ? (
+                    {hasEditor ? (
                       <ResizablePanel id='editor' minSize={120}>
                         <EditorPanel />
                       </ResizablePanel>
                     ) : null}
-                    {hasEditorPanel && terminalOpen ? <ResizableHandle /> : null}
+                    {hasEditor && terminalOpen ? <ResizableHandle /> : null}
                     {terminalOpen ? (
                       <RememberedPanel id='bottom-panel' sizeKey='terminalHeight' panelRef={terminalRef} minSize={100}>
                         <TerminalPanel />

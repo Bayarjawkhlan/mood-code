@@ -2,6 +2,7 @@ import { msg } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { dictateAt, submitComposerAt } from '@/features/composer/utils'
 import { useEditor } from '@/features/editor/store'
+import { openIdeWindow } from '@/features/ide-window/utils'
 import { useSettingsDialog } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { startDraft, threadsByBucket } from '@/features/sidebar/utils'
@@ -123,12 +124,12 @@ registerCommands([
     run: () => useLayout.getState().toggleSidebar()
   },
   {
-    id: 'view.toggleIdeView',
-    title: msg`Toggle IDE view`,
+    id: 'view.openIdeWindow',
+    title: msg`Open IDE window`,
     category: 'View',
     defaultKeys: keys('Ctrl+Meta+KeyE'),
     when: 'always',
-    run: () => useLayout.getState().toggleIdeView()
+    run: () => openIdeWindow()
   },
   {
     id: 'view.toggleTerminal',

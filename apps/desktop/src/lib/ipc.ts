@@ -1,7 +1,14 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
-import { listen } from '@tauri-apps/api/event'
+import { emit, listen } from '@tauri-apps/api/event'
+import type { EventCallback } from '@tauri-apps/api/event'
 import { homeDir } from '@tauri-apps/api/path'
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import type { Command, FileTransferMode, Outcome, Event as RemoteEvent } from '@mood-code/protocol'
+import type { Settings } from '@/features/settings/types'
+import type { KeyOverrides } from '@/features/shortcuts/types'
+
+// Events Rust sends to one window (`emit_to`) reach a plain `listen` in every window, so those are heard here.
+const listenHere = <T>(event: string, handler: EventCallback<T>) => getCurrentWebviewWindow().listen<T>(event, handler)
 
 type UpdatesMode = 'ready' | 'development' | 'unconfigured'
 export type AppAbout = { version: string; tauriVersion: string; webviewVersion: string | null; updates: UpdatesMode }
@@ -618,6 +625,8 @@ export type MenuSpec = { app: Array<MenuEntry>; menus: Array<TopMenu> }
 // `repeat`: the item fired again from a held key.
 export type MenuCommand = { id: string; repeat: boolean }
 
+export type StateSync = { source: string; settings: Settings; overrides: KeyOverrides }
+
 export type FontFamily = { family: string; monospace: boolean }
 export type ThemeSort = 'downloadCount' | 'relevance' | 'averageRating' | 'timestamp'
 // `icon` is a data URL; Rust fetched it so the web view makes no request.
@@ -943,7 +952,7 @@ export const ipc = {
   lspSend: (root: string, messages: Array<string>) => invoke<void>('lsp_send', { root, messages }),
   lspStop: (root: string) => invoke<void>('lsp_stop', { root }),
   onFsChanged: (handler: (paths: Array<string>) => void) =>
-    listen<Array<string>>('fs-changed', (event) => handler(event.payload)),
+    listenHere<Array<string>>('fs-changed', (event) => handler(event.payload)),
   powerKeepAwake: (on: boolean) => invoke<void>('power_keep_awake', { on }),
   appSetQuitMode: (mode: QuitMode) => invoke<void>('app_set_quit_mode', { mode }),
   appQuit: () => invoke<void>('app_quit'),
@@ -962,8 +971,20 @@ export const ipc = {
   // No-op off macOS. Until the first call the app keeps its built-in menu.
   menuSet: (spec: MenuSpec) => invoke<void>('menu_set', { spec }),
   onMenuCommand: (handler: (command: MenuCommand) => void) =>
-    listen<MenuCommand>('menu-command', (event) => handler(event.payload)),
+    listenHere<MenuCommand>('menu-command', (event) => handler(event.payload)),
   windowClose: () => invoke<void>('window_close'),
+  windowLabel: () => getCurrentWebviewWindow().label,
+  ideWindowOpen: (key: string, title: string) => invoke<void>('ide_window_open', { key, title }),
+  windowShowSettings: (section: string | null) => invoke<void>('window_show_settings', { section }),
+  onOpenSettings: (handler: (section: string | null) => void) =>
+    listenHere<string | null>('open-settings', (event) => handler(event.payload)),
+  // Reaches every window, the sender included; the payload names its source.
+  stateSyncSend: (payload: StateSync) => emit('state-sync', payload),
+  onStateSync: (handler: (payload: StateSync) => void) =>
+    listen<StateSync>('state-sync', (event) => handler(event.payload)),
+  onWindowCloseRequested: (handler: (event: { preventDefault: () => void }) => void) =>
+    getCurrentWebviewWindow().onCloseRequested(handler),
+  windowDestroy: () => getCurrentWebviewWindow().destroy(),
   schedulerSync: (entries: Array<ScheduleEntry>) => invoke<void>('scheduler_sync', { entries }),
   // Rejects with a message when a custom cron pattern is invalid; empty for a manual repeat.
   schedulePreview: (repeat: Repeat, count: number) => invoke<Array<number>>('schedule_preview', { repeat, count }),

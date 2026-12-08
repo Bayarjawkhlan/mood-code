@@ -599,6 +599,11 @@ export const reloadIfClean = async (path: string) => {
 
 export const isOpenBuffer = (path: string) => buffers.has(path)
 
+// Another window may have saved a file this one shows, from a folder this window does not watch.
+export const reloadOpenBuffers = () => {
+  for (const path of buffers.keys()) void reloadIfClean(path)
+}
+
 const selectedText = (view: EditorView) =>
   view.state.selection.ranges
     .filter((range) => !range.empty)
@@ -818,6 +823,21 @@ export const saveAndClose = async (request: CloseRequest) => {
 }
 
 export const closeTab = (ref: TabRef) => requestClose([ref])
+
+const hasUnsavedTabs = () => Object.values(useEditor.getState().dirty).some(Boolean)
+
+export const unsavedTabs = () => {
+  const { groups, dirty } = useEditor.getState()
+  return groups
+    .flatMap((group) => group.tabs)
+    .filter((tab, index, all) => dirty[tab.id] && all.findIndex((other) => other.id === tab.id) === index)
+}
+
+// True when nothing is left unsaved; a save that fails keeps its tab dirty.
+export const saveUnsavedTabs = async () => {
+  await Promise.all(unsavedTabs().map(saveTab))
+  return !hasUnsavedTabs()
+}
 
 export const closeOthers = (ref: TabRef) =>
   requestClose(refsOf(ref.groupId, groupOf(ref.groupId)?.tabs.filter((tab) => tab.id !== ref.tabId) ?? []))

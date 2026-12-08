@@ -53,6 +53,8 @@ fn observer(slot: &ObserverSlot) -> Option<Observer> {
 }
 
 struct Terminal {
+    // The window that opened it; closing that window ends its shells.
+    owner: Option<String>,
     master: Box<dyn MasterPty + Send>,
     writer: Arc<Mutex<Box<dyn Write + Send>>>,
     killer: Box<dyn ChildKiller + Send + Sync>,
@@ -303,6 +305,7 @@ impl Terminals {
         lock(&self.terminals)?.insert(
             id,
             Terminal {
+                owner: None,
                 master: pair.master,
                 writer: Arc::new(Mutex::new(writer)),
                 killer: child.clone_killer(),
@@ -383,6 +386,29 @@ impl Terminals {
         Ok(())
     }
 
+    fn set_owner(&self, id: u32, owner: &str) -> AppResult<()> {
+        if let Some(terminal) = lock(&self.terminals)?.get_mut(&id) {
+            terminal.owner = Some(owner.to_owned());
+        }
+        Ok(())
+    }
+
+    fn close_owned_by(&self, owner: &str) {
+        let drained: Vec<Terminal> = match self.terminals.lock() {
+            Ok(mut map) => {
+                let ids: Vec<u32> = map
+                    .iter()
+                    .filter(|(_, terminal)| terminal.owner.as_deref() == Some(owner))
+                    .map(|(id, _)| *id)
+                    .collect();
+                ids.iter().filter_map(|id| map.remove(id)).collect()
+            }
+            Err(_) => return,
+        };
+        drained.into_iter().for_each(Terminal::kill);
+    }
+
+    #[cfg(test)]
     pub fn close_all(&self) {
         let drained: Vec<Terminal> = match self.terminals.lock() {
             Ok(mut map) => map.drain().map(|(_, terminal)| terminal).collect(),
@@ -400,6 +426,7 @@ fn unknown(id: u32) -> AppError {
 #[tauri::command]
 pub async fn terminal_open(
     app: AppHandle,
+    window: Window,
     state: State<'_, Terminals>,
     history: State<'_, History>,
     cwd: Option<String>,
@@ -438,7 +465,9 @@ pub async fn terminal_open(
     let sink: Sink = Box::new(move |event| {
         let _ = on_data.send(event);
     });
-    state.open(command, pty_size(cols, rows), sink, recorder)
+    let id = state.open(command, pty_size(cols, rows), sink, recorder)?;
+    state.set_owner(id, window.label())?;
+    Ok(id)
 }
 
 #[tauri::command]
@@ -463,7 +492,7 @@ pub async fn terminal_close(state: State<'_, Terminals>, id: u32) -> AppResult<(
 
 pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
     if let WindowEvent::Destroyed = event {
-        window.state::<Terminals>().close_all();
+        window.state::<Terminals>().close_owned_by(window.label());
     }
 }
 

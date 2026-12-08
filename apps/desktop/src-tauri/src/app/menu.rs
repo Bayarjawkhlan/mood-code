@@ -358,20 +358,22 @@ pub fn on_menu_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
             id: command.to_owned(),
             repeat: app.state::<KeyRepeat>().0.load(Ordering::Relaxed),
         };
-        let _ = app.emit("menu-command", payload);
+        if let Some(window) = focused_window(app) {
+            let _ = app.emit_to(window.label(), "menu-command", payload);
+        }
         return;
     }
     match id {
         QUIT_ID => quit(app),
         #[cfg(debug_assertions)]
         RELOAD_ID => {
-            if let Some(window) = app.get_webview_window("main") {
+            if let Some(window) = focused_window(app) {
                 let _ = window.reload();
             }
         }
         #[cfg(debug_assertions)]
         DEVTOOLS_ID => {
-            if let Some(window) = app.get_webview_window("main") {
+            if let Some(window) = focused_window(app) {
                 if window.is_devtools_open() {
                     window.close_devtools();
                 } else {
@@ -381,6 +383,17 @@ pub fn on_menu_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
         }
         _ => {}
     }
+}
+
+// The menu bar is the app's, so its keys go to the window in front, or the main window when none is.
+#[cfg(target_os = "macos")]
+fn focused_window<R: Runtime>(app: &AppHandle<R>) -> Option<tauri::WebviewWindow<R>> {
+    let windows = app.webview_windows();
+    windows
+        .values()
+        .find(|window| window.is_focused().unwrap_or(false))
+        .or_else(|| windows.get(crate::app::window::MAIN_WINDOW))
+        .cloned()
 }
 
 // ⌘Q always really quits (exit code 0), even when closing the window only hides it.

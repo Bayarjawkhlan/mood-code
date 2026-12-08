@@ -58,37 +58,40 @@ pub struct SearchSummary {
     pub cancelled: bool,
 }
 
+// Keyed by window label and search id: each window counts its own ids.
+type SearchKey = (String, u32);
+
 #[derive(Default)]
 pub struct Searches {
-    running: Mutex<HashMap<u32, Arc<AtomicBool>>>,
+    running: Mutex<HashMap<SearchKey, Arc<AtomicBool>>>,
 }
 
 impl Searches {
-    // Only one search runs at a time: starting one cancels the rest.
-    fn start(&self, id: u32) -> AppResult<Arc<AtomicBool>> {
+    // Only one search runs at a time per window: starting one cancels the window's others.
+    fn start(&self, key: SearchKey) -> AppResult<Arc<AtomicBool>> {
         let mut running = self.lock()?;
-        for token in running.values() {
+        for (_, token) in running.iter().filter(|((label, _), _)| *label == key.0) {
             token.store(true, Ordering::Relaxed);
         }
         let token = Arc::new(AtomicBool::new(false));
-        running.insert(id, Arc::clone(&token));
+        running.insert(key, Arc::clone(&token));
         Ok(token)
     }
 
-    fn finish(&self, id: u32) {
+    fn finish(&self, key: &SearchKey) {
         if let Ok(mut running) = self.running.lock() {
-            running.remove(&id);
+            running.remove(key);
         }
     }
 
-    fn cancel(&self, id: u32) -> AppResult<()> {
-        if let Some(token) = self.lock()?.get(&id) {
+    fn cancel(&self, key: &SearchKey) -> AppResult<()> {
+        if let Some(token) = self.lock()?.get(key) {
             token.store(true, Ordering::Relaxed);
         }
         Ok(())
     }
 
-    fn lock(&self) -> AppResult<std::sync::MutexGuard<'_, HashMap<u32, Arc<AtomicBool>>>> {
+    fn lock(&self) -> AppResult<std::sync::MutexGuard<'_, HashMap<SearchKey, Arc<AtomicBool>>>> {
         self.running
             .lock()
             .map_err(|_| AppError::msg("Search is unavailable."))
@@ -352,26 +355,32 @@ pub fn search_tree(
 
 #[tauri::command]
 pub async fn search_start(
+    window: tauri::Window,
     state: State<'_, Searches>,
     id: u32,
     root: String,
     query: SearchQuery,
     on_result: Channel<SearchFile>,
 ) -> AppResult<SearchSummary> {
-    let token = state.start(id)?;
+    let key = (window.label().to_owned(), id);
+    let token = state.start(key.clone())?;
     let result = blocking(move || {
         search_tree(Path::new(&root), &query, &token, &|file| {
             let _ = on_result.send(file);
         })
     })
     .await;
-    state.finish(id);
+    state.finish(&key);
     result
 }
 
 #[tauri::command]
-pub async fn search_cancel(state: State<'_, Searches>, id: u32) -> AppResult<()> {
-    state.cancel(id)
+pub async fn search_cancel(
+    window: tauri::Window,
+    state: State<'_, Searches>,
+    id: u32,
+) -> AppResult<()> {
+    state.cancel(&(window.label().to_owned(), id))
 }
 
 #[cfg(test)]
@@ -532,15 +541,18 @@ mod tests {
     }
 
     #[test]
-    fn starting_a_search_cancels_the_running_one() {
+    fn starting_a_search_cancels_the_running_one_in_its_window_only() {
         let searches = Searches::default();
-        let first = searches.start(1).unwrap();
-        let second = searches.start(2).unwrap();
+        let key = |label: &str, id: u32| (label.to_owned(), id);
+        let other = searches.start(key("ide-1", 1)).unwrap();
+        let first = searches.start(key("main", 1)).unwrap();
+        let second = searches.start(key("main", 2)).unwrap();
         assert!(first.load(Ordering::Relaxed));
         assert!(!second.load(Ordering::Relaxed));
-        searches.cancel(2).unwrap();
+        assert!(!other.load(Ordering::Relaxed));
+        searches.cancel(&key("main", 2)).unwrap();
         assert!(second.load(Ordering::Relaxed));
-        searches.finish(2);
-        searches.cancel(2).unwrap();
+        searches.finish(&key("main", 2));
+        searches.cancel(&key("main", 2)).unwrap();
     }
 }

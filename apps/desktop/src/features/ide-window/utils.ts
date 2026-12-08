@@ -1,0 +1,89 @@
+import { t } from '@lingui/core/macro'
+import { toast } from 'sonner'
+import { baseName } from '@/features/files/paths'
+import { SETTINGS_SECTIONS } from '@/features/settings/constants'
+import { useSettings, useSettingsDialog } from '@/features/settings/store'
+import { useLayout } from '@/features/shell/store'
+import { useShortcuts } from '@/features/shortcuts/store'
+import { useWorkspace } from '@/features/workspace/store'
+import type { LocationKey } from '@/features/workspace/types'
+import { ipc } from '@/lib/ipc'
+import { ideWindowKey } from '@/lib/window'
+
+export const openIdeWindowFor = (key: LocationKey) => {
+  const project = useWorkspace.getState().projects.find((item) => item.id === key)
+  if (project?.environmentId !== undefined) {
+    toast.error(t`Not available on remote environments yet`)
+    return
+  }
+  const name = project?.name ?? baseName(key)
+  ipc.ideWindowOpen(key, t`${name} — IDE`).catch((error: unknown) => {
+    const reason = String(error)
+    toast.error(t`Could not open the IDE window`, { description: reason })
+  })
+}
+
+export const openIdeWindow = () => {
+  const key = useWorkspace.getState().activeProjectKey
+  if (key === null) toast(t`Open a project to use the IDE window`)
+  else openIdeWindowFor(key)
+}
+
+// The IDE window shows only its own project, whatever thread the saved state last focused.
+export const startIdeWindow = () => {
+  if (ideWindowKey === null) return
+  useWorkspace.setState({ activeProjectKey: ideWindowKey, draftOpen: false })
+  useLayout.setState({ rightSidebarOpen: true })
+}
+
+const settingsSnapshot = () => {
+  const { update: _update, ...settings } = useSettings.getState()
+  return settings
+}
+
+// Settings and keybindings changed in any window apply in every window; the main window then saves them.
+export const syncAcrossWindows = () => {
+  const source = ipc.windowLabel()
+  let isApplying = false
+  const send = () => {
+    if (isApplying) return
+    const payload = { source, settings: settingsSnapshot(), overrides: useShortcuts.getState().overrides }
+    ipc.stateSyncSend(payload).catch((error: unknown) => console.error('Could not share the settings', error))
+  }
+  const stopSettings = useSettings.subscribe(send)
+  const stopShortcuts = useShortcuts.subscribe((state, previous) => {
+    if (state.overrides !== previous.overrides) send()
+  })
+  const stopListening = ipc.onStateSync((payload) => {
+    if (payload.source === source) return
+    isApplying = true
+    try {
+      useSettings.setState(payload.settings)
+      useShortcuts.setState({ overrides: payload.overrides })
+    } finally {
+      isApplying = false
+    }
+  })
+  return () => {
+    stopSettings()
+    stopShortcuts()
+    void stopListening.then((stop) => stop())
+  }
+}
+
+// Settings live in the main window, which owns the saved state; an IDE window hands every open request to it.
+export const forwardSettingsToMain = () =>
+  useSettingsDialog.subscribe((state, previous) => {
+    if (!state.isOpen || previous.isOpen) return
+    useSettingsDialog.getState().close()
+    ipc
+      .windowShowSettings(state.section)
+      .catch((error: unknown) => console.error('Could not open settings in the main window', error))
+  })
+
+export const watchSettingsRequests = () => {
+  const stop = ipc.onOpenSettings((section) => {
+    useSettingsDialog.getState().open(SETTINGS_SECTIONS.find((item) => item.id === section)?.id)
+  })
+  return () => void stop.then((unlisten) => unlisten())
+}

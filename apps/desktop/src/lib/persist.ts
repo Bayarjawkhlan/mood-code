@@ -54,7 +54,6 @@ type PersistedState = {
   workspace: Pick<WorkspaceState, 'projects' | 'threads' | 'projectFilter' | 'lastThreadId' | 'activeProjectKey'>
   layout: Pick<
     LayoutState,
-    | 'ideView'
     | 'sidebarOpen'
     | 'rightSidebarOpen'
     | 'rightSidebarTab'
@@ -335,7 +334,8 @@ const parseSettings = (raw: unknown): Settings => {
   }
 }
 
-// Layouts before version 4 also kept `editorOpen`, `terminalPosition` and `terminalWidth`; they are dropped here.
+// Layouts before version 4 also kept `editorOpen`, `terminalPosition` and `terminalWidth`, and spec 0035 kept
+// `ideView`; they are dropped here, so the main window always shows the threads again.
 const parseLayout = (raw: unknown): PersistedState['layout'] => {
   const stored = isRecord(raw) ? raw : {}
   const defaults = useLayout.getState()
@@ -343,17 +343,10 @@ const parseLayout = (raw: unknown): PersistedState['layout'] => {
   const terminalOpen = typeof stored.terminalOpen === 'boolean' ? stored.terminalOpen : defaults.terminalOpen
   const rightSidebarOpen =
     typeof stored.rightSidebarOpen === 'boolean' ? stored.rightSidebarOpen : defaults.rightSidebarOpen
-  const ideView = isRecord(stored.ideView)
-    ? {
-        rightSidebarOpen: stored.ideView.rightSidebarOpen === true,
-        rightSidebarTab: oneOf(stored.ideView.rightSidebarTab, RIGHT_SIDEBAR_TAB_IDS, defaults.rightSidebarTab)
-      }
-    : null
   return {
-    ideView,
     sidebarOpen: typeof stored.sidebarOpen === 'boolean' ? stored.sidebarOpen : defaults.sidebarOpen,
-    // The bottom panel or IDE view at launch opens the right sidebar with it, as turning either on does.
-    rightSidebarOpen: rightSidebarOpen || terminalOpen || ideView !== null,
+    // The bottom panel opening at launch opens the right sidebar with it, as opening it any other way does.
+    rightSidebarOpen: rightSidebarOpen || terminalOpen,
     rightSidebarTab: oneOf(stored.rightSidebarTab, RIGHT_SIDEBAR_TAB_IDS, defaults.rightSidebarTab),
     terminalOpen,
     terminalHeight: numberOr(stored.terminalHeight, defaults.terminalHeight),
@@ -518,7 +511,6 @@ const snapshot = (): PersistedState => {
     settings,
     workspace: localWorkspace(workspace),
     layout: {
-      ideView: layout.ideView,
       sidebarOpen: layout.sidebarOpen,
       rightSidebarOpen: layout.rightSidebarOpen,
       rightSidebarTab: layout.rightSidebarTab,
@@ -554,7 +546,9 @@ const moveImageToFile = async (project: Project): Promise<Project> => {
   }
 }
 
-export const hydrate = async (): Promise<string | null> => {
+// An IDE window reads the state but never writes it: the main window owns state.json, and settings reach it through
+// `state-sync` instead.
+export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {}): Promise<string | null> => {
   let parsed: Parsed
   try {
     const [raw, home] = await Promise.all([ipc.loadState(), ipc.homeDir().catch(() => null)])
@@ -564,7 +558,7 @@ export const hydrate = async (): Promise<string | null> => {
   }
 
   let notice: string | null = null
-  if (parsed.kind === 'unreadable') {
+  if (parsed.kind === 'unreadable' && !readOnly) {
     console.error('Could not load saved state:', parsed.reason)
     try {
       const backup = await ipc.backupState()
@@ -581,7 +575,7 @@ export const hydrate = async (): Promise<string | null> => {
   let movedImages = false
   if (parsed.kind === 'loaded') {
     const { workspace } = parsed.state
-    const projects = await Promise.all(workspace.projects.map(moveImageToFile))
+    const projects = readOnly ? workspace.projects : await Promise.all(workspace.projects.map(moveImageToFile))
     movedImages = projects.some((project, index) => project !== workspace.projects[index])
     useSettings.setState(parsed.state.settings)
     useWorkspace.setState({ ...workspace, projects })
@@ -594,6 +588,7 @@ export const hydrate = async (): Promise<string | null> => {
     hydrateMemory(parsed.state.memory, workspace.threads)
   }
   void initProviders()
+  if (readOnly) return null
 
   let timer: ReturnType<typeof setTimeout> | undefined
   const save = () => {

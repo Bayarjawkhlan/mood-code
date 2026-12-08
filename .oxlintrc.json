@@ -255,8 +255,25 @@
         "expo/no-env-var-destructuring": "error",
         "expo/no-dynamic-env-var": "error",
         "sort-imports": ["error", { "ignoreDeclarationSort": true, "ignoreCase": false }],
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@lingui/core/macro",
+                "importNames": ["t"],
+                "message": "Use `t` from useLingui() (@lingui/react/macro) so the text follows a language switch."
+              }
+            ]
+          }
+        ],
         "no-unused-vars": ["warn", { "vars": "all", "args": "none", "ignoreRestSiblings": true, "caughtErrors": "all" }]
       }
+    },
+    {
+      // Metro and Babel load these with require(), so they stay CommonJS.
+      "files": ["apps/native/{babel,metro}.config.js"],
+      "rules": { "typescript/no-require-imports": "off" }
     },
     {
       // node:test tracks the promise that a top-level test() or describe() returns

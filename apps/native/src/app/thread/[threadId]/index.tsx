@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo } from 'react'
 
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, View } from 'react-native'
 
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { ChatItemView } from '@mood-code/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -20,6 +22,7 @@ import { showActions } from '@/lib/action-sheet'
 import { elapsed } from '@/lib/time'
 import { useKeyboardVisible } from '@/lib/use-keyboard-visible'
 import { useNow } from '@/lib/use-now'
+import { i18n } from '@/locales/i18n'
 import { useActiveDesktop, useCapability, useConnection } from '@/stores/connection'
 import { patchThread, useProject, useThread } from '@/stores/threads'
 import { transcriptKey, useDetail, useTranscript } from '@/stores/transcripts'
@@ -29,49 +32,61 @@ const SIDE = 20
 
 function WorkingLine({ since }: { since: number | null }) {
   const theme = useTheme()
+  const { t } = useLingui()
   const now = useNow(1000)
+  const duration = since ? elapsed(t, since, now) : null
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 4 }}>
       <Spinner color={theme.working} />
       <Txt variant='meta' weight='semibold' color={theme.working}>
-        Working{since ? ` · ${elapsed(since, now)}` : ''}
+        {duration ? t`Working · ${duration}` : t`Working`}
       </Txt>
     </View>
   )
 }
 
-async function openTerminalMenu(projectId: string, projectName: string) {
+async function openTerminalMenu(projectId: string, projectName: string | undefined) {
   let terminals: { terminalId: string; title: string }[] = []
   try {
     terminals = (await request({ type: 'terminalList', projectId })).terminals
   } catch (error) {
-    Alert.alert('Terminals unavailable', errorMessage(error))
+    Alert.alert(i18n._(msg`Terminals unavailable`), errorMessage(error))
     return
   }
   const open = (terminalId: string, title: string) =>
-    router.push({ pathname: '/terminal/[terminalId]', params: { terminalId, title, projectName } })
+    router.push({ pathname: '/terminal/[terminalId]', params: { terminalId, title, projectName: projectName ?? '' } })
+  const count = terminals.length + 1
+  const message =
+    terminals.length > 0
+      ? projectName
+        ? i18n._(msg`Shells running in ${projectName}`)
+        : i18n._(msg`Shells running in this project`)
+      : projectName
+        ? i18n._(msg`No shells are open for ${projectName} yet.`)
+        : i18n._(msg`No shells are open for this project yet.`)
   showActions(
-    'Terminal',
+    i18n._(msg`Terminal`),
     [
       ...terminals.map((terminal) => ({
         label: terminal.title,
         onPress: () => open(terminal.terminalId, terminal.title)
       })),
       {
-        label: 'Open new terminal',
+        label: i18n._(msg`Open new terminal`),
         onPress: () =>
           void request({ type: 'terminalOpen', projectId, cols: 48, rows: 24 })
-            .then((result) => open(result.terminalId, `Terminal ${terminals.length + 1}`))
-            .catch((error: unknown) => Alert.alert('Could not open a terminal', errorMessage(error)))
+            .then((result) => open(result.terminalId, i18n._(msg`Terminal ${count}`)))
+            .catch((error: unknown) => Alert.alert(i18n._(msg`Could not open a terminal`), errorMessage(error)))
       }
     ],
-    terminals.length === 0 ? `No shells are open for ${projectName} yet.` : `Shells running in ${projectName}`
+    message
   )
 }
 
 export default function ThreadScreen() {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
+  const { t } = useLingui()
   const headerInset = useHeaderInset()
   const params = useLocalSearchParams<{ threadId: string; sub?: string; title?: string }>()
   const threadId = params.threadId
@@ -117,8 +132,8 @@ export default function ThreadScreen() {
     [data, running, threadId]
   )
 
-  const title = subThreadId ? (params.title ?? 'Sub-thread') : (thread?.title ?? 'Thread')
-  const subtitle = [subThreadId ? 'Sub-thread' : project?.name, desktop?.machineName].filter(Boolean).join(' · ')
+  const title = subThreadId ? (params.title ?? t`Sub-thread`) : (thread?.title ?? t`Thread`)
+  const subtitle = [subThreadId ? t`Sub-thread` : project?.name, desktop?.machineName].filter(Boolean).join(' · ')
   const projectId = thread?.projectId ?? null
   const showTools = !subThreadId && projectId !== null && (canTerminal || canFiles)
 
@@ -142,12 +157,12 @@ export default function ThreadScreen() {
     >
       <View style={{ flex: 1 }}>
         {transcript.loading && transcript.items.length === 0 ? (
-          <StateView loading message={connected ? 'Loading the thread…' : 'Waiting for the desktop…'} />
+          <StateView loading message={connected ? t`Loading the thread…` : t`Waiting for the desktop…`} />
         ) : transcript.error && transcript.items.length === 0 ? (
           <StateView
-            title='Could not load this thread'
+            title={t`Could not load this thread`}
             message={transcript.error}
-            action={{ label: 'Try again', onPress: () => void loadTail(threadId, subThreadId) }}
+            action={{ label: t`Try again`, onPress: () => void loadTail(threadId, subThreadId) }}
           />
         ) : (
           <FlatList
@@ -161,13 +176,15 @@ export default function ThreadScreen() {
                 <ActivityIndicator style={{ paddingVertical: 16 }} color={theme.textSecondary} />
               ) : !transcript.hasMore && data.length > 0 ? (
                 <Txt variant='caption' tone='tertiary' style={{ textAlign: 'center', paddingVertical: 16 }}>
-                  Start of the thread
+                  <Trans>Start of the thread</Trans>
                 </Txt>
               ) : undefined
             }
             ListEmptyComponent={
               <View style={{ paddingVertical: 60, alignItems: 'center' }}>
-                <Txt tone='secondary'>No messages yet.</Txt>
+                <Txt tone='secondary'>
+                  <Trans>No messages yet.</Trans>
+                </Txt>
               </View>
             }
             onEndReached={() => void loadOlder(threadId, subThreadId)}
@@ -187,7 +204,7 @@ export default function ThreadScreen() {
             }}
           >
             <Composer
-              placeholder={thread?.agent.toLowerCase().includes('codex') ? 'Ask Codex…' : 'Ask Claude…'}
+              placeholder={thread?.agent.toLowerCase().includes('codex') ? t`Ask Codex…` : t`Ask Claude…`}
               running={running}
               queued={detail.queued}
               disabled={!connected}
@@ -205,13 +222,13 @@ export default function ThreadScreen() {
                 buttons={[
                   {
                     icon: 'terminal',
-                    label: 'Terminals',
+                    label: t`Terminals`,
                     hidden: !canTerminal,
-                    onPress: () => void openTerminalMenu(projectId, project?.name ?? 'this project')
+                    onPress: () => void openTerminalMenu(projectId, project?.name)
                   },
                   {
                     icon: 'folder',
-                    label: 'Files',
+                    label: t`Files`,
                     hidden: !canFiles,
                     onPress: () => router.push({ pathname: '/thread/[threadId]/files', params: { threadId } })
                   }

@@ -2,13 +2,17 @@ import { useEffect, useMemo } from 'react'
 
 import { Appearance } from 'react-native'
 
+import { I18nProvider } from '@lingui/react'
+import { useLingui } from '@lingui/react/macro'
 import { useFonts } from 'expo-font'
+import { useLocales } from 'expo-localization'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
 import { initSession } from '@/connection/session'
+import { activateLanguage, i18n } from '@/locales/i18n'
 import { useConnection } from '@/stores/connection'
 import { FONTS, FONT_ASSETS } from '@/theme/fonts'
 import { useTheme } from '@/theme/use-theme'
@@ -23,10 +27,52 @@ async function bootstrap() {
 
 let started = false
 
+function AppStack() {
+  const theme = useTheme()
+  const { t } = useLingui()
+
+  const sheet = {
+    presentation: 'formSheet' as const,
+    sheetGrabberVisible: true,
+    sheetAllowedDetents: [0.92],
+    headerShown: false,
+    contentStyle: { backgroundColor: theme.background }
+  }
+
+  return (
+    <Stack
+      screenOptions={{
+        contentStyle: { backgroundColor: theme.background },
+        headerShadowVisible: false,
+        headerBackButtonDisplayMode: 'minimal',
+        headerTintColor: theme.text,
+        headerTitleStyle: { fontFamily: FONTS.bold, color: theme.text }
+      }}
+    >
+      <Stack.Screen name='(main)/index' options={{ headerShown: false }} />
+      <Stack.Screen name='(onboarding)/welcome' options={{ headerShown: false, animation: 'fade' }} />
+      <Stack.Screen
+        name='(onboarding)/scan'
+        options={{ title: t`Scan QR code`, headerTransparent: true, headerTintColor: '#FFFFFF' }}
+      />
+      <Stack.Screen name='pair' options={{ headerShown: false, gestureEnabled: false }} />
+      <Stack.Screen name='new-thread' options={sheet} />
+      <Stack.Screen name='settings' options={sheet} />
+      <Stack.Screen name='licenses' options={{ ...sheet, headerShown: true, title: t`Licenses` }} />
+      <Stack.Screen name='thread/[threadId]/index' options={{ headerShown: false }} />
+      <Stack.Screen name='thread/[threadId]/files' options={{ headerShown: false }} />
+      <Stack.Screen name='thread/[threadId]/file' options={{ headerShown: false }} />
+      <Stack.Screen name='terminal/[terminalId]' options={{ headerShown: false }} />
+    </Stack>
+  )
+}
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(FONT_ASSETS)
   const ready = useConnection((state) => state.ready)
   const appearance = useConnection((state) => state.settings.appearance)
+  const language = useConnection((state) => state.settings.language)
+  const systemLocales = useLocales()
   const theme = useTheme()
 
   useEffect(() => {
@@ -38,6 +84,10 @@ export default function RootLayout() {
   useEffect(() => {
     Appearance.setColorScheme(appearance === 'system' ? 'unspecified' : appearance)
   }, [appearance])
+
+  useEffect(() => {
+    activateLanguage(language)
+  }, [language, systemLocales])
 
   const loaded = (fontsLoaded || fontError !== null) && ready
   useEffect(() => {
@@ -61,44 +111,14 @@ export default function RootLayout() {
 
   if (!loaded) return null
 
-  const sheet = {
-    presentation: 'formSheet' as const,
-    sheetGrabberVisible: true,
-    sheetAllowedDetents: [0.92],
-    sheetCornerRadius: 34,
-    headerShown: false,
-    contentStyle: { backgroundColor: theme.background }
-  }
-
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeProvider value={navigationTheme}>
-        <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
-        <Stack
-          screenOptions={{
-            contentStyle: { backgroundColor: theme.background },
-            headerShadowVisible: false,
-            headerBackButtonDisplayMode: 'minimal',
-            headerTintColor: theme.text,
-            headerTitleStyle: { fontFamily: FONTS.bold, color: theme.text }
-          }}
-        >
-          <Stack.Screen name='(main)/index' options={{ headerShown: false }} />
-          <Stack.Screen name='(onboarding)/welcome' options={{ headerShown: false, animation: 'fade' }} />
-          <Stack.Screen
-            name='(onboarding)/scan'
-            options={{ title: 'Scan QR code', headerTransparent: true, headerTintColor: '#FFFFFF' }}
-          />
-          <Stack.Screen name='pair' options={{ headerShown: false, gestureEnabled: false }} />
-          <Stack.Screen name='new-thread' options={sheet} />
-          <Stack.Screen name='settings' options={sheet} />
-          <Stack.Screen name='licenses' options={{ ...sheet, headerShown: true, title: 'Licenses' }} />
-          <Stack.Screen name='thread/[threadId]/index' options={{ headerShown: false }} />
-          <Stack.Screen name='thread/[threadId]/files' options={{ headerShown: false }} />
-          <Stack.Screen name='thread/[threadId]/file' options={{ headerShown: false }} />
-          <Stack.Screen name='terminal/[terminalId]' options={{ headerShown: false }} />
-        </Stack>
-      </ThemeProvider>
+      <I18nProvider i18n={i18n}>
+        <ThemeProvider value={navigationTheme}>
+          <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
+          <AppStack />
+        </ThemeProvider>
+      </I18nProvider>
     </GestureHandlerRootView>
   )
 }

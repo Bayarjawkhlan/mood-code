@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 
 import { ActivityIndicator, Image, View } from 'react-native'
 
+import { Trans, useLingui } from '@lingui/react/macro'
 import { router } from 'expo-router'
+import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Icon } from '@/components/icon'
@@ -10,6 +12,7 @@ import { PillButton } from '@/components/state-view'
 import { Txt } from '@/components/text'
 import { clearPairing, startPairing } from '@/connection/session'
 import { takePairLink } from '@/features/pairing/pending-link'
+import { appear, disappear } from '@/lib/motion'
 import { useConnection } from '@/stores/connection'
 import { useTheme } from '@/theme/use-theme'
 
@@ -35,7 +38,7 @@ function Fingerprint({ value }: { value: string }) {
         tone='secondary'
         style={{ letterSpacing: 0.8, textTransform: 'uppercase' }}
       >
-        This phone’s key
+        <Trans>This phone’s key</Trans>
       </Txt>
       <Txt
         mono
@@ -52,6 +55,7 @@ function Fingerprint({ value }: { value: string }) {
 export default function PairScreen() {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
+  const { t } = useLingui()
   const pairing = useConnection((state) => state.pairing)
   // Lazy, so the single-use link is taken once per mount.
   const [link] = useState(takePairLink)
@@ -67,7 +71,7 @@ export default function PairScreen() {
     return () => clearTimeout(timer)
   }, [pairing?.phase.kind])
 
-  const machine = pairing?.machineName ?? 'your computer'
+  const machine = pairing?.machineName
   const phase = pairing?.phase ?? (link ? { kind: 'connecting' as const } : null)
 
   return (
@@ -107,31 +111,31 @@ export default function PairScreen() {
         {phase === null ? (
           <>
             <Txt variant='stateTitle' weight='bold'>
-              No pairing link
+              <Trans>No pairing link</Trans>
             </Txt>
             <Txt tone='secondary' style={{ textAlign: 'center' }}>
-              Scan the code on your computer again.
+              <Trans>Scan the code on your computer again.</Trans>
             </Txt>
           </>
         ) : phase.kind === 'connecting' ? (
           <>
             <Txt variant='stateTitle' weight='bold' style={{ textAlign: 'center' }}>
-              Connecting to {machine}
+              {machine ? t`Connecting to ${machine}` : t`Connecting to your computer`}
             </Txt>
             <ActivityIndicator color={theme.textSecondary} />
           </>
         ) : phase.kind === 'waiting' ? (
           <>
             <Txt variant='stateTitle' weight='bold' style={{ textAlign: 'center' }}>
-              Waiting for approval on {machine}
+              {machine ? t`Waiting for approval on ${machine}` : t`Waiting for approval on your computer`}
             </Txt>
             <Txt tone='secondary' style={{ textAlign: 'center' }}>
-              Choose Allow on the computer. Check that it shows the same key as below before you do.
+              <Trans>Choose Allow on the computer. Check that it shows the same key as below before you do.</Trans>
             </Txt>
           </>
         ) : phase.kind === 'paired' ? (
           <Txt variant='stateTitle' weight='bold' style={{ textAlign: 'center' }}>
-            Paired with {machine}
+            {machine ? t`Paired with ${machine}` : t`Paired with your computer`}
           </Txt>
         ) : (
           <>
@@ -146,32 +150,40 @@ export default function PairScreen() {
       </View>
 
       {pairing?.fingerprint && phase && phase.kind !== 'failed' ? (
-        <View style={{ marginTop: 32, gap: 12 }}>
+        <Animated.View entering={appear} exiting={disappear} style={{ marginTop: 32, gap: 12 }}>
           <Fingerprint value={pairing.fingerprint} />
           {phase.kind === 'waiting' ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+            <Animated.View
+              entering={appear}
+              exiting={disappear}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+            >
               <ActivityIndicator size='small' color={theme.textSecondary} />
               <Txt variant='meta' tone='secondary'>
-                Waiting up to a minute…
+                <Trans>Waiting up to a minute…</Trans>
               </Txt>
-            </View>
+            </Animated.View>
           ) : null}
-        </View>
+        </Animated.View>
       ) : null}
 
       <View style={{ flex: 1 }} />
       {phase?.kind === 'failed' && phase.retry === 'again' && link ? (
-        <PillButton label='Try again' kind='primary' grow onPress={() => void startPairing(link)} />
+        <Animated.View entering={appear} exiting={disappear}>
+          <PillButton label={t`Try again`} kind='primary' grow onPress={() => void startPairing(link)} />
+        </Animated.View>
       ) : null}
       {phase === null || phase.kind === 'failed' ? (
-        <PillButton
-          label='Scan a new code'
-          kind={phase?.kind === 'failed' && phase.retry === 'again' ? 'secondary' : 'primary'}
-          grow
-          onPress={() => router.replace('/scan')}
-        />
+        <Animated.View entering={appear} exiting={disappear}>
+          <PillButton
+            label={t`Scan a new code`}
+            kind={phase?.kind === 'failed' && phase.retry === 'again' ? 'secondary' : 'primary'}
+            grow
+            onPress={() => router.replace('/scan')}
+          />
+        </Animated.View>
       ) : null}
-      {phase?.kind !== 'paired' ? <PillButton label='Cancel' grow onPress={() => router.back()} /> : null}
+      {phase?.kind !== 'paired' ? <PillButton label={t`Cancel`} grow onPress={() => router.back()} /> : null}
     </View>
   )
 }

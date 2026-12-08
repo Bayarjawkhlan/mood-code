@@ -1,5 +1,6 @@
 import { ScrollView } from 'react-native'
 
+import { Trans } from '@lingui/react/macro'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { GroupCard, GroupRow } from '@/components/grouped'
@@ -35,7 +36,9 @@ export default function LicensesScreen() {
         ))}
       </GroupCard>
       <Txt variant='caption' tone='secondary' style={{ paddingHorizontal: 23, paddingTop: 10 }}>
-        Mood Code is built on these open source projects. Their full license texts ship with their packages.
+        <Trans>
+          Mood Code is built on these open source projects. Their full license texts ship with their packages.
+        </Trans>
       </Txt>
     </ScrollView>
   )

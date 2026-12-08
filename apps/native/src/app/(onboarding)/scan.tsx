@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 
 import { Linking, View } from 'react-native'
 
+import { useLingui } from '@lingui/react/macro'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -12,6 +13,7 @@ import { linkProblemMessage, stagePairLink } from '@/features/pairing/pending-li
 
 export default function ScanScreen() {
   const insets = useSafeAreaInsets()
+  const { t } = useLingui()
   const [permission, requestPermission] = useCameraPermissions()
   const [problem, setProblem] = useState<string | null>(null)
   const handled = useRef(false)
@@ -22,15 +24,15 @@ export default function ScanScreen() {
     return (
       <View style={{ flex: 1, paddingTop: insets.top + 44 }}>
         <StateView
-          title='Camera access'
-          message="Mood Code uses the camera only to read the pairing code on your computer's screen."
+          title={t`Camera access`}
+          message={t`Mood Code uses the camera only to read the pairing code on your computer’s screen.`}
           action={
             permission.canAskAgain
-              ? { label: 'Allow camera', onPress: () => void requestPermission() }
-              : { label: 'Open Settings', onPress: () => void Linking.openSettings() }
+              ? { label: t`Allow camera`, onPress: () => void requestPermission() }
+              : { label: t`Open Settings`, onPress: () => void Linking.openSettings() }
           }
         >
-          <PillButton label='Paste the link instead' onPress={() => router.back()} />
+          <PillButton label={t`Paste the link instead`} onPress={() => router.back()} />
         </StateView>
       </View>
     )
@@ -45,7 +47,7 @@ export default function ScanScreen() {
           if (handled.current) return
           const result = stagePairLink(data)
           if (!result.ok) {
-            setProblem(linkProblemMessage(result.problem))
+            setProblem(linkProblemMessage(t, result.problem))
             return
           }
           handled.current = true
@@ -71,7 +73,7 @@ export default function ScanScreen() {
         style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + 32, gap: 6, alignItems: 'center' }}
       >
         <Txt color='#FFFFFF' weight='semibold' style={{ textAlign: 'center' }}>
-          {problem ?? 'Point the camera at the code in Settings → Devices'}
+          {problem ?? t`Point the camera at the code in Settings → Devices`}
         </Txt>
       </View>
     </View>

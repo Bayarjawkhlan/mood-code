@@ -1,9 +1,11 @@
 import { useCallback, useMemo, useState } from 'react'
 
-import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native'
+import { Pressable, RefreshControl, View } from 'react-native'
 
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { ThreadSummary } from '@mood-code/protocol'
 import { Redirect, router } from 'expo-router'
+import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { GlassCapsule, GlassCircle } from '@/components/glass'
@@ -17,6 +19,7 @@ import { refreshThreads } from '@/connection/sync'
 import { SettledDivider, SettledRow, ThreadRow } from '@/features/threads/thread-row'
 import { splitThreads } from '@/features/threads/utils'
 import { showActions } from '@/lib/action-sheet'
+import { appear, disappear, reflow } from '@/lib/motion'
 import { useNow } from '@/lib/use-now'
 import { useActiveDesktop, useConnection } from '@/stores/connection'
 import { useThreads } from '@/stores/threads'
@@ -71,11 +74,16 @@ function Chip({ label, onPress }: { label: string; onPress: () => void }) {
 
 function OfflineBanner() {
   const theme = useTheme()
+  const { t } = useLingui()
   const status = useConnection((state) => state.status)
   const desktop = useActiveDesktop()
   if (status.kind !== 'offline' || !desktop) return null
+  const name = desktop.machineName
   return (
-    <View
+    <Animated.View
+      entering={appear}
+      exiting={disappear}
+      layout={reflow}
       style={{
         marginHorizontal: 17,
         marginTop: 12,
@@ -97,31 +105,32 @@ function OfflineBanner() {
           <Pressable
             onPress={() =>
               showActions(
-                `Remove ${desktop.machineName}?`,
-                [{ label: 'Remove desktop', destructive: true, onPress: () => void forgetDesktop(desktop.id) }],
-                'The phone forgets this desktop. Pair again from its Settings → Devices.'
+                t`Remove ${name}?`,
+                [{ label: t`Remove desktop`, destructive: true, onPress: () => void forgetDesktop(desktop.id) }],
+                t`The phone forgets this desktop. Pair again from its Settings → Devices.`
               )
             }
             hitSlop={8}
           >
             <Txt variant='meta' weight='semibold' tone='danger'>
-              Remove
+              <Trans>Remove</Trans>
             </Txt>
           </Pressable>
         ) : null}
         <Pressable onPress={reconnectNow} hitSlop={8}>
           <Txt variant='meta' weight='semibold' tone='tint'>
-            Retry now
+            <Trans>Retry now</Trans>
           </Txt>
         </Pressable>
       </View>
-    </View>
+    </Animated.View>
   )
 }
 
 export default function ThreadsScreen() {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
+  const { t } = useLingui()
   const now = useNow(30_000)
   const desktops = useConnection((state) => state.desktops)
   const notice = useConnection((state) => state.notice)
@@ -157,8 +166,8 @@ export default function ThreadsScreen() {
   }, [statusKind])
 
   const chooseProject = () =>
-    showActions('Show threads from', [
-      { label: 'All projects', onPress: () => setProjectId(null) },
+    showActions(t`Show threads from`, [
+      { label: t`All projects`, onPress: () => setProjectId(null) },
       ...projects
         .filter((project) => !project.archived)
         .map((project) => ({ label: project.name, onPress: () => setProjectId(project.id) }))
@@ -177,46 +186,53 @@ export default function ThreadsScreen() {
         </View>
         <GlassCapsule
           buttons={[
-            { icon: 'search', label: 'Search threads', onPress: () => setSearching(true) },
-            { icon: 'settings', label: 'Settings', onPress: () => router.push('/settings') }
+            { icon: 'search', label: t`Search threads`, onPress: () => setSearching(true) },
+            { icon: 'settings', label: t`Settings`, onPress: () => router.push('/settings') }
           ]}
         />
       </View>
       {searching ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 17, marginTop: 10 }}>
+        <Animated.View
+          entering={appear}
+          exiting={disappear}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 17, marginTop: 10 }}
+        >
           <SearchField
             value={query}
             onChangeText={setQuery}
-            placeholder='Search threads'
+            placeholder={t`Search threads`}
             autoFocus
             style={{ flex: 1, height: 44 }}
           />
           <GlassCircle
             icon='close'
-            label='Close search'
+            label={t`Close search`}
             onPress={() => {
               setQuery('')
               setSearching(false)
             }}
           />
-        </View>
+        </Animated.View>
       ) : null}
-      <ScrollView
+      <Animated.ScrollView
+        layout={reflow}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ gap: 8, paddingHorizontal: 17, paddingVertical: 12 }}
       >
-        <Chip label={selectedProject?.name ?? 'All projects'} onPress={chooseProject} />
-      </ScrollView>
+        <Chip label={selectedProject?.name ?? t`All projects`} onPress={chooseProject} />
+      </Animated.ScrollView>
       {notice ? (
-        <Pressable
-          onPress={() => useConnection.setState({ notice: null })}
-          style={{ marginHorizontal: 17, marginBottom: 6 }}
-        >
-          <Txt variant='meta' tone='warning' selectable>
-            {notice}
-          </Txt>
-        </Pressable>
+        <Animated.View entering={appear} exiting={disappear} layout={reflow}>
+          <Pressable
+            onPress={() => useConnection.setState({ notice: null })}
+            style={{ marginHorizontal: 17, marginBottom: 6 }}
+          >
+            <Txt variant='meta' tone='warning' selectable>
+              {notice}
+            </Txt>
+          </Pressable>
+        </Animated.View>
       ) : null}
       <OfflineBanner />
     </View>
@@ -224,8 +240,9 @@ export default function ThreadsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
-      <FlatList
+      <Animated.FlatList
         data={items}
+        itemLayoutAnimation={reflow}
         keyExtractor={(item) => (item.type === 'active' || item.type === 'settled' ? item.thread.id : item.type)}
         ListHeaderComponent={header}
         keyboardShouldPersistTaps='handled'
@@ -237,7 +254,10 @@ export default function ThreadsScreen() {
         ListEmptyComponent={
           loaded ? undefined : (
             <View style={{ height: 320 }}>
-              <StateView loading message={statusKind === 'offline' ? 'Waiting for the desktop…' : 'Loading threads…'} />
+              <StateView
+                loading
+                message={statusKind === 'offline' ? t`Waiting for the desktop…` : t`Loading threads…`}
+              />
             </View>
           )
         }
@@ -260,18 +280,18 @@ export default function ThreadsScreen() {
             case 'empty':
               return (
                 <View style={{ paddingVertical: 48, paddingHorizontal: 40, alignItems: 'center', gap: 6 }}>
-                  <Txt weight='semibold'>{query ? 'No matching threads' : 'No active threads'}</Txt>
+                  <Txt weight='semibold'>{query ? t`No matching threads` : t`No active threads`}</Txt>
                   <Txt variant='meta' tone='secondary' style={{ textAlign: 'center' }}>
-                    {query ? 'Try another word, or clear the search.' : 'Start one with the compose button.'}
+                    {query ? t`Try another word, or clear the search.` : t`Start one with the compose button.`}
                   </Txt>
-                  {query ? <PillButton label='Clear search' onPress={() => setQuery('')} /> : null}
+                  {query ? <PillButton label={t`Clear search`} onPress={() => setQuery('')} /> : null}
                 </View>
               )
           }
         }}
       />
       <View style={{ position: 'absolute', right: 20, bottom: Math.max(insets.bottom, 21) }}>
-        <GlassCircle icon='compose' label='New thread' size={62} onPress={() => router.push('/new-thread')} />
+        <GlassCircle icon='compose' label={t`New thread`} size={62} onPress={() => router.push('/new-thread')} />
       </View>
     </View>
   )

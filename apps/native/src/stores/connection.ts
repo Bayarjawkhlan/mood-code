@@ -1,7 +1,7 @@
 import type { ResultFor } from '@mood-code/protocol'
 import { create } from 'zustand'
 
-import type { AppSettings, DesktopRecord } from '@/connection/storage'
+import { type AppSettings, DEFAULT_SETTINGS, type DesktopRecord } from '@/connection/storage'
 
 type Route = 'lan' | 'tailscale'
 
@@ -33,7 +33,7 @@ type ConnectionState = {
 
 export const useConnection = create<ConnectionState>(() => ({
   ready: false,
-  settings: { appearance: 'system', activeDesktopId: null },
+  settings: DEFAULT_SETTINGS,
   desktops: [],
   status: { kind: 'idle' },
   hello: null,

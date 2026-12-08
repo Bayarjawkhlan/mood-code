@@ -307,6 +307,10 @@ export function setAppearance(appearance: AppSettings['appearance']) {
   setSettings({ appearance })
 }
 
+export function setLanguage(language: AppSettings['language']) {
+  setSettings({ language })
+}
+
 export function switchDesktop(id: string) {
   if (useConnection.getState().settings.activeDesktopId === id && client) return
   generation++

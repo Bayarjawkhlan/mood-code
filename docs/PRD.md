@@ -117,6 +117,8 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Languages and time format** (spec `desktop/0024`): the desktop app speaks English and German (Lingui, PO catalogs),
   picked in Settings → Appearance → Language (System, English, Deutsch) and applied at once, native menu bar included.
   Time format (System, 12-hour, 24-hour) drives every clock time and date the app prints.
+- **Phone app languages**: the phone app speaks English and German too, following the phone's language or its
+  Settings → Language (Match system, English, Deutsch). Connection and pairing errors stay in English.
 
 ## Planned, in order
 

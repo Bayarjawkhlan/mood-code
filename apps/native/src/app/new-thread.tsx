@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 
 import { FlatList, KeyboardAvoidingView, Pressable, View } from 'react-native'
 
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { ProjectView } from '@mood-code/protocol'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -77,6 +78,7 @@ function ProjectRow({
 
 export default function NewThreadSheet() {
   const insets = useSafeAreaInsets()
+  const { t } = useLingui()
   const projects = useThreads((state) => state.projects)
   const connected = useConnection((state) => state.status.kind === 'connected')
   const [query, setQuery] = useState('')
@@ -96,8 +98,8 @@ export default function NewThreadSheet() {
     return (
       <View style={{ flex: 1 }}>
         <SheetHeader
-          title='New thread'
-          left={<GlassCircle icon='chevronLeft' label='Choose another project' onPress={() => setProject(null)} />}
+          title={t`New thread`}
+          left={<GlassCircle icon='chevronLeft' label={t`Choose another project`} onPress={() => setProject(null)} />}
         />
         <View style={{ paddingHorizontal: 17, gap: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6 }}>
@@ -110,7 +112,7 @@ export default function NewThreadSheet() {
             </View>
           </View>
           <Composer
-            placeholder='What should the agent do?'
+            placeholder={t`What should the agent do?`}
             running={false}
             queued={0}
             disabled={!connected}
@@ -122,7 +124,7 @@ export default function NewThreadSheet() {
             }}
           />
           <Txt variant='caption' tone='secondary' style={{ paddingHorizontal: 6 }}>
-            The desktop starts the thread with its default agent and settings for this project.
+            <Trans>The desktop starts the thread with its default agent and settings for this project.</Trans>
           </Txt>
         </View>
       </View>
@@ -132,7 +134,7 @@ export default function NewThreadSheet() {
   return (
     <KeyboardAvoidingView behavior={process.env.EXPO_OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
-        <SheetHeader title='Choose project' />
+        <SheetHeader title={t`Choose project`} />
         <FlatList
           data={visible}
           keyExtractor={(item) => item.id}
@@ -151,16 +153,16 @@ export default function NewThreadSheet() {
             <Txt tone='secondary' style={{ textAlign: 'center', paddingTop: 40, paddingHorizontal: 40 }}>
               {projects.length === 0
                 ? connected
-                  ? 'No projects on this desktop yet. Add one in Mood Code on the desktop.'
-                  : 'Connect to the desktop to see its projects.'
-                : 'No project matches.'}
+                  ? t`No projects on this desktop yet. Add one in Mood Code on the desktop.`
+                  : t`Connect to the desktop to see its projects.`
+                : t`No project matches.`}
             </Txt>
           }
         />
         <View
           style={{ position: 'absolute', left: 28, right: 28, bottom: keyboard ? 8 : Math.max(insets.bottom, 12) + 8 }}
         >
-          <SearchField value={query} onChangeText={setQuery} placeholder='Search projects' />
+          <SearchField value={query} onChangeText={setQuery} placeholder={t`Search projects`} />
         </View>
       </View>
     </KeyboardAvoidingView>

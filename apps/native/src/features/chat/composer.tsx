@@ -2,10 +2,14 @@ import { useState } from 'react'
 
 import { Alert, Pressable, TextInput, View } from 'react-native'
 
+import { Plural, useLingui } from '@lingui/react/macro'
+import Animated from 'react-native-reanimated'
+
 import { Glass } from '@/components/glass'
 import { Icon } from '@/components/icon'
 import { Txt } from '@/components/text'
 import { errorMessage } from '@/connection/session'
+import { appear, disappear } from '@/lib/motion'
 import { FONTS } from '@/theme/fonts'
 import { useTheme } from '@/theme/use-theme'
 
@@ -21,6 +25,7 @@ type Props = {
 
 export function Composer({ placeholder, running, queued, disabled, onSend, onStop, autoFocus }: Props) {
   const theme = useTheme()
+  const { t } = useLingui()
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const empty = text.trim().length === 0
@@ -34,7 +39,8 @@ export function Composer({ placeholder, running, queued, disabled, onSend, onSto
       await onSend(draft.trim())
       setText((current) => (current === draft ? '' : current))
     } catch (error) {
-      Alert.alert('Not sent', `${errorMessage(error)} Your message is still in the box.`)
+      const reason = errorMessage(error)
+      Alert.alert(t`Not sent`, t`${reason} Your message is still in the box.`)
     } finally {
       setBusy(false)
     }
@@ -45,7 +51,7 @@ export function Composer({ placeholder, running, queued, disabled, onSend, onSto
     try {
       await onStop?.()
     } catch (error) {
-      Alert.alert('Could not stop the turn', errorMessage(error))
+      Alert.alert(t`Could not stop the turn`, errorMessage(error))
     } finally {
       setBusy(false)
     }
@@ -56,7 +62,9 @@ export function Composer({ placeholder, running, queued, disabled, onSend, onSto
   return (
     <View style={{ gap: 8 }}>
       {queued > 0 ? (
-        <View
+        <Animated.View
+          entering={appear}
+          exiting={disappear}
           style={{
             alignSelf: 'center',
             paddingHorizontal: 12,
@@ -66,9 +74,13 @@ export function Composer({ placeholder, running, queued, disabled, onSend, onSto
           }}
         >
           <Txt variant='caption' tone='secondary'>
-            {queued === 1 ? '1 message queued' : `${queued} messages queued`} · sends when this turn ends
+            <Plural
+              value={queued}
+              one='# message queued · sends when this turn ends'
+              other='# messages queued · sends when this turn ends'
+            />
           </Txt>
-        </View>
+        </Animated.View>
       ) : null}
       <Glass interactive style={{ borderRadius: 24, minHeight: 48 }}>
         <View
@@ -89,7 +101,7 @@ export function Composer({ placeholder, running, queued, disabled, onSend, onSto
             multiline
             editable={!disabled}
             autoFocus={autoFocus}
-            accessibilityLabel='Message'
+            accessibilityLabel={t`Message`}
             style={{
               flex: 1,
               maxHeight: 130,
@@ -106,7 +118,7 @@ export function Composer({ placeholder, running, queued, disabled, onSend, onSto
             onPress={showStop ? stop : submit}
             disabled={!buttonEnabled}
             accessibilityRole='button'
-            accessibilityLabel={showStop ? 'Stop the turn' : running ? 'Queue message' : 'Send'}
+            accessibilityLabel={showStop ? t`Stop the turn` : running ? t`Queue message` : t`Send`}
             hitSlop={8}
             style={({ pressed }) => ({
               width: 30,

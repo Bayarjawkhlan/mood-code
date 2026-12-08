@@ -54,7 +54,13 @@ Chromium runtimes. One Tauri app cuts that memory.
   marks of the turns in view are lit with the current one emphasised. Subagents started together fold into one card
   ("3 subagents", "2 working · 1 done", elapsed time) that stays open while any runs; each entry shows its live
   activity and opens its sub-thread (spec `desktop/ui/0008`).
-- **Composer**: access level (Supervised, Auto-accept edits, Auto, Full access) with inline approval cards; branch
+- **Questions and approvals**: when the agent asks multiple-choice questions (Claude's `AskUserQuestion`, Codex's
+  `request_user_input`) or asks before a tool runs, a panel takes the composer's place: one question at a time with
+  numbered options (click or press the number), an own-answer box, a `1/n` dropdown to jump back and change an answer,
+  and Submit (⌘↩) once every question has one; approvals offer Allow once, Allow for this thread or Deny, and typed
+  text denies with that reason. The thread row shows Needs input; the transcript keeps a card of the answers, or says
+  the questions went unanswered when the turn stopped (spec `desktop/0029`).
+- **Composer**: access level (Supervised, Auto-accept edits, Auto, Full access); branch
   switcher; attach files and folders (folders outside the project only after a confirm); `/skill` chips. ` ``` ` and ↩
   opens a code block with a searchable language picker (` ```ts ` picks one too), sent as a normal fence. Each image
   gets a chip in the text where it was added, kept in step with the thumbnails (removing either removes both, undo
@@ -122,8 +128,8 @@ Chromium runtimes. One Tauri app cuts that memory.
 
 - **Phone remote** (spec `desktop/0021`): Settings → Devices turns on an encrypted WebSocket server (off by default),
   lists the LAN and Tailscale addresses, pairs a phone by QR after an Allow with matching fingerprints, and lists and
-  revokes paired devices. A paired phone lists, reads and drives threads (send, start, stop, approve, snooze,
-  settle) with live updates, opens project terminals that also show as desktop tabs, and reads project files, all
+  revokes paired devices. A paired phone lists, reads and drives threads (send, start, stop, approve, answer the
+  agent's questions, snooze, settle) with live updates, opens project terminals that also show as desktop tabs, and reads project files, all
   while the window is hidden. `packages/protocol/bin/mood-remote.ts` does the same from a terminal.
 
 - **Languages and time format** (spec `desktop/0024`): the desktop app speaks English and German (Lingui, PO catalogs),

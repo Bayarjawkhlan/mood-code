@@ -88,7 +88,11 @@ Chromium runtimes. One Tauri app cuts that memory.
   save: a project's own Prettier or Biome, else the user's custom formatters, else one built-in per language
   (Prettier, Ruff, rustfmt, gofmt, google-java-format, clang-format, CSharpier, swift-format, ktlint, shfmt). Ruff,
   clang-format, shfmt and google-java-format download into Mood Code's data folder on first need, pinned and
-  checksummed; the toolchain ones show their install command.
+  checksummed; the toolchain ones show their install command. TypeScript and JavaScript files get a language server
+  per project (the project's own TypeScript, else a pinned, checksummed copy; spec `desktop/0034`): a hover card with
+  the signature, docs and errors, red and yellow underlines with gutter dots and scrollbar marks, ⌘-click, F12 and a
+  right-click Go to Definition (a picker for several results; `node_modules` and `.d.ts` files open read-only), F8 /
+  ⇧F8 between problems, and Settings → Editor → Language features with the server's status and Restart server.
 - **Look**: eighteen dark and light themes for the whole app, editor and terminal: Theme (the default) and Theme
   Darker from the owner's Cursor theme, five GitHub themes, VS Code's Dark Modern, Light Modern and Monokai, and T3
   Code's Ocean, Grove, Iris and Ember (each Dark and Light). Create theme edits every colour from any starting theme
@@ -141,8 +145,8 @@ Chromium runtimes. One Tauri app cuts that memory.
 ## Planned, in order
 
 1. Terminal: command blocks from the shell marks, argument completion from Fig's MIT autocomplete specs.
-2. Editor intelligence: TypeScript language server, Problems panel, clickable `file:line:col` in terminal output,
-   Save As. Language servers downloaded per language, Zed-style; DAP last.
+2. Editor intelligence: Problems panel, completions, clickable `file:line:col` in terminal output, Save As. More
+   language servers downloaded per language, Zed-style; DAP last.
 3. Agents: diffs of agent edits in the editor, git worktree per thread, PR flow (link a PR, watch CI and reviews),
    handing a thread between agents.
 

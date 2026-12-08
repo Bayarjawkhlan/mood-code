@@ -365,9 +365,15 @@ export const SETTINGS_SECTIONS = [
         field: 'formatOnSave',
         title: msg`Format on save`,
         description: msg`Format a file each time you save it. Settings → Formatters picks the formatter for each language.`
+      },
+      {
+        field: 'languageFeatures',
+        title: msg`Language features`,
+        description: msg`Types and docs on hover, errors in the code and Go to Definition, from a language server. TypeScript and JavaScript for now.`
       }
     ],
-    keywords: msg`font size wrap`
+    component: 'editor',
+    keywords: msg`font size wrap language server lsp typescript javascript hover errors diagnostics definition tsserver node`
   },
   {
     id: 'diffs',

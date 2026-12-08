@@ -69,6 +69,7 @@ export type Settings = {
   editorFontSize: number
   editorWordWrap: boolean
   formatOnSave: boolean
+  languageFeatures: boolean
   // Order is priority: the first enabled one matching a file wins over the built-in formatter.
   customFormatters: Array<CustomFormatter>
   disabledFormatters: Array<FormatterTool>
@@ -160,6 +161,7 @@ type SettingsSectionComponent =
   | 'archive'
   | 'memory'
   | 'formatters'
+  | 'editor'
   | 'sourceControl'
   | 'simulators'
   | 'devices'

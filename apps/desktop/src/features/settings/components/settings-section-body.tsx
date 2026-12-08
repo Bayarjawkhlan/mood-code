@@ -1,5 +1,6 @@
 import { useLingui } from '@lingui/react/macro'
 import { FormattersSection } from '@/features/formatter/components/formatters-section'
+import { LanguageServerStatus } from '@/features/language-server/components/language-server-status'
 import { MemorySection } from '@/features/memory/components/memory-section'
 import { DevicesSection } from '@/features/remote/components/devices-section'
 import { KeybindingsSection } from '@/features/shortcuts/components/keybindings-section'
@@ -48,6 +49,12 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       return <MemorySection />
     case 'formatters':
       return <FormattersSection />
+    case 'editor':
+      return (
+        <SettingsCard rows={section.rows}>
+          <LanguageServerStatus />
+        </SettingsCard>
+      )
     case 'sourceControl':
       return <SourceControlSection rows={section.rows} />
     case 'simulators':

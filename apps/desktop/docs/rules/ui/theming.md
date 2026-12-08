@@ -16,7 +16,8 @@
   - shadcn tokens (`--background`, `--primary`, `--sidebar`, …) plus `--input-background` for inset fields and
     `--titlebar` for the top bar;
   - `--code-*` for syntax and editor chrome (comment, keyword, string, number, function, support, type, variable,
-    attribute, operator, punctuation, cursor, selection, line highlight, line numbers);
+    attribute, operator, punctuation, cursor, selection, line highlight, line numbers, and error, warning and info
+    for diagnostics);
   - `--git-*` for file status (Tailwind `text-git-modified` and friends) and `--ansi-*` for terminal colours.
 - `--diff-added` and `--diff-deleted` (`globals.css`, Tailwind `text-diff-added`) colour diff tabs, `+N −N` counts
   and chat diff lines. They point at `--git-added` / `--git-deleted`, or at the fixed blue and orange pair when

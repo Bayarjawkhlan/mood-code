@@ -1,0 +1,79 @@
+import type { EditorView } from '@codemirror/view'
+import { Trans } from '@lingui/react/macro'
+import { useState } from 'react'
+import type { MouseEvent, ReactNode, RefObject } from 'react'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
+  ContextMenuTrigger
+} from '@/components/ui/context-menu'
+import { goToDefinitionAtCursor, hasLanguageFeatures } from '@/features/language-server/extensions'
+import { CommandMenuItem } from '@/features/shortcuts/components/command-menu-item'
+import { copySelection, formatActiveTab, pasteClipboard } from '../utils'
+
+type EditorContextMenuProps = { viewRef: RefObject<EditorView | null>; children: ReactNode }
+
+export const EditorContextMenu = ({ viewRef, children }: EditorContextMenuProps) => {
+  const [menu, setMenu] = useState({ hasDefinition: false, hasSelection: false, isReadOnly: false })
+
+  // As in VS Code, a right-click outside the selection moves the cursor there first.
+  const handleContextMenu = (event: MouseEvent) => {
+    const view = viewRef.current
+    if (!view) return
+    const pos = view.posAtCoords({ x: event.clientX, y: event.clientY })
+    const isInSelection = view.state.selection.ranges.some(
+      (range) => pos !== null && !range.empty && range.from <= pos && pos <= range.to
+    )
+    if (pos !== null && !isInSelection) view.dispatch({ selection: { anchor: pos } })
+    setMenu({
+      hasDefinition: hasLanguageFeatures(view),
+      hasSelection: view.state.selection.ranges.some((range) => !range.empty),
+      isReadOnly: view.state.readOnly
+    })
+  }
+
+  const withView = (action: (view: EditorView) => void) => () => {
+    const view = viewRef.current
+    if (view) action(view)
+  }
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild onContextMenu={handleContextMenu}>
+        {children}
+      </ContextMenuTrigger>
+      <ContextMenuContent className='min-w-56'>
+        <CommandMenuItem
+          command='editor.goToDefinition'
+          disabled={!menu.hasDefinition}
+          onSelect={withView(goToDefinitionAtCursor)}
+        >
+          <Trans>Go to Definition</Trans>
+        </CommandMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem
+          disabled={!menu.hasSelection || menu.isReadOnly}
+          onSelect={withView((view) => copySelection(view, true))}
+        >
+          <Trans>Cut</Trans>
+          <ContextMenuShortcut>⌘X</ContextMenuShortcut>
+        </ContextMenuItem>
+        <ContextMenuItem disabled={!menu.hasSelection} onSelect={withView((view) => copySelection(view, false))}>
+          <Trans>Copy</Trans>
+          <ContextMenuShortcut>⌘C</ContextMenuShortcut>
+        </ContextMenuItem>
+        <ContextMenuItem disabled={menu.isReadOnly} onSelect={withView(pasteClipboard)}>
+          <Trans>Paste</Trans>
+          <ContextMenuShortcut>⌘V</ContextMenuShortcut>
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <CommandMenuItem command='editor.format' disabled={menu.isReadOnly} onSelect={formatActiveTab}>
+          <Trans>Format Document</Trans>
+        </CommandMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}

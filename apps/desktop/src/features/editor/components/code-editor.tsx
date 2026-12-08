@@ -1,5 +1,6 @@
 import { EditorView } from '@codemirror/view'
 import { useEffect, useRef, useState } from 'react'
+import { LanguageServerNotice } from '@/features/language-server/components/language-server-notice'
 import { useSettings } from '@/features/settings/store'
 import { useEditor } from '../store'
 import {
@@ -13,6 +14,7 @@ import {
   wrapCompartment,
   wrapExtension
 } from '../utils'
+import { EditorContextMenu } from './editor-context-menu'
 
 type CodeEditorProps = { groupId: string; path: string }
 
@@ -72,13 +74,18 @@ export const CodeEditor = ({ groupId, path }: CodeEditorProps) => {
   }, [groupId, path, fontSize, wordWrap])
 
   return (
-    <div className='relative min-h-0 flex-1 select-text'>
-      <div ref={hostRef} className='absolute inset-0' />
-      {error ? (
-        <div className='absolute inset-0 flex items-center justify-center bg-background p-6 text-center text-sm text-muted-foreground'>
-          {error}
-        </div>
-      ) : null}
-    </div>
+    <>
+      <LanguageServerNotice path={path} />
+      <div className='relative min-h-0 flex-1 select-text'>
+        <EditorContextMenu viewRef={viewRef}>
+          <div ref={hostRef} className='absolute inset-0' />
+        </EditorContextMenu>
+        {error ? (
+          <div className='absolute inset-0 flex items-center justify-center bg-background p-6 text-center text-sm text-muted-foreground'>
+            {error}
+          </div>
+        ) : null}
+      </div>
+    </>
   )
 }

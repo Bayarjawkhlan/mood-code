@@ -33,6 +33,7 @@ export const DEFAULT_SETTINGS: Settings = {
   editorFontSize: 13,
   editorWordWrap: false,
   formatOnSave: true,
+  languageFeatures: true,
   customFormatters: [],
   disabledFormatters: [],
   useProjectFormatter: true,

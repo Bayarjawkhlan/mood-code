@@ -1,6 +1,6 @@
 pub(crate) mod builtin;
 mod custom;
-mod download;
+pub mod download;
 pub mod prettier;
 
 use std::collections::HashMap;

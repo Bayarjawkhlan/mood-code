@@ -55,6 +55,9 @@
   --code-line-highlight: #2c313c;
   --code-line-number: #495162;
   --code-line-number-active: #abb2bf;
+  --code-error: #c24038;
+  --code-warning: #d19a66;
+  --code-info: #3794ff;
 
   --git-modified: #e5c07b;
   --git-added: #89ca78;
@@ -132,6 +135,9 @@
   --code-line-highlight: #2c313c;
   --code-line-number: #495162;
   --code-line-number-active: #abb2bf;
+  --code-error: #c24038;
+  --code-warning: #d19a66;
+  --code-info: #3794ff;
 
   --git-modified: #e5c07b;
   --git-added: #89ca78;
@@ -209,6 +215,9 @@
   --code-line-highlight: #6e76811a;
   --code-line-number: #6e7681;
   --code-line-number-active: #e6edf3;
+  --code-error: #f14c4c;
+  --code-warning: #cca700;
+  --code-info: #3794ff;
 
   --git-modified: #d29922;
   --git-added: #3fb950;
@@ -286,6 +295,9 @@
   --code-line-highlight: #636e7b1a;
   --code-line-number: #636e7b;
   --code-line-number-active: #d1d7e0;
+  --code-error: #f14c4c;
+  --code-warning: #cca700;
+  --code-info: #3794ff;
 
   --git-modified: #d3a856;
   --git-added: #7ebe80;
@@ -363,6 +375,9 @@
   --code-line-highlight: #9ea7b31a;
   --code-line-number: #9ea7b3;
   --code-line-number-active: #f0f3f6;
+  --code-error: #f14c4c;
+  --code-warning: #cca700;
+  --code-info: #3794ff;
 
   --git-modified: #f0b72f;
   --git-added: #3ed361;
@@ -440,6 +455,9 @@
   --code-line-highlight: #eaeef280;
   --code-line-number: #8c959f;
   --code-line-number-active: #1f2328;
+  --code-error: #e51400;
+  --code-warning: #bf8803;
+  --code-info: #1a85ff;
 
   --git-modified: #8f6000;
   --git-added: #197a35;
@@ -517,6 +535,9 @@
   --code-line-highlight: #e7ecf0;
   --code-line-number: #88929d;
   --code-line-number-active: #0e1116;
+  --code-error: #e51400;
+  --code-warning: #bf8803;
+  --code-info: #1a85ff;
 
   --git-modified: #744500;
   --git-added: #055d20;
@@ -594,6 +615,9 @@
   --code-line-highlight: #282828;
   --code-line-number: #6e7681;
   --code-line-number-active: #cccccc;
+  --code-error: #f14c4c;
+  --code-warning: #cca700;
+  --code-info: #3794ff;
 
   --git-modified: #e2c08d;
   --git-added: #81b88b;
@@ -671,6 +695,9 @@
   --code-line-highlight: #eeeeee;
   --code-line-number: #6e7681;
   --code-line-number-active: #171184;
+  --code-error: #e51400;
+  --code-warning: #bf8803;
+  --code-info: #1a85ff;
 
   --git-modified: #895503;
   --git-added: #51720b;
@@ -748,6 +775,9 @@
   --code-line-highlight: #3e3d32;
   --code-line-number: #90908a;
   --code-line-number-active: #c2c2bf;
+  --code-error: #f14c4c;
+  --code-warning: #cca700;
+  --code-info: #3794ff;
 
   --git-modified: #e2c08d;
   --git-added: #85ba8e;
@@ -825,6 +855,9 @@
   --code-line-highlight: #233544;
   --code-line-number: #a4a4ac;
   --code-line-number-active: #fffaff;
+  --code-error: #f14c4c;
+  --code-warning: #cca700;
+  --code-info: #3794ff;
 
   --git-modified: #e2c08d;
   --git-added: #9bc7a3;
@@ -902,6 +935,9 @@
   --code-line-highlight: #e8eff4;
   --code-line-number: #716972;
   --code-line-number-active: #241523;
+  --code-error: #e51400;
+  --code-warning: #bf8803;
+  --code-info: #1a85ff;
 
   --git-modified: #7a4c03;
   --git-added: #445f09;
@@ -979,6 +1015,9 @@
   --code-line-highlight: #253e31;
   --code-line-number: #a9abab;
   --code-line-number-active: #fffaff;
+  --code-error: #f14c4c;
+  --code-warning: #cca700;
+  --code-info: #3794ff;
 
   --git-modified: #e3c392;
   --git-added: #acd0b2;
@@ -1056,6 +1095,9 @@
   --code-line-highlight: #e6f0ea;
   --code-line-number: #716971;
   --code-line-number-active: #241523;
+  --code-error: #e51400;
+  --code-warning: #bf8803;
+  --code-info: #1a85ff;
 
   --git-modified: #7a4c03;
   --git-added: #435e09;
@@ -1133,6 +1175,9 @@
   --code-line-highlight: #2d2643;
   --code-line-number: #a29ea8;
   --code-line-number-active: #fffaff;
+  --code-error: #f14c4c;
+  --code-warning: #cca700;
+  --code-info: #3794ff;
 
   --git-modified: #e2c08d;
   --git-added: #81b88b;
@@ -1210,6 +1255,9 @@
   --code-line-highlight: #f0edf6;
   --code-line-number: #736973;
   --code-line-number-active: #241523;
+  --code-error: #e51400;
+  --code-warning: #bf8803;
+  --code-info: #1a85ff;
 
   --git-modified: #794b03;
   --git-added: #435e09;
@@ -1287,6 +1335,9 @@
   --code-line-highlight: #432e23;
   --code-line-number: #aba3a5;
   --code-line-number-active: #fffaff;
+  --code-error: #f14c4c;
+  --code-warning: #cca700;
+  --code-info: #3794ff;
 
   --git-modified: #e2c08d;
   --git-added: #98c5a0;
@@ -1364,6 +1415,9 @@
   --code-line-highlight: #f4ede9;
   --code-line-number: #736971;
   --code-line-number-active: #241523;
+  --code-error: #e51400;
+  --code-warning: #bf8803;
+  --code-info: #1a85ff;
 
   --git-modified: #7a4c03;
   --git-added: #445f09;

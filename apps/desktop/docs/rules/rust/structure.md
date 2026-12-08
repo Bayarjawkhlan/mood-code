@@ -14,7 +14,7 @@ src/
   terminal/     terminal (mod.rs), history
   providers/    providers (mod.rs), accounts, usage
   automation/   scheduler, limit_resume
-  agents/  formatter/  memory/  remote/
+  agents/  formatter/  lsp/  memory/  remote/
   simulators.rs  voice.rs
 ```
 
@@ -86,7 +86,10 @@ src/
 - `formatter/`: formatting (spec 0013). `mod.rs` (formatter choice, running a formatter, the `format_*` and
   `formatter_*` commands), `builtin.rs` (the built-in tool per language, finding it on the system), `download.rs`
   (pinned downloads into `<data dir>/formatters/`, checksums, uninstall), `custom.rs` (custom formatters),
-  `prettier.rs` (a project's own Prettier or Biome, Prettier config for the bundled one).
+  `prettier.rs` (a project's own Prettier or Biome, Prettier config for the bundled one). `download.rs` also serves
+  `lsp/`.
+- `lsp/`: language servers (spec `desktop/0034`). `mod.rs` (one server per project, the `lsp_*` commands, a channel per
+  server), `framing.rs` (Content-Length framing), `resolve.rs` (the pinned packages, the project's TypeScript, Node).
 - `memory/`: the memory vault (spec 0012). `vault.rs` (layout, index lines, notes, search, secret check, undo),
   `block.rs` (the Memory block of a thread's first prompt), `mcp.rs` (the stdio MCP server the app binary runs with
   `--memory-mcp`), `curator.rs` (the one-shot curator run and its JSON answer), `mod.rs` (`Memory` state, the

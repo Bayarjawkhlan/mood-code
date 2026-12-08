@@ -171,6 +171,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'notifyToast':
     case 'editorWordWrap':
     case 'formatOnSave':
+    case 'languageFeatures':
     case 'commitEditFirst':
     case 'commitAskDefaultBranch':
     case 'terminalSuggestions':

@@ -54,12 +54,21 @@ import { toast } from 'sonner'
 import { isInside, movedPath } from '@/features/files/paths'
 import { revealInFinder } from '@/features/files/utils'
 import { formatDocument } from '@/features/formatter/utils'
+import { languageFeatures } from '@/features/language-server/extensions'
+import type { LspRange } from '@/features/language-server/types'
+import {
+  changeDocument,
+  closeDocument,
+  isLanguagePath,
+  openDocument,
+  saveDocument
+} from '@/features/language-server/utils'
 import { isDarkTheme, useSettings } from '@/features/settings/store'
 import { registerCommands, useShortcuts } from '@/features/shortcuts/store'
 import type { Command, CommandRun } from '@/features/shortcuts/types'
 import { keys } from '@/features/shortcuts/utils'
 import { copyToClipboard } from '@/features/sidebar/utils'
-import { useWorkspace } from '@/features/workspace/store'
+import { projectRootOf } from '@/features/workspace/utils'
 import { boxOf, dropZoneAt, halfOf, trackPointerDrag } from '@/lib/drop-zones'
 import type { Box, DropSide, PointerStart } from '@/lib/drop-zones'
 import { ipc } from '@/lib/ipc'
@@ -306,8 +315,15 @@ const applyToFile = (path: string, buffer: Buffer, changes: ChangeSpec, isUndoab
   const slots = [...buffer.slots.values()]
   const live = slots.find((slot) => slot.view)
   if (live?.view) return live.view.dispatch({ changes, annotations })
-  for (const slot of slots) slot.state = slot.state.update({ changes, annotations }).state
-  useEditor.getState().setDirty(path, isUnsaved(docOf(buffer), buffer.saved))
+  let applied: ChangeSet | null = null
+  for (const slot of slots) {
+    const transaction = slot.state.update({ changes, annotations })
+    slot.state = transaction.state
+    applied ??= transaction.changes
+  }
+  const doc = docOf(buffer)
+  if (applied && doc) changeDocument(path, applied, doc)
+  useEditor.getState().setDirty(path, isUnsaved(doc, buffer.saved))
 }
 
 const changeBetween = (before: string, after: string) => {
@@ -334,12 +350,6 @@ const replaceText = (tabId: string, text: string) => {
     useEditor.getState().setDirty(tabId, isDiffUnsaved(diffBuffer))
   }
 }
-
-const projectRootOf = (path: string) =>
-  useWorkspace
-    .getState()
-    .projects.filter((project) => path.startsWith(`${project.path}/`))
-    .sort((a, b) => b.path.length - a.path.length)[0]?.path ?? null
 
 let homeFolder: string | null = null
 
@@ -392,6 +402,7 @@ const saveFile = async (path: string) => {
   try {
     await ipc.writeFile(path, written.toString())
     buffer.saved = written
+    saveDocument(path)
     // Typing during the write is not on disk, so it stays unsaved.
     useEditor.getState().setDirty(path, isUnsaved(docOf(buffer), written))
   } catch (error) {
@@ -442,6 +453,17 @@ const editingExtensions = (tabId: string, onChange: (update: ViewUpdate) => void
   })
 ]
 
+const revealRange = (path: string, { start, end }: LspRange) =>
+  revealInFile(path, {
+    line: start.line + 1,
+    column: start.character,
+    length: end.line === start.line ? Math.max(end.character - start.character, 0) : 0
+  })
+
+// A library's own files (node_modules, TypeScript's lib.*.d.ts) open from Go to Definition for reading only.
+const isReadOnlyPath = (path: string) =>
+  path.includes('/node_modules/') || (path.endsWith('.d.ts') && projectRootOf(path) === null)
+
 const baseExtensions = (path: string, fontSize: number, wrap: boolean): Extension => [
   viewExtensions(fontSize, wrap),
   editingExtensions(path, (update) => {
@@ -452,9 +474,12 @@ const baseExtensions = (path: string, fontSize: number, wrap: boolean): Extensio
     if (!source) return
     if (!isForwarded(update)) {
       for (const slot of slots) if (slot !== source) applyToSlot(slot, update.changes)
+      changeDocument(path, update.changes, update.state.doc)
     }
     useEditor.getState().setDirty(path, isUnsaved(update.state.doc, buffer.saved))
-  })
+  }),
+  isLanguagePath(path) ? languageFeatures(path, revealRange) : [],
+  isReadOnlyPath(path) ? EditorState.readOnly.of(true) : []
 ]
 
 const isOpenIn = (groupId: string, docId: string) =>
@@ -487,6 +512,7 @@ export const loadBuffer = async (path: string, groupId: string, fontSize: number
     view: null
   }
   buffer.slots.set(groupId, slot)
+  openDocument(path, doc)
   if (moved) useEditor.getState().setDirty(path, isUnsaved(doc, buffer.saved))
   return slot
 }
@@ -569,6 +595,39 @@ export const reloadIfClean = async (path: string) => {
 }
 
 export const isOpenBuffer = (path: string) => buffers.has(path)
+
+const selectedText = (view: EditorView) =>
+  view.state.selection.ranges
+    .filter((range) => !range.empty)
+    .map((range) => view.state.sliceDoc(range.from, range.to))
+    .join(view.state.lineBreak)
+
+export const copySelection = (view: EditorView, isCut: boolean) => {
+  const text = selectedText(view)
+  view.focus()
+  if (!text) return
+  navigator.clipboard.writeText(text).then(
+    () => {
+      if (isCut && !view.state.readOnly) view.dispatch(view.state.replaceSelection(''), { userEvent: 'delete.cut' })
+    },
+    (error: unknown) => {
+      const reason = String(error)
+      toast.error(t`Could not copy: ${reason}`)
+    }
+  )
+}
+
+export const pasteClipboard = (view: EditorView) => {
+  view.focus()
+  if (view.state.readOnly) return
+  navigator.clipboard.readText().then(
+    (text) => view.dispatch(view.state.replaceSelection(text), { userEvent: 'input.paste', scrollIntoView: true }),
+    (error: unknown) => {
+      const reason = String(error)
+      toast.error(t`Could not paste: ${reason}`)
+    }
+  )
+}
 
 // `modified` is null when the file was deleted from the work tree; such a diff is read-only. Every view of the diff
 // rebuilds from the buffer when `revision` moves, so copies in both groups never hold different text.
@@ -709,8 +768,12 @@ useEditor.subscribe((state, previous) => {
   }
   for (const [path, buffer] of buffers) {
     const groupIds = owners.get(path)
-    if (!groupIds) buffers.delete(path)
-    else for (const groupId of buffer.slots.keys()) if (!groupIds.has(groupId)) buffer.slots.delete(groupId)
+    if (!groupIds) {
+      buffers.delete(path)
+      closeDocument(path)
+    } else {
+      for (const groupId of buffer.slots.keys()) if (!groupIds.has(groupId)) buffer.slots.delete(groupId)
+    }
   }
   for (const id of diffBuffers.keys()) if (!owners.has(id)) diffBuffers.delete(id)
 })
@@ -955,6 +1018,8 @@ const withActiveTab = (action: (tab: EditorTab, ref: TabRef) => unknown) => () =
   if (group && tab) void action(tab, { groupId: group.id, tabId: tab.id })
 }
 
+export const formatActiveTab = withActiveTab((tab) => formatTab(tab.id))
+
 const tabCommand = (
   id: string,
   title: MessageDescriptor,
@@ -995,7 +1060,7 @@ registerCommands([
     category: 'Editor',
     defaultKeys: keys('Alt+Shift+KeyF'),
     when: 'editor',
-    run: withActiveTab((tab) => formatTab(tab.id))
+    run: formatActiveTab
   },
   tabCommand('editor.closeTab', msg`Close tab`, 'Meta+KeyW', (_tab, ref) => closeTab(ref)),
   tabCommand('editor.closeOthers', msg`Close other tabs`, 'Alt+Meta+KeyT', (_tab, ref) => closeOthers(ref)),

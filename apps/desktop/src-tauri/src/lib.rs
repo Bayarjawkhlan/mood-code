@@ -5,6 +5,7 @@ mod automation;
 mod error;
 mod formatter;
 mod git;
+mod lsp;
 pub mod memory;
 mod providers;
 mod remote;
@@ -29,6 +30,7 @@ pub fn run() {
         .manage(workspace::fs::WatcherState::default())
         .manage(voice::VoiceState::default())
         .manage(formatter::FormatterDownloads::default())
+        .manage(lsp::LanguageServers::default())
         .manage(terminal::Terminals::default())
         .manage(terminal::history::History::default())
         .manage(workspace::search::Searches::default())
@@ -86,6 +88,9 @@ pub fn run() {
             formatter::formatters_status,
             formatter::formatter_download,
             formatter::formatter_uninstall,
+            lsp::lsp_start,
+            lsp::lsp_send,
+            lsp::lsp_stop,
             git::git_status,
             git::git_init,
             git::git_diff_summary,
@@ -207,6 +212,7 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
                 app.state::<agents::SessionHost>().kill_servers_now();
+                app.state::<lsp::LanguageServers>().kill_all_now();
                 app.state::<remote::Remote>().shutdown();
             }
             app::tray::on_run_event(app, event);

@@ -456,3 +456,9 @@ export const removeProjectImage = async (project: Project) => {
     console.error('Could not remove the project image', error)
   }
 }
+
+export const projectRootOf = (path: string) =>
+  useWorkspace
+    .getState()
+    .projects.filter((project) => path.startsWith(`${project.path}/`))
+    .sort((a, b) => b.path.length - a.path.length)[0]?.path ?? null

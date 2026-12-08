@@ -402,6 +402,22 @@ export type FormatterToolStatus = {
 export type FormattersStatus = { tools: Array<FormatterToolStatus>; project: Array<{ name: string; path: string }> }
 export type FormatterDownloadProgress = { downloaded: number; total: number }
 
+export type LspServerInfo = {
+  name: string
+  serverVersion: string
+  typescriptVersion: string
+  source: 'project' | 'bundled'
+  tsserverPath: string
+  nodePath: string
+  initializationOptions: unknown
+}
+export type LspStart = { type: 'started'; server: LspServerInfo } | { type: 'noNode' }
+// `body` is one JSON-RPC message from the server, without its Content-Length header.
+export type LspEvent =
+  | { type: 'message'; body: string }
+  | { type: 'download'; name: string; downloaded: number; total: number }
+  | { type: 'exited'; code: number | null; stderr: string }
+
 export type SearchQuery = {
   pattern: string
   matchCase: boolean
@@ -693,6 +709,13 @@ export const ipc = {
     return invoke<FormatterToolStatus>('formatter_download', { tool, onProgress: channel })
   },
   formatterUninstall: (tool: FormatterTool) => invoke<FormatterToolStatus>('formatter_uninstall', { tool }),
+  lspStart: (root: string, file: string, onEvent: (event: LspEvent) => void) => {
+    const channel = new Channel<LspEvent>()
+    channel.onmessage = onEvent
+    return invoke<LspStart>('lsp_start', { root, file, onEvent: channel })
+  },
+  lspSend: (root: string, messages: Array<string>) => invoke<void>('lsp_send', { root, messages }),
+  lspStop: (root: string) => invoke<void>('lsp_stop', { root }),
   onFsChanged: (handler: (paths: Array<string>) => void) =>
     listen<Array<string>>('fs-changed', (event) => handler(event.payload)),
   powerKeepAwake: (on: boolean) => invoke<void>('power_keep_awake', { on }),

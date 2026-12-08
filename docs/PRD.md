@@ -167,7 +167,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   agent's questions, snooze, settle) with live updates, opens project terminals that also show as desktop tabs, and reads project files, all
   while the window is hidden. `packages/protocol/bin/mood-remote.ts` does the same from a terminal. The phone's thread
   list filters by environment (remembered across launches) and project in native menus, turns its header into the
-  search field, and swipes a row to Settle or Snooze; a full swipe settles (spec `native/0040`). The phone has no
+  search field, and swipes a row to Settle or Snooze; a full swipe settles (spec `native/0040`). A new thread starts
+  in one bottom sheet: **Choose project** (or **No project**) with a search field, then the same sheet turns into the
+  new thread view with the project's environment and branch and a composer that attaches photos, picks the model and
+  effort, dictates and sends; the thread opens with the prompt already shown (spec `native/0041`). The phone has no
   schedules.
 - **Environments** (spec `_root/0033`): another computer running Mood Code becomes an environment of this window. On it,
   Settings → Devices → **Pair a desktop** shows a single-use 16-character code (5 minutes) and a link; here, Settings →
@@ -191,8 +194,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   them on the other computer (its Trash) and refreshes when they change there. Its terminals (and **Open terminal** on
   the Environments page, in the other computer's home folder) run there as bottom panel tabs. Git, Search, Scripts,
   formatters and language servers are not available on remote projects yet. A paired phone sees the environments'
-  projects and threads too, named by environment when there are two or more, its new thread sheet asks the environment
-  first, and its terminals on a remote project run on that computer through this one; forks, pins, archive and queue
+  projects and threads too, named by environment when there are two or more, its new thread sheet names each
+  project's environment, and its terminals on a remote project run on that computer through this one; forks, pins, archive and queue
   edits on remote threads come later.
 
 - **Languages and time format** (spec `desktop/0024`): the desktop app speaks English and German (Lingui, PO catalogs),

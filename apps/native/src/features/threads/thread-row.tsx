@@ -168,14 +168,15 @@ function PullRequestBadge({ pullRequest }: { pullRequest: PullRequestView }) {
   )
 }
 
-type RowProps = { thread: ThreadSummary; project: ProjectView | undefined; now: number }
+type RowProps = { thread: ThreadSummary; project: ProjectView | undefined; environment?: string; now: number }
 
-export const ThreadRow = memo(function ThreadRow({ thread, project, now }: RowProps) {
+export const ThreadRow = memo(function ThreadRow({ thread, project, environment, now }: RowProps) {
   const theme = useTheme()
   const { t } = useLingui()
   const faded = thread.status === 'running'
   const queued = thread.queued
   const preview = thread.preview || ' '
+  const projectName = project?.name ?? t`No project`
   return (
     <Swipe thread={thread}>
       <Pressable
@@ -189,7 +190,7 @@ export const ThreadRow = memo(function ThreadRow({ thread, project, now }: RowPr
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: faded ? 0.55 : 1 }}>
               <ProjectIcon project={project} size={14} />
               <Txt variant='meta' tone='secondary' numberOfLines={1} style={{ flexShrink: 1 }}>
-                {project?.name ?? t`No project`}
+                {environment ? `${projectName} · ${environment}` : projectName}
               </Txt>
               {thread.pinned ? <Icon name='pin' size={11} color={theme.textTertiary} /> : null}
             </View>

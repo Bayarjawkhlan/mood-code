@@ -11,6 +11,10 @@ msgstr ""
 msgid "(no output)"
 msgstr "(no output)"
 
+#: src/app/new-thread.tsx:114
+msgid "{count, plural, one {# project} other {# projects}}"
+msgstr "{count, plural, one {# project} other {# projects}}"
+
 #: src/lib/time.ts:57
 msgid "{count}d"
 msgstr "{count}d"
@@ -51,7 +55,7 @@ msgstr "{name} is {size} and can’t be shown as text."
 msgid "{queued, plural, one {# message queued · sends when this turn ends} other {# messages queued · sends when this turn ends}}"
 msgstr "{queued, plural, one {# message queued · sends when this turn ends} other {# messages queued · sends when this turn ends}}"
 
-#: src/features/threads/thread-row.tsx:204
+#: src/features/threads/thread-row.tsx:205
 msgid "{queued} queued · {preview}"
 msgstr "{queued} queued · {preview}"
 
@@ -71,8 +75,8 @@ msgstr "{total}s"
 msgid "About"
 msgstr "About"
 
-#: src/app/(main)/index.tsx:170
-#: src/app/(main)/index.tsx:223
+#: src/app/(main)/index.tsx:172
+#: src/app/(main)/index.tsx:225
 msgid "All projects"
 msgstr "All projects"
 
@@ -128,19 +132,27 @@ msgstr "Change files?"
 msgid "Choose Allow on the computer. Check that it shows the same key as below before you do."
 msgstr "Choose Allow on the computer. Check that it shows the same key as below before you do."
 
-#: src/app/new-thread.tsx:102
+#: src/app/new-thread.tsx:227
+msgid "Choose another environment"
+msgstr "Choose another environment"
+
+#: src/app/new-thread.tsx:155
 msgid "Choose another project"
 msgstr "Choose another project"
+
+#: src/app/new-thread.tsx:190
+msgid "Choose environment"
+msgstr "Choose environment"
 
 #: src/app/(onboarding)/welcome.tsx:115
 msgid "Choose Pair a phone, then scan the code it shows."
 msgstr "Choose Pair a phone, then scan the code it shows."
 
-#: src/app/new-thread.tsx:137
+#: src/app/new-thread.tsx:222
 msgid "Choose project"
 msgstr "Choose project"
 
-#: src/app/(main)/index.tsx:287
+#: src/app/(main)/index.tsx:296
 msgid "Clear search"
 msgstr "Clear search"
 
@@ -150,7 +162,7 @@ msgstr "Clear search"
 msgid "Close"
 msgstr "Close"
 
-#: src/app/(main)/index.tsx:209
+#: src/app/(main)/index.tsx:211
 msgid "Close search"
 msgstr "Close search"
 
@@ -158,7 +170,7 @@ msgstr "Close search"
 msgid "Close this terminal?"
 msgstr "Close this terminal?"
 
-#: src/app/new-thread.tsx:157
+#: src/app/new-thread.tsx:252
 msgid "Connect to the desktop to see its projects."
 msgstr "Connect to the desktop to see its projects."
 
@@ -329,7 +341,7 @@ msgstr "Loading files…"
 msgid "Loading the thread…"
 msgstr "Loading the thread…"
 
-#: src/app/(main)/index.tsx:259
+#: src/app/(main)/index.tsx:261
 msgid "Loading threads…"
 msgstr "Loading threads…"
 
@@ -362,8 +374,8 @@ msgstr "Needs approval"
 msgid "Needs input"
 msgstr "Needs input"
 
-#: src/app/(main)/index.tsx:294
-#: src/app/new-thread.tsx:101
+#: src/app/(main)/index.tsx:303
+#: src/app/new-thread.tsx:154
 msgid "New thread"
 msgstr "New thread"
 
@@ -371,7 +383,7 @@ msgstr "New thread"
 msgid "No account. The phone talks only to your computer, encrypted."
 msgstr "No account. The phone talks only to your computer, encrypted."
 
-#: src/app/(main)/index.tsx:283
+#: src/app/(main)/index.tsx:292
 msgid "No active threads"
 msgstr "No active threads"
 
@@ -379,7 +391,7 @@ msgstr "No active threads"
 msgid "No loaded file matches. Open more folders to search inside them."
 msgstr "No loaded file matches. Open more folders to search inside them."
 
-#: src/app/(main)/index.tsx:283
+#: src/app/(main)/index.tsx:292
 msgid "No matching threads"
 msgstr "No matching threads"
 
@@ -393,15 +405,15 @@ msgstr "No pairing link"
 
 #: src/app/thread/[threadId]/file.tsx:107
 #: src/app/thread/[threadId]/files.tsx:206
-#: src/features/threads/thread-row.tsx:192
+#: src/features/threads/thread-row.tsx:179
 msgid "No project"
 msgstr "No project"
 
-#: src/app/new-thread.tsx:158
+#: src/app/new-thread.tsx:253
 msgid "No project matches."
 msgstr "No project matches."
 
-#: src/app/new-thread.tsx:156
+#: src/app/new-thread.tsx:251
 msgid "No projects on this desktop yet. Add one in Mood Code on the desktop."
 msgstr "No projects on this desktop yet. Add one in Mood Code on the desktop."
 
@@ -458,7 +470,7 @@ msgstr "Opening…"
 msgid "Opens the sub-thread"
 msgstr "Opens the sub-thread"
 
-#: src/features/threads/thread-row.tsx:184
+#: src/features/threads/thread-row.tsx:185
 msgid "Opens the thread"
 msgstr "Opens the thread"
 
@@ -505,6 +517,10 @@ msgstr "process exited"
 #: src/app/terminal/[terminalId].tsx:86
 msgid "process exited with code {code}"
 msgstr "process exited with code {code}"
+
+#: src/app/new-thread.tsx:222
+msgid "Projects on {chosenName}"
+msgstr "Projects on {chosenName}"
 
 #: src/app/settings.tsx:186
 msgid "Protocol"
@@ -570,12 +586,12 @@ msgstr "Scan the code on your computer again."
 msgid "Search files"
 msgstr "Search files"
 
-#: src/app/new-thread.tsx:165
+#: src/app/new-thread.tsx:260
 msgid "Search projects"
 msgstr "Search projects"
 
-#: src/app/(main)/index.tsx:189
-#: src/app/(main)/index.tsx:203
+#: src/app/(main)/index.tsx:191
+#: src/app/(main)/index.tsx:205
 msgid "Search threads"
 msgstr "Search threads"
 
@@ -587,7 +603,7 @@ msgstr "Security"
 msgid "Send"
 msgstr "Send"
 
-#: src/app/(main)/index.tsx:190
+#: src/app/(main)/index.tsx:192
 #: src/app/settings.tsx:100
 msgid "Settings"
 msgstr "Settings"
@@ -596,11 +612,11 @@ msgstr "Settings"
 msgid "Settle"
 msgstr "Settle"
 
-#: src/features/threads/thread-row.tsx:262
+#: src/features/threads/thread-row.tsx:263
 msgid "Settled"
 msgstr "Settled"
 
-#: src/features/threads/thread-row.tsx:262
+#: src/features/threads/thread-row.tsx:263
 msgid "Settled ({count})"
 msgstr "Settled ({count})"
 
@@ -612,7 +628,7 @@ msgstr "Shells running in {projectName}"
 msgid "Shells running in this project"
 msgstr "Shells running in this project"
 
-#: src/app/(main)/index.tsx:169
+#: src/app/(main)/index.tsx:171
 msgid "Show threads from"
 msgstr "Show threads from"
 
@@ -649,7 +665,7 @@ msgstr "Snoozed · {until}"
 msgid "Start of the thread"
 msgstr "Start of the thread"
 
-#: src/app/(main)/index.tsx:285
+#: src/app/(main)/index.tsx:294
 msgid "Start one with the compose button."
 msgstr "Start one with the compose button."
 
@@ -725,7 +741,7 @@ msgstr "The desktop has no snooze options set."
 msgid "The desktop shows the same code under Settings → Devices."
 msgstr "The desktop shows the same code under Settings → Devices."
 
-#: src/app/new-thread.tsx:127
+#: src/app/new-thread.tsx:180
 msgid "The desktop starts the thread with its default agent and settings for this project."
 msgstr "The desktop starts the thread with its default agent and settings for this project."
 
@@ -781,7 +797,7 @@ msgstr "Thread"
 msgid "Try again"
 msgstr "Try again"
 
-#: src/app/(main)/index.tsx:285
+#: src/app/(main)/index.tsx:294
 msgid "Try another word, or clear the search."
 msgstr "Try another word, or clear the search."
 
@@ -821,7 +837,7 @@ msgstr "Waiting for approval on {machine}"
 msgid "Waiting for approval on your computer"
 msgstr "Waiting for approval on your computer"
 
-#: src/app/(main)/index.tsx:259
+#: src/app/(main)/index.tsx:261
 #: src/app/thread/[threadId]/index.tsx:166
 msgid "Waiting for the desktop…"
 msgstr "Waiting for the desktop…"
@@ -834,9 +850,13 @@ msgstr "Waiting up to a minute…"
 msgid "Wake"
 msgstr "Wake"
 
-#: src/app/new-thread.tsx:115
+#: src/app/new-thread.tsx:168
 msgid "What should the agent do?"
 msgstr "What should the agent do?"
+
+#: src/app/new-thread.tsx:197
+msgid "Which environment runs the new thread?"
+msgstr "Which environment runs the new thread?"
 
 #: src/app/thread/[threadId]/index.tsx:43
 #: src/features/chat/chat-item.tsx:142

@@ -506,6 +506,8 @@ function answer(command: Command, connection: Connection): Answer {
     case 'desktopStart':
     case 'desktopSetChoice':
     case 'desktopAnswerQuestion':
+    case 'desktopTerminalOpen':
+    case 'fileWrite':
       return { error: { code: 'badRequest', message: 'Only a paired desktop can do that.', retryable: false } }
   }
 }

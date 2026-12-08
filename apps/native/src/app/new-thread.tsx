@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 
 import { FlatList, KeyboardAvoidingView, Pressable, View } from 'react-native'
 
-import { Trans, useLingui } from '@lingui/react/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import type { ProjectView } from '@mood-code/protocol'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -15,6 +15,7 @@ import { SheetHeader } from '@/components/sheet-header'
 import { Txt } from '@/components/text'
 import { request } from '@/connection/session'
 import { Composer } from '@/features/chat/composer'
+import { environmentNames } from '@/features/threads/utils'
 import { useKeyboardVisible } from '@/lib/use-keyboard-visible'
 import { useConnection } from '@/stores/connection'
 import { useThreads } from '@/stores/threads'
@@ -76,6 +77,50 @@ function ProjectRow({
   )
 }
 
+function EnvironmentRow({
+  name,
+  count,
+  first,
+  last,
+  onPress
+}: {
+  name: string
+  count: number
+  first: boolean
+  last: boolean
+  onPress: () => void
+}) {
+  const theme = useTheme()
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole='button'
+      style={({ pressed }) => ({
+        backgroundColor: pressed ? theme.selected : theme.surfaceGroup,
+        marginHorizontal: 17,
+        borderTopLeftRadius: first ? 22 : 0,
+        borderTopRightRadius: first ? 22 : 0,
+        borderBottomLeftRadius: last ? 22 : 0,
+        borderBottomRightRadius: last ? 22 : 0,
+        borderCurve: 'continuous'
+      })}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 62, paddingLeft: 17, paddingRight: 16 }}>
+        <View style={{ flex: 1, paddingVertical: 10, gap: 1 }}>
+          <Txt weight='bold' numberOfLines={1}>
+            {name}
+          </Txt>
+          <Txt variant='meta' tone='secondary'>
+            <Plural value={count} one='# project' other='# projects' />
+          </Txt>
+        </View>
+        <Icon name='chevronRight' size={13} color={theme.chevron} weight='semibold' />
+      </View>
+      {last ? null : <View style={{ height: 0.5, backgroundColor: theme.separator, marginLeft: 17 }} />}
+    </Pressable>
+  )
+}
+
 export default function NewThreadSheet() {
   const insets = useSafeAreaInsets()
   const { t } = useLingui()
@@ -83,15 +128,23 @@ export default function NewThreadSheet() {
   const connected = useConnection((state) => state.status.kind === 'connected')
   const [query, setQuery] = useState('')
   const [project, setProject] = useState<ProjectView | null>(null)
+  // undefined: not chosen yet; null: the desktop itself; a name: an environment it relays to.
+  const [environment, setEnvironment] = useState<string | null | undefined>(undefined)
+  const machineName = useConnection((state) => state.hello?.machineName ?? '')
   const keyboard = useKeyboardVisible()
+
+  const environments = useMemo(() => environmentNames(projects), [projects])
+  const asksEnvironment = environments.length > 1
+  const environmentLabel = (name: string | null) => name ?? machineName
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
     return projects
       .filter((item) => !item.archived)
+      .filter((item) => !asksEnvironment || (item.environmentName ?? null) === environment)
       .filter((item) => !needle || item.name.toLowerCase().includes(needle) || item.path.toLowerCase().includes(needle))
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.name.localeCompare(b.name))
-  }, [projects, query])
+  }, [projects, query, asksEnvironment, environment])
 
   if (project) {
     // The composer sits under the project, not at the sheet bottom: KeyboardAvoidingView mismeasures inside a form sheet.
@@ -131,10 +184,52 @@ export default function NewThreadSheet() {
     )
   }
 
+  if (asksEnvironment && environment === undefined) {
+    return (
+      <View style={{ flex: 1 }}>
+        <SheetHeader title={t`Choose environment`} />
+        <FlatList
+          data={environments}
+          keyExtractor={(item) => item ?? ''}
+          contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+          ListHeaderComponent={
+            <Txt variant='caption' tone='secondary' style={{ paddingHorizontal: 34, paddingBottom: 10 }}>
+              <Trans>Which environment runs the new thread?</Trans>
+            </Txt>
+          }
+          renderItem={({ item, index }) => (
+            <EnvironmentRow
+              name={environmentLabel(item)}
+              count={
+                projects.filter((candidate) => !candidate.archived && (candidate.environmentName ?? null) === item)
+                  .length
+              }
+              first={index === 0}
+              last={index === environments.length - 1}
+              onPress={() => setEnvironment(item)}
+            />
+          )}
+        />
+      </View>
+    )
+  }
+
+  const chosenName = environment === undefined ? '' : environmentLabel(environment)
   return (
     <KeyboardAvoidingView behavior={process.env.EXPO_OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
-        <SheetHeader title={t`Choose project`} />
+        <SheetHeader
+          title={asksEnvironment ? t`Projects on ${chosenName}` : t`Choose project`}
+          left={
+            asksEnvironment ? (
+              <GlassCircle
+                icon='chevronLeft'
+                label={t`Choose another environment`}
+                onPress={() => setEnvironment(undefined)}
+              />
+            ) : undefined
+          }
+        />
         <FlatList
           data={visible}
           keyExtractor={(item) => item.id}

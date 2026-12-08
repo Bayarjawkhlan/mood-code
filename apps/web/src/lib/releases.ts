@@ -16,7 +16,7 @@ type Rule = { platform: Platform; label: string; test: RegExp }
 
 // Names follow tauri-action: `Mood Code_0.1.0_aarch64.dmg`, `_x64_en-US.msi`, `_x64-setup.exe`, `_amd64.AppImage`.
 const RULES: ReadonlyArray<Rule> = [
-  { platform: 'macos', label: 'Apple Silicon', test: /_(aarch64|arm64)\.dmg$/i },
+  { platform: 'macos', label: 'Apple silicon', test: /_(aarch64|arm64)\.dmg$/i },
   { platform: 'macos', label: 'Intel', test: /_(x64|x86_64)\.dmg$/i },
   { platform: 'macos', label: 'Universal', test: /_universal\.dmg$/i },
   { platform: 'windows', label: 'Installer (.msi)', test: /_(x64|x86_64)(_[a-z]{2}-[A-Z]{2})?\.msi$/i },
@@ -49,7 +49,7 @@ const parseRelease = (raw: unknown): Release | null => {
   return { tag: raw.tag_name, url: raw.html_url, publishedAt, assets }
 }
 
-export const fetchLatestRelease = async (signal: AbortSignal): Promise<Release | null> => {
+export const fetchLatestRelease = async (signal?: AbortSignal): Promise<Release | null> => {
   const response = await fetch(LATEST_RELEASE_API, { signal, headers: { Accept: 'application/vnd.github+json' } })
   if (!response.ok) return null
   const release = parseRelease(await response.json())

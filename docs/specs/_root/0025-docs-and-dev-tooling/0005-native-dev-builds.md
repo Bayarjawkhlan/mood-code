@@ -31,7 +31,8 @@ Part of [0025](index.md). Decision: [ADR 0018](../../../adr/0018-native-developm
   - `eas login`;
   - `eas init`, which adds the project id;
   - Apple and Google credentials on the first `eas build`;
-  - a paid Apple developer account for TestFlight and for device builds that last longer than 7 days.
+  - a paid Apple developer account for TestFlight and for device builds that last longer than 7 days. The owner has
+    none as of 2026-12-08, so iOS work uses the simulator until then; the `production` profile waits for it.
 - **AC-7 No EAS in pull request CI**: CI checks native work with `expo-doctor`, `expo export` and the fingerprint
   (0004). EAS builds run by hand, or from a later workflow on release tags.
 - **AC-8 Spec 0023**: AC-1 of spec 0023 is updated to say development builds, with a link to ADR 0018.

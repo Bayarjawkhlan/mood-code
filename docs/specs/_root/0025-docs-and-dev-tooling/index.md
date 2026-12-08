@@ -85,7 +85,7 @@ The work happens on the branch `chore/docs-and-tooling`, one commit per step, in
 
 ## Follow-up
 
-- Apple developer account: unknown. Without a paid one, iPhone builds expire after 7 days and TestFlight is closed.
+- No Apple developer account as of 2026-12-08. Until there is one, the phone app runs in the iOS simulator (`pnpm native:ios`, the `development-simulator` profile) and on Android; iPhone builds would expire after 7 days, and TestFlight and the App Store are closed.
 - Mood Code's own formatter feature ([spec 0013](../0013-formatters.md)) detects Prettier and Biome but not oxfmt;
   teach it oxfmt in a separate spec.
 - TypeScript 7 for `check-types` (7 to 8 times faster in the research's measurements) is a separate change.

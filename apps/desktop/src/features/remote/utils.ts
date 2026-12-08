@@ -16,6 +16,7 @@ import type {
   ThreadSummary
 } from '@mood-code/protocol'
 import { DEFAULT_TRANSCRIPT_LIMIT, MAX_TRANSCRIPT_LIMIT } from '@mood-code/protocol'
+import { latestPullRequest } from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
 import { closePtyTerminal, isPtyOpen, openPhoneTerminal, phoneTerminals } from '@/features/terminal/utils'
 import { questionsSummary } from '@/features/threads/questions'
@@ -110,6 +111,12 @@ const previewOf = (items: ReadonlyArray<ChatItem>) => {
   return ''
 }
 
+// Only a pull request gh has described, so the phone never shows a state it made up.
+const pullRequestOf = (thread: Thread): Pick<ThreadSummary, 'pullRequest'> => {
+  const linked = useSettings.getState().scmProviders.includes('github') ? latestPullRequest(thread) : null
+  return linked?.state ? { pullRequest: { repo: linked.repo, number: linked.number, state: linked.state } } : {}
+}
+
 const toThreadSummary = (thread: Thread, { approvals, questions }: Pending, now: number): ThreadSummary => ({
   id: thread.id,
   projectId: thread.projectId,
@@ -127,6 +134,7 @@ const toThreadSummary = (thread: Thread, { approvals, questions }: Pending, now:
   queued: thread.queue.length,
   subThreadsRunning: runningSubagents(thread),
   limit: thread.limit ? { resetsAt: thread.limit.resetsAt } : null,
+  ...pullRequestOf(thread),
   preview: previewOf(thread.items)
 })
 

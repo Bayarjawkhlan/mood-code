@@ -12,6 +12,8 @@ import { BranchGuardDialog } from '@/features/git/components/branch-guard-dialog
 import { CommitDialog } from '@/features/git/components/commit-dialog'
 import { useGit } from '@/features/git/store'
 import { watchMemory } from '@/features/memory/utils'
+import { PullRequestsDialog } from '@/features/pull-requests/components/pull-requests-dialog'
+import { watchPullRequests } from '@/features/pull-requests/utils'
 import { watchRemote } from '@/features/remote/utils'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
 import { startScheduler } from '@/features/schedules/utils'
@@ -79,6 +81,8 @@ function Page() {
   useEffect(() => watchLimitResumes(), [])
 
   useEffect(() => watchRemote(), [])
+
+  useEffect(() => watchPullRequests(), [])
 
   useEffect(() => watchMemory(), [])
 
@@ -230,6 +234,7 @@ function Page() {
       <SettingsDialog />
       <SimulatorPicker />
       <UsageDashboard />
+      <PullRequestsDialog />
       <ThreadDragLayer />
       <QuitHandler />
     </>

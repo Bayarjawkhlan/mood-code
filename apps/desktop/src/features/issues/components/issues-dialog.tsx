@@ -151,7 +151,12 @@ export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps
             <Spinner />
           </div>
         ) : problem ? (
-          <GhSetup problem={problem} onRetry={handleRetry} onOpenSettings={handleOpenSettings} />
+          <GhSetup
+            problem={problem}
+            description={t`Issues are read through the GitHub CLI. Run this in a terminal, then retry:`}
+            onRetry={handleRetry}
+            onOpenSettings={handleOpenSettings}
+          />
         ) : (
           <>
             <IssuesToolbar

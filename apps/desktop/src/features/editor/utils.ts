@@ -679,7 +679,7 @@ const diffTheme = EditorView.theme({
   }
 })
 
-const readOnlyExtensions = (fontSize: number, wrap: boolean, showLineNumbers: boolean): Extension => [
+export const readOnlyExtensions = (fontSize: number, wrap: boolean, showLineNumbers: boolean): Extension => [
   viewExtensions(fontSize, wrap, showLineNumbers),
   EditorState.readOnly.of(true),
   EditorView.editable.of(false),

@@ -28,6 +28,7 @@ import { locationKeyOf, useProjectIcons, useWorkspace } from '@/features/workspa
 import type {
   ChatItem,
   FileSnapshot,
+  LinkedPullRequest,
   Project,
   ProjectId,
   PromptImage,
@@ -40,7 +41,7 @@ import type {
 } from '@/features/workspace/types'
 import { assignMissingColors, cleanInitials } from '@/features/workspace/utils'
 import { ipc } from './ipc'
-import type { AgentKind, PendingStart, SubagentStatus } from './ipc'
+import type { AgentKind, PendingStart, PrState, SubagentStatus } from './ipc'
 
 const STATE_VERSION = 5
 
@@ -103,6 +104,7 @@ const RIGHT_SIDEBAR_TAB_IDS: ReadonlyArray<RightSidebarTabId> = RIGHT_SIDEBAR_TA
 const TURN_STATUSES: ReadonlyArray<TurnStatus> = ['done', 'failed', 'stopped']
 const SUBAGENT_STATUSES: ReadonlyArray<SubagentStatus> = ['running', 'done', 'failed', 'stopped']
 const AGENT_KINDS: ReadonlyArray<AgentKind> = AGENT_OPTIONS.map((option) => option.id)
+const PR_STATES: ReadonlyArray<PrState> = ['open', 'draft', 'merged', 'closed']
 
 const parseProject = (raw: unknown): Project | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.path !== 'string') return null
@@ -246,6 +248,7 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     ...(typeof raw.cwd === 'string' && raw.cwd.startsWith('/') ? { cwd: raw.cwd } : {}),
     ...parseScheduleLink(raw.schedule),
     ...parseLimit(raw.limit),
+    ...parsePullRequests(raw.pullRequests),
     queue: parseList(raw.queue, parseQueued),
     unread: raw.unread === true,
     items: parseList(raw.items, parseItem),
@@ -258,6 +261,28 @@ const parseLimit = (raw: unknown): { limit?: ThreadLimit } => {
   return {
     limit: { hitAt: raw.hitAt, resetsAt: numberOr(raw.resetsAt, null), resumeAt: numberOr(raw.resumeAt, null) }
   }
+}
+
+const parseLinkedPullRequest = (raw: unknown): LinkedPullRequest | null => {
+  if (!isRecord(raw) || typeof raw.repo !== 'string' || typeof raw.url !== 'string') return null
+  const number = numberOr(raw.number, null)
+  if (number === null || !Number.isInteger(number) || number < 1) return null
+  return {
+    repo: raw.repo,
+    number,
+    url: raw.url,
+    itemId: stringOr(raw.itemId, null),
+    linkedAt: numberOr(raw.linkedAt, 0),
+    title: stringOr(raw.title, null),
+    state: oneOf(raw.state, PR_STATES, null),
+    author: stringOr(raw.author, null),
+    createdAt: stringOr(raw.createdAt, null)
+  }
+}
+
+const parsePullRequests = (raw: unknown): { pullRequests?: Array<LinkedPullRequest> } => {
+  const pullRequests = parseList(raw, parseLinkedPullRequest)
+  return pullRequests.length > 0 ? { pullRequests } : {}
 }
 
 const parseScheduleLink = (raw: unknown): { schedule?: ScheduleLink } => {

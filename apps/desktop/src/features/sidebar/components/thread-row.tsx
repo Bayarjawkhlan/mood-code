@@ -8,6 +8,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
+import { PrThreadBadge } from '@/features/pull-requests/components/pr-thread-badge'
+import { latestPullRequest } from '@/features/pull-requests/utils'
 import { ScheduleRunBadge } from '@/features/schedules/components/schedule-run-badge'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
@@ -56,6 +58,7 @@ export const ThreadRow = memo(({ thread, now }: ThreadRowProps) => {
 
   const project = useThreadProject(thread)
   const threadTimes = useSettings((state) => state.threadTimes)
+  const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
   useDateFormat()
 
   const handleDragStart = useThreadDragStart(thread)
@@ -65,6 +68,7 @@ export const ThreadRow = memo(({ thread, now }: ThreadRowProps) => {
   const activityAt = lastActivityAt(thread)
   const projectName = project?.name ?? t`No project`
   const subagents = runningSubagents(thread)
+  const pullRequest = isGithubOn ? latestPullRequest(thread) : null
   return (
     <ThreadContextMenu thread={thread}>
       <div
@@ -110,6 +114,7 @@ export const ThreadRow = memo(({ thread, now }: ThreadRowProps) => {
               <TurnSummary thread={thread} />
             )}
           </span>
+          {pullRequest ? <PrThreadBadge pullRequest={pullRequest} /> : null}
           {subagents > 0 ? (
             <IconTooltip label={subagentsRunningLabel(subagents)}>
               <span

@@ -32,7 +32,7 @@ export const PROVIDER_INFO: Record<ScmProvider, ProviderInfo> = {
     name: 'GitHub',
     cli: 'gh',
     download: 'https://cli.github.com',
-    uses: msg`Issues and Create PR use it.`,
+    uses: msg`Issues, Pull requests and Create PR use it.`,
     note: null
   },
   gitlab: { name: 'GitLab', cli: 'glab', download: 'https://gitlab.com/gitlab-org/cli', uses: null, note: null },

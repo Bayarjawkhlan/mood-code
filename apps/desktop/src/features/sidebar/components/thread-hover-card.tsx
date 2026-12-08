@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useProviders } from '@/features/models/store'
 import { choiceLabel, providerLabel } from '@/features/models/utils'
+import { PrStateIcon } from '@/features/pull-requests/components/pr-state-icon'
+import { useSettings } from '@/features/settings/store'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
 import { threadRootIn } from '@/features/threads/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
@@ -39,6 +41,7 @@ const HoverCardBody = ({ thread, project }: HoverCardBodyProps) => {
   const { t } = useLingui()
   const root = useWorkspace((state) => threadRootIn(state.projects, thread))
   const models = useProviders((state) => (thread.choice ? state.catalogs[thread.choice.instanceId]?.models : undefined))
+  const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
 
   const [branch, setBranch] = useState<string | null>(null)
 
@@ -71,6 +74,16 @@ const HoverCardBody = ({ thread, project }: HoverCardBodyProps) => {
         {running > 0 ? (
           <CardLine icon={<BotIcon className='size-4' />}>{subagentsRunningLabel(running)}</CardLine>
         ) : null}
+        {isGithubOn
+          ? (thread.pullRequests ?? []).map((pullRequest) => (
+              <CardLine
+                key={`${pullRequest.repo}#${pullRequest.number}`}
+                icon={<PrStateIcon state={pullRequest.state} className='size-4' />}
+              >
+                {`#${pullRequest.number} ${pullRequest.title ?? pullRequest.repo}`}
+              </CardLine>
+            ))
+          : null}
       </div>
     </>
   )

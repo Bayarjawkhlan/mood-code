@@ -123,6 +123,122 @@ export type IssueDetail = {
   comments: Array<IssueComment>
 }
 
+export type PrState = 'open' | 'draft' | 'merged' | 'closed'
+export type PrSort = 'updated' | 'created' | 'comments'
+export type PrView = 'mine' | 'reviewRequested' | 'allOpen' | 'closed'
+export type PrStateFilter = 'all' | 'open' | 'draft' | 'merged' | 'closed'
+export type ChecksState = 'passing' | 'failing' | 'pending'
+export type ReviewDecision = 'approved' | 'changesRequested' | 'required'
+export type PrQuery = {
+  repos: Array<string>
+  search: string
+  sort: PrSort
+  view: PrView
+  state: PrStateFilter
+  after: string | null
+}
+export type PrSummary = {
+  repo: string
+  number: number
+  title: string
+  state: PrState
+  url: string
+  createdAt: string
+  updatedAt: string
+  author: string | null
+  headRef: string
+  baseRef: string
+  comments: number
+  labels: Array<IssueLabel>
+  checks: ChecksState | null
+  review: ReviewDecision | null
+}
+export type PrPage = { pullRequests: Array<PrSummary>; total: number; nextCursor: string | null; viewer: string }
+export type CheckState = 'pending' | 'passed' | 'failed' | 'skipped' | 'neutral' | 'cancelled'
+// `runId` is the GitHub Actions run, the only kind gh can re-run.
+export type PrCheck = {
+  name: string
+  workflow: string | null
+  state: CheckState
+  url: string | null
+  runId: number | null
+}
+export type ReviewState = 'requested' | 'approved' | 'changesRequested' | 'commented' | 'dismissed'
+type PrReviewer = { login: string; state: ReviewState }
+export type TimelineEntry =
+  | { type: 'opened'; at: string; author: string | null }
+  | { type: 'commit'; at: string; oid: string; headline: string; author: string | null }
+  | { type: 'comment'; at: string; author: string | null; body: string; url: string | null }
+  | { type: 'review'; at: string; author: string | null; state: ReviewState; body: string }
+  | { type: 'merged'; at: string; author: string | null }
+  | { type: 'closed'; at: string }
+type MergeOptions = {
+  squash: boolean
+  merge: boolean
+  rebase: boolean
+  deleteBranch: boolean
+  canMerge: boolean
+}
+export type PrDetail = {
+  repo: string
+  number: number
+  title: string
+  state: PrState
+  url: string
+  author: string | null
+  createdAt: string
+  updatedAt: string
+  baseRef: string
+  headRef: string
+  baseOid: string
+  headOid: string
+  additions: number
+  deletions: number
+  changedFiles: number
+  body: string
+  labels: Array<IssueLabel>
+  reviewers: Array<PrReviewer>
+  checks: Array<PrCheck>
+  review: ReviewDecision | null
+  timeline: Array<TimelineEntry>
+  merge: MergeOptions
+  viewer: string
+}
+export type PrFileStatus = 'added' | 'removed' | 'modified' | 'renamed'
+export type PrFile = {
+  path: string
+  previousPath: string | null
+  status: PrFileStatus
+  additions: number
+  deletions: number
+}
+export type PrFiles = { mergeBase: string; files: Array<PrFile> }
+export type PrRef = { repo: string; number: number }
+export type PrBrief = {
+  repo: string
+  number: number
+  title: string
+  state: PrState
+  url: string
+  createdAt: string
+  author: string | null
+}
+export type MergeMethod = 'squash' | 'merge' | 'rebase'
+export type PrAction =
+  | { type: 'merge'; method: MergeMethod; deleteBranch: boolean }
+  | { type: 'close' }
+  | { type: 'reopen' }
+  | { type: 'ready' }
+  | { type: 'draft' }
+  | { type: 'comment'; body: string }
+  | { type: 'approve'; body: string }
+  | { type: 'requestChanges'; body: string }
+  | { type: 'editReviewers'; add: Array<string>; remove: Array<string> }
+  | { type: 'editLabels'; add: Array<string>; remove: Array<string> }
+  | { type: 'updateBranch' }
+  | { type: 'checkout' }
+  | { type: 'rerunFailed'; runIds: Array<number> }
+
 export type AgentKind = 'claude' | 'codex' | 'opencode' | 'gemini' | 'muse'
 export type Access = 'supervised' | 'autoEdits' | 'auto' | 'full'
 export type ApprovalKind = 'command' | 'fileChange' | 'tool'
@@ -618,6 +734,20 @@ export const ipc = {
   issuesList: (root: string, query: IssueQuery) => invoke<IssuePage>('issues_list', { root, query }),
   issuesView: (root: string, number: number) => invoke<IssueDetail>('issues_view', { root, number }),
   issuesLabels: (root: string) => invoke<Array<IssueLabel>>('issues_labels', { root }),
+  // Every GitHub remote of the project, origin first.
+  prRepos: (root: string) => invoke<Array<string>>('pr_repos', { root }),
+  prList: (query: PrQuery) => invoke<PrPage>('pr_list', { query }),
+  prView: (repo: string, number: number) => invoke<PrDetail>('pr_view', { repo, number }),
+  prFiles: (repo: string, number: number, base: string, head: string) =>
+    invoke<PrFiles>('pr_files', { repo, number, base, head }),
+  // null when the file does not exist at `rev`.
+  prFileText: (repo: string, rev: string, path: string) => invoke<string | null>('pr_file_text', { repo, rev, path }),
+  prStates: (refs: Array<PrRef>) => invoke<Array<PrBrief>>('pr_states', { refs }),
+  prLabels: (repo: string) => invoke<Array<IssueLabel>>('pr_labels', { repo }),
+  prReviewerCandidates: (repo: string) => invoke<Array<string>>('pr_reviewer_candidates', { repo }),
+  // `root` is the project folder a checkout runs in.
+  prAction: (repo: string, number: number, action: PrAction, root: string | null) =>
+    invoke<void>('pr_action', { repo, number, action, root }),
   projectIcon: (root: string) => invoke<FoundIcon | null>('project_icon', { root }),
   imageDataUrl: (path: string) => invoke<string>('image_data_url', { path }),
   saveProjectIcon: (projectId: string, dataUrl: string) => invoke<string>('save_project_icon', { projectId, dataUrl }),

@@ -40,7 +40,7 @@ msgstr "„{title}“, seine Sub-Threads und sein Scratch-Ordner werden aus Mood
 msgid "“Not now” on a missing formatter stops asking in that project. Reset to be asked again."
 msgstr "„Nicht jetzt“ bei einem fehlenden Formatierer stellt die Nachfrage in diesem Projekt ein. Zurücksetzen, um wieder gefragt zu werden."
 
-#: src/features/threads/utils.ts:622
+#: src/features/threads/utils.ts:637
 msgid "\"Revert files too\" will not be available for it. {reason}"
 msgstr "„Auch Dateien zurücksetzen“ ist dafür nicht verfügbar. {reason}"
 
@@ -126,15 +126,33 @@ msgstr "{amount, plural, one {In # Minute} other {In # Minuten}}"
 msgid "{amount, plural, one {minute} other {minutes}}"
 msgstr "{amount, plural, one {Minute} other {Minuten}}"
 
+#: src/features/pull-requests/components/pr-detail.tsx:327
+msgid "{author} · updated {age}"
+msgstr "{author} · aktualisiert {age}"
+
+#: src/features/pull-requests/components/pr-timeline-tab.tsx:125
+msgid "{author} merged this pull request · {at}"
+msgstr "{author} hat diesen Pull Request gemergt · {at}"
+
 #: src/features/issues/components/issue-detail.tsx:108
+#: src/features/pull-requests/components/pr-card.tsx:34
 msgid "{author} opened {opened}"
 msgstr "{author} hat {opened} geöffnet"
 
+#: src/features/pull-requests/components/pr-timeline-tab.tsx:105
+msgid "{author} opened this pull request · {at}"
+msgstr "{author} hat diesen Pull Request geöffnet · {at}"
+
+#: src/features/pull-requests/components/pr-detail.tsx:342
+msgid "{changedFiles, plural, one {# file} other {# files}}"
+msgstr "{changedFiles, plural, one {# Datei} other {# Dateien}}"
+
 #: src/features/issues/components/issue-row.tsx:41
+#: src/features/pull-requests/components/pr-row.tsx:69
 msgid "{comments, plural, one {# comment} other {# comments}}"
 msgstr "{comments, plural, one {# Kommentar} other {# Kommentare}}"
 
-#: src/features/threads/utils.ts:1387
+#: src/features/threads/utils.ts:1402
 msgid "{count, plural, one {# image} other {# images}}"
 msgstr "{count, plural, one {# Bild} other {# Bilder}}"
 
@@ -154,19 +172,19 @@ msgstr "{count, plural, one {{first} hinzugefügt} other {# Themes hinzugefügt:
 msgid "{count, plural, one {Move # item to the Trash?} other {Move # items to the Trash?}}"
 msgstr "{count, plural, one {# Objekt in den Papierkorb legen?} other {# Objekte in den Papierkorb legen?}}"
 
-#: src/features/threads/utils.ts:1467
+#: src/features/threads/utils.ts:1482
 msgid "{count} done"
 msgstr "{count} fertig"
 
-#: src/features/threads/utils.ts:1469
+#: src/features/threads/utils.ts:1484
 msgid "{count} failed"
 msgstr "{count} fehlgeschlagen"
 
-#: src/features/threads/utils.ts:1471
+#: src/features/threads/utils.ts:1486
 msgid "{count} stopped"
 msgstr "{count} gestoppt"
 
-#: src/features/threads/utils.ts:1465
+#: src/features/threads/utils.ts:1480
 msgid "{count} working"
 msgstr "{count} arbeiten"
 
@@ -215,6 +233,10 @@ msgstr "{downloaded} von {total}"
 msgid "{duration} ago"
 msgstr "vor {duration}"
 
+#: src/features/pull-requests/components/pr-summary-tab.tsx:185
+msgid "{failed} of {total} failed"
+msgstr "{failed} von {total} fehlgeschlagen"
+
 #: src/features/models/utils.ts:262
 #: src/lib/dates.ts:38
 msgid "{hours}h"
@@ -233,7 +255,7 @@ msgstr "{id} ist bereits in der Liste"
 msgid "{imported, plural, one {Imported # paused schedule} other {Imported # paused schedules}}"
 msgstr "{imported, plural, one {# pausierter Zeitplan importiert} other {# pausierte Zeitpläne importiert}}"
 
-#: src/features/threads/utils.ts:1053
+#: src/features/threads/utils.ts:1068
 msgid "{instanceName} cannot take over a running thread; start a new thread to use it"
 msgstr "{instanceName} kann einen laufenden Thread nicht übernehmen; starte einen neuen Thread, um sie zu nutzen"
 
@@ -329,11 +351,11 @@ msgstr "{name} (Diff)"
 msgid "{name} {version} is installed"
 msgstr "{name} {version} ist installiert"
 
-#: src/features/remote/utils.ts:793
+#: src/features/remote/utils.ts:801
 msgid "{name} can no longer connect"
 msgstr "{name} kann sich nicht mehr verbinden"
 
-#: src/features/remote/utils.ts:740
+#: src/features/remote/utils.ts:748
 msgid "{name} connected"
 msgstr "{name} verbunden"
 
@@ -418,6 +440,10 @@ msgstr "{name}: {reason}"
 msgid "{namespace} · {downloads} downloads · {license}"
 msgstr "{namespace} · {downloads} Downloads · {license}"
 
+#: src/features/pull-requests/components/pr-summary-tab.tsx:186
+msgid "{passed} of {total} passed"
+msgstr "{passed} von {total} bestanden"
+
 #: src/features/editor/utils.ts:378
 msgid "{path} (changes since HEAD)"
 msgstr "{path} (Änderungen seit HEAD)"
@@ -446,6 +472,10 @@ msgstr "{projectName} hat kein eigenes Prettier oder Biome, daher werden die For
 msgid "{results} in {fileCount}"
 msgstr "{results} in {fileCount}"
 
+#: src/features/pull-requests/components/pr-summary-tab.tsx:183
+msgid "{running} of {total} running"
+msgstr "{running} von {total} laufen"
+
 #: src/features/shell/components/quit-handler.tsx:59
 #: src/features/updates/components/about-section.tsx:107
 msgid "{runningCount, plural, one {# thread is still working and will be stopped.} other {# threads are still working and will be stopped.}}"
@@ -463,7 +493,8 @@ msgstr "Einstellungen für {section} auf Standard zurückgesetzt"
 msgid "{sessions} · API estimate"
 msgstr "{sessions} · API-Schätzung"
 
-#: src/features/issues/components/issues-dialog.tsx:200
+#: src/features/issues/components/issues-dialog.tsx:205
+#: src/features/pull-requests/components/pr-list.tsx:206
 msgid "{shown} of {total}"
 msgstr "{shown} von {total}"
 
@@ -484,13 +515,17 @@ msgstr "{size} MB"
 msgid "{size} px"
 msgstr "{size} px"
 
-#: src/features/threads/utils.ts:1011
+#: src/features/threads/utils.ts:1026
 msgid "{sourceTitle} (fork)"
 msgstr "{sourceTitle} (Fork)"
 
 #: src/features/shortcuts/components/pending-keys-hint.tsx:16
 msgid "{spoken} pressed, waiting for the next key"
 msgstr "{spoken} gedrückt, warte auf die nächste Taste"
+
+#: src/features/pull-requests/components/pr-timeline-tab.tsx:159
+msgid "{state} · {at}"
+msgstr "{state} · {at}"
 
 #: src/features/models/components/picker-rail.tsx:52
 msgid "{summary} · not signed in"
@@ -566,13 +601,17 @@ msgstr "Jeden {weekday} um {time}"
 msgid "{years}y ago"
 msgstr "vor {years} J."
 
-#: src/features/threads/utils.ts:825
+#: src/features/threads/utils.ts:840
 msgid "/, the home folder and hidden folders in it are never granted; the agent gets the path only."
 msgstr "/, der Home-Ordner und darin versteckte Ordner werden nie freigegeben; der Agent erhält nur den Pfad."
 
 #: src/features/issues/components/issue-row.tsx:36
 msgid "#{number} · updated {age}"
 msgstr "#{number} · aktualisiert {age}"
+
+#: src/features/pull-requests/components/pr-row.tsx:40
+msgid "#{number} {state}: {title}"
+msgstr "#{number} {state}: {title}"
 
 #: src/features/issues/components/issue-row.tsx:36
 msgid "#{number} by {author} · updated {age}"
@@ -736,6 +775,10 @@ msgstr "{0} zu den Favoriten hinzufügen"
 msgid "Add {modelName} to favorites"
 msgstr "{modelName} zu Favoriten hinzufügen"
 
+#: src/features/pull-requests/components/pick-popover.tsx:74
+msgid "Add {typed}"
+msgstr "{typed} hinzufügen"
+
 #: src/features/settings/components/projects-section.tsx:46
 msgid "Add a folder to start threads in it."
 msgstr "Füge einen Ordner hinzu, um darin Threads zu starten."
@@ -848,6 +891,7 @@ msgid "Agents"
 msgstr "Agenten"
 
 #: src/features/issues/constants.ts:18
+#: src/features/pull-requests/constants.ts:26
 msgid "All"
 msgstr "Alle"
 
@@ -862,6 +906,10 @@ msgstr "Alle Apps, Daten und Einstellungen auf diesem Simulator werden gelöscht
 #: src/features/remote/constants.ts:31
 msgid "All networks"
 msgstr "Alle Netzwerke"
+
+#: src/features/pull-requests/constants.ts:21
+msgid "All open"
+msgstr "Alle offenen"
 
 #: src/features/sidebar/components/project-filter.tsx:65
 #: src/features/sidebar/components/project-filter.tsx:65
@@ -965,6 +1013,20 @@ msgstr "Anwenden"
 #: src/features/threads/components/request-panel.tsx:347
 msgid "Approvals"
 msgstr "Genehmigungen"
+
+#: src/features/pull-requests/components/pr-timeline-tab.tsx:82
+msgid "Approve"
+msgstr "Genehmigen"
+
+#: src/features/pull-requests/components/pr-row.tsx:98
+#: src/features/pull-requests/constants.ts:66
+#: src/features/pull-requests/utils.ts:172
+msgid "Approved"
+msgstr "Genehmigt"
+
+#: src/features/pull-requests/utils.ts:172
+msgid "Approving…"
+msgstr "Wird genehmigt…"
 
 #: src/features/settings/components/project-page.tsx:119
 msgid "Archive"
@@ -1175,6 +1237,10 @@ msgstr "Unteres Panel"
 msgid "Branch name"
 msgstr "Branch-Name"
 
+#: src/features/pull-requests/utils.ts:180
+msgid "Branch updated"
+msgstr "Branch aktualisiert"
+
 #: src/features/composer/components/branch-switcher.tsx:66
 #: src/features/git/components/git-actions.tsx:58
 msgid "Branch: {branchName}"
@@ -1211,6 +1277,10 @@ msgstr "Integrierte Formatierer"
 msgid "Bundled with Mood Code"
 msgstr "In Mood Code enthalten"
 
+#: src/features/pull-requests/components/pr-row.tsx:61
+msgid "by {author} · updated {age}"
+msgstr "von {author} · aktualisiert {age}"
+
 #: src/features/usage/constants.ts:25
 msgid "Cache read"
 msgstr "Cache-Lesen"
@@ -1234,6 +1304,8 @@ msgstr "Eingabe aus dem Cache"
 #: src/features/formatter/components/formatter-row.tsx:133
 #: src/features/git/components/changes-list.tsx:102
 #: src/features/git/components/commit-dialog.tsx:69
+#: src/features/pull-requests/components/merge-dialog.tsx:67
+#: src/features/pull-requests/components/pr-detail.tsx:188
 #: src/features/remote/components/device-row.tsx:64
 #: src/features/remote/components/devices-section.tsx:298
 #: src/features/schedules/components/delete-schedule-dialog.tsx:39
@@ -1260,6 +1332,10 @@ msgstr "Abbrechen"
 #: src/features/threads/components/limit-notice.tsx:59
 msgid "Cancel auto-resume"
 msgstr "Automatisches Fortsetzen abbrechen"
+
+#: src/features/pull-requests/constants.ts:61
+msgid "Cancelled"
+msgstr "Abgebrochen"
 
 #: src/features/files/utils.ts:290
 msgid "Cannot copy {name} into itself."
@@ -1294,13 +1370,27 @@ msgstr "Tastenkürzel für {title} ändern, aktuell keines"
 msgid "Change…"
 msgstr "Ändern…"
 
+#: src/features/pull-requests/components/pr-code-tab.tsx:60
+msgid "Changed files"
+msgstr "Geänderte Dateien"
+
 #: src/features/git/components/git-actions.tsx:130
 #: src/features/git/constants.ts:23
 msgid "Changes"
 msgstr "Änderungen"
 
+#: src/features/pull-requests/components/pr-file-diff.tsx:110
+msgid "Changes in {path}"
+msgstr "Änderungen in {path}"
+
+#: src/features/pull-requests/components/pr-row.tsx:100
+#: src/features/pull-requests/constants.ts:67
+#: src/features/pull-requests/utils.ts:174
+msgid "Changes requested"
+msgstr "Änderungen angefordert"
+
 #: src/features/git/components/git-actions.tsx:130
-#: src/features/threads/components/thread-actions-menu.tsx:155
+#: src/features/threads/components/thread-actions-menu.tsx:164
 msgid "Changes vs {base}"
 msgstr "Änderungen gegenüber {base}"
 
@@ -1331,6 +1421,7 @@ msgstr "„Günstigstes“ ist schnell und kostengünstig. Wähle oben Claude od
 
 #: src/features/models/components/picker-models.tsx:86
 #: src/features/models/components/picker-models.tsx:100
+#: src/features/pull-requests/components/pr-list.tsx:163
 #: src/features/settings/components/provider-detail.tsx:136
 #: src/features/simulators/components/simulators-section.tsx:59
 #: src/features/simulators/components/simulators-section.tsx:63
@@ -1353,9 +1444,25 @@ msgstr "Nach Updates suchen"
 msgid "Check for Updates…"
 msgstr "Nach Updates suchen…"
 
+#: src/features/pull-requests/components/pr-detail.tsx:273
+msgid "Check out"
+msgstr "Auschecken"
+
+#: src/features/pull-requests/components/pr-detail.tsx:273
+msgid "Check out (no local project)"
+msgstr "Auschecken (kein lokales Projekt)"
+
+#: src/features/pull-requests/components/pr-detail.tsx:191
+msgid "Check out anyway"
+msgstr "Trotzdem auschecken"
+
 #: src/features/git/components/branch-guard-dialog.tsx:44
 msgid "Check out feature branch & continue"
 msgstr "Feature-Branch auschecken & fortfahren"
+
+#: src/features/pull-requests/components/pr-detail.tsx:181
+msgid "Check out with uncommitted changes?"
+msgstr "Mit nicht committeten Änderungen auschecken?"
 
 #: src/features/source-control/utils.ts:58
 msgid "Check the terminal tab, then use Check again."
@@ -1374,6 +1481,10 @@ msgstr "{0} geprüft"
 msgid "Checked at {checkedAt}"
 msgstr "Geprüft um {checkedAt}"
 
+#: src/features/pull-requests/utils.ts:182
+msgid "Checked out"
+msgstr "Ausgecheckt"
+
 #. placeholder {0}: instance.displayName
 #: src/features/settings/components/add-provider-dialog.tsx:295
 msgid "Checking {0}…"
@@ -1387,9 +1498,13 @@ msgstr "{name} wird geprüft…"
 msgid "Checking for updates…"
 msgstr "Suche nach Updates…"
 
-#: src/features/git/components/git-tab.tsx:57
+#: src/features/git/components/git-tab.tsx:59
 msgid "Checking git…"
 msgstr "Git wird geprüft…"
+
+#: src/features/pull-requests/utils.ts:182
+msgid "Checking out…"
+msgstr "Wird ausgecheckt…"
 
 #: src/features/models/utils.ts:184
 #: src/features/settings/components/provider-detail.tsx:130
@@ -1402,9 +1517,26 @@ msgstr "Git wird geprüft…"
 msgid "Checking…"
 msgstr "Wird geprüft…"
 
+#: src/features/pull-requests/components/pr-summary-tab.tsx:197
+#: src/features/pull-requests/components/pr-summary-tab.tsx:200
+msgid "Checks"
+msgstr "Checks"
+
 #: src/features/settings/constants.ts:697
 msgid "Checks at launch and every 6 hours, and says when a new version is ready to install."
 msgstr "Sucht beim Start und alle 6 Stunden und meldet, wenn eine neue Version zur Installation bereitsteht."
+
+#: src/features/pull-requests/components/pr-row.tsx:88
+msgid "Checks failed"
+msgstr "Checks fehlgeschlagen"
+
+#: src/features/pull-requests/components/pr-row.tsx:86
+msgid "Checks passed"
+msgstr "Checks bestanden"
+
+#: src/features/pull-requests/components/pr-row.tsx:90
+msgid "Checks running"
+msgstr "Checks laufen"
 
 #: src/features/settings/constants.ts:517
 msgid "Choices in every snooze menu, listed soonest first. Weekdays mean the next one after today."
@@ -1561,6 +1693,10 @@ msgstr "Andere Tabs schließen"
 msgid "Close Others"
 msgstr "Andere schließen"
 
+#: src/features/pull-requests/components/pr-detail.tsx:311
+msgid "Close pull request"
+msgstr "Pull Request schließen"
+
 #: src/features/editor/components/tab-context-menu.tsx:30
 #: src/features/menu-bar/constants.ts:56
 msgid "Close Saved"
@@ -1576,7 +1712,7 @@ msgid "Close settings"
 msgstr "Einstellungen schließen"
 
 #: src/features/shortcuts/commands.ts:259
-#: src/features/threads/components/thread-actions-menu.tsx:171
+#: src/features/threads/components/thread-actions-menu.tsx:180
 msgid "Close split"
 msgstr "Split schließen"
 
@@ -1615,10 +1751,30 @@ msgstr "Fenster schließen"
 msgid "Closed"
 msgstr "Geschlossen"
 
+#: src/features/pull-requests/constants.ts:30
+#: src/features/pull-requests/constants.ts:45
+msgctxt "pull request state"
+msgid "Closed"
+msgstr "Geschlossen"
+
+#: src/features/pull-requests/constants.ts:22
+msgctxt "pull requests view"
+msgid "Closed"
+msgstr "Geschlossen"
+
+#: src/features/pull-requests/components/pr-timeline-tab.tsx:134
+msgid "Closed · {at}"
+msgstr "Geschlossen · {at}"
+
 #: src/features/issues/constants.ts:38
 msgid "Closed as not planned"
 msgstr "Als nicht geplant geschlossen"
 
+#: src/features/pull-requests/utils.ts:162
+msgid "Closing…"
+msgstr "Wird geschlossen…"
+
+#: src/features/pull-requests/components/pr-detail.tsx:157
 #: src/features/workspace/constants.ts:91
 msgid "Code"
 msgstr "Code"
@@ -1678,6 +1834,7 @@ msgid "Comma"
 msgstr "Komma"
 
 #: src/features/formatter/components/custom-formatter-dialog.tsx:110
+#: src/features/pull-requests/components/pr-detail.tsx:330
 #: src/features/scripts/components/script-dialog.tsx:191
 #: src/features/terminal/utils.ts:444
 msgid "Command"
@@ -1708,6 +1865,23 @@ msgstr "Befehlspalette…"
 msgid "Command suggestions"
 msgstr "Befehlsvorschläge"
 
+#: src/features/pull-requests/components/pr-timeline-tab.tsx:60
+#: src/features/pull-requests/components/pr-timeline-tab.tsx:88
+msgid "Comment"
+msgstr "Kommentieren"
+
+#: src/features/pull-requests/utils.ts:170
+msgid "Comment added"
+msgstr "Kommentar hinzugefügt"
+
+#: src/features/pull-requests/constants.ts:68
+msgid "Commented"
+msgstr "Kommentiert"
+
+#: src/features/pull-requests/utils.ts:170
+msgid "Commenting…"
+msgstr "Wird kommentiert…"
+
 #: src/features/issues/components/issue-detail.tsx:127
 msgid "Comments"
 msgstr "Kommentare"
@@ -1716,14 +1890,14 @@ msgstr "Kommentare"
 #: src/features/git/components/commit-box.tsx:68
 #: src/features/git/components/git-actions.tsx:100
 #: src/features/git/constants.ts:26
-#: src/features/threads/components/thread-actions-menu.tsx:145
+#: src/features/threads/components/thread-actions-menu.tsx:148
 msgid "Commit"
 msgstr "Committen"
 
 #: src/features/git/components/commit-box.tsx:72
 #: src/features/git/components/git-actions.tsx:82
 #: src/features/git/constants.ts:27
-#: src/features/threads/components/thread-actions-menu.tsx:141
+#: src/features/threads/components/thread-actions-menu.tsx:144
 msgid "Commit & push"
 msgstr "Committen & pushen"
 
@@ -1829,6 +2003,18 @@ msgstr "Control"
 msgid "Conventional commits, e.g. feat(ui): …"
 msgstr "Conventional Commits, z. B. feat(ui): …"
 
+#: src/features/pull-requests/components/pr-detail.tsx:284
+msgid "Convert to draft"
+msgstr "In Entwurf umwandeln"
+
+#: src/features/pull-requests/utils.ts:168
+msgid "Converted to draft"
+msgstr "In Entwurf umgewandelt"
+
+#: src/features/pull-requests/utils.ts:168
+msgid "Converting to draft…"
+msgstr "Wird in Entwurf umgewandelt…"
+
 #: src/components/ui/code-block.tsx:113
 #: src/components/ui/code-block.tsx:133
 #: src/features/formatter/components/install-command.tsx:33
@@ -1889,6 +2075,7 @@ msgstr "Zeile nach oben kopieren"
 msgid "Copy Line Up"
 msgstr "Zeile nach oben kopieren"
 
+#: src/features/pull-requests/components/pr-detail.tsx:268
 #: src/features/remote/components/pair-phone-dialog.tsx:177
 msgid "Copy link"
 msgstr "Link kopieren"
@@ -1896,8 +2083,8 @@ msgstr "Link kopieren"
 #: src/features/editor/utils.ts:1070
 #: src/features/files/utils.ts:426
 #: src/features/sidebar/components/thread-context-menu.tsx:98
-#: src/features/threads/components/thread-actions-menu.tsx:96
 #: src/features/threads/components/thread-actions-menu.tsx:99
+#: src/features/threads/components/thread-actions-menu.tsx:102
 #: src/features/threads/components/thread-card.tsx:66
 #: src/features/threads/components/thread-card.tsx:69
 msgid "Copy path"
@@ -1940,16 +2127,16 @@ msgstr "Kosten nach Art"
 msgid "Could not add the provider"
 msgstr "Anbieter konnte nicht hinzugefügt werden"
 
-#: src/features/remote/utils.ts:786
+#: src/features/remote/utils.ts:794
 msgid "Could not answer the phone"
 msgstr "Das Telefon konnte nicht beantwortet werden"
 
-#: src/features/threads/utils.ts:846
-#: src/features/threads/utils.ts:857
+#: src/features/threads/utils.ts:861
+#: src/features/threads/utils.ts:872
 msgid "Could not answer: {reason}"
 msgstr "Antworten fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:1070
+#: src/features/threads/utils.ts:1085
 msgid "Could not apply the model options: {reason}"
 msgstr "Modelloptionen konnten nicht angewendet werden: {reason}"
 
@@ -1969,7 +2156,7 @@ msgstr "Bild konnte nicht angehängt werden: {reason}"
 msgid "Could not attach: {reason}"
 msgstr "Anhängen fehlgeschlagen: {reason}"
 
-#: src/features/remote/utils.ts:763
+#: src/features/remote/utils.ts:771
 msgid "Could not change mobile connections"
 msgstr "Mobile Verbindungen konnten nicht geändert werden"
 
@@ -2008,7 +2195,7 @@ msgstr "Code konnte nicht kopiert werden"
 msgid "Could not copy the command"
 msgstr "Befehl konnte nicht kopiert werden"
 
-#: src/features/remote/utils.ts:811
+#: src/features/remote/utils.ts:819
 msgid "Could not copy the link"
 msgstr "Link konnte nicht kopiert werden"
 
@@ -2043,7 +2230,7 @@ msgstr "Vorschlag konnte nicht verworfen werden: {detail}"
 msgid "Could not download the dictation model"
 msgstr "Diktatmodell konnte nicht heruntergeladen werden"
 
-#: src/features/threads/utils.ts:964
+#: src/features/threads/utils.ts:979
 msgid "Could not edit from here: {reason}"
 msgstr "Bearbeiten ab hier fehlgeschlagen: {reason}"
 
@@ -2055,7 +2242,7 @@ msgstr "{name} konnte nicht zurückgesetzt werden"
 msgid "Could not find the definition: {reason}"
 msgstr "Die Definition wurde nicht gefunden: {reason}"
 
-#: src/features/threads/utils.ts:1034
+#: src/features/threads/utils.ts:1049
 msgid "Could not fork: {reason}"
 msgstr "Forken fehlgeschlagen: {reason}"
 
@@ -2083,7 +2270,7 @@ msgstr "In den Papierkorb legen fehlgeschlagen: {reason}"
 msgid "Could not open {name}"
 msgstr "{name} konnte nicht geöffnet werden"
 
-#: src/features/remote/utils.ts:816
+#: src/features/remote/utils.ts:824
 #: src/features/simulators/utils.ts:200
 #: src/features/source-control/utils.ts:168
 msgid "Could not open the page"
@@ -2130,7 +2317,7 @@ msgstr "{name} konnte nicht entfernt werden"
 msgid "Could not remove the schedule folder: {detail}"
 msgstr "Zeitplan-Ordner konnte nicht entfernt werden: {detail}"
 
-#: src/features/remote/utils.ts:804
+#: src/features/remote/utils.ts:812
 msgid "Could not reset the pairing key"
 msgstr "Kopplungsschlüssel konnte nicht zurückgesetzt werden"
 
@@ -2138,7 +2325,7 @@ msgstr "Kopplungsschlüssel konnte nicht zurückgesetzt werden"
 msgid "Could not reveal {name}: {reason}"
 msgstr "{name} konnte nicht im Finder gezeigt werden: {reason}"
 
-#: src/features/remote/utils.ts:795
+#: src/features/remote/utils.ts:803
 msgid "Could not revoke the device"
 msgstr "Gerät konnte nicht widerrufen werden"
 
@@ -2163,7 +2350,7 @@ msgstr "Zeitplan konnte nicht gespeichert werden: {detail}"
 msgid "Could not save: {reason}"
 msgstr "Speichern fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:1290
+#: src/features/threads/utils.ts:1305
 msgid "Could not schedule the resume: {reason}"
 msgstr "Fortsetzen konnte nicht geplant werden: {reason}"
 
@@ -2171,7 +2358,7 @@ msgstr "Fortsetzen konnte nicht geplant werden: {reason}"
 msgid "Could not shut down {name}"
 msgstr "{name} konnte nicht heruntergefahren werden"
 
-#: src/features/threads/utils.ts:621
+#: src/features/threads/utils.ts:636
 msgid "Could not snapshot the files before this prompt"
 msgstr "Dateien vor diesem Prompt konnten nicht gesichert werden"
 
@@ -2179,7 +2366,7 @@ msgstr "Dateien vor diesem Prompt konnten nicht gesichert werden"
 msgid "Could not stage"
 msgstr "Stagen fehlgeschlagen"
 
-#: src/features/remote/utils.ts:772
+#: src/features/remote/utils.ts:780
 msgid "Could not start pairing"
 msgstr "Kopplung konnte nicht gestartet werden"
 
@@ -2187,11 +2374,11 @@ msgstr "Kopplung konnte nicht gestartet werden"
 msgid "Could not start the terminal"
 msgstr "Terminal konnte nicht gestartet werden"
 
-#: src/features/threads/utils.ts:630
+#: src/features/threads/utils.ts:645
 msgid "Could not stop: {reason}"
 msgstr "Stoppen fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:1061
+#: src/features/threads/utils.ts:1076
 msgid "Could not switch instances: {reason}"
 msgstr "Instanz konnte nicht gewechselt werden: {reason}"
 
@@ -2219,6 +2406,10 @@ msgstr "Mood Code konnte nicht aktualisiert werden."
 #: src/features/memory/utils.ts:135
 msgid "Could not use that vault folder: {reason}"
 msgstr "Dieser Vault-Ordner kann nicht verwendet werden: {reason}"
+
+#: src/features/pull-requests/constants.ts:74
+msgid "Create a merge commit"
+msgstr "Merge-Commit erstellen"
 
 #: src/features/git/components/branch-picker.tsx:64
 msgid "Create and switch"
@@ -2422,7 +2613,7 @@ msgstr "Definitionen"
 #: src/features/settings/components/provider-detail.tsx:348
 #: src/features/settings/components/provider-detail.tsx:381
 #: src/features/sidebar/components/delete-thread-dialog.tsx:62
-#: src/features/sidebar/components/thread-row.tsx:284
+#: src/features/sidebar/components/thread-row.tsx:289
 #: src/features/themes/components/theme-picker.tsx:169
 #: src/features/themes/components/theme-picker.tsx:202
 #: src/features/themes/components/theme-preview.tsx:124
@@ -2463,6 +2654,10 @@ msgstr "Datei löschen"
 #: src/features/settings/components/provider-detail.tsx:332
 msgid "Delete instance"
 msgstr "Instanz löschen"
+
+#: src/features/pull-requests/components/merge-dialog.tsx:63
+msgid "Delete the branch after merging"
+msgstr "Branch nach dem Mergen löschen"
 
 #: src/features/schedules/components/delete-schedule-dialog.tsx:28
 msgid "Delete this schedule?"
@@ -2518,6 +2713,7 @@ msgstr "Ablehnen"
 msgid "Deny with reason"
 msgstr "Mit Begründung ablehnen"
 
+#: src/features/pull-requests/components/pr-summary-tab.tsx:116
 #: src/features/schedules/components/schedule-dialog.tsx:141
 msgid "Description"
 msgstr "Beschreibung"
@@ -2533,7 +2729,7 @@ msgstr "Detached HEAD"
 
 #: src/features/composer/components/branch-switcher.tsx:78
 #: src/features/git/components/git-actions.tsx:60
-#: src/features/threads/components/thread-actions-menu.tsx:137
+#: src/features/threads/components/thread-actions-menu.tsx:140
 msgid "Detached HEAD"
 msgstr "Detached HEAD"
 
@@ -2623,6 +2819,10 @@ msgstr "Änderungen an {name} verwerfen"
 msgid "Dismiss"
 msgstr "Schließen"
 
+#: src/features/pull-requests/constants.ts:69
+msgid "Dismissed"
+msgstr "Verworfen"
+
 #: src/features/settings/components/add-provider-dialog.tsx:211
 #: src/features/settings/components/provider-detail.tsx:188
 msgid "Display name"
@@ -2707,6 +2907,11 @@ msgstr "Mood Code {version} wird heruntergeladen…"
 msgid "Downloading the voice model… {percent}%"
 msgstr "Sprachmodell wird geladen… {percent} %"
 
+#: src/features/pull-requests/constants.ts:28
+#: src/features/pull-requests/constants.ts:43
+msgid "Draft"
+msgstr "Entwurf"
+
 #: src/features/formatter/components/custom-formatter-list.tsx:94
 msgid "Drag {name} to reorder"
 msgstr "{name} zum Sortieren ziehen"
@@ -2755,7 +2960,7 @@ msgstr "{name} bearbeiten"
 msgid "Edit formatter"
 msgstr "Formatierer bearbeiten"
 
-#: src/features/threads/components/chat-transcript.tsx:92
+#: src/features/threads/components/chat-transcript.tsx:121
 msgid "Edit from here"
 msgstr "Ab hier bearbeiten"
 
@@ -2763,9 +2968,17 @@ msgstr "Ab hier bearbeiten"
 msgid "Edit from here?"
 msgstr "Ab hier bearbeiten?"
 
+#: src/features/pull-requests/components/pr-summary-tab.tsx:87
+msgid "Edit labels"
+msgstr "Labels bearbeiten"
+
 #: src/features/scripts/components/script-dialog.tsx:104
 msgid "Edit project script"
 msgstr "Projektskript bearbeiten"
+
+#: src/features/pull-requests/components/pr-summary-tab.tsx:50
+msgid "Edit reviewers"
+msgstr "Reviewer bearbeiten"
 
 #: src/features/schedules/components/schedule-dialog.tsx:119
 msgid "Edit schedule"
@@ -2874,7 +3087,7 @@ msgstr "Jede Farbe der App, des Editors, des Git-Status und des Terminals. Die V
 msgid "Every paired phone disconnects and has to scan a new QR code. This cannot be undone."
 msgstr "Alle gekoppelten Telefone werden getrennt und müssen einen neuen QR-Code scannen. Das kann nicht rückgängig gemacht werden."
 
-#: src/features/remote/utils.ts:802
+#: src/features/remote/utils.ts:810
 msgid "Every phone has to pair again."
 msgstr "Jedes Telefon muss erneut gekoppelt werden."
 
@@ -2916,12 +3129,17 @@ msgstr "Extrahoch"
 msgid "failed"
 msgstr "fehlgeschlagen"
 
+#: src/features/pull-requests/constants.ts:58
 #: src/features/schedules/utils.ts:109
-#: src/features/sidebar/components/thread-row.tsx:224
+#: src/features/sidebar/components/thread-row.tsx:229
 #: src/features/threads/constants.ts:25
-#: src/features/threads/utils.ts:1130
+#: src/features/threads/utils.ts:1145
 msgid "Failed"
 msgstr "Fehlgeschlagen"
+
+#: src/features/pull-requests/utils.ts:184
+msgid "Failed checks re-running"
+msgstr "Fehlgeschlagene Checks laufen erneut"
 
 #: src/features/settings/components/default-agent-select.tsx:198
 #: src/features/settings/constants.ts:498
@@ -3022,6 +3240,7 @@ msgid "Filter projects…"
 msgstr "Projekte filtern…"
 
 #: src/features/issues/components/issues-toolbar.tsx:99
+#: src/features/pull-requests/components/pr-toolbar.tsx:90
 msgid "Filters"
 msgstr "Filter"
 
@@ -3061,7 +3280,7 @@ msgstr "Finde Open-Source-Themes für VS Code auf Open VSX."
 msgid "Finish later"
 msgstr "Später beenden"
 
-#: src/features/threads/utils.ts:1130
+#: src/features/threads/utils.ts:1145
 msgid "Finished"
 msgstr "Fertig"
 
@@ -3117,13 +3336,13 @@ msgstr "Vergisst die in den Terminals von Mood Code ausgeführten Befehle in die
 msgid "Forget the commands run in Mood Code’s terminals, for all projects."
 msgstr "Vergisst die in den Terminals von Mood Code ausgeführten Befehle, für alle Projekte."
 
-#: src/features/threads/components/chat-transcript.tsx:98
-#: src/features/threads/components/chat-transcript.tsx:111
+#: src/features/threads/components/chat-transcript.tsx:127
+#: src/features/threads/components/chat-transcript.tsx:140
 msgid "Fork from here"
 msgstr "Ab hier forken"
 
 #: src/features/sidebar/components/thread-context-menu.tsx:122
-#: src/features/threads/components/thread-actions-menu.tsx:128
+#: src/features/threads/components/thread-actions-menu.tsx:131
 #: src/features/threads/components/thread-card.tsx:48
 msgid "Fork thread"
 msgstr "Thread forken"
@@ -3233,6 +3452,10 @@ msgstr "Xcode holen"
 msgid "Gets the file’s text on stdin and prints the formatted text on stdout. <0>{file}</0> passes the file’s path. Runs in the project folder; stopped after 20 s."
 msgstr "Erhält den Text der Datei über stdin und gibt den formatierten Text über stdout aus. <0>{file}</0> übergibt den Pfad der Datei. Läuft im Projektordner; wird nach 20 s abgebrochen."
 
+#: src/features/pull-requests/utils.ts:198
+msgid "gh could not finish this on #{number}"
+msgstr "gh konnte das bei #{number} nicht abschließen"
+
 #: src/features/menu-bar/constants.ts:109
 #: src/features/right-sidebar/constants.ts:11
 msgid "Git"
@@ -3274,6 +3497,10 @@ msgstr "GitHub ist in Einstellungen → Source Control aus"
 #: src/features/issues/components/issues-dialog.tsx:147
 msgid "GitHub issues of {repo}"
 msgstr "GitHub-Issues von {repo}"
+
+#: src/features/pull-requests/components/pull-requests-dialog.tsx:97
+msgid "GitHub pull requests of your projects"
+msgstr "GitHub-Pull-Requests deiner Projekte"
 
 #: src/features/threads/components/grant-dirs-dialog.tsx:30
 msgid "Give the agent access outside the project?"
@@ -3332,7 +3559,7 @@ msgstr "Zugriff gewähren"
 msgid "Green"
 msgstr "Grün"
 
-#: src/features/threads/utils.ts:1152
+#: src/features/threads/utils.ts:1167
 msgid "Has a question for you"
 msgstr "Hat eine Frage an dich"
 
@@ -3587,11 +3814,11 @@ msgstr "Inaktivität erledigt keinen Thread, dessen letzte Antwort du nicht geö
 msgid "Indigo"
 msgstr "Indigo"
 
-#: src/features/git/components/git-tab.tsx:65
+#: src/features/git/components/git-tab.tsx:67
 msgid "Initialize one to track changes, commit and push from here."
 msgstr "Initialisiere eines, um hier Änderungen zu verfolgen, zu committen und zu pushen."
 
-#: src/features/git/components/git-tab.tsx:71
+#: src/features/git/components/git-tab.tsx:73
 msgid "Initialize repository"
 msgstr "Repository initialisieren"
 
@@ -3732,7 +3959,7 @@ msgstr "Issue #{number}"
 #: src/features/issues/components/issues-button.tsx:42
 #: src/features/issues/components/issues-button.tsx:45
 #: src/features/issues/components/issues-button.tsx:52
-#: src/features/issues/components/issues-dialog.tsx:188
+#: src/features/issues/components/issues-dialog.tsx:193
 msgid "Issues"
 msgstr "Issues"
 
@@ -3740,13 +3967,13 @@ msgstr "Issues"
 msgid "Issues · {repo}"
 msgstr "Issues · {repo}"
 
-#: src/features/source-control/constants.ts:35
-msgid "Issues and Create PR use it."
-msgstr "Issues und „PR erstellen“ nutzen es."
-
-#: src/features/issues/components/gh-setup.tsx:19
+#: src/features/issues/components/issues-dialog.tsx:156
 msgid "Issues are read through the GitHub CLI. Run this in a terminal, then retry:"
 msgstr "Issues werden über die GitHub CLI gelesen. Führe das in einem Terminal aus und versuche es dann erneut:"
+
+#: src/features/source-control/constants.ts:35
+msgid "Issues, Pull requests and Create PR use it."
+msgstr "Issues, Pull Requests und „PR erstellen“ nutzen es."
 
 #: src/features/issues/components/issues-button.tsx:40
 msgid "Issues: {githubOff}"
@@ -3838,6 +4065,14 @@ msgstr "Terminal beenden"
 msgid "Kill Terminal"
 msgstr "Terminal beenden"
 
+#: src/features/pull-requests/components/pr-summary-tab.tsx:83
+msgid "Labels"
+msgstr "Labels"
+
+#: src/features/pull-requests/utils.ts:178
+msgid "Labels updated"
+msgstr "Labels aktualisiert"
+
 #: src/features/settings/constants.ts:326
 #: src/features/settings/constants.ts:464
 msgid "Language"
@@ -3847,17 +4082,21 @@ msgstr "Sprache"
 msgid "Language features"
 msgstr "Sprachfunktionen"
 
-#: src/features/remote/utils.ts:845
+#: src/features/remote/utils.ts:853
 msgid "last seen {age} ago"
 msgstr "zuletzt gesehen vor {age}"
 
-#: src/features/remote/utils.ts:845
+#: src/features/remote/utils.ts:853
 msgid "last seen just now"
 msgstr "zuletzt gerade eben gesehen"
 
 #: src/features/settings/components/provider-detail.tsx:312
 msgid "Launch arguments"
 msgstr "Startargumente"
+
+#: src/features/pull-requests/components/pr-timeline-tab.tsx:59
+msgid "Leave a comment"
+msgstr "Schreib einen Kommentar"
 
 #: src/features/settings/components/usage-meter.tsx:19
 msgid "left"
@@ -3894,16 +4133,21 @@ msgstr "Limits"
 msgid "Line numbers"
 msgstr "Zeilennummern"
 
+#: src/features/pull-requests/components/pr-detail.tsx:266
+msgid "Link"
+msgstr "Link"
+
 #: src/features/remote/components/devices-section.tsx:230
 msgid "Listen on"
 msgstr "Lauscht auf"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:826
+#: src/features/remote/utils.ts:834
 msgid "Listening on port {0}."
 msgstr "Lauscht auf Port {0}."
 
-#: src/features/issues/components/issues-dialog.tsx:204
+#: src/features/issues/components/issues-dialog.tsx:209
+#: src/features/pull-requests/components/pr-list.tsx:210
 msgid "Load more"
 msgstr "Mehr laden"
 
@@ -3911,11 +4155,11 @@ msgstr "Mehr laden"
 msgid "Loading"
 msgstr "Wird geladen"
 
-#: src/features/git/components/git-tab.tsx:57
+#: src/features/git/components/git-tab.tsx:59
 msgid "Loading git status…"
 msgstr "Git-Status wird geladen…"
 
-#: src/features/issues/components/issues-dialog.tsx:169
+#: src/features/issues/components/issues-dialog.tsx:174
 msgid "Loading issues"
 msgstr "Issues werden geladen"
 
@@ -3927,7 +4171,12 @@ msgstr "Labels werden geladen…"
 msgid "Loading providers…"
 msgstr "Anbieter werden geladen…"
 
+#: src/features/pull-requests/components/pr-list.tsx:137
+msgid "Loading pull requests"
+msgstr "Pull Requests werden geladen"
+
 #: src/features/files/components/file-tree.tsx:633
+#: src/features/pull-requests/components/pick-popover.tsx:53
 #: src/features/remote/components/devices-section.tsx:186
 #: src/features/schedules/components/schedule-dialog.tsx:160
 #: src/features/schedules/components/schedule-page.tsx:122
@@ -3990,6 +4239,10 @@ msgstr "Erzeugt einen neuen Schlüssel für diesen Computer und hebt die Kopplun
 msgid "Manual"
 msgstr "Manuell"
 
+#: src/features/pull-requests/utils.ts:166
+msgid "Marking ready for review…"
+msgstr "Wird als bereit zum Review markiert…"
+
 #: src/features/search/constants.ts:7
 msgid "Match case"
 msgstr "Groß-/Kleinschreibung beachten"
@@ -4032,6 +4285,33 @@ msgstr "Menü jetzt: {0}"
 msgid "Menu now: no options left for today"
 msgstr "Menü jetzt: keine Optionen mehr für heute"
 
+#: src/features/pull-requests/components/merge-dialog.tsx:74
+#: src/features/pull-requests/components/pr-detail.tsx:250
+msgid "Merge"
+msgstr "Mergen"
+
+#: src/features/pull-requests/components/merge-dialog.tsx:41
+msgid "Merge #{number}"
+msgstr "#{number} mergen"
+
+#: src/features/pull-requests/components/merge-dialog.tsx:51
+msgid "Merge method"
+msgstr "Merge-Methode"
+
+#: src/features/pull-requests/constants.ts:29
+#: src/features/pull-requests/constants.ts:44
+#: src/features/pull-requests/utils.ts:160
+msgid "Merged"
+msgstr "Gemergt"
+
+#: src/features/pull-requests/components/merge-dialog.tsx:43
+msgid "Merges {headRef} into {baseRef} on GitHub."
+msgstr "Mergt {headRef} auf GitHub in {baseRef}."
+
+#: src/features/pull-requests/utils.ts:160
+msgid "Merging…"
+msgstr "Wird gemergt…"
+
 #: src/features/composer/components/composer.tsx:94
 msgid "Message"
 msgstr "Nachricht"
@@ -4047,6 +4327,10 @@ msgstr "Nachricht (⌘↵ zum Committen)"
 #: src/features/settings/constants.ts:652
 msgid "Message style"
 msgstr "Nachrichtenstil"
+
+#: src/features/pull-requests/constants.ts:19
+msgid "Mine"
+msgstr "Meine"
 
 #: src/features/models/constants.ts:23
 msgid "Minimal"
@@ -4168,6 +4452,7 @@ msgid "Morning inbox summary"
 msgstr "Morgendliche Posteingangs-Zusammenfassung"
 
 #: src/features/issues/constants.ts:12
+#: src/features/pull-requests/constants.ts:15
 msgid "Most commented"
 msgstr "Meist kommentiert"
 
@@ -4238,7 +4523,7 @@ msgstr "Schmal"
 msgid "Needs approval"
 msgstr "Genehmigung nötig"
 
-#: src/features/threads/utils.ts:1143
+#: src/features/threads/utils.ts:1158
 msgid "Needs approval: {tool}"
 msgstr "Braucht Genehmigung: {tool}"
 
@@ -4266,7 +4551,11 @@ msgstr "Benötigt das Android SDK, siehe oben."
 msgid "Needs Xcode, above."
 msgstr "Benötigt Xcode, siehe oben."
 
-#: src/features/remote/utils.ts:843
+#: src/features/pull-requests/constants.ts:60
+msgid "Neutral"
+msgstr "Neutral"
+
+#: src/features/remote/utils.ts:851
 msgid "never connected"
 msgstr "nie verbunden"
 
@@ -4382,6 +4671,7 @@ msgid "New threads in this project start here."
 msgstr "Neue Threads in diesem Projekt starten hier."
 
 #: src/features/issues/constants.ts:9
+#: src/features/pull-requests/constants.ts:14
 #: src/features/themes/constants.ts:16
 msgid "Newest"
 msgstr "Neueste"
@@ -4427,7 +4717,7 @@ msgstr "Nächste Woche"
 msgid "Next: {next}"
 msgstr "Nächster: {next}"
 
-#: src/features/threads/utils.ts:824
+#: src/features/threads/utils.ts:839
 msgid "No access granted to {paths}"
 msgstr "Kein Zugriff gewährt auf {paths}"
 
@@ -4460,6 +4750,10 @@ msgstr "Kein Branch gefunden."
 #: src/features/git/components/changes-list.tsx:70
 msgid "No changes. The working tree is clean."
 msgstr "Keine Änderungen. Das Arbeitsverzeichnis ist sauber."
+
+#: src/features/pull-requests/components/pr-summary-tab.tsx:218
+msgid "No checks ran on this pull request."
+msgstr "Für diesen Pull Request liefen keine Checks."
 
 #: src/features/settings/components/usage-list.tsx:45
 msgid "No Claude or Codex instance reads usage. Turn it on in Settings → Providers."
@@ -4517,7 +4811,7 @@ msgstr "Noch keine Favoriten. Markiere ein Modell mit einem Stern, um es hier zu
 msgid "No file open"
 msgstr "Keine Datei geöffnet"
 
-#: src/features/threads/utils.ts:212
+#: src/features/threads/utils.ts:213
 msgid "No file snapshot for this prompt"
 msgstr "Kein Datei-Snapshot für diesen Prompt"
 
@@ -4538,7 +4832,7 @@ msgstr "Keine installierte Schrift passt."
 msgid "No instructions yet."
 msgstr "Noch keine Anweisungen."
 
-#: src/features/issues/components/issues-dialog.tsx:184
+#: src/features/issues/components/issues-dialog.tsx:189
 msgid "No issues under these filters."
 msgstr "Keine Issues für diese Filter."
 
@@ -4546,9 +4840,17 @@ msgstr "Keine Issues für diese Filter."
 msgid "No label matches."
 msgstr "Kein Label gefunden."
 
+#: src/features/pull-requests/components/pr-summary-tab.tsx:104
+msgid "No labels"
+msgstr "Keine Labels"
+
 #: src/features/composer/components/language-picker.tsx:57
 msgid "No language matches."
 msgstr "Keine Sprache passt."
+
+#: src/features/pull-requests/components/pick-popover.tsx:53
+msgid "No match."
+msgstr "Kein Treffer."
 
 #: src/features/threads/components/sub-thread-view.tsx:59
 msgid "No messages were reported."
@@ -4591,9 +4893,9 @@ msgstr "Noch keine Telefone gekoppelt."
 #: src/features/sidebar/components/new-thread-palette.tsx:147
 #: src/features/sidebar/components/project-filter.tsx:65
 #: src/features/sidebar/components/project-filter.tsx:108
-#: src/features/sidebar/components/thread-hover-card.tsx:62
-#: src/features/sidebar/components/thread-row.tsx:66
-#: src/features/sidebar/components/thread-row.tsx:264
+#: src/features/sidebar/components/thread-hover-card.tsx:65
+#: src/features/sidebar/components/thread-row.tsx:69
+#: src/features/sidebar/components/thread-row.tsx:269
 #: src/features/splits/components/split-thread-picker.tsx:42
 #: src/features/splits/components/split-thread-picker.tsx:70
 #: src/features/threads/components/thread-header.tsx:63
@@ -4602,6 +4904,10 @@ msgstr "Noch keine Telefone gekoppelt."
 #: src/routes/index.tsx:145
 msgid "No project"
 msgstr "Kein Projekt"
+
+#: src/features/pull-requests/components/pr-list.tsx:129
+msgid "No project has a GitHub remote"
+msgstr "Kein Projekt hat ein GitHub-Remote"
 
 #: src/features/right-sidebar/components/project-picker.tsx:57
 #: src/features/sidebar/components/new-thread-palette.tsx:110
@@ -4621,9 +4927,17 @@ msgstr "Kein Anbieter ist aktiviert."
 msgid "No provider of this agent is turned on."
 msgstr "Kein Anbieter dieses Agenten ist aktiviert."
 
+#: src/features/pull-requests/components/pr-list.tsx:154
+msgid "No pull requests"
+msgstr "Keine Pull Requests"
+
 #: src/features/search/components/search-tab.tsx:174
 msgid "No results"
 msgstr "Keine Ergebnisse"
+
+#: src/features/pull-requests/components/pr-summary-tab.tsx:71
+msgid "No reviewers"
+msgstr "Keine Reviewer"
 
 #: src/features/schedules/components/schedule-history.tsx:34
 msgid "No runs yet."
@@ -4778,6 +5092,10 @@ msgstr "Nicht angemeldet. Öffne die Einstellungen, um dich anzumelden."
 msgid "Notes"
 msgstr "Notizen"
 
+#: src/features/pull-requests/components/pr-list.tsx:157
+msgid "Nothing matches this view and these filters."
+msgstr "Nichts passt zu dieser Ansicht und diesen Filtern."
+
 #: src/features/memory/components/memory-section.tsx:257
 msgid "Nothing saved yet. The curator adds notes after threads go idle, or ask an agent to remember something."
 msgstr "Noch nichts gespeichert. Der Kurator fügt Notizen hinzu, nachdem Threads untätig sind, oder bitte einen Agenten, sich etwas zu merken."
@@ -4799,7 +5117,7 @@ msgid "notifications confirm quit sleep awake caffeinate time clock trash delete
 msgstr "benachrichtigungen notifications bestätigen confirm beenden quit ruhezustand schlafen sleep wach awake caffeinate zeit time uhr clock papierkorb trash löschen delete"
 
 #: src/features/models/utils.ts:258
-#: src/features/sidebar/components/thread-row.tsx:95
+#: src/features/sidebar/components/thread-row.tsx:99
 #: src/features/workspace/utils.ts:43
 msgid "now"
 msgstr "jetzt"
@@ -4841,15 +5159,21 @@ msgid "Only images can be attached: {names}"
 msgstr "Nur Bilder können angehängt werden: {names}"
 
 #: src/features/simulators/components/device-row.tsx:101
-#: src/features/threads/utils.ts:1136
-#: src/features/threads/utils.ts:1146
-#: src/features/threads/utils.ts:1155
+#: src/features/threads/utils.ts:1151
+#: src/features/threads/utils.ts:1161
+#: src/features/threads/utils.ts:1170
 msgid "Open"
 msgstr "Öffnen"
 
 #: src/features/issues/constants.ts:16
 #: src/features/issues/constants.ts:36
 msgctxt "issue state"
+msgid "Open"
+msgstr "Offen"
+
+#: src/features/pull-requests/constants.ts:27
+#: src/features/pull-requests/constants.ts:42
+msgctxt "pull request state"
 msgid "Open"
 msgstr "Offen"
 
@@ -4891,6 +5215,7 @@ msgid "Open in split…"
 msgstr "Im Split öffnen…"
 
 #: src/features/issues/components/issue-detail.tsx:63
+#: src/features/pull-requests/components/pr-detail.tsx:264
 msgid "Open on GitHub"
 msgstr "Auf GitHub öffnen"
 
@@ -5048,17 +5373,21 @@ msgstr "Gekoppelte Telefone können deine Threads, Terminals und Projektdateien 
 msgid "Paired with {0}"
 msgstr "Gekoppelt mit {0}"
 
-#: src/features/remote/utils.ts:802
+#: src/features/remote/utils.ts:810
 msgid "Pairing key reset"
 msgstr "Kopplungsschlüssel zurückgesetzt"
 
-#: src/features/remote/utils.ts:810
+#: src/features/remote/utils.ts:818
 msgid "Pairing link copied"
 msgstr "Kopplungslink kopiert"
 
 #: src/features/remote/components/pair-phone-dialog.tsx:159
 msgid "Pairing QR code"
 msgstr "QR-Code zum Koppeln"
+
+#: src/features/pull-requests/constants.ts:57
+msgid "Passed"
+msgstr "Bestanden"
 
 #: src/features/settings/components/snooze-presets-editor.tsx:222
 msgid "Passed for today"
@@ -5090,7 +5419,7 @@ msgstr "eingefügtes Bild"
 #: src/features/editor/utils.ts:829
 #: src/features/files/utils.ts:381
 #: src/features/sidebar/components/thread-context-menu.tsx:96
-#: src/features/threads/components/thread-actions-menu.tsx:100
+#: src/features/threads/components/thread-actions-menu.tsx:103
 #: src/features/threads/components/thread-card.tsx:70
 msgid "Path"
 msgstr "Pfad"
@@ -5199,7 +5528,7 @@ msgid "Port"
 msgstr "Port"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:828
+#: src/features/remote/utils.ts:836
 msgid "Port in use: another app already listens on {0}. Pick another port."
 msgstr "Port belegt: Eine andere App lauscht bereits auf {0}. Wähle einen anderen Port."
 
@@ -5276,7 +5605,7 @@ msgstr "projekt project umbenennen rename symbol icon bild image anheften pin ar
 
 #: src/features/sidebar/components/project-filter.tsx:219
 #: src/features/sidebar/components/thread-context-menu.tsx:112
-#: src/features/threads/components/thread-actions-menu.tsx:120
+#: src/features/threads/components/thread-actions-menu.tsx:123
 #: src/features/threads/components/thread-card.tsx:90
 msgid "Project settings…"
 msgstr "Projekteinstellungen…"
@@ -5293,6 +5622,7 @@ msgstr "Projekt: {projectName}. Projekt wechseln"
 msgid "Project’s own formatter"
 msgstr "Eigener Formatierer des Projekts"
 
+#: src/features/pull-requests/components/pr-toolbar.tsx:122
 #: src/features/right-sidebar/components/project-picker.tsx:60
 #: src/features/settings/components/new-thread-project-select.tsx:49
 #: src/features/settings/constants.ts:599
@@ -5301,7 +5631,7 @@ msgstr "Eigener Formatierer des Projekts"
 msgid "Projects"
 msgstr "Projekte"
 
-#: src/features/threads/utils.ts:1386
+#: src/features/threads/utils.ts:1401
 msgid "Prompt"
 msgstr "Prompt"
 
@@ -5331,12 +5661,50 @@ msgstr "Anbieter"
 msgid "providers instance account usage limits plan sign in claude codex opencode gemini muse models binary config environment"
 msgstr "anbieter providers instanz instance konto account nutzung usage limits limit plan abo anmelden sign in claude codex opencode gemini muse modelle models binary programm config konfiguration umgebung environment"
 
+#: src/features/pull-requests/components/pr-thread-badge.tsx:14
+msgid "Pull request #{number}"
+msgstr "Pull Request #{number}"
+
+#: src/features/pull-requests/components/pr-thread-badge.tsx:14
+msgid "Pull request #{number}: {title}"
+msgstr "Pull Request #{number}: {title}"
+
+#: src/features/pull-requests/components/pr-detail.tsx:254
+#: src/features/pull-requests/components/pr-detail.tsx:256
+msgid "Pull request actions"
+msgstr "Pull-Request-Aktionen"
+
+#: src/features/pull-requests/utils.ts:162
+msgid "Pull request closed"
+msgstr "Pull Request geschlossen"
+
 #: src/features/git/utils.ts:183
 msgid "Pull request opened"
 msgstr "Pull Request geöffnet"
 
+#: src/features/pull-requests/utils.ts:164
+msgid "Pull request reopened"
+msgstr "Pull Request wieder geöffnet"
+
+#: src/features/pull-requests/components/pr-list.tsx:169
+#: src/features/pull-requests/components/pull-requests-button.tsx:13
+#: src/features/pull-requests/components/pull-requests-button.tsx:16
+#: src/features/pull-requests/components/pull-requests-dialog.tsx:89
+#: src/features/pull-requests/components/pull-requests-dialog.tsx:95
+#: src/features/threads/components/thread-actions-menu.tsx:157
+msgid "Pull requests"
+msgstr "Pull Requests"
+
+#: src/features/pull-requests/components/pull-requests-dialog.tsx:106
+msgid "Pull requests are read through the GitHub CLI. Run this in a terminal, then retry:"
+msgstr "Pull Requests werden über die GitHub CLI gelesen. Führe das in einem Terminal aus und versuch es dann erneut:"
+
+#: src/features/pull-requests/components/pr-list.tsx:132
+msgid "Pull requests show for projects whose git remote is on GitHub."
+msgstr "Pull Requests erscheinen für Projekte, deren Git-Remote auf GitHub liegt."
+
 #: src/features/git/components/git-actions.tsx:104
-#: src/features/threads/components/thread-actions-menu.tsx:149
+#: src/features/threads/components/thread-actions-menu.tsx:152
 msgid "Push"
 msgstr "Pushen"
 
@@ -5415,6 +5783,18 @@ msgstr "Zeitraum"
 msgid "Rating"
 msgstr "Bewertung"
 
+#: src/features/pull-requests/components/pr-summary-tab.tsx:212
+msgid "Re-run failed"
+msgstr "Fehlgeschlagene erneut ausführen"
+
+#: src/features/pull-requests/components/pr-detail.tsx:299
+msgid "Re-run failed checks"
+msgstr "Fehlgeschlagene Checks erneut ausführen"
+
+#: src/features/pull-requests/utils.ts:184
+msgid "Re-running failed checks…"
+msgstr "Fehlgeschlagene Checks werden erneut ausgeführt…"
+
 #: src/features/usage/components/usage-dashboard.tsx:128
 #: src/features/usage/components/usage-dashboard.tsx:132
 msgid "Read the logs again"
@@ -5441,6 +5821,12 @@ msgstr "Nutzung wird gelesen…"
 msgid "Reads the 5-hour and weekly limits of this sign-in for the usage meters."
 msgstr "Liest die 5-Stunden- und Wochenlimits dieser Anmeldung für die Nutzungsanzeigen."
 
+#: src/features/pull-requests/components/pr-detail.tsx:244
+#: src/features/pull-requests/components/pr-detail.tsx:290
+#: src/features/pull-requests/utils.ts:166
+msgid "Ready for review"
+msgstr "Bereit zum Review"
+
 #: src/features/models/components/picker-efforts.tsx:53
 msgid "Reasoning"
 msgstr "Reasoning"
@@ -5449,7 +5835,12 @@ msgstr "Reasoning"
 msgid "Reasoning level"
 msgstr "Reasoning-Stufe"
 
+#: src/features/pull-requests/constants.ts:75
+msgid "Rebase and merge"
+msgstr "Rebasen und mergen"
+
 #: src/features/issues/constants.ts:11
+#: src/features/pull-requests/constants.ts:13
 msgid "Recently updated"
 msgstr "Zuletzt aktualisiert"
 
@@ -5485,15 +5876,25 @@ msgid "Redo"
 msgstr "Wiederholen"
 
 #: src/features/files/components/files-tab.tsx:42
-#: src/features/git/components/git-tab.tsx:43
-#: src/features/git/components/git-tab.tsx:46
+#: src/features/git/components/git-tab.tsx:45
+#: src/features/git/components/git-tab.tsx:48
 #: src/features/issues/components/issues-toolbar.tsx:160
+#: src/features/pull-requests/components/pr-detail.tsx:236
+#: src/features/pull-requests/components/pr-toolbar.tsx:151
 msgid "Refresh"
 msgstr "Aktualisieren"
 
 #: src/features/issues/components/issues-toolbar.tsx:164
 msgid "Refresh issues"
 msgstr "Issues aktualisieren"
+
+#: src/features/pull-requests/components/pr-detail.tsx:237
+msgid "Refresh pull request"
+msgstr "Pull Request aktualisieren"
+
+#: src/features/pull-requests/components/pr-toolbar.tsx:155
+msgid "Refresh pull requests"
+msgstr "Pull Requests aktualisieren"
 
 #: src/features/settings/constants.ts:102
 msgid "Relative"
@@ -5634,6 +6035,14 @@ msgstr "Geschlossenen Tab wieder öffnen"
 msgid "Reopen Closed Tab"
 msgstr "Geschlossenen Tab wieder öffnen"
 
+#: src/features/pull-requests/components/pr-detail.tsx:318
+msgid "Reopen pull request"
+msgstr "Pull Request wieder öffnen"
+
+#: src/features/pull-requests/utils.ts:164
+msgid "Reopening…"
+msgstr "Wird wieder geöffnet…"
+
 #: src/features/schedules/components/schedule-dialog.tsx:211
 #: src/features/schedules/components/schedule-page.tsx:204
 msgid "Repeat"
@@ -5651,6 +6060,14 @@ msgstr "Problem melden"
 #: src/features/menu-bar/constants.ts:191
 msgid "Report an Issue…"
 msgstr "Problem melden…"
+
+#: src/features/pull-requests/components/pr-timeline-tab.tsx:73
+msgid "Request changes"
+msgstr "Änderungen anfordern"
+
+#: src/features/pull-requests/utils.ts:174
+msgid "Requesting changes…"
+msgstr "Änderungen werden angefordert…"
 
 #: src/features/formatter/components/formatters-section.tsx:148
 #: src/features/remote/components/devices-section.tsx:301
@@ -5731,7 +6148,7 @@ msgstr "Für Update neu starten?"
 #: src/features/settings/components/archive-section.tsx:129
 #: src/features/settings/components/projects-section.tsx:77
 #: src/features/sidebar/components/thread-context-menu.tsx:136
-#: src/features/sidebar/components/thread-row.tsx:281
+#: src/features/sidebar/components/thread-row.tsx:286
 #: src/features/threads/components/parked-notice.tsx:52
 msgid "Restore"
 msgstr "Wiederherstellen"
@@ -5760,7 +6177,8 @@ msgstr "Jetzt fortsetzen"
 msgid "Resumes {resumeTime}"
 msgstr "Fortsetzung: {resumeTime}"
 
-#: src/features/issues/components/gh-setup.tsx:33
+#: src/features/issues/components/gh-setup.tsx:31
+#: src/features/pull-requests/components/pr-detail.tsx:123
 msgid "Retry"
 msgstr "Erneut versuchen"
 
@@ -5780,8 +6198,8 @@ msgstr "Anzeigen"
 #: src/features/files/utils.ts:420
 #: src/features/menu-bar/constants.ts:62
 #: src/features/settings/components/project-page.tsx:205
-#: src/features/threads/components/thread-actions-menu.tsx:106
 #: src/features/threads/components/thread-actions-menu.tsx:109
+#: src/features/threads/components/thread-actions-menu.tsx:112
 #: src/features/threads/components/thread-card.tsx:76
 #: src/features/threads/components/thread-card.tsx:79
 msgid "Reveal in Finder"
@@ -5799,6 +6217,23 @@ msgstr "Auch Dateien zurücksetzen"
 #: src/features/shortcuts/components/shortcut-handler.tsx:36
 msgid "Review"
 msgstr "Prüfen"
+
+#: src/features/pull-requests/constants.ts:20
+#: src/features/pull-requests/constants.ts:65
+msgid "Review requested"
+msgstr "Review angefragt"
+
+#: src/features/pull-requests/components/pr-row.tsx:102
+msgid "Review required"
+msgstr "Review erforderlich"
+
+#: src/features/pull-requests/components/pr-summary-tab.tsx:46
+msgid "Reviewers"
+msgstr "Reviewer"
+
+#: src/features/pull-requests/utils.ts:176
+msgid "Reviewers updated"
+msgstr "Reviewer aktualisiert"
 
 #: src/features/remote/components/device-row.tsx:48
 #: src/features/remote/components/device-row.tsx:67
@@ -5862,6 +6297,7 @@ msgstr "Führe das in einem Terminal aus und prüfe dann erneut."
 msgid "running"
 msgstr "läuft"
 
+#: src/features/pull-requests/constants.ts:56
 #: src/features/schedules/utils.ts:105
 #: src/features/simulators/utils.ts:180
 #: src/features/threads/constants.ts:23
@@ -5869,7 +6305,7 @@ msgid "Running"
 msgstr "Läuft"
 
 #. placeholder {0}: formatDuration(now - startedAt)
-#: src/features/sidebar/components/thread-row.tsx:199
+#: src/features/sidebar/components/thread-row.tsx:204
 msgid "Running · {0}"
 msgstr "Läuft · {0}"
 
@@ -5944,7 +6380,7 @@ msgstr "Im Gedächtnis gespeichert: {label}"
 msgid "Scales text and spacing across the app. 14 is the standard size."
 msgstr "Skaliert Text und Abstände in der ganzen App. 14 ist die Standardgröße."
 
-#: src/features/remote/utils.ts:783
+#: src/features/remote/utils.ts:791
 msgid "Scan the code again on the phone."
 msgstr "Scanne den Code erneut am Telefon."
 
@@ -6102,6 +6538,14 @@ msgstr "Open-VSX-Themes suchen"
 msgid "Search or create a branch"
 msgstr "Branch suchen oder erstellen"
 
+#: src/features/pull-requests/components/pr-toolbar.tsx:65
+msgid "Search pull requests"
+msgstr "Pull Requests durchsuchen"
+
+#: src/features/pull-requests/components/pr-toolbar.tsx:64
+msgid "Search pull requests, or label:bug"
+msgstr "Pull Requests durchsuchen, oder label:bug"
+
 #: src/features/search/components/search-results.tsx:78
 msgid "Search results"
 msgstr "Suchergebnisse"
@@ -6164,7 +6608,7 @@ msgstr "Semikolon"
 msgid "Send"
 msgstr "Senden"
 
-#: src/features/threads/utils.ts:986
+#: src/features/threads/utils.ts:1001
 msgid "Send a prompt before forking this thread"
 msgstr "Sende einen Prompt, bevor du diesen Thread forkst"
 
@@ -6188,11 +6632,11 @@ msgstr "Jetzt senden"
 msgid "Send with"
 msgstr "Senden mit"
 
-#: src/features/threads/components/chat-transcript.tsx:41
+#: src/features/threads/components/chat-transcript.tsx:53
 msgid "Sent before editing was supported"
 msgstr "Gesendet, bevor Bearbeiten unterstützt wurde"
 
-#: src/features/threads/components/chat-transcript.tsx:99
+#: src/features/threads/components/chat-transcript.tsx:128
 msgid "Sent before forking was supported"
 msgstr "Gesendet, bevor Forken unterstützt wurde"
 
@@ -6238,8 +6682,8 @@ msgid "Settings…"
 msgstr "Einstellungen…"
 
 #: src/features/sidebar/components/thread-context-menu.tsx:136
-#: src/features/sidebar/components/thread-row.tsx:146
-#: src/features/sidebar/components/thread-row.tsx:149
+#: src/features/sidebar/components/thread-row.tsx:151
+#: src/features/sidebar/components/thread-row.tsx:154
 msgid "Settle"
 msgstr "Erledigen"
 
@@ -6364,6 +6808,10 @@ msgstr "Mehr anzeigen"
 #: src/features/settings/constants.ts:585
 msgid "Show per-model weekly limits"
 msgstr "Wochenlimits pro Modell anzeigen"
+
+#: src/features/pull-requests/utils.ts:124
+msgid "Show pull requests"
+msgstr "Pull Requests anzeigen"
 
 #: src/features/shortcuts/commands.ts:159
 msgid "Show scripts"
@@ -6500,6 +6948,10 @@ msgstr "Simulatoren"
 msgid "simulators simulator emulators emulator mobile ios iphone ipad android avd virtual device xcode simctl adb sdk boot shut down erase cold boot"
 msgstr "simulatoren simulator emulatoren emulator mobil mobile ios iphone ipad android avd virtuelles gerät virtual device xcode simctl adb sdk starten boot herunterfahren shut down löschen erase kaltstart cold boot"
 
+#: src/features/pull-requests/constants.ts:59
+msgid "Skipped"
+msgstr "Übersprungen"
+
 #: src/features/schedules/utils.ts:114
 msgid "Skipped ({reason})"
 msgstr "Übersprungen ({reason})"
@@ -6519,9 +6971,9 @@ msgstr "Schiefer"
 
 #: src/features/settings/constants.ts:519
 #: src/features/sidebar/components/thread-context-menu.tsx:128
-#: src/features/sidebar/components/thread-row.tsx:130
-#: src/features/sidebar/components/thread-row.tsx:132
-#: src/features/sidebar/components/thread-row.tsx:140
+#: src/features/sidebar/components/thread-row.tsx:135
+#: src/features/sidebar/components/thread-row.tsx:137
+#: src/features/sidebar/components/thread-row.tsx:145
 msgid "Snooze"
 msgstr "Zurückstellen"
 
@@ -6555,12 +7007,13 @@ msgid "Some keys run more than one command"
 msgstr "Manche Tasten führen mehr als einen Befehl aus"
 
 #: src/features/issues/components/issues-toolbar.tsx:59
+#: src/features/pull-requests/components/pr-toolbar.tsx:53
 #: src/features/themes/components/add-theme-dialog.tsx:200
 #: src/features/themes/components/add-theme-dialog.tsx:203
 msgid "Sort"
 msgstr "Sortierung"
 
-#: src/features/git/components/git-tab.tsx:40
+#: src/features/git/components/git-tab.tsx:41
 #: src/features/settings/constants.ts:626
 msgid "Source control"
 msgstr "Versionsverwaltung"
@@ -6569,7 +7022,7 @@ msgstr "Versionsverwaltung"
 msgid "Source control providers"
 msgstr "Source-Control-Anbieter"
 
-#: src/features/issues/components/gh-setup.tsx:29
+#: src/features/issues/components/gh-setup.tsx:27
 msgid "Source control settings"
 msgstr "Einstellungen für Versionsverwaltung"
 
@@ -6623,6 +7076,10 @@ msgstr "Terminal teilen"
 #: src/features/terminal/components/terminal-tab.tsx:121
 msgid "Split Terminal"
 msgstr "Terminal teilen"
+
+#: src/features/pull-requests/constants.ts:73
+msgid "Squash and merge"
+msgstr "Squashen und mergen"
 
 #: src/features/git/components/change-row.tsx:53
 msgid "Stage"
@@ -6684,6 +7141,8 @@ msgid "Starting…"
 msgstr "Wird gestartet…"
 
 #: src/features/issues/components/issues-toolbar.tsx:114
+#: src/features/pull-requests/components/pr-toolbar.tsx:101
+#: src/features/pull-requests/components/pr-toolbar.tsx:110
 msgid "State"
 msgstr "Status"
 
@@ -6718,11 +7177,11 @@ msgstr "Diktat beenden"
 msgid "Stop the current turn"
 msgstr "Aktuellen Durchlauf stoppen"
 
-#: src/features/threads/utils.ts:956
+#: src/features/threads/utils.ts:971
 msgid "Stop the current turn before editing"
 msgstr "Stoppe den aktuellen Durchlauf vor dem Bearbeiten"
 
-#: src/features/threads/components/chat-transcript.tsx:40
+#: src/features/threads/components/chat-transcript.tsx:52
 msgid "Stop the current turn to edit"
 msgstr "Stoppe den aktuellen Durchlauf zum Bearbeiten"
 
@@ -6731,9 +7190,9 @@ msgid "stopped"
 msgstr "gestoppt"
 
 #: src/features/schedules/utils.ts:111
-#: src/features/sidebar/components/thread-row.tsx:230
+#: src/features/sidebar/components/thread-row.tsx:235
 #: src/features/threads/constants.ts:26
-#: src/features/threads/utils.ts:699
+#: src/features/threads/utils.ts:714
 msgid "Stopped"
 msgstr "Gestoppt"
 
@@ -6763,7 +7222,7 @@ msgstr "Sub-Threads · {count}"
 msgid "Sub-threads · {count} · {running} running"
 msgstr "Sub-Threads · {count} · {running} laufen"
 
-#: src/features/threads/utils.ts:251
+#: src/features/threads/utils.ts:252
 msgid "Subagent"
 msgstr "Subagent"
 
@@ -6774,6 +7233,10 @@ msgstr "Absenden"
 #: src/features/schedules/components/schedule-page.tsx:227
 msgid "Suggest improvements after each run"
 msgstr "Nach jedem Durchlauf Verbesserungen vorschlagen"
+
+#: src/features/pull-requests/components/pr-detail.tsx:151
+msgid "Summary"
+msgstr "Übersicht"
 
 #: src/features/settings/constants.ts:30
 msgid "Supervised"
@@ -6888,7 +7351,7 @@ msgstr "Textgröße im Code-Editor in Pixeln."
 msgid "Text size in the terminal, in pixels."
 msgstr "Textgröße im Terminal in Pixeln."
 
-#: src/features/threads/utils.ts:1047
+#: src/features/threads/utils.ts:1062
 msgid "That instance belongs to another agent; start a new thread to use it"
 msgstr "Diese Instanz gehört zu einem anderen Agent; starte einen neuen Thread, um sie zu nutzen"
 
@@ -6908,7 +7371,7 @@ msgstr "Dieses JSON ist kein Theme für VS Code, T3 Code oder Mood Code."
 msgid "That Mood Code theme has no scheme or background."
 msgstr "Diesem Mood-Code-Theme fehlen Schema oder Hintergrund."
 
-#: src/features/threads/utils.ts:880
+#: src/features/threads/utils.ts:895
 msgid "That prompt was already sent, so your edit was queued as a new prompt"
 msgstr "Dieser Prompt wurde bereits gesendet, daher wurde deine Änderung als neuer Prompt eingereiht"
 
@@ -6944,7 +7407,7 @@ msgstr "Das Android SDK wurde nicht gefunden."
 msgid "The attachments are outside this thread’s folder. Granting lets the agent read and edit these folders for the rest of the thread. Without it, the agent gets only the paths."
 msgstr "Die Anhänge liegen außerhalb des Ordners dieses Threads. Mit Zugriff kann der Agent diese Ordner für den Rest des Threads lesen und bearbeiten. Ohne Zugriff erhält der Agent nur die Pfade."
 
-#: src/features/threads/utils.ts:976
+#: src/features/threads/utils.ts:991
 msgid "The chat was rewound, but the files could not be reverted"
 msgstr "Der Chat wurde zurückgesetzt, aber die Dateien konnten nicht zurückgesetzt werden"
 
@@ -7033,7 +7496,7 @@ msgstr "Das Modell, mit dem ein neuer Thread startet, aus der Liste des Standard
 msgid "The phone button beside Usage. The command palette and Window → Open Simulator… work either way."
 msgstr "Der Telefon-Button neben der Nutzung. Die Befehlspalette und Fenster → Simulator öffnen… funktionieren in beiden Fällen."
 
-#: src/features/remote/utils.ts:783
+#: src/features/remote/utils.ts:791
 msgid "The phone stopped waiting"
 msgstr "Das Telefon wartet nicht mehr"
 
@@ -7041,7 +7504,11 @@ msgstr "Das Telefon wartet nicht mehr"
 msgid "The previous run is still going"
 msgstr "Der vorherige Durchlauf läuft noch"
 
-#: src/features/threads/utils.ts:159
+#: src/features/pull-requests/components/pr-detail.tsx:183
+msgid "The project folder has changes that are not committed. gh carries them over to the pull request's branch, or stops if they clash with it."
+msgstr "Der Projektordner hat Änderungen, die nicht committet sind. gh nimmt sie in den Branch des Pull Requests mit oder bricht ab, wenn sie damit kollidieren."
+
+#: src/features/threads/utils.ts:160
 msgid "The provider instance this thread used was deleted. Pick another model to continue."
 msgstr "Die Anbieter-Instanz dieses Threads wurde gelöscht. Wähle ein anderes Modell, um fortzufahren."
 
@@ -7073,7 +7540,7 @@ msgstr "Der Terminal-Tab zeigt, was schiefgelaufen ist."
 msgid "The theme is removed from Mood Code. If it is in use, the app switches back to Theme."
 msgstr "Das Theme wird aus Mood Code entfernt. Falls es in Verwendung ist, wechselt die App zurück zu Theme."
 
-#: src/features/threads/utils.ts:571
+#: src/features/threads/utils.ts:586
 msgid "The thread no longer exists."
 msgstr "Der Thread existiert nicht mehr."
 
@@ -7139,8 +7606,8 @@ msgstr "diesem Ordner"
 msgid "This folder is empty."
 msgstr "Dieser Ordner ist leer."
 
-#: src/features/git/components/git-tab.tsx:62
-#: src/features/threads/utils.ts:210
+#: src/features/git/components/git-tab.tsx:64
+#: src/features/threads/utils.ts:211
 msgid "This folder is not a git repository"
 msgstr "Dieser Ordner ist kein Git-Repository"
 
@@ -7148,7 +7615,7 @@ msgstr "Dieser Ordner ist kein Git-Repository"
 msgid "This Mac"
 msgstr "Dieser Mac"
 
-#: src/features/threads/utils.ts:994
+#: src/features/threads/utils.ts:1009
 msgid "This message was sent before forking was supported"
 msgstr "Diese Nachricht wurde gesendet, bevor Forken unterstützt wurde"
 
@@ -7164,7 +7631,7 @@ msgstr "Heute Morgen"
 msgid "this project"
 msgstr "diesem Projekt"
 
-#: src/features/threads/utils.ts:914
+#: src/features/threads/utils.ts:929
 msgid "This provider has no side questions"
 msgstr "Dieser Anbieter unterstützt keine Zwischenfragen"
 
@@ -7192,7 +7659,7 @@ msgstr "Dieser Thread ist erledigt. Mit dem Senden eines Prompts kommt er zurüc
 msgid "This thread runs in a scratch folder. Pick a project above to see and run its scripts."
 msgstr "Dieser Thread läuft in einem temporären Ordner. Wähle oben ein Projekt, um seine Skripte zu sehen und auszuführen."
 
-#: src/features/threads/utils.ts:534
+#: src/features/threads/utils.ts:549
 msgid "This thread’s project was removed."
 msgstr "Das Projekt dieses Threads wurde entfernt."
 
@@ -7205,8 +7672,8 @@ msgstr "Thread"
 msgid "Thread {position}"
 msgstr "Thread {position}"
 
-#: src/features/threads/components/thread-actions-menu.tsx:79
 #: src/features/threads/components/thread-actions-menu.tsx:82
+#: src/features/threads/components/thread-actions-menu.tsx:85
 msgid "Thread actions"
 msgstr "Thread-Aktionen"
 
@@ -7255,6 +7722,11 @@ msgstr "Zeitformat"
 #: src/features/settings/components/usage-meter.tsx:50
 msgid "Time left in this window"
 msgstr "Verbleibende Zeit in diesem Zeitfenster"
+
+#: src/features/pull-requests/components/pr-detail.tsx:154
+#: src/features/pull-requests/components/pr-timeline-tab.tsx:47
+msgid "Timeline"
+msgstr "Verlauf"
 
 #: src/features/schedules/components/repeat-field.tsx:129
 msgid "Times are in {zone}."
@@ -7384,7 +7856,7 @@ msgstr "Deaktiviert: Es ist in der Modellauswahl ausgeblendet und kann keine Thr
 msgid "Type a command…"
 msgstr "Befehl eingeben…"
 
-#: src/features/threads/utils.ts:776
+#: src/features/threads/utils.ts:791
 msgid "Type a question after {slashCommand}"
 msgstr "Gib nach {slashCommand} eine Frage ein"
 
@@ -7425,7 +7897,7 @@ msgid "Unchanged lines shown around each change. The rest fold into a bar you ca
 msgstr "Unveränderte Zeilen rund um jede Änderung. Der Rest wird in einer Leiste eingeklappt, die du zum Ausklappen anklicken kannst."
 
 #: src/features/git/components/git-actions.tsx:130
-#: src/features/threads/components/thread-actions-menu.tsx:155
+#: src/features/threads/components/thread-actions-menu.tsx:164
 msgid "Uncommitted changes"
 msgstr "Nicht committete Änderungen"
 
@@ -7474,8 +7946,8 @@ msgid "Unpin {0}"
 msgstr "{0} lösen"
 
 #: src/features/sidebar/components/thread-context-menu.tsx:117
-#: src/features/sidebar/components/thread-row.tsx:171
-#: src/features/sidebar/components/thread-row.tsx:174
+#: src/features/sidebar/components/thread-row.tsx:176
+#: src/features/sidebar/components/thread-row.tsx:179
 msgid "Unpin thread"
 msgstr "Thread lösen"
 
@@ -7483,7 +7955,7 @@ msgstr "Thread lösen"
 msgid "unread"
 msgstr "ungelesen"
 
-#: src/features/sidebar/components/thread-row.tsx:100
+#: src/features/sidebar/components/thread-row.tsx:104
 msgid "Unread result"
 msgstr "Ungelesenes Ergebnis"
 
@@ -7513,10 +7985,19 @@ msgctxt "key"
 msgid "Up arrow"
 msgstr "Pfeil nach oben"
 
+#: src/features/pull-requests/components/pr-detail.tsx:278
+msgid "Update branch"
+msgstr "Branch aktualisieren"
+
 #. placeholder {0}: formatAge(read.fetchedAt, now)
 #: src/features/settings/components/usage-list.tsx:62
 msgid "Updated {0}"
 msgstr "Aktualisiert {0}"
+
+#: src/features/pull-requests/components/pr-detail.tsx:327
+#: src/features/pull-requests/components/pr-row.tsx:61
+msgid "updated {age}"
+msgstr "aktualisiert {age}"
 
 #: src/features/memory/utils.ts:78
 msgid "Updated memory: {label}"
@@ -7534,6 +8015,18 @@ msgstr "Updates sind für Entwicklungs-Builds aus."
 #: src/features/updates/components/about-section.tsx:76
 msgid "Updates aren’t set up for this build."
 msgstr "Updates sind für diesen Build nicht eingerichtet."
+
+#: src/features/pull-requests/utils.ts:180
+msgid "Updating branch…"
+msgstr "Branch wird aktualisiert…"
+
+#: src/features/pull-requests/utils.ts:178
+msgid "Updating labels…"
+msgstr "Labels werden aktualisiert…"
+
+#: src/features/pull-requests/utils.ts:176
+msgid "Updating reviewers…"
+msgstr "Reviewer werden aktualisiert…"
 
 #: src/features/settings/components/usage-list.tsx:60
 msgid "Updating…"
@@ -7656,6 +8149,10 @@ msgctxt "button"
 msgid "View"
 msgstr "Ansehen"
 
+#: src/features/pull-requests/components/pr-toolbar.tsx:143
+msgid "Views"
+msgstr "Ansichten"
+
 #: src/features/workspace/constants.ts:37
 msgid "Violet"
 msgstr "Violett"
@@ -7664,7 +8161,7 @@ msgstr "Violett"
 msgid "Voice"
 msgstr "Spracheingabe"
 
-#: src/features/threads/utils.ts:1188
+#: src/features/threads/utils.ts:1203
 msgid "Voice model ready. Click the microphone to dictate."
 msgstr "Sprachmodell bereit. Klicke auf das Mikrofon zum Diktieren."
 
@@ -7680,7 +8177,7 @@ msgstr "Warten auf die erste Nachricht…"
 msgid "Waiting for the install…"
 msgstr "Warten auf die Installation…"
 
-#: src/features/sidebar/components/thread-row.tsx:290
+#: src/features/sidebar/components/thread-row.tsx:295
 #: src/features/threads/components/parked-notice.tsx:52
 msgid "Wake"
 msgstr "Aufwecken"
@@ -7785,24 +8282,24 @@ msgstr "Fenster"
 msgid "Word wrap"
 msgstr "Zeilenumbruch"
 
-#: src/features/sidebar/components/thread-row.tsx:214
+#: src/features/sidebar/components/thread-row.tsx:219
 msgid "Worked"
 msgstr "Gearbeitet"
 
 #. placeholder {0}: formatDuration(thread.lastTurnDurationMs)
-#: src/features/sidebar/components/thread-row.tsx:218
+#: src/features/sidebar/components/thread-row.tsx:223
 msgid "Worked {0}"
 msgstr "Gearbeitet {0}"
 
-#: src/features/threads/utils.ts:694
+#: src/features/threads/utils.ts:709
 msgid "Worked {duration}"
 msgstr "Gearbeitet {duration}"
 
-#: src/features/threads/utils.ts:696
+#: src/features/threads/utils.ts:711
 msgid "Worked {duration} · ${cost}"
 msgstr "Gearbeitet {duration} · ${cost}"
 
-#: src/features/threads/components/chat-transcript.tsx:180
+#: src/features/threads/components/chat-transcript.tsx:207
 msgid "Working · {duration}"
 msgstr "Arbeitet · {duration}"
 
@@ -7874,15 +8371,15 @@ msgstr "Du hast {currentVersion}."
 msgid "Your changes are lost if you don’t save them."
 msgstr "Deine Änderungen gehen verloren, wenn du sie nicht speicherst."
 
-#: src/lib/persist.ts:536
+#: src/lib/persist.ts:561
 msgid "Your saved state could not be read or moved aside, so changes in this run are not saved. {reason}"
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen oder beiseitegelegt werden, daher werden Änderungen in dieser Sitzung nicht gespeichert. {reason}"
 
-#: src/lib/persist.ts:531
+#: src/lib/persist.ts:556
 msgid "Your saved state could not be read, so Mood Code started fresh."
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen werden, daher startet Mood Code neu."
 
-#: src/lib/persist.ts:530
+#: src/lib/persist.ts:555
 msgid "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen werden, daher startet Mood Code neu. Die alte Datei bleibt als {backup} erhalten."
 

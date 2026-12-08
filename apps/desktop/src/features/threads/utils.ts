@@ -19,6 +19,7 @@ import { memoryRequestFor } from '@/features/memory/utils'
 import { capabilitiesOf, useProviders } from '@/features/models/store'
 import type { InstanceUsage, ModelChoice } from '@/features/models/types'
 import { defaultInstanceId, instanceIdKind, refOf } from '@/features/models/utils'
+import { linkPullRequests } from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
 import type { ToolCallsMode } from '@/features/settings/types'
 import { commitInstanceOf, voiceLanguageTag } from '@/features/settings/utils'
@@ -375,14 +376,24 @@ const finishText = (threadId: string, target: Target, text: string) => {
   const key = targetKey(target)
   const streamingId = live.streaming.get(key)
   live.streaming.delete(key)
+  let itemId: string | null = null
   change(threadId, (thread) =>
     changeItems(thread, target, (items) => {
       if (streamingId && items.some((item) => item.id === streamingId)) {
+        itemId = streamingId
         return items.map((item) => (item.id === streamingId && item.kind === 'assistant' ? { ...item, text } : item))
       }
-      return text.trim() ? [...items, { id: newId(), kind: 'assistant', text }] : items
+      if (!text.trim()) return items
+      itemId = newId()
+      return [...items, { id: itemId, kind: 'assistant', text }]
     })
   )
+  linkFrom(threadId, target === null ? itemId : null, text)
+}
+
+const linkFrom = (threadId: string, itemId: string | null, text: string) => {
+  const thread = findThread(threadId)
+  if (thread) void linkPullRequests(threadId, threadRootIn(useWorkspace.getState().projects, thread), itemId, text)
 }
 
 const appendItem = (threadId: string, target: Target, item: ChatItem) =>
@@ -474,6 +485,10 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
         }
         return thread
       })
+      if (event.output) {
+        const tool = findThread(threadId)?.items.find((item) => item.kind === 'tool' && item.toolId === event.id)
+        linkFrom(threadId, tool?.id ?? null, event.output)
+      }
       return
     case 'subagent':
       upsertSubagent(threadId, event)

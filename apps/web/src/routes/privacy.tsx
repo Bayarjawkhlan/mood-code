@@ -64,7 +64,7 @@ const Privacy = () => (
       <p>
         Claude Code, Codex, OpenCode, Gemini CLI and Muse Code run as separate programs on your computer, signed in with
         your own account. They send your prompts, the files they read and their tool results to their vendor (Anthropic,
-        OpenAI, Google or the provider you set up), under that vendor's terms and privacy policy. Mood Code starts them
+        OpenAI, Google or the provider you set up), under that vendor’s terms and privacy policy. Mood Code starts them
         and shows their output; it does not proxy or copy the traffic. Features that ask an agent for you, such as a
         generated commit message, a scheduled run or the memory curator, go through the same CLIs. The curator (Claude
         Haiku by default) reads a finished thread after it idles; turn it off in Settings, Memory.
@@ -72,7 +72,7 @@ const Privacy = () => (
 
       <h3>Usage meters</h3>
       <p>
-        To show your Claude limits, Mood Code reads Claude Code's sign-in token from the keychain and asks{' '}
+        To show your Claude limits, Mood Code reads Claude Code’s sign-in token from the keychain and asks{' '}
         <code>api.anthropic.com</code> for your usage, once a minute while the usage view or the Providers settings are
         open. The token is only sent there and is never written to disk or to a log. Codex limits come from the Codex
         CLI itself.
@@ -82,7 +82,7 @@ const Privacy = () => (
       <p>
         Fetch, pull, push and pull requests run <code>git</code> and the provider CLI you turned on (<code>gh</code>,{' '}
         <code>glab</code>, <code>fj</code> or <code>az</code>), which talk to your remotes with your own sign-in.
-        Install buttons run Homebrew or the vendor's install command in a terminal tab you can see.
+        Install buttons run Homebrew or the vendor’s install command in a terminal tab you can see.
       </p>
 
       <h3>Themes</h3>
@@ -104,7 +104,7 @@ const Privacy = () => (
 
       <h3>Updates (planned)</h3>
       <p>
-        Mood Code does not check for updates today. A later version will check the project's GitHub Releases for a new
+        Mood Code does not check for updates today. A later version will check the project’s GitHub Releases for a new
         version; that request goes to GitHub and carries no personal data beyond what any download from GitHub does.
       </p>
 

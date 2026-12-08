@@ -15,8 +15,9 @@ import { cn } from '@/lib/utils'
 import { PencilIcon, PlayIcon, PlusIcon, RotateCwIcon, SquareIcon, Trash2Icon } from 'lucide-react'
 import { useScripts } from '../store'
 import type { ProjectScript } from '../types'
-import { deleteScript, runScript, scriptCommandId, scriptIcon, stopScript } from '../utils'
+import { deleteScript, runScript, scriptCommandId, stopScript } from '../utils'
 import { ScriptDialog } from './script-dialog'
+import { ScriptIcon } from './script-icon'
 
 type ScriptRowProps = { project: Project; script: ProjectScript; canRun: boolean; onEdit: () => void }
 
@@ -29,13 +30,15 @@ const ScriptRow = ({ project, script, canRun, onEdit }: ScriptRowProps) => {
   const handleStop = () => void stopScript(script.id)
 
   const isActive = status === 'running' || status === 'stopping'
-  const Icon = scriptIcon(script.icon)
   const { name } = script
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
         <li className='group/script flex min-h-11 items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-sidebar-accent'>
-          <Icon className={cn('size-4 shrink-0 text-muted-foreground', isActive && 'text-foreground')} />
+          <ScriptIcon
+            id={script.icon}
+            className={cn('size-4 shrink-0 text-muted-foreground', isActive && 'text-foreground')}
+          />
           <div className='flex min-w-0 flex-1 flex-col'>
             <span className='truncate text-[13px] text-foreground'>{script.name}</span>
             <span title={script.command} className='truncate font-mono text-[11px] text-muted-foreground'>

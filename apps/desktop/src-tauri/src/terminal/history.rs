@@ -591,7 +591,6 @@ mod tests {
 
     #[test]
     fn the_file_is_private_survives_reopening_and_drops_old_rows() {
-        use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join(DB_FILE);
         {
@@ -599,8 +598,12 @@ mod tests {
             store.record_start("/p", "pnpm dev", now_ms()).unwrap();
             store.record_start("/p", "pnpm old", 1).unwrap();
         }
-        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
-        assert_eq!(mode & 0o777, 0o600);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
         let store = Store::open(&path).unwrap();
         assert_eq!(
             store.suggest("/p", "pnpm d").unwrap(),

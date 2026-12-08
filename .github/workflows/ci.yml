@@ -116,6 +116,11 @@ jobs:
 
       - run: pnpm lint:rust
       - run: pnpm test:rust
+        if: runner.os != 'Windows'
+
+      # The desktop backend's tests assume Unix shells and `/` paths; Windows runs only the protocol tests.
+      - run: cargo test --manifest-path packages/protocol/Cargo.toml --features crypto
+        if: runner.os == 'Windows'
 
       - name: cargo deny (desktop)
         if: runner.os == 'Linux'

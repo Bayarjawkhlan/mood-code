@@ -90,7 +90,7 @@ export default function WelcomeScreen() {
           Mood Code
         </Txt>
         <Txt tone='secondary' style={{ textAlign: 'center' }}>
-          Drive your desktop's agent threads from your phone: read along, answer approvals, send prompts, open a
+          Drive your desktop’s agent threads from your phone: read along, answer approvals, send prompts, open a
           terminal and browse files.
         </Txt>
       </View>

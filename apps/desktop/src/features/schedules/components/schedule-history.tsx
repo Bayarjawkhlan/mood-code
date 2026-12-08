@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useNeedsApproval } from '@/features/threads/store'
 import { useWorkspace } from '@/features/workspace/store'
+import { useNow } from '@/hooks/use-now'
 import { useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import {
@@ -14,6 +15,7 @@ import {
   SkipForwardIcon,
   SparklesIcon
 } from 'lucide-react'
+import { PREVIEW_REFRESH_MS } from '../constants'
 import type { Schedule, ScheduleRun } from '../types'
 import { formatWhen, improveFromRun, runStatusLabel } from '../utils'
 
@@ -21,7 +23,7 @@ type ScheduleHistoryProps = { schedule: Schedule; className?: string }
 
 export const ScheduleHistory = ({ schedule, className }: ScheduleHistoryProps) => {
   const { t } = useLingui()
-  const now = Date.now()
+  const now = useNow(PREVIEW_REFRESH_MS)
   return (
     <section aria-label={t`History`} className={cn('flex min-h-0 flex-col', className)}>
       <h2 className='px-3 pt-3 pb-1.5 text-xs font-medium text-muted-foreground'>

@@ -238,7 +238,7 @@ pub fn read(root: &Path, path: &str, max_bytes: Option<u32>) -> FileResult {
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use std::os::unix::fs::symlink;
 

@@ -155,3 +155,5 @@ export const SubagentGroup = memo(({ threadId, agent, subThreads }: SubagentGrou
     </Collapsible>
   )
 }, sameMembers)
+
+SubagentGroup.displayName = 'SubagentGroup'

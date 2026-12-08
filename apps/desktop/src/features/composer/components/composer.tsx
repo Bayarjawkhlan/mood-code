@@ -14,7 +14,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import type { PhysicalPosition } from '@tauri-apps/api/dpi'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { open } from '@tauri-apps/plugin-dialog'
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -97,20 +97,135 @@ export const Composer = ({
   const fileCache = useRef<{ at: number; files: Promise<Array<string>> } | null>(null)
   const imagesRef = useRef<Array<ComposerImage>>([])
   const attachmentsRef = useRef<Array<ComposerAttachment>>([])
-  const latest = useRef({ onSubmit, onChange, listFiles, commands, promptHistory })
+  const latest = useRef({
+    onSubmit,
+    onChange,
+    listFiles,
+    commands,
+    promptHistory,
+    placeholder,
+    messageLabel,
+    autoFocus
+  })
   const dictateRef = useRef(() => {})
+  const addPathsRef = useRef<(paths: Array<string>) => Promise<void>>(() => Promise.resolve())
   const [images, setImages] = useState<Array<ComposerImage>>([])
   const [hasText, setHasText] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
 
+  const getFiles = useCallback(() => {
+    const fetchFiles = latest.current.listFiles
+    if (!fetchFiles) return Promise.resolve<Array<string>>([])
+    const cached = fileCache.current
+    if (cached && Date.now() - cached.at < FILE_LIST_TTL_MS) return cached.files
+    const files = fetchFiles().catch((error: unknown) => {
+      console.error('Could not list files for @ mentions', error)
+      fileCache.current = null
+      return []
+    })
+    fileCache.current = { at: Date.now(), files }
+    return files
+  }, [])
+
+  const setAttached = useCallback((next: Array<ComposerAttachment>) => {
+    attachmentsRef.current = next
+    const byPath = new Map(next.map((attachment) => [attachment.path, attachment]))
+    viewRef.current?.dispatch({ effects: attachedCompartment.current.reconfigure(attachedFiles.of(byPath)) })
+  }, [])
+
+  const clear = useCallback(() => {
+    const view = viewRef.current
+    setAttached([])
+    if (view) replaceDoc(view, '')
+    recallIndex.current = -1
+    setImages([])
+  }, [setAttached])
+
+  const submit = useCallback(() => {
+    const view = viewRef.current
+    if (!view) return true
+    const text = view.state.doc.toString().trim()
+    const attached = imagesRef.current
+    const mentioned = tokenPaths(text)
+    const paths = attachmentsRef.current.filter((attachment) => mentioned.has(attachment.path))
+    if (!text && attached.length === 0 && paths.length === 0) return true
+    if (latest.current.onSubmit({ text, images: attached, attachments: paths }) !== false) clear()
+    return true
+  }, [clear])
+
+  const recallOlder = useCallback((view: EditorView) => {
+    const entries = latest.current.promptHistory ?? []
+    const { main } = view.state.selection
+    if (entries.length === 0 || !main.empty) return false
+    const isBrowsing = recallIndex.current >= 0
+    if (isBrowsing ? view.state.doc.lineAt(main.head).number > 1 : view.state.doc.length > 0) return false
+    const next = recallIndex.current + 1
+    if (next >= entries.length) return true
+    recallIndex.current = next
+    replaceDoc(view, entries[entries.length - 1 - next] ?? '', true)
+    return true
+  }, [])
+
+  const recallNewer = useCallback((view: EditorView) => {
+    if (recallIndex.current < 0) return false
+    const entries = latest.current.promptHistory ?? []
+    const { main } = view.state.selection
+    if (!main.empty || view.state.doc.lineAt(main.head).number < view.state.doc.lines) return false
+    const next = recallIndex.current - 1
+    recallIndex.current = next
+    replaceDoc(view, next < 0 ? '' : (entries[entries.length - 1 - next] ?? ''), true)
+    return true
+  }, [])
+
+  const addPaths = async (paths: Array<string>) => {
+    if (paths.length === 0) return
+    try {
+      const inspected = await ipc.agentInspectPaths(paths)
+      const added = inspected.flatMap((entry) => (entry.image ? [attachedImage(entry.name, entry.image)] : []))
+      if (added.length > 0) setImages((current) => [...current, ...added])
+      const files = inspected
+        .filter((entry) => entry.image === null)
+        .map(({ path, name, isDir, size }): ComposerAttachment => ({ path, name, isDir, size }))
+      const view = viewRef.current
+      if (view && files.length > 0) {
+        const current = attachmentsRef.current
+        setAttached([...current, ...files.filter((file) => !current.some((existing) => existing.path === file.path))])
+        insertAtCursor(view, `${files.map((file) => attachmentToken(file.path)).join(' ')} `)
+      }
+    } catch (error) {
+      const reason = String(error)
+      toast.error(t`Could not attach: ${reason}`)
+    }
+    viewRef.current?.focus()
+  }
+
+  const handleDictate = async () => {
+    const view = viewRef.current
+    if (!view || !onDictateStart || !onDictateStop) return
+    try {
+      if (dictationState === 'idle') {
+        await onDictateStart()
+      } else if (dictationState === 'recording') {
+        const text = (await onDictateStop()).trim()
+        if (text) insertAtCursor(view, text)
+        view.focus()
+      }
+    } catch (error) {
+      const reason = String(error)
+      toast.error(t`Dictation failed: ${reason}`)
+    }
+  }
+
   useLayoutEffect(() => {
-    latest.current = { onSubmit, onChange, listFiles, commands, promptHistory }
+    latest.current = { onSubmit, onChange, listFiles, commands, promptHistory, placeholder, messageLabel, autoFocus }
     dictateRef.current = () => void handleDictate()
+    addPathsRef.current = addPaths
     imagesRef.current = images
   })
 
   useEffect(() => {
     if (!hostRef.current) return
+    const initial = latest.current
     const view = new EditorView({
       parent: hostRef.current,
       state: EditorState.create({
@@ -121,7 +236,7 @@ export const Composer = ({
           markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: false, completeHTMLTags: false }),
           syntaxHighlighting(composerHighlight),
           mentionHighlight,
-          namesCompartment.current.of(skillNames.of(new Set((commands ?? []).map(commandName)))),
+          namesCompartment.current.of(skillNames.of(new Set((initial.commands ?? []).map(commandName)))),
           skillChips,
           attachedCompartment.current.of(attachedFiles.of(new Map())),
           fileChips,
@@ -133,8 +248,8 @@ export const Composer = ({
           }),
           composerTheme,
           colorScheme(),
-          placeholderCompartment.current.of(placeholderText(placeholder)),
-          labelCompartment.current.of(composerAttributes(messageLabel)),
+          placeholderCompartment.current.of(placeholderText(initial.placeholder)),
+          labelCompartment.current.of(composerAttributes(initial.messageLabel)),
           keymap.of([
             { key: 'Tab', run: acceptCompletion },
             {
@@ -170,14 +285,14 @@ export const Composer = ({
     })
     viewRef.current = view
     const unregister = registerComposer(view.contentDOM, { submit, dictate: () => dictateRef.current() })
-    if (autoFocus) view.focus()
+    if (initial.autoFocus) view.focus()
     return () => {
       unregister()
       view.destroy()
       viewRef.current = null
     }
-    // Created once on purpose: props reach the view through `latest` and the placeholder compartment.
-  }, [])
+    // Every dependency is stable, so the view is created once; props reach it through `latest` and the compartments.
+  }, [getFiles, submit, recallOlder, recallNewer])
 
   useEffect(() => {
     viewRef.current?.dispatch({ effects: placeholderCompartment.current.reconfigure(placeholderText(placeholder)) })
@@ -215,7 +330,7 @@ export const Composer = ({
             return
           case 'drop':
             setIsDragging(false)
-            if (isOver(payload.position)) void addPaths(payload.paths)
+            if (isOver(payload.position)) void addPathsRef.current(payload.paths)
             return
           case 'leave':
             setIsDragging(false)
@@ -230,7 +345,6 @@ export const Composer = ({
       isDisposed = true
       unlisten?.()
     }
-    // Subscribed once: `addPaths` only uses refs and state setters.
   }, [])
 
   useImperativeHandle(
@@ -252,72 +366,8 @@ export const Composer = ({
       },
       clear: () => clear()
     }),
-    []
+    [clear, setAttached]
   )
-
-  const getFiles = () => {
-    const fetchFiles = latest.current.listFiles
-    if (!fetchFiles) return Promise.resolve<Array<string>>([])
-    const cached = fileCache.current
-    if (cached && Date.now() - cached.at < FILE_LIST_TTL_MS) return cached.files
-    const files = fetchFiles().catch((error: unknown) => {
-      console.error('Could not list files for @ mentions', error)
-      fileCache.current = null
-      return []
-    })
-    fileCache.current = { at: Date.now(), files }
-    return files
-  }
-
-  const clear = () => {
-    const view = viewRef.current
-    setAttached([])
-    if (view) replaceDoc(view, '')
-    recallIndex.current = -1
-    setImages([])
-  }
-
-  const setAttached = (next: Array<ComposerAttachment>) => {
-    attachmentsRef.current = next
-    const byPath = new Map(next.map((attachment) => [attachment.path, attachment]))
-    viewRef.current?.dispatch({ effects: attachedCompartment.current.reconfigure(attachedFiles.of(byPath)) })
-  }
-
-  const submit = () => {
-    const view = viewRef.current
-    if (!view) return true
-    const text = view.state.doc.toString().trim()
-    const attached = imagesRef.current
-    const mentioned = tokenPaths(text)
-    const paths = attachmentsRef.current.filter((attachment) => mentioned.has(attachment.path))
-    if (!text && attached.length === 0 && paths.length === 0) return true
-    if (latest.current.onSubmit({ text, images: attached, attachments: paths }) !== false) clear()
-    return true
-  }
-
-  const recallOlder = (view: EditorView) => {
-    const entries = latest.current.promptHistory ?? []
-    const { main } = view.state.selection
-    if (entries.length === 0 || !main.empty) return false
-    const isBrowsing = recallIndex.current >= 0
-    if (isBrowsing ? view.state.doc.lineAt(main.head).number > 1 : view.state.doc.length > 0) return false
-    const next = recallIndex.current + 1
-    if (next >= entries.length) return true
-    recallIndex.current = next
-    replaceDoc(view, entries[entries.length - 1 - next] ?? '', true)
-    return true
-  }
-
-  const recallNewer = (view: EditorView) => {
-    if (recallIndex.current < 0) return false
-    const entries = latest.current.promptHistory ?? []
-    const { main } = view.state.selection
-    if (!main.empty || view.state.doc.lineAt(main.head).number < view.state.doc.lines) return false
-    const next = recallIndex.current - 1
-    recallIndex.current = next
-    replaceDoc(view, next < 0 ? '' : (entries[entries.length - 1 - next] ?? ''), true)
-    return true
-  }
 
   const addFiles = async (files: Array<File>) => {
     if (files.length === 0) return
@@ -332,28 +382,6 @@ export const Composer = ({
       const reason = String(error)
       toast.error(t`Could not attach the image: ${reason}`)
     }
-  }
-
-  const addPaths = async (paths: Array<string>) => {
-    if (paths.length === 0) return
-    try {
-      const inspected = await ipc.agentInspectPaths(paths)
-      const added = inspected.flatMap((entry) => (entry.image ? [attachedImage(entry.name, entry.image)] : []))
-      if (added.length > 0) setImages((current) => [...current, ...added])
-      const files = inspected
-        .filter((entry) => entry.image === null)
-        .map(({ path, name, isDir, size }): ComposerAttachment => ({ path, name, isDir, size }))
-      const view = viewRef.current
-      if (view && files.length > 0) {
-        const current = attachmentsRef.current
-        setAttached([...current, ...files.filter((file) => !current.some((existing) => existing.path === file.path))])
-        insertAtCursor(view, `${files.map((file) => attachmentToken(file.path)).join(' ')} `)
-      }
-    } catch (error) {
-      const reason = String(error)
-      toast.error(t`Could not attach: ${reason}`)
-    }
-    viewRef.current?.focus()
   }
 
   const handlePasteCapture = (event: React.ClipboardEvent) => {
@@ -386,23 +414,6 @@ export const Composer = ({
     if (event.target !== event.currentTarget) return
     event.preventDefault()
     viewRef.current?.focus()
-  }
-
-  const handleDictate = async () => {
-    const view = viewRef.current
-    if (!view || !onDictateStart || !onDictateStop) return
-    try {
-      if (dictationState === 'idle') {
-        await onDictateStart()
-      } else if (dictationState === 'recording') {
-        const text = (await onDictateStop()).trim()
-        if (text) insertAtCursor(view, text)
-        view.focus()
-      }
-    } catch (error) {
-      const reason = String(error)
-      toast.error(t`Dictation failed: ${reason}`)
-    }
   }
 
   const canSend = hasText || images.length > 0

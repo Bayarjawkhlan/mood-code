@@ -244,14 +244,11 @@ export const matchesQuery = (command: Command, overrides: KeyOverrides, query: s
 export const hintText = (hint: RecordHint, label: (combo: KeyCombo) => string) => {
   switch (hint.kind) {
     case 'reserved': {
-      const keys = label(hint.combo)
       const action = translate(hint.action)
-      return t`${keys} is ${action} on macOS. Pick another combination.`
+      return t`${{ keys: label(hint.combo) }} is ${action} on macOS. Pick another combination.`
     }
-    case 'noModifier': {
-      const keys = label(hint.combo)
-      return t`${keys} would fire while you type. Add ⌘, ⌃ or ⌥.`
-    }
+    case 'noModifier':
+      return t`${{ keys: label(hint.combo) }} would fire while you type. Add ⌘, ⌃ or ⌥.`
   }
 }
 

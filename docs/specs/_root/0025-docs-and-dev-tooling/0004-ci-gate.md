@@ -14,7 +14,7 @@ Part of [0025](index.md). Reference: t3code's `ci.yml` and Terax's CI (research 
   | Job | Runner | Steps |
   | --- | --- | --- |
   | `js` | ubuntu | install with frozen lockfile, `fmt:check`, `lint` (type-aware), `check-types`, `build` (web and desktop frontend), `test:js`, `knip`, `gen:check` |
-  | `rust` | macOS, ubuntu, windows matrix | toolchain with rustfmt and clippy, `rust-cache`, the Linux Tauri system packages on ubuntu, frontend `build` (needed by `generate_context!`), `lint:rust`, `test:rust` |
+  | `rust` | macOS, ubuntu, windows matrix | toolchain with rustfmt and clippy, `rust-cache`, the Linux Tauri system packages on ubuntu, frontend `build` (needed by `generate_context!`), `lint:rust`, `test:rust`; Windows runs only the protocol tests, since the desktop tests assume Unix shells and `/` paths |
   | `native` | ubuntu | install, `npx expo-doctor`, `expo export` for ios and android, Expo fingerprint compared with `main` and printed in the job summary |
   | `desktop-bundle` | macOS, ubuntu, windows matrix, when `js` or `rust` changed | unsigned `tauri build --debug` |
   | `check` | ubuntu, `if: always()` | fails unless every needed job succeeded or was skipped by `changes` |
@@ -26,9 +26,9 @@ Part of [0025](index.md). Reference: t3code's `ci.yml` and Terax's CI (research 
   must pass on that state. The workflow keeps its `merge_group` trigger, so a merge queue can be turned on if the repo
   moves to an organization.
 - **AC-6 Branch protection on `main`**:
-  - pull request required, 0 approvals while you're the only maintainer, conversations resolved;
+  - pull request required, 1 approval, conversations resolved; admins bypass only from a pull request's merge
+    box, because GitHub doesn't let an author approve their own pull request;
   - linear history; no force push; no deletion;
-  - admins can bypass, for emergencies only.
 - **AC-7 Fork safety**:
   - Workflows declare `permissions: contents: read` at the top level and raise permissions per job only where
     needed. No workflow uses `pull_request_target`.

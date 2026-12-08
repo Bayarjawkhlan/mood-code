@@ -140,6 +140,8 @@ export const ChatItemView = memo(({ item, skillNames = NO_SKILLS }: ChatItemView
   }
 })
 
+ChatItemView.displayName = 'ChatItemView'
+
 const APPROVAL_ICONS: Record<ApprovalKind, typeof WrenchIcon> = {
   command: TerminalSquareIcon,
   fileChange: FilePenIcon,

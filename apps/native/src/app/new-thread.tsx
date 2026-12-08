@@ -76,7 +76,6 @@ function ProjectRow({
 }
 
 export default function NewThreadSheet() {
-  const theme = useTheme()
   const insets = useSafeAreaInsets()
   const projects = useThreads((state) => state.projects)
   const connected = useConnection((state) => state.status.kind === 'connected')

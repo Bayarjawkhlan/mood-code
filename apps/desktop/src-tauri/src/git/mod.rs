@@ -1460,12 +1460,14 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         let outside = dir.path().join("id_rsa");
         std::fs::write(&outside, "PRIVATE-OUTSIDE\n").unwrap();
+        #[cfg(unix)]
         std::os::unix::fs::symlink(&outside, root.join("link.txt")).unwrap();
         std::fs::write(root.join(".env.local"), "TOKEN=PRIVATE-ENV\n").unwrap();
         std::fs::write(root.join("notes.txt"), "plain text\n").unwrap();
         let root = root.to_string_lossy().into_owned();
         run(&root, &["init"]).await.unwrap();
         let changes = unstaged_changes(&root).await.unwrap();
+        #[cfg(unix)]
         assert!(changes.stat.contains("link.txt (new file)"));
         assert!(changes.stat.contains(".env.local (new file)"));
         assert!(changes.diff.contains("+plain text"));

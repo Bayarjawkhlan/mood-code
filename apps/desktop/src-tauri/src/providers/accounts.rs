@@ -292,6 +292,8 @@ pub(crate) fn title_case(value: &str) -> String {
 }
 
 pub(crate) mod keychain {
+    // Only the macOS keychain finds or denies an item, but `usage` matches every variant on every platform.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub enum Read {
         Found(Vec<u8>),
         NotFound,

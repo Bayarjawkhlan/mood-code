@@ -45,7 +45,7 @@ impl KeepAwake {
         Ok(())
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "macos"))]
     fn pid(&self) -> Option<u32> {
         self.lock().ok()?.as_ref().and_then(Child::id)
     }

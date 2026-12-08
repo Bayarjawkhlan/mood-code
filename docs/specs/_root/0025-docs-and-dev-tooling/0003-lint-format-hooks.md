@@ -26,7 +26,8 @@ Part of [0025](index.md). Configs and measurements: [research.md](research.md) s
     - `typescript/no-misused-promises`.
   - norway-salmon's Lingui `no-restricted-imports` rule is not copied: the desktop i18n rule allows `t` from
     `@lingui/core/macro` in plain functions.
-  - `--report-unused-disable-directives` is on.
+  - `--report-unused-disable-directives` is on, and `lint` passes `--deny-warnings`, so a warning fails CI too. The
+    hook still only prints warnings.
 - **AC-4 Lint starts clean**: before the CI gate turns on, `pnpm lint` reports no errors. Each existing finding is
   fixed, or its rule is set to `warn` in the config with a one-line reason. React Compiler rules on the desktop start
   at `warn`, per research section 5.
@@ -51,7 +52,7 @@ Part of [0025](index.md). Configs and measurements: [research.md](research.md) s
   | `dev:desktop`, `dev:web`, `dev:native` | one app each |
   | `native:ios`, `native:android` | `expo run:ios`, `expo run:android` in `apps/native` (0005) |
   | `build`, `check-types` | unchanged, recursive |
-  | `lint`, `lint:fix` | `oxlint --type-aware --report-unused-disable-directives`, and with `--fix` |
+  | `lint`, `lint:fix` | `oxlint --type-aware --deny-warnings --report-unused-disable-directives`; `lint:fix` adds `--fix` |
   | `lint:rust` | `cargo fmt --check` and clippy `-D warnings` for `src-tauri` and `packages/protocol` |
   | `fmt`, `fmt:check` | `oxfmt`, `oxfmt --check` |
   | `knip` | `knip` |

@@ -160,6 +160,8 @@ export const ThreadRow = memo(({ thread, now }: ThreadRowProps) => {
   )
 })
 
+ThreadRow.displayName = 'ThreadRow'
+
 type UnpinButtonProps = { threadId: string }
 
 const UnpinButton = ({ threadId }: UnpinButtonProps) => {
@@ -294,6 +296,8 @@ export const ParkedRow = memo(({ thread, bucket, now }: ParkedRowProps) => {
     </ThreadContextMenu>
   )
 })
+
+ParkedRow.displayName = 'ParkedRow'
 
 type RowActionProps = { label: string; onClick: () => void; children: React.ReactNode }
 

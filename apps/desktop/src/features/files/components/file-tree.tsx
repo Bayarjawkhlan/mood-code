@@ -269,6 +269,19 @@ export const FileTree = ({ root, name }: FileTreeProps) => {
   const rows = useMemo(() => buildTreeRows(root, children, expanded), [root, children, expanded])
   const decorations = useMemo(() => gitDecorations(root, gitFiles ?? []), [root, gitFiles])
 
+  const revealRow = (index: number) => {
+    const tree = treeRef.current
+    const scroller = scrollerRef.current
+    const row = rows[index]
+    if (!tree || !scroller || !row) return
+    const rowTop = offsetWithin(tree, scroller) + index * ROW_HEIGHT
+    const stickyHeight = Math.min(row.depth, stickyRowLimit(scroller.clientHeight)) * ROW_HEIGHT
+    if (rowTop - stickyHeight < scroller.scrollTop) scroller.scrollTop = rowTop - stickyHeight
+    else if (rowTop + ROW_HEIGHT > scroller.scrollTop + scroller.clientHeight) {
+      scroller.scrollTop = rowTop + ROW_HEIGHT - scroller.clientHeight
+    }
+  }
+
   // Runs again as folders load, and after a location switch's `reset` closes them, until the row exists.
   useEffect(() => {
     if (!revealing || revealing === root || !isInside(root, revealing)) return
@@ -300,19 +313,6 @@ export const FileTree = ({ root, name }: FileTreeProps) => {
     } else {
       openFile(row.entry.path)
       select(row, row.entry.path)
-    }
-  }
-
-  const revealRow = (index: number) => {
-    const tree = treeRef.current
-    const scroller = scrollerRef.current
-    const row = rows[index]
-    if (!tree || !scroller || !row) return
-    const rowTop = offsetWithin(tree, scroller) + index * ROW_HEIGHT
-    const stickyHeight = Math.min(row.depth, stickyRowLimit(scroller.clientHeight)) * ROW_HEIGHT
-    if (rowTop - stickyHeight < scroller.scrollTop) scroller.scrollTop = rowTop - stickyHeight
-    else if (rowTop + ROW_HEIGHT > scroller.scrollTop + scroller.clientHeight) {
-      scroller.scrollTop = rowTop + ROW_HEIGHT - scroller.clientHeight
     }
   }
 
@@ -399,19 +399,13 @@ export const FileTree = ({ root, name }: FileTreeProps) => {
   if (rows[tabStopIndex] && tabStopIndex < firstVisible) renderedIndexes.unshift(tabStopIndex)
   if (rows[tabStopIndex] && tabStopIndex >= lastVisible) renderedIndexes.push(tabStopIndex)
 
-  const renderRow = (row: TreeRow, top: number, extra?: Partial<TreeRowButtonProps>) => (
-    <TreeRowButton
-      key={row.entry.path}
-      row={row}
-      top={top}
-      isSelected={row.entry.path === selectedPath}
-      isTabStop={row === rows[tabStopIndex]}
-      change={decorations.files.get(row.entry.path)}
-      containedChange={row.entry.isDir ? decorations.folders.get(row.entry.path) : undefined}
-      onClick={() => handleRowClick(row)}
-      {...extra}
-    />
-  )
+  const rowProps = (row: TreeRow) => ({
+    row,
+    isSelected: row.entry.path === selectedPath,
+    isTabStop: row === rows[tabStopIndex],
+    change: decorations.files.get(row.entry.path),
+    containedChange: row.entry.isDir ? decorations.folders.get(row.entry.path) : undefined
+  })
 
   const menuTarget = menuPath ?? root
   return (
@@ -455,19 +449,29 @@ export const FileTree = ({ root, name }: FileTreeProps) => {
           <div aria-hidden className='sticky top-0 z-10 h-0'>
             {sticky.map(({ index, top }, slot) => {
               const row = rows[index]
-              return row
-                ? renderRow(row, top, {
-                    isSticky: true,
-                    hasShadow: slot === sticky.length - 1,
-                    zIndex: sticky.length - slot,
-                    onClick: () => handleStickyClick(index, slot)
-                  })
-                : null
+              return row ? (
+                <TreeRowButton
+                  key={row.entry.path}
+                  {...rowProps(row)}
+                  top={top}
+                  isSticky
+                  hasShadow={slot === sticky.length - 1}
+                  zIndex={sticky.length - slot}
+                  onClick={() => handleStickyClick(index, slot)}
+                />
+              ) : null
             })}
           </div>
           {renderedIndexes.map((index) => {
             const row = rows[index]
-            return row ? renderRow(row, topOf(index)) : null
+            return row ? (
+              <TreeRowButton
+                key={row.entry.path}
+                {...rowProps(row)}
+                top={topOf(index)}
+                onClick={() => handleRowClick(row)}
+              />
+            ) : null
           })}
         </div>
       </ContextMenuTrigger>

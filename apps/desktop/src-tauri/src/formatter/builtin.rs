@@ -374,6 +374,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn mood_codes_own_copy_wins_over_the_path() {
         let project = Project::new();
@@ -409,6 +410,7 @@ mod tests {
         assert_eq!(locator.locate(Tool::Ktlint), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_file_that_is_not_executable_is_not_a_tool() {
         let project = Project::new();

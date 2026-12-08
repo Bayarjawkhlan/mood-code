@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent, RefObject } from 'react'
 import type { ChatItem } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
@@ -40,7 +40,7 @@ const promptElements = (scroller: HTMLElement) => {
 type PromptRailProps = { items: Array<ChatItem>; scrollRef: RefObject<HTMLDivElement | null>; onJump: () => void }
 
 export const PromptRail = ({ items, scrollRef, onJump }: PromptRailProps) => {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
 
   const railRef = useRef<HTMLButtonElement>(null)
   const flashRef = useRef<{ element: HTMLElement; timer: number } | null>(null)
@@ -49,7 +49,7 @@ export const PromptRail = ({ items, scrollRef, onJump }: PromptRailProps) => {
   const [railHeight, setRailHeight] = useState(0)
   const [active, setActive] = useState<number | null>(null)
 
-  const railItems = useMemo(() => promptRailItems(items), [items, i18n.locale])
+  const railItems = promptRailItems(items)
   const ids = railItems.map((item) => item.id).join('\n')
   const isShown = railItems.length >= PROMPT_RAIL_MIN_PROMPTS
 

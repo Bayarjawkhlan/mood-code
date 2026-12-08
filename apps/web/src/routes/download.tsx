@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { PLATFORMS, detectPlatform, downloadsFor, fetchLatestRelease, formatSize } from '@/lib/releases'
 import type { Platform, Release } from '@/lib/releases'
 import { RELEASES_URL, REPO_URL } from '@/lib/site'
 import { DownloadIcon, ExternalLinkIcon } from 'lucide-react'
+
+const noSubscribe = () => () => {}
 
 type State = { kind: 'loading' } | { kind: 'ready'; release: Release } | { kind: 'none' }
 
@@ -65,10 +67,10 @@ const PlatformCard = ({
 
 const DownloadPage = () => {
   const [state, setState] = useState<State>({ kind: 'loading' })
-  const [current, setCurrent] = useState<Platform | null>(null)
+  // null on the server and during hydration, so the prerendered HTML matches.
+  const current = useSyncExternalStore(noSubscribe, detectPlatform, () => null)
 
   useEffect(() => {
-    setCurrent(detectPlatform())
     const controller = new AbortController()
     fetchLatestRelease(controller.signal)
       .then((release) => setState(release ? { kind: 'ready', release } : { kind: 'none' }))

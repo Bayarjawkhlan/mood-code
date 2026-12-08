@@ -62,7 +62,7 @@ const AddTheme = ({ onClose }: { onClose: () => void }) => {
   const translate = useTranslate()
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<ThemeSortId>('downloadCount')
-  const [search, setSearch] = useState<Search>({ kind: 'idle' })
+  const [settled, setSettled] = useState<{ key: string; search: Search } | null>(null)
   const [installing, setInstalling] = useState<string | null>(null)
   const [installed, setInstalled] = useState<ReadonlySet<string>>(new Set())
   const [json, setJson] = useState('')
@@ -78,29 +78,28 @@ const AddTheme = ({ onClose }: { onClose: () => void }) => {
     }
   }, [])
 
+  const term = query.trim()
+  const searchKey = `${sort}\n${term}`
+  const search: Search = !term ? { kind: 'idle' } : settled?.key === searchKey ? settled.search : { kind: 'loading' }
+
   useEffect(() => {
-    const text = query.trim()
-    if (!text) {
-      setSearch({ kind: 'idle' })
-      return
-    }
+    if (!term) return
     let cancelled = false
-    setSearch({ kind: 'loading' })
     const timer = setTimeout(() => {
       ipc
-        .themesSearch(text, sort)
+        .themesSearch(term, sort)
         .then((results) => {
-          if (!cancelled) setSearch({ kind: 'done', results })
+          if (!cancelled) setSettled({ key: searchKey, search: { kind: 'done', results } })
         })
         .catch((reason: unknown) => {
-          if (!cancelled) setSearch({ kind: 'failed', message: errorText(reason) })
+          if (!cancelled) setSettled({ key: searchKey, search: { kind: 'failed', message: errorText(reason) } })
         })
     }, SEARCH_DEBOUNCE_MS)
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [query, sort])
+  }, [term, sort, searchKey])
 
   const handleInstall = async (extension: ThemeExtension) => {
     setInstalling(extension.id)

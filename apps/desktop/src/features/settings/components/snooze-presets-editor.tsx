@@ -40,10 +40,12 @@ type AmountInputProps = { amount: number; unit: SnoozeUnit; label: string; onCha
 const AmountInput = ({ amount, unit, label, onChange }: AmountInputProps) => {
   const { t } = useLingui()
   const [draft, setDraft] = useState(String(amount))
+  const [shownAmount, setShownAmount] = useState(amount)
 
-  useEffect(() => {
+  if (amount !== shownAmount) {
+    setShownAmount(amount)
     setDraft(String(amount))
-  }, [amount])
+  }
 
   const unitMinutes = SNOOZE_UNITS.find((candidate) => candidate.id === unit)?.minutes ?? 1
   const max = Math.floor(MAX_SNOOZE_MINUTES / unitMinutes)

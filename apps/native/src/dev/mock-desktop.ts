@@ -7,6 +7,7 @@ import {
   CAPABILITY_RUNS_ON,
   CAPABILITY_TERMINAL,
   CAPABILITY_THREADS,
+  CAPABILITY_UNREAD,
   CLOSE_CODES,
   type ChatItemView,
   type Command,
@@ -540,6 +541,10 @@ function answer(command: Command, connection: Connection): Answer {
       broadcast(command.archived ? { type: 'threadRemoved', threadId: thread.id } : { type: 'threadCreated', thread })
       return { result: { type: 'archive' } }
     }
+    case 'markUnread':
+      if (!threads.has(command.threadId)) return notFound(`thread ${command.threadId}`)
+      updateThread(command.threadId, { unread: command.unread })
+      return { result: { type: 'markUnread' } }
     case 'terminalList':
       return {
         result: {
@@ -706,7 +711,8 @@ function serve(end: DesktopEnd) {
                 CAPABILITY_NEW_THREAD,
                 CAPABILITY_PROMPT_IMAGES,
                 CAPABILITY_ARCHIVE,
-                CAPABILITY_RUNS_ON
+                CAPABILITY_RUNS_ON,
+                CAPABILITY_UNREAD
               ],
               desktopReady: true,
               serverTime: Date.now()

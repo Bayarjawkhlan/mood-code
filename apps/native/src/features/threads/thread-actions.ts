@@ -1,12 +1,12 @@
 import { Alert } from 'react-native'
 
 import { msg } from '@lingui/core/macro'
-import type { SnoozeOption, ThreadSummary } from '@mood-code/protocol'
+import { CAPABILITY_UNREAD, type SnoozeOption, type ThreadSummary } from '@mood-code/protocol'
 
 import { errorMessage, request } from '@/connection/session'
 import { i18n } from '@/locales/i18n'
 import { useConnection } from '@/stores/connection'
-import { upsertThread, useThreads } from '@/stores/threads'
+import { patchThread, upsertThread, useThreads } from '@/stores/threads'
 
 async function run(action: () => Promise<unknown>) {
   try {
@@ -57,4 +57,19 @@ export async function refreshSnoozeOptions() {
   } catch {
     // The menu keeps the options fetched at connect time.
   }
+}
+
+const desktopKeepsUnread = () => useConnection.getState().hello?.capabilities.includes(CAPABILITY_UNREAD) ?? false
+
+// A desktop without `unread.v1` never hears the mark, so it stays on this phone until the desktop's next update.
+export async function markUnread(thread: ThreadSummary, unread: boolean) {
+  patchThread(thread.id, { unread })
+  if (!desktopKeepsUnread()) return
+  const done = await run(() => request({ type: 'markUnread', threadId: thread.id, unread }))
+  if (!done) patchThread(thread.id, { unread: thread.unread })
+}
+
+export function markOpenedRead(threadId: string) {
+  patchThread(threadId, { unread: false })
+  if (desktopKeepsUnread()) void request({ type: 'markUnread', threadId, unread: false }).catch(() => undefined)
 }

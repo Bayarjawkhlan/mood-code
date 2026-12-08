@@ -629,6 +629,14 @@ export type TopMenu = { title: string; role: 'window' | 'help' | null; items: Ar
 export type MenuSpec = { app: Array<MenuEntry>; menus: Array<TopMenu> }
 // `repeat`: the item fired again from a held key.
 export type MenuCommand = { id: string; repeat: boolean }
+export type TraySpec = {
+  count: number
+  heading: string
+  threads: Array<{ id: string; title: string }>
+  inbox: string
+  open: string
+  quit: string
+}
 
 export type StateSync = { source: string; settings: Settings; overrides: KeyOverrides }
 
@@ -1001,6 +1009,10 @@ export const ipc = {
   menuSet: (spec: MenuSpec) => invoke<void>('menu_set', { spec }),
   onMenuCommand: (handler: (command: MenuCommand) => void) =>
     listenHere<MenuCommand>('menu-command', (event) => handler(event.payload)),
+  traySet: (spec: TraySpec) => invoke<void>('tray_set', { spec }),
+  // A thread id from the menu bar icon's list, or null for Open Inbox.
+  onTrayOpen: (handler: (threadId: string | null) => void) =>
+    listenHere<string | null>('tray-open', (event) => handler(event.payload)),
   windowClose: () => invoke<void>('window_close'),
   windowShow: () => invoke<void>('window_show'),
   windowLabel: () => getCurrentWebviewWindow().label,

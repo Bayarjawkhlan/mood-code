@@ -35,4 +35,5 @@ pub mod capability {
     pub const PROMPT_IMAGES: &str = "promptImages.v1";
     pub const ARCHIVE: &str = "archive.v1";
     pub const RUNS_ON: &str = "runsOn.v1";
+    pub const UNREAD: &str = "unread.v1";
 }

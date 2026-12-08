@@ -36,6 +36,7 @@
   { "type": "settle", "threadId": "thr-1", "settled": true },
   { "type": "listArchivedThreads" },
   { "type": "archive", "threadId": "thr-1", "archived": false },
+  { "type": "markUnread", "threadId": "thr-1", "unread": true },
   { "type": "terminalList", "projectId": "proj-1" },
   { "type": "terminalOpen", "projectId": "proj-1", "cols": 80, "rows": 24 },
   { "type": "terminalInput", "terminalId": "term-1", "data": "ls -la\r" },

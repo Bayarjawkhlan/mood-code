@@ -11,7 +11,7 @@ msgstr ""
 msgid " and "
 msgstr " und "
 
-#: src/routes/index.tsx:145
+#: src/routes/index.tsx:146
 msgctxt "home heading, after the project"
 msgid "?"
 msgstr " bauen?"
@@ -112,27 +112,27 @@ msgstr "{0} wurde nicht gefunden. Installiere es in einem Terminal und prüfe da
 msgid "{age} ago"
 msgstr "vor {age}"
 
-#: src/features/workspace/utils.ts:79
+#: src/features/workspace/utils.ts:85
 msgid "{amount, plural, one {day} other {days}}"
 msgstr "{amount, plural, one {Tag} other {Tage}}"
 
-#: src/features/workspace/utils.ts:77
+#: src/features/workspace/utils.ts:83
 msgid "{amount, plural, one {hour} other {hours}}"
 msgstr "{amount, plural, one {Stunde} other {Stunden}}"
 
-#: src/features/workspace/utils.ts:91
+#: src/features/workspace/utils.ts:97
 msgid "{amount, plural, one {In # day} other {In # days}}"
 msgstr "{amount, plural, one {In # Tag} other {In # Tagen}}"
 
-#: src/features/workspace/utils.ts:89
+#: src/features/workspace/utils.ts:95
 msgid "{amount, plural, one {In # hour} other {In # hours}}"
 msgstr "{amount, plural, one {In # Stunde} other {In # Stunden}}"
 
-#: src/features/workspace/utils.ts:87
+#: src/features/workspace/utils.ts:93
 msgid "{amount, plural, one {In # minute} other {In # minutes}}"
 msgstr "{amount, plural, one {In # Minute} other {In # Minuten}}"
 
-#: src/features/workspace/utils.ts:75
+#: src/features/workspace/utils.ts:81
 msgid "{amount, plural, one {minute} other {minutes}}"
 msgstr "{amount, plural, one {Minute} other {Minuten}}"
 
@@ -182,13 +182,17 @@ msgstr "{count, plural, one {# Notiz} other {# Notizen}}"
 msgid "{count, plural, one {# session} other {# sessions}}"
 msgstr "{count, plural, one {# Sitzung} other {# Sitzungen}}"
 
-#: src/features/workspace/utils.ts:194
+#: src/features/workspace/utils.ts:207
 msgid "{count, plural, one {# subagent running} other {# subagents running}}"
 msgstr "{count, plural, one {# Subagent läuft} other {# Subagenten laufen}}"
 
 #: src/features/themes/components/add-theme-dialog.tsx:55
 msgid "{count, plural, one {Added {first}} other {Added # themes: {list}}}"
 msgstr "{count, plural, one {{first} hinzugefügt} other {# Themes hinzugefügt: {list}}}"
+
+#: src/features/inbox/components/inbox-button.tsx:25
+msgid "{count, plural, one {Inbox, # thread needs you or is unread} other {Inbox, # threads need you or are unread}}"
+msgstr "{count, plural, one {Eingang, # Thread braucht dich oder ist ungelesen} other {Eingang, # Threads brauchen dich oder sind ungelesen}}"
 
 #: src/features/files/components/trash-dialog.tsx:33
 msgid "{count, plural, one {Move # item to the Trash?} other {Move # items to the Trash?}}"
@@ -277,7 +281,7 @@ msgid "{hours}h"
 msgstr "{hours} Std."
 
 #: src/features/models/utils.ts:262
-#: src/features/workspace/utils.ts:57
+#: src/features/workspace/utils.ts:63
 msgid "{hours}h {restMinutes}m"
 msgstr "{hours} Std. {restMinutes} Min."
 
@@ -339,6 +343,10 @@ msgstr "{label} kopiert"
 msgid "{label} hex"
 msgstr "Hex {label}"
 
+#: src/features/inbox/components/inbox-view.tsx:61
+msgid "{label} threads"
+msgstr "{label}: Threads"
+
 #: src/features/threads/components/subagent-group.tsx:114
 msgid "{label}: {summaryText}"
 msgstr "{label}: {summaryText}"
@@ -360,7 +368,7 @@ msgstr "{minutes, plural, one {niemand hat eine Genehmigung innerhalb von # Minu
 msgid "{minutes}m"
 msgstr "{minutes} Min."
 
-#: src/features/workspace/utils.ts:54
+#: src/features/workspace/utils.ts:60
 msgid "{minutes}m {restSeconds}s"
 msgstr "{minutes} Min. {restSeconds} s"
 
@@ -389,15 +397,15 @@ msgstr "{name} (Diff)"
 msgid "{name} {version} is installed"
 msgstr "{name} {version} ist installiert"
 
-#: src/features/remote/utils.ts:1117
+#: src/features/remote/utils.ts:1124
 msgid "{name} can no longer connect"
 msgstr "{name} kann sich nicht mehr verbinden"
 
-#: src/features/remote/utils.ts:1064
+#: src/features/remote/utils.ts:1071
 msgid "{name} connected"
 msgstr "{name} verbunden"
 
-#: src/features/environments/utils.ts:706
+#: src/features/environments/utils.ts:711
 msgid "{name} could not be reached. On {name}, open Settings → Devices and revoke this computer."
 msgstr "{name} war nicht erreichbar. Öffne auf {name} Einstellungen → Geräte und widerrufe diesen Computer."
 
@@ -466,7 +474,7 @@ msgstr "{name} ist offline."
 msgid "{name} is open"
 msgstr "{name} ist geöffnet"
 
-#: src/features/environments/utils.ts:703
+#: src/features/environments/utils.ts:708
 msgid "{name} no longer trusts this computer."
 msgstr "{name} vertraut diesem Computer nicht mehr."
 
@@ -548,7 +556,7 @@ msgstr "{running} von {total} laufen"
 msgid "{runningCount, plural, one {# thread is still working and will be stopped.} other {# threads are still working and will be stopped.}}"
 msgstr "{runningCount, plural, one {# Thread arbeitet noch und wird gestoppt.} other {# Threads arbeiten noch und werden gestoppt.}}"
 
-#: src/features/workspace/utils.ts:51
+#: src/features/workspace/utils.ts:57
 msgid "{seconds}s"
 msgstr "{seconds} s"
 
@@ -614,6 +622,10 @@ msgstr "{threadCount, plural, one {# Thread nutzt sie und läuft mit der Standar
 msgid "{threadCount, plural, one {Its # thread is removed from Mood Code. The folder stays on disk.} other {Its # threads are removed from Mood Code. The folder stays on disk.}}"
 msgstr "{threadCount, plural, one {Sein # Thread wird aus Mood Code entfernt. Der Ordner bleibt auf dem Datenträger.} other {Seine # Threads werden aus Mood Code entfernt. Der Ordner bleibt auf dem Datenträger.}}"
 
+#: src/features/inbox/utils.ts:71
+msgid "{title} — {status}"
+msgstr "{title} — {status}"
+
 #: src/features/shortcuts/components/keybindings-section.tsx:90
 msgid "{title} has no shortcut now"
 msgstr "{title} hat jetzt kein Tastenkürzel"
@@ -642,6 +654,10 @@ msgstr "{title} ist jetzt {spoken}. Der andere Befehl hat kein Tastenkürzel."
 #: src/features/shortcuts/components/keybindings-section.tsx:72
 msgid "{title} keeps its shortcut"
 msgstr "{title} behält sein Tastenkürzel"
+
+#: src/features/inbox/components/inbox-row.tsx:63
+msgid "{title}, {projectName}, {status}"
+msgstr "{title}, {projectName}, {status}"
 
 #: src/features/source-control/components/git-row.tsx:34
 msgid "{title}. {detail}"
@@ -919,7 +935,7 @@ msgstr "Option hinzufügen"
 msgid "Add project"
 msgstr "Projekt hinzufügen"
 
-#: src/features/workspace/utils.ts:445
+#: src/features/workspace/utils.ts:458
 msgid "Add project folder"
 msgstr "Projektordner hinzufügen"
 
@@ -935,7 +951,7 @@ msgstr "Projektskript hinzufügen"
 #: src/features/sidebar/components/new-thread-palette.tsx:186
 #: src/features/sidebar/components/project-filter.tsx:103
 #: src/features/sidebar/components/project-filter.tsx:105
-#: src/features/sidebar/components/threads-view.tsx:218
+#: src/features/sidebar/components/threads-view.tsx:220
 msgid "Add project…"
 msgstr "Projekt hinzufügen…"
 
@@ -973,7 +989,7 @@ msgstr "hinzugefügt"
 msgid "added {added}"
 msgstr "hinzugefügt am {added}"
 
-#: src/features/environments/utils.ts:494
+#: src/features/environments/utils.ts:499
 msgid "Added {name}"
 msgstr "{name} hinzugefügt"
 
@@ -1029,6 +1045,10 @@ msgstr "Alle Apps, Daten und Einstellungen auf diesem Simulator ({runtime}) werd
 msgid "All apps, data and settings on this simulator are deleted, as on a new device. This cannot be undone."
 msgstr "Alle Apps, Daten und Einstellungen auf diesem Simulator werden gelöscht, wie bei einem neuen Gerät. Das lässt sich nicht rückgängig machen."
 
+#: src/features/inbox/components/inbox-view.tsx:37
+msgid "All caught up"
+msgstr "Alles erledigt"
+
 #: src/features/remote/constants.ts:35
 msgid "All networks"
 msgstr "Alle Netzwerke"
@@ -1052,6 +1072,7 @@ msgstr "Alle Anbieter"
 msgid "Allow"
 msgstr "Erlauben"
 
+#: src/features/inbox/components/inbox-row.tsx:174
 #: src/features/threads/components/request-panel.tsx:354
 msgid "Allow {tool}?"
 msgstr "{tool} erlauben?"
@@ -1068,6 +1089,7 @@ msgstr "Für diesen Thread erlauben"
 msgid "Allow mobile connections"
 msgstr "Mobile Verbindungen erlauben"
 
+#: src/features/inbox/components/inbox-row.tsx:184
 #: src/features/threads/components/request-panel.tsx:299
 msgid "Allow once"
 msgstr "Einmal erlauben"
@@ -1180,7 +1202,7 @@ msgstr "Archiviere einen Thread über sein Kontextmenü, um ihn aus der Liste au
 msgid "archive archived threads hidden restore delete unarchive"
 msgstr "archiv archive archivierte threads archived ausgeblendet hidden wiederherstellen restore löschen delete dearchivieren unarchive"
 
-#: src/features/sidebar/components/thread-context-menu.tsx:142
+#: src/features/sidebar/components/thread-context-menu.tsx:148
 msgid "Archive thread"
 msgstr "Thread archivieren"
 
@@ -1321,12 +1343,12 @@ msgstr "Zurück zu den Branches"
 msgid "Back to the chat"
 msgstr "Zurück zum Chat"
 
-#: src/features/shortcuts/constants.ts:74
+#: src/features/shortcuts/constants.ts:75
 msgctxt "key"
 msgid "Backslash"
 msgstr "Umgekehrter Schrägstrich"
 
-#: src/features/shortcuts/constants.ts:81
+#: src/features/shortcuts/constants.ts:82
 msgctxt "key"
 msgid "Backtick"
 msgstr "Gravis"
@@ -1340,7 +1362,7 @@ msgstr "Basiert auf {basis}"
 msgid "behind a symlink here, not written"
 msgstr "hier hinter einem Symlink, nicht geschrieben"
 
-#: src/features/environments/utils.ts:572
+#: src/features/environments/utils.ts:577
 msgid "Binary file: not shown in the editor"
 msgstr "Binärdatei: wird im Editor nicht angezeigt"
 
@@ -1381,7 +1403,7 @@ msgid "Bottom Panel"
 msgstr "Unteres Panel"
 
 #: src/features/git/components/branch-picker.tsx:59
-#: src/features/sidebar/components/thread-context-menu.tsx:103
+#: src/features/sidebar/components/thread-context-menu.tsx:105
 msgid "Branch name"
 msgstr "Branch-Name"
 
@@ -1510,8 +1532,8 @@ msgstr "Nach diesem Durchlauf ändern"
 msgid "Change image…"
 msgstr "Bild ändern…"
 
-#: src/routes/index.tsx:134
-#: src/routes/index.tsx:158
+#: src/routes/index.tsx:135
+#: src/routes/index.tsx:159
 msgid "Change project"
 msgstr "Projekt wechseln"
 
@@ -1760,11 +1782,11 @@ msgstr "Datei wählen…"
 msgid "Choose icon"
 msgstr "Symbol wählen"
 
-#: src/features/shortcuts/commands.ts:271
+#: src/features/shortcuts/commands.ts:279
 msgid "Choose model"
 msgstr "Modell wählen"
 
-#: src/features/menu-bar/constants.ts:154
+#: src/features/menu-bar/constants.ts:155
 msgid "Choose Model…"
 msgstr "Modell wählen…"
 
@@ -1785,8 +1807,8 @@ msgstr "Claudes Ultracode-Modus für diesen Thread"
 msgid "Clear history"
 msgstr "Verlauf löschen"
 
-#: src/features/sidebar/components/threads-view.tsx:65
-#: src/features/sidebar/components/threads-view.tsx:68
+#: src/features/sidebar/components/threads-view.tsx:66
+#: src/features/sidebar/components/threads-view.tsx:69
 msgid "Clear search"
 msgstr "Suche löschen"
 
@@ -1890,12 +1912,12 @@ msgstr "Gespeicherte Tabs schließen"
 msgid "Close settings"
 msgstr "Einstellungen schließen"
 
-#: src/features/shortcuts/commands.ts:260
+#: src/features/shortcuts/commands.ts:268
 #: src/features/threads/components/thread-actions-menu.tsx:180
 msgid "Close split"
 msgstr "Split schließen"
 
-#: src/features/menu-bar/constants.ts:157
+#: src/features/menu-bar/constants.ts:161
 msgid "Close Split"
 msgstr "Split schließen"
 
@@ -2003,7 +2025,7 @@ msgstr "Komfortabel"
 msgid "Coming soon"
 msgstr "Demnächst"
 
-#: src/features/shortcuts/constants.ts:71
+#: src/features/shortcuts/constants.ts:72
 msgctxt "key"
 msgid "Comma"
 msgstr "Komma"
@@ -2015,7 +2037,7 @@ msgstr "Komma"
 msgid "Command"
 msgstr "Befehl"
 
-#: src/features/shortcuts/constants.ts:53
+#: src/features/shortcuts/constants.ts:54
 msgctxt "key"
 msgid "Command"
 msgstr "Befehlstaste"
@@ -2201,7 +2223,7 @@ msgstr "Verbindung verloren. Verbinde erneut…"
 msgid "Context lines"
 msgstr "Kontextzeilen"
 
-#: src/features/shortcuts/constants.ts:50
+#: src/features/shortcuts/constants.ts:51
 msgctxt "key"
 msgid "Control"
 msgstr "Control"
@@ -2243,17 +2265,17 @@ msgstr "Kopiert die Anweisungen der geplanten Aufgaben von Claude Desktop. Impor
 #: src/features/language-server/components/hover-card.tsx:70
 #: src/features/menu-bar/constants.ts:22
 #: src/features/response-links/components/code-block-frame.tsx:31
-#: src/features/shortcuts/constants.ts:86
+#: src/features/shortcuts/constants.ts:87
 msgid "Copy"
 msgstr "Kopieren"
 
-#: src/features/environments/utils.ts:592
-#: src/features/environments/utils.ts:620
-#: src/features/environments/utils.ts:632
+#: src/features/environments/utils.ts:597
+#: src/features/environments/utils.ts:625
+#: src/features/environments/utils.ts:637
 msgid "Copy and move work within one project on another computer."
 msgstr "Kopieren und Verschieben gehen auf einem anderen Computer nur innerhalb eines Projekts."
 
-#: src/features/sidebar/components/thread-context-menu.tsx:106
+#: src/features/sidebar/components/thread-context-menu.tsx:108
 msgid "Copy branch"
 msgstr "Branch kopieren"
 
@@ -2296,7 +2318,7 @@ msgstr "Link kopieren"
 
 #: src/features/editor/utils.ts:1107
 #: src/features/files/utils.ts:432
-#: src/features/sidebar/components/thread-context-menu.tsx:99
+#: src/features/sidebar/components/thread-context-menu.tsx:101
 #: src/features/threads/components/thread-actions-menu.tsx:99
 #: src/features/threads/components/thread-actions-menu.tsx:102
 #: src/features/threads/components/thread-card.tsx:77
@@ -2341,7 +2363,7 @@ msgstr "Kosten nach Art"
 msgid "Could not add the provider"
 msgstr "Anbieter konnte nicht hinzugefügt werden"
 
-#: src/features/remote/utils.ts:1110
+#: src/features/remote/utils.ts:1117
 msgid "Could not answer the phone"
 msgstr "Das Telefon konnte nicht beantwortet werden"
 
@@ -2374,7 +2396,7 @@ msgstr "Anhängen fehlgeschlagen: {reason}"
 msgid "Could not bring the changes back from {name}; nothing was applied. {reason}"
 msgstr "Die Änderungen von {name} konnten nicht zurückgeholt werden; nichts wurde übernommen. {reason}"
 
-#: src/features/remote/utils.ts:1087
+#: src/features/remote/utils.ts:1094
 msgid "Could not change mobile connections"
 msgstr "Mobile Verbindungen konnten nicht geändert werden"
 
@@ -2404,7 +2426,7 @@ msgstr "Anmeldung konnte nicht geprüft werden: {detail}"
 msgid "Could not clear the terminal history"
 msgstr "Terminal-Verlauf konnte nicht gelöscht werden"
 
-#: src/features/remote/utils.ts:1141
+#: src/features/remote/utils.ts:1148
 #: src/features/response-links/components/code-block-frame.tsx:26
 msgid "Could not copy the code"
 msgstr "Code konnte nicht kopiert werden"
@@ -2414,7 +2436,7 @@ msgstr "Code konnte nicht kopiert werden"
 msgid "Could not copy the command"
 msgstr "Befehl konnte nicht kopiert werden"
 
-#: src/features/remote/utils.ts:1135
+#: src/features/remote/utils.ts:1142
 msgid "Could not copy the link"
 msgstr "Link konnte nicht kopiert werden"
 
@@ -2494,7 +2516,7 @@ msgid "Could not open the IDE window"
 msgstr "Das IDE-Fenster konnte nicht geöffnet werden"
 
 #: src/features/language-server/extensions.tsx:416
-#: src/features/remote/utils.ts:1148
+#: src/features/remote/utils.ts:1155
 #: src/features/simulators/utils.ts:202
 #: src/features/source-control/utils.ts:168
 msgid "Could not open the page"
@@ -2537,7 +2559,7 @@ msgstr "Aktualisieren fehlgeschlagen."
 msgid "Could not remove {name}"
 msgstr "{name} konnte nicht entfernt werden"
 
-#: src/features/environments/utils.ts:712
+#: src/features/environments/utils.ts:717
 msgid "Could not remove the environment"
 msgstr "Umgebung konnte nicht entfernt werden"
 
@@ -2545,11 +2567,11 @@ msgstr "Umgebung konnte nicht entfernt werden"
 msgid "Could not remove the schedule folder: {detail}"
 msgstr "Zeitplan-Ordner konnte nicht entfernt werden: {detail}"
 
-#: src/features/environments/utils.ts:694
+#: src/features/environments/utils.ts:699
 msgid "Could not rename the environment"
 msgstr "Umgebung konnte nicht umbenannt werden"
 
-#: src/features/remote/utils.ts:1128
+#: src/features/remote/utils.ts:1135
 msgid "Could not reset the pairing key"
 msgstr "Kopplungsschlüssel konnte nicht zurückgesetzt werden"
 
@@ -2557,7 +2579,7 @@ msgstr "Kopplungsschlüssel konnte nicht zurückgesetzt werden"
 msgid "Could not reveal {name}: {reason}"
 msgstr "{name} konnte nicht im Finder gezeigt werden: {reason}"
 
-#: src/features/remote/utils.ts:1119
+#: src/features/remote/utils.ts:1126
 msgid "Could not revoke the device"
 msgstr "Gerät konnte nicht widerrufen werden"
 
@@ -2602,7 +2624,7 @@ msgstr "Dateien vor diesem Prompt konnten nicht gesichert werden"
 msgid "Could not stage"
 msgstr "Stagen fehlgeschlagen"
 
-#: src/features/remote/utils.ts:1096
+#: src/features/remote/utils.ts:1103
 msgid "Could not start pairing"
 msgstr "Kopplung konnte nicht gestartet werden"
 
@@ -2636,7 +2658,7 @@ msgstr "Rückgängig machen fehlgeschlagen: {reason}"
 msgid "Could not unstage"
 msgstr "Unstagen fehlgeschlagen"
 
-#: src/features/environments/utils.ts:744
+#: src/features/environments/utils.ts:749
 msgid "Could not update {name}"
 msgstr "{name} konnte nicht aktualisiert werden"
 
@@ -2751,7 +2773,7 @@ msgstr "Kopie anpassen"
 #: src/features/files/components/file-tree.tsx:321
 #: src/features/files/components/file-tree.tsx:365
 #: src/features/menu-bar/constants.ts:21
-#: src/features/shortcuts/constants.ts:88
+#: src/features/shortcuts/constants.ts:89
 msgid "Cut"
 msgstr "Ausschneiden"
 
@@ -2865,7 +2887,7 @@ msgstr "Definitionen"
 msgid "Delete"
 msgstr "Löschen"
 
-#: src/features/shortcuts/constants.ts:59
+#: src/features/shortcuts/constants.ts:60
 msgctxt "key"
 msgid "Delete"
 msgstr "Rückschritt"
@@ -2917,11 +2939,11 @@ msgstr "Diesen Zeitplan löschen?"
 msgid "Delete this thread?"
 msgstr "Diesen Thread löschen?"
 
-#: src/features/sidebar/components/thread-context-menu.tsx:149
+#: src/features/sidebar/components/thread-context-menu.tsx:155
 msgid "Delete thread"
 msgstr "Thread löschen"
 
-#: src/features/sidebar/components/thread-context-menu.tsx:149
+#: src/features/sidebar/components/thread-context-menu.tsx:155
 msgid "Delete thread…"
 msgstr "Thread löschen…"
 
@@ -2958,6 +2980,7 @@ msgstr "Gelöschter Zeitplan"
 msgid "Deletes Mood Code’s copy in its own data folder. A {name} installed elsewhere on this Mac is not touched, and {language} files use it if there is one."
 msgstr "Löscht die Kopie von Mood Code in dessen eigenem Datenordner. Ein anderswo auf diesem Mac installiertes {name} bleibt unberührt, und {language}-Dateien nutzen es, falls vorhanden."
 
+#: src/features/inbox/components/inbox-row.tsx:187
 #: src/features/remote/components/pair-dialog.tsx:165
 #: src/features/threads/components/request-panel.tsx:301
 msgid "Deny"
@@ -3016,7 +3039,7 @@ msgstr "geräte telefon handy mobil fernsteuerung koppeln kopplung gekoppelt qr 
 msgid "Dictate"
 msgstr "Diktieren"
 
-#: src/features/menu-bar/constants.ts:155
+#: src/features/menu-bar/constants.ts:156
 msgid "Dictation"
 msgstr "Diktat"
 
@@ -3114,6 +3137,7 @@ msgid "Don’t Save"
 msgstr "Nicht speichern"
 
 #: src/features/formatter/components/formatter-alert.tsx:59
+#: src/features/inbox/utils.ts:54
 #: src/features/remote/components/pair-dialog.tsx:125
 #: src/features/schedules/utils.ts:107
 #: src/features/settings/components/add-provider-dialog.tsx:273
@@ -3121,11 +3145,15 @@ msgstr "Nicht speichern"
 msgid "Done"
 msgstr "Fertig"
 
+#: src/features/inbox/utils.ts:28
+msgid "Done, unread"
+msgstr "Fertig, ungelesen"
+
 #: src/features/terminal/components/terminal-tab.tsx:89
 msgid "Double-click to rename"
 msgstr "Doppelklicken zum Umbenennen"
 
-#: src/features/shortcuts/constants.ts:64
+#: src/features/shortcuts/constants.ts:65
 msgctxt "key"
 msgid "Down arrow"
 msgstr "Pfeil nach unten"
@@ -3306,7 +3334,7 @@ msgstr "Leer nutzt den Standard der CLI."
 msgid "emulator found on the PATH"
 msgstr "Emulator im PATH gefunden"
 
-#: src/features/shortcuts/constants.ts:68
+#: src/features/shortcuts/constants.ts:69
 msgctxt "key"
 msgid "End"
 msgstr "Ende"
@@ -3340,7 +3368,7 @@ msgstr "Umgebungen"
 msgid "environments environment remote computer mac machine server another desktop pair link code connect ssh offline reconnect rename remove"
 msgstr "umgebungen umgebung remote computer mac rechner server anderer desktop koppeln link code verbinden ssh offline neu verbinden umbenennen entfernen"
 
-#: src/features/shortcuts/constants.ts:80
+#: src/features/shortcuts/constants.ts:81
 msgctxt "key"
 msgid "Equals"
 msgstr "Gleichheitszeichen"
@@ -3365,7 +3393,7 @@ msgstr "Zurücksetzen… (vorher herunterfahren)"
 msgid "Erasing…"
 msgstr "Wird zurückgesetzt…"
 
-#: src/features/shortcuts/constants.ts:58
+#: src/features/shortcuts/constants.ts:59
 msgctxt "key"
 msgid "Escape"
 msgstr "Escape"
@@ -3374,13 +3402,21 @@ msgstr "Escape"
 msgid "Every colour of the app, the editor, the git status and the terminal. The preview follows each change."
 msgstr "Jede Farbe der App, des Editors, des Git-Status und des Terminals. Die Vorschau folgt jeder Änderung."
 
+#: src/features/inbox/utils.ts:39
+msgid "Every finished thread is read."
+msgstr "Jeder fertige Thread ist gelesen."
+
 #: src/features/remote/components/devices-section.tsx:304
 msgid "Every paired phone disconnects and has to scan a new QR code. This cannot be undone."
 msgstr "Alle gekoppelten Telefone werden getrennt und müssen einen neuen QR-Code scannen. Das kann nicht rückgängig gemacht werden."
 
-#: src/features/remote/utils.ts:1126
+#: src/features/remote/utils.ts:1133
 msgid "Every phone has to pair again."
 msgstr "Jedes Telefon muss erneut gekoppelt werden."
+
+#: src/features/inbox/components/inbox-view.tsx:26
+msgid "Every project and environment"
+msgstr "Alle Projekte und Umgebungen"
 
 #: src/features/shortcuts/components/keybindings-section.tsx:125
 msgid "Every shortcut is back to its default"
@@ -3421,6 +3457,7 @@ msgstr "Extrahoch"
 msgid "failed"
 msgstr "fehlgeschlagen"
 
+#: src/features/inbox/utils.ts:50
 #: src/features/pull-requests/constants.ts:58
 #: src/features/schedules/utils.ts:109
 #: src/features/sidebar/components/thread-row.tsx:243
@@ -3641,7 +3678,7 @@ msgstr "Vergisst die in den Terminals von Mood Code ausgeführten Befehle, für 
 msgid "Fork from here"
 msgstr "Ab hier forken"
 
-#: src/features/sidebar/components/thread-context-menu.tsx:123
+#: src/features/sidebar/components/thread-context-menu.tsx:129
 #: src/features/threads/components/thread-actions-menu.tsx:131
 #: src/features/threads/components/thread-card.tsx:59
 msgid "Fork thread"
@@ -3683,7 +3720,7 @@ msgstr "Das Formatieren von {file} wurde nach {seconds} s abgebrochen."
 msgid "Forward"
 msgstr "Vorwärts"
 
-#: src/features/shortcuts/constants.ts:60
+#: src/features/shortcuts/constants.ts:61
 msgctxt "key"
 msgid "Forward delete"
 msgstr "Entfernen"
@@ -3822,11 +3859,11 @@ msgstr "Glas"
 msgid "Go"
 msgstr "Gehe zu"
 
-#: src/features/shortcuts/commands.ts:168
+#: src/features/shortcuts/commands.ts:176
 msgid "Go back"
 msgstr "Zurück"
 
-#: src/features/shortcuts/commands.ts:176
+#: src/features/shortcuts/commands.ts:184
 msgid "Go forward"
 msgstr "Vorwärts"
 
@@ -3843,7 +3880,7 @@ msgstr "Zur Definition wechseln"
 msgid "Go to file"
 msgstr "Gehe zu Datei"
 
-#: src/features/menu-bar/constants.ts:133
+#: src/features/menu-bar/constants.ts:134
 msgid "Go to File…"
 msgstr "Gehe zu Datei…"
 
@@ -3855,7 +3892,7 @@ msgstr "Zum nächsten Problem"
 msgid "Go to previous problem"
 msgstr "Zum vorherigen Problem"
 
-#: src/features/menu-bar/constants.ts:136
+#: src/features/menu-bar/constants.ts:137
 msgid "Go to Thread"
 msgstr "Gehe zu Thread"
 
@@ -3883,7 +3920,7 @@ msgstr "HEAD → gelöscht"
 msgid "HEAD → working tree"
 msgstr "HEAD → Arbeitsverzeichnis"
 
-#: src/features/menu-bar/constants.ts:187
+#: src/features/menu-bar/constants.ts:191
 msgid "Help"
 msgstr "Hilfe"
 
@@ -3891,7 +3928,7 @@ msgstr "Hilfe"
 msgid "Hidden from the thread list, with their history kept. Restore puts a thread back where it was."
 msgstr "Aus der Thread-Liste ausgeblendet, mit erhaltenem Verlauf. Wiederherstellen setzt einen Thread an seinen alten Platz zurück."
 
-#: src/features/shortcuts/constants.ts:93
+#: src/features/shortcuts/constants.ts:94
 msgid "Hide"
 msgstr "Ausblenden"
 
@@ -3946,7 +3983,7 @@ msgstr "⌘Q halten zum Beenden"
 msgid "Holding ⌘Q for a second keeps a stray press from closing every running thread."
 msgstr "Wenn du ⌘Q eine Sekunde gedrückt hältst, schließt ein versehentlicher Tastendruck nicht alle laufenden Threads."
 
-#: src/features/shortcuts/constants.ts:67
+#: src/features/shortcuts/constants.ts:68
 msgctxt "key"
 msgid "Home"
 msgstr "Pos1"
@@ -4034,11 +4071,11 @@ msgid "Image {position}"
 msgstr "Bild {position}"
 
 #. placeholder {0}: project.name
-#: src/features/workspace/utils.ts:474
+#: src/features/workspace/utils.ts:487
 msgid "Image for {0}"
 msgstr "Bild für {0}"
 
-#: src/features/workspace/utils.ts:476
+#: src/features/workspace/utils.ts:489
 msgid "Images"
 msgstr "Bilder"
 
@@ -4126,6 +4163,14 @@ msgstr "Hinweis in der App"
 #: src/features/settings/constants.ts:611
 msgid "Inactivity does not settle a thread whose last reply you have not opened. Pinned threads never settle."
 msgstr "Inaktivität erledigt keinen Thread, dessen letzte Antwort du nicht geöffnet hast. Angeheftete Threads werden nie erledigt."
+
+#: src/features/inbox/components/inbox-button.tsx:20
+#: src/features/inbox/components/inbox-button.tsx:29
+#: src/features/inbox/components/inbox-view.tsx:23
+#: src/features/menu-bar/constants.ts:133
+#: src/features/shell/components/top-bar.tsx:62
+msgid "Inbox"
+msgstr "Eingang"
 
 #: src/features/workspace/constants.ts:36
 msgid "Indigo"
@@ -4394,7 +4439,7 @@ msgstr "Threads mit ungelesenen Antworten behalten"
 msgid "Keybindings"
 msgstr "Tastenkürzel"
 
-#: src/features/menu-bar/constants.ts:190
+#: src/features/menu-bar/constants.ts:194
 msgid "Keyboard Shortcuts"
 msgstr "Tastenkürzel"
 
@@ -4411,7 +4456,7 @@ msgstr "Tastenkürzel auf Standard zurückgesetzt"
 msgid "Kill terminal"
 msgstr "Terminal beenden"
 
-#: src/features/menu-bar/constants.ts:168
+#: src/features/menu-bar/constants.ts:172
 msgid "Kill Terminal"
 msgstr "Terminal beenden"
 
@@ -4432,11 +4477,11 @@ msgstr "Sprache"
 msgid "Language features"
 msgstr "Sprachfunktionen"
 
-#: src/features/remote/utils.ts:1177
+#: src/features/remote/utils.ts:1184
 msgid "last seen {age} ago"
 msgstr "zuletzt gesehen vor {age}"
 
-#: src/features/remote/utils.ts:1177
+#: src/features/remote/utils.ts:1184
 msgid "last seen just now"
 msgstr "zuletzt gerade eben gesehen"
 
@@ -4456,12 +4501,12 @@ msgstr "Schreib einen Kommentar"
 msgid "left"
 msgstr "übrig"
 
-#: src/features/shortcuts/constants.ts:65
+#: src/features/shortcuts/constants.ts:66
 msgctxt "key"
 msgid "Left arrow"
 msgstr "Pfeil nach links"
 
-#: src/features/shortcuts/constants.ts:77
+#: src/features/shortcuts/constants.ts:78
 msgctxt "key"
 msgid "Left bracket"
 msgstr "Eckige Klammer auf"
@@ -4508,7 +4553,7 @@ msgid "Listen on"
 msgstr "Lauscht auf"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1158
+#: src/features/remote/utils.ts:1165
 msgid "Listening on port {0}."
 msgstr "Lauscht auf Port {0}."
 
@@ -4614,6 +4659,28 @@ msgstr "Manuell"
 msgid "Marimba"
 msgstr "Marimba"
 
+#: src/features/inbox/components/inbox-row.tsx:200
+#: src/features/inbox/components/inbox-row.tsx:203
+#: src/features/shortcuts/commands.ts:298
+#: src/features/sidebar/components/thread-context-menu.tsx:120
+msgid "Mark as read"
+msgstr "Als gelesen markieren"
+
+#: src/features/menu-bar/constants.ts:159
+msgid "Mark as Read"
+msgstr "Als gelesen markieren"
+
+#: src/features/inbox/components/inbox-row.tsx:200
+#: src/features/inbox/components/inbox-row.tsx:203
+#: src/features/shortcuts/commands.ts:287
+#: src/features/sidebar/components/thread-context-menu.tsx:120
+msgid "Mark as unread"
+msgstr "Als ungelesen markieren"
+
+#: src/features/menu-bar/constants.ts:158
+msgid "Mark as Unread"
+msgstr "Als ungelesen markieren"
+
 #: src/features/pull-requests/utils.ts:166
 msgid "Marking ready for review…"
 msgstr "Wird als bereit zum Review markiert…"
@@ -4711,7 +4778,7 @@ msgstr "Meine"
 msgid "Minimal"
 msgstr "Minimal"
 
-#: src/features/shortcuts/constants.ts:94
+#: src/features/shortcuts/constants.ts:95
 msgid "Minimise"
 msgstr "Im Dock ablegen"
 
@@ -4719,7 +4786,7 @@ msgstr "Im Dock ablegen"
 msgid "Minimize"
 msgstr "Im Dock ablegen"
 
-#: src/features/shortcuts/constants.ts:79
+#: src/features/shortcuts/constants.ts:80
 msgctxt "key"
 msgid "Minus"
 msgstr "Minus"
@@ -4810,7 +4877,7 @@ msgstr "Mood Code ist auf dem neuesten Stand."
 msgid "Mood Code on {0} has this key:"
 msgstr "Mood Code auf {0} hat diesen Schlüssel:"
 
-#: src/features/environments/utils.ts:741
+#: src/features/environments/utils.ts:746
 msgid "Mood Code on {name} is already up to date. Update this Mac instead."
 msgstr "Mood Code auf {name} ist schon aktuell. Aktualisiere stattdessen diesen Mac."
 
@@ -4915,6 +4982,7 @@ msgstr "Name, Symbol, Standards für neue Threads und Skripte, pro Projekt."
 msgid "Narrow"
 msgstr "Schmal"
 
+#: src/features/inbox/utils.ts:46
 #: src/features/schedules/utils.ts:102
 #: src/features/threads/components/needs-approval-badge.tsx:27
 msgid "Needs approval"
@@ -4924,6 +4992,7 @@ msgstr "Genehmigung nötig"
 msgid "Needs approval: {tool}"
 msgstr "Braucht Genehmigung: {tool}"
 
+#: src/features/inbox/utils.ts:48
 #: src/features/settings/constants.ts:296
 #: src/features/threads/components/needs-approval-badge.tsx:22
 msgid "Needs input"
@@ -4961,11 +5030,16 @@ msgstr "Braucht Xcode oder das Android SDK"
 msgid "Needs Xcode, above."
 msgstr "Benötigt Xcode, siehe oben."
 
+#: src/features/inbox/utils.ts:24
+#: src/features/inbox/utils.ts:67
+msgid "Needs you"
+msgstr "Braucht dich"
+
 #: src/features/pull-requests/constants.ts:60
 msgid "Neutral"
 msgstr "Neutral"
 
-#: src/features/remote/utils.ts:1175
+#: src/features/remote/utils.ts:1182
 msgid "never connected"
 msgstr "nie verbunden"
 
@@ -5029,27 +5103,27 @@ msgstr "Neuer Zeitplan"
 msgid "New terminal"
 msgstr "Neues Terminal"
 
-#: src/features/menu-bar/constants.ts:164
+#: src/features/menu-bar/constants.ts:168
 msgid "New Terminal"
 msgstr "Neues Terminal"
 
-#: src/features/shell/components/top-bar.tsx:43
-#: src/features/shortcuts/commands.ts:217
+#: src/features/shell/components/top-bar.tsx:44
+#: src/features/shortcuts/commands.ts:225
 #: src/features/sidebar/components/new-thread-palette.tsx:98
-#: src/features/sidebar/components/threads-view.tsx:87
-#: src/features/sidebar/components/threads-view.tsx:90
-#: src/features/sidebar/components/threads-view.tsx:214
+#: src/features/sidebar/components/threads-view.tsx:89
+#: src/features/sidebar/components/threads-view.tsx:92
+#: src/features/sidebar/components/threads-view.tsx:216
 #: src/features/workspace/store.ts:128
-#: src/features/workspace/utils.ts:41
+#: src/features/workspace/utils.ts:47
 msgid "New thread"
 msgstr "Neuer Thread"
 
 #: src/features/menu-bar/constants.ts:47
-#: src/features/menu-bar/constants.ts:150
+#: src/features/menu-bar/constants.ts:151
 msgid "New Thread"
 msgstr "Neuer Thread"
 
-#: src/features/sidebar/components/threads-view.tsx:194
+#: src/features/sidebar/components/threads-view.tsx:196
 msgid "New thread in {filterName}"
 msgstr "Neuer Thread in {filterName}"
 
@@ -5057,8 +5131,8 @@ msgstr "Neuer Thread in {filterName}"
 msgid "New thread in…"
 msgstr "Neuer Thread in…"
 
-#: src/features/shortcuts/commands.ts:226
-#: src/features/sidebar/components/threads-view.tsx:194
+#: src/features/shortcuts/commands.ts:234
+#: src/features/sidebar/components/threads-view.tsx:196
 msgid "New thread without a project"
 msgstr "Neuer Thread ohne Projekt"
 
@@ -5095,7 +5169,7 @@ msgstr "Neueste"
 msgid "Next"
 msgstr "Weiter"
 
-#: src/features/workspace/utils.ts:119
+#: src/features/workspace/utils.ts:125
 msgid "Next {weekday}"
 msgstr "Nächsten {weekday}"
 
@@ -5111,7 +5185,7 @@ msgstr "Nächster Durchlauf: {when}"
 msgid "Next tab"
 msgstr "Nächster Tab"
 
-#: src/features/menu-bar/constants.ts:143
+#: src/features/menu-bar/constants.ts:144
 msgid "Next Tab"
 msgstr "Nächster Tab"
 
@@ -5119,11 +5193,11 @@ msgstr "Nächster Tab"
 msgid "Next terminal"
 msgstr "Nächstes Terminal"
 
-#: src/features/menu-bar/constants.ts:171
+#: src/features/menu-bar/constants.ts:175
 msgid "Next Terminal"
 msgstr "Nächstes Terminal"
 
-#: src/features/workspace/utils.ts:117
+#: src/features/workspace/utils.ts:123
 msgid "Next week"
 msgstr "Nächste Woche"
 
@@ -5135,17 +5209,21 @@ msgstr "Nächster: {next}"
 msgid "No access granted to {paths}"
 msgstr "Kein Zugriff gewährt auf {paths}"
 
-#: src/features/sidebar/components/threads-view.tsx:207
+#: src/features/sidebar/components/threads-view.tsx:209
 msgid "No active threads"
 msgstr "Keine aktiven Threads"
 
-#: src/features/sidebar/components/threads-view.tsx:188
+#: src/features/sidebar/components/threads-view.tsx:190
 msgid "No active threads in {filterName}"
 msgstr "Keine aktiven Threads in {filterName}"
 
-#: src/features/sidebar/components/threads-view.tsx:188
+#: src/features/sidebar/components/threads-view.tsx:190
 msgid "No active threads without a project"
 msgstr "Keine aktiven Threads ohne Projekt"
+
+#: src/features/inbox/utils.ts:37
+msgid "No agent is working."
+msgstr "Kein Agent arbeitet gerade."
 
 #: src/features/settings/components/archive-section.tsx:47
 msgid "No archived threads"
@@ -5246,7 +5324,7 @@ msgid "No folders here."
 msgstr "Hier gibt es keine Ordner."
 
 #. placeholder {0}: project.name
-#: src/features/workspace/utils.ts:417
+#: src/features/workspace/utils.ts:430
 msgid "No icon found in {0}"
 msgstr "Kein Symbol in {0} gefunden"
 
@@ -5299,14 +5377,15 @@ msgstr "Noch keine Notizen für {name}"
 msgid "No notes match."
 msgstr "Keine passenden Notizen."
 
+#: src/features/inbox/components/inbox-row.tsx:51
 #: src/features/right-sidebar/components/project-picker.tsx:107
 #: src/features/right-sidebar/components/project-picker.tsx:115
 #: src/features/right-sidebar/components/right-sidebar.tsx:105
 #: src/features/settings/components/archive-section.tsx:38
 #: src/features/settings/components/archive-section.tsx:110
 #: src/features/settings/components/new-thread-project-select.tsx:41
-#: src/features/shell/components/top-bar.tsx:56
-#: src/features/shell/components/top-bar.tsx:75
+#: src/features/shell/components/top-bar.tsx:57
+#: src/features/shell/components/top-bar.tsx:81
 #: src/features/sidebar/components/new-thread-palette.tsx:163
 #: src/features/sidebar/components/new-thread-palette.tsx:169
 #: src/features/sidebar/components/project-filter.tsx:72
@@ -5317,9 +5396,9 @@ msgstr "Keine passenden Notizen."
 #: src/features/splits/components/split-thread-picker.tsx:42
 #: src/features/splits/components/split-thread-picker.tsx:70
 #: src/features/threads/components/thread-header.tsx:63
-#: src/features/workspace/utils.ts:314
-#: src/features/workspace/utils.ts:328
-#: src/routes/index.tsx:165
+#: src/features/workspace/utils.ts:327
+#: src/features/workspace/utils.ts:341
+#: src/routes/index.tsx:166
 msgid "No project"
 msgstr "Kein Projekt"
 
@@ -5414,11 +5493,11 @@ msgstr "Kein passender Thread."
 msgid "No thread to send the notes to. Start one first."
 msgstr "Kein Thread, an den die Notizen gehen können. Starte zuerst einen."
 
-#: src/features/sidebar/components/threads-view.tsx:179
+#: src/features/sidebar/components/threads-view.tsx:181
 msgid "No threads match “{query}”."
 msgstr "Keine Threads für „{query}“."
 
-#: src/features/sidebar/components/threads-view.tsx:207
+#: src/features/sidebar/components/threads-view.tsx:209
 msgid "No threads yet"
 msgstr "Noch keine Threads"
 
@@ -5556,13 +5635,17 @@ msgstr "Noch nichts gespeichert. Der Kurator fügt Notizen hinzu, nachdem Thread
 msgid "Nothing to amend"
 msgstr "Nichts zu ändern"
 
-#: src/features/environments/utils.ts:590
+#: src/features/environments/utils.ts:595
 msgid "Nothing to change."
 msgstr "Nichts zu ändern."
 
 #: src/features/git/utils.ts:203
 msgid "Nothing to commit"
 msgstr "Nichts zu committen"
+
+#: src/features/inbox/utils.ts:35
+msgid "Nothing waits for you."
+msgstr "Nichts wartet auf dich."
 
 #: src/features/settings/constants.ts:284
 msgid "Notifications"
@@ -5586,7 +5669,7 @@ msgstr "Benachrichtige mich, wenn"
 
 #: src/features/models/utils.ts:258
 #: src/features/sidebar/components/thread-row.tsx:113
-#: src/features/workspace/utils.ts:45
+#: src/features/workspace/utils.ts:51
 msgid "now"
 msgstr "jetzt"
 
@@ -5686,7 +5769,7 @@ msgid "Open a thread or pick a project above to see its files here."
 msgstr "Öffne einen Thread oder wähle oben ein Projekt, um hier seine Dateien zu sehen."
 
 #: src/features/ide-window/components/open-ide-window-button.tsx:12
-#: src/features/shortcuts/commands.ts:128
+#: src/features/shortcuts/commands.ts:136
 msgid "Open IDE window"
 msgstr "IDE-Fenster öffnen"
 
@@ -5703,13 +5786,25 @@ msgstr "Im integrierten Terminal öffnen"
 msgid "Open in Integrated Terminal"
 msgstr "Im integrierten Terminal öffnen"
 
-#: src/features/sidebar/components/thread-context-menu.tsx:95
+#: src/features/sidebar/components/thread-context-menu.tsx:97
 msgid "Open in split"
 msgstr "Im Split öffnen"
 
 #: src/features/splits/components/split-thread-picker.tsx:64
 msgid "Open in split…"
 msgstr "Im Split öffnen…"
+
+#: src/features/shortcuts/commands.ts:128
+msgid "Open inbox"
+msgstr "Eingang öffnen"
+
+#: src/features/inbox/utils.ts:73
+msgid "Open Inbox"
+msgstr "Eingang öffnen"
+
+#: src/features/inbox/utils.ts:74
+msgid "Open Mood Code"
+msgstr "Mood Code öffnen"
 
 #: src/features/issues/components/issue-detail.tsx:63
 #: src/features/pull-requests/components/pr-detail.tsx:264
@@ -5741,7 +5836,7 @@ msgstr "Schaltfläche „Simulator öffnen“ in der oberen Leiste"
 msgid "Open simulator…"
 msgstr "Simulator öffnen…"
 
-#: src/features/menu-bar/constants.ts:181
+#: src/features/menu-bar/constants.ts:185
 msgid "Open Simulator…"
 msgstr "Simulator öffnen…"
 
@@ -5795,7 +5890,7 @@ msgstr "Wird geöffnet…"
 msgid "Opens in its own window, outside Mood Code."
 msgstr "Öffnet sich in einem eigenen Fenster außerhalb von Mood Code."
 
-#: src/features/shortcuts/constants.ts:51
+#: src/features/shortcuts/constants.ts:52
 msgctxt "key"
 msgid "Option"
 msgstr "Wahltaste"
@@ -5855,12 +5950,12 @@ msgstr "Ausgabe"
 msgid "Package"
 msgstr "Paket"
 
-#: src/features/shortcuts/constants.ts:70
+#: src/features/shortcuts/constants.ts:71
 msgctxt "key"
 msgid "Page down"
 msgstr "Bild ab"
 
-#: src/features/shortcuts/constants.ts:69
+#: src/features/shortcuts/constants.ts:70
 msgctxt "key"
 msgid "Page up"
 msgstr "Bild auf"
@@ -5900,15 +5995,15 @@ msgstr "Gekoppelt mit {0}"
 msgid "Pairing code"
 msgstr "Kopplungscode"
 
-#: src/features/remote/utils.ts:1140
+#: src/features/remote/utils.ts:1147
 msgid "Pairing code copied"
 msgstr "Kopplungscode kopiert"
 
-#: src/features/remote/utils.ts:1126
+#: src/features/remote/utils.ts:1133
 msgid "Pairing key reset"
 msgstr "Kopplungsschlüssel zurückgesetzt"
 
-#: src/features/remote/utils.ts:1134
+#: src/features/remote/utils.ts:1141
 msgid "Pairing link copied"
 msgstr "Kopplungslink kopiert"
 
@@ -5935,7 +6030,7 @@ msgstr "Letzte 24 h"
 #: src/features/editor/components/editor-context-menu.tsx:69
 #: src/features/files/components/file-tree.tsx:372
 #: src/features/menu-bar/constants.ts:23
-#: src/features/shortcuts/constants.ts:87
+#: src/features/shortcuts/constants.ts:88
 msgid "Paste"
 msgstr "Einsetzen"
 
@@ -5949,7 +6044,7 @@ msgstr "eingefügtes Bild"
 
 #: src/features/editor/utils.ts:866
 #: src/features/files/utils.ts:387
-#: src/features/sidebar/components/thread-context-menu.tsx:97
+#: src/features/sidebar/components/thread-context-menu.tsx:99
 #: src/features/threads/components/thread-actions-menu.tsx:103
 #: src/features/threads/components/thread-card.tsx:81
 msgid "Path"
@@ -5980,7 +6075,7 @@ msgstr "Offenes Review"
 msgid "Percent of each limit left, or percent used."
 msgstr "Prozent des jeweils verbleibenden Limits oder Prozent der Nutzung."
 
-#: src/features/shortcuts/constants.ts:72
+#: src/features/shortcuts/constants.ts:73
 msgctxt "key"
 msgid "Period"
 msgstr "Punkt"
@@ -6027,7 +6122,7 @@ msgstr "Anheften"
 msgid "Pin {0}"
 msgstr "{0} anheften"
 
-#: src/features/sidebar/components/thread-context-menu.tsx:118
+#: src/features/sidebar/components/thread-context-menu.tsx:124
 msgid "Pin thread"
 msgstr "Thread anheften"
 
@@ -6071,7 +6166,7 @@ msgid "Port"
 msgstr "Port"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1160
+#: src/features/remote/utils.ts:1167
 msgid "Port in use: another app already listens on {0}. Pick another port."
 msgstr "Port belegt: Eine andere App lauscht bereits auf {0}. Wähle einen anderen Port."
 
@@ -6117,7 +6212,7 @@ msgstr "Vorheriges Bild"
 msgid "Previous tab"
 msgstr "Vorheriger Tab"
 
-#: src/features/menu-bar/constants.ts:142
+#: src/features/menu-bar/constants.ts:143
 msgid "Previous Tab"
 msgstr "Vorheriger Tab"
 
@@ -6125,7 +6220,7 @@ msgstr "Vorheriger Tab"
 msgid "Previous terminal"
 msgstr "Vorheriges Terminal"
 
-#: src/features/menu-bar/constants.ts:170
+#: src/features/menu-bar/constants.ts:174
 msgid "Previous Terminal"
 msgstr "Vorheriges Terminal"
 
@@ -6161,7 +6256,7 @@ msgid "project rename icon image pin archive remove scripts defaults folder"
 msgstr "projekt project umbenennen rename symbol icon bild image anheften pin archiv archivieren archive entfernen remove skripte scripts standard defaults ordner folder"
 
 #: src/features/sidebar/components/project-filter.tsx:245
-#: src/features/sidebar/components/thread-context-menu.tsx:113
+#: src/features/sidebar/components/thread-context-menu.tsx:115
 #: src/features/threads/components/thread-actions-menu.tsx:123
 #: src/features/threads/components/thread-card.tsx:101
 msgid "Project settings…"
@@ -6314,8 +6409,9 @@ msgstr "In Warteschlange · {queued}<0> · pausiert bis zum Senden</0>"
 msgid "Queued prompt"
 msgstr "Prompt in Warteschlange"
 
+#: src/features/inbox/utils.ts:75
 #: src/features/shell/components/quit-handler.tsx:71
-#: src/features/shortcuts/constants.ts:92
+#: src/features/shortcuts/constants.ts:93
 msgid "Quit"
 msgstr "Beenden"
 
@@ -6327,7 +6423,7 @@ msgstr "Mood Code beenden?"
 msgid "Quit with ⌘Q"
 msgstr "Mit ⌘Q beenden"
 
-#: src/features/shortcuts/constants.ts:76
+#: src/features/shortcuts/constants.ts:77
 msgctxt "key"
 msgid "Quote"
 msgstr "Anführungszeichen"
@@ -6444,7 +6540,7 @@ msgid "Red & green"
 msgstr "Rot & Grün"
 
 #: src/features/menu-bar/constants.ts:20
-#: src/features/shortcuts/constants.ts:91
+#: src/features/shortcuts/constants.ts:92
 msgid "Redo"
 msgstr "Wiederholen"
 
@@ -6499,7 +6595,7 @@ msgstr "Remote"
 msgid "Remote environment"
 msgstr "Remote-Umgebung"
 
-#: src/features/environments/utils.ts:775
+#: src/features/environments/utils.ts:780
 msgid "remote link"
 msgstr "Remote-Link"
 
@@ -6583,11 +6679,11 @@ msgstr "Entfernen…"
 msgid "Removed"
 msgstr "Entfernt"
 
-#: src/features/environments/utils.ts:703
+#: src/features/environments/utils.ts:708
 msgid "Removed {name}"
 msgstr "{name} entfernt"
 
-#: src/features/environments/utils.ts:705
+#: src/features/environments/utils.ts:710
 msgid "Removed {name}, but it still trusts this computer"
 msgstr "{name} entfernt, vertraut diesem Computer aber noch"
 
@@ -6660,7 +6756,7 @@ msgstr "Ersetzen"
 msgid "Report an issue"
 msgstr "Problem melden"
 
-#: src/features/menu-bar/constants.ts:191
+#: src/features/menu-bar/constants.ts:195
 msgid "Report an Issue…"
 msgstr "Problem melden…"
 
@@ -6714,7 +6810,7 @@ msgstr "Auf {defaultLabel} zurücksetzen"
 msgid "Reset to no shortcut"
 msgstr "Auf kein Tastenkürzel zurücksetzen"
 
-#: src/features/shortcuts/commands.ts:209
+#: src/features/shortcuts/commands.ts:217
 msgid "Reset zoom"
 msgstr "Zoom zurücksetzen"
 
@@ -6750,7 +6846,7 @@ msgstr "Für Update neu starten?"
 
 #: src/features/settings/components/archive-section.tsx:129
 #: src/features/settings/components/projects-section.tsx:77
-#: src/features/sidebar/components/thread-context-menu.tsx:137
+#: src/features/sidebar/components/thread-context-menu.tsx:143
 #: src/features/sidebar/components/thread-row.tsx:300
 #: src/features/threads/components/parked-notice.tsx:52
 msgid "Restore"
@@ -6785,7 +6881,7 @@ msgstr "Fortsetzung: {resumeTime}"
 msgid "Retry"
 msgstr "Erneut versuchen"
 
-#: src/features/shortcuts/constants.ts:57
+#: src/features/shortcuts/constants.ts:58
 msgctxt "key"
 msgid "Return"
 msgstr "Zeilenschalter"
@@ -6873,12 +6969,12 @@ msgstr "{0} widerrufen?"
 msgid "Rewind the chat to before this message. Your prompt and attachments return to the composer. “Revert files too” also undoes the file changes made since then."
 msgstr "Setze den Chat auf den Stand vor dieser Nachricht zurück. Dein Prompt und die Anhänge kehren ins Nachrichtenfeld zurück. „Auch Dateien zurücksetzen“ macht zusätzlich die seitdem erfolgten Dateiänderungen rückgängig."
 
-#: src/features/shortcuts/constants.ts:66
+#: src/features/shortcuts/constants.ts:67
 msgctxt "key"
 msgid "Right arrow"
 msgstr "Pfeil nach rechts"
 
-#: src/features/shortcuts/constants.ts:78
+#: src/features/shortcuts/constants.ts:79
 msgctxt "key"
 msgid "Right bracket"
 msgstr "Eckige Klammer zu"
@@ -6933,6 +7029,7 @@ msgstr "Führe Threads auf einem anderen Computer mit Mood Code aus, direkt aus 
 msgid "running"
 msgstr "läuft"
 
+#: src/features/inbox/utils.ts:52
 #: src/features/pull-requests/constants.ts:56
 #: src/features/schedules/utils.ts:105
 #: src/features/simulators/utils.ts:182
@@ -7030,7 +7127,7 @@ msgstr "Im Gedächtnis gespeichert: {label}"
 msgid "Scales text and spacing across the app. 14 is the standard size."
 msgstr "Skaliert Text und Abstände in der ganzen App. 14 ist die Standardgröße."
 
-#: src/features/remote/utils.ts:1107
+#: src/features/remote/utils.ts:1114
 msgid "Scan the code again on the phone."
 msgstr "Scanne den Code erneut am Telefon."
 
@@ -7053,10 +7150,10 @@ msgstr "Zeitplan-Durchlauf: {label}"
 
 #: src/features/schedules/components/schedule-page.tsx:86
 #: src/features/schedules/components/schedules-view.tsx:24
-#: src/features/shell/components/top-bar.tsx:62
-#: src/features/shell/components/top-bar.tsx:65
-#: src/features/sidebar/components/threads-view.tsx:78
-#: src/features/sidebar/components/threads-view.tsx:81
+#: src/features/shell/components/top-bar.tsx:68
+#: src/features/shell/components/top-bar.tsx:71
+#: src/features/sidebar/components/threads-view.tsx:80
+#: src/features/sidebar/components/threads-view.tsx:83
 msgid "Schedules"
 msgstr "Zeitpläne"
 
@@ -7102,7 +7199,7 @@ msgstr "Zum Anfang scrollen"
 #: src/features/search/components/search-tab.tsx:73
 #: src/features/settings/components/settings-dialog.tsx:151
 #: src/features/settings/components/settings-nav.tsx:40
-#: src/features/sidebar/components/threads-view.tsx:60
+#: src/features/sidebar/components/threads-view.tsx:61
 msgid "Search"
 msgstr "Suche"
 
@@ -7213,7 +7310,7 @@ msgstr "Einstellungen durchsuchen"
 msgid "Search themes…"
 msgstr "Themes suchen…"
 
-#: src/features/sidebar/components/threads-view.tsx:61
+#: src/features/sidebar/components/threads-view.tsx:62
 msgid "Search threads"
 msgstr "Threads durchsuchen"
 
@@ -7233,7 +7330,7 @@ msgstr "Geheim"
 msgid "Secret: kept in the keychain"
 msgstr "Geheim: im Schlüsselbund gespeichert"
 
-#: src/features/shortcuts/constants.ts:89
+#: src/features/shortcuts/constants.ts:90
 msgid "Select all"
 msgstr "Alles auswählen"
 
@@ -7253,7 +7350,7 @@ msgstr "Alle Vorkommen auswählen"
 msgid "Selection"
 msgstr "Auswahl"
 
-#: src/features/shortcuts/constants.ts:75
+#: src/features/shortcuts/constants.ts:76
 msgctxt "key"
 msgid "Semicolon"
 msgstr "Semikolon"
@@ -7275,11 +7372,11 @@ msgstr "Sende einen Prompt, bevor du diesen Thread forkst"
 msgid "send enter composer tools transcript"
 msgstr "senden send enter nachrichtenfeld composer tools werkzeuge verlauf transcript"
 
-#: src/features/shortcuts/commands.ts:241
+#: src/features/shortcuts/commands.ts:249
 msgid "Send message"
 msgstr "Nachricht senden"
 
-#: src/features/menu-bar/constants.ts:152
+#: src/features/menu-bar/constants.ts:153
 msgid "Send Message"
 msgstr "Nachricht senden"
 
@@ -7356,7 +7453,9 @@ msgstr "Einstellungsbereiche"
 msgid "Settings…"
 msgstr "Einstellungen…"
 
-#: src/features/sidebar/components/thread-context-menu.tsx:137
+#: src/features/inbox/components/inbox-row.tsx:228
+#: src/features/inbox/components/inbox-row.tsx:231
+#: src/features/sidebar/components/thread-context-menu.tsx:143
 #: src/features/sidebar/components/thread-row.tsx:165
 #: src/features/sidebar/components/thread-row.tsx:168
 msgid "Settle"
@@ -7370,7 +7469,7 @@ msgstr "Zeitplanläufe nach dem Ende automatisch erledigen"
 msgid "Settle threads with no activity and no running turn, at launch and every hour."
 msgstr "Threads ohne Aktivität und ohne laufenden Durchlauf beim Start und stündlich erledigen."
 
-#: src/features/sidebar/components/threads-view.tsx:24
+#: src/features/sidebar/components/threads-view.tsx:25
 msgid "Settled"
 msgstr "Erledigt"
 
@@ -7386,7 +7485,7 @@ msgstr "Anteilsbalken"
 msgid "Shell"
 msgstr "Shell"
 
-#: src/features/shortcuts/constants.ts:52
+#: src/features/shortcuts/constants.ts:53
 msgctxt "key"
 msgid "Shift"
 msgstr "Umschalttaste"
@@ -7420,7 +7519,7 @@ msgstr "Tastenkürzel, derzeit keines. Drücken zum Aufnehmen."
 msgid "Show"
 msgstr "Anzeigen"
 
-#: src/features/sidebar/components/threads-view.tsx:144
+#: src/features/sidebar/components/threads-view.tsx:146
 msgid "Show {hidden} more"
 msgstr "{hidden} weitere anzeigen"
 
@@ -7436,7 +7535,7 @@ msgstr "Alle anzeigen"
 msgid "Show all commands"
 msgstr "Alle Befehle anzeigen"
 
-#: src/features/sidebar/components/threads-view.tsx:198
+#: src/features/sidebar/components/threads-view.tsx:200
 msgid "Show all projects"
 msgstr "Alle Projekte anzeigen"
 
@@ -7444,11 +7543,11 @@ msgstr "Alle Projekte anzeigen"
 msgid "Show diffs side by side or inline. The toggle in the diff toolbar changes it per tab."
 msgstr "Diffs nebeneinander oder inline anzeigen. Der Schalter in der Diff-Leiste ändert es je Tab."
 
-#: src/features/shortcuts/commands.ts:144
+#: src/features/shortcuts/commands.ts:152
 msgid "Show files"
 msgstr "Dateien anzeigen"
 
-#: src/features/shortcuts/commands.ts:152
+#: src/features/shortcuts/commands.ts:160
 msgid "Show Git tab"
 msgstr "Git-Tab anzeigen"
 
@@ -7488,7 +7587,7 @@ msgstr "Wochenlimits pro Modell anzeigen"
 msgid "Show pull requests"
 msgstr "Pull Requests anzeigen"
 
-#: src/features/shortcuts/commands.ts:160
+#: src/features/shortcuts/commands.ts:168
 msgid "Show scripts"
 msgstr "Skripte anzeigen"
 
@@ -7543,7 +7642,7 @@ msgstr "Wird heruntergefahren…"
 msgid "Side by side"
 msgstr "Nebeneinander"
 
-#: src/features/shell/components/top-bar.tsx:28
+#: src/features/shell/components/top-bar.tsx:29
 #: src/features/threads/components/sub-thread-card.tsx:21
 #: src/features/threads/components/sub-thread-view.tsx:41
 #: src/features/threads/components/thread-card.tsx:129
@@ -7648,7 +7747,7 @@ msgstr "Übersprungen ({reason})"
 msgid "Sky"
 msgstr "Himmelblau"
 
-#: src/features/shortcuts/constants.ts:73
+#: src/features/shortcuts/constants.ts:74
 msgctxt "key"
 msgid "Slash"
 msgstr "Schrägstrich"
@@ -7657,8 +7756,11 @@ msgstr "Schrägstrich"
 msgid "Slate"
 msgstr "Schiefer"
 
+#: src/features/inbox/components/inbox-row.tsx:211
+#: src/features/inbox/components/inbox-row.tsx:213
+#: src/features/inbox/components/inbox-row.tsx:221
 #: src/features/settings/constants.ts:581
-#: src/features/sidebar/components/thread-context-menu.tsx:129
+#: src/features/sidebar/components/thread-context-menu.tsx:135
 #: src/features/sidebar/components/thread-row.tsx:149
 #: src/features/sidebar/components/thread-row.tsx:151
 #: src/features/sidebar/components/thread-row.tsx:159
@@ -7682,7 +7784,7 @@ msgstr "Zurückstell-Optionen"
 msgid "Snooze until limits reset"
 msgstr "Bis zum Reset der Limits zurückstellen"
 
-#: src/features/sidebar/components/threads-view.tsx:24
+#: src/features/sidebar/components/threads-view.tsx:25
 msgid "Snoozed"
 msgstr "Zurückgestellt"
 
@@ -7724,7 +7826,7 @@ msgstr "Source-Control-Anbieter"
 msgid "Source control settings"
 msgstr "Einstellungen für Versionsverwaltung"
 
-#: src/features/shortcuts/constants.ts:62
+#: src/features/shortcuts/constants.ts:63
 msgctxt "key"
 msgid "Space"
 msgstr "Leertaste"
@@ -7770,7 +7872,7 @@ msgstr "Nach rechts teilen"
 msgid "Split terminal"
 msgstr "Terminal teilen"
 
-#: src/features/menu-bar/constants.ts:166
+#: src/features/menu-bar/constants.ts:170
 #: src/features/terminal/components/terminal-tab.tsx:121
 msgid "Split Terminal"
 msgstr "Terminal teilen"
@@ -7783,7 +7885,7 @@ msgstr "Squashen und mergen"
 msgid "SSH"
 msgstr "SSH"
 
-#: src/features/environments/utils.ts:778
+#: src/features/environments/utils.ts:783
 msgid "SSH {target}"
 msgstr "SSH {target}"
 
@@ -7833,11 +7935,11 @@ msgstr "Ausgangspunkt"
 msgid "Start from a fresh boot instead of the saved quick-boot snapshot. Slower, but fixes an emulator stuck at start."
 msgstr "Mit einem frischen Start statt des gespeicherten Quick-Boot-Snapshots starten. Langsamer, behebt aber einen Emulator, der beim Start hängt."
 
-#: src/features/sidebar/components/threads-view.tsx:209
+#: src/features/sidebar/components/threads-view.tsx:211
 msgid "Start one in a project or in a scratch folder."
 msgstr "Starte einen in einem Projekt oder in einem Scratch-Ordner."
 
-#: src/features/shortcuts/commands.ts:279
+#: src/features/shortcuts/commands.ts:309
 msgid "Start or stop dictation"
 msgstr "Diktat starten oder stoppen"
 
@@ -7867,7 +7969,7 @@ msgstr "läuft noch"
 
 #: src/features/composer/components/composer.tsx:492
 #: src/features/composer/components/composer.tsx:497
-#: src/features/menu-bar/constants.ts:153
+#: src/features/menu-bar/constants.ts:154
 #: src/features/scripts/components/script-list.tsx:63
 #: src/features/scripts/components/script-list.tsx:99
 #: src/features/threads/components/request-panel.tsx:509
@@ -7883,7 +7985,7 @@ msgstr "{name} stoppen"
 msgid "Stop dictation"
 msgstr "Diktat beenden"
 
-#: src/features/shortcuts/commands.ts:249
+#: src/features/shortcuts/commands.ts:257
 msgid "Stop the current turn"
 msgstr "Aktuellen Durchlauf stoppen"
 
@@ -7968,7 +8070,7 @@ msgstr "Unterstützte Anbieter genehmigen Routineaktionen; andere fragen weiterh
 msgid "Swipe"
 msgstr "Wischen"
 
-#: src/features/shortcuts/constants.ts:95
+#: src/features/shortcuts/constants.ts:96
 msgid "Switch apps"
 msgstr "Apps wechseln"
 
@@ -8005,7 +8107,7 @@ msgstr "System ({system})"
 msgid "System clock"
 msgstr "Systemuhr"
 
-#: src/features/shortcuts/constants.ts:61
+#: src/features/shortcuts/constants.ts:62
 msgctxt "key"
 msgid "Tab"
 msgstr "Tabulator"
@@ -8035,7 +8137,7 @@ msgid "Tells two instances of one provider apart."
 msgstr "Unterscheidet zwei Instanzen eines Anbieters."
 
 #: src/features/menu-bar/constants.ts:113
-#: src/features/menu-bar/constants.ts:161
+#: src/features/menu-bar/constants.ts:165
 #: src/features/settings/constants.ts:490
 #: src/features/shortcuts/constants.ts:12
 #: src/features/terminal/components/terminal-panel.tsx:99
@@ -8094,7 +8196,7 @@ msgstr "Textgröße im Terminal in Pixeln."
 msgid "That environment was removed."
 msgstr "Diese Umgebung wurde entfernt."
 
-#: src/features/environments/utils.ts:573
+#: src/features/environments/utils.ts:578
 msgid "That file is too large to open from another computer."
 msgstr "Diese Datei ist zu groß, um sie von einem anderen Computer zu öffnen."
 
@@ -8118,7 +8220,7 @@ msgstr "Dieses JSON ist kein Theme für VS Code, T3 Code oder Mood Code."
 msgid "That Mood Code theme has no scheme or background."
 msgstr "Diesem Mood-Code-Theme fehlen Schema oder Hintergrund."
 
-#: src/features/environments/utils.ts:548
+#: src/features/environments/utils.ts:553
 msgid "That path is not in a project on the other computer."
 msgstr "Dieser Pfad liegt in keinem Projekt auf dem anderen Computer."
 
@@ -8138,7 +8240,7 @@ msgstr "Der Agent hat eine Frage"
 msgid "The agent will run commands and edit files anywhere your account can reach, without asking first."
 msgstr "Der Agent führt Befehle aus und bearbeitet Dateien überall dort, wo dein Account hinkommt – ohne vorher zu fragen."
 
-#: src/routes/index.tsx:205
+#: src/routes/index.tsx:206
 msgid "The agent works in an empty scratch folder made for this thread."
 msgstr "Der Agent arbeitet in einem leeren Scratch-Ordner, der für diesen Thread angelegt wurde."
 
@@ -8182,7 +8284,7 @@ msgstr "Das Kommandozeilen-Tool, das Mood Code für jeden Host verwendet. Wird e
 msgid "The connection a new thread starts with. Add or turn on connections in Providers."
 msgstr "Die Verbindung, mit der ein neuer Thread startet. Verbindungen kannst du unter Anbieter hinzufügen oder einschalten."
 
-#: src/routes/index.tsx:200
+#: src/routes/index.tsx:201
 msgid "The default model’s account is out of usage, so this thread starts on the fallback model."
 msgstr "Das Konto des Standardmodells hat keine Nutzung mehr, daher startet dieser Thread mit dem Fallback-Modell."
 
@@ -8255,15 +8357,15 @@ msgstr "dem anderen Computer"
 msgid "The other computer"
 msgstr "Der andere Computer"
 
-#: src/features/environments/utils.ts:761
+#: src/features/environments/utils.ts:766
 msgid "The other computer did not add the project."
 msgstr "Der andere Computer hat das Projekt nicht hinzugefügt."
 
-#: src/features/environments/utils.ts:641
+#: src/features/environments/utils.ts:646
 msgid "The other computer did not copy them."
 msgstr "Der andere Computer hat sie nicht kopiert."
 
-#: src/features/environments/utils.ts:753
+#: src/features/environments/utils.ts:758
 msgid "The other computer did not list its folders."
 msgstr "Der andere Computer hat seine Ordner nicht aufgelistet."
 
@@ -8271,11 +8373,11 @@ msgstr "Der andere Computer hat seine Ordner nicht aufgelistet."
 msgid "The other computer did not make the mirror folder."
 msgstr "Der andere Computer hat den Spiegelordner nicht angelegt."
 
-#: src/features/environments/utils.ts:614
+#: src/features/environments/utils.ts:619
 msgid "The other computer did not rename it."
 msgstr "Der andere Computer hat es nicht umbenannt."
 
-#: src/features/environments/utils.ts:571
+#: src/features/environments/utils.ts:576
 msgid "The other computer did not send the file."
 msgstr "Der andere Computer hat die Datei nicht gesendet."
 
@@ -8295,7 +8397,7 @@ msgstr "Der andere Computer hat diesen Mac unter Einstellungen → Geräte wider
 msgid "The phone button beside Usage. The command palette and Window → Open Simulator… work either way."
 msgstr "Der Telefon-Button neben der Nutzung. Die Befehlspalette und Fenster → Simulator öffnen… funktionieren in beiden Fällen."
 
-#: src/features/remote/utils.ts:1107
+#: src/features/remote/utils.ts:1114
 msgid "The phone stopped waiting"
 msgstr "Das Telefon wartet nicht mehr"
 
@@ -8389,7 +8491,7 @@ msgstr "Theme-JSON oder Link"
 msgid "There is no build for this Mac. Add it as a custom formatter in Settings → Formatters."
 msgstr "Für diesen Mac gibt es keinen Build. Füge ihn unter Einstellungen → Formatierer als eigenen Formatierer hinzu."
 
-#: src/features/workspace/utils.ts:115
+#: src/features/workspace/utils.ts:121
 msgid "This afternoon"
 msgstr "Heute Nachmittag"
 
@@ -8406,7 +8508,7 @@ msgstr "Nur dieser Computer (SSH)"
 msgid "This computer’s key: <0>{0}</0>"
 msgstr "Schlüssel dieses Computers: <0>{0}</0>"
 
-#: src/features/workspace/utils.ts:115
+#: src/features/workspace/utils.ts:121
 msgid "This evening"
 msgstr "Heute Abend"
 
@@ -8443,7 +8545,7 @@ msgstr "Diese Nachricht wurde gesendet, bevor Forken unterstützt wurde"
 msgid "This model has no reasoning levels."
 msgstr "Dieses Modell hat keine Reasoning-Stufen."
 
-#: src/features/workspace/utils.ts:115
+#: src/features/workspace/utils.ts:121
 msgid "This morning"
 msgstr "Heute Morgen"
 
@@ -8483,12 +8585,12 @@ msgstr "Dieser Thread läuft in einem temporären Ordner. Wähle oben ein Projek
 msgid "This thread’s project was removed."
 msgstr "Das Projekt dieses Threads wurde entfernt."
 
-#: src/features/menu-bar/constants.ts:147
+#: src/features/menu-bar/constants.ts:148
 #: src/features/shortcuts/constants.ts:9
 msgid "Thread"
 msgstr "Thread"
 
-#: src/features/menu-bar/constants.ts:138
+#: src/features/menu-bar/constants.ts:139
 msgid "Thread {position}"
 msgstr "Thread {position}"
 
@@ -8511,7 +8613,7 @@ msgstr "Thread fertig"
 msgid "Thread not found."
 msgstr "Thread nicht gefunden."
 
-#: src/features/splits/components/split-pane.tsx:22
+#: src/features/splits/components/split-pane.tsx:23
 msgid "Thread split"
 msgstr "Thread-Split"
 
@@ -8535,6 +8637,10 @@ msgstr "threads neuer thread new thread standard default agent agenten modell mo
 #: src/features/memory/components/memory-section.tsx:65
 msgid "Threads start with the labels of saved notes and get tools to read them; a cheap model saves what stays useful. Turn it off if you keep your own memory."
 msgstr "Threads starten mit den Labels gespeicherter Notizen und erhalten Werkzeuge, um sie zu lesen; ein günstiges Modell speichert, was nützlich bleibt. Schalte es aus, wenn du dein eigenes Gedächtnis pflegst."
+
+#: src/features/inbox/components/inbox-view.tsx:40
+msgid "Threads that wait for you, threads an agent is working on and finished threads you have not opened show here."
+msgstr "Hier erscheinen Threads, die auf dich warten, Threads, an denen ein Agent arbeitet, und fertige Threads, die du noch nicht geöffnet hast."
 
 #: src/features/schedules/components/repeat-field.tsx:91
 msgid "Time"
@@ -8569,7 +8675,7 @@ msgstr "zum Bewegen"
 msgid "to start"
 msgstr "zum Starten"
 
-#: src/features/workspace/utils.ts:100
+#: src/features/workspace/utils.ts:106
 msgid "Today"
 msgstr "Heute"
 
@@ -8578,7 +8684,7 @@ msgid "today at {clock}"
 msgstr "heute um {clock}"
 
 #: src/features/shell/components/panel-toggles.tsx:22
-#: src/features/shortcuts/commands.ts:136
+#: src/features/shortcuts/commands.ts:144
 msgid "Toggle bottom panel"
 msgstr "Unteres Panel ein-/ausblenden"
 
@@ -8605,7 +8711,7 @@ msgstr "Seitenleiste ein-/ausblenden"
 msgid "Toggle terminal"
 msgstr "Terminal ein-/ausblenden"
 
-#: src/features/menu-bar/constants.ts:165
+#: src/features/menu-bar/constants.ts:169
 msgid "Toggle Terminal"
 msgstr "Terminal ein-/ausblenden"
 
@@ -8619,8 +8725,8 @@ msgstr "Tokens"
 msgid "Tokens by type"
 msgstr "Tokens nach Art"
 
-#: src/features/workspace/utils.ts:101
-#: src/features/workspace/utils.ts:116
+#: src/features/workspace/utils.ts:107
+#: src/features/workspace/utils.ts:122
 msgid "Tomorrow"
 msgstr "Morgen"
 
@@ -8735,7 +8841,7 @@ msgstr "Nicht committete Änderungen"
 #: src/features/scripts/utils.ts:55
 #: src/features/settings/utils.ts:113
 #: src/features/shortcuts/components/keybindings-section.tsx:129
-#: src/features/shortcuts/constants.ts:90
+#: src/features/shortcuts/constants.ts:91
 msgid "Undo"
 msgstr "Rückgängig"
 
@@ -8773,7 +8879,7 @@ msgstr "Loslösen"
 msgid "Unpin {0}"
 msgstr "{0} lösen"
 
-#: src/features/sidebar/components/thread-context-menu.tsx:118
+#: src/features/sidebar/components/thread-context-menu.tsx:124
 #: src/features/sidebar/components/thread-row.tsx:190
 #: src/features/sidebar/components/thread-row.tsx:193
 msgid "Unpin thread"
@@ -8783,6 +8889,7 @@ msgstr "Thread lösen"
 msgid "unread"
 msgstr "ungelesen"
 
+#: src/features/inbox/components/inbox-row.tsx:83
 #: src/features/sidebar/components/thread-row.tsx:118
 msgid "Unread result"
 msgstr "Ungelesenes Ergebnis"
@@ -8808,7 +8915,7 @@ msgstr "Alle unstagen"
 msgid "untracked"
 msgstr "nicht verfolgt"
 
-#: src/features/shortcuts/constants.ts:63
+#: src/features/shortcuts/constants.ts:64
 msgctxt "key"
 msgid "Up arrow"
 msgstr "Pfeil nach oben"
@@ -8856,7 +8963,7 @@ msgstr "Branch wird aktualisiert…"
 msgid "Updating labels…"
 msgstr "Labels werden aktualisiert…"
 
-#: src/features/environments/utils.ts:742
+#: src/features/environments/utils.ts:747
 msgid "Updating Mood Code on {name} to {version}. It reconnects once it restarts."
 msgstr "Mood Code auf {name} wird auf {version} aktualisiert. Es verbindet sich wieder, sobald es neu gestartet ist."
 
@@ -8955,7 +9062,7 @@ msgid "Username"
 msgstr "Benutzername"
 
 #. placeholder {0}: found.path
-#: src/features/workspace/utils.ts:422
+#: src/features/workspace/utils.ts:435
 msgid "Using {0}"
 msgstr "{0} wird verwendet"
 
@@ -9069,12 +9176,12 @@ msgstr "Wöchentlich · {label}"
 msgid "Weekly at {time}"
 msgstr "Wöchentlich um {time}"
 
-#: src/routes/index.tsx:131
+#: src/routes/index.tsx:132
 msgctxt "home heading, before the project"
 msgid "What should we build in"
 msgstr "Was sollen wir in"
 
-#: src/routes/index.tsx:156
+#: src/routes/index.tsx:157
 msgid "What should we build?"
 msgstr "Was sollen wir bauen?"
 
@@ -9135,7 +9242,7 @@ msgstr "Ganzes Wort"
 msgid "Wide"
 msgstr "Breit"
 
-#: src/features/menu-bar/constants.ts:175
+#: src/features/menu-bar/constants.ts:179
 msgid "Window"
 msgstr "Fenster"
 
@@ -9160,6 +9267,10 @@ msgstr "Gearbeitet {duration}"
 #: src/features/threads/utils.ts:786
 msgid "Worked {duration} · ${cost}"
 msgstr "Gearbeitet {duration} · ${cost}"
+
+#: src/features/inbox/utils.ts:26
+msgid "Working"
+msgstr "Arbeitet"
 
 #: src/features/threads/components/chat-transcript.tsx:213
 msgid "Working · {duration}"
@@ -9258,7 +9369,7 @@ msgstr "Dein gespeicherter Zustand konnte nicht gelesen werden, daher startet Mo
 msgid "Zoom"
 msgstr "Zoomen"
 
-#: src/features/shortcuts/commands.ts:184
+#: src/features/shortcuts/commands.ts:192
 msgid "Zoom in"
 msgstr "Vergrößern"
 
@@ -9266,11 +9377,11 @@ msgstr "Vergrößern"
 msgid "Zoom In"
 msgstr "Vergrößern"
 
-#: src/features/shortcuts/commands.ts:193
+#: src/features/shortcuts/commands.ts:201
 msgid "Zoom in (⌘+)"
 msgstr "Vergrößern (⌘+)"
 
-#: src/features/shortcuts/commands.ts:201
+#: src/features/shortcuts/commands.ts:209
 msgid "Zoom out"
 msgstr "Verkleinern"
 

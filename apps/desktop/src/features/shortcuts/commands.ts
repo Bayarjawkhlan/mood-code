@@ -11,7 +11,7 @@ import { stopTurn } from '@/features/threads/utils'
 import { openAboutAndCheck } from '@/features/updates/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
-import { pickProjectFolder } from '@/features/workspace/utils'
+import { pickProjectFolder, setThreadUnread } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import { ISSUES_URL, THREAD_JUMP_COUNT } from './constants'
 import { registerCommands, useShortcuts } from './store'
@@ -122,6 +122,14 @@ registerCommands([
     defaultKeys: keys('Alt+Meta+KeyB'),
     when: 'always',
     run: () => useLayout.getState().toggleSidebar()
+  },
+  {
+    id: 'view.inbox',
+    title: msg`Open inbox`,
+    category: 'View',
+    defaultKeys: keys('Shift+Meta+KeyI'),
+    when: 'always',
+    run: ({ navigate }) => void navigate({ to: '/threads/inbox' })
   },
   {
     id: 'view.openIdeWindow',
@@ -273,6 +281,28 @@ registerCommands([
     defaultKeys: keys('Shift+Meta+KeyM'),
     when: 'thread',
     run: ({ target }) => threadRoot(target)?.querySelector<HTMLElement>('[data-model-picker]')?.click()
+  },
+  {
+    id: 'thread.markUnread',
+    title: msg`Mark as unread`,
+    category: 'Thread',
+    defaultKeys: null,
+    when: 'always',
+    run: () => {
+      const threadId = useWorkspace.getState().viewingThreadId
+      if (threadId) setThreadUnread(threadId, true)
+    }
+  },
+  {
+    id: 'thread.markRead',
+    title: msg`Mark as read`,
+    category: 'Thread',
+    defaultKeys: null,
+    when: 'always',
+    run: () => {
+      const threadId = useWorkspace.getState().viewingThreadId
+      if (threadId) setThreadUnread(threadId, false)
+    }
   },
   {
     id: 'thread.dictate',

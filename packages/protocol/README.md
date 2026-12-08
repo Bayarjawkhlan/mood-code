@@ -90,6 +90,10 @@ A desktop that lists `archive.v1` answers `listArchivedThreads` (its own archive
 keep theirs) and takes `archive` with `archived: false` or `true`. An unarchived thread comes back through the usual
 `threadCreated` event.
 
+A desktop that lists `unread.v1` takes `markUnread`: the phone marks a thread read when it opens it and unread by hand,
+and the desktop's thread list follows. An older desktop answers `unknownCommand`, so a client checks the capability
+first and keeps its read mark local.
+
 ## Plaintext signals are advisory
 
 WebSocket close codes (4403 included) and `hsError` frames travel in plaintext, so anyone on the path can forge them.

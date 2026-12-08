@@ -209,6 +209,7 @@ pub fn run() {
             app::updates::update_download,
             app::updates::update_install,
             app::menu::menu_set,
+            app::tray::tray_set,
             app::window::window_close,
             app::window::window_show,
             app::window::ide_window_open,

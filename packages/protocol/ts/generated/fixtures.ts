@@ -146,6 +146,11 @@ export const commands = [
     "archived": false
   },
   {
+    "type": "markUnread",
+    "threadId": "thr-1",
+    "unread": true
+  },
+  {
     "type": "terminalList",
     "projectId": "proj-1"
   },
@@ -672,6 +677,9 @@ export const results = [
   },
   {
     "type": "archive"
+  },
+  {
+    "type": "markUnread"
   },
   {
     "type": "terminalList",

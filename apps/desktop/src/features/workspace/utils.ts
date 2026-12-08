@@ -4,7 +4,13 @@ import { open } from '@tauri-apps/plugin-dialog'
 import { useEffect, useMemo } from 'react'
 import { toast } from 'sonner'
 import { useAddProject, useEnvironments } from '@/features/environments/store'
-import { isRemoteThread, refuseOnRemote, remoteSettle, remoteSnooze } from '@/features/environments/utils'
+import {
+  isRemoteThread,
+  refuseOnRemote,
+  remoteMarkUnread,
+  remoteSettle,
+  remoteSnooze
+} from '@/features/environments/utils'
 import { NEW_THREAD_PROJECT } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
 import type { ThreadTimes } from '@/features/settings/types'
@@ -180,6 +186,13 @@ export const snoozeThread = (id: string, until: number | null) => {
   useWorkspace
     .getState()
     .placeThread(id, until === null ? { snoozedUntil: null } : { snoozedUntil: until, pinnedAt: null })
+}
+
+// The mark shows at once; a remote environment's next update carries its own answer.
+export const setThreadUnread = (id: string, unread: boolean) => {
+  if (useWorkspace.getState().threads.find((thread) => thread.id === id)?.unread === unread) return
+  useWorkspace.getState().placeThread(id, { unread })
+  if (isRemoteThread(id)) remoteMarkUnread(id, unread)
 }
 
 export const setThreadArchived = (id: string, archived: boolean) => {

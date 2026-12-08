@@ -146,6 +146,11 @@ pub enum Command {
         thread_id: String,
         archived: bool,
     },
+    // Only sent to a desktop that lists `unread.v1`; an older one answers unknownCommand.
+    MarkUnread {
+        thread_id: String,
+        unread: bool,
+    },
     TerminalList {
         project_id: String,
     },
@@ -345,6 +350,7 @@ pub enum CommandResult {
         threads: Vec<ThreadSummary>,
     },
     Archive,
+    MarkUnread,
     TerminalList {
         terminals: Vec<TerminalView>,
     },
@@ -496,6 +502,7 @@ impl Command {
             | Self::Settle { .. }
             | Self::ListArchivedThreads
             | Self::Archive { .. }
+            | Self::MarkUnread { .. }
             | Self::TerminalList { .. }
             | Self::TerminalOpen { .. }
             | Self::TerminalInput { .. }

@@ -12,6 +12,8 @@ import { ProviderMark } from '@/components/provider-mark'
 import { Spinner } from '@/components/spinner'
 import { Txt } from '@/components/text'
 import { SwipeRow, useRowAccessibilityActions } from '@/features/threads/swipe-row'
+import { markUnread } from '@/features/threads/thread-actions'
+import { showActions } from '@/lib/action-sheet'
 import { relativeTime, untilTime } from '@/lib/time'
 import { useTheme } from '@/theme/use-theme'
 
@@ -115,6 +117,13 @@ export const ThreadRow = memo(function ThreadRow({ thread, project, environment,
     <SwipeRow thread={thread}>
       <Pressable
         onPress={() => router.push({ pathname: '/thread/[threadId]', params: { threadId: thread.id } })}
+        onLongPress={() =>
+          showActions(thread.title, [
+            thread.unread
+              ? { label: t`Mark as read`, onPress: () => void markUnread(thread, false) }
+              : { label: t`Mark as unread`, onPress: () => void markUnread(thread, true) }
+          ])
+        }
         accessibilityRole='button'
         accessibilityHint={t`Opens the thread`}
         {...actions}

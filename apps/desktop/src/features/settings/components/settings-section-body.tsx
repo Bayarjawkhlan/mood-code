@@ -6,6 +6,7 @@ import { LanguageServerStatus } from '@/features/language-server/components/lang
 import { MemorySection } from '@/features/memory/components/memory-section'
 import { TestNotificationRow } from '@/features/notifications/components/test-notification-row'
 import { DevicesSection } from '@/features/remote/components/devices-section'
+import { SavedPromptsSection } from '@/features/saved-prompts/components/saved-prompts-section'
 import { KeybindingsSection } from '@/features/shortcuts/components/keybindings-section'
 import { SimulatorsSection } from '@/features/simulators/components/simulators-section'
 import { SourceControlSection } from '@/features/source-control/components/source-control-section'
@@ -52,6 +53,8 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       return <ArchiveSection />
     case 'memory':
       return <MemorySection />
+    case 'savedPrompts':
+      return <SavedPromptsSection />
     case 'formatters':
       return <FormattersSection />
     case 'editor':

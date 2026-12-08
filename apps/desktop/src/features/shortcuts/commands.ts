@@ -3,6 +3,8 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { dictateAt, submitComposerAt } from '@/features/composer/utils'
 import { useEditor } from '@/features/editor/store'
 import { openIdeWindow } from '@/features/ide-window/utils'
+import { SAVED_PROMPT_COMMANDS } from '@/features/saved-prompts/constants'
+import { useSavedPrompts } from '@/features/saved-prompts/store'
 import { useSettingsDialog } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { startDraft, threadsByBucket } from '@/features/sidebar/utils'
@@ -311,5 +313,21 @@ registerCommands([
     defaultKeys: keys('Shift+Meta+KeyD'),
     when: 'composer',
     run: ({ target }) => dictateAt(target)
+  },
+  {
+    id: SAVED_PROMPT_COMMANDS.prompt,
+    title: msg`Run saved prompt…`,
+    category: 'Thread',
+    defaultKeys: null,
+    when: 'always',
+    run: () => useSavedPrompts.getState().openPicker('prompt')
+  },
+  {
+    id: SAVED_PROMPT_COMMANDS.command,
+    title: msg`Run saved command…`,
+    category: 'Terminal',
+    defaultKeys: null,
+    when: 'always',
+    run: () => useSavedPrompts.getState().openPicker('command')
   }
 ])

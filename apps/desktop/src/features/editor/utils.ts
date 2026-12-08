@@ -604,11 +604,20 @@ export const reloadOpenBuffers = () => {
   for (const path of buffers.keys()) void reloadIfClean(path)
 }
 
-const selectedText = (view: EditorView) =>
-  view.state.selection.ranges
+const selectedIn = (state: EditorState) =>
+  state.selection.ranges
     .filter((range) => !range.empty)
-    .map((range) => view.state.sliceDoc(range.from, range.to))
-    .join(view.state.lineBreak)
+    .map((range) => state.sliceDoc(range.from, range.to))
+    .join(state.lineBreak)
+
+const selectedText = (view: EditorView) => selectedIn(view.state)
+
+export const editorFocus = () => {
+  const { activePath, focusedGroupId } = useEditor.getState()
+  if (activePath === null) return null
+  const slot = buffers.get(activePath)?.slots.get(focusedGroupId)
+  return { path: activePath, selection: slot ? selectedIn(stateOf(slot)) : '' }
+}
 
 export const copySelection = (view: EditorView, isCut: boolean) => {
   const text = selectedText(view)

@@ -226,6 +226,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
           isHidden={hasRequest || isOffline}
           autoFocus={autoFocus}
           choice={savedChoice ?? defaultChoice(agent)}
+          projectId={projectId}
           projectPath={projectPath}
           isRunning={isRunning}
           history={promptHistory(items)}

@@ -152,7 +152,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   (⌘R then W, spec `desktop/ui/0005`): a corner hint waits for the second key, Escape cancels, and the menu bar shows such
   keys in the item title.
 - **Settings**: grouped Preferences (General, Notifications, Appearance, Chat, Editor, Diffs, Formatters, Terminal,
-  Keybindings, Voice) and Agents (Threads, Providers, Usage, Projects, Archive, Memory, Source control);
+  Keybindings, Voice) and Agents (Threads, Providers, Usage, Projects, Archive, Memory, Saved prompts, Source control);
   confirmations, hold ⌘Q to quit, keep the Mac awake while agents work; Threads holds new thread defaults (agent,
   model, effort, a fallback model for an account out of usage, access, project), snooze options, usage limit resume
   and auto-settle (days, keep unread threads); Usage shows each account's limits as remaining or used; a Projects
@@ -262,6 +262,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   environments are listed but need SSH for now. The phone's thread composer has the same choice in a native menu,
   and its environment filter counts a thread where it runs.
 
+- **Saved prompts** (spec `desktop/0052`): Settings → Saved prompts lists the user's prompts and terminal commands,
+  each with a name, a kind (Prompt or Terminal command), where it is available (all projects or one project) and its
+  text; add, edit, delete with Undo, and move up or down. Typing `/` in the composer lists the prompts after the
+  agent's commands and skills, under Saved prompts; picking one replaces `/…` with its text. The palette's **Run saved
+  prompt…** sends one to the thread in front, or starts a new thread in its project (or the active project), and
+  **Run saved command…** runs one in a new terminal tab of the project; a terminal tab's menu has **Run saved
+  command** for that tab. `{{selection}}` and `{{file}}` are filled from the editor (the selected text, and the open
+  file relative to the project); left unfilled in the composer, they block a run from the palette or a tab with a
+  message. The composer's attach menu has **Save as prompt…**, which opens the editor with the composer's text.
 - **Languages and time format** (spec `desktop/0024`): the desktop app speaks English and German (Lingui, PO catalogs),
   picked in Settings → Appearance → Language (System, English, Deutsch) and applied at once, native menu bar included.
   Time format (System, 12-hour, 24-hour) drives every clock time and date the app prints.

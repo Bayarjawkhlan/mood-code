@@ -22,6 +22,8 @@ import { PullRequestsDialog } from '@/features/pull-requests/components/pull-req
 import { watchPullRequests } from '@/features/pull-requests/utils'
 import { watchRemote } from '@/features/remote/utils'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
+import { SavedPromptDialog } from '@/features/saved-prompts/components/saved-prompt-dialog'
+import { SavedPromptPicker } from '@/features/saved-prompts/components/saved-prompt-picker'
 import { startScheduler } from '@/features/schedules/utils'
 import { SettingsDialog } from '@/features/settings/components/settings-dialog'
 import { QuitHandler } from '@/features/shell/components/quit-handler'
@@ -244,6 +246,8 @@ function Page() {
       <CommandPalette />
       <NewThreadPalette />
       <SettingsDialog />
+      <SavedPromptPicker />
+      <SavedPromptDialog />
       <SimulatorPicker />
       <UsageDashboard />
       <PullRequestsDialog />

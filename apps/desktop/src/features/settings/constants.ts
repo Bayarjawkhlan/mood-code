@@ -2,6 +2,7 @@ import { msg } from '@lingui/core/macro'
 import {
   ArchiveIcon,
   BellIcon,
+  BookmarkIcon,
   BrainIcon,
   ChartColumnIcon,
   CodeXmlIcon,
@@ -682,6 +683,15 @@ export const SETTINGS_SECTIONS = [
     rows: [],
     component: 'memory',
     keywords: msg`memory vault notes remember curator labels obsidian`
+  },
+  {
+    id: 'savedPrompts',
+    label: msg`Saved prompts`,
+    group: msg`Agents`,
+    icon: BookmarkIcon,
+    rows: [],
+    component: 'savedPrompts',
+    keywords: msg`saved prompts snippets templates quick commands terminal command slash placeholder selection file`
   },
   {
     id: 'sourceControl',

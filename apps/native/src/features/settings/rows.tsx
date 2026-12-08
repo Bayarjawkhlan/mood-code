@@ -10,6 +10,29 @@ import { NativeSwitch } from '@/components/native-controls'
 import { Txt } from '@/components/text'
 import { useTheme } from '@/theme/use-theme'
 
+export function Notice({ title, message }: { title: string; message: string }) {
+  const theme = useTheme()
+  return (
+    <View
+      style={{
+        marginHorizontal: 17,
+        marginTop: 8,
+        padding: 20,
+        gap: 6,
+        borderRadius: 22,
+        borderCurve: 'continuous',
+        borderWidth: 1,
+        borderColor: theme.rule
+      }}
+    >
+      <Txt weight='bold'>{title}</Txt>
+      <Txt variant='meta' tone='secondary'>
+        {message}
+      </Txt>
+    </View>
+  )
+}
+
 export function Footnote({ children }: { children: ReactNode }) {
   return (
     <Txt variant='caption' tone='secondary' style={{ paddingHorizontal: 23, paddingTop: 8 }}>

@@ -213,6 +213,16 @@ Chromium runtimes. One Tauri app cuts that memory.
   **Organization** (one list or by project, sort by activity or title, the Settled section collapsed, expanded or
   hidden), **Thread behavior** (confirm before settling, open the last thread on launch), **Archived threads**
   (search, unarchive) and **About**. All of it is stored on the phone. The phone has no schedules.
+  Settings → **Server settings** reads and changes the paired desktop's own settings (spec `_root/0044`): **Provider
+  accounts** (each account's state, a masked email and plan; **Sign in** opens the CLI's sign-in in a terminal tab on
+  the desktop and says so, **Sign out** runs the CLI's logout there for Claude and Codex), **New threads** (default
+  workspace, for now always the current checkout; default model per account with its CLI default; default access
+  level, Full access after a warning), **Source control** and **Agent behavior** (the desktop's commit, usage-limit,
+  auto-settle and simulator switches) and **Maintenance** (check for updates, continue after usage limits). The
+  desktop accepts only the switches on its allow-list, and changes from either side show on the other at once.
+  **App → Usage** shows the desktop's usage dashboard: **Usage** (24h, 7d, 30d or 90d; cost at full API rates or
+  tokens; a bar chart; each provider's share) and **Limits** (each account's session and weekly windows with percent
+  left, pace and time to reset).
 - **Environments** (spec `_root/0033`): another computer running Mood Code becomes an environment of this window. On it,
   Settings → Devices → **Pair a desktop** shows a single-use 16-character code (5 minutes) and a link; here, Settings →
   Environments → **Add environment** takes the address and code or the link, both screens show the key fingerprints, and

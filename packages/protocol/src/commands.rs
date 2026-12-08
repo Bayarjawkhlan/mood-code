@@ -1,6 +1,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::settings::{
+    AccountActionKind, ProviderLimitsView, ServerSettingsView, SettingChange, UsageRange, UsageView,
+};
 use crate::views::{
     ApprovalView, ChatItemView, EnvironmentChoice, FileEntry, ModelPick, ProjectView, PromptImage,
     ProviderView, QuestionView, SnoozeOption, SubThreadView, TerminalView, ThreadStatus,
@@ -151,6 +154,18 @@ pub enum Command {
         thread_id: String,
         unread: bool,
     },
+    GetServerSettings,
+    SetServerSetting {
+        change: SettingChange,
+    },
+    AccountAction {
+        provider_id: String,
+        action: AccountActionKind,
+    },
+    GetUsage {
+        range: UsageRange,
+    },
+    GetUsageLimits,
     TerminalList {
         project_id: String,
     },
@@ -351,6 +366,19 @@ pub enum CommandResult {
     },
     Archive,
     MarkUnread,
+    GetServerSettings {
+        settings: ServerSettingsView,
+    },
+    SetServerSetting {
+        settings: ServerSettingsView,
+    },
+    AccountAction,
+    GetUsage {
+        usage: UsageView,
+    },
+    GetUsageLimits {
+        providers: Vec<ProviderLimitsView>,
+    },
     TerminalList {
         terminals: Vec<TerminalView>,
     },
@@ -503,6 +531,11 @@ impl Command {
             | Self::ListArchivedThreads
             | Self::Archive { .. }
             | Self::MarkUnread { .. }
+            | Self::GetServerSettings
+            | Self::SetServerSetting { .. }
+            | Self::AccountAction { .. }
+            | Self::GetUsage { .. }
+            | Self::GetUsageLimits
             | Self::TerminalList { .. }
             | Self::TerminalOpen { .. }
             | Self::TerminalInput { .. }

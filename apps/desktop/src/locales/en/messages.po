@@ -355,7 +355,7 @@ msgstr "{label}: {summaryText}"
 msgid "{matches, plural, one {# result} other {# results}}"
 msgstr "{matches, plural, one {# result} other {# results}}"
 
-#: src/features/settings/utils.ts:153
+#: src/features/settings/utils.ts:169
 msgid "{megabytes} MB"
 msgstr "{megabytes} MB"
 
@@ -397,11 +397,11 @@ msgstr "{name} (diff)"
 msgid "{name} {version} is installed"
 msgstr "{name} {version} is installed"
 
-#: src/features/remote/utils.ts:1124
+#: src/features/remote/utils.ts:1181
 msgid "{name} can no longer connect"
 msgstr "{name} can no longer connect"
 
-#: src/features/remote/utils.ts:1071
+#: src/features/remote/utils.ts:1128
 msgid "{name} connected"
 msgstr "{name} connected"
 
@@ -560,7 +560,7 @@ msgstr "{runningCount, plural, one {# thread is still working and will be stoppe
 msgid "{seconds}s"
 msgstr "{seconds}s"
 
-#: src/features/settings/utils.ts:110
+#: src/features/settings/utils.ts:111
 msgid "{section} settings restored to defaults"
 msgstr "{section} settings restored to defaults"
 
@@ -1049,7 +1049,7 @@ msgstr "All apps, data and settings on this simulator are deleted, as on a new d
 msgid "All caught up"
 msgstr "All caught up"
 
-#: src/features/remote/constants.ts:35
+#: src/features/remote/constants.ts:37
 msgid "All networks"
 msgstr "All networks"
 
@@ -1829,9 +1829,9 @@ msgstr "Clear terminal history?"
 msgid "Clear…"
 msgstr "Clear…"
 
-#: src/features/settings/components/default-agent-select.tsx:94
-#: src/features/settings/components/default-agent-select.tsx:139
-#: src/features/settings/components/default-agent-select.tsx:204
+#: src/features/settings/components/default-agent-select.tsx:85
+#: src/features/settings/components/default-agent-select.tsx:130
+#: src/features/settings/components/default-agent-select.tsx:195
 msgid "CLI default"
 msgstr "CLI default"
 
@@ -2363,7 +2363,7 @@ msgstr "Cost by type"
 msgid "Could not add the provider"
 msgstr "Could not add the provider"
 
-#: src/features/remote/utils.ts:1117
+#: src/features/remote/utils.ts:1174
 msgid "Could not answer the phone"
 msgstr "Could not answer the phone"
 
@@ -2396,7 +2396,7 @@ msgstr "Could not attach: {reason}"
 msgid "Could not bring the changes back from {name}; nothing was applied. {reason}"
 msgstr "Could not bring the changes back from {name}; nothing was applied. {reason}"
 
-#: src/features/remote/utils.ts:1094
+#: src/features/remote/utils.ts:1151
 msgid "Could not change mobile connections"
 msgstr "Could not change mobile connections"
 
@@ -2426,7 +2426,7 @@ msgstr "Could not check the sign-in: {detail}"
 msgid "Could not clear the terminal history"
 msgstr "Could not clear the terminal history"
 
-#: src/features/remote/utils.ts:1148
+#: src/features/remote/utils.ts:1205
 #: src/features/response-links/components/code-block-frame.tsx:26
 msgid "Could not copy the code"
 msgstr "Could not copy the code"
@@ -2436,7 +2436,7 @@ msgstr "Could not copy the code"
 msgid "Could not copy the command"
 msgstr "Could not copy the command"
 
-#: src/features/remote/utils.ts:1142
+#: src/features/remote/utils.ts:1199
 msgid "Could not copy the link"
 msgstr "Could not copy the link"
 
@@ -2516,7 +2516,7 @@ msgid "Could not open the IDE window"
 msgstr "Could not open the IDE window"
 
 #: src/features/language-server/extensions.tsx:416
-#: src/features/remote/utils.ts:1155
+#: src/features/remote/utils.ts:1212
 #: src/features/simulators/utils.ts:202
 #: src/features/source-control/utils.ts:168
 msgid "Could not open the page"
@@ -2571,7 +2571,7 @@ msgstr "Could not remove the schedule folder: {detail}"
 msgid "Could not rename the environment"
 msgstr "Could not rename the environment"
 
-#: src/features/remote/utils.ts:1135
+#: src/features/remote/utils.ts:1192
 msgid "Could not reset the pairing key"
 msgstr "Could not reset the pairing key"
 
@@ -2579,7 +2579,7 @@ msgstr "Could not reset the pairing key"
 msgid "Could not reveal {name}: {reason}"
 msgstr "Could not reveal {name}: {reason}"
 
-#: src/features/remote/utils.ts:1126
+#: src/features/remote/utils.ts:1183
 msgid "Could not revoke the device"
 msgstr "Could not revoke the device"
 
@@ -2624,7 +2624,7 @@ msgstr "Could not snapshot the files before this prompt"
 msgid "Could not stage"
 msgstr "Could not stage"
 
-#: src/features/remote/utils.ts:1103
+#: src/features/remote/utils.ts:1160
 msgid "Could not start pairing"
 msgstr "Could not start pairing"
 
@@ -2841,7 +2841,7 @@ msgid "Default"
 msgstr "Default"
 
 #. placeholder {0}: effortLabel(model.defaultEffort)
-#: src/features/settings/components/default-agent-select.tsx:139
+#: src/features/settings/components/default-agent-select.tsx:130
 msgid "Default ({0})"
 msgstr "Default ({0})"
 
@@ -3010,7 +3010,7 @@ msgstr "detached HEAD"
 msgid "Detached HEAD"
 msgstr "Detached HEAD"
 
-#: src/features/settings/utils.ts:123
+#: src/features/settings/utils.ts:124
 msgid "Detect automatically"
 msgstr "Detect automatically"
 
@@ -3410,7 +3410,7 @@ msgstr "Every finished thread is read."
 msgid "Every paired phone disconnects and has to scan a new QR code. This cannot be undone."
 msgstr "Every paired phone disconnects and has to scan a new QR code. This cannot be undone."
 
-#: src/features/remote/utils.ts:1133
+#: src/features/remote/utils.ts:1190
 msgid "Every phone has to pair again."
 msgstr "Every phone has to pair again."
 
@@ -3474,7 +3474,7 @@ msgstr "Failed checks re-running"
 msgid "Failed or stopped by an error"
 msgstr "Failed or stopped by an error"
 
-#: src/features/settings/components/default-agent-select.tsx:198
+#: src/features/settings/components/default-agent-select.tsx:189
 #: src/features/settings/constants.ts:560
 msgid "Fallback model"
 msgstr "Fallback model"
@@ -4310,7 +4310,7 @@ msgstr "Interface font"
 msgid "Interface font size"
 msgstr "Interface font size"
 
-#: src/features/remote/constants.ts:40
+#: src/features/remote/constants.ts:42
 msgid "Internet"
 msgstr "Internet"
 
@@ -4477,11 +4477,11 @@ msgstr "Language"
 msgid "Language features"
 msgstr "Language features"
 
-#: src/features/remote/utils.ts:1184
+#: src/features/remote/utils.ts:1241
 msgid "last seen {age} ago"
 msgstr "last seen {age} ago"
 
-#: src/features/remote/utils.ts:1184
+#: src/features/remote/utils.ts:1241
 msgid "last seen just now"
 msgstr "last seen just now"
 
@@ -4553,7 +4553,7 @@ msgid "Listen on"
 msgstr "Listen on"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1165
+#: src/features/remote/utils.ts:1222
 msgid "Listening on port {0}."
 msgstr "Listening on port {0}."
 
@@ -5039,7 +5039,7 @@ msgstr "Needs you"
 msgid "Neutral"
 msgstr "Neutral"
 
-#: src/features/remote/utils.ts:1182
+#: src/features/remote/utils.ts:1239
 msgid "never connected"
 msgstr "never connected"
 
@@ -5271,7 +5271,7 @@ msgstr "No command matches “{trimmed}”"
 msgid "No command matches."
 msgstr "No command matches."
 
-#: src/features/settings/components/default-agent-select.tsx:51
+#: src/features/settings/components/default-agent-select.tsx:42
 msgid "No connection"
 msgstr "No connection"
 
@@ -5536,7 +5536,7 @@ msgstr "none"
 
 #: src/features/models/constants.ts:22
 #: src/features/notifications/constants.ts:5
-#: src/features/settings/components/default-agent-select.tsx:184
+#: src/features/settings/components/default-agent-select.tsx:175
 #: src/features/shortcuts/components/keybinding-row.tsx:156
 msgid "None"
 msgstr "None"
@@ -5995,15 +5995,15 @@ msgstr "Paired with {0}"
 msgid "Pairing code"
 msgstr "Pairing code"
 
-#: src/features/remote/utils.ts:1147
+#: src/features/remote/utils.ts:1204
 msgid "Pairing code copied"
 msgstr "Pairing code copied"
 
-#: src/features/remote/utils.ts:1133
+#: src/features/remote/utils.ts:1190
 msgid "Pairing key reset"
 msgstr "Pairing key reset"
 
-#: src/features/remote/utils.ts:1141
+#: src/features/remote/utils.ts:1198
 msgid "Pairing link copied"
 msgstr "Pairing link copied"
 
@@ -6166,7 +6166,7 @@ msgid "Port"
 msgstr "Port"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1167
+#: src/features/remote/utils.ts:1224
 msgid "Port in use: another app already listens on {0}. Pick another port."
 msgstr "Port in use: another app already listens on {0}. Pick another port."
 
@@ -7127,7 +7127,7 @@ msgstr "Saved to memory: {label}"
 msgid "Scales text and spacing across the app. 14 is the standard size."
 msgstr "Scales text and spacing across the app. 14 is the standard size."
 
-#: src/features/remote/utils.ts:1114
+#: src/features/remote/utils.ts:1171
 msgid "Scan the code again on the phone."
 msgstr "Scan the code again on the phone."
 
@@ -7696,6 +7696,10 @@ msgstr "Sign in with the CLI’s own login, in a terminal tab."
 msgid "Sign in with the CLI’s own login."
 msgstr "Sign in with the CLI’s own login."
 
+#: src/features/models/store.ts:335
+msgid "Sign out · {displayName}"
+msgstr "Sign out · {displayName}"
+
 #: src/features/settings/components/add-provider-dialog.tsx:304
 #: src/features/source-control/components/provider-row.tsx:52
 msgid "Signed in"
@@ -8099,7 +8103,7 @@ msgstr "Switched to a new branch {name}"
 msgid "System"
 msgstr "System"
 
-#: src/features/settings/utils.ts:123
+#: src/features/settings/utils.ts:124
 msgid "System ({system})"
 msgstr "System ({system})"
 
@@ -8116,7 +8120,7 @@ msgstr "Tab"
 msgid "Tailscale not running"
 msgstr "Tailscale not running"
 
-#: src/features/remote/constants.ts:36
+#: src/features/remote/constants.ts:38
 msgid "Tailscale only"
 msgstr "Tailscale only"
 
@@ -8397,7 +8401,7 @@ msgstr "The other computer revoked this Mac in Settings → Devices. Remove it a
 msgid "The phone button beside Usage. The command palette and Window → Open Simulator… work either way."
 msgstr "The phone button beside Usage. The command palette and Window → Open Simulator… work either way."
 
-#: src/features/remote/utils.ts:1114
+#: src/features/remote/utils.ts:1171
 msgid "The phone stopped waiting"
 msgstr "The phone stopped waiting"
 
@@ -8499,7 +8503,7 @@ msgstr "This afternoon"
 msgid "This command"
 msgstr "This command"
 
-#: src/features/remote/constants.ts:37
+#: src/features/remote/constants.ts:39
 msgid "This computer only (SSH)"
 msgstr "This computer only (SSH)"
 
@@ -8533,7 +8537,7 @@ msgstr "This folder is not a git repository"
 #: src/features/environments/components/environment-picker.tsx:49
 #: src/features/environments/components/environment-picker.tsx:112
 #: src/features/environments/components/environments-section.tsx:215
-#: src/features/remote/constants.ts:40
+#: src/features/remote/constants.ts:42
 msgid "This Mac"
 msgstr "This Mac"
 
@@ -8839,7 +8843,7 @@ msgstr "Uncommitted changes"
 #: src/features/menu-bar/constants.ts:19
 #: src/features/review-notes/utils.ts:83
 #: src/features/scripts/utils.ts:55
-#: src/features/settings/utils.ts:113
+#: src/features/settings/utils.ts:114
 #: src/features/shortcuts/components/keybindings-section.tsx:129
 #: src/features/shortcuts/constants.ts:91
 msgid "Undo"

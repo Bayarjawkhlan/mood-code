@@ -191,6 +191,36 @@
   { "type": "listArchivedThreads", "threads": [] },
   { "type": "archive" },
   { "type": "markUnread" },
+  { "type": "getServerSettings", "settings": { "access": "autoEdits", "defaultModel": { "providerId": "claude:default", "model": "opus", "effort": null }, "accounts": [{ "id": "claude:default", "name": "Claude", "agent": "claude", "state": "authenticated", "email": "b•••@g•••.com", "plan": "max", "canSignIn": false, "canSignOut": true }, { "id": "codex:default", "name": "Codex", "agent": "codex", "state": "notSignedIn", "email": null, "plan": null, "canSignIn": true, "canSignOut": false }], "toggles": [{ "key": "resumeAfterLimit", "value": true }] } },
+  { "type": "setServerSetting", "settings": { "access": "autoEdits", "defaultModel": { "providerId": "claude:default", "model": "opus", "effort": null }, "accounts": [{ "id": "claude:default", "name": "Claude", "agent": "claude", "state": "authenticated", "email": "b•••@g•••.com", "plan": "max", "canSignIn": false, "canSignOut": true }, { "id": "codex:default", "name": "Codex", "agent": "codex", "state": "notSignedIn", "email": null, "plan": null, "canSignIn": true, "canSignOut": false }], "toggles": [{ "key": "resumeAfterLimit", "value": true }] } },
+  { "type": "accountAction" },
+  {
+    "type": "getUsage",
+    "usage": {
+      "range": "24h",
+      "hourly": true,
+      "total": { "cost": 4657.73, "tokens": 11500000000 },
+      "series": [{ "start": 1765152000000, "cost": 12.5, "tokens": 3400000 }, { "start": 1765155600000, "cost": null, "tokens": 0 }],
+      "providers": [{ "agent": "claude", "name": "Claude Code", "cost": 4657.73, "tokens": 11500000000 }],
+      "scannedAt": 1765155600000
+    }
+  },
+  {
+    "type": "getUsageLimits",
+    "providers": [
+      {
+        "id": "claude:default",
+        "name": "Claude",
+        "agent": "claude",
+        "status": "fresh",
+        "windows": [
+          { "kind": "session", "label": null, "usedFraction": 0.54, "resetsAt": 1765155600000 },
+          { "kind": "weeklyModel", "label": "Opus", "usedFraction": 0.25, "resetsAt": null }
+        ],
+        "fetchedAt": 1765152000000
+      }
+    ]
+  },
   { "type": "terminalList", "terminals": [{ "terminalId": "term-1", "title": "zsh", "cols": 80, "rows": 24 }] },
   { "type": "terminalOpen", "terminalId": "term-2" },
   { "type": "terminalInput" },

@@ -53,6 +53,12 @@ impl Provider for Kind {
         crate::providers::accounts::claude_sign_in_command(config_dir)
     }
 
+    fn sign_out_command(&self, config_dir: Option<&str>) -> Option<String> {
+        Some(crate::providers::accounts::claude_sign_out_command(
+            config_dir,
+        ))
+    }
+
     fn profile(&self, config_dir: Option<&str>, env: &[(String, String)]) -> Profile {
         let profile = crate::providers::accounts::claude_profile(config_dir);
         if !profile.signed_in && env.iter().any(|(name, _)| name == "ANTHROPIC_API_KEY") {

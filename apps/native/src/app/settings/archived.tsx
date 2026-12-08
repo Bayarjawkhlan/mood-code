@@ -14,6 +14,7 @@ import { ProjectIcon } from '@/components/project-icon'
 import { SearchField } from '@/components/search-field'
 import { Txt } from '@/components/text'
 import { errorMessage, request } from '@/connection/session'
+import { Notice } from '@/features/settings/rows'
 import { SettingsHeader } from '@/features/settings/settings-page'
 import { reflow } from '@/lib/motion'
 import { relativeTime } from '@/lib/time'
@@ -26,29 +27,6 @@ const UNARCHIVE = 'unarchive'
 
 async function fetchArchived() {
   return (await request({ type: 'listArchivedThreads' })).threads
-}
-
-function Notice({ title, message }: { title: string; message: string }) {
-  const theme = useTheme()
-  return (
-    <View
-      style={{
-        marginHorizontal: 17,
-        marginTop: 8,
-        padding: 20,
-        gap: 6,
-        borderRadius: 22,
-        borderCurve: 'continuous',
-        borderWidth: 1,
-        borderColor: theme.rule
-      }}
-    >
-      <Txt weight='bold'>{title}</Txt>
-      <Txt variant='meta' tone='secondary'>
-        {message}
-      </Txt>
-    </View>
-  )
 }
 
 function ArchivedRow({ thread, onUnarchive }: { thread: ThreadSummary; onUnarchive: () => void }) {

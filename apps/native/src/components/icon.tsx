@@ -84,7 +84,15 @@ const ICONS = {
   palette: ['paintpalette', 'palette'],
   textSize: ['textformat.size', 'format_size'],
   network: ['network', 'lan'],
-  returnKey: ['return', 'keyboard_return']
+  returnKey: ['return', 'keyboard_return'],
+  person: ['person.crop.circle', 'account_circle'],
+  signOut: ['rectangle.portrait.and.arrow.right', 'logout'],
+  server: ['server.rack', 'dns'],
+  chart: ['chart.bar', 'bar_chart'],
+  wrench: ['wrench.and.screwdriver', 'build'],
+  newThread: ['plus.bubble', 'add_comment'],
+  agentBehavior: ['gearshape.2', 'settings_suggest'],
+  resume: ['arrow.uturn.forward', 'redo']
 } as const satisfies Record<string, readonly [SfName, MaterialName]>
 
 export type IconName = keyof typeof ICONS

@@ -30,6 +30,7 @@
     "@lezer/yaml": "^1.0.4",
     "@lingui/core": "^6.12.0",
     "@lingui/react": "^6.12.0",
+    "@mood-code/numbers": "workspace:*",
     "@mood-code/protocol": "workspace:*",
     "@mood-code/themes": "workspace:*",
     "@xterm/addon-fit": "^0.11.0",

@@ -2,6 +2,7 @@ pub mod commands;
 pub mod envelope;
 pub mod errors;
 pub mod events;
+pub mod settings;
 pub mod views;
 
 #[cfg(feature = "crypto")]
@@ -36,4 +37,6 @@ pub mod capability {
     pub const ARCHIVE: &str = "archive.v1";
     pub const RUNS_ON: &str = "runsOn.v1";
     pub const UNREAD: &str = "unread.v1";
+    pub const SERVER_SETTINGS: &str = "serverSettings.v1";
+    pub const USAGE: &str = "usage.v1";
 }

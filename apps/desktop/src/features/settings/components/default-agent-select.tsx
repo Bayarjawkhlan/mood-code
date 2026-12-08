@@ -4,23 +4,14 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { useProviders } from '@/features/models/store'
 import { effortLabel, pickerModels } from '@/features/models/utils'
 import { useSettings } from '../store'
-import { commitInstanceOf } from '../utils'
+import { commitInstanceOf, defaultChoiceOf } from '../utils'
 
 const CLI_DEFAULT = 'cli-default'
 
 // The next new thread starts from the last pick, so a changed default replaces it.
 const applyDefaultChoice = () => {
-  const { defaultAgent, defaultInstance, defaultModel, defaultEffort, access } = useSettings.getState()
-  const instance = commitInstanceOf(defaultAgent, defaultInstance, useProviders.getState().instances)
-  if (!instance) return
-  useProviders.getState().setLastChoice({
-    instanceId: instance.id,
-    model: defaultModel === '' ? null : defaultModel,
-    effort: defaultModel === '' || defaultEffort === '' ? null : defaultEffort,
-    fast: false,
-    ultracode: false,
-    access
-  })
+  const choice = defaultChoiceOf(useSettings.getState(), useProviders.getState().instances)
+  if (choice) useProviders.getState().setLastChoice(choice)
 }
 
 const useDefaultInstance = () => {

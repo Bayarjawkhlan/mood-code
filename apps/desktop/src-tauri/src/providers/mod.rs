@@ -147,6 +147,7 @@ pub struct InstanceStatus {
     pub email: Option<String>,
     pub plan: Option<String>,
     pub sign_in_command: Option<String>,
+    pub sign_out_command: Option<String>,
     pub install_hint: String,
     // Unix milliseconds.
     pub checked_at: i64,
@@ -802,6 +803,10 @@ async fn detect(instance: Instance) -> InstanceStatus {
         plan: profile.plan,
         sign_in_command: (!profile.signed_in)
             .then(|| kind.sign_in_command(instance.config_dir.as_deref())),
+        sign_out_command: profile
+            .signed_in
+            .then(|| kind.sign_out_command(instance.config_dir.as_deref()))
+            .flatten(),
         install_hint: kind.install_hint().to_string(),
         checked_at: now_millis(),
     }

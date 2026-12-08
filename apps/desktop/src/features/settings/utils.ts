@@ -2,6 +2,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { parseCustomFormatters, parseFormatterTools } from '@/features/formatter/store'
+import type { ModelChoice } from '@/features/models/types'
 import { MAX_SOUND_VOLUME, NOTIFICATION_SOUNDS } from '@/features/notifications/constants'
 import { migrateNotificationMode } from '@/features/notifications/rules'
 import { parseScmProviders } from '@/features/source-control/store'
@@ -146,6 +147,21 @@ export const commitInstanceOf = (
     enabled.find((instance) => instance.configDir === null) ??
     enabled[0]
   )
+}
+
+// What a new thread starts with once the default changes; null when the default agent has no enabled connection.
+export const defaultChoiceOf = (settings: Settings, instances: ReadonlyArray<ProviderInstance>): ModelChoice | null => {
+  const { defaultAgent, defaultInstance, defaultModel, defaultEffort, access } = settings
+  const instance = commitInstanceOf(defaultAgent, defaultInstance, instances)
+  if (!instance) return null
+  return {
+    instanceId: instance.id,
+    model: defaultModel === '' ? null : defaultModel,
+    effort: defaultModel === '' || defaultEffort === '' ? null : defaultEffort,
+    fast: false,
+    ultracode: false,
+    access
+  }
 }
 
 export const formatMegabytes = (bytes: number) => {

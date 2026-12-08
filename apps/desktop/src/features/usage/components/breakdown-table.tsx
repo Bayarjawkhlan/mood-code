@@ -1,7 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
+import { formatCompact } from '@mood-code/numbers'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
 import { formattingLocale } from '@/lib/i18n'
-import { formatCompact } from '@/lib/numbers'
 import { formatShare } from '../format'
 import type { BreakdownRow } from '../types'
 

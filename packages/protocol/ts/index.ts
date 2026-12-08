@@ -15,6 +15,8 @@ export const CAPABILITY_PROMPT_IMAGES = 'promptImages.v1'
 export const CAPABILITY_ARCHIVE = 'archive.v1'
 export const CAPABILITY_RUNS_ON = 'runsOn.v1'
 export const CAPABILITY_UNREAD = 'unread.v1'
+export const CAPABILITY_SERVER_SETTINGS = 'serverSettings.v1'
+export const CAPABILITY_USAGE = 'usage.v1'
 
 export const MAX_HANDSHAKE_FRAME_BYTES = 4 * 1024
 export const MAX_FRAME_BYTES = 4 * 1024 * 1024

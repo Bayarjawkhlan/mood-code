@@ -82,8 +82,38 @@ export default function SettingsScreen() {
         />
       </GroupCard>
 
+      <SectionHeader title={t`Server settings`} />
+      <GroupCard>
+        <GroupRow
+          icon='person'
+          label={t`Provider accounts`}
+          chevron
+          onPress={() => router.push('/settings/provider-accounts')}
+        />
+        <GroupRow
+          icon='newThread'
+          label={t`New threads`}
+          chevron
+          onPress={() => router.push('/settings/new-threads')}
+        />
+        <GroupRow
+          icon='branch'
+          label={t`Source control`}
+          chevron
+          onPress={() => router.push('/settings/source-control')}
+        />
+        <GroupRow
+          icon='agentBehavior'
+          label={t`Agent behavior`}
+          chevron
+          onPress={() => router.push('/settings/agent-behavior')}
+        />
+        <GroupRow icon='wrench' label={t`Maintenance`} chevron onPress={() => router.push('/settings/maintenance')} />
+      </GroupCard>
+
       <SectionHeader title={t`App`} />
       <GroupCard>
+        <GroupRow icon='chart' label={t`Usage`} chevron onPress={() => router.push('/settings/usage')} />
         <GroupRow icon='info' label={t`About Mood Code`} chevron onPress={() => router.push('/settings/about')} />
       </GroupCard>
     </SettingsPage>

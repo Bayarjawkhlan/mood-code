@@ -1,7 +1,7 @@
 import { plural, t } from '@lingui/core/macro'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import type { ComposerImage, ComposerSubmission, DictationState } from '@/features/composer/types'
@@ -62,6 +62,8 @@ import type {
   SessionOptions
 } from '@/lib/ipc'
 import {
+  CARD_MIN_COLUMN_REM,
+  CARD_SIDE_REM,
   DELTA_FLUSH_MS,
   LIMIT_RESUME_PROMPT,
   PROMPT_PREVIEW_CHARS,
@@ -1031,6 +1033,23 @@ export const editFromHere = async (threadId: string, itemId: string, revertFiles
     }
   }
   return { text: item.text, images: item.images }
+}
+
+export const useForkThread = (threadId: string) => {
+  const navigate = useNavigate()
+  return useCallback(
+    async (fromItemId: string | null) => {
+      const forkId = await forkThread(threadId, fromItemId)
+      if (forkId) void navigate({ to: '/threads/$threadId', params: { threadId: forkId } })
+    },
+    [threadId, navigate]
+  )
+}
+
+// `chatWidth` is the --chat-width value: a px length, or a percentage for the full width.
+export const hasRoomForCard = (width: number, chatWidth: string, rem: number) => {
+  const column = chatWidth.endsWith('px') ? Number.parseFloat(chatWidth) : Number.POSITIVE_INFINITY
+  return width - 2 * CARD_SIDE_REM * rem >= Math.min(column, CARD_MIN_COLUMN_REM * rem)
 }
 
 export const forkThread = async (threadId: string, fromItemId: string | null) => {

@@ -1,6 +1,5 @@
 import type { UsageCost, UsageTokens, UsageTotals } from '@/lib/ipc'
 
-const SMALLEST_COST = 0.01
 const SMALLEST_SHARE = 0.001
 
 export const processedTokens = (tokens: UsageTokens) =>
@@ -13,27 +12,6 @@ export const knownCost = (totals: UsageTotals) => {
   const cost = totalCost(totals.cost)
   return cost === 0 && totals.unpriced > 0 ? null : cost
 }
-
-export const formatCost = (value: number, locale: string) => {
-  const format = new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  })
-  return value > 0 && value < SMALLEST_COST ? `<${format.format(SMALLEST_COST)}` : format.format(value)
-}
-
-export const formatCompactCost = (value: number, locale: string) =>
-  new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: 'USD',
-    notation: 'compact',
-    maximumFractionDigits: value < 10 ? 2 : 1
-  }).format(value)
-
-export const formatTokens = (value: number, locale: string) =>
-  new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value)
 
 export const formatShare = (part: number, whole: number, locale: string) => {
   const format = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })

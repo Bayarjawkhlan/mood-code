@@ -40,7 +40,7 @@ msgstr "„{title}“, seine Sub-Threads und sein Scratch-Ordner werden aus Mood
 msgid "“Not now” on a missing formatter stops asking in that project. Reset to be asked again."
 msgstr "„Nicht jetzt“ bei einem fehlenden Formatierer stellt die Nachfrage in diesem Projekt ein. Zurücksetzen, um wieder gefragt zu werden."
 
-#: src/features/threads/utils.ts:654
+#: src/features/threads/utils.ts:656
 msgid "\"Revert files too\" will not be available for it. {reason}"
 msgstr "„Auch Dateien zurücksetzen“ ist dafür nicht verfügbar. {reason}"
 
@@ -162,11 +162,11 @@ msgstr "{changedFiles, plural, one {# Datei} other {# Dateien}}"
 msgid "{comments, plural, one {# comment} other {# comments}}"
 msgstr "{comments, plural, one {# Kommentar} other {# Kommentare}}"
 
-#: src/features/threads/utils.ts:1449
+#: src/features/threads/utils.ts:1468
 msgid "{count, plural, one {# image} other {# images}}"
 msgstr "{count, plural, one {# Bild} other {# Bilder}}"
 
-#: src/features/usage/components/spend-view.tsx:51
+#: src/features/usage/components/spend-view.tsx:52
 msgid "{count, plural, one {# session} other {# sessions}}"
 msgstr "{count, plural, one {# Sitzung} other {# Sitzungen}}"
 
@@ -174,7 +174,7 @@ msgstr "{count, plural, one {# Sitzung} other {# Sitzungen}}"
 msgid "{count, plural, one {# subagent running} other {# subagents running}}"
 msgstr "{count, plural, one {# Subagent läuft} other {# Subagenten laufen}}"
 
-#: src/features/themes/components/add-theme-dialog.tsx:54
+#: src/features/themes/components/add-theme-dialog.tsx:55
 msgid "{count, plural, one {Added {first}} other {Added # themes: {list}}}"
 msgstr "{count, plural, one {{first} hinzugefügt} other {# Themes hinzugefügt: {list}}}"
 
@@ -182,7 +182,7 @@ msgstr "{count, plural, one {{first} hinzugefügt} other {# Themes hinzugefügt:
 msgid "{count, plural, one {Move # item to the Trash?} other {Move # items to the Trash?}}"
 msgstr "{count, plural, one {# Objekt in den Papierkorb legen?} other {# Objekte in den Papierkorb legen?}}"
 
-#: src/features/threads/utils.ts:1529
+#: src/features/threads/utils.ts:1548
 msgid "{count} done"
 msgstr "{count} fertig"
 
@@ -190,15 +190,15 @@ msgstr "{count} fertig"
 msgid "{count} earlier items are only on {name}."
 msgstr "{count} frühere Einträge gibt es nur auf {name}."
 
-#: src/features/threads/utils.ts:1531
+#: src/features/threads/utils.ts:1550
 msgid "{count} failed"
 msgstr "{count} fehlgeschlagen"
 
-#: src/features/threads/utils.ts:1533
+#: src/features/threads/utils.ts:1552
 msgid "{count} stopped"
 msgstr "{count} gestoppt"
 
-#: src/features/threads/utils.ts:1527
+#: src/features/threads/utils.ts:1546
 msgid "{count} working"
 msgstr "{count} arbeiten"
 
@@ -231,11 +231,11 @@ msgstr "{displayName} ist angemeldet"
 msgid "{displayName} is turned off in Settings → Providers"
 msgstr "{displayName} ist unter Einstellungen → Anbieter deaktiviert"
 
-#: src/features/themes/components/add-theme-dialog.tsx:123
+#: src/features/themes/components/add-theme-dialog.tsx:124
 msgid "{displayName}: {detail}"
 msgstr "{displayName}: {detail}"
 
-#: src/features/themes/components/add-theme-dialog.tsx:118
+#: src/features/themes/components/add-theme-dialog.tsx:119
 msgid "{displayName}: could not read {failed}"
 msgstr "{displayName}: {failed} konnte nicht gelesen werden"
 
@@ -269,7 +269,7 @@ msgstr "{id} ist bereits in der Liste"
 msgid "{imported, plural, one {Imported # paused schedule} other {Imported # paused schedules}}"
 msgstr "{imported, plural, one {# pausierter Zeitplan importiert} other {# pausierte Zeitpläne importiert}}"
 
-#: src/features/threads/utils.ts:1112
+#: src/features/threads/utils.ts:1131
 msgid "{instanceName} cannot take over a running thread; start a new thread to use it"
 msgstr "{instanceName} kann einen laufenden Thread nicht übernehmen; starte einen neuen Thread, um sie zu nutzen"
 
@@ -516,7 +516,7 @@ msgstr "{seconds} s"
 msgid "{section} settings restored to defaults"
 msgstr "Einstellungen für {section} auf Standard zurückgesetzt"
 
-#: src/features/usage/components/spend-view.tsx:100
+#: src/features/usage/components/spend-view.tsx:101
 msgid "{sessions} · API estimate"
 msgstr "{sessions} · API-Schätzung"
 
@@ -542,7 +542,7 @@ msgstr "{size} MB"
 msgid "{size} px"
 msgstr "{size} px"
 
-#: src/features/threads/utils.ts:1069
+#: src/features/threads/utils.ts:1088
 msgid "{sourceTitle} (fork)"
 msgstr "{sourceTitle} (Fork)"
 
@@ -612,7 +612,7 @@ msgstr "{title}. {detail}"
 msgid "{tool} needs approval"
 msgstr "{tool} braucht Genehmigung"
 
-#: src/features/usage/components/spend-view.tsx:103
+#: src/features/usage/components/spend-view.tsx:104
 msgid "{unpriced} tokens are from models with no price and are left out of the cost."
 msgstr "{unpriced} Tokens stammen von Modellen ohne Preis und fehlen in den Kosten."
 
@@ -628,7 +628,7 @@ msgstr "Jeden {weekday} um {time}"
 msgid "{years}y ago"
 msgstr "vor {years} J."
 
-#: src/features/threads/utils.ts:866
+#: src/features/threads/utils.ts:868
 msgid "/, the home folder and hidden folders in it are never granted; the agent gets the path only."
 msgstr "/, der Home-Ordner und darin versteckte Ordner werden nie freigegeben; der Agent erhält nur den Pfad."
 
@@ -737,7 +737,7 @@ msgstr "Eine Systembenachrichtigung, wenn ein Thread fertig ist, fehlschlägt od
 msgid "A token colour file is not a TextMate theme"
 msgstr "Eine Token-Farbdatei ist kein TextMate-Theme"
 
-#: src/features/themes/components/add-theme-dialog.tsx:237
+#: src/features/themes/components/add-theme-dialog.tsx:238
 msgid "A VS Code, T3 Code or Mood Code theme .json"
 msgstr "Ein .json-Theme für VS Code, T3 Code oder Mood Code"
 
@@ -818,7 +818,7 @@ msgstr "Füge einen Ordner hinzu, um darin Threads zu starten."
 msgid "Add a project on {name}"
 msgstr "Projekt auf {name} hinzufügen"
 
-#: src/features/themes/components/add-theme-dialog.tsx:160
+#: src/features/themes/components/add-theme-dialog.tsx:161
 msgid "Add a theme"
 msgstr "Theme hinzufügen"
 
@@ -883,7 +883,7 @@ msgstr "Projekt hinzufügen…"
 msgid "Add provider"
 msgstr "Anbieter hinzufügen"
 
-#: src/features/themes/components/add-theme-dialog.tsx:269
+#: src/features/themes/components/add-theme-dialog.tsx:270
 #: src/features/themes/components/theme-picker.tsx:70
 msgid "Add theme"
 msgstr "Theme hinzufügen"
@@ -1242,7 +1242,7 @@ msgstr "Verfügbar · {path}"
 #: src/features/environments/components/add-project-dialog.tsx:210
 #: src/features/menu-bar/constants.ts:130
 #: src/features/settings/components/add-provider-dialog.tsx:259
-#: src/features/shell/components/title-row.tsx:31
+#: src/features/shell/components/title-row.tsx:32
 #: src/features/threads/components/request-panel.tsx:246
 msgid "Back"
 msgstr "Zurück"
@@ -1325,11 +1325,11 @@ msgstr "Branch aktualisiert"
 msgid "Branch: {branchName}"
 msgstr "Branch: {branchName}"
 
-#: src/features/usage/components/spend-view.tsx:169
+#: src/features/usage/components/spend-view.tsx:170
 msgid "Break down by"
 msgstr "Aufschlüsseln nach"
 
-#: src/features/usage/components/spend-view.tsx:168
+#: src/features/usage/components/spend-view.tsx:169
 msgid "Breakdown"
 msgstr "Aufschlüsselung"
 
@@ -1364,7 +1364,7 @@ msgstr "von {author} · aktualisiert {age}"
 msgid "Cache read"
 msgstr "Cache-Lesen"
 
-#: src/features/usage/components/spend-view.tsx:90
+#: src/features/usage/components/spend-view.tsx:91
 msgid "Cache savings"
 msgstr "Cache-Ersparnis"
 
@@ -1372,7 +1372,7 @@ msgstr "Cache-Ersparnis"
 msgid "Cache write"
 msgstr "Cache-Schreiben"
 
-#: src/features/usage/components/spend-view.tsx:87
+#: src/features/usage/components/spend-view.tsx:88
 msgid "Cached input"
 msgstr "Eingabe aus dem Cache"
 
@@ -1402,7 +1402,7 @@ msgstr "Eingabe aus dem Cache"
 #: src/features/simulators/components/device-row.tsx:58
 #: src/features/terminal/components/clear-history-button.tsx:53
 #: src/features/terminal/components/terminal-panel.tsx:193
-#: src/features/themes/components/add-theme-dialog.tsx:266
+#: src/features/themes/components/add-theme-dialog.tsx:267
 #: src/features/themes/components/theme-editor-dialog.tsx:242
 #: src/features/themes/components/theme-picker.tsx:160
 #: src/features/threads/components/edit-from-here-dialog.tsx:55
@@ -1654,7 +1654,7 @@ msgstr "Projekt wählen"
 msgid "Choose another name."
 msgstr "Wähle einen anderen Namen."
 
-#: src/features/themes/components/add-theme-dialog.tsx:241
+#: src/features/themes/components/add-theme-dialog.tsx:242
 msgid "Choose file"
 msgstr "Datei wählen"
 
@@ -1874,7 +1874,7 @@ msgstr "Code und Editor"
 msgid "Code font"
 msgstr "Code-Schrift"
 
-#: src/features/composer/utils.ts:619
+#: src/features/composer/utils.ts:620
 msgid "Code language: {label}"
 msgstr "Codesprache: {label}"
 
@@ -2203,8 +2203,8 @@ msgstr "Link kopieren"
 #: src/features/sidebar/components/thread-context-menu.tsx:99
 #: src/features/threads/components/thread-actions-menu.tsx:99
 #: src/features/threads/components/thread-actions-menu.tsx:102
-#: src/features/threads/components/thread-card.tsx:66
-#: src/features/threads/components/thread-card.tsx:69
+#: src/features/threads/components/thread-card.tsx:77
+#: src/features/threads/components/thread-card.tsx:80
 msgid "Copy path"
 msgstr "Pfad kopieren"
 
@@ -2231,13 +2231,13 @@ msgstr "Relativen Pfad kopieren"
 msgid "Copy theme JSON"
 msgstr "Theme-JSON kopieren"
 
-#: src/features/usage/components/breakdown-table.tsx:31
+#: src/features/usage/components/breakdown-table.tsx:32
 #: src/features/usage/constants.ts:13
 msgid "Cost"
 msgstr "Kosten"
 
-#: src/features/usage/components/spend-view.tsx:153
-#: src/features/usage/components/spend-view.tsx:155
+#: src/features/usage/components/spend-view.tsx:154
+#: src/features/usage/components/spend-view.tsx:156
 msgid "Cost by type"
 msgstr "Kosten nach Art"
 
@@ -2249,12 +2249,12 @@ msgstr "Anbieter konnte nicht hinzugefügt werden"
 msgid "Could not answer the phone"
 msgstr "Das Telefon konnte nicht beantwortet werden"
 
-#: src/features/threads/utils.ts:888
-#: src/features/threads/utils.ts:900
+#: src/features/threads/utils.ts:890
+#: src/features/threads/utils.ts:902
 msgid "Could not answer: {reason}"
 msgstr "Antworten fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:1129
+#: src/features/threads/utils.ts:1148
 msgid "Could not apply the model options: {reason}"
 msgstr "Modelloptionen konnten nicht angewendet werden: {reason}"
 
@@ -2349,7 +2349,7 @@ msgstr "Vorschlag konnte nicht verworfen werden: {detail}"
 msgid "Could not download the dictation model"
 msgstr "Diktatmodell konnte nicht heruntergeladen werden"
 
-#: src/features/threads/utils.ts:1018
+#: src/features/threads/utils.ts:1020
 msgid "Could not edit from here: {reason}"
 msgstr "Bearbeiten ab hier fehlgeschlagen: {reason}"
 
@@ -2357,11 +2357,11 @@ msgstr "Bearbeiten ab hier fehlgeschlagen: {reason}"
 msgid "Could not erase {name}"
 msgstr "{name} konnte nicht zurückgesetzt werden"
 
-#: src/features/language-server/extensions.tsx:343
+#: src/features/language-server/extensions.tsx:375
 msgid "Could not find the definition: {reason}"
 msgstr "Die Definition wurde nicht gefunden: {reason}"
 
-#: src/features/threads/utils.ts:1092
+#: src/features/threads/utils.ts:1111
 msgid "Could not fork: {reason}"
 msgstr "Forken fehlgeschlagen: {reason}"
 
@@ -2389,6 +2389,7 @@ msgstr "In den Papierkorb legen fehlgeschlagen: {reason}"
 msgid "Could not open {name}"
 msgstr "{name} konnte nicht geöffnet werden"
 
+#: src/features/language-server/extensions.tsx:416
 #: src/features/remote/utils.ts:1037
 #: src/features/simulators/utils.ts:202
 #: src/features/source-control/utils.ts:168
@@ -2477,7 +2478,7 @@ msgstr "Zeitplan konnte nicht gespeichert werden: {detail}"
 msgid "Could not save: {reason}"
 msgstr "Speichern fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:1352
+#: src/features/threads/utils.ts:1371
 msgid "Could not schedule the resume: {reason}"
 msgstr "Fortsetzen konnte nicht geplant werden: {reason}"
 
@@ -2485,7 +2486,7 @@ msgstr "Fortsetzen konnte nicht geplant werden: {reason}"
 msgid "Could not shut down {name}"
 msgstr "{name} konnte nicht heruntergefahren werden"
 
-#: src/features/threads/utils.ts:653
+#: src/features/threads/utils.ts:655
 msgid "Could not snapshot the files before this prompt"
 msgstr "Dateien vor diesem Prompt konnten nicht gesichert werden"
 
@@ -2502,11 +2503,11 @@ msgstr "Kopplung konnte nicht gestartet werden"
 msgid "Could not start the terminal"
 msgstr "Terminal konnte nicht gestartet werden"
 
-#: src/features/threads/utils.ts:662
+#: src/features/threads/utils.ts:664
 msgid "Could not stop: {reason}"
 msgstr "Stoppen fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:1120
+#: src/features/threads/utils.ts:1139
 msgid "Could not switch instances: {reason}"
 msgstr "Instanz konnte nicht gewechselt werden: {reason}"
 
@@ -2658,11 +2659,11 @@ msgstr "Täglich"
 msgid "Daily at {time}"
 msgstr "Täglich um {time}"
 
-#: src/features/usage/components/spend-view.tsx:58
+#: src/features/usage/components/spend-view.tsx:59
 msgid "Daily cost"
 msgstr "Kosten pro Tag"
 
-#: src/features/usage/components/spend-view.tsx:58
+#: src/features/usage/components/spend-view.tsx:59
 msgid "Daily tokens"
 msgstr "Tokens pro Tag"
 
@@ -2680,7 +2681,7 @@ msgstr "Dunkel"
 msgid "Database"
 msgstr "Datenbank"
 
-#: src/features/usage/components/spend-view.tsx:171
+#: src/features/usage/components/spend-view.tsx:172
 #: src/features/usage/constants.ts:20
 msgid "Day"
 msgstr "Tag"
@@ -3290,7 +3291,7 @@ msgstr "fehlgeschlagen"
 #: src/features/schedules/utils.ts:109
 #: src/features/sidebar/components/thread-row.tsx:243
 #: src/features/threads/constants.ts:25
-#: src/features/threads/utils.ts:1189
+#: src/features/threads/utils.ts:1208
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
@@ -3329,7 +3330,7 @@ msgstr "feat(scope): what changed"
 msgid "Fewer {label}"
 msgstr "Weniger {label}"
 
-#: src/features/composer/utils.ts:919
+#: src/features/composer/utils.ts:923
 msgid "file"
 msgstr "Datei"
 
@@ -3429,7 +3430,7 @@ msgstr "Im Ordner suchen"
 msgid "Find in Folder…"
 msgstr "Im Ordner suchen…"
 
-#: src/features/themes/components/add-theme-dialog.tsx:173
+#: src/features/themes/components/add-theme-dialog.tsx:174
 msgid "Find open-source VS Code themes on Open VSX."
 msgstr "Finde Open-Source-Themes für VS Code auf Open VSX."
 
@@ -3437,7 +3438,7 @@ msgstr "Finde Open-Source-Themes für VS Code auf Open VSX."
 msgid "Finish later"
 msgstr "Später beenden"
 
-#: src/features/threads/utils.ts:1189
+#: src/features/threads/utils.ts:1208
 msgid "Finished"
 msgstr "Fertig"
 
@@ -3504,7 +3505,7 @@ msgstr "Ab hier forken"
 
 #: src/features/sidebar/components/thread-context-menu.tsx:123
 #: src/features/threads/components/thread-actions-menu.tsx:131
-#: src/features/threads/components/thread-card.tsx:48
+#: src/features/threads/components/thread-card.tsx:59
 msgid "Fork thread"
 msgstr "Thread forken"
 
@@ -3540,7 +3541,7 @@ msgid "Formatting {file} was stopped after {seconds} s."
 msgstr "Das Formatieren von {file} wurde nach {seconds} s abgebrochen."
 
 #: src/features/menu-bar/constants.ts:131
-#: src/features/shell/components/title-row.tsx:34
+#: src/features/shell/components/title-row.tsx:35
 msgid "Forward"
 msgstr "Vorwärts"
 
@@ -3683,7 +3684,7 @@ msgstr "Zurück"
 msgid "Go forward"
 msgstr "Vorwärts"
 
-#: src/features/language-server/extensions.tsx:495
+#: src/features/language-server/extensions.tsx:535
 msgid "Go to definition"
 msgstr "Zur Definition wechseln"
 
@@ -3700,11 +3701,11 @@ msgstr "Gehe zu Datei"
 msgid "Go to File…"
 msgstr "Gehe zu Datei…"
 
-#: src/features/language-server/extensions.tsx:499
+#: src/features/language-server/extensions.tsx:539
 msgid "Go to next problem"
 msgstr "Zum nächsten Problem"
 
-#: src/features/language-server/extensions.tsx:500
+#: src/features/language-server/extensions.tsx:540
 msgid "Go to previous problem"
 msgstr "Zum vorherigen Problem"
 
@@ -3724,7 +3725,7 @@ msgstr "Zugriff gewähren"
 msgid "Green"
 msgstr "Grün"
 
-#: src/features/threads/utils.ts:1211
+#: src/features/threads/utils.ts:1230
 msgid "Has a question for you"
 msgstr "Hat eine Frage an dich"
 
@@ -3756,7 +3757,7 @@ msgstr "In der Auswahl ausblenden"
 msgid "Hide it from the pickers and the thread list filter. Its threads are kept."
 msgstr "Blendet es in den Auswahlen und im Filter der Thread-Liste aus. Seine Threads bleiben erhalten."
 
-#: src/features/shell/components/title-row.tsx:20
+#: src/features/shell/components/title-row.tsx:21
 msgid "Hide sidebar"
 msgstr "Seitenleiste ausblenden"
 
@@ -3824,11 +3825,11 @@ msgstr "Stündlich"
 msgid "Hourly at :{minute}"
 msgstr "Stündlich bei :{minute}"
 
-#: src/features/usage/components/spend-view.tsx:58
+#: src/features/usage/components/spend-view.tsx:59
 msgid "Hourly cost"
 msgstr "Kosten pro Stunde"
 
-#: src/features/usage/components/spend-view.tsx:58
+#: src/features/usage/components/spend-view.tsx:59
 msgid "Hourly tokens"
 msgstr "Tokens pro Stunde"
 
@@ -4578,7 +4579,7 @@ msgstr "{path} fehlt"
 msgid "Mobile app"
 msgstr "Mobile App"
 
-#: src/features/usage/components/spend-view.tsx:171
+#: src/features/usage/components/spend-view.tsx:172
 #: src/features/usage/constants.ts:19
 msgid "Model"
 msgstr "Modell"
@@ -4756,7 +4757,7 @@ msgstr "Schmal"
 msgid "Needs approval"
 msgstr "Genehmigung nötig"
 
-#: src/features/threads/utils.ts:1202
+#: src/features/threads/utils.ts:1221
 msgid "Needs approval: {tool}"
 msgstr "Braucht Genehmigung: {tool}"
 
@@ -4864,7 +4865,7 @@ msgstr "Neues Terminal"
 msgid "New Terminal"
 msgstr "Neues Terminal"
 
-#: src/features/shell/components/top-bar.tsx:41
+#: src/features/shell/components/top-bar.tsx:43
 #: src/features/shortcuts/commands.ts:216
 #: src/features/sidebar/components/new-thread-palette.tsx:98
 #: src/features/sidebar/components/threads-view.tsx:87
@@ -4962,7 +4963,7 @@ msgstr "Nächste Woche"
 msgid "Next: {next}"
 msgstr "Nächster: {next}"
 
-#: src/features/threads/utils.ts:865
+#: src/features/threads/utils.ts:867
 msgid "No access granted to {paths}"
 msgstr "Kein Zugriff gewährt auf {paths}"
 
@@ -5028,7 +5029,7 @@ msgstr "Keine Verbindung"
 msgid "No custom formatters. Add one to use Black, dprint or your own script for some file types."
 msgstr "Keine eigenen Formatierer. Füge einen hinzu, um Black, dprint oder dein eigenes Skript für bestimmte Dateitypen zu nutzen."
 
-#: src/features/language-server/extensions.tsx:347
+#: src/features/language-server/extensions.tsx:379
 msgid "No definition found"
 msgstr "Keine Definition gefunden"
 
@@ -5060,7 +5061,7 @@ msgstr "Noch keine Favoriten. Markiere ein Modell mit einem Stern, um es hier zu
 msgid "No file open"
 msgstr "Keine Datei geöffnet"
 
-#: src/features/threads/utils.ts:228
+#: src/features/threads/utils.ts:230
 msgid "No file snapshot for this prompt"
 msgstr "Kein Datei-Snapshot für diesen Prompt"
 
@@ -5136,8 +5137,8 @@ msgstr "Keine passenden Notizen."
 #: src/features/settings/components/archive-section.tsx:38
 #: src/features/settings/components/archive-section.tsx:110
 #: src/features/settings/components/new-thread-project-select.tsx:41
-#: src/features/shell/components/top-bar.tsx:54
-#: src/features/shell/components/top-bar.tsx:73
+#: src/features/shell/components/top-bar.tsx:56
+#: src/features/shell/components/top-bar.tsx:75
 #: src/features/sidebar/components/new-thread-palette.tsx:163
 #: src/features/sidebar/components/new-thread-palette.tsx:169
 #: src/features/sidebar/components/project-filter.tsx:72
@@ -5245,7 +5246,7 @@ msgstr "Noch keine Threads"
 msgid "No usage found"
 msgstr "Keine Nutzung gefunden"
 
-#: src/features/usage/components/breakdown-table.tsx:17
+#: src/features/usage/components/breakdown-table.tsx:18
 msgid "No usage in this range."
 msgstr "Keine Nutzung in diesem Zeitraum."
 
@@ -5437,9 +5438,9 @@ msgid "Only images can be attached: {names}"
 msgstr "Nur Bilder können angehängt werden: {names}"
 
 #: src/features/simulators/components/device-row.tsx:101
-#: src/features/threads/utils.ts:1195
-#: src/features/threads/utils.ts:1205
 #: src/features/threads/utils.ts:1214
+#: src/features/threads/utils.ts:1224
+#: src/features/threads/utils.ts:1233
 msgid "Open"
 msgstr "Öffnen"
 
@@ -5598,11 +5599,11 @@ msgstr "Option {position}: Zeitpunkt"
 msgid "Options"
 msgstr "Optionen"
 
-#: src/features/themes/components/add-theme-dialog.tsx:252
+#: src/features/themes/components/add-theme-dialog.tsx:253
 msgid "or https://…/theme.json"
 msgstr "oder https://…/theme.json"
 
-#: src/features/themes/components/add-theme-dialog.tsx:228
+#: src/features/themes/components/add-theme-dialog.tsx:229
 msgid "or import a file"
 msgstr "oder Datei importieren"
 
@@ -5618,7 +5619,7 @@ msgstr "Andere"
 msgid "Other fonts"
 msgstr "Weitere Schriften"
 
-#: src/features/usage/components/spend-view.tsx:89
+#: src/features/usage/components/spend-view.tsx:90
 #: src/features/usage/constants.ts:27
 msgid "Output"
 msgstr "Ausgabe"
@@ -5716,7 +5717,7 @@ msgstr "Einsetzen"
 msgid "Paste file"
 msgstr "Datei einsetzen"
 
-#: src/features/composer/utils.ts:925
+#: src/features/composer/utils.ts:929
 msgid "pasted image"
 msgstr "eingefügtes Bild"
 
@@ -5724,7 +5725,7 @@ msgstr "eingefügtes Bild"
 #: src/features/files/utils.ts:387
 #: src/features/sidebar/components/thread-context-menu.tsx:97
 #: src/features/threads/components/thread-actions-menu.tsx:103
-#: src/features/threads/components/thread-card.tsx:70
+#: src/features/threads/components/thread-card.tsx:81
 msgid "Path"
 msgstr "Pfad"
 
@@ -5820,7 +5821,7 @@ msgstr "Angeheftet"
 
 #: src/features/composer/components/language-picker.tsx:62
 #: src/features/composer/components/language-picker.tsx:68
-#: src/features/composer/utils.ts:587
+#: src/features/composer/utils.ts:588
 msgid "Plain text"
 msgstr "Nur Text"
 
@@ -5828,7 +5829,7 @@ msgstr "Nur Text"
 msgid "Play"
 msgstr "Abspielen"
 
-#: src/features/themes/components/add-theme-dialog.tsx:190
+#: src/features/themes/components/add-theme-dialog.tsx:191
 msgid "Popular"
 msgstr "Beliebt"
 
@@ -5890,8 +5891,8 @@ msgstr "Vorheriges Terminal"
 msgid "Primary"
 msgstr "Primär"
 
-#: src/features/usage/components/spend-view.tsx:86
-#: src/features/usage/components/spend-view.tsx:96
+#: src/features/usage/components/spend-view.tsx:87
+#: src/features/usage/components/spend-view.tsx:97
 msgid "Processed tokens"
 msgstr "Verarbeitete Tokens"
 
@@ -5920,7 +5921,7 @@ msgstr "projekt project umbenennen rename symbol icon bild image anheften pin ar
 #: src/features/sidebar/components/project-filter.tsx:245
 #: src/features/sidebar/components/thread-context-menu.tsx:113
 #: src/features/threads/components/thread-actions-menu.tsx:123
-#: src/features/threads/components/thread-card.tsx:90
+#: src/features/threads/components/thread-card.tsx:101
 msgid "Project settings…"
 msgstr "Projekteinstellungen…"
 
@@ -5945,7 +5946,7 @@ msgstr "Eigener Formatierer des Projekts"
 msgid "Projects"
 msgstr "Projekte"
 
-#: src/features/threads/utils.ts:1448
+#: src/features/threads/utils.ts:1467
 msgid "Prompt"
 msgstr "Prompt"
 
@@ -6552,8 +6553,8 @@ msgstr "Anzeigen"
 #: src/features/settings/components/project-page.tsx:205
 #: src/features/threads/components/thread-actions-menu.tsx:109
 #: src/features/threads/components/thread-actions-menu.tsx:112
-#: src/features/threads/components/thread-card.tsx:76
-#: src/features/threads/components/thread-card.tsx:79
+#: src/features/threads/components/thread-card.tsx:87
+#: src/features/threads/components/thread-card.tsx:90
 msgid "Reveal in Finder"
 msgstr "Im Finder zeigen"
 
@@ -6761,8 +6762,8 @@ msgstr "Zeitplan-Durchlauf: {label}"
 
 #: src/features/schedules/components/schedule-page.tsx:86
 #: src/features/schedules/components/schedules-view.tsx:24
-#: src/features/shell/components/top-bar.tsx:60
-#: src/features/shell/components/top-bar.tsx:63
+#: src/features/shell/components/top-bar.tsx:62
+#: src/features/shell/components/top-bar.tsx:65
 #: src/features/sidebar/components/threads-view.tsx:78
 #: src/features/sidebar/components/threads-view.tsx:81
 msgid "Schedules"
@@ -6840,7 +6841,7 @@ msgstr "Suche nach Name oder nach Tasten wie ⌘J."
 msgid "Search commands or keys"
 msgstr "Befehle oder Tasten suchen"
 
-#: src/features/themes/components/add-theme-dialog.tsx:170
+#: src/features/themes/components/add-theme-dialog.tsx:171
 msgid "Search community themes"
 msgstr "Community-Themes suchen"
 
@@ -6893,11 +6894,11 @@ msgstr "Modelle suchen…"
 msgid "Search notes"
 msgstr "Notizen durchsuchen"
 
-#: src/features/themes/components/add-theme-dialog.tsx:163
+#: src/features/themes/components/add-theme-dialog.tsx:164
 msgid "Search Open VSX for a VS Code colour theme, or import a theme file, JSON or link."
 msgstr "Suche auf Open VSX nach einem VS-Code-Farbschema oder importiere eine Theme-Datei, JSON oder einen Link."
 
-#: src/features/themes/components/add-theme-dialog.tsx:182
+#: src/features/themes/components/add-theme-dialog.tsx:183
 msgid "Search Open VSX themes"
 msgstr "Open-VSX-Themes suchen"
 
@@ -6921,7 +6922,7 @@ msgstr "Suchergebnisse"
 msgid "Search settings"
 msgstr "Einstellungen durchsuchen"
 
-#: src/features/themes/components/add-theme-dialog.tsx:181
+#: src/features/themes/components/add-theme-dialog.tsx:182
 msgid "Search themes…"
 msgstr "Themes suchen…"
 
@@ -6975,7 +6976,7 @@ msgstr "Semikolon"
 msgid "Send"
 msgstr "Senden"
 
-#: src/features/threads/utils.ts:1044
+#: src/features/threads/utils.ts:1063
 msgid "Send a prompt before forking this thread"
 msgstr "Sende einen Prompt, bevor du diesen Thread forkst"
 
@@ -7066,11 +7067,11 @@ msgstr "Threads ohne Aktivität und ohne laufenden Durchlauf beim Start und stü
 msgid "Settled"
 msgstr "Erledigt"
 
-#: src/features/usage/components/breakdown-table.tsx:34
+#: src/features/usage/components/breakdown-table.tsx:35
 msgid "Share"
 msgstr "Anteil"
 
-#: src/features/usage/components/breakdown-table.tsx:28
+#: src/features/usage/components/breakdown-table.tsx:29
 msgid "Share bar"
 msgstr "Anteilsbalken"
 
@@ -7144,7 +7145,7 @@ msgstr "Dateien anzeigen"
 msgid "Show Git tab"
 msgstr "Git-Tab anzeigen"
 
-#: src/features/language-server/extensions.tsx:496
+#: src/features/language-server/extensions.tsx:536
 msgid "Show hover"
 msgstr "Hover anzeigen"
 
@@ -7184,7 +7185,7 @@ msgstr "Pull Requests anzeigen"
 msgid "Show scripts"
 msgstr "Skripte anzeigen"
 
-#: src/features/shell/components/title-row.tsx:20
+#: src/features/shell/components/title-row.tsx:21
 msgid "Show sidebar"
 msgstr "Seitenleiste einblenden"
 
@@ -7235,10 +7236,10 @@ msgstr "Wird heruntergefahren…"
 msgid "Side by side"
 msgstr "Nebeneinander"
 
-#: src/features/shell/components/top-bar.tsx:27
+#: src/features/shell/components/top-bar.tsx:28
 #: src/features/threads/components/sub-thread-card.tsx:21
 #: src/features/threads/components/sub-thread-view.tsx:41
-#: src/features/threads/components/thread-card.tsx:117
+#: src/features/threads/components/thread-card.tsx:129
 #: src/features/threads/components/thread-header.tsx:78
 msgid "Side question"
 msgstr "Nebenfrage"
@@ -7384,8 +7385,8 @@ msgstr "Manche Tasten führen mehr als einen Befehl aus"
 
 #: src/features/issues/components/issues-toolbar.tsx:59
 #: src/features/pull-requests/components/pr-toolbar.tsx:53
-#: src/features/themes/components/add-theme-dialog.tsx:200
-#: src/features/themes/components/add-theme-dialog.tsx:203
+#: src/features/themes/components/add-theme-dialog.tsx:201
+#: src/features/themes/components/add-theme-dialog.tsx:204
 msgid "Sort"
 msgstr "Sortierung"
 
@@ -7565,7 +7566,7 @@ msgstr "Diktat beenden"
 msgid "Stop the current turn"
 msgstr "Aktuellen Durchlauf stoppen"
 
-#: src/features/threads/utils.ts:1010
+#: src/features/threads/utils.ts:1012
 msgid "Stop the current turn before editing"
 msgstr "Stoppe den aktuellen Durchlauf vor dem Bearbeiten"
 
@@ -7580,7 +7581,7 @@ msgstr "gestoppt"
 #: src/features/schedules/utils.ts:111
 #: src/features/sidebar/components/thread-row.tsx:249
 #: src/features/threads/constants.ts:26
-#: src/features/threads/utils.ts:731
+#: src/features/threads/utils.ts:733
 msgid "Stopped"
 msgstr "Gestoppt"
 
@@ -7608,17 +7609,17 @@ msgstr "studio.local oder 192.168.1.20:47321"
 msgid "Sub-threads"
 msgstr "Sub-Threads"
 
-#: src/features/threads/components/thread-card.tsx:44
+#: src/features/threads/components/thread-card.tsx:55
 #: src/features/threads/components/thread-header.tsx:57
 msgid "Sub-threads · {count}"
 msgstr "Sub-Threads · {count}"
 
-#: src/features/threads/components/thread-card.tsx:44
+#: src/features/threads/components/thread-card.tsx:55
 #: src/features/threads/components/thread-header.tsx:56
 msgid "Sub-threads · {count} · {running} running"
 msgstr "Sub-Threads · {count} · {running} laufen"
 
-#: src/features/threads/utils.ts:267
+#: src/features/threads/utils.ts:269
 msgid "Subagent"
 msgstr "Subagent"
 
@@ -7763,7 +7764,7 @@ msgstr "Textgröße im Terminal in Pixeln."
 msgid "That file is too large to open from another computer."
 msgstr "Diese Datei ist zu groß, um sie von einem anderen Computer zu öffnen."
 
-#: src/features/threads/utils.ts:1106
+#: src/features/threads/utils.ts:1125
 msgid "That instance belongs to another agent; start a new thread to use it"
 msgstr "Diese Instanz gehört zu einem anderen Agent; starte einen neuen Thread, um sie zu nutzen"
 
@@ -7787,7 +7788,7 @@ msgstr "Diesem Mood-Code-Theme fehlen Schema oder Hintergrund."
 msgid "That path is not in a project on the other computer."
 msgstr "Dieser Pfad liegt in keinem Projekt auf dem anderen Computer."
 
-#: src/features/threads/utils.ts:925
+#: src/features/threads/utils.ts:927
 msgid "That prompt was already sent, so your edit was queued as a new prompt"
 msgstr "Dieser Prompt wurde bereits gesendet, daher wurde deine Änderung als neuer Prompt eingereiht"
 
@@ -7823,7 +7824,7 @@ msgstr "Das Android SDK wurde nicht gefunden."
 msgid "The attachments are outside this thread’s folder. Granting lets the agent read and edit these folders for the rest of the thread. Without it, the agent gets only the paths."
 msgstr "Die Anhänge liegen außerhalb des Ordners dieses Threads. Mit Zugriff kann der Agent diese Ordner für den Rest des Threads lesen und bearbeiten. Ohne Zugriff erhält der Agent nur die Pfade."
 
-#: src/features/threads/utils.ts:1030
+#: src/features/threads/utils.ts:1032
 msgid "The chat was rewound, but the files could not be reverted"
 msgstr "Der Chat wurde zurückgesetzt, aber die Dateien konnten nicht zurückgesetzt werden"
 
@@ -7956,7 +7957,7 @@ msgstr "Der vorherige Durchlauf läuft noch"
 msgid "The project folder has changes that are not committed. gh carries them over to the pull request's branch, or stops if they clash with it."
 msgstr "Der Projektordner hat Änderungen, die nicht committet sind. gh nimmt sie in den Branch des Pull Requests mit oder bricht ab, wenn sie damit kollidieren."
 
-#: src/features/threads/utils.ts:172
+#: src/features/threads/utils.ts:174
 msgid "The provider instance this thread used was deleted. Pick another model to continue."
 msgstr "Die Anbieter-Instanz dieses Threads wurde gelöscht. Wähle ein anderes Modell, um fortzufahren."
 
@@ -7988,7 +7989,7 @@ msgstr "Der Terminal-Tab zeigt, was schiefgelaufen ist."
 msgid "The theme is removed from Mood Code. If it is in use, the app switches back to Theme."
 msgstr "Das Theme wird aus Mood Code entfernt. Falls es in Verwendung ist, wechselt die App zurück zu Theme."
 
-#: src/features/threads/utils.ts:602
+#: src/features/threads/utils.ts:604
 msgid "The thread no longer exists."
 msgstr "Der Thread existiert nicht mehr."
 
@@ -8005,7 +8006,7 @@ msgid "The working tree is clean."
 msgstr "Das Arbeitsverzeichnis ist sauber."
 
 #: src/features/settings/constants.ts:305
-#: src/features/themes/components/add-theme-dialog.tsx:147
+#: src/features/themes/components/add-theme-dialog.tsx:148
 #: src/features/themes/components/theme-picker.tsx:75
 msgid "Theme"
 msgstr "Theme"
@@ -8014,7 +8015,7 @@ msgstr "Theme"
 msgid "theme colours colors dark light darker github high contrast modern monokai ocean grove iris ember t3 create add import custom open vsx vs code font typeface typography monospace size width language english german deutsch time format clock 12-hour 24-hour am pm"
 msgstr "theme farben colours colors dunkel hell dark light dunkler github high contrast kontrast modern monokai ocean grove iris ember t3 erstellen create hinzufügen add importieren import eigen custom öffnen open vsx vs code schrift font schriftart typeface typografie typography monospace größe size breite width sprache language englisch english deutsch german zeit zeitformat time format uhr clock 12-stunden 24-stunden 12-hour 24-hour am pm"
 
-#: src/features/themes/components/add-theme-dialog.tsx:234
+#: src/features/themes/components/add-theme-dialog.tsx:235
 msgid "Theme file"
 msgstr "Theme-Datei"
 
@@ -8022,7 +8023,7 @@ msgstr "Theme-Datei"
 msgid "Theme JSON"
 msgstr "Theme-JSON"
 
-#: src/features/themes/components/add-theme-dialog.tsx:246
+#: src/features/themes/components/add-theme-dialog.tsx:247
 msgid "Theme JSON or link"
 msgstr "Theme-JSON oder Link"
 
@@ -8064,7 +8065,7 @@ msgid "This folder is empty."
 msgstr "Dieser Ordner ist leer."
 
 #: src/features/git/components/git-tab.tsx:64
-#: src/features/threads/utils.ts:226
+#: src/features/threads/utils.ts:228
 msgid "This folder is not a git repository"
 msgstr "Dieser Ordner ist kein Git-Repository"
 
@@ -8074,7 +8075,7 @@ msgstr "Dieser Ordner ist kein Git-Repository"
 msgid "This Mac"
 msgstr "Dieser Mac"
 
-#: src/features/threads/utils.ts:1052
+#: src/features/threads/utils.ts:1071
 msgid "This message was sent before forking was supported"
 msgstr "Diese Nachricht wurde gesendet, bevor Forken unterstützt wurde"
 
@@ -8090,7 +8091,7 @@ msgstr "Heute Morgen"
 msgid "this project"
 msgstr "diesem Projekt"
 
-#: src/features/threads/utils.ts:964
+#: src/features/threads/utils.ts:966
 msgid "This provider has no side questions"
 msgstr "Dieser Anbieter unterstützt keine Zwischenfragen"
 
@@ -8118,7 +8119,7 @@ msgstr "Dieser Thread ist erledigt. Mit dem Senden eines Prompts kommt er zurüc
 msgid "This thread runs in a scratch folder. Pick a project above to see and run its scripts."
 msgstr "Dieser Thread läuft in einem temporären Ordner. Wähle oben ein Projekt, um seine Skripte zu sehen und auszuführen."
 
-#: src/features/threads/utils.ts:564
+#: src/features/threads/utils.ts:566
 msgid "This thread’s project was removed."
 msgstr "Das Projekt dieses Threads wurde entfernt."
 
@@ -8131,17 +8132,18 @@ msgstr "Thread"
 msgid "Thread {position}"
 msgstr "Thread {position}"
 
+#: src/features/shell/components/thread-card-button.tsx:29
 #: src/features/threads/components/thread-actions-menu.tsx:82
 #: src/features/threads/components/thread-actions-menu.tsx:85
 msgid "Thread actions"
 msgstr "Thread-Aktionen"
 
-#: src/features/threads/components/thread-card.tsx:53
+#: src/features/threads/components/thread-card.tsx:64
 msgid "Thread details"
 msgstr "Thread-Details"
 
 #: src/features/threads/components/sub-thread-view.tsx:19
-#: src/features/threads/components/thread-chat.tsx:130
+#: src/features/threads/components/thread-chat.tsx:157
 msgid "Thread not found."
 msgstr "Thread nicht gefunden."
 
@@ -8247,13 +8249,13 @@ msgstr "Terminal ein-/ausblenden"
 msgid "Toggle Terminal"
 msgstr "Terminal ein-/ausblenden"
 
-#: src/features/usage/components/breakdown-table.tsx:37
+#: src/features/usage/components/breakdown-table.tsx:38
 #: src/features/usage/constants.ts:14
 msgid "Tokens"
 msgstr "Tokens"
 
-#: src/features/usage/components/spend-view.tsx:153
-#: src/features/usage/components/spend-view.tsx:155
+#: src/features/usage/components/spend-view.tsx:154
+#: src/features/usage/components/spend-view.tsx:156
 msgid "Tokens by type"
 msgstr "Tokens nach Art"
 
@@ -8278,11 +8280,11 @@ msgstr "Tool-Aufrufe"
 msgid "Tools"
 msgstr "Tools"
 
-#: src/features/usage/components/spend-view.tsx:96
+#: src/features/usage/components/spend-view.tsx:97
 msgid "Total cost"
 msgstr "Gesamtkosten"
 
-#: src/features/usage/components/spend-view.tsx:143
+#: src/features/usage/components/spend-view.tsx:144
 msgid "Totals"
 msgstr "Summen"
 
@@ -8321,7 +8323,7 @@ msgstr "Text eingeben"
 msgid "Type a command…"
 msgstr "Befehl eingeben…"
 
-#: src/features/threads/utils.ts:812
+#: src/features/threads/utils.ts:814
 msgid "Type a question after {slashCommand}"
 msgstr "Gib nach {slashCommand} eine Frage ein"
 
@@ -8353,7 +8355,7 @@ msgstr "TypeScript-Server"
 msgid "TypeScript server: {name}"
 msgstr "TypeScript-Server: {name}"
 
-#: src/features/usage/components/spend-view.tsx:88
+#: src/features/usage/components/spend-view.tsx:89
 msgid "Uncached input"
 msgstr "Eingabe ohne Cache"
 
@@ -8393,7 +8395,7 @@ msgstr "{name} deinstallieren?"
 msgid "Unknown"
 msgstr "Unbekannt"
 
-#: src/features/usage/components/spend-view.tsx:66
+#: src/features/usage/components/spend-view.tsx:67
 msgid "Unknown model"
 msgstr "Unbekanntes Modell"
 
@@ -8639,7 +8641,7 @@ msgstr "Violett"
 msgid "Voice"
 msgstr "Spracheingabe"
 
-#: src/features/threads/utils.ts:1247
+#: src/features/threads/utils.ts:1266
 msgid "Voice model ready. Click the microphone to dictate."
 msgstr "Sprachmodell bereit. Klicke auf das Mikrofon zum Diktieren."
 
@@ -8773,11 +8775,11 @@ msgstr "Gearbeitet"
 msgid "Worked {0}"
 msgstr "Gearbeitet {0}"
 
-#: src/features/threads/utils.ts:726
+#: src/features/threads/utils.ts:728
 msgid "Worked {duration}"
 msgstr "Gearbeitet {duration}"
 
-#: src/features/threads/utils.ts:728
+#: src/features/threads/utils.ts:730
 msgid "Worked {duration} · ${cost}"
 msgstr "Gearbeitet {duration} · ${cost}"
 

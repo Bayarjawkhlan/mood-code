@@ -6,8 +6,9 @@ import { AgentLogo } from '@/features/threads/components/agent-logo'
 import { CLOCK, DAY, WEEKDAY_DAY, formatClock, formatDate, useDateFormat } from '@/lib/dates'
 import { formattingLocale, useTranslate } from '@/lib/i18n'
 import type { UsageDashboard, UsageTotals } from '@/lib/ipc'
+import { formatCompact, formatCompactDollars, formatDollars } from '@/lib/numbers'
 import { BREAKDOWNS, TOKEN_KINDS } from '../constants'
-import { formatCompactCost, formatCost, formatShare, formatTokens, knownCost, processedTokens } from '../format'
+import { formatShare, knownCost, processedTokens } from '../format'
 import { useUsageDashboard } from '../store'
 import type { BreakdownRow, TokenKind } from '../types'
 import { AreaChart } from './area-chart'
@@ -45,9 +46,9 @@ export const SpendView = ({ dashboard, mode }: SpendViewProps) => {
   const measure = (totals: UsageTotals) => (isCost ? knownCost(totals) : processedTokens(totals.tokens))
   const showCost = (totals: UsageTotals) => {
     const cost = knownCost(totals)
-    return cost === null ? '—' : formatCost(cost, locale)
+    return cost === null ? '—' : formatDollars(cost, locale)
   }
-  const showTokens = (value: number) => formatTokens(value, locale)
+  const showTokens = (value: number) => formatCompact(value, locale)
   const sessionsText = (count: number) => plural(count, { one: '# session', other: '# sessions' })
   const whole = measure(total) ?? 0
   const showShare = (value: number | null) => (value === null ? '—' : formatShare(value, whole, locale))
@@ -87,7 +88,7 @@ export const SpendView = ({ dashboard, mode }: SpendViewProps) => {
     { label: t`Cached input`, value: showTokens(total.tokens.cacheRead) },
     { label: t`Uncached input`, value: showTokens(total.tokens.input + total.tokens.cacheWrite) },
     { label: t`Output`, value: showTokens(total.tokens.output) },
-    ...(isCost ? [{ label: t`Cache savings`, value: formatCost(total.cost.savings, locale) }] : [])
+    ...(isCost ? [{ label: t`Cache savings`, value: formatDollars(total.cost.savings, locale) }] : [])
   ]
 
   return (
@@ -132,8 +133,8 @@ export const SpendView = ({ dashboard, mode }: SpendViewProps) => {
           label={chartTitle}
           points={points}
           color={provider ? PROVIDER_ACCENTS[provider] : 'var(--chart-1)'}
-          formatValue={(value) => (isCost ? formatCost(value, locale) : showTokens(value))}
-          formatAxis={(value) => (isCost ? formatCompactCost(value, locale) : showTokens(value))}
+          formatValue={(value) => (isCost ? formatDollars(value, locale) : showTokens(value))}
+          formatAxis={(value) => (isCost ? formatCompactDollars(value, locale) : showTokens(value))}
           formatTick={(start) => (hourly ? formatClock(start) : formatDate(start, DAY))}
           formatPoint={(start) => (hourly ? formatDate(start, { ...DAY, ...CLOCK }) : formatDate(start, WEEKDAY_DAY))}
         />
@@ -159,7 +160,7 @@ export const SpendView = ({ dashboard, mode }: SpendViewProps) => {
               color: kind.color,
               value: kindValue(kind.id)
             }))}
-            format={(value) => (isCost ? formatCost(value, locale) : showTokens(value))}
+            format={(value) => (isCost ? formatDollars(value, locale) : showTokens(value))}
           />
         </Card>
       </div>

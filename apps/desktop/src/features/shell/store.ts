@@ -22,6 +22,9 @@ type LayoutStore = {
   terminalHeight: number
   rightSidebarWidth: number
   zoom: number
+  isFullscreen: boolean
+  // The thread whose actions card has no room beside the chat, so the top bar offers it as a popover.
+  threadCardOverflow: string | null
   toggleIdeView: () => void
   leaveIdeView: () => void
   toggleSidebar: () => void
@@ -36,6 +39,8 @@ type LayoutStore = {
   setRightSidebarWidth: (rightSidebarWidth: number) => void
   zoomBy: (steps: number) => void
   resetZoom: () => void
+  setFullscreen: (isFullscreen: boolean) => void
+  setThreadCardOverflow: (threadId: string | null) => void
 }
 
 const leftIdeView = (state: LayoutStore, ideView: IdeView) => ({
@@ -55,6 +60,8 @@ export const useLayout = create<LayoutStore>()((set) => ({
   terminalHeight: DEFAULT_TERMINAL_HEIGHT,
   rightSidebarWidth: DEFAULT_RIGHT_SIDEBAR_WIDTH,
   zoom: 1,
+  isFullscreen: false,
+  threadCardOverflow: null,
   toggleIdeView: () =>
     set((state) =>
       state.ideView
@@ -83,5 +90,7 @@ export const useLayout = create<LayoutStore>()((set) => ({
   setTerminalHeight: (terminalHeight) => set({ terminalHeight: Math.round(terminalHeight) }),
   setRightSidebarWidth: (rightSidebarWidth) => set({ rightSidebarWidth: Math.round(rightSidebarWidth) }),
   zoomBy: (steps) => set((state) => ({ zoom: steppedZoom(state.zoom, steps) })),
-  resetZoom: () => set({ zoom: 1 })
+  resetZoom: () => set({ zoom: 1 }),
+  setFullscreen: (isFullscreen) => set({ isFullscreen }),
+  setThreadCardOverflow: (threadCardOverflow) => set({ threadCardOverflow })
 }))

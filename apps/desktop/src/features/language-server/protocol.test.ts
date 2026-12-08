@@ -10,10 +10,12 @@ import {
   nextDiagnostic,
   pathFromUri,
   splitHover,
+  stringContentRange,
   toEditorDiagnostics,
   toOffset,
   toPosition,
   uriFromPath,
+  urlRangeAt,
   worstSeverity
 } from './protocol'
 import type { EditorDiagnostic } from './types'
@@ -186,5 +188,29 @@ describe('definitions', () => {
       { path: '/p/@types/b.d.ts', range: r }
     ])
     expect(definitionTargets(null)).toEqual([])
+  })
+})
+
+describe('link ranges', () => {
+  it('finds the whole URL under the pointer, without trailing punctuation', () => {
+    const text = '// see https://example.com/a/b?q=1. and more'
+    expect(urlRangeAt(text, 10)).toEqual({ from: 7, to: 34, url: 'https://example.com/a/b?q=1' })
+    expect(urlRangeAt(text, 33)).toEqual({ from: 7, to: 34, url: 'https://example.com/a/b?q=1' })
+    expect(urlRangeAt(text, 34)).toBeNull()
+    expect(urlRangeAt(text, 2)).toBeNull()
+    expect(urlRangeAt("fetch('http://localhost:3000/api')", 12)).toEqual({
+      from: 7,
+      to: 32,
+      url: 'http://localhost:3000/api'
+    })
+  })
+
+  it('covers a string literal between its quotes', () => {
+    expect(stringContentRange("'@/core/core.module'", 20)).toEqual({ from: 21, to: 39 })
+    expect(stringContentRange('"./a.json"', 0)).toEqual({ from: 1, to: 9 })
+    expect(stringContentRange('`x`', 5)).toEqual({ from: 6, to: 7 })
+    expect(stringContentRange('core.module', 4)).toEqual({ from: 4, to: 15 })
+    expect(stringContentRange("''", 0)).toBeNull()
+    expect(stringContentRange('`a\nb`', 0)).toBeNull()
   })
 })

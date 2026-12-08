@@ -8,6 +8,7 @@ import {
   EditorSelection,
   EditorState,
   Facet,
+  Prec,
   RangeSetBuilder,
   StateEffect,
   StateField
@@ -825,11 +826,14 @@ export const promptExtensions: Extension = [
   composerTheme
 ]
 
-export const sentPromptTheme = EditorView.theme({
-  '&': { maxHeight: 'none' },
-  '.cm-scroller': { overflow: 'visible' },
-  '.cm-content': { minHeight: '0', caretColor: 'transparent' }
-})
+// Above the composer theme, whose two-line min-height would leave a blank line under a one-line bubble.
+export const sentPromptTheme = Prec.highest(
+  EditorView.theme({
+    '&': { maxHeight: 'none' },
+    '.cm-scroller': { overflow: 'visible' },
+    '.cm-content': { minHeight: '0', caretColor: 'transparent' }
+  })
+)
 
 type CommandCompletion = Completion & { description?: string }
 

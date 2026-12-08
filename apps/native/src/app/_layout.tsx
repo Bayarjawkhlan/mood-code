@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 
-import { Appearance } from 'react-native'
+import { Appearance, useColorScheme } from 'react-native'
 
 import { I18nProvider } from '@lingui/react'
 import { useLingui } from '@lingui/react/macro'
@@ -11,11 +11,14 @@ import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
+import { AlertBanner } from '@/components/alert-banner'
 import { initSession } from '@/connection/session'
 import { activateLanguage, i18n } from '@/locales/i18n'
 import { useConnection } from '@/stores/connection'
 import { FONTS, FONT_ASSETS } from '@/theme/fonts'
-import { useTheme } from '@/theme/use-theme'
+import type { Palette } from '@/theme/palette'
+import { paletteFor } from '@/theme/themes'
+import { ThemeFamilyContext } from '@/theme/use-theme'
 
 void SplashScreen.preventAutoHideAsync()
 
@@ -27,8 +30,7 @@ async function bootstrap() {
 
 let started = false
 
-function AppStack() {
-  const theme = useTheme()
+function AppStack({ theme }: { theme: Palette }) {
   const { t } = useLingui()
 
   const sheet = {
@@ -49,20 +51,26 @@ function AppStack() {
         headerTitleStyle: { fontFamily: FONTS.bold, color: theme.text }
       }}
     >
-      <Stack.Screen name='(main)/index' options={{ headerShown: false }} />
+      <Stack.Screen name='(main)' options={{ headerShown: false }} />
       <Stack.Screen name='(onboarding)/welcome' options={{ headerShown: false, animation: 'fade' }} />
       <Stack.Screen
         name='(onboarding)/scan'
         options={{ title: t`Scan QR code`, headerTransparent: true, headerTintColor: '#FFFFFF' }}
       />
       <Stack.Screen name='pair' options={{ headerShown: false, gestureEnabled: false }} />
-      <Stack.Screen name='new-thread' options={sheet} />
+      <Stack.Screen name='new-thread' options={{ ...sheet, sheetAllowedDetents: [1] }} />
       <Stack.Screen name='settings' options={sheet} />
-      <Stack.Screen name='licenses' options={{ ...sheet, headerShown: true, title: t`Licenses` }} />
       <Stack.Screen name='thread/[threadId]/index' options={{ headerShown: false }} />
       <Stack.Screen name='thread/[threadId]/files' options={{ headerShown: false }} />
       <Stack.Screen name='thread/[threadId]/file' options={{ headerShown: false }} />
+      <Stack.Screen name='thread/[threadId]/changes' options={{ headerShown: false }} />
+      <Stack.Screen name='thread/[threadId]/diff' options={{ headerShown: false }} />
+      <Stack.Screen name='thread/[threadId]/commit' options={sheet} />
+      <Stack.Screen name='thread/[threadId]/branches' options={sheet} />
       <Stack.Screen name='terminal/[terminalId]' options={{ headerShown: false }} />
+      <Stack.Screen name='pull/index' options={{ headerShown: false }} />
+      <Stack.Screen name='pull/file' options={{ headerShown: false }} />
+      <Stack.Screen name='pull/reply' options={sheet} />
     </Stack>
   )
 }
@@ -72,8 +80,10 @@ export default function RootLayout() {
   const ready = useConnection((state) => state.ready)
   const appearance = useConnection((state) => state.settings.appearance)
   const language = useConnection((state) => state.settings.language)
+  const family = useConnection((state) => state.settings.theme)
   const systemLocales = useLocales()
-  const theme = useTheme()
+  const scheme = useColorScheme()
+  const theme = paletteFor(family, scheme === 'dark' ? 'dark' : 'light')
 
   useEffect(() => {
     if (started) return
@@ -114,10 +124,13 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <I18nProvider i18n={i18n}>
-        <ThemeProvider value={navigationTheme}>
-          <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
-          <AppStack />
-        </ThemeProvider>
+        <ThemeFamilyContext value={family}>
+          <ThemeProvider value={navigationTheme}>
+            <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
+            <AppStack theme={theme} />
+            <AlertBanner />
+          </ThemeProvider>
+        </ThemeFamilyContext>
       </I18nProvider>
     </GestureHandlerRootView>
   )

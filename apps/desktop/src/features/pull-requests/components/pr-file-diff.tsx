@@ -5,6 +5,7 @@ import { useLingui } from '@lingui/react/macro'
 import { useEffect, useRef, useState } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ignoringWhitespace, languageCompartment, loadLanguage, readOnlyExtensions } from '@/features/editor/utils'
+import { reviewNotesExtension } from '@/features/review-notes/extension'
 import { DIFF_CONTEXT_OPTIONS } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
 import { ipc } from '@/lib/ipc'
@@ -15,9 +16,9 @@ type Versions = { original: string; modified: string }
 
 type Load = { key: string } & ({ status: 'ready'; versions: Versions } | { status: 'failed'; message: string })
 
-type PrFileDiffProps = { repo: string; base: string; head: string; file: PrFile }
+type PrFileDiffProps = { repo: string; base: string; head: string; file: PrFile; reviewKey: string }
 
-export const PrFileDiff = ({ repo, base, head, file }: PrFileDiffProps) => {
+export const PrFileDiff = ({ repo, base, head, file, reviewKey }: PrFileDiffProps) => {
   const { t } = useLingui()
   const fontSize = useSettings((state) => state.editorFontSize)
   const wordWrap = useSettings((state) => state.diffWordWrap)
@@ -59,12 +60,14 @@ export const PrFileDiff = ({ repo, base, head, file }: PrFileDiffProps) => {
     const { lines } = DIFF_CONTEXT_OPTIONS.find((option) => option.id === context) ?? DIFF_CONTEXT_OPTIONS[0]
     const collapseUnchanged = lines === null ? undefined : { margin: lines, minSize: lines * 2 }
     const diffConfig = hideWhitespace ? ignoringWhitespace : undefined
+    const oldNotes = reviewNotesExtension({ key: reviewKey, path: file.path, side: 'old' })
+    const newNotes = reviewNotesExtension({ key: reviewKey, path: file.path, side: 'new' })
     let views: Array<EditorView>
     let destroy: () => void
     if (layout === 'split') {
       const merge = new MergeView({
-        a: { doc: versions.original, extensions },
-        b: { doc: versions.modified, extensions },
+        a: { doc: versions.original, extensions: [extensions, oldNotes] },
+        b: { doc: versions.modified, extensions: [extensions, newNotes] },
         parent: host,
         gutter: true,
         collapseUnchanged,
@@ -79,6 +82,7 @@ export const PrFileDiff = ({ repo, base, head, file }: PrFileDiffProps) => {
           doc: versions.modified,
           extensions: [
             extensions,
+            newNotes,
             unifiedMergeView({
               original: versions.original,
               gutter: true,
@@ -100,7 +104,7 @@ export const PrFileDiff = ({ repo, base, head, file }: PrFileDiffProps) => {
       isCurrent = false
       destroy()
     }
-  }, [versions, layout, context, hideWhitespace, fontSize, wordWrap, showLineNumbers, file.path])
+  }, [versions, layout, context, hideWhitespace, fontSize, wordWrap, showLineNumbers, file.path, reviewKey])
 
   if (load?.key === key && load.status === 'failed') {
     return <p className='p-4 text-sm text-muted-foreground'>{load.message}</p>

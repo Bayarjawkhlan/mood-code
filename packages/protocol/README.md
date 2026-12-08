@@ -78,6 +78,48 @@ desktop app's own JSON (`unknown` in TypeScript): both ends must run the same ap
 `hello`. `ProjectView` and `ThreadSummary` carry `environmentName` when the desktop relays them from one of its
 environments to a phone.
 
+A desktop that lists `newThread.v1` answers `newThreadOptions` (its provider accounts and their models, the choice a new
+thread would start with, the project's branch) and takes `startThread` without a `projectId` (a thread with no
+project), with a `choice` (account, model, effort; access stays the desktop's) and with `images`. A client checks the
+capability before sending any of them: an older desktop refuses a `startThread` without a `projectId`.
+
+A desktop that lists `promptImages.v1` takes `images` on `sendPrompt`, and a prompt with images and no text. An older
+desktop ignores the field and sends the text alone, so a client checks the capability before offering to attach.
+
+A desktop that lists `archive.v1` answers `listArchivedThreads` (its own archived threads, newest first; environments
+keep theirs) and takes `archive` with `archived: false` or `true`. An unarchived thread comes back through the usual
+`threadCreated` event.
+
+A desktop that lists `unread.v1` takes `markUnread`: the phone marks a thread read when it opens it and unread by hand,
+and the desktop's thread list follows. An older desktop answers `unknownCommand`, so a client checks the capability
+first and keeps its read mark local.
+
+A desktop that lists `serverSettings.v1` answers `getServerSettings` with the part of its settings a phone may see:
+the default access level and model, its provider accounts (state, a masked email, the plan, whether it can sign in or
+out) and the switches on its allow-list. `setServerSetting` changes one of them and answers with the whole view; the
+desktop refuses a key or value that is not on its allow-list with `badRequest`. `accountAction` signs an account in
+or out in a terminal tab on the desktop (signing in may need its browser there). Every change, from the desktop or any
+phone, is broadcast as `serverSettingsChanged`.
+
+A desktop that lists `usage.v1` answers `getUsage` (cost and processed tokens over a range, per hour for `24h` and per
+day otherwise, and per provider) and `getUsageLimits` (each signed-in account's session and weekly windows).
+
+A desktop that lists `pullRequests.v1` answers `listPullRequests` (GitHub pull requests of its projects' repositories,
+its environments' included, 30 a page with a cursor, filtered by state, scope, labels, author and projects),
+`getPullRequest` (body, checks, reviewers, activity and changed files with GitHub's patch per file) and
+`actOnPullRequest` (merge with a method, approve, request changes, comment). It runs them with its own `gh`, so an
+environment only answers `listPullRequestRepos` with its projects' repositories. Failures (`gh` missing or signed out,
+GitHub turned off in its settings) come back as `invalidState` with a message the phone shows as it is. Times are
+milliseconds since the epoch.
+
+A desktop that lists `git.v1` runs git on a thread's folder (its worktree, else its project) with the same code as
+its Git tab: `gitStatus` (branch, upstream, remote, ahead and behind, changed files with their line counts),
+`gitDiff` (one file's unified diff against HEAD), `gitBranches`, `gitGenerateMessage` (its commit message
+generator), `gitCommit` (every change or the chosen paths, then optionally push or push and open a pull request),
+`gitPush` (sets the upstream when missing, never forced), `gitDiscard` (one file; an untracked file goes to the
+Trash) and `gitSwitchBranch` (refused on a worktree thread). Everything but status, diff and branches is refused with
+`invalidState` while an agent works in that folder.
+
 ## Plaintext signals are advisory
 
 WebSocket close codes (4403 included) and `hsError` frames travel in plaintext, so anyone on the path can forge them.

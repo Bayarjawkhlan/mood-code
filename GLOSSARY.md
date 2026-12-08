@@ -10,6 +10,10 @@ Restored from the Archived group in Settings → Projects.
 
 **No-project thread**: a thread not tied to a project; it works in its own scratch folder.
 
+**Worktree**: a separate checkout of a project on its own branch (`mood/<name>`), made by git for one thread so its
+agent's changes stay apart from the project folder and from other threads. Chosen as **New worktree** when starting
+a thread, against **Current checkout** (the project folder itself).
+
 **Provider**: an agent CLI the app drives: Claude (Claude Code), Codex (GPT), OpenCode, Gemini (Gemini CLI) or
 Muse Code. A configured copy of one (its own config folder, path, models) is a **provider instance**.
 
@@ -21,6 +25,9 @@ no-project thread. Called a session before [ADR 0014](docs/adr/0014-session-rena
 only the provider CLI's own session, which a thread keeps open and resumes by its id.
 
 **Turn**: one prompt from the user and everything the agent does in reply until it finishes, fails or is stopped.
+
+**Prompt cache countdown**: the timer beside a Claude thread's composer showing how long the provider's prompt cache
+stays warm after the last turn, while a reply rereads the thread at the cached price.
 
 **Queue** (waiting list): prompts the user sent while a turn was running; they are sent one by one as turns end.
 
@@ -42,6 +49,13 @@ snoozing or archiving it takes the pin away; auto-settle leaves it alone.
 
 **Archived thread**: a thread the user hid from the thread list without deleting it; its history is kept. Unlike a
 settled thread it is not listed at all, only in Settings → Archive, where it is restored or deleted.
+
+**Unread thread**: a thread whose finished turn the user has not opened yet, or one marked unread by hand; it shows
+a blue dot until opened.
+
+**Inbox**: the page that lists, across every project and environment, the threads that need the user (approvals,
+questions, failed turns not yet opened), the ones working, and finished unread ones. Its count is Needs you plus
+unread.
 
 **Usage**: how much of an account's rate-limit windows (5-hour, weekly, weekly per model) is left, and when
 each resets.
@@ -68,6 +82,11 @@ options or typing an own answer; the answers go to the agent together once the u
 
 **Project script**: a named command saved for one project (for example `pnpm dev`), run from the Scripts tab or its
 shortcut in a terminal tab of its own.
+
+**Saved prompt**: a named prompt or terminal command the user keeps for all projects or one, set in Settings → Saved
+prompts. A prompt is inserted from the composer's `/` list or sent from the palette; a terminal command runs in a new
+terminal tab or in a tab's menu. `{{selection}}` and `{{file}}` in its text take the editor's selection and open
+file. Unlike a project script it has no shortcut or Scripts tab entry.
 
 **Command history**: the commands run in Mood Code's terminals, kept per project; a command run inside one project is
 only suggested in that project. Outside any project, history is kept per folder.
@@ -107,8 +126,10 @@ Mood Code over the network, listed in Settings → Devices with its name, platfo
 revoked or the pairing key is reset.
 
 **Environment**: a machine that runs Mood Code's backend and can run threads. This Mac is the **local environment**;
-others are **remote environments**, added over SSH or by a remote link. A project belongs to one environment, and its
-threads, terminals and files live there. Not a **Paired device**: a phone drives environments, it never is one.
+others are **remote environments**, added over SSH or by a remote link. Mainly an environment is extra compute: a
+thread of a project on this Mac can run its turns there, on a mirror of the project, and the changed files come back
+(the thread **runs on** that environment). A remote environment's own projects, with their threads, terminals and
+files, can show here too. Not a **Paired device**: a phone drives environments, it never is one.
 
 **Phone app**: Mood Code on an iPhone or Android phone. Once paired, it lists and drives the desktop's threads,
 terminals and project files. "Native" names only its folder and package, and "mobile app" is not a term.

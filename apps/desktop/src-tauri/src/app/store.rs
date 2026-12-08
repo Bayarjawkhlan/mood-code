@@ -52,8 +52,16 @@ pub fn read_state(path: &Path) -> AppResult<Option<serde_json::Value>> {
     }
 }
 
+// Only the main window owns the saved state; an IDE window holds a read-only copy of it.
 #[tauri::command]
-pub async fn save_state(app: AppHandle, state: serde_json::Value) -> AppResult<()> {
+pub async fn save_state(
+    app: AppHandle,
+    window: tauri::Window,
+    state: serde_json::Value,
+) -> AppResult<()> {
+    if window.label() != crate::app::window::MAIN_WINDOW {
+        return Err(AppError::msg("Only the main window saves the app state."));
+    }
     let path = state_file(&app)?;
     blocking(move || write_atomic(&path, &serde_json::to_vec_pretty(&state)?)).await
 }

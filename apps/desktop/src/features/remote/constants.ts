@@ -16,6 +16,10 @@ export const MESSAGE_TEXT_MAX_BYTES = 64 * 1024
 export const TRANSCRIPT_PAGE_MAX_BYTES = 1024 * 1024
 // A desktop client's whole-thread reply, under the 4 MB frame limit with room for the envelope.
 export const DESKTOP_THREAD_MAX_BYTES = 3 * 1024 * 1024
+// Under the bridge's 10 s dispatch timeout, with room for the git status read beside it.
+export const CATALOG_WAIT_MS = 4_000
+// Under the same 10 s timeout; an account that answers later shows its last read.
+export const LIMITS_WAIT_MS = 5_000
 
 export const ADDRESS_REFRESH_MS = 30_000
 

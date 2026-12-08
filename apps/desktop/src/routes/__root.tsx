@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Outlet, createRootRoute, useParams, useRouter } from '@tanstack/react-router'
+import { Outlet, createRootRoute, useMatch, useNavigate, useParams } from '@tanstack/react-router'
 import { usePanelRef } from 'react-resizable-panels'
 import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
@@ -13,11 +13,17 @@ import { useFiles } from '@/features/files/store'
 import { BranchGuardDialog } from '@/features/git/components/branch-guard-dialog'
 import { CommitDialog } from '@/features/git/components/commit-dialog'
 import { useGit } from '@/features/git/store'
+import { IdeWorkbench } from '@/features/ide-window/components/ide-workbench'
+import { syncAcrossWindows, watchSettingsRequests } from '@/features/ide-window/utils'
+import { watchTray } from '@/features/inbox/utils'
 import { watchMemory } from '@/features/memory/utils'
+import { watchDockBadge, watchNotificationClicks } from '@/features/notifications/utils'
 import { PullRequestsDialog } from '@/features/pull-requests/components/pull-requests-dialog'
 import { watchPullRequests } from '@/features/pull-requests/utils'
 import { watchRemote } from '@/features/remote/utils'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
+import { SavedPromptDialog } from '@/features/saved-prompts/components/saved-prompt-dialog'
+import { SavedPromptPicker } from '@/features/saved-prompts/components/saved-prompt-picker'
 import { startScheduler } from '@/features/schedules/utils'
 import { SettingsDialog } from '@/features/settings/components/settings-dialog'
 import { QuitHandler } from '@/features/shell/components/quit-handler'
@@ -25,7 +31,7 @@ import { RememberedPanel } from '@/features/shell/components/remembered-panel'
 import { TitleRow } from '@/features/shell/components/title-row'
 import { TopBar } from '@/features/shell/components/top-bar'
 import { useLayout } from '@/features/shell/store'
-import { applyZoom } from '@/features/shell/utils'
+import { applyZoom, watchFullscreen } from '@/features/shell/utils'
 import { CommandPalette } from '@/features/shortcuts/components/command-palette'
 import { ShortcutHandler } from '@/features/shortcuts/components/shortcut-handler'
 import { AppSidebar } from '@/features/sidebar/components/app-sidebar'
@@ -33,19 +39,23 @@ import { NewThreadPalette } from '@/features/sidebar/components/new-thread-palet
 import { SimulatorPicker } from '@/features/simulators/components/simulator-picker'
 import { ThreadDragLayer } from '@/features/splits/components/thread-drag-layer'
 import { TerminalPanel } from '@/features/terminal/components/terminal-panel'
-import { watchTerminalFocus } from '@/features/terminal/utils'
+import { revealTerminalTab, watchTerminalFocus } from '@/features/terminal/utils'
 import { GrantDirsDialog } from '@/features/threads/components/grant-dirs-dialog'
-import { watchAutoSettle, watchKeepAwake, watchLimitResumes } from '@/features/threads/utils'
+import { openThreadById, watchAutoSettle, watchKeepAwake, watchLimitResumes } from '@/features/threads/utils'
 import { watchUpdates } from '@/features/updates/utils'
 import { UsageDashboard } from '@/features/usage/components/usage-dashboard'
 import { useWorkspace } from '@/features/workspace/store'
 import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspace/utils'
+import { WorktreeDialogs } from '@/features/worktrees/components/worktree-dialogs'
+import { isIdeWindow } from '@/lib/window'
 
-export const Route = createRootRoute({ component: Page })
+// An IDE window shows only the editor, the bottom panel and the right sidebar, whatever its URL.
+export const Route = createRootRoute({ component: isIdeWindow ? IdeWorkbench : Page })
 
 function Page() {
   const { threadId } = useParams({ strict: false })
-  const router = useRouter()
+  const navigate = useNavigate()
+  const isInbox = useMatch({ from: '/threads/inbox', shouldThrow: false }) !== undefined
 
   const location = useActiveLocation()
   const shownRoot = location?.root ?? null
@@ -56,8 +66,7 @@ function Page() {
   const refreshFiles = useFiles((state) => state.refreshLoaded)
   const refreshGit = useGit((state) => state.refresh)
   const draftOpen = useWorkspace((state) => state.draftOpen)
-  const isIdeView = useLayout((state) => state.ideView !== null)
-  const sidebarOpen = useLayout((state) => state.sidebarOpen && state.ideView === null)
+  const sidebarOpen = useLayout((state) => state.sidebarOpen)
   const rightSidebarOpen = useLayout((state) => state.rightSidebarOpen)
   const terminalOpen = useLayout((state) => state.terminalOpen)
   const zoom = useLayout((state) => state.zoom)
@@ -77,12 +86,20 @@ function Page() {
 
   useEffect(() => watchTerminalFocus(), [])
 
+  useEffect(() => watchFullscreen(), [])
+
   useEffect(() => watchKeepAwake(), [])
 
   useEffect(() => watchAutoSettle(), [])
   useEffect(() => watchUpdates(), [])
 
   useEffect(() => watchLimitResumes(), [])
+
+  useEffect(() => watchNotificationClicks({ thread: openThreadById, terminal: revealTerminalTab }), [])
+
+  useEffect(() => watchDockBadge(), [])
+
+  useEffect(() => watchTray(navigate), [navigate])
 
   useEffect(() => watchRemote(), [])
 
@@ -94,17 +111,9 @@ function Page() {
 
   useEffect(() => startScheduler(), [])
 
-  // Opening a thread or a draft always navigates; IDE view turns off once the route has changed, since the thread area
-  // mounting on the old route would close the draft. The launch load has no `fromLocation` and keeps IDE view.
-  useEffect(
-    () =>
-      router.subscribe('onResolved', ({ fromLocation, toLocation }) => {
-        if (!fromLocation) return
-        const opensThread = toLocation.pathname.startsWith('/threads') || useWorkspace.getState().draftOpen
-        if (opensThread) useLayout.getState().leaveIdeView()
-      }),
-    [router]
-  )
+  useEffect(() => syncAcrossWindows(), [])
+
+  useEffect(() => watchSettingsRequests(), [])
 
   useEffect(() => {
     applyZoom(zoom)
@@ -150,9 +159,8 @@ function Page() {
     if (isUserInteraction && height) setTerminalHeight(height)
   }
 
-  const hasEditorPanel = hasEditor || isIdeView
-  const hasEditorArea = hasEditorPanel || terminalOpen
-  const hasThreadArea = !isIdeView && (threadId !== undefined || draftOpen || !hasEditorArea)
+  const hasEditorArea = hasEditor || terminalOpen
+  const hasThreadArea = threadId !== undefined || isInbox || draftOpen || !hasEditorArea
   return (
     <>
       <ResizablePanelGroup orientation='horizontal' className='h-full' onLayoutChanged={handleOuterLayoutChanged}>
@@ -193,12 +201,12 @@ function Page() {
                     className='h-full'
                     onLayoutChanged={handleEditorAreaLayoutChanged}
                   >
-                    {hasEditorPanel ? (
+                    {hasEditor ? (
                       <ResizablePanel id='editor' minSize={120}>
                         <EditorPanel />
                       </ResizablePanel>
                     ) : null}
-                    {hasEditorPanel && terminalOpen ? <ResizableHandle /> : null}
+                    {hasEditor && terminalOpen ? <ResizableHandle /> : null}
                     {terminalOpen ? (
                       <RememberedPanel id='bottom-panel' sizeKey='terminalHeight' panelRef={terminalRef} minSize={100}>
                         <TerminalPanel />
@@ -239,9 +247,12 @@ function Page() {
       <CommandPalette />
       <NewThreadPalette />
       <SettingsDialog />
+      <SavedPromptPicker />
+      <SavedPromptDialog />
       <SimulatorPicker />
       <UsageDashboard />
       <PullRequestsDialog />
+      <WorktreeDialogs />
       <ThreadDragLayer />
       <QuitHandler />
     </>

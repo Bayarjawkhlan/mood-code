@@ -3,6 +3,7 @@ import { createFileRoute, useMatch, useNavigate, useParams } from '@tanstack/rea
 import { useGroupRef } from 'react-resizable-panels'
 import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
+import { isRemoteThread } from '@/features/environments/utils'
 import { SplitPane } from '@/features/splits/components/split-pane'
 import { SplitThreadPicker } from '@/features/splits/components/split-thread-picker'
 import { MIN_SPLIT_WIDTH } from '@/features/splits/constants'
@@ -10,6 +11,7 @@ import { useSplits } from '@/features/splits/store'
 import { isRestoredFocus, splitKey, splitsLayout, takeStartupSplit } from '@/features/splits/utils'
 import { useThreadNavigator } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
+import { setThreadUnread } from '@/features/workspace/utils'
 
 export const Route = createFileRoute('/threads')({
   beforeLoad: ({ preload }) => {
@@ -21,6 +23,7 @@ export const Route = createFileRoute('/threads')({
 function Page() {
   const { threadId, subThreadId, scheduleId } = useParams({ strict: false })
   const isSchedulesList = useMatch({ from: '/threads/schedules', shouldThrow: false }) !== undefined
+  const isInbox = useMatch({ from: '/threads/inbox', shouldThrow: false }) !== undefined
   const navigate = useNavigate()
 
   const splits = useSplits((state) => state.splits)
@@ -47,13 +50,18 @@ function Page() {
     if (threadId !== undefined) useSplits.getState().show(threadId, subThreadId ?? null)
     else if (scheduleId !== undefined) useSplits.getState().showPage({ kind: 'schedule', scheduleId })
     else if (isSchedulesList) useSplits.getState().showPage({ kind: 'schedules' })
-  }, [threadId, subThreadId, scheduleId, isSchedulesList])
+    else if (isInbox) useSplits.getState().showPage({ kind: 'inbox' })
+  }, [threadId, subThreadId, scheduleId, isSchedulesList, isInbox])
 
   useEffect(() => {
     const { splits: current, focused: index } = useSplits.getState()
     const target = current[index]
     if (!target) {
       void navigate({ to: '/' })
+      return
+    }
+    if (target.page?.kind === 'inbox') {
+      if (!isInbox) void navigate({ to: '/threads/inbox' })
       return
     }
     if (target.page?.kind === 'schedules') {
@@ -74,10 +82,12 @@ function Page() {
         params: { threadId: target.threadId, subThreadId: target.subId }
       })
     }
-  }, [focusedKey, threadId, subThreadId, scheduleId, isSchedulesList, navigate])
+  }, [focusedKey, threadId, subThreadId, scheduleId, isSchedulesList, isInbox, navigate])
 
   useEffect(() => {
     if (focusedThreadId === null || !focusedExists) return
+    // openThread clears the mark here only; the environment that runs the thread must hear it too.
+    if (isRemoteThread(focusedThreadId)) setThreadUnread(focusedThreadId, false)
     openThread(focusedThreadId, { keepActiveProject: isRestoredFocus(focusedKey) })
   }, [focusedThreadId, focusedKey, focusedExists, openThread])
 

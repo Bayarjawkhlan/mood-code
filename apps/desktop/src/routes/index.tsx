@@ -17,6 +17,9 @@ import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
 import { useDraftProject } from '@/features/workspace/utils'
+import { WorkspacePicker } from '@/features/worktrees/components/workspace-picker'
+import type { WorkspaceChoice } from '@/features/worktrees/types'
+import { effectiveWorkspace, useBranches } from '@/features/worktrees/utils'
 import { useNow } from '@/hooks/use-now'
 import { ChevronDownIcon } from 'lucide-react'
 
@@ -26,6 +29,7 @@ export const Route = createFileRoute('/')({
   beforeLoad: ({ preload }) => {
     if (preload) return
     const split = takeStartupSplit()
+    if (split?.page?.kind === 'inbox') throw redirect({ to: '/threads/inbox', replace: true })
     if (split?.page?.kind === 'schedules') throw redirect({ to: '/threads/schedules', replace: true })
     if (split?.page?.kind === 'schedule') {
       throw redirect({
@@ -69,6 +73,9 @@ function Page() {
   const [picked, setPicked] = useState<ModelChoice | null>(null)
   const projectId = project?.id ?? null
   const [pickedFor, setPickedFor] = useState(projectId)
+  const [pickedWorkspace, setPickedWorkspace] = useState<WorkspaceChoice | null>(null)
+  const isLocalProject = project !== null && environmentId === undefined
+  const branches = useBranches(isLocalProject ? project.path : null)
   const pendingDraft = draftPrompt && draftPrompt.projectId === project?.id ? draftPrompt : null
   const [seenDraft, setSeenDraft] = useState<typeof pendingDraft>(null)
   const now = useNow(NOW_TICK_MS)
@@ -77,6 +84,7 @@ function Page() {
   if (projectId !== pickedFor) {
     setPickedFor(projectId)
     setPicked(null)
+    setPickedWorkspace(null)
   }
 
   // A thread started from a GitHub issue opens here with its prompt typed in, not sent, on the default agent.
@@ -110,7 +118,8 @@ function Page() {
       void handleRemoteSubmit(project, submission)
       return true
     }
-    const thread = startThread(project?.id ?? null, choice, submission)
+    const base = workspace.kind === 'worktree' ? workspace.base : null
+    const thread = startThread(project?.id ?? null, choice, submission, base)
     void navigate({ to: '/threads/$threadId', params: { threadId: thread.id } })
     return true
   }
@@ -120,6 +129,8 @@ function Page() {
     now
   )
   const remoteChoice = picked ?? remoteProviders?.lastChoice ?? null
+  const workspace = effectiveWorkspace(pickedWorkspace, isLocalProject ? project : null, branches)
+  const isWorktree = workspace.kind === 'worktree'
   const projectName = project ? withEnvironment(project.name, environmentId, environments) : null
   return (
     <div data-drop-zone className='flex h-full flex-col items-center justify-center px-6 pb-[12vh]'>
@@ -176,6 +187,7 @@ function Page() {
             autoFocus
             composerRef={composerRef}
             choice={remoteChoice ?? choice}
+            projectId={project?.id ?? null}
             projectPath={null}
             environmentId={environmentId}
             onChoiceChange={setPicked}
@@ -186,7 +198,22 @@ function Page() {
             autoFocus
             composerRef={composerRef}
             choice={choice}
+            projectId={project?.id ?? null}
             projectPath={project?.path ?? null}
+            runsOn={project && !isWorktree ? (project.lastRunsOn ?? null) : undefined}
+            onRunsOnChange={(next) => {
+              if (project) useWorkspace.getState().updateProject(project.id, { lastRunsOn: next ?? undefined })
+            }}
+            workspaceSlot={
+              project ? (
+                <WorkspacePicker
+                  root={project.path}
+                  branches={branches}
+                  value={workspace}
+                  onChange={setPickedWorkspace}
+                />
+              ) : undefined
+            }
             onChoiceChange={handleChoiceChange}
             onSubmit={handleSubmit}
           />

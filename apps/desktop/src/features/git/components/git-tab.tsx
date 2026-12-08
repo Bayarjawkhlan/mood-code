@@ -6,6 +6,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
 import { IssuesButton } from '@/features/issues/components/issues-button'
 import { PullRequestsButton } from '@/features/pull-requests/components/pull-requests-button'
+import { ReviewBar } from '@/features/review-notes/components/review-bar'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { GitMissingAlert } from '@/features/source-control/components/git-missing-alert'
 import { useSourceControl } from '@/features/source-control/store'
@@ -75,13 +76,16 @@ export const GitTab = ({ location }: { location: ActiveLocation }) => {
           </EmptyContent>
         </Empty>
       ) : (
-        <ScrollArea className='min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!'>
-          <div className='flex flex-col gap-3 p-2'>
-            <GitActions root={root} />
-            <CommitBox root={root} />
-            <ChangesList root={root} />
-          </div>
-        </ScrollArea>
+        <>
+          <ReviewBar target={{ kind: 'local', root }} className='border-t' />
+          <ScrollArea className='min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!'>
+            <div className='flex flex-col gap-3 p-2'>
+              <GitActions root={root} />
+              <CommitBox root={root} />
+              <ChangesList root={root} />
+            </div>
+          </ScrollArea>
+        </>
       )}
     </div>
   )

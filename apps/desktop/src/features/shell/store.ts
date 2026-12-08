@@ -8,11 +8,7 @@ import {
 } from './constants'
 import { steppedZoom } from './utils'
 
-// While IDE view is on, it holds the right sidebar to put back when it turns off.
-type IdeView = { rightSidebarOpen: boolean; rightSidebarTab: RightSidebarTabId }
-
 type LayoutStore = {
-  ideView: IdeView | null
   sidebarOpen: boolean
   rightSidebarOpen: boolean
   rightSidebarTab: RightSidebarTabId
@@ -22,8 +18,9 @@ type LayoutStore = {
   terminalHeight: number
   rightSidebarWidth: number
   zoom: number
-  toggleIdeView: () => void
-  leaveIdeView: () => void
+  isFullscreen: boolean
+  // The thread whose actions card has no room beside the chat, so the top bar offers it as a popover.
+  threadCardOverflow: string | null
   toggleSidebar: () => void
   toggleRightSidebar: () => void
   showRightSidebar: (tab?: RightSidebarTabId) => void
@@ -36,16 +33,11 @@ type LayoutStore = {
   setRightSidebarWidth: (rightSidebarWidth: number) => void
   zoomBy: (steps: number) => void
   resetZoom: () => void
+  setFullscreen: (isFullscreen: boolean) => void
+  setThreadCardOverflow: (threadId: string | null) => void
 }
 
-const leftIdeView = (state: LayoutStore, ideView: IdeView) => ({
-  ideView: null,
-  rightSidebarOpen: ideView.rightSidebarOpen,
-  rightSidebarTab: ideView.rightSidebarOpen ? state.rightSidebarTab : ideView.rightSidebarTab
-})
-
 export const useLayout = create<LayoutStore>()((set) => ({
-  ideView: null,
   sidebarOpen: true,
   rightSidebarOpen: false,
   rightSidebarTab: 'files',
@@ -55,22 +47,9 @@ export const useLayout = create<LayoutStore>()((set) => ({
   terminalHeight: DEFAULT_TERMINAL_HEIGHT,
   rightSidebarWidth: DEFAULT_RIGHT_SIDEBAR_WIDTH,
   zoom: 1,
-  toggleIdeView: () =>
-    set((state) =>
-      state.ideView
-        ? leftIdeView(state, state.ideView)
-        : {
-            ideView: { rightSidebarOpen: state.rightSidebarOpen, rightSidebarTab: state.rightSidebarTab },
-            rightSidebarOpen: true,
-            rightSidebarTab: state.rightSidebarOpen ? state.rightSidebarTab : 'files'
-          }
-    ),
-  leaveIdeView: () => set((state) => (state.ideView ? leftIdeView(state, state.ideView) : state)),
-  // The threads sidebar is hidden in IDE view, so showing it leaves IDE view.
-  toggleSidebar: () =>
-    set((state) =>
-      state.ideView ? { ...leftIdeView(state, state.ideView), sidebarOpen: true } : { sidebarOpen: !state.sidebarOpen }
-    ),
+  isFullscreen: false,
+  threadCardOverflow: null,
+  toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
   toggleRightSidebar: () => set((state) => ({ rightSidebarOpen: !state.rightSidebarOpen })),
   showRightSidebar: (tab) =>
     set((state) => ({ rightSidebarOpen: true, rightSidebarTab: tab ?? state.rightSidebarTab })),
@@ -83,5 +62,7 @@ export const useLayout = create<LayoutStore>()((set) => ({
   setTerminalHeight: (terminalHeight) => set({ terminalHeight: Math.round(terminalHeight) }),
   setRightSidebarWidth: (rightSidebarWidth) => set({ rightSidebarWidth: Math.round(rightSidebarWidth) }),
   zoomBy: (steps) => set((state) => ({ zoom: steppedZoom(state.zoom, steps) })),
-  resetZoom: () => set({ zoom: 1 })
+  resetZoom: () => set({ zoom: 1 }),
+  setFullscreen: (isFullscreen) => set({ isFullscreen }),
+  setThreadCardOverflow: (threadCardOverflow) => set({ threadCardOverflow })
 }))

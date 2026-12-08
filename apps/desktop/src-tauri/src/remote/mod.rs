@@ -820,6 +820,22 @@ pub async fn remote_files_unwatch(
     .await
 }
 
+// A client's project is copied here to run its turns; the id is the client's project id, checked as a plain key.
+#[tauri::command]
+pub async fn remote_mirror_folder(app: tauri::AppHandle, project_id: String) -> AppResult<String> {
+    if !crate::environments::sync::is_key(&project_id) {
+        return Err(AppError::msg("That project id cannot name a folder."));
+    }
+    let folder = crate::app::store::user_dir(&app)?
+        .join("mirrors")
+        .join(project_id);
+    blocking(move || {
+        std::fs::create_dir_all(&folder)?;
+        Ok(folder.canonicalize()?.to_string_lossy().into_owned())
+    })
+    .await
+}
+
 // The folder a paired desktop chose for a new project, checked again to be inside home.
 #[tauri::command]
 pub async fn remote_project_folder(path: String) -> AppResult<String> {
@@ -869,7 +885,10 @@ pub fn on_page_load<R: tauri::Runtime>(
     webview: &tauri::Webview<R>,
     payload: &tauri::webview::PageLoadPayload<'_>,
 ) {
-    if payload.event() == tauri::webview::PageLoadEvent::Started {
+    // Only the main window attaches the bridge; an IDE window loading must not drop it.
+    if payload.event() == tauri::webview::PageLoadEvent::Started
+        && webview.label() == crate::app::window::MAIN_WINDOW
+    {
         webview.state::<Remote>().page_loading();
     }
 }

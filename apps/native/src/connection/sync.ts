@@ -1,7 +1,9 @@
 import type { Event } from '@mood-code/protocol'
 import type { ProtocolClient } from '@mood-code/protocol/client'
 
+import { noticeThreadChange } from '@/stores/alerts'
 import { useConnection } from '@/stores/connection'
+import { setServerSettings } from '@/stores/server-settings'
 import { patchThread, removeThread, setThreads, upsertThread, useThreads } from '@/stores/threads'
 import {
   appendItem,
@@ -41,6 +43,7 @@ function handleEvent(event: Event) {
     case 'threadCreated':
     case 'threadUpdated':
       assertShape(isRecord(event.thread) && typeof event.thread.id === 'string', event.type)
+      noticeThreadChange(useThreads.getState().threads[event.thread.id], event.thread, watched.has(event.thread.id))
       upsertThread(event.thread)
       return
     case 'threadRemoved':
@@ -107,6 +110,13 @@ function handleEvent(event: Event) {
     case 'deviceRevoked':
       onRevoked?.(event.reason ?? null)
       return
+    case 'serverSettingsChanged':
+      assertShape(
+        isRecord(event.settings) && Array.isArray(event.settings.accounts) && Array.isArray(event.settings.toggles),
+        event.type
+      )
+      setServerSettings(event.settings)
+      return
     default:
       // Unknown events from a newer desktop are ignored, as the protocol requires.
       return
@@ -140,6 +150,7 @@ export function attachClient(
   unsubscribe?.()
   active = client
   onRevoked = handlers.revoked
+  setServerSettings(null)
   unsubscribe = client.onEvent((event) => {
     try {
       handleEvent(event)

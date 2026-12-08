@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { useEnvironments } from '@/features/environments/store'
 import { revealInFinder } from '@/features/files/utils'
 import { ProjectMemoryGroup } from '@/features/memory/components/project-memory-group'
 import { ModelPicker } from '@/features/models/components/model-picker'
@@ -31,6 +32,7 @@ import {
   removeProjectImage,
   setProjectArchived
 } from '@/features/workspace/utils'
+import { ProjectWorktreesGroup } from '@/features/worktrees/components/project-worktrees-group'
 import { useTranslate } from '@/lib/i18n'
 import type { Access } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
@@ -62,6 +64,7 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
   }
 
   const defaults = project.threadDefaults ?? null
+  const hasEnvironments = useEnvironments((state) => state.environments.length > 0)
   const access: Access = defaults?.access ?? defaultAccess
   const hasImage = project.image !== null || (project.icon ?? null) !== null
   const id = (name: string) => `project-${name}`
@@ -177,9 +180,25 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
             </SelectContent>
           </Select>
         </SettingsRowFrame>
+        {hasEnvironments && project.environmentId === undefined ? (
+          <SettingsRowFrame
+            id={id('env-files')}
+            title={t`Send .env files to environments`}
+            description={t`When a thread runs on another computer, its copy of the project includes .env files.`}
+          >
+            <Switch
+              id={id('env-files')}
+              aria-describedby={`${id('env-files')}-description`}
+              checked={project.syncEnvFiles === true}
+              onCheckedChange={(syncEnvFiles) => updateProject(project.id, { syncEnvFiles })}
+            />
+          </SettingsRowFrame>
+        ) : null}
       </Group>
 
       <ProjectMemoryGroup project={project} />
+
+      {project.environmentId === undefined ? <ProjectWorktreesGroup project={project} /> : null}
 
       <section className='flex flex-col gap-2'>
         <h3 className='px-4 text-xs font-medium text-muted-foreground'>

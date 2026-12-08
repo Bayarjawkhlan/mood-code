@@ -6,7 +6,7 @@
 ```
 src/
   main.rs  lib.rs  error.rs
-  app/          window, menu, tray, updates, store
+  app/          window, menu, tray, updates, notifications, store
   system/       process, shell_env, power
   appearance/   themes, fonts
   workspace/    fs, search, projects
@@ -41,18 +41,23 @@ src/
   module path (`app::window::window_close`).
 - `error.rs`: `AppError`, `AppResult`, and `blocking()` for running sync work off the async runtime.
 - `app/`: the desktop shell around the web view.
-  - `window.rs`: creates the main window (`create: false` in `tauri.conf.json`) in the saved theme; `window_close`.
+  - `window.rs`: creates the main window (`create: false` in `tauri.conf.json`) in the saved theme; `window_close`, `window_show` (a notification click);
+    the IDE windows (`ide_window_open`, their remembered size in `ide-window.json`). Watchers, terminals, language
+    servers and searches are kept per window label, so closing an IDE window ends only its own.
   - `menu.rs`: the macOS menu bar. `menu_set` builds it from the web view's spec (`features/menu-bar`); an app item
     emits `menu-command`, which the web view replays as its keys. Also hold-to-quit and the built-in menu shown
     until the first `menu_set`.
   - `tray.rs`: the menu bar item and close-to-hide, so the hidden web view keeps schedules running.
   - `updates.rs`: `app_about` and the updater (spec `desktop/0022`): check, download with progress, install and
     restart; off in development builds and while the updater key in `tauri.conf.json` is the placeholder.
+  - `notifications.rs`: notification sounds (synthesized by `scripts/sounds/generate.ts` into `sounds/`, built into
+    the binary, played with `NSSound`), macOS notification permission, and opening its System Settings page.
   - `store.rs`: the app state file, `data_dir` and `user_dir` (~/.mood-code), both honouring `MOOD_CODE_DATA_DIR`.
 - `system/`: OS helpers the other domains share.
   - `process.rs`: `in_own_group` and `kill_group`, so a timed-out child is killed with everything it started.
   - `shell_env.rs`: copies the login shell's `PATH` at startup.
   - `power.rs`: `power_keep_awake`.
+  - `load.rs`: free memory, CPUs and load average, answered to `desktopLoad`.
 - `appearance/`
   - `themes.rs`: theme import (spec `desktop/0016`): Open VSX search, VSIX download with its SHA-256 check, the
     package's theme text files, and fetching a theme link. It never maps colours; `src/lib/theme-map.ts` does.
@@ -70,6 +75,8 @@ src/
   - `pull_requests.rs`: GitHub pull requests through `gh` (spec `desktop/0031`): list, detail, files, linked states
     and every action.
   - `checkpoints.rs`: git checkpoints of the work tree before each turn, restored by "Revert files too".
+  - `worktrees.rs`: a git worktree per thread (spec `desktop/0053`) under `<data dir>/worktrees/`: create with the
+    `.worktreeinclude` copy, state, merge (squash or merge commit, refused on conflicts), remove and list.
 - `terminal/`
   - `mod.rs`: PTY shells for the terminal panel (`Terminals`), output streamed in batches over a channel; an
     observer lets `remote/` mirror a shell's output to phones.
@@ -106,7 +113,8 @@ src/
   [remote.md](remote.md).
 - `environments/`: this Mac as the client of other computers' servers (spec `_root/0033`). `config.rs`
   (`environments.json`, written only here), `pairing.rs` (host, code and link input, the key request, pair mode),
-  `socket.rs` (sealed frames), `ssh.rs` (`~/.ssh/config` hosts, the bootstrap script, the tunnel), `connection.rs`
+  `socket.rs` (sealed frames), `ssh.rs` (`~/.ssh/config` hosts, the bootstrap script, the tunnel), `sync.rs` (a
+  project's mirror on an environment: manifest, sync-back rules, rsync), `connection.rs`
   (one task per environment: route, connect, `hello`, version check, backoff), `mod.rs` (`Environments` state and the
   `environment*` commands).
 - `simulators/`: iOS Simulator and Android Emulator devices. `mod.rs` (spec `desktop/0020`: tool lookup, device

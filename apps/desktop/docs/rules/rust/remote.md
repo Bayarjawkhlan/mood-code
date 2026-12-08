@@ -59,13 +59,24 @@ clients that arrive through an SSH tunnel.
   terminal feature's tabs). Only a paired desktop changes a thread's access level or model (`desktopSetChoice`).
 - From a phone, a `sendPrompt` or `startThread` whose text starts with `/` (after spaces) gets `badRequest`: agent
   CLIs read it as a command (`/model`, `/permissions`). `bridge.rs` refuses it before it reaches the web view.
+- Pull request commands (`src/features/remote/pull-requests.ts`) run this computer's `gh` and only on repositories
+  of its projects or its environments' (`listPullRequestRepos`); label and author filters that could widen the search
+  are refused. Patch text is capped per file and per reply (`pull-request-views.ts`).
+- Git commands (`src/features/remote/git.ts`) call the Git tab's own functions on the thread's folder. Every change is
+  refused while any agent works in that folder or the Git tab is busy there; push is never forced, discard sends an
+  untracked file to the Trash, and switching branch is refused on a worktree thread. `gitGenerateMessage`,
+  `gitCommit` and `gitPush` get a 7-minute dispatch timeout instead of 10 s (`bridge.rs`).
 - `desktop*` commands from a phone get `badRequest`, and desktop-only events never reach a phone (`hub.rs`).
+- A phone changes a desktop setting only through `setServerSetting`, which `settingsPatch` in
+  `src/features/remote/settings.ts` checks against `PHONE_TOGGLES` and the known access levels and accounts. Add a
+  switch there, never a free key. Emails leave the computer masked (`maskEmail`); tokens, paths and commands never do.
 - Every pairing waits for **Allow** on the desktop; there is no setting to skip it. A desktop code is 80 bits because
   hs1's token id lets anyone who sees it test guesses offline; the fingerprints on both screens are the second check,
   and the key request is answered only while a code is live. The one exception is an SSH grant: a file in `ssh-grants/` owned by this user and not writable by
   others, at most 10 minutes old, redeemed once and only from a loopback peer. It pairs a desktop, never a phone.
 - `fileWrite`, `fileCreate`, `fileRename`, `fileTrash`, `fileTransfer`, `fileWatch`, `desktopTerminalOpen`,
-  `desktopFolderList`, `desktopProjectAdd`, `appUpdate` and `desktopUnpair` are desktop-only; `is_desktop_only` is an
+  `desktopFolderList`, `desktopProjectAdd`, `desktopMirror`, `desktopLoad`, `appUpdate` and `desktopUnpair` are
+  desktop-only; `is_desktop_only` is an
   exhaustive match, so a new command does not compile until it is classed. A write replaces an existing regular file
   atomically, never creates folders, never follows a symlink, and is refused over 2 MiB. Create, rename, trash, copy
   and move never follow the item's own final symlink and refuse a folder outside the root; trash uses the remote's

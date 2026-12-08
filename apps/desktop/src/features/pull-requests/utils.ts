@@ -182,6 +182,8 @@ const actionText = (action: PrAction) => {
       return { progress: t`Checking out…`, done: t`Checked out` }
     case 'rerunFailed':
       return { progress: t`Re-running failed checks…`, done: t`Failed checks re-running` }
+    case 'review':
+      return { progress: t`Posting review comments…`, done: t`Review comments posted` }
   }
 }
 

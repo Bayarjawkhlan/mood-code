@@ -27,6 +27,14 @@ import type {
   MovedPath,
   SshProbe
 } from '@/lib/ipc'
+import {
+  isMirrorProject,
+  noteMirrorProjects,
+  onEnvironmentOffline,
+  onShadowHead,
+  onShadowItems,
+  onShadowPending
+} from './compute'
 import { HIDDEN_NAMES, NOT_ON_REMOTE, OMITTED_ITEM_ID, STATUS_LABELS } from './constants'
 import {
   applyItemChange,
@@ -142,6 +150,15 @@ const asThread = (value: unknown) => value as Thread
 
 const asProject = (value: unknown) => value as Project
 
+// Mirrors of this Mac's projects run its threads' turns over there; they are never listed here as remote projects.
+const listedProjects = (environmentId: string, values: Array<unknown>) => {
+  const projects = values.map(asProject)
+  noteMirrorProjects(environmentId, projects)
+  return projects.filter((project) => project.mirror !== true).map((project) => toLocalProject(environmentId, project))
+}
+
+const isShadow = (environmentId: string, thread: Thread) => isMirrorProject(environmentId, thread.projectId)
+
 const omittedNotice = (environmentId: string, count: number): ChatItem => {
   const name = environmentName(environmentId)
   return { id: OMITTED_ITEM_ID, kind: 'notice', tone: 'info', text: t`${count} earlier items are only on ${name}.` }
@@ -254,13 +271,13 @@ export const useRemoteThread = (threadId: string, environmentId: string | undefi
 const sync = async (environmentId: string) => {
   const result = await requestEnvironment(environmentId, { type: 'desktopSync' })
   if (result?.type !== 'desktopSync') return
-  setEnvironmentProjects(
-    environmentId,
-    result.projects.map((project) => toLocalProject(environmentId, asProject(project)))
-  )
+  setEnvironmentProjects(environmentId, listedProjects(environmentId, result.projects))
   setEnvironmentThreads(
     environmentId,
-    result.threads.map((thread) => toLocalThread(environmentId, asThread(thread)))
+    result.threads
+      .map(asThread)
+      .filter((thread) => !isShadow(environmentId, thread))
+      .map((thread) => toLocalThread(environmentId, thread))
   )
   clearPending(environmentId)
   for (const pending of result.pending) setPending(environmentId, pending)
@@ -297,7 +314,12 @@ const applyItems = (environmentId: string, event: Extract<Event, { type: 'deskto
 const applyEvent = (environmentId: string, event: Event) => {
   switch (event.type) {
     case 'desktopThreadChanged': {
-      const head = toLocalThread(environmentId, asThread(event.thread))
+      const remote = asThread(event.thread)
+      if (isShadow(environmentId, remote)) {
+        onShadowHead(environmentId, remote)
+        return
+      }
+      const head = toLocalThread(environmentId, remote)
       upsertThread(mergeHead(head, findThread(head.id)))
       return
     }
@@ -305,16 +327,13 @@ const applyEvent = (environmentId: string, event: Event) => {
       useWorkspace.getState().deleteThread(remoteKey(environmentId, event.threadId))
       return
     case 'desktopItems':
-      applyItems(environmentId, event)
+      if (!onShadowItems(environmentId, event)) applyItems(environmentId, event)
       return
     case 'desktopPending':
-      setPending(environmentId, event.pending)
+      if (!onShadowPending(environmentId, event.pending)) setPending(environmentId, event.pending)
       return
     case 'desktopProjects':
-      setEnvironmentProjects(
-        environmentId,
-        event.projects.map((project) => toLocalProject(environmentId, asProject(project)))
-      )
+      setEnvironmentProjects(environmentId, listedProjects(environmentId, event.projects))
       return
     case 'desktopProviders':
       useEnvironments.getState().setProviders(environmentId, event.providers as RemoteProviders)
@@ -351,6 +370,7 @@ const handleMessage = (message: EnvironmentMessage) => {
         remoteTerminalsConnected(message.id)
       }
       if (message.status.state !== 'connected' && isConnected(before)) {
+        onEnvironmentOffline(message.id)
         forgetRelayed(message.id)
         remoteTerminalsOffline(message.id)
       }
@@ -454,6 +474,11 @@ export const remoteSetChoice = async (threadId: string, choice: ModelChoice) => 
 export const remoteSettle = (threadId: string, settled: boolean) => {
   const key = remoteThreadKey(threadId)
   if (key) void requestEnvironment(key.environmentId, { type: 'settle', threadId: key.id, settled })
+}
+
+export const remoteMarkUnread = (threadId: string, unread: boolean) => {
+  const key = remoteThreadKey(threadId)
+  if (key) void requestEnvironment(key.environmentId, { type: 'markUnread', threadId: key.id, unread })
 }
 
 export const remoteSnooze = (threadId: string, until: number | null) => {

@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::fs::OpenOptions;
 use std::io::{ErrorKind, Write};
@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use ignore::WalkBuilder;
 use notify::{RecursiveMode, Watcher};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, Runtime, State, Window, WindowEvent};
 
 use crate::app::store::data_dir;
 use crate::error::{AppError, AppResult, blocking};
@@ -32,8 +32,17 @@ pub fn is_hidden(name: &OsStr) -> bool {
     HIDDEN_NAMES.iter().any(|hidden| name == *hidden)
 }
 
+// One watcher per window, keyed by its label: each window watches the project it shows.
 #[derive(Default)]
-pub struct WatcherState(Mutex<Option<notify::RecommendedWatcher>>);
+pub struct WatcherState(Mutex<HashMap<String, notify::RecommendedWatcher>>);
+
+pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
+    if let WindowEvent::Destroyed = event
+        && let Ok(mut watchers) = window.state::<WatcherState>().0.lock()
+    {
+        watchers.remove(window.label());
+    }
+}
 
 fn walker(root: &Path) -> WalkBuilder {
     let mut builder = WalkBuilder::new(root);
@@ -179,7 +188,7 @@ fn project_paths(state: &serde_json::Value) -> Vec<PathBuf> {
 }
 
 // Project folders live only in the saved state, so that file is the list of folders the app may create in.
-fn known_roots(app: &AppHandle) -> AppResult<Vec<PathBuf>> {
+pub(crate) fn known_roots(app: &AppHandle) -> AppResult<Vec<PathBuf>> {
     let dir = data_dir(app)?;
     let mut roots = vec![dir.join("scratch")];
     match std::fs::read(dir.join("state.json")) {
@@ -606,7 +615,14 @@ pub async fn fs_resolve_paths(
 }
 
 #[tauri::command]
-pub fn watch_dir(app: AppHandle, state: State<'_, WatcherState>, path: String) -> AppResult<()> {
+pub fn watch_dir(
+    app: AppHandle,
+    window: Window,
+    state: State<'_, WatcherState>,
+    path: String,
+) -> AppResult<()> {
+    let label = window.label().to_owned();
+    let target = label.clone();
     let mut watcher = notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
         let Ok(event) = result else { return };
         let paths: Vec<String> = event
@@ -617,14 +633,15 @@ pub fn watch_dir(app: AppHandle, state: State<'_, WatcherState>, path: String) -
             .map(|path| path.to_string_lossy().into_owned())
             .collect();
         if !paths.is_empty() {
-            let _ = app.emit("fs-changed", paths);
+            let _ = app.emit_to(target.as_str(), "fs-changed", paths);
         }
     })?;
     watcher.watch(Path::new(&path), RecursiveMode::Recursive)?;
-    *state
+    state
         .0
         .lock()
-        .map_err(|error| AppError::msg(error.to_string()))? = Some(watcher);
+        .map_err(|error| AppError::msg(error.to_string()))?
+        .insert(label, watcher);
     Ok(())
 }
 

@@ -1,7 +1,7 @@
-import type { ProjectView } from '@mood-code/protocol'
+import type { ProjectView, ThreadSummary } from '@mood-code/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { environmentNames } from './utils'
+import { environmentNames, groupByProject, liveEnvironmentFilter, projectRunsOn, splitThreads } from './utils'
 
 const project = (id: string, environmentName?: string, archived = false): ProjectView => ({
   id,
@@ -22,5 +22,91 @@ describe('environmentNames', () => {
 
   it('skips computers whose only projects are archived', () => {
     expect(environmentNames([project('a', 'Pi', true)])).toEqual([null])
+  })
+})
+
+const thread = (id: string, environmentName?: string): ThreadSummary => ({
+  id,
+  projectId: null,
+  title: id,
+  agent: 'claude',
+  status: 'idle',
+  turnStartedAt: null,
+  lastActivityAt: 0,
+  unread: false,
+  pinned: false,
+  snoozedUntil: null,
+  settledAt: null,
+  pendingApprovals: 0,
+  queued: 0,
+  subThreadsRunning: 0,
+  limit: null,
+  preview: '',
+  ...(environmentName && { environmentName })
+})
+
+describe('splitThreads', () => {
+  const threads = { a: thread('a'), b: thread('b', 'Studio') }
+  const ids = (environment: { environment: string | null } | null) =>
+    splitThreads(threads, { projectId: null, environment, query: '' }).active.map((item) => item.id)
+
+  it('keeps the desktop and each environment apart', () => {
+    expect(ids(null).toSorted()).toEqual(['a', 'b'])
+    expect(ids({ environment: null })).toEqual(['a'])
+    expect(ids({ environment: 'Studio' })).toEqual(['b'])
+  })
+})
+
+describe('splitThreads sorting', () => {
+  const threads = {
+    b: { ...thread('Beta'), id: 'b', lastActivityAt: 3 },
+    a: { ...thread('alpha'), id: 'a', lastActivityAt: 1 },
+    p: { ...thread('Zulu'), id: 'p', lastActivityAt: 0, pinned: true }
+  }
+  const order = (sorting: 'activity' | 'title') =>
+    splitThreads(threads, { projectId: null, environment: null, query: '' }, sorting).active.map((item) => item.id)
+
+  it('keeps pinned threads first in both orders', () => {
+    expect(order('activity')).toEqual(['p', 'b', 'a'])
+    expect(order('title')).toEqual(['p', 'a', 'b'])
+  })
+})
+
+describe('groupByProject', () => {
+  it('groups in the order each project first appears', () => {
+    const list = [
+      { ...thread('1'), projectId: 'x' },
+      { ...thread('2'), projectId: null },
+      { ...thread('3'), projectId: 'x' }
+    ]
+    expect(groupByProject(list).map((group) => [group.projectId, group.threads.map((item) => item.id)])).toEqual([
+      ['x', ['1', '3']],
+      [null, ['2']]
+    ])
+  })
+})
+
+describe('threads that run on an environment', () => {
+  const computed = { ...thread('c'), projectId: 'p1', runsOn: { environmentId: 'env-1', name: 'Linux box' } }
+  const threads = { a: thread('a'), c: computed }
+
+  it('filter by where they run and add that environment to the filter', () => {
+    const ids = splitThreads(threads, { projectId: null, environment: { environment: 'Linux box' }, query: '' })
+    expect(ids.active.map((item) => item.id)).toEqual(['c'])
+    expect(environmentNames([project('p1')], Object.values(threads))).toEqual([null, 'Linux box'])
+    expect(projectRunsOn(project('p1'), 'Linux box', Object.values(threads))).toBe(true)
+    expect(projectRunsOn(project('p2'), 'Linux box', Object.values(threads))).toBe(false)
+  })
+})
+
+describe('liveEnvironmentFilter', () => {
+  it('keeps a saved environment the desktop still reaches', () => {
+    expect(liveEnvironmentFilter({ environment: 'Studio' }, [null, 'Studio'])).toEqual({ environment: 'Studio' })
+    expect(liveEnvironmentFilter({ environment: null }, [null])).toEqual({ environment: null })
+  })
+
+  it('falls back to every environment when the saved one is gone', () => {
+    expect(liveEnvironmentFilter({ environment: 'Pi' }, [null, 'Studio'])).toBeNull()
+    expect(liveEnvironmentFilter(null, [null, 'Studio'])).toBeNull()
   })
 })

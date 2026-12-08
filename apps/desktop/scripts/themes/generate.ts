@@ -17,6 +17,7 @@ type Variant = Mapping & { id: string; scheme: Scheme; load: () => ThemeSource }
 
 const root = dirname(fileURLToPath(import.meta.url))
 const output = join(root, '../../src/styles/themes.css')
+const shared = join(root, '../../../../packages/themes/themes.json')
 
 const reader = { read: (path: string) => readFileSync(join(root, 'source', path), 'utf8') }
 
@@ -96,8 +97,14 @@ writeFileSync(
   ].join('\n\n') + '\n'
 )
 
+// The phone builds its palettes from the same values (packages/themes).
+const tokens = Object.fromEntries(
+  variants.map(({ id, scheme, values }) => [id, { scheme, tokens: Object.fromEntries(values) }])
+)
+writeFileSync(shared, JSON.stringify(tokens, null, 2) + '\n')
+
 for (const { id, lifted } of variants) {
   for (const { name, from, fromRatio, to, toRatio } of lifted)
     console.log(`${id}: ${name} ${from} (${fromRatio.toFixed(2)}:1) -> ${to} (${toRatio.toFixed(2)}:1)`)
 }
-console.log(`Wrote ${output}`)
+console.log(`Wrote ${output} and ${shared}`)

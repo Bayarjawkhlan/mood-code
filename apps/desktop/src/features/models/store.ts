@@ -329,3 +329,15 @@ export const signInInTerminal = (instance: ProviderInstance, command: string) =>
   useSettingsDialog.getState().close()
   watchSignIn(instance)
 }
+
+export const signOutInTerminal = (instance: ProviderInstance, command: string) => {
+  const { displayName } = instance
+  openCommandTab(t`Sign out · ${displayName}`, null, commandTabKey(), `${command}\r`, (activity) => {
+    if (activity !== 'running')
+      void useProviders
+        .getState()
+        .detect([instance.id])
+        .catch(() => undefined)
+  })
+  useLayout.getState().setTerminalOpen(true)
+}

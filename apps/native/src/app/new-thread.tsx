@@ -1,10 +1,23 @@
-import { useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useRef, useState } from 'react'
 
-import { FlatList, KeyboardAvoidingView, Pressable, View } from 'react-native'
+import { FlatList, Pressable, View } from 'react-native'
 
-import { Plural, Trans, useLingui } from '@lingui/react/macro'
-import type { ProjectView } from '@mood-code/protocol'
+import { Trans, useLingui } from '@lingui/react/macro'
+import {
+  CAPABILITY_NEW_THREAD,
+  CAPABILITY_WORKTREE,
+  type ModelPick,
+  type ProjectView,
+  type ProviderView
+} from '@mood-code/protocol'
 import { router } from 'expo-router'
+import Animated, {
+  SlideInLeft,
+  SlideInRight,
+  SlideOutLeft,
+  SlideOutRight,
+  useAnimatedStyle
+} from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { GlassCircle } from '@/components/glass'
@@ -15,25 +28,41 @@ import { SheetHeader } from '@/components/sheet-header'
 import { Txt } from '@/components/text'
 import { request } from '@/connection/session'
 import { Composer } from '@/features/chat/composer'
+import { ModelMenu } from '@/features/threads/model-menu'
 import { environmentNames } from '@/features/threads/utils'
-import { useKeyboardVisible } from '@/lib/use-keyboard-visible'
-import { useConnection } from '@/stores/connection'
+import { type PickedImage, promptImages } from '@/lib/pick-images'
+import { useKeyboardHeight } from '@/lib/use-keyboard-height'
+import { useCapability, useConnection } from '@/stores/connection'
 import { useThreads } from '@/stores/threads'
+import { seedTranscript, transcriptKey } from '@/stores/transcripts'
 import { useTheme } from '@/theme/use-theme'
+
+// undefined while choosing; null is "No project".
+type Target = ProjectView | null | undefined
+
+type Options = { providers: ProviderView[]; branch: string | null; worktreeDefault: boolean }
+
+const STEP_MS = 380
 
 function shortenPath(path: string) {
   return path.replace(/^\/Users\/[^/]+/, '~').replace(/^\/home\/[^/]+/, '~')
 }
 
-function ProjectRow({
-  project,
+function Row({
+  leading,
+  title,
+  subtitle,
   first,
   last,
+  label,
   onPress
 }: {
-  project: ProjectView
+  leading: ReactNode
+  title: string
+  subtitle: string
   first: boolean
   last: boolean
+  label: string
   onPress: () => void
 }) {
   const theme = useTheme()
@@ -41,6 +70,7 @@ function ProjectRow({
     <Pressable
       onPress={onPress}
       accessibilityRole='button'
+      accessibilityLabel={label}
       style={({ pressed }) => ({
         backgroundColor: pressed ? theme.selected : theme.surfaceGroup,
         marginHorizontal: 17,
@@ -55,195 +85,195 @@ function ProjectRow({
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          minHeight: 62,
-          paddingLeft: 17,
+          minHeight: 64,
+          paddingLeft: 18,
           paddingRight: 16,
           gap: 14
         }}
       >
-        <ProjectIcon project={project} size={16} />
-        <View style={{ flex: 1, paddingVertical: 10, gap: 1 }}>
+        <View style={{ width: 20, alignItems: 'center' }}>{leading}</View>
+        <View style={{ flex: 1, paddingVertical: 11, gap: 1 }}>
           <Txt weight='bold' numberOfLines={2}>
-            {project.name}
+            {title}
           </Txt>
           <Txt variant='meta' tone='secondary' numberOfLines={1} ellipsizeMode='middle'>
-            {shortenPath(project.path)}
+            {subtitle}
           </Txt>
         </View>
         <Icon name='chevronRight' size={13} color={theme.chevron} weight='semibold' />
       </View>
-      {last ? null : <View style={{ height: 0.5, backgroundColor: theme.separator, marginLeft: 47 }} />}
+      {last ? null : <View style={{ height: 0.5, backgroundColor: theme.separator, marginLeft: 52 }} />}
     </Pressable>
   )
 }
 
-function EnvironmentRow({
-  name,
-  count,
-  first,
-  last,
-  onPress
-}: {
-  name: string
-  count: number
-  first: boolean
-  last: boolean
-  onPress: () => void
-}) {
+function CancelButton({ onPress }: { onPress: () => void }) {
   const theme = useTheme()
+  const { t } = useLingui()
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole='button'
+      accessibilityLabel={t`Cancel`}
+      hitSlop={6}
       style={({ pressed }) => ({
-        backgroundColor: pressed ? theme.selected : theme.surfaceGroup,
-        marginHorizontal: 17,
-        borderTopLeftRadius: first ? 22 : 0,
-        borderTopRightRadius: first ? 22 : 0,
-        borderBottomLeftRadius: last ? 22 : 0,
-        borderBottomRightRadius: last ? 22 : 0,
-        borderCurve: 'continuous'
+        height: 44,
+        paddingHorizontal: 18,
+        borderRadius: 22,
+        justifyContent: 'center',
+        backgroundColor: theme.surfaceGroup,
+        opacity: pressed ? 0.6 : 1
       })}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 62, paddingLeft: 17, paddingRight: 16 }}>
-        <View style={{ flex: 1, paddingVertical: 10, gap: 1 }}>
-          <Txt weight='bold' numberOfLines={1}>
-            {name}
-          </Txt>
-          <Txt variant='meta' tone='secondary'>
-            <Plural value={count} one='# project' other='# projects' />
-          </Txt>
-        </View>
-        <Icon name='chevronRight' size={13} color={theme.chevron} weight='semibold' />
-      </View>
-      {last ? null : <View style={{ height: 0.5, backgroundColor: theme.separator, marginLeft: 17 }} />}
+      <Txt weight='medium'>{t`Cancel`}</Txt>
     </Pressable>
   )
 }
 
 export default function NewThreadSheet() {
+  const theme = useTheme()
   const insets = useSafeAreaInsets()
   const { t } = useLingui()
   const projects = useThreads((state) => state.projects)
   const connected = useConnection((state) => state.status.kind === 'connected')
-  const [query, setQuery] = useState('')
-  const [project, setProject] = useState<ProjectView | null>(null)
-  // undefined: not chosen yet; null: the desktop itself; a name: an environment it relays to.
-  const [environment, setEnvironment] = useState<string | null | undefined>(undefined)
   const machineName = useConnection((state) => state.hello?.machineName ?? '')
-  const keyboard = useKeyboardVisible()
+  const canStart = useCapability(CAPABILITY_NEW_THREAD)
+  const canWorktree = useCapability(CAPABILITY_WORKTREE)
+
+  const [query, setQuery] = useState('')
+  const [target, setTarget] = useState<Target>(undefined)
+  const [forward, setForward] = useState(true)
+  const [options, setOptions] = useState<Options>({ providers: [], branch: null, worktreeDefault: false })
+  const [pick, setPick] = useState<ModelPick | null>(null)
+  const [inWorktree, setInWorktree] = useState(false)
+  const loadFor = useRef(0)
+  const keyboard = useKeyboardHeight()
+
+  const restingGap = Math.max(insets.bottom, 12)
+  const lift = useAnimatedStyle(() => ({ transform: [{ translateY: -Math.max(0, keyboard.get() - restingGap) }] }))
 
   const environments = useMemo(() => environmentNames(projects), [projects])
-  const asksEnvironment = environments.length > 1
-  const environmentLabel = (name: string | null) => name ?? machineName
+  const showEnvironments = environments.length > 1
+  const choosing = target === undefined
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
     return projects
       .filter((item) => !item.archived)
-      .filter((item) => !asksEnvironment || (item.environmentName ?? null) === environment)
       .filter((item) => !needle || item.name.toLowerCase().includes(needle) || item.path.toLowerCase().includes(needle))
-      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.name.localeCompare(b.name))
-  }, [projects, query, asksEnvironment, environment])
+      .sort(
+        (a, b) =>
+          (a.environmentName ?? '').localeCompare(b.environmentName ?? '') ||
+          Number(b.pinned) - Number(a.pinned) ||
+          a.name.localeCompare(b.name)
+      )
+  }, [projects, query])
 
-  if (project) {
-    // The composer sits under the project, not at the sheet bottom: KeyboardAvoidingView mismeasures inside a form sheet.
-    return (
-      <View style={{ flex: 1 }}>
-        <SheetHeader
-          title={t`New thread`}
-          left={<GlassCircle icon='chevronLeft' label={t`Choose another project`} onPress={() => setProject(null)} />}
-        />
-        <View style={{ paddingHorizontal: 17, gap: 14 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6 }}>
-            <ProjectIcon project={project} size={18} />
-            <View style={{ flex: 1 }}>
-              <Txt weight='semibold'>{project.name}</Txt>
-              <Txt variant='caption' tone='secondary' numberOfLines={1} ellipsizeMode='middle'>
-                {shortenPath(project.path)}
-              </Txt>
-            </View>
-          </View>
-          <Composer
-            placeholder={t`What should the agent do?`}
-            running={false}
-            queued={0}
-            disabled={!connected}
-            autoFocus
-            onSend={async (text) => {
-              const result = await request({ type: 'startThread', projectId: project.id, text })
-              router.dismiss()
-              router.push({ pathname: '/thread/[threadId]', params: { threadId: result.threadId } })
-            }}
-          />
-          <Txt variant='caption' tone='secondary' style={{ paddingHorizontal: 6 }}>
-            <Trans>The desktop starts the thread with its default agent and settings for this project.</Trans>
-          </Txt>
-        </View>
-      </View>
-    )
+  const showNoProject = canStart && query.trim() === ''
+
+  // Options belong to the project; an answer for one chosen before is dropped.
+  const loadOptions = (next: ProjectView | null) => {
+    const ticket = ++loadFor.current
+    setOptions({ providers: [], branch: null, worktreeDefault: false })
+    setPick(null)
+    setInWorktree(false)
+    if (!canStart || !connected) return
+    request({ type: 'newThreadOptions', ...(next ? { projectId: next.id } : {}) })
+      .then((result) => {
+        if (ticket !== loadFor.current) return
+        const worktreeDefault = result.worktreeDefault === true
+        setOptions({ providers: result.providers, branch: result.branch, worktreeDefault })
+        setPick(result.choice)
+        setInWorktree(worktreeDefault && result.branch !== null)
+      })
+      .catch(() => {
+        // The desktop still starts the thread with its own default model; only the menu and branch are missing.
+      })
   }
 
-  if (asksEnvironment && environment === undefined) {
-    return (
-      <View style={{ flex: 1 }}>
-        <SheetHeader title={t`Choose environment`} />
-        <FlatList
-          data={environments}
-          keyExtractor={(item) => item ?? ''}
-          contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
-          ListHeaderComponent={
-            <Txt variant='caption' tone='secondary' style={{ paddingHorizontal: 34, paddingBottom: 10 }}>
-              <Trans>Which environment runs the new thread?</Trans>
-            </Txt>
-          }
-          renderItem={({ item, index }) => (
-            <EnvironmentRow
-              name={environmentLabel(item)}
-              count={
-                projects.filter((candidate) => !candidate.archived && (candidate.environmentName ?? null) === item)
-                  .length
-              }
-              first={index === 0}
-              last={index === environments.length - 1}
-              onPress={() => setEnvironment(item)}
-            />
-          )}
-        />
-      </View>
-    )
+  const choose = (next: ProjectView | null) => {
+    loadOptions(next)
+    setForward(true)
+    setTarget(next)
   }
 
-  const chosenName = environment === undefined ? '' : environmentLabel(environment)
-  return (
-    <KeyboardAvoidingView behavior={process.env.EXPO_OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <View style={{ flex: 1 }}>
-        <SheetHeader
-          title={asksEnvironment ? t`Projects on ${chosenName}` : t`Choose project`}
-          left={
-            asksEnvironment ? (
-              <GlassCircle
-                icon='chevronLeft'
-                label={t`Choose another environment`}
-                onPress={() => setEnvironment(undefined)}
-              />
-            ) : undefined
-          }
-        />
+  const back = () => {
+    loadFor.current++
+    setForward(false)
+    setTarget(undefined)
+  }
+
+  const send = async (text: string, images: PickedImage[]) => {
+    const worktreeBase = canWorktree && inWorktree && target ? options.branch : null
+    const result = await request({
+      type: 'startThread',
+      ...(target ? { projectId: target.id } : {}),
+      text,
+      ...(canStart && pick ? { choice: pick } : {}),
+      ...(images.length > 0 ? { images: promptImages(images) } : {}),
+      ...(worktreeBase ? { worktreeBase } : {})
+    })
+    seedTranscript(transcriptKey(result.threadId), {
+      kind: 'user',
+      id: `local:${result.threadId}`,
+      text,
+      imageCount: images.length
+    })
+    router.dismiss()
+    router.push({ pathname: '/thread/[threadId]', params: { threadId: result.threadId } })
+  }
+
+  const environmentOf = (project: ProjectView | null) => project?.environmentName ?? machineName
+  const entering = (forward ? SlideInRight : SlideInLeft).duration(STEP_MS)
+  const exiting = (forward ? SlideOutLeft : SlideOutRight).duration(STEP_MS)
+
+  if (choosing) {
+    const rows: { key: string; project: ProjectView | null }[] = [
+      ...(showNoProject ? [{ key: 'none', project: null }] : []),
+      ...visible.map((project) => ({ key: project.id, project }))
+    ]
+    return (
+      <Animated.View key='projects' entering={entering} exiting={exiting} style={{ flex: 1 }}>
         <FlatList
-          data={visible}
-          keyExtractor={(item) => item.id}
+          data={rows}
+          keyExtractor={(item) => item.key}
           keyboardShouldPersistTaps='handled'
           keyboardDismissMode='on-drag'
           contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
-          renderItem={({ item, index }) => (
-            <ProjectRow
-              project={item}
-              first={index === 0}
-              last={index === visible.length - 1}
-              onPress={() => setProject(item)}
-            />
-          )}
+          ListHeaderComponent={<SheetHeader title={t`Choose project`} />}
+          renderItem={({ item, index }) => {
+            const project = item.project
+            if (!project) {
+              return (
+                <View style={{ paddingBottom: 14 }}>
+                  <Row
+                    leading={<Icon name='bubble' size={18} color={theme.textSecondary} />}
+                    title={t`No project`}
+                    subtitle={t`Start a thread without a project`}
+                    label={t`No project`}
+                    first
+                    last
+                    onPress={() => choose(null)}
+                  />
+                </View>
+              )
+            }
+            const projectIndex = showNoProject ? index - 1 : index
+            const path = shortenPath(project.path)
+            const environment = environmentOf(project)
+            const name = project.name
+            return (
+              <Row
+                leading={<ProjectIcon project={project} size={18} />}
+                title={name}
+                subtitle={showEnvironments ? `${environment} · ${path}` : path}
+                label={showEnvironments ? t`${name} on ${environment}` : name}
+                first={projectIndex === 0}
+                last={projectIndex === visible.length - 1}
+                onPress={() => choose(project)}
+              />
+            )
+          }}
           ListEmptyComponent={
             <Txt tone='secondary' style={{ textAlign: 'center', paddingTop: 40, paddingHorizontal: 40 }}>
               {projects.length === 0
@@ -254,12 +284,123 @@ export default function NewThreadSheet() {
             </Txt>
           }
         />
-        <View
-          style={{ position: 'absolute', left: 28, right: 28, bottom: keyboard ? 8 : Math.max(insets.bottom, 12) + 8 }}
-        >
+        <Animated.View style={[{ position: 'absolute', left: 28, right: 28, bottom: restingGap + 8 }, lift]}>
           <SearchField value={query} onChangeText={setQuery} placeholder={t`Search projects`} />
-        </View>
+        </Animated.View>
+      </Animated.View>
+    )
+  }
+
+  const projectName = target?.name ?? ''
+  const environment = environmentOf(target)
+  const branch = options.branch
+
+  return (
+    <Animated.View key='compose' entering={entering} exiting={exiting} style={{ flex: 1 }}>
+      <SheetHeader
+        title={t`New thread`}
+        left={<GlassCircle icon='chevronLeft' label={t`Choose another project`} onPress={back} />}
+        right={<CancelButton onPress={() => router.dismiss()} />}
+      />
+      <View style={{ paddingHorizontal: 28, paddingTop: 8, alignItems: 'center', gap: 14 }}>
+        <Txt
+          weight='medium'
+          accessibilityRole='header'
+          style={{ fontSize: 28, lineHeight: 36, textAlign: 'center', letterSpacing: -0.3 }}
+        >
+          {target ? (
+            <Trans>
+              What should we build in{' '}
+              <Txt
+                weight='medium'
+                onPress={back}
+                accessibilityRole='link'
+                accessibilityHint={t`Choose another project`}
+                style={{ fontSize: 28, lineHeight: 36, textDecorationLine: 'underline' }}
+              >
+                {projectName}
+              </Txt>
+              ?
+            </Trans>
+          ) : (
+            <Trans>What should we build?</Trans>
+          )}
+        </Txt>
+        {environment ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+            <Icon name='laptop' size={16} color={theme.textSecondary} />
+            <Txt variant='meta' tone='secondary'>
+              <Trans>on {environment}</Trans>
+            </Txt>
+          </View>
+        ) : null}
       </View>
-    </KeyboardAvoidingView>
+      <Animated.View style={[{ position: 'absolute', left: 13, right: 13, bottom: restingGap + 4, gap: 12 }, lift]}>
+        {target ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18, paddingHorizontal: 18 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+              <Icon name='folder' size={15} color={theme.textSecondary} />
+              <Txt variant='meta' tone='secondary' numberOfLines={1} ellipsizeMode='middle'>
+                {shortenPath(target.path)}
+              </Txt>
+            </View>
+            {branch && canWorktree ? (
+              <Pressable
+                onPress={() => setInWorktree((current) => !current)}
+                accessibilityRole='switch'
+                accessibilityState={{ checked: inWorktree }}
+                accessibilityLabel={t`New worktree from ${branch}`}
+                accessibilityHint={t`Starts the thread in its own checkout on a new branch`}
+                hitSlop={8}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  flexShrink: 1,
+                  opacity: pressed ? 0.6 : 1
+                })}
+              >
+                <Icon name='branch' size={15} color={inWorktree ? theme.text : theme.textSecondary} />
+                <Txt variant='meta' tone={inWorktree ? 'primary' : 'secondary'} numberOfLines={1}>
+                  {inWorktree ? t`New worktree from ${branch}` : branch}
+                </Txt>
+              </Pressable>
+            ) : branch ? (
+              <View
+                accessible
+                accessibilityLabel={t`Branch ${branch}`}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}
+              >
+                <Icon name='branch' size={15} color={theme.textSecondary} />
+                <Txt variant='meta' tone='secondary' numberOfLines={1}>
+                  {branch}
+                </Txt>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+        <Composer
+          placeholder={t`Ask anything…`}
+          inputLabel={t`First prompt`}
+          sendLabel={t`Start thread`}
+          failedTitle={t`Could not start the thread`}
+          disabled={!connected}
+          canAttach={canStart}
+          autoFocus
+          alwaysStacked
+          accessory={
+            pick && options.providers.length > 0 ? (
+              <ModelMenu providers={options.providers} pick={pick} onPick={setPick} />
+            ) : null
+          }
+          onSend={send}
+        />
+        {canStart ? null : (
+          <Txt variant='caption' tone='secondary' style={{ paddingHorizontal: 18 }}>
+            <Trans>The desktop starts the thread with its default agent and settings for this project.</Trans>
+          </Txt>
+        )}
+      </Animated.View>
+    </Animated.View>
   )
 }

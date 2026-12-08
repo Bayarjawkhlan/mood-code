@@ -3,7 +3,7 @@ import type { Box, DropSide } from '@/lib/drop-zones'
 // `size` is the split's share of the thread area, in percent. A split showing a page has an empty `threadId`.
 export type Split = { id: string; threadId: string; subId: string | null; size: number; page?: SplitPage }
 
-export type SplitPage = { kind: 'schedules' } | { kind: 'schedule'; scheduleId: string }
+export type SplitPage = { kind: 'inbox' } | { kind: 'schedules' } | { kind: 'schedule'; scheduleId: string }
 
 export type ThreadDropTarget =
   | { kind: 'show' }

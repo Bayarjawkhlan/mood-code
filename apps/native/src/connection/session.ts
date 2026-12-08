@@ -37,6 +37,8 @@ import {
   activeDesktop,
   useConnection
 } from '@/stores/connection'
+import { resetGit } from '@/stores/git'
+import { resetPullRequests } from '@/stores/pull-requests'
 import { resetThreads } from '@/stores/threads'
 import { resetTranscripts } from '@/stores/transcripts'
 
@@ -65,7 +67,7 @@ function updateDesktop(id: string, patch: Partial<DesktopRecord>) {
   if (record) void saveDesktop(record)
 }
 
-function setSettings(patch: Partial<AppSettings>) {
+export function setSettings(patch: Partial<AppSettings>) {
   const settings = { ...useConnection.getState().settings, ...patch }
   useConnection.setState({ settings })
   void saveSettings(settings)
@@ -307,8 +309,16 @@ export function setAppearance(appearance: AppSettings['appearance']) {
   setSettings({ appearance })
 }
 
+export function rememberLastThread(threadId: string) {
+  if (useConnection.getState().settings.lastThreadId !== threadId) setSettings({ lastThreadId: threadId })
+}
+
 export function setLanguage(language: AppSettings['language']) {
   setSettings({ language })
+}
+
+export function setEnvironmentFilter(environmentFilter: AppSettings['environmentFilter']) {
+  setSettings({ environmentFilter })
 }
 
 export function switchDesktop(id: string) {
@@ -318,6 +328,8 @@ export function switchDesktop(id: string) {
   dropClient(1000, 'switching desktop')
   resetThreads()
   resetTranscripts()
+  resetPullRequests()
+  resetGit()
   useConnection.setState({ hello: null })
   setSettings({ activeDesktopId: id })
   attempt = 0
@@ -339,6 +351,8 @@ export async function forgetDesktop(id: string) {
   dropClient(1000, 'forgotten')
   resetThreads()
   resetTranscripts()
+  resetPullRequests()
+  resetGit()
   useConnection.setState({ hello: null })
   setSettings({ activeDesktopId: desktops[0]?.id ?? null })
   attempt = 0
@@ -474,6 +488,8 @@ export async function startPairing(link: PairLink) {
     dropClient(1000, 'switching desktop')
     resetThreads()
     resetTranscripts()
+    resetPullRequests()
+    resetGit()
     const desktops = [...useConnection.getState().desktops.filter((desktop) => desktop.id !== record.id), record]
     useConnection.setState({ desktops })
     setSettings({ activeDesktopId: record.id })

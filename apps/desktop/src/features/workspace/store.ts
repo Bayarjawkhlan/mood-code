@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { create } from 'zustand'
 import type { ModelChoice } from '@/features/models/types'
 import type { AgentKind } from '@/lib/ipc'
-import type { LocationKey, Project, ProjectChoice, ProjectColorId, ProjectId, Thread } from './types'
+import type { LocationKey, Project, ProjectChoice, ProjectColorId, ProjectId, Thread, ThreadWorktree } from './types'
 
 type WorkspaceStore = {
   projects: Array<Project>
@@ -26,7 +26,12 @@ type WorkspaceStore = {
   setPaletteOpen: (open: boolean) => void
   setSearch: (search: string) => void
   setViewingThread: (id: string | null) => void
-  createThread: (projectId: ProjectId | null, agent: AgentKind, choice: ModelChoice | null) => Thread
+  createThread: (
+    projectId: ProjectId | null,
+    agent: AgentKind,
+    choice: ModelChoice | null,
+    worktree?: ThreadWorktree
+  ) => Thread
   addThread: (thread: Thread) => void
   updateThread: (id: string, patch: Partial<Thread>) => void
   changeThread: (id: string, change: (thread: Thread) => Thread) => void
@@ -35,7 +40,7 @@ type WorkspaceStore = {
   placeThread: (id: string, patch: Partial<Pick<Thread, PlacementField>>) => void
 }
 
-type PlacementField = 'pinnedAt' | 'archivedAt' | 'settledAt' | 'snoozedUntil'
+type PlacementField = 'pinnedAt' | 'archivedAt' | 'settledAt' | 'snoozedUntil' | 'unread'
 
 export const newId = () => crypto.randomUUID()
 
@@ -44,8 +49,17 @@ const baseName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? 
 const touch = (threads: Array<Thread>, id: string, change: (thread: Thread) => Thread) =>
   threads.map((thread) => (thread.id === id ? { ...change(thread), updatedAt: Date.now() } : thread))
 
-export const locationKeyOf = (thread: Pick<Thread, 'projectId' | 'scratchPath'>): LocationKey | null =>
-  thread.projectId ?? thread.scratchPath
+export const locationKeyOf = (thread: Pick<Thread, 'projectId' | 'scratchPath' | 'worktree'>): LocationKey | null =>
+  thread.worktree?.path ?? thread.projectId ?? thread.scratchPath
+
+// A worktree's location key is its folder, so the project behind it is found through the thread that made it.
+export const worktreeOfKey = (threads: Array<Thread>, key: LocationKey | null) =>
+  key === null ? null : (threads.find((thread) => thread.worktree?.path === key) ?? null)
+
+export const projectIdOfKey = (state: Pick<WorkspaceStore, 'projects' | 'threads'>, key: LocationKey | null) =>
+  state.projects.some((project) => project.id === key)
+    ? (key as ProjectId)
+    : (worktreeOfKey(state.threads, key)?.projectId ?? null)
 
 const markUsed = (projects: Array<Project>, id: string | null) =>
   id === null
@@ -116,8 +130,12 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
   setSearch: (search) => set({ search }),
   setViewingThread: (viewingThreadId) => set({ viewingThreadId }),
-  createThread: (projectId, agent, choice) => {
+  createThread: (projectId, agent, choice, worktree) => {
     const now = Date.now()
+    // Environments sync the project folder, not a worktree, so a worktree thread runs on This Mac.
+    const runsOn = worktree
+      ? undefined
+      : get().projects.find((project) => project.id === projectId && project.environmentId === undefined)?.lastRunsOn
     const thread: Thread = {
       id: newId(),
       projectId,
@@ -140,7 +158,9 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
       queue: [],
       unread: false,
       items: [],
-      subThreads: []
+      subThreads: [],
+      ...(runsOn !== undefined && { runsOn }),
+      ...(worktree && { worktree })
     }
     set((state) => ({
       threads: [thread, ...state.threads],
@@ -162,7 +182,15 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
         before?.projectId === null &&
         (state.activeProjectKey === before.scratchPath ||
           (state.activeProjectKey === null && state.viewingThreadId === id))
-      return followsScratch ? { threads, activeProjectKey: patch.scratchPath ?? null } : { threads }
+      if (followsScratch) return { threads, activeProjectKey: patch.scratchPath ?? null }
+      // Likewise a worktree thread learns its folder on its first send.
+      const worktreePath = patch.worktree?.path ?? null
+      const followsWorktree =
+        worktreePath !== null &&
+        before?.worktree?.path == null &&
+        state.viewingThreadId === id &&
+        state.activeProjectKey === before?.projectId
+      return followsWorktree ? { threads, activeProjectKey: worktreePath } : { threads }
     }),
   changeThread: (id, change) => set((state) => ({ threads: touch(state.threads, id, change) })),
   deleteThread: (id) =>

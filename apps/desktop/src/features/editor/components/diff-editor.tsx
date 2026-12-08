@@ -7,6 +7,9 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Toggle } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useGit } from '@/features/git/store'
+import { ReviewBar } from '@/features/review-notes/components/review-bar'
+import { reviewNotesExtension } from '@/features/review-notes/extension'
+import { reviewKey } from '@/features/review-notes/store'
 import { DIFF_CONTEXT_OPTIONS } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
@@ -39,7 +42,7 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
   const [error, setError] = useState<string | null>(null)
   const [isDeleted, setIsDeleted] = useState(false)
 
-  const { id, root, relativePath, path, mode, hideWhitespace } = tab
+  const { id, root, relativePath, path, mode, hideWhitespace, originalPath } = tab
 
   const revision = useSyncExternalStore(subscribeDiffs, () => diffRevision(id))
 
@@ -51,11 +54,14 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
 
     const show = async () => {
       try {
-        const buffer = await loadDiffBuffer(id, root, relativePath, path)
+        const buffer = await loadDiffBuffer(id, root, relativePath, path, originalPath)
         if (cancelled) return
         setError(null)
         setIsDeleted(buffer.modified === null)
         const extensions = diffExtensions(id, fontSize, wordWrap, showLineNumbers)
+        const key = reviewKey({ kind: 'local', root })
+        const oldNotes = reviewNotesExtension({ key, path: relativePath, side: 'old' })
+        const newNotes = reviewNotesExtension({ key, path: relativePath, side: 'new' })
         const original = buffer.original ?? ''
         const modified = buffer.modified ?? ''
         const diffConfig: DiffConfig | undefined = hideWhitespace ? ignoringWhitespace : undefined
@@ -64,8 +70,8 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
         let views: Array<EditorView>
         if (mode === 'split') {
           const merge = new MergeView({
-            a: { doc: original, extensions: extensions.original },
-            b: { doc: modified, extensions: extensions.modified },
+            a: { doc: original, extensions: [extensions.original, oldNotes] },
+            b: { doc: modified, extensions: [extensions.modified, newNotes] },
             parent: host,
             gutter: true,
             collapseUnchanged,
@@ -80,6 +86,7 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
               doc: modified,
               extensions: [
                 extensions.modified,
+                newNotes,
                 unifiedMergeView({
                   original,
                   gutter: true,
@@ -112,6 +119,7 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
     root,
     relativePath,
     path,
+    originalPath,
     mode,
     hideWhitespace,
     fontSize,
@@ -123,8 +131,8 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
 
   // A commit, checkout or save elsewhere changes either side; reload unless the user has unsaved edits here.
   useEffect(() => {
-    void reloadDiffIfClean(id, root, relativePath)
-  }, [id, root, relativePath, gitStatus])
+    void reloadDiffIfClean(id, root, relativePath, originalPath)
+  }, [id, root, relativePath, originalPath, gitStatus])
 
   const handleModeChange = (value: string) => {
     if (value !== 'split' && value !== 'inline') return
@@ -162,6 +170,7 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
           </IconTooltip>
         </ToggleGroup>
       </div>
+      <ReviewBar target={{ kind: 'local', root }} />
       <div className='relative min-h-0 flex-1 select-text'>
         <div ref={hostRef} className='absolute inset-0 overflow-auto' />
         {error ? (

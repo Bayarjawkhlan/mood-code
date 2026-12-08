@@ -1,6 +1,6 @@
 import type { ModelChoice } from '@/features/models/types'
 import type { ProjectScript } from '@/features/scripts/types'
-import type { AgentKind, MemoryChange, PendingStart, PrState, SubagentStatus } from '@/lib/ipc'
+import type { AgentKind, MemoryChange, PendingStart, PrState, SubagentStatus, SyncBackReport } from '@/lib/ipc'
 import type { NO_PROJECT, PROJECT_COLORS, PROJECT_ICONS, SNOOZE_DAYS, SNOOZE_UNITS } from './constants'
 
 export type ProjectId = string & { readonly __brand: 'ProjectId' }
@@ -34,7 +34,20 @@ export type Project = {
   // its `path` a `moodenv://` root that no local command can open, and `remotePath` the folder on that machine.
   environmentId?: string
   remotePath?: string
+  // The environment a new thread here runs on; missing is This Mac.
+  lastRunsOn?: string
+  // Lets `.env*` files go to an environment's mirror; off unless the user turns it on for this project.
+  syncEnvFiles?: boolean
+  // Set by the machine that holds a client's mirror of this project (`~/.mood-code/mirrors`).
+  mirror?: boolean
+  // New threads start in their own worktree; missing is the current checkout.
+  worktreeByDefault?: boolean
+  // Run in a terminal tab after a new worktree is made, e.g. `pnpm install`.
+  worktreeSetup?: string
 }
+
+// `path` and `root` stay null until the thread's first send creates the worktree.
+export type ThreadWorktree = { base: string; branch: string; path: string | null; root: string | null }
 
 export type PromptImage = { name: string; mediaType: string; dataBase64: string }
 
@@ -66,7 +79,16 @@ export type ChatItem =
       isError: boolean
     }
   | { id: string; kind: 'subThread'; subThreadId: string }
-  | { id: string; kind: 'notice'; text: string; tone: 'info' | 'error' }
+  | {
+      id: string
+      kind: 'notice'
+      text: string
+      tone: 'info' | 'error'
+      action?: NoticeAction
+      // Files a turn on an environment could not bring back as they were; `root` is the project folder.
+      conflicts?: Array<SyncConflict>
+      root?: string
+    }
   // A memory curator change, with what Undo needs to put the vault back.
   | { id: string; kind: 'memory'; change: MemoryChange; undone: boolean }
   // `answers` is null when the questions went unanswered.
@@ -141,7 +163,17 @@ export type Thread = {
   subThreads: Array<SubThread>
   // Set on a thread that runs on a remote environment; mirrored like its project, never saved.
   environmentId?: string
+  // A local thread whose turns run on this environment's mirror of the project; missing is This Mac.
+  runsOn?: string
+  // The thread on each environment that ran this thread's turns there, by environment id.
+  computeThreads?: Record<string, string>
+  // Set on a thread that works in its own git worktree of the project instead of the project folder.
+  worktree?: ThreadWorktree
 }
+
+export type NoticeAction = { kind: 'runHere' }
+
+export type SyncConflict = SyncBackReport['conflicts'][number]
 
 // A project id, or the scratch folder of a no-project thread.
 export type LocationKey = string
@@ -153,6 +185,8 @@ export type ActiveLocation = {
   name: string
   project: Project | null
   environmentId?: string
+  // Set when the location is a thread's worktree: `key` and `root` are its folder, `project` the project it checks out.
+  branch?: string
 }
 
 export type ThreadBucket = 'active' | 'snoozed' | 'settled' | 'archived'

@@ -1,10 +1,16 @@
-use tauri::menu::{MenuBuilder, MenuItemBuilder};
+use serde::Deserialize;
+use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Manager, RunEvent, Runtime, Window, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, Runtime, Window, WindowEvent};
+
+use crate::error::AppResult;
 
 const MAIN_WINDOW: &str = "main";
+const TRAY_ID: &str = "main";
 const OPEN_ID: &str = "tray-open";
+const INBOX_ID: &str = "tray-inbox";
 const QUIT_ID: &str = "tray-quit";
+const THREAD_PREFIX: &str = "tray-thread:";
 
 #[derive(Debug, PartialEq, Eq)]
 enum CloseAction {
@@ -21,18 +27,80 @@ fn close_action(label: &str) -> CloseAction {
     }
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TraySpec {
+    count: u32,
+    heading: String,
+    threads: Vec<TrayThread>,
+    inbox: String,
+    open: String,
+    quit: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct TrayThread {
+    id: String,
+    title: String,
+}
+
+// Until the web view sends its spec the labels are English; it sends one as soon as it loads.
+fn default_spec() -> TraySpec {
+    TraySpec {
+        count: 0,
+        heading: String::new(),
+        threads: Vec::new(),
+        inbox: "Open Inbox".into(),
+        open: "Open Mood Code".into(),
+        quit: "Quit".into(),
+    }
+}
+
+fn count_title(count: u32) -> Option<String> {
+    (count > 0).then(|| count.to_string())
+}
+
+fn tray_menu<R: Runtime>(app: &AppHandle<R>, spec: &TraySpec) -> tauri::Result<Menu<R>> {
+    let mut menu = MenuBuilder::new(app);
+    if !spec.threads.is_empty() {
+        let heading = MenuItemBuilder::new(format!("{} ({})", spec.heading, spec.count))
+            .enabled(false)
+            .build(app)?;
+        menu = menu.item(&heading);
+        for thread in &spec.threads {
+            let item =
+                MenuItemBuilder::with_id(format!("{THREAD_PREFIX}{}", thread.id), &thread.title)
+                    .build(app)?;
+            menu = menu.item(&item);
+        }
+        menu = menu.separator();
+    }
+    let inbox = MenuItemBuilder::with_id(INBOX_ID, &spec.inbox).build(app)?;
+    let open = MenuItemBuilder::with_id(OPEN_ID, &spec.open).build(app)?;
+    let quit = MenuItemBuilder::with_id(QUIT_ID, &spec.quit).build(app)?;
+    menu.items(&[&inbox, &open]).separator().item(&quit).build()
+}
+
+fn open_in_main<R: Runtime>(app: &AppHandle<R>, thread_id: Option<&str>) {
+    show_main(app);
+    let _ = app.emit_to(MAIN_WINDOW, "tray-open", thread_id);
+}
+
 pub fn setup<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
-    let open = MenuItemBuilder::with_id(OPEN_ID, "Open Mood Code").build(app)?;
-    let quit = MenuItemBuilder::with_id(QUIT_ID, "Quit").build(app)?;
-    let menu = MenuBuilder::new(app).items(&[&open, &quit]).build()?;
-    let mut tray = TrayIconBuilder::with_id("main")
+    let menu = tray_menu(app, &default_spec())?;
+    let mut tray = TrayIconBuilder::with_id(TRAY_ID)
         .menu(&menu)
         .tooltip("Mood Code")
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id().as_ref() {
             OPEN_ID => show_main(app),
+            INBOX_ID => open_in_main(app, None),
             QUIT_ID => app.exit(0),
-            _ => {}
+            id => {
+                if let Some(thread_id) = id.strip_prefix(THREAD_PREFIX) {
+                    open_in_main(app, Some(thread_id));
+                }
+            }
         });
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());
@@ -41,7 +109,17 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     Ok(())
 }
 
-fn show_main<R: Runtime>(app: &AppHandle<R>) {
+#[tauri::command]
+pub async fn tray_set<R: Runtime>(app: AppHandle<R>, spec: TraySpec) -> AppResult<()> {
+    let Some(tray) = app.tray_by_id(TRAY_ID) else {
+        return Ok(());
+    };
+    tray.set_menu(Some(tray_menu(&app, &spec)?))?;
+    tray.set_title(count_title(spec.count))?;
+    Ok(())
+}
+
+pub fn show_main<R: Runtime>(app: &AppHandle<R>) {
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
         return;
     };
@@ -81,5 +159,11 @@ mod tests {
     #[test]
     fn other_windows_close_normally() {
         assert_eq!(close_action("settings"), CloseAction::Close);
+    }
+
+    #[test]
+    fn the_icon_shows_a_count_only_when_threads_need_you() {
+        assert_eq!(count_title(0), None);
+        assert_eq!(count_title(3), Some("3".into()));
     }
 }

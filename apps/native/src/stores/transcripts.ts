@@ -51,12 +51,20 @@ export function setTail(key: string, items: ChatItemView[], hasMore: boolean, ep
   update(key, (transcript) => {
     const fetched = new Set(items.map((item) => item.id))
     const lastKnown = transcript.items.findLastIndex((item) => fetched.has(item.id))
+    // A null epoch is a seeded transcript: events that came in on top of the seed still count.
     const trailing =
-      transcript.epoch === epoch && lastKnown !== -1
+      (transcript.epoch === epoch || transcript.epoch === null) && lastKnown !== -1
         ? transcript.items.slice(lastKnown + 1).filter((item) => !fetched.has(item.id))
         : []
     return { items: [...items, ...trailing], hasMore, epoch, loading: false, loadingOlder: false, error: null }
   })
+}
+
+// The first prompt shows before the desktop's transcript arrives; the first fetch replaces the seed.
+export function seedTranscript(key: string, item: ChatItemView) {
+  update(key, (transcript) =>
+    transcript.items.length > 0 ? transcript : { ...transcript, items: [item], loading: false, error: null }
+  )
 }
 
 export function setLoadingOlder(key: string, loadingOlder: boolean) {

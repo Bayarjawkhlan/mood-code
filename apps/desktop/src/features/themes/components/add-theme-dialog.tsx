@@ -3,6 +3,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { open as openFileDialog } from '@tauri-apps/plugin-dialog'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { formatCompact } from '@mood-code/numbers'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -282,7 +283,6 @@ type SearchResultsProps = {
 
 const SearchResults = ({ search, installing, installed, onInstall }: SearchResultsProps) => {
   useTranslate()
-  const compact = new Intl.NumberFormat(i18n.locale, { notation: 'compact', maximumFractionDigits: 1 })
   switch (search.kind) {
     case 'idle':
       return null
@@ -305,7 +305,7 @@ const SearchResults = ({ search, installing, installed, onInstall }: SearchResul
         <div className='grid grid-cols-2 gap-2'>
           {search.results.map((extension) => {
             const { namespace, license } = extension
-            const downloads = compact.format(extension.downloads)
+            const downloads = formatCompact(extension.downloads, i18n.locale)
             return (
               <article key={extension.id} className='flex flex-col gap-2 rounded-lg border bg-card p-2.5'>
                 <div className='flex min-w-0 items-center gap-2.5'>

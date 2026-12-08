@@ -1,7 +1,5 @@
 import { plural, t } from '@lingui/core/macro'
-import { getCurrentWindow } from '@tauri-apps/api/window'
-import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import type { ComposerImage, ComposerSubmission, DictationState } from '@/features/composer/types'
@@ -14,6 +12,13 @@ import {
   replaceAttachmentTokens,
   useMicrophoneCapture
 } from '@/features/composer/utils'
+import {
+  answerApprovalOnEnvironment,
+  answerQuestionOnEnvironment,
+  isComputeRunning,
+  runOnEnvironment,
+  stopOnEnvironment
+} from '@/features/environments/compute'
 import {
   isRemote,
   isRemoteThread,
@@ -31,6 +36,8 @@ import { memoryRequestFor } from '@/features/memory/utils'
 import { capabilitiesOf, useProviders } from '@/features/models/store'
 import type { InstanceUsage, ModelChoice } from '@/features/models/types'
 import { defaultInstanceId, instanceIdKind, refOf } from '@/features/models/utils'
+import { turnEndEvent } from '@/features/notifications/rules'
+import { notify } from '@/features/notifications/utils'
 import { linkPullRequests } from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
 import type { ToolCallsMode } from '@/features/settings/types'
@@ -40,6 +47,7 @@ import { newId, useWorkspace } from '@/features/workspace/store'
 import type {
   ChatItem,
   FileSnapshot,
+  NoticeAction,
   Project,
   ProjectId,
   Prompt,
@@ -51,6 +59,7 @@ import type {
   UserItem
 } from '@/features/workspace/types'
 import { formatDuration, lastActivityAt, snoozeThread, threadBucket, titleFromPrompt } from '@/features/workspace/utils'
+import { createThreadWorktree, newThreadWorktree } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
 import type {
   AgentKind,
@@ -62,6 +71,8 @@ import type {
   SessionOptions
 } from '@/lib/ipc'
 import {
+  CARD_MIN_COLUMN_REM,
+  CARD_SIDE_REM,
   DELTA_FLUSH_MS,
   LIMIT_RESUME_PROMPT,
   PROMPT_PREVIEW_CHARS,
@@ -69,7 +80,7 @@ import {
   SIDE_QUESTION_COMMAND
 } from './constants'
 import { answeredQuestions } from './questions'
-import { useApprovals, useDirGrants, useQuestionDrafts, useQuestions } from './store'
+import { useApprovals, useDirGrants, useKeepAwake, useQuestionDrafts, useQuestions } from './store'
 import type { PromptRailItem, RailView, TranscriptRow } from './types'
 
 const findInstance = (instanceId: string) =>
@@ -186,6 +197,7 @@ export const threadRootIn = (projects: Array<Project>, thread: Thread) =>
   isRemote(thread)
     ? null
     : (thread.cwd ??
+      thread.worktree?.path ??
       (thread.projectId === null
         ? thread.scratchPath
         : (projects.find((project) => project.id === thread.projectId)?.path ?? null)))
@@ -414,8 +426,8 @@ const linkFrom = (threadId: string, itemId: string | null, text: string) => {
 const appendItem = (threadId: string, target: Target, item: ChatItem) =>
   change(threadId, (thread) => changeItems(thread, target, (items) => [...items, item]))
 
-const appendNotice = (threadId: string, text: string, tone: 'info' | 'error') =>
-  appendItem(threadId, null, { id: newId(), kind: 'notice', text, tone })
+const appendNotice = (threadId: string, text: string, tone: 'info' | 'error', action?: NoticeAction) =>
+  appendItem(threadId, null, { id: newId(), kind: 'notice', text, tone, ...(action && { action }) })
 
 const resolveQuestion = (threadId: string, requestId: string, answers: Array<string> | null) => {
   const pending = useQuestions.getState().byThread[threadId]?.find((question) => question.requestId === requestId)
@@ -541,7 +553,7 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
       return
     case 'questionRequested':
       useQuestions.getState().add(threadId, { requestId: event.requestId, questions: event.questions })
-      void notifyQuestion(threadId)
+      void notifyNeedsInput(threadId, t`Has a question for you`)
       return
     case 'questionResolved':
       resolveQuestion(threadId, event.requestId, event.answers)
@@ -559,10 +571,11 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
 
 const resolveCwd = async (thread: Thread) => {
   if (thread.cwd) return thread.cwd
+  if (thread.worktree?.path) return thread.worktree.path
   if (thread.projectId !== null) {
     const project = useWorkspace.getState().projects.find((candidate) => candidate.id === thread.projectId)
     if (!project) throw new Error(t`This thread’s project was removed.`)
-    return project.path
+    return thread.worktree ? createThreadWorktree(thread, project) : project.path
   }
   // Always asked for, so a scratch folder deleted on disk comes back.
   const scratchPath = await ipc.scratchDir(scratchOwnerId(thread))
@@ -628,8 +641,8 @@ const ensureOpen = (threadId: string) => {
   return opening
 }
 
-const failTurn = (threadId: string, message: string) => {
-  appendNotice(threadId, message, 'error')
+const failTurn = (threadId: string, message: string, action?: NoticeAction) => {
+  appendNotice(threadId, message, 'error', action)
   toast.error(message)
   const thread = findThread(threadId)
   const endedAt = Date.now()
@@ -687,6 +700,10 @@ const runTurn = async (threadId: string, prompt: Prompt) => {
     turnStartedAt: Date.now(),
     items: [...current.items, userItem]
   }))
+  if (thread.runsOn !== undefined && thread.environmentId === undefined) {
+    await runTurnOnEnvironment(threadId, thread, userItem, prompt)
+    return
+  }
   try {
     const cwd = await resolveCwd(thread)
     await ensureOpen(threadId)
@@ -719,6 +736,50 @@ const runTurn = async (threadId: string, prompt: Prompt) => {
   }
 }
 
+// The snapshot is of this Mac's folder, so "Revert files too" also undoes what came back from the environment.
+const runTurnOnEnvironment = async (threadId: string, thread: Thread, userItem: UserItem, prompt: Prompt) => {
+  try {
+    const cwd = await resolveCwd(thread)
+    const fileSnapshot = await takeFileSnapshot(cwd, threadId, userItem.messageId ?? userItem.id)
+    change(threadId, (current) => ({
+      ...current,
+      items: current.items.map((item) =>
+        item.id === userItem.id && item.kind === 'user' ? { ...item, fileSnapshot } : item
+      )
+    }))
+  } catch (error) {
+    failTurn(threadId, error instanceof Error ? error.message : String(error))
+    return
+  }
+  await runOnEnvironment(threadId, prompt, {
+    onEnd: (status, quiet) => endTurn(threadId, status, null, quiet),
+    onFail: (message, action) => failTurn(threadId, message, action)
+  })
+}
+
+export const changeRunsOn = (threadId: string, environmentId: string | null) => {
+  const thread = findThread(threadId)
+  if (!thread || thread.environmentId !== undefined) return
+  if (isRunning(thread)) {
+    toast.info(t`Change where this thread runs after this turn.`)
+    return
+  }
+  const runsOn = environmentId ?? undefined
+  if (thread.runsOn === runsOn) return
+  useWorkspace.getState().updateThread(threadId, { runsOn })
+  if (thread.projectId !== null) useWorkspace.getState().updateProject(thread.projectId, { lastRunsOn: runsOn })
+}
+
+// After a failed turn on an environment: the thread moves back to This Mac and sends the same prompt again.
+export const runHere = (threadId: string) => {
+  const thread = findThread(threadId)
+  if (!thread || isRunning(thread)) return
+  const last = thread.items.findLast((item): item is UserItem => item.kind === 'user')
+  useWorkspace.getState().updateThread(threadId, { runsOn: undefined })
+  if (thread.projectId !== null) useWorkspace.getState().updateProject(thread.projectId, { lastRunsOn: undefined })
+  if (last) sendOrQueue(threadId, { text: last.text, images: last.images })
+}
+
 const turnNotice = (status: TurnStatus, durationMs: number, costUsd: number | null) => {
   switch (status) {
     case 'done': {
@@ -734,14 +795,14 @@ const turnNotice = (status: TurnStatus, durationMs: number, costUsd: number | nu
   }
 }
 
-const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null) => {
+const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, quiet = false) => {
   const thread = findThread(threadId)
   if (!thread) return
   const live = liveState(threadId)
   live.streaming.clear()
   const endedAt = Date.now()
   const durationMs = endedAt - (thread.turnStartedAt ?? endedAt)
-  const notice = turnNotice(status, durationMs, costUsd)
+  const notice = quiet ? null : turnNotice(status, durationMs, costUsd)
   const isViewing = isThreadShown(threadId)
   change(threadId, (current) => ({
     ...current,
@@ -758,8 +819,8 @@ const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null) =
         : sub
     )
   }))
-  if (status !== 'stopped') void notifyTurnEnd(threadId, status, live.lastError)
   const limit = live.limit
+  if (status !== 'stopped') void notifyTurnEnd(threadId, status, live.lastError, limit !== null)
   live.limit = null
   if (status === 'failed' && limit) void stopOnLimit(threadId, limit.resetsAt)
 
@@ -774,10 +835,18 @@ const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null) =
   }
 }
 
-export const startThread = (projectId: ProjectId | null, picked: ModelChoice, submission: ComposerSubmission) => {
+// `worktreeBase` starts the thread in a new worktree of the project from that branch, made on the first send.
+export const startThread = (
+  projectId: ProjectId | null,
+  picked: ModelChoice,
+  submission: ComposerSubmission,
+  worktreeBase: string | null = null
+) => {
   const choice = usableChoice(picked)
   useProviders.getState().setLastChoice(choice)
-  const thread = useWorkspace.getState().createThread(projectId, choiceProvider(choice), choice)
+  const worktree =
+    projectId !== null && worktreeBase !== null ? newThreadWorktree(submission.text, worktreeBase) : undefined
+  const thread = useWorkspace.getState().createThread(projectId, choiceProvider(choice), choice, worktree)
   submitPrompt(thread.id, submission)
   return thread
 }
@@ -880,6 +949,7 @@ export const answerApproval = async (
   denyReason: string | null = null
 ) => {
   if (isRemoteThread(threadId)) return remoteAnswerApproval(threadId, requestId, decision)
+  if (await answerApprovalOnEnvironment(threadId, requestId, decision)) return
   try {
     await ipc.agentAnswerApproval(threadId, requestId, decision, denyReason)
   } catch (error) {
@@ -892,6 +962,12 @@ export const answerApproval = async (
 // `null` declines the questions.
 export const answerQuestion = async (threadId: string, requestId: string, answers: Array<string> | null) => {
   if (isRemoteThread(threadId)) return remoteAnswerQuestion(threadId, requestId, answers)
+  if (isComputeRunning(threadId)) {
+    useQuestions.getState().remove(threadId, requestId)
+    useQuestionDrafts.getState().drop(requestId)
+    await answerQuestionOnEnvironment(threadId, requestId, answers)
+    return
+  }
   try {
     await ipc.agentAnswerQuestion(threadId, requestId, answers)
   } catch (error) {
@@ -905,6 +981,7 @@ export const stopTurn = (threadId: string) => {
   const thread = findThread(threadId)
   if (!thread || !isRunning(thread)) return
   if (isRemote(thread)) return remoteStop(threadId)
+  if (stopOnEnvironment(threadId)) return
   liveState(threadId).stopRequested = true
   if (!opened.has(threadId)) return
   ipc.sessionInterrupt(threadId).catch(notifyStopFailed)
@@ -1033,6 +1110,23 @@ export const editFromHere = async (threadId: string, itemId: string, revertFiles
   return { text: item.text, images: item.images }
 }
 
+export const useForkThread = (threadId: string) => {
+  const navigate = useNavigate()
+  return useCallback(
+    async (fromItemId: string | null) => {
+      const forkId = await forkThread(threadId, fromItemId)
+      if (forkId) void navigate({ to: '/threads/$threadId', params: { threadId: forkId } })
+    },
+    [threadId, navigate]
+  )
+}
+
+// `chatWidth` is the --chat-width value: a px length, or a percentage for the full width.
+export const hasRoomForCard = (width: number, chatWidth: string, rem: number) => {
+  const column = chatWidth.endsWith('px') ? Number.parseFloat(chatWidth) : Number.POSITIVE_INFINITY
+  return width - 2 * CARD_SIDE_REM * rem >= Math.min(column, CARD_MIN_COLUMN_REM * rem)
+}
+
 export const forkThread = async (threadId: string, fromItemId: string | null) => {
   const source = findThread(threadId)
   if (!source) return null
@@ -1157,61 +1251,59 @@ export const useThreadNavigator = () => {
   }, [navigate])
 }
 
-let notificationPermission: Promise<boolean> | null = null
+export const openThreadById = (threadId: string) => showThread?.(threadId)
 
-const canNotify = () => {
-  notificationPermission ??= isPermissionGranted()
-    .then(async (granted) => granted || (await requestPermission()) === 'granted')
-    .catch((error: unknown) => {
-      console.error('Could not ask for notification permission', error)
-      return false
-    })
-  return notificationPermission
-}
+const threadTarget = (threadId: string) => ({ kind: 'thread', threadId }) as const
 
-const isWindowFocused = () =>
-  getCurrentWindow()
-    .isFocused()
-    .catch(() => document.hasFocus())
+const toastOpen = (threadId: string) => ({ label: t`Open`, onClick: () => showThread?.(threadId) })
 
-// Resolves to whether the window is focused, where the caller may show a toast as well.
-const notifySystem = async (title: string, body: string) => {
-  const { notifications } = useSettings.getState()
-  const isFocused = await isWindowFocused()
-  const wants = notifications === 'always' || (notifications === 'background' && !isFocused)
-  if (wants && (await canNotify())) sendNotification({ title, body })
-  return isFocused
-}
-
-const notifyTurnEnd = async (threadId: string, status: Exclude<TurnStatus, 'stopped'>, error: string | null) => {
+const notifyTurnEnd = async (
+  threadId: string,
+  status: Exclude<TurnStatus, 'stopped'>,
+  error: string | null,
+  isLimit: boolean
+) => {
   const thread = findThread(threadId)
   if (!thread) return
   const body = status === 'done' ? t`Finished` : (error?.split('\n')[0]?.trim() ?? '') || t`Failed`
-  const isFocused = await notifySystem(thread.title, body)
+  const isFocused = await notify({
+    event: turnEndEvent(status, isLimit),
+    title: thread.title,
+    body,
+    target: threadTarget(threadId),
+    isTargetShown: isThreadShown(threadId)
+  })
   if (!isFocused || !useSettings.getState().notifyToast || isThreadShown(threadId)) return
   const show = status === 'done' ? toast.success : toast.error
-  show(thread.title, {
-    description: body,
-    action: { label: t`Open`, onClick: () => showThread?.(threadId) }
+  show(thread.title, { description: body, action: toastOpen(threadId) })
+}
+
+const notifyNeedsInput = async (threadId: string, body: string) => {
+  const thread = findThread(threadId)
+  if (!thread) return
+  const isFocused = await notify({
+    event: 'needsInput',
+    title: thread.title,
+    body,
+    target: threadTarget(threadId),
+    isTargetShown: isThreadShown(threadId)
   })
+  if (!isFocused || !useSettings.getState().notifyToast || isThreadShown(threadId)) return
+  toast(thread.title, { description: body, action: toastOpen(threadId) })
 }
 
-const notifyApproval = async (threadId: string, tool: string) => {
-  const thread = findThread(threadId)
-  if (!thread) return
-  const body = t`Needs approval: ${tool}`
-  const isFocused = await notifySystem(thread.title, body)
-  if (!isFocused || !useSettings.getState().notifyToast || isThreadShown(threadId)) return
-  toast(thread.title, { description: body, action: { label: t`Open`, onClick: () => showThread?.(threadId) } })
-}
+const notifyApproval = (threadId: string, tool: string) => notifyNeedsInput(threadId, t`Needs approval: ${tool}`)
 
-const notifyQuestion = async (threadId: string) => {
+const notifyLimitResumed = (threadId: string) => {
   const thread = findThread(threadId)
   if (!thread) return
-  const body = t`Has a question for you`
-  const isFocused = await notifySystem(thread.title, body)
-  if (!isFocused || !useSettings.getState().notifyToast || isThreadShown(threadId)) return
-  toast(thread.title, { description: body, action: { label: t`Open`, onClick: () => showThread?.(threadId) } })
+  void notify({
+    event: 'usageLimit',
+    title: thread.title,
+    body: t`Usage limit reset, continuing`,
+    target: threadTarget(threadId),
+    isTargetShown: isThreadShown(threadId)
+  })
 }
 
 const pcmToBase64 = (samples: Float32Array) => {
@@ -1278,7 +1370,13 @@ export const watchKeepAwake = () => {
       useWorkspace.getState().threads.some((thread) => isRunning(thread) && !isRemote(thread))
     if (wanted === isOn) return
     isOn = wanted
-    ipc.powerKeepAwake(wanted).catch((error: unknown) => console.error('Could not change keeping the Mac awake', error))
+    if (!wanted) useKeepAwake.setState({ isHeld: false })
+    ipc
+      .powerKeepAwake(wanted)
+      .then(() => {
+        if (wanted && isOn) useKeepAwake.setState({ isHeld: true })
+      })
+      .catch((error: unknown) => console.error('Could not change keeping the Mac awake', error))
   }
   sync()
   const stopWorkspace = useWorkspace.subscribe(sync)
@@ -1288,6 +1386,7 @@ export const watchKeepAwake = () => {
     stopSettings()
     if (isOn) ipc.powerKeepAwake(false).catch(() => undefined)
     isOn = false
+    useKeepAwake.setState({ isHeld: false })
   }
 }
 
@@ -1399,6 +1498,7 @@ const handleLimitResumeDue = (threadId: string) => {
   }
   liveState(threadId).autoResumedFor = thread.limit.resetsAt
   resumeAfterLimitNow(threadId)
+  notifyLimitResumed(threadId)
 }
 
 // Resumes saved before a restart are handed to Rust again; one whose time passed runs a minute later.

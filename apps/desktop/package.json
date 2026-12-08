@@ -13,13 +13,13 @@
     "themes": "node scripts/themes/generate.ts",
     "i18n:extract": "lingui extract --clean",
     "i18n:check": "node scripts/i18n-check.ts",
-    "prices": "node scripts/prices/generate.ts"
+    "prices": "node scripts/prices/generate.ts",
+    "sounds": "node scripts/sounds/generate.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.2",
-    "@codemirror/lang-markdown": "^6.5.3",
     "@codemirror/language": "^6.13.1",
     "@codemirror/language-data": "^6.5.2",
     "@codemirror/lsp-client": "^6.3.1",
@@ -31,6 +31,7 @@
     "@lezer/highlight": "^1.2.5",
     "@lingui/core": "^6.12.0",
     "@lingui/react": "^6.12.0",
+    "@mood-code/numbers": "workspace:*",
     "@mood-code/protocol": "workspace:*",
     "@shadcn/react": "^0.3.1",
     "@tanstack/react-router": "^1.170.46",

@@ -2,20 +2,20 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { FlatList, ScrollView, Text, View, useWindowDimensions } from 'react-native'
 
+import { MenuView } from '@expo/ui/community/menu'
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { ResultFor } from '@mood-code/protocol'
 import * as Clipboard from 'expo-clipboard'
 import { useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { GlassCircle } from '@/components/glass'
+import { GlassCircleFace } from '@/components/glass'
 import { ScreenHeader, useHeaderInset } from '@/components/screen-header'
 import { StateView } from '@/components/state-view'
 import { Txt } from '@/components/text'
 import { errorMessage, request } from '@/connection/session'
 import { CodeLine } from '@/features/chat/code-block'
 import { type Line, highlightLines, parserFor } from '@/features/files/highlight'
-import { showActions } from '@/lib/action-sheet'
 import { useProject, useThread } from '@/stores/threads'
 import { FONTS } from '@/theme/fonts'
 import { useTheme } from '@/theme/use-theme'
@@ -80,13 +80,16 @@ export default function FileScreen() {
   const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
   const subtitle = [project?.name, folder].filter(Boolean).join(' · ')
 
-  const menu = () =>
-    showActions(name, [
-      { label: t`Copy path`, onPress: () => void Clipboard.setStringAsync(path) },
-      ...(file?.text != null
-        ? [{ label: t`Copy contents`, onPress: () => void Clipboard.setStringAsync(file.text ?? '') }]
-        : [])
-    ])
+  const fileText = file?.text
+  const actions = [
+    { id: 'path', title: t`Copy path`, image: 'doc.on.doc' as const },
+    ...(fileText != null ? [{ id: 'contents', title: t`Copy contents`, image: 'doc.on.clipboard' as const }] : [])
+  ]
+
+  const runAction = (id: string) => {
+    if (id === 'path') void Clipboard.setStringAsync(path)
+    if (id === 'contents' && fileText != null) void Clipboard.setStringAsync(fileText)
+  }
 
   const renderLine = ({ item, index }: { item: Line; index: number }) => (
     <View style={{ flexDirection: 'row', height: LINE_HEIGHT }}>
@@ -161,7 +164,18 @@ export default function FileScreen() {
       <ScreenHeader
         title={name}
         subtitle={subtitle}
-        right={<GlassCircle icon='ellipsis' label={t`File actions`} onPress={menu} />}
+        right={
+          <MenuView
+            title={name}
+            actions={actions}
+            colorScheme={theme.scheme}
+            onPressAction={({ nativeEvent }) => runAction(nativeEvent.event)}
+          >
+            <View accessible accessibilityRole='button' accessibilityLabel={t`File actions`}>
+              <GlassCircleFace icon='ellipsis' />
+            </View>
+          </MenuView>
+        }
       />
     </View>
   )

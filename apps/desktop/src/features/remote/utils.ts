@@ -11,24 +11,29 @@ import type {
   Outcome,
   ProjectView,
   QuestionView,
+  ServerSettingsView,
   SubThreadView,
   ThreadStatus,
   ThreadSummary
 } from '@mood-code/protocol'
 import { DEFAULT_TRANSCRIPT_LIMIT, MAX_TRANSCRIPT_LIMIT } from '@mood-code/protocol'
+import { computeBlocker } from '@/features/environments/compute'
 import { parseRemoteKey, remoteKey } from '@/features/environments/mirror'
 import { useEnvironments } from '@/features/environments/store'
 import {
   fetchRemoteThread,
+  isRemoteThread,
   relayToEnvironment,
   relayedTerminalCount,
   releaseRemoteThread,
   retainRemoteThread,
   trackRelayedTerminal
 } from '@/features/environments/utils'
-import { useProviders } from '@/features/models/store'
+import { signInInTerminal, signOutInTerminal, useProviders } from '@/features/models/store'
+import { pickerModels, providerLabel } from '@/features/models/utils'
 import { latestPullRequest } from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
+import { commitInstanceOf, defaultChoiceOf } from '@/features/settings/utils'
 import { closePtyTerminal, isPtyOpen, openPhoneTerminal, phoneTerminals } from '@/features/terminal/utils'
 import { questionsSummary } from '@/features/threads/questions'
 import { useApprovals, useQuestions } from '@/features/threads/store'
@@ -36,11 +41,13 @@ import type { PendingApproval, PendingQuestion } from '@/features/threads/types'
 import {
   answerApproval,
   answerQuestion,
+  changeRunsOn,
   isRunning,
   projectThreadChoice,
   startThread,
   stopTurn,
-  submitPrompt
+  submitPrompt,
+  toComposerImages
 } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, Project, SubThread, Thread } from '@/features/workspace/types'
@@ -50,6 +57,8 @@ import {
   projectColor,
   projectShortName,
   runningSubagents,
+  setThreadArchived,
+  setThreadUnread,
   settleThread,
   snoozeChoiceUntil,
   snoozeChoices,
@@ -69,6 +78,8 @@ import type {
 } from '@/lib/ipc'
 import {
   APPROVAL_DETAIL_MAX_BYTES,
+  CATALOG_WAIT_MS,
+  LIMITS_WAIT_MS,
   MAX_PHONE_TERMINALS,
   MAX_SNOOZE_MS,
   MESSAGE_TEXT_MAX_BYTES,
@@ -84,6 +95,10 @@ import {
 } from './constants'
 import { desktopInput, handleDesktopCommand, isLocal } from './desktop'
 import { baselineWatched, diffDesktop } from './desktop-sync'
+import { handleGitCommand } from './git'
+import { choiceFromPick, providerViews, toModelPick, validImages } from './new-thread'
+import { actOnPullRequest, getPullRequest, listPullRequests, localPullRequestRepos } from './pull-requests'
+import { accountCommand, limitsViews, serverSettingsView, settingsPatch, usageView } from './settings'
 import { useRemote } from './store'
 import type {
   DesktopPublished,
@@ -147,6 +162,22 @@ const environmentNameOf = (environmentId: string | undefined) =>
           environmentId
       }
 
+const runsOnOf = (thread: Thread): Pick<ThreadSummary, 'runsOn'> => {
+  if (thread.runsOn === undefined || thread.environmentId !== undefined) return {}
+  const environment = useEnvironments.getState().environments.find((candidate) => candidate.id === thread.runsOn)
+  return { runsOn: { environmentId: thread.runsOn, name: environment?.name ?? thread.runsOn } }
+}
+
+const environmentChoices = () => [
+  { environmentId: null, name: useRemote.getState().status?.machineName ?? '', connected: true, canRun: true },
+  ...useEnvironments.getState().environments.map((environment) => ({
+    environmentId: environment.id,
+    name: environment.name,
+    connected: environment.status.state === 'connected',
+    canRun: environment.status.state === 'connected' && environment.via === 'ssh'
+  }))
+]
+
 const toThreadSummary = (thread: Thread, { approvals, questions }: Pending, now: number): ThreadSummary => ({
   id: thread.id,
   projectId: thread.projectId,
@@ -166,7 +197,8 @@ const toThreadSummary = (thread: Thread, { approvals, questions }: Pending, now:
   limit: thread.limit ? { resetsAt: thread.limit.resetsAt } : null,
   ...pullRequestOf(thread),
   preview: previewOf(thread.items),
-  ...environmentNameOf(thread.environmentId)
+  ...environmentNameOf(thread.environmentId),
+  ...runsOnOf(thread)
 })
 
 const toProjectView = (project: Project): ProjectView => ({
@@ -518,6 +550,18 @@ const listThreads = (projectId: string | null, statuses: ReadonlyArray<ThreadSta
     .filter((summary) => statuses === null || statuses.includes(summary.status))
 }
 
+// Only this computer's archived threads: environments keep their own archive.
+const listArchivedThreads = () => {
+  const now = Date.now()
+  return useWorkspace
+    .getState()
+    .threads.filter((thread) => thread.archivedAt !== null && !isRemoteThread(thread.id))
+    .sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0))
+    .map((thread) =>
+      toThreadSummary(thread, { approvals: pendingOf(thread.id), questions: questionsOf(thread.id) }, now)
+    )
+}
+
 const decisionOf = (decision: 'once' | 'thread' | 'deny') => (decision === 'thread' ? 'session' : decision)
 
 const phoneTerminalIds = new Map<string, Set<number>>()
@@ -550,6 +594,32 @@ const remoteProjectKey = (projectId: string) => {
   return project ? parseRemoteKey(project.id) : null
 }
 
+// The model menu lists only loaded catalogs, so the sheet waits briefly for the rest.
+const loadCatalogs = async () => {
+  const { instances, catalogs, loadCatalog } = useProviders.getState()
+  const missing = instances.filter((instance) => instance.enabled && !catalogs[instance.id])
+  if (missing.length === 0) return
+  await Promise.race([
+    Promise.all(missing.map((instance) => loadCatalog(instance.id))),
+    new Promise((resolve) => setTimeout(resolve, CATALOG_WAIT_MS))
+  ])
+}
+
+const currentServerSettings = () => {
+  const { instances, statuses } = useProviders.getState()
+  const settings = useSettings.getState()
+  const defaultInstance = commitInstanceOf(settings.defaultAgent, settings.defaultInstance, instances)
+  return serverSettingsView({ settings, defaultInstance, instances, statuses })
+}
+
+const refreshLimits = async () => {
+  const { instances, refreshUsage } = useProviders.getState()
+  await Promise.race([
+    Promise.all(instances.filter((instance) => instance.enabled).map((instance) => refreshUsage(instance.id))),
+    new Promise((resolve) => setTimeout(resolve, LIMITS_WAIT_MS))
+  ])
+}
+
 // The phone gets this Mac's relay ids for the other machine's terminals, so its later input comes back here.
 const relayTerminals = async (environmentId: string, terminalIds: Array<string>) => {
   const ids = await ipc.remoteTerminalRelay(environmentId, terminalIds)
@@ -579,12 +649,18 @@ const relayCommand = async (command: Command, deviceId: string): Promise<Outcome
     case 'answerApproval':
     case 'answerQuestion':
     case 'snooze':
-    case 'settle': {
+    case 'settle':
+    case 'archive':
+    case 'markUnread': {
       const key = remoteThreadKey(command.threadId)
       return key ? relayToEnvironment(key.environmentId, { ...command, threadId: key.id }) : null
     }
+    case 'newThreadOptions': {
+      const key = command.projectId === undefined ? null : remoteProjectKey(command.projectId)
+      return key ? relayToEnvironment(key.environmentId, { ...command, projectId: key.id }) : null
+    }
     case 'startThread': {
-      const key = remoteProjectKey(command.projectId)
+      const key = command.projectId === undefined ? null : remoteProjectKey(command.projectId)
       if (!key) return null
       const outcome = await relayToEnvironment(key.environmentId, { ...command, projectId: key.id })
       if (outcome.status !== 'ok' || outcome.result.type !== 'startThread') return outcome
@@ -670,19 +746,53 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
     case 'sendPrompt': {
       const thread = liveThread(command.threadId)
       if (!thread) return noThread(command.threadId)
-      if (command.text.trim() === '') return failure('badRequest', 'The prompt is empty.')
+      const images = command.images ?? []
+      if (command.text.trim() === '' && images.length === 0) return failure('badRequest', 'The prompt is empty.')
+      if (!validImages(images)) return failure('badRequest', 'Only images can be attached.')
       const disposition = isRunning(thread) ? 'queued' : 'sent'
-      if (!submitPrompt(thread.id, { text: command.text, images: [], attachments: [] })) {
+      const submission = {
+        text: command.text,
+        images: toComposerImages({ text: command.text, images }),
+        attachments: []
+      }
+      if (!submitPrompt(thread.id, submission)) {
         return failure('invalidState', 'The desktop did not accept that prompt.')
       }
       return ok({ type: 'sendPrompt', disposition })
     }
+    case 'newThreadOptions': {
+      const project = command.projectId === undefined ? null : projectOf(command.projectId)
+      if (project === undefined) return noProject(command.projectId ?? '')
+      const [, status] = await Promise.all([
+        loadCatalogs(),
+        project ? ipc.gitStatus(project.path).catch(() => null) : Promise.resolve(null)
+      ])
+      const { instances, catalogs } = useProviders.getState()
+      return ok({
+        type: 'newThreadOptions',
+        providers: providerViews(instances, (instance) => pickerModels(instance, catalogs[instance.id])),
+        choice: toModelPick(projectThreadChoice(project, Date.now())),
+        branch: status?.branch ?? null,
+        ...(project?.worktreeByDefault === true && status?.isRepo === true && { worktreeDefault: true })
+      })
+    }
     case 'startThread': {
-      const project = projectOf(command.projectId)
-      if (!project) return noProject(command.projectId)
-      if (command.text.trim() === '') return failure('badRequest', 'The prompt is empty.')
-      const choice = projectThreadChoice(project, Date.now())
-      const thread = startThread(project.id, choice, { text: command.text, images: [], attachments: [] })
+      const project = command.projectId === undefined ? null : projectOf(command.projectId)
+      if (project === undefined) return noProject(command.projectId ?? '')
+      const images = command.images ?? []
+      if (command.text.trim() === '' && images.length === 0) return failure('badRequest', 'The prompt is empty.')
+      if (!validImages(images)) return failure('badRequest', 'Only images can be attached.')
+      const usual = projectThreadChoice(project, Date.now())
+      const choice = command.choice ? choiceFromPick(usual, command.choice, useProviders.getState().instances) : usual
+      if (!choice) return failure('badRequest', 'That model is not available on this computer.')
+      const submission = {
+        text: command.text,
+        images: toComposerImages({ text: command.text, images }),
+        attachments: []
+      }
+      const worktreeBase = command.worktreeBase ?? null
+      if (worktreeBase !== null && !project) return failure('badRequest', 'A worktree needs a project.')
+      const thread = startThread(project?.id ?? null, choice, submission, worktreeBase)
       return ok({ type: 'startThread', threadId: thread.id })
     }
     case 'interrupt': {
@@ -733,6 +843,65 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       settleThread(command.threadId, command.settled)
       return ok({ type: 'settle' })
     }
+    case 'listArchivedThreads':
+      return ok({ type: 'listArchivedThreads', threads: listArchivedThreads() })
+    case 'archive': {
+      const thread = useWorkspace.getState().threads.find((candidate) => candidate.id === command.threadId)
+      if (!thread || isRemoteThread(thread.id)) return noThread(command.threadId)
+      setThreadArchived(thread.id, command.archived)
+      return ok({ type: 'archive' })
+    }
+    case 'markUnread': {
+      if (!liveThread(command.threadId)) return noThread(command.threadId)
+      setThreadUnread(command.threadId, command.unread)
+      return ok({ type: 'markUnread' })
+    }
+    case 'getServerSettings':
+      return ok({ type: 'getServerSettings', settings: currentServerSettings() })
+    case 'setServerSetting': {
+      const { instances, setLastChoice } = useProviders.getState()
+      const change = settingsPatch(command.change, instances)
+      if (!change.ok) return failure('badRequest', change.message)
+      useSettings.getState().update(change.patch)
+      // The next new thread starts from the last pick, so a changed default replaces it, as on the desktop.
+      const choice = change.appliesDefault ? defaultChoiceOf(useSettings.getState(), instances) : null
+      if (choice) setLastChoice(choice)
+      return ok({ type: 'setServerSetting', settings: currentServerSettings() })
+    }
+    case 'accountAction': {
+      const { instances, statuses } = useProviders.getState()
+      const account = accountCommand(command.providerId, command.action, instances, statuses)
+      if (!account.ok) return failure(account.code, account.message)
+      if (command.action === 'signIn') signInInTerminal(account.instance, account.command)
+      else signOutInTerminal(account.instance, account.command)
+      return ok({ type: 'accountAction' })
+    }
+    case 'getUsage': {
+      const dashboard = await ipc.usageDashboard(command.range, null, true)
+      return ok({ type: 'getUsage', usage: usageView(dashboard, command.range, providerLabel) })
+    }
+    case 'getUsageLimits': {
+      await refreshLimits()
+      const { instances, usage } = useProviders.getState()
+      return ok({ type: 'getUsageLimits', providers: limitsViews(instances, usage) })
+    }
+    case 'listPullRequests':
+      return listPullRequests(command)
+    case 'listPullRequestRepos':
+      return ok({ type: 'listPullRequestRepos', repos: await localPullRequestRepos() })
+    case 'getPullRequest':
+      return getPullRequest(command.repo, command.number)
+    case 'actOnPullRequest':
+      return actOnPullRequest(command.repo, command.number, command.action)
+    case 'gitStatus':
+    case 'gitDiff':
+    case 'gitBranches':
+    case 'gitGenerateMessage':
+    case 'gitCommit':
+    case 'gitPush':
+    case 'gitDiscard':
+    case 'gitSwitchBranch':
+      return handleGitCommand(command)
     case 'terminalList': {
       const project = projectOf(command.projectId)
       if (!project) return noProject(command.projectId)
@@ -815,7 +984,26 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
     case 'desktopSetChoice':
     case 'desktopAnswerQuestion':
     case 'desktopProjectAdd':
+    case 'desktopMirror':
       return handleDesktopCommand(command)
+    case 'listEnvironments':
+      return ok({ type: 'listEnvironments', environments: environmentChoices() })
+    case 'setRunsOn': {
+      const thread = liveThread(command.threadId)
+      if (!thread) return noThread(command.threadId)
+      if (thread.environmentId !== undefined) {
+        return failure('badRequest', 'That thread belongs to another computer and always runs there.')
+      }
+      if (isRunning(thread)) return failure('invalidState', 'Change where it runs after this turn.')
+      const target = command.environmentId
+      if (target !== null) {
+        const blocker = computeBlocker(thread, target)
+        if (blocker) return failure('invalidState', blocker)
+      }
+      changeRunsOn(thread.id, target)
+      return ok({ type: 'setRunsOn' })
+    }
+    case 'desktopLoad':
     case 'desktopFolderList':
     case 'appUpdate':
     case 'desktopUnpair':
@@ -830,6 +1018,7 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
 }
 
 let published = emptyPublished()
+let publishedSettings: ServerSettingsView | null = null
 let desktopPublished: DesktopPublished | null = null
 let desktops = 0
 let watched = new Set<string>()
@@ -852,6 +1041,11 @@ const tick = () => {
   dirty = false
   const { events, next } = diffPublished(published, publishInput(), nextEpoch)
   published = next
+  const settings = currentServerSettings()
+  if (publishedSettings !== null && !sameView(publishedSettings, settings)) {
+    events.push({ type: 'serverSettingsChanged', settings })
+  }
+  publishedSettings = settings
   if (desktops > 0) {
     const desktop = diffDesktop(desktopPublished, desktopInput(watched))
     desktopPublished = desktop.next
@@ -865,6 +1059,7 @@ const tick = () => {
 const startPublisher = () => {
   if (timer !== null) return
   published = diffPublished(emptyPublished(), publishInput(), nextEpoch).next
+  publishedSettings = currentServerSettings()
   const markDirty = () => {
     dirty = true
   }
@@ -872,7 +1067,8 @@ const startPublisher = () => {
     useWorkspace.subscribe(markDirty),
     useApprovals.subscribe(markDirty),
     useQuestions.subscribe(markDirty),
-    useProviders.subscribe(markDirty)
+    useProviders.subscribe(markDirty),
+    useSettings.subscribe(markDirty)
   ]
   timer = setInterval(tick, PUBLISH_INTERVAL_MS)
 }
@@ -883,6 +1079,7 @@ const stopPublisher = () => {
   stopListening.forEach((stop) => stop())
   stopListening = []
   published = emptyPublished()
+  publishedSettings = null
   desktopPublished = null
 }
 

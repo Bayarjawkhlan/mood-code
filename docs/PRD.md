@@ -15,10 +15,17 @@ Chromium runtimes. One Tauri app cuts that memory.
 
 - **Layout**: left sidebar (threads only) | up to three thread splits | editor area with the bottom panel
   (terminal) under it | full-height right sidebar. The editor area fills when no thread is open; threads fill when
-  nothing on the right is open. Header toggles on the right: IDE view, bottom panel, right sidebar, open simulator,
-  usage, settings. IDE view (⌃⌘E, View menu; spec `desktop/0035`) hides the threads sidebar and the splits so the
-  editor and the right sidebar fill the window; turning it off brings the thread layout back as it was, opening a
-  thread or a new draft turns it off, and it survives a restart.
+  nothing on the right is open. Header toggles on the right: bottom panel, right sidebar, open simulator, usage,
+  settings. The sidebar header reads `[sidebar toggle] Mood Code ← →`, after the traffic lights in a window and from
+  the left edge in full screen; with the sidebar collapsed it moves to the start of the top bar.
+- **IDE window** (spec `desktop/0039`, replaces the IDE view of `desktop/0035`): a second window, titled
+  `<project> — IDE`, with only the editor, its bottom panel (that project's terminals) and the right sidebar for one
+  project. It opens from the button after the project folder name under the composer, ⌃⌘E (the active project), the
+  View menu or the palette; opening it again for the same project brings that window forward, another project gets
+  its own. Closing it asks about unsaved files and never closes the main window; quitting closes all. Its size and
+  place are remembered. Settings and keybindings changed in either window apply in both, and Settings always open in
+  the main window, which alone saves the app state; a file saved in one window reloads in the other when its buffer
+  is clean.
 - **Active project**: the project of the last focused split, or the one picked at the top of the right sidebar. It
   drives ⌘B (right sidebar Files), the terminal folder, terminal tabs and the new-thread palette.
 - **Project icons**: adding a project scans its folder (bounded depth, entries and time) for a favicon, app icon,
@@ -39,15 +46,22 @@ Chromium runtimes. One Tauri app cuts that memory.
   docked at the bottom; ⌘1–⌘9 jump to threads. A row shows its running subagents count and its linked pull request
   (`#3`, coloured by state), and hovering it shows a card with the project, branch, model, running subagents and the
   linked pull requests' titles. Right-click: Open in split, Copy path, Copy branch, Project
-  settings, Pin, Snooze, Settle, Archive, Delete. Snooze menus list the user's snooze options (durations or day and
+  settings, Mark as unread (or read), Pin, Snooze, Settle, Archive, Delete. Snooze menus list the user's snooze options (durations or day and
   time, soonest first). Archived threads leave the list and are restored or deleted from
   Settings → Archive (spec `desktop/0015`). Drag a thread to a split's left or right edge to open it in a new split
   there, or onto a split to show it there (desktop/ui/0006).
   Long-lived CLI connections, queue, rewind and fork, side questions, per-thread model and effort. Messages and the
-  composer share one centred column per split; the thread's card and ⋯ menu (project, Project settings, Fork, branch,
-  Commit & push, Pull requests, changes) float above it (spec `desktop/0026`). A Claude or Codex
+  composer share one centred column per split; the thread's card (project, Project settings, Fork, branch, Commit &
+  push, Pull requests, changes) floats beside a lone thread whenever it fits, else the top bar's Thread actions button
+  opens it as a popover; splits keep the ⋯ menu (specs `desktop/0026`, `desktop/0037`). A Claude or Codex
   turn stopped by a usage limit shows when the limit resets; the thread can resume on its own a minute after, and
   can snooze until then (spec `desktop/0018`).
+- **Inbox** (spec `desktop/0051`): the sidebar's inbox button (its badge counts Needs you plus unread), ⌘⇧I or Go →
+  Inbox open a page in the thread area that lists, across every project and environment, **Needs you** (approvals,
+  the agent's questions, failed turns not yet opened), **Working** and **Done, unread**. A row shows the project,
+  title, status, elapsed time and the reply's last line; it approves or denies an approval inline, marks read or
+  unread, snoozes and settles, and opens the thread on a click. A finished turn the user has not opened is unread
+  until opened; Mark as unread or Mark as read (row right-click, the palette, the Thread menu) sets it by hand.
 - **Agent replies**: file paths the agent writes as inline code or links, and the files named on tool cards, are links
   when the file exists (`src/greet.ts:42` too): a click opens the file at that line and selects it in the Files tree.
   Code blocks have Copy; `bash`, `sh`, `zsh`, `shell` and `console` blocks also have Run, which runs the command in a
@@ -62,6 +76,16 @@ Chromium runtimes. One Tauri app cuts that memory.
   command's output links it to the thread: a `#n` badge on the row (also on the phone) and a card under the message;
   nothing opens by itself. Data comes from `gh`; the dialog refreshes every 60 s, linked states every 5 minutes and
   on focus.
+- **Review notes** (spec `desktop/0050`): in a diff (a Git tab diff tab or a pull request's Code tab) hovering a line
+  shows a `+` in the gutter; a click, or a drag over several lines, opens a note editor under the lines (⌘↵ saves),
+  and saved notes stay inline with edit and delete. Notes collect per project (per pull request in the dialog) in a
+  pending review, kept across files and restarts, shown as a bar "n notes · Send to agent · Discard" above the diff
+  and in the Git tab. Send to agent sends one prompt (per note: `path:lines`, the quoted lines, the note) to the
+  thread that edited those files (a pull request's linked thread), else the thread on screen, or to one picked from
+  the menu; a working agent gets it queued. In a pull request, Post to GitHub posts the notes as a review with line
+  comments; notes on lines GitHub's diff does not show go in the review's text. A note whose quoted lines changed
+  follows them when they only moved, otherwise it is marked outdated and kept. Notes on removed lines need the side by
+  side layout.
 - **Thread chat navigation**: with two or more prompts, a slim rail of marks on the chat's left edge, one per
   prompt; hovering shows the prompt and the turn's last reply, clicking scrolls to the prompt and flashes it, and the
   marks of the turns in view are lit with the current one emphasised. Subagents started together fold into one card
@@ -74,11 +98,14 @@ Chromium runtimes. One Tauri app cuts that memory.
   text denies with that reason. The thread row shows Needs input; the transcript keeps a card of the answers, or says
   the questions went unanswered when the turn stopped (spec `desktop/0029`).
 - **Composer**: access level (Supervised, Auto-accept edits, Auto, Full access); branch
-  switcher; attach files and folders (folders outside the project only after a confirm); `/skill` chips. ` ``` ` and ↩
-  opens a code block with a searchable language picker (` ```ts ` picks one too), sent as a normal fence. Each image
-  gets a chip in the text where it was added, kept in step with the thumbnails (removing either removes both, undo
-  brings it back) and sent as `[Image #N]` in text order. A sent prompt shows in the thread in a read-only composer
-  view, long ones collapsed; clicking any image opens a full-window viewer with ←/→ (spec `desktop/0028`).
+  switcher; attach files and folders (folders outside the project only after a confirm); `/skill` chips. The text is
+  plain: `1. `, `- `, `> `, `#` and ` ``` ` stay as typed, with no lists, headings or code blocks, and is sent as
+  written (spec `desktop/0038`). Each image gets a chip in the text where it was added, kept in step with the
+  thumbnails (removing either removes both, undo brings it back) and sent as `[Image #N]` in text order. A sent prompt
+  shows in the thread in a read-only composer view, as plain text with its chips, long ones collapsed; clicking any
+  image opens a full-window viewer with ←/→ (spec `desktop/0028`). In a Claude thread, a timer in the composer footer
+  counts down the 5 minutes the prompt cache stays warm after a turn ends, muted at 0:00 and hidden while a turn runs;
+  Settings → Chat turns it off (spec `desktop/0054`).
 - **Providers**: Claude Code, Codex, OpenCode (`opencode serve`), Gemini CLI (ACP) and Muse Code (`muse acp`) as
   provider instances with their own binary, config folder, launch arguments, environment (secrets in the keychain) and
   model list (favourites, order, hidden, custom). Operations a CLI can't do are hidden. Usage meters for Claude and
@@ -89,11 +116,13 @@ Chromium runtimes. One Tauri app cuts that memory.
   sessions, a line per provider, a daily (hourly for 24 hours) chart, totals with cache savings, cost or tokens by
   type, and a breakdown by model or day. It counts every session on this Mac from the CLIs' own logs (Claude Code,
   Codex, OpenCode, Gemini CLI, each account's folder included); cost is an estimate at API prices from a bundled table
-  built from LiteLLM's, and a model with no price shows "—" (spec `desktop/0030`).
+  built from LiteLLM's, and a model with no price shows "—" (spec `desktop/0030`). Counts read `950`, `1.2K`, `3.4M`,
+  `10.9B`, `1.2T` and cost `$4,394.92` in every language (spec `desktop/0037`).
 - **Memory**: a Markdown vault at `~/.mood-code/vault` (global, `me/`, per project). The first prompt carries the note
   labels; agents read notes through a built-in MCP server; a strict curator (Claude Haiku by default) saves at most
   three changes after a thread idles or settles, each with Undo. Settings → Memory turns it off.
-- **Schedules**: own scheduler with a menu bar icon (closing the window keeps them running); each schedule is a page
+- **Schedules**: own scheduler with a menu bar icon (closing the window keeps them running; the icon shows the Needs
+  you count and lists those threads, each opening its thread, plus Open Inbox); each schedule is a page
   like a thread with a chat that edits its `INSTRUCTIONS.md`; runs are threads; "Improve from this run" proposes a
   diff to apply or discard; Claude desktop scheduled tasks import paused.
 - **Terminal**: PTY tabs per project, numbered Terminal 1, 2, 3 within the project and renumbered as tabs close;
@@ -109,7 +138,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   clang-format, shfmt and google-java-format download into Mood Code's data folder on first need, pinned and
   checksummed; the toolchain ones show their install command. TypeScript and JavaScript files get a language server
   per project (the project's own TypeScript, else a pinned, checksummed copy; spec `desktop/0034`): a hover card with
-  the signature, docs and errors, red and yellow underlines with gutter dots and scrollbar marks, ⌘-click, F12 and a
+  the signature, docs and errors, red and yellow underlines with gutter dots and scrollbar marks, ⌘-hover underlining the whole target (a
+  module string, a path, a URL, a name) and ⌘-click (a URL opens in the browser), F12 and a
   right-click Go to Definition (a picker for several results; `node_modules` and `.d.ts` files open read-only), F8 /
   ⇧F8 between problems, and Settings → Editor → Language features with the server's status and Restart server.
 - **Look**: eighteen dark and light themes for the whole app, editor and terminal: Theme (the default) and Theme
@@ -120,17 +150,26 @@ Chromium runtimes. One Tauri app cuts that memory.
   not. Interface font and code font pickers list the installed fonts; interface font size; ⌘+ / ⌘- / ⌘0 zoom.
 - **Shortcuts**: one registry of commands with Cursor's keys where Cursor has the action, else T3 Code's, else our
   own (spec `desktop/ui/0003`); keys act by focus (terminal, then editor, then app), are rebindable in Settings → Keybindings,
-  and every icon-only button shows its name and current keys in a tooltip. A shortcut can be two steps, VS Code style
+  and every icon-only button shows its name and current keys in a tooltip. ⌃⌘E opens the IDE window. A shortcut can be two steps, VS Code style
   (⌘R then W, spec `desktop/ui/0005`): a corner hint waits for the second key, Escape cancels, and the menu bar shows such
   keys in the item title.
-- **Settings**: grouped Preferences (General, Appearance, Chat, Editor, Diffs, Formatters, Terminal, Keybindings,
-  Voice) and Agents (Threads, Providers, Usage, Projects, Archive, Memory, Source control); notifications,
-  confirmations, hold ⌘Q to quit, keep the Mac awake while agents work; Threads holds new thread defaults (agent,
+- **Settings**: grouped Preferences (General, Notifications, Appearance, Chat, Editor, Diffs, Formatters, Terminal,
+  Keybindings, Voice) and Agents (Threads, Providers, Usage, Projects, Archive, Memory, Saved prompts, Source control);
+  confirmations, hold ⌘Q to quit, keep this Mac awake while agents are working (off by default; `caffeinate -i` while
+  any local thread or schedule run is in a turn, released when all are idle or on quit, a coffee cup in the top bar
+  while held, spec `desktop/0054`); Threads holds new thread defaults (agent,
   model, effort, a fallback model for an account out of usage, access, project), snooze options, usage limit resume
   and auto-settle (days, keep unread threads); Usage shows each account's limits as remaining or used; a Projects
   page per project (short name, colour, icon, pin, archive, defaults, scripts, terminal history, memory, remove); a
   Formatters page (per-language formatter, install and uninstall, switches, custom formatters, reset of declined
   install prompts).
+- **Notifications** (spec `desktop/0049`): Settings → Notifications switches system notifications per event (thread
+  finished, needs input, failed, usage limit reached or resumed, terminal bell of a terminal out of sight; the bell is
+  off by default), only while Mood Code is in the background (default) and optionally not for the thread on screen.
+  One of seven generated sounds with a volume plays with each notification; Send test fires a real one and, when
+  macOS blocks Mood Code, says so with a button to System Settings. Clicking a notification brings the window back
+  and opens its thread or terminal. The Dock icon counts threads waiting for approval or an answer (switchable), and
+  the in-app toast still covers the focused window. Settings from the old single mode carry over.
 - **Source control** (spec `desktop/0019`): Settings → Source control shows Git (version, or why it is missing) and
   the source control providers GitHub, GitLab, Forgejo / Gitea and Azure DevOps (Bitbucket listed as coming soon),
   each with its CLI version, sign-in state, Install, Sign in and an on/off switch. Switching on a missing provider
@@ -160,8 +199,56 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Phone remote** (spec `desktop/0021`): Settings → Devices turns on an encrypted WebSocket server (off by default),
   lists the LAN and Tailscale addresses, pairs a phone by QR after an Allow with matching fingerprints, and lists and
   revokes paired devices. A paired phone lists, reads and drives threads (send, start, stop, approve, answer the
-  agent's questions, snooze, settle) with live updates, opens project terminals that also show as desktop tabs, and reads project files, all
-  while the window is hidden. `packages/protocol/bin/mood-remote.ts` does the same from a terminal.
+  agent's questions, snooze, settle, mark read or unread) with live updates, opens project terminals that also show as desktop tabs, and reads project files, all
+  while the window is hidden. `packages/protocol/bin/mood-remote.ts` does the same from a terminal. The phone's thread
+  list filters by environment (remembered across launches) and project in native menus, turns its header into the
+  search field, and swipes a row to Settle or Snooze; a full swipe settles (spec `native/0040`). Opening a thread on
+  the phone marks it read on the desktop too, and a long press marks it unread or read (`unread.v1`). A new thread starts
+  in one bottom sheet: **Choose project** (or **No project**) with a search field, then the same sheet turns into the
+  new thread view with the project's environment and branch and a composer that attaches photos, picks the model and
+  effort, dictates and sends; the thread opens with the prompt already shown (spec `native/0041`). A thread's composer
+  is one floating row (**+**, the prompt, mic, send) until the prompt wraps, then the prompt takes its own row above
+  the buttons; **+** attaches images from the photo library, the camera or Files (spec `native/0042`). The gear opens
+  Settings as a sheet that pushes its own screens (spec `native/0043`): **Environments** (paired desktops with a status
+  dot, Forget, **+** to pair another, and the environments the desktop reaches), **Notifications** (in-app alerts while
+  connected for a thread that needs an answer or finished its turn; no push), **Appearance** (System, Light or Dark;
+  the desktop's themes as light and dark pairs shared through `packages/themes`; text size; terminal font size),
+  **Keyboard** (Return sends or inserts a new line), **Microphone** (dictation language), **Language**,
+  **Organization** (one list or by project, sort by activity or title, the Settled section collapsed, expanded or
+  hidden), **Thread behavior** (confirm before settling, open the last thread on launch), **Archived threads**
+  (search, unarchive) and **About**. All of it is stored on the phone. The phone has no schedules.
+  Settings → **Server settings** reads and changes the paired desktop's own settings (spec `_root/0044`): **Provider
+  accounts** (each account's state, a masked email and plan; **Sign in** opens the CLI's sign-in in a terminal tab on
+  the desktop and says so, **Sign out** runs the CLI's logout there for Claude and Codex), **New threads** (default
+  workspace: the current checkout, while each project's worktree default is set on the desktop; default model per account with its CLI default; default access
+  level, Full access after a warning), **Source control** and **Agent behavior** (the desktop's commit, usage-limit,
+  auto-settle and simulator switches) and **Maintenance** (check for updates, continue after usage limits). The
+  desktop accepts only the switches on its allow-list, and changes from either side show on the other at once.
+  **App → Usage** shows the desktop's usage dashboard: **Usage** (24h, 7d, 30d or 90d; cost at full API rates or
+  tokens; a bar chart; each provider's share) and **Limits** (each account's session and weekly windows with percent
+  left, pace and time to reset).
+  The phone app has a native tab bar with **Threads** and **Pulls**; the compose button floats above it on Threads
+  (spec `_root/0045`, `pullRequests.v1`). **Pulls** lists the GitHub pull requests of the desktop's projects and its
+  environments' projects, read with the desktop's `gh`: each row shows the project, title, number, author, labels,
+  updated time, checks and review state; pull to refresh, scroll for more; native filter chips **Filters** (project),
+  state (Open, Closed, Merged, All), scope (All PRs, Created by me, Review requested), **Labels** and **Author**. A
+  pull request opens with its title, state, branch → base, description, checks, reviewers, changed files (each with
+  its diff) and activity; its menu merges with a method the repository allows after a confirmation, approves, requests
+  changes or comments (a sheet for the text) and opens it on GitHub. Offline, the last list and pull requests stay
+  readable and the actions are off; GitHub errors (no `gh`, signed out, GitHub turned off) show as the desktop words
+  them.
+  A thread of a project on the desktop itself gets a **Git** button in its header (spec `_root/0046`, `git.v1`). Its
+  native menu shows the branch with "n changed · n ahead" (or "not pushed yet"), **Commit & push**, **Commit, push &
+  PR**, **Review changes**, **View pull request** when the thread has one, and **More** (Commit only, Push only,
+  Switch branch). **Review changes** lists the staged and unstaged files with their status letter and +/− counts; a
+  file opens its unified diff against HEAD, syntax-coloured with line numbers, and its menu has **Discard file**
+  (confirmed; an untracked file goes to the Trash on the computer). The commit sheet chooses files (all at first), takes
+  a message or **Generate**s one with the desktop's commit message generator (an empty message is generated on
+  commit), warns on the default branch, and commits, commits and pushes, or also opens a pull request. Push and Switch
+  branch ask first; a push is never forced and sets the upstream when missing, and switching is refused on a worktree
+  thread. Results and errors show as banners; a new pull request's banner opens it in Pulls. While an agent works in
+  the folder the commit, push, discard and branch actions are off with a note, and the desktop refuses them too. All of
+  it runs through the desktop Git tab's own code.
 - **Environments** (spec `_root/0033`): another computer running Mood Code becomes an environment of this window. On it,
   Settings → Devices → **Pair a desktop** shows a single-use 16-character code (5 minutes) and a link; here, Settings →
   Environments → **Add environment** takes the address and code or the link, both screens show the key fingerprints, and
@@ -184,10 +271,46 @@ Chromium runtimes. One Tauri app cuts that memory.
   them on the other computer (its Trash) and refreshes when they change there. Its terminals (and **Open terminal** on
   the Environments page, in the other computer's home folder) run there as bottom panel tabs. Git, Search, Scripts,
   formatters and language servers are not available on remote projects yet. A paired phone sees the environments'
-  projects and threads too, named by environment when there are two or more, its new thread sheet asks the environment
-  first, and its terminals on a remote project run on that computer through this one; forks, pins, archive and queue
+  projects and threads too, named by environment when there are two or more, its new thread sheet names each
+  project's environment, and its terminals on a remote project run on that computer through this one; forks, pins, archive and queue
   edits on remote threads come later.
+- **Environments as compute** (spec `_root/0048`): an environment also lends memory and CPU to this Mac's own threads.
+  The composer footer's environment button (bottom left, beside branch and access; hidden without environments) picks
+  where the thread's next turn runs: **This Mac** or a connected environment, with its free memory and CPUs and a
+  warning when it has no signed-in account for the thread's agent. It is disabled while a turn runs. The choice is
+  kept per thread, shown on the thread's hover card, and a new thread takes its project's last choice. Before each
+  turn the project (files git does not ignore; `.env*` only when the project's **Send .env files to environments**
+  is on) is copied to `~/.mood-code/mirrors/<project id>` there with rsync over SSH; the agent runs in that copy with
+  the other computer's account, streaming, approvals and Questions as usual. After the turn (or Stop) the changed,
+  created and deleted files come back; a file that also changed here keeps this Mac's version, and the notice lists
+  it with **Compare** against the agent's copy. Git stays on this Mac, and "Revert files too" undoes what came back.
+  If the environment drops mid-turn nothing is applied and the notice offers **Run on This Mac**. Pairing-link
+  environments are listed but need SSH for now. The phone's thread composer has the same choice in a native menu,
+  and its environment filter counts a thread where it runs.
+- **Worktree per thread** (spec `desktop/0053`): the new-thread composer's folder button picks **Current checkout** or
+  **New worktree** with a base branch (default the checked-out one); Settings → Projects → Worktrees sets the default
+  and an optional setup command. On the first send Mood Code runs `git worktree add` under
+  `<app data>/worktrees/<project id>/<slug>` on a new branch `mood/<slug>`, copies the git-ignored files that match the
+  project's `.worktreeinclude` (gitignore syntax, default `.env*`), and runs the setup command in a terminal tab. The
+  thread's agent, terminals, Files tree, Git tab, Quick Open and editor then use the worktree. The thread row and
+  header show the branch with a worktree icon. The thread menus offer **Merge into <base>** (squash or merge commit;
+  refused with the conflicting files, nothing touched, when the branches conflict or the worktree has uncommitted
+  changes), **Create pull request**, **Open worktree in Finder** and **Delete worktree**, which states the uncommitted
+  changes and unmerged commits first, asks a second time before losing uncommitted changes, is refused while the agent
+  runs, keeps an unmerged branch and prunes git's record. Archiving such a thread offers to delete its worktree;
+  Settings → Projects lists the project's worktrees with size, merged and stale (no thread uses it, or its folder is
+  gone) and Delete. A worktree thread runs on This Mac only. The phone's new thread sheet toggles **New worktree from
+  <branch>** on the branch line, defaulting to the project's setting.
 
+- **Saved prompts** (spec `desktop/0052`): Settings → Saved prompts lists the user's prompts and terminal commands,
+  each with a name, a kind (Prompt or Terminal command), where it is available (all projects or one project) and its
+  text; add, edit, delete with Undo, and move up or down. Typing `/` in the composer lists the prompts after the
+  agent's commands and skills, under Saved prompts; picking one replaces `/…` with its text. The palette's **Run saved
+  prompt…** sends one to the thread in front, or starts a new thread in its project (or the active project), and
+  **Run saved command…** runs one in a new terminal tab of the project; a terminal tab's menu has **Run saved
+  command** for that tab. `{{selection}}` and `{{file}}` are filled from the editor (the selected text, and the open
+  file relative to the project); left unfilled in the composer, they block a run from the palette or a tab with a
+  message. The composer's attach menu has **Save as prompt…**, which opens the editor with the composer's text.
 - **Languages and time format** (spec `desktop/0024`): the desktop app speaks English and German (Lingui, PO catalogs),
   picked in Settings → Appearance → Language (System, English, Deutsch) and applied at once, native menu bar included.
   Time format (System, 12-hour, 24-hour) drives every clock time and date the app prints.
@@ -199,7 +322,7 @@ Chromium runtimes. One Tauri app cuts that memory.
 1. Terminal: command blocks from the shell marks, argument completion from Fig's MIT autocomplete specs.
 2. Editor intelligence: Problems panel, completions, clickable `file:line:col` in terminal output, Save As. More
    language servers downloaded per language, Zed-style; DAP last.
-3. Agents: diffs of agent edits in the editor, git worktree per thread, handing a thread between agents.
+3. Agents: diffs of agent edits in the editor, handing a thread between agents.
 
 ## Open questions
 

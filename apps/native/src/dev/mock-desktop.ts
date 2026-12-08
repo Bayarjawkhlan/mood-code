@@ -1,21 +1,38 @@
 import {
   type ApprovalView,
+  CAPABILITY_ARCHIVE,
   CAPABILITY_FILES,
+  CAPABILITY_GIT,
+  CAPABILITY_NEW_THREAD,
+  CAPABILITY_PROMPT_IMAGES,
+  CAPABILITY_PULL_REQUESTS,
+  CAPABILITY_RUNS_ON,
+  CAPABILITY_SERVER_SETTINGS,
   CAPABILITY_TERMINAL,
   CAPABILITY_THREADS,
+  CAPABILITY_UNREAD,
+  CAPABILITY_USAGE,
+  CAPABILITY_WORKTREE,
   CLOSE_CODES,
   type ChatItemView,
   type Command,
   type CommandResult,
   type Envelope,
+  type EnvironmentChoice,
   type Event,
   MAX_FILE_READ_BYTES,
   PROTOCOL_VERSION,
   type ProtocolError,
+  type ProviderLimitsView,
+  type ProviderView,
+  type ServerSettingsView,
+  type SettingChange,
   type SnoozeOption,
   type SubThreadView,
   type TerminalView,
-  type ThreadSummary
+  type ThreadSummary,
+  type UsageRange,
+  type UsageView
 } from '@mood-code/protocol'
 import {
   type Acceptance,
@@ -46,6 +63,8 @@ import {
   mockTranscripts
 } from '@/dev/mock-data'
 import { mockList, mockRead } from '@/dev/mock-files'
+import { answerGit } from '@/dev/mock-git'
+import { answerPullRequests } from '@/dev/mock-pull-requests'
 import { type MockShell, createMockShell } from '@/dev/mock-shell'
 import { randomBytes } from '@/lib/random'
 
@@ -67,6 +86,7 @@ const desktopKey = keyPairFromSecret(sha512(utf8Encode('mood-code mock desktop')
 const pairTokens = new Map<string, Uint8Array>()
 const connections = new Set<Connection>()
 const threads = new Map<string, ThreadSummary>()
+const archived = new Map<string, ThreadSummary>()
 const transcripts = new Map<string, ChatItemView[]>()
 const approvals = new Map<string, ApprovalView[]>()
 const subThreads = new Map<string, SubThreadView[]>()
@@ -81,6 +101,21 @@ function seed() {
   seeded = true
   const now = Date.now()
   for (const thread of mockThreads(now)) threads.set(thread.id, thread)
+  const sample = threads.values().next().value
+  if (sample) {
+    const old = now - 9 * 24 * 60 * 60 * 1000
+    archived.set('thr-archived', {
+      ...sample,
+      id: 'thr-archived',
+      title: 'Spike: sync over SQLite',
+      status: 'idle',
+      pinned: false,
+      unread: false,
+      turnStartedAt: null,
+      lastActivityAt: old,
+      settledAt: old
+    })
+  }
   for (const [id, items] of Object.entries(mockTranscripts())) transcripts.set(id, items)
   for (const [id, list] of Object.entries(MOCK_APPROVALS)) approvals.set(id, list)
   for (const [id, list] of Object.entries(MOCK_SUBTHREADS)) subThreads.set(id, list)
@@ -175,14 +210,14 @@ function reply(text: string) {
   return `On it. I read the relevant files and made the change.\n\n- Updated \`src/features/workspace/store.ts\`\n- Added a migration for the old shape\n\nRun \`pnpm check-types\` to confirm.`
 }
 
-function runTurn(threadId: string, text: string) {
+function runTurn(threadId: string, text: string, imageCount = 0) {
   updateThread(threadId, {
     status: 'running',
     turnStartedAt: Date.now(),
     lastActivityAt: Date.now(),
     preview: text.slice(0, 80)
   })
-  append(threadId, { kind: 'user', id: nextId('user'), text, imageCount: 0 })
+  append(threadId, { kind: 'user', id: nextId('user'), text, imageCount })
   const toolId = nextId('tool')
   later(threadId, 700, () =>
     append(threadId, {
@@ -265,6 +300,143 @@ function snoozeOptions(): SnoozeOption[] {
   ]
 }
 
+const MOCK_PROVIDERS: ProviderView[] = [
+  {
+    id: 'claude:default',
+    name: 'Claude',
+    agent: 'claude',
+    models: [
+      {
+        id: 'claude-opus-5-5',
+        name: 'Claude Opus 5.5',
+        efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+        defaultEffort: 'high'
+      },
+      {
+        id: 'claude-sonnet-5-5',
+        name: 'Claude Sonnet 5.5',
+        efforts: ['low', 'medium', 'high'],
+        defaultEffort: 'medium'
+      },
+      { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', efforts: [], defaultEffort: null }
+    ]
+  },
+  {
+    id: 'codex:default',
+    name: 'Codex',
+    agent: 'codex',
+    models: [
+      { id: 'gpt-5.5-codex', name: 'GPT-5.5 Codex', efforts: ['low', 'medium', 'high'], defaultEffort: 'medium' }
+    ]
+  }
+]
+
+const MOCK_ENVIRONMENTS: EnvironmentChoice[] = [
+  { environmentId: null, name: MOCK_MACHINE, connected: true, canRun: true },
+  { environmentId: 'env-linux', name: 'Linux box', connected: true, canRun: true },
+  { environmentId: 'env-laptop', name: 'Old laptop', connected: false, canRun: false }
+]
+
+const MOCK_TOGGLES = [
+  'commitAskDefaultBranch',
+  'commitEditFirst',
+  'snoozeUntilLimitReset',
+  'autoSettle',
+  'autoSettleKeepUnread',
+  'settleScheduleRuns',
+  'agentsUseSimulators',
+  'resumeAfterLimit',
+  'autoCheckUpdates'
+]
+
+let serverSettings: ServerSettingsView = {
+  access: 'autoEdits',
+  defaultModel: { providerId: 'claude:default', model: 'claude-opus-5-5', effort: null },
+  accounts: [
+    {
+      id: 'claude:default',
+      name: 'Claude',
+      agent: 'claude',
+      state: 'authenticated',
+      email: 'd•••@e•••.com',
+      plan: 'max',
+      canSignIn: false,
+      canSignOut: true
+    },
+    {
+      id: 'codex:default',
+      name: 'Codex',
+      agent: 'codex',
+      state: 'notSignedIn',
+      email: null,
+      plan: null,
+      canSignIn: true,
+      canSignOut: false
+    }
+  ],
+  toggles: MOCK_TOGGLES.map((key) => ({ key, value: key !== 'commitEditFirst' && key !== 'autoSettle' }))
+}
+
+function changeSetting(change: SettingChange): ServerSettingsView | null {
+  switch (change.setting) {
+    case 'access':
+      return { ...serverSettings, access: change.access }
+    case 'defaultModel':
+      return { ...serverSettings, defaultModel: change.pick ?? null }
+    case 'toggle':
+      if (!MOCK_TOGGLES.includes(change.key)) return null
+      return {
+        ...serverSettings,
+        toggles: serverSettings.toggles.map((toggle) =>
+          toggle.key === change.key ? { ...toggle, value: change.value } : toggle
+        )
+      }
+  }
+}
+
+function mockUsage(range: UsageRange): UsageView {
+  const hourly = range === '24h'
+  const count = { '24h': 24, '7d': 7, '30d': 30, '90d': 90 }[range]
+  const step = hourly ? 3_600_000 : 86_400_000
+  const start = Math.floor(Date.now() / step) * step - (count - 1) * step
+  const series = Array.from({ length: count }, (_, index) => {
+    const wave = Math.abs(Math.sin(index * 1.7)) * (index % 5 === 0 ? 3 : 1)
+    const tokens = Math.round(wave * (hourly ? 12_000_000 : 180_000_000))
+    return { start: start + index * step, cost: Math.round(tokens * 0.0004) / 100, tokens }
+  })
+  const tokens = series.reduce((sum, point) => sum + point.tokens, 0)
+  const cost = series.reduce((sum, point) => sum + (point.cost ?? 0), 0)
+  return {
+    range,
+    hourly,
+    total: { cost, tokens },
+    series,
+    providers: [
+      { agent: 'claude', name: 'Claude', cost: cost * 0.92, tokens: Math.round(tokens * 0.9) },
+      { agent: 'codex', name: 'Codex', cost: cost * 0.08, tokens: Math.round(tokens * 0.1) }
+    ],
+    scannedAt: Date.now()
+  }
+}
+
+function mockLimits(): ProviderLimitsView[] {
+  const now = Date.now()
+  return [
+    {
+      id: 'claude:default',
+      name: 'Claude',
+      agent: 'claude',
+      status: 'fresh',
+      windows: [
+        { kind: 'session', label: null, usedFraction: 0.54, resetsAt: now + 54 * 60_000 },
+        { kind: 'weekly', label: null, usedFraction: 0.74, resetsAt: now + (15 * 60 + 14) * 60_000 },
+        { kind: 'weeklyModel', label: 'Opus', usedFraction: 0, resetsAt: null }
+      ],
+      fetchedAt: now
+    }
+  ]
+}
+
 function notFound(what: string): Answer {
   return { error: { code: 'notFound', message: `no ${what}`, retryable: false } }
 }
@@ -289,6 +461,21 @@ function answer(command: Command, connection: Connection): Answer {
           (!command.statuses || command.statuses.includes(thread.status))
       )
       return { result: { type: 'listThreads', threads: list } }
+    }
+    case 'listEnvironments':
+      return { result: { type: 'listEnvironments', environments: MOCK_ENVIRONMENTS } }
+    case 'setRunsOn': {
+      const thread = threads.get(command.threadId)
+      if (!thread) return notFound(`thread ${command.threadId}`)
+      const target = MOCK_ENVIRONMENTS.find((choice) => choice.environmentId === command.environmentId)
+      if (!target?.canRun)
+        return { error: { code: 'invalidState', message: 'That computer is offline.', retryable: false } }
+      const { runsOn: _previous, ...rest } = thread
+      const runsOn =
+        command.environmentId === null ? {} : { runsOn: { environmentId: command.environmentId, name: target.name } }
+      threads.set(thread.id, { ...rest, ...runsOn })
+      broadcast({ type: 'threadUpdated', thread: { ...rest, ...runsOn } })
+      return { result: { type: 'setRunsOn' } }
     }
     case 'getThread': {
       const thread = threads.get(command.threadId)
@@ -330,19 +517,32 @@ function answer(command: Command, connection: Connection): Answer {
         updateThread(thread.id, { queued: queue.length })
         return { result: { type: 'sendPrompt', disposition: 'queued' } }
       }
-      setTimeout(() => runTurn(thread.id, command.text))
+      setTimeout(() => runTurn(thread.id, command.text, command.images?.length ?? 0))
       return { result: { type: 'sendPrompt', disposition: 'sent' } }
+    }
+    case 'newThreadOptions': {
+      const project = MOCK_PROJECTS.find((candidate) => candidate.id === command.projectId)
+      if (command.projectId !== undefined && !project) return notFound(`project ${command.projectId}`)
+      return {
+        result: {
+          type: 'newThreadOptions',
+          providers: MOCK_PROVIDERS,
+          choice: { providerId: 'claude:default', model: 'claude-opus-5-5', effort: null },
+          branch: project ? 'main' : null
+        }
+      }
     }
     case 'startThread': {
       const project = MOCK_PROJECTS.find((candidate) => candidate.id === command.projectId)
-      if (!project) return notFound(`project ${command.projectId}`)
+      if (command.projectId !== undefined && !project) return notFound(`project ${command.projectId}`)
+      const agent = MOCK_PROVIDERS.find((provider) => provider.id === command.choice?.providerId)?.agent ?? 'claude'
       const id = nextId('t')
       const words = command.text.split(/\s+/).slice(0, 6)
       const thread: ThreadSummary = {
         id,
-        projectId: project.id,
+        projectId: project?.id ?? null,
         title: words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ') || 'New thread',
-        agent: 'claude',
+        agent,
         status: 'idle',
         turnStartedAt: null,
         lastActivityAt: Date.now(),
@@ -359,7 +559,7 @@ function answer(command: Command, connection: Connection): Answer {
       threads.set(id, thread)
       transcripts.set(id, [])
       broadcast({ type: 'threadCreated', thread })
-      setTimeout(() => runTurn(id, command.text), 300)
+      setTimeout(() => runTurn(id, command.text, command.images?.length ?? 0), 300)
       return { result: { type: 'startThread', threadId: id } }
     }
     case 'interrupt': {
@@ -441,6 +641,56 @@ function answer(command: Command, connection: Connection): Answer {
           : { status: 'idle', settledAt: null }
       )
       return { result: { type: 'settle' } }
+    case 'listArchivedThreads':
+      return { result: { type: 'listArchivedThreads', threads: [...archived.values()] } }
+    case 'archive': {
+      const from = command.archived ? threads : archived
+      const to = command.archived ? archived : threads
+      const thread = from.get(command.threadId)
+      if (!thread) return notFound(`thread ${command.threadId}`)
+      from.delete(thread.id)
+      to.set(thread.id, thread)
+      broadcast(command.archived ? { type: 'threadRemoved', threadId: thread.id } : { type: 'threadCreated', thread })
+      return { result: { type: 'archive' } }
+    }
+    case 'markUnread':
+      if (!threads.has(command.threadId)) return notFound(`thread ${command.threadId}`)
+      updateThread(command.threadId, { unread: command.unread })
+      return { result: { type: 'markUnread' } }
+    case 'getServerSettings':
+      return { result: { type: 'getServerSettings', settings: serverSettings } }
+    case 'setServerSetting': {
+      const next = changeSetting(command.change)
+      if (!next) return { error: { code: 'badRequest', message: 'not allowed', retryable: false } }
+      serverSettings = next
+      broadcast({ type: 'serverSettingsChanged', settings: next })
+      return { result: { type: 'setServerSetting', settings: next } }
+    }
+    case 'accountAction':
+      if (!serverSettings.accounts.some((account) => account.id === command.providerId))
+        return notFound(`account ${command.providerId}`)
+      return { result: { type: 'accountAction' } }
+    case 'getUsage':
+      return { result: { type: 'getUsage', usage: mockUsage(command.range) } }
+    case 'getUsageLimits':
+      return { result: { type: 'getUsageLimits', providers: mockLimits() } }
+    case 'listPullRequests':
+    case 'listPullRequestRepos':
+    case 'getPullRequest':
+    case 'actOnPullRequest':
+      return answerPullRequests(command)
+    case 'gitStatus':
+    case 'gitDiff':
+    case 'gitBranches':
+    case 'gitGenerateMessage':
+    case 'gitCommit':
+    case 'gitPush':
+    case 'gitDiscard':
+    case 'gitSwitchBranch': {
+      const thread = threads.get(command.threadId)
+      if (!thread) return notFound(`thread ${command.threadId}`)
+      return answerGit(command, thread.status === 'running')
+    }
     case 'terminalList':
       return {
         result: {
@@ -516,6 +766,8 @@ function answer(command: Command, connection: Connection): Answer {
     case 'fileUnwatch':
     case 'desktopFolderList':
     case 'desktopProjectAdd':
+    case 'desktopMirror':
+    case 'desktopLoad':
     case 'appUpdate':
     case 'desktopUnpair':
       return { error: { code: 'badRequest', message: 'Only a paired desktop can do that.', retryable: false } }
@@ -598,7 +850,21 @@ function serve(end: DesktopEnd) {
               appVersion: '0.1.0',
               machineName: MOCK_MACHINE,
               protocolVersion: PROTOCOL_VERSION,
-              capabilities: [CAPABILITY_THREADS, CAPABILITY_TERMINAL, CAPABILITY_FILES],
+              capabilities: [
+                CAPABILITY_THREADS,
+                CAPABILITY_TERMINAL,
+                CAPABILITY_FILES,
+                CAPABILITY_NEW_THREAD,
+                CAPABILITY_PROMPT_IMAGES,
+                CAPABILITY_ARCHIVE,
+                CAPABILITY_RUNS_ON,
+                CAPABILITY_UNREAD,
+                CAPABILITY_SERVER_SETTINGS,
+                CAPABILITY_USAGE,
+                CAPABILITY_WORKTREE,
+                CAPABILITY_PULL_REQUESTS,
+                CAPABILITY_GIT
+              ],
               desktopReady: true,
               serverTime: Date.now()
             }

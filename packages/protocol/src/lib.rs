@@ -2,6 +2,9 @@ pub mod commands;
 pub mod envelope;
 pub mod errors;
 pub mod events;
+pub mod git;
+pub mod pull_requests;
+pub mod settings;
 pub mod views;
 
 #[cfg(feature = "crypto")]
@@ -31,4 +34,14 @@ pub mod capability {
     pub const FILES: &str = "files.v1";
     pub const QUESTIONS: &str = "questions.v1";
     pub const DESKTOP: &str = "desktop.v1";
+    pub const NEW_THREAD: &str = "newThread.v1";
+    pub const PROMPT_IMAGES: &str = "promptImages.v1";
+    pub const ARCHIVE: &str = "archive.v1";
+    pub const RUNS_ON: &str = "runsOn.v1";
+    pub const UNREAD: &str = "unread.v1";
+    pub const SERVER_SETTINGS: &str = "serverSettings.v1";
+    pub const USAGE: &str = "usage.v1";
+    pub const WORKTREE: &str = "worktree.v1";
+    pub const PULL_REQUESTS: &str = "pullRequests.v1";
+    pub const GIT: &str = "git.v1";
 }

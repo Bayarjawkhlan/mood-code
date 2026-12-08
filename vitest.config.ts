@@ -20,5 +20,12 @@ const native = {
 }
 
 export default defineConfig({
-  test: { projects: [app('desktop'), native, app('web')] }
+  test: {
+    projects: [
+      app('desktop'),
+      native,
+      app('web'),
+      { test: { name: 'numbers', root: './packages/numbers', include: ['*.test.ts'] } }
+    ]
+  }
 })

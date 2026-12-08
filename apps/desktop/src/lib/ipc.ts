@@ -1,13 +1,22 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
-import { listen } from '@tauri-apps/api/event'
+import { emit, listen } from '@tauri-apps/api/event'
+import type { EventCallback } from '@tauri-apps/api/event'
 import { homeDir } from '@tauri-apps/api/path'
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import type { Command, FileTransferMode, Outcome, Event as RemoteEvent } from '@mood-code/protocol'
+import type { Settings } from '@/features/settings/types'
+import type { KeyOverrides } from '@/features/shortcuts/types'
+
+// Events Rust sends to one window (`emit_to`) reach a plain `listen` in every window, so those are heard here.
+const listenHere = <T>(event: string, handler: EventCallback<T>) => getCurrentWebviewWindow().listen<T>(event, handler)
 
 type UpdatesMode = 'ready' | 'development' | 'unconfigured'
 export type AppAbout = { version: string; tauriVersion: string; webviewVersion: string | null; updates: UpdatesMode }
 // `date` is the release's RFC 3339 `pub_date` from latest.json.
 export type UpdateInfo = { version: string; currentVersion: string; notes: string | null; date: string | null }
 export type UpdateProgress = { downloaded: number; total: number | null }
+
+export type NotificationPermission = 'granted' | 'denied' | 'unknown'
 
 export type DirEntry = { name: string; path: string; isDir: boolean; isIgnored: boolean }
 export type ResolvedPath = { path: string; isDir: boolean }
@@ -34,6 +43,28 @@ export type GitBranch = {
 export type GitBranches = { current: string | null; defaultBranch: string | null; branches: Array<GitBranch> }
 export type GitFileVersions = { original: string | null; modified: string | null }
 export type GitCommitResult = { hash: string; summary: string }
+
+// `path` is the project's folder inside the worktree; `root` the worktree itself (they differ for a subfolder project).
+export type CreatedWorktree = { path: string; root: string; branch: string; copied: Array<string> }
+
+export type WorktreeState = { exists: boolean; uncommitted: number; unmerged: number | null }
+
+export type WorktreeMergeResult = { base: string; commit: string }
+
+export type WorktreeEntry = {
+  path: string
+  branch: string | null
+  missing: boolean
+  merged: boolean
+  uncommitted: number
+  size: number
+}
+// `added` and `removed` are null for binary files.
+type GitFileStat = { path: string; added: number | null; removed: number | null }
+// `remote` is where a push without an upstream goes.
+export type GitChangeStats = { files: Array<GitFileStat>; remote: string | null }
+// `patch` starts at the first hunk; null for a binary file.
+export type GitFilePatch = { patch: string | null; binary: boolean; truncated: boolean }
 export type GitPushResult = { branch: string; remote: string; setUpstream: boolean }
 export type GhStatus = { installed: boolean; authenticated: boolean }
 
@@ -127,7 +158,7 @@ export type IssueDetail = {
 
 export type PrState = 'open' | 'draft' | 'merged' | 'closed'
 export type PrSort = 'updated' | 'created' | 'comments'
-export type PrView = 'mine' | 'reviewRequested' | 'allOpen' | 'closed'
+export type PrView = 'mine' | 'reviewRequested' | 'allOpen' | 'closed' | 'all'
 export type PrStateFilter = 'all' | 'open' | 'draft' | 'merged' | 'closed'
 export type ChecksState = 'passing' | 'failing' | 'pending'
 export type ReviewDecision = 'approved' | 'changesRequested' | 'required'
@@ -213,6 +244,8 @@ export type PrFile = {
   status: PrFileStatus
   additions: number
   deletions: number
+  // GitHub leaves it out for binary and very large files.
+  patch: string | null
 }
 export type PrFiles = { mergeBase: string; files: Array<PrFile> }
 export type PrRef = { repo: string; number: number }
@@ -226,6 +259,8 @@ export type PrBrief = {
   author: string | null
 }
 export type MergeMethod = 'squash' | 'merge' | 'rebase'
+// `side` is GitHub's: LEFT is the base version, RIGHT the head. Lines are 1-based and inclusive.
+export type PrReviewComment = { path: string; side: 'LEFT' | 'RIGHT'; startLine: number; line: number; body: string }
 export type PrAction =
   | { type: 'merge'; method: MergeMethod; deleteBranch: boolean }
   | { type: 'close' }
@@ -240,6 +275,7 @@ export type PrAction =
   | { type: 'updateBranch' }
   | { type: 'checkout' }
   | { type: 'rerunFailed'; runIds: Array<number> }
+  | { type: 'review'; commitId: string; body: string; comments: Array<PrReviewComment> }
 
 export type AgentKind = 'claude' | 'codex' | 'opencode' | 'gemini' | 'muse'
 export type Access = 'supervised' | 'autoEdits' | 'auto' | 'full'
@@ -352,6 +388,8 @@ export type ProviderInstanceStatus = {
   plan: string | null
   // A shell command to run in a terminal tab; null when signed in.
   signInCommand: string | null
+  // A shell command that signs out without a browser; null when signed out or the CLI has none.
+  signOutCommand: string | null
   installHint: string
   // Unix milliseconds.
   checkedAt: number
@@ -617,6 +655,16 @@ export type TopMenu = { title: string; role: 'window' | 'help' | null; items: Ar
 export type MenuSpec = { app: Array<MenuEntry>; menus: Array<TopMenu> }
 // `repeat`: the item fired again from a held key.
 export type MenuCommand = { id: string; repeat: boolean }
+export type TraySpec = {
+  count: number
+  heading: string
+  threads: Array<{ id: string; title: string }>
+  inbox: string
+  open: string
+  quit: string
+}
+
+export type StateSync = { source: string; settings: Settings; overrides: KeyOverrides }
 
 export type FontFamily = { family: string; monospace: boolean }
 export type ThemeSort = 'downloadCount' | 'relevance' | 'averageRating' | 'timestamp'
@@ -733,6 +781,26 @@ export type EnvironmentProbe = {
 type SshTarget = { host: string; user: string | null; port: number | null }
 export type SshHost = { alias: string; hostName: string | null; user: string | null; port: number | null }
 // Read over SSH from the other machine's running app; the user checks `fingerprint` before pairing.
+// `remoteDir` is the mirror folder the environment named; `turnId` ties a sync out to its sync back.
+export type SyncRequest = {
+  id: string
+  projectId: string
+  root: string
+  remoteDir: string
+  envFiles: boolean
+  turnId: string
+}
+
+export type SyncOutReport = { files: number; sent: number; deleted: number; full: boolean }
+
+type SyncConflictKind = 'changed' | 'deleted' | 'unsafe'
+
+export type SyncBackReport = {
+  written: Array<string>
+  deleted: Array<string>
+  conflicts: Array<{ path: string; kind: SyncConflictKind; copy: string | null }>
+}
+
 export type SshProbe = {
   target: SshTarget
   machineName: string
@@ -769,6 +837,8 @@ export const ipc = {
   gitStatus: (root: string) => invoke<GitStatus>('git_status', { root }),
   gitDiffSummary: (root: string) => invoke<GitDiffSummary>('git_diff_summary', { root }),
   gitBranches: (root: string) => invoke<GitBranches>('git_branches', { root }),
+  gitChanges: (root: string) => invoke<GitChangeStats>('git_changes', { root }),
+  gitFilePatch: (root: string, path: string) => invoke<GitFilePatch>('git_file_patch', { root, path }),
   gitCheckout: (root: string, branch: string) => invoke<void>('git_checkout', { root, branch }),
   gitCreateBranch: (root: string, name: string, checkout: boolean) =>
     invoke<void>('git_create_branch', { root, name, checkout }),
@@ -787,6 +857,15 @@ export const ipc = {
     invoke<string>('git_generate_commit_message', { root, account, model, styleHint }),
   ghStatus: () => invoke<GhStatus>('gh_status'),
   ghPrCreate: (root: string) => invoke<string>('gh_pr_create', { root }),
+  worktreeCreate: (root: string, projectId: string, slug: string, base: string) =>
+    invoke<CreatedWorktree>('worktree_create', { root, projectId, slug, base }),
+  worktreeState: (path: string, base: string | null) => invoke<WorktreeState>('worktree_state', { path, base }),
+  worktreeMerge: (root: string, path: string, branch: string, base: string, squash: boolean, message: string) =>
+    invoke<WorktreeMergeResult>('worktree_merge', { root, path, branch, base, squash, message }),
+  // Without `force` a worktree with uncommitted changes is refused; the branch goes only when it is merged.
+  worktreeRemove: (root: string, path: string, branch: string | null, base: string | null, force: boolean) =>
+    invoke<{ branchDeleted: boolean }>('worktree_remove', { root, path, branch, base, force }),
+  worktreeList: (root: string) => invoke<Array<WorktreeEntry>>('worktree_list', { root }),
   // `owner/repo` of the project's GitHub remote (origin first), or null.
   issuesRepo: (root: string) => invoke<string | null>('issues_repo', { root }),
   gitToolStatus: (force: boolean) => invoke<GitTool>('git_tool_status', { force }),
@@ -943,9 +1022,13 @@ export const ipc = {
   lspSend: (root: string, messages: Array<string>) => invoke<void>('lsp_send', { root, messages }),
   lspStop: (root: string) => invoke<void>('lsp_stop', { root }),
   onFsChanged: (handler: (paths: Array<string>) => void) =>
-    listen<Array<string>>('fs-changed', (event) => handler(event.payload)),
+    listenHere<Array<string>>('fs-changed', (event) => handler(event.payload)),
   powerKeepAwake: (on: boolean) => invoke<void>('power_keep_awake', { on }),
   appSetQuitMode: (mode: QuitMode) => invoke<void>('app_set_quit_mode', { mode }),
+  // `volume` is 0 to 1.
+  notificationSoundPlay: (sound: string, volume: number) => invoke<void>('notification_sound_play', { sound, volume }),
+  notificationPermission: () => invoke<NotificationPermission>('notification_permission'),
+  notificationSettingsOpen: () => invoke<void>('notification_settings_open'),
   appQuit: () => invoke<void>('app_quit'),
   onQuitRequested: (handler: () => void) => listen('quit-requested', () => handler()),
   onQuitHoldReleased: (handler: () => void) => listen('quit-hold-released', () => handler()),
@@ -962,8 +1045,25 @@ export const ipc = {
   // No-op off macOS. Until the first call the app keeps its built-in menu.
   menuSet: (spec: MenuSpec) => invoke<void>('menu_set', { spec }),
   onMenuCommand: (handler: (command: MenuCommand) => void) =>
-    listen<MenuCommand>('menu-command', (event) => handler(event.payload)),
+    listenHere<MenuCommand>('menu-command', (event) => handler(event.payload)),
+  traySet: (spec: TraySpec) => invoke<void>('tray_set', { spec }),
+  // A thread id from the menu bar icon's list, or null for Open Inbox.
+  onTrayOpen: (handler: (threadId: string | null) => void) =>
+    listenHere<string | null>('tray-open', (event) => handler(event.payload)),
   windowClose: () => invoke<void>('window_close'),
+  windowShow: () => invoke<void>('window_show'),
+  windowLabel: () => getCurrentWebviewWindow().label,
+  ideWindowOpen: (key: string, title: string) => invoke<void>('ide_window_open', { key, title }),
+  windowShowSettings: (section: string | null) => invoke<void>('window_show_settings', { section }),
+  onOpenSettings: (handler: (section: string | null) => void) =>
+    listenHere<string | null>('open-settings', (event) => handler(event.payload)),
+  // Reaches every window, the sender included; the payload names its source.
+  stateSyncSend: (payload: StateSync) => emit('state-sync', payload),
+  onStateSync: (handler: (payload: StateSync) => void) =>
+    listen<StateSync>('state-sync', (event) => handler(event.payload)),
+  onWindowCloseRequested: (handler: (event: { preventDefault: () => void }) => void) =>
+    getCurrentWebviewWindow().onCloseRequested(handler),
+  windowDestroy: () => getCurrentWebviewWindow().destroy(),
   schedulerSync: (entries: Array<ScheduleEntry>) => invoke<void>('scheduler_sync', { entries }),
   // Rejects with a message when a custom cron pattern is invalid; empty for a manual repeat.
   schedulePreview: (repeat: Repeat, count: number) => invoke<Array<number>>('schedule_preview', { repeat, count }),
@@ -1027,6 +1127,7 @@ export const ipc = {
     invoke<void>('remote_files_unwatch', { deviceId, projectId }),
   // Rejects unless the folder, relative to home, is a real folder inside it.
   remoteProjectFolder: (path: string) => invoke<string>('remote_project_folder', { path }),
+  remoteMirrorFolder: (projectId: string) => invoke<string>('remote_mirror_folder', { projectId }),
   // The ids phones use for an environment's terminals; null once too many are relayed.
   remoteTerminalRelay: (environmentId: string, terminalIds: Array<string>) =>
     invoke<Array<number | null>>('remote_terminal_relay', { environmentId, terminalIds }),
@@ -1051,6 +1152,10 @@ export const ipc = {
   environmentRemove: (id: string) => invoke<boolean>('environment_remove', { id }),
   environmentReconnect: (id: string) => invoke<void>('environment_reconnect', { id }),
   environmentRequest: (id: string, command: Command) => invoke<Outcome>('environment_request', { id, command }),
+  environmentSyncOut: (request: SyncRequest) => invoke<SyncOutReport>('environment_sync_out', request),
+  environmentSyncBack: (request: SyncRequest) => invoke<SyncBackReport>('environment_sync_back', request),
+  environmentSyncAbandon: (id: string, projectId: string, turnId: string) =>
+    invoke<void>('environment_sync_abandon', { id, projectId, turnId }),
   // Over SSH only: resolves with the version the other app is installing, or null when it is already up to date.
   environmentUpdate: (id: string) => invoke<string | null>('environment_update', { id })
 }

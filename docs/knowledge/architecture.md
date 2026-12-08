@@ -65,6 +65,10 @@ needed, and for pairing writes a single-use grant to `ssh-grants/`. The server r
 peer and pairs it as a desktop without Allow, since the SSH login already proved the account. Each session then
 forwards a local port to the server's with `ssh -N -L`.
 
+A thread of this Mac's own project can also run its turns on an environment's mirror of the project (`desktopMirror`,
+then rsync over the same SSH target); how the sync and its conflict rules work is in
+[environments as compute](environments-compute.md).
+
 When a phone is connected, the main desktop also publishes its environments' projects and threads with
 `environmentName` set and relays the phone's commands on them to the owning environment (`features/remote/utils.ts`).
 A phone terminal on a remote project gets a local id of 2^31 or above (`remote/relay.rs`) that maps to the

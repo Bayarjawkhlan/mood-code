@@ -10,6 +10,7 @@ import {
 } from '@/features/memory/store'
 import { hydrateProviders, initProviders, providersSnapshot, useProviders } from '@/features/models/store'
 import { parseChoice } from '@/features/models/utils'
+import { hydrateReviewNotes, reviewNotesSnapshot, useReviewNotes } from '@/features/review-notes/store'
 import { RIGHT_SIDEBAR_TABS } from '@/features/right-sidebar/constants'
 import type { RightSidebarTabId } from '@/features/right-sidebar/types'
 import { hydrateSchedules, schedulesSnapshot, useSchedules } from '@/features/schedules/store'
@@ -37,6 +38,7 @@ import type {
   SubThread,
   Thread,
   ThreadLimit,
+  ThreadWorktree,
   TurnStatus
 } from '@/features/workspace/types'
 import { assignMissingColors, cleanInitials } from '@/features/workspace/utils'
@@ -54,7 +56,6 @@ type PersistedState = {
   workspace: Pick<WorkspaceState, 'projects' | 'threads' | 'projectFilter' | 'lastThreadId' | 'activeProjectKey'>
   layout: Pick<
     LayoutState,
-    | 'ideView'
     | 'sidebarOpen'
     | 'rightSidebarOpen'
     | 'rightSidebarTab'
@@ -71,17 +72,22 @@ type PersistedState = {
   splits: ReturnType<typeof splitsSnapshot>
   schedules: ReturnType<typeof schedulesSnapshot>
   memory: ReturnType<typeof memorySnapshot>
+  reviewNotes: ReturnType<typeof reviewNotesSnapshot>
 }
 
-// The providers, formatter, shortcuts, splits, schedules and memory slices are validated by their own stores when
-// hydrated.
-type LoadedState = Omit<PersistedState, 'providers' | 'formatter' | 'shortcuts' | 'splits' | 'schedules' | 'memory'> & {
+// The providers, formatter, shortcuts, splits, schedules, memory and review notes slices are validated by their own
+// stores when hydrated.
+type LoadedState = Omit<
+  PersistedState,
+  'providers' | 'formatter' | 'shortcuts' | 'splits' | 'schedules' | 'memory' | 'reviewNotes'
+> & {
   providers: unknown
   formatter: unknown
   shortcuts: unknown
   splits: unknown
   schedules: unknown
   memory: unknown
+  reviewNotes: unknown
 }
 
 type Parsed = { kind: 'empty' } | { kind: 'loaded'; state: LoadedState } | { kind: 'unreadable'; reason: string }
@@ -130,7 +136,24 @@ const parseProject = (raw: unknown): Project | null => {
       null
     ),
     archived: raw.archived === true,
-    threadDefaults: parseChoice(raw.threadDefaults)
+    threadDefaults: parseChoice(raw.threadDefaults),
+    ...(raw.worktreeByDefault === true && { worktreeByDefault: true }),
+    ...(typeof raw.worktreeSetup === 'string' &&
+      raw.worktreeSetup.trim() !== '' && { worktreeSetup: raw.worktreeSetup })
+  }
+}
+
+const parseWorktree = (raw: unknown): { worktree?: ThreadWorktree } => {
+  if (!isRecord(raw) || typeof raw.base !== 'string' || typeof raw.branch !== 'string') return {}
+  const path = stringOr(raw.path, null)
+  const isAbsolute = path?.startsWith('/') === true
+  return {
+    worktree: {
+      base: raw.base,
+      branch: raw.branch,
+      path: isAbsolute ? path : null,
+      root: isAbsolute ? (stringOr(raw.root, null) ?? path) : null
+    }
   }
 }
 
@@ -246,6 +269,7 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     choice: parseChoice(raw.choice),
     extraDirs: parseList(raw.extraDirs, (dir) => (typeof dir === 'string' && isGrantableDir(dir, home) ? dir : null)),
     ...(typeof raw.cwd === 'string' && raw.cwd.startsWith('/') ? { cwd: raw.cwd } : {}),
+    ...parseWorktree(raw.worktree),
     ...parseScheduleLink(raw.schedule),
     ...parseLimit(raw.limit),
     ...parsePullRequests(raw.pullRequests),
@@ -335,7 +359,8 @@ const parseSettings = (raw: unknown): Settings => {
   }
 }
 
-// Layouts before version 4 also kept `editorOpen`, `terminalPosition` and `terminalWidth`; they are dropped here.
+// Layouts before version 4 also kept `editorOpen`, `terminalPosition` and `terminalWidth`, and spec 0035 kept
+// `ideView`; they are dropped here, so the main window always shows the threads again.
 const parseLayout = (raw: unknown): PersistedState['layout'] => {
   const stored = isRecord(raw) ? raw : {}
   const defaults = useLayout.getState()
@@ -343,17 +368,10 @@ const parseLayout = (raw: unknown): PersistedState['layout'] => {
   const terminalOpen = typeof stored.terminalOpen === 'boolean' ? stored.terminalOpen : defaults.terminalOpen
   const rightSidebarOpen =
     typeof stored.rightSidebarOpen === 'boolean' ? stored.rightSidebarOpen : defaults.rightSidebarOpen
-  const ideView = isRecord(stored.ideView)
-    ? {
-        rightSidebarOpen: stored.ideView.rightSidebarOpen === true,
-        rightSidebarTab: oneOf(stored.ideView.rightSidebarTab, RIGHT_SIDEBAR_TAB_IDS, defaults.rightSidebarTab)
-      }
-    : null
   return {
-    ideView,
     sidebarOpen: typeof stored.sidebarOpen === 'boolean' ? stored.sidebarOpen : defaults.sidebarOpen,
-    // The bottom panel or IDE view at launch opens the right sidebar with it, as turning either on does.
-    rightSidebarOpen: rightSidebarOpen || terminalOpen || ideView !== null,
+    // The bottom panel opening at launch opens the right sidebar with it, as opening it any other way does.
+    rightSidebarOpen: rightSidebarOpen || terminalOpen,
     rightSidebarTab: oneOf(stored.rightSidebarTab, RIGHT_SIDEBAR_TAB_IDS, defaults.rightSidebarTab),
     terminalOpen,
     terminalHeight: numberOr(stored.terminalHeight, defaults.terminalHeight),
@@ -372,7 +390,9 @@ const parseActiveProjectKey = (
   lastThreadId: string | null
 ) => {
   const key = stringOr(raw.activeProjectKey, null)
-  const isKnown = projects.some((project) => project.id === key) || threads.some((thread) => thread.scratchPath === key)
+  const isKnown =
+    projects.some((project) => project.id === key) ||
+    threads.some((thread) => thread.scratchPath === key || thread.worktree?.path === key)
   if (key !== null && isKnown) return key
   const lastThread = threads.find((thread) => thread.id === lastThreadId)
   return lastThread ? locationKeyOf(lastThread) : null
@@ -487,7 +507,8 @@ const parseState = (stored: unknown, home: string | null): Parsed => {
       shortcuts: raw.shortcuts,
       splits: raw.splits,
       schedules: raw.schedules,
-      memory: raw.memory
+      memory: raw.memory,
+      reviewNotes: raw.reviewNotes
     }
   }
 }
@@ -518,7 +539,6 @@ const snapshot = (): PersistedState => {
     settings,
     workspace: localWorkspace(workspace),
     layout: {
-      ideView: layout.ideView,
       sidebarOpen: layout.sidebarOpen,
       rightSidebarOpen: layout.rightSidebarOpen,
       rightSidebarTab: layout.rightSidebarTab,
@@ -534,7 +554,8 @@ const snapshot = (): PersistedState => {
     shortcuts: shortcutsSnapshot(),
     splits: splitsSnapshot(),
     schedules: schedulesSnapshot(),
-    memory: memorySnapshot()
+    memory: memorySnapshot(),
+    reviewNotes: reviewNotesSnapshot()
   }
 }
 
@@ -554,7 +575,9 @@ const moveImageToFile = async (project: Project): Promise<Project> => {
   }
 }
 
-export const hydrate = async (): Promise<string | null> => {
+// An IDE window reads the state but never writes it: the main window owns state.json, and settings reach it through
+// `state-sync` instead.
+export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {}): Promise<string | null> => {
   let parsed: Parsed
   try {
     const [raw, home] = await Promise.all([ipc.loadState(), ipc.homeDir().catch(() => null)])
@@ -564,7 +587,7 @@ export const hydrate = async (): Promise<string | null> => {
   }
 
   let notice: string | null = null
-  if (parsed.kind === 'unreadable') {
+  if (parsed.kind === 'unreadable' && !readOnly) {
     console.error('Could not load saved state:', parsed.reason)
     try {
       const backup = await ipc.backupState()
@@ -581,7 +604,7 @@ export const hydrate = async (): Promise<string | null> => {
   let movedImages = false
   if (parsed.kind === 'loaded') {
     const { workspace } = parsed.state
-    const projects = await Promise.all(workspace.projects.map(moveImageToFile))
+    const projects = readOnly ? workspace.projects : await Promise.all(workspace.projects.map(moveImageToFile))
     movedImages = projects.some((project, index) => project !== workspace.projects[index])
     useSettings.setState(parsed.state.settings)
     useWorkspace.setState({ ...workspace, projects })
@@ -592,8 +615,10 @@ export const hydrate = async (): Promise<string | null> => {
     hydrateSchedules(parsed.state.schedules, workspace.threads)
     hydrateSplits(parsed.state.splits, workspace.threads)
     hydrateMemory(parsed.state.memory, workspace.threads)
+    hydrateReviewNotes(parsed.state.reviewNotes)
   }
   void initProviders()
+  if (readOnly) return null
 
   let timer: ReturnType<typeof setTimeout> | undefined
   const save = () => {
@@ -615,6 +640,9 @@ export const hydrate = async (): Promise<string | null> => {
   })
   useMemory.subscribe((state, previous) => {
     if (PERSISTED_MEMORY_KEYS.some((key) => state[key] !== previous[key])) save()
+  })
+  useReviewNotes.subscribe((state, previous) => {
+    if (state.reviews !== previous.reviews) save()
   })
   useSplits.subscribe((state, previous) => {
     if (state.splits !== previous.splits || state.focused !== previous.focused) save()

@@ -10,12 +10,13 @@ export const TitleRowContent = ({ className }: { className?: string }) => {
   const { t } = useLingui()
   const sidebarOpen = useLayout((state) => state.sidebarOpen)
   const toggleSidebar = useLayout((state) => state.toggleSidebar)
+  const isFullscreen = useLayout((state) => state.isFullscreen)
 
   const history = useHistoryNav()
 
   return (
     <div className={cn('flex min-w-0 items-center gap-1', className)}>
-      {isMacOS() ? <span aria-hidden className='w-[68px] shrink-0' /> : null}
+      {isMacOS() && !isFullscreen ? <span aria-hidden className='w-[68px] shrink-0' /> : null}
       <BarButton
         label={sidebarOpen ? t`Hide sidebar` : t`Show sidebar`}
         command='view.toggleSidebar'

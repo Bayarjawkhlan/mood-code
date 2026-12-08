@@ -11,9 +11,39 @@ msgstr ""
 msgid "(no output)"
 msgstr "(no output)"
 
-#: src/app/new-thread.tsx:114
-msgid "{count, plural, one {# project} other {# projects}}"
-msgstr "{count, plural, one {# project} other {# projects}}"
+#. placeholder {0}: status.omitted
+#: src/app/thread/[threadId]/commit.tsx:217
+msgid "{0, plural, one {# more file is not listed; with every file chosen it is committed too.} other {# more files are not listed; with every file chosen they are committed too.}}"
+msgstr "{0, plural, one {# more file is not listed; with every file chosen it is committed too.} other {# more files are not listed; with every file chosen they are committed too.}}"
+
+#. placeholder {0}: status.omitted
+#: src/app/thread/[threadId]/changes.tsx:112
+msgid "{0, plural, one {# more file is not listed. Review it on the computer.} other {# more files are not listed. Review them on the computer.}}"
+msgstr "{0, plural, one {# more file is not listed. Review it on the computer.} other {# more files are not listed. Review them on the computer.}}"
+
+#: src/app/settings/new-threads.tsx:70
+msgid "{accountName} · CLI default"
+msgstr "{accountName} · CLI default"
+
+#: src/app/thread/[threadId]/branches.tsx:82
+msgid "{age} · ↑{ahead} ↓{behind}"
+msgstr "{age} · ↑{ahead} ↓{behind}"
+
+#: src/app/pull/index.tsx:237
+msgid "{author} · updated {updated}"
+msgstr "{author} · updated {updated}"
+
+#: src/features/git/git-menu.tsx:43
+msgid "{branch} · {changed} changed · {ahead} ahead"
+msgstr "{branch} · {changed} changed · {ahead} ahead"
+
+#: src/features/git/git-menu.tsx:42
+msgid "{branch} · {changed} changed · not pushed yet"
+msgstr "{branch} · {changed} changed · not pushed yet"
+
+#: src/app/thread/[threadId]/changes.tsx:59
+msgid "{branch} · {count} changed"
+msgstr "{branch} · {count} changed"
 
 #: src/lib/time.ts:57
 msgid "{count}d"
@@ -35,6 +65,11 @@ msgstr "{count}w"
 msgid "{count}y"
 msgstr "{count}y"
 
+#: src/features/usage/utils.ts:37
+msgid "{days}d {restHours}h"
+msgstr "{days}d {restHours}h"
+
+#: src/features/usage/utils.ts:34
 #: src/lib/time.ts:45
 msgid "{hours}h {rest}m"
 msgstr "{hours}h {rest}m"
@@ -43,23 +78,51 @@ msgstr "{hours}h {rest}m"
 msgid "{imageCount, plural, one {# image} other {# images}}"
 msgstr "{imageCount, plural, one {# image} other {# images}}"
 
+#: src/features/usage/utils.ts:31
+msgid "{minutes}m"
+msgstr "{minutes}m"
+
 #: src/lib/time.ts:42
 msgid "{minutes}m {seconds}s"
 msgstr "{minutes}m {seconds}s"
 
-#: src/app/thread/[threadId]/file.tsx:125
+#: src/features/threads/model-menu.tsx:44
+msgid "{name} · {effort}"
+msgstr "{name} · {effort}"
+
+#: src/app/settings/archived.tsx:58
+msgid "{name} · {when}"
+msgstr "{name} · {when}"
+
+#: src/features/threads/environment-menu.tsx:79
+msgid "{name} · change after this turn"
+msgstr "{name} · change after this turn"
+
+#: src/app/thread/[threadId]/file.tsx:128
 msgid "{name} is {size} and can’t be shown as text."
 msgstr "{name} is {size} and can’t be shown as text."
 
-#: src/features/chat/composer.tsx:77
+#: src/app/new-thread.tsx:270
+msgid "{name} on {environment}"
+msgstr "{name} on {environment}"
+
+#: src/app/thread/[threadId]/diff.tsx:64
+msgid "{path} · +{added} −{removed}"
+msgstr "{path} · +{added} −{removed}"
+
+#: src/app/pull/file.tsx:50
+msgid "{path} · +{additions} −{deletions}"
+msgstr "{path} · +{additions} −{deletions}"
+
+#: src/features/chat/composer.tsx:317
 msgid "{queued, plural, one {# message queued · sends when this turn ends} other {# messages queued · sends when this turn ends}}"
 msgstr "{queued, plural, one {# message queued · sends when this turn ends} other {# messages queued · sends when this turn ends}}"
 
-#: src/features/threads/thread-row.tsx:205
+#: src/features/threads/thread-row.tsx:149
 msgid "{queued} queued · {preview}"
 msgstr "{queued} queued · {preview}"
 
-#: src/features/chat/composer.tsx:43
+#: src/features/chat/composer.tsx:234
 msgid "{reason} Your message is still in the box."
 msgstr "{reason} Your message is still in the box."
 
@@ -67,22 +130,132 @@ msgstr "{reason} Your message is still in the box."
 msgid "{relative} ago"
 msgstr "{relative} ago"
 
+#: src/app/settings/usage.tsx:212
+msgid "{shareText} of cost · {tokens} tokens"
+msgstr "{shareText} of cost · {tokens} tokens"
+
+#: src/app/settings/usage.tsx:213
+msgid "{shareText} of tokens · {tokens} tokens"
+msgstr "{shareText} of tokens · {tokens} tokens"
+
+#: src/features/threads/environment-menu.tsx:51
+msgid "{title} · {reason}"
+msgstr "{title} · {reason}"
+
 #: src/lib/time.ts:39
 msgid "{total}s"
 msgstr "{total}s"
 
-#: src/app/settings.tsx:183
-msgid "About"
-msgstr "About"
+#: src/app/settings/appearance.tsx:181
+msgid "{value} pt"
+msgstr "{value} pt"
 
-#: src/app/(main)/index.tsx:172
-#: src/app/(main)/index.tsx:225
+#: src/app/pull/index.tsx:111
+msgid "{who} merged this {when}"
+msgstr "{who} merged this {when}"
+
+#: src/app/pull/index.tsx:109
+msgid "{who} opened this {when}"
+msgstr "{who} opened this {when}"
+
+#: src/app/settings/usage.tsx:177
+msgid "* if billed at full API rate"
+msgstr "* if billed at full API rate"
+
+#: src/features/pull-requests/pr-row.tsx:28
+msgid "#{number} by {author}"
+msgstr "#{number} by {author}"
+
+#: src/features/settings/server-settings.tsx:52
+msgid "A finished schedule run moves to Settled."
+msgstr "A finished schedule run moves to Settled."
+
+#: src/app/settings/organization.tsx:18
+msgid "A heading for each project."
+msgstr "A heading for each project."
+
+#: src/app/settings/new-threads.tsx:89
+msgid "A project can start its threads in a new worktree instead: turn that on for it on the computer, in Settings → Projects → Worktrees. The new thread sheet follows it."
+msgstr "A project can start its threads in a new worktree instead: turn that on for it on the computer, in Settings → Projects → Worktrees. The new thread sheet follows it."
+
+#: src/app/settings/notifications.tsx:29
+msgid "A running thread finishes its turn."
+msgstr "A running thread finishes its turn."
+
+#: src/app/settings/organization.tsx:25
+msgid "A Settled row you tap to open."
+msgstr "A Settled row you tap to open."
+
+#: src/app/settings/notifications.tsx:21
+msgid "A thread asks for an approval or an answer."
+msgstr "A thread asks for an approval or an answer."
+
+#: src/features/settings/server-settings.tsx:40
+msgid "A thread stopped by a usage limit is snoozed until the limit resets."
+msgstr "A thread stopped by a usage limit is snoozed until the limit resets."
+
+#: src/app/settings/about.tsx:28
+#: src/app/settings/index.tsx:117
+msgid "About Mood Code"
+msgstr "About Mood Code"
+
+#: src/app/settings/thread-behavior.tsx:16
+msgid "Actions"
+msgstr "Actions"
+
+#: src/app/pull/index.tsx:384
+msgid "Activity"
+msgstr "Activity"
+
+#: src/app/settings/agent-behavior.tsx:14
+#: src/app/settings/index.tsx:107
+msgid "Agent behavior"
+msgstr "Agent behavior"
+
+#: src/features/settings/server-settings.tsx:55
+msgid "Agents can use simulators"
+msgstr "Agents can use simulators"
+
+#: src/app/settings/new-threads.tsx:53
+msgid "Agents in new threads will run commands and change files without asking. Use it only in projects you trust."
+msgstr "Agents in new threads will run commands and change files without asking. Use it only in projects you trust."
+
+#: src/app/settings/notifications.tsx:35
+msgid "Alerts show at the top of the screen while Mood Code is open and connected to the desktop, for threads you are not looking at. There are no push notifications: when the app is closed, nothing arrives."
+msgstr "Alerts show at the top of the screen while Mood Code is open and connected to the desktop, for threads you are not looking at. There are no push notifications: when the app is closed, nothing arrives."
+
+#: src/app/(main)/pulls.tsx:168
+msgid "All"
+msgstr "All"
+
+#: src/app/(main)/pulls.tsx:191
+msgid "All authors"
+msgstr "All authors"
+
+#: src/app/(main)/index.tsx:207
+msgid "All environments"
+msgstr "All environments"
+
+#: src/app/(main)/pulls.tsx:183
+msgid "All labels"
+msgstr "All labels"
+
+#: src/app/(main)/index.tsx:214
+#: src/app/(main)/pulls.tsx:159
 msgid "All projects"
 msgstr "All projects"
+
+#: src/app/(main)/pulls.tsx:176
+msgid "All PRs"
+msgstr "All PRs"
 
 #: src/app/(onboarding)/scan.tsx:31
 msgid "Allow camera"
 msgstr "Allow camera"
+
+#: src/app/settings/new-threads.tsx:32
+msgid "Allow commands and edits without prompts."
+msgstr "Allow commands and edits without prompts."
 
 #: src/features/chat/approval-card.tsx:102
 msgid "Allow for this thread"
@@ -92,97 +265,370 @@ msgstr "Allow for this thread"
 msgid "Allow once"
 msgstr "Allow once"
 
-#: src/app/settings.tsx:130
+#: src/lib/pick-images.ts:34
+msgid "Allow the camera for Mood Code in Settings."
+msgstr "Allow the camera for Mood Code in Settings."
+
+#: src/lib/use-dictation.ts:43
+msgid "Allow the microphone and speech recognition for Mood Code in Settings."
+msgstr "Allow the microphone and speech recognition for Mood Code in Settings."
+
+#: src/app/settings/index.tsx:114
+msgid "App"
+msgstr "App"
+
+#: src/app/settings/appearance.tsx:286
+#: src/app/settings/index.tsx:46
 msgid "Appearance"
 msgstr "Appearance"
 
-#: src/app/thread/[threadId]/index.tsx:213
-msgid "Ask Claude…"
-msgstr "Ask Claude…"
+#: src/app/settings/keyboard.tsx:32
+msgid "Applies to the composer, with a hardware keyboard too. The phone cannot tell Shift-Return from Return, so Send message has no key for a new line."
+msgstr "Applies to the composer, with a hardware keyboard too. The phone cannot tell Shift-Return from Return, so Send message has no key for a new line."
 
-#: src/app/thread/[threadId]/index.tsx:213
-msgid "Ask Codex…"
-msgstr "Ask Codex…"
+#: src/app/pull/index.tsx:188
+#: src/features/pull-requests/actions.ts:53
+msgid "Approve"
+msgstr "Approve"
+
+#: src/features/pull-requests/actions.ts:52
+msgid "Approve #{number}?"
+msgstr "Approve #{number}?"
+
+#: src/features/pull-requests/badges.tsx:39
+#: src/features/pull-requests/badges.tsx:52
+msgid "Approved"
+msgstr "Approved"
+
+#: src/app/settings/archived.tsx:125
+#: src/app/settings/index.tsx:79
+msgid "Archived threads"
+msgstr "Archived threads"
+
+#: src/app/new-thread.tsx:383
+#: src/app/thread/[threadId]/index.tsx:227
+msgid "Ask anything…"
+msgstr "Ask anything…"
+
+#: src/app/settings/thread-behavior.tsx:20
+msgid "Ask before a swipe or an action settles a thread."
+msgstr "Ask before a swipe or an action settles a thread."
+
+#: src/app/settings/new-threads.tsx:21
+msgid "Ask before commands and file changes."
+msgstr "Ask before commands and file changes."
+
+#: src/features/settings/server-settings.tsx:31
+msgid "Ask before committing to the default branch"
+msgstr "Ask before committing to the default branch"
+
+#: src/features/chat/composer.tsx:139
+#: src/features/chat/composer.tsx:158
+msgid "Attach photos"
+msgstr "Attach photos"
+
+#: src/app/(main)/pulls.tsx:192
+msgid "Author"
+msgstr "Author"
+
+#: src/app/settings/new-threads.tsx:29
+msgid "Auto"
+msgstr "Auto"
+
+#: src/app/settings/new-threads.tsx:24
+msgid "Auto-accept edits"
+msgstr "Auto-accept edits"
+
+#: src/app/settings/new-threads.tsx:25
+msgid "Auto-approve edits, ask before other actions."
+msgstr "Auto-approve edits, ask before other actions."
+
+#: src/app/settings/agent-behavior.tsx:8
+msgid "Auto-settle"
+msgstr "Auto-settle"
+
+#: src/features/settings/server-settings.tsx:43
+msgid "Auto-settle inactive threads"
+msgstr "Auto-settle inactive threads"
 
 #: src/components/screen-header.tsx:40
+#: src/features/settings/settings-page.tsx:22
 msgid "Back"
 msgstr "Back"
 
-#: src/app/thread/[threadId]/file.tsx:125
+#: src/features/git/change-row.tsx:102
+msgid "binary"
+msgstr "binary"
+
+#: src/app/thread/[threadId]/diff.tsx:97
+#: src/app/thread/[threadId]/file.tsx:128
 msgid "Binary file"
 msgstr "Binary file"
+
+#: src/app/new-thread.tsx:371
+msgid "Branch {branch}"
+msgstr "Branch {branch}"
+
+#: src/app/settings/organization.tsx:18
+msgid "By project"
+msgstr "By project"
 
 #: src/app/(onboarding)/scan.tsx:27
 msgid "Camera access"
 msgstr "Camera access"
 
+#: src/lib/pick-images.ts:34
+msgid "Camera needs permission"
+msgstr "Camera needs permission"
+
 #: src/app/(onboarding)/welcome.tsx:172
+#: src/app/new-thread.tsx:117
+#: src/app/new-thread.tsx:128
 #: src/app/pair.tsx:186
-#: src/app/settings.tsx:66
-#: src/app/terminal/[terminalId].tsx:145
+#: src/app/pull/reply.tsx:45
+#: src/app/settings/environments.tsx:87
+#: src/app/settings/new-threads.tsx:55
+#: src/app/settings/provider-accounts.tsx:58
+#: src/app/terminal/[terminalId].tsx:147
+#: src/app/thread/[threadId]/branches.tsx:95
+#: src/app/thread/[threadId]/commit.tsx:112
+#: src/features/threads/thread-actions.ts:27
 #: src/lib/action-sheet.ts:10
 msgid "Cancel"
 msgstr "Cancel"
+
+#: src/features/pull-requests/badges.tsx:34
+msgid "Cancelled"
+msgstr "Cancelled"
 
 #: src/features/chat/approval-card.tsx:17
 msgid "Change files?"
 msgstr "Change files?"
 
+#: src/app/thread/[threadId]/changes.tsx:102
+msgid "Changes"
+msgstr "Changes"
+
+#: src/features/pull-requests/badges.tsx:40
+#: src/features/pull-requests/badges.tsx:53
+msgid "Changes requested"
+msgstr "Changes requested"
+
+#: src/features/settings/server-settings.tsx:64
+msgid "Check for updates"
+msgstr "Check for updates"
+
+#: src/features/git/actions.ts:84
+msgid "Check out a branch first; HEAD is detached."
+msgstr "Check out a branch first; HEAD is detached."
+
+#: src/app/settings/provider-accounts.tsx:34
+msgid "Checking…"
+msgstr "Checking…"
+
+#: src/app/pull/index.tsx:289
+msgid "Checks"
+msgstr "Checks"
+
+#: src/features/pull-requests/badges.tsx:47
+msgid "Checks failing"
+msgstr "Checks failing"
+
+#: src/features/pull-requests/badges.tsx:46
+msgid "Checks passing"
+msgstr "Checks passing"
+
+#: src/features/pull-requests/badges.tsx:48
+msgid "Checks running"
+msgstr "Checks running"
+
+#: src/app/thread/[threadId]/commit.tsx:200
+msgid "Choose all"
+msgstr "Choose all"
+
 #: src/app/pair.tsx:133
 msgid "Choose Allow on the computer. Check that it shows the same key as below before you do."
 msgstr "Choose Allow on the computer. Check that it shows the same key as below before you do."
 
-#: src/app/new-thread.tsx:227
-msgid "Choose another environment"
-msgstr "Choose another environment"
-
-#: src/app/new-thread.tsx:155
+#: src/app/new-thread.tsx:302
+#: src/app/new-thread.tsx:318
 msgid "Choose another project"
 msgstr "Choose another project"
 
-#: src/app/new-thread.tsx:190
-msgid "Choose environment"
-msgstr "Choose environment"
+#: src/features/chat/composer.tsx:143
+msgid "Choose Files"
+msgstr "Choose Files"
+
+#: src/app/thread/[threadId]/commit.tsx:200
+msgid "Choose none"
+msgstr "Choose none"
 
 #: src/app/(onboarding)/welcome.tsx:115
 msgid "Choose Pair a phone, then scan the code it shows."
 msgstr "Choose Pair a phone, then scan the code it shows."
 
-#: src/app/new-thread.tsx:222
+#: src/app/new-thread.tsx:243
 msgid "Choose project"
 msgstr "Choose project"
 
-#: src/app/(main)/index.tsx:296
+#: src/app/(main)/index.tsx:225
+#: src/app/(main)/index.tsx:331
+#: src/app/(main)/pulls.tsx:203
+#: src/app/(main)/pulls.tsx:256
+msgid "Clear filters"
+msgstr "Clear filters"
+
+#: src/app/(main)/index.tsx:330
 msgid "Clear search"
 msgstr "Clear search"
 
-#: src/app/settings.tsx:101
-#: src/app/terminal/[terminalId].tsx:147
-#: src/app/terminal/[terminalId].tsx:240
+#: src/app/settings/default-model.tsx:42
+msgid "CLI default"
+msgstr "CLI default"
+
+#: src/app/terminal/[terminalId].tsx:149
+#: src/app/terminal/[terminalId].tsx:242
+#: src/features/settings/settings-page.tsx:23
 msgid "Close"
 msgstr "Close"
 
-#: src/app/(main)/index.tsx:211
+#: src/features/threads/swipe-row.tsx:383
+msgid "Close actions"
+msgstr "Close actions"
+
+#: src/app/(main)/index.tsx:174
 msgid "Close search"
 msgstr "Close search"
 
-#: src/app/terminal/[terminalId].tsx:144
+#: src/app/terminal/[terminalId].tsx:146
 msgid "Close this terminal?"
 msgstr "Close this terminal?"
 
-#: src/app/new-thread.tsx:252
+#: src/app/(main)/pulls.tsx:127
+#: src/features/pull-requests/badges.tsx:25
+msgctxt "pull request state"
+msgid "Closed"
+msgstr "Closed"
+
+#: src/app/pull/index.tsx:112
+msgid "Closed {when}"
+msgstr "Closed {when}"
+
+#: src/app/settings/appearance.tsx:358
+msgid "Code and diffs"
+msgstr "Code and diffs"
+
+#: src/app/settings/organization.tsx:25
+msgid "Collapsed"
+msgstr "Collapsed"
+
+#: src/app/settings/appearance.tsx:287
+msgid "Color scheme"
+msgstr "Color scheme"
+
+#: src/app/pull/index.tsx:190
+#: src/app/pull/reply.tsx:44
+#: src/app/pull/reply.tsx:72
+msgid "Comment"
+msgstr "Comment"
+
+#: src/features/pull-requests/badges.tsx:41
+msgid "Commented"
+msgstr "Commented"
+
+#: src/app/thread/[threadId]/commit.tsx:100
+#: src/app/thread/[threadId]/commit.tsx:111
+msgid "Commit"
+msgstr "Commit"
+
+#: src/app/thread/[threadId]/commit.tsx:101
+#: src/features/git/git-menu.tsx:57
+msgid "Commit & push"
+msgstr "Commit & push"
+
+#: src/features/settings/server-settings.tsx:36
+msgid "Commit & push opens the generated message to change before it commits."
+msgstr "Commit & push opens the generated message to change before it commits."
+
+#: src/app/thread/[threadId]/changes.tsx:129
+msgid "Commit after this turn"
+msgstr "Commit after this turn"
+
+#: src/features/git/git-menu.tsx:51
+msgid "Commit and push after this turn"
+msgstr "Commit and push after this turn"
+
+#: src/features/git/actions.ts:54
+msgid "Commit failed"
+msgstr "Commit failed"
+
+#: src/app/thread/[threadId]/commit.tsx:145
+msgid "Commit message"
+msgstr "Commit message"
+
+#: src/app/thread/[threadId]/commit.tsx:140
+msgid "Commit message. Leave it empty to have one written."
+msgstr "Commit message. Leave it empty to have one written."
+
+#: src/features/git/git-menu.tsx:69
+msgid "Commit only"
+msgstr "Commit only"
+
+#: src/app/thread/[threadId]/commit.tsx:102
+#: src/features/git/git-menu.tsx:58
+msgid "Commit, push & PR"
+msgstr "Commit, push & PR"
+
+#: src/app/thread/[threadId]/changes.tsx:129
+msgid "Commit…"
+msgstr "Commit…"
+
+#: src/app/settings/source-control.tsx:6
+msgid "Commits"
+msgstr "Commits"
+
+#: src/features/git/actions.ts:51
+msgid "Committed {hash}"
+msgstr "Committed {hash}"
+
+#: src/app/thread/[threadId]/commit.tsx:98
+msgid "Committing and pushing…"
+msgstr "Committing and pushing…"
+
+#: src/app/thread/[threadId]/commit.tsx:97
+msgid "Committing…"
+msgstr "Committing…"
+
+#: src/app/settings/thread-behavior.tsx:19
+msgid "Confirm before settling"
+msgstr "Confirm before settling"
+
+#: src/features/settings/server-settings.tsx:143
+msgid "Connect to the desktop to see and change its settings."
+msgstr "Connect to the desktop to see and change its settings."
+
+#: src/app/settings/archived.tsx:104
+msgid "Connect to the desktop to see its archived threads."
+msgstr "Connect to the desktop to see its archived threads."
+
+#: src/app/new-thread.tsx:282
 msgid "Connect to the desktop to see its projects."
 msgstr "Connect to the desktop to see its projects."
 
+#: src/app/settings/usage.tsx:83
+msgid "Connect to the desktop to see its usage."
+msgstr "Connect to the desktop to see its usage."
+
+#: src/app/settings/environments.tsx:71
 #: src/components/status-capsule.tsx:17
 msgid "Connected"
 msgstr "Connected"
 
-#: src/app/settings.tsx:46
+#: src/app/settings/environments.tsx:56
 msgid "Connected · Local network"
 msgstr "Connected · Local network"
 
-#: src/app/settings.tsx:46
+#: src/app/settings/environments.tsx:56
 msgid "Connected · Tailscale"
 msgstr "Connected · Tailscale"
 
@@ -198,13 +644,22 @@ msgstr "Connecting to {machine}"
 msgid "Connecting to your computer"
 msgstr "Connecting to your computer"
 
-#: src/app/settings.tsx:47
+#: src/app/settings/environments.tsx:58
+#: src/app/settings/environments.tsx:73
 msgid "Connecting…"
 msgstr "Connecting…"
 
 #: src/components/status-capsule.tsx:29
 msgid "Connection: {label}"
 msgstr "Connection: {label}"
+
+#: src/app/settings/index.tsx:30
+msgid "Connections"
+msgstr "Connections"
+
+#: src/features/settings/server-settings.tsx:59
+msgid "Continue after usage limits"
+msgstr "Continue after usage limits"
 
 #: src/features/chat/chat-item.tsx:60
 #: src/features/chat/code-block.tsx:65
@@ -215,10 +670,11 @@ msgstr "Copied"
 msgid "Copy code"
 msgstr "Copy code"
 
-#: src/app/thread/[threadId]/file.tsx:87
+#: src/app/thread/[threadId]/file.tsx:86
 msgid "Copy contents"
 msgstr "Copy contents"
 
+#: src/app/thread/[threadId]/diff.tsx:67
 #: src/app/thread/[threadId]/file.tsx:85
 msgid "Copy path"
 msgstr "Copy path"
@@ -227,138 +683,596 @@ msgstr "Copy path"
 msgid "Copy reply"
 msgstr "Copy reply"
 
-#: src/app/terminal/[terminalId].tsx:152
+#: src/app/settings/usage.tsx:134
+msgid "Cost"
+msgstr "Cost"
+
+#: src/features/usage/usage-chart.tsx:30
+msgid "Cost over time"
+msgstr "Cost over time"
+
+#: src/features/chat/composer.tsx:214
+msgid "Could not attach the photo"
+msgstr "Could not attach the photo"
+
+#: src/features/settings/server-settings.tsx:83
+msgid "Could not change the setting"
+msgstr "Could not change the setting"
+
+#: src/features/threads/environment-menu.tsx:64
+msgid "Could not change where it runs"
+msgstr "Could not change where it runs"
+
+#: src/app/terminal/[terminalId].tsx:154
 msgid "Could not close it"
 msgstr "Could not close it"
+
+#: src/features/git/actions.ts:114
+msgid "Could not discard"
+msgstr "Could not discard"
+
+#: src/app/thread/[threadId]/branches.tsx:118
+msgid "Could not list branches"
+msgstr "Could not list branches"
 
 #: src/app/thread/[threadId]/files.tsx:211
 msgid "Could not list files"
 msgstr "Could not list files"
 
-#: src/app/thread/[threadId]/index.tsx:169
+#: src/app/settings/archived.tsx:79
+msgid "Could not load archived threads"
+msgstr "Could not load archived threads"
+
+#: src/app/settings/usage.tsx:252
+msgid "Could not load limits"
+msgstr "Could not load limits"
+
+#: src/features/settings/server-settings.tsx:109
+msgid "Could not load the desktop’s settings"
+msgstr "Could not load the desktop’s settings"
+
+#: src/app/thread/[threadId]/diff.tsx:85
+msgid "Could not load the diff"
+msgstr "Could not load the diff"
+
+#: src/app/thread/[threadId]/index.tsx:181
 msgid "Could not load this thread"
 msgstr "Could not load this thread"
 
-#: src/app/thread/[threadId]/index.tsx:80
+#: src/app/settings/usage.tsx:150
+msgid "Could not load usage"
+msgstr "Could not load usage"
+
+#: src/app/thread/[threadId]/index.tsx:84
 msgid "Could not open a terminal"
 msgstr "Could not open a terminal"
 
-#: src/app/thread/[threadId]/file.tsx:111
+#: src/app/thread/[threadId]/file.tsx:114
 msgid "Could not open the file"
 msgstr "Could not open the file"
 
-#: src/features/chat/composer.tsx:54
+#: src/app/thread/[threadId]/changes.tsx:68
+msgid "Could not read the changes"
+msgstr "Could not read the changes"
+
+#: src/app/settings/usage.tsx:269
+msgid "Could not refresh; showing the last values read."
+msgstr "Could not refresh; showing the last values read."
+
+#: src/app/settings/provider-accounts.tsx:49
+msgid "Could not sign out"
+msgstr "Could not sign out"
+
+#: src/app/settings/provider-accounts.tsx:49
+msgid "Could not start the sign-in"
+msgstr "Could not start the sign-in"
+
+#: src/app/new-thread.tsx:386
+msgid "Could not start the thread"
+msgstr "Could not start the thread"
+
+#: src/features/chat/composer.tsx:245
 msgid "Could not stop the turn"
 msgstr "Could not stop the turn"
 
-#: src/app/settings.tsx:30
+#: src/features/git/actions.ts:147
+msgid "Could not switch branch"
+msgstr "Could not switch branch"
+
+#: src/app/settings/archived.tsx:97
+msgid "Could not unarchive the thread"
+msgstr "Could not unarchive the thread"
+
+#: src/features/git/actions.ts:65
+msgid "Could not write a message"
+msgstr "Could not write a message"
+
+#: src/app/(main)/pulls.tsx:232
+msgid "Couldn't load pull requests"
+msgstr "Couldn't load pull requests"
+
+#: src/app/pull/index.tsx:160
+msgid "Couldn't load this pull request"
+msgstr "Couldn't load this pull request"
+
+#: src/features/pull-requests/actions.ts:14
+msgid "Create a merge commit"
+msgstr "Create a merge commit"
+
+#: src/app/(main)/pulls.tsx:131
+msgid "Created by me"
+msgstr "Created by me"
+
+#: src/app/settings/new-threads.tsx:82
+msgid "Current checkout"
+msgstr "Current checkout"
+
+#: src/app/settings/appearance.tsx:340
+msgid "Custom font size"
+msgstr "Custom font size"
+
+#: src/app/settings/appearance.tsx:282
 msgid "Dark"
 msgstr "Dark"
+
+#: src/features/threads/model-menu.tsx:81
+msgid "Default effort"
+msgstr "Default effort"
+
+#: src/app/settings/default-model.tsx:31
+#: src/app/settings/new-threads.tsx:92
+#: src/features/threads/model-menu.tsx:41
+#: src/features/threads/model-menu.tsx:66
+msgid "Default model"
+msgstr "Default model"
+
+#: src/app/settings/new-threads.tsx:103
+msgid "Default permissions"
+msgstr "Default permissions"
+
+#: src/app/settings/new-threads.tsx:79
+msgid "Default workspace"
+msgstr "Default workspace"
 
 #: src/features/chat/approval-card.tsx:107
 msgid "Deny"
 msgstr "Deny"
 
-#: src/app/settings.tsx:187
+#: src/app/pull/index.tsx:274
+msgid "Description"
+msgstr "Description"
+
+#: src/app/settings/environments.tsx:127
+msgid "Desktop"
+msgstr "Desktop"
+
+#: src/app/settings/about.tsx:34
 msgid "Desktop app"
 msgstr "Desktop app"
 
-#: src/app/settings.tsx:104
+#: src/app/settings/environments.tsx:116
 msgid "Desktops"
 msgstr "Desktops"
+
+#: src/app/thread/[threadId]/changes.tsx:58
+#: src/app/thread/[threadId]/commit.tsx:70
+#: src/features/git/git-menu.tsx:36
+msgid "Detached HEAD"
+msgstr "Detached HEAD"
+
+#: src/features/chat/composer.tsx:266
+msgid "Dictate"
+msgstr "Dictate"
+
+#: src/app/settings/microphone.tsx:47
+msgid "Dictation in the composer uses the phone’s own speech recognition. The desktop does not offer transcription to the phone yet; when it does, the choice appears here."
+msgstr "Dictation in the composer uses the phone’s own speech recognition. The desktop does not offer transcription to the phone yet; when it does, the choice appears here."
+
+#: src/app/settings/microphone.tsx:50
+msgid "Dictation language"
+msgstr "Dictation language"
+
+#: src/lib/use-dictation.ts:42
+msgid "Dictation needs permission"
+msgstr "Dictation needs permission"
+
+#: src/lib/use-dictation.ts:31
+msgid "Dictation stopped"
+msgstr "Dictation stopped"
+
+#: src/lib/use-dictation.ts:36
+msgid "Dictation unavailable"
+msgstr "Dictation unavailable"
+
+#: src/features/git/actions.ts:123
+msgid "Discard changes to {path}?"
+msgstr "Discard changes to {path}?"
+
+#: src/app/thread/[threadId]/diff.tsx:70
+#: src/features/git/actions.ts:126
+msgid "Discard file"
+msgstr "Discard file"
+
+#: src/app/thread/[threadId]/diff.tsx:70
+msgid "Discard file · after this turn"
+msgstr "Discard file · after this turn"
+
+#: src/features/pull-requests/badges.tsx:42
+msgid "Dismissed"
+msgstr "Dismissed"
+
+#: src/components/alert-banner.tsx:51
+msgid "Dismisses the message"
+msgstr "Dismisses the message"
 
 #: src/features/chat/chat-item.tsx:143
 msgid "Done"
 msgstr "Done"
 
-#: src/app/terminal/[terminalId].tsx:35
+#: src/app/terminal/[terminalId].tsx:36
 msgid "Down"
 msgstr "Down"
+
+#: src/features/pull-requests/badges.tsx:23
+msgid "Draft"
+msgstr "Draft"
 
 #: src/app/(onboarding)/welcome.tsx:97
 msgid "Drive your desktop’s agent threads from your phone: read along, answer approvals, send prompts, open a terminal and browse files."
 msgstr "Drive your desktop’s agent threads from your phone: read along, answer approvals, send prompts, open a terminal and browse files."
 
+#: src/features/threads/model-menu.tsx:79
+msgid "Effort"
+msgstr "Effort"
+
 #: src/app/thread/[threadId]/files.tsx:192
 msgid "Empty folder"
 msgstr "Empty folder"
 
+#: src/app/settings/environments.tsx:148
+msgid "Environment"
+msgstr "Environment"
+
+#: src/app/settings/environments.tsx:113
+#: src/app/settings/index.tsx:34
+msgid "Environments"
+msgstr "Environments"
+
+#: src/app/settings/organization.tsx:17
+msgid "Every thread in one list, pinned ones first."
+msgstr "Every thread in one list, pinned ones first."
+
+#: src/app/settings/organization.tsx:26
+msgid "Expanded"
+msgstr "Expanded"
+
+#: src/features/threads/model-menu.tsx:21
+msgid "Extra high"
+msgstr "Extra high"
+
 #: src/features/chat/chat-item.tsx:144
+#: src/features/pull-requests/badges.tsx:31
 msgid "Failed"
 msgstr "Failed"
 
-#: src/app/thread/[threadId]/file.tsx:164
+#: src/app/thread/[threadId]/diff.tsx:131
+#: src/app/thread/[threadId]/file.tsx:174
 msgid "File actions"
 msgstr "File actions"
 
 #: src/app/thread/[threadId]/files.tsx:235
-#: src/app/thread/[threadId]/index.tsx:237
+#: src/app/thread/[threadId]/index.tsx:258
 msgid "Files"
 msgstr "Files"
+
+#: src/app/thread/[threadId]/commit.tsx:196
+msgid "Files · {pickedCount} of {totalCount}"
+msgstr "Files · {pickedCount} of {totalCount}"
+
+#: src/app/pull/index.tsx:343
+msgid "Files changed"
+msgstr "Files changed"
+
+#: src/app/(main)/pulls.tsx:190
+msgid "Filter by author"
+msgstr "Filter by author"
+
+#: src/app/(main)/pulls.tsx:182
+msgid "Filter by label"
+msgstr "Filter by label"
+
+#: src/app/(main)/pulls.tsx:158
+msgid "Filter pull requests by project"
+msgstr "Filter pull requests by project"
+
+#: src/app/(main)/index.tsx:206
+msgid "Filter threads by environment"
+msgstr "Filter threads by environment"
+
+#: src/app/(main)/index.tsx:213
+msgid "Filter threads by project"
+msgstr "Filter threads by project"
+
+#: src/app/(main)/pulls.tsx:160
+msgid "Filters"
+msgstr "Filters"
+
+#: src/app/settings/provider-accounts.tsx:46
+msgid "Finish signing in to {name} on the desktop: a terminal tab there runs the sign-in, which may open its browser."
+msgstr "Finish signing in to {name} on the desktop: a terminal tab there runs the sign-in, which may open its browser."
+
+#: src/components/alert-banner.tsx:50
+msgid "Finished its turn"
+msgstr "Finished its turn"
+
+#: src/app/new-thread.tsx:384
+msgid "First prompt"
+msgstr "First prompt"
+
+#: src/app/settings/appearance.tsx:348
+msgid "Font size"
+msgstr "Font size"
+
+#: src/app/settings/environments.tsx:88
+msgid "Forget"
+msgstr "Forget"
+
+#: src/app/settings/environments.tsx:82
+msgid "Forget {name}?"
+msgstr "Forget {name}?"
+
+#: src/app/settings/environments.tsx:108
+msgid "Forget desktop"
+msgstr "Forget desktop"
+
+#: src/app/settings/new-threads.tsx:32
+#: src/app/settings/new-threads.tsx:56
+msgid "Full access"
+msgstr "Full access"
+
+#: src/app/thread/[threadId]/commit.tsx:178
+msgid "Generate"
+msgstr "Generate"
+
+#: src/app/thread/[threadId]/commit.tsx:162
+msgid "Generate a commit message"
+msgstr "Generate a commit message"
+
+#: src/features/git/git-menu.tsx:116
+#: src/features/git/git-menu.tsx:122
+msgid "Git"
+msgstr "Git"
+
+#: src/app/pull/index.tsx:348
+msgid "GitHub did not list the files."
+msgstr "GitHub did not list the files."
+
+#: src/features/pull-requests/actions.ts:37
+msgid "GitHub did not take that"
+msgstr "GitHub did not take that"
+
+#: src/app/pull/file.tsx:38
+msgid "GitHub sends no diff for binary files, renames without changes and very large files."
+msgstr "GitHub sends no diff for binary files, renames without changes and very large files."
+
+#: src/app/settings/new-threads.tsx:52
+msgid "Give new threads full access?"
+msgstr "Give new threads full access?"
 
 #: src/app/(onboarding)/welcome.tsx:114
 msgid "Go to Settings → Devices and turn on Allow mobile connections."
 msgstr "Go to Settings → Devices and turn on Allow mobile connections."
 
-#: src/app/terminal/[terminalId].tsx:42
+#: src/app/settings/organization.tsx:32
+msgid "Group threads"
+msgstr "Group threads"
+
+#: src/app/settings/organization.tsx:27
+msgid "Hidden"
+msgstr "Hidden"
+
+#: src/app/terminal/[terminalId].tsx:43
 msgid "Hide keyboard"
 msgstr "Hide keyboard"
+
+#: src/features/threads/model-menu.tsx:20
+msgid "High"
+msgstr "High"
+
+#: src/app/settings/notifications.tsx:16
+msgid "In-app alerts"
+msgstr "In-app alerts"
+
+#: src/features/settings/server-settings.tsx:48
+msgid "Inactivity does not settle a thread whose last reply you have not opened."
+msgstr "Inactivity does not settle a thread whose last reply you have not opened."
+
+#: src/app/settings/index.tsx:54
+#: src/app/settings/keyboard.tsx:25
+msgid "Insert new line"
+msgstr "Insert new line"
+
+#: src/app/settings/index.tsx:42
+msgid "Interface"
+msgstr "Interface"
+
+#: src/app/thread/[threadId]/diff.tsx:97
+msgid "It has no text diff to show."
+msgstr "It has no text diff to show."
 
 #: src/lib/time.ts:24
 msgid "just now"
 msgstr "just now"
 
-#: src/app/settings.tsx:147
+#: src/features/settings/server-settings.tsx:47
+msgid "Keep threads with unread replies"
+msgstr "Keep threads with unread replies"
+
+#: src/app/settings/index.tsx:53
+#: src/app/settings/keyboard.tsx:14
+msgid "Keyboard"
+msgstr "Keyboard"
+
+#: src/app/(main)/pulls.tsx:184
+msgid "Labels"
+msgstr "Labels"
+
+#: src/app/settings/index.tsx:65
 msgid "Language"
 msgstr "Language"
 
-#: src/app/settings.tsx:55
-msgid "Last seen {ago}"
-msgstr "Last seen {ago}"
+#: src/app/settings/organization.tsx:21
+msgid "Last activity"
+msgstr "Last activity"
 
-#: src/app/settings.tsx:54
-msgid "Last seen {ago} · Tailscale"
-msgstr "Last seen {ago} · Tailscale"
+#: src/app/settings/thread-behavior.tsx:26
+msgid "Launch"
+msgstr "Launch"
 
-#: src/app/terminal/[terminalId].tsx:36
+#: src/app/pull/reply.tsx:54
+msgid "Leave a comment"
+msgstr "Leave a comment"
+
+#: src/features/usage/limit-card.tsx:71
+msgid "left"
+msgstr "left"
+
+#: src/app/terminal/[terminalId].tsx:37
 msgid "Left"
 msgstr "Left"
 
-#: src/app/_layout.tsx:61
-#: src/app/settings.tsx:188
+#: src/app/settings/about.tsx:52
+msgid "Legal"
+msgstr "Legal"
+
+#: src/features/settings/server-settings.tsx:35
+msgid "Let me edit the commit message first"
+msgstr "Let me edit the commit message first"
+
+#: src/app/settings/about.tsx:54
+#: src/app/settings/licenses.tsx:29
 msgid "Licenses"
 msgstr "Licenses"
 
-#: src/app/settings.tsx:29
+#: src/app/settings/appearance.tsx:281
 msgid "Light"
 msgstr "Light"
+
+#: src/app/settings/usage.tsx:80
+msgid "Limits"
+msgstr "Limits"
+
+#: src/app/settings/usage.tsx:258
+msgid "Limits show for Claude and Codex accounts that are signed in on the desktop."
+msgstr "Limits show for Claude and Codex accounts that are signed in on the desktop."
 
 #: src/app/thread/[threadId]/files.tsx:208
 msgid "Loading files…"
 msgstr "Loading files…"
 
-#: src/app/thread/[threadId]/index.tsx:166
+#: src/app/settings/microphone.tsx:61
+msgid "Loading languages…"
+msgstr "Loading languages…"
+
+#: src/app/pull/index.tsx:165
+msgid "Loading pull request…"
+msgstr "Loading pull request…"
+
+#: src/app/(main)/pulls.tsx:241
+msgid "Loading pull requests…"
+msgstr "Loading pull requests…"
+
+#: src/app/thread/[threadId]/diff.tsx:96
+msgid "Loading the diff…"
+msgstr "Loading the diff…"
+
+#: src/app/thread/[threadId]/index.tsx:178
 msgid "Loading the thread…"
 msgstr "Loading the thread…"
 
-#: src/app/(main)/index.tsx:261
+#: src/app/(main)/index.tsx:278
 msgid "Loading threads…"
 msgstr "Loading threads…"
 
-#: src/app/settings.tsx:28
-#: src/app/settings.tsx:151
+#: src/features/threads/model-menu.tsx:18
+msgid "Low"
+msgstr "Low"
+
+#: src/app/settings/index.tsx:111
+#: src/app/settings/maintenance.tsx:10
+msgid "Maintenance"
+msgstr "Maintenance"
+
+#: src/features/threads/swipe-row.tsx:148
+#: src/features/threads/thread-row.tsx:123
+msgid "Mark as read"
+msgstr "Mark as read"
+
+#: src/features/threads/swipe-row.tsx:149
+#: src/features/threads/thread-row.tsx:124
+msgid "Mark as unread"
+msgstr "Mark as unread"
+
+#: src/app/settings/index.tsx:23
 msgid "Match system"
 msgstr "Match system"
+
+#: src/features/threads/model-menu.tsx:22
+msgid "Max"
+msgstr "Max"
+
+#: src/app/settings/usage.tsx:237
+msgid "Measure"
+msgstr "Measure"
+
+#: src/features/threads/model-menu.tsx:19
+msgid "Medium"
+msgstr "Medium"
 
 #: src/features/chat/chat-item.tsx:230
 msgid "Memory undone: {summary}"
 msgstr "Memory undone: {summary}"
 
-#: src/features/chat/composer.tsx:104
+#: src/app/pull/index.tsx:178
+msgid "Merge"
+msgstr "Merge"
+
+#: src/features/pull-requests/actions.ts:45
+msgid "Merge #{number}?"
+msgstr "Merge #{number}?"
+
+#: src/app/(main)/pulls.tsx:128
+#: src/features/pull-requests/badges.tsx:24
+msgid "Merged"
+msgstr "Merged"
+
+#: src/app/thread/[threadId]/index.tsx:228
 msgid "Message"
 msgstr "Message"
 
-#: src/app/licenses.tsx:39
+#: src/app/settings/appearance.tsx:321
+msgid "Messages, labels and headings scale with this size."
+msgstr "Messages, labels and headings scale with this size."
+
+#: src/app/settings/index.tsx:60
+#: src/app/settings/microphone.tsx:41
+msgid "Microphone"
+msgstr "Microphone"
+
+#: src/features/threads/model-menu.tsx:17
+msgid "Minimal"
+msgstr "Minimal"
+
+#: src/app/settings/new-threads.tsx:96
+#: src/features/threads/model-menu.tsx:112
+msgid "Model"
+msgstr "Model"
+
+#: src/features/threads/model-menu.tsx:120
+msgid "Model and effort"
+msgstr "Model and effort"
+
+#: src/app/settings/licenses.tsx:36
 msgid "Mood Code is built on these open source projects. Their full license texts ship with their packages."
 msgstr "Mood Code is built on these open source projects. Their full license texts ship with their packages."
 
@@ -366,36 +1280,117 @@ msgstr "Mood Code is built on these open source projects. Their full license tex
 msgid "Mood Code uses the camera only to read the pairing code on your computer’s screen."
 msgstr "Mood Code uses the camera only to read the pairing code on your computer’s screen."
 
-#: src/features/threads/thread-row.tsx:111
+#: src/features/git/git-menu.tsx:65
+msgid "More"
+msgstr "More"
+
+#: src/features/threads/thread-row.tsx:46
 msgid "Needs approval"
 msgstr "Needs approval"
 
-#: src/features/threads/thread-row.tsx:102
+#: src/features/threads/thread-row.tsx:37
 msgid "Needs input"
 msgstr "Needs input"
 
-#: src/app/(main)/index.tsx:303
-#: src/app/new-thread.tsx:154
+#: src/features/threads/environment-menu.tsx:48
+msgid "needs SSH for now"
+msgstr "needs SSH for now"
+
+#: src/app/settings/notifications.tsx:20
+#: src/components/alert-banner.tsx:50
+msgid "Needs your answer"
+msgstr "Needs your answer"
+
+#: src/features/pull-requests/badges.tsx:33
+msgid "Neutral"
+msgstr "Neutral"
+
+#: src/app/(main)/index.tsx:338
+#: src/app/new-thread.tsx:301
 msgid "New thread"
 msgstr "New thread"
+
+#: src/app/settings/index.tsx:95
+#: src/app/settings/new-threads.tsx:75
+msgid "New threads"
+msgstr "New threads"
+
+#: src/features/settings/server-settings.tsx:56
+msgid "New threads get tools to boot a simulator, tap, type and take screenshots."
+msgstr "New threads get tools to boot a simulator, tap, type and take screenshots."
+
+#: src/app/settings/provider-accounts.tsx:56
+msgid "New threads on {machine} cannot use this account until it signs in again."
+msgstr "New threads on {machine} cannot use this account until it signs in again."
+
+#: src/app/settings/default-model.tsx:57
+msgid "New threads start with this account and model. The desktop’s project settings can override it."
+msgstr "New threads start with this account and model. The desktop’s project settings can override it."
+
+#: src/app/new-thread.tsx:352
+#: src/app/new-thread.tsx:365
+msgid "New worktree from {branch}"
+msgstr "New worktree from {branch}"
 
 #: src/app/(onboarding)/welcome.tsx:176
 msgid "No account. The phone talks only to your computer, encrypted."
 msgstr "No account. The phone talks only to your computer, encrypted."
 
-#: src/app/(main)/index.tsx:292
+#: src/app/settings/default-model.tsx:34
+msgid "No accounts to choose from"
+msgstr "No accounts to choose from"
+
+#: src/app/(main)/index.tsx:322
 msgid "No active threads"
 msgstr "No active threads"
+
+#: src/app/(main)/index.tsx:327
+msgid "No active threads match these filters."
+msgstr "No active threads match these filters."
+
+#: src/app/settings/archived.tsx:115
+msgid "No archived threads"
+msgstr "No archived threads"
+
+#: src/app/thread/[threadId]/changes.tsx:78
+msgid "No changes"
+msgstr "No changes"
+
+#: src/app/pull/index.tsx:281
+msgid "No description."
+msgstr "No description."
+
+#: src/app/pull/file.tsx:37
+#: src/app/thread/[threadId]/diff.tsx:99
+msgid "No diff to show"
+msgstr "No diff to show"
+
+#: src/app/pull/index.tsx:354
+msgid "No files changed."
+msgstr "No files changed."
+
+#: src/app/settings/usage.tsx:257
+msgid "No limits to show"
+msgstr "No limits to show"
 
 #: src/app/thread/[threadId]/files.tsx:225
 msgid "No loaded file matches. Open more folders to search inside them."
 msgstr "No loaded file matches. Open more folders to search inside them."
 
-#: src/app/(main)/index.tsx:292
+#: src/app/thread/[threadId]/branches.tsx:122
+msgid "No matching branches"
+msgstr "No matching branches"
+
+#: src/app/(main)/pulls.tsx:253
+msgid "No matching pull requests"
+msgstr "No matching pull requests"
+
+#: src/app/(main)/index.tsx:322
+#: src/app/settings/archived.tsx:114
 msgid "No matching threads"
 msgstr "No matching threads"
 
-#: src/app/thread/[threadId]/index.tsx:192
+#: src/app/thread/[threadId]/index.tsx:204
 msgid "No messages yet."
 msgstr "No messages yet."
 
@@ -403,92 +1398,205 @@ msgstr "No messages yet."
 msgid "No pairing link"
 msgstr "No pairing link"
 
-#: src/app/thread/[threadId]/file.tsx:107
+#: src/app/(main)/index.tsx:295
+#: src/app/new-thread.tsx:251
+#: src/app/new-thread.tsx:253
+#: src/app/thread/[threadId]/file.tsx:110
 #: src/app/thread/[threadId]/files.tsx:206
-#: src/features/threads/thread-row.tsx:179
+#: src/features/threads/thread-row.tsx:114
 msgid "No project"
 msgstr "No project"
 
-#: src/app/new-thread.tsx:253
+#: src/app/(main)/pulls.tsx:247
+msgid "No project is on GitHub"
+msgstr "No project is on GitHub"
+
+#: src/app/new-thread.tsx:283
 msgid "No project matches."
 msgstr "No project matches."
 
-#: src/app/new-thread.tsx:251
+#: src/app/new-thread.tsx:281
 msgid "No projects on this desktop yet. Add one in Mood Code on the desktop."
 msgstr "No projects on this desktop yet. Add one in Mood Code on the desktop."
 
-#: src/app/thread/[threadId]/index.tsx:66
+#: src/app/thread/[threadId]/index.tsx:70
 msgid "No shells are open for {projectName} yet."
 msgstr "No shells are open for {projectName} yet."
 
-#: src/app/thread/[threadId]/index.tsx:67
+#: src/app/thread/[threadId]/index.tsx:71
 msgid "No shells are open for this project yet."
 msgstr "No shells are open for this project yet."
 
-#: src/app/settings.tsx:187
+#: src/app/settings/usage.tsx:186
+msgid "No usage in this range."
+msgstr "No usage in this range."
+
+#: src/app/thread/[threadId]/changes.tsx:76
+#: src/features/git/git-menu.tsx:41
+msgid "Not a git repository"
+msgstr "Not a git repository"
+
+#: src/app/settings/about.tsx:35
+#: src/app/settings/archived.tsx:104
+#: src/app/settings/usage.tsx:83
+#: src/features/settings/server-settings.tsx:143
 msgid "Not connected"
 msgstr "Not connected"
+
+#: src/app/settings/provider-accounts.tsx:30
+msgid "Not installed on the desktop."
+msgstr "Not installed on the desktop."
+
+#: src/lib/pick-images.ts:35
+msgid "Not now"
+msgstr "Not now"
 
 #: src/components/status-capsule.tsx:23
 msgid "Not paired"
 msgstr "Not paired"
 
-#: src/features/chat/composer.tsx:43
+#: src/app/thread/[threadId]/index.tsx:230
 msgid "Not sent"
 msgstr "Not sent"
+
+#: src/app/settings/new-threads.tsx:69
+msgid "Not set"
+msgstr "Not set"
+
+#: src/app/settings/provider-accounts.tsx:28
+#: src/app/settings/usage.tsx:275
+msgid "Not signed in."
+msgstr "Not signed in."
+
+#: src/features/git/git-menu.tsx:94
+msgid "Nothing to commit"
+msgstr "Nothing to commit"
+
+#: src/features/git/actions.ts:84
+msgid "Nothing to push"
+msgstr "Nothing to push"
+
+#: src/features/git/actions.ts:93
+msgid "Nothing to push to"
+msgstr "Nothing to push to"
+
+#: src/app/settings/index.tsx:39
+#: src/app/settings/notifications.tsx:15
+msgid "Notifications"
+msgstr "Notifications"
 
 #: src/lib/time.ts:11
 #: src/lib/time.ts:31
 msgid "now"
 msgstr "now"
 
+#: src/features/settings/server-settings.tsx:32
+msgid "Offers to check out a feature branch first when you commit on main."
+msgstr "Offers to check out a feature branch first when you commit on main."
+
+#: src/features/threads/environment-menu.tsx:48
+msgid "offline"
+msgstr "offline"
+
+#: src/app/settings/environments.tsx:61
+#: src/app/settings/environments.tsx:75
 #: src/components/status-capsule.tsx:22
 msgid "Offline"
 msgstr "Offline"
 
-#: src/app/terminal/[terminalId].tsx:183
+#: src/app/settings/environments.tsx:65
+msgid "Offline · seen {ago}"
+msgstr "Offline · seen {ago}"
+
+#: src/app/pull/index.tsx:265
+msgid "Offline: showing what was loaded last. Actions come back when the desktop does."
+msgstr "Offline: showing what was loaded last. Actions come back when the desktop does."
+
+#: src/app/terminal/[terminalId].tsx:185
 msgid "Offline. Input resumes when the desktop reconnects."
 msgstr "Offline. Input resumes when the desktop reconnects."
+
+#: src/app/new-thread.tsx:333
+msgid "on {environment}"
+msgstr "on {environment}"
+
+#: src/features/usage/limit-card.tsx:35
+msgid "On pace"
+msgstr "On pace"
+
+#: src/app/settings/organization.tsx:17
+msgid "One list"
+msgstr "One list"
+
+#: src/app/thread/[threadId]/diff.tsx:99
+msgid "Only the file’s mode or name changed."
+msgstr "Only the file’s mode or name changed."
+
+#: src/app/(main)/pulls.tsx:126
+#: src/features/pull-requests/badges.tsx:22
+msgctxt "pull request state"
+msgid "Open"
+msgstr "Open"
 
 #: src/app/(onboarding)/welcome.tsx:113
 msgid "Open Mood Code on your computer."
 msgstr "Open Mood Code on your computer."
 
-#: src/app/thread/[threadId]/index.tsx:76
+#: src/app/thread/[threadId]/index.tsx:80
 msgid "Open new terminal"
 msgstr "Open new terminal"
 
+#: src/app/pull/index.tsx:191
+msgid "Open on GitHub"
+msgstr "Open on GitHub"
+
 #: src/app/(onboarding)/scan.tsx:32
+#: src/lib/pick-images.ts:36
 msgid "Open Settings"
 msgstr "Open Settings"
 
-#: src/app/thread/[threadId]/file.tsx:122
+#: src/app/settings/thread-behavior.tsx:29
+msgid "Open the last thread"
+msgstr "Open the last thread"
+
+#: src/app/thread/[threadId]/file.tsx:125
 msgid "Opening…"
 msgstr "Opening…"
+
+#: src/components/alert-banner.tsx:51
+#: src/features/pull-requests/pr-row.tsx:33
+msgid "Opens the pull request"
+msgstr "Opens the pull request"
 
 #: src/features/chat/chat-item.tsx:160
 msgid "Opens the sub-thread"
 msgstr "Opens the sub-thread"
 
-#: src/features/threads/thread-row.tsx:185
+#: src/components/alert-banner.tsx:51
+#: src/features/threads/thread-row.tsx:128
 msgid "Opens the thread"
 msgstr "Opens the thread"
+
+#: src/app/settings/index.tsx:70
+#: src/app/settings/organization.tsx:31
+msgid "Organization"
+msgstr "Organization"
 
 #: src/features/chat/chat-item.tsx:132
 msgid "Output truncated on the desktop."
 msgstr "Output truncated on the desktop."
 
-#: src/app/settings.tsx:121
+#: src/features/usage/limit-card.tsx:37
+msgid "Over pace"
+msgstr "Over pace"
+
+#: src/app/settings/environments.tsx:114
 msgid "Pair another desktop"
 msgstr "Pair another desktop"
 
 #: src/app/(onboarding)/welcome.tsx:152
 msgid "Pair with this link"
 msgstr "Pair with this link"
-
-#: src/app/settings.tsx:50
-msgid "Paired {ago}"
-msgstr "Paired {ago}"
 
 #: src/app/pair.tsx:138
 msgid "Paired with {machine}"
@@ -498,6 +1606,10 @@ msgstr "Paired with {machine}"
 msgid "Paired with your computer"
 msgstr "Paired with your computer"
 
+#: src/features/pull-requests/badges.tsx:30
+msgid "Passed"
+msgstr "Passed"
+
 #: src/app/(onboarding)/welcome.tsx:168
 msgid "Paste link"
 msgstr "Paste link"
@@ -506,64 +1618,249 @@ msgstr "Paste link"
 msgid "Paste the link instead"
 msgstr "Paste the link instead"
 
+#: src/app/settings/index.tsx:61
+#: src/app/settings/microphone.tsx:53
+msgid "Phone language"
+msgstr "Phone language"
+
+#: src/features/chat/composer.tsx:141
+msgid "Photo Library"
+msgstr "Photo Library"
+
 #: src/app/(onboarding)/scan.tsx:76
 msgid "Point the camera at the code in Settings → Devices"
 msgstr "Point the camera at the code in Settings → Devices"
 
-#: src/app/terminal/[terminalId].tsx:86
+#: src/app/terminal/[terminalId].tsx:88
 msgid "process exited"
 msgstr "process exited"
 
-#: src/app/terminal/[terminalId].tsx:86
+#: src/app/terminal/[terminalId].tsx:88
 msgid "process exited with code {code}"
 msgstr "process exited with code {code}"
 
-#: src/app/new-thread.tsx:222
-msgid "Projects on {chosenName}"
-msgstr "Projects on {chosenName}"
+#: src/app/settings/index.tsx:68
+msgid "Projects and threads"
+msgstr "Projects and threads"
 
-#: src/app/settings.tsx:186
+#: src/app/settings/about.tsx:37
 msgid "Protocol"
 msgstr "Protocol"
 
-#: src/features/threads/thread-row.tsx:160
+#: src/app/settings/index.tsx:89
+#: src/app/settings/provider-accounts.tsx:90
+msgid "Provider accounts"
+msgstr "Provider accounts"
+
+#: src/app/settings/usage.tsx:184
+msgid "Providers"
+msgstr "Providers"
+
+#: src/features/threads/thread-row.tsx:95
 msgid "Pull request #{number}"
 msgstr "Pull request #{number}"
 
-#: src/features/chat/composer.tsx:121
+#: src/app/pull/index.tsx:403
+msgid "Pull request actions"
+msgstr "Pull request actions"
+
+#: src/features/git/actions.ts:73
+msgid "Pull request opened"
+msgstr "Pull request opened"
+
+#: src/app/(main)/pulls.tsx:167
+msgid "Pull request state"
+msgstr "Pull request state"
+
+#: src/app/(main)/pulls.tsx:254
+msgid "Pull requests from the selected environments' projects appear here."
+msgstr "Pull requests from the selected environments' projects appear here."
+
+#: src/app/(main)/pulls.tsx:225
+msgid "Pull requests need a newer desktop app"
+msgstr "Pull requests need a newer desktop app"
+
+#: src/app/(main)/pulls.tsx:248
+msgid "Pull requests show for projects whose git remote is on GitHub."
+msgstr "Pull requests show for projects whose git remote is on GitHub."
+
+#: src/app/(main)/_layout.tsx:17
+msgid "Pulls"
+msgstr "Pulls"
+
+#: src/features/git/actions.ts:100
+msgid "Push"
+msgstr "Push"
+
+#: src/features/git/actions.ts:97
+msgid "Push {branch}?"
+msgstr "Push {branch}?"
+
+#: src/features/git/actions.ts:100
+msgid "Push & create PR"
+msgstr "Push & create PR"
+
+#: src/features/git/actions.ts:97
+msgid "Push and open a pull request?"
+msgstr "Push and open a pull request?"
+
+#: src/features/git/actions.ts:75
+msgid "Push failed"
+msgstr "Push failed"
+
+#: src/features/git/git-menu.tsx:70
+msgid "Push only"
+msgstr "Push only"
+
+#: src/features/git/actions.ts:73
+msgid "Pushed"
+msgstr "Pushed"
+
+#: src/features/git/actions.ts:39
+msgid "Pushed to {target} and opened a pull request. Tap to view it."
+msgstr "Pushed to {target} and opened a pull request. Tap to view it."
+
+#: src/features/git/actions.ts:40
+msgid "Pushed to {target}, now its upstream."
+msgstr "Pushed to {target}, now its upstream."
+
+#: src/features/git/actions.ts:40
+msgid "Pushed to {target}."
+msgstr "Pushed to {target}."
+
+#: src/features/git/actions.ts:91
+msgid "Pushes {branch} to {remote} and sets it as the upstream. It is never forced."
+msgstr "Pushes {branch} to {remote} and sets it as the upstream. It is never forced."
+
+#: src/features/git/actions.ts:89
+msgid "Pushes {branch} to {upstream}. It is never forced."
+msgstr "Pushes {branch} to {upstream}. It is never forced."
+
+#: src/app/thread/[threadId]/index.tsx:229
 msgid "Queue message"
 msgstr "Queue message"
 
-#: src/app/(main)/index.tsx:116
-#: src/app/settings.tsx:67
+#: src/app/settings/usage.tsx:236
+msgid "Range"
+msgstr "Range"
+
+#: src/app/settings/usage.tsx:170
+msgid "Raw token cost"
+msgstr "Raw token cost"
+
+#: src/app/settings/environments.tsx:140
+msgid "Reached through {activeName}"
+msgstr "Reached through {activeName}"
+
+#: src/app/thread/[threadId]/branches.tsx:120
+msgid "Reading branches…"
+msgstr "Reading branches…"
+
+#: src/features/git/git-menu.tsx:40
+msgid "Reading git status…"
+msgstr "Reading git status…"
+
+#: src/app/settings/usage.tsx:249
+msgid "Reading limits…"
+msgstr "Reading limits…"
+
+#: src/app/thread/[threadId]/changes.tsx:73
+#: src/app/thread/[threadId]/commit.tsx:115
+msgid "Reading the changes…"
+msgstr "Reading the changes…"
+
+#: src/app/settings/usage.tsx:147
+msgid "Reading the desktop’s usage logs…"
+msgstr "Reading the desktop’s usage logs…"
+
+#: src/features/pull-requests/actions.ts:15
+msgid "Rebase and merge"
+msgstr "Rebase and merge"
+
+#: src/features/pairing/offline-banner.tsx:55
 msgid "Remove"
 msgstr "Remove"
 
-#: src/app/(main)/index.tsx:108
-#: src/app/settings.tsx:61
+#: src/features/chat/composer.tsx:68
+msgid "Remove {name}"
+msgstr "Remove {name}"
+
+#: src/features/pairing/offline-banner.tsx:47
 msgid "Remove {name}?"
 msgstr "Remove {name}?"
 
-#: src/app/(main)/index.tsx:109
-#: src/app/settings.tsx:91
+#: src/features/pairing/offline-banner.tsx:48
 msgid "Remove desktop"
 msgstr "Remove desktop"
 
-#: src/features/threads/thread-row.tsx:56
+#: src/app/pull/index.tsx:189
+#: src/app/pull/reply.tsx:44
+#: src/app/pull/reply.tsx:72
+msgid "Request changes"
+msgstr "Request changes"
+
+#: src/features/usage/limit-card.tsx:76
+msgid "Resets in {until}"
+msgstr "Resets in {until}"
+
+#: src/features/threads/swipe-row.tsx:151
+#: src/features/threads/swipe-row.tsx:200
 msgid "Restore"
 msgstr "Restore"
 
-#: src/app/(main)/index.tsx:122
+#: src/features/pairing/offline-banner.tsx:61
 msgid "Retry now"
 msgstr "Retry now"
 
-#: src/app/terminal/[terminalId].tsx:37
+#: src/app/settings/keyboard.tsx:26
+msgid "Return inserts a new line. The send button sends the message."
+msgstr "Return inserts a new line. The send button sends the message."
+
+#: src/app/settings/keyboard.tsx:15
+msgid "Return key"
+msgstr "Return key"
+
+#: src/app/settings/keyboard.tsx:19
+msgid "Return sends the message."
+msgstr "Return sends the message."
+
+#: src/app/thread/[threadId]/changes.tsx:139
+#: src/features/git/git-menu.tsx:59
+msgid "Review changes"
+msgstr "Review changes"
+
+#: src/app/(main)/pulls.tsx:132
+#: src/features/pull-requests/badges.tsx:38
+msgid "Review requested"
+msgstr "Review requested"
+
+#: src/features/pull-requests/badges.tsx:54
+msgid "Review required"
+msgstr "Review required"
+
+#: src/app/pull/index.tsx:323
+msgid "Reviewers"
+msgstr "Reviewers"
+
+#: src/app/terminal/[terminalId].tsx:38
 msgid "Right"
 msgstr "Right"
 
 #: src/features/chat/approval-card.tsx:16
 msgid "Run a command?"
 msgstr "Run a command?"
+
+#: src/features/threads/environment-menu.tsx:90
+msgid "Run the agent on"
+msgstr "Run the agent on"
+
+#: src/features/pull-requests/badges.tsx:29
+msgid "Running"
+msgstr "Running"
+
+#: src/features/threads/environment-menu.tsx:72
+msgid "Runs on"
+msgstr "Runs on"
 
 #: src/features/chat/chat-item.tsx:230
 msgid "Saved to memory: {summary}"
@@ -573,7 +1870,7 @@ msgstr "Saved to memory: {summary}"
 msgid "Scan a new code"
 msgstr "Scan a new code"
 
-#: src/app/_layout.tsx:56
+#: src/app/_layout.tsx:58
 #: src/app/(onboarding)/welcome.tsx:161
 msgid "Scan QR code"
 msgstr "Scan QR code"
@@ -582,57 +1879,101 @@ msgstr "Scan QR code"
 msgid "Scan the code on your computer again."
 msgstr "Scan the code on your computer again."
 
+#: src/app/settings/archived.tsx:140
+msgid "Search archived threads"
+msgstr "Search archived threads"
+
+#: src/app/thread/[threadId]/branches.tsx:103
+msgid "Search branches"
+msgstr "Search branches"
+
 #: src/app/thread/[threadId]/files.tsx:233
 msgid "Search files"
 msgstr "Search files"
 
-#: src/app/new-thread.tsx:260
+#: src/app/new-thread.tsx:288
 msgid "Search projects"
 msgstr "Search projects"
 
-#: src/app/(main)/index.tsx:191
-#: src/app/(main)/index.tsx:205
+#: src/app/(main)/index.tsx:170
+#: src/app/(main)/index.tsx:193
 msgid "Search threads"
 msgstr "Search threads"
 
-#: src/app/settings.tsx:171
+#: src/app/settings/about.tsx:40
 msgid "Security"
 msgstr "Security"
 
-#: src/features/chat/composer.tsx:121
+#: src/app/thread/[threadId]/index.tsx:229
 msgid "Send"
 msgstr "Send"
 
+#: src/app/settings/index.tsx:54
+#: src/app/settings/keyboard.tsx:18
+msgid "Send message"
+msgstr "Send message"
+
+#: src/app/settings/index.tsx:85
+msgid "Server settings"
+msgstr "Server settings"
+
+#: src/features/usage/limit-card.tsx:20
+msgid "Session"
+msgstr "Session"
+
 #: src/app/(main)/index.tsx:192
-#: src/app/settings.tsx:100
+#: src/app/(main)/pulls.tsx:149
+#: src/app/settings/index.tsx:29
 msgid "Settings"
 msgstr "Settings"
 
-#: src/features/threads/thread-row.tsx:63
+#: src/features/threads/swipe-row.tsx:153
+#: src/features/threads/swipe-row.tsx:200
+#: src/features/threads/thread-actions.ts:28
 msgid "Settle"
 msgstr "Settle"
 
-#: src/features/threads/thread-row.tsx:263
+#: src/features/settings/server-settings.tsx:51
+msgid "Settle finished schedule runs"
+msgstr "Settle finished schedule runs"
+
+#: src/features/threads/thread-actions.ts:24
+msgid "Settle this thread?"
+msgstr "Settle this thread?"
+
+#: src/features/threads/thread-row.tsx:209
 msgid "Settled"
 msgstr "Settled"
 
-#: src/features/threads/thread-row.tsx:263
+#: src/features/threads/thread-row.tsx:209
 msgid "Settled ({count})"
 msgstr "Settled ({count})"
 
-#: src/app/thread/[threadId]/index.tsx:63
+#: src/app/settings/organization.tsx:59
+msgid "Settled section"
+msgstr "Settled section"
+
+#: src/app/settings/organization.tsx:26
+msgid "Settled threads always show under the others."
+msgstr "Settled threads always show under the others."
+
+#: src/app/settings/organization.tsx:27
+msgid "Settled threads show only when you search."
+msgstr "Settled threads show only when you search."
+
+#: src/features/settings/server-settings.tsx:44
+msgid "Settles threads with no activity and no running turn, at launch and every hour."
+msgstr "Settles threads with no activity and no running turn, at launch and every hour."
+
+#: src/app/thread/[threadId]/index.tsx:67
 msgid "Shells running in {projectName}"
 msgstr "Shells running in {projectName}"
 
-#: src/app/thread/[threadId]/index.tsx:64
+#: src/app/thread/[threadId]/index.tsx:68
 msgid "Shells running in this project"
 msgstr "Shells running in this project"
 
-#: src/app/(main)/index.tsx:171
-msgid "Show threads from"
-msgstr "Show threads from"
-
-#: src/app/thread/[threadId]/file.tsx:147
+#: src/app/thread/[threadId]/file.tsx:150
 msgid "Showing the first {shown} of {total}. Open it on the desktop to see the rest."
 msgstr "Showing the first {shown} of {total}. Open it on the desktop to see the rest."
 
@@ -640,40 +1981,133 @@ msgstr "Showing the first {shown} of {total}. Open it on the desktop to see the 
 msgid "Shows the tool output"
 msgstr "Shows the tool output"
 
+#: src/app/settings/archived.tsx:51
+msgid "Shows the unarchive action"
+msgstr "Shows the unarchive action"
+
 #: src/features/chat/chat-item.tsx:180
 msgid "Side thread"
 msgstr "Side thread"
 
-#: src/features/threads/thread-actions.ts:38
-#: src/features/threads/thread-row.tsx:60
+#: src/app/settings/provider-accounts.tsx:76
+msgid "Sign in"
+msgstr "Sign in"
+
+#: src/app/settings/provider-accounts.tsx:59
+#: src/app/settings/provider-accounts.tsx:77
+msgid "Sign out"
+msgstr "Sign out"
+
+#: src/app/settings/provider-accounts.tsx:55
+msgid "Sign out of {name}?"
+msgstr "Sign out of {name}?"
+
+#: src/app/settings/provider-accounts.tsx:45
+msgid "Sign-in opened on {machine}"
+msgstr "Sign-in opened on {machine}"
+
+#: src/app/settings/provider-accounts.tsx:26
+msgid "Signed in."
+msgstr "Signed in."
+
+#: src/app/settings/provider-accounts.tsx:106
+msgid "Signing in runs the provider’s own sign-in on the desktop, which may need its browser. Emails stay hidden on the phone."
+msgstr "Signing in runs the provider’s own sign-in on the desktop, which may need its browser. Emails stay hidden on the phone."
+
+#: src/app/settings/agent-behavior.tsx:9
+msgid "Simulators"
+msgstr "Simulators"
+
+#: src/features/pull-requests/badges.tsx:32
+msgid "Skipped"
+msgstr "Skipped"
+
+#: src/features/threads/swipe-row.tsx:95
+#: src/features/threads/swipe-row.tsx:101
+#: src/features/threads/swipe-row.tsx:154
 msgid "Snooze"
 msgstr "Snooze"
 
-#: src/features/threads/thread-actions.ts:42
+#: src/features/threads/swipe-row.tsx:81
+#: src/features/threads/swipe-row.tsx:172
 msgid "Snooze until"
 msgstr "Snooze until"
 
-#: src/features/threads/thread-row.tsx:132
+#: src/features/settings/server-settings.tsx:39
+msgid "Snooze until limits reset"
+msgstr "Snooze until limits reset"
+
+#: src/features/threads/thread-row.tsx:67
 msgid "Snoozed"
 msgstr "Snoozed"
 
-#: src/features/threads/thread-row.tsx:132
+#: src/features/threads/thread-row.tsx:67
 msgid "Snoozed · {until}"
 msgstr "Snoozed · {until}"
 
-#: src/app/thread/[threadId]/index.tsx:185
+#: src/app/pull/index.tsx:66
+#: src/app/pull/index.tsx:214
+msgid "Someone"
+msgstr "Someone"
+
+#: src/app/settings/organization.tsx:46
+msgid "Sort threads by"
+msgstr "Sort threads by"
+
+#: src/app/settings/index.tsx:101
+#: src/app/settings/source-control.tsx:10
+msgid "Source control"
+msgstr "Source control"
+
+#: src/app/settings/microphone.tsx:44
+msgid "Speech recognition"
+msgstr "Speech recognition"
+
+#: src/features/pull-requests/actions.ts:13
+msgid "Squash and merge"
+msgstr "Squash and merge"
+
+#: src/app/thread/[threadId]/changes.tsx:92
+msgid "Staged"
+msgstr "Staged"
+
+#: src/app/new-thread.tsx:252
+msgid "Start a thread without a project"
+msgstr "Start a thread without a project"
+
+#: src/app/settings/new-threads.tsx:83
+msgid "Start new threads in the project’s own folder."
+msgstr "Start new threads in the project’s own folder."
+
+#: src/app/thread/[threadId]/index.tsx:197
 msgid "Start of the thread"
 msgstr "Start of the thread"
 
-#: src/app/(main)/index.tsx:294
+#: src/app/(main)/index.tsx:328
 msgid "Start one with the compose button."
 msgstr "Start one with the compose button."
+
+#: src/app/new-thread.tsx:385
+msgid "Start thread"
+msgstr "Start thread"
+
+#: src/app/settings/thread-behavior.tsx:30
+msgid "Start where you left off instead of on the thread list."
+msgstr "Start where you left off instead of on the thread list."
 
 #: src/components/status-capsule.tsx:18
 msgid "Starting"
 msgstr "Starting"
 
-#: src/features/chat/composer.tsx:121
+#: src/app/new-thread.tsx:353
+msgid "Starts the thread in its own checkout on a new branch"
+msgstr "Starts the thread in its own checkout on a new branch"
+
+#: src/features/chat/composer.tsx:266
+msgid "Stop dictation"
+msgstr "Stop dictation"
+
+#: src/features/chat/composer.tsx:275
 msgid "Stop the turn"
 msgstr "Stop the turn"
 
@@ -681,8 +2115,8 @@ msgstr "Stop the turn"
 msgid "Stopped"
 msgstr "Stopped"
 
-#: src/app/thread/[threadId]/index.tsx:136
-#: src/app/thread/[threadId]/index.tsx:137
+#: src/app/thread/[threadId]/index.tsx:144
+#: src/app/thread/[threadId]/index.tsx:145
 msgid "Sub-thread"
 msgstr "Sub-thread"
 
@@ -694,29 +2128,75 @@ msgstr "Subagent"
 msgid "Submit"
 msgstr "Submit"
 
+#: src/app/settings/new-threads.tsx:21
+msgid "Supervised"
+msgstr "Supervised"
+
+#: src/app/settings/new-threads.tsx:30
+msgid "Supported providers approve routine actions; others still ask."
+msgstr "Supported providers approve routine actions; others still ask."
+
+#: src/app/thread/[threadId]/branches.tsx:94
+#: src/features/git/actions.ts:159
+#: src/features/git/git-menu.tsx:73
+msgid "Switch branch"
+msgstr "Switch branch"
+
+#: src/features/git/git-menu.tsx:73
+msgid "Switch branch · fixed in a worktree"
+msgstr "Switch branch · fixed in a worktree"
+
+#: src/features/git/actions.ts:156
+msgid "Switch to {branch}?"
+msgstr "Switch to {branch}?"
+
+#: src/features/git/actions.ts:144
+msgid "Switched branch"
+msgstr "Switched branch"
+
+#: src/app/settings/appearance.tsx:280
+msgid "System"
+msgstr "System"
+
+#: src/features/chat/composer.tsx:142
+msgid "Take Photo"
+msgstr "Take Photo"
+
+#: src/app/settings/environments.tsx:135
+msgid "Tap a desktop to use it or forget it. The phone talks to one desktop at a time."
+msgstr "Tap a desktop to use it or forget it. The phone talks to one desktop at a time."
+
 #: src/app/thread/[threadId]/files.tsx:182
 msgid "Tap to retry."
 msgstr "Tap to retry."
 
-#: src/app/terminal/[terminalId].tsx:235
-#: src/app/thread/[threadId]/index.tsx:69
+#: src/app/settings/appearance.tsx:334
+#: src/app/terminal/[terminalId].tsx:237
+#: src/app/thread/[threadId]/index.tsx:73
 msgid "Terminal"
 msgstr "Terminal"
 
-#: src/app/thread/[threadId]/index.tsx:79
+#: src/app/thread/[threadId]/index.tsx:83
 msgid "Terminal {count}"
 msgstr "Terminal {count}"
 
-#: src/app/thread/[threadId]/index.tsx:231
+#: src/app/thread/[threadId]/index.tsx:252
 msgid "Terminals"
 msgstr "Terminals"
 
-#: src/app/thread/[threadId]/index.tsx:54
+#: src/app/thread/[threadId]/index.tsx:58
 msgid "Terminals unavailable"
 msgstr "Terminals unavailable"
 
-#: src/features/threads/thread-actions.ts:15
-#: src/features/threads/thread-actions.ts:33
+#: src/app/settings/appearance.tsx:316
+msgid "Text"
+msgstr "Text"
+
+#: src/app/settings/appearance.tsx:326
+msgid "Text size"
+msgstr "Text size"
+
+#: src/features/threads/thread-actions.ts:16
 msgid "That did not work"
 msgstr "That did not work"
 
@@ -728,34 +2208,133 @@ msgstr "That is not a Mood Code pairing link. On the computer, open Settings →
 msgid "The agent has a question"
 msgstr "The agent has a question"
 
+#: src/app/thread/[threadId]/commit.tsx:132
+msgid "The agent is working. Commit after this turn."
+msgstr "The agent is working. Commit after this turn."
+
+#: src/app/thread/[threadId]/changes.tsx:87
+msgid "The agent is working. Commit, push and discard are available after this turn."
+msgstr "The agent is working. Commit, push and discard are available after this turn."
+
+#: src/app/thread/[threadId]/branches.tsx:99
+msgid "The agent is working. Switch branch after this turn."
+msgstr "The agent is working. Switch branch after this turn."
+
 #: src/features/chat/approval-card.tsx:69
 #: src/features/chat/question-card.tsx:125
 msgid "The answer was not sent"
 msgstr "The answer was not sent"
 
-#: src/features/threads/thread-actions.ts:38
+#: src/features/pull-requests/actions.ts:47
+msgid "The branch is deleted after the merge."
+msgstr "The branch is deleted after the merge."
+
+#: src/app/settings/new-threads.tsx:116
+msgid "The composer on the desktop can still change a thread’s access."
+msgstr "The composer on the desktop can still change a thread’s access."
+
+#: src/features/settings/server-settings.tsx:65
+msgid "The desktop checks for a new Mood Code at launch and every 6 hours."
+msgstr "The desktop checks for a new Mood Code at launch and every 6 hours."
+
+#: src/app/settings/usage.tsx:273
+msgid "The desktop could not read this account’s sign-in."
+msgstr "The desktop could not read this account’s sign-in."
+
+#: src/app/thread/[threadId]/changes.tsx:69
+msgid "The desktop did not answer."
+msgstr "The desktop did not answer."
+
+#: src/features/threads/swipe-row.tsx:78
 msgid "The desktop has no snooze options set."
 msgstr "The desktop has no snooze options set."
 
-#: src/app/settings.tsx:180
+#: src/app/settings/about.tsx:49
 msgid "The desktop shows the same code under Settings → Devices."
 msgstr "The desktop shows the same code under Settings → Devices."
 
-#: src/app/new-thread.tsx:180
+#: src/app/new-thread.tsx:400
 msgid "The desktop starts the thread with its default agent and settings for this project."
 msgstr "The desktop starts the thread with its default agent and settings for this project."
+
+#: src/app/thread/[threadId]/diff.tsx:115
+msgid "The diff is cut short here. See the rest on the computer."
+msgstr "The diff is cut short here. See the rest on the computer."
+
+#: src/features/git/actions.ts:136
+msgid "The file goes back to its last committed version. This can’t be undone."
+msgstr "The file goes back to its last committed version. This can’t be undone."
+
+#: src/features/git/actions.ts:135
+msgid "The new file moves to the Trash on the computer."
+msgstr "The new file moves to the Trash on the computer."
 
 #: src/features/pairing/pending-link.ts:26
 msgid "The pairing link is incomplete. Copy it again from the desktop, or scan the QR code."
 msgstr "The pairing link is incomplete. Copy it again from the desktop, or scan the QR code."
 
-#: src/app/(main)/index.tsx:110
+#: src/features/pairing/offline-banner.tsx:49
 msgid "The phone forgets this desktop. Pair again from its Settings → Devices."
 msgstr "The phone forgets this desktop. Pair again from its Settings → Devices."
 
-#: src/app/terminal/[terminalId].tsx:144
+#: src/app/settings/appearance.tsx:319
+msgid "The quick brown fox jumps over the lazy dog."
+msgstr "The quick brown fox jumps over the lazy dog."
+
+#: src/app/settings/usage.tsx:271
+msgid "The saved sign-in has expired; running a prompt with this account renews it."
+msgstr "The saved sign-in has expired; running a prompt with this account renews it."
+
+#: src/app/terminal/[terminalId].tsx:146
 msgid "The shell on the desktop stops."
 msgstr "The shell on the desktop stops."
+
+#: src/app/thread/[threadId]/changes.tsx:78
+#: src/features/git/git-menu.tsx:94
+msgid "The working tree is clean."
+msgstr "The working tree is clean."
+
+#: src/app/settings/appearance.tsx:301
+msgid "Themes"
+msgstr "Themes"
+
+#: src/app/settings/organization.tsx:72
+msgid "These change only this phone’s list. The desktop keeps its own order."
+msgstr "These change only this phone’s list. The desktop keeps its own order."
+
+#: src/app/settings/environments.tsx:153
+msgid "These computers are environments of the desktop. Their threads come through it, so they are only as connected as it is."
+msgstr "These computers are environments of the desktop. Their threads come through it, so they are only as connected as it is."
+
+#: src/app/settings/about.tsx:31
+msgid "This app"
+msgstr "This app"
+
+#: src/app/thread/[threadId]/commit.tsx:127
+msgid "This commits straight to {branch}, the default branch."
+msgstr "This commits straight to {branch}, the default branch."
+
+#: src/app/(main)/index.tsx:87
+#: src/features/threads/environment-menu.tsx:44
+#: src/features/threads/environment-menu.tsx:47
+msgid "This computer"
+msgstr "This computer"
+
+#: src/app/settings/archived.tsx:109
+msgid "This desktop’s Mood Code is too old to share its archived threads. Update it, then come back."
+msgstr "This desktop’s Mood Code is too old to share its archived threads. Update it, then come back."
+
+#: src/features/settings/server-settings.tsx:148
+msgid "This desktop’s Mood Code is too old to share its settings. Update it, then come back."
+msgstr "This desktop’s Mood Code is too old to share its settings. Update it, then come back."
+
+#: src/app/settings/usage.tsx:88
+msgid "This desktop’s Mood Code is too old to share its usage. Update it, then come back."
+msgstr "This desktop’s Mood Code is too old to share its usage. Update it, then come back."
+
+#: src/app/pull/file.tsx:32
+msgid "This file is no longer in the pull request"
+msgstr "This file is no longer in the pull request"
 
 #: src/app/thread/[threadId]/files.tsx:225
 msgid "This folder is empty."
@@ -765,16 +2344,28 @@ msgstr "This folder is empty."
 msgid "This link comes from a newer Mood Code. Update the app on your phone."
 msgstr "This link comes from a newer Mood Code. Update the app on your phone."
 
-#: src/app/settings.tsx:63
+#: src/app/settings/microphone.tsx:44
+msgid "This phone"
+msgstr "This phone"
+
+#: src/app/settings/environments.tsx:84
 msgid "This phone forgets the desktop and its key. To use it again, pair from the desktop’s Settings → Devices. Also remove this phone there."
 msgstr "This phone forgets the desktop and its key. To use it again, pair from the desktop’s Settings → Devices. Also remove this phone there."
 
+#: src/lib/use-dictation.ts:36
+msgid "This phone has no speech recognition turned on."
+msgstr "This phone has no speech recognition turned on."
+
 #: src/app/pair.tsx:41
-#: src/app/settings.tsx:175
+#: src/app/settings/about.tsx:44
 msgid "This phone’s key"
 msgstr "This phone’s key"
 
-#: src/app/terminal/[terminalId].tsx:182
+#: src/features/git/actions.ts:93
+msgid "This repository has no remote."
+msgstr "This repository has no remote."
+
+#: src/app/terminal/[terminalId].tsx:184
 msgid "This shell has exited."
 msgstr "This shell has exited."
 
@@ -782,40 +2373,142 @@ msgstr "This shell has exited."
 msgid "This thread has no project, so there are no files to show."
 msgstr "This thread has no project, so there are no files to show."
 
-#: src/app/thread/[threadId]/file.tsx:107
+#: src/app/thread/[threadId]/file.tsx:110
 msgid "This thread has no project."
 msgstr "This thread has no project."
 
-#: src/app/thread/[threadId]/index.tsx:136
+#: src/app/thread/[threadId]/changes.tsx:76
+msgid "This thread’s folder is not under git."
+msgstr "This thread’s folder is not under git."
+
+#: src/features/chat/composer.tsx:209
+msgid "Those images are too large to send together. Choose fewer."
+msgstr "Those images are too large to send together. Choose fewer."
+
+#: src/app/thread/[threadId]/index.tsx:144
 msgid "Thread"
 msgstr "Thread"
 
+#: src/app/settings/index.tsx:73
+#: src/app/settings/thread-behavior.tsx:15
+msgid "Thread behavior"
+msgstr "Thread behavior"
+
+#: src/app/(main)/_layout.tsx:13
+msgid "Threads"
+msgstr "Threads"
+
+#: src/app/settings/archived.tsx:115
+msgid "Threads you archive on the desktop will appear here."
+msgstr "Threads you archive on the desktop will appear here."
+
+#: src/app/settings/organization.tsx:22
+msgid "Title"
+msgstr "Title"
+
+#: src/app/settings/usage.tsx:135
+msgid "Tokens"
+msgstr "Tokens"
+
+#: src/features/usage/usage-chart.tsx:30
+msgid "Tokens over time"
+msgstr "Tokens over time"
+
+#: src/app/settings/usage.tsx:170
+msgid "Tokens processed"
+msgstr "Tokens processed"
+
+#: src/features/chat/composer.tsx:209
+msgid "Too much to send"
+msgstr "Too much to send"
+
+#: src/app/settings/microphone.tsx:42
+msgid "Transcribes on"
+msgstr "Transcribes on"
+
+#: src/app/(main)/pulls.tsx:234
 #: src/app/pair.tsx:173
-#: src/app/thread/[threadId]/file.tsx:114
+#: src/app/pull/index.tsx:162
+#: src/app/thread/[threadId]/changes.tsx:70
+#: src/app/thread/[threadId]/diff.tsx:88
+#: src/app/thread/[threadId]/file.tsx:117
 #: src/app/thread/[threadId]/files.tsx:213
-#: src/app/thread/[threadId]/index.tsx:171
+#: src/app/thread/[threadId]/index.tsx:183
 msgid "Try again"
 msgstr "Try again"
 
-#: src/app/(main)/index.tsx:294
+#: src/app/(main)/index.tsx:325
+#: src/app/settings/archived.tsx:114
 msgid "Try another word, or clear the search."
 msgstr "Try another word, or clear the search."
+
+#: src/app/settings/notifications.tsx:28
+msgid "Turn finished"
+msgstr "Turn finished"
+
+#: src/app/settings/default-model.tsx:34
+msgid "Turn on a provider on the desktop, then come back."
+msgstr "Turn on a provider on the desktop, then come back."
+
+#: src/app/settings/provider-accounts.tsx:32
+msgid "Turned off on the desktop."
+msgstr "Turned off on the desktop."
 
 #: src/features/chat/question-card.tsx:170
 msgid "Type your own answer, or leave this blank to use the selected option"
 msgstr "Type your own answer, or leave this blank to use the selected option"
 
-#: src/app/terminal/[terminalId].tsx:34
+#: src/app/settings/archived.tsx:41
+msgid "Unarchive"
+msgstr "Unarchive"
+
+#: src/features/git/actions.ts:166
+msgid "Uncommitted changes come along. Git refuses if they would be overwritten."
+msgstr "Uncommitted changes come along. Git refuses if they would be overwritten."
+
+#: src/features/usage/limit-card.tsx:33
+msgid "Under pace"
+msgstr "Under pace"
+
+#: src/app/terminal/[terminalId].tsx:35
 msgid "Up"
 msgstr "Up"
 
-#: src/features/threads/thread-row.tsx:121
+#: src/app/(main)/pulls.tsx:226
+msgid "Update Mood Code on the computer to see pull requests here."
+msgstr "Update Mood Code on the computer to see pull requests here."
+
+#: src/app/settings/archived.tsx:108
+#: src/app/settings/usage.tsx:87
+#: src/features/settings/server-settings.tsx:147
+msgid "Update the desktop"
+msgstr "Update the desktop"
+
+#: src/app/settings/maintenance.tsx:6
+msgid "Updates"
+msgstr "Updates"
+
+#: src/app/settings/index.tsx:116
+#: src/app/settings/usage.tsx:79
+#: src/app/settings/usage.tsx:103
+msgid "Usage"
+msgstr "Usage"
+
+#: src/features/threads/thread-row.tsx:56
 msgid "Usage limit"
 msgstr "Usage limit"
 
-#: src/features/threads/thread-row.tsx:121
+#: src/features/threads/thread-row.tsx:56
 msgid "Usage limit · {resets}"
 msgstr "Usage limit · {resets}"
+
+#: src/app/settings/agent-behavior.tsx:7
+msgid "Usage limits"
+msgstr "Usage limits"
+
+#: src/app/settings/usage.tsx:107
+msgid "Usage or limits"
+msgstr "Usage or limits"
 
 #: src/features/chat/approval-card.tsx:18
 msgid "Use a tool?"
@@ -825,9 +2518,17 @@ msgstr "Use a tool?"
 msgid "Use the demo desktop"
 msgstr "Use the demo desktop"
 
-#: src/app/settings.tsx:90
+#: src/app/settings/environments.tsx:107
 msgid "Use this desktop"
 msgstr "Use this desktop"
+
+#: src/app/settings/about.tsx:29
+msgid "Versions"
+msgstr "Versions"
+
+#: src/features/git/git-menu.tsx:61
+msgid "View pull request #{pullNumber}"
+msgstr "View pull request #{pullNumber}"
 
 #: src/app/pair.tsx:130
 msgid "Waiting for approval on {machine}"
@@ -837,8 +2538,11 @@ msgstr "Waiting for approval on {machine}"
 msgid "Waiting for approval on your computer"
 msgstr "Waiting for approval on your computer"
 
-#: src/app/(main)/index.tsx:261
-#: src/app/thread/[threadId]/index.tsx:166
+#: src/app/(main)/index.tsx:278
+#: src/app/(main)/pulls.tsx:241
+#: src/app/pull/index.tsx:165
+#: src/app/thread/[threadId]/index.tsx:178
+#: src/features/git/git-menu.tsx:40
 msgid "Waiting for the desktop…"
 msgstr "Waiting for the desktop…"
 
@@ -846,27 +2550,56 @@ msgstr "Waiting for the desktop…"
 msgid "Waiting up to a minute…"
 msgstr "Waiting up to a minute…"
 
-#: src/features/threads/thread-row.tsx:59
+#: src/features/threads/swipe-row.tsx:154
+#: src/features/threads/swipe-row.tsx:337
 msgid "Wake"
 msgstr "Wake"
 
-#: src/app/new-thread.tsx:168
-msgid "What should the agent do?"
-msgstr "What should the agent do?"
+#: src/features/usage/limit-card.tsx:22
+msgid "Weekly"
+msgstr "Weekly"
 
-#: src/app/new-thread.tsx:197
-msgid "Which environment runs the new thread?"
-msgstr "Which environment runs the new thread?"
+#: src/features/usage/limit-card.tsx:24
+msgid "Weekly · {label}"
+msgstr "Weekly · {label}"
 
-#: src/app/thread/[threadId]/index.tsx:43
+#: src/app/pull/reply.tsx:54
+msgid "What should change?"
+msgstr "What should change?"
+
+#: src/app/new-thread.tsx:312
+msgid "What should we build in <0>{projectName}</0>?"
+msgstr "What should we build in <0>{projectName}</0>?"
+
+#: src/app/new-thread.tsx:326
+msgid "What should we build?"
+msgstr "What should we build?"
+
+#: src/features/settings/server-settings.tsx:60
+msgid "When a turn stops on a usage limit, the desktop sends “Continue” once the limit resets."
+msgstr "When a turn stops on a usage limit, the desktop sends “Continue” once the limit resets."
+
+#: src/app/(main)/pulls.tsx:175
+msgid "Whose pull requests"
+msgstr "Whose pull requests"
+
+#: src/app/thread/[threadId]/index.tsx:47
 #: src/features/chat/chat-item.tsx:142
-#: src/features/threads/thread-row.tsx:93
+#: src/features/threads/thread-row.tsx:28
 msgid "Working"
 msgstr "Working"
 
-#: src/app/thread/[threadId]/index.tsx:43
+#: src/app/thread/[threadId]/index.tsx:47
 msgid "Working · {duration}"
 msgstr "Working · {duration}"
+
+#: src/app/thread/[threadId]/commit.tsx:97
+msgid "Writing and committing…"
+msgstr "Writing and committing…"
+
+#: src/app/thread/[threadId]/commit.tsx:178
+msgid "Writing…"
+msgstr "Writing…"
 
 #: src/features/chat/question-card.tsx:172
 msgid "Your own answer"

@@ -2,6 +2,7 @@ import { msg } from '@lingui/core/macro'
 import {
   ArchiveIcon,
   BellIcon,
+  BookmarkIcon,
   BrainIcon,
   ChartColumnIcon,
   CodeXmlIcon,
@@ -21,6 +22,7 @@ import {
   ServerIcon,
   ShieldCheckIcon,
   ShieldOffIcon,
+  SlidersHorizontalIcon,
   SmartphoneIcon,
   SquareTerminalIcon,
   WandSparklesIcon
@@ -86,12 +88,6 @@ export const FONT_FALLBACKS = {
   code: "ui-monospace, 'SF Mono', Menlo, monospace",
   interface: "'Geist Variable', system-ui, sans-serif"
 } as const
-
-export const NOTIFICATION_OPTIONS = [
-  { id: 'off', label: msg`Off` },
-  { id: 'background', label: msg`When Mood Code is in the background` },
-  { id: 'always', label: msg`Always` }
-] as const
 
 export const QUIT_OPTIONS = [
   { id: 'immediately', label: msg`Immediately` },
@@ -249,18 +245,8 @@ export const SETTINGS_SECTIONS = [
     id: 'general',
     label: msg`General`,
     group: msg`Preferences`,
-    icon: BellIcon,
+    icon: SlidersHorizontalIcon,
     rows: [
-      {
-        field: 'notifications',
-        title: msg`Notifications`,
-        description: msg`A system notification when a thread finishes, fails or needs your approval.`
-      },
-      {
-        field: 'notifyToast',
-        title: msg`In-app toast`,
-        description: msg`Show a toast when a thread you are not looking at finishes.`
-      },
       {
         field: 'confirmDeleteThread',
         title: msg`Confirm before deleting a thread`,
@@ -283,8 +269,8 @@ export const SETTINGS_SECTIONS = [
       },
       {
         field: 'keepAwake',
-        title: msg`Keep the Mac awake while agents work`,
-        description: msg`The Mac does not go to sleep while a turn is running. The display may still sleep.`
+        title: msg`Keep this Mac awake while agents are working`,
+        description: msg`The Mac does not go to sleep while a thread or schedule is running. The display may still sleep. A coffee cup in the top bar shows when it is held.`
       },
       {
         field: 'threadTimes',
@@ -292,7 +278,83 @@ export const SETTINGS_SECTIONS = [
         description: msg`How the thread list shows when a thread was last active.`
       }
     ],
-    keywords: msg`notifications confirm quit sleep awake caffeinate time clock trash delete`
+    keywords: msg`confirm quit sleep awake caffeinate coffee time clock trash delete`
+  },
+  {
+    id: 'notifications',
+    label: msg`Notifications`,
+    group: msg`Preferences`,
+    icon: BellIcon,
+    rows: [
+      {
+        field: 'notifyFinished',
+        title: msg`Thread finished`,
+        description: msg`A turn ends and the agent waits for your next prompt.`,
+        group: msg`Notify me when`
+      },
+      {
+        field: 'notifyNeedsInput',
+        title: msg`Needs input`,
+        description: msg`An agent asks for your approval or has a question.`,
+        group: msg`Notify me when`
+      },
+      {
+        field: 'notifyFailed',
+        title: msg`Failed or stopped by an error`,
+        description: msg`A turn ends with an error. Stopping a turn yourself never notifies.`,
+        group: msg`Notify me when`
+      },
+      {
+        field: 'notifyUsageLimit',
+        title: msg`Usage limit reached or resumed`,
+        description: msg`A turn stops on a usage limit, and later resumes once the limit resets.`,
+        group: msg`Notify me when`
+      },
+      {
+        field: 'notifyTerminalBell',
+        title: msg`Terminal bell`,
+        description: msg`A terminal you are not looking at rings its bell, as many tools do when a long command ends.`,
+        group: msg`Notify me when`
+      },
+      {
+        field: 'notifyOnlyInBackground',
+        title: msg`Only when Mood Code is in the background`,
+        description: msg`No system notification while the Mood Code window is focused.`,
+        group: msg`When`
+      },
+      {
+        field: 'notifySkipShownThread',
+        title: msg`Not for the thread I’m looking at`,
+        description: msg`Skip the thread or terminal shown in the window, even while you are in another app.`,
+        group: msg`When`
+      },
+      {
+        field: 'notifyToast',
+        title: msg`In-app toast`,
+        description: msg`Show a toast when a thread you are not looking at finishes or needs you.`,
+        group: msg`In the app`
+      },
+      {
+        field: 'dockBadge',
+        title: msg`Dock badge`,
+        description: msg`The Dock icon shows how many threads need your input.`,
+        group: msg`In the app`
+      },
+      {
+        field: 'notifySound',
+        title: msg`Sound`,
+        description: msg`Plays with each system notification.`,
+        group: msg`Sound`
+      },
+      {
+        field: 'notifySoundVolume',
+        title: msg`Volume`,
+        description: msg`How loud the notification sound plays.`,
+        group: msg`Sound`
+      }
+    ],
+    component: 'notifications',
+    keywords: msg`notifications notify alerts banner system finished done failed error approval question needs input usage limit terminal bell focus background sound volume test dock badge toast`
   },
   {
     id: 'appearance',
@@ -346,9 +408,14 @@ export const SETTINGS_SECTIONS = [
         field: 'toolCalls',
         title: msg`Tool calls`,
         description: msg`Final answers only keeps your prompts and the agent’s last reply of each turn, hiding tool calls and working notes.`
+      },
+      {
+        field: 'cacheCountdown',
+        title: msg`Prompt cache countdown`,
+        description: msg`In a Claude thread, a timer beside the composer counts down the minutes the prompt cache stays warm after a turn, while replying is cheapest.`
       }
     ],
-    keywords: msg`send enter composer tools transcript`
+    keywords: msg`send enter composer tools transcript cache timer countdown`
   },
   {
     id: 'editor',
@@ -621,6 +688,15 @@ export const SETTINGS_SECTIONS = [
     rows: [],
     component: 'memory',
     keywords: msg`memory vault notes remember curator labels obsidian`
+  },
+  {
+    id: 'savedPrompts',
+    label: msg`Saved prompts`,
+    group: msg`Agents`,
+    icon: BookmarkIcon,
+    rows: [],
+    component: 'savedPrompts',
+    keywords: msg`saved prompts snippets templates quick commands terminal command slash placeholder selection file`
   },
   {
     id: 'sourceControl',

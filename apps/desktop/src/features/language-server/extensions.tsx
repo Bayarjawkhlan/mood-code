@@ -1,5 +1,6 @@
+import { syntaxTree } from '@codemirror/language'
 import { Facet, Prec, RangeSet, StateEffect, StateField } from '@codemirror/state'
-import type { Extension, Range } from '@codemirror/state'
+import type { EditorState, Extension, Range } from '@codemirror/state'
 import {
   Decoration,
   EditorView,
@@ -14,6 +15,7 @@ import {
 import type { DecorationSet, Tooltip, ViewUpdate } from '@codemirror/view'
 import { msg, t } from '@lingui/core/macro'
 import { I18nProvider } from '@lingui/react'
+import { openUrl } from '@tauri-apps/plugin-opener'
 import { createRoot } from 'react-dom/client'
 import type { ReactNode } from 'react'
 import { flushSync } from 'react-dom'
@@ -28,7 +30,16 @@ import { LucideProvider } from 'lucide-react'
 import { DefinitionPicker } from './components/definition-picker'
 import { HoverCard } from './components/hover-card'
 import { HOVER_DELAY_MS } from './constants'
-import { diagnosticsAt, mapDiagnostics, markRange, nextDiagnostic, toOffset, worstSeverity } from './protocol'
+import {
+  diagnosticsAt,
+  mapDiagnostics,
+  markRange,
+  nextDiagnostic,
+  stringContentRange,
+  toOffset,
+  urlRangeAt,
+  worstSeverity
+} from './protocol'
 import type { DefinitionTarget, EditorDiagnostic, HoverContent, LspRange, Severity } from './types'
 import { definitionsAt, diagnosticsFor, hoverAt, onDiagnostics, serverRootOf } from './utils'
 
@@ -259,7 +270,28 @@ const linkField = StateField.define<DecorationSet>({
   provide: (field) => EditorView.decorations.from(field)
 })
 
-// Holding ⌘ turns the name under the pointer into a link, as in VS Code.
+const STRING_NODE = /string/i
+
+const urlAt = (state: EditorState, pos: number) => {
+  const line = state.doc.lineAt(pos)
+  const match = urlRangeAt(line.text, pos - line.from)
+  return match ? { from: line.from + match.from, to: line.from + match.to, url: match.url } : null
+}
+
+// The whole target under the pointer: a URL, a module or path string, else the name.
+const linkRangeAt = (state: EditorState, pos: number) => {
+  const url = urlAt(state, pos)
+  if (url) return url
+  for (let node = syntaxTree(state).resolveInner(pos, 1); node.parent; node = node.parent) {
+    if (!STRING_NODE.test(node.type.name)) continue
+    const range = stringContentRange(state.sliceDoc(node.from, node.to), node.from)
+    if (range && range.from <= pos && pos <= range.to) return range
+    break
+  }
+  return state.wordAt(pos)
+}
+
+// Holding ⌘ turns the target under the pointer into a link, as in VS Code.
 const linkPlugin = ViewPlugin.fromClass(
   class {
     pointer: { x: number; y: number } | null = null
@@ -285,11 +317,11 @@ const linkPlugin = ViewPlugin.fromClass(
 
     sync() {
       const pos = this.isMetaDown && this.pointer ? this.view.posAtCoords(this.pointer) : null
-      const word = pos === null ? null : this.view.state.wordAt(pos)
-      const key = word ? `${word.from}:${word.to}` : null
+      const link = pos === null ? null : linkRangeAt(this.view.state, pos)
+      const key = link ? `${link.from}:${link.to}` : null
       if (key === this.shown) return
       this.shown = key
-      this.view.dispatch({ effects: setLink.of(word ? { from: word.from, to: word.to } : null) })
+      this.view.dispatch({ effects: setLink.of(link ? { from: link.from, to: link.to } : null) })
     }
 
     destroy() {
@@ -377,6 +409,14 @@ const definitionClick = Prec.high(
     mousedown: (event, view) => {
       if (!event.metaKey || event.altKey || event.shiftKey || event.ctrlKey || event.button !== 0) return false
       const pos = view.posAtCoords({ x: event.clientX, y: event.clientY })
+      const url = pos === null ? null : urlAt(view.state, pos)
+      if (url) {
+        event.preventDefault()
+        openUrl(url.url).catch((error: unknown) =>
+          toast.error(t`Could not open the page`, { description: String(error) })
+        )
+        return true
+      }
       if (pos === null || !hasLanguageFeatures(view)) return false
       event.preventDefault()
       view.dispatch({ selection: { anchor: pos } })

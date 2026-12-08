@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { DEFAULTS_VERSION, RESERVED_COMBOS } from './constants'
+import { isIdeWindow } from '@/lib/window'
+import { DEFAULTS_VERSION, MAIN_WINDOW_COMMANDS, RESERVED_COMBOS } from './constants'
 import type { Command, KeyBinding, KeyCombo, KeyOverrides, Recorder, ShortcutsSnapshot } from './types'
 import {
   findConflict,
@@ -112,7 +113,10 @@ const commitRecording = (commandId: string, binding: KeyBinding) => {
   useShortcuts.setState({ recorder: { kind: 'conflict', commandId, combo: binding, otherId: other.id } })
 }
 
-export const registerCommands = (commands: ReadonlyArray<Command>) => useShortcuts.getState().register(commands)
+const worksInIdeWindow = (command: Command) => command.category !== 'Thread' && !MAIN_WINDOW_COMMANDS.has(command.id)
+
+export const registerCommands = (commands: ReadonlyArray<Command>) =>
+  useShortcuts.getState().register(isIdeWindow ? commands.filter(worksInIdeWindow) : commands)
 
 export const useCommandKeys = (commandId: string | undefined) =>
   useShortcuts((state) => {

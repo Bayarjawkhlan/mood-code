@@ -6,15 +6,17 @@ import { useSplits } from '@/features/splits/store'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import { findProject, useActiveLocation, useDraftProject } from '@/features/workspace/utils'
-import { ClockIcon } from 'lucide-react'
+import { ClockIcon, InboxIcon } from 'lucide-react'
 import { useLayout } from '../store'
 import { PanelToggles } from './panel-toggles'
+import { ThreadCardButton } from './thread-card-button'
 import { TitleRowContent } from './title-row'
 
 export const TopBar = ({ hasThreadArea }: { hasThreadArea: boolean }) => {
   const { t } = useLingui()
   const { threadId, subThreadId, scheduleId } = useParams({ strict: false })
   const isSchedulesList = useMatch({ from: '/threads/schedules', shouldThrow: false }) !== undefined
+  const isInbox = useMatch({ from: '/threads/inbox', shouldThrow: false }) !== undefined
 
   const scheduleName = useSchedules(
     (state) => state.schedules.find((schedule) => schedule.id === scheduleId)?.name ?? null
@@ -31,11 +33,12 @@ export const TopBar = ({ hasThreadArea }: { hasThreadArea: boolean }) => {
   const draftProject = useDraftProject()
   const sidebarOpen = useLayout((state) => state.sidebarOpen)
   const rightSidebarOpen = useLayout((state) => state.rightSidebarOpen)
+  const cardThreadId = useLayout((state) => state.threadCardOverflow)
   const location = useActiveLocation()
   const isSplit = useSplits((state) => state.splits.length > 1)
 
   const isSchedulePage = isSchedulesList || scheduleId !== undefined
-  const isStartPage = threadId === undefined && !isSchedulePage
+  const isStartPage = threadId === undefined && !isSchedulePage && !isInbox
   const project = isStartPage ? draftProject : threadProject
   const hasProjectContext = isStartPage || threadTitle !== null
   const title = threadTitle ?? t`New thread`
@@ -52,6 +55,11 @@ export const TopBar = ({ hasThreadArea }: { hasThreadArea: boolean }) => {
           <>
             <ProjectAvatar project={location?.project ?? null} size='md' />
             <span className='truncate font-medium text-foreground'>{location?.name ?? t`No project`}</span>
+          </>
+        ) : isInbox ? (
+          <>
+            <InboxIcon className='size-4 shrink-0 text-muted-foreground' />
+            <span className='truncate font-medium text-foreground'>{t`Inbox`}</span>
           </>
         ) : isSchedulePage ? (
           <>
@@ -93,6 +101,9 @@ export const TopBar = ({ hasThreadArea }: { hasThreadArea: boolean }) => {
           <span className='truncate font-medium text-foreground'>{title}</span>
         )}
       </div>
+      {cardThreadId !== null && cardThreadId === threadId && subThreadId === undefined ? (
+        <ThreadCardButton threadId={cardThreadId} />
+      ) : null}
       {rightSidebarOpen ? null : (
         <div className='flex shrink-0 items-center gap-0.5'>
           <PanelToggles />

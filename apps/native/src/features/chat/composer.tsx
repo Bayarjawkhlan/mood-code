@@ -1,46 +1,237 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 
-import { Alert, Pressable, TextInput, View } from 'react-native'
+import { ActivityIndicator, Alert, Image, Pressable, Text, TextInput, View } from 'react-native'
 
+import { type MenuAction, MenuView } from '@expo/ui/community/menu'
 import { Plural, useLingui } from '@lingui/react/macro'
-import Animated from 'react-native-reanimated'
+import * as Haptics from 'expo-haptics'
+import Animated, { LayoutAnimationConfig } from 'react-native-reanimated'
 
 import { Glass } from '@/components/glass'
 import { Icon } from '@/components/icon'
 import { Txt } from '@/components/text'
 import { errorMessage } from '@/connection/session'
-import { appear, disappear } from '@/lib/motion'
+import { appear, disappear, reflow } from '@/lib/motion'
+import {
+  type ImageSource,
+  MAX_IMAGES,
+  MAX_IMAGE_BYTES,
+  type PickedImage,
+  imageBytes,
+  pickImages
+} from '@/lib/pick-images'
+import { useDictation } from '@/lib/use-dictation'
+import { useConnection } from '@/stores/connection'
 import { FONTS } from '@/theme/fonts'
 import { useTheme } from '@/theme/use-theme'
 
+const BUTTON = 34
+const GAP = 4
+const EDGE = 7
+const TEXT_INSET = 11
+const FONT_SIZE = 17
+const LINE_HEIGHT = 22
+// UITextView and Text wrap a few points apart; measuring narrower flips to two rows before the input wraps.
+const WRAP_SLACK = 4
+const SOURCES: readonly ImageSource[] = ['library', 'camera', 'files']
+
 type Props = {
   placeholder: string
-  running: boolean
-  queued: number
-  disabled?: boolean
-  onSend: (text: string) => Promise<unknown>
-  onStop?: () => Promise<unknown>
+  inputLabel: string
+  sendLabel: string
+  failedTitle: string
+  disabled: boolean
+  canAttach: boolean
+  alwaysStacked?: boolean
+  accessory?: ReactNode
   autoFocus?: boolean
+  running?: boolean
+  queued?: number
+  onSend: (text: string, images: PickedImage[]) => Promise<unknown>
+  onStop?: () => Promise<unknown>
 }
 
-export function Composer({ placeholder, running, queued, disabled, onSend, onStop, autoFocus }: Props) {
+function Thumbnail({ image, onRemove }: { image: PickedImage; onRemove: () => void }) {
+  const theme = useTheme()
+  const { t } = useLingui()
+  const name = image.name
+  return (
+    <Animated.View entering={appear} exiting={disappear} layout={reflow} style={{ paddingTop: 6, paddingRight: 6 }}>
+      <Image
+        source={{ uri: image.uri }}
+        accessibilityIgnoresInvertColors
+        style={{ width: 58, height: 58, borderRadius: 12, borderCurve: 'continuous', backgroundColor: theme.selected }}
+      />
+      <Pressable
+        onPress={onRemove}
+        accessibilityRole='button'
+        accessibilityLabel={t`Remove ${name}`}
+        hitSlop={8}
+        style={{ position: 'absolute', top: 0, right: 0 }}
+      >
+        <Icon name='xCircleFill' size={20} color={theme.textSecondary} />
+      </Pressable>
+    </Animated.View>
+  )
+}
+
+function ToolButton({
+  icon,
+  label,
+  onPress,
+  disabled,
+  active
+}: {
+  icon: 'plus' | 'mic' | 'micFill'
+  label: string
+  onPress?: () => void
+  disabled?: boolean
+  active?: boolean
+}) {
+  const theme = useTheme()
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole='button'
+      accessibilityLabel={label}
+      accessibilityState={{ disabled, selected: active }}
+      hitSlop={6}
+      style={({ pressed }) => ({
+        width: BUTTON,
+        height: BUTTON,
+        borderRadius: BUTTON / 2,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: active ? theme.dangerSurface : 'transparent',
+        opacity: pressed ? 0.6 : 1
+      })}
+    >
+      <Icon
+        name={icon}
+        size={icon === 'plus' ? 21 : 19}
+        color={disabled ? theme.textDisabled : active ? theme.danger : theme.text}
+      />
+    </Pressable>
+  )
+}
+
+function AttachButton({
+  attaching,
+  full,
+  disabled,
+  onChoose
+}: {
+  attaching: boolean
+  full: boolean
+  disabled: boolean
+  onChoose: (source: ImageSource) => void
+}) {
+  const theme = useTheme()
+  const { t } = useLingui()
+  if (attaching) {
+    return (
+      <View style={{ width: BUTTON, height: BUTTON, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator color={theme.textSecondary} />
+      </View>
+    )
+  }
+  if (full || disabled) return <ToolButton icon='plus' label={t`Attach photos`} disabled />
+  const actions: MenuAction[] = [
+    { id: 'library', title: t`Photo Library`, image: 'photo.on.rectangle' },
+    { id: 'camera', title: t`Take Photo`, image: 'camera' },
+    { id: 'files', title: t`Choose Files`, image: 'folder' }
+  ]
+  const choose = (event: string) => {
+    const source = SOURCES.find((candidate) => candidate === event)
+    if (source) onChoose(source)
+  }
+  return (
+    <MenuView
+      actions={actions}
+      onPressAction={({ nativeEvent }) => choose(nativeEvent.event)}
+      colorScheme={theme.scheme}
+    >
+      <View
+        accessible
+        accessibilityRole='button'
+        accessibilityLabel={t`Attach photos`}
+        style={{ width: BUTTON, height: BUTTON, alignItems: 'center', justifyContent: 'center' }}
+      >
+        <Icon name='plus' size={21} color={theme.text} />
+      </View>
+    </MenuView>
+  )
+}
+
+export function Composer({
+  placeholder,
+  inputLabel,
+  sendLabel,
+  failedTitle,
+  disabled,
+  canAttach,
+  alwaysStacked = false,
+  accessory,
+  autoFocus,
+  running = false,
+  queued = 0,
+  onSend,
+  onStop
+}: Props) {
   const theme = useTheme()
   const { t } = useLingui()
   const [text, setText] = useState('')
+  const [images, setImages] = useState<PickedImage[]>([])
   const [busy, setBusy] = useState(false)
-  const empty = text.trim().length === 0
+  const [attaching, setAttaching] = useState(false)
+  const [width, setWidth] = useState(0)
+  const [lines, setLines] = useState(1)
+  const dictationLanguage = useConnection((state) => state.settings.dictationLanguage)
+  const returnKey = useConnection((state) => state.settings.returnKey)
+  const dictation = useDictation(text, setText, dictationLanguage)
+
+  const empty = text.trim().length === 0 && images.length === 0
   const showStop = running && empty && onStop !== undefined
+  const canSend = !empty && !busy && !disabled
+  const sendEnabled = showStop ? !busy : canSend
+  const stacked = alwaysStacked || lines > 1
+  const buttonsBeside = (canAttach ? 3 : 2) * (BUTTON + GAP)
+  const singleLineWidth = width - 2 * EDGE - buttonsBeside - (canAttach ? GAP : TEXT_INSET) - WRAP_SLACK
+
+  const attach = async (source: ImageSource) => {
+    setAttaching(true)
+    try {
+      const picked = await pickImages(source, MAX_IMAGES - images.length)
+      if (!picked || picked.length === 0) return
+      const next = [...images, ...picked].slice(0, MAX_IMAGES)
+      if (imageBytes(next) > MAX_IMAGE_BYTES) {
+        Alert.alert(t`Too much to send`, t`Those images are too large to send together. Choose fewer.`)
+        return
+      }
+      setImages(next)
+    } catch (error) {
+      Alert.alert(t`Could not attach the photo`, errorMessage(error))
+    } finally {
+      setAttaching(false)
+    }
+  }
 
   const submit = async () => {
-    if (empty || busy) return
+    if (!canSend) return
+    dictation.stop()
     const draft = text
+    const sent = images
     setBusy(true)
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
     try {
-      await onSend(draft.trim())
+      await onSend(draft.trim(), sent)
       setText((current) => (current === draft ? '' : current))
+      setImages((current) => (current === sent ? [] : current))
     } catch (error) {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
       const reason = errorMessage(error)
-      Alert.alert(t`Not sent`, t`${reason} Your message is still in the box.`)
+      Alert.alert(failedTitle, t`${reason} Your message is still in the box.`)
     } finally {
       setBusy(false)
     }
@@ -57,7 +248,56 @@ export function Composer({ placeholder, running, queued, disabled, onSend, onSto
     }
   }
 
-  const buttonEnabled = showStop ? !busy : !empty && !busy && !disabled
+  const attachButton = canAttach ? (
+    <Animated.View entering={appear} layout={reflow}>
+      <AttachButton
+        attaching={attaching}
+        full={images.length >= MAX_IMAGES}
+        disabled={busy}
+        onChoose={(source) => void attach(source)}
+      />
+    </Animated.View>
+  ) : null
+
+  const trailingButtons = (
+    <Animated.View entering={appear} layout={reflow} style={{ flexDirection: 'row', gap: GAP }}>
+      <ToolButton
+        icon={dictation.listening ? 'micFill' : 'mic'}
+        label={dictation.listening ? t`Stop dictation` : t`Dictate`}
+        onPress={dictation.toggle}
+        disabled={busy || disabled}
+        active={dictation.listening}
+      />
+      <Pressable
+        onPress={() => void (showStop ? stop() : submit())}
+        disabled={!sendEnabled}
+        accessibilityRole='button'
+        accessibilityLabel={showStop ? t`Stop the turn` : sendLabel}
+        accessibilityState={{ disabled: !sendEnabled, busy }}
+        hitSlop={6}
+        style={({ pressed }) => ({
+          width: BUTTON,
+          height: BUTTON,
+          borderRadius: BUTTON / 2,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: showStop ? theme.text : canSend ? theme.tint : theme.tintMuted,
+          opacity: pressed ? 0.7 : 1
+        })}
+      >
+        {busy && !showStop ? (
+          <ActivityIndicator color={theme.onTint} size='small' />
+        ) : (
+          <Icon
+            name={showStop ? 'stop' : 'arrowUp'}
+            size={showStop ? 12 : 16}
+            weight='bold'
+            color={showStop ? theme.background : theme.onTint}
+          />
+        )}
+      </Pressable>
+    </Animated.View>
+  )
 
   return (
     <View style={{ gap: 8 }}>
@@ -82,61 +322,93 @@ export function Composer({ placeholder, running, queued, disabled, onSend, onSto
           </Txt>
         </Animated.View>
       ) : null}
-      <Glass interactive style={{ borderRadius: 24, minHeight: 48 }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'flex-end',
-            paddingLeft: 18,
-            paddingRight: 9,
-            paddingVertical: 9,
-            gap: 10
-          }}
-        >
-          <TextInput
-            value={text}
-            onChangeText={setText}
-            placeholder={placeholder}
-            placeholderTextColor={theme.textSecondary}
-            multiline
-            editable={!disabled}
-            autoFocus={autoFocus}
-            accessibilityLabel={t`Message`}
-            style={{
-              flex: 1,
-              maxHeight: 130,
-              minHeight: 30,
-              paddingTop: 4,
-              paddingBottom: 4,
-              fontFamily: FONTS.regular,
-              fontSize: 17,
-              lineHeight: 22,
-              color: theme.text
-            }}
-          />
-          <Pressable
-            onPress={showStop ? stop : submit}
-            disabled={!buttonEnabled}
-            accessibilityRole='button'
-            accessibilityLabel={showStop ? t`Stop the turn` : running ? t`Queue message` : t`Send`}
-            hitSlop={8}
-            style={({ pressed }) => ({
-              width: 30,
-              height: 30,
-              borderRadius: 15,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: showStop ? theme.text : buttonEnabled ? theme.tint : theme.tintMuted,
-              opacity: pressed ? 0.7 : 1
-            })}
-          >
-            <Icon
-              name={showStop ? 'stop' : 'arrowUp'}
-              size={showStop ? 12 : 15}
-              weight='bold'
-              color={showStop ? theme.background : theme.onTint}
-            />
-          </Pressable>
+      <Glass interactive style={{ borderRadius: 26, borderCurve: 'continuous' }}>
+        <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+          {!alwaysStacked && width > 0 ? (
+            <Text
+              aria-hidden
+              importantForAccessibility='no-hide-descendants'
+              pointerEvents='none'
+              onTextLayout={(event) => setLines(Math.max(1, event.nativeEvent.lines.length))}
+              style={{
+                position: 'absolute',
+                opacity: 0,
+                width: Math.max(singleLineWidth, 1),
+                fontFamily: FONTS.regular,
+                fontSize: FONT_SIZE,
+                lineHeight: LINE_HEIGHT
+              }}
+            >
+              {text.endsWith('\n') ? `${text} ` : text}
+            </Text>
+          ) : null}
+          <LayoutAnimationConfig skipEntering>
+            {images.length > 0 ? (
+              // A plain row, not a scroll view: a form sheet would take a scroll view for its own drag.
+              <View style={{ flexDirection: 'row', paddingHorizontal: 14, paddingTop: 10, gap: GAP }}>
+                {images.map((image, index) => (
+                  <Thumbnail
+                    key={image.uri}
+                    image={image}
+                    onRemove={() => setImages(images.filter((_, at) => at !== index))}
+                  />
+                ))}
+              </View>
+            ) : null}
+            <Animated.View
+              layout={reflow}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-end',
+                gap: GAP,
+                paddingHorizontal: EDGE,
+                paddingTop: EDGE,
+                paddingBottom: stacked ? 0 : EDGE
+              }}
+            >
+              {stacked ? null : attachButton}
+              <Animated.View layout={reflow} style={{ flex: 1 }}>
+                <TextInput
+                  value={text}
+                  onChangeText={setText}
+                  placeholder={placeholder}
+                  placeholderTextColor={theme.textSecondary}
+                  multiline
+                  submitBehavior={returnKey === 'send' ? 'submit' : 'newline'}
+                  returnKeyType={returnKey === 'send' ? 'send' : 'default'}
+                  onSubmitEditing={returnKey === 'send' ? () => void submit() : undefined}
+                  autoFocus={autoFocus}
+                  editable={!disabled}
+                  accessibilityLabel={inputLabel}
+                  selectionColor={theme.tint}
+                  style={{
+                    minHeight: alwaysStacked ? 56 : BUTTON,
+                    maxHeight: 160,
+                    paddingLeft: stacked || !canAttach ? TEXT_INSET : GAP,
+                    paddingRight: stacked ? TEXT_INSET : 0,
+                    paddingTop: 6,
+                    paddingBottom: 6,
+                    fontFamily: FONTS.regular,
+                    fontSize: FONT_SIZE,
+                    lineHeight: LINE_HEIGHT,
+                    color: theme.text
+                  }}
+                />
+              </Animated.View>
+              {stacked ? null : trailingButtons}
+            </Animated.View>
+            {stacked ? (
+              <Animated.View
+                entering={appear}
+                layout={reflow}
+                style={{ flexDirection: 'row', alignItems: 'center', padding: EDGE, paddingTop: GAP, gap: GAP }}
+              >
+                {attachButton}
+                <View style={{ flex: 1, alignItems: 'flex-end' }}>{accessory}</View>
+                {trailingButtons}
+              </Animated.View>
+            ) : null}
+          </LayoutAnimationConfig>
         </View>
       </Glass>
     </View>

@@ -15,7 +15,7 @@ import type { Project, Thread } from '@/features/workspace/types'
 import { runningSubagents, subagentsRunningLabel } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-import { BotIcon, GitBranchIcon } from 'lucide-react'
+import { BotIcon, GitBranchIcon, ServerIcon } from 'lucide-react'
 import { HOVER_CARD_DELAY_MS } from '../constants'
 
 type ThreadHoverCardProps = { thread: Thread; project: Project | null; children: React.ReactElement }
@@ -61,6 +61,10 @@ const HoverCardBody = ({ thread, project }: HoverCardBodyProps) => {
   }, [root])
 
   const running = runningSubagents(thread)
+  const runsOn =
+    thread.runsOn === undefined
+      ? null
+      : (environments.find((environment) => environment.id === thread.runsOn)?.name ?? t`a removed environment`)
   return (
     <>
       <span className='truncate text-[0.8125rem] font-medium text-foreground'>{thread.title}</span>
@@ -73,6 +77,7 @@ const HoverCardBody = ({ thread, project }: HoverCardBodyProps) => {
             {branch}
           </CardLine>
         ) : null}
+        {runsOn ? <CardLine icon={<ServerIcon className='size-4' />}>{t`Runs on ${runsOn}`}</CardLine> : null}
         <CardLine icon={<AgentLogo agent={thread.agent} className='size-4' />}>
           {thread.choice ? choiceLabel(thread.choice, models) : providerLabel(thread.agent)}
         </CardLine>

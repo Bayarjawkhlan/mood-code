@@ -10,8 +10,10 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as IdeRouteImport } from './routes/ide'
 import { Route as ThreadsRouteRouteImport } from './routes/threads/route'
 import { Route as ThreadsThreadIdRouteImport } from './routes/threads/$threadId'
+import { Route as ThreadsInboxRouteImport } from './routes/threads/inbox'
 import { Route as ThreadsSchedulesRouteImport } from './routes/threads/schedules'
 import { Route as ThreadsThreadIdSubThreadIdRouteImport } from './routes/threads/$threadId_.$subThreadId'
 import { Route as ThreadsSchedulesScheduleIdRouteImport } from './routes/threads/schedules_.$scheduleId'
@@ -19,6 +21,11 @@ import { Route as ThreadsSchedulesScheduleIdRouteImport } from './routes/threads
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IdeRoute = IdeRouteImport.update({
+  id: '/ide',
+  path: '/ide',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ThreadsRouteRoute = ThreadsRouteRouteImport.update({
@@ -29,6 +36,11 @@ const ThreadsRouteRoute = ThreadsRouteRouteImport.update({
 const ThreadsThreadIdRoute = ThreadsThreadIdRouteImport.update({
   id: '/$threadId',
   path: '/$threadId',
+  getParentRoute: () => ThreadsRouteRoute,
+} as any)
+const ThreadsInboxRoute = ThreadsInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
   getParentRoute: () => ThreadsRouteRoute,
 } as any)
 const ThreadsSchedulesRoute = ThreadsSchedulesRouteImport.update({
@@ -52,7 +64,9 @@ const ThreadsSchedulesScheduleIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/threads': typeof ThreadsRouteRouteWithChildren
+  '/ide': typeof IdeRoute
   '/threads/$threadId': typeof ThreadsThreadIdRoute
+  '/threads/inbox': typeof ThreadsInboxRoute
   '/threads/schedules': typeof ThreadsSchedulesRoute
   '/threads/$threadId/$subThreadId': typeof ThreadsThreadIdSubThreadIdRoute
   '/threads/schedules/$scheduleId': typeof ThreadsSchedulesScheduleIdRoute
@@ -60,7 +74,9 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/threads': typeof ThreadsRouteRouteWithChildren
+  '/ide': typeof IdeRoute
   '/threads/$threadId': typeof ThreadsThreadIdRoute
+  '/threads/inbox': typeof ThreadsInboxRoute
   '/threads/schedules': typeof ThreadsSchedulesRoute
   '/threads/$threadId/$subThreadId': typeof ThreadsThreadIdSubThreadIdRoute
   '/threads/schedules/$scheduleId': typeof ThreadsSchedulesScheduleIdRoute
@@ -69,7 +85,9 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/threads': typeof ThreadsRouteRouteWithChildren
+  '/ide': typeof IdeRoute
   '/threads/$threadId': typeof ThreadsThreadIdRoute
+  '/threads/inbox': typeof ThreadsInboxRoute
   '/threads/schedules': typeof ThreadsSchedulesRoute
   '/threads/$threadId_/$subThreadId': typeof ThreadsThreadIdSubThreadIdRoute
   '/threads/schedules_/$scheduleId': typeof ThreadsSchedulesScheduleIdRoute
@@ -79,7 +97,9 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/threads'
+    | '/ide'
     | '/threads/$threadId'
+    | '/threads/inbox'
     | '/threads/schedules'
     | '/threads/$threadId/$subThreadId'
     | '/threads/schedules/$scheduleId'
@@ -87,7 +107,9 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/threads'
+    | '/ide'
     | '/threads/$threadId'
+    | '/threads/inbox'
     | '/threads/schedules'
     | '/threads/$threadId/$subThreadId'
     | '/threads/schedules/$scheduleId'
@@ -95,7 +117,9 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/threads'
+    | '/ide'
     | '/threads/$threadId'
+    | '/threads/inbox'
     | '/threads/schedules'
     | '/threads/$threadId_/$subThreadId'
     | '/threads/schedules_/$scheduleId'
@@ -104,6 +128,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ThreadsRouteRoute: typeof ThreadsRouteRouteWithChildren
+  IdeRoute: typeof IdeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -113,6 +138,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ide': {
+      id: '/ide'
+      path: '/ide'
+      fullPath: '/ide'
+      preLoaderRoute: typeof IdeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/threads': {
@@ -127,6 +159,13 @@ declare module '@tanstack/react-router' {
       path: '/$threadId'
       fullPath: '/threads/$threadId'
       preLoaderRoute: typeof ThreadsThreadIdRouteImport
+      parentRoute: typeof ThreadsRouteRoute
+    }
+    '/threads/inbox': {
+      id: '/threads/inbox'
+      path: '/inbox'
+      fullPath: '/threads/inbox'
+      preLoaderRoute: typeof ThreadsInboxRouteImport
       parentRoute: typeof ThreadsRouteRoute
     }
     '/threads/schedules': {
@@ -155,6 +194,7 @@ declare module '@tanstack/react-router' {
 
 interface ThreadsRouteRouteChildren {
   ThreadsThreadIdRoute: typeof ThreadsThreadIdRoute
+  ThreadsInboxRoute: typeof ThreadsInboxRoute
   ThreadsSchedulesRoute: typeof ThreadsSchedulesRoute
   ThreadsThreadIdSubThreadIdRoute: typeof ThreadsThreadIdSubThreadIdRoute
   ThreadsSchedulesScheduleIdRoute: typeof ThreadsSchedulesScheduleIdRoute
@@ -162,6 +202,7 @@ interface ThreadsRouteRouteChildren {
 
 const ThreadsRouteRouteChildren: ThreadsRouteRouteChildren = {
   ThreadsThreadIdRoute: ThreadsThreadIdRoute,
+  ThreadsInboxRoute: ThreadsInboxRoute,
   ThreadsSchedulesRoute: ThreadsSchedulesRoute,
   ThreadsThreadIdSubThreadIdRoute: ThreadsThreadIdSubThreadIdRoute,
   ThreadsSchedulesScheduleIdRoute: ThreadsSchedulesScheduleIdRoute,
@@ -174,6 +215,7 @@ const ThreadsRouteRouteWithChildren = ThreadsRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ThreadsRouteRoute: ThreadsRouteRouteWithChildren,
+  IdeRoute: IdeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

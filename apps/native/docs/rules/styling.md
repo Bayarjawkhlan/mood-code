@@ -4,10 +4,11 @@ Styles are inline objects with colours from the theme. No Tailwind, NativeWind o
 
 ## Colours and theme
 
-- `useTheme()` (`src/theme/use-theme.ts`) returns the light or dark palette from the colour scheme. The appearance
-  setting overrides the system's scheme in `_layout.tsx`.
+- `useTheme()` (`src/theme/use-theme.ts`) returns the palette for the colour scheme and the chosen theme. The
+  appearance setting overrides the system's scheme in `_layout.tsx`.
 - `src/theme/palette.ts` holds every colour, including syntax, terminal and project colours. A new colour is added to
-  both palettes. The dark one follows the desktop's default theme.
+  both palettes and mapped from the desktop's tokens in `src/theme/themes.ts`. The default theme uses these palettes
+  as they are; the others are built from `packages/themes`, which `pnpm themes` writes with the desktop's CSS.
 - Take colours from the palette, not literals; white on a coloured surface and the camera screen are fine.
 
 ## Text and icons
@@ -21,7 +22,9 @@ Styles are inline objects with colours from the theme. No Tailwind, NativeWind o
 ## Native controls
 
 - Prefer the platform's own: action sheets and alerts, form sheets with grabbers (set in `_layout.tsx`),
-  `RefreshControl`, SF Symbols. No screen uses `@expo/ui` today; reach for it when a native control is missing here.
+  `RefreshControl`, SF Symbols, and `@expo/ui` for menus, pickers and toggles.
+- A menu opened from a button is `MenuView` from `@expo/ui/community/menu` (SwiftUI `Menu`, Compose dropdown). Its
+  trigger is a plain `View`, not a `Pressable`: on iOS SwiftUI owns the tap. Filter chips are `FilterMenu`.
 - Glass surfaces are `Glass`, `GlassCircle` and `GlassCapsule` (`src/components/glass.tsx`), which fall back to a solid
   surface where liquid glass is not available.
 - Rounded cards use `borderCurve: 'continuous'`.

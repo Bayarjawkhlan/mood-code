@@ -45,9 +45,13 @@ pub fn run() {
         .manage(git::source_control::GitProbe::default())
         .manage(automation::limit_resume::LimitResumes::default())
         .manage(app::updates::Updates::default())
+        .manage(app::window::IdeBounds::default())
         .manage(remote.clone())
         .manage(environments.clone())
         .on_window_event(terminal::on_window_event)
+        .on_window_event(workspace::fs::on_window_event)
+        .on_window_event(lsp::on_window_event)
+        .on_window_event(app::window::on_window_event)
         .on_page_load(remote::on_page_load)
         .on_window_event(app::tray::on_window_event)
         .setup(move |app| {
@@ -99,6 +103,8 @@ pub fn run() {
             git::git_status,
             git::git_init,
             git::git_diff_summary,
+            git::git_changes,
+            git::git_file_patch,
             git::git_branches,
             git::git_checkout,
             git::git_create_branch,
@@ -175,6 +181,11 @@ pub fn run() {
             git::checkpoints::checkpoint_create,
             git::checkpoints::checkpoint_restore,
             git::checkpoints::checkpoints_prune,
+            git::worktrees::worktree_create,
+            git::worktrees::worktree_state,
+            git::worktrees::worktree_merge,
+            git::worktrees::worktree_remove,
+            git::worktrees::worktree_list,
             voice::voice_model_status,
             voice::voice_model_download,
             voice::voice_transcribe,
@@ -197,12 +208,19 @@ pub fn run() {
             system::power::power_keep_awake,
             app::menu::app_set_quit_mode,
             app::menu::app_quit,
+            app::notifications::notification_sound_play,
+            app::notifications::notification_permission,
+            app::notifications::notification_settings_open,
             app::updates::app_about,
             app::updates::update_check,
             app::updates::update_download,
             app::updates::update_install,
             app::menu::menu_set,
+            app::tray::tray_set,
             app::window::window_close,
+            app::window::window_show,
+            app::window::ide_window_open,
+            app::window::window_show_settings,
             memory::memory_configure,
             memory::memory_vault,
             memory::memory_notes,
@@ -230,6 +248,7 @@ pub fn run() {
             remote::remote_files_watch,
             remote::remote_files_unwatch,
             remote::remote_project_folder,
+            remote::remote_mirror_folder,
             remote::remote_terminal_relay,
             environments::environments_list,
             environments::environments_attach,
@@ -243,6 +262,9 @@ pub fn run() {
             environments::environment_remove,
             environments::environment_reconnect,
             environments::environment_request,
+            environments::environment_sync_out,
+            environments::environment_sync_back,
+            environments::environment_sync_abandon,
             environments::environment_update,
         ])
         .build(tauri::generate_context!())
@@ -252,6 +274,7 @@ pub fn run() {
                 use tauri::Manager;
                 app.state::<agents::SessionHost>().kill_servers_now();
                 app.state::<lsp::LanguageServers>().kill_all_now();
+                app::window::save_ide_bounds(app);
                 app.state::<remote::Remote>().shutdown();
                 environments::shutdown(app);
             }

@@ -1,13 +1,13 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { PLATFORMS, detectPlatform, downloadsFor, fetchLatestRelease, formatSize } from '@/lib/releases'
-import type { Platform, Release } from '@/lib/releases'
+import { PLATFORMS, detectPlatform, downloadsFor, formatSize } from '@/lib/releases'
+import type { Platform } from '@/lib/releases'
 import { RELEASES_URL, REPO_URL } from '@/lib/site'
+import { useLatestRelease } from '@/lib/use-latest-release'
+import type { ReleaseState } from '@/lib/use-latest-release'
 import { DownloadIcon, ExternalLinkIcon } from 'lucide-react'
 
 const noSubscribe = () => () => {}
-
-type State = { kind: 'loading' } | { kind: 'ready'; release: Release } | { kind: 'none' }
 
 const formatDate = (iso: string) => {
   const date = new Date(iso)
@@ -24,24 +24,24 @@ const PlatformCard = ({
 }: {
   platform: Platform
   label: string
-  state: State
+  state: ReleaseState
   current: boolean
 }) => {
   const downloads = state.kind === 'ready' ? downloadsFor(state.release, platform) : []
   return (
     <li
-      className={`flex flex-col rounded-xl border bg-card p-6 ${current ? 'border-accent/60 ring-1 ring-accent/40' : ''}`}
+      className={`flex flex-col rounded-3xl border bg-surface p-6 ${current ? 'border-orange ring-1 ring-orange/40' : ''}`}
       aria-current={current ? 'true' : undefined}
     >
       <div className='flex items-center justify-between gap-3'>
-        <h2 className='text-lg font-semibold text-primary'>{label}</h2>
-        {current ? <span className='font-mono text-xs text-accent'>Your system</span> : null}
+        <h2 className='text-lg font-semibold text-white'>{label}</h2>
+        {current ? <span className='font-mono text-xs text-blue'>Your system</span> : null}
       </div>
       <div className='mt-5 flex flex-1 flex-col gap-2'>
         {state.kind === 'loading' ? (
           <>
-            <span className='h-11 animate-pulse rounded-md bg-muted' />
-            <span className='h-11 animate-pulse rounded-md bg-muted/60' />
+            <span className='h-11 animate-pulse rounded-md bg-raised' />
+            <span className='h-11 animate-pulse rounded-md bg-raised/60' />
           </>
         ) : null}
         {state.kind === 'ready' && downloads.length === 0 ? (
@@ -66,19 +66,9 @@ const PlatformCard = ({
 }
 
 const DownloadPage = () => {
-  const [state, setState] = useState<State>({ kind: 'loading' })
+  const state = useLatestRelease()
   // null on the server and during hydration, so the prerendered HTML matches.
   const current = useSyncExternalStore(noSubscribe, detectPlatform, () => null)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    fetchLatestRelease(controller.signal)
-      .then((release) => setState(release ? { kind: 'ready', release } : { kind: 'none' }))
-      .catch(() => {
-        if (!controller.signal.aborted) setState({ kind: 'none' })
-      })
-    return () => controller.abort()
-  }, [])
 
   const ordered = [
     ...PLATFORMS.filter((platform) => platform.id === current),
@@ -88,9 +78,9 @@ const DownloadPage = () => {
   return (
     <section className='wrap py-16 md:py-24'>
       <div className='max-w-2xl'>
-        <p className='enter eyebrow'>Download</p>
+        <p className='enter font-mono text-sm font-medium text-orange'>Download</p>
         <h1
-          className='mt-4 enter text-4xl font-semibold tracking-tight text-primary md:text-5xl'
+          className='mt-4 enter text-5xl font-semibold tracking-[-0.045em] text-white md:text-7xl'
           style={{ animationDelay: '60ms' }}
         >
           Download Mood Code
@@ -98,7 +88,7 @@ const DownloadPage = () => {
         <p className='mt-5 enter text-lg text-muted-foreground' style={{ animationDelay: '120ms' }} aria-live='polite'>
           {state.kind === 'ready' ? (
             <>
-              Version <span className='font-mono text-primary'>{state.release.tag}</span>
+              Version <span className='font-mono text-white'>{state.release.tag}</span>
               {state.release.publishedAt ? `, released ${formatDate(state.release.publishedAt)}.` : '.'} Every file
               comes from the{' '}
               <a href={state.release.url} className='text-link'>
@@ -115,8 +105,8 @@ const DownloadPage = () => {
       </div>
 
       {state.kind === 'none' ? (
-        <div className='mt-12 max-w-2xl rounded-xl border bg-card p-6 md:p-8'>
-          <h2 className='text-xl font-semibold text-primary'>No release yet</h2>
+        <div className='mt-12 max-w-2xl rounded-3xl border bg-surface p-6 md:p-8'>
+          <h2 className='text-xl font-semibold text-white'>No release yet</h2>
           <p className='mt-3 text-muted-foreground'>
             Builds for macOS, Windows and Linux will appear on the GitHub releases page. Until then you can build Mood
             Code from source: it needs Node 24, pnpm, Rust and a signed-in Claude Code or Codex CLI.
@@ -147,16 +137,16 @@ const DownloadPage = () => {
 
       <div className='mt-16 grid max-w-4xl gap-8 border-t pt-10 text-sm text-muted-foreground md:grid-cols-2'>
         <div>
-          <h2 className='font-medium text-primary'>Before you start</h2>
+          <h2 className='font-medium text-white'>Before you start</h2>
           <p className='mt-2'>
             Mood Code runs the agent CLIs on your computer. Install Claude Code or Codex and sign in once in a terminal;
             Mood Code picks them up from there.
           </p>
         </div>
         <div>
-          <h2 className='font-medium text-primary'>Which Mac build?</h2>
+          <h2 className='font-medium text-white'>Which Mac build?</h2>
           <p className='mt-2'>
-            Apple Silicon is for Macs with an M-series chip. Intel is for older Macs. Check under Apple menu, About This
+            Apple silicon is for Macs with an M-series chip. Intel is for older Macs. Check under Apple menu, About This
             Mac. The phone app is{' '}
             <Link to='/mobile' className='text-link'>
               coming later

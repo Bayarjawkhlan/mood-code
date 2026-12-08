@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -16,6 +16,10 @@ const SITE_URL = process.env.SITE_URL?.replace(/\/$/, '')
 
 const server = (await import(pathToFileURL(join(ssr, 'entry-server.js')).href)) as Server
 const template = readFileSync(join(dist, 'index.html'), 'utf8')
+// The font is only found once the CSS has loaded; preloading it lets the first text paint in Geist without a swap.
+const font = readdirSync(join(dist, 'assets')).find((file) => /^geist-latin-wght-normal-.*\.woff2$/.test(file))
+if (!font) throw new Error('Geist font file not found in the client build')
+const fontPreload = `<link rel="preload" href="/assets/${font}" as="font" type="font/woff2" crossorigin />`
 
 const escape = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -37,6 +41,7 @@ for (const route of server.ROUTES) {
     `<meta property="og:title" content="${escape(title)}" />`,
     `<meta property="og:description" content="${escape(description)}" />`,
     `<meta property="og:type" content="website" />`,
+    fontPreload,
     ...(SITE_URL
       ? [
           `<meta property="og:image" content="${SITE_URL}/og.jpg" />`,

@@ -3,6 +3,7 @@ import { memo, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
+import { ComputeNotice } from '@/features/environments/components/compute-notice'
 import { MemoryChatLine } from '@/features/memory/components/memory-chat-line'
 import { PrCards } from '@/features/pull-requests/components/pr-card'
 import { PathScopeProvider } from '@/features/response-links/components/path-scope-provider'
@@ -144,8 +145,13 @@ const ChatRowItem = ({ threadId, item, skillNames, subThread, editBlocked, onEdi
       ) : (
         <ChatItemView item={item} />
       )
-    case 'tool':
     case 'notice':
+      return item.action || item.conflicts ? (
+        <ComputeNotice threadId={threadId} item={item} />
+      ) : (
+        <ChatItemView item={item} />
+      )
+    case 'tool':
     case 'questions':
       return <ChatItemView item={item} />
     case 'memory':

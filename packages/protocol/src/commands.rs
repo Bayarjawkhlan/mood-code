@@ -1,9 +1,18 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::git::{GitBranchView, GitCommitPlan, GitPushView, GitStatusView};
+use crate::pull_requests::{
+    PullRequestAction, PullRequestDetail, PullRequestRepo, PullRequestScope,
+    PullRequestStateFilter, PullRequestSummary,
+};
+use crate::settings::{
+    AccountActionKind, ProviderLimitsView, ServerSettingsView, SettingChange, UsageRange, UsageView,
+};
 use crate::views::{
-    ApprovalView, ChatItemView, FileEntry, ProjectView, QuestionView, SnoozeOption, SubThreadView,
-    TerminalView, ThreadStatus, ThreadSummary,
+    ApprovalView, ChatItemView, EnvironmentChoice, FileEntry, ModelPick, ProjectView, PromptImage,
+    ProviderView, QuestionView, SnoozeOption, SubThreadView, TerminalView, ThreadStatus,
+    ThreadSummary,
 };
 
 pub const DEFAULT_TRANSCRIPT_LIMIT: u32 = 50;
@@ -90,13 +99,36 @@ pub enum Command {
     UnwatchThread {
         thread_id: String,
     },
+    // `images` needs `promptImages.v1`: an older desktop ignores the field and sends the text alone.
     SendPrompt {
         thread_id: String,
         text: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<Vec<PromptImage>>", optional))]
+        images: Vec<PromptImage>,
     },
+    // `projectId` missing starts a thread without a project; that, `choice` and `images` need `newThread.v1`.
     StartThread {
-        project_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        project_id: Option<String>,
         text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        choice: Option<ModelPick>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<Vec<PromptImage>>", optional))]
+        images: Vec<PromptImage>,
+        // Starts the thread in a new git worktree branched from this branch; needs `worktree.v1`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        worktree_base: Option<String>,
+    },
+    // What the new thread sheet offers for a project, or for no project when `projectId` is missing.
+    NewThreadOptions {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        project_id: Option<String>,
     },
     Interrupt {
         thread_id: String,
@@ -120,6 +152,93 @@ pub enum Command {
     Settle {
         thread_id: String,
         settled: bool,
+    },
+    ListArchivedThreads,
+    Archive {
+        thread_id: String,
+        archived: bool,
+    },
+    // Only sent to a desktop that lists `unread.v1`; an older one answers unknownCommand.
+    MarkUnread {
+        thread_id: String,
+        unread: bool,
+    },
+    GetServerSettings,
+    SetServerSetting {
+        change: SettingChange,
+    },
+    AccountAction {
+        provider_id: String,
+        action: AccountActionKind,
+    },
+    GetUsage {
+        range: UsageRange,
+    },
+    GetUsageLimits,
+    // `project_ids` narrows the list to those projects' repositories; absent means every project.
+    ListPullRequests {
+        state: PullRequestStateFilter,
+        scope: PullRequestScope,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
+        labels: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        author: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        project_ids: Option<Vec<String>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        after: Option<String>,
+    },
+    // A desktop asks its environments this to list their projects' pull requests with its own `gh`.
+    ListPullRequestRepos,
+    GetPullRequest {
+        repo: String,
+        number: u64,
+    },
+    ActOnPullRequest {
+        repo: String,
+        number: u64,
+        action: PullRequestAction,
+    },
+    // Git on the thread's folder (its worktree, else its project), behind `git.v1`.
+    GitStatus {
+        thread_id: String,
+    },
+    GitDiff {
+        thread_id: String,
+        path: String,
+    },
+    GitBranches {
+        thread_id: String,
+    },
+    GitGenerateMessage {
+        thread_id: String,
+    },
+    // An empty `message` is written by the desktop's generator; `paths` missing commits every change.
+    GitCommit {
+        thread_id: String,
+        message: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        paths: Option<Vec<String>>,
+        plan: GitCommitPlan,
+    },
+    // Never forced; sets the upstream when the branch has none.
+    GitPush {
+        thread_id: String,
+        create_pr: bool,
+    },
+    GitDiscard {
+        thread_id: String,
+        path: String,
+    },
+    // Refused on a worktree thread; git itself refuses when uncommitted changes would be overwritten.
+    GitSwitchBranch {
+        thread_id: String,
+        branch: String,
     },
     TerminalList {
         project_id: String,
@@ -151,6 +270,13 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(feature = "ts", ts(optional))]
         max_bytes: Option<u32>,
+    },
+    // Where the desktop can run a thread's turns (`runsOn.v1`): this computer and its environments.
+    ListEnvironments,
+    // `environmentId` null runs the thread's next turns on the desktop itself; refused while a turn runs.
+    SetRunsOn {
+        thread_id: String,
+        environment_id: Option<String>,
     },
     // Desktop clients only (`desktop.v1`). The JSON values are the remote desktop's own thread, project and prompt
     // shapes: a client connects only to a remote on its exact app version.
@@ -227,6 +353,13 @@ pub enum Command {
     DesktopProjectAdd {
         path: String,
     },
+    // The folder that mirrors a client's project here (`~/.mood-code/mirrors/<projectId>`), added as a project.
+    DesktopMirror {
+        project_id: String,
+        name: String,
+    },
+    // Free memory and load, shown where a client picks where a thread runs.
+    DesktopLoad,
     // Runs the other app's own updater (check, download, install, restart); a client sends it when the versions differ.
     AppUpdate,
     // The sending desktop forgets this computer: its device record is removed, so its key no longer connects.
@@ -288,6 +421,16 @@ pub enum CommandResult {
     StartThread {
         thread_id: String,
     },
+    // `choice` is what the desktop would start with; `branch` is the project's checked-out branch.
+    NewThreadOptions {
+        providers: Vec<ProviderView>,
+        choice: Option<ModelPick>,
+        branch: Option<String>,
+        // The project starts new threads in a worktree by default.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        worktree_default: bool,
+    },
     Interrupt,
     AnswerApproval,
     AnswerQuestion,
@@ -296,6 +439,70 @@ pub enum CommandResult {
     },
     Snooze,
     Settle,
+    ListArchivedThreads {
+        threads: Vec<ThreadSummary>,
+    },
+    Archive,
+    MarkUnread,
+    GetServerSettings {
+        settings: ServerSettingsView,
+    },
+    SetServerSetting {
+        settings: ServerSettingsView,
+    },
+    AccountAction,
+    GetUsage {
+        usage: UsageView,
+    },
+    GetUsageLimits {
+        providers: Vec<ProviderLimitsView>,
+    },
+    // `total` counts every match on GitHub; `next_cursor` is null on the last page.
+    ListPullRequests {
+        pull_requests: Vec<PullRequestSummary>,
+        total: u32,
+        #[serde(default)]
+        next_cursor: Option<String>,
+        viewer: String,
+        repos: Vec<PullRequestRepo>,
+    },
+    ListPullRequestRepos {
+        repos: Vec<PullRequestRepo>,
+    },
+    GetPullRequest {
+        pull_request: PullRequestDetail,
+    },
+    ActOnPullRequest,
+    GitStatus {
+        status: GitStatusView,
+    },
+    // `patch` is a unified diff against HEAD, null for a binary file; `truncated` when it was cut short.
+    GitDiff {
+        path: String,
+        #[serde(default)]
+        patch: Option<String>,
+        binary: bool,
+        truncated: bool,
+    },
+    GitBranches {
+        current: Option<String>,
+        default_branch: Option<String>,
+        branches: Vec<GitBranchView>,
+    },
+    GitGenerateMessage {
+        message: String,
+    },
+    GitCommit {
+        hash: String,
+        summary: String,
+        #[serde(default)]
+        push: Option<GitPushView>,
+    },
+    GitPush {
+        push: GitPushView,
+    },
+    GitDiscard,
+    GitSwitchBranch,
     TerminalList {
         terminals: Vec<TerminalView>,
     },
@@ -317,6 +524,10 @@ pub enum CommandResult {
         size: u64,
         truncated: bool,
     },
+    ListEnvironments {
+        environments: Vec<EnvironmentChoice>,
+    },
+    SetRunsOn,
     DesktopSync {
         #[cfg_attr(feature = "ts", ts(type = "Array<unknown>"))]
         projects: Vec<Value>,
@@ -368,6 +579,20 @@ pub enum CommandResult {
         #[cfg_attr(feature = "ts", ts(type = "unknown"))]
         project: Value,
     },
+    // `path` is absolute on the machine that answers.
+    DesktopMirror {
+        project_id: String,
+        path: String,
+    },
+    DesktopLoad {
+        cpus: u32,
+        #[serde(default)]
+        load: Option<f64>,
+        #[serde(default)]
+        free_memory: Option<u64>,
+        #[serde(default)]
+        total_memory: Option<u64>,
+    },
     // `version` is the update being installed; null when the app is already on the latest release.
     AppUpdate {
         version: Option<String>,
@@ -406,6 +631,8 @@ impl Command {
             | Self::FileUnwatch { .. }
             | Self::DesktopFolderList { .. }
             | Self::DesktopProjectAdd { .. }
+            | Self::DesktopMirror { .. }
+            | Self::DesktopLoad
             | Self::AppUpdate
             | Self::DesktopUnpair => true,
             Self::Hello { .. }
@@ -418,12 +645,33 @@ impl Command {
             | Self::UnwatchThread { .. }
             | Self::SendPrompt { .. }
             | Self::StartThread { .. }
+            | Self::NewThreadOptions { .. }
             | Self::Interrupt { .. }
             | Self::AnswerApproval { .. }
             | Self::AnswerQuestion { .. }
             | Self::GetSnoozeOptions
             | Self::Snooze { .. }
             | Self::Settle { .. }
+            | Self::ListArchivedThreads
+            | Self::Archive { .. }
+            | Self::MarkUnread { .. }
+            | Self::GetServerSettings
+            | Self::SetServerSetting { .. }
+            | Self::AccountAction { .. }
+            | Self::GetUsage { .. }
+            | Self::GetUsageLimits
+            | Self::ListPullRequests { .. }
+            | Self::ListPullRequestRepos
+            | Self::GetPullRequest { .. }
+            | Self::ActOnPullRequest { .. }
+            | Self::GitStatus { .. }
+            | Self::GitDiff { .. }
+            | Self::GitBranches { .. }
+            | Self::GitGenerateMessage { .. }
+            | Self::GitCommit { .. }
+            | Self::GitPush { .. }
+            | Self::GitDiscard { .. }
+            | Self::GitSwitchBranch { .. }
             | Self::TerminalList { .. }
             | Self::TerminalOpen { .. }
             | Self::TerminalInput { .. }
@@ -431,6 +679,8 @@ impl Command {
             | Self::TerminalClose { .. }
             | Self::FileList { .. }
             | Self::FileRead { .. }
+            | Self::ListEnvironments
+            | Self::SetRunsOn { .. }
             | Self::Unknown => false,
         }
     }

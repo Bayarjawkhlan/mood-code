@@ -12,6 +12,8 @@ export type DiffTab = {
   relativePath: string
   mode: DiffMode
   hideWhitespace: boolean
+  // Compares against this file instead of git's version: an agent's conflict copy from another environment.
+  originalPath?: string
 }
 
 export type EditorTab = FileTab | DiffTab

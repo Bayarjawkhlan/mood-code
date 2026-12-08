@@ -56,9 +56,55 @@ export const commands = [
     "text": "Run the tests again"
   },
   {
+    "type": "sendPrompt",
+    "threadId": "thr-1",
+    "text": "Why does this look off?",
+    "images": [
+      {
+        "name": "screen.jpg",
+        "mediaType": "image/jpeg",
+        "dataBase64": "/9j/4AAQ"
+      }
+    ]
+  },
+  {
     "type": "startThread",
     "projectId": "proj-1",
     "text": "Fix the flaky login test"
+  },
+  {
+    "type": "startThread",
+    "projectId": "proj-1",
+    "text": "What is in this screenshot?",
+    "choice": {
+      "providerId": "claude:default",
+      "model": "claude-opus-5-5",
+      "effort": "high"
+    },
+    "images": [
+      {
+        "name": "screen.png",
+        "mediaType": "image/png",
+        "dataBase64": "iVBORw0KGgo="
+      }
+    ]
+  },
+  {
+    "type": "startThread",
+    "text": "Plan a trip to Oslo"
+  },
+  {
+    "type": "startThread",
+    "projectId": "proj-1",
+    "text": "Try the new parser",
+    "worktreeBase": "main"
+  },
+  {
+    "type": "newThreadOptions",
+    "projectId": "proj-1"
+  },
+  {
+    "type": "newThreadOptions"
   },
   {
     "type": "interrupt",
@@ -96,6 +142,177 @@ export const commands = [
     "type": "settle",
     "threadId": "thr-1",
     "settled": true
+  },
+  {
+    "type": "listArchivedThreads"
+  },
+  {
+    "type": "archive",
+    "threadId": "thr-1",
+    "archived": false
+  },
+  {
+    "type": "markUnread",
+    "threadId": "thr-1",
+    "unread": true
+  },
+  {
+    "type": "getServerSettings"
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "access",
+      "access": "full"
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "defaultModel",
+      "pick": {
+        "providerId": "claude:default",
+        "model": "opus",
+        "effort": "high"
+      }
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "defaultModel",
+      "pick": null
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "toggle",
+      "key": "resumeAfterLimit",
+      "value": true
+    }
+  },
+  {
+    "type": "accountAction",
+    "providerId": "claude:default",
+    "action": "signOut"
+  },
+  {
+    "type": "getUsage",
+    "range": "30d"
+  },
+  {
+    "type": "getUsageLimits"
+  },
+  {
+    "type": "listPullRequests",
+    "state": "open",
+    "scope": "all"
+  },
+  {
+    "type": "listPullRequests",
+    "state": "merged",
+    "scope": "reviewRequested",
+    "labels": [
+      "bug"
+    ],
+    "author": "octocat",
+    "projectIds": [
+      "proj-1"
+    ],
+    "after": "Y3Vyc29yOjMw"
+  },
+  {
+    "type": "listPullRequestRepos"
+  },
+  {
+    "type": "getPullRequest",
+    "repo": "acme/app",
+    "number": 42
+  },
+  {
+    "type": "actOnPullRequest",
+    "repo": "acme/app",
+    "number": 42,
+    "action": {
+      "type": "merge",
+      "method": "squash",
+      "deleteBranch": true
+    }
+  },
+  {
+    "type": "actOnPullRequest",
+    "repo": "acme/app",
+    "number": 42,
+    "action": {
+      "type": "approve",
+      "body": ""
+    }
+  },
+  {
+    "type": "actOnPullRequest",
+    "repo": "acme/app",
+    "number": 42,
+    "action": {
+      "type": "requestChanges",
+      "body": "Please add a test."
+    }
+  },
+  {
+    "type": "actOnPullRequest",
+    "repo": "acme/app",
+    "number": 42,
+    "action": {
+      "type": "comment",
+      "body": "Looks good."
+    }
+  },
+  {
+    "type": "gitStatus",
+    "threadId": "thread-1"
+  },
+  {
+    "type": "gitDiff",
+    "threadId": "thread-1",
+    "path": "src/app.ts"
+  },
+  {
+    "type": "gitBranches",
+    "threadId": "thread-1"
+  },
+  {
+    "type": "gitGenerateMessage",
+    "threadId": "thread-1"
+  },
+  {
+    "type": "gitCommit",
+    "threadId": "thread-1",
+    "message": "",
+    "plan": "commit"
+  },
+  {
+    "type": "gitCommit",
+    "threadId": "thread-1",
+    "message": "fix(app): keep the title",
+    "paths": [
+      "src/app.ts"
+    ],
+    "plan": "createPr"
+  },
+  {
+    "type": "gitPush",
+    "threadId": "thread-1",
+    "createPr": false
+  },
+  {
+    "type": "gitDiscard",
+    "threadId": "thread-1",
+    "path": "notes.txt"
+  },
+  {
+    "type": "gitSwitchBranch",
+    "threadId": "thread-1",
+    "branch": "main"
   },
   {
     "type": "terminalList",
@@ -256,6 +473,27 @@ export const commands = [
     "path": "code/app"
   },
   {
+    "type": "desktopMirror",
+    "projectId": "3f2b9c1e-aa01",
+    "name": "mood-code"
+  },
+  {
+    "type": "desktopLoad"
+  },
+  {
+    "type": "listEnvironments"
+  },
+  {
+    "type": "setRunsOn",
+    "threadId": "thr-1",
+    "environmentId": "env-1"
+  },
+  {
+    "type": "setRunsOn",
+    "threadId": "thr-1",
+    "environmentId": null
+  },
+  {
     "type": "appUpdate"
   },
   {
@@ -324,7 +562,11 @@ export const results = [
         "queued": 1,
         "subThreadsRunning": 1,
         "limit": null,
-        "preview": "Running the login tests in a loop to catch the flake"
+        "preview": "Running the login tests in a loop to catch the flake",
+        "runsOn": {
+          "environmentId": "env-1",
+          "name": "Linux box"
+        }
       },
       {
         "id": "thr-2",
@@ -462,6 +704,47 @@ export const results = [
     "threadId": "thr-3"
   },
   {
+    "type": "newThreadOptions",
+    "providers": [
+      {
+        "id": "claude:default",
+        "name": "Claude",
+        "agent": "claude",
+        "models": [
+          {
+            "id": "claude-opus-5-5",
+            "name": "Claude Opus 5.5",
+            "efforts": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "defaultEffort": "medium"
+          },
+          {
+            "id": "claude-haiku-5-5",
+            "name": "Claude Haiku 5.5",
+            "efforts": [],
+            "defaultEffort": null
+          }
+        ]
+      }
+    ],
+    "choice": {
+      "providerId": "claude:default",
+      "model": "claude-opus-5-5",
+      "effort": null
+    },
+    "branch": "main",
+    "worktreeDefault": true
+  },
+  {
+    "type": "newThreadOptions",
+    "providers": [],
+    "choice": null,
+    "branch": null
+  },
+  {
     "type": "interrupt"
   },
   {
@@ -552,6 +835,480 @@ export const results = [
   },
   {
     "type": "settle"
+  },
+  {
+    "type": "listArchivedThreads",
+    "threads": []
+  },
+  {
+    "type": "archive"
+  },
+  {
+    "type": "markUnread"
+  },
+  {
+    "type": "getServerSettings",
+    "settings": {
+      "access": "autoEdits",
+      "defaultModel": {
+        "providerId": "claude:default",
+        "model": "opus",
+        "effort": null
+      },
+      "accounts": [
+        {
+          "id": "claude:default",
+          "name": "Claude",
+          "agent": "claude",
+          "state": "authenticated",
+          "email": "b•••@g•••.com",
+          "plan": "max",
+          "canSignIn": false,
+          "canSignOut": true
+        },
+        {
+          "id": "codex:default",
+          "name": "Codex",
+          "agent": "codex",
+          "state": "notSignedIn",
+          "email": null,
+          "plan": null,
+          "canSignIn": true,
+          "canSignOut": false
+        }
+      ],
+      "toggles": [
+        {
+          "key": "resumeAfterLimit",
+          "value": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "settings": {
+      "access": "autoEdits",
+      "defaultModel": {
+        "providerId": "claude:default",
+        "model": "opus",
+        "effort": null
+      },
+      "accounts": [
+        {
+          "id": "claude:default",
+          "name": "Claude",
+          "agent": "claude",
+          "state": "authenticated",
+          "email": "b•••@g•••.com",
+          "plan": "max",
+          "canSignIn": false,
+          "canSignOut": true
+        },
+        {
+          "id": "codex:default",
+          "name": "Codex",
+          "agent": "codex",
+          "state": "notSignedIn",
+          "email": null,
+          "plan": null,
+          "canSignIn": true,
+          "canSignOut": false
+        }
+      ],
+      "toggles": [
+        {
+          "key": "resumeAfterLimit",
+          "value": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "accountAction"
+  },
+  {
+    "type": "getUsage",
+    "usage": {
+      "range": "24h",
+      "hourly": true,
+      "total": {
+        "cost": 4657.73,
+        "tokens": 11500000000
+      },
+      "series": [
+        {
+          "start": 1765152000000,
+          "cost": 12.5,
+          "tokens": 3400000
+        },
+        {
+          "start": 1765155600000,
+          "cost": null,
+          "tokens": 0
+        }
+      ],
+      "providers": [
+        {
+          "agent": "claude",
+          "name": "Claude Code",
+          "cost": 4657.73,
+          "tokens": 11500000000
+        }
+      ],
+      "scannedAt": 1765155600000
+    }
+  },
+  {
+    "type": "getUsageLimits",
+    "providers": [
+      {
+        "id": "claude:default",
+        "name": "Claude",
+        "agent": "claude",
+        "status": "fresh",
+        "windows": [
+          {
+            "kind": "session",
+            "label": null,
+            "usedFraction": 0.54,
+            "resetsAt": 1765155600000
+          },
+          {
+            "kind": "weeklyModel",
+            "label": "Opus",
+            "usedFraction": 0.25,
+            "resetsAt": null
+          }
+        ],
+        "fetchedAt": 1765152000000
+      }
+    ]
+  },
+  {
+    "type": "listPullRequests",
+    "pullRequests": [
+      {
+        "repo": "acme/app",
+        "number": 42,
+        "title": "Add pull requests to the phone",
+        "state": "open",
+        "url": "https://github.com/acme/app/pull/42",
+        "author": "octocat",
+        "createdAt": 1765152000000,
+        "updatedAt": 1765155600000,
+        "headRef": "feat/pulls",
+        "baseRef": "main",
+        "comments": 3,
+        "labels": [
+          {
+            "name": "enhancement",
+            "color": "a2eeef"
+          }
+        ],
+        "checks": "passing",
+        "review": "approved"
+      },
+      {
+        "repo": "acme/app",
+        "number": 41,
+        "title": "Fix the build",
+        "state": "draft",
+        "url": "https://github.com/acme/app/pull/41",
+        "author": null,
+        "createdAt": 1765152000000,
+        "updatedAt": 1765152000000,
+        "headRef": "fix/build",
+        "baseRef": "main",
+        "comments": 0,
+        "labels": [],
+        "checks": null,
+        "review": null
+      }
+    ],
+    "total": 2,
+    "nextCursor": null,
+    "viewer": "octocat",
+    "repos": [
+      {
+        "repo": "acme/app",
+        "projectId": "proj-1",
+        "projectName": "app"
+      },
+      {
+        "repo": "acme/api",
+        "projectId": "env:e1:p2",
+        "projectName": "api",
+        "environmentName": "Build box"
+      }
+    ]
+  },
+  {
+    "type": "listPullRequestRepos",
+    "repos": [
+      {
+        "repo": "acme/api",
+        "projectId": "p2",
+        "projectName": "api"
+      }
+    ]
+  },
+  {
+    "type": "getPullRequest",
+    "pullRequest": {
+      "repo": "acme/app",
+      "number": 42,
+      "title": "Add pull requests to the phone",
+      "state": "open",
+      "url": "https://github.com/acme/app/pull/42",
+      "author": "octocat",
+      "createdAt": 1765152000000,
+      "updatedAt": 1765155600000,
+      "baseRef": "main",
+      "headRef": "feat/pulls",
+      "additions": 120,
+      "deletions": 8,
+      "changedFiles": 2,
+      "body": "Adds a **Pulls** tab.",
+      "labels": [
+        {
+          "name": "enhancement",
+          "color": "a2eeef"
+        }
+      ],
+      "reviewers": [
+        {
+          "login": "hubot",
+          "state": "approved"
+        },
+        {
+          "login": "acme/core",
+          "state": "requested"
+        }
+      ],
+      "checks": [
+        {
+          "name": "js",
+          "workflow": "CI",
+          "state": "passed",
+          "url": "https://github.com/acme/app/actions/runs/1/job/2"
+        },
+        {
+          "name": "vercel",
+          "workflow": null,
+          "state": "pending",
+          "url": null
+        }
+      ],
+      "review": "approved",
+      "activity": [
+        {
+          "type": "opened",
+          "at": 1765152000000,
+          "author": "octocat"
+        },
+        {
+          "type": "commit",
+          "at": 1765152100000,
+          "oid": "f03ba22210822935c9de2783a630574074c5b764",
+          "headline": "feat: pulls tab",
+          "author": "octocat"
+        },
+        {
+          "type": "comment",
+          "at": 1765152200000,
+          "author": "hubot",
+          "body": "Nice."
+        },
+        {
+          "type": "review",
+          "at": 1765152300000,
+          "author": "hubot",
+          "state": "approved",
+          "body": ""
+        },
+        {
+          "type": "merged",
+          "at": 1765152400000,
+          "author": "octocat"
+        },
+        {
+          "type": "closed",
+          "at": 1765152400000
+        }
+      ],
+      "files": [
+        {
+          "path": "src/pulls.tsx",
+          "previousPath": null,
+          "status": "added",
+          "additions": 118,
+          "deletions": 0,
+          "patch": "@@ -0,0 +1,2 @@\n+export {}\n+"
+        },
+        {
+          "path": "src/new.ts",
+          "previousPath": "src/old.ts",
+          "status": "renamed",
+          "additions": 2,
+          "deletions": 8,
+          "patch": null
+        }
+      ],
+      "merge": {
+        "methods": [
+          "squash",
+          "merge"
+        ],
+        "deleteBranch": true,
+        "canMerge": true
+      },
+      "viewer": "octocat"
+    }
+  },
+  {
+    "type": "getPullRequest",
+    "pullRequest": {
+      "repo": "acme/app",
+      "number": 41,
+      "title": "Fix the build",
+      "state": "closed",
+      "url": "https://github.com/acme/app/pull/41",
+      "author": null,
+      "createdAt": 1765152000000,
+      "updatedAt": 1765152000000,
+      "baseRef": "main",
+      "headRef": "fix/build",
+      "additions": 0,
+      "deletions": 0,
+      "changedFiles": 0,
+      "body": "",
+      "labels": [],
+      "reviewers": [],
+      "checks": [],
+      "review": null,
+      "activity": [],
+      "files": null,
+      "merge": {
+        "methods": [],
+        "deleteBranch": false,
+        "canMerge": false
+      },
+      "viewer": "octocat"
+    }
+  },
+  {
+    "type": "actOnPullRequest"
+  },
+  {
+    "type": "gitStatus",
+    "status": {
+      "isRepo": true,
+      "branch": "feat/login",
+      "upstream": "origin/feat/login",
+      "remote": "origin",
+      "defaultBranch": "main",
+      "ahead": 2,
+      "behind": 0,
+      "worktree": false,
+      "files": [
+        {
+          "path": "src/app.ts",
+          "change": "modified",
+          "staged": false,
+          "added": 12,
+          "removed": 3
+        },
+        {
+          "path": "logo.png",
+          "change": "added",
+          "staged": true,
+          "added": null,
+          "removed": null
+        },
+        {
+          "path": "notes.txt",
+          "change": "untracked",
+          "staged": false,
+          "added": 4,
+          "removed": 0
+        }
+      ],
+      "omitted": 0
+    }
+  },
+  {
+    "type": "gitDiff",
+    "path": "src/app.ts",
+    "patch": "@@ -1,2 +1,2 @@\n-const a = 1\n+const a = 2\n const b = 3\n",
+    "binary": false,
+    "truncated": false
+  },
+  {
+    "type": "gitDiff",
+    "path": "logo.png",
+    "patch": null,
+    "binary": true,
+    "truncated": false
+  },
+  {
+    "type": "gitBranches",
+    "current": "feat/login",
+    "defaultBranch": "main",
+    "branches": [
+      {
+        "name": "feat/login",
+        "isRemote": false,
+        "isCurrent": true,
+        "ahead": 2,
+        "behind": 0,
+        "committedAt": 1765000000000
+      },
+      {
+        "name": "origin/main",
+        "isRemote": true,
+        "isCurrent": false,
+        "ahead": 0,
+        "behind": 0,
+        "committedAt": 1764900000000
+      }
+    ]
+  },
+  {
+    "type": "gitGenerateMessage",
+    "message": "fix(app): keep the title"
+  },
+  {
+    "type": "gitCommit",
+    "hash": "a1b2c3d",
+    "summary": "fix(app): keep the title",
+    "push": null
+  },
+  {
+    "type": "gitCommit",
+    "hash": "a1b2c3d",
+    "summary": "fix(app): keep the title",
+    "push": {
+      "remote": "origin",
+      "branch": "feat/login",
+      "setUpstream": true,
+      "pullRequestUrl": "https://github.com/acme/app/pull/43"
+    }
+  },
+  {
+    "type": "gitPush",
+    "push": {
+      "remote": "origin",
+      "branch": "feat/login",
+      "setUpstream": false,
+      "pullRequestUrl": null
+    }
+  },
+  {
+    "type": "gitDiscard"
+  },
+  {
+    "type": "gitSwitchBranch"
   },
   {
     "type": "terminalList",
@@ -733,6 +1490,51 @@ export const results = [
       "name": "app",
       "path": "/Users/me/code/app"
     }
+  },
+  {
+    "type": "desktopMirror",
+    "projectId": "p9",
+    "path": "/Users/me/.mood-code/mirrors/3f2b9c1e-aa01"
+  },
+  {
+    "type": "desktopLoad",
+    "cpus": 10,
+    "load": 2.5,
+    "freeMemory": 8589934592,
+    "totalMemory": 34359738368
+  },
+  {
+    "type": "desktopLoad",
+    "cpus": 4,
+    "load": null,
+    "freeMemory": null,
+    "totalMemory": null
+  },
+  {
+    "type": "listEnvironments",
+    "environments": [
+      {
+        "environmentId": null,
+        "name": "Studio Mac",
+        "connected": true,
+        "canRun": true
+      },
+      {
+        "environmentId": "env-1",
+        "name": "Linux box",
+        "connected": true,
+        "canRun": true
+      },
+      {
+        "environmentId": "env-2",
+        "name": "Laptop",
+        "connected": false,
+        "canRun": false
+      }
+    ]
+  },
+  {
+    "type": "setRunsOn"
   },
   {
     "type": "appUpdate",
@@ -1000,6 +1802,45 @@ export const events = [
       "statuses": [],
       "models": {},
       "lastChoice": null
+    }
+  },
+  {
+    "type": "serverSettingsChanged",
+    "settings": {
+      "access": "autoEdits",
+      "defaultModel": {
+        "providerId": "claude:default",
+        "model": "opus",
+        "effort": null
+      },
+      "accounts": [
+        {
+          "id": "claude:default",
+          "name": "Claude",
+          "agent": "claude",
+          "state": "authenticated",
+          "email": "b•••@g•••.com",
+          "plan": "max",
+          "canSignIn": false,
+          "canSignOut": true
+        },
+        {
+          "id": "codex:default",
+          "name": "Codex",
+          "agent": "codex",
+          "state": "notSignedIn",
+          "email": null,
+          "plan": null,
+          "canSignIn": true,
+          "canSignOut": false
+        }
+      ],
+      "toggles": [
+        {
+          "key": "resumeAfterLimit",
+          "value": true
+        }
+      ]
     }
   },
   {

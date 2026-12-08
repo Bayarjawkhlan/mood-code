@@ -1,14 +1,26 @@
 import type { ProjectView, ThreadSummary } from '@mood-code/protocol'
 
-export type ThreadFilter = { projectId: string | null; query: string }
+import type { EnvironmentFilter, ThreadSorting } from '@/connection/storage'
+
+export type ThreadFilter = { projectId: string | null; environment: EnvironmentFilter | null; query: string }
+
+// A desktop thread whose turns run on one of its environments counts as running there.
+export function whereItRuns(thread: ThreadSummary): string | null {
+  return thread.runsOn?.name ?? thread.environmentName ?? null
+}
 
 function matches(thread: ThreadSummary, filter: ThreadFilter) {
   if (filter.projectId && thread.projectId !== filter.projectId) return false
+  if (filter.environment && whereItRuns(thread) !== filter.environment.environment) return false
   const query = filter.query.trim().toLowerCase()
   return !query || thread.title.toLowerCase().includes(query)
 }
 
-export function splitThreads(threads: Record<string, ThreadSummary>, filter: ThreadFilter) {
+export function splitThreads(
+  threads: Record<string, ThreadSummary>,
+  filter: ThreadFilter,
+  sorting: ThreadSorting = 'activity'
+) {
   const active: ThreadSummary[] = []
   const settled: ThreadSummary[] = []
   for (const thread of Object.values(threads)) {
@@ -16,15 +28,50 @@ export function splitThreads(threads: Record<string, ThreadSummary>, filter: Thr
     if (thread.status === 'settled' || thread.settledAt !== null) settled.push(thread)
     else active.push(thread)
   }
-  active.sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.lastActivityAt - a.lastActivityAt)
-  settled.sort((a, b) => (b.settledAt ?? b.lastActivityAt) - (a.settledAt ?? a.lastActivityAt))
+  const byTitle = (a: ThreadSummary, b: ThreadSummary) => a.title.localeCompare(b.title)
+  active.sort(
+    (a, b) =>
+      Number(b.pinned) - Number(a.pinned) || (sorting === 'title' ? byTitle(a, b) : b.lastActivityAt - a.lastActivityAt)
+  )
+  settled.sort((a, b) =>
+    sorting === 'title' ? byTitle(a, b) : (b.settledAt ?? b.lastActivityAt) - (a.settledAt ?? a.lastActivityAt)
+  )
   return { active, settled }
+}
+
+// Groups keep the order of each project's first thread, so the sort still decides which group comes first.
+export function groupByProject(threads: readonly ThreadSummary[]) {
+  const groups = new Map<string | null, ThreadSummary[]>()
+  for (const thread of threads) {
+    const group = groups.get(thread.projectId)
+    if (group) group.push(thread)
+    else groups.set(thread.projectId, [thread])
+  }
+  return [...groups].map(([projectId, list]) => ({ projectId, threads: list }))
 }
 
 // The desktop's own projects have no environment name; null stands for them. Two or more means the desktop relays
 // threads from other computers, so lists name the machine and a new thread asks which one runs it.
-export function environmentNames(projects: readonly ProjectView[]): (string | null)[] {
+export function environmentNames(
+  projects: readonly ProjectView[],
+  threads: readonly ThreadSummary[] = []
+): (string | null)[] {
   const names = new Set<string | null>([null])
   for (const project of projects) if (!project.archived) names.add(project.environmentName ?? null)
+  for (const thread of threads) if (thread.runsOn) names.add(thread.runsOn.name)
   return [...names]
+}
+
+// Under an environment filter, a desktop project stays pickable while one of its threads runs there.
+export function projectRunsOn(project: ProjectView, environment: string | null, threads: readonly ThreadSummary[]) {
+  if ((project.environmentName ?? null) === environment) return true
+  return threads.some((thread) => thread.projectId === project.id && whereItRuns(thread) === environment)
+}
+
+// A saved environment the desktop no longer reaches falls back to every environment.
+export function liveEnvironmentFilter(
+  saved: EnvironmentFilter | null,
+  environments: readonly (string | null)[]
+): EnvironmentFilter | null {
+  return saved && environments.includes(saved.environment) ? saved : null
 }

@@ -1,5 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
+import { SAVED_PROMPT_COMMANDS } from '@/features/saved-prompts/constants'
 
 export const COMMAND_CATEGORIES = ['General', 'View', 'Thread', 'Editor', 'Files', 'Terminal', 'Scripts'] as const
 
@@ -14,6 +15,19 @@ export const CATEGORY_LABELS: Record<(typeof COMMAND_CATEGORIES)[number], Messag
 }
 
 export const THREAD_JUMP_COUNT = 9
+
+// An IDE window has no threads, threads sidebar or main-window dialogs, so these stay out of its registry.
+export const MAIN_WINDOW_COMMANDS: ReadonlySet<string> = new Set([
+  'general.addProject',
+  'view.toggleSidebar',
+  'view.back',
+  'view.forward',
+  'view.openIdeWindow',
+  'view.inbox',
+  'simulators.open',
+  'usage.openDashboard',
+  SAVED_PROMPT_COMMANDS.prompt
+])
 
 export const ISSUES_URL = 'https://github.com/Bayarjawkhlan/mood-code/issues/new'
 

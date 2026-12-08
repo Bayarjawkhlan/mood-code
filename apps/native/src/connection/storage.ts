@@ -5,10 +5,12 @@ import {
   keyPairFromSecret,
   toBase64Url
 } from '@mood-code/protocol/client'
+import { DEFAULT_THEME_FAMILY, THEME_FAMILIES, type ThemeFamilyId } from '@mood-code/themes'
 import * as SecureStore from 'expo-secure-store'
 
 import { MOCK_DESKTOP } from '@/dev/flag'
 import { randomBytes } from '@/lib/random'
+import { TEXT_SIZE } from '@/lib/text-size'
 import type { Language } from '@/locales/i18n'
 
 export type DesktopRecord = {
@@ -26,9 +28,57 @@ export type DesktopRecord = {
 
 export type Appearance = 'system' | 'light' | 'dark'
 
-export type AppSettings = { appearance: Appearance; language: Language; activeDesktopId: string | null }
+// `environment: null` is the desktop's own machine; a null filter shows every environment.
+export type EnvironmentFilter = { environment: string | null }
 
-export const DEFAULT_SETTINGS: AppSettings = { appearance: 'system', language: 'system', activeDesktopId: null }
+type ReturnKey = 'send' | 'newline'
+
+export type ThreadGrouping = 'none' | 'project'
+
+export type ThreadSorting = 'activity' | 'title'
+
+export type SettledSection = 'collapsed' | 'expanded' | 'hidden'
+
+export type AppSettings = {
+  appearance: Appearance
+  language: Language
+  activeDesktopId: string | null
+  environmentFilter: EnvironmentFilter | null
+  theme: ThemeFamilyId
+  textSize: number
+  terminalFontSize: number | null
+  returnKey: ReturnKey
+  // A BCP 47 tag the phone's speech recognizer knows; null follows the phone's first language.
+  dictationLanguage: string | null
+  threadGrouping: ThreadGrouping
+  threadSorting: ThreadSorting
+  settledSection: SettledSection
+  confirmSettle: boolean
+  openLastThread: boolean
+  lastThreadId: string | null
+  alertApprovals: boolean
+  alertFinished: boolean
+}
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  appearance: 'system',
+  language: 'system',
+  activeDesktopId: null,
+  environmentFilter: null,
+  theme: DEFAULT_THEME_FAMILY,
+  textSize: TEXT_SIZE.default,
+  terminalFontSize: null,
+  returnKey: 'newline',
+  dictationLanguage: null,
+  threadGrouping: 'none',
+  threadSorting: 'activity',
+  settledSection: 'collapsed',
+  confirmSettle: false,
+  openLastThread: false,
+  lastThreadId: null,
+  alertApprovals: true,
+  alertFinished: true
+}
 
 // Mock pairings live under their own keys so switching the dev flag never mixes them with real desktops.
 const PREFIX = MOCK_DESKTOP ? 'mock.' : ''
@@ -88,7 +138,10 @@ export async function removeDesktop(id: string) {
 }
 
 export async function loadSettings(): Promise<AppSettings> {
-  return { ...DEFAULT_SETTINGS, ...(await readJson<Partial<AppSettings>>(KEYS.settings)) }
+  const settings = { ...DEFAULT_SETTINGS, ...(await readJson<Partial<AppSettings>>(KEYS.settings)) }
+  // A theme the desktop dropped since the phone saved it falls back to the default.
+  const knownTheme = THEME_FAMILIES.some((family) => family.id === settings.theme)
+  return knownTheme ? settings : { ...settings, theme: DEFAULT_THEME_FAMILY }
 }
 
 export function saveSettings(settings: AppSettings) {

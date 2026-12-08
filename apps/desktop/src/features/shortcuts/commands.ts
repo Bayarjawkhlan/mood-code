@@ -2,6 +2,9 @@ import { msg } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { dictateAt, submitComposerAt } from '@/features/composer/utils'
 import { useEditor } from '@/features/editor/store'
+import { openIdeWindow } from '@/features/ide-window/utils'
+import { SAVED_PROMPT_COMMANDS } from '@/features/saved-prompts/constants'
+import { useSavedPrompts } from '@/features/saved-prompts/store'
 import { useSettingsDialog } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { startDraft, threadsByBucket } from '@/features/sidebar/utils'
@@ -10,7 +13,7 @@ import { stopTurn } from '@/features/threads/utils'
 import { openAboutAndCheck } from '@/features/updates/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
-import { pickProjectFolder } from '@/features/workspace/utils'
+import { pickProjectFolder, setThreadUnread } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import { ISSUES_URL, THREAD_JUMP_COUNT } from './constants'
 import { registerCommands, useShortcuts } from './store'
@@ -123,12 +126,20 @@ registerCommands([
     run: () => useLayout.getState().toggleSidebar()
   },
   {
-    id: 'view.toggleIdeView',
-    title: msg`Toggle IDE view`,
+    id: 'view.inbox',
+    title: msg`Open inbox`,
+    category: 'View',
+    defaultKeys: keys('Shift+Meta+KeyI'),
+    when: 'always',
+    run: ({ navigate }) => void navigate({ to: '/threads/inbox' })
+  },
+  {
+    id: 'view.openIdeWindow',
+    title: msg`Open IDE window`,
     category: 'View',
     defaultKeys: keys('Ctrl+Meta+KeyE'),
     when: 'always',
-    run: () => useLayout.getState().toggleIdeView()
+    run: () => openIdeWindow()
   },
   {
     id: 'view.toggleTerminal',
@@ -274,11 +285,49 @@ registerCommands([
     run: ({ target }) => threadRoot(target)?.querySelector<HTMLElement>('[data-model-picker]')?.click()
   },
   {
+    id: 'thread.markUnread',
+    title: msg`Mark as unread`,
+    category: 'Thread',
+    defaultKeys: null,
+    when: 'always',
+    run: () => {
+      const threadId = useWorkspace.getState().viewingThreadId
+      if (threadId) setThreadUnread(threadId, true)
+    }
+  },
+  {
+    id: 'thread.markRead',
+    title: msg`Mark as read`,
+    category: 'Thread',
+    defaultKeys: null,
+    when: 'always',
+    run: () => {
+      const threadId = useWorkspace.getState().viewingThreadId
+      if (threadId) setThreadUnread(threadId, false)
+    }
+  },
+  {
     id: 'thread.dictate',
     title: msg`Start or stop dictation`,
     category: 'Thread',
     defaultKeys: keys('Shift+Meta+KeyD'),
     when: 'composer',
     run: ({ target }) => dictateAt(target)
+  },
+  {
+    id: SAVED_PROMPT_COMMANDS.prompt,
+    title: msg`Run saved prompt…`,
+    category: 'Thread',
+    defaultKeys: null,
+    when: 'always',
+    run: () => useSavedPrompts.getState().openPicker('prompt')
+  },
+  {
+    id: SAVED_PROMPT_COMMANDS.command,
+    title: msg`Run saved command…`,
+    category: 'Terminal',
+    defaultKeys: null,
+    when: 'always',
+    run: () => useSavedPrompts.getState().openPicker('command')
   }
 ])

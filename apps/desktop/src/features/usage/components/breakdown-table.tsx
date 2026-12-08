@@ -1,7 +1,8 @@
 import { Trans, useLingui } from '@lingui/react/macro'
+import { formatCompact } from '@mood-code/numbers'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
 import { formattingLocale } from '@/lib/i18n'
-import { formatShare, formatTokens } from '../format'
+import { formatShare } from '../format'
 import type { BreakdownRow } from '../types'
 
 type BreakdownTableProps = { rows: Array<BreakdownRow>; whole: number; nameLabel: string }
@@ -59,7 +60,9 @@ export const BreakdownTable = ({ rows, whole, nameLabel }: BreakdownTableProps) 
               <td className='py-2 text-right text-muted-foreground tabular-nums'>
                 {row.value === null ? '—' : formatShare(row.value, whole, locale)}
               </td>
-              <td className='py-2 text-right text-muted-foreground tabular-nums'>{formatTokens(row.tokens, locale)}</td>
+              <td className='py-2 text-right text-muted-foreground tabular-nums'>
+                {formatCompact(row.tokens, locale)}
+              </td>
             </tr>
           )
         })}

@@ -18,6 +18,8 @@ use crate::error::blocking;
 use crate::terminal::Terminals;
 
 const DISPATCH_TIMEOUT: Duration = Duration::from_secs(10);
+// A phone's commit can write its message, commit, push and open a pull request in one reply, each under git's own limit.
+const GIT_DISPATCH_TIMEOUT: Duration = Duration::from_secs(7 * 60);
 const MAX_THREAD_ID_BYTES: usize = 128;
 // Agent CLIs read a leading slash as a command (/model, /permissions); v1 never lets a phone change either.
 const SLASH_REFUSED: &str = "Slash commands aren't available from a phone";
@@ -242,6 +244,18 @@ pub async fn handle_request(session: &Session, id: String, command: Command) {
             None => dispatch(session, id, Command::TerminalClose { terminal_id }),
         },
         Command::DesktopFolderList { path } => list_folders(session, id, path).await,
+        Command::DesktopLoad => match blocking(|| Ok(crate::system::load::read())).await {
+            Ok(load) => session.reply_ok(
+                id,
+                CommandResult::DesktopLoad {
+                    cpus: load.cpus,
+                    load: load.load,
+                    free_memory: load.free_memory,
+                    total_memory: load.total_memory,
+                },
+            ),
+            Err(error) => session.reply_error(id, ErrorCode::Internal, error.to_string()),
+        },
         Command::AppUpdate => update(session, id).await,
         Command::DesktopUnpair => match session.remote.forget_device(&session.device_id) {
             Ok(()) => {
@@ -355,6 +369,12 @@ fn dispatch(session: &Session, id: String, command: Command) {
         }
         _ => DispatchKind::Plain,
     };
+    let timeout = match command {
+        Command::GitGenerateMessage { .. }
+        | Command::GitCommit { .. }
+        | Command::GitPush { .. } => GIT_DISPATCH_TIMEOUT,
+        _ => DISPATCH_TIMEOUT,
+    };
     let Some(dispatch_id) = bridge.begin(Dispatch {
         conn: session.conn,
         request_id: id.clone(),
@@ -378,7 +398,7 @@ fn dispatch(session: &Session, id: String, command: Command) {
     }
     let remote = remote.clone();
     tokio::spawn(async move {
-        tokio::time::sleep(DISPATCH_TIMEOUT).await;
+        tokio::time::sleep(timeout).await;
         if let Some(dispatch) = remote.0.bridge.finish(dispatch_id) {
             let outcome = Outcome::Error {
                 error: mood_protocol::ProtocolError::new(
@@ -440,6 +460,16 @@ pub fn capabilities() -> Vec<String> {
         capability::FILES,
         capability::QUESTIONS,
         capability::DESKTOP,
+        capability::NEW_THREAD,
+        capability::PROMPT_IMAGES,
+        capability::ARCHIVE,
+        capability::RUNS_ON,
+        capability::UNREAD,
+        capability::SERVER_SETTINGS,
+        capability::USAGE,
+        capability::WORKTREE,
+        capability::PULL_REQUESTS,
+        capability::GIT,
     ]
     .into_iter()
     .map(String::from)
@@ -455,12 +485,16 @@ mod tests {
         let prompt = |text: &str| Command::SendPrompt {
             thread_id: "t1".into(),
             text: text.into(),
+            images: Vec::new(),
         };
         assert!(is_slash_prompt(&prompt("/model opus")));
         assert!(is_slash_prompt(&prompt(" \n\t/permissions")));
         assert!(is_slash_prompt(&Command::StartThread {
-            project_id: "p1".into(),
+            project_id: Some("p1".into()),
             text: "/init".into(),
+            choice: None,
+            images: Vec::new(),
+            worktree_base: None,
         }));
         assert!(!is_slash_prompt(&prompt("fix src/main.rs")));
         assert!(!is_slash_prompt(&prompt("why does a/b fail?")));

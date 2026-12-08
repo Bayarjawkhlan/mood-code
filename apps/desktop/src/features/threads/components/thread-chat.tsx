@@ -7,6 +7,8 @@ import { useEnvironment } from '@/features/environments/store'
 import { isConnected, useRemoteThread } from '@/features/environments/utils'
 import { useCapabilities, useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
+import { useSettings } from '@/features/settings/store'
+import { useLayout } from '@/features/shell/store'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { UserItem } from '@/features/workspace/types'
@@ -16,9 +18,10 @@ import { STICK_TO_BOTTOM_PX } from '../constants'
 import { useHasPendingRequest } from '../store'
 import {
   changeChoice,
+  changeRunsOn,
   defaultChoice,
   editFromHere,
-  forkThread,
+  hasRoomForCard,
   moveQueued,
   promptHistory,
   removeQueued,
@@ -27,6 +30,7 @@ import {
   submitPrompt,
   toComposerImages,
   updateQueued,
+  useForkThread,
   useThreadField
 } from '../utils'
 import { ChatTranscript, WorkingIndicator } from './chat-transcript'
@@ -53,16 +57,25 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
   const turnStartedAt = useThreadField(threadId, 'turnStartedAt') ?? null
   const projectId = useThreadField(threadId, 'projectId') ?? null
   const environmentId = useThreadField(threadId, 'environmentId')
+  const runsOn = useThreadField(threadId, 'runsOn') ?? null
   const environment = useEnvironment(environmentId)
   // A remote thread's folder is on the other computer, so nothing here may read it.
+  const worktreePath = useThreadField(threadId, 'worktree')?.path ?? null
+  const hasWorktree = useThreadField(threadId, 'worktree') !== undefined
   const projectPath = useWorkspace((state) =>
-    environmentId === undefined ? (state.projects.find((project) => project.id === projectId)?.path ?? null) : null
+    environmentId === undefined
+      ? (worktreePath ?? state.projects.find((project) => project.id === projectId)?.path ?? null)
+      : null
   )
   const setDraftProject = useWorkspace((state) => state.setDraftProject)
   const setDraftOpen = useWorkspace((state) => state.setDraftOpen)
   const capabilities = useCapabilities(agent)
   const location = useThreadLocation(threadId)
   const hasRequest = useHasPendingRequest(threadId)
+  const chatWidth = useSettings((state) => state.chatWidth)
+  const interfaceFontSize = useSettings((state) => state.interfaceFontSize)
+  const setThreadCardOverflow = useLayout((state) => state.setThreadCardOverflow)
+  const fork = useForkThread(threadId)
   useRemoteThread(threadId, environmentId)
 
   const composerRef = useRef<ComposerHandle>(null)
@@ -70,6 +83,8 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
   const stickToBottom = useRef(true)
   const [editing, setEditing] = useState<UserItem | null>(null)
   const hadRequest = useRef(hasRequest)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [cardFits, setCardFits] = useState<boolean | null>(null)
 
   const lastItem = items?.at(-1)
   const scrollSignal = `${items?.length}:${lastItem?.kind === 'assistant' ? lastItem.text.length : 0}`
@@ -83,6 +98,31 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
     if (hadRequest.current && !hasRequest && document.activeElement === document.body) composerRef.current?.focus()
     hadRequest.current = hasRequest
   }, [hasRequest])
+
+  const isSingle = layout === 'single'
+  const isFound = items !== undefined
+  useEffect(() => {
+    const element = rootRef.current
+    if (!isSingle || !element) return
+    const measure = () => {
+      const rootStyle = getComputedStyle(document.documentElement)
+      const rem = Number.parseFloat(rootStyle.fontSize)
+      setCardFits(hasRoomForCard(element.clientWidth, rootStyle.getPropertyValue('--chat-width').trim(), rem))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [isSingle, isFound, chatWidth, interfaceFontSize])
+
+  const isCardOverflowing = isSingle && cardFits === false
+  useEffect(() => {
+    if (!isCardOverflowing) return
+    setThreadCardOverflow(threadId)
+    return () => {
+      if (useLayout.getState().threadCardOverflow === threadId) setThreadCardOverflow(null)
+    }
+  }, [isCardOverflowing, threadId, setThreadCardOverflow])
 
   const handleScroll = () => {
     const element = scrollRef.current
@@ -108,14 +148,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
   }
 
   // Stable, so the memoized transcript rows skip re-rendering while a reply streams.
-  const handleFork = useCallback(
-    async (fromItemId: string | null) => {
-      const forkId = await forkThread(threadId, fromItemId)
-      if (forkId) void navigate({ to: '/threads/$threadId', params: { threadId: forkId } })
-    },
-    [threadId, navigate]
-  )
-  const handleForkFrom = useCallback((itemId: string) => void handleFork(itemId), [handleFork])
+  const handleForkFrom = useCallback((itemId: string) => void fork(itemId), [fork])
 
   const handleStartNewThread = (choice: ModelChoice) => {
     useProviders.getState().setLastChoice(choice)
@@ -135,37 +168,33 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
   const isRunning = turnStartedAt !== null
   const isRemote = environmentId !== undefined
   const isOffline = isRemote && !isConnected(environment?.status)
-  const onFork = capabilities?.fork && !isRemote ? () => void handleFork(null) : undefined
-  const hasCard = layout === 'single'
-  // A lone thread gets the floating card when it has room beside the chat; splits and narrow panes get the header.
-  // With the card shown, the column narrows on both sides so it stays centred and never slides under the card.
+  const onFork = capabilities?.fork && !isRemote ? () => void fork(null) : undefined
+  // A lone thread gets the floating card when it has room beside the chat, else the top bar opens it as a popover;
+  // splits and embedded chats get the header. The column narrows on both sides so it stays centred beside the card.
+  const hasCard = isSingle && cardFits === true
   const column = cn(
     'mx-auto w-full max-w-(--chat-width) px-4',
-    hasCard && '@min-[1240px]:max-w-[min(var(--chat-width),calc(100cqw-36rem))]'
+    hasCard && 'max-w-[min(var(--chat-width),calc(100cqw-36rem))]'
   )
   return (
-    <div className='@container relative flex h-full flex-col'>
-      <ThreadHeader
-        threadId={threadId}
-        subThreads={subThreads}
-        showTitle={layout === 'split'}
-        className={hasCard ? '@min-[1240px]:hidden' : undefined}
-        onFork={onFork}
-      />
+    <div ref={rootRef} className='@container relative flex h-full flex-col'>
+      {isSingle ? null : (
+        <ThreadHeader threadId={threadId} subThreads={subThreads} showTitle={layout === 'split'} onFork={onFork} />
+      )}
       {hasCard ? (
         <ThreadCard
           threadId={threadId}
           location={location}
           subThreads={subThreads}
           onFork={onFork}
-          className='absolute top-3 right-4 z-10 hidden @min-[1240px]:flex'
+          className='absolute top-3 right-4 z-10'
         />
       ) : null}
       <div className='relative min-h-0 flex-1'>
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className={cn('h-full [scrollbar-gutter:stable_both-edges] overflow-y-auto', hasCard && '@min-[1240px]:pt-3')}
+          className={cn('h-full [scrollbar-gutter:stable_both-edges] overflow-y-auto', isSingle && 'pt-3')}
         >
           <div className={cn(column, 'flex flex-col gap-3 pt-2 pb-6')}>
             <ChatTranscript
@@ -173,8 +202,8 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
               items={items}
               subThreads={subThreads}
               isRunning={isRunning}
-              onEdit={capabilities?.rewind && !isRemote ? setEditing : undefined}
-              onForkFrom={capabilities?.fork && !isRemote ? handleForkFrom : undefined}
+              onEdit={capabilities?.rewind && !isRemote && runsOn === null ? setEditing : undefined}
+              onForkFrom={capabilities?.fork && !isRemote && runsOn === null ? handleForkFrom : undefined}
             />
             {turnStartedAt !== null ? <WorkingIndicator startedAt={turnStartedAt} /> : null}
           </div>
@@ -201,11 +230,15 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
           isHidden={hasRequest || isOffline}
           autoFocus={autoFocus}
           choice={savedChoice ?? defaultChoice(agent)}
+          projectId={projectId}
           projectPath={projectPath}
           isRunning={isRunning}
+          threadId={threadId}
           history={promptHistory(items)}
           threadProvider={agent}
           environmentId={environmentId}
+          runsOn={environmentId === undefined && projectId !== null && !hasWorktree ? runsOn : undefined}
+          onRunsOnChange={(next) => changeRunsOn(threadId, next)}
           onChoiceChange={(choice) => void changeChoice(threadId, choice)}
           onStartNewThread={handleStartNewThread}
           onSubmit={handleSubmit}

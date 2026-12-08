@@ -513,7 +513,7 @@ impl Agent {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "macos"))]
     fn for_test(data_dir: &Path, fake_tools: &Path, engine: Engine) -> Self {
         Self {
             data_dir: data_dir.to_path_buf(),
@@ -1069,6 +1069,7 @@ mod tests {
         );
     }
 
+    #[cfg(target_os = "macos")]
     fn fake_agent(fake: &Fake) -> Agent {
         let root = fake.dir.path();
         let calls = root.join("calls.log");

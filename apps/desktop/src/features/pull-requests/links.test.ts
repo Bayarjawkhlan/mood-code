@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findPullRequests, samePullRequest } from './links'
+import { findPullRequests, mentionsPullRequest, samePullRequest } from './links'
 
 const REPOS = ['Bayarjawkhlan/mood-code', 'acme/app']
 
@@ -72,5 +72,13 @@ describe('samePullRequest', () => {
   it('compares repositories without case', () => {
     expect(samePullRequest({ repo: 'Acme/App', number: 1 }, { repo: 'acme/app', number: 1 })).toBe(true)
     expect(samePullRequest({ repo: 'acme/app', number: 1 }, { repo: 'acme/app', number: 2 })).toBe(false)
+  })
+})
+
+describe('mentionsPullRequest', () => {
+  it('needs a GitHub pull request URL, not github.com anywhere', () => {
+    expect(mentionsPullRequest('Opened https://github.com/acme/app/pull/12')).toBe(true)
+    expect(mentionsPullRequest('https://evil.example/github.com/acme/app/pull/12')).toBe(false)
+    expect(mentionsPullRequest('see github.com/acme/app')).toBe(false)
   })
 })

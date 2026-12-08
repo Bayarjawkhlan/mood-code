@@ -189,6 +189,17 @@ export const commands = [
     "threadId": "t1",
     "requestId": "q1",
     "answers": null
+  },
+  {
+    "type": "fileWrite",
+    "projectId": "p1",
+    "path": "src/main.rs",
+    "text": "fn main() {}\n"
+  },
+  {
+    "type": "desktopTerminalOpen",
+    "cols": 120,
+    "rows": 32
   }
 ] satisfies Array<Command>
 
@@ -221,6 +232,16 @@ export const results = [
         "color": "violet",
         "pinned": true,
         "archived": false
+      },
+      {
+        "id": "env-1~proj-2",
+        "name": "Server",
+        "path": "/home/me/server",
+        "shortName": "SE",
+        "color": "blue",
+        "pinned": false,
+        "archived": false,
+        "environmentName": "Studio"
       }
     ]
   },
@@ -263,7 +284,8 @@ export const results = [
         "limit": {
           "resetsAt": 1765080000000
         },
-        "preview": "Usage limit reached"
+        "preview": "Usage limit reached",
+        "environmentName": "Studio"
       }
     ]
   },
@@ -596,6 +618,15 @@ export const results = [
   },
   {
     "type": "desktopSetChoice"
+  },
+  {
+    "type": "fileWrite",
+    "path": "src/main.rs",
+    "size": 13
+  },
+  {
+    "type": "desktopTerminalOpen",
+    "terminalId": "7"
   },
   {
     "type": "desktopAnswerQuestion"

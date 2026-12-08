@@ -3,4 +3,4 @@ import type { LimitView } from "./LimitView.ts";
 import type { PullRequestView } from "./PullRequestView.ts";
 import type { ThreadStatus } from "./ThreadStatus.ts";
 
-export type ThreadSummary = { id: string, projectId: string | null, title: string, agent: string, status: ThreadStatus, turnStartedAt: number | null, lastActivityAt: number, unread: boolean, pinned: boolean, snoozedUntil: number | null, settledAt: number | null, pendingApprovals: number, pendingQuestions?: number, queued: number, subThreadsRunning: number, limit: LimitView | null, pullRequest?: PullRequestView, preview: string, };
+export type ThreadSummary = { id: string, projectId: string | null, title: string, agent: string, status: ThreadStatus, turnStartedAt: number | null, lastActivityAt: number, unread: boolean, pinned: boolean, snoozedUntil: number | null, settledAt: number | null, pendingApprovals: number, pendingQuestions?: number, queued: number, subThreadsRunning: number, limit: LimitView | null, pullRequest?: PullRequestView, preview: string, environmentName?: string, };

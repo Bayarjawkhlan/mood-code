@@ -40,5 +40,7 @@
     "choice": { "instanceId": "claude", "model": null, "effort": null, "fast": false, "ultracode": false, "access": "ask" }
   },
   { "type": "desktopAnswerQuestion", "threadId": "t1", "requestId": "q1", "answers": ["Yes"] },
-  { "type": "desktopAnswerQuestion", "threadId": "t1", "requestId": "q1", "answers": null }
+  { "type": "desktopAnswerQuestion", "threadId": "t1", "requestId": "q1", "answers": null },
+  { "type": "fileWrite", "projectId": "p1", "path": "src/main.rs", "text": "fn main() {}\n" },
+  { "type": "desktopTerminalOpen", "cols": 120, "rows": 32 }
 ]

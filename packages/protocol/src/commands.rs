@@ -9,6 +9,7 @@ use crate::views::{
 pub const DEFAULT_TRANSCRIPT_LIMIT: u32 = 50;
 pub const MAX_TRANSCRIPT_LIMIT: u32 = 200;
 pub const MAX_FILE_READ_BYTES: u32 = 1024 * 1024;
+pub const MAX_FILE_WRITE_BYTES: usize = 2 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -163,6 +164,17 @@ pub enum Command {
         request_id: String,
         answers: Option<Vec<String>>,
     },
+    // Replaces the whole file, or creates it in a folder that exists; the result is `fileWrite`.
+    FileWrite {
+        project_id: String,
+        path: String,
+        text: String,
+    },
+    // A shell in the home folder, outside any project.
+    DesktopTerminalOpen {
+        cols: u16,
+        rows: u16,
+    },
     // Lets the desktop parse the request id of a command it doesn't know and answer `unknownCommand`.
     #[serde(other)]
     #[cfg_attr(feature = "ts", ts(skip))]
@@ -272,6 +284,13 @@ pub enum CommandResult {
     },
     DesktopSetChoice,
     DesktopAnswerQuestion,
+    FileWrite {
+        path: String,
+        size: u64,
+    },
+    DesktopTerminalOpen {
+        terminal_id: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -295,6 +314,8 @@ impl Command {
                 | Self::DesktopStart { .. }
                 | Self::DesktopSetChoice { .. }
                 | Self::DesktopAnswerQuestion { .. }
+                | Self::FileWrite { .. }
+                | Self::DesktopTerminalOpen { .. }
         )
     }
 }

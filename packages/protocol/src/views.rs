@@ -70,6 +70,10 @@ pub struct ThreadSummary {
     #[cfg_attr(feature = "ts", ts(optional))]
     pub pull_request: Option<PullRequestView>,
     pub preview: String,
+    // Set on a thread a remote environment runs; the main desktop relays it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub environment_name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -83,6 +87,9 @@ pub struct ProjectView {
     pub color: String,
     pub pinned: bool,
     pub archived: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub environment_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

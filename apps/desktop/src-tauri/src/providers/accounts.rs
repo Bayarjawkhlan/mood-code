@@ -141,6 +141,20 @@ pub(crate) fn codex_sign_in_command(config_dir: Option<&str>) -> String {
     }
 }
 
+pub(crate) fn claude_sign_out_command(config_dir: Option<&str>) -> String {
+    match config_dir {
+        None => "claude auth logout".into(),
+        Some(dir) => format!("CLAUDE_CONFIG_DIR={} claude auth logout", shell_quote(dir)),
+    }
+}
+
+pub(crate) fn codex_sign_out_command(config_dir: Option<&str>) -> String {
+    match config_dir {
+        None => "codex logout".into(),
+        Some(dir) => format!("CODEX_HOME={} codex logout", shell_quote(dir)),
+    }
+}
+
 pub(crate) fn claude_keychain_service(config_dir: Option<&str>) -> String {
     match config_dir {
         None => CLAUDE_KEYCHAIN_SERVICE.into(),
@@ -453,6 +467,18 @@ mod tests {
             Some("Pro")
         );
         assert_eq!(claude_plan(None, Some("default_claude_max_5x")), None);
+    }
+
+    #[test]
+    fn sign_out_commands_quote_the_folder() {
+        assert_eq!(
+            claude_sign_out_command(Some("/Users/me/it's")),
+            format!(
+                "CLAUDE_CONFIG_DIR={} claude auth logout",
+                shell_quote("/Users/me/it's")
+            )
+        );
+        assert_eq!(codex_sign_out_command(None), "codex logout");
     }
 
     #[test]

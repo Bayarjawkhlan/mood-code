@@ -46,6 +46,10 @@ pub trait Provider: Sync {
         &[]
     }
     fn sign_in_command(&self, config_dir: Option<&str>) -> String;
+    // None when the CLI has no non-interactive logout.
+    fn sign_out_command(&self, _config_dir: Option<&str>) -> Option<String> {
+        None
+    }
     fn profile(&self, config_dir: Option<&str>, env: &[(String, String)]) -> Profile;
 }
 

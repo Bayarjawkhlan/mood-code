@@ -137,7 +137,7 @@ export type Settings = {
 
 export type SettingsField = keyof Settings
 
-type BooleanField = { [K in SettingsField]: Settings[K] extends boolean ? K : never }[SettingsField]
+export type BooleanField = { [K in SettingsField]: Settings[K] extends boolean ? K : never }[SettingsField]
 
 export type SettingsRowDef = {
   field: SettingsField

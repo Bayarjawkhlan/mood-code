@@ -60,6 +60,9 @@ clients that arrive through an SSH tunnel.
 - From a phone, a `sendPrompt` or `startThread` whose text starts with `/` (after spaces) gets `badRequest`: agent
   CLIs read it as a command (`/model`, `/permissions`). `bridge.rs` refuses it before it reaches the web view.
 - `desktop*` commands from a phone get `badRequest`, and desktop-only events never reach a phone (`hub.rs`).
+- A phone changes a desktop setting only through `setServerSetting`, which `settingsPatch` in
+  `src/features/remote/settings.ts` checks against `PHONE_TOGGLES` and the known access levels and accounts. Add a
+  switch there, never a free key. Emails leave the computer masked (`maskEmail`); tokens, paths and commands never do.
 - Every pairing waits for **Allow** on the desktop; there is no setting to skip it. A desktop code is 80 bits because
   hs1's token id lets anyone who sees it test guesses offline; the fingerprints on both screens are the second check,
   and the key request is answered only while a code is live. The one exception is an SSH grant: a file in `ssh-grants/` owned by this user and not writable by

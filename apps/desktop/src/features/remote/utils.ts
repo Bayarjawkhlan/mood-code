@@ -11,6 +11,7 @@ import type {
   Outcome,
   ProjectView,
   QuestionView,
+  ServerSettingsView,
   SubThreadView,
   ThreadStatus,
   ThreadSummary
@@ -27,10 +28,11 @@ import {
   retainRemoteThread,
   trackRelayedTerminal
 } from '@/features/environments/utils'
-import { useProviders } from '@/features/models/store'
-import { pickerModels } from '@/features/models/utils'
+import { signInInTerminal, signOutInTerminal, useProviders } from '@/features/models/store'
+import { pickerModels, providerLabel } from '@/features/models/utils'
 import { latestPullRequest } from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
+import { commitInstanceOf, defaultChoiceOf } from '@/features/settings/utils'
 import { closePtyTerminal, isPtyOpen, openPhoneTerminal, phoneTerminals } from '@/features/terminal/utils'
 import { questionsSummary } from '@/features/threads/questions'
 import { useApprovals, useQuestions } from '@/features/threads/store'
@@ -74,6 +76,7 @@ import type {
 import {
   APPROVAL_DETAIL_MAX_BYTES,
   CATALOG_WAIT_MS,
+  LIMITS_WAIT_MS,
   MAX_PHONE_TERMINALS,
   MAX_SNOOZE_MS,
   MESSAGE_TEXT_MAX_BYTES,
@@ -90,6 +93,7 @@ import {
 import { desktopInput, handleDesktopCommand, isLocal } from './desktop'
 import { baselineWatched, diffDesktop } from './desktop-sync'
 import { choiceFromPick, providerViews, toModelPick, validImages } from './new-thread'
+import { accountCommand, limitsViews, serverSettingsView, settingsPatch, usageView } from './settings'
 import { useRemote } from './store'
 import type {
   DesktopPublished,
@@ -579,6 +583,21 @@ const loadCatalogs = async () => {
   ])
 }
 
+const currentServerSettings = () => {
+  const { instances, statuses } = useProviders.getState()
+  const settings = useSettings.getState()
+  const defaultInstance = commitInstanceOf(settings.defaultAgent, settings.defaultInstance, instances)
+  return serverSettingsView({ settings, defaultInstance, instances, statuses })
+}
+
+const refreshLimits = async () => {
+  const { instances, refreshUsage } = useProviders.getState()
+  await Promise.race([
+    Promise.all(instances.filter((instance) => instance.enabled).map((instance) => refreshUsage(instance.id))),
+    new Promise((resolve) => setTimeout(resolve, LIMITS_WAIT_MS))
+  ])
+}
+
 // The phone gets this Mac's relay ids for the other machine's terminals, so its later input comes back here.
 const relayTerminals = async (environmentId: string, terminalIds: Array<string>) => {
   const ids = await ipc.remoteTerminalRelay(environmentId, terminalIds)
@@ -806,6 +825,35 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       setThreadArchived(thread.id, command.archived)
       return ok({ type: 'archive' })
     }
+    case 'getServerSettings':
+      return ok({ type: 'getServerSettings', settings: currentServerSettings() })
+    case 'setServerSetting': {
+      const { instances, setLastChoice } = useProviders.getState()
+      const change = settingsPatch(command.change, instances)
+      if (!change.ok) return failure('badRequest', change.message)
+      useSettings.getState().update(change.patch)
+      // The next new thread starts from the last pick, so a changed default replaces it, as on the desktop.
+      const choice = change.appliesDefault ? defaultChoiceOf(useSettings.getState(), instances) : null
+      if (choice) setLastChoice(choice)
+      return ok({ type: 'setServerSetting', settings: currentServerSettings() })
+    }
+    case 'accountAction': {
+      const { instances, statuses } = useProviders.getState()
+      const account = accountCommand(command.providerId, command.action, instances, statuses)
+      if (!account.ok) return failure(account.code, account.message)
+      if (command.action === 'signIn') signInInTerminal(account.instance, account.command)
+      else signOutInTerminal(account.instance, account.command)
+      return ok({ type: 'accountAction' })
+    }
+    case 'getUsage': {
+      const dashboard = await ipc.usageDashboard(command.range, null, true)
+      return ok({ type: 'getUsage', usage: usageView(dashboard, command.range, providerLabel) })
+    }
+    case 'getUsageLimits': {
+      await refreshLimits()
+      const { instances, usage } = useProviders.getState()
+      return ok({ type: 'getUsageLimits', providers: limitsViews(instances, usage) })
+    }
     case 'terminalList': {
       const project = projectOf(command.projectId)
       if (!project) return noProject(command.projectId)
@@ -903,6 +951,7 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
 }
 
 let published = emptyPublished()
+let publishedSettings: ServerSettingsView | null = null
 let desktopPublished: DesktopPublished | null = null
 let desktops = 0
 let watched = new Set<string>()
@@ -925,6 +974,11 @@ const tick = () => {
   dirty = false
   const { events, next } = diffPublished(published, publishInput(), nextEpoch)
   published = next
+  const settings = currentServerSettings()
+  if (publishedSettings !== null && !sameView(publishedSettings, settings)) {
+    events.push({ type: 'serverSettingsChanged', settings })
+  }
+  publishedSettings = settings
   if (desktops > 0) {
     const desktop = diffDesktop(desktopPublished, desktopInput(watched))
     desktopPublished = desktop.next
@@ -938,6 +992,7 @@ const tick = () => {
 const startPublisher = () => {
   if (timer !== null) return
   published = diffPublished(emptyPublished(), publishInput(), nextEpoch).next
+  publishedSettings = currentServerSettings()
   const markDirty = () => {
     dirty = true
   }
@@ -945,7 +1000,8 @@ const startPublisher = () => {
     useWorkspace.subscribe(markDirty),
     useApprovals.subscribe(markDirty),
     useQuestions.subscribe(markDirty),
-    useProviders.subscribe(markDirty)
+    useProviders.subscribe(markDirty),
+    useSettings.subscribe(markDirty)
   ]
   timer = setInterval(tick, PUBLISH_INTERVAL_MS)
 }
@@ -956,6 +1012,7 @@ const stopPublisher = () => {
   stopListening.forEach((stop) => stop())
   stopListening = []
   published = emptyPublished()
+  publishedSettings = null
   desktopPublished = null
 }
 

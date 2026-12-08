@@ -443,6 +443,8 @@ pub fn capabilities() -> Vec<String> {
         capability::NEW_THREAD,
         capability::PROMPT_IMAGES,
         capability::ARCHIVE,
+        capability::SERVER_SETTINGS,
+        capability::USAGE,
     ]
     .into_iter()
     .map(String::from)

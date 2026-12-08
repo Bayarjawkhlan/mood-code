@@ -364,6 +364,8 @@ export type ProviderInstanceStatus = {
   plan: string | null
   // A shell command to run in a terminal tab; null when signed in.
   signInCommand: string | null
+  // A shell command that signs out without a browser; null when signed out or the CLI has none.
+  signOutCommand: string | null
   installHint: string
   // Unix milliseconds.
   checkedAt: number

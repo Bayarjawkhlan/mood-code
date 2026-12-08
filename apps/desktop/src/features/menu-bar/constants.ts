@@ -130,6 +130,7 @@ export const MENUS: ReadonlyArray<MenuDef> = [
       command(msg`Back`, 'view.back'),
       command(msg`Forward`, 'view.forward'),
       SEPARATOR,
+      command(msg`Inbox`, 'view.inbox'),
       command(msg`Go to File…`, 'editor.quickOpen'),
       {
         kind: 'submenu',
@@ -153,6 +154,9 @@ export const MENUS: ReadonlyArray<MenuDef> = [
       command(msg`Stop`, 'thread.stop'),
       command(msg`Choose Model…`, 'thread.modelPicker'),
       command(msg`Dictation`, 'thread.dictate'),
+      SEPARATOR,
+      command(msg`Mark as Unread`, 'thread.markUnread'),
+      command(msg`Mark as Read`, 'thread.markRead'),
       SEPARATOR,
       command(msg`Close Split`, 'thread.closeSplit')
     ]

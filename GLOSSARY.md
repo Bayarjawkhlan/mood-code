@@ -43,6 +43,13 @@ snoozing or archiving it takes the pin away; auto-settle leaves it alone.
 **Archived thread**: a thread the user hid from the thread list without deleting it; its history is kept. Unlike a
 settled thread it is not listed at all, only in Settings → Archive, where it is restored or deleted.
 
+**Unread thread**: a thread whose finished turn the user has not opened yet, or one marked unread by hand; it shows
+a blue dot until opened.
+
+**Inbox**: the page that lists, across every project and environment, the threads that need the user (approvals,
+questions, failed turns not yet opened), the ones working, and finished unread ones. Its count is Needs you plus
+unread.
+
 **Usage**: how much of an account's rate-limit windows (5-hour, weekly, weekly per model) is left, and when
 each resets.
 

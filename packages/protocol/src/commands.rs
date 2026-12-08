@@ -140,6 +140,11 @@ pub enum Command {
         thread_id: String,
         settled: bool,
     },
+    // Only sent to a desktop that lists `unread.v1`; an older one answers unknownCommand.
+    MarkUnread {
+        thread_id: String,
+        unread: bool,
+    },
     TerminalList {
         project_id: String,
     },
@@ -321,6 +326,7 @@ pub enum CommandResult {
     },
     Snooze,
     Settle,
+    MarkUnread,
     TerminalList {
         terminals: Vec<TerminalView>,
     },
@@ -450,6 +456,7 @@ impl Command {
             | Self::GetSnoozeOptions
             | Self::Snooze { .. }
             | Self::Settle { .. }
+            | Self::MarkUnread { .. }
             | Self::TerminalList { .. }
             | Self::TerminalOpen { .. }
             | Self::TerminalInput { .. }

@@ -6,7 +6,7 @@ Inside `src/`, a file goes in the folder that owns its job.
   resizable panels (left sidebar, outlet, editor with the bottom panel under it, right sidebar), the shortcut handler,
   app-wide dialogs and effects. Settings is a dialog (`features/settings`), not a route.
 - `routes/threads/route.tsx` is a layout route: it renders the thread splits (`features/splits`) from the store. Its
-  children (`$threadId`, `$threadId_.$subThreadId`, `schedules`, `schedules_.$scheduleId`) have no component; the
+  children (`$threadId`, `$threadId_.$subThreadId`, `inbox`, `schedules`, `schedules_.$scheduleId`) have no component; the
   URL only says what the focused split shows.
 - `features/shell/`: the window chrome: title row, top bar, app mark, and the layout store (panel visibility, widths).
 - `features/<feature>/`: feature-owned UI, state, types and helpers.

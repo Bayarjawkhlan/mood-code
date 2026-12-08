@@ -52,6 +52,7 @@ import {
   projectColor,
   projectShortName,
   runningSubagents,
+  setThreadUnread,
   settleThread,
   snoozeChoiceUntil,
   snoozeChoices,
@@ -594,7 +595,8 @@ const relayCommand = async (command: Command, deviceId: string): Promise<Outcome
     case 'answerApproval':
     case 'answerQuestion':
     case 'snooze':
-    case 'settle': {
+    case 'settle':
+    case 'markUnread': {
       const key = remoteThreadKey(command.threadId)
       return key ? relayToEnvironment(key.environmentId, { ...command, threadId: key.id }) : null
     }
@@ -782,6 +784,11 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       if (!liveThread(command.threadId)) return noThread(command.threadId)
       settleThread(command.threadId, command.settled)
       return ok({ type: 'settle' })
+    }
+    case 'markUnread': {
+      if (!liveThread(command.threadId)) return noThread(command.threadId)
+      setThreadUnread(command.threadId, command.unread)
+      return ok({ type: 'markUnread' })
     }
     case 'terminalList': {
       const project = projectOf(command.projectId)

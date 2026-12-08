@@ -138,6 +138,11 @@ export const commands = [
     "settled": true
   },
   {
+    "type": "markUnread",
+    "threadId": "thr-1",
+    "unread": true
+  },
+  {
     "type": "terminalList",
     "projectId": "proj-1"
   },
@@ -632,6 +637,9 @@ export const results = [
   },
   {
     "type": "settle"
+  },
+  {
+    "type": "markUnread"
   },
   {
     "type": "terminalList",

@@ -5,6 +5,7 @@ import {
   CAPABILITY_PROMPT_IMAGES,
   CAPABILITY_TERMINAL,
   CAPABILITY_THREADS,
+  CAPABILITY_UNREAD,
   CLOSE_CODES,
   type ChatItemView,
   type Command,
@@ -488,6 +489,10 @@ function answer(command: Command, connection: Connection): Answer {
           : { status: 'idle', settledAt: null }
       )
       return { result: { type: 'settle' } }
+    case 'markUnread':
+      if (!threads.has(command.threadId)) return notFound(`thread ${command.threadId}`)
+      updateThread(command.threadId, { unread: command.unread })
+      return { result: { type: 'markUnread' } }
     case 'terminalList':
       return {
         result: {
@@ -650,7 +655,8 @@ function serve(end: DesktopEnd) {
                 CAPABILITY_TERMINAL,
                 CAPABILITY_FILES,
                 CAPABILITY_NEW_THREAD,
-                CAPABILITY_PROMPT_IMAGES
+                CAPABILITY_PROMPT_IMAGES,
+                CAPABILITY_UNREAD
               ],
               desktopReady: true,
               serverTime: Date.now()

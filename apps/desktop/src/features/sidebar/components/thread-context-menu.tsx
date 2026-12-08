@@ -18,7 +18,7 @@ import { useCanOpenInSplit } from '@/features/splits/utils'
 import { forkThread } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
-import { setThreadArchived, setThreadPinned, settleThread } from '@/features/workspace/utils'
+import { setThreadArchived, setThreadPinned, setThreadUnread, settleThread } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import {
   AlarmClockIcon,
@@ -28,6 +28,8 @@ import {
   FolderIcon,
   GitBranchIcon,
   GitForkIcon,
+  MailIcon,
+  MailOpenIcon,
   PinIcon,
   PinOffIcon,
   RotateCcwIcon,
@@ -113,6 +115,10 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
             <Trans>Project settings…</Trans>
           </ContextMenuItem>
           <ContextMenuSeparator />
+          <ContextMenuItem onSelect={() => setThreadUnread(thread.id, !thread.unread)}>
+            {thread.unread ? <MailOpenIcon /> : <MailIcon />}
+            {thread.unread ? t`Mark as read` : t`Mark as unread`}
+          </ContextMenuItem>
           <ContextMenuItem onSelect={() => setThreadPinned(thread.id, !isPinned)}>
             {isPinned ? <PinOffIcon /> : <PinIcon />}
             {isPinned ? t`Unpin thread` : t`Pin thread`}

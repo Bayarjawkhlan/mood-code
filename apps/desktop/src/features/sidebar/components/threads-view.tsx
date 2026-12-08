@@ -6,6 +6,7 @@ import { Link } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { InboxButton } from '@/features/inbox/components/inbox-button'
 import { ComboKeys } from '@/features/shortcuts/components/combo-keys'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useCommandKeys } from '@/features/shortcuts/store'
@@ -75,6 +76,7 @@ export const ThreadsView = ({ now }: ThreadsViewProps) => {
           ) : null}
         </div>
         <ProjectFilter />
+        <InboxButton />
         <IconTooltip label={t`Schedules`}>
           <Link
             to='/threads/schedules'

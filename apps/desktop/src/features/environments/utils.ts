@@ -456,6 +456,11 @@ export const remoteSettle = (threadId: string, settled: boolean) => {
   if (key) void requestEnvironment(key.environmentId, { type: 'settle', threadId: key.id, settled })
 }
 
+export const remoteMarkUnread = (threadId: string, unread: boolean) => {
+  const key = remoteThreadKey(threadId)
+  if (key) void requestEnvironment(key.environmentId, { type: 'markUnread', threadId: key.id, unread })
+}
+
 export const remoteSnooze = (threadId: string, until: number | null) => {
   const key = remoteThreadKey(threadId)
   if (key) void requestEnvironment(key.environmentId, { type: 'snooze', threadId: key.id, until })

@@ -1,4 +1,5 @@
 import { useLingui } from '@lingui/react/macro'
+import { InboxView } from '@/features/inbox/components/inbox-view'
 import { SchedulePane } from '@/features/schedules/components/schedule-pane'
 import { SubThreadView } from '@/features/threads/components/sub-thread-view'
 import { ThreadChat } from '@/features/threads/components/thread-chat'
@@ -29,7 +30,9 @@ export const SplitPane = ({ split, index, isFocused, isSplit }: SplitPaneProps) 
       className='flex h-full min-w-0 flex-col'
     >
       <div className='min-h-0 flex-1'>
-        {split.page ? (
+        {split.page?.kind === 'inbox' ? (
+          <InboxView />
+        ) : split.page ? (
           <SchedulePane page={split.page} />
         ) : split.subId === null ? (
           <ThreadChat

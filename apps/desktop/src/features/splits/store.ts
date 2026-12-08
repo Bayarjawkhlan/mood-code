@@ -122,7 +122,7 @@ export const splitsSnapshot = () => {
 const parsePage = (raw: unknown): SplitPage | null => {
   if (typeof raw !== 'object' || raw === null) return null
   const { kind, scheduleId } = raw as Record<string, unknown>
-  if (kind === 'schedules') return { kind }
+  if (kind === 'schedules' || kind === 'inbox') return { kind }
   return kind === 'schedule' && typeof scheduleId === 'string' ? { kind, scheduleId } : null
 }
 

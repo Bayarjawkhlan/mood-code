@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Outlet, createRootRoute, useParams } from '@tanstack/react-router'
+import { Outlet, createRootRoute, useMatch, useNavigate, useParams } from '@tanstack/react-router'
 import { usePanelRef } from 'react-resizable-panels'
 import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
@@ -15,6 +15,7 @@ import { CommitDialog } from '@/features/git/components/commit-dialog'
 import { useGit } from '@/features/git/store'
 import { IdeWorkbench } from '@/features/ide-window/components/ide-workbench'
 import { syncAcrossWindows, watchSettingsRequests } from '@/features/ide-window/utils'
+import { watchTray } from '@/features/inbox/utils'
 import { watchMemory } from '@/features/memory/utils'
 import { watchDockBadge, watchNotificationClicks } from '@/features/notifications/utils'
 import { PullRequestsDialog } from '@/features/pull-requests/components/pull-requests-dialog'
@@ -50,6 +51,8 @@ export const Route = createRootRoute({ component: isIdeWindow ? IdeWorkbench : P
 
 function Page() {
   const { threadId } = useParams({ strict: false })
+  const navigate = useNavigate()
+  const isInbox = useMatch({ from: '/threads/inbox', shouldThrow: false }) !== undefined
 
   const location = useActiveLocation()
   const shownRoot = location?.root ?? null
@@ -92,6 +95,8 @@ function Page() {
   useEffect(() => watchNotificationClicks({ thread: openThreadById, terminal: revealTerminalTab }), [])
 
   useEffect(() => watchDockBadge(), [])
+
+  useEffect(() => watchTray(navigate), [navigate])
 
   useEffect(() => watchRemote(), [])
 
@@ -152,7 +157,7 @@ function Page() {
   }
 
   const hasEditorArea = hasEditor || terminalOpen
-  const hasThreadArea = threadId !== undefined || draftOpen || !hasEditorArea
+  const hasThreadArea = threadId !== undefined || isInbox || draftOpen || !hasEditorArea
   return (
     <>
       <ResizablePanelGroup orientation='horizontal' className='h-full' onLayoutChanged={handleOuterLayoutChanged}>

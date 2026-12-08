@@ -442,6 +442,7 @@ pub fn capabilities() -> Vec<String> {
         capability::DESKTOP,
         capability::NEW_THREAD,
         capability::PROMPT_IMAGES,
+        capability::UNREAD,
     ]
     .into_iter()
     .map(String::from)

@@ -19,6 +19,7 @@ import { ApprovalCard } from '@/features/chat/approval-card'
 import { ChatItem } from '@/features/chat/chat-item'
 import { Composer } from '@/features/chat/composer'
 import { QuestionCard } from '@/features/chat/question-card'
+import { markOpenedRead } from '@/features/threads/thread-actions'
 import { showActions } from '@/lib/action-sheet'
 import { type PickedImage, promptImages } from '@/lib/pick-images'
 import { elapsed } from '@/lib/time'
@@ -26,7 +27,7 @@ import { useKeyboardVisible } from '@/lib/use-keyboard-visible'
 import { useNow } from '@/lib/use-now'
 import { i18n } from '@/locales/i18n'
 import { useActiveDesktop, useCapability, useConnection } from '@/stores/connection'
-import { patchThread, useProject, useThread } from '@/stores/threads'
+import { useProject, useThread } from '@/stores/threads'
 import { transcriptKey, useDetail, useTranscript } from '@/stores/transcripts'
 import { useTheme } from '@/theme/use-theme'
 
@@ -113,7 +114,7 @@ export default function ThreadScreen() {
   }, [threadId, subThreadId])
 
   useEffect(() => {
-    if (thread?.unread && !subThreadId) patchThread(threadId, { unread: false })
+    if (thread?.unread && !subThreadId) markOpenedRead(threadId)
   }, [thread?.unread, threadId, subThreadId])
 
   const running = subThreadId

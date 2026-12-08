@@ -86,6 +86,10 @@ capability before sending any of them: an older desktop refuses a `startThread` 
 A desktop that lists `promptImages.v1` takes `images` on `sendPrompt`, and a prompt with images and no text. An older
 desktop ignores the field and sends the text alone, so a client checks the capability before offering to attach.
 
+A desktop that lists `unread.v1` takes `markUnread`: the phone marks a thread read when it opens it and unread by hand,
+and the desktop's thread list follows. An older desktop answers `unknownCommand`, so a client checks the capability
+first and keeps its read mark local.
+
 ## Plaintext signals are advisory
 
 WebSocket close codes (4403 included) and `hsError` frames travel in plaintext, so anyone on the path can forge them.

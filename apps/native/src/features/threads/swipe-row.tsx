@@ -19,7 +19,7 @@ import { scheduleOnRN } from 'react-native-worklets'
 
 import { Icon, type IconName } from '@/components/icon'
 import { Txt } from '@/components/text'
-import { refreshSnoozeOptions, settle, snooze, wake } from '@/features/threads/thread-actions'
+import { markUnread, refreshSnoozeOptions, settle, snooze, wake } from '@/features/threads/thread-actions'
 import { showActions } from '@/lib/action-sheet'
 import { readableTextOn } from '@/lib/color'
 import { useThreads } from '@/stores/threads'
@@ -144,14 +144,22 @@ function ButtonSlot({ metrics, label, icon, fill, iconColor, fade, onPress }: Bu
 
 export function useRowAccessibilityActions(thread: ThreadSummary) {
   const { t } = useLingui()
+  const unreadAction = thread.unread
+    ? { name: 'markRead', label: t`Mark as read` }
+    : { name: 'markUnread', label: t`Mark as unread` }
   const accessibilityActions = isSettled(thread)
-    ? [{ name: 'restore', label: t`Restore` }]
+    ? [{ name: 'restore', label: t`Restore` }, unreadAction]
     : [
         { name: 'settle', label: t`Settle` },
-        thread.status === 'snoozed' ? { name: 'wake', label: t`Wake` } : { name: 'snooze', label: t`Snooze` }
+        thread.status === 'snoozed' ? { name: 'wake', label: t`Wake` } : { name: 'snooze', label: t`Snooze` },
+        unreadAction
       ]
   const onAccessibilityAction = ({ nativeEvent }: AccessibilityActionEvent) => {
     switch (nativeEvent.actionName) {
+      case 'markRead':
+        return void markUnread(thread, false)
+      case 'markUnread':
+        return void markUnread(thread, true)
       case 'restore':
         return void settle(thread, false)
       case 'settle':

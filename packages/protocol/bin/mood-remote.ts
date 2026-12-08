@@ -45,6 +45,7 @@ const USAGE = `mood-remote <command> [args] [--key file] [--address host] [--por
   snooze-options                     the desktop's snooze menu
   snooze <threadId> <until ms | option id | clear>
   settle <threadId> [--undo]
+  unread <threadId> [--undo]         mark a thread unread, or read with --undo
   watch <threadId> [--seconds n]     print events for a thread
   terminal <projectId> [--run text] [--seconds n] [--list] [--attach id]
   ls <projectId> [path]              list a folder in a project
@@ -403,6 +404,15 @@ const main = async () => {
           type: 'settle',
           threadId: args[0] ?? fail('settle needs a thread id'),
           settled: !flags.undo
+        })
+      )
+      return done()
+    case 'unread':
+      print(
+        await run(client, {
+          type: 'markUnread',
+          threadId: args[0] ?? fail('unread needs a thread id'),
+          unread: !flags.undo
         })
       )
       return done()

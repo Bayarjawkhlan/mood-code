@@ -22,6 +22,7 @@ export const MAIN_WINDOW_COMMANDS: ReadonlySet<string> = new Set([
   'view.back',
   'view.forward',
   'view.openIdeWindow',
+  'view.inbox',
   'simulators.open',
   'usage.openDashboard'
 ])

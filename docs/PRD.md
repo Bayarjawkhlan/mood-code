@@ -46,7 +46,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   docked at the bottom; ⌘1–⌘9 jump to threads. A row shows its running subagents count and its linked pull request
   (`#3`, coloured by state), and hovering it shows a card with the project, branch, model, running subagents and the
   linked pull requests' titles. Right-click: Open in split, Copy path, Copy branch, Project
-  settings, Pin, Snooze, Settle, Archive, Delete. Snooze menus list the user's snooze options (durations or day and
+  settings, Mark as unread (or read), Pin, Snooze, Settle, Archive, Delete. Snooze menus list the user's snooze options (durations or day and
   time, soonest first). Archived threads leave the list and are restored or deleted from
   Settings → Archive (spec `desktop/0015`). Drag a thread to a split's left or right edge to open it in a new split
   there, or onto a split to show it there (desktop/ui/0006).
@@ -56,6 +56,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   opens it as a popover; splits keep the ⋯ menu (specs `desktop/0026`, `desktop/0037`). A Claude or Codex
   turn stopped by a usage limit shows when the limit resets; the thread can resume on its own a minute after, and
   can snooze until then (spec `desktop/0018`).
+- **Inbox** (spec `desktop/0051`): the sidebar's inbox button (its badge counts Needs you plus unread), ⌘⇧I or Go →
+  Inbox open a page in the thread area that lists, across every project and environment, **Needs you** (approvals,
+  the agent's questions, failed turns not yet opened), **Working** and **Done, unread**. A row shows the project,
+  title, status, elapsed time and the reply's last line; it approves or denies an approval inline, marks read or
+  unread, snoozes and settles, and opens the thread on a click. A finished turn the user has not opened is unread
+  until opened; Mark as unread or Mark as read (row right-click, the palette, the Thread menu) sets it by hand.
 - **Agent replies**: file paths the agent writes as inline code or links, and the files named on tool cards, are links
   when the file exists (`src/greet.ts:42` too): a click opens the file at that line and selects it in the Files tree.
   Code blocks have Copy; `bash`, `sh`, `zsh`, `shell` and `console` blocks also have Run, which runs the command in a
@@ -113,7 +119,8 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Memory**: a Markdown vault at `~/.mood-code/vault` (global, `me/`, per project). The first prompt carries the note
   labels; agents read notes through a built-in MCP server; a strict curator (Claude Haiku by default) saves at most
   three changes after a thread idles or settles, each with Undo. Settings → Memory turns it off.
-- **Schedules**: own scheduler with a menu bar icon (closing the window keeps them running); each schedule is a page
+- **Schedules**: own scheduler with a menu bar icon (closing the window keeps them running; the icon shows the Needs
+  you count and lists those threads, each opening its thread, plus Open Inbox); each schedule is a page
   like a thread with a chat that edits its `INSTRUCTIONS.md`; runs are threads; "Improve from this run" proposes a
   diff to apply or discard; Claude desktop scheduled tasks import paused.
 - **Terminal**: PTY tabs per project, numbered Terminal 1, 2, 3 within the project and renumbered as tabs close;
@@ -188,10 +195,11 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Phone remote** (spec `desktop/0021`): Settings → Devices turns on an encrypted WebSocket server (off by default),
   lists the LAN and Tailscale addresses, pairs a phone by QR after an Allow with matching fingerprints, and lists and
   revokes paired devices. A paired phone lists, reads and drives threads (send, start, stop, approve, answer the
-  agent's questions, snooze, settle) with live updates, opens project terminals that also show as desktop tabs, and reads project files, all
+  agent's questions, snooze, settle, mark read or unread) with live updates, opens project terminals that also show as desktop tabs, and reads project files, all
   while the window is hidden. `packages/protocol/bin/mood-remote.ts` does the same from a terminal. The phone's thread
   list filters by environment (remembered across launches) and project in native menus, turns its header into the
-  search field, and swipes a row to Settle or Snooze; a full swipe settles (spec `native/0040`). A new thread starts
+  search field, and swipes a row to Settle or Snooze; a full swipe settles (spec `native/0040`). Opening a thread on
+  the phone marks it read on the desktop too, and a long press marks it unread or read (`unread.v1`). A new thread starts
   in one bottom sheet: **Choose project** (or **No project**) with a search field, then the same sheet turns into the
   new thread view with the project's environment and branch and a composer that attaches photos, picks the model and
   effort, dictates and sends; the thread opens with the prompt already shown (spec `native/0041`). A thread's composer

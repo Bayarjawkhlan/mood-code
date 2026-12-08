@@ -18,6 +18,7 @@ import { STICK_TO_BOTTOM_PX } from '../constants'
 import { useHasPendingRequest } from '../store'
 import {
   changeChoice,
+  changeRunsOn,
   defaultChoice,
   editFromHere,
   hasRoomForCard,
@@ -56,6 +57,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
   const turnStartedAt = useThreadField(threadId, 'turnStartedAt') ?? null
   const projectId = useThreadField(threadId, 'projectId') ?? null
   const environmentId = useThreadField(threadId, 'environmentId')
+  const runsOn = useThreadField(threadId, 'runsOn') ?? null
   const environment = useEnvironment(environmentId)
   // A remote thread's folder is on the other computer, so nothing here may read it.
   const projectPath = useWorkspace((state) =>
@@ -196,8 +198,8 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
               items={items}
               subThreads={subThreads}
               isRunning={isRunning}
-              onEdit={capabilities?.rewind && !isRemote ? setEditing : undefined}
-              onForkFrom={capabilities?.fork && !isRemote ? handleForkFrom : undefined}
+              onEdit={capabilities?.rewind && !isRemote && runsOn === null ? setEditing : undefined}
+              onForkFrom={capabilities?.fork && !isRemote && runsOn === null ? handleForkFrom : undefined}
             />
             {turnStartedAt !== null ? <WorkingIndicator startedAt={turnStartedAt} /> : null}
           </div>
@@ -229,6 +231,8 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
           history={promptHistory(items)}
           threadProvider={agent}
           environmentId={environmentId}
+          runsOn={environmentId === undefined && projectId !== null ? runsOn : undefined}
+          onRunsOnChange={(next) => changeRunsOn(threadId, next)}
           onChoiceChange={(choice) => void changeChoice(threadId, choice)}
           onStartNewThread={handleStartNewThread}
           onSubmit={handleSubmit}

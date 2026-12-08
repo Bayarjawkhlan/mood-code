@@ -1,7 +1,7 @@
 import type { ProjectView, ThreadSummary } from '@mood-code/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { environmentNames, liveEnvironmentFilter, splitThreads } from './utils'
+import { environmentNames, groupByProject, liveEnvironmentFilter, splitThreads } from './utils'
 
 const project = (id: string, environmentName?: string, archived = false): ProjectView => ({
   id,
@@ -54,6 +54,35 @@ describe('splitThreads', () => {
     expect(ids(null).toSorted()).toEqual(['a', 'b'])
     expect(ids({ environment: null })).toEqual(['a'])
     expect(ids({ environment: 'Studio' })).toEqual(['b'])
+  })
+})
+
+describe('splitThreads sorting', () => {
+  const threads = {
+    b: { ...thread('Beta'), id: 'b', lastActivityAt: 3 },
+    a: { ...thread('alpha'), id: 'a', lastActivityAt: 1 },
+    p: { ...thread('Zulu'), id: 'p', lastActivityAt: 0, pinned: true }
+  }
+  const order = (sorting: 'activity' | 'title') =>
+    splitThreads(threads, { projectId: null, environment: null, query: '' }, sorting).active.map((item) => item.id)
+
+  it('keeps pinned threads first in both orders', () => {
+    expect(order('activity')).toEqual(['p', 'b', 'a'])
+    expect(order('title')).toEqual(['p', 'a', 'b'])
+  })
+})
+
+describe('groupByProject', () => {
+  it('groups in the order each project first appears', () => {
+    const list = [
+      { ...thread('1'), projectId: 'x' },
+      { ...thread('2'), projectId: null },
+      { ...thread('3'), projectId: 'x' }
+    ]
+    expect(groupByProject(list).map((group) => [group.projectId, group.threads.map((item) => item.id)])).toEqual([
+      ['x', ['1', '3']],
+      [null, ['2']]
+    ])
   })
 })
 

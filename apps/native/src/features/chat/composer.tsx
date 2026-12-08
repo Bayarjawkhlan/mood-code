@@ -21,6 +21,7 @@ import {
   pickImages
 } from '@/lib/pick-images'
 import { useDictation } from '@/lib/use-dictation'
+import { useConnection } from '@/stores/connection'
 import { FONTS } from '@/theme/fonts'
 import { useTheme } from '@/theme/use-theme'
 
@@ -186,7 +187,9 @@ export function Composer({
   const [attaching, setAttaching] = useState(false)
   const [width, setWidth] = useState(0)
   const [lines, setLines] = useState(1)
-  const dictation = useDictation(text, setText)
+  const dictationLanguage = useConnection((state) => state.settings.dictationLanguage)
+  const returnKey = useConnection((state) => state.settings.returnKey)
+  const dictation = useDictation(text, setText, dictationLanguage)
 
   const empty = text.trim().length === 0 && images.length === 0
   const showStop = running && empty && onStop !== undefined
@@ -371,6 +374,9 @@ export function Composer({
                   placeholder={placeholder}
                   placeholderTextColor={theme.textSecondary}
                   multiline
+                  submitBehavior={returnKey === 'send' ? 'submit' : 'newline'}
+                  returnKeyType={returnKey === 'send' ? 'send' : 'default'}
+                  onSubmitEditing={returnKey === 'send' ? () => void submit() : undefined}
                   autoFocus={autoFocus}
                   editable={!disabled}
                   accessibilityLabel={inputLabel}

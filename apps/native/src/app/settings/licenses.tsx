@@ -1,10 +1,8 @@
-import { ScrollView } from 'react-native'
-
-import { Trans } from '@lingui/react/macro'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Trans, useLingui } from '@lingui/react/macro'
 
 import { GroupCard, GroupRow } from '@/components/grouped'
-import { Txt } from '@/components/text'
+import { Footnote } from '@/features/settings/rows'
+import { SettingsPage } from '@/features/settings/settings-page'
 
 const LIBRARIES: [name: string, license: string][] = [
   ['React Native', 'MIT'],
@@ -15,6 +13,8 @@ const LIBRARIES: [name: string, license: string][] = [
   ['React Native Reanimated', 'MIT'],
   ['React Native Gesture Handler', 'MIT'],
   ['React Native WebView', 'MIT'],
+  ['Expo UI', 'MIT'],
+  ['Lingui', 'MIT'],
   ['React Native Safe Area Context', 'MIT'],
   ['xterm.js', 'MIT'],
   ['Lezer parsers', 'MIT'],
@@ -24,22 +24,19 @@ const LIBRARIES: [name: string, license: string][] = [
 ]
 
 export default function LicensesScreen() {
-  const insets = useSafeAreaInsets()
+  const { t } = useLingui()
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior='automatic'
-      contentContainerStyle={{ paddingTop: 12, paddingBottom: insets.bottom + 24 }}
-    >
-      <GroupCard>
+    <SettingsPage title={t`Licenses`}>
+      <GroupCard style={{ marginTop: 8 }}>
         {LIBRARIES.map(([name, license]) => (
           <GroupRow key={name} label={name} value={license} />
         ))}
       </GroupCard>
-      <Txt variant='caption' tone='secondary' style={{ paddingHorizontal: 23, paddingTop: 10 }}>
+      <Footnote>
         <Trans>
           Mood Code is built on these open source projects. Their full license texts ship with their packages.
         </Trans>
-      </Txt>
-    </ScrollView>
+      </Footnote>
+    </SettingsPage>
   )
 }

@@ -6,7 +6,7 @@ export type TerminalMessage =
   | { type: 'input'; data: string }
   | { type: 'resize'; cols: number; rows: number }
 
-export function terminalHtml(colors: Palette['terminal']) {
+export function terminalHtml(colors: Palette['terminal'], fontSize: number) {
   const theme = JSON.stringify({ ...colors, selectionBackground: colors.selection })
   return `<!doctype html>
 <html>
@@ -27,7 +27,7 @@ html, body { margin: 0; height: 100%; background: ${colors.background}; overflow
   var post = function (message) { window.ReactNativeWebView.postMessage(JSON.stringify(message)) };
   var term = new Terminal({
     fontFamily: 'Menlo, monospace',
-    fontSize: 12,
+    fontSize: ${fontSize},
     lineHeight: 1.15,
     cursorBlink: true,
     scrollback: 5000,

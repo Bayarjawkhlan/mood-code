@@ -5,6 +5,7 @@ import type { SnoozeOption, ThreadSummary } from '@mood-code/protocol'
 
 import { errorMessage, request } from '@/connection/session'
 import { i18n } from '@/locales/i18n'
+import { useConnection } from '@/stores/connection'
 import { upsertThread, useThreads } from '@/stores/threads'
 
 async function run(action: () => Promise<unknown>) {
@@ -17,8 +18,23 @@ async function run(action: () => Promise<unknown>) {
   }
 }
 
+function confirmed(title: string) {
+  return new Promise<boolean>((resolve) => {
+    Alert.alert(
+      i18n._(msg`Settle this thread?`),
+      title,
+      [
+        { text: i18n._(msg`Cancel`), style: 'cancel', onPress: () => resolve(false) },
+        { text: i18n._(msg`Settle`), onPress: () => resolve(true) }
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) }
+    )
+  })
+}
+
 // Settling moves the row into the Settled section at once; the desktop's update confirms it, a failure puts it back.
 export async function settle(thread: ThreadSummary, settled: boolean) {
+  if (settled && useConnection.getState().settings.confirmSettle && !(await confirmed(thread.title))) return
   const optimistic = settled ? { ...thread, settledAt: Date.now() } : null
   if (optimistic) upsertThread(optimistic)
   const done = await run(() => request({ type: 'settle', threadId: thread.id, settled }))

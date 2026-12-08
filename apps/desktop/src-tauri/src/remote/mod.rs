@@ -6,8 +6,10 @@ mod hub;
 pub mod keys;
 mod net;
 pub mod pairing;
+mod relay;
 mod server;
 mod terminals;
+mod watch;
 
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr};
@@ -18,7 +20,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use mood_protocol::envelope::close_code;
 use mood_protocol::handshake::{PublicKey, StaticSecret, encode};
-use mood_protocol::{CommandResult, Event, Outcome};
+use mood_protocol::{CommandResult, ErrorCode, Event, FileTransferMode, Outcome, ProtocolError};
 use serde::Serialize;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -30,6 +32,7 @@ use config::{ConfigPatch, DeviceKind, ListenMode, PairedDevice, RemoteConfig};
 use hub::Hub;
 use net::{NetAddress, PeerKind};
 use pairing::{DesktopLinkData, PairLinkData, PairStart, Pairing, PairingStatus};
+use relay::{RelayTarget, Relays};
 use server::{Gate, Lifecycle};
 
 const LAST_SEEN_EVERY_MS: u64 = 60_000;
@@ -98,6 +101,8 @@ struct Inner {
     pairing: Pairing,
     gate: Gate,
     mirror: terminals::Mirror,
+    relays: Relays,
+    file_watches: watch::FileWatches,
     seen: Mutex<HashMap<String, u64>>,
 }
 
@@ -459,6 +464,36 @@ impl Remote {
         }
     }
 
+    pub fn relay_output(&self, environment_id: &str, terminal_id: &str, data: &str) {
+        if self.0.hub.count() == 0 {
+            return;
+        }
+        let target = RelayTarget {
+            environment_id: environment_id.to_owned(),
+            terminal_id: terminal_id.to_owned(),
+        };
+        if let Some(id) = self.0.relays.id_for(target) {
+            self.0.mirror.output(&self.0.hub, id, data.as_bytes());
+        }
+    }
+
+    pub fn relay_exited(&self, environment_id: &str, terminal_id: &str, code: Option<i32>) {
+        let target = RelayTarget {
+            environment_id: environment_id.to_owned(),
+            terminal_id: terminal_id.to_owned(),
+        };
+        if let Some(id) = self.0.relays.remove(&target) {
+            let code = code.and_then(|code| u32::try_from(code).ok());
+            self.0.mirror.exited(&self.0.hub, id, code);
+        }
+    }
+
+    pub fn relay_offline(&self, environment_id: &str) {
+        for id in self.0.relays.remove_environment(environment_id) {
+            self.0.mirror.exited(&self.0.hub, id, None);
+        }
+    }
+
     fn pair_addresses(config: &RemoteConfig, addresses: &[NetAddress]) -> Vec<String> {
         let mut list: Vec<String> = addresses
             .iter()
@@ -690,6 +725,111 @@ pub async fn remote_file_read(
     max_bytes: Option<u32>,
 ) -> AppResult<Outcome> {
     blocking(move || Ok(outcome(files::read(Path::new(&root), &path, max_bytes)))).await
+}
+
+#[tauri::command]
+pub async fn remote_file_create(root: String, path: String, directory: bool) -> AppResult<Outcome> {
+    blocking(move || Ok(outcome(files::create(Path::new(&root), &path, directory)))).await
+}
+
+#[tauri::command]
+pub async fn remote_file_rename(root: String, path: String, name: String) -> AppResult<Outcome> {
+    blocking(move || Ok(outcome(files::rename(Path::new(&root), &path, &name)))).await
+}
+
+#[tauri::command]
+pub async fn remote_file_trash(root: String, paths: Vec<String>) -> AppResult<Outcome> {
+    blocking(move || Ok(outcome(files::trash(Path::new(&root), &paths)))).await
+}
+
+#[tauri::command]
+pub async fn remote_file_transfer(
+    root: String,
+    paths: Vec<String>,
+    folder: String,
+    mode: FileTransferMode,
+) -> AppResult<Outcome> {
+    blocking(move || {
+        Ok(outcome(files::transfer(
+            Path::new(&root),
+            &paths,
+            &folder,
+            mode,
+        )))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn remote_files_watch(
+    remote: State<'_, Remote>,
+    device_id: String,
+    project_id: String,
+    root: String,
+) -> AppResult<Outcome> {
+    let Some(conn) = remote.0.hub.conn_of(&device_id) else {
+        return Ok(Outcome::Error {
+            error: ProtocolError::new(ErrorCode::InvalidState, "That device is not connected."),
+        });
+    };
+    let sender = remote.inner().clone();
+    let watched = remote
+        .0
+        .file_watches
+        .watch(conn, project_id, Path::new(&root), move |event| {
+            sender
+                .0
+                .hub
+                .send(conn, mood_protocol::Envelope::event(event));
+        });
+    Ok(match watched {
+        Ok(()) => outcome(Ok(CommandResult::FileWatch)),
+        Err(error) => Outcome::Error {
+            error: ProtocolError::new(ErrorCode::BadRequest, error.to_string()),
+        },
+    })
+}
+
+#[tauri::command]
+pub async fn remote_files_unwatch(
+    remote: State<'_, Remote>,
+    device_id: String,
+    project_id: String,
+) -> AppResult<()> {
+    if let Some(conn) = remote.0.hub.conn_of(&device_id) {
+        remote.0.file_watches.unwatch(conn, &project_id);
+    }
+    Ok(())
+}
+
+// The folder a paired desktop chose for a new project, checked again to be inside home.
+#[tauri::command]
+pub async fn remote_project_folder(path: String) -> AppResult<String> {
+    let home = crate::providers::accounts::home()
+        .ok_or_else(|| AppError::msg("This computer has no home folder."))?;
+    blocking(move || {
+        files::project_folder(&home, &path)
+            .map(|folder| folder.to_string_lossy().into_owned())
+            .map_err(|error| AppError::msg(error.message))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn remote_terminal_relay(
+    remote: State<'_, Remote>,
+    environment_id: String,
+    terminal_ids: Vec<String>,
+) -> AppResult<Vec<Option<u32>>> {
+    Ok(terminal_ids
+        .into_iter()
+        .map(|terminal_id| {
+            remote.0.relays.id_for(RelayTarget {
+                environment_id: environment_id.clone(),
+                terminal_id,
+            })
+        })
+        .collect())
 }
 
 fn outcome(result: Result<CommandResult, mood_protocol::ProtocolError>) -> Outcome {

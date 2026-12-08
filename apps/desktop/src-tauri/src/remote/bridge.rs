@@ -10,8 +10,11 @@ use tauri::Manager;
 use tauri::ipc::Channel;
 
 use super::hub::{ConnId, MAX_WATCHED};
+use super::relay::{FIRST_RELAYED, RelayTarget};
 use super::server::Session;
-use super::{Remote, now_millis};
+use super::{Remote, files, now_millis};
+use crate::environments::Environments;
+use crate::error::blocking;
 use crate::terminal::Terminals;
 
 const DISPATCH_TIMEOUT: Duration = Duration::from_secs(10);
@@ -172,6 +175,13 @@ pub async fn handle_request(session: &Session, id: String, command: Command) {
             session.reply_ok(id, CommandResult::UnwatchThread);
         }
         Command::TerminalInput { terminal_id, data } => {
+            if let Some((relayed, target)) = relayed(session, &terminal_id) {
+                let command = Command::TerminalInput {
+                    terminal_id: target.terminal_id.clone(),
+                    data,
+                };
+                return forward_relayed(session, id, relayed, target, command).await;
+            }
             let Some(terminal) = live_terminal(session, &id, &terminal_id) else {
                 return;
             };
@@ -191,6 +201,14 @@ pub async fn handle_request(session: &Session, id: String, command: Command) {
             cols,
             rows,
         } => {
+            if let Some((relayed, target)) = relayed(session, &terminal_id) {
+                let command = Command::TerminalResize {
+                    terminal_id: target.terminal_id.clone(),
+                    cols,
+                    rows,
+                };
+                return forward_relayed(session, id, relayed, target, command).await;
+            }
             let Some(terminal) = live_terminal(session, &id, &terminal_id) else {
                 return;
             };
@@ -214,7 +232,74 @@ pub async fn handle_request(session: &Session, id: String, command: Command) {
         command if !session.desktop && is_slash_prompt(&command) => {
             session.reply_error(id, ErrorCode::BadRequest, SLASH_REFUSED);
         }
+        Command::TerminalClose { terminal_id } => match relayed(session, &terminal_id) {
+            Some((relayed, target)) => {
+                let command = Command::TerminalClose {
+                    terminal_id: target.terminal_id.clone(),
+                };
+                forward_relayed(session, id, relayed, target, command).await;
+            }
+            None => dispatch(session, id, Command::TerminalClose { terminal_id }),
+        },
+        Command::DesktopFolderList { path } => list_folders(session, id, path).await,
+        Command::AppUpdate => update(session, id).await,
         command => dispatch(session, id, command),
+    }
+}
+
+fn relayed(session: &Session, terminal_id: &str) -> Option<(u32, RelayTarget)> {
+    let id = terminal_id
+        .parse::<u32>()
+        .ok()
+        .filter(|id| *id >= FIRST_RELAYED)?;
+    session
+        .remote
+        .0
+        .relays
+        .target(id)
+        .map(|target| (id, target))
+}
+
+// A phone's keys and size for a shell on an environment go there with that machine's terminal id; its output
+// comes back through `Remote::relay_output`.
+async fn forward_relayed(
+    session: &Session,
+    id: String,
+    relayed: u32,
+    target: RelayTarget,
+    command: Command,
+) {
+    let remote = &session.remote;
+    remote
+        .0
+        .mirror
+        .subscribe(&remote.0.hub, session.conn, relayed);
+    let Some(app) = remote.0.app.get() else {
+        return not_ready(session, id);
+    };
+    let environments = app.state::<Environments>().inner().clone();
+    let outcome = environments.request(&target.environment_id, command).await;
+    session.reply(id, outcome);
+}
+
+async fn list_folders(session: &Session, id: String, path: String) {
+    let Some(home) = crate::providers::accounts::home() else {
+        return session.reply_error(id, ErrorCode::NotFound, "This computer has no home folder.");
+    };
+    match blocking(move || Ok(files::folders(&home, &path))).await {
+        Ok(Ok(result)) => session.reply_ok(id, result),
+        Ok(Err(error)) => session.reply(id, Outcome::Error { error }),
+        Err(error) => session.reply_error(id, ErrorCode::Internal, error.to_string()),
+    }
+}
+
+async fn update(session: &Session, id: String) {
+    let Some(app) = session.remote.0.app.get().cloned() else {
+        return not_ready(session, id);
+    };
+    match crate::app::updates::update_in_background(app).await {
+        Ok(version) => session.reply_ok(id, CommandResult::AppUpdate { version }),
+        Err(error) => session.reply_error(id, ErrorCode::InvalidState, error.to_string()),
     }
 }
 

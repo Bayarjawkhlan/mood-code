@@ -644,6 +644,7 @@ async fn run_session(
         remote.connections_changed();
     }
     remote.0.bridge.forget_conn(conn);
+    remote.0.file_watches.forget_conn(conn);
     remote.touch(&device_id, true);
     remote.connections_changed();
 }

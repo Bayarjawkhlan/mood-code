@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use mood_protocol::handshake::{
     PAIR_SECRET_BYTES, PublicKey, StaticSecret, TOKEN_ID_BYTES, decode, random_bytes,
 };
-use mood_protocol::{Command, Event, Outcome};
+use mood_protocol::{Command, CommandResult, Event, Outcome};
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
@@ -21,11 +21,14 @@ use crate::error::{AppError, AppResult, blocking};
 use crate::remote::grants::hex;
 use crate::remote::keys::{self, CLIENT_KEY};
 use crate::remote::pairing::fingerprint;
-use crate::remote::{machine_name, now_millis};
+use crate::remote::{Remote, machine_name, now_millis};
 use config::{EnvironmentsConfig, SavedEnvironment, Via};
 use connection::Handle;
 use pairing::{Grant, Probe};
 use ssh::{Bootstrap, SshHost, SshTarget};
+
+// An SSH session to start the app, the hello and the updater's check, each bounded on its own.
+const UPDATE_WAIT: std::time::Duration = std::time::Duration::from_secs(120);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(
@@ -46,6 +49,10 @@ pub enum EnvironmentStatus {
     NeedsUpdate {
         remote_version: String,
         local_version: String,
+    },
+    // The other app was asked to update itself; this Mac keeps trying until it answers on this version.
+    Updating {
+        remote_version: String,
     },
     Revoked,
 }
@@ -128,6 +135,8 @@ struct Inner {
     channel: Mutex<Option<Channel<EnvironmentMessage>>>,
     // The Add dialog's pairing in flight; dropping or firing it abandons that pairing.
     pairing: Mutex<Option<oneshot::Sender<()>>>,
+    // Answered by the next session that finds the other app on another version.
+    updates: Mutex<HashMap<String, oneshot::Sender<Outcome>>>,
 }
 
 #[derive(Clone, Default)]
@@ -223,7 +232,7 @@ impl Environments {
         }
     }
 
-    fn status(&self, id: &str) -> EnvironmentStatus {
+    pub(crate) fn status(&self, id: &str) -> EnvironmentStatus {
         self.0
             .statuses
             .lock()
@@ -239,6 +248,11 @@ impl Environments {
             }
             statuses.insert(id.to_owned(), status.clone());
         }
+        if !matches!(status, EnvironmentStatus::Connected { .. })
+            && let Some(app) = self.0.app.get()
+        {
+            app.state::<Remote>().relay_offline(id);
+        }
         self.send(EnvironmentMessage::Status {
             id: id.to_owned(),
             status,
@@ -246,6 +260,17 @@ impl Environments {
     }
 
     fn forward(&self, id: &str, event: Event) {
+        if let Some(app) = self.0.app.get() {
+            match &event {
+                Event::TerminalOutput { terminal_id, data } => {
+                    app.state::<Remote>().relay_output(id, terminal_id, data);
+                }
+                Event::TerminalExited { terminal_id, code } => {
+                    app.state::<Remote>().relay_exited(id, terminal_id, *code);
+                }
+                _ => {}
+            }
+        }
         self.send(EnvironmentMessage::Event {
             id: id.to_owned(),
             event: Box::new(event),
@@ -294,7 +319,47 @@ impl Environments {
         }
     }
 
-    async fn request(&self, id: &str, command: Command) -> Outcome {
+    pub(crate) fn take_update_request(&self, id: &str) -> Option<oneshot::Sender<Outcome>> {
+        self.0.updates.lock().ok()?.remove(id)
+    }
+
+    async fn update(&self, id: &str) -> AppResult<Option<String>> {
+        let saved = self
+            .saved(id)
+            .ok_or_else(|| AppError::msg("That environment was removed."))?;
+        if saved.via != Via::Ssh {
+            return Err(AppError::msg(format!(
+                "Update Mood Code on {} there; this Mac can start it only over SSH.",
+                saved.name
+            )));
+        }
+        if !matches!(self.status(id), EnvironmentStatus::NeedsUpdate { .. }) {
+            return Err(AppError::msg(format!(
+                "{} is not waiting for an update.",
+                saved.name
+            )));
+        }
+        let (reply, answer) = oneshot::channel();
+        lock(&self.0.updates)?.insert(id.to_owned(), reply);
+        self.reconnect(id);
+        let outcome = tokio::time::timeout(UPDATE_WAIT, answer).await;
+        lock(&self.0.updates)?.remove(id);
+        match outcome {
+            Ok(Ok(Outcome::Ok { result })) => match *result {
+                CommandResult::AppUpdate { version } => Ok(version),
+                _ => Err(AppError::msg(
+                    "The other computer did not answer the update.",
+                )),
+            },
+            Ok(Ok(Outcome::Error { error })) => Err(AppError::msg(error.message)),
+            Ok(Err(_)) | Err(_) => Err(AppError::msg(format!(
+                "{} did not answer in time.",
+                saved.name
+            ))),
+        }
+    }
+
+    pub(crate) async fn request(&self, id: &str, command: Command) -> Outcome {
         let Some(saved) = self.saved(id) else {
             return connection::offline("That environment was removed.");
         };
@@ -584,6 +649,15 @@ pub async fn environment_reconnect(
 ) -> AppResult<()> {
     environments.reconnect(&id);
     Ok(())
+}
+
+#[tauri::command]
+pub async fn environment_update(
+    environments: State<'_, Environments>,
+    id: String,
+) -> AppResult<Option<String>> {
+    let environments = environments.inner().clone();
+    environments.update(&id).await
 }
 
 #[tauri::command]

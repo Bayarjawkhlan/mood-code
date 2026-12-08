@@ -223,6 +223,14 @@ pub fn run() {
             remote::remote_file_list,
             remote::remote_file_read,
             remote::remote_file_write,
+            remote::remote_file_create,
+            remote::remote_file_rename,
+            remote::remote_file_trash,
+            remote::remote_file_transfer,
+            remote::remote_files_watch,
+            remote::remote_files_unwatch,
+            remote::remote_project_folder,
+            remote::remote_terminal_relay,
             environments::environments_list,
             environments::environments_attach,
             environments::environment_probe,
@@ -235,6 +243,7 @@ pub fn run() {
             environments::environment_remove,
             environments::environment_reconnect,
             environments::environment_request,
+            environments::environment_update,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

@@ -4,7 +4,10 @@ use std::path::{Component, Path, PathBuf};
 
 use mood_protocol::commands::{MAX_FILE_READ_BYTES, MAX_FILE_WRITE_BYTES};
 use mood_protocol::views::{FileEntry, FileKind};
-use mood_protocol::{CommandResult, ErrorCode, ProtocolError};
+use mood_protocol::{CommandResult, ErrorCode, FileMove, FileTransferMode, ProtocolError};
+
+use crate::error::AppError;
+use crate::workspace::fs::{self as local, Transfer};
 
 // Keeps a listing of a huge folder (node_modules) well under the frame limit.
 const MAX_ENTRIES: usize = 5_000;
@@ -277,6 +280,148 @@ pub fn write(root: &Path, path: &str, text: &str) -> FileResult {
     })
 }
 
+// The fs helpers word their errors for the person at the keyboard; they go back to the other computer as they are.
+fn refused(error: &AppError) -> ProtocolError {
+    ProtocolError::new(ErrorCode::BadRequest, error.to_string())
+}
+
+fn shown(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
+}
+
+// The item itself is never followed, so a symlink is renamed or trashed as a link; only its folder must be inside.
+fn item_inside(root: &Path, path: &str) -> Result<(PathBuf, PathBuf), ProtocolError> {
+    let clean = relative(path)?;
+    let name = clean.file_name().ok_or_else(forbidden)?.to_owned();
+    let folder = root
+        .join(clean.parent().unwrap_or(Path::new("")))
+        .canonicalize()
+        .map_err(|error| io_error(&error))?;
+    if !folder.starts_with(root) {
+        return Err(forbidden());
+    }
+    Ok((folder.join(name), clean))
+}
+
+fn existing_inside(root: &Path, path: &str) -> Result<(PathBuf, PathBuf), ProtocolError> {
+    let (item, clean) = item_inside(root, path)?;
+    item.symlink_metadata().map_err(|error| io_error(&error))?;
+    Ok((item, clean))
+}
+
+fn canonical_root(root: &Path) -> Result<PathBuf, ProtocolError> {
+    root.canonicalize().map_err(|error| io_error(&error))
+}
+
+pub fn create(root: &Path, path: &str, directory: bool) -> FileResult {
+    let root = canonical_root(root)?;
+    let (target, clean) = item_inside(&root, path)?;
+    let created = if directory {
+        local::create_dir_at(&target)
+    } else {
+        local::create_file_at(&target)
+    };
+    created.map_err(|error| refused(&error))?;
+    Ok(CommandResult::FileCreate {
+        path: shown(&clean),
+    })
+}
+
+pub fn rename(root: &Path, path: &str, name: &str) -> FileResult {
+    let root = canonical_root(root)?;
+    let (item, clean) = existing_inside(&root, path)?;
+    local::rename_item(&item, name).map_err(|error| refused(&error))?;
+    Ok(CommandResult::FileRename {
+        path: shown(&clean.with_file_name(name)),
+    })
+}
+
+pub fn trash(root: &Path, paths: &[String]) -> FileResult {
+    let root = canonical_root(root)?;
+    let items = paths
+        .iter()
+        .map(|path| existing_inside(&root, path).map(|(item, _)| item))
+        .collect::<Result<Vec<_>, _>>()?;
+    if items.is_empty() {
+        return Ok(CommandResult::FileTrash);
+    }
+    local::trash_context().delete_all(&items).map_err(|error| {
+        ProtocolError::new(
+            ErrorCode::Internal,
+            format!("Could not move to the Trash: {error}"),
+        )
+    })?;
+    Ok(CommandResult::FileTrash)
+}
+
+pub fn transfer(root: &Path, paths: &[String], folder: &str, mode: FileTransferMode) -> FileResult {
+    let root = canonical_root(root)?;
+    let target = resolve(&root, folder)?.target;
+    let sources = paths
+        .iter()
+        .map(|path| {
+            existing_inside(&root, path).map(|(item, _)| item.to_string_lossy().into_owned())
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let mode = match mode {
+        FileTransferMode::Copy => Transfer::Copy,
+        FileTransferMode::Move => Transfer::Move,
+    };
+    let done = local::transfer(
+        &sources,
+        &target.to_string_lossy(),
+        std::slice::from_ref(&root),
+        mode,
+    )
+    .map_err(|error| refused(&error))?;
+    let inside = |path: &str| {
+        Path::new(path)
+            .strip_prefix(&root)
+            .map(shown)
+            .map_err(|_| forbidden())
+    };
+    let moves = done
+        .iter()
+        .map(|moved| {
+            Ok(FileMove {
+                from: inside(&moved.from)?,
+                to: inside(&moved.to)?,
+            })
+        })
+        .collect::<Result<Vec<_>, ProtocolError>>()?;
+    Ok(CommandResult::FileTransfer { moves })
+}
+
+// Real folders only: a symlinked folder could lead out of home, and dot folders are app data, not projects.
+pub fn folders(home: &Path, path: &str) -> FileResult {
+    let target = project_folder(home, path)?;
+    let mut folders: Vec<String> = std::fs::read_dir(&target)
+        .map_err(|error| io_error(&error))?
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|name| !name.starts_with('.'))
+        .collect();
+    folders.sort_by_key(|name| name.to_lowercase());
+    folders.truncate(MAX_ENTRIES);
+    Ok(CommandResult::DesktopFolderList {
+        home: shown(home),
+        path: shown(&relative(path)?),
+        folders,
+    })
+}
+
+pub fn project_folder(home: &Path, path: &str) -> Result<PathBuf, ProtocolError> {
+    let Resolved { target, .. } = resolve(home, path)?;
+    if !target.is_dir() {
+        return Err(ProtocolError::new(
+            ErrorCode::BadRequest,
+            "That path is not a folder.",
+        ));
+    }
+    Ok(target)
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use std::os::unix::fs::symlink;
@@ -520,6 +665,180 @@ mod tests {
         assert_eq!(
             code(write(root.path(), "big.txt", &huge)),
             ErrorCode::BadRequest
+        );
+    }
+    #[test]
+    fn creates_and_renames_stay_inside_the_project() {
+        let (root, outside) = project();
+        let CommandResult::FileCreate { path } = create(root.path(), "src/lib", true).unwrap()
+        else {
+            panic!("not a create");
+        };
+        assert_eq!(path, "src/lib");
+        assert!(root.path().join("src/lib").is_dir());
+        assert!(create(root.path(), "src/lib/mod.rs", false).is_ok());
+        assert!(root.path().join("src/lib/mod.rs").is_file());
+        assert_eq!(
+            code(create(root.path(), "src/lib/mod.rs", false)),
+            ErrorCode::BadRequest
+        );
+        for path in ["../x", "/tmp/x", "leak-dir/x", ""] {
+            assert_eq!(
+                code(create(root.path(), path, false)),
+                ErrorCode::ForbiddenPath,
+                "{path}"
+            );
+        }
+        assert!(!outside.path().join("x").exists());
+
+        let CommandResult::FileRename { path } =
+            rename(root.path(), "src/lib/mod.rs", "lib.rs").unwrap()
+        else {
+            panic!("not a rename");
+        };
+        assert_eq!(path, "src/lib/lib.rs");
+        assert_eq!(
+            code(rename(root.path(), "src/lib/lib.rs", "../out.rs")),
+            ErrorCode::BadRequest
+        );
+        assert_eq!(code(rename(root.path(), "", "x")), ErrorCode::ForbiddenPath);
+        assert_eq!(
+            code(rename(root.path(), "gone.rs", "x")),
+            ErrorCode::NotFound
+        );
+        assert!(rename(root.path(), "leak.txt", "renamed-link.txt").is_ok());
+        assert!(
+            root.path()
+                .join("renamed-link.txt")
+                .symlink_metadata()
+                .unwrap()
+                .is_symlink()
+        );
+        assert_eq!(
+            std::fs::read_to_string(outside.path().join("secret.txt")).unwrap(),
+            "secret"
+        );
+    }
+
+    #[test]
+    fn copies_and_moves_name_clashes_and_refuse_outside_paths() {
+        let (root, outside) = project();
+        let CommandResult::FileTransfer { moves } = transfer(
+            root.path(),
+            &["README.md".into()],
+            "",
+            FileTransferMode::Copy,
+        )
+        .unwrap() else {
+            panic!("not a transfer");
+        };
+        assert_eq!(
+            moves,
+            vec![FileMove {
+                from: "README.md".into(),
+                to: "README copy.md".into()
+            }]
+        );
+        let CommandResult::FileTransfer { moves } = transfer(
+            root.path(),
+            &["README copy.md".into()],
+            "src/nested",
+            FileTransferMode::Move,
+        )
+        .unwrap() else {
+            panic!("not a transfer");
+        };
+        assert_eq!(moves[0].to, "src/nested/README copy.md");
+        assert!(!root.path().join("README copy.md").exists());
+        assert_eq!(
+            code(transfer(
+                root.path(),
+                &["README.md".into()],
+                "leak-dir",
+                FileTransferMode::Copy
+            )),
+            ErrorCode::ForbiddenPath
+        );
+        assert_eq!(
+            code(transfer(
+                root.path(),
+                &["../secret.txt".into()],
+                "",
+                FileTransferMode::Move
+            )),
+            ErrorCode::ForbiddenPath
+        );
+        assert_eq!(
+            code(transfer(
+                root.path(),
+                &["src".into()],
+                "src/nested",
+                FileTransferMode::Move
+            )),
+            ErrorCode::BadRequest
+        );
+        assert!(outside.path().join("secret.txt").exists());
+    }
+
+    #[test]
+    fn trash_refuses_the_root_and_paths_outside() {
+        let (root, _outside) = project();
+        for path in ["", "..", "../x", "/etc/hosts", "leak-dir/secret.txt"] {
+            assert_eq!(
+                code(trash(root.path(), &[path.into()])),
+                ErrorCode::ForbiddenPath,
+                "{path}"
+            );
+        }
+        assert_eq!(
+            code(trash(root.path(), &["missing.txt".into()])),
+            ErrorCode::NotFound
+        );
+        assert!(matches!(
+            trash(root.path(), &[]),
+            Ok(CommandResult::FileTrash)
+        ));
+    }
+
+    #[test]
+    fn folder_listings_stay_in_home_and_skip_links_files_and_dot_folders() {
+        let (home, _outside) = project();
+        std::fs::create_dir(home.path().join(".config")).unwrap();
+        std::fs::create_dir(home.path().join("Apps")).unwrap();
+        let CommandResult::DesktopFolderList {
+            path,
+            folders: names,
+            ..
+        } = folders(home.path(), "").unwrap()
+        else {
+            panic!("not a folder list");
+        };
+        assert_eq!(path, "");
+        assert_eq!(names, vec!["Apps".to_string(), "src".to_string()]);
+        let CommandResult::DesktopFolderList {
+            path,
+            folders: names,
+            ..
+        } = folders(home.path(), "src/./").unwrap()
+        else {
+            panic!("not a folder list");
+        };
+        assert_eq!((path.as_str(), names), ("src", vec!["nested".to_string()]));
+        for path in ["..", "/etc", "leak-dir"] {
+            assert_eq!(
+                code(folders(home.path(), path)),
+                ErrorCode::ForbiddenPath,
+                "{path}"
+            );
+        }
+        assert_eq!(
+            code(folders(home.path(), "README.md")),
+            ErrorCode::BadRequest
+        );
+        assert!(
+            project_folder(home.path(), "src/nested")
+                .unwrap()
+                .ends_with("src/nested")
         );
     }
 }

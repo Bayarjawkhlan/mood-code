@@ -228,7 +228,7 @@ fn creation_error(path: &Path, error: std::io::Error) -> AppError {
     AppError::msg(format!("{name} already exists here. Choose another name."))
 }
 
-fn create_file_at(path: &Path) -> AppResult<()> {
+pub(crate) fn create_file_at(path: &Path) -> AppResult<()> {
     OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -237,7 +237,7 @@ fn create_file_at(path: &Path) -> AppResult<()> {
         .map_err(|error| creation_error(path, error))
 }
 
-fn create_dir_at(path: &Path) -> AppResult<()> {
+pub(crate) fn create_dir_at(path: &Path) -> AppResult<()> {
     std::fs::create_dir(path).map_err(|error| creation_error(path, error))
 }
 
@@ -385,7 +385,7 @@ fn move_item(from: &Path, to: &Path) -> AppResult<()> {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Transfer {
+pub(crate) enum Transfer {
     Copy,
     Move,
 }
@@ -393,12 +393,12 @@ enum Transfer {
 #[derive(Serialize, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct MovedPath {
-    from: String,
-    to: String,
+    pub(crate) from: String,
+    pub(crate) to: String,
 }
 
 // Paths go back in the form they came in, so they match the file tree and open tabs even under a symlinked root.
-fn transfer(
+pub(crate) fn transfer(
     sources: &[String],
     target_dir: &str,
     roots: &[PathBuf],
@@ -475,7 +475,7 @@ fn is_same_file(_a: &Path, _b: &Path) -> bool {
 }
 
 // A case-only rename ("readme.md" to "README.md") finds the item itself under the new name on macOS.
-fn rename_item(item: &Path, name: &str) -> AppResult<PathBuf> {
+pub(crate) fn rename_item(item: &Path, name: &str) -> AppResult<PathBuf> {
     if name.is_empty() || name == "." || name == ".." {
         return Err(AppError::msg("Choose another name."));
     }
@@ -510,7 +510,7 @@ pub async fn fs_rename(app: AppHandle, path: String, name: String) -> AppResult<
 
 // Finder's method asks for permission to control Finder; the file manager call needs none.
 #[cfg(target_os = "macos")]
-fn trash_context() -> trash::TrashContext {
+pub(crate) fn trash_context() -> trash::TrashContext {
     use trash::macos::{DeleteMethod, TrashContextExtMacos};
     let mut context = trash::TrashContext::default();
     context.set_delete_method(DeleteMethod::NsFileManager);
@@ -518,7 +518,7 @@ fn trash_context() -> trash::TrashContext {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn trash_context() -> trash::TrashContext {
+pub(crate) fn trash_context() -> trash::TrashContext {
     trash::TrashContext::default()
 }
 

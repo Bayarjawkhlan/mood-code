@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
+use mood_protocol::cipher::{Opener, Sealer};
 use mood_protocol::handshake::{
     DeviceMode, PublicKey, StaticSecret, decode, device_hs1, random_secret,
 };
@@ -26,6 +27,11 @@ const SILENCE_LIMIT: Duration = Duration::from_secs(45);
 const FIRST_RETRY: Duration = Duration::from_secs(1);
 const MAX_RETRY: Duration = Duration::from_secs(30);
 const UPDATE_RECHECK: Duration = Duration::from_secs(5 * 60);
+const UPDATE_ANSWER_WAIT: Duration = Duration::from_secs(60);
+// Downloading and installing a release, then restarting, takes a while on a slow link.
+const UPDATE_WINDOW: Duration = Duration::from_secs(10 * 60);
+const UPDATE_RETRY: Duration = Duration::from_secs(5);
+const UPDATE_REQUEST_ID: &str = "update";
 
 pub struct Request {
     pub command: Command,
@@ -40,7 +46,10 @@ pub struct Handle {
 
 pub(crate) enum Ended {
     Closed(String),
-    NeedsUpdate { remote_version: String },
+    NeedsUpdate {
+        remote_version: String,
+        updating: bool,
+    },
     Revoked,
     Stopped,
 }
@@ -117,6 +126,7 @@ async fn run(
     poke: Arc<Notify>,
 ) {
     let mut delay = None;
+    let mut updating_until: Option<Instant> = None;
     loop {
         if *stopped.borrow() {
             return;
@@ -131,7 +141,9 @@ async fn run(
             }
             continue;
         };
-        environments.set_status(&id, EnvironmentStatus::Connecting);
+        if updating_until.is_none() {
+            environments.set_status(&id, EnvironmentStatus::Connecting);
+        }
         let ended = session(
             &environments,
             &saved,
@@ -141,13 +153,31 @@ async fn run(
             &mut delay,
         )
         .await;
+        if matches!(
+            environments.status(&id),
+            EnvironmentStatus::Connected { .. }
+        ) {
+            updating_until = None;
+        }
+        let updating = updating_until.is_some_and(|until| Instant::now() < until);
         let pause = match ended {
             Ended::Stopped => return,
             Ended::Revoked => {
                 environments.set_status(&id, EnvironmentStatus::Revoked);
                 Duration::MAX
             }
-            Ended::NeedsUpdate { remote_version } => {
+            Ended::NeedsUpdate {
+                remote_version,
+                updating: true,
+            } => {
+                updating_until = Some(Instant::now() + UPDATE_WINDOW);
+                environments.set_status(&id, EnvironmentStatus::Updating { remote_version });
+                UPDATE_RETRY
+            }
+            // Until the window closes, a restart in progress looks like an old version or a refused connection.
+            Ended::NeedsUpdate { .. } | Ended::Closed(_) if updating => UPDATE_RETRY,
+            Ended::NeedsUpdate { remote_version, .. } => {
+                updating_until = None;
                 environments.set_status(
                     &id,
                     EnvironmentStatus::NeedsUpdate {
@@ -158,6 +188,7 @@ async fn run(
                 UPDATE_RECHECK
             }
             Ended::Closed(error) => {
+                updating_until = None;
                 let next = next_retry(delay);
                 delay = Some(next);
                 let retry_at = now_millis() + next.as_millis() as u64;
@@ -258,10 +289,25 @@ pub(crate) async fn session(
             Err(error) => return Ended::Closed(error.to_string()),
         };
     if remote_version != environments.app_version() {
+        let updating = match environments.take_update_request(&saved.id) {
+            Some(reply) => request_update(&mut ws, &mut sealer, &mut opener, reply).await,
+            None => false,
+        };
         let _ = ws.close(None).await;
-        return Ended::NeedsUpdate { remote_version };
+        return Ended::NeedsUpdate {
+            remote_version,
+            updating,
+        };
     }
     *delay = None;
+    if let Some(reply) = environments.take_update_request(&saved.id) {
+        let _ = reply.send(Outcome::Error {
+            error: ProtocolError::new(
+                ErrorCode::InvalidState,
+                format!("{} already runs Mood Code {remote_version}.", saved.name),
+            ),
+        });
+    }
     environments.set_status(
         &saved.id,
         EnvironmentStatus::Connected {
@@ -327,6 +373,44 @@ pub(crate) async fn session(
                 if ws.send(Message::Ping(Vec::new().into())).await.is_err() {
                     return Ended::Closed("The connection closed.".into());
                 }
+            }
+        }
+    }
+}
+
+// The only command a client sends to a remote on another version: everything else needs both on the same one.
+async fn request_update(
+    ws: &mut socket::Client,
+    sealer: &mut Sealer,
+    opener: &mut Opener,
+    reply: oneshot::Sender<Outcome>,
+) -> bool {
+    let envelope = Envelope::request(UPDATE_REQUEST_ID, Command::AppUpdate);
+    if let Err(error) = socket::send_sealed(ws, sealer, &envelope).await {
+        let _ = reply.send(offline(error.to_string()));
+        return false;
+    }
+    let deadline = Instant::now() + UPDATE_ANSWER_WAIT;
+    loop {
+        match socket::next_sealed(ws, opener, deadline).await {
+            Ok(Envelope {
+                body: Body::Reply { id, outcome },
+                ..
+            }) if id == UPDATE_REQUEST_ID => {
+                let updating = matches!(
+                    &outcome,
+                    Outcome::Ok { result } if matches!(
+                        result.as_ref(),
+                        CommandResult::AppUpdate { version: Some(_) }
+                    )
+                );
+                let _ = reply.send(outcome);
+                return updating;
+            }
+            Ok(_) => {}
+            Err(error) => {
+                let _ = reply.send(offline(error.to_string()));
+                return false;
             }
         }
     }

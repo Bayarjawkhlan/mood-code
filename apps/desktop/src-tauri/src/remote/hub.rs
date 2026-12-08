@@ -144,6 +144,13 @@ impl Hub {
             .is_some()
     }
 
+    pub fn conn_of(&self, device_id: &str) -> Option<ConnId> {
+        self.conns()?
+            .iter()
+            .find(|(_, conn)| conn.device_id == device_id)
+            .map(|(id, _)| *id)
+    }
+
     pub fn count(&self) -> usize {
         self.conns().map_or(0, |conns| conns.len())
     }

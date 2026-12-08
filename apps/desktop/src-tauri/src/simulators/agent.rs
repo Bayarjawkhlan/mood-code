@@ -881,6 +881,7 @@ impl Agent {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(target_os = "macos")]
     use crate::simulators::tests::{Fake, script};
 
     const SESSION: &[&str] = &["--platform", "ios", "--udid", "U", "--session", "s"];

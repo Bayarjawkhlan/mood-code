@@ -116,6 +116,30 @@ export const markRange = (doc: Text, from: number, to: number) => {
   return null
 }
 
+const URL_PATTERN = /\bhttps?:\/\/[^\s'"`<>()[\]{}]+/g
+
+const TRAILING_PUNCTUATION = /[.,;:!?]+$/
+
+export const urlRangeAt = (text: string, offset: number) => {
+  for (const match of text.matchAll(URL_PATTERN)) {
+    const url = match[0].replace(TRAILING_PUNCTUATION, '')
+    if (offset >= match.index && offset < match.index + url.length)
+      return { from: match.index, to: match.index + url.length, url }
+  }
+  return null
+}
+
+const QUOTES = new Set(["'", '"', '`'])
+
+// A one-line string literal's contents; `text` is the literal as written, starting at `from`.
+export const stringContentRange = (text: string, from: number) => {
+  if (text.includes('\n')) return null
+  const quote = text[0]
+  const quoted = quote !== undefined && QUOTES.has(quote) && text.length >= 2 && text.at(-1) === quote
+  const range = quoted ? { from: from + 1, to: from + text.length - 1 } : { from, to: from + text.length }
+  return range.to > range.from ? range : null
+}
+
 export const copyText = (diagnostic: Pick<EditorDiagnostic, 'message' | 'code'>) =>
   diagnostic.code ? `${diagnostic.message} (${diagnostic.code})` : diagnostic.message
 

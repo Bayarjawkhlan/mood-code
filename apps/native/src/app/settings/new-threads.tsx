@@ -85,7 +85,9 @@ export default function NewThreadsScreen() {
               onSelect={() => undefined}
             />
           </GroupCard>
-          <Footnote>{t`A new worktree for each thread comes in a later version.`}</Footnote>
+          <Footnote>
+            {t`A project can start its threads in a new worktree instead: turn that on for it on the computer, in Settings → Projects → Worktrees. The new thread sheet follows it.`}
+          </Footnote>
 
           <SectionHeader title={t`Default model`} />
           <GroupCard>

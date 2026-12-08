@@ -220,7 +220,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   Settings → **Server settings** reads and changes the paired desktop's own settings (spec `_root/0044`): **Provider
   accounts** (each account's state, a masked email and plan; **Sign in** opens the CLI's sign-in in a terminal tab on
   the desktop and says so, **Sign out** runs the CLI's logout there for Claude and Codex), **New threads** (default
-  workspace, for now always the current checkout; default model per account with its CLI default; default access
+  workspace: the current checkout, while each project's worktree default is set on the desktop; default model per account with its CLI default; default access
   level, Full access after a warning), **Source control** and **Agent behavior** (the desktop's commit, usage-limit,
   auto-settle and simulator switches) and **Maintenance** (check for updates, continue after usage limits). The
   desktop accepts only the switches on its allow-list, and changes from either side show on the other at once.

@@ -174,9 +174,9 @@ msgstr "Ein beendeter Zeitplanlauf wandert zu Erledigt."
 msgid "A heading for each project."
 msgstr "Eine Überschrift für jedes Projekt."
 
-#: src/app/settings/new-threads.tsx:88
-msgid "A new worktree for each thread comes in a later version."
-msgstr "Ein eigener Worktree für jeden Thread kommt in einer späteren Version."
+#: src/app/settings/new-threads.tsx:89
+msgid "A project can start its threads in a new worktree instead: turn that on for it on the computer, in Settings → Projects → Worktrees. The new thread sheet follows it."
+msgstr "Ein Projekt kann seine Threads stattdessen in einem neuen Worktree starten: Schalte das am Computer unter Einstellungen → Projekte → Worktrees ein. Das Blatt für neue Threads folgt dem."
 
 #: src/app/settings/notifications.tsx:29
 msgid "A running thread finishes its turn."
@@ -820,13 +820,13 @@ msgid "Default effort"
 msgstr "Standard-Aufwand"
 
 #: src/app/settings/default-model.tsx:31
-#: src/app/settings/new-threads.tsx:90
+#: src/app/settings/new-threads.tsx:92
 #: src/features/threads/model-menu.tsx:41
 #: src/features/threads/model-menu.tsx:66
 msgid "Default model"
 msgstr "Standardmodell"
 
-#: src/app/settings/new-threads.tsx:101
+#: src/app/settings/new-threads.tsx:103
 msgid "Default permissions"
 msgstr "Standardberechtigungen"
 
@@ -1263,7 +1263,7 @@ msgstr "Mikrofon"
 msgid "Minimal"
 msgstr "Minimal"
 
-#: src/app/settings/new-threads.tsx:94
+#: src/app/settings/new-threads.tsx:96
 #: src/features/threads/model-menu.tsx:112
 msgid "Model"
 msgstr "Modell"
@@ -2229,7 +2229,7 @@ msgstr "Die Antwort wurde nicht gesendet"
 msgid "The branch is deleted after the merge."
 msgstr "Der Branch wird nach dem Merge gelöscht."
 
-#: src/app/settings/new-threads.tsx:114
+#: src/app/settings/new-threads.tsx:116
 msgid "The composer on the desktop can still change a thread’s access."
 msgstr "Der Composer am Desktop kann den Zugriff eines Threads weiterhin ändern."
 

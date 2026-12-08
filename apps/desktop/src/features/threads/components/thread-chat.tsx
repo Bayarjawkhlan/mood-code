@@ -117,13 +117,18 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
   const onFork = capabilities?.fork ? () => void handleFork(null) : undefined
   const hasCard = layout === 'single'
   // A lone thread gets the floating card when it has room beside the chat; splits and narrow panes get the header.
+  // With the card shown, the column narrows on both sides so it stays centred and never slides under the card.
+  const column = cn(
+    'mx-auto w-full max-w-(--chat-width) px-4',
+    hasCard && '@min-[1240px]:max-w-[min(var(--chat-width),calc(100cqw-36rem))]'
+  )
   return (
     <div className='@container relative flex h-full flex-col'>
       <ThreadHeader
         threadId={threadId}
         subThreads={subThreads}
         showTitle={layout === 'split'}
-        className={hasCard ? '@min-[1000px]:hidden' : undefined}
+        className={hasCard ? '@min-[1240px]:hidden' : undefined}
         onFork={onFork}
       />
       {hasCard ? (
@@ -132,16 +137,16 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
           location={location}
           subThreads={subThreads}
           onFork={onFork}
-          className='absolute top-3 right-4 z-10 hidden @min-[1000px]:flex'
+          className='absolute top-3 right-4 z-10 hidden @min-[1240px]:flex'
         />
       ) : null}
       <div className='relative min-h-0 flex-1'>
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className={cn('h-full overflow-y-auto', hasCard && '@min-[1000px]:pt-3 @min-[1000px]:pr-72')}
+          className={cn('h-full [scrollbar-gutter:stable_both-edges] overflow-y-auto', hasCard && '@min-[1240px]:pt-3')}
         >
-          <div className='mx-auto flex max-w-(--chat-width) flex-col gap-3 px-4 pt-2 pb-6'>
+          <div className={cn(column, 'flex flex-col gap-3 pt-2 pb-6')}>
             <ChatTranscript
               threadId={threadId}
               items={items}
@@ -155,7 +160,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
         </div>
         <PromptRail items={items} scrollRef={scrollRef} onJump={handleJump} />
       </div>
-      <div className='mx-auto w-full max-w-(--chat-width) shrink-0 px-4 pb-4'>
+      <div className={cn(column, 'shrink-0 pb-4')}>
         <LimitNotice threadId={threadId} />
         <ParkedNotice threadId={threadId} />
         <PromptQueue

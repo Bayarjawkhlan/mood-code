@@ -120,7 +120,7 @@ export const CHAT_WIDTH_OPTIONS = [
   { id: 'narrow', label: msg`Narrow`, width: '640px' },
   { id: 'comfortable', label: msg`Comfortable`, width: '760px' },
   { id: 'wide', label: msg`Wide`, width: '960px' },
-  { id: 'full', label: msg`Full`, width: 'none' }
+  { id: 'full', label: msg`Full`, width: '100%' }
 ] as const
 
 export const SEND_WITH_OPTIONS = [

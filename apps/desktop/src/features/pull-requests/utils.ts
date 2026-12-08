@@ -8,7 +8,7 @@ import type { LinkedPullRequest, Project, Thread } from '@/features/workspace/ty
 import { ipc } from '@/lib/ipc'
 import type { PrAction, PrBrief, PrCheck, PrRef } from '@/lib/ipc'
 import { LINKED_REFRESH_MS, REPOS_CACHE_MS } from './constants'
-import { findPullRequests, samePullRequest } from './links'
+import { findPullRequests, mentionsPullRequest, samePullRequest } from './links'
 import { usePullRequests } from './store'
 import type { ProjectRepo } from './types'
 
@@ -84,7 +84,7 @@ const applyBriefs = (briefs: ReadonlyArray<PrBrief>) => {
 
 // `itemId` is the chat item the text came from, null for a sub-thread's.
 export const linkPullRequests = async (threadId: string, root: string | null, itemId: string | null, text: string) => {
-  if (root === null || !isGithubOn() || !text.includes('github.com/')) return
+  if (root === null || !isGithubOn() || !mentionsPullRequest(text)) return
   const found = findPullRequests(text, await reposOf(root))
   if (found.length === 0) return
   const added: Array<PrRef> = []

@@ -5,6 +5,8 @@ export type FoundPullRequest = PrRef & { url: string }
 // `www.` and http are accepted; a trailing `/files`, `#discussion…` or `?…` is part of the same pull request.
 const PR_URL = /\bhttps?:\/\/(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)(?![\w])/gi
 
+export const mentionsPullRequest = (text: string) => new RegExp(PR_URL.source, 'i').test(text)
+
 export const findPullRequests = (text: string, repos: ReadonlyArray<string>): Array<FoundPullRequest> => {
   const found: Array<FoundPullRequest> = []
   for (const match of text.matchAll(PR_URL)) {

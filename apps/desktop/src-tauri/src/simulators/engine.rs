@@ -71,7 +71,7 @@ pub struct Engine {
 }
 
 impl Engine {
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "macos"))]
     pub fn at(node: &Path, cli: &Path, state_dir: &Path) -> Self {
         Self {
             node: node.to_path_buf(),

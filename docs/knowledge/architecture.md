@@ -49,7 +49,19 @@ and events: whole Thread and Project values, since both ends must run the same a
 On the client, `src-tauri/src/environments/` keeps `environments.json`, the client key in the keychain and one
 connection per environment with backoff. `src/features/environments/` mirrors remote projects and threads into the
 workspace store under `<environment id>~<remote id>`, never persisted, and the actions in `features/threads/utils.ts`
-and `features/workspace/utils.ts` route a remote thread to its environment.
+and `features/workspace/utils.ts` route a remote thread to its environment. A remote project's `path` is
+`moodenv://<environment id>/<remote project id>` (`moodenv://<environment id>` is the remote home for a terminal): the
+file tree, editor and terminals read it with `parseRemotePath` and send `fileList`, `fileRead`, `fileWrite`,
+`terminalOpen` or `desktopTerminalOpen` instead of calling a local command; everything else refuses it.
+
+Over SSH the client runs the system `ssh` (`environments/ssh.rs`; `MOOD_CODE_SSH` swaps the program in tests): a
+shell script sent on stdin reads `listening.json` from the other app's data dir (port, key, name), starts the app if
+needed, and for pairing writes a single-use grant to `ssh-grants/`. The server redeems a grant only from a loopback
+peer and pairs it as a desktop without Allow, since the SSH login already proved the account. Each session then
+forwards a local port to the server's with `ssh -N -L`.
+
+When a phone is connected, the main desktop also publishes its environments' projects and threads with
+`environmentName` set and relays the phone's commands on them to the owning environment (`features/remote/utils.ts`).
 
 The phone holds no data of its own beyond its key, the paired desktops and its settings: threads, transcripts and
 files are read from the desktop. The server's rules and limits are in

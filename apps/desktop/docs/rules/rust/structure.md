@@ -106,8 +106,9 @@ src/
   [remote.md](remote.md).
 - `environments/`: this Mac as the client of other computers' servers (spec `_root/0033`). `config.rs`
   (`environments.json`, written only here), `pairing.rs` (host, code and link input, the key request, pair mode),
-  `socket.rs` (sealed frames), `connection.rs` (one task per environment: connect, `hello`, version check, backoff),
-  `mod.rs` (`Environments` state and the `environment*` commands).
+  `socket.rs` (sealed frames), `ssh.rs` (`~/.ssh/config` hosts, the bootstrap script, the tunnel), `connection.rs`
+  (one task per environment: route, connect, `hello`, version check, backoff), `mod.rs` (`Environments` state and the
+  `environment*` commands).
 - `simulators/`: iOS Simulator and Android Emulator devices. `mod.rs` (spec `desktop/0020`: tool lookup, device
   lists, open, shut down, erase), `engine.rs` (the pinned `agent-device` download into
   `<data dir>/simulator-agent/`, Node lookup, screenshots), `agent.rs` (the agents' simulator tools, spec

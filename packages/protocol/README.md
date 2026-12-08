@@ -64,9 +64,14 @@ has 40 bits, so both screens show the key fingerprints and the user compares the
 `moodcode://desktop#` carries `{ v, n, a, p, k, c, x }` (`c` the code) and skips the key request. Vectors are in
 `test-vectors/mcr1.json` under `pairCodes`.
 
-A paired desktop (device kind `desktop`, capability `desktop.v1`) may send the `desktop*` commands and gets the
-`desktop*` events. Their thread and project payloads are the desktop app's own JSON (`unknown` in TypeScript): both
-ends must run the same app version, which the client checks at `hello`.
+Over SSH the client picks a random token id and pair secret and writes them to the other computer's data dir as a
+grant; pair mode then runs unchanged through the forwarded port, and the server skips Allow for that token only.
+
+A paired desktop (device kind `desktop`, capability `desktop.v1`) may send the `desktop*` commands, `fileWrite`
+(replace an existing project file, at most `MAX_FILE_WRITE_BYTES`) and `desktopTerminalOpen` (a shell in the home
+folder), and gets the `desktop*` events. Their thread and project payloads are the desktop app's own JSON (`unknown`
+in TypeScript): both ends must run the same app version, which the client checks at `hello`. `ProjectView` and
+`ThreadSummary` carry `environmentName` when the desktop relays them from one of its environments to a phone.
 
 ## Plaintext signals are advisory
 

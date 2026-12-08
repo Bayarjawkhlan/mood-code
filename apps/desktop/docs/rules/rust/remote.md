@@ -19,7 +19,8 @@ handshake is encrypted; the protocol, its types and the handshake live in `packa
 | `hub.rs`       | Live connections: one per device, their queues, watched threads and subscribed terminals        |
 | `bridge.rs`    | Commands to the web view and replies back, publishing events to phones                          |
 | `terminals.rs` | Mirroring pty output to subscribed phones, with a 64 KiB scrollback                             |
-| `files.rs`     | `fileList` and `fileRead` inside a project root                                                 |
+| `files.rs`     | `fileList`, `fileRead` and `fileWrite` inside a project root                                    |
+| `grants.rs`    | `listening.json` for a client over SSH, and redeeming its single-use grants in `ssh-grants/`    |
 
 The web view side is `src/features/remote/`: `utils.ts` (the dispatcher, projections, the publisher, `watchRemote()`
 mounted in `__root.tsx`, the first-connect toast), `desktop.ts` and `desktop-sync.ts` (the `desktop*` commands and
@@ -27,8 +28,9 @@ the diff behind the desktop-only events) and `components/` (Settings → Devices
 kinds, and the top-bar indicator shown while the server listens).
 
 A paired desktop is a device of kind `desktop` (spec `_root/0033`, [ADR 0019](../../../../../docs/adr/0019-environments-reuse-the-phone-protocol.md)).
-Its client side is `src-tauri/src/environments/` (`environments.json`, pairing by code or link, one connection per
-environment) and `src/features/environments/`.
+Its client side is `src-tauri/src/environments/` (`environments.json`, pairing by code, link or SSH in `ssh.rs`, one
+connection per environment) and `src/features/environments/`. Listen mode `localhost` binds 127.0.0.1 only, for
+clients that arrive through an SSH tunnel.
 
 ## Flow
 
@@ -56,7 +58,10 @@ environment) and `src/features/environments/`.
 - `desktop*` commands from a phone get `badRequest`, and desktop-only events never reach a phone (`hub.rs`).
 - Every pairing waits for **Allow** on the desktop; there is no setting to skip it. A desktop code is 40 bits, so the
   fingerprints on both screens are what stops a stranger who guessed it; the key request is answered only while a
-  code is live.
+  code is live. The one exception is an SSH grant: a file in `ssh-grants/` owned by this user and not writable by
+  others, at most 10 minutes old, redeemed once and only from a loopback peer. It pairs a desktop, never a phone.
+- `fileWrite` and `desktopTerminalOpen` are desktop-only. A write replaces an existing regular file atomically, never
+  creates folders, never follows a symlink, and is refused over 2 MiB.
 - The device record is checked again before every command, so a revoked phone loses access on its next request.
   Revoking sends the encrypted `deviceRevoked` event, then closes with 4403.
 - Never log keys, pairing secrets, tokens, links or decrypted payloads, and never put them in an error.

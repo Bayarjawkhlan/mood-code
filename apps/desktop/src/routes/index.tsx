@@ -177,6 +177,7 @@ function Page() {
             autoFocus
             composerRef={composerRef}
             choice={remoteChoice ?? choice}
+            projectId={project?.id ?? null}
             projectPath={null}
             environmentId={environmentId}
             onChoiceChange={setPicked}
@@ -187,6 +188,7 @@ function Page() {
             autoFocus
             composerRef={composerRef}
             choice={choice}
+            projectId={project?.id ?? null}
             projectPath={project?.path ?? null}
             runsOn={project ? (project.lastRunsOn ?? null) : undefined}
             onRunsOnChange={(next) => {

@@ -9,16 +9,22 @@ import { open } from '@tauri-apps/plugin-dialog'
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
 import { colorScheme } from '@/features/editor/utils'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { keys } from '@/features/shortcuts/utils'
 import { ipc } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-import { ArrowUpIcon, FileIcon, FolderIcon, PaperclipIcon, SquareIcon } from 'lucide-react'
+import { ArrowUpIcon, BookmarkPlusIcon, FileIcon, FolderIcon, PaperclipIcon, SquareIcon } from 'lucide-react'
 import { enterKey, newlineKey } from '../input'
-import { imageIdsIn, imagesToTokens, serializeImages } from '../prompt-text'
+import { imageIdsIn, imagesToTokens, serializeImages, withoutImageTokens } from '../prompt-text'
 import type { ComposerAttachment, ComposerImage, ComposerProps } from '../types'
 import {
   attachedFiles,
@@ -64,6 +70,7 @@ export const Composer = ({
   isRunning = false,
   history: promptHistory,
   commands,
+  snippets,
   modelSlot,
   dictationState = 'idle',
   dictationProgress,
@@ -71,6 +78,7 @@ export const Composer = ({
   onSubmit,
   onStop,
   onChange,
+  onSaveAsPrompt,
   listFiles,
   onDictateStart,
   onDictateStop
@@ -101,6 +109,7 @@ export const Composer = ({
     onChange,
     listFiles,
     commands,
+    snippets,
     promptHistory,
     placeholder,
     messageLabel,
@@ -233,7 +242,17 @@ export const Composer = ({
   }
 
   useLayoutEffect(() => {
-    latest.current = { onSubmit, onChange, listFiles, commands, promptHistory, placeholder, messageLabel, autoFocus }
+    latest.current = {
+      onSubmit,
+      onChange,
+      listFiles,
+      commands,
+      snippets,
+      promptHistory,
+      placeholder,
+      messageLabel,
+      autoFocus
+    }
     dictateRef.current = () => void handleDictate()
     addPathsRef.current = addPaths
     openImageRef.current = (id) => {
@@ -258,7 +277,13 @@ export const Composer = ({
           imagesCompartment.current.of(chipImages.of(new Map())),
           composerActions.of({ openImage: (id) => openImageRef.current(id) }),
           autocompletion({
-            override: [commandSource(() => latest.current.commands ?? []), mentionSource(getFiles)],
+            override: [
+              commandSource(
+                () => latest.current.commands ?? [],
+                () => latest.current.snippets ?? []
+              ),
+              mentionSource(getFiles)
+            ],
             icons: false,
             maxRenderedOptions: 80,
             addToOptions: [{ render: renderCompletionDescription, position: 90 }]
@@ -423,6 +448,12 @@ export const Composer = ({
     }
   }
 
+  const handleSaveAsPrompt = () => {
+    const view = viewRef.current
+    if (!view || !onSaveAsPrompt) return
+    onSaveAsPrompt(withoutImageTokens(view.state.doc.toString()))
+  }
+
   const handleRemoveImage = (id: string) => {
     const view = viewRef.current
     if (!view) return
@@ -481,6 +512,15 @@ export const Composer = ({
               <FolderIcon />
               <Trans>Folder…</Trans>
             </DropdownMenuItem>
+            {onSaveAsPrompt ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem disabled={!hasText} onSelect={handleSaveAsPrompt}>
+                  <BookmarkPlusIcon />
+                  <Trans>Save as prompt…</Trans>
+                </DropdownMenuItem>
+              </>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
         <div onMouseDown={handleCardMouseDown} className='flex-1 self-stretch' />

@@ -107,6 +107,8 @@ export const TerminalPanel = () => {
             <TerminalTab
               key={tab.id}
               tab={tab}
+              projectKey={key}
+              root={cwd}
               title={titles.get(tab.id) ?? t`Terminal`}
               isActive={tab.id === activeTabId}
               onSelect={() => handleSelectTab(tab.id)}

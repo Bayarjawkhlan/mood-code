@@ -21,7 +21,9 @@ import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { copyToClipboard } from '@/features/sidebar/utils'
 import { useSplits } from '@/features/splits/store'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
+import { useWorkspace } from '@/features/workspace/store'
 import type { ActiveLocation } from '@/features/workspace/types'
+import { WorktreeDropdownItems } from '@/features/worktrees/components/worktree-menu-items'
 import {
   CloudUploadIcon,
   CopyIcon,
@@ -55,6 +57,10 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
   const closeSplit = useSplits((state) => state.close)
   const openProjectSettings = useSettingsDialog((state) => state.openProject)
   const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
+  const worktree = useWorkspace((state) => state.threads.find((thread) => thread.id === threadId)?.worktree)
+  const isRunning = useWorkspace(
+    (state) => state.threads.find((thread) => thread.id === threadId)?.turnStartedAt != null
+  )
 
   const [isBranchOpen, setBranchOpen] = useState(false)
   const opensBranchRef = useRef(false)
@@ -172,6 +178,7 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
               </DropdownMenuGroup>
             </>
           ) : null}
+          {worktree ? <WorktreeDropdownItems threadId={threadId} worktree={worktree} isRunning={isRunning} /> : null}
           {canCloseSplit ? (
             <>
               <DropdownMenuSeparator />

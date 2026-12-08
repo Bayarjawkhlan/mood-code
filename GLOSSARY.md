@@ -10,6 +10,10 @@ Restored from the Archived group in Settings → Projects.
 
 **No-project thread**: a thread not tied to a project; it works in its own scratch folder.
 
+**Worktree**: a separate checkout of a project on its own branch (`mood/<name>`), made by git for one thread so its
+agent's changes stay apart from the project folder and from other threads. Chosen as **New worktree** when starting
+a thread, against **Current checkout** (the project folder itself).
+
 **Provider**: an agent CLI the app drives: Claude (Claude Code), Codex (GPT), OpenCode, Gemini (Gemini CLI) or
 Muse Code. A configured copy of one (its own config folder, path, models) is a **provider instance**.
 

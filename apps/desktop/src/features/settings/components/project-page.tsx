@@ -32,6 +32,7 @@ import {
   removeProjectImage,
   setProjectArchived
 } from '@/features/workspace/utils'
+import { ProjectWorktreesGroup } from '@/features/worktrees/components/project-worktrees-group'
 import { useTranslate } from '@/lib/i18n'
 import type { Access } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
@@ -196,6 +197,8 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
       </Group>
 
       <ProjectMemoryGroup project={project} />
+
+      {project.environmentId === undefined ? <ProjectWorktreesGroup project={project} /> : null}
 
       <section className='flex flex-col gap-2'>
         <h3 className='px-4 text-xs font-medium text-muted-foreground'>

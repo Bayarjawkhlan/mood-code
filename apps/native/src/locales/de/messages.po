@@ -72,7 +72,7 @@ msgstr "{name} · nach diesem Durchlauf ändern"
 msgid "{name} is {size} and can’t be shown as text."
 msgstr "{name} ist {size} groß und kann nicht als Text angezeigt werden."
 
-#: src/app/new-thread.tsx:257
+#: src/app/new-thread.tsx:270
 msgid "{name} on {environment}"
 msgstr "{name} auf {environment}"
 
@@ -220,7 +220,7 @@ msgstr "Gilt für das Eingabefeld, auch mit einer Hardware-Tastatur. Das Telefon
 msgid "Archived threads"
 msgstr "Archivierte Threads"
 
-#: src/app/new-thread.tsx:349
+#: src/app/new-thread.tsx:383
 #: src/app/thread/[threadId]/index.tsx:224
 msgid "Ask anything…"
 msgstr "Frag irgendwas …"
@@ -271,7 +271,7 @@ msgstr "Zurück"
 msgid "Binary file"
 msgstr "Binärdatei"
 
-#: src/app/new-thread.tsx:337
+#: src/app/new-thread.tsx:371
 msgid "Branch {branch}"
 msgstr "Branch {branch}"
 
@@ -288,8 +288,8 @@ msgid "Camera needs permission"
 msgstr "Kamera braucht eine Berechtigung"
 
 #: src/app/(onboarding)/welcome.tsx:172
-#: src/app/new-thread.tsx:111
-#: src/app/new-thread.tsx:122
+#: src/app/new-thread.tsx:117
+#: src/app/new-thread.tsx:128
 #: src/app/pair.tsx:186
 #: src/app/settings/environments.tsx:87
 #: src/app/settings/new-threads.tsx:55
@@ -316,8 +316,8 @@ msgstr "Wird geprüft …"
 msgid "Choose Allow on the computer. Check that it shows the same key as below before you do."
 msgstr "Wähle am Computer „Erlauben“. Prüfe vorher, ob er denselben Schlüssel wie unten anzeigt."
 
-#: src/app/new-thread.tsx:289
-#: src/app/new-thread.tsx:305
+#: src/app/new-thread.tsx:302
+#: src/app/new-thread.tsx:318
 msgid "Choose another project"
 msgstr "Anderes Projekt wählen"
 
@@ -329,7 +329,7 @@ msgstr "Dateien auswählen"
 msgid "Choose Pair a phone, then scan the code it shows."
 msgstr "Wähle „Telefon koppeln“ und scanne dann den angezeigten Code."
 
-#: src/app/new-thread.tsx:230
+#: src/app/new-thread.tsx:243
 msgid "Choose project"
 msgstr "Projekt wählen"
 
@@ -396,7 +396,7 @@ msgstr "Verbinde dich mit dem Desktop, um seine Einstellungen zu sehen und zu ä
 msgid "Connect to the desktop to see its archived threads."
 msgstr "Verbinde dich mit dem Desktop, um seine archivierten Threads zu sehen."
 
-#: src/app/new-thread.tsx:269
+#: src/app/new-thread.tsx:282
 msgid "Connect to the desktop to see its projects."
 msgstr "Verbinde dich mit dem Desktop, um seine Projekte zu sehen."
 
@@ -535,7 +535,7 @@ msgstr "Abmelden fehlgeschlagen"
 msgid "Could not start the sign-in"
 msgstr "Die Anmeldung konnte nicht gestartet werden"
 
-#: src/app/new-thread.tsx:352
+#: src/app/new-thread.tsx:386
 msgid "Could not start the thread"
 msgstr "Thread konnte nicht gestartet werden"
 
@@ -688,7 +688,7 @@ msgstr "Schließe die Anmeldung bei {name} am Desktop ab: Ein Terminal-Tab dort 
 msgid "Finished its turn"
 msgstr "Durchlauf beendet"
 
-#: src/app/new-thread.tsx:350
+#: src/app/new-thread.tsx:384
 msgid "First prompt"
 msgstr "Erster Prompt"
 
@@ -919,7 +919,7 @@ msgid "Needs your answer"
 msgstr "Braucht deine Antwort"
 
 #: src/app/(main)/index.tsx:403
-#: src/app/new-thread.tsx:288
+#: src/app/new-thread.tsx:301
 msgid "New thread"
 msgstr "Neuer Thread"
 
@@ -939,6 +939,11 @@ msgstr "Neue Threads auf {machine} können dieses Konto erst nach einer erneuten
 #: src/app/settings/default-model.tsx:57
 msgid "New threads start with this account and model. The desktop’s project settings can override it."
 msgstr "Neue Threads starten mit diesem Konto und Modell. Die Projekteinstellungen am Desktop können das überschreiben."
+
+#: src/app/new-thread.tsx:352
+#: src/app/new-thread.tsx:365
+msgid "New worktree from {branch}"
+msgstr "Neuer Worktree von {branch}"
 
 #: src/app/(onboarding)/welcome.tsx:176
 msgid "No account. The phone talks only to your computer, encrypted."
@@ -982,19 +987,19 @@ msgid "No pairing link"
 msgstr "Kein Kopplungslink"
 
 #: src/app/(main)/index.tsx:360
-#: src/app/new-thread.tsx:238
-#: src/app/new-thread.tsx:240
+#: src/app/new-thread.tsx:251
+#: src/app/new-thread.tsx:253
 #: src/app/thread/[threadId]/file.tsx:110
 #: src/app/thread/[threadId]/files.tsx:206
 #: src/features/threads/thread-row.tsx:114
 msgid "No project"
 msgstr "Kein Projekt"
 
-#: src/app/new-thread.tsx:270
+#: src/app/new-thread.tsx:283
 msgid "No project matches."
 msgstr "Kein Projekt passt."
 
-#: src/app/new-thread.tsx:268
+#: src/app/new-thread.tsx:281
 msgid "No projects on this desktop yet. Add one in Mood Code on the desktop."
 msgstr "Auf diesem Desktop gibt es noch keine Projekte. Füge eins in Mood Code auf dem Desktop hinzu."
 
@@ -1074,7 +1079,7 @@ msgstr "Offline · gesehen {ago}"
 msgid "Offline. Input resumes when the desktop reconnects."
 msgstr "Offline. Eingaben gehen weiter, sobald der Desktop wieder verbunden ist."
 
-#: src/app/new-thread.tsx:320
+#: src/app/new-thread.tsx:333
 msgid "on {environment}"
 msgstr "auf {environment}"
 
@@ -1301,7 +1306,7 @@ msgstr "Archivierte Threads durchsuchen"
 msgid "Search files"
 msgstr "Dateien durchsuchen"
 
-#: src/app/new-thread.tsx:275
+#: src/app/new-thread.tsx:288
 msgid "Search projects"
 msgstr "Projekte durchsuchen"
 
@@ -1463,7 +1468,7 @@ msgstr "Versionsverwaltung"
 msgid "Speech recognition"
 msgstr "Spracherkennung"
 
-#: src/app/new-thread.tsx:239
+#: src/app/new-thread.tsx:252
 msgid "Start a thread without a project"
 msgstr "Einen Thread ohne Projekt starten"
 
@@ -1479,7 +1484,7 @@ msgstr "Anfang des Threads"
 msgid "Start one with the compose button."
 msgstr "Starte einen mit der Schreiben-Taste."
 
-#: src/app/new-thread.tsx:351
+#: src/app/new-thread.tsx:385
 msgid "Start thread"
 msgstr "Thread starten"
 
@@ -1490,6 +1495,10 @@ msgstr "Dort weitermachen, wo du aufgehört hast, statt in der Thread-Liste."
 #: src/components/status-capsule.tsx:18
 msgid "Starting"
 msgstr "Startet"
+
+#: src/app/new-thread.tsx:353
+msgid "Starts the thread in its own checkout on a new branch"
+msgstr "Startet den Thread in einem eigenen Checkout auf einem neuen Branch"
 
 #: src/features/chat/composer.tsx:266
 msgid "Stop dictation"
@@ -1603,7 +1612,7 @@ msgstr "Auf dem Desktop sind keine Zurückstell-Optionen eingerichtet."
 msgid "The desktop shows the same code under Settings → Devices."
 msgstr "Der Desktop zeigt denselben Code unter Einstellungen → Geräte."
 
-#: src/app/new-thread.tsx:366
+#: src/app/new-thread.tsx:400
 msgid "The desktop starts the thread with its default agent and settings for this project."
 msgstr "Der Desktop startet den Thread mit seinem Standard-Agenten und den Einstellungen für dieses Projekt."
 
@@ -1857,11 +1866,11 @@ msgstr "Wöchentlich"
 msgid "Weekly · {label}"
 msgstr "Wöchentlich · {label}"
 
-#: src/app/new-thread.tsx:299
+#: src/app/new-thread.tsx:312
 msgid "What should we build in <0>{projectName}</0>?"
 msgstr "Was sollen wir in <0>{projectName}</0> bauen?"
 
-#: src/app/new-thread.tsx:313
+#: src/app/new-thread.tsx:326
 msgid "What should we build?"
 msgstr "Was sollen wir bauen?"
 

@@ -459,6 +459,7 @@ pub fn capabilities() -> Vec<String> {
         capability::UNREAD,
         capability::SERVER_SETTINGS,
         capability::USAGE,
+        capability::WORKTREE,
     ]
     .into_iter()
     .map(String::from)
@@ -483,6 +484,7 @@ mod tests {
             text: "/init".into(),
             choice: None,
             images: Vec::new(),
+            worktree_base: None,
         }));
         assert!(!is_slash_prompt(&prompt("fix src/main.rs")));
         assert!(!is_slash_prompt(&prompt("why does a/b fail?")));

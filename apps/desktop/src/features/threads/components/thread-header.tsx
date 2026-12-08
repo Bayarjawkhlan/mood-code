@@ -15,6 +15,7 @@ import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import type { SubThread } from '@/features/workspace/types'
 import { runningSubagents, useThreadLocation } from '@/features/workspace/utils'
+import { WorktreeBadge } from '@/features/worktrees/components/worktree-badge'
 import { cn } from '@/lib/utils'
 import { BotIcon, ChevronDownIcon, ChevronLeftIcon, MessageCircleQuestionIcon, MessageSquareIcon } from 'lucide-react'
 import { SubThreadStatusBadge } from './sub-thread-status'
@@ -43,6 +44,7 @@ export const ThreadHeader = ({
 
   const location = useThreadLocation(threadId)
   const title = useWorkspace((state) => state.threads.find((item) => item.id === threadId)?.title ?? '')
+  const worktree = useWorkspace((state) => state.threads.find((item) => item.id === threadId)?.worktree)
   const isFocused = useSplits((state) => state.splits[state.focused]?.threadId === threadId)
 
   const current = subThreads.find((sub) => sub.id === subThreadId)
@@ -135,6 +137,7 @@ export const ThreadHeader = ({
         </DropdownMenu>
       ) : null}
       {showTitle ? null : <div className='flex-1' />}
+      {worktree ? <WorktreeBadge worktree={worktree} className='max-w-48 px-1' /> : null}
       <ThreadActionsMenu threadId={threadId} location={location} onFork={onFork} />
     </div>
   )

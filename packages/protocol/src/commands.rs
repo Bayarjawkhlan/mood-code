@@ -114,6 +114,10 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         #[cfg_attr(feature = "ts", ts(as = "Option<Vec<PromptImage>>", optional))]
         images: Vec<PromptImage>,
+        // Starts the thread in a new git worktree branched from this branch; needs `worktree.v1`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        worktree_base: Option<String>,
     },
     // What the new thread sheet offers for a project, or for no project when `projectId` is missing.
     NewThreadOptions {
@@ -352,6 +356,10 @@ pub enum CommandResult {
         providers: Vec<ProviderView>,
         choice: Option<ModelPick>,
         branch: Option<String>,
+        // The project starts new threads in a worktree by default.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        worktree_default: bool,
     },
     Interrupt,
     AnswerApproval,

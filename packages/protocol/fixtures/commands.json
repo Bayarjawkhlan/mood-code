@@ -25,6 +25,7 @@
     "images": [{ "name": "screen.png", "mediaType": "image/png", "dataBase64": "iVBORw0KGgo=" }]
   },
   { "type": "startThread", "text": "Plan a trip to Oslo" },
+  { "type": "startThread", "projectId": "proj-1", "text": "Try the new parser", "worktreeBase": "main" },
   { "type": "newThreadOptions", "projectId": "proj-1" },
   { "type": "newThreadOptions" },
   { "type": "interrupt", "threadId": "thr-1" },

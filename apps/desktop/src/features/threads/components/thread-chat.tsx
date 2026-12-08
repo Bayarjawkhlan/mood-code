@@ -60,8 +60,12 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
   const runsOn = useThreadField(threadId, 'runsOn') ?? null
   const environment = useEnvironment(environmentId)
   // A remote thread's folder is on the other computer, so nothing here may read it.
+  const worktreePath = useThreadField(threadId, 'worktree')?.path ?? null
+  const hasWorktree = useThreadField(threadId, 'worktree') !== undefined
   const projectPath = useWorkspace((state) =>
-    environmentId === undefined ? (state.projects.find((project) => project.id === projectId)?.path ?? null) : null
+    environmentId === undefined
+      ? (worktreePath ?? state.projects.find((project) => project.id === projectId)?.path ?? null)
+      : null
   )
   const setDraftProject = useWorkspace((state) => state.setDraftProject)
   const setDraftOpen = useWorkspace((state) => state.setDraftOpen)
@@ -232,7 +236,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
           history={promptHistory(items)}
           threadProvider={agent}
           environmentId={environmentId}
-          runsOn={environmentId === undefined && projectId !== null ? runsOn : undefined}
+          runsOn={environmentId === undefined && projectId !== null && !hasWorktree ? runsOn : undefined}
           onRunsOnChange={(next) => changeRunsOn(threadId, next)}
           onChoiceChange={(choice) => void changeChoice(threadId, choice)}
           onStartNewThread={handleStartNewThread}

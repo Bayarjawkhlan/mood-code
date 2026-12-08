@@ -39,4 +39,5 @@ pub mod capability {
     pub const UNREAD: &str = "unread.v1";
     pub const SERVER_SETTINGS: &str = "serverSettings.v1";
     pub const USAGE: &str = "usage.v1";
+    pub const WORKTREE: &str = "worktree.v1";
 }

@@ -43,6 +43,22 @@ export type GitBranch = {
 export type GitBranches = { current: string | null; defaultBranch: string | null; branches: Array<GitBranch> }
 export type GitFileVersions = { original: string | null; modified: string | null }
 export type GitCommitResult = { hash: string; summary: string }
+
+// `path` is the project's folder inside the worktree; `root` the worktree itself (they differ for a subfolder project).
+export type CreatedWorktree = { path: string; root: string; branch: string; copied: Array<string> }
+
+export type WorktreeState = { exists: boolean; uncommitted: number; unmerged: number | null }
+
+export type WorktreeMergeResult = { base: string; commit: string }
+
+export type WorktreeEntry = {
+  path: string
+  branch: string | null
+  missing: boolean
+  merged: boolean
+  uncommitted: number
+  size: number
+}
 export type GitPushResult = { branch: string; remote: string; setUpstream: boolean }
 export type GhStatus = { installed: boolean; authenticated: boolean }
 
@@ -831,6 +847,15 @@ export const ipc = {
     invoke<string>('git_generate_commit_message', { root, account, model, styleHint }),
   ghStatus: () => invoke<GhStatus>('gh_status'),
   ghPrCreate: (root: string) => invoke<string>('gh_pr_create', { root }),
+  worktreeCreate: (root: string, projectId: string, slug: string, base: string) =>
+    invoke<CreatedWorktree>('worktree_create', { root, projectId, slug, base }),
+  worktreeState: (path: string, base: string | null) => invoke<WorktreeState>('worktree_state', { path, base }),
+  worktreeMerge: (root: string, path: string, branch: string, base: string, squash: boolean, message: string) =>
+    invoke<WorktreeMergeResult>('worktree_merge', { root, path, branch, base, squash, message }),
+  // Without `force` a worktree with uncommitted changes is refused; the branch goes only when it is merged.
+  worktreeRemove: (root: string, path: string, branch: string | null, base: string | null, force: boolean) =>
+    invoke<{ branchDeleted: boolean }>('worktree_remove', { root, path, branch, base, force }),
+  worktreeList: (root: string) => invoke<Array<WorktreeEntry>>('worktree_list', { root }),
   // `owner/repo` of the project's GitHub remote (origin first), or null.
   issuesRepo: (root: string) => invoke<string | null>('issues_repo', { root }),
   gitToolStatus: (force: boolean) => invoke<GitTool>('git_tool_status', { force }),

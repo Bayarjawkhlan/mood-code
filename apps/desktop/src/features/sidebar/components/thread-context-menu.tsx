@@ -19,6 +19,7 @@ import { forkThread } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import { setThreadArchived, setThreadPinned, setThreadUnread, settleThread } from '@/features/workspace/utils'
+import { WorktreeContextItems } from '@/features/worktrees/components/worktree-menu-items'
 import { ipc } from '@/lib/ipc'
 import {
   AlarmClockIcon,
@@ -60,7 +61,9 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
   const [deleting, setDeleting] = useState(false)
 
   const isRemote = thread.environmentId !== undefined
-  const root = isRemote ? null : thread.projectId === null ? thread.scratchPath : projectPath
+  const root = isRemote
+    ? null
+    : (thread.worktree?.path ?? (thread.projectId === null ? thread.scratchPath : projectPath))
 
   const handleOpenChange = (open: boolean) => {
     if (!open) return
@@ -114,6 +117,13 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
             <Settings2Icon />
             <Trans>Project settings…</Trans>
           </ContextMenuItem>
+          {thread.worktree && !isRemote ? (
+            <WorktreeContextItems
+              threadId={thread.id}
+              worktree={thread.worktree}
+              isRunning={thread.turnStartedAt !== null}
+            />
+          ) : null}
           <ContextMenuSeparator />
           <ContextMenuItem onSelect={() => setThreadUnread(thread.id, !thread.unread)}>
             {thread.unread ? <MailOpenIcon /> : <MailIcon />}

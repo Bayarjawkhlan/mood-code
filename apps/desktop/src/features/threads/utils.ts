@@ -59,6 +59,7 @@ import type {
   UserItem
 } from '@/features/workspace/types'
 import { formatDuration, lastActivityAt, snoozeThread, threadBucket, titleFromPrompt } from '@/features/workspace/utils'
+import { createThreadWorktree, newThreadWorktree } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
 import type {
   AgentKind,
@@ -196,6 +197,7 @@ export const threadRootIn = (projects: Array<Project>, thread: Thread) =>
   isRemote(thread)
     ? null
     : (thread.cwd ??
+      thread.worktree?.path ??
       (thread.projectId === null
         ? thread.scratchPath
         : (projects.find((project) => project.id === thread.projectId)?.path ?? null)))
@@ -569,10 +571,11 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
 
 const resolveCwd = async (thread: Thread) => {
   if (thread.cwd) return thread.cwd
+  if (thread.worktree?.path) return thread.worktree.path
   if (thread.projectId !== null) {
     const project = useWorkspace.getState().projects.find((candidate) => candidate.id === thread.projectId)
     if (!project) throw new Error(t`This thread’s project was removed.`)
-    return project.path
+    return thread.worktree ? createThreadWorktree(thread, project) : project.path
   }
   // Always asked for, so a scratch folder deleted on disk comes back.
   const scratchPath = await ipc.scratchDir(scratchOwnerId(thread))
@@ -832,10 +835,18 @@ const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, q
   }
 }
 
-export const startThread = (projectId: ProjectId | null, picked: ModelChoice, submission: ComposerSubmission) => {
+// `worktreeBase` starts the thread in a new worktree of the project from that branch, made on the first send.
+export const startThread = (
+  projectId: ProjectId | null,
+  picked: ModelChoice,
+  submission: ComposerSubmission,
+  worktreeBase: string | null = null
+) => {
   const choice = usableChoice(picked)
   useProviders.getState().setLastChoice(choice)
-  const thread = useWorkspace.getState().createThread(projectId, choiceProvider(choice), choice)
+  const worktree =
+    projectId !== null && worktreeBase !== null ? newThreadWorktree(submission.text, worktreeBase) : undefined
+  const thread = useWorkspace.getState().createThread(projectId, choiceProvider(choice), choice, worktree)
   submitPrompt(thread.id, submission)
   return thread
 }

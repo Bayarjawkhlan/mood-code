@@ -1,0 +1,207 @@
+import { Trans, useLingui } from '@lingui/react/macro'
+import { useCallback, useEffect, useState } from 'react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { revealInFinder } from '@/features/files/utils'
+import { SettingsRowFrame } from '@/features/settings/components/settings-card'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { useWorkspace } from '@/features/workspace/store'
+import type { Project } from '@/features/workspace/types'
+import { ipc } from '@/lib/ipc'
+import type { WorktreeEntry } from '@/lib/ipc'
+import { FolderGit2Icon, FolderOpenIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
+import { formatSize } from '../names'
+import { deleteListedWorktree, isStaleWorktree, uncommittedLabel } from '../utils'
+
+type ProjectWorktreesGroupProps = { project: Project }
+
+export const ProjectWorktreesGroup = ({ project }: ProjectWorktreesGroupProps) => {
+  const { t } = useLingui()
+  const updateProject = useWorkspace((state) => state.updateProject)
+
+  const [entries, setEntries] = useState<Array<WorktreeEntry> | null>(null)
+
+  const load = useCallback(() => {
+    ipc.worktreeList(project.path).then(setEntries, () => setEntries([]))
+  }, [project.path])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const id = (name: string) => `project-worktree-${name}`
+  return (
+    <section className='flex flex-col gap-2'>
+      <h3 className='px-4 text-xs font-medium text-muted-foreground'>
+        <Trans>Worktrees</Trans>
+      </h3>
+      <div className='divide-y rounded-lg border bg-card'>
+        <SettingsRowFrame
+          id={id('default')}
+          title={t`Start new threads in a worktree`}
+          description={t`Each new thread gets its own checkout on a new branch. You can still pick per thread.`}
+        >
+          <Switch
+            id={id('default')}
+            aria-describedby={`${id('default')}-description`}
+            checked={project.worktreeByDefault === true}
+            onCheckedChange={(checked) => updateProject(project.id, { worktreeByDefault: checked || undefined })}
+          />
+        </SettingsRowFrame>
+        <SettingsRowFrame
+          id={id('setup')}
+          title={t`Setup command`}
+          description={
+            <Trans>
+              Runs in a terminal tab in each new worktree. Files git ignores are copied in when they match{' '}
+              <code className='font-mono'>.worktreeinclude</code> (default <code className='font-mono'>.env*</code>).
+            </Trans>
+          }
+        >
+          <SetupCommandInput key={project.id} id={id('setup')} project={project} />
+        </SettingsRowFrame>
+        <div className='flex flex-col gap-1 px-4 py-3'>
+          <div className='flex items-center gap-2'>
+            <span className='flex-1 text-[13px] text-foreground'>
+              <Trans>Worktrees on disk</Trans>
+            </span>
+            <IconTooltip label={t`Refresh`}>
+              <Button variant='ghost' size='icon-xs' aria-label={t`Refresh`} onClick={load}>
+                <RefreshCwIcon />
+              </Button>
+            </IconTooltip>
+          </div>
+          {entries === null ? null : entries.length === 0 ? (
+            <p className='text-xs text-muted-foreground'>
+              <Trans>No worktrees made by Mood Code.</Trans>
+            </p>
+          ) : (
+            <ul className='flex flex-col'>
+              {entries.map((entry) => (
+                <WorktreeRow key={entry.path} project={project} entry={entry} onChanged={load} />
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+type SetupCommandInputProps = { id: string; project: Project }
+
+const SetupCommandInput = ({ id, project }: SetupCommandInputProps) => {
+  const updateProject = useWorkspace((state) => state.updateProject)
+
+  const [text, setText] = useState(project.worktreeSetup ?? '')
+
+  const handleCommit = () => {
+    const trimmed = text.trim()
+    if (trimmed !== (project.worktreeSetup ?? '')) updateProject(project.id, { worktreeSetup: trimmed || undefined })
+  }
+
+  return (
+    <Input
+      id={id}
+      aria-describedby={`${id}-description`}
+      value={text}
+      placeholder='pnpm install'
+      onChange={(event) => setText(event.target.value)}
+      onBlur={handleCommit}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') event.currentTarget.blur()
+      }}
+      spellCheck={false}
+      autoComplete='off'
+      className='w-52 font-mono md:text-[13px]'
+    />
+  )
+}
+
+type WorktreeRowProps = { project: Project; entry: WorktreeEntry; onChanged: () => void }
+
+const WorktreeRow = ({ project, entry, onChanged }: WorktreeRowProps) => {
+  const { t } = useLingui()
+  const isStale = useWorkspace((state) => isStaleWorktree(entry, state.threads))
+  const isRunning = useWorkspace((state) =>
+    state.threads.some(
+      (thread) =>
+        thread.turnStartedAt !== null && (thread.worktree?.root === entry.path || thread.worktree?.path === entry.path)
+    )
+  )
+
+  const [isConfirming, setIsConfirming] = useState(false)
+  const [isBusy, setIsBusy] = useState(false)
+
+  const handleDelete = async () => {
+    if (entry.uncommitted > 0 && !isConfirming) {
+      setIsConfirming(true)
+      return
+    }
+    setIsBusy(true)
+    await deleteListedWorktree(project, entry, entry.uncommitted > 0)
+    setIsBusy(false)
+    setIsConfirming(false)
+    onChanged()
+  }
+
+  const changes = uncommittedLabel(entry.uncommitted)
+  const deleteLabel = isConfirming ? t`Delete and lose ${changes}` : t`Delete worktree`
+  return (
+    <li className='flex items-center gap-2 py-1.5'>
+      <FolderGit2Icon className='size-3.5 shrink-0 text-muted-foreground' />
+      <span className='flex min-w-0 flex-1 flex-col'>
+        <span className='flex min-w-0 items-center gap-1.5'>
+          <span className='truncate font-mono text-xs text-foreground'>{entry.branch ?? t`Detached HEAD`}</span>
+          {entry.merged ? (
+            <Badge variant='secondary'>
+              <Trans>merged</Trans>
+            </Badge>
+          ) : null}
+          {isStale ? (
+            <Badge variant='outline'>
+              <Trans>stale</Trans>
+            </Badge>
+          ) : null}
+        </span>
+        <span className='truncate text-xs text-muted-foreground'>
+          {entry.missing ? (
+            <Trans>Folder missing</Trans>
+          ) : entry.uncommitted > 0 ? (
+            <>
+              {formatSize(entry.size)} · {changes}
+            </>
+          ) : (
+            formatSize(entry.size)
+          )}
+        </span>
+      </span>
+      {entry.missing ? null : (
+        <IconTooltip label={t`Reveal in Finder`}>
+          <Button
+            variant='ghost'
+            size='icon-xs'
+            aria-label={t`Reveal in Finder`}
+            onClick={() => revealInFinder(entry.path)}
+          >
+            <FolderOpenIcon />
+          </Button>
+        </IconTooltip>
+      )}
+      <IconTooltip label={isRunning ? t`Stop the agent first` : deleteLabel}>
+        <Button
+          variant={isConfirming ? 'destructive' : 'ghost'}
+          size={isConfirming ? 'xs' : 'icon-xs'}
+          aria-label={deleteLabel}
+          disabled={isBusy || isRunning}
+          onClick={() => void handleDelete()}
+        >
+          <Trash2Icon />
+          {isConfirming ? deleteLabel : null}
+        </Button>
+      </IconTooltip>
+    </li>
+  )
+}

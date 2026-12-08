@@ -10,6 +10,7 @@ import {
   CAPABILITY_THREADS,
   CAPABILITY_UNREAD,
   CAPABILITY_USAGE,
+  CAPABILITY_WORKTREE,
   CLOSE_CODES,
   type ChatItemView,
   type Command,
@@ -838,7 +839,8 @@ function serve(end: DesktopEnd) {
                 CAPABILITY_RUNS_ON,
                 CAPABILITY_UNREAD,
                 CAPABILITY_SERVER_SETTINGS,
-                CAPABILITY_USAGE
+                CAPABILITY_USAGE,
+                CAPABILITY_WORKTREE
               ],
               desktopReady: true,
               serverTime: Date.now()

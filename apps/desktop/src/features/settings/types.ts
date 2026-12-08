@@ -75,6 +75,7 @@ export type Settings = {
   sendWith: SendWith
   toolCalls: ToolCallsMode
   cacheCountdown: boolean
+  ideSidebarLeft: boolean
   codeFontFamily: string
   editorFontSize: number
   editorWordWrap: boolean

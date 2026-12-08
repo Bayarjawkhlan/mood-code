@@ -5,7 +5,7 @@ import { useEditor } from '@/features/editor/store'
 import { openIdeWindow } from '@/features/ide-window/utils'
 import { SAVED_PROMPT_COMMANDS } from '@/features/saved-prompts/constants'
 import { useSavedPrompts } from '@/features/saved-prompts/store'
-import { useSettingsDialog } from '@/features/settings/store'
+import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { startDraft, threadsByBucket } from '@/features/sidebar/utils'
 import { useSplits } from '@/features/splits/store'
@@ -140,6 +140,17 @@ registerCommands([
     defaultKeys: keys('Ctrl+Meta+KeyE'),
     when: 'always',
     run: () => openIdeWindow()
+  },
+  {
+    id: 'view.moveSidebar',
+    title: msg`Move IDE sidebar to the other side`,
+    category: 'View',
+    defaultKeys: keys('Ctrl+Meta+KeyB'),
+    when: 'always',
+    run: () => {
+      const settings = useSettings.getState()
+      settings.update({ ideSidebarLeft: !settings.ideSidebarLeft })
+    }
   },
   {
     id: 'view.toggleTerminal',

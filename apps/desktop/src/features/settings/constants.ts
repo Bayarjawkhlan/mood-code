@@ -438,10 +438,15 @@ export const SETTINGS_SECTIONS = [
         field: 'languageFeatures',
         title: msg`Language features`,
         description: msg`Types and docs on hover, errors in the code and Go to Definition, from a language server. TypeScript and JavaScript for now.`
+      },
+      {
+        field: 'ideSidebarLeft',
+        title: msg`IDE window sidebar on the left`,
+        description: msg`Puts the IDE window's sidebar (Files, Git, Search and Scripts) to the left of the editor instead of the right.`
       }
     ],
     component: 'editor',
-    keywords: msg`font size wrap language server lsp typescript javascript hover errors diagnostics definition tsserver node`
+    keywords: msg`font size wrap language server lsp typescript javascript hover errors diagnostics definition tsserver node ide sidebar left right side`
   },
   {
     id: 'diffs',

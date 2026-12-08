@@ -160,6 +160,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'confirmTrash':
     case 'keepAwake':
     case 'cacheCountdown':
+    case 'ideSidebarLeft':
     case 'diffHideWhitespace':
     case 'diffWordWrap':
     case 'diffLineNumbers':

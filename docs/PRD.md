@@ -128,14 +128,21 @@ Chromium runtimes. One Tauri app cuts that memory.
   and every icon-only button shows its name and current keys in a tooltip. A shortcut can be two steps, VS Code style
   (⌘R then W, spec `desktop/ui/0005`): a corner hint waits for the second key, Escape cancels, and the menu bar shows such
   keys in the item title.
-- **Settings**: grouped Preferences (General, Appearance, Chat, Editor, Diffs, Formatters, Terminal, Keybindings,
-  Voice) and Agents (Threads, Providers, Usage, Projects, Archive, Memory, Source control); notifications,
+- **Settings**: grouped Preferences (General, Notifications, Appearance, Chat, Editor, Diffs, Formatters, Terminal,
+  Keybindings, Voice) and Agents (Threads, Providers, Usage, Projects, Archive, Memory, Source control);
   confirmations, hold ⌘Q to quit, keep the Mac awake while agents work; Threads holds new thread defaults (agent,
   model, effort, a fallback model for an account out of usage, access, project), snooze options, usage limit resume
   and auto-settle (days, keep unread threads); Usage shows each account's limits as remaining or used; a Projects
   page per project (short name, colour, icon, pin, archive, defaults, scripts, terminal history, memory, remove); a
   Formatters page (per-language formatter, install and uninstall, switches, custom formatters, reset of declined
   install prompts).
+- **Notifications** (spec `desktop/0049`): Settings → Notifications switches system notifications per event (thread
+  finished, needs input, failed, usage limit reached or resumed, terminal bell of a terminal out of sight; the bell is
+  off by default), only while Mood Code is in the background (default) and optionally not for the thread on screen.
+  One of seven generated sounds with a volume plays with each notification; Send test fires a real one and, when
+  macOS blocks Mood Code, says so with a button to System Settings. Clicking a notification brings the window back
+  and opens its thread or terminal. The Dock icon counts threads waiting for approval or an answer (switchable), and
+  the in-app toast still covers the focused window. Settings from the old single mode carry over.
 - **Source control** (spec `desktop/0019`): Settings → Source control shows Git (version, or why it is missing) and
   the source control providers GitHub, GitLab, Forgejo / Gitea and Azure DevOps (Bitbucket listed as coming soon),
   each with its CLI version, sign-in state, Install, Sign in and an on/off switch. Switching on a missing provider

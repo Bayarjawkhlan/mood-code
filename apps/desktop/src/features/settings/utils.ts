@@ -2,6 +2,8 @@ import type { MessageDescriptor } from '@lingui/core'
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { parseCustomFormatters, parseFormatterTools } from '@/features/formatter/store'
+import { MAX_SOUND_VOLUME, NOTIFICATION_SOUNDS } from '@/features/notifications/constants'
+import { migrateNotificationMode } from '@/features/notifications/rules'
 import { parseScmProviders } from '@/features/source-control/store'
 import { parseUserThemes } from '@/features/themes/utils'
 import {
@@ -27,7 +29,6 @@ import {
   INTERFACE_FONT_SIZES,
   LANGUAGE_OPTIONS,
   LEGACY_ACCESS,
-  NOTIFICATION_OPTIONS,
   QUIT_OPTIONS,
   SEND_WITH_OPTIONS,
   SETTINGS_SECTIONS,
@@ -185,13 +186,16 @@ const parseSnoozePresets = (raw: unknown): Array<SnoozePreset> => {
   return presets.length > 0 ? presets.slice(0, MAX_SNOOZE_PRESETS) : [...DEFAULT_SNOOZE_PRESETS]
 }
 
+const clampVolume = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(MAX_SOUND_VOLUME, Math.max(0, Math.round(value)))
+    : DEFAULT_SETTINGS.notifySoundVolume
+
 export const clampSettleDays = (value: number) =>
   Math.min(AUTO_SETTLE_DAYS.max, Math.max(AUTO_SETTLE_DAYS.min, Math.round(value)))
 
-// `notifySystem` is the on/off switch that `notifications` replaced.
 export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
-  const { notifications, quitMode, threadTimes, timeFormat, language, chatWidth, sendWith, toolCalls } =
-    DEFAULT_SETTINGS
+  const { notifySound, quitMode, threadTimes, timeFormat, language, chatWidth, sendWith, toolCalls } = DEFAULT_SETTINGS
   const { diffLayout } = DEFAULT_SETTINGS
   const { diffContext, diffColors, usageDisplay } = DEFAULT_SETTINGS
   const fontSize = INTERFACE_FONT_SIZES.find((size) => size === stored.interfaceFontSize)
@@ -199,11 +203,9 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
   const font = typeof stored.codeFontFamily === 'string' ? stored.codeFontFamily.trim() : ''
   const uiFont = typeof stored.interfaceFontFamily === 'string' ? stored.interfaceFontFamily.trim() : ''
   return {
-    notifications: optionOr(
-      stored.notifications,
-      NOTIFICATION_OPTIONS,
-      stored.notifySystem === false ? 'off' : notifications
-    ),
+    ...migrateNotificationMode(stored),
+    notifySound: optionOr(stored.notifySound, NOTIFICATION_SOUNDS, notifySound),
+    notifySoundVolume: clampVolume(stored.notifySoundVolume),
     quitMode: optionOr(stored.quitMode, QUIT_OPTIONS, quitMode),
     // Before `threadTimes`, `timeFormat` held its choice, with 'system' for the clock; its 'system' means otherwise now.
     ...('threadTimes' in stored

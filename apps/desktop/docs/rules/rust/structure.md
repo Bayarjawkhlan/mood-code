@@ -6,7 +6,7 @@
 ```
 src/
   main.rs  lib.rs  error.rs
-  app/          window, menu, tray, updates, store
+  app/          window, menu, tray, updates, notifications, store
   system/       process, shell_env, power
   appearance/   themes, fonts
   workspace/    fs, search, projects
@@ -41,13 +41,15 @@ src/
   module path (`app::window::window_close`).
 - `error.rs`: `AppError`, `AppResult`, and `blocking()` for running sync work off the async runtime.
 - `app/`: the desktop shell around the web view.
-  - `window.rs`: creates the main window (`create: false` in `tauri.conf.json`) in the saved theme; `window_close`.
+  - `window.rs`: creates the main window (`create: false` in `tauri.conf.json`) in the saved theme; `window_close`, `window_show` (a notification click).
   - `menu.rs`: the macOS menu bar. `menu_set` builds it from the web view's spec (`features/menu-bar`); an app item
     emits `menu-command`, which the web view replays as its keys. Also hold-to-quit and the built-in menu shown
     until the first `menu_set`.
   - `tray.rs`: the menu bar item and close-to-hide, so the hidden web view keeps schedules running.
   - `updates.rs`: `app_about` and the updater (spec `desktop/0022`): check, download with progress, install and
     restart; off in development builds and while the updater key in `tauri.conf.json` is the placeholder.
+  - `notifications.rs`: notification sounds (synthesized by `scripts/sounds/generate.ts` into `sounds/`, built into
+    the binary, played with `NSSound`), macOS notification permission, and opening its System Settings page.
   - `store.rs`: the app state file, `data_dir` and `user_dir` (~/.mood-code), both honouring `MOOD_CODE_DATA_DIR`.
 - `system/`: OS helpers the other domains share.
   - `process.rs`: `in_own_group` and `kill_group`, so a timed-out child is killed with everything it started.

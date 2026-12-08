@@ -186,6 +186,12 @@ pub async fn window_close(app: AppHandle) -> AppResult<()> {
     Ok(())
 }
 
+// Brings back a hidden or minimized window, as a click on a notification does.
+#[tauri::command]
+pub fn window_show(app: AppHandle) {
+    super::tray::show_main(&app);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

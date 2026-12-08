@@ -6,6 +6,9 @@ export const TERMINAL_PANEL_ATTRIBUTE = 'data-terminal-panel'
 
 export const MAX_TERMINAL_TITLE_LENGTH = 40
 
+// A program that beeps on every key or line would otherwise stack up notifications.
+export const BELL_COOLDOWN_MS = 5_000
+
 export const MAX_PHONE_COLUMNS = 500
 export const MAX_PHONE_ROWS = 200
 

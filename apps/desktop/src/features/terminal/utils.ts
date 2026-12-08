@@ -9,6 +9,7 @@ import { toast } from 'sonner'
 import type { Command, CommandResult } from '@mood-code/protocol'
 import { parseRemotePath, remoteRoot } from '@/features/environments/mirror'
 import type { RemotePath } from '@/features/environments/types'
+import { notify } from '@/features/notifications/utils'
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { registerCommands } from '@/features/shortcuts/store'
@@ -18,6 +19,7 @@ import { ipc } from '@/lib/ipc'
 import type { TerminalEvent } from '@/lib/ipc'
 import {
   ANSI_COLOURS,
+  BELL_COOLDOWN_MS,
   DEFAULT_TERMINAL_FONT_SIZE,
   MAX_PANES_PER_TAB,
   MAX_PHONE_COLUMNS,
@@ -62,6 +64,7 @@ type Pane = {
   remoteId: string | null
   outbox: string
   isSending: boolean
+  lastBellAt: number
 }
 
 // xterm instances live outside React so a hidden panel keeps its shells and scrollback.
@@ -216,7 +219,8 @@ const createPane = (paneId: string, cwd: string | null) => {
     remote: cwd === null ? null : parseRemotePath(cwd),
     remoteId: null,
     outbox: '',
-    isSending: false
+    isSending: false,
+    lastBellAt: 0
   }
   term.attachCustomKeyEventHandler((event) => handleKey(pane, event))
   term.parser.registerOscHandler(133, (data) => {
@@ -233,6 +237,7 @@ const createPane = (paneId: string, cwd: string | null) => {
   term.onWriteParsed(() => refreshSuggestion(pane))
   term.buffer.onBufferChange(() => hideGhost(pane))
   term.onData((data) => write(pane, data))
+  term.onBell(() => handleBell(paneId, pane))
   term.onResize(({ cols, rows }) => {
     hideGhost(pane)
     if (pane.remote && pane.remoteId !== null) {
@@ -244,6 +249,29 @@ const createPane = (paneId: string, cwd: string | null) => {
   })
   panes.set(paneId, pane)
   return pane
+}
+
+const handleBell = (paneId: string, pane: Pane) => {
+  const now = Date.now()
+  if (now - pane.lastBellAt < BELL_COOLDOWN_MS) return
+  pane.lastBellAt = now
+  const { tabs } = useTerminals.getState()
+  const tab = tabs.find((item) => item.paneIds.includes(paneId))
+  if (!tab) return
+  void notify({
+    event: 'terminalBell',
+    title: terminalTitles(tabs).get(tab.id) ?? t`Terminal`,
+    body: t`Rang the bell`,
+    target: { kind: 'terminal', tabId: tab.id },
+    isTargetShown: pane.host.isConnected && useLayout.getState().terminalOpen
+  })
+}
+
+export const revealTerminalTab = (tabId: string) => {
+  if (!useTerminals.getState().tabs.some((tab) => tab.id === tabId)) return
+  useTerminals.getState().revealTab(tabId)
+  useLayout.getState().setTerminalOpen(true)
+  focusActivePane()
 }
 
 const handleEvent = (paneId: string, event: TerminalEvent) => {

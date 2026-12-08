@@ -57,6 +57,7 @@ src/
   - `process.rs`: `in_own_group` and `kill_group`, so a timed-out child is killed with everything it started.
   - `shell_env.rs`: copies the login shell's `PATH` at startup.
   - `power.rs`: `power_keep_awake`.
+  - `load.rs`: free memory, CPUs and load average, answered to `desktopLoad`.
 - `appearance/`
   - `themes.rs`: theme import (spec `desktop/0016`): Open VSX search, VSIX download with its SHA-256 check, the
     package's theme text files, and fetching a theme link. It never maps colours; `src/lib/theme-map.ts` does.
@@ -110,7 +111,8 @@ src/
   [remote.md](remote.md).
 - `environments/`: this Mac as the client of other computers' servers (spec `_root/0033`). `config.rs`
   (`environments.json`, written only here), `pairing.rs` (host, code and link input, the key request, pair mode),
-  `socket.rs` (sealed frames), `ssh.rs` (`~/.ssh/config` hosts, the bootstrap script, the tunnel), `connection.rs`
+  `socket.rs` (sealed frames), `ssh.rs` (`~/.ssh/config` hosts, the bootstrap script, the tunnel), `sync.rs` (a
+  project's mirror on an environment: manifest, sync-back rules, rsync), `connection.rs`
   (one task per environment: route, connect, `hello`, version check, backoff), `mod.rs` (`Environments` state and the
   `environment*` commands).
 - `simulators/`: iOS Simulator and Android Emulator devices. `mod.rs` (spec `desktop/0020`: tool lookup, device

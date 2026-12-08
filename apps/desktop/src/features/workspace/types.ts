@@ -47,6 +47,8 @@ export type UserItem = Prompt & {
   fileSnapshot: FileSnapshot
 }
 
+export type AnsweredQuestion = { header: string; question: string }
+
 export type ChatItem =
   | UserItem
   | { id: string; kind: 'assistant'; text: string }
@@ -63,6 +65,8 @@ export type ChatItem =
   | { id: string; kind: 'notice'; text: string; tone: 'info' | 'error' }
   // A memory curator change, with what Undo needs to put the vault back.
   | { id: string; kind: 'memory'; change: MemoryChange; undone: boolean }
+  // `answers` is null when the questions went unanswered.
+  | { id: string; kind: 'questions'; questions: Array<AnsweredQuestion>; answers: Array<string> | null }
 
 export type SubThreadStatus = SubagentStatus
 

@@ -11,6 +11,7 @@ import type { ModelChoice } from '@/features/models/types'
 import { useSettings } from '@/features/settings/store'
 import { ipc } from '@/lib/ipc'
 import type { AgentKind } from '@/lib/ipc'
+import { cn } from '@/lib/utils'
 import { COMPACT_COMPOSER_PX, SIDE_QUESTION_ENTRY } from '../constants'
 import { choiceProvider, useDictation, useIsFolderBusy } from '../utils'
 
@@ -19,6 +20,8 @@ type ThreadComposerProps = {
   choice: ModelChoice
   projectPath: string | null
   isRunning?: boolean
+  // Hidden rather than unmounted while the Questions panel takes its place, so the draft survives.
+  isHidden?: boolean
   autoFocus?: boolean
   history?: Array<string>
   threadProvider?: AgentKind
@@ -33,6 +36,7 @@ export const ThreadComposer = ({
   choice,
   projectPath,
   isRunning,
+  isHidden = false,
   autoFocus,
   history,
   threadProvider,
@@ -77,7 +81,7 @@ export const ThreadComposer = ({
   const commands = capabilities?.sideQuestion ? [SIDE_QUESTION_ENTRY, ...cliCommands] : cliCommands
   const listFiles = projectPath ? () => ipc.listFiles(projectPath) : undefined
   return (
-    <div ref={rootRef} className='flex min-w-0 flex-col'>
+    <div ref={rootRef} className={cn('flex min-w-0 flex-col', isHidden && 'hidden')}>
       <Composer
         ref={composerRef}
         autoFocus={autoFocus}

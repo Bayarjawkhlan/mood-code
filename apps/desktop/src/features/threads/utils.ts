@@ -55,7 +55,8 @@ import {
   PROMPT_RAIL_MIN_MARK_SPACING_PX,
   SIDE_QUESTION_COMMAND
 } from './constants'
-import { useApprovals, useDirGrants } from './store'
+import { answeredQuestions } from './questions'
+import { useApprovals, useDirGrants, useQuestionDrafts, useQuestions } from './store'
 import type { PromptRailItem, RailView, TranscriptRow } from './types'
 
 const findInstance = (instanceId: string) =>
@@ -390,6 +391,26 @@ const appendItem = (threadId: string, target: Target, item: ChatItem) =>
 const appendNotice = (threadId: string, text: string, tone: 'info' | 'error') =>
   appendItem(threadId, null, { id: newId(), kind: 'notice', text, tone })
 
+const resolveQuestion = (threadId: string, requestId: string, answers: Array<string> | null) => {
+  const pending = useQuestions.getState().byThread[threadId]?.find((question) => question.requestId === requestId)
+  useQuestions.getState().remove(threadId, requestId)
+  useQuestionDrafts.getState().drop(requestId)
+  if (!pending) return
+  appendItem(threadId, null, {
+    id: newId(),
+    kind: 'questions',
+    questions: answeredQuestions(pending.questions),
+    answers
+  })
+}
+
+const clearQuestions = (threadId: string) => {
+  for (const question of useQuestions.getState().byThread[threadId] ?? []) {
+    useQuestionDrafts.getState().drop(question.requestId)
+  }
+  useQuestions.getState().clear(threadId)
+}
+
 const upsertSubagent = (threadId: string, event: Extract<SessionEvent, { type: 'subagent' }>) =>
   change(threadId, (thread) => {
     const existing = thread.subThreads.find((sub) => sub.id === event.id)
@@ -488,12 +509,20 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
     case 'approvalResolved':
       useApprovals.getState().remove(threadId, event.requestId)
       return
+    case 'questionRequested':
+      useQuestions.getState().add(threadId, { requestId: event.requestId, questions: event.questions })
+      void notifyQuestion(threadId)
+      return
+    case 'questionResolved':
+      resolveQuestion(threadId, event.requestId, event.answers)
+      return
     case 'memory':
       appendItem(threadId, null, { id: newId(), kind: 'memory', change: event.change, undone: false })
       return
     case 'exited':
       opened.delete(threadId)
       useApprovals.getState().clear(threadId)
+      clearQuestions(threadId)
       return
   }
 }
@@ -803,11 +832,27 @@ const grantThenSend = async (threadId: string, dirs: Array<string>, prompt: Prom
   sendOrQueue(threadId, prompt)
 }
 
-export const answerApproval = async (threadId: string, requestId: string, decision: ApprovalDecision) => {
+export const answerApproval = async (
+  threadId: string,
+  requestId: string,
+  decision: ApprovalDecision,
+  denyReason: string | null = null
+) => {
   try {
-    await ipc.agentAnswerApproval(threadId, requestId, decision)
+    await ipc.agentAnswerApproval(threadId, requestId, decision, denyReason)
   } catch (error) {
     useApprovals.getState().remove(threadId, requestId)
+    const reason = String(error)
+    toast.error(t`Could not answer: ${reason}`)
+  }
+}
+
+// `null` declines the questions.
+export const answerQuestion = async (threadId: string, requestId: string, answers: Array<string> | null) => {
+  try {
+    await ipc.agentAnswerQuestion(threadId, requestId, answers)
+  } catch (error) {
+    resolveQuestion(threadId, requestId, null)
     const reason = String(error)
     toast.error(t`Could not answer: ${reason}`)
   }
@@ -1038,6 +1083,7 @@ useWorkspace.subscribe((state, previous) => {
     opened.delete(thread.id)
     liveStates.delete(thread.id)
     useApprovals.getState().clear(thread.id)
+    clearQuestions(thread.id)
     const root = project?.path ?? thread.scratchPath
     if (root) void ipc.checkpointsPrune(root, thread.id).catch(() => undefined)
   }
@@ -1095,6 +1141,15 @@ const notifyApproval = async (threadId: string, tool: string) => {
   const thread = findThread(threadId)
   if (!thread) return
   const body = t`Needs approval: ${tool}`
+  const isFocused = await notifySystem(thread.title, body)
+  if (!isFocused || !useSettings.getState().notifyToast || isThreadShown(threadId)) return
+  toast(thread.title, { description: body, action: { label: t`Open`, onClick: () => showThread?.(threadId) } })
+}
+
+const notifyQuestion = async (threadId: string) => {
+  const thread = findThread(threadId)
+  if (!thread) return
+  const body = t`Has a question for you`
   const isFocused = await notifySystem(thread.title, body)
   if (!isFocused || !useSettings.getState().notifyToast || isThreadShown(threadId)) return
   toast(thread.title, { description: body, action: { label: t`Open`, onClick: () => showThread?.(threadId) } })
@@ -1316,6 +1371,7 @@ export const filterTranscript = (items: Array<ChatItem>, mode: ToolCallsMode): A
         (item) =>
           item.kind === 'user' ||
           item.kind === 'memory' ||
+          item.kind === 'questions' ||
           finalReplies.has(item.id) ||
           (item.kind === 'notice' && item.tone === 'error')
       )

@@ -182,6 +182,14 @@ const parseItem = (raw: unknown): ChatItem | null => {
       const change = parseMemoryChange(raw.change)
       return change ? { id, kind: 'memory', change, undone: raw.undone === true } : null
     }
+    case 'questions': {
+      if (!Array.isArray(raw.questions)) return null
+      const questions = raw.questions
+        .filter(isRecord)
+        .map((question) => ({ header: stringOr(question.header, ''), question: stringOr(question.question, '') }))
+      const answers = Array.isArray(raw.answers) ? raw.answers.map((answer) => stringOr(answer, '')) : null
+      return { id, kind: 'questions', questions, answers }
+    }
     default:
       return null
   }

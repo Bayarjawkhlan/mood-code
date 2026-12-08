@@ -4,7 +4,6 @@ import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { MemoryChatLine } from '@/features/memory/components/memory-chat-line'
-import { useCapabilities } from '@/features/models/store'
 import { PathScopeProvider } from '@/features/response-links/components/path-scope-provider'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
@@ -12,9 +11,8 @@ import type { ChatItem, SubThread, UserItem } from '@/features/workspace/types'
 import { formatDuration } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 import { GitForkIcon, PencilIcon } from 'lucide-react'
-import { usePendingApprovals } from '../store'
-import { answerApproval, filterTranscript, transcriptRows, useSkillNames, useThreadField } from '../utils'
-import { ApprovalCard, ChatItemView } from './chat-items'
+import { filterTranscript, transcriptRows, useSkillNames, useThreadField } from '../utils'
+import { ChatItemView } from './chat-items'
 import { SubThreadCard } from './sub-thread-card'
 import { SubagentGroup } from './subagent-group'
 
@@ -65,37 +63,7 @@ export const ChatTranscript = ({ threadId, items, subThreads, isRunning, onEdit,
         }
         return <SubagentGroup key={row.id} threadId={threadId} agent={agent} subThreads={row.subThreads} />
       })}
-      <PendingApprovals threadId={threadId} />
     </PathScopeProvider>
-  )
-}
-
-type PendingApprovalsProps = { threadId: string }
-
-const PendingApprovals = ({ threadId }: PendingApprovalsProps) => {
-  const { t } = useLingui()
-
-  const approvals = usePendingApprovals(threadId)
-  const agent = useThreadField(threadId, 'agent')
-  const canAllowForThread = useCapabilities(agent)?.allowForSession === true
-
-  const latest = approvals.at(-1)
-  const latestTool = latest?.tool ?? ''
-  return (
-    <>
-      {approvals.map((approval) => (
-        <ApprovalCard
-          key={approval.requestId}
-          approval={approval}
-          canAllowForThread={canAllowForThread}
-          onAnswer={(decision) => answerApproval(threadId, approval.requestId, decision)}
-        />
-      ))}
-      {/* Always mounted: a live region inserted together with its text is not announced. */}
-      <div aria-live='assertive' className='sr-only'>
-        {latest ? t`${latestTool} needs approval` : ''}
-      </div>
-    </>
   )
 }
 
@@ -149,6 +117,7 @@ const ChatRow = memo(({ threadId, item, skillNames, subThread, editBlocked, onEd
       )
     case 'tool':
     case 'notice':
+    case 'questions':
       return <ChatItemView item={item} />
     case 'memory':
       return <MemoryChatLine threadId={threadId} item={item} />

@@ -127,6 +127,8 @@ export type AgentKind = 'claude' | 'codex' | 'opencode' | 'gemini' | 'muse'
 export type Access = 'supervised' | 'autoEdits' | 'auto' | 'full'
 export type ApprovalKind = 'command' | 'fileChange' | 'tool'
 export type ApprovalDecision = 'once' | 'session' | 'deny'
+type QuestionOption = { label: string; description: string }
+export type QuestionPrompt = { question: string; header: string; options: Array<QuestionOption>; multiSelect: boolean }
 
 export type AgentEvent =
   | { type: 'started'; sessionId: string }
@@ -300,6 +302,9 @@ export type SessionEvent =
   | { type: 'approvalRequested'; requestId: string; kind: ApprovalKind; tool: string; detail: string }
   // `decision` null: the request went away unanswered (the turn ended or the CLI withdrew it).
   | { type: 'approvalResolved'; requestId: string; decision: ApprovalDecision | null }
+  | { type: 'questionRequested'; requestId: string; questions: Array<QuestionPrompt> }
+  // `answers` null: declined, or the request went away unanswered (the turn ended or the CLI withdrew it).
+  | { type: 'questionResolved'; requestId: string; answers: Array<string> | null }
   | { type: 'memory'; change: MemoryChange }
   | { type: 'exited' }
 
@@ -600,8 +605,10 @@ export const ipc = {
   sessionInterrupt: (sessionId: string) => invoke<void>('session_interrupt', { sessionId }),
   sessionSetOptions: (sessionId: string, options: SessionOptions) =>
     invoke<void>('session_set_options', { sessionId, options }),
-  agentAnswerApproval: (sessionId: string, requestId: string, decision: ApprovalDecision) =>
-    invoke<void>('agent_answer_approval', { sessionId, requestId, decision }),
+  agentAnswerApproval: (sessionId: string, requestId: string, decision: ApprovalDecision, reason: string | null) =>
+    invoke<void>('agent_answer_approval', { sessionId, requestId, decision, reason }),
+  agentAnswerQuestion: (sessionId: string, requestId: string, answers: Array<string> | null) =>
+    invoke<void>('agent_answer_question', { sessionId, requestId, answers }),
   agentInspectPaths: (paths: Array<string>) => invoke<Array<AttachedPath>>('agent_inspect_paths', { paths }),
   sessionRewind: (sessionId: string, beforeMessageId: string) =>
     invoke<SessionInfo>('session_rewind', { sessionId, beforeMessageId }),

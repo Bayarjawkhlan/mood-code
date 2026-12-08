@@ -40,7 +40,7 @@ msgstr "„{title}“, seine Sub-Threads und sein Scratch-Ordner werden aus Mood
 msgid "“Not now” on a missing formatter stops asking in that project. Reset to be asked again."
 msgstr "„Nicht jetzt“ bei einem fehlenden Formatierer stellt die Nachfrage in diesem Projekt ein. Zurücksetzen, um wieder gefragt zu werden."
 
-#: src/features/threads/utils.ts:593
+#: src/features/threads/utils.ts:622
 msgid "\"Revert files too\" will not be available for it. {reason}"
 msgstr "„Auch Dateien zurücksetzen“ ist dafür nicht verfügbar. {reason}"
 
@@ -134,7 +134,7 @@ msgstr "{author} hat {opened} geöffnet"
 msgid "{comments, plural, one {# comment} other {# comments}}"
 msgstr "{comments, plural, one {# Kommentar} other {# Kommentare}}"
 
-#: src/features/threads/utils.ts:1331
+#: src/features/threads/utils.ts:1387
 msgid "{count, plural, one {# image} other {# images}}"
 msgstr "{count, plural, one {# Bild} other {# Bilder}}"
 
@@ -150,23 +150,23 @@ msgstr "{count, plural, one {{first} hinzugefügt} other {# Themes hinzugefügt:
 msgid "{count, plural, one {Move # item to the Trash?} other {Move # items to the Trash?}}"
 msgstr "{count, plural, one {# Objekt in den Papierkorb legen?} other {# Objekte in den Papierkorb legen?}}"
 
-#: src/features/threads/utils.ts:1411
+#: src/features/threads/utils.ts:1467
 msgid "{count} done"
 msgstr "{count} fertig"
 
-#: src/features/threads/utils.ts:1413
+#: src/features/threads/utils.ts:1469
 msgid "{count} failed"
 msgstr "{count} fehlgeschlagen"
 
-#: src/features/threads/utils.ts:1415
+#: src/features/threads/utils.ts:1471
 msgid "{count} stopped"
 msgstr "{count} gestoppt"
 
-#: src/features/threads/utils.ts:1409
+#: src/features/threads/utils.ts:1465
 msgid "{count} working"
 msgstr "{count} arbeiten"
 
-#: src/features/schedules/utils.ts:94
+#: src/features/schedules/utils.ts:96
 msgid "{date} at {clock}"
 msgstr "{date} um {clock}"
 
@@ -191,7 +191,7 @@ msgstr "{displayName} (deaktiviert)"
 msgid "{displayName} is signed in"
 msgstr "{displayName} ist angemeldet"
 
-#: src/features/schedules/utils.ts:300
+#: src/features/schedules/utils.ts:302
 msgid "{displayName} is turned off in Settings → Providers"
 msgstr "{displayName} ist unter Einstellungen → Anbieter deaktiviert"
 
@@ -229,7 +229,7 @@ msgstr "{id} ist bereits in der Liste"
 msgid "{imported, plural, one {Imported # paused schedule} other {Imported # paused schedules}}"
 msgstr "{imported, plural, one {# pausierter Zeitplan importiert} other {# pausierte Zeitpläne importiert}}"
 
-#: src/features/threads/utils.ts:1008
+#: src/features/threads/utils.ts:1053
 msgid "{instanceName} cannot take over a running thread; start a new thread to use it"
 msgstr "{instanceName} kann einen laufenden Thread nicht übernehmen; starte einen neuen Thread, um sie zu nutzen"
 
@@ -283,10 +283,6 @@ msgstr "Hex {label}"
 msgid "{label}: {summaryText}"
 msgstr "{label}: {summaryText}"
 
-#: src/features/threads/components/chat-transcript.tsx:96
-msgid "{latestTool} needs approval"
-msgstr "{latestTool} braucht Genehmigung"
-
 #: src/features/search/components/search-tab.tsx:178
 msgid "{matches, plural, one {# result} other {# results}}"
 msgstr "{matches, plural, one {# Ergebnis} other {# Ergebnisse}}"
@@ -295,7 +291,7 @@ msgstr "{matches, plural, one {# Ergebnis} other {# Ergebnisse}}"
 msgid "{megabytes} MB"
 msgstr "{megabytes} MB"
 
-#: src/features/schedules/utils.ts:423
+#: src/features/schedules/utils.ts:428
 msgid "{minutes, plural, one {no one answered an approval within # minute} other {no one answered an approval within # minutes}}"
 msgstr "{minutes, plural, one {niemand hat eine Genehmigung innerhalb von # Minute beantwortet} other {niemand hat eine Genehmigung innerhalb von # Minuten beantwortet}}"
 
@@ -329,11 +325,11 @@ msgstr "{name} (Diff)"
 msgid "{name} {version} is installed"
 msgstr "{name} {version} ist installiert"
 
-#: src/features/remote/utils.ts:723
+#: src/features/remote/utils.ts:793
 msgid "{name} can no longer connect"
 msgstr "{name} kann sich nicht mehr verbinden"
 
-#: src/features/remote/utils.ts:670
+#: src/features/remote/utils.ts:740
 msgid "{name} connected"
 msgstr "{name} verbunden"
 
@@ -361,7 +357,7 @@ msgstr "Für {name} gibt es keinen Build für diesen Mac. Füge ihn unten als ei
 msgid "{name} has no fast mode."
 msgstr "{name} hat keinen schnellen Modus."
 
-#: src/features/schedules/utils.ts:587
+#: src/features/schedules/utils.ts:597
 msgid "{name} instructions"
 msgstr "Anweisungen von {name}"
 
@@ -410,7 +406,7 @@ msgstr "{name}, {status}"
 msgid "{name}, {status}, new run"
 msgstr "{name}, {status}, neuer Durchlauf"
 
-#: src/features/schedules/utils.ts:275
+#: src/features/schedules/utils.ts:277
 msgid "{name}: {reason}"
 msgstr "{name}: {reason}"
 
@@ -480,7 +476,7 @@ msgstr "{size} MB"
 msgid "{size} px"
 msgstr "{size} px"
 
-#: src/features/threads/utils.ts:966
+#: src/features/threads/utils.ts:1011
 msgid "{sourceTitle} (fork)"
 msgstr "{sourceTitle} (Fork)"
 
@@ -541,7 +537,8 @@ msgstr "{title} behält sein Tastenkürzel"
 msgid "{title}. {detail}"
 msgstr "{title}. {detail}"
 
-#: src/features/threads/components/chat-items.tsx:169
+#: src/features/threads/components/request-panel.tsx:50
+#: src/features/threads/components/request-panel.tsx:369
 msgid "{tool} needs approval"
 msgstr "{tool} braucht Genehmigung"
 
@@ -549,7 +546,7 @@ msgstr "{tool} braucht Genehmigung"
 msgid "{unsavedCount, plural, one {Save changes to # file?} other {Save changes to # files?}}"
 msgstr "{unsavedCount, plural, one {Änderungen an # Datei speichern?} other {Änderungen an # Dateien speichern?}}"
 
-#: src/features/schedules/utils.ts:70
+#: src/features/schedules/utils.ts:72
 msgid "{weekday}s at {time}"
 msgstr "Jeden {weekday} um {time}"
 
@@ -557,7 +554,7 @@ msgstr "Jeden {weekday} um {time}"
 msgid "{years}y ago"
 msgstr "vor {years} J."
 
-#: src/features/threads/utils.ts:796
+#: src/features/threads/utils.ts:825
 msgid "/, the home folder and hidden folders in it are never granted; the agent gets the path only."
 msgstr "/, der Home-Ordner und darin versteckte Ordner werden nie freigegeben; der Agent erhält nur den Pfad."
 
@@ -685,7 +682,7 @@ msgstr "Zugriffsstufe"
 msgid "Active"
 msgstr "Aktiv"
 
-#: src/features/schedules/utils.ts:82
+#: src/features/schedules/utils.ts:84
 msgid "Active · {repeat}"
 msgstr "Aktiv · {repeat}"
 
@@ -852,7 +849,7 @@ msgstr "Alle Projekte"
 msgid "Allow"
 msgstr "Erlauben"
 
-#: src/features/threads/components/chat-items.tsx:173
+#: src/features/threads/components/request-panel.tsx:351
 msgid "Allow {tool}?"
 msgstr "{tool} erlauben?"
 
@@ -860,7 +857,7 @@ msgstr "{tool} erlauben?"
 msgid "Allow commands and edits without prompts."
 msgstr "Befehle und Änderungen ohne Nachfrage erlauben."
 
-#: src/features/threads/components/chat-items.tsx:194
+#: src/features/threads/components/request-panel.tsx:297
 msgid "Allow for this thread"
 msgstr "Für diesen Thread erlauben"
 
@@ -868,7 +865,7 @@ msgstr "Für diesen Thread erlauben"
 msgid "Allow mobile connections"
 msgstr "Mobile Verbindungen erlauben"
 
-#: src/features/threads/components/chat-items.tsx:190
+#: src/features/threads/components/request-panel.tsx:296
 msgid "Allow once"
 msgstr "Einmal erlauben"
 
@@ -935,6 +932,10 @@ msgstr "Wird übernommen, wenn du das Feld verlässt. Standard ist {DEFAULT_PORT
 #: src/features/schedules/components/proposal-card.tsx:34
 msgid "Apply"
 msgstr "Anwenden"
+
+#: src/features/threads/components/request-panel.tsx:344
+msgid "Approvals"
+msgstr "Genehmigungen"
 
 #: src/features/settings/components/project-page.tsx:119
 msgid "Archive"
@@ -1080,6 +1081,7 @@ msgstr "Verfügbar · {path}"
 #: src/features/menu-bar/constants.ts:129
 #: src/features/settings/components/add-provider-dialog.tsx:259
 #: src/features/shell/components/title-row.tsx:31
+#: src/features/threads/components/request-panel.tsx:243
 msgid "Back"
 msgstr "Zurück"
 
@@ -1088,7 +1090,7 @@ msgstr "Zurück"
 msgid "Back to branches"
 msgstr "Zurück zu den Branches"
 
-#: src/features/threads/components/sub-thread-view.tsx:20
+#: src/features/threads/components/sub-thread-view.tsx:22
 msgid "Back to the chat"
 msgstr "Zurück zum Chat"
 
@@ -1860,23 +1862,24 @@ msgstr "Theme-JSON kopieren"
 msgid "Could not add the provider"
 msgstr "Anbieter konnte nicht hinzugefügt werden"
 
-#: src/features/remote/utils.ts:716
+#: src/features/remote/utils.ts:786
 msgid "Could not answer the phone"
 msgstr "Das Telefon konnte nicht beantwortet werden"
 
-#: src/features/threads/utils.ts:812
+#: src/features/threads/utils.ts:846
+#: src/features/threads/utils.ts:857
 msgid "Could not answer: {reason}"
 msgstr "Antworten fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:1025
+#: src/features/threads/utils.ts:1070
 msgid "Could not apply the model options: {reason}"
 msgstr "Modelloptionen konnten nicht angewendet werden: {reason}"
 
-#: src/features/schedules/utils.ts:639
+#: src/features/schedules/utils.ts:651
 msgid "Could not apply the proposal: {detail}"
 msgstr "Vorschlag konnte nicht angewendet werden: {detail}"
 
-#: src/features/schedules/utils.ts:629
+#: src/features/schedules/utils.ts:641
 msgid "Could not ask for improvements: {detail}"
 msgstr "Verbesserungen konnten nicht angefragt werden: {detail}"
 
@@ -1888,7 +1891,7 @@ msgstr "Bild konnte nicht angehängt werden: {reason}"
 msgid "Could not attach: {reason}"
 msgstr "Anhängen fehlgeschlagen: {reason}"
 
-#: src/features/remote/utils.ts:693
+#: src/features/remote/utils.ts:763
 msgid "Could not change mobile connections"
 msgstr "Mobile Verbindungen konnten nicht geändert werden"
 
@@ -1927,7 +1930,7 @@ msgstr "Code konnte nicht kopiert werden"
 msgid "Could not copy the command"
 msgstr "Befehl konnte nicht kopiert werden"
 
-#: src/features/remote/utils.ts:741
+#: src/features/remote/utils.ts:811
 msgid "Could not copy the link"
 msgstr "Link konnte nicht kopiert werden"
 
@@ -1941,7 +1944,7 @@ msgstr "Kopieren fehlgeschlagen: {0}"
 msgid "Could not delete {0}"
 msgstr "{0} konnte nicht gelöscht werden"
 
-#: src/features/memory/utils.ts:212
+#: src/features/memory/utils.ts:215
 msgid "Could not delete the note: {reason}"
 msgstr "Notiz konnte nicht gelöscht werden: {reason}"
 
@@ -1949,7 +1952,7 @@ msgstr "Notiz konnte nicht gelöscht werden: {reason}"
 msgid "Could not discard changes"
 msgstr "Änderungen konnten nicht verworfen werden"
 
-#: src/features/schedules/utils.ts:639
+#: src/features/schedules/utils.ts:651
 msgid "Could not discard the proposal: {detail}"
 msgstr "Vorschlag konnte nicht verworfen werden: {detail}"
 
@@ -1957,7 +1960,7 @@ msgstr "Vorschlag konnte nicht verworfen werden: {detail}"
 msgid "Could not download the dictation model"
 msgstr "Diktatmodell konnte nicht heruntergeladen werden"
 
-#: src/features/threads/utils.ts:919
+#: src/features/threads/utils.ts:964
 msgid "Could not edit from here: {reason}"
 msgstr "Bearbeiten ab hier fehlgeschlagen: {reason}"
 
@@ -1965,7 +1968,7 @@ msgstr "Bearbeiten ab hier fehlgeschlagen: {reason}"
 msgid "Could not erase {name}"
 msgstr "{name} konnte nicht zurückgesetzt werden"
 
-#: src/features/threads/utils.ts:989
+#: src/features/threads/utils.ts:1034
 msgid "Could not fork: {reason}"
 msgstr "Forken fehlgeschlagen: {reason}"
 
@@ -1973,7 +1976,7 @@ msgstr "Forken fehlgeschlagen: {reason}"
 msgid "Could not format {file}"
 msgstr "{file} konnte nicht formatiert werden"
 
-#: src/features/schedules/utils.ts:569
+#: src/features/schedules/utils.ts:579
 msgid "Could not import {name}: {detail}"
 msgstr "{name} konnte nicht importiert werden: {detail}"
 
@@ -1993,7 +1996,7 @@ msgstr "In den Papierkorb legen fehlgeschlagen: {reason}"
 msgid "Could not open {name}"
 msgstr "{name} konnte nicht geöffnet werden"
 
-#: src/features/remote/utils.ts:746
+#: src/features/remote/utils.ts:816
 #: src/features/simulators/utils.ts:200
 #: src/features/source-control/utils.ts:168
 msgid "Could not open the page"
@@ -2003,7 +2006,7 @@ msgstr "Seite konnte nicht geöffnet werden"
 msgid "Could not open the picker: {reason}"
 msgstr "Auswahl konnte nicht geöffnet werden: {reason}"
 
-#: src/features/memory/utils.ts:239
+#: src/features/memory/utils.ts:242
 msgid "Could not open the project's notes: {reason}"
 msgstr "Notizen des Projekts konnten nicht geöffnet werden: {reason}"
 
@@ -2019,7 +2022,7 @@ msgstr "Einsetzen fehlgeschlagen: {reason}"
 msgid "Could not quit: {reason}"
 msgstr "Beenden fehlgeschlagen: {reason}"
 
-#: src/features/schedules/utils.ts:259
+#: src/features/schedules/utils.ts:261
 msgid "Could not read the instructions: {detail}"
 msgstr "Anweisungen konnten nicht gelesen werden: {detail}"
 
@@ -2031,11 +2034,11 @@ msgstr "Aktualisieren fehlgeschlagen."
 msgid "Could not remove {name}"
 msgstr "{name} konnte nicht entfernt werden"
 
-#: src/features/schedules/utils.ts:545
+#: src/features/schedules/utils.ts:555
 msgid "Could not remove the schedule folder: {detail}"
 msgstr "Zeitplan-Ordner konnte nicht entfernt werden: {detail}"
 
-#: src/features/remote/utils.ts:734
+#: src/features/remote/utils.ts:804
 msgid "Could not reset the pairing key"
 msgstr "Kopplungsschlüssel konnte nicht zurückgesetzt werden"
 
@@ -2043,7 +2046,7 @@ msgstr "Kopplungsschlüssel konnte nicht zurückgesetzt werden"
 msgid "Could not reveal {name}: {reason}"
 msgstr "{name} konnte nicht im Finder gezeigt werden: {reason}"
 
-#: src/features/remote/utils.ts:725
+#: src/features/remote/utils.ts:795
 msgid "Could not revoke the device"
 msgstr "Gerät konnte nicht widerrufen werden"
 
@@ -2068,7 +2071,7 @@ msgstr "Zeitplan konnte nicht gespeichert werden: {detail}"
 msgid "Could not save: {reason}"
 msgstr "Speichern fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:1235
+#: src/features/threads/utils.ts:1290
 msgid "Could not schedule the resume: {reason}"
 msgstr "Fortsetzen konnte nicht geplant werden: {reason}"
 
@@ -2076,7 +2079,7 @@ msgstr "Fortsetzen konnte nicht geplant werden: {reason}"
 msgid "Could not shut down {name}"
 msgstr "{name} konnte nicht heruntergefahren werden"
 
-#: src/features/threads/utils.ts:592
+#: src/features/threads/utils.ts:621
 msgid "Could not snapshot the files before this prompt"
 msgstr "Dateien vor diesem Prompt konnten nicht gesichert werden"
 
@@ -2084,7 +2087,7 @@ msgstr "Dateien vor diesem Prompt konnten nicht gesichert werden"
 msgid "Could not stage"
 msgstr "Stagen fehlgeschlagen"
 
-#: src/features/remote/utils.ts:702
+#: src/features/remote/utils.ts:772
 msgid "Could not start pairing"
 msgstr "Kopplung konnte nicht gestartet werden"
 
@@ -2092,11 +2095,11 @@ msgstr "Kopplung konnte nicht gestartet werden"
 msgid "Could not start the terminal"
 msgstr "Terminal konnte nicht gestartet werden"
 
-#: src/features/threads/utils.ts:601
+#: src/features/threads/utils.ts:630
 msgid "Could not stop: {reason}"
 msgstr "Stoppen fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:1016
+#: src/features/threads/utils.ts:1061
 msgid "Could not switch instances: {reason}"
 msgstr "Instanz konnte nicht gewechselt werden: {reason}"
 
@@ -2108,8 +2111,8 @@ msgstr "{name} konnte nicht ausgeschaltet werden"
 msgid "Could not turn {name} on"
 msgstr "{name} konnte nicht eingeschaltet werden"
 
-#: src/features/memory/utils.ts:164
-#: src/features/memory/utils.ts:206
+#: src/features/memory/utils.ts:167
+#: src/features/memory/utils.ts:209
 msgid "Could not undo: {reason}"
 msgstr "Rückgängig machen fehlgeschlagen: {reason}"
 
@@ -2121,7 +2124,7 @@ msgstr "Unstagen fehlgeschlagen"
 msgid "Could not update Mood Code."
 msgstr "Mood Code konnte nicht aktualisiert werden."
 
-#: src/features/memory/utils.ts:132
+#: src/features/memory/utils.ts:135
 msgid "Could not use that vault folder: {reason}"
 msgstr "Dieser Vault-Ordner kann nicht verwendet werden: {reason}"
 
@@ -2191,7 +2194,7 @@ msgstr "aktuell"
 msgid "Custom"
 msgstr "Benutzerdefiniert"
 
-#: src/features/schedules/utils.ts:74
+#: src/features/schedules/utils.ts:76
 msgid "Custom ({cron})"
 msgstr "Benutzerdefiniert ({cron})"
 
@@ -2234,7 +2237,7 @@ msgstr "Datei ausschneiden"
 msgid "Daily"
 msgstr "Täglich"
 
-#: src/features/schedules/utils.ts:60
+#: src/features/schedules/utils.ts:62
 msgid "Daily at {time}"
 msgstr "Täglich um {time}"
 
@@ -2375,7 +2378,7 @@ msgstr "Löschen…"
 msgid "deleted"
 msgstr "gelöscht"
 
-#: src/features/memory/utils.ts:195
+#: src/features/memory/utils.ts:198
 msgid "Deleted “{label}”"
 msgstr "„{label}“ gelöscht"
 
@@ -2397,9 +2400,13 @@ msgid "Deletes Mood Code’s copy in its own data folder. A {name} installed els
 msgstr "Löscht die Kopie von Mood Code in dessen eigenem Datenordner. Ein anderswo auf diesem Mac installiertes {name} bleibt unberührt, und {language}-Dateien nutzen es, falls vorhanden."
 
 #: src/features/remote/components/pair-phone-dialog.tsx:135
-#: src/features/threads/components/chat-items.tsx:204
+#: src/features/threads/components/request-panel.tsx:298
 msgid "Deny"
 msgstr "Ablehnen"
+
+#: src/features/threads/components/request-panel.tsx:395
+msgid "Deny with reason"
+msgstr "Mit Begründung ablehnen"
 
 #: src/features/schedules/components/schedule-dialog.tsx:141
 msgid "Description"
@@ -2532,7 +2539,7 @@ msgstr "Nicht speichern"
 
 #: src/features/formatter/components/formatter-alert.tsx:59
 #: src/features/remote/components/pair-phone-dialog.tsx:113
-#: src/features/schedules/utils.ts:105
+#: src/features/schedules/utils.ts:107
 #: src/features/settings/components/add-provider-dialog.tsx:273
 #: src/features/threads/constants.ts:24
 msgid "Done"
@@ -2633,7 +2640,7 @@ msgstr "{name} bearbeiten"
 msgid "Edit formatter"
 msgstr "Formatierer bearbeiten"
 
-#: src/features/threads/components/chat-transcript.tsx:124
+#: src/features/threads/components/chat-transcript.tsx:92
 msgid "Edit from here"
 msgstr "Ab hier bearbeiten"
 
@@ -2752,7 +2759,7 @@ msgstr "Jede Farbe der App, des Editors, des Git-Status und des Terminals. Die V
 msgid "Every paired phone disconnects and has to scan a new QR code. This cannot be undone."
 msgstr "Alle gekoppelten Telefone werden getrennt und müssen einen neuen QR-Code scannen. Das kann nicht rückgängig gemacht werden."
 
-#: src/features/remote/utils.ts:732
+#: src/features/remote/utils.ts:802
 msgid "Every phone has to pair again."
 msgstr "Jedes Telefon muss erneut gekoppelt werden."
 
@@ -2790,14 +2797,14 @@ msgid "Extra High"
 msgstr "Extrahoch"
 
 #: src/features/sidebar/utils.ts:55
-#: src/features/threads/components/chat-items.tsx:97
+#: src/features/threads/components/chat-items.tsx:94
 msgid "failed"
 msgstr "fehlgeschlagen"
 
-#: src/features/schedules/utils.ts:107
+#: src/features/schedules/utils.ts:109
 #: src/features/sidebar/components/thread-row.tsx:224
 #: src/features/threads/constants.ts:25
-#: src/features/threads/utils.ts:1084
+#: src/features/threads/utils.ts:1130
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
@@ -2939,7 +2946,7 @@ msgstr "Finde Open-Source-Themes für VS Code auf Open VSX."
 msgid "Finish later"
 msgstr "Später beenden"
 
-#: src/features/threads/utils.ts:1084
+#: src/features/threads/utils.ts:1130
 msgid "Finished"
 msgstr "Fertig"
 
@@ -2962,7 +2969,7 @@ msgstr "Ordner"
 msgid "Folder name"
 msgstr "Ordnername"
 
-#: src/features/schedules/utils.ts:123
+#: src/features/schedules/utils.ts:125
 msgid "Folder the schedule runs in"
 msgstr "Ordner, in dem der Zeitplan läuft"
 
@@ -2995,8 +3002,8 @@ msgstr "Vergisst die in den Terminals von Mood Code ausgeführten Befehle in die
 msgid "Forget the commands run in Mood Code’s terminals, for all projects."
 msgstr "Vergisst die in den Terminals von Mood Code ausgeführten Befehle, für alle Projekte."
 
-#: src/features/threads/components/chat-transcript.tsx:130
-#: src/features/threads/components/chat-transcript.tsx:143
+#: src/features/threads/components/chat-transcript.tsx:98
+#: src/features/threads/components/chat-transcript.tsx:111
 msgid "Fork from here"
 msgstr "Ab hier forken"
 
@@ -3193,6 +3200,10 @@ msgstr "Zugriff gewähren"
 msgid "Green"
 msgstr "Grün"
 
+#: src/features/threads/utils.ts:1152
+msgid "Has a question for you"
+msgstr "Hat eine Frage an dich"
+
 #: src/features/editor/components/diff-editor.tsx:140
 msgid "HEAD → deleted"
 msgstr "HEAD → gelöscht"
@@ -3281,7 +3292,7 @@ msgstr "Hostnamen oder IPs, die dem QR-Code hinzugefügt werden, für ein VPN od
 msgid "Hourly"
 msgstr "Stündlich"
 
-#: src/features/schedules/utils.ts:56
+#: src/features/schedules/utils.ts:58
 msgid "Hourly at :{minute}"
 msgstr "Stündlich bei :{minute}"
 
@@ -3609,7 +3620,7 @@ msgstr "Sein Konfigurationsordner bleibt auf der Festplatte."
 msgid "Its emulator window is open."
 msgstr "Das Emulator-Fenster ist geöffnet."
 
-#: src/features/schedules/utils.ts:295
+#: src/features/schedules/utils.ts:297
 msgid "Its provider instance was deleted; edit the schedule to pick another"
 msgstr "Die Anbieter-Instanz wurde gelöscht; bearbeite den Zeitplan, um eine andere zu wählen"
 
@@ -3617,7 +3628,7 @@ msgstr "Die Anbieter-Instanz wurde gelöscht; bearbeite den Zeitplan, um eine an
 msgid "Its settings, models and secret variables are removed from Mood Code. The config folder stays on disk."
 msgstr "Einstellungen, Modelle und geheime Variablen werden aus Mood Code entfernt. Der Konfigurationsordner bleibt auf der Festplatte."
 
-#: src/features/schedules/utils.ts:403
+#: src/features/schedules/utils.ts:405
 msgid "its thread was deleted"
 msgstr "sein Thread wurde gelöscht"
 
@@ -3676,11 +3687,11 @@ msgstr "Terminal beenden"
 msgid "Language"
 msgstr "Sprache"
 
-#: src/features/remote/utils.ts:775
+#: src/features/remote/utils.ts:845
 msgid "last seen {age} ago"
 msgstr "zuletzt gesehen vor {age}"
 
-#: src/features/remote/utils.ts:775
+#: src/features/remote/utils.ts:845
 msgid "last seen just now"
 msgstr "zuletzt gerade eben gesehen"
 
@@ -3724,7 +3735,7 @@ msgid "Listen on"
 msgstr "Lauscht auf"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:756
+#: src/features/remote/utils.ts:826
 msgid "Listening on port {0}."
 msgstr "Lauscht auf Port {0}."
 
@@ -3811,7 +3822,7 @@ msgid "Makes a new key for this computer and unpairs every phone."
 msgstr "Erzeugt einen neuen Schlüssel für diesen Computer und hebt die Kopplung aller Telefone auf."
 
 #: src/features/schedules/constants.ts:4
-#: src/features/schedules/utils.ts:53
+#: src/features/schedules/utils.ts:55
 msgid "Manual"
 msgstr "Manuell"
 
@@ -3840,7 +3851,7 @@ msgstr "Gedächtnis"
 msgid "Memory is off for every project in Settings → Memory."
 msgstr "Das Gedächtnis ist für alle Projekte unter Einstellungen → Gedächtnis ausgeschaltet."
 
-#: src/features/memory/utils.ts:179
+#: src/features/memory/utils.ts:182
 msgid "Memory vault folder"
 msgstr "Gedächtnis-Vault-Ordner"
 
@@ -4053,14 +4064,18 @@ msgstr "Name, Symbol, Standards für neue Threads und Skripte, pro Projekt."
 msgid "Narrow"
 msgstr "Schmal"
 
-#: src/features/schedules/utils.ts:100
-#: src/features/threads/components/needs-approval-badge.tsx:19
+#: src/features/schedules/utils.ts:102
+#: src/features/threads/components/needs-approval-badge.tsx:27
 msgid "Needs approval"
 msgstr "Genehmigung nötig"
 
-#: src/features/threads/utils.ts:1097
+#: src/features/threads/utils.ts:1143
 msgid "Needs approval: {tool}"
 msgstr "Braucht Genehmigung: {tool}"
+
+#: src/features/threads/components/needs-approval-badge.tsx:22
+msgid "Needs input"
+msgstr "Eingabe nötig"
 
 #: src/features/formatter/constants.ts:65
 msgid "Needs Java; Homebrew installs it with ktlint."
@@ -4082,7 +4097,7 @@ msgstr "Benötigt das Android SDK, siehe oben."
 msgid "Needs Xcode, above."
 msgstr "Benötigt Xcode, siehe oben."
 
-#: src/features/remote/utils.ts:773
+#: src/features/remote/utils.ts:843
 msgid "never connected"
 msgstr "nie verbunden"
 
@@ -4203,6 +4218,7 @@ msgid "Newest"
 msgstr "Neueste"
 
 #: src/features/settings/components/add-provider-dialog.tsx:200
+#: src/features/threads/components/request-panel.tsx:252
 msgid "Next"
 msgstr "Weiter"
 
@@ -4242,7 +4258,7 @@ msgstr "Nächste Woche"
 msgid "Next: {next}"
 msgstr "Nächster: {next}"
 
-#: src/features/threads/utils.ts:795
+#: src/features/threads/utils.ts:824
 msgid "No access granted to {paths}"
 msgstr "Kein Zugriff gewährt auf {paths}"
 
@@ -4328,7 +4344,7 @@ msgstr "Noch keine Favoriten. Markiere ein Modell mit einem Stern, um es hier zu
 msgid "No file open"
 msgstr "Keine Datei geöffnet"
 
-#: src/features/threads/utils.ts:211
+#: src/features/threads/utils.ts:212
 msgid "No file snapshot for this prompt"
 msgstr "Kein Datei-Snapshot für diesen Prompt"
 
@@ -4361,7 +4377,7 @@ msgstr "Kein Label gefunden."
 msgid "No language matches."
 msgstr "Keine Sprache passt."
 
-#: src/features/threads/components/sub-thread-view.tsx:57
+#: src/features/threads/components/sub-thread-view.tsx:59
 msgid "No messages were reported."
 msgstr "Es wurden keine Nachrichten gemeldet."
 
@@ -4378,7 +4394,7 @@ msgstr "Kein Modell passt."
 msgid "No models to show. Hidden models come back in Settings → Providers."
 msgstr "Keine Modelle zum Anzeigen. Ausgeblendete Modelle findest du unter Einstellungen → Anbieter wieder."
 
-#: src/features/memory/utils.ts:234
+#: src/features/memory/utils.ts:237
 msgid "No notes for {name} yet"
 msgstr "Noch keine Notizen für {name}"
 
@@ -4509,7 +4525,7 @@ msgid "None"
 msgstr "Keine"
 
 #: src/features/schedules/components/schedule-dialog.tsx:182
-#: src/features/schedules/utils.ts:117
+#: src/features/schedules/utils.ts:119
 msgid "None (a new scratch folder each run)"
 msgstr "Keiner (jedes Mal ein neuer temporärer Ordner)"
 
@@ -4528,6 +4544,10 @@ msgstr "Keine. Mood Code fragt erneut, wenn ein Formatierer fehlt."
 #: src/features/settings/components/provider-env.tsx:111
 msgid "None. Variables are set for every run of this instance; secret ones are kept in the macOS keychain."
 msgstr "Keine. Variablen gelten für jeden Lauf dieser Instanz; geheime liegen im macOS-Schlüsselbund."
+
+#: src/features/threads/components/request-panel.tsx:209
+msgid "Not answered yet"
+msgstr "Noch nicht beantwortet"
 
 #: src/features/models/utils.ts:193
 #: src/features/settings/components/add-provider-dialog.tsx:187
@@ -4632,8 +4652,9 @@ msgid "Only images can be attached: {names}"
 msgstr "Nur Bilder können angehängt werden: {names}"
 
 #: src/features/simulators/components/device-row.tsx:101
-#: src/features/threads/utils.ts:1090
-#: src/features/threads/utils.ts:1100
+#: src/features/threads/utils.ts:1136
+#: src/features/threads/utils.ts:1146
+#: src/features/threads/utils.ts:1155
 msgid "Open"
 msgstr "Öffnen"
 
@@ -4827,11 +4848,11 @@ msgstr "Gekoppelte Telefone können deine Threads, Terminals und Projektdateien 
 msgid "Paired with {0}"
 msgstr "Gekoppelt mit {0}"
 
-#: src/features/remote/utils.ts:732
+#: src/features/remote/utils.ts:802
 msgid "Pairing key reset"
 msgstr "Kopplungsschlüssel zurückgesetzt"
 
-#: src/features/remote/utils.ts:740
+#: src/features/remote/utils.ts:810
 msgid "Pairing link copied"
 msgstr "Kopplungslink kopiert"
 
@@ -4878,7 +4899,7 @@ msgid "Pause"
 msgstr "Pausieren"
 
 #: src/features/schedules/components/schedule-page.tsx:192
-#: src/features/schedules/utils.ts:80
+#: src/features/schedules/utils.ts:82
 msgid "Paused"
 msgstr "Pausiert"
 
@@ -4973,7 +4994,7 @@ msgid "Port"
 msgstr "Port"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:758
+#: src/features/remote/utils.ts:828
 msgid "Port in use: another app already listens on {0}. Pick another port."
 msgstr "Port belegt: Eine andere App lauscht bereits auf {0}. Wähle einen anderen Port."
 
@@ -5070,7 +5091,7 @@ msgstr "Eigener Formatierer des Projekts"
 msgid "Projects"
 msgstr "Projekte"
 
-#: src/features/threads/utils.ts:1330
+#: src/features/threads/utils.ts:1386
 msgid "Prompt"
 msgstr "Prompt"
 
@@ -5121,11 +5142,20 @@ msgstr "Auf {target} gepusht, aber gh konnte den Pull Request nicht öffnen: {re
 msgid "Pushing…"
 msgstr "Push läuft…"
 
+#: src/features/threads/components/request-panel.tsx:191
+msgid "Question {position}"
+msgstr "Frage {position}"
+
+#: src/features/threads/components/chat-items.tsx:124
+#: src/features/threads/components/request-panel.tsx:183
+msgid "Questions"
+msgstr "Fragen"
+
 #: src/features/composer/components/composer.tsx:551
 msgid "Queue"
 msgstr "Einreihen"
 
-#: src/features/threads/components/thread-composer.tsx:88
+#: src/features/threads/components/thread-composer.tsx:92
 msgid "Queue a follow-up. {sendKey} adds it to the list"
 msgstr "Folge-Prompt einreihen. {sendKey} fügt ihn der Liste hinzu"
 
@@ -5335,7 +5365,7 @@ msgstr "Variable entfernen"
 msgid "Remove…"
 msgstr "Entfernen…"
 
-#: src/features/memory/utils.ts:77
+#: src/features/memory/utils.ts:80
 msgid "Removed from memory: {label}"
 msgstr "Aus dem Gedächtnis entfernt: {label}"
 
@@ -5604,7 +5634,7 @@ msgstr "Führe das in einem Terminal aus und prüfe dann erneut."
 msgid "running"
 msgstr "läuft"
 
-#: src/features/schedules/utils.ts:103
+#: src/features/schedules/utils.ts:105
 #: src/features/simulators/utils.ts:180
 #: src/features/threads/constants.ts:23
 msgid "Running"
@@ -5619,7 +5649,7 @@ msgstr "Läuft · {0}"
 msgid "Running · {name}"
 msgstr "Läuft · {name}"
 
-#: src/features/threads/components/chat-items.tsx:92
+#: src/features/threads/components/chat-items.tsx:89
 msgid "running…"
 msgstr "läuft…"
 
@@ -5678,7 +5708,7 @@ msgstr "Theme speichern"
 msgid "Saved in the keychain"
 msgstr "Im Schlüsselbund gespeichert"
 
-#: src/features/memory/utils.ts:73
+#: src/features/memory/utils.ts:76
 msgid "Saved to memory: {label}"
 msgstr "Im Gedächtnis gespeichert: {label}"
 
@@ -5686,7 +5716,7 @@ msgstr "Im Gedächtnis gespeichert: {label}"
 msgid "Scales text and spacing across the app. 14 is the standard size."
 msgstr "Skaliert Text und Abstände in der ganzen App. 14 ist die Standardgröße."
 
-#: src/features/remote/utils.ts:713
+#: src/features/remote/utils.ts:783
 msgid "Scan the code again on the phone."
 msgstr "Scanne den Code erneut am Telefon."
 
@@ -5906,7 +5936,7 @@ msgstr "Semikolon"
 msgid "Send"
 msgstr "Senden"
 
-#: src/features/threads/utils.ts:941
+#: src/features/threads/utils.ts:986
 msgid "Send a prompt before forking this thread"
 msgstr "Sende einen Prompt, bevor du diesen Thread forkst"
 
@@ -5930,11 +5960,11 @@ msgstr "Jetzt senden"
 msgid "Send with"
 msgstr "Senden mit"
 
-#: src/features/threads/components/chat-transcript.tsx:43
+#: src/features/threads/components/chat-transcript.tsx:41
 msgid "Sent before editing was supported"
 msgstr "Gesendet, bevor Bearbeiten unterstützt wurde"
 
-#: src/features/threads/components/chat-transcript.tsx:131
+#: src/features/threads/components/chat-transcript.tsx:99
 msgid "Sent before forking was supported"
 msgstr "Gesendet, bevor Forken unterstützt wurde"
 
@@ -6147,7 +6177,7 @@ msgstr "Nebeneinander"
 
 #: src/features/shell/components/top-bar.tsx:27
 #: src/features/threads/components/sub-thread-card.tsx:21
-#: src/features/threads/components/sub-thread-view.tsx:39
+#: src/features/threads/components/sub-thread-view.tsx:41
 #: src/features/threads/components/thread-card.tsx:117
 #: src/features/threads/components/thread-header.tsx:78
 msgid "Side question"
@@ -6229,7 +6259,7 @@ msgstr "Simulatoren"
 msgid "simulators simulator emulators emulator mobile ios iphone ipad android avd virtual device xcode simctl adb sdk boot shut down erase cold boot"
 msgstr "simulatoren simulator emulatoren emulator mobil mobile ios iphone ipad android avd virtuelles gerät virtual device xcode simctl adb sdk starten boot herunterfahren shut down löschen erase kaltstart cold boot"
 
-#: src/features/schedules/utils.ts:112
+#: src/features/schedules/utils.ts:114
 msgid "Skipped ({reason})"
 msgstr "Übersprungen ({reason})"
 
@@ -6419,8 +6449,8 @@ msgstr "Status"
 msgid "Status"
 msgstr "Status"
 
-#: src/features/schedules/utils.ts:111
-#: src/features/schedules/utils.ts:354
+#: src/features/schedules/utils.ts:113
+#: src/features/schedules/utils.ts:356
 msgid "still running"
 msgstr "läuft noch"
 
@@ -6429,6 +6459,8 @@ msgstr "läuft noch"
 #: src/features/menu-bar/constants.ts:152
 #: src/features/scripts/components/script-list.tsx:63
 #: src/features/scripts/components/script-list.tsx:99
+#: src/features/threads/components/request-panel.tsx:506
+#: src/features/threads/components/request-panel.tsx:511
 msgid "Stop"
 msgstr "Stoppen"
 
@@ -6444,11 +6476,11 @@ msgstr "Diktat beenden"
 msgid "Stop the current turn"
 msgstr "Aktuellen Durchlauf stoppen"
 
-#: src/features/threads/utils.ts:911
+#: src/features/threads/utils.ts:956
 msgid "Stop the current turn before editing"
 msgstr "Stoppe den aktuellen Durchlauf vor dem Bearbeiten"
 
-#: src/features/threads/components/chat-transcript.tsx:42
+#: src/features/threads/components/chat-transcript.tsx:40
 msgid "Stop the current turn to edit"
 msgstr "Stoppe den aktuellen Durchlauf zum Bearbeiten"
 
@@ -6456,10 +6488,10 @@ msgstr "Stoppe den aktuellen Durchlauf zum Bearbeiten"
 msgid "stopped"
 msgstr "gestoppt"
 
-#: src/features/schedules/utils.ts:109
+#: src/features/schedules/utils.ts:111
 #: src/features/sidebar/components/thread-row.tsx:230
 #: src/features/threads/constants.ts:26
-#: src/features/threads/utils.ts:670
+#: src/features/threads/utils.ts:699
 msgid "Stopped"
 msgstr "Gestoppt"
 
@@ -6489,9 +6521,13 @@ msgstr "Sub-Threads · {count}"
 msgid "Sub-threads · {count} · {running} running"
 msgstr "Sub-Threads · {count} · {running} laufen"
 
-#: src/features/threads/utils.ts:250
+#: src/features/threads/utils.ts:251
 msgid "Subagent"
 msgstr "Subagent"
+
+#: src/features/threads/components/request-panel.tsx:248
+msgid "Submit"
+msgstr "Absenden"
 
 #: src/features/schedules/components/schedule-page.tsx:227
 msgid "Suggest improvements after each run"
@@ -6610,7 +6646,7 @@ msgstr "Textgröße im Code-Editor in Pixeln."
 msgid "Text size in the terminal, in pixels."
 msgstr "Textgröße im Terminal in Pixeln."
 
-#: src/features/threads/utils.ts:1002
+#: src/features/threads/utils.ts:1047
 msgid "That instance belongs to another agent; start a new thread to use it"
 msgstr "Diese Instanz gehört zu einem anderen Agent; starte einen neuen Thread, um sie zu nutzen"
 
@@ -6630,13 +6666,17 @@ msgstr "Dieses JSON ist kein Theme für VS Code, T3 Code oder Mood Code."
 msgid "That Mood Code theme has no scheme or background."
 msgstr "Diesem Mood-Code-Theme fehlen Schema oder Hintergrund."
 
-#: src/features/threads/utils.ts:835
+#: src/features/threads/utils.ts:880
 msgid "That prompt was already sent, so your edit was queued as a new prompt"
 msgstr "Dieser Prompt wurde bereits gesendet, daher wurde deine Änderung als neuer Prompt eingereiht"
 
-#: src/features/schedules/utils.ts:619
+#: src/features/schedules/utils.ts:631
 msgid "That run’s thread no longer exists"
 msgstr "Der Thread dieses Durchlaufs existiert nicht mehr"
+
+#: src/features/threads/components/request-panel.tsx:50
+msgid "The agent has a question"
+msgstr "Der Agent hat eine Frage"
 
 #: src/features/composer/components/access-picker.tsx:116
 msgid "The agent will run commands and edit files anywhere your account can reach, without asking first."
@@ -6662,7 +6702,7 @@ msgstr "Das Android SDK wurde nicht gefunden."
 msgid "The attachments are outside this thread’s folder. Granting lets the agent read and edit these folders for the rest of the thread. Without it, the agent gets only the paths."
 msgstr "Die Anhänge liegen außerhalb des Ordners dieses Threads. Mit Zugriff kann der Agent diese Ordner für den Rest des Threads lesen und bearbeiten. Ohne Zugriff erhält der Agent nur die Pfade."
 
-#: src/features/threads/utils.ts:931
+#: src/features/threads/utils.ts:976
 msgid "The chat was rewound, but the files could not be reverted"
 msgstr "Der Chat wurde zurückgesetzt, aber die Dateien konnten nicht zurückgesetzt werden"
 
@@ -6715,7 +6755,7 @@ msgstr "Die GitHub CLI ist nicht installiert"
 msgid "The GitHub CLI is not signed in"
 msgstr "Bei der GitHub CLI ist niemand angemeldet"
 
-#: src/features/schedules/utils.ts:289
+#: src/features/schedules/utils.ts:291
 msgid "The instructions are empty"
 msgstr "Die Anweisungen sind leer"
 
@@ -6743,21 +6783,25 @@ msgstr "Das Modell, mit dem ein neuer Thread startet, aus der Liste des Standard
 msgid "The phone button beside Usage. The command palette and Window → Open Simulator… work either way."
 msgstr "Der Telefon-Button neben der Nutzung. Die Befehlspalette und Fenster → Simulator öffnen… funktionieren in beiden Fällen."
 
-#: src/features/remote/utils.ts:713
+#: src/features/remote/utils.ts:783
 msgid "The phone stopped waiting"
 msgstr "Das Telefon wartet nicht mehr"
 
-#: src/features/schedules/utils.ts:333
+#: src/features/schedules/utils.ts:335
 msgid "The previous run is still going"
 msgstr "Der vorherige Durchlauf läuft noch"
 
-#: src/features/threads/utils.ts:158
+#: src/features/threads/utils.ts:159
 msgid "The provider instance this thread used was deleted. Pick another model to continue."
 msgstr "Die Anbieter-Instanz dieses Threads wurde gelöscht. Wähle ein anderes Modell, um fortzufahren."
 
 #: src/features/memory/components/memory-section.tsx:101
 msgid "The provider that decides, after a thread has been idle for 10 minutes or is settled, what is worth keeping."
 msgstr "Der Anbieter, der entscheidet, was behalten werden soll, nachdem ein Thread 10 Minuten untätig war oder erledigt wurde."
+
+#: src/features/threads/components/chat-items.tsx:124
+msgid "The questions went unanswered"
+msgstr "Die Fragen blieben unbeantwortet"
 
 #: src/features/settings/constants.ts:487
 msgid "The reasoning effort a new thread starts with. Pick a default model that offers a choice."
@@ -6779,7 +6823,7 @@ msgstr "Der Terminal-Tab zeigt, was schiefgelaufen ist."
 msgid "The theme is removed from Mood Code. If it is in use, the app switches back to Theme."
 msgstr "Das Theme wird aus Mood Code entfernt. Falls es in Verwendung ist, wechselt die App zurück zu Theme."
 
-#: src/features/threads/utils.ts:542
+#: src/features/threads/utils.ts:571
 msgid "The thread no longer exists."
 msgstr "Der Thread existiert nicht mehr."
 
@@ -6842,7 +6886,7 @@ msgid "This folder is empty."
 msgstr "Dieser Ordner ist leer."
 
 #: src/features/git/components/git-tab.tsx:62
-#: src/features/threads/utils.ts:209
+#: src/features/threads/utils.ts:210
 msgid "This folder is not a git repository"
 msgstr "Dieser Ordner ist kein Git-Repository"
 
@@ -6850,7 +6894,7 @@ msgstr "Dieser Ordner ist kein Git-Repository"
 msgid "This Mac"
 msgstr "Dieser Mac"
 
-#: src/features/threads/utils.ts:949
+#: src/features/threads/utils.ts:994
 msgid "This message was sent before forking was supported"
 msgstr "Diese Nachricht wurde gesendet, bevor Forken unterstützt wurde"
 
@@ -6866,7 +6910,7 @@ msgstr "Heute Morgen"
 msgid "this project"
 msgstr "diesem Projekt"
 
-#: src/features/threads/utils.ts:869
+#: src/features/threads/utils.ts:914
 msgid "This provider has no side questions"
 msgstr "Dieser Anbieter unterstützt keine Zwischenfragen"
 
@@ -6874,7 +6918,7 @@ msgstr "Dieser Anbieter unterstützt keine Zwischenfragen"
 msgid "This sign-in reports no usage limits."
 msgstr "Diese Anmeldung meldet keine Nutzungslimits."
 
-#: src/features/threads/components/sub-thread-view.tsx:17
+#: src/features/threads/components/sub-thread-view.tsx:19
 msgid "This sub-thread is gone."
 msgstr "Dieser Sub-Thread existiert nicht mehr."
 
@@ -6894,7 +6938,7 @@ msgstr "Dieser Thread ist erledigt. Mit dem Senden eines Prompts kommt er zurüc
 msgid "This thread runs in a scratch folder. Pick a project above to see and run its scripts."
 msgstr "Dieser Thread läuft in einem temporären Ordner. Wähle oben ein Projekt, um seine Skripte zu sehen und auszuführen."
 
-#: src/features/threads/utils.ts:505
+#: src/features/threads/utils.ts:534
 msgid "This thread’s project was removed."
 msgstr "Das Projekt dieses Threads wurde entfernt."
 
@@ -6916,8 +6960,8 @@ msgstr "Thread-Aktionen"
 msgid "Thread details"
 msgstr "Thread-Details"
 
-#: src/features/threads/components/sub-thread-view.tsx:17
-#: src/features/threads/components/thread-chat.tsx:111
+#: src/features/threads/components/sub-thread-view.tsx:19
+#: src/features/threads/components/thread-chat.tsx:114
 msgid "Thread not found."
 msgstr "Thread nicht gefunden."
 
@@ -6978,7 +7022,7 @@ msgstr "zum Starten"
 msgid "Today"
 msgstr "Heute"
 
-#: src/features/schedules/utils.ts:90
+#: src/features/schedules/utils.ts:92
 msgid "today at {clock}"
 msgstr "heute um {clock}"
 
@@ -7019,7 +7063,7 @@ msgstr "Terminal ein-/ausblenden"
 msgid "Tomorrow"
 msgstr "Morgen"
 
-#: src/features/schedules/utils.ts:91
+#: src/features/schedules/utils.ts:93
 msgid "tomorrow at {clock}"
 msgstr "morgen um {clock}"
 
@@ -7063,9 +7107,17 @@ msgstr "Deaktiviert: Es ist in der Modellauswahl ausgeblendet und kann keine Thr
 msgid "Type a command…"
 msgstr "Befehl eingeben…"
 
-#: src/features/threads/utils.ts:747
+#: src/features/threads/utils.ts:776
 msgid "Type a question after {slashCommand}"
 msgstr "Gib nach {slashCommand} eine Frage ein"
+
+#: src/features/threads/components/request-panel.tsx:384
+msgid "Type a reason to deny, or pick an option above"
+msgstr "Gib einen Grund zum Ablehnen ein oder wähle oben eine Option"
+
+#: src/features/threads/components/request-panel.tsx:235
+msgid "Type your own answer, or leave this blank to use the selected option"
+msgstr "Schreib deine eigene Antwort oder lass das Feld leer, um die gewählte Option zu nehmen"
 
 #: src/features/settings/constants.ts:401
 msgid "Unchanged lines shown around each change. The rest fold into a bar you can click to expand."
@@ -7077,7 +7129,7 @@ msgid "Uncommitted changes"
 msgstr "Nicht committete Änderungen"
 
 #: src/features/memory/components/memory-chat-line.tsx:40
-#: src/features/memory/utils.ts:199
+#: src/features/memory/utils.ts:202
 #: src/features/menu-bar/constants.ts:19
 #: src/features/scripts/utils.ts:55
 #: src/features/settings/utils.ts:112
@@ -7161,7 +7213,7 @@ msgstr "Pfeil nach oben"
 msgid "Updated {0}"
 msgstr "Aktualisiert {0}"
 
-#: src/features/memory/utils.ts:75
+#: src/features/memory/utils.ts:78
 msgid "Updated memory: {label}"
 msgstr "Gedächtnis aktualisiert: {label}"
 
@@ -7302,7 +7354,7 @@ msgstr "Violett"
 msgid "Voice"
 msgstr "Spracheingabe"
 
-#: src/features/threads/utils.ts:1133
+#: src/features/threads/utils.ts:1188
 msgid "Voice model ready. Click the microphone to dictate."
 msgstr "Sprachmodell bereit. Klicke auf das Mikrofon zum Diktieren."
 
@@ -7310,7 +7362,7 @@ msgstr "Sprachmodell bereit. Klicke auf das Mikrofon zum Diktieren."
 msgid "Waiting for sign-in…"
 msgstr "Warten auf die Anmeldung…"
 
-#: src/features/threads/components/sub-thread-view.tsx:55
+#: src/features/threads/components/sub-thread-view.tsx:57
 msgid "Waiting for the first message…"
 msgstr "Warten auf die erste Nachricht…"
 
@@ -7340,7 +7392,7 @@ msgstr "Wochentag"
 msgid "Weekdays"
 msgstr "Wochentags"
 
-#: src/features/schedules/utils.ts:64
+#: src/features/schedules/utils.ts:66
 msgid "Weekdays at {time}"
 msgstr "Wochentags um {time}"
 
@@ -7353,7 +7405,7 @@ msgstr "Wöchentlich"
 msgid "Weekly · {label}"
 msgstr "Wöchentlich · {label}"
 
-#: src/features/schedules/utils.ts:68
+#: src/features/schedules/utils.ts:70
 msgid "Weekly at {time}"
 msgstr "Wöchentlich um {time}"
 
@@ -7432,15 +7484,15 @@ msgstr "Gearbeitet"
 msgid "Worked {0}"
 msgstr "Gearbeitet {0}"
 
-#: src/features/threads/utils.ts:665
+#: src/features/threads/utils.ts:694
 msgid "Worked {duration}"
 msgstr "Gearbeitet {duration}"
 
-#: src/features/threads/utils.ts:667
+#: src/features/threads/utils.ts:696
 msgid "Worked {duration} · ${cost}"
 msgstr "Gearbeitet {duration} · ${cost}"
 
-#: src/features/threads/components/chat-transcript.tsx:211
+#: src/features/threads/components/chat-transcript.tsx:180
 msgid "Working · {duration}"
 msgstr "Arbeitet · {duration}"
 
@@ -7492,7 +7544,7 @@ msgstr "Das simctl von Xcode läuft nicht."
 msgid "Yellow"
 msgstr "Gelb"
 
-#: src/features/schedules/utils.ts:92
+#: src/features/schedules/utils.ts:94
 msgid "yesterday at {clock}"
 msgstr "gestern um {clock}"
 
@@ -7512,15 +7564,15 @@ msgstr "Du hast {currentVersion}."
 msgid "Your changes are lost if you don’t save them."
 msgstr "Deine Änderungen gehen verloren, wenn du sie nicht speicherst."
 
-#: src/lib/persist.ts:519
+#: src/lib/persist.ts:527
 msgid "Your saved state could not be read or moved aside, so changes in this run are not saved. {reason}"
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen oder beiseitegelegt werden, daher werden Änderungen in dieser Sitzung nicht gespeichert. {reason}"
 
-#: src/lib/persist.ts:514
+#: src/lib/persist.ts:522
 msgid "Your saved state could not be read, so Mood Code started fresh."
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen werden, daher startet Mood Code neu."
 
-#: src/lib/persist.ts:513
+#: src/lib/persist.ts:521
 msgid "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen werden, daher startet Mood Code neu. Die alte Datei bleibt als {backup} erhalten."
 

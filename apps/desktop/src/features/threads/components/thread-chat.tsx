@@ -10,6 +10,7 @@ import type { UserItem } from '@/features/workspace/types'
 import { useThreadLocation } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 import { STICK_TO_BOTTOM_PX } from '../constants'
+import { useHasPendingRequest } from '../store'
 import {
   changeChoice,
   defaultChoice,
@@ -31,6 +32,7 @@ import { LimitNotice } from './limit-notice'
 import { ParkedNotice } from './parked-notice'
 import { PromptQueue } from './prompt-queue'
 import { PromptRail } from './prompt-rail'
+import { RequestPanel } from './request-panel'
 import { ThreadCard } from './thread-card'
 import { ThreadComposer } from './thread-composer'
 import { ThreadHeader } from './thread-header'
@@ -52,11 +54,13 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
   const setDraftOpen = useWorkspace((state) => state.setDraftOpen)
   const capabilities = useCapabilities(agent)
   const location = useThreadLocation(threadId)
+  const hasRequest = useHasPendingRequest(threadId)
 
   const composerRef = useRef<ComposerHandle>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const stickToBottom = useRef(true)
   const [editing, setEditing] = useState<UserItem | null>(null)
+  const hadRequest = useRef(hasRequest)
 
   const lastItem = items?.at(-1)
   const scrollSignal = `${items?.length}:${lastItem?.kind === 'assistant' ? lastItem.text.length : 0}`
@@ -64,6 +68,12 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
     const element = scrollRef.current
     if (element && stickToBottom.current) element.scrollTop = element.scrollHeight
   }, [scrollSignal])
+
+  // The answered panel unmounts with focus inside it; the composer that comes back takes it.
+  useEffect(() => {
+    if (hadRequest.current && !hasRequest && document.activeElement === document.body) composerRef.current?.focus()
+    hadRequest.current = hasRequest
+  }, [hasRequest])
 
   const handleScroll = () => {
     const element = scrollRef.current
@@ -171,8 +181,10 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
           onMove={(itemId, beforeId) => moveQueued(threadId, itemId, beforeId)}
           onSendNow={(itemId) => sendQueuedNow(threadId, itemId)}
         />
+        <RequestPanel threadId={threadId} isRunning={isRunning} onStop={() => stopTurn(threadId)} />
         <ThreadComposer
           composerRef={composerRef}
+          isHidden={hasRequest}
           autoFocus={autoFocus}
           choice={savedChoice ?? defaultChoice(agent)}
           projectPath={projectPath}

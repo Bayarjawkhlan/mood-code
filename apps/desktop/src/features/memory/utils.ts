@@ -5,6 +5,7 @@ import { useEditor } from '@/features/editor/store'
 import { useProviders } from '@/features/models/store'
 import { refOf } from '@/features/models/utils'
 import { useSettingsDialog } from '@/features/settings/store'
+import { questionsSummary } from '@/features/threads/questions'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, Project, Thread } from '@/features/workspace/types'
 import { translate } from '@/lib/i18n'
@@ -56,6 +57,8 @@ const transcriptOf = (items: ReadonlyArray<ChatItem>) => {
           return [`Assistant: ${item.text}`]
         case 'tool':
           return [`(tool ${item.name}: ${item.detail})`]
+        case 'questions':
+          return [`(questions)\n${questionsSummary(item.questions, item.answers)}`]
         case 'notice':
         case 'subThread':
         case 'memory':

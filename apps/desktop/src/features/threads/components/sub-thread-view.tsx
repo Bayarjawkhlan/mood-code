@@ -1,7 +1,9 @@
 import { Trans } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { useWorkspace } from '@/features/workspace/store'
+import { stopTurn } from '../utils'
 import { ChatTranscript } from './chat-transcript'
+import { RequestPanel } from './request-panel'
 import { SubThreadStatusBadge } from './sub-thread-status'
 import { ThreadHeader } from './thread-header'
 
@@ -59,6 +61,13 @@ export const SubThreadView = ({ threadId, subThreadId, isSplit }: SubThreadViewP
             </p>
           ) : null}
         </div>
+      </div>
+      <div className='mx-auto w-full max-w-(--chat-width) shrink-0 px-4 pb-4'>
+        <RequestPanel
+          threadId={thread.id}
+          isRunning={thread.turnStartedAt !== null}
+          onStop={() => stopTurn(thread.id)}
+        />
       </div>
     </div>
   )

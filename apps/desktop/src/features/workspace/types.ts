@@ -1,6 +1,6 @@
 import type { ModelChoice } from '@/features/models/types'
 import type { ProjectScript } from '@/features/scripts/types'
-import type { AgentKind, MemoryChange, PendingStart, SubagentStatus } from '@/lib/ipc'
+import type { AgentKind, MemoryChange, PendingStart, PrState, SubagentStatus } from '@/lib/ipc'
 import type { NO_PROJECT, PROJECT_COLORS, PROJECT_ICONS, SNOOZE_DAYS, SNOOZE_UNITS } from './constants'
 
 export type ProjectId = string & { readonly __brand: 'ProjectId' }
@@ -30,6 +30,10 @@ export type Project = {
   archived?: boolean
   // What a new thread in this project starts with; null follows the last choice and Settings.
   threadDefaults?: ModelChoice | null
+  // Set on a remote environment's project, mirrored here and never saved; its id is `<environment>~<remote id>`,
+  // its `path` a `moodenv://` root that no local command can open, and `remotePath` the folder on that machine.
+  environmentId?: string
+  remotePath?: string
 }
 
 export type PromptImage = { name: string; mediaType: string; dataBase64: string }
@@ -47,6 +51,8 @@ export type UserItem = Prompt & {
   fileSnapshot: FileSnapshot
 }
 
+export type AnsweredQuestion = { header: string; question: string }
+
 export type ChatItem =
   | UserItem
   | { id: string; kind: 'assistant'; text: string }
@@ -63,6 +69,8 @@ export type ChatItem =
   | { id: string; kind: 'notice'; text: string; tone: 'info' | 'error' }
   // A memory curator change, with what Undo needs to put the vault back.
   | { id: string; kind: 'memory'; change: MemoryChange; undone: boolean }
+  // `answers` is null when the questions went unanswered.
+  | { id: string; kind: 'questions'; questions: Array<AnsweredQuestion>; answers: Array<string> | null }
 
 export type SubThreadStatus = SubagentStatus
 
@@ -84,6 +92,20 @@ export type QueuedPrompt = Prompt & { id: string }
 export type ScheduleLink = { scheduleId: string; role: 'run' | 'chat' }
 
 export type TurnStatus = 'done' | 'failed' | 'stopped'
+
+// `itemId` is the chat item the pull request card sits under: null when it was found in a sub-thread. The rest is
+// null until gh has answered.
+export type LinkedPullRequest = {
+  repo: string
+  number: number
+  url: string
+  itemId: string | null
+  linkedAt: number
+  title: string | null
+  state: PrState | null
+  author: string | null
+  createdAt: string | null
+}
 
 export type Thread = {
   id: string
@@ -111,16 +133,27 @@ export type Thread = {
   // A fixed working folder that is neither a project nor a scratch folder (a schedule's folder).
   cwd?: string
   schedule?: ScheduleLink
+  // Missing on threads that never linked one.
+  pullRequests?: Array<LinkedPullRequest>
   queue: Array<QueuedPrompt>
   unread: boolean
   items: Array<ChatItem>
   subThreads: Array<SubThread>
+  // Set on a thread that runs on a remote environment; mirrored like its project, never saved.
+  environmentId?: string
 }
 
 // A project id, or the scratch folder of a no-project thread.
 export type LocationKey = string
 
-export type ActiveLocation = { key: LocationKey; root: string; name: string; project: Project | null }
+// A remote project's `root` is its `moodenv://` path: files and terminals reach that machine, git and search do not.
+export type ActiveLocation = {
+  key: LocationKey
+  root: string
+  name: string
+  project: Project | null
+  environmentId?: string
+}
 
 export type ThreadBucket = 'active' | 'snoozed' | 'settled' | 'archived'
 

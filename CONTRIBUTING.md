@@ -16,7 +16,7 @@ lints them with oxlint, and runs `cargo fmt --check` when a Rust file is staged.
 
 | Command           | Starts                                                         |
 | ----------------- | -------------------------------------------------------------- |
-| `pnpm app`        | The desktop app (Tauri, with Vite on port 1420)                |
+| `pnpm desktop`    | The desktop app (Tauri, with Vite on port 1420)                |
 | `pnpm dev:web`    | The website                                                    |
 | `pnpm dev:native` | The Metro server for the phone app's development build         |
 

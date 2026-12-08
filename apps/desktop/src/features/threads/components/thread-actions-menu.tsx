@@ -15,33 +15,27 @@ import { revealInFinder } from '@/features/files/utils'
 import { BranchPicker } from '@/features/git/components/branch-picker'
 import { useGit } from '@/features/git/store'
 import { formatCount, pushOnly, startCommit, useGitOverview } from '@/features/git/utils'
-import { useSettingsDialog } from '@/features/settings/store'
+import { openPullRequests } from '@/features/pull-requests/utils'
+import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { copyToClipboard } from '@/features/sidebar/utils'
-import { MAX_SPLITS } from '@/features/splits/constants'
 import { useSplits } from '@/features/splits/store'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import type { ActiveLocation } from '@/features/workspace/types'
-import { setThreadArchived, setThreadPinned } from '@/features/workspace/utils'
 import {
-  ArchiveIcon,
-  ArchiveRestoreIcon,
   CloudUploadIcon,
-  Columns2Icon,
   CopyIcon,
   FileDiffIcon,
   FolderOpenIcon,
   GitBranchIcon,
   GitCommitHorizontalIcon,
   GitForkIcon,
+  GitPullRequestIcon,
   MoreHorizontalIcon,
-  PinIcon,
-  PinOffIcon,
   Settings2Icon,
   UploadIcon,
   XIcon
 } from 'lucide-react'
-import { useThreadPlacement } from '../utils'
 
 type ThreadActionsMenuProps = {
   threadId: string
@@ -58,10 +52,9 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
   const isBusy = useGit((state) => state.busy !== null)
   const splitCount = useSplits((state) => state.splits.length)
   const splitIndex = useSplits((state) => state.splits.findIndex((split) => split.threadId === threadId))
-  const setPickerOpen = useSplits((state) => state.setPickerOpen)
   const closeSplit = useSplits((state) => state.close)
   const openProjectSettings = useSettingsDialog((state) => state.openProject)
-  const placement = useThreadPlacement(threadId)
+  const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
 
   const [isBranchOpen, setBranchOpen] = useState(false)
   const opensBranchRef = useRef(false)
@@ -81,6 +74,7 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
   }
 
   const isRepo = root !== null && status?.isRepo === true
+  const canCloseSplit = splitCount > 1 && splitIndex !== -1
   const base = summary?.base
   return (
     <Popover open={isBranchOpen} onOpenChange={setBranchOpen}>
@@ -97,18 +91,32 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
         <DropdownMenuContent align='end' className='w-64' onCloseAutoFocus={handleMenuCloseAutoFocus}>
           {location ? (
             <DropdownMenuGroup>
-              <DropdownMenuLabel className='flex min-w-0 items-center gap-2'>
+              <DropdownMenuLabel className='flex min-w-0 items-center gap-2 pr-1'>
                 <ProjectAvatar project={location.project} size='sm' />
-                <span className='truncate'>{location.name}</span>
+                <span className='min-w-0 flex-1 truncate' title={location.root}>
+                  {location.name}
+                </span>
+                <IconTooltip label={t`Copy path`}>
+                  <button
+                    type='button'
+                    aria-label={t`Copy path`}
+                    onClick={() => void copyToClipboard(location.root, t`Path`)}
+                    className='icon-action size-6 focus-ring'
+                  >
+                    <CopyIcon />
+                  </button>
+                </IconTooltip>
+                <IconTooltip label={t`Reveal in Finder`}>
+                  <button
+                    type='button'
+                    aria-label={t`Reveal in Finder`}
+                    onClick={() => revealInFinder(location.root)}
+                    className='icon-action size-6 focus-ring'
+                  >
+                    <FolderOpenIcon />
+                  </button>
+                </IconTooltip>
               </DropdownMenuLabel>
-              <DropdownMenuItem onSelect={() => revealInFinder(location.root)}>
-                <FolderOpenIcon />
-                <Trans>Reveal in Finder</Trans>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void copyToClipboard(location.root, t`Path`)}>
-                <CopyIcon />
-                <Trans>Copy path</Trans>
-              </DropdownMenuItem>
               {location.project ? (
                 <DropdownMenuItem onSelect={() => openProjectSettings(location.key)}>
                   <Settings2Icon />
@@ -116,6 +124,12 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
                 </DropdownMenuItem>
               ) : null}
             </DropdownMenuGroup>
+          ) : null}
+          {onFork ? (
+            <DropdownMenuItem onSelect={onFork}>
+              <GitForkIcon />
+              <Trans>Fork thread</Trans>
+            </DropdownMenuItem>
           ) : null}
           {isRepo ? (
             <>
@@ -137,6 +151,12 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
                   <UploadIcon />
                   <Trans>Push</Trans>
                 </DropdownMenuItem>
+                {isGithubOn ? (
+                  <DropdownMenuItem onSelect={() => openPullRequests()}>
+                    <GitPullRequestIcon />
+                    <Trans>Pull requests</Trans>
+                  </DropdownMenuItem>
+                ) : null}
                 {summary ? (
                   <DropdownMenuLabel className='flex items-center gap-2 font-normal text-muted-foreground'>
                     <FileDiffIcon className='size-4' />
@@ -152,41 +172,15 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
               </DropdownMenuGroup>
             </>
           ) : null}
-          <DropdownMenuSeparator />
-          <DropdownMenuGroup>
-            <DropdownMenuItem disabled={splitCount >= MAX_SPLITS} onSelect={() => setPickerOpen(true)}>
-              <Columns2Icon />
-              <Trans>Open thread in split…</Trans>
-            </DropdownMenuItem>
-            {splitCount > 1 && splitIndex !== -1 ? (
+          {canCloseSplit ? (
+            <>
+              <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => closeSplit(splitIndex)}>
                 <XIcon />
                 <Trans>Close split</Trans>
               </DropdownMenuItem>
-            ) : null}
-            {onFork ? (
-              <DropdownMenuItem onSelect={onFork}>
-                <GitForkIcon />
-                <Trans>Fork thread</Trans>
-              </DropdownMenuItem>
-            ) : null}
-          </DropdownMenuGroup>
-          <DropdownMenuSeparator />
-          <DropdownMenuGroup>
-            {placement.isArchived ? null : (
-              <DropdownMenuItem onSelect={() => setThreadPinned(threadId, !placement.isPinned)}>
-                {placement.isPinned ? <PinOffIcon /> : <PinIcon />}
-                {placement.isPinned ? <Trans>Unpin thread</Trans> : <Trans>Pin thread</Trans>}
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem
-              disabled={placement.isRunning && !placement.isArchived}
-              onSelect={() => setThreadArchived(threadId, !placement.isArchived)}
-            >
-              {placement.isArchived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
-              {placement.isArchived ? <Trans>Restore from archive</Trans> : <Trans>Archive thread</Trans>}
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
+            </>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
       {root !== null ? (

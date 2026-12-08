@@ -13,6 +13,7 @@
   { "type": "startThread", "projectId": "proj-1", "text": "Fix the flaky login test" },
   { "type": "interrupt", "threadId": "thr-1" },
   { "type": "answerApproval", "threadId": "thr-1", "requestId": "req-9", "decision": "once" },
+  { "type": "answerQuestion", "threadId": "thr-1", "requestId": "req-11", "answers": ["Blue", "Cheese, Ham"] },
   { "type": "getSnoozeOptions" },
   { "type": "snooze", "threadId": "thr-1", "until": 1765152000000 },
   { "type": "snooze", "threadId": "thr-1", "until": null },
@@ -23,5 +24,34 @@
   { "type": "terminalResize", "terminalId": "term-1", "cols": 120, "rows": 40 },
   { "type": "terminalClose", "terminalId": "term-1" },
   { "type": "fileList", "projectId": "proj-1", "path": "src" },
-  { "type": "fileRead", "projectId": "proj-1", "path": "src/main.rs", "maxBytes": 65536 }
+  { "type": "fileRead", "projectId": "proj-1", "path": "src/main.rs", "maxBytes": 65536 },
+  { "type": "desktopSync" },
+  { "type": "desktopThread", "threadId": "t1" },
+  { "type": "desktopSend", "threadId": "t1", "prompt": { "text": "fix the build", "images": [] } },
+  {
+    "type": "desktopStart",
+    "projectId": "p1",
+    "choice": { "instanceId": "claude", "model": null, "effort": null, "fast": false, "ultracode": false, "access": "ask" },
+    "prompt": { "text": "fix the build", "images": [] }
+  },
+  {
+    "type": "desktopSetChoice",
+    "threadId": "t1",
+    "choice": { "instanceId": "claude", "model": null, "effort": null, "fast": false, "ultracode": false, "access": "ask" }
+  },
+  { "type": "desktopAnswerQuestion", "threadId": "t1", "requestId": "q1", "answers": ["Yes"] },
+  { "type": "desktopAnswerQuestion", "threadId": "t1", "requestId": "q1", "answers": null },
+  { "type": "fileWrite", "projectId": "p1", "path": "src/main.rs", "text": "fn main() {}\n" },
+  { "type": "desktopTerminalOpen", "cols": 120, "rows": 32 },
+  { "type": "fileCreate", "projectId": "p1", "path": "src/lib", "directory": true },
+  { "type": "fileRename", "projectId": "p1", "path": "src/main.rs", "name": "app.rs" },
+  { "type": "fileTrash", "projectId": "p1", "paths": ["notes.txt", "build"] },
+  { "type": "fileTransfer", "projectId": "p1", "paths": ["README.md"], "folder": "docs", "mode": "copy" },
+  { "type": "fileTransfer", "projectId": "p1", "paths": ["src/old.rs"], "folder": "", "mode": "move" },
+  { "type": "fileWatch", "projectId": "p1" },
+  { "type": "fileUnwatch", "projectId": "p1" },
+  { "type": "desktopFolderList", "path": "code" },
+  { "type": "desktopProjectAdd", "path": "code/app" },
+  { "type": "appUpdate" },
+  { "type": "desktopUnpair" }
 ]

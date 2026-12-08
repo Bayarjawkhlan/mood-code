@@ -44,6 +44,7 @@ pub fn encode(envelope: &Envelope) -> Option<Frame> {
 pub struct ConnHandle {
     pub device_id: String,
     pub peer: PeerKind,
+    pub desktop: bool,
     tx: mpsc::Sender<Outgoing>,
     close: watch::Sender<Option<u16>>,
     queued: Arc<AtomicUsize>,
@@ -55,6 +56,7 @@ impl ConnHandle {
     pub fn new(
         device_id: String,
         peer: PeerKind,
+        desktop: bool,
         tx: mpsc::Sender<Outgoing>,
         close: watch::Sender<Option<u16>>,
         queued: Arc<AtomicUsize>,
@@ -62,6 +64,7 @@ impl ConnHandle {
         Self {
             device_id,
             peer,
+            desktop,
             tx,
             close,
             queued,
@@ -141,8 +144,21 @@ impl Hub {
             .is_some()
     }
 
+    pub fn conn_of(&self, device_id: &str) -> Option<ConnId> {
+        self.conns()?
+            .iter()
+            .find(|(_, conn)| conn.device_id == device_id)
+            .map(|(id, _)| *id)
+    }
+
     pub fn count(&self) -> usize {
         self.conns().map_or(0, |conns| conns.len())
+    }
+
+    pub fn desktop_count(&self) -> usize {
+        self.conns().map_or(0, |conns| {
+            conns.values().filter(|conn| conn.desktop).count()
+        })
     }
 
     pub fn send(&self, id: ConnId, envelope: Envelope) {
@@ -174,12 +190,17 @@ impl Hub {
         }
     }
 
+    // Desktop-only events never reach a phone, so routing by kind lives here rather than in every caller.
     pub fn broadcast(&self, event: &Event) {
-        self.send_where(event, |_| true);
+        let desktops_only = event.is_desktop_only();
+        self.send_where(event, |conn| conn.desktop || !desktops_only);
     }
 
     pub fn send_to_watchers(&self, thread_id: &str, event: &Event) {
-        self.send_where(event, |conn| conn.watched.contains(thread_id));
+        let desktops_only = event.is_desktop_only();
+        self.send_where(event, |conn| {
+            (conn.desktop || !desktops_only) && conn.watched.contains(thread_id)
+        });
     }
 
     // None when the connection already watches MAX_WATCHED threads; otherwise whether the set changed.
@@ -303,10 +324,45 @@ mod tests {
         let (close, close_rx) = watch::channel(None);
         let queued = Arc::new(AtomicUsize::new(0));
         (
-            ConnHandle::new(device.into(), PeerKind::Local, tx, close, queued),
+            ConnHandle::new(device.into(), PeerKind::Local, false, tx, close, queued),
             rx,
             close_rx,
         )
+    }
+
+    #[test]
+    fn desktop_events_reach_only_desktops() {
+        let hub = Hub::default();
+        let (phone, mut phone_rx, _) = conn("phone");
+        let (tx, mut desktop_rx) = mpsc::channel(QUEUE_LEN);
+        let (close, _close_rx) = watch::channel(None);
+        let desktop = ConnHandle::new(
+            "mac".into(),
+            PeerKind::Local,
+            true,
+            tx,
+            close,
+            Arc::default(),
+        );
+        hub.register(1, phone);
+        hub.register(2, desktop);
+        hub.watch(1, "t1");
+        hub.watch(2, "t1");
+        hub.broadcast(&Event::DesktopProjects { projects: vec![] });
+        let items = Event::DesktopItems {
+            thread_id: "t1".into(),
+            sub_thread_id: None,
+            items: vec![],
+            removed: vec![],
+            reset: false,
+        };
+        hub.send_to_watchers("t1", &items);
+        hub.broadcast(&Event::DesktopStatus { ready: true });
+        assert_eq!(hub.desktop_count(), 1);
+        let received =
+            |rx: &mut mpsc::Receiver<Outgoing>| std::iter::from_fn(|| rx.try_recv().ok()).count();
+        assert_eq!(received(&mut phone_rx), 1);
+        assert_eq!(received(&mut desktop_rx), 3);
     }
 
     #[test]

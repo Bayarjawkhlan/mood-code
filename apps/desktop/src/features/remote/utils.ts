@@ -10,17 +10,32 @@ import type {
   Event,
   Outcome,
   ProjectView,
+  QuestionView,
   SubThreadView,
   ThreadStatus,
   ThreadSummary
 } from '@mood-code/protocol'
 import { DEFAULT_TRANSCRIPT_LIMIT, MAX_TRANSCRIPT_LIMIT } from '@mood-code/protocol'
+import { parseRemoteKey, remoteKey } from '@/features/environments/mirror'
+import { useEnvironments } from '@/features/environments/store'
+import {
+  fetchRemoteThread,
+  relayToEnvironment,
+  relayedTerminalCount,
+  releaseRemoteThread,
+  retainRemoteThread,
+  trackRelayedTerminal
+} from '@/features/environments/utils'
+import { useProviders } from '@/features/models/store'
+import { latestPullRequest } from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
 import { closePtyTerminal, isPtyOpen, openPhoneTerminal, phoneTerminals } from '@/features/terminal/utils'
-import { useApprovals } from '@/features/threads/store'
-import type { PendingApproval } from '@/features/threads/types'
+import { questionsSummary } from '@/features/threads/questions'
+import { useApprovals, useQuestions } from '@/features/threads/store'
+import type { PendingApproval, PendingQuestion } from '@/features/threads/types'
 import {
   answerApproval,
+  answerQuestion,
   isRunning,
   projectThreadChoice,
   startThread,
@@ -47,6 +62,7 @@ import type {
   RemoteBridgeMessage,
   RemoteConfigPatch,
   RemoteDevice,
+  RemoteDeviceKind,
   RemotePeer,
   RemoteServerState,
   RemoteStatus
@@ -66,8 +82,17 @@ import {
   TOOL_OUTPUT_MAX_BYTES,
   TRANSCRIPT_PAGE_MAX_BYTES
 } from './constants'
+import { desktopInput, handleDesktopCommand, isLocal } from './desktop'
+import { baselineWatched, diffDesktop } from './desktop-sync'
 import { useRemote } from './store'
-import type { PublishInput, PublishResult, Published, PublishedTranscript, TranscriptKey } from './types'
+import type {
+  DesktopPublished,
+  PublishInput,
+  PublishResult,
+  Published,
+  PublishedTranscript,
+  TranscriptKey
+} from './types'
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
@@ -83,9 +108,13 @@ const clipBytes = (text: string, maxBytes: number) => {
 }
 
 const NO_APPROVALS: ReadonlyArray<PendingApproval> = []
+const NO_QUESTIONS: ReadonlyArray<PendingQuestion> = []
 
-const threadStatus = (thread: Thread, approvals: number, now: number): ThreadStatus => {
-  if (approvals > 0) return 'waitingApproval'
+type Pending = { approvals: ReadonlyArray<PendingApproval>; questions: ReadonlyArray<PendingQuestion> }
+
+// A question waits on the user like an approval does; `pendingQuestions` tells the phone which one it is.
+const threadStatus = (thread: Thread, waiting: number, now: number): ThreadStatus => {
+  if (waiting > 0) return 'waitingApproval'
   if (thread.turnStartedAt !== null) return 'running'
   if (thread.settledAt !== null) return 'settled'
   if (thread.snoozedUntil !== null && thread.snoozedUntil > now) return 'snoozed'
@@ -103,12 +132,27 @@ const previewOf = (items: ReadonlyArray<ChatItem>) => {
   return ''
 }
 
-const toThreadSummary = (thread: Thread, approvals: ReadonlyArray<PendingApproval>, now: number): ThreadSummary => ({
+// Only a pull request gh has described, so the phone never shows a state it made up.
+const pullRequestOf = (thread: Thread): Pick<ThreadSummary, 'pullRequest'> => {
+  const linked = useSettings.getState().scmProviders.includes('github') ? latestPullRequest(thread) : null
+  return linked?.state ? { pullRequest: { repo: linked.repo, number: linked.number, state: linked.state } } : {}
+}
+
+const environmentNameOf = (environmentId: string | undefined) =>
+  environmentId === undefined
+    ? {}
+    : {
+        environmentName:
+          useEnvironments.getState().environments.find((environment) => environment.id === environmentId)?.name ??
+          environmentId
+      }
+
+const toThreadSummary = (thread: Thread, { approvals, questions }: Pending, now: number): ThreadSummary => ({
   id: thread.id,
   projectId: thread.projectId,
   title: thread.title,
   agent: thread.agent,
-  status: threadStatus(thread, approvals.length, now),
+  status: threadStatus(thread, approvals.length + questions.length, now),
   turnStartedAt: thread.turnStartedAt,
   lastActivityAt: lastActivityAt(thread),
   unread: thread.unread,
@@ -116,20 +160,24 @@ const toThreadSummary = (thread: Thread, approvals: ReadonlyArray<PendingApprova
   snoozedUntil: thread.snoozedUntil,
   settledAt: thread.settledAt,
   pendingApprovals: approvals.length,
+  ...(questions.length > 0 && { pendingQuestions: questions.length }),
   queued: thread.queue.length,
   subThreadsRunning: runningSubagents(thread),
   limit: thread.limit ? { resetsAt: thread.limit.resetsAt } : null,
-  preview: previewOf(thread.items)
+  ...pullRequestOf(thread),
+  preview: previewOf(thread.items),
+  ...environmentNameOf(thread.environmentId)
 })
 
 const toProjectView = (project: Project): ProjectView => ({
   id: project.id,
   name: project.name,
-  path: project.path,
+  path: project.remotePath ?? project.path,
   shortName: projectShortName(project),
   color: projectColor(project).id,
   pinned: project.pinned,
-  archived: project.archived === true
+  archived: project.archived === true,
+  ...environmentNameOf(project.environmentId)
 })
 
 const toSubThreadView = (sub: SubThread): SubThreadView => ({
@@ -147,6 +195,11 @@ const toApprovalView = (approval: PendingApproval): ApprovalView => ({
   kind: approval.kind,
   tool: approval.tool,
   detail: clipBytes(approval.detail, APPROVAL_DETAIL_MAX_BYTES).text
+})
+
+const toQuestionView = (question: PendingQuestion): QuestionView => ({
+  requestId: question.requestId,
+  questions: question.questions
 })
 
 const MEMORY_VERBS = { added: 'Saved', updated: 'Updated', removed: 'Removed' } as const
@@ -187,6 +240,10 @@ const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>): C
     }
     case 'notice':
       return { kind: 'notice', id: item.id, text: clipBytes(item.text, MESSAGE_TEXT_MAX_BYTES).text, tone: item.tone }
+    case 'questions': {
+      const text = questionsSummary(item.questions, item.answers)
+      return { kind: 'notice', id: item.id, text: clipBytes(text, MESSAGE_TEXT_MAX_BYTES).text, tone: 'info' }
+    }
     case 'memory':
       return {
         kind: 'memory',
@@ -228,7 +285,12 @@ const transcriptPage = (
 const transcriptKey = (threadId: string, subThreadId: string | null): TranscriptKey =>
   subThreadId === null ? threadId : `${threadId}/${subThreadId}`
 
-const emptyPublished = (): Published => ({ threads: new Map(), approvals: new Map(), transcripts: new Map() })
+const emptyPublished = (): Published => ({
+  threads: new Map(),
+  approvals: new Map(),
+  questions: new Map(),
+  transcripts: new Map()
+})
 
 const sameView = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -306,29 +368,50 @@ const approvalEvents = (
   ]
 }
 
+const questionEvents = (
+  threadId: string,
+  previous: ReadonlyArray<PendingQuestion>,
+  current: ReadonlyArray<PendingQuestion>
+): Array<Event> => {
+  if (previous === current) return []
+  const had = new Set(previous.map((question) => question.requestId))
+  const has = new Set(current.map((question) => question.requestId))
+  return [
+    ...current
+      .filter((question) => !had.has(question.requestId))
+      .map((question): Event => ({ type: 'questionRequested', threadId, question: toQuestionView(question) })),
+    ...previous
+      .filter((question) => !has.has(question.requestId))
+      .map((question): Event => ({ type: 'questionResolved', threadId, requestId: question.requestId }))
+  ]
+}
+
 // Threads are compared by identity, so only threads that changed since the last tick are projected again.
 const diffPublished = (
   previous: Published,
   input: PublishInput,
   nextEpoch: (key: TranscriptKey) => string
 ): PublishResult => {
-  const { threads, approvals, watched, now } = input
+  const { threads, approvals, questions, watched, now } = input
   const events: Array<Event> = []
   const listEvents: Array<Event> = []
   const endedEvents: Array<Event> = []
-  const next: Published = { threads: new Map(), approvals: new Map(), transcripts: new Map() }
+  const next = emptyPublished()
 
   for (const thread of threads) {
     if (thread.archivedAt !== null) continue
     const pending = approvals[thread.id] ?? NO_APPROVALS
+    const asked = questions[thread.id] ?? NO_QUESTIONS
     const before = previous.threads.get(thread.id)
     const beforeApprovals = previous.approvals.get(thread.id) ?? NO_APPROVALS
+    const beforeQuestions = previous.questions.get(thread.id) ?? NO_QUESTIONS
     const snoozeEnded =
       before?.summary.status === 'snoozed' && thread.snoozedUntil !== null && thread.snoozedUntil <= now
-    if (before && before.thread === thread && beforeApprovals === pending && !snoozeEnded) {
+    const unchanged = before?.thread === thread && beforeApprovals === pending && beforeQuestions === asked
+    if (before && unchanged && !snoozeEnded) {
       next.threads.set(thread.id, before)
     } else {
-      const summary = toThreadSummary(thread, pending, now)
+      const summary = toThreadSummary(thread, { approvals: pending, questions: asked }, now)
       if (!before) {
         next.threads.set(thread.id, { thread, summary, sentAt: now })
         listEvents.push({ type: 'threadCreated', thread: summary })
@@ -350,6 +433,10 @@ const diffPublished = (
     if (pending.length > 0 || beforeApprovals.length > 0) {
       events.push(...approvalEvents(thread.id, beforeApprovals, pending))
       if (pending.length > 0) next.approvals.set(thread.id, pending)
+    }
+    if (asked.length > 0 || beforeQuestions.length > 0) {
+      events.push(...questionEvents(thread.id, beforeQuestions, asked))
+      if (asked.length > 0) next.questions.set(thread.id, asked)
     }
     if (!watched.has(thread.id)) continue
     const sources: Array<{ subThreadId: string | null; items: ReadonlyArray<ChatItem> }> = [
@@ -392,6 +479,7 @@ const failure = (code: ErrorCode, message: string): Outcome => ({
   error: { code, message, retryable: false }
 })
 
+// A phone sees remote environments' threads too: this desktop relays to them (spec _root/0033, AC-9).
 const liveThread = (threadId: string) =>
   useWorkspace.getState().threads.find((thread) => thread.id === threadId && thread.archivedAt === null)
 
@@ -399,9 +487,14 @@ const noThread = (threadId: string) => failure('notFound', `No thread ${threadId
 const noProject = (projectId: string) => failure('notFound', `No project ${projectId}`)
 
 const projectOf = (projectId: string) =>
-  useWorkspace.getState().projects.find((candidate) => candidate.id === projectId)
+  useWorkspace.getState().projects.find((candidate) => candidate.id === projectId && isLocal(candidate))
+
+const remoteProjectOf = (projectId: string) =>
+  useWorkspace.getState().projects.find((candidate) => candidate.id === projectId && !isLocal(candidate))
 
 const pendingOf = (threadId: string) => useApprovals.getState().byThread[threadId] ?? NO_APPROVALS
+
+const questionsOf = (threadId: string) => useQuestions.getState().byThread[threadId] ?? NO_QUESTIONS
 
 const bootId = crypto.randomUUID().slice(0, 8)
 const epochs = new Map<TranscriptKey, number>()
@@ -419,7 +512,9 @@ const listThreads = (projectId: string | null, statuses: ReadonlyArray<ThreadSta
     .getState()
     .threads.filter((thread) => thread.archivedAt === null && (projectId === null || thread.projectId === projectId))
     .sort((a, b) => Number(b.pinnedAt !== null) - Number(a.pinnedAt !== null) || listOrderAt(b) - listOrderAt(a))
-    .map((thread) => toThreadSummary(thread, pendingOf(thread.id), now))
+    .map((thread) =>
+      toThreadSummary(thread, { approvals: pendingOf(thread.id), questions: questionsOf(thread.id) }, now)
+    )
     .filter((summary) => statuses === null || statuses.includes(summary.status))
 }
 
@@ -431,13 +526,13 @@ const opening = new Map<string, number>()
 const openTerminalCount = (deviceId: string) => {
   const ids = [...(phoneTerminalIds.get(deviceId) ?? [])].filter(isPtyOpen)
   phoneTerminalIds.set(deviceId, new Set(ids))
-  return ids.length + (opening.get(deviceId) ?? 0)
+  return ids.length + relayedTerminalCount(deviceId) + (opening.get(deviceId) ?? 0)
 }
 
-const openTerminalFor = async (deviceId: string, project: Project, cols: number, rows: number) => {
+const openTerminalFor = async (deviceId: string, cwd: string, cwdKey: string, cols: number, rows: number) => {
   opening.set(deviceId, (opening.get(deviceId) ?? 0) + 1)
   try {
-    const ptyId = await openPhoneTerminal(project.path, project.id, cols, rows)
+    const ptyId = await openPhoneTerminal(cwd, cwdKey, cols, rows)
     if (ptyId !== null) phoneTerminalIds.set(deviceId, new Set([...(phoneTerminalIds.get(deviceId) ?? []), ptyId]))
     return ptyId
   } finally {
@@ -445,20 +540,109 @@ const openTerminalFor = async (deviceId: string, project: Project, cols: number,
   }
 }
 
+const remoteThreadKey = (threadId: string) => {
+  const thread = liveThread(threadId)
+  return thread?.environmentId === undefined ? null : parseRemoteKey(thread.id)
+}
+
+const remoteProjectKey = (projectId: string) => {
+  const project = remoteProjectOf(projectId)
+  return project ? parseRemoteKey(project.id) : null
+}
+
+// The phone gets this Mac's relay ids for the other machine's terminals, so its later input comes back here.
+const relayTerminals = async (environmentId: string, terminalIds: Array<string>) => {
+  const ids = await ipc.remoteTerminalRelay(environmentId, terminalIds)
+  return ids.map((id) => (id === null ? null : String(id)))
+}
+
+const relayTerminalOpen = async (deviceId: string, environmentId: string, command: Command) => {
+  if (openTerminalCount(deviceId) >= MAX_PHONE_TERMINALS) {
+    return failure('rateLimited', `A phone can keep at most ${MAX_PHONE_TERMINALS} terminals open. Close one first.`)
+  }
+  const outcome = await relayToEnvironment(environmentId, command)
+  if (outcome.status !== 'ok' || outcome.result.type !== 'terminalOpen') return outcome
+  const [relayed] = await relayTerminals(environmentId, [outcome.result.terminalId])
+  if (relayed === null || relayed === undefined) {
+    void relayToEnvironment(environmentId, { type: 'terminalClose', terminalId: outcome.result.terminalId })
+    return failure('rateLimited', 'Too many terminals are open on other computers. Close one first.')
+  }
+  trackRelayedTerminal(environmentId, outcome.result.terminalId, deviceId)
+  return ok({ type: 'terminalOpen', terminalId: relayed })
+}
+
+// A phone's command on another environment's thread or project goes there with that machine's own ids.
+const relayCommand = async (command: Command, deviceId: string): Promise<Outcome | null> => {
+  switch (command.type) {
+    case 'sendPrompt':
+    case 'interrupt':
+    case 'answerApproval':
+    case 'answerQuestion':
+    case 'snooze':
+    case 'settle': {
+      const key = remoteThreadKey(command.threadId)
+      return key ? relayToEnvironment(key.environmentId, { ...command, threadId: key.id }) : null
+    }
+    case 'startThread': {
+      const key = remoteProjectKey(command.projectId)
+      if (!key) return null
+      const outcome = await relayToEnvironment(key.environmentId, { ...command, projectId: key.id })
+      if (outcome.status !== 'ok' || outcome.result.type !== 'startThread') return outcome
+      const threadId = remoteKey(key.environmentId, outcome.result.threadId)
+      await fetchRemoteThread(threadId)
+      return ok({ type: 'startThread', threadId })
+    }
+    case 'fileList':
+    case 'fileRead': {
+      const key = remoteProjectKey(command.projectId)
+      return key ? relayToEnvironment(key.environmentId, { ...command, projectId: key.id }) : null
+    }
+    case 'terminalList': {
+      const key = remoteProjectKey(command.projectId)
+      if (!key) return null
+      const outcome = await relayToEnvironment(key.environmentId, { ...command, projectId: key.id })
+      if (outcome.status !== 'ok' || outcome.result.type !== 'terminalList') return outcome
+      const listed = outcome.result.terminals
+      const ids = await relayTerminals(
+        key.environmentId,
+        listed.map((terminal) => terminal.terminalId)
+      )
+      const terminals = listed.flatMap((terminal, at) => {
+        const terminalId = ids[at]
+        return terminalId ? [{ ...terminal, terminalId }] : []
+      })
+      return ok({ type: 'terminalList', terminals })
+    }
+    case 'terminalOpen': {
+      const key = remoteProjectKey(command.projectId)
+      return key ? relayTerminalOpen(deviceId, key.environmentId, { ...command, projectId: key.id }) : null
+    }
+    default:
+      return null
+  }
+}
+
 const handleCommand = async (command: Command, deviceId: string): Promise<Outcome> => {
+  const relayed = await relayCommand(command, deviceId)
+  if (relayed) return relayed
   switch (command.type) {
     case 'listProjects':
-      return ok({ type: 'listProjects', projects: useWorkspace.getState().projects.map(toProjectView) })
+      return ok({
+        type: 'listProjects',
+        projects: useWorkspace.getState().projects.map(toProjectView)
+      })
     case 'listThreads':
       return ok({ type: 'listThreads', threads: listThreads(command.projectId ?? null, command.statuses ?? null) })
     case 'getThread': {
       const thread = liveThread(command.threadId)
       if (!thread) return noThread(command.threadId)
       const pending = pendingOf(thread.id)
+      const asked = questionsOf(thread.id)
       return ok({
         type: 'getThread',
-        thread: toThreadSummary(thread, pending, Date.now()),
+        thread: toThreadSummary(thread, { approvals: pending, questions: asked }, Date.now()),
         approvals: pending.map(toApprovalView),
+        ...(asked.length > 0 && { questions: asked.map(toQuestionView) }),
         queued: thread.queue.length,
         subThreads: thread.subThreads.map(toSubThreadView)
       })
@@ -514,6 +698,18 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       await answerApproval(command.threadId, command.requestId, decisionOf(command.decision))
       return ok({ type: 'answerApproval' })
     }
+    case 'answerQuestion': {
+      const question = questionsOf(command.threadId).find((pending) => pending.requestId === command.requestId)
+      if (!question) return failure('notFound', 'That question was already answered.')
+      if (
+        command.answers.length !== question.questions.length ||
+        command.answers.some((answer) => answer.trim() === '')
+      ) {
+        return failure('badRequest', 'Every question needs an answer.')
+      }
+      await answerQuestion(command.threadId, command.requestId, command.answers)
+      return ok({ type: 'answerQuestion' })
+    }
     case 'getSnoozeOptions': {
       const choices = snoozeChoices(useSettings.getState().snoozePresets, new Date())
       return ok({
@@ -549,9 +745,23 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
         const message = `A phone can keep at most ${MAX_PHONE_TERMINALS} terminals open. Close one first.`
         return failure('rateLimited', message)
       }
-      const ptyId = await openTerminalFor(deviceId, project, command.cols, command.rows)
+      const ptyId = await openTerminalFor(deviceId, project.path, project.id, command.cols, command.rows)
       if (ptyId === null) return failure('internal', 'The terminal could not start.')
       return ok({ type: 'terminalOpen', terminalId: String(ptyId) })
+    }
+    case 'desktopTerminalOpen': {
+      if (openTerminalCount(deviceId) >= MAX_PHONE_TERMINALS) {
+        return failure('rateLimited', `At most ${MAX_PHONE_TERMINALS} terminals at once. Close one first.`)
+      }
+      const home = await ipc.homeDir()
+      const ptyId = await openTerminalFor(deviceId, home, home, command.cols, command.rows)
+      if (ptyId === null) return failure('internal', 'The terminal could not start.')
+      return ok({ type: 'desktopTerminalOpen', terminalId: String(ptyId) })
+    }
+    case 'fileWrite': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      return ipc.remoteFileWrite(project.path, command.path, command.text)
     }
     case 'terminalClose': {
       const ptyId = Number(command.terminalId)
@@ -570,6 +780,45 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       if (!project) return noProject(command.projectId)
       return ipc.remoteFileRead(project.path, command.path, command.maxBytes ?? null)
     }
+    case 'fileCreate': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      return ipc.remoteFileCreate(project.path, command.path, command.directory)
+    }
+    case 'fileRename': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      return ipc.remoteFileRename(project.path, command.path, command.name)
+    }
+    case 'fileTrash': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      return ipc.remoteFileTrash(project.path, command.paths)
+    }
+    case 'fileTransfer': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      return ipc.remoteFileTransfer(project.path, command.paths, command.folder, command.mode)
+    }
+    case 'fileWatch': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      return ipc.remoteFilesWatch(deviceId, project.id, project.path)
+    }
+    case 'fileUnwatch':
+      await ipc.remoteFilesUnwatch(deviceId, command.projectId)
+      return ok({ type: 'fileUnwatch' })
+    case 'desktopSync':
+    case 'desktopThread':
+    case 'desktopSend':
+    case 'desktopStart':
+    case 'desktopSetChoice':
+    case 'desktopAnswerQuestion':
+    case 'desktopProjectAdd':
+      return handleDesktopCommand(command)
+    case 'desktopFolderList':
+    case 'appUpdate':
+    case 'desktopUnpair':
     case 'terminalInput':
     case 'terminalResize':
     case 'hello':
@@ -581,6 +830,8 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
 }
 
 let published = emptyPublished()
+let desktopPublished: DesktopPublished | null = null
+let desktops = 0
 let watched = new Set<string>()
 let timer: ReturnType<typeof setInterval> | null = null
 let stopListening: Array<() => void> = []
@@ -590,6 +841,7 @@ let ticks = 0
 const publishInput = () => ({
   threads: useWorkspace.getState().threads,
   approvals: useApprovals.getState().byThread,
+  questions: useQuestions.getState().byThread,
   watched,
   now: Date.now()
 })
@@ -600,6 +852,11 @@ const tick = () => {
   dirty = false
   const { events, next } = diffPublished(published, publishInput(), nextEpoch)
   published = next
+  if (desktops > 0) {
+    const desktop = diffDesktop(desktopPublished, desktopInput(watched))
+    desktopPublished = desktop.next
+    events.push(...desktop.events)
+  }
   if (events.length > 0)
     ipc.remotePublish(events).catch((error: unknown) => console.error('Remote publish failed', error))
 }
@@ -611,7 +868,12 @@ const startPublisher = () => {
   const markDirty = () => {
     dirty = true
   }
-  stopListening = [useWorkspace.subscribe(markDirty), useApprovals.subscribe(markDirty)]
+  stopListening = [
+    useWorkspace.subscribe(markDirty),
+    useApprovals.subscribe(markDirty),
+    useQuestions.subscribe(markDirty),
+    useProviders.subscribe(markDirty)
+  ]
   timer = setInterval(tick, PUBLISH_INTERVAL_MS)
 }
 
@@ -621,11 +883,30 @@ const stopPublisher = () => {
   stopListening.forEach((stop) => stop())
   stopListening = []
   published = emptyPublished()
+  desktopPublished = null
+}
+
+// A desktop client asks for everything with desktopSync when it connects; events start from what it got.
+const setDesktops = (count: number) => {
+  if (count > 0 && desktops === 0) desktopPublished = diffDesktop(null, desktopInput(watched)).next
+  if (count === 0) desktopPublished = null
+  desktops = count
+}
+
+let relayedWatches = new Set<string>()
+
+// A phone watching another environment's thread makes this desktop watch it there, so its transcript streams in.
+const relayWatches = (threadIds: ReadonlySet<string>) => {
+  const wanted = new Set([...threadIds].filter((threadId) => remoteThreadKey(threadId) !== null))
+  for (const threadId of wanted) if (!relayedWatches.has(threadId)) retainRemoteThread(threadId)
+  for (const threadId of relayedWatches) if (!wanted.has(threadId)) releaseRemoteThread(threadId)
+  relayedWatches = wanted
 }
 
 // A newly watched thread is published as it is now, before the phone's next request reads its transcript.
 const setWatched = (threadIds: Array<string>) => {
   watched = new Set(threadIds)
+  relayWatches(watched)
   if (timer === null) return
   const transcripts = new Map(published.transcripts)
   for (const key of transcripts.keys()) {
@@ -639,6 +920,7 @@ const setWatched = (threadIds: Array<string>) => {
     }
   }
   published = { ...published, transcripts }
+  if (desktopPublished) desktopPublished = baselineWatched(desktopPublished, desktopInput(watched))
 }
 
 const handleBridgeMessage = (message: RemoteBridgeMessage) => {
@@ -646,6 +928,7 @@ const handleBridgeMessage = (message: RemoteBridgeMessage) => {
     case 'connections':
       if (message.count > 0) startPublisher()
       else stopPublisher()
+      setDesktops(message.desktops)
       return
     case 'watchSet':
       setWatched(message.threadIds)
@@ -695,9 +978,9 @@ export const configureRemote = async (patch: RemoteConfigPatch) => {
   }
 }
 
-export const startPairing = async () => {
+export const startPairing = async (kind: RemoteDeviceKind) => {
   try {
-    return await ipc.remotePairStart()
+    return await ipc.remotePairStart(kind)
   } catch (error) {
     toast.error(t`Could not start pairing`, { description: errorText(error) })
     return null
@@ -740,6 +1023,14 @@ export const copyPairLink = (link: string) =>
     () => toast.success(t`Pairing link copied`),
     (error: unknown) => toast.error(t`Could not copy the link`, { description: errorText(error) })
   )
+
+export const copyPairCode = (code: string) =>
+  navigator.clipboard.writeText(code).then(
+    () => toast.success(t`Pairing code copied`),
+    (error: unknown) => toast.error(t`Could not copy the code`, { description: errorText(error) })
+  )
+
+export const splitFingerprint = (fingerprint: string) => `${fingerprint.slice(0, 4)} ${fingerprint.slice(4)}`
 
 export const openTailscale = () =>
   openUrl(TAILSCALE_URL).catch((error: unknown) =>

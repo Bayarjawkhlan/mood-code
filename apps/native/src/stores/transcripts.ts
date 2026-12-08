@@ -1,4 +1,4 @@
-import type { ApprovalView, ChatItemView, SubThreadView } from '@mood-code/protocol'
+import type { ApprovalView, ChatItemView, QuestionView, SubThreadView } from '@mood-code/protocol'
 import { create } from 'zustand'
 
 export type Transcript = {
@@ -10,7 +10,12 @@ export type Transcript = {
   error: string | null
 }
 
-export type ThreadDetail = { approvals: ApprovalView[]; queued: number; subThreads: SubThreadView[] }
+export type ThreadDetail = {
+  approvals: ApprovalView[]
+  questions: QuestionView[]
+  queued: number
+  subThreads: SubThreadView[]
+}
 
 type TranscriptsState = {
   transcripts: Record<string, Transcript>
@@ -19,7 +24,7 @@ type TranscriptsState = {
 
 const EMPTY: Transcript = { items: [], hasMore: false, epoch: null, loading: true, loadingOlder: false, error: null }
 
-const EMPTY_DETAIL: ThreadDetail = { approvals: [], queued: 0, subThreads: [] }
+const EMPTY_DETAIL: ThreadDetail = { approvals: [], questions: [], queued: 0, subThreads: [] }
 
 export const useTranscripts = create<TranscriptsState>(() => ({ transcripts: {}, details: {} }))
 

@@ -20,6 +20,16 @@
         "color": "violet",
         "pinned": true,
         "archived": false
+      },
+      {
+        "id": "env-1~proj-2",
+        "name": "Server",
+        "path": "/home/me/server",
+        "shortName": "SE",
+        "color": "blue",
+        "pinned": false,
+        "archived": false,
+        "environmentName": "Studio"
       }
     ]
   },
@@ -60,7 +70,8 @@
         "queued": 0,
         "subThreadsRunning": 0,
         "limit": { "resetsAt": 1765080000000 },
-        "preview": "Usage limit reached"
+        "preview": "Usage limit reached",
+        "environmentName": "Studio"
       }
     ]
   },
@@ -141,6 +152,15 @@
   { "type": "startThread", "threadId": "thr-3" },
   { "type": "interrupt" },
   { "type": "answerApproval" },
+  { "type": "answerQuestion" },
+  {
+    "type": "getThread",
+    "thread": { "id": "thr-4", "projectId": "proj-1", "title": "Pick a colour", "agent": "claude", "status": "waitingApproval", "turnStartedAt": 1765065500000, "lastActivityAt": 1765065590000, "unread": false, "pinned": false, "snoozedUntil": null, "settledAt": null, "pendingApprovals": 0, "pendingQuestions": 1, "queued": 0, "subThreadsRunning": 0, "limit": null, "preview": "" },
+    "approvals": [],
+    "questions": [{ "requestId": "req-11", "questions": [{ "question": "Which color do you want?", "header": "Color", "options": [{ "label": "Red", "description": "Warm" }, { "label": "Blue", "description": "Cool" }], "multiSelect": false }, { "question": "Which toppings do you want?", "header": "Toppings", "options": [{ "label": "Cheese", "description": "Cheese topping" }, { "label": "Ham", "description": "Ham topping" }], "multiSelect": true }] }],
+    "queued": 0,
+    "subThreads": []
+  },
   {
     "type": "getSnoozeOptions",
     "options": [
@@ -165,5 +185,46 @@
     ]
   },
   { "type": "fileRead", "path": "src/main.rs", "text": "fn main() {}\n", "binary": false, "size": 13, "truncated": false },
-  { "type": "fileRead", "path": "icon.png", "text": null, "binary": true, "size": 20480, "truncated": false }
+  { "type": "fileRead", "path": "icon.png", "text": null, "binary": true, "size": 20480, "truncated": false },
+  {
+    "type": "desktopSync",
+    "projects": [{ "id": "p1", "name": "app", "path": "/Users/me/app" }],
+    "threads": [{ "id": "t1", "projectId": "p1", "title": "Fix the build", "items": [], "subThreads": [] }],
+    "pending": [
+      {
+        "threadId": "t1",
+        "approvals": [{ "requestId": "a1", "kind": "command", "tool": "Bash", "detail": "ls" }],
+        "questions": []
+      }
+    ],
+    "providers": { "instances": [], "statuses": {} }
+  },
+  {
+    "type": "desktopThread",
+    "thread": {
+      "id": "t1",
+      "projectId": "p1",
+      "title": "Fix the build",
+      "items": [{ "id": "i1", "kind": "assistant", "text": "Done." }],
+      "subThreads": []
+    },
+    "omitted": 0
+  },
+  { "type": "desktopSend", "disposition": "queued" },
+  { "type": "desktopStart", "threadId": "t2" },
+  { "type": "desktopSetChoice" },
+  { "type": "fileWrite", "path": "src/main.rs", "size": 13 },
+  { "type": "desktopTerminalOpen", "terminalId": "7" },
+  { "type": "desktopAnswerQuestion" },
+  { "type": "fileCreate", "path": "src/lib" },
+  { "type": "fileRename", "path": "src/app.rs" },
+  { "type": "fileTrash" },
+  { "type": "fileTransfer", "moves": [{ "from": "README.md", "to": "docs/README copy.md" }] },
+  { "type": "fileWatch" },
+  { "type": "fileUnwatch" },
+  { "type": "desktopFolderList", "home": "/Users/me", "path": "code", "folders": ["app", "site"] },
+  { "type": "desktopProjectAdd", "project": { "id": "p3", "name": "app", "path": "/Users/me/code/app" } },
+  { "type": "appUpdate", "version": "0.4.0" },
+  { "type": "appUpdate", "version": null },
+  { "type": "desktopUnpair" }
 ]

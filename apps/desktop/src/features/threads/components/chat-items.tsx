@@ -1,21 +1,19 @@
-import { Trans, useLingui } from '@lingui/react/macro'
-import { isValidElement, memo, useEffect, useRef, useState } from 'react'
+import { Trans } from '@lingui/react/macro'
+import { isValidElement, memo } from 'react'
 import type { ComponentProps, ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import type { Components, ExtraProps } from 'react-markdown'
 import remarkBreaks from 'remark-breaks'
 import remarkGfm from 'remark-gfm'
-import { Button } from '@/components/ui/button'
-import { SkillChip } from '@/features/composer/components/skill-chip'
-import { skillSegments } from '@/features/composer/utils'
+import { PromptView } from '@/features/composer/components/prompt-view'
 import { CodeBlockFrame } from '@/features/response-links/components/code-block-frame'
 import { ChatLink, InlineCodePath, ToolDetailPaths } from '@/features/response-links/components/path-link'
+import { SimulatorToolCard } from '@/features/simulators/components/simulator-tool-card'
+import { simulatorCall } from '@/features/simulators/tool-call'
 import type { ChatItem } from '@/features/workspace/types'
 import { useHighlightedCode } from '@/hooks/use-highlighted-code'
-import type { ApprovalDecision, ApprovalKind } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-import { ChevronRightIcon, FilePenIcon, ShieldQuestionIcon, TerminalSquareIcon, WrenchIcon } from 'lucide-react'
-import type { PendingApproval } from '../types'
+import { ChevronRightIcon, MessageCircleQuestionMarkIcon, TerminalSquareIcon } from 'lucide-react'
 
 const REMARK_PLUGINS = [remarkGfm, remarkBreaks]
 
@@ -67,27 +65,9 @@ export const ChatItemView = memo(({ item, skillNames = NO_SKILLS }: ChatItemView
       return (
         <div
           data-prompt-id={item.id}
-          className='ml-auto flex max-w-[85%] flex-col gap-2 rounded-lg bg-secondary px-3 py-2 text-sm transition-shadow duration-500 data-[flash=true]:ring-2 data-[flash=true]:ring-ring'
+          className='ml-auto w-fit max-w-[85%] min-w-0 rounded-lg bg-secondary px-3 py-2 transition-shadow duration-500 data-[flash=true]:ring-2 data-[flash=true]:ring-ring'
         >
-          {item.images.length > 0 ? (
-            <div className='flex flex-wrap gap-1.5'>
-              {item.images.map((image, index) => (
-                <img
-                  key={index}
-                  src={`data:${image.mediaType};base64,${image.dataBase64}`}
-                  alt={image.name}
-                  className='size-16 rounded-md border object-cover'
-                />
-              ))}
-            </div>
-          ) : null}
-          {item.text ? (
-            <div className='whitespace-pre-wrap select-text'>
-              {skillSegments(item.text, skillNames).map((segment, index) =>
-                segment.kind === 'skill' ? <SkillChip key={index} name={segment.name} /> : segment.text
-              )}
-            </div>
-          ) : null}
+          <PromptView text={item.text} images={item.images} names={skillNames} />
         </div>
       )
     case 'assistant':
@@ -98,7 +78,11 @@ export const ChatItemView = memo(({ item, skillNames = NO_SKILLS }: ChatItemView
           </Markdown>
         </div>
       )
-    case 'tool':
+    case 'tool': {
+      const simulator = simulatorCall(item.name, item.detail, item.output)
+      if (simulator) {
+        return <SimulatorToolCard call={simulator} isRunning={item.output === null} isError={item.isError} />
+      }
       return (
         <details className='group rounded-md border bg-muted/40 text-xs'>
           <summary className='flex cursor-default list-none items-center gap-1.5 px-2 py-1.5 text-muted-foreground'>
@@ -124,6 +108,7 @@ export const ChatItemView = memo(({ item, skillNames = NO_SKILLS }: ChatItemView
           ) : null}
         </details>
       )
+    }
     case 'notice':
       return (
         <div
@@ -137,92 +122,28 @@ export const ChatItemView = memo(({ item, skillNames = NO_SKILLS }: ChatItemView
           {item.text}
         </div>
       )
+    case 'questions':
+      return (
+        <div className='rounded-md border bg-muted/40 px-2.5 py-2 text-xs'>
+          <div className='flex items-center gap-1.5 text-muted-foreground'>
+            <MessageCircleQuestionMarkIcon className='size-3.5 shrink-0' />
+            <span className='font-medium text-foreground'>
+              {item.answers ? <Trans>Questions</Trans> : <Trans>The questions went unanswered</Trans>}
+            </span>
+          </div>
+          <dl className='mt-1.5 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1 select-text'>
+            {item.questions.map((question, index) => (
+              <div key={index} className='contents'>
+                <dt className='text-muted-foreground'>{question.header || question.question}</dt>
+                <dd className='whitespace-pre-wrap'>
+                  {item.answers ? (item.answers[index] ?? '') : <span className='text-muted-foreground'>—</span>}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )
   }
 })
 
 ChatItemView.displayName = 'ChatItemView'
-
-const APPROVAL_ICONS: Record<ApprovalKind, typeof WrenchIcon> = {
-  command: TerminalSquareIcon,
-  fileChange: FilePenIcon,
-  tool: WrenchIcon
-}
-
-const diffLineClass = (line: string) => {
-  if (line.startsWith('+')) return 'text-diff-added'
-  if (line.startsWith('-')) return 'text-diff-deleted'
-  return undefined
-}
-
-type ApprovalCardProps = {
-  approval: PendingApproval
-  canAllowForThread: boolean
-  onAnswer: (decision: ApprovalDecision) => Promise<void>
-}
-
-const isTyping = (element: Element | null) =>
-  element instanceof HTMLElement && (element.isContentEditable || element.matches('input, textarea, select'))
-
-export const ApprovalCard = ({ approval, canAllowForThread, onAnswer }: ApprovalCardProps) => {
-  const { t } = useLingui()
-
-  const allowRef = useRef<HTMLButtonElement>(null)
-  const [answering, setAnswering] = useState<ApprovalDecision | null>(null)
-
-  // Focus moves to the card only when it would not pull the caret out of a field the user is typing in.
-  useEffect(() => {
-    if (!isTyping(document.activeElement)) allowRef.current?.focus({ preventScroll: true })
-  }, [])
-
-  // The buttons stay disabled after a successful answer: the card leaves once the CLI reports it resolved, and a
-  // failed answer removes it at once.
-  const handleAnswer = (decision: ApprovalDecision) => {
-    setAnswering(decision)
-    void onAnswer(decision)
-  }
-
-  const Icon = APPROVAL_ICONS[approval.kind]
-  const lines = approval.detail.split('\n')
-  const tool = approval.tool
-  return (
-    <div role='group' aria-label={t`${tool} needs approval`} className='rounded-lg border bg-card text-sm'>
-      <div className='flex items-center gap-2 px-3 pt-2.5 pb-2'>
-        <ShieldQuestionIcon className='size-4 shrink-0 text-muted-foreground' />
-        <span className='font-medium'>
-          <Trans>Allow {tool}?</Trans>
-        </span>
-        <Icon className='ml-auto size-3.5 shrink-0 text-muted-foreground' />
-      </div>
-      {approval.detail ? (
-        <pre className='mx-3 max-h-64 overflow-auto rounded-md border bg-muted/40 px-2 py-1.5 font-mono text-[11px] whitespace-pre-wrap select-text'>
-          {approval.kind === 'command'
-            ? approval.detail
-            : lines.map((line, index) => (
-                <span key={index} className={cn('block min-h-lh', index === 0 ? 'font-medium' : diffLineClass(line))}>
-                  {line}
-                </span>
-              ))}
-        </pre>
-      ) : null}
-      <div className='flex flex-wrap items-center gap-1.5 px-3 pt-2.5 pb-3'>
-        <Button ref={allowRef} size='sm' disabled={answering !== null} onClick={() => handleAnswer('once')}>
-          <Trans>Allow once</Trans>
-        </Button>
-        {canAllowForThread ? (
-          <Button size='sm' variant='secondary' disabled={answering !== null} onClick={() => handleAnswer('session')}>
-            <Trans>Allow for this thread</Trans>
-          </Button>
-        ) : null}
-        <Button
-          size='sm'
-          variant='ghost'
-          disabled={answering !== null}
-          onClick={() => handleAnswer('deny')}
-          className='text-muted-foreground hover:text-destructive'
-        >
-          <Trans>Deny</Trans>
-        </Button>
-      </div>
-    </div>
-  )
-}

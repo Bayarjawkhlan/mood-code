@@ -51,6 +51,7 @@ export type Settings = {
   notifyToast: boolean
   confirmDeleteThread: boolean
   confirmCloseTerminal: boolean
+  confirmTrash: boolean
   quitMode: QuitMode
   keepAwake: boolean
   threadTimes: ThreadTimes
@@ -68,6 +69,7 @@ export type Settings = {
   editorFontSize: number
   editorWordWrap: boolean
   formatOnSave: boolean
+  languageFeatures: boolean
   // Order is priority: the first enabled one matching a file wins over the built-in formatter.
   customFormatters: Array<CustomFormatter>
   disabledFormatters: Array<FormatterTool>
@@ -119,6 +121,7 @@ export type Settings = {
   usageInTopBar: boolean
   simulatorsInTopBar: boolean
   simulatorColdBoot: boolean
+  agentsUseSimulators: boolean
   autoCheckUpdates: boolean
   // The update version the automatic check already announced, so its toast shows once.
   skippedUpdateVersion: string
@@ -159,9 +162,11 @@ type SettingsSectionComponent =
   | 'archive'
   | 'memory'
   | 'formatters'
+  | 'editor'
   | 'sourceControl'
   | 'simulators'
   | 'devices'
+  | 'environments'
   | 'usage'
   | 'about'
 

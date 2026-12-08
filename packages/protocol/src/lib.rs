@@ -14,7 +14,10 @@ mod fixtures;
 #[cfg(all(test, feature = "crypto"))]
 mod vectors;
 
-pub use commands::{ApprovalDecision, Command, CommandResult, Disposition};
+pub use commands::{
+    ApprovalDecision, Command, CommandResult, DesktopPending, Disposition, FileMove,
+    FileTransferMode,
+};
 pub use envelope::{Body, Envelope, HandshakeFrame, Outcome};
 pub use errors::{ErrorCode, ProtocolError};
 pub use events::{Event, TurnStatus};
@@ -26,4 +29,6 @@ pub mod capability {
     pub const THREADS: &str = "threads.v1";
     pub const TERMINAL: &str = "terminal.v1";
     pub const FILES: &str = "files.v1";
+    pub const QUESTIONS: &str = "questions.v1";
+    pub const DESKTOP: &str = "desktop.v1";
 }

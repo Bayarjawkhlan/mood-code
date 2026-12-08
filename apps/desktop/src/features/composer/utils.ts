@@ -1,7 +1,18 @@
 import type { Completion, CompletionContext, CompletionResult, CompletionSource } from '@codemirror/autocomplete'
-import { HighlightStyle, syntaxTree } from '@codemirror/language'
-import { Annotation, Facet, RangeSetBuilder, StateEffect, StateField } from '@codemirror/state'
-import type { EditorState } from '@codemirror/state'
+import { indentLess, indentMore, insertNewlineAndIndent } from '@codemirror/commands'
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { HighlightStyle, getIndentUnit, indentString, syntaxHighlighting, syntaxTree } from '@codemirror/language'
+import {
+  Annotation,
+  ChangeSet,
+  EditorSelection,
+  EditorState,
+  Facet,
+  RangeSetBuilder,
+  StateEffect,
+  StateField
+} from '@codemirror/state'
+import type { ChangeSpec, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, MatchDecorator, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
@@ -9,18 +20,28 @@ import { t } from '@lingui/core/macro'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { translate } from '@/lib/i18n'
 import type { ImageInput } from '@/lib/ipc'
+import {
+  clampCursor,
+  fenceAround,
+  findLanguage,
+  imageToken,
+  imageTokenRanges,
+  isFenceOpener,
+  parseFences
+} from './prompt-text'
+import type { Fence } from './prompt-text'
 import type { ComposerAttachment, ComposerCommand, ComposerImage } from './types'
 
 export const WHISPER_SAMPLE_RATE = 16_000
 
 export const recallAnnotation = Annotation.define<boolean>()
 
-export const composerHighlight = HighlightStyle.define([
+const composerHighlight = HighlightStyle.define([
   { tag: tags.heading, color: 'var(--primary)', fontWeight: '600' },
   { tag: tags.strong, color: 'var(--primary)', fontWeight: '600' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.strikethrough, textDecoration: 'line-through', color: 'var(--muted-foreground)' },
-  { tag: tags.monospace, color: 'var(--code-string)', fontFamily: 'var(--font-mono)', fontSize: '0.9em' },
+  { tag: tags.monospace, class: 'cm-md-code' },
   { tag: tags.link, color: 'var(--code-function)' },
   { tag: tags.url, color: 'var(--code-support)' },
   { tag: tags.quote, color: 'var(--muted-foreground)', fontStyle: 'italic' },
@@ -38,7 +59,7 @@ export const composerHighlight = HighlightStyle.define([
   { tag: tags.attributeName, color: 'var(--code-attribute)' }
 ])
 
-export const composerTheme = EditorView.theme({
+const composerTheme = EditorView.theme({
   '&': { maxHeight: '40vh', backgroundColor: 'transparent', color: 'var(--foreground)', fontSize: '14px' },
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': { overflow: 'auto', fontFamily: 'var(--font-sans)', lineHeight: '1.6' },
@@ -75,6 +96,63 @@ export const composerTheme = EditorView.theme({
   '.cm-file-chip svg': { width: '12px', height: '12px', flexShrink: '0', color: 'var(--muted-foreground)' },
   '.cm-file-chip-name': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   '.cm-file-chip-size': { flexShrink: '0', color: 'var(--muted-foreground)', fontSize: '0.85em' },
+  '.cm-image-chip': {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    maxWidth: '16rem',
+    padding: '0 6px 0 2px',
+    borderRadius: '5px',
+    color: 'var(--foreground)',
+    backgroundColor: 'var(--muted)',
+    verticalAlign: 'bottom',
+    cursor: 'zoom-in'
+  },
+  '.cm-image-chip img': { width: '16px', height: '16px', flexShrink: '0', borderRadius: '3px', objectFit: 'cover' },
+  '.cm-image-chip-name': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  '.cm-md-code': { color: 'var(--code-string)', fontFamily: 'var(--font-mono)', fontSize: '0.9em' },
+  '.cm-line.cm-code-line': {
+    padding: '0 12px',
+    fontFamily: 'var(--font-mono)',
+    fontSize: '12.5px',
+    lineHeight: '1.6',
+    backgroundColor: 'var(--muted)',
+    borderLeft: '1px solid var(--border)',
+    borderRight: '1px solid var(--border)',
+    tabSize: '2'
+  },
+  '.cm-code-line .cm-md-code': { color: 'inherit', fontSize: 'inherit' },
+  '.cm-code-header': {
+    display: 'flex',
+    padding: '5px 6px 3px',
+    backgroundColor: 'var(--muted)',
+    border: '1px solid var(--border)',
+    borderBottom: 'none',
+    borderRadius: '8px 8px 0 0'
+  },
+  '.cm-code-footer': {
+    height: '7px',
+    backgroundColor: 'var(--muted)',
+    border: '1px solid var(--border)',
+    borderTop: 'none',
+    borderRadius: '0 0 8px 8px'
+  },
+  '.cm-code-lang': {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '2px',
+    height: '20px',
+    padding: '0 6px',
+    border: 'none',
+    borderRadius: '5px',
+    fontFamily: 'var(--font-sans)',
+    fontSize: '11.5px',
+    color: 'var(--muted-foreground)',
+    backgroundColor: 'color-mix(in oklab, var(--foreground) 7%, transparent)'
+  },
+  'button.cm-code-lang': { cursor: 'pointer' },
+  'button.cm-code-lang:hover, button.cm-code-lang:focus-visible': { color: 'var(--foreground)', outline: 'none' },
+  '.cm-code-lang svg': { width: '12px', height: '12px', flexShrink: '0' },
   '.cm-tooltip': {
     backgroundColor: 'var(--popover)',
     color: 'var(--popover-foreground)',
@@ -122,7 +200,7 @@ const mentionDecorator = new MatchDecorator({
   decoration: Decoration.mark({ class: 'cm-mention' })
 })
 
-export const mentionHighlight = ViewPlugin.define(
+const mentionHighlight = ViewPlugin.define(
   (view) => ({
     decorations: mentionDecorator.createDeco(view),
     update(update: ViewUpdate) {
@@ -198,7 +276,9 @@ class SkillChipWidget extends WidgetType {
 }
 
 // A chip needs the space after it, so it appears once the name is complete; deleting that space undoes it.
+// A sent prompt was trimmed, so there a name may also end the text.
 const CHIP_PATTERN = /(?<=^|\s)\/([\w:.-]+)(?=\s)/g
+const SENT_CHIP_PATTERN = /(?<=^|\s)\/([\w:.-]+)(?=\s|$)/g
 
 const chipDecorations = (view: EditorView) => {
   const names = view.state.facet(skillNames)
@@ -206,10 +286,11 @@ const chipDecorations = (view: EditorView) => {
   const builder = new RangeSetBuilder<Decoration>()
   if (names.size === 0) return builder.finish()
   for (const { from, to } of view.visibleRanges) {
-    for (const match of view.state.sliceDoc(from, to).matchAll(CHIP_PATTERN)) {
+    const pattern = view.state.readOnly ? SENT_CHIP_PATTERN : CHIP_PATTERN
+    for (const match of view.state.sliceDoc(from, to).matchAll(pattern)) {
       const start = from + match.index
       const name = match[1] ?? ''
-      if (!names.has(name) || dismissed.includes(start)) continue
+      if (!names.has(name) || dismissed.includes(start) || isInFence(view.state, start)) continue
       builder.add(start, start + match[0].length, Decoration.replace({ widget: new SkillChipWidget(name) }))
     }
   }
@@ -242,7 +323,7 @@ const skillChipPlugin = ViewPlugin.fromClass(
   }
 )
 
-export const skillChips = [dismissedChips, skillChipPlugin]
+const skillChips = [dismissedChips, skillChipPlugin]
 
 // Backspace right after a chip turns it back into its `/name` text instead of deleting it.
 export const unchipBackward = (view: EditorView) => {
@@ -300,8 +381,10 @@ const formatSize = (bytes: number) => {
   return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${SIZE_UNITS[unit]}`
 }
 
+type ChipFile = Omit<ComposerAttachment, 'size'> & { size: number | null }
+
 class FileChipWidget extends WidgetType {
-  constructor(readonly attachment: ComposerAttachment) {
+  constructor(readonly attachment: ChipFile) {
     super()
   }
 
@@ -318,7 +401,7 @@ class FileChipWidget extends WidgetType {
     label.className = 'cm-file-chip-name'
     label.textContent = name
     chip.append(lucideIcon(isDir ? FOLDER_PATHS : FILE_PATHS), label)
-    if (!isDir) {
+    if (!isDir && size !== null) {
       const sizeLabel = document.createElement('span')
       sizeLabel.className = 'cm-file-chip-size'
       sizeLabel.textContent = formatSize(size)
@@ -328,22 +411,30 @@ class FileChipWidget extends WidgetType {
   }
 }
 
+// A sent prompt keeps only the mention, so any token that names a path shows as a chip there.
+const sentFile = (path: string): ChipFile | undefined =>
+  /[./]/.test(path)
+    ? { path, name: path.replace(/\/+$/, '').split('/').pop() ?? path, isDir: path.endsWith('/'), size: null }
+    : undefined
+
 const fileChipDecorations = (view: EditorView) => {
   const attached = view.state.facet(attachedFiles)
+  const isSent = view.state.readOnly
   const builder = new RangeSetBuilder<Decoration>()
-  if (attached.size === 0) return builder.finish()
+  if (attached.size === 0 && !isSent) return builder.finish()
   for (const { from, to } of view.visibleRanges) {
     for (const match of view.state.sliceDoc(from, to).matchAll(FILE_TOKEN)) {
-      const attachment = attached.get(tokenPath(match))
-      if (!attachment) continue
+      const path = tokenPath(match)
+      const attachment = isSent ? sentFile(path) : attached.get(path)
       const start = from + match.index
+      if (!attachment || isInFence(view.state, start)) continue
       builder.add(start, start + match[0].length, Decoration.replace({ widget: new FileChipWidget(attachment) }))
     }
   }
   return builder.finish()
 }
 
-export const fileChips = ViewPlugin.fromClass(
+const fileChips = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet
 
@@ -384,23 +475,361 @@ export const deleteFileChipBackward = (view: EditorView) => {
   return true
 }
 
-export type TextSegment = { kind: 'text'; text: string } | { kind: 'skill'; name: string }
-
-const SENT_CHIP_PATTERN = /(?<=^|\s)\/([\w:.-]+)(?=\s|$)/g
-
-export const skillSegments = (text: string, names: ReadonlySet<string>): Array<TextSegment> => {
-  const segments: Array<TextSegment> = []
-  let last = 0
-  for (const match of text.matchAll(SENT_CHIP_PATTERN)) {
-    const name = match[1] ?? ''
-    if (!names.has(name)) continue
-    if (match.index > last) segments.push({ kind: 'text', text: text.slice(last, match.index) })
-    segments.push({ kind: 'skill', name })
-    last = match.index + match[0].length
-  }
-  if (last < text.length) segments.push({ kind: 'text', text: text.slice(last) })
-  return segments
+export type ComposerViewActions = {
+  openImage: (id: string) => void
+  pickLanguage: (fenceFrom: number, anchor: HTMLElement) => void
 }
+
+const NO_ACTIONS: ComposerViewActions = { openImage: () => {}, pickLanguage: () => {} }
+
+export const composerActions = Facet.define<ComposerViewActions, ComposerViewActions>({
+  combine: (values) => values[0] ?? NO_ACTIONS
+})
+
+export type ChipImage = { name: string; previewUrl: string }
+
+const NO_IMAGES: ReadonlyMap<string, ChipImage> = new Map()
+
+export const chipImages = Facet.define<ReadonlyMap<string, ChipImage>, ReadonlyMap<string, ChipImage>>({
+  combine: (values) => values[0] ?? NO_IMAGES
+})
+
+class ImageChipWidget extends WidgetType {
+  constructor(
+    readonly id: string,
+    readonly image: ChipImage
+  ) {
+    super()
+  }
+
+  eq(other: ImageChipWidget) {
+    return other.id === this.id && other.image === this.image
+  }
+
+  toDOM(view: EditorView) {
+    const chip = document.createElement('span')
+    chip.className = 'cm-image-chip'
+    chip.title = this.image.name
+    const thumbnail = document.createElement('img')
+    thumbnail.src = this.image.previewUrl
+    thumbnail.alt = ''
+    thumbnail.draggable = false
+    const label = document.createElement('span')
+    label.className = 'cm-image-chip-name'
+    label.textContent = this.image.name
+    chip.append(thumbnail, label)
+    chip.addEventListener('mousedown', (event) => event.preventDefault())
+    chip.addEventListener('click', () => view.state.facet(composerActions).openImage(this.id))
+    return chip
+  }
+}
+
+const imageChipDecorations = (view: EditorView) => {
+  const images = view.state.facet(chipImages)
+  const builder = new RangeSetBuilder<Decoration>()
+  if (images.size === 0) return builder.finish()
+  for (const { id, from, to } of imageTokenRanges(view.state.doc.toString())) {
+    const image = images.get(id)
+    if (image) builder.add(from, to, Decoration.replace({ widget: new ImageChipWidget(id, image) }))
+  }
+  return builder.finish()
+}
+
+const imageChips = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet
+
+    constructor(view: EditorView) {
+      this.decorations = imageChipDecorations(view)
+    }
+
+    update(update: ViewUpdate) {
+      if (update.docChanged || update.startState.facet(chipImages) !== update.state.facet(chipImages)) {
+        this.decorations = imageChipDecorations(update.view)
+      }
+    }
+  },
+  {
+    decorations: (plugin) => plugin.decorations,
+    provide: (plugin) => EditorView.atomicRanges.of((view) => view.plugin(plugin)?.decorations ?? Decoration.none)
+  }
+)
+
+export const insertImageTokens = (view: EditorView, ids: ReadonlyArray<string>, atCursor: boolean) => {
+  if (ids.length === 0) return
+  const text = `${ids.map(imageToken).join(' ')} `
+  if (atCursor) {
+    insertAtCursor(view, text)
+    return
+  }
+  const end = view.state.doc.length
+  const before = view.state.sliceDoc(end - 1, end)
+  const insert = before && !/\s/.test(before) ? ` ${text}` : text
+  view.dispatch({
+    changes: { from: end, insert },
+    selection: { anchor: end + insert.length },
+    scrollIntoView: true,
+    userEvent: 'input'
+  })
+}
+
+export const removeImageTokens = (view: EditorView, id: string) => {
+  const text = view.state.doc.toString()
+  const changes = imageTokenRanges(text)
+    .filter((range) => range.id === id)
+    .map((range) => ({ from: range.from, to: text[range.to] === ' ' ? range.to + 1 : range.to }))
+  if (changes.length > 0) view.dispatch({ changes, userEvent: 'delete' })
+}
+
+// Lucide's `chevron-down`.
+const CHEVRON_PATHS = ['m6 9 6 6 6-6']
+
+const languageLabel = (lang: string) => (lang ? (findLanguage(lang)?.name ?? lang) : t`Plain text`)
+
+class FenceHeaderWidget extends WidgetType {
+  constructor(
+    readonly lang: string,
+    readonly isInteractive: boolean
+  ) {
+    super()
+  }
+
+  eq(other: FenceHeaderWidget) {
+    return other.lang === this.lang && other.isInteractive === this.isInteractive
+  }
+
+  get estimatedHeight() {
+    return 28
+  }
+
+  toDOM(view: EditorView) {
+    const header = document.createElement('div')
+    header.className = 'cm-code-header'
+    const label = languageLabel(this.lang)
+    if (!this.isInteractive) {
+      const pill = document.createElement('span')
+      pill.className = 'cm-code-lang'
+      pill.textContent = label
+      header.append(pill)
+      return header
+    }
+    const pill = document.createElement('button')
+    pill.type = 'button'
+    pill.className = 'cm-code-lang'
+    pill.setAttribute('aria-label', t`Code language: ${label}`)
+    pill.append(label, lucideIcon(CHEVRON_PATHS))
+    pill.addEventListener('mousedown', (event) => event.preventDefault())
+    pill.addEventListener('click', () => {
+      view.state.facet(composerActions).pickLanguage(view.posAtDOM(header), pill)
+    })
+    header.append(pill)
+    return header
+  }
+}
+
+class FenceFooterWidget extends WidgetType {
+  eq() {
+    return true
+  }
+
+  get estimatedHeight() {
+    return 7
+  }
+
+  toDOM() {
+    const footer = document.createElement('div')
+    footer.className = 'cm-code-footer'
+    return footer
+  }
+}
+
+const FENCE_FOOTER = Decoration.replace({ widget: new FenceFooterWidget(), block: true })
+const CODE_LINE = Decoration.line({ class: 'cm-code-line' })
+const ATOMIC = Decoration.mark({})
+
+type FenceState = { fences: Array<Fence>; decorations: DecorationSet; atomic: DecorationSet }
+
+const fenceState = (state: EditorState): FenceState => {
+  const fences = parseFences(state.doc.toString())
+  const decorations: Array<Range<Decoration>> = []
+  const atomic: Array<Range<Decoration>> = []
+  const header = (lang: string) => new FenceHeaderWidget(lang, !state.readOnly)
+  for (const fence of fences) {
+    decorations.push(Decoration.replace({ widget: header(fence.lang), block: true }).range(fence.from, fence.openTo))
+    for (let pos = fence.codeFrom; pos <= fence.codeTo;) {
+      const line = state.doc.lineAt(pos)
+      decorations.push(CODE_LINE.range(line.from))
+      pos = line.to + 1
+    }
+    decorations.push(FENCE_FOOTER.range(fence.closeFrom, fence.to))
+    atomic.push(ATOMIC.range(Math.max(0, fence.from - 1), fence.codeFrom))
+    atomic.push(ATOMIC.range(fence.codeTo, fence.to < state.doc.length ? fence.to + 1 : fence.to))
+  }
+  return { fences, decorations: Decoration.set(decorations, true), atomic: Decoration.set(atomic, true) }
+}
+
+const fenceField = StateField.define<FenceState>({
+  create: fenceState,
+  update: (value, transaction) => (transaction.docChanged ? fenceState(transaction.state) : value),
+  provide: (field) => [
+    EditorView.decorations.from(field, (value) => value.decorations),
+    EditorView.atomicRanges.of((view) => view.state.field(field).atomic)
+  ]
+})
+
+const fencesOf = (state: EditorState) => state.field(fenceField, false)?.fences ?? []
+
+const isInFence = (state: EditorState, pos: number) =>
+  fencesOf(state).some((fence) => pos >= fence.from && pos <= fence.to)
+
+const keepCursorsOffFences = EditorState.transactionFilter.of((transaction) => {
+  if (!transaction.selection && !transaction.docChanged) return transaction
+  const selection = transaction.newSelection
+  if (selection.ranges.some((range) => !range.empty)) return transaction
+  const fences = parseFences(transaction.newDoc.toString())
+  if (fences.length === 0) return transaction
+  const ranges = selection.ranges.map((range) => EditorSelection.cursor(clampCursor(fences, range.head)))
+  if (ranges.every((range, index) => range.head === selection.ranges[index]?.head)) return transaction
+  return [transaction, { selection: EditorSelection.create(ranges, selection.mainIndex), sequential: true }]
+})
+
+const codeBlocks: Extension = [fenceField, keepCursorsOffFences]
+
+const cursorFence = (state: EditorState) => {
+  const { main } = state.selection
+  return main.empty ? (fenceAround(fencesOf(state), main.head) ?? null) : null
+}
+
+const leaveFence = (view: EditorView, fence: Fence, remove?: ChangeSpec) => {
+  const { doc } = view.state
+  const atEnd = fence.to === doc.length
+  const changes = ChangeSet.of(
+    [...(remove ? [remove] : []), ...(atEnd ? [{ from: fence.to, insert: '\n' }] : [])],
+    doc.length
+  )
+  const after = changes.mapPos(fence.to, 1)
+  view.dispatch({
+    changes,
+    selection: { anchor: atEnd ? after : after + 1 },
+    scrollIntoView: true,
+    userEvent: 'input'
+  })
+  return true
+}
+
+const isBlank = (text: string) => text.trim() === ''
+
+// ``` at the start of a line opens a block; in a block, Enter on a second empty last line leaves it.
+export const enterInCodeBlock = (view: EditorView) => {
+  const { state } = view
+  const { main } = state.selection
+  if (!main.empty) return false
+  const line = state.doc.lineAt(main.head)
+  const fence = cursorFence(state)
+  if (!fence) {
+    if (main.head !== line.to || !isFenceOpener(line.text)) return false
+    view.dispatch({
+      changes: { from: line.to, insert: '\n\n```' },
+      selection: { anchor: line.to + 1 },
+      scrollIntoView: true,
+      userEvent: 'input'
+    })
+    return true
+  }
+  if (line.to === fence.codeTo && isBlank(line.text) && line.from > fence.codeFrom) {
+    const previous = state.doc.line(line.number - 1)
+    if (isBlank(previous.text)) {
+      return leaveFence(view, fence, {
+        from: previous.from > fence.codeFrom ? previous.from - 1 : previous.to,
+        to: line.to
+      })
+    }
+  }
+  return insertNewlineAndIndent(view)
+}
+
+export const leaveCodeBlockDown = (view: EditorView) => {
+  const fence = cursorFence(view.state)
+  if (!fence || view.state.doc.lineAt(view.state.selection.main.head).to !== fence.codeTo) return false
+  return leaveFence(view, fence)
+}
+
+// The fences are hidden, so Backspace never deletes into them: an empty block goes whole, otherwise it stops.
+export const backspaceInCodeBlock = (view: EditorView) => {
+  const { state } = view
+  const { main } = state.selection
+  if (!main.empty) return false
+  for (const fence of fencesOf(state)) {
+    if (main.head === fence.codeFrom) {
+      if (fence.codeFrom === fence.codeTo) {
+        view.dispatch({
+          changes: { from: fence.from, to: fence.to },
+          selection: { anchor: fence.from },
+          scrollIntoView: true,
+          userEvent: 'delete.backward'
+        })
+      }
+      return true
+    }
+    if (fence.to < state.doc.length && main.head === fence.to + 1) {
+      const isEmptyLine = state.doc.lineAt(main.head).length === 0
+      view.dispatch({
+        changes: isEmptyLine ? { from: fence.to, to: main.head } : [],
+        selection: { anchor: fence.codeTo },
+        scrollIntoView: true,
+        userEvent: 'delete.backward'
+      })
+      return true
+    }
+  }
+  return false
+}
+
+export const deleteForwardInCodeBlock = (view: EditorView) => {
+  const { main } = view.state.selection
+  return main.empty && fencesOf(view.state).some((fence) => main.head === fence.codeTo || main.head === fence.from - 1)
+}
+
+const selectionInFence = (state: EditorState) =>
+  state.selection.ranges.some((range) => fenceAround(fencesOf(state), range.head) !== undefined)
+
+export const indentInCodeBlock = (view: EditorView) => {
+  if (!selectionInFence(view.state)) return false
+  if (!view.state.selection.main.empty) return indentMore(view)
+  view.dispatch(view.state.replaceSelection(indentString(view.state, getIndentUnit(view.state))), {
+    scrollIntoView: true,
+    userEvent: 'input.indent'
+  })
+  return true
+}
+
+export const dedentInCodeBlock = (view: EditorView) => selectionInFence(view.state) && indentLess(view)
+
+export const fenceLanguageAt = (state: EditorState, from: number) =>
+  fencesOf(state).find((fence) => fence.from === from)?.lang ?? null
+
+export const setFenceLanguage = (view: EditorView, from: number, token: string) => {
+  const fence = fencesOf(view.state).find((candidate) => candidate.from === from)
+  if (!fence || fence.lang === token) return
+  view.dispatch({ changes: { from: fence.from + 3, to: fence.openTo, insert: token }, userEvent: 'input' })
+}
+
+export const promptExtensions: Extension = [
+  markdown({ base: markdownLanguage, codeLanguages: findLanguage, addKeymap: false, completeHTMLTags: false }),
+  syntaxHighlighting(composerHighlight),
+  mentionHighlight,
+  skillChips,
+  fileChips,
+  imageChips,
+  codeBlocks,
+  composerTheme
+]
+
+export const sentPromptTheme = EditorView.theme({
+  '&': { maxHeight: 'none' },
+  '.cm-scroller': { overflow: 'visible' },
+  '.cm-content': { minHeight: '0', caretColor: 'transparent' }
+})
 
 type CommandCompletion = Completion & { description?: string }
 

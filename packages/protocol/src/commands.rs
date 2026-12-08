@@ -1,13 +1,15 @@
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::views::{
-    ApprovalView, ChatItemView, FileEntry, ProjectView, SnoozeOption, SubThreadView, TerminalView,
-    ThreadStatus, ThreadSummary,
+    ApprovalView, ChatItemView, FileEntry, ProjectView, QuestionView, SnoozeOption, SubThreadView,
+    TerminalView, ThreadStatus, ThreadSummary,
 };
 
 pub const DEFAULT_TRANSCRIPT_LIMIT: u32 = 50;
 pub const MAX_TRANSCRIPT_LIMIT: u32 = 200;
 pub const MAX_FILE_READ_BYTES: u32 = 1024 * 1024;
+pub const MAX_FILE_WRITE_BYTES: usize = 2 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -24,6 +26,23 @@ pub enum ApprovalDecision {
 pub enum Disposition {
     Sent,
     Queued,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum FileTransferMode {
+    Copy,
+    Move,
+}
+
+// Paths relative to the project root; `to` may differ from the source name when the folder already had one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct FileMove {
+    pub from: String,
+    pub to: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,6 +106,12 @@ pub enum Command {
         request_id: String,
         decision: ApprovalDecision,
     },
+    // One answer per question, in order: the picked labels joined with ", ", or the user's own text.
+    AnswerQuestion {
+        thread_id: String,
+        request_id: String,
+        answers: Vec<String>,
+    },
     GetSnoozeOptions,
     Snooze {
         thread_id: String,
@@ -127,6 +152,85 @@ pub enum Command {
         #[cfg_attr(feature = "ts", ts(optional))]
         max_bytes: Option<u32>,
     },
+    // Desktop clients only (`desktop.v1`). The JSON values are the remote desktop's own thread, project and prompt
+    // shapes: a client connects only to a remote on its exact app version.
+    DesktopSync,
+    DesktopThread {
+        thread_id: String,
+    },
+    DesktopSend {
+        thread_id: String,
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        prompt: Value,
+    },
+    DesktopStart {
+        project_id: String,
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        choice: Value,
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        prompt: Value,
+    },
+    DesktopSetChoice {
+        thread_id: String,
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        choice: Value,
+    },
+    // `answers` is null when the user dismissed the questions.
+    DesktopAnswerQuestion {
+        thread_id: String,
+        request_id: String,
+        answers: Option<Vec<String>>,
+    },
+    // Replaces the whole file, or creates it in a folder that exists; the result is `fileWrite`.
+    FileWrite {
+        project_id: String,
+        path: String,
+        text: String,
+    },
+    // A shell in the home folder, outside any project.
+    DesktopTerminalOpen {
+        cols: u16,
+        rows: u16,
+    },
+    FileCreate {
+        project_id: String,
+        path: String,
+        directory: bool,
+    },
+    FileRename {
+        project_id: String,
+        path: String,
+        name: String,
+    },
+    // To the other computer's Trash, not deleted.
+    FileTrash {
+        project_id: String,
+        paths: Vec<String>,
+    },
+    FileTransfer {
+        project_id: String,
+        paths: Vec<String>,
+        folder: String,
+        mode: FileTransferMode,
+    },
+    // Changes under the project arrive as `filesChanged` until unwatched or the connection closes.
+    FileWatch {
+        project_id: String,
+    },
+    FileUnwatch {
+        project_id: String,
+    },
+    // Folders only, relative to the other computer's home folder; "" is home itself.
+    DesktopFolderList {
+        path: String,
+    },
+    DesktopProjectAdd {
+        path: String,
+    },
+    // Runs the other app's own updater (check, download, install, restart); a client sends it when the versions differ.
+    AppUpdate,
+    // The sending desktop forgets this computer: its device record is removed, so its key no longer connects.
+    DesktopUnpair,
     // Lets the desktop parse the request id of a command it doesn't know and answer `unknownCommand`.
     #[serde(other)]
     #[cfg_attr(feature = "ts", ts(skip))]
@@ -139,6 +243,10 @@ pub enum Command {
     tag = "type",
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
+)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "results are built once per reply and serialized at once; boxing would only change the API"
 )]
 pub enum CommandResult {
     Hello {
@@ -161,6 +269,9 @@ pub enum CommandResult {
     GetThread {
         thread: ThreadSummary,
         approvals: Vec<ApprovalView>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<Vec<QuestionView>>", optional))]
+        questions: Vec<QuestionView>,
         queued: u32,
         sub_threads: Vec<SubThreadView>,
     },
@@ -179,6 +290,7 @@ pub enum CommandResult {
     },
     Interrupt,
     AnswerApproval,
+    AnswerQuestion,
     GetSnoozeOptions {
         options: Vec<SnoozeOption>,
     },
@@ -205,4 +317,121 @@ pub enum CommandResult {
         size: u64,
         truncated: bool,
     },
+    DesktopSync {
+        #[cfg_attr(feature = "ts", ts(type = "Array<unknown>"))]
+        projects: Vec<Value>,
+        #[cfg_attr(feature = "ts", ts(type = "Array<unknown>"))]
+        threads: Vec<Value>,
+        pending: Vec<DesktopPending>,
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        providers: Value,
+    },
+    // `omitted` counts the oldest items left out to keep the reply under the frame limit.
+    DesktopThread {
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        thread: Value,
+        omitted: u32,
+    },
+    DesktopSend {
+        disposition: Disposition,
+    },
+    DesktopStart {
+        thread_id: String,
+    },
+    DesktopSetChoice,
+    DesktopAnswerQuestion,
+    FileWrite {
+        path: String,
+        size: u64,
+    },
+    DesktopTerminalOpen {
+        terminal_id: String,
+    },
+    FileCreate {
+        path: String,
+    },
+    FileRename {
+        path: String,
+    },
+    FileTrash,
+    FileTransfer {
+        moves: Vec<FileMove>,
+    },
+    FileWatch,
+    FileUnwatch,
+    DesktopFolderList {
+        home: String,
+        path: String,
+        folders: Vec<String>,
+    },
+    DesktopProjectAdd {
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        project: Value,
+    },
+    // `version` is the update being installed; null when the app is already on the latest release.
+    AppUpdate {
+        version: Option<String>,
+    },
+    DesktopUnpair,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct DesktopPending {
+    pub thread_id: String,
+    #[cfg_attr(feature = "ts", ts(type = "Array<unknown>"))]
+    pub approvals: Vec<Value>,
+    #[cfg_attr(feature = "ts", ts(type = "Array<unknown>"))]
+    pub questions: Vec<Value>,
+}
+
+impl Command {
+    // No wildcard: a new command must be classed here before it compiles, so it is never open to phones by accident.
+    pub fn is_desktop_only(&self) -> bool {
+        match self {
+            Self::DesktopSync
+            | Self::DesktopThread { .. }
+            | Self::DesktopSend { .. }
+            | Self::DesktopStart { .. }
+            | Self::DesktopSetChoice { .. }
+            | Self::DesktopAnswerQuestion { .. }
+            | Self::FileWrite { .. }
+            | Self::DesktopTerminalOpen { .. }
+            | Self::FileCreate { .. }
+            | Self::FileRename { .. }
+            | Self::FileTrash { .. }
+            | Self::FileTransfer { .. }
+            | Self::FileWatch { .. }
+            | Self::FileUnwatch { .. }
+            | Self::DesktopFolderList { .. }
+            | Self::DesktopProjectAdd { .. }
+            | Self::AppUpdate
+            | Self::DesktopUnpair => true,
+            Self::Hello { .. }
+            | Self::Ping
+            | Self::ListProjects
+            | Self::ListThreads { .. }
+            | Self::GetThread { .. }
+            | Self::GetTranscript { .. }
+            | Self::WatchThread { .. }
+            | Self::UnwatchThread { .. }
+            | Self::SendPrompt { .. }
+            | Self::StartThread { .. }
+            | Self::Interrupt { .. }
+            | Self::AnswerApproval { .. }
+            | Self::AnswerQuestion { .. }
+            | Self::GetSnoozeOptions
+            | Self::Snooze { .. }
+            | Self::Settle { .. }
+            | Self::TerminalList { .. }
+            | Self::TerminalOpen { .. }
+            | Self::TerminalInput { .. }
+            | Self::TerminalResize { .. }
+            | Self::TerminalClose { .. }
+            | Self::FileList { .. }
+            | Self::FileRead { .. }
+            | Self::Unknown => false,
+        }
+    }
 }

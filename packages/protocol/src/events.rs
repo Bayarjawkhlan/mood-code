@@ -1,7 +1,9 @@
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
+use crate::commands::DesktopPending;
 use crate::errors::ProtocolError;
-use crate::views::{ApprovalView, ChatItemView, ThreadSummary};
+use crate::views::{ApprovalView, ChatItemView, QuestionView, ThreadSummary};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -66,6 +68,14 @@ pub enum Event {
         thread_id: String,
         request_id: String,
     },
+    QuestionRequested {
+        thread_id: String,
+        question: QuestionView,
+    },
+    QuestionResolved {
+        thread_id: String,
+        request_id: String,
+    },
     TurnEnded {
         thread_id: String,
         status: TurnStatus,
@@ -98,6 +108,42 @@ pub enum Event {
         #[cfg_attr(feature = "ts", ts(optional))]
         reason: Option<String>,
     },
+    // Sent only to paired desktops. A thread without its transcript: `items` and each sub-thread's `items` are empty.
+    DesktopThreadChanged {
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        thread: Value,
+    },
+    DesktopThreadRemoved {
+        thread_id: String,
+    },
+    // Sent only to desktops watching the thread. `items` are upserts in order, new ids last; `reset` means the list
+    // changed some other way and the client fetches the thread again.
+    DesktopItems {
+        thread_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        sub_thread_id: Option<String>,
+        #[cfg_attr(feature = "ts", ts(type = "Array<unknown>"))]
+        items: Vec<Value>,
+        removed: Vec<String>,
+        reset: bool,
+    },
+    DesktopPending {
+        pending: DesktopPending,
+    },
+    DesktopProjects {
+        #[cfg_attr(feature = "ts", ts(type = "Array<unknown>"))]
+        projects: Vec<Value>,
+    },
+    DesktopProviders {
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        providers: Value,
+    },
+    // Paths relative to the project root, at most a few hundred per event; a client refreshes what it shows of them.
+    FilesChanged {
+        project_id: String,
+        paths: Vec<String>,
+    },
     // Clients ignore events from a newer desktop instead of failing the whole frame.
     #[serde(other)]
     #[cfg_attr(feature = "ts", ts(skip))]
@@ -105,6 +151,37 @@ pub enum Event {
 }
 
 impl Event {
+    // No wildcard: a new event must be classed here before it compiles, so it never reaches a phone by accident.
+    pub fn is_desktop_only(&self) -> bool {
+        match self {
+            Self::DesktopThreadChanged { .. }
+            | Self::DesktopThreadRemoved { .. }
+            | Self::DesktopItems { .. }
+            | Self::DesktopPending { .. }
+            | Self::DesktopProjects { .. }
+            | Self::DesktopProviders { .. }
+            | Self::FilesChanged { .. } => true,
+            Self::ThreadCreated { .. }
+            | Self::ThreadUpdated { .. }
+            | Self::ThreadRemoved { .. }
+            | Self::ChatItemAppended { .. }
+            | Self::ChatItemUpdated { .. }
+            | Self::ChatItemStreaming { .. }
+            | Self::TranscriptReset { .. }
+            | Self::PermissionRequested { .. }
+            | Self::PermissionResolved { .. }
+            | Self::QuestionRequested { .. }
+            | Self::QuestionResolved { .. }
+            | Self::TurnEnded { .. }
+            | Self::DesktopStatus { .. }
+            | Self::Error { .. }
+            | Self::TerminalOutput { .. }
+            | Self::TerminalExited { .. }
+            | Self::DeviceRevoked { .. }
+            | Self::Unknown => false,
+        }
+    }
+
     pub fn thread_id(&self) -> Option<&str> {
         match self {
             Self::ThreadCreated { thread } | Self::ThreadUpdated { thread } => Some(&thread.id),
@@ -115,12 +192,21 @@ impl Event {
             | Self::TranscriptReset { thread_id, .. }
             | Self::PermissionRequested { thread_id, .. }
             | Self::PermissionResolved { thread_id, .. }
-            | Self::TurnEnded { thread_id, .. } => Some(thread_id),
+            | Self::QuestionRequested { thread_id, .. }
+            | Self::QuestionResolved { thread_id, .. }
+            | Self::TurnEnded { thread_id, .. }
+            | Self::DesktopItems { thread_id, .. }
+            | Self::DesktopThreadRemoved { thread_id } => Some(thread_id),
+            Self::DesktopPending { pending } => Some(&pending.thread_id),
             Self::Error { thread_id, .. } => thread_id.as_deref(),
             Self::DesktopStatus { .. }
             | Self::TerminalOutput { .. }
             | Self::TerminalExited { .. }
             | Self::DeviceRevoked { .. }
+            | Self::DesktopThreadChanged { .. }
+            | Self::DesktopProjects { .. }
+            | Self::DesktopProviders { .. }
+            | Self::FilesChanged { .. }
             | Self::Unknown => None,
         }
     }

@@ -1,7 +1,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { homeDir } from '@tauri-apps/api/path'
-import type { Command, Outcome, Event as RemoteEvent } from '@mood-code/protocol'
+import type { Command, FileTransferMode, Outcome, Event as RemoteEvent } from '@mood-code/protocol'
 
 type UpdatesMode = 'ready' | 'development' | 'unconfigured'
 export type AppAbout = { version: string; tauriVersion: string; webviewVersion: string | null; updates: UpdatesMode }
@@ -11,6 +11,8 @@ export type UpdateProgress = { downloaded: number; total: number | null }
 
 export type DirEntry = { name: string; path: string; isDir: boolean; isIgnored: boolean }
 export type ResolvedPath = { path: string; isDir: boolean }
+// `to` equals `from` when a move had nothing to do: the item was already in that folder.
+export type MovedPath = { from: string; to: string }
 // `path` is relative to the project folder, with `/` separators.
 export type FoundIcon = { path: string; dataUrl: string }
 
@@ -79,6 +81,8 @@ type AndroidTool =
   | { type: 'missing'; install: string | null }
 export type SimulatorTools = { ios: IosTool; android: AndroidTool; homebrew: boolean }
 export type SimOpenOutcome = 'opened' | 'openedInDeviceHub' | 'alreadyRunning'
+// The pinned agent-device release the simulator tools run; `installed` is false until a first tool call downloads it.
+export type SimulatorEngine = { name: string; version: string; installed: boolean }
 
 export type IssueState = 'open' | 'completed' | 'notPlanned'
 export type IssueSort = 'newest' | 'oldest' | 'updated' | 'comments'
@@ -121,10 +125,128 @@ export type IssueDetail = {
   comments: Array<IssueComment>
 }
 
+export type PrState = 'open' | 'draft' | 'merged' | 'closed'
+export type PrSort = 'updated' | 'created' | 'comments'
+export type PrView = 'mine' | 'reviewRequested' | 'allOpen' | 'closed'
+export type PrStateFilter = 'all' | 'open' | 'draft' | 'merged' | 'closed'
+export type ChecksState = 'passing' | 'failing' | 'pending'
+export type ReviewDecision = 'approved' | 'changesRequested' | 'required'
+export type PrQuery = {
+  repos: Array<string>
+  search: string
+  sort: PrSort
+  view: PrView
+  state: PrStateFilter
+  after: string | null
+}
+export type PrSummary = {
+  repo: string
+  number: number
+  title: string
+  state: PrState
+  url: string
+  createdAt: string
+  updatedAt: string
+  author: string | null
+  headRef: string
+  baseRef: string
+  comments: number
+  labels: Array<IssueLabel>
+  checks: ChecksState | null
+  review: ReviewDecision | null
+}
+export type PrPage = { pullRequests: Array<PrSummary>; total: number; nextCursor: string | null; viewer: string }
+export type CheckState = 'pending' | 'passed' | 'failed' | 'skipped' | 'neutral' | 'cancelled'
+// `runId` is the GitHub Actions run, the only kind gh can re-run.
+export type PrCheck = {
+  name: string
+  workflow: string | null
+  state: CheckState
+  url: string | null
+  runId: number | null
+}
+export type ReviewState = 'requested' | 'approved' | 'changesRequested' | 'commented' | 'dismissed'
+type PrReviewer = { login: string; state: ReviewState }
+export type TimelineEntry =
+  | { type: 'opened'; at: string; author: string | null }
+  | { type: 'commit'; at: string; oid: string; headline: string; author: string | null }
+  | { type: 'comment'; at: string; author: string | null; body: string; url: string | null }
+  | { type: 'review'; at: string; author: string | null; state: ReviewState; body: string }
+  | { type: 'merged'; at: string; author: string | null }
+  | { type: 'closed'; at: string }
+type MergeOptions = {
+  squash: boolean
+  merge: boolean
+  rebase: boolean
+  deleteBranch: boolean
+  canMerge: boolean
+}
+export type PrDetail = {
+  repo: string
+  number: number
+  title: string
+  state: PrState
+  url: string
+  author: string | null
+  createdAt: string
+  updatedAt: string
+  baseRef: string
+  headRef: string
+  baseOid: string
+  headOid: string
+  additions: number
+  deletions: number
+  changedFiles: number
+  body: string
+  labels: Array<IssueLabel>
+  reviewers: Array<PrReviewer>
+  checks: Array<PrCheck>
+  review: ReviewDecision | null
+  timeline: Array<TimelineEntry>
+  merge: MergeOptions
+  viewer: string
+}
+export type PrFileStatus = 'added' | 'removed' | 'modified' | 'renamed'
+export type PrFile = {
+  path: string
+  previousPath: string | null
+  status: PrFileStatus
+  additions: number
+  deletions: number
+}
+export type PrFiles = { mergeBase: string; files: Array<PrFile> }
+export type PrRef = { repo: string; number: number }
+export type PrBrief = {
+  repo: string
+  number: number
+  title: string
+  state: PrState
+  url: string
+  createdAt: string
+  author: string | null
+}
+export type MergeMethod = 'squash' | 'merge' | 'rebase'
+export type PrAction =
+  | { type: 'merge'; method: MergeMethod; deleteBranch: boolean }
+  | { type: 'close' }
+  | { type: 'reopen' }
+  | { type: 'ready' }
+  | { type: 'draft' }
+  | { type: 'comment'; body: string }
+  | { type: 'approve'; body: string }
+  | { type: 'requestChanges'; body: string }
+  | { type: 'editReviewers'; add: Array<string>; remove: Array<string> }
+  | { type: 'editLabels'; add: Array<string>; remove: Array<string> }
+  | { type: 'updateBranch' }
+  | { type: 'checkout' }
+  | { type: 'rerunFailed'; runIds: Array<number> }
+
 export type AgentKind = 'claude' | 'codex' | 'opencode' | 'gemini' | 'muse'
 export type Access = 'supervised' | 'autoEdits' | 'auto' | 'full'
 export type ApprovalKind = 'command' | 'fileChange' | 'tool'
 export type ApprovalDecision = 'once' | 'session' | 'deny'
+type QuestionOption = { label: string; description: string }
+export type QuestionPrompt = { question: string; header: string; options: Array<QuestionOption>; multiSelect: boolean }
 
 export type AgentEvent =
   | { type: 'started'; sessionId: string }
@@ -254,6 +376,30 @@ export type UsageRead =
   | { type: 'tokenExpired' }
   | { type: 'keychainDenied' }
 
+export type UsageRange = '24h' | '7d' | '30d' | '90d'
+
+// `input` is the uncached input; `cacheWrite1h` is the part of `cacheWrite` kept for an hour.
+export type UsageTokens = { input: number; cacheWrite: number; cacheWrite1h: number; cacheRead: number; output: number }
+
+// USD. `savings` is what the cache reads would have cost as plain input.
+export type UsageCost = { input: number; cacheWrite: number; cacheRead: number; output: number; savings: number }
+
+// `cost` covers only priced models; `unpriced` counts the processed tokens of models with no price.
+export type UsageTotals = { tokens: UsageTokens; cost: UsageCost; unpriced: number; sessions: number }
+
+export type UsageDashboard = {
+  // Providers with usage in their logs over the last 90 days.
+  providers: Array<AgentKind>
+  hourly: boolean
+  total: UsageTotals
+  byProvider: Array<UsageTotals & { provider: AgentKind }>
+  // Hourly for the past 24 hours, daily otherwise; `start` is Unix ms.
+  series: Array<UsageTotals & { start: number }>
+  days: Array<UsageTotals & { start: number }>
+  models: Array<UsageTotals & { provider: AgentKind; model: string }>
+  scannedAt: number
+}
+
 export type VoiceModelStatus = { installed: boolean; sizeBytes: number | null; path: string | null }
 export type VoiceDownloadProgress = { downloaded: number; total: number }
 
@@ -298,6 +444,9 @@ export type SessionEvent =
   | { type: 'approvalRequested'; requestId: string; kind: ApprovalKind; tool: string; detail: string }
   // `decision` null: the request went away unanswered (the turn ended or the CLI withdrew it).
   | { type: 'approvalResolved'; requestId: string; decision: ApprovalDecision | null }
+  | { type: 'questionRequested'; requestId: string; questions: Array<QuestionPrompt> }
+  // `answers` null: declined, or the request went away unanswered (the turn ended or the CLI withdrew it).
+  | { type: 'questionResolved'; requestId: string; answers: Array<string> | null }
   | { type: 'memory'; change: MemoryChange }
   | { type: 'exited' }
 
@@ -308,8 +457,10 @@ export type OpenSessionRequest = {
   resumeId: string | null
   pendingStart: PendingStart | null
   options: SessionOptions
-  // Null when memory is off for this thread: no Memory block and no memory server.
+  // Null when memory is off for this thread: no Memory block and no memory tools.
   memory: MemoryRequest | null
+  // Whether the thread's agent gets the simulator tools; Rust also checks that Xcode or the Android SDK is there.
+  simulators: boolean
 }
 
 type MemoryProject = { name: string; path: string }
@@ -395,6 +546,22 @@ export type FormatterToolStatus = {
 export type FormattersStatus = { tools: Array<FormatterToolStatus>; project: Array<{ name: string; path: string }> }
 export type FormatterDownloadProgress = { downloaded: number; total: number }
 
+export type LspServerInfo = {
+  name: string
+  serverVersion: string
+  typescriptVersion: string
+  source: 'project' | 'bundled'
+  tsserverPath: string
+  nodePath: string
+  initializationOptions: unknown
+}
+export type LspStart = { type: 'started'; server: LspServerInfo } | { type: 'noNode' }
+// `body` is one JSON-RPC message from the server, without its Content-Length header.
+export type LspEvent =
+  | { type: 'message'; body: string }
+  | { type: 'download'; name: string; downloaded: number; total: number }
+  | { type: 'exited'; code: number | null; stderr: string }
+
 export type SearchQuery = {
   pattern: string
   matchCase: boolean
@@ -475,7 +642,7 @@ export type ThemePackage = {
   files: Record<string, string>
 }
 
-export type RemoteListenMode = 'all' | 'tailscale'
+export type RemoteListenMode = 'all' | 'tailscale' | 'localhost'
 export type RemoteServerState =
   | { state: 'off' }
   | { state: 'listening'; port: number }
@@ -483,6 +650,7 @@ export type RemoteServerState =
   | { state: 'error'; message: string }
 type RemoteAddress = { ip: string; kind: 'lan' | 'tailscale'; interface: string }
 export type RemotePeer = 'lan' | 'tailscale' | 'local' | 'other'
+export type RemoteDeviceKind = 'phone' | 'desktop'
 // `fingerprint` is the first 8 base32 characters of the SHA-256 of the phone's public key, also shown on the phone.
 export type RemoteDevice = {
   id: string
@@ -492,9 +660,17 @@ export type RemoteDevice = {
   lastSeenAt: number | null
   fingerprint: string
   connection: RemotePeer | null
+  kind: RemoteDeviceKind
 }
-type RemotePairRequest = { requestId: string; deviceName: string; platform: string; fingerprint: string }
+type RemotePairRequest = {
+  requestId: string
+  deviceName: string
+  platform: string
+  fingerprint: string
+  kind: RemoteDeviceKind
+}
 type RemotePairing = {
+  kind: RemoteDeviceKind | null
   expiresAt: number | null
   request: RemotePairRequest | null
   paired: { deviceId: string; name: string } | null
@@ -512,11 +688,64 @@ export type RemoteStatus = {
   dispatcher: boolean
 }
 export type RemoteConfigPatch = Partial<Pick<RemoteStatus, 'enabled' | 'port' | 'listen' | 'customAddresses'>>
-export type RemotePairStart = { link: string; svg: string; expiresAt: number }
+// `svg` is empty and `code` set for a desktop pairing; `fingerprint` is this computer's own key.
+export type RemotePairStart = {
+  link: string
+  svg: string
+  expiresAt: number
+  code: string | null
+  fingerprint: string
+}
 export type RemoteBridgeMessage =
   | { type: 'command'; dispatchId: number; deviceId: string; command: Command }
   | { type: 'watchSet'; threadIds: Array<string> }
-  | { type: 'connections'; count: number }
+  | { type: 'connections'; count: number; desktops: number }
+
+export type EnvironmentStatus =
+  | { state: 'connecting' }
+  | { state: 'connected'; appVersion: string; address: string }
+  | { state: 'offline'; error: string | null; retryAt: number | null }
+  | { state: 'needsUpdate'; remoteVersion: string; localVersion: string }
+  | { state: 'updating'; remoteVersion: string }
+  | { state: 'revoked' }
+export type Environment = {
+  id: string
+  name: string
+  machineName: string
+  addresses: Array<string>
+  port: number
+  via: 'link' | 'ssh'
+  ssh: SshTarget | null
+  addedAt: number
+  fingerprint: string
+  status: EnvironmentStatus
+}
+// `fingerprint` is the remote's key, `deviceFingerprint` this Mac's; both screens show them for comparing.
+export type EnvironmentProbe = {
+  addresses: Array<string>
+  port: number
+  code: string
+  key: string
+  machineName: string
+  fingerprint: string
+  deviceFingerprint: string
+}
+type SshTarget = { host: string; user: string | null; port: number | null }
+export type SshHost = { alias: string; hostName: string | null; user: string | null; port: number | null }
+// Read over SSH from the other machine's running app; the user checks `fingerprint` before pairing.
+export type SshProbe = {
+  target: SshTarget
+  machineName: string
+  port: number
+  key: string
+  fingerprint: string
+  deviceFingerprint: string
+  turnedOn: boolean
+}
+export type EnvironmentMessage =
+  | { type: 'listed'; environments: Array<Environment> }
+  | { type: 'status'; id: string; status: EnvironmentStatus }
+  | { type: 'event'; id: string; event: RemoteEvent }
 
 export const ipc = {
   fontsList: () => invoke<Array<FontFamily>>('fonts_list'),
@@ -531,6 +760,10 @@ export const ipc = {
   watchDir: (path: string) => invoke<void>('watch_dir', { path }),
   fsCreateFile: (path: string) => invoke<void>('fs_create_file', { path }),
   fsCreateDir: (path: string) => invoke<void>('fs_create_dir', { path }),
+  fsCopy: (sources: Array<string>, targetDir: string) => invoke<Array<MovedPath>>('fs_copy', { sources, targetDir }),
+  fsMove: (sources: Array<string>, targetDir: string) => invoke<Array<MovedPath>>('fs_move', { sources, targetDir }),
+  fsRename: (path: string, name: string) => invoke<string>('fs_rename', { path, name }),
+  fsTrash: (paths: Array<string>) => invoke<void>('fs_trash', { paths }),
   fsResolvePaths: (base: string | null, paths: Array<string>) =>
     invoke<Array<ResolvedPath | null>>('fs_resolve_paths', { base, paths }),
   gitStatus: (root: string) => invoke<GitStatus>('git_status', { root }),
@@ -564,9 +797,26 @@ export const ipc = {
     invoke<SimOpenOutcome>('simulator_open', { platform, id, coldBoot }),
   simulatorShutdown: (platform: SimPlatform, id: string) => invoke<void>('simulator_shutdown', { platform, id }),
   simulatorErase: (id: string) => invoke<void>('simulator_erase', { id }),
+  simulatorEngine: () => invoke<SimulatorEngine>('simulator_engine'),
+  // A data URL for a screenshot the simulator tools saved; any other path is refused.
+  simulatorScreenshotUrl: (path: string) => invoke<string>('simulator_screenshot_url', { path }),
   issuesList: (root: string, query: IssueQuery) => invoke<IssuePage>('issues_list', { root, query }),
   issuesView: (root: string, number: number) => invoke<IssueDetail>('issues_view', { root, number }),
   issuesLabels: (root: string) => invoke<Array<IssueLabel>>('issues_labels', { root }),
+  // Every GitHub remote of the project, origin first.
+  prRepos: (root: string) => invoke<Array<string>>('pr_repos', { root }),
+  prList: (query: PrQuery) => invoke<PrPage>('pr_list', { query }),
+  prView: (repo: string, number: number) => invoke<PrDetail>('pr_view', { repo, number }),
+  prFiles: (repo: string, number: number, base: string, head: string) =>
+    invoke<PrFiles>('pr_files', { repo, number, base, head }),
+  // null when the file does not exist at `rev`.
+  prFileText: (repo: string, rev: string, path: string) => invoke<string | null>('pr_file_text', { repo, rev, path }),
+  prStates: (refs: Array<PrRef>) => invoke<Array<PrBrief>>('pr_states', { refs }),
+  prLabels: (repo: string) => invoke<Array<IssueLabel>>('pr_labels', { repo }),
+  prReviewerCandidates: (repo: string) => invoke<Array<string>>('pr_reviewer_candidates', { repo }),
+  // `root` is the project folder a checkout runs in.
+  prAction: (repo: string, number: number, action: PrAction, root: string | null) =>
+    invoke<void>('pr_action', { repo, number, action, root }),
   projectIcon: (root: string) => invoke<FoundIcon | null>('project_icon', { root }),
   imageDataUrl: (path: string) => invoke<string>('image_data_url', { path }),
   saveProjectIcon: (projectId: string, dataUrl: string) => invoke<string>('save_project_icon', { projectId, dataUrl }),
@@ -594,8 +844,10 @@ export const ipc = {
   sessionInterrupt: (sessionId: string) => invoke<void>('session_interrupt', { sessionId }),
   sessionSetOptions: (sessionId: string, options: SessionOptions) =>
     invoke<void>('session_set_options', { sessionId, options }),
-  agentAnswerApproval: (sessionId: string, requestId: string, decision: ApprovalDecision) =>
-    invoke<void>('agent_answer_approval', { sessionId, requestId, decision }),
+  agentAnswerApproval: (sessionId: string, requestId: string, decision: ApprovalDecision, reason: string | null) =>
+    invoke<void>('agent_answer_approval', { sessionId, requestId, decision, reason }),
+  agentAnswerQuestion: (sessionId: string, requestId: string, answers: Array<string> | null) =>
+    invoke<void>('agent_answer_question', { sessionId, requestId, answers }),
   agentInspectPaths: (paths: Array<string>) => invoke<Array<AttachedPath>>('agent_inspect_paths', { paths }),
   sessionRewind: (sessionId: string, beforeMessageId: string) =>
     invoke<SessionInfo>('session_rewind', { sessionId, beforeMessageId }),
@@ -623,6 +875,9 @@ export const ipc = {
   providerSetModels: (id: string, models: ModelPrefs) =>
     invoke<ProviderInstance>('provider_set_models', { id, models }),
   usageRead: (account: AccountRef) => invoke<UsageRead>('usage_read', { account }),
+  // Reads the agent CLIs' logs; `refresh` re-reads new or changed files, otherwise the last scan is reused.
+  usageDashboard: (range: UsageRange, provider: AgentKind | null, refresh: boolean) =>
+    invoke<UsageDashboard>('usage_dashboard', { range, provider, refresh }),
   // Returns when the resume fires (Unix ms): a minute after `resetsAt`, or after now when that has passed.
   limitResumeSet: (threadId: string, resetsAt: number) => invoke<number>('limit_resume_set', { threadId, resetsAt }),
   limitResumeClear: (threadId: string) => invoke<void>('limit_resume_clear', { threadId }),
@@ -680,6 +935,13 @@ export const ipc = {
     return invoke<FormatterToolStatus>('formatter_download', { tool, onProgress: channel })
   },
   formatterUninstall: (tool: FormatterTool) => invoke<FormatterToolStatus>('formatter_uninstall', { tool }),
+  lspStart: (root: string, file: string, onEvent: (event: LspEvent) => void) => {
+    const channel = new Channel<LspEvent>()
+    channel.onmessage = onEvent
+    return invoke<LspStart>('lsp_start', { root, file, onEvent: channel })
+  },
+  lspSend: (root: string, messages: Array<string>) => invoke<void>('lsp_send', { root, messages }),
+  lspStop: (root: string) => invoke<void>('lsp_stop', { root }),
   onFsChanged: (handler: (paths: Array<string>) => void) =>
     listen<Array<string>>('fs-changed', (event) => handler(event.payload)),
   powerKeepAwake: (on: boolean) => invoke<void>('power_keep_awake', { on }),
@@ -732,7 +994,7 @@ export const ipc = {
   remoteStatus: () => invoke<RemoteStatus>('remote_status'),
   // Saves remote.json and starts, restarts or stops the server to match.
   remoteConfigure: (patch: RemoteConfigPatch) => invoke<RemoteStatus>('remote_configure', { patch }),
-  remotePairStart: () => invoke<RemotePairStart>('remote_pair_start'),
+  remotePairStart: (kind: RemoteDeviceKind) => invoke<RemotePairStart>('remote_pair_start', { kind }),
   remotePairCancel: () => invoke<void>('remote_pair_cancel'),
   // False when the phone stopped waiting before the answer.
   remotePairAnswer: (requestId: string, allow: boolean) => invoke<boolean>('remote_pair_answer', { requestId, allow }),
@@ -749,5 +1011,46 @@ export const ipc = {
   remoteFileList: (root: string, path: string) => invoke<Outcome>('remote_file_list', { root, path }),
   remoteFileRead: (root: string, path: string, maxBytes: number | null) =>
     invoke<Outcome>('remote_file_read', { root, path, maxBytes }),
-  onRemoteChanged: (handler: () => void) => listen('remote-changed', () => handler())
+  remoteFileWrite: (root: string, path: string, text: string) =>
+    invoke<Outcome>('remote_file_write', { root, path, text }),
+  remoteFileCreate: (root: string, path: string, directory: boolean) =>
+    invoke<Outcome>('remote_file_create', { root, path, directory }),
+  remoteFileRename: (root: string, path: string, name: string) =>
+    invoke<Outcome>('remote_file_rename', { root, path, name }),
+  remoteFileTrash: (root: string, paths: Array<string>) => invoke<Outcome>('remote_file_trash', { root, paths }),
+  remoteFileTransfer: (root: string, paths: Array<string>, folder: string, mode: FileTransferMode) =>
+    invoke<Outcome>('remote_file_transfer', { root, paths, folder, mode }),
+  // Changes go to that device's connection as `filesChanged` until it unwatches or disconnects.
+  remoteFilesWatch: (deviceId: string, projectId: string, root: string) =>
+    invoke<Outcome>('remote_files_watch', { deviceId, projectId, root }),
+  remoteFilesUnwatch: (deviceId: string, projectId: string) =>
+    invoke<void>('remote_files_unwatch', { deviceId, projectId }),
+  // Rejects unless the folder, relative to home, is a real folder inside it.
+  remoteProjectFolder: (path: string) => invoke<string>('remote_project_folder', { path }),
+  // The ids phones use for an environment's terminals; null once too many are relayed.
+  remoteTerminalRelay: (environmentId: string, terminalIds: Array<string>) =>
+    invoke<Array<number | null>>('remote_terminal_relay', { environmentId, terminalIds }),
+  onRemoteChanged: (handler: () => void) => listen('remote-changed', () => handler()),
+  environmentsList: () => invoke<Array<Environment>>('environments_list'),
+  environmentsAttach: (onMessage: (message: EnvironmentMessage) => void) => {
+    const channel = new Channel<EnvironmentMessage>()
+    channel.onmessage = onMessage
+    return invoke<Array<Environment>>('environments_attach', { onMessage: channel })
+  },
+  // `host` is a host, host:port or a pasted desktop pairing link (then `code` is ignored).
+  environmentProbe: (host: string, code: string) => invoke<EnvironmentProbe>('environment_probe', { host, code }),
+  // Resolves once the other computer allowed it, or rejects; it waits up to a minute for Allow.
+  environmentPair: (probe: EnvironmentProbe) => invoke<Environment>('environment_pair', { probe }),
+  environmentPairCancel: () => invoke<void>('environment_pair_cancel'),
+  environmentSshHosts: () => invoke<Array<SshHost>>('environment_ssh_hosts'),
+  // Runs ssh with the user's agent and config; starts Mood Code there when it is not running.
+  environmentSshProbe: (host: string, user: string, port: number | null) =>
+    invoke<SshProbe>('environment_ssh_probe', { host, user, port }),
+  environmentSshPair: (probe: SshProbe) => invoke<Environment>('environment_ssh_pair', { probe }),
+  environmentRename: (id: string, name: string) => invoke<void>('environment_rename', { id, name }),
+  environmentRemove: (id: string) => invoke<boolean>('environment_remove', { id }),
+  environmentReconnect: (id: string) => invoke<void>('environment_reconnect', { id }),
+  environmentRequest: (id: string, command: Command) => invoke<Outcome>('environment_request', { id, command }),
+  // Over SSH only: resolves with the version the other app is installing, or null when it is already up to date.
+  environmentUpdate: (id: string) => invoke<string | null>('environment_update', { id })
 }

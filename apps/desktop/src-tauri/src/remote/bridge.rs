@@ -10,14 +10,18 @@ use tauri::Manager;
 use tauri::ipc::Channel;
 
 use super::hub::{ConnId, MAX_WATCHED};
+use super::relay::{FIRST_RELAYED, RelayTarget};
 use super::server::Session;
-use super::{Remote, now_millis};
+use super::{Remote, files, now_millis};
+use crate::environments::Environments;
+use crate::error::blocking;
 use crate::terminal::Terminals;
 
 const DISPATCH_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_THREAD_ID_BYTES: usize = 128;
 // Agent CLIs read a leading slash as a command (/model, /permissions); v1 never lets a phone change either.
 const SLASH_REFUSED: &str = "Slash commands aren't available from a phone";
+const DESKTOP_ONLY: &str = "Only a paired desktop can do that.";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(
@@ -36,6 +40,7 @@ pub enum BridgeMessage {
     },
     Connections {
         count: usize,
+        desktops: usize,
     },
 }
 
@@ -170,6 +175,13 @@ pub async fn handle_request(session: &Session, id: String, command: Command) {
             session.reply_ok(id, CommandResult::UnwatchThread);
         }
         Command::TerminalInput { terminal_id, data } => {
+            if let Some((relayed, target)) = relayed(session, &terminal_id) {
+                let command = Command::TerminalInput {
+                    terminal_id: target.terminal_id.clone(),
+                    data,
+                };
+                return forward_relayed(session, id, relayed, target, command).await;
+            }
             let Some(terminal) = live_terminal(session, &id, &terminal_id) else {
                 return;
             };
@@ -189,6 +201,14 @@ pub async fn handle_request(session: &Session, id: String, command: Command) {
             cols,
             rows,
         } => {
+            if let Some((relayed, target)) = relayed(session, &terminal_id) {
+                let command = Command::TerminalResize {
+                    terminal_id: target.terminal_id.clone(),
+                    cols,
+                    rows,
+                };
+                return forward_relayed(session, id, relayed, target, command).await;
+            }
             let Some(terminal) = live_terminal(session, &id, &terminal_id) else {
                 return;
             };
@@ -206,10 +226,88 @@ pub async fn handle_request(session: &Session, id: String, command: Command) {
             ErrorCode::UnknownCommand,
             "This computer does not know that command; update Mood Code.",
         ),
-        command if is_slash_prompt(&command) => {
+        command if command.is_desktop_only() && !session.desktop => {
+            session.reply_error(id, ErrorCode::BadRequest, DESKTOP_ONLY);
+        }
+        command if !session.desktop && is_slash_prompt(&command) => {
             session.reply_error(id, ErrorCode::BadRequest, SLASH_REFUSED);
         }
+        Command::TerminalClose { terminal_id } => match relayed(session, &terminal_id) {
+            Some((relayed, target)) => {
+                let command = Command::TerminalClose {
+                    terminal_id: target.terminal_id.clone(),
+                };
+                forward_relayed(session, id, relayed, target, command).await;
+            }
+            None => dispatch(session, id, Command::TerminalClose { terminal_id }),
+        },
+        Command::DesktopFolderList { path } => list_folders(session, id, path).await,
+        Command::AppUpdate => update(session, id).await,
+        Command::DesktopUnpair => match session.remote.forget_device(&session.device_id) {
+            Ok(()) => {
+                // Queued before the close, so the client hears that it went through.
+                session.reply_ok(id, CommandResult::DesktopUnpair);
+                session.remote.disconnect_device(&session.device_id);
+            }
+            Err(error) => session.reply_error(id, ErrorCode::Internal, error.to_string()),
+        },
         command => dispatch(session, id, command),
+    }
+}
+
+fn relayed(session: &Session, terminal_id: &str) -> Option<(u32, RelayTarget)> {
+    let id = terminal_id
+        .parse::<u32>()
+        .ok()
+        .filter(|id| *id >= FIRST_RELAYED)?;
+    session
+        .remote
+        .0
+        .relays
+        .target(id)
+        .map(|target| (id, target))
+}
+
+// A phone's keys and size for a shell on an environment go there with that machine's terminal id; its output
+// comes back through `Remote::relay_output`.
+async fn forward_relayed(
+    session: &Session,
+    id: String,
+    relayed: u32,
+    target: RelayTarget,
+    command: Command,
+) {
+    let remote = &session.remote;
+    remote
+        .0
+        .mirror
+        .subscribe(&remote.0.hub, session.conn, relayed);
+    let Some(app) = remote.0.app.get() else {
+        return not_ready(session, id);
+    };
+    let environments = app.state::<Environments>().inner().clone();
+    let outcome = environments.request(&target.environment_id, command).await;
+    session.reply(id, outcome);
+}
+
+async fn list_folders(session: &Session, id: String, path: String) {
+    let Some(home) = crate::providers::accounts::home() else {
+        return session.reply_error(id, ErrorCode::NotFound, "This computer has no home folder.");
+    };
+    match blocking(move || Ok(files::folders(&home, &path))).await {
+        Ok(Ok(result)) => session.reply_ok(id, result),
+        Ok(Err(error)) => session.reply(id, Outcome::Error { error }),
+        Err(error) => session.reply_error(id, ErrorCode::Internal, error.to_string()),
+    }
+}
+
+async fn update(session: &Session, id: String) {
+    let Some(app) = session.remote.0.app.get().cloned() else {
+        return not_ready(session, id);
+    };
+    match crate::app::updates::update_in_background(app).await {
+        Ok(version) => session.reply_ok(id, CommandResult::AppUpdate { version }),
+        Err(error) => session.reply_error(id, ErrorCode::InvalidState, error.to_string()),
     }
 }
 
@@ -252,7 +350,9 @@ fn dispatch(session: &Session, id: String, command: Command) {
         return not_ready(session, id);
     }
     let kind = match command {
-        Command::TerminalOpen { .. } => DispatchKind::TerminalOpen,
+        Command::TerminalOpen { .. } | Command::DesktopTerminalOpen { .. } => {
+            DispatchKind::TerminalOpen
+        }
         _ => DispatchKind::Plain,
     };
     let Some(dispatch_id) = bridge.begin(Dispatch {
@@ -300,7 +400,8 @@ pub fn reply(remote: &Remote, dispatch_id: u64, outcome: Outcome) {
     };
     if dispatch.kind == DispatchKind::TerminalOpen
         && let Outcome::Ok { result } = &outcome
-        && let CommandResult::TerminalOpen { terminal_id } = result.as_ref()
+        && let CommandResult::TerminalOpen { terminal_id }
+        | CommandResult::DesktopTerminalOpen { terminal_id } = result.as_ref()
         && let Ok(terminal) = terminal_id.parse::<u32>()
     {
         remote
@@ -321,7 +422,8 @@ pub fn publish(remote: &Remote, events: Vec<Event>) {
             Event::ChatItemAppended { thread_id, .. }
             | Event::ChatItemUpdated { thread_id, .. }
             | Event::ChatItemStreaming { thread_id, .. }
-            | Event::TranscriptReset { thread_id, .. } => hub.send_to_watchers(thread_id, &event),
+            | Event::TranscriptReset { thread_id, .. }
+            | Event::DesktopItems { thread_id, .. } => hub.send_to_watchers(thread_id, &event),
             Event::TerminalOutput { .. }
             | Event::TerminalExited { .. }
             | Event::DeviceRevoked { .. }
@@ -332,10 +434,16 @@ pub fn publish(remote: &Remote, events: Vec<Event>) {
 }
 
 pub fn capabilities() -> Vec<String> {
-    [capability::THREADS, capability::TERMINAL, capability::FILES]
-        .into_iter()
-        .map(String::from)
-        .collect()
+    [
+        capability::THREADS,
+        capability::TERMINAL,
+        capability::FILES,
+        capability::QUESTIONS,
+        capability::DESKTOP,
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect()
 }
 
 #[cfg(test)]

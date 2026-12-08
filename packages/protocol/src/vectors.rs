@@ -8,6 +8,10 @@ use crate::handshake::{
     PublicKey, ReceivedHs1, SMALL_ORDER_POINTS, StaticSecret, TOKEN_ID_BYTES, decode, derive_k1,
     derive_k2, device_hs1, dh, encode, from_hex, sha512,
 };
+use crate::handshake::{
+    LABEL_CODE_SECRET, LABEL_CODE_TOKEN, PAIR_CODE_ALPHABET, PAIR_CODE_CHARS, code_token,
+    desktop_key_frame, key_request_frame,
+};
 use crate::{
     Command, CommandResult, Envelope, Event, MIN_PROTOCOL_VERSION, Outcome, PROTOCOL_VERSION,
     capability,
@@ -178,6 +182,46 @@ fn small_order_points() -> Value {
         .collect()
 }
 
+fn pair_codes() -> Value {
+    let codes = [
+        "ABCDEFGHJKLMNPQR",
+        "WXYZ2345ABCDEFGH",
+        "abcd-efgh-jklm-npqr",
+    ];
+    let derived: Vec<Value> = codes
+        .iter()
+        .map(|code| {
+            let (token, secret) = code_token(code).unwrap();
+            json!({ "code": code, "tokenId": encode(&token), "pairSecret": encode(&secret[..]) })
+        })
+        .collect();
+    let invalid = [
+        "ABCDEFGH",
+        "ABCDEFGHJKLMNPQ",
+        "ABCDEFGHJKLMNPQRS",
+        "ABCDEFGHJKLMNPQ0",
+        "ABCDEFGHJKLMNPQI",
+        "ABCDEFGHJKLMNPQ1",
+        "ABCDEFGHJKLMNPQO",
+        "",
+    ];
+    for code in invalid {
+        assert!(code_token(code).is_err(), "{code:?}");
+    }
+    json!({
+        "alphabet": text(PAIR_CODE_ALPHABET),
+        "length": PAIR_CODE_CHARS,
+        "labels": { "token": text(LABEL_CODE_TOKEN), "secret": text(LABEL_CODE_SECRET) },
+        "derived": derived,
+        "invalid": invalid,
+        "keyRequest": text(&key_request_frame(PROTOCOL_VERSION)),
+        "desktopKey": text(&desktop_key_frame(
+            &PublicKey::from(&StaticSecret::from(fixed::<32>("desktop static"))),
+            "Studio",
+        )),
+    })
+}
+
 fn base64url() -> Value {
     let valid = [
         ("", ""),
@@ -241,6 +285,7 @@ fn write_vectors() {
         "cases": [case("connect", false), case("pair", true)],
         "smallOrderPoints": small_order_points(),
         "base64url": base64url(),
+        "pairCodes": pair_codes(),
     });
     let path = format!("{}/test-vectors/mcr1.json", env!("CARGO_MANIFEST_DIR"));
     std::fs::create_dir_all(format!("{}/test-vectors", env!("CARGO_MANIFEST_DIR"))).unwrap();

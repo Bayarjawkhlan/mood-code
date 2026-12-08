@@ -7,7 +7,7 @@ app's state and decides what happens next.
 
 | File                      | Does                                                                                          |
 | ------------------------- | --------------------------------------------------------------------------------------------- |
-| `src-tauri/src/main.rs`   | Runs the memory MCP server when started with `--memory-mcp`; otherwise fixes `PATH` and runs  |
+| `src-tauri/src/main.rs`   | Runs Mood Code's MCP server when started with `--memory-mcp`; otherwise fixes `PATH` and runs |
 | `src-tauri/src/lib.rs`    | `run()`: plugins, managed state, startup work, and the `generate_handler!` list               |
 | `src/main.tsx`            | Loads the saved state with `hydrate()`, then renders, so saved threads never flash            |
 | `src/routes/__root.tsx`   | The app shell, and where the app-wide watchers start (remote, scheduler, updates, memory, …)  |
@@ -28,8 +28,15 @@ The folders behind them are in [UI structure](../rules/ui/structure.md) and
   after a store changes, with a version number and migrations ([ADR 0005](../../../../docs/adr/0005-json-state-file.md)).
 - `state.json` is in the app data folder (`src-tauri/src/app/store.rs`). A file that can't be read is moved aside to
   `state.json.bak-<time>` and the app starts fresh.
-- Rust keeps its own files beside it, such as `providers.json` and `remote.json`. Folders the user opens (schedules,
-  the memory vault) are in `~/.mood-code`.
+- Rust keeps its own files beside it, such as `providers.json`, `remote.json` and `environments.json`. Folders the
+  user opens (schedules, the memory vault) are in `~/.mood-code`.
+- Remote environments' projects and threads sit in the workspace store with an `environmentId` and
+  `<environment id>~<remote id>` ids; `persist.ts` leaves them out, and they are read again on every connect. Their
+  `path` is a `moodenv://` root (`features/environments/mirror.ts`) that no local command accepts; code that touches
+  the disk checks `isRemotePath` and goes through the environment or refuses with "Not available on remote
+  environments yet".
+- While its server listens, Rust writes `listening.json` (pid, port, key, name, version) to the data dir for SSH
+  clients, and removes it when the server stops.
 - `MOOD_CODE_DATA_DIR` moves both folders, so a test run never touches real data.
 
 ## Commands and events

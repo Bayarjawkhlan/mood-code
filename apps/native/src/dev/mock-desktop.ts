@@ -419,6 +419,8 @@ function answer(command: Command, connection: Connection): Answer {
       stream(threadId, assistantId, text, 1900, () => endTurn(threadId, 'done', 'Generated the new signing key.'))
       return { result: { type: 'answerApproval' } }
     }
+    case 'answerQuestion':
+      return { error: { code: 'notFound', message: 'The mock desktop asks no questions.', retryable: false } }
     case 'getSnoozeOptions':
       return { result: { type: 'getSnoozeOptions', options: snoozeOptions() } }
     case 'snooze':
@@ -498,6 +500,25 @@ function answer(command: Command, connection: Connection): Answer {
       if (!file) return notFound(`file ${path}`)
       return { result: { type: 'fileRead', path, ...file } }
     }
+    case 'desktopSync':
+    case 'desktopThread':
+    case 'desktopSend':
+    case 'desktopStart':
+    case 'desktopSetChoice':
+    case 'desktopAnswerQuestion':
+    case 'desktopTerminalOpen':
+    case 'fileWrite':
+    case 'fileCreate':
+    case 'fileRename':
+    case 'fileTrash':
+    case 'fileTransfer':
+    case 'fileWatch':
+    case 'fileUnwatch':
+    case 'desktopFolderList':
+    case 'desktopProjectAdd':
+    case 'appUpdate':
+    case 'desktopUnpair':
+      return { error: { code: 'badRequest', message: 'Only a paired desktop can do that.', retryable: false } }
   }
 }
 

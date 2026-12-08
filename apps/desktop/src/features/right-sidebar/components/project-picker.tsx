@@ -2,11 +2,14 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useEnvironments } from '@/features/environments/store'
+import { isConnected, remoteProjectGroups } from '@/features/environments/utils'
 import { projectItemValue } from '@/features/sidebar/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ActiveLocation } from '@/features/workspace/types'
-import { paletteProjects, pickProjectFolder, useScratchLocation } from '@/features/workspace/utils'
+import { localProjects, paletteProjects, pickProjectFolder, useScratchLocation } from '@/features/workspace/utils'
+import { cn } from '@/lib/utils'
 import { CheckIcon, ChevronDownIcon, FolderPlusIcon, PinIcon } from 'lucide-react'
 
 const NO_PROJECT_ITEM = 'no project scratch folder'
@@ -16,6 +19,7 @@ export const ProjectPicker = ({ location }: { location: ActiveLocation | null })
   const projects = useWorkspace((state) => state.projects)
   const setActiveProjectKey = useWorkspace((state) => state.setActiveProjectKey)
   const scratchPath = useScratchLocation()
+  const environments = useEnvironments((state) => state.environments)
 
   const [isOpen, setIsOpen] = useState(false)
 
@@ -43,7 +47,7 @@ export const ProjectPicker = ({ location }: { location: ActiveLocation | null })
           className='flex h-7 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-foreground focus-ring hover:bg-sidebar-accent aria-expanded:bg-sidebar-accent'
         >
           <ProjectAvatar project={location?.project ?? null} size='md' />
-          <span className='truncate font-medium' title={location?.root}>
+          <span className='truncate font-medium' title={location?.project?.remotePath ?? location?.root}>
             {location?.name ?? t`Choose a project`}
           </span>
           <ChevronDownIcon className='size-3.5 shrink-0 text-muted-foreground' />
@@ -58,11 +62,11 @@ export const ProjectPicker = ({ location }: { location: ActiveLocation | null })
             </CommandEmpty>
             {projects.length > 0 ? (
               <CommandGroup heading={t`Projects`}>
-                {paletteProjects(projects).map((project) => (
+                {paletteProjects(localProjects(projects)).map((project) => (
                   <CommandItem
                     key={project.id}
                     value={projectItemValue(project)}
-                    title={project.path}
+                    title={project.remotePath ?? project.path}
                     onSelect={() => handleChoose(project.id)}
                     className='gap-2'
                   >
@@ -80,6 +84,23 @@ export const ProjectPicker = ({ location }: { location: ActiveLocation | null })
                 ))}
               </CommandGroup>
             ) : null}
+            {remoteProjectGroups(projects, environments).map(({ environment, projects: group }) => (
+              <CommandGroup key={environment.id} heading={environment.name}>
+                {group.map((project) => (
+                  <CommandItem
+                    key={project.id}
+                    value={`${projectItemValue(project)} ${environment.name}`}
+                    title={project.remotePath ?? project.path}
+                    onSelect={() => handleChoose(project.id)}
+                    className={cn('gap-2', !isConnected(environment.status) && 'opacity-60')}
+                  >
+                    <ProjectAvatar project={project} size='sm' />
+                    <span className='min-w-0 flex-1 truncate'>{project.name}</span>
+                    {location?.key === project.id ? <CheckIcon className='size-3.5' /> : null}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ))}
             <CommandGroup forceMount>
               <CommandItem
                 value={NO_PROJECT_ITEM}

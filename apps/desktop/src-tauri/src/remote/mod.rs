@@ -1,12 +1,15 @@
 mod bridge;
-mod config;
+pub mod config;
 mod files;
+pub mod grants;
 mod hub;
-mod keys;
+pub mod keys;
 mod net;
-mod pairing;
+pub mod pairing;
+mod relay;
 mod server;
 mod terminals;
+mod watch;
 
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr};
@@ -17,7 +20,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use mood_protocol::envelope::close_code;
 use mood_protocol::handshake::{PublicKey, StaticSecret, encode};
-use mood_protocol::{CommandResult, Event, Outcome};
+use mood_protocol::{CommandResult, ErrorCode, Event, FileTransferMode, Outcome, ProtocolError};
 use serde::Serialize;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -25,10 +28,11 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::error::{AppError, AppResult, blocking};
 use crate::terminal::{Mirrored, Terminals};
 use bridge::{Bridge, BridgeMessage};
-use config::{ConfigPatch, ListenMode, PairedDevice, RemoteConfig};
+use config::{ConfigPatch, DeviceKind, ListenMode, PairedDevice, RemoteConfig};
 use hub::Hub;
 use net::{NetAddress, PeerKind};
-use pairing::{PairLinkData, PairStart, Pairing, PairingStatus};
+use pairing::{DesktopLinkData, PairLinkData, PairStart, Pairing, PairingStatus};
+use relay::{RelayTarget, Relays};
 use server::{Gate, Lifecycle};
 
 const LAST_SEEN_EVERY_MS: u64 = 60_000;
@@ -63,6 +67,7 @@ pub struct DeviceStatus {
     last_seen_at: Option<u64>,
     fingerprint: String,
     connection: Option<PeerKind>,
+    kind: DeviceKind,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -96,6 +101,8 @@ struct Inner {
     pairing: Pairing,
     gate: Gate,
     mirror: terminals::Mirror,
+    relays: Relays,
+    file_watches: watch::FileWatches,
     seen: Mutex<HashMap<String, u64>>,
 }
 
@@ -207,10 +214,15 @@ impl Remote {
         if let Some(key) = self.desktop_key() {
             return Ok(key);
         }
-        let store = keys::store_for(self.data_dir()?);
+        let store = keys::store_for(self.data_dir()?, keys::SERVER_KEY);
         let key = Arc::new(keys::load_or_create(&store)?);
         *lock(&self.0.key)? = Some(Arc::clone(&key));
         Ok(key)
+    }
+
+    fn device_kind(&self, device_id: &str) -> Option<DeviceKind> {
+        let config = self.0.config.lock().ok()?;
+        config.device(device_id).map(|device| device.kind)
     }
 
     fn device_key(&self, device_id: &str) -> Option<PublicKey> {
@@ -219,14 +231,7 @@ impl Remote {
         server::decode_public_key(&device.public_key)
     }
 
-    fn add_device(
-        &self,
-        id: &str,
-        name: String,
-        platform: String,
-        public_key: String,
-        generation: u64,
-    ) -> AppResult<()> {
+    fn add_device(&self, id: &str, device: server::NewDevice, generation: u64) -> AppResult<()> {
         let now = now_millis();
         self.update_config(|config| {
             if self.generation() != generation {
@@ -234,11 +239,12 @@ impl Remote {
             }
             config.devices.push(PairedDevice {
                 id: id.to_owned(),
-                name,
-                platform,
-                public_key,
+                name: device.name,
+                platform: device.platform,
+                public_key: device.public_key,
                 paired_at: now,
                 last_seen_at: Some(now),
+                kind: device.kind,
             });
             Ok(())
         })?;
@@ -246,13 +252,14 @@ impl Remote {
         Ok(())
     }
 
-    async fn approve_pairing(&self, name: &str, platform: &str, device: &PublicKey) -> bool {
+    async fn approve_pairing(&self, device: &server::NewDevice, key: &PublicKey) -> bool {
         let request_id = uuid::Uuid::new_v4().to_string();
         let Some(answer) = self.0.pairing.ask(
             request_id.clone(),
-            name.to_owned(),
-            platform.to_owned(),
-            server::device_fingerprint(device),
+            device.name.clone(),
+            device.platform.clone(),
+            server::device_fingerprint(key),
+            device.kind,
         ) else {
             return false;
         };
@@ -284,6 +291,7 @@ impl Remote {
     fn connections_changed(&self) {
         self.0.bridge.send(BridgeMessage::Connections {
             count: self.0.hub.count(),
+            desktops: self.0.hub.desktop_count(),
         });
         self.changed();
     }
@@ -338,6 +346,7 @@ impl Remote {
             ListenMode::Tailscale => net::tailscale_address(&net::addresses())
                 .map(IpAddr::V4)
                 .ok_or_else(|| "Tailscale is not running on this computer.".to_owned()),
+            ListenMode::Localhost => Ok(IpAddr::V4(Ipv4Addr::LOCALHOST)),
         }
     }
 
@@ -365,6 +374,7 @@ impl Remote {
                 Ok(started) => {
                     let port = started.port;
                     *running = Some(started);
+                    self.write_listening(port);
                     ServerState::Listening { port }
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => {
@@ -379,8 +389,32 @@ impl Remote {
         self.connections_changed();
     }
 
+    fn write_listening(&self, port: u16) {
+        let (Ok(data_dir), Some(key)) = (self.data_dir(), self.desktop_key()) else {
+            return;
+        };
+        let listening = grants::Listening {
+            pid: std::process::id(),
+            port,
+            key: encode(server::desktop_public_key(&key).as_bytes()),
+            name: machine_name(),
+            version: self.app_version(),
+        };
+        grants::write_listening(data_dir, &listening);
+    }
+
+    fn ssh_grant(
+        &self,
+        token_id: &mood_protocol::handshake::TokenId,
+    ) -> Option<mood_protocol::handshake::PairSecret> {
+        grants::redeem(self.data_dir().ok()?, token_id, now_millis() / 1000)
+    }
+
     // Live sessions and a phone waiting on Allow end too, not only the accept loop.
     fn stop_server(&self, running: &server::Running) {
+        if let Ok(data_dir) = self.data_dir() {
+            grants::remove_listening(data_dir);
+        }
         self.bump_generation();
         self.0.pairing.cancel();
         running.stop();
@@ -418,6 +452,9 @@ impl Remote {
     }
 
     pub fn shutdown(&self) {
+        if let Ok(data_dir) = self.data_dir() {
+            grants::remove_listening(data_dir);
+        }
         self.0.hub.close_all(close_code::GOING_AWAY, None);
     }
 
@@ -427,11 +464,43 @@ impl Remote {
         }
     }
 
+    pub fn relay_output(&self, environment_id: &str, terminal_id: &str, data: &str) {
+        if self.0.hub.count() == 0 {
+            return;
+        }
+        let target = RelayTarget {
+            environment_id: environment_id.to_owned(),
+            terminal_id: terminal_id.to_owned(),
+        };
+        if let Some(id) = self.0.relays.id_for(target) {
+            self.0.mirror.output(&self.0.hub, id, data.as_bytes());
+        }
+    }
+
+    pub fn relay_exited(&self, environment_id: &str, terminal_id: &str, code: Option<i32>) {
+        let target = RelayTarget {
+            environment_id: environment_id.to_owned(),
+            terminal_id: terminal_id.to_owned(),
+        };
+        if let Some(id) = self.0.relays.remove(&target) {
+            let code = code.and_then(|code| u32::try_from(code).ok());
+            self.0.mirror.exited(&self.0.hub, id, code);
+        }
+    }
+
+    pub fn relay_offline(&self, environment_id: &str) {
+        for id in self.0.relays.remove_environment(environment_id) {
+            self.0.mirror.exited(&self.0.hub, id, None);
+        }
+    }
+
     fn pair_addresses(config: &RemoteConfig, addresses: &[NetAddress]) -> Vec<String> {
         let mut list: Vec<String> = addresses
             .iter()
-            .filter(|address| {
-                config.listen == ListenMode::All || address.kind == net::AddressKind::Tailscale
+            .filter(|address| match config.listen {
+                ListenMode::All => true,
+                ListenMode::Tailscale => address.kind == net::AddressKind::Tailscale,
+                ListenMode::Localhost => false,
             })
             .map(|address| address.ip.clone())
             .collect();
@@ -443,21 +512,43 @@ impl Remote {
         list
     }
 
-    fn start_pairing(&self) -> AppResult<PairStart> {
+    fn start_pairing(&self, kind: DeviceKind) -> AppResult<PairStart> {
         let ServerState::Listening { port } = self.server_state() else {
             return Err(AppError::msg(
-                "Turn on Allow mobile connections before pairing a phone.",
+                "Turn on Allow mobile connections before pairing a device.",
             ));
         };
         let key = self.load_key()?;
         let config = self.config()?;
+        let public_key = server::desktop_public_key(&key);
+        let fingerprint = server::device_fingerprint(&public_key);
+        if kind == DeviceKind::Desktop {
+            let (code, expires_at) = self.0.pairing.issue_desktop(now_millis())?;
+            let link = pairing::desktop_link(&DesktopLinkData {
+                v: mood_protocol::PROTOCOL_VERSION,
+                n: machine_name(),
+                a: Self::pair_addresses(&config, &net::addresses()),
+                p: port,
+                k: encode(public_key.as_bytes()),
+                c: code.clone(),
+                x: expires_at,
+            })?;
+            self.changed();
+            return Ok(PairStart {
+                link,
+                svg: String::new(),
+                expires_at,
+                code: Some(pairing::display_code(&code)),
+                fingerprint,
+            });
+        }
         let (token, secret, expires_at) = self.0.pairing.issue(now_millis())?;
         let data = PairLinkData {
             v: mood_protocol::PROTOCOL_VERSION,
             n: machine_name(),
             a: Self::pair_addresses(&config, &net::addresses()),
             p: port,
-            k: encode(server::desktop_public_key(&key).as_bytes()),
+            k: encode(public_key.as_bytes()),
             t: encode(&token),
             s: encode(&secret[..]),
             x: expires_at,
@@ -469,22 +560,33 @@ impl Remote {
             link,
             svg,
             expires_at,
+            code: None,
+            fingerprint,
         })
     }
 
     fn revoke(&self, device_id: &str) -> AppResult<()> {
+        self.forget_device(device_id)?;
+        self.disconnect_device(device_id);
+        Ok(())
+    }
+
+    pub(crate) fn forget_device(&self, device_id: &str) -> AppResult<()> {
         self.update_config(|config| {
             config.devices.retain(|device| device.id != device_id);
             Ok(())
         })?;
+        Ok(())
+    }
+
+    pub(crate) fn disconnect_device(&self, device_id: &str) {
         self.close_device(device_id);
         self.connections_changed();
-        Ok(())
     }
 
     fn reset_key(&self) -> AppResult<()> {
         self.bump_generation();
-        let store = keys::store_for(self.data_dir()?);
+        let store = keys::store_for(self.data_dir()?, keys::SERVER_KEY);
         let key = keys::replace(&store)?;
         *lock(&self.0.key)? = Some(Arc::new(key));
         self.0.pairing.cancel();
@@ -516,6 +618,7 @@ impl Remote {
                     .map(|key| server::device_fingerprint(&key))
                     .unwrap_or_default(),
                 connection: peers.get(&device.id).copied(),
+                kind: device.kind,
             })
             .collect();
         Ok(RemoteStatus {
@@ -553,9 +656,12 @@ pub async fn remote_configure(
 }
 
 #[tauri::command]
-pub async fn remote_pair_start(remote: State<'_, Remote>) -> AppResult<PairStart> {
+pub async fn remote_pair_start(
+    remote: State<'_, Remote>,
+    kind: Option<DeviceKind>,
+) -> AppResult<PairStart> {
     let remote = remote.inner().clone();
-    blocking(move || remote.start_pairing()).await
+    blocking(move || remote.start_pairing(kind.unwrap_or_default())).await
 }
 
 #[tauri::command]
@@ -617,12 +723,131 @@ pub async fn remote_file_list(root: String, path: String) -> AppResult<Outcome> 
 }
 
 #[tauri::command]
+pub async fn remote_file_write(root: String, path: String, text: String) -> AppResult<Outcome> {
+    blocking(move || Ok(outcome(files::write(Path::new(&root), &path, &text)))).await
+}
+
+#[tauri::command]
 pub async fn remote_file_read(
     root: String,
     path: String,
     max_bytes: Option<u32>,
 ) -> AppResult<Outcome> {
     blocking(move || Ok(outcome(files::read(Path::new(&root), &path, max_bytes)))).await
+}
+
+#[tauri::command]
+pub async fn remote_file_create(root: String, path: String, directory: bool) -> AppResult<Outcome> {
+    blocking(move || Ok(outcome(files::create(Path::new(&root), &path, directory)))).await
+}
+
+#[tauri::command]
+pub async fn remote_file_rename(root: String, path: String, name: String) -> AppResult<Outcome> {
+    blocking(move || Ok(outcome(files::rename(Path::new(&root), &path, &name)))).await
+}
+
+#[tauri::command]
+pub async fn remote_file_trash(root: String, paths: Vec<String>) -> AppResult<Outcome> {
+    blocking(move || Ok(outcome(files::trash(Path::new(&root), &paths)))).await
+}
+
+#[tauri::command]
+pub async fn remote_file_transfer(
+    root: String,
+    paths: Vec<String>,
+    folder: String,
+    mode: FileTransferMode,
+) -> AppResult<Outcome> {
+    blocking(move || {
+        Ok(outcome(files::transfer(
+            Path::new(&root),
+            &paths,
+            &folder,
+            mode,
+        )))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn remote_files_watch(
+    remote: State<'_, Remote>,
+    device_id: String,
+    project_id: String,
+    root: String,
+) -> AppResult<Outcome> {
+    let Some(conn) = remote.0.hub.conn_of(&device_id) else {
+        return Ok(Outcome::Error {
+            error: ProtocolError::new(ErrorCode::InvalidState, "That device is not connected."),
+        });
+    };
+    let remote = remote.inner().clone();
+    let watched = blocking(move || {
+        let sender = remote.clone();
+        remote
+            .0
+            .file_watches
+            .watch(conn, project_id, Path::new(&root), move |event| {
+                sender
+                    .0
+                    .hub
+                    .send(conn, mood_protocol::Envelope::event(event));
+            })
+    })
+    .await;
+    Ok(match watched {
+        Ok(()) => outcome(Ok(CommandResult::FileWatch)),
+        Err(error) => Outcome::Error {
+            error: ProtocolError::new(ErrorCode::BadRequest, error.to_string()),
+        },
+    })
+}
+
+#[tauri::command]
+pub async fn remote_files_unwatch(
+    remote: State<'_, Remote>,
+    device_id: String,
+    project_id: String,
+) -> AppResult<()> {
+    let Some(conn) = remote.0.hub.conn_of(&device_id) else {
+        return Ok(());
+    };
+    let remote = remote.inner().clone();
+    blocking(move || {
+        remote.0.file_watches.unwatch(conn, &project_id);
+        Ok(())
+    })
+    .await
+}
+
+// The folder a paired desktop chose for a new project, checked again to be inside home.
+#[tauri::command]
+pub async fn remote_project_folder(path: String) -> AppResult<String> {
+    let home = crate::providers::accounts::home()
+        .ok_or_else(|| AppError::msg("This computer has no home folder."))?;
+    blocking(move || {
+        files::project_folder(&home, &path)
+            .map(|folder| folder.to_string_lossy().into_owned())
+            .map_err(|error| AppError::msg(error.message))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn remote_terminal_relay(
+    remote: State<'_, Remote>,
+    environment_id: String,
+    terminal_ids: Vec<String>,
+) -> AppResult<Vec<Option<u32>>> {
+    Ok(terminal_ids
+        .into_iter()
+        .map(|terminal_id| {
+            remote.0.relays.id_for(RelayTarget {
+                environment_id: environment_id.clone(),
+                terminal_id,
+            })
+        })
+        .collect())
 }
 
 fn outcome(result: Result<CommandResult, mood_protocol::ProtocolError>) -> Outcome {

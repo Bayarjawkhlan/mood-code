@@ -20,3 +20,7 @@ export type GitDecorations = {
 export type FileDraft = { parent: string; kind: 'file' | 'dir' }
 
 export type TreeSelection = { path: string; activePath: string | null }
+
+export type FileClipboard = { mode: 'copy' | 'cut'; paths: Array<string> }
+
+export type TreeItem = { root: string; path: string; isDir: boolean }

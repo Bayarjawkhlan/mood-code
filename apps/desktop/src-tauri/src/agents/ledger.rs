@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
 use super::approval::{AllowRule, PendingApproval};
+use super::question::PendingQuestion;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TurnPhase {
@@ -35,6 +36,7 @@ pub struct Ledger {
     pub head: Option<String>,
     pub anchors: HashMap<String, Anchor>,
     pub approvals: HashMap<String, PendingApproval>,
+    pub questions: HashMap<String, PendingQuestion>,
     // Kept across process restarts, for as long as the app has the session open.
     pub allowed: Vec<AllowRule>,
     // The working folder and the extra folders: where a remembered file-tool rule applies.
@@ -117,6 +119,7 @@ impl SharedLedger {
             head: None,
             anchors: HashMap::new(),
             approvals: HashMap::new(),
+            questions: HashMap::new(),
             allowed: Vec::new(),
             roots: Vec::new(),
         })))

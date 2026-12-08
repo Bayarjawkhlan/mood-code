@@ -19,13 +19,14 @@ keyed by the thread's id. So `SessionHost` and the `session_*` commands keep the
 | `host.rs`              | `SessionHost` (managed state), every `session_*` command, `provider_catalog`, idle reaping; dispatches on `Live` per kind |
 | `ledger.rs`            | Per-session state the reader tasks share: provider id, running turn, prompt anchors, approvals |
 | `approval.rs`          | Pending approvals, their prepared answers, Claude's "for this session" rules, card details   |
+| `question.rs`          | Agent questions (Claude `AskUserQuestion`, Codex `request_user_input`): parsing and answers  |
 | `attachments.rs`       | `agent_inspect_paths`: whether attached paths are folders, and small images as base64       |
 | `claude/protocol.rs`   | Launch arguments, control envelopes, user messages, `initialize` → `Catalog`                 |
 | `claude/parse.rs`      | stream-json lines → `SessionEvent`s                                                          |
 | `claude/transcript.rs` | Finding a prompt in the CLI's transcript file when the ledger no longer has it               |
 | `claude/mod.rs`        | `ClaudeProcess`: spawn, stdin writer, stdout reader, control requests                        |
 | `codex/rpc.rs`         | JSON-RPC framing and the refusals for server requests                                        |
-| `codex/events.rs`      | app-server notifications → `SessionEvent`s, rate limits → usage windows (`providers/usage.rs`) |
+| `codex/events.rs`      | app-server notifications → `SessionEvent`s, rate limits → usage windows (`providers/usage/mod.rs`) |
 | `codex/rollout.rs`     | Copying a thread's rollout files from one `CODEX_HOME` to another                            |
 | `codex/mod.rs`         | `CodexServer` (one per account), thread and turn calls                                       |
 | `*/kind.rs`, `gemini.rs`, `muse.rs` | Each kind's `Provider` impl; Gemini's and Muse's ACP flags and access → mode mapping |
@@ -57,9 +58,15 @@ keyed by the thread's id. So `SessionHost` and the `session_*` commands keep the
 5. When a CLI asks before a tool runs, the channel gets `approvalRequested { requestId, kind, tool, detail }` and the
    turn waits for `ipc.agentAnswerApproval(sessionId, requestId, 'once' | 'session' | 'deny')`. Every request ends
    with `approvalResolved { requestId, decision }`; `decision` is null when the CLI withdrew it or the turn ended.
-   `sessionInterrupt` denies whatever is pending first.
-6. A session with no running turn for 10 minutes loses its process. `sessionSend` reopens it with resume on its own.
-7. `sessionMoveAccount(sessionId, account)` moves the conversation to another account of the same provider and
+   `sessionInterrupt` denies whatever is pending first. A Deny may carry the user's reason
+   (`agentAnswerApproval(…, reason)`); only Claude passes it on.
+6. Questions arrive as `questionRequested { requestId, questions }` instead of an approval and wait for
+   `ipc.agentAnswerQuestion(sessionId, requestId, answers | null)`, one answer per question (labels joined with `, `,
+   or own text); every one ends with `questionResolved { requestId, answers }`, `answers` null when it went
+   unanswered. Claude gets them back as `updatedInput.answers` keyed by question text, Codex as `answers` keyed by
+   question id; the `AskUserQuestion` tool call and its result never reach the transcript.
+7. A session with no running turn for 10 minutes loses its process. `sessionSend` reopens it with resume on its own.
+8. `sessionMoveAccount(sessionId, account)` moves the conversation to another account of the same provider and
    resumes it there (`sessionOpen` with another account does the same). It fails while a turn runs.
 
 ## Providers
@@ -166,18 +173,22 @@ file tools only for paths inside the working folder and extra folders, never und
   while a process holds it, so a restart waits for the old process to exit before resuming.
 - Commit messages and one-shot runs support Claude and Codex only.
 
-## Memory
+## Memory and simulator tools
 
 When memory is on for a thread (`OpenRequest.memory`), the host prepends the Memory block (`memory/block.rs`) to the
-first prompt and to the first prompt after a rewind or fork; a prompt starting with `/` keeps it for the next one. The
-memory MCP server is the app binary with `--memory-mcp --vault <dir> [--project <slug>]`, registered per session,
-never in the user's CLI config:
+first prompt and to the first prompt after a rewind or fork; a prompt starting with `/` keeps it for the next one.
+Mood Code's MCP server (`ToolServer` in `memory/mod.rs`, named `mood-code`) is the app binary with
+`--memory-mcp [--vault <dir> [--project <slug>]] [--simulators <data dir>]`: the memory tools when memory is on, the
+simulator tools (spec `desktop/0032`) when `OpenRequest.simulators` is set and Xcode or the Android SDK is found. It is
+registered per session, never in the user's CLI config. The memory tools and the simulator tools that only look
+(`simulator_list`, `simulator_snapshot`, `simulator_screenshot`) never ask; the other simulator tools ask like other
+tools:
 
 | Provider | Registration                                                                                          |
 | -------- | ----------------------------------------------------------------------------------------------------- |
-| Claude   | `--mcp-config <json>` plus `--allowedTools` for its three tools                                        |
-| Codex    | `thread/start` / `thread/resume` `config` `{"mcp_servers.mood-memory": {…, default_tools_approval_mode: "approve"}}` |
-| OpenCode | `OPENCODE_CONFIG_CONTENT` when the instance's server starts (shared, so no project; the block names the scope) |
+| Claude   | `--mcp-config <json>` plus `--allowedTools` for the tools that never ask                               |
+| Codex    | `thread/start` / `thread/resume` `config` `{"mcp_servers.mood-code": {…, tools: {<tool>: {approval_mode: "approve"}}}}` |
+| OpenCode | `OPENCODE_CONFIG_CONTENT` when the instance's server starts (shared, so no project; the block names the scope); `permission_rules` ask for `mood-code_simulator_*` where they ask for `bash` |
 | Gemini, Muse | ACP `mcpServers` in `session/new`, `session/resume` and `session/load`                           |
 
 The block also gives the vault folder, so an agent that did not start the server can read the files.

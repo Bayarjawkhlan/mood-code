@@ -28,6 +28,7 @@ import { locationKeyOf, useProjectIcons, useWorkspace } from '@/features/workspa
 import type {
   ChatItem,
   FileSnapshot,
+  LinkedPullRequest,
   Project,
   ProjectId,
   PromptImage,
@@ -40,7 +41,7 @@ import type {
 } from '@/features/workspace/types'
 import { assignMissingColors, cleanInitials } from '@/features/workspace/utils'
 import { ipc } from './ipc'
-import type { AgentKind, PendingStart, SubagentStatus } from './ipc'
+import type { AgentKind, PendingStart, PrState, SubagentStatus } from './ipc'
 
 const STATE_VERSION = 5
 
@@ -53,6 +54,7 @@ type PersistedState = {
   workspace: Pick<WorkspaceState, 'projects' | 'threads' | 'projectFilter' | 'lastThreadId' | 'activeProjectKey'>
   layout: Pick<
     LayoutState,
+    | 'ideView'
     | 'sidebarOpen'
     | 'rightSidebarOpen'
     | 'rightSidebarTab'
@@ -102,6 +104,7 @@ const RIGHT_SIDEBAR_TAB_IDS: ReadonlyArray<RightSidebarTabId> = RIGHT_SIDEBAR_TA
 const TURN_STATUSES: ReadonlyArray<TurnStatus> = ['done', 'failed', 'stopped']
 const SUBAGENT_STATUSES: ReadonlyArray<SubagentStatus> = ['running', 'done', 'failed', 'stopped']
 const AGENT_KINDS: ReadonlyArray<AgentKind> = AGENT_OPTIONS.map((option) => option.id)
+const PR_STATES: ReadonlyArray<PrState> = ['open', 'draft', 'merged', 'closed']
 
 const parseProject = (raw: unknown): Project | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.path !== 'string') return null
@@ -182,6 +185,14 @@ const parseItem = (raw: unknown): ChatItem | null => {
       const change = parseMemoryChange(raw.change)
       return change ? { id, kind: 'memory', change, undone: raw.undone === true } : null
     }
+    case 'questions': {
+      if (!Array.isArray(raw.questions)) return null
+      const questions = raw.questions
+        .filter(isRecord)
+        .map((question) => ({ header: stringOr(question.header, ''), question: stringOr(question.question, '') }))
+      const answers = Array.isArray(raw.answers) ? raw.answers.map((answer) => stringOr(answer, '')) : null
+      return { id, kind: 'questions', questions, answers }
+    }
     default:
       return null
   }
@@ -237,6 +248,7 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     ...(typeof raw.cwd === 'string' && raw.cwd.startsWith('/') ? { cwd: raw.cwd } : {}),
     ...parseScheduleLink(raw.schedule),
     ...parseLimit(raw.limit),
+    ...parsePullRequests(raw.pullRequests),
     queue: parseList(raw.queue, parseQueued),
     unread: raw.unread === true,
     items: parseList(raw.items, parseItem),
@@ -249,6 +261,28 @@ const parseLimit = (raw: unknown): { limit?: ThreadLimit } => {
   return {
     limit: { hitAt: raw.hitAt, resetsAt: numberOr(raw.resetsAt, null), resumeAt: numberOr(raw.resumeAt, null) }
   }
+}
+
+const parseLinkedPullRequest = (raw: unknown): LinkedPullRequest | null => {
+  if (!isRecord(raw) || typeof raw.repo !== 'string' || typeof raw.url !== 'string') return null
+  const number = numberOr(raw.number, null)
+  if (number === null || !Number.isInteger(number) || number < 1) return null
+  return {
+    repo: raw.repo,
+    number,
+    url: raw.url,
+    itemId: stringOr(raw.itemId, null),
+    linkedAt: numberOr(raw.linkedAt, 0),
+    title: stringOr(raw.title, null),
+    state: oneOf(raw.state, PR_STATES, null),
+    author: stringOr(raw.author, null),
+    createdAt: stringOr(raw.createdAt, null)
+  }
+}
+
+const parsePullRequests = (raw: unknown): { pullRequests?: Array<LinkedPullRequest> } => {
+  const pullRequests = parseList(raw, parseLinkedPullRequest)
+  return pullRequests.length > 0 ? { pullRequests } : {}
 }
 
 const parseScheduleLink = (raw: unknown): { schedule?: ScheduleLink } => {
@@ -309,10 +343,17 @@ const parseLayout = (raw: unknown): PersistedState['layout'] => {
   const terminalOpen = typeof stored.terminalOpen === 'boolean' ? stored.terminalOpen : defaults.terminalOpen
   const rightSidebarOpen =
     typeof stored.rightSidebarOpen === 'boolean' ? stored.rightSidebarOpen : defaults.rightSidebarOpen
+  const ideView = isRecord(stored.ideView)
+    ? {
+        rightSidebarOpen: stored.ideView.rightSidebarOpen === true,
+        rightSidebarTab: oneOf(stored.ideView.rightSidebarTab, RIGHT_SIDEBAR_TAB_IDS, defaults.rightSidebarTab)
+      }
+    : null
   return {
+    ideView,
     sidebarOpen: typeof stored.sidebarOpen === 'boolean' ? stored.sidebarOpen : defaults.sidebarOpen,
-    // The bottom panel opening at launch opens the right sidebar with it, as opening it any other way does.
-    rightSidebarOpen: rightSidebarOpen || terminalOpen,
+    // The bottom panel or IDE view at launch opens the right sidebar with it, as turning either on does.
+    rightSidebarOpen: rightSidebarOpen || terminalOpen || ideView !== null,
     rightSidebarTab: oneOf(stored.rightSidebarTab, RIGHT_SIDEBAR_TAB_IDS, defaults.rightSidebarTab),
     terminalOpen,
     terminalHeight: numberOr(stored.terminalHeight, defaults.terminalHeight),
@@ -451,15 +492,33 @@ const parseState = (stored: unknown, home: string | null): Parsed => {
   }
 }
 
+// Remote environments' projects and threads are mirrored live and never saved here.
+const localWorkspace = (state: WorkspaceState): PersistedState['workspace'] => {
+  const remoteProjects = new Set(
+    state.projects.filter((project) => project.environmentId !== undefined).map((p) => p.id)
+  )
+  const remoteThreads = new Set(state.threads.filter((thread) => thread.environmentId !== undefined).map((t) => t.id))
+  const localOr = <K extends string>(key: K | null, remote: Set<string>) =>
+    key !== null && remote.has(key) ? null : key
+  return {
+    projects: state.projects.filter((project) => !remoteProjects.has(project.id)),
+    threads: state.threads.filter((thread) => !remoteThreads.has(thread.id)),
+    projectFilter: localOr(state.projectFilter, remoteProjects),
+    lastThreadId: localOr(state.lastThreadId, remoteThreads),
+    activeProjectKey: localOr(state.activeProjectKey, remoteProjects)
+  }
+}
+
 const snapshot = (): PersistedState => {
   const { update: _update, ...settings } = useSettings.getState()
-  const { projects, threads, projectFilter, lastThreadId, activeProjectKey } = useWorkspace.getState()
+  const workspace = useWorkspace.getState()
   const layout = useLayout.getState()
   return {
     version: STATE_VERSION,
     settings,
-    workspace: { projects, threads, projectFilter, lastThreadId, activeProjectKey },
+    workspace: localWorkspace(workspace),
     layout: {
+      ideView: layout.ideView,
       sidebarOpen: layout.sidebarOpen,
       rightSidebarOpen: layout.rightSidebarOpen,
       rightSidebarTab: layout.rightSidebarTab,

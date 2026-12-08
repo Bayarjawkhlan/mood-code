@@ -1,36 +1,46 @@
 use std::io::{BufRead, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
 use super::vault::{ProjectRef, Scope, Vault};
+use crate::simulators::agent::{self, Agent};
 
 pub const FLAG: &str = "--memory-mcp";
 // The app finds the agent's saves in tool output by this text, so it must match the `memory_write` reply.
 pub const SAVED: &str = "Saved to memory as [[";
-pub const SERVER_NAME: &str = "mood-memory";
+pub const SERVER_NAME: &str = "mood-code";
 pub const TOOLS: [&str; 3] = ["memory_search", "memory_read", "memory_write"];
 const PROTOCOL_VERSION: &str = "2025-06-18";
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Default)]
 pub struct ServerArgs {
-    pub vault: PathBuf,
+    pub vault: Option<PathBuf>,
     pub project: Option<ProjectRef>,
+    // Mood Code's data folder, which holds the simulator engine; None leaves the simulator tools out.
+    pub simulators: Option<PathBuf>,
 }
 
-pub fn launch_args(vault: &std::path::Path, project: Option<&ProjectRef>) -> Vec<String> {
-    let mut args = vec![
-        FLAG.to_string(),
-        "--vault".into(),
-        vault.to_string_lossy().into_owned(),
-    ];
-    if let Some(project) = project {
-        args.extend([
-            "--project".into(),
-            project.slug.clone(),
-            "--project-name".into(),
-            project.name.clone(),
-        ]);
+pub fn launch_args(
+    vault: Option<&Path>,
+    project: Option<&ProjectRef>,
+    simulators: Option<&Path>,
+) -> Vec<String> {
+    let mut args = vec![FLAG.to_string()];
+    if let Some(vault) = vault {
+        args.extend(["--vault".into(), vault.to_string_lossy().into_owned()]);
+        if let Some(project) = project {
+            args.extend([
+                "--project".into(),
+                project.slug.clone(),
+                "--project-name".into(),
+                project.name.clone(),
+            ]);
+        }
+    }
+    if let Some(dir) = simulators {
+        args.extend(["--simulators".into(), dir.to_string_lossy().into_owned()]);
     }
     args
 }
@@ -45,18 +55,65 @@ pub fn parse_args(args: &[String]) -> Option<ServerArgs> {
             .and_then(|index| args.get(index + 1))
             .cloned()
     };
-    let vault = PathBuf::from(value("--vault")?);
-    let project = value("--project").map(|slug| ProjectRef {
-        name: value("--project-name").unwrap_or_else(|| slug.clone()),
-        slug,
-    });
-    Some(ServerArgs { vault, project })
+    let vault = value("--vault").map(PathBuf::from);
+    let project = value("--project")
+        .filter(|_| vault.is_some())
+        .map(|slug| ProjectRef {
+            name: value("--project-name").unwrap_or_else(|| slug.clone()),
+            slug,
+        });
+    Some(ServerArgs {
+        vault,
+        project,
+        simulators: value("--simulators").map(PathBuf::from),
+    })
 }
 
+pub struct Server {
+    vault: Option<Vault>,
+    project: Option<ProjectRef>,
+    simulators: Option<Arc<Agent>>,
+}
+
+impl Server {
+    pub fn new(args: ServerArgs) -> Self {
+        Self {
+            vault: args.vault.map(Vault::new),
+            project: args.project,
+            simulators: args.simulators.map(|dir| Arc::new(Agent::new(dir))),
+        }
+    }
+}
+
+enum Step {
+    Reply(String),
+    Silent,
+    Simulator {
+        id: Value,
+        agent: Arc<Agent>,
+        name: String,
+        args: Value,
+    },
+}
+
+fn response(id: &Value, result: Value) -> String {
+    json!({ "jsonrpc": "2.0", "id": id, "result": result }).to_string()
+}
+
+fn write_line(stdout: &Mutex<std::io::Stdout>, line: &str) -> bool {
+    let Ok(mut stdout) = stdout.lock() else {
+        return false;
+    };
+    writeln!(stdout, "{line}").is_ok() && stdout.flush().is_ok()
+}
+
+// A simulator call can take minutes (a first boot, an app install), so it runs on its own thread and the server keeps
+// answering; replies are matched by id.
 pub fn serve(args: ServerArgs) -> i32 {
-    let vault = Vault::new(args.vault);
+    let server = Server::new(args);
     let stdin = std::io::stdin();
-    let mut stdout = std::io::stdout();
+    let stdout = Arc::new(Mutex::new(std::io::stdout()));
+    let mut code = 0;
     for line in stdin.lock().lines() {
         let Ok(line) = line else {
             break;
@@ -64,20 +121,39 @@ pub fn serve(args: ServerArgs) -> i32 {
         if line.trim().is_empty() {
             continue;
         }
-        if let Some(response) = handle(&vault, args.project.as_ref(), &line, &today())
-            && (writeln!(stdout, "{response}").is_err() || stdout.flush().is_err())
-        {
-            return 1;
+        match step(&server, &line, &today()) {
+            Step::Silent => {}
+            Step::Reply(reply) => {
+                if !write_line(&stdout, &reply) {
+                    code = 1;
+                    break;
+                }
+            }
+            Step::Simulator {
+                id,
+                agent,
+                name,
+                args,
+            } => {
+                let stdout = stdout.clone();
+                std::thread::spawn(move || {
+                    let reply = tauri::async_runtime::block_on(agent.call(&name, &args));
+                    write_line(&stdout, &response(&id, reply.to_value()));
+                });
+            }
         }
     }
-    0
+    if let Some(agent) = &server.simulators {
+        tauri::async_runtime::block_on(agent.close_all());
+    }
+    code
 }
 
 pub fn today() -> String {
     chrono::Local::now().format("%Y-%m-%d").to_string()
 }
 
-fn tools() -> Value {
+fn memory_tools() -> Value {
     json!([
         {
             "name": "memory_search",
@@ -178,16 +254,26 @@ fn call_tool(
     }
 }
 
-pub fn handle(
-    vault: &Vault,
-    project: Option<&ProjectRef>,
-    line: &str,
-    today: &str,
-) -> Option<String> {
+fn tools(server: &Server) -> Vec<Value> {
+    let mut tools = Vec::new();
+    if server.vault.is_some()
+        && let Value::Array(memory) = memory_tools()
+    {
+        tools.extend(memory);
+    }
+    if server.simulators.is_some() {
+        tools.extend(agent::definitions());
+    }
+    tools
+}
+
+fn step(server: &Server, line: &str, today: &str) -> Step {
     let Ok(message) = serde_json::from_str::<Value>(line) else {
-        return Some(json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32700, "message": "Parse error" } }).to_string());
+        return Step::Reply(json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32700, "message": "Parse error" } }).to_string());
     };
-    let id = message.get("id").cloned()?;
+    let Some(id) = message.get("id").cloned() else {
+        return Step::Silent;
+    };
     let params = &message["params"];
     let result = match message["method"].as_str().unwrap_or_default() {
         "initialize" => json!({
@@ -196,43 +282,129 @@ pub fn handle(
             "serverInfo": { "name": SERVER_NAME, "version": env!("CARGO_PKG_VERSION") },
         }),
         "ping" => json!({}),
-        "tools/list" => json!({ "tools": tools() }),
-        "tools/call" => call_tool(
-            vault,
-            project,
-            params["name"].as_str().unwrap_or_default(),
-            &params["arguments"],
-            today,
-        ),
+        "tools/list" => json!({ "tools": tools(server) }),
+        "tools/call" => {
+            let name = params["name"].as_str().unwrap_or_default();
+            match (&server.vault, &server.simulators) {
+                (_, Some(agent)) if name.starts_with("simulator_") => {
+                    return Step::Simulator {
+                        id,
+                        agent: agent.clone(),
+                        name: name.to_string(),
+                        args: params["arguments"].clone(),
+                    };
+                }
+                (Some(vault), _) if name.starts_with("memory_") => call_tool(
+                    vault,
+                    server.project.as_ref(),
+                    name,
+                    &params["arguments"],
+                    today,
+                ),
+                _ => text_result(format!("Unknown tool {name}"), true),
+            }
+        }
         method => {
-            return Some(
+            return Step::Reply(
                 json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32601, "message": format!("Method not found: {method}") } })
                     .to_string(),
             );
         }
     };
-    Some(json!({ "jsonrpc": "2.0", "id": id, "result": result }).to_string())
+    Step::Reply(response(&id, result))
+}
+
+pub fn handle(server: &Server, line: &str, today: &str) -> Option<String> {
+    match step(server, line, today) {
+        Step::Reply(reply) => Some(reply),
+        Step::Silent => None,
+        Step::Simulator {
+            id,
+            agent,
+            name,
+            args,
+        } => Some(response(
+            &id,
+            tauri::async_runtime::block_on(agent.call(&name, &args)).to_value(),
+        )),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn server(vault: &Vault, project: Option<&ProjectRef>) -> Server {
+        Server {
+            vault: Some(Vault::new(vault.root())),
+            project: project.cloned(),
+            simulators: None,
+        }
+    }
+
     fn call(vault: &Vault, project: Option<&ProjectRef>, line: Value) -> Value {
-        serde_json::from_str(&handle(vault, project, &line.to_string(), "2026-12-07").unwrap())
-            .unwrap()
+        let server = server(vault, project);
+        serde_json::from_str(&handle(&server, &line.to_string(), "2026-12-07").unwrap()).unwrap()
+    }
+
+    fn tool_names(server: &Server) -> Vec<String> {
+        tools(server)
+            .iter()
+            .map(|tool| tool["name"].as_str().unwrap().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn the_server_offers_what_it_was_started_with() {
+        let dir = tempfile::tempdir().unwrap();
+        let both = Server::new(ServerArgs {
+            vault: Some(dir.path().join("vault")),
+            project: None,
+            simulators: Some(dir.path().to_path_buf()),
+        });
+        let names = tool_names(&both);
+        assert_eq!(&names[..3], TOOLS);
+        assert_eq!(&names[3..], agent::TOOLS);
+        let simulators_only = Server::new(ServerArgs {
+            simulators: Some(dir.path().to_path_buf()),
+            ..ServerArgs::default()
+        });
+        assert_eq!(tool_names(&simulators_only), agent::TOOLS);
+        let memory_call = handle(
+            &simulators_only,
+            &json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"memory_read","arguments":{"path":"me/x"}}}).to_string(),
+            "2026-12-08",
+        )
+        .unwrap();
+        assert!(memory_call.contains(r#""isError":true"#));
+        let invalid = handle(
+            &simulators_only,
+            &json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"simulator_boot","arguments":{}}}).to_string(),
+            "2026-12-08",
+        )
+        .unwrap();
+        let invalid: Value = serde_json::from_str(&invalid).unwrap();
+        assert_eq!(invalid["id"], 2);
+        assert_eq!(invalid["result"]["isError"], true);
+        let memory_only = server(&Vault::new(dir.path()), None);
+        assert_eq!(tool_names(&memory_only), TOOLS);
     }
 
     #[test]
     fn args_round_trip() {
         let project = ProjectRef::from_path("Mood Code", "/p/mood-code").unwrap();
-        let args = launch_args(std::path::Path::new("/v"), Some(&project));
+        let args = launch_args(Some(Path::new("/v")), Some(&project), Some(Path::new("/d")));
         assert_eq!(
             parse_args(&args),
             Some(ServerArgs {
-                vault: "/v".into(),
-                project: Some(project)
+                vault: Some("/v".into()),
+                project: Some(project.clone()),
+                simulators: Some("/d".into()),
             })
+        );
+        assert_eq!(
+            parse_args(&launch_args(None, Some(&project), None)),
+            Some(ServerArgs::default())
         );
         assert_eq!(parse_args(&["--other".into()]), None);
     }
@@ -251,8 +423,7 @@ mod tests {
         assert_eq!(init["result"]["serverInfo"]["name"], SERVER_NAME);
         assert_eq!(
             handle(
-                &vault,
-                None,
+                &server(&vault, None),
                 r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
                 "x"
             ),

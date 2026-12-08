@@ -42,6 +42,7 @@ const ICONS = {
   bubble: ['text.bubble', 'chat_bubble'],
   subagent: ['person.2', 'group'],
   branch: ['arrow.triangle.branch', 'call_split'],
+  pullRequest: ['arrow.triangle.pull', 'merge'],
   tool: ['wrench.and.screwdriver', 'build'],
   pencil: ['pencil', 'edit'],
   globe: ['globe', 'language'],

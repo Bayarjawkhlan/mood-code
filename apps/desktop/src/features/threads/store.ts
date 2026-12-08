@@ -1,41 +1,77 @@
 import { create } from 'zustand'
-import type { DirGrantRequest, PendingApproval } from './types'
+import type { DirGrantRequest, PendingApproval, PendingQuestion, QuestionsDraft } from './types'
 
-const NONE: Array<PendingApproval> = []
-
-// Not persisted: a pending approval lives only as long as the CLI process that asked.
-type ApprovalsStore = {
-  byThread: Record<string, Array<PendingApproval>>
-  add: (threadId: string, approval: PendingApproval) => void
+type PendingStore<T> = {
+  byThread: Record<string, Array<T>>
+  add: (threadId: string, request: T) => void
   remove: (threadId: string, requestId: string) => void
   clear: (threadId: string) => void
 }
 
-export const useApprovals = create<ApprovalsStore>()((set) => ({
-  byThread: {},
-  add: (threadId, approval) =>
-    set((state) => ({
-      byThread: { ...state.byThread, [threadId]: [...(state.byThread[threadId] ?? NONE), approval] }
-    })),
-  remove: (threadId, requestId) =>
-    set((state) => {
-      const current = state.byThread[threadId]
-      if (!current?.some((approval) => approval.requestId === requestId)) return state
-      return {
-        byThread: { ...state.byThread, [threadId]: current.filter((approval) => approval.requestId !== requestId) }
-      }
-    }),
-  clear: (threadId) =>
-    set((state) => {
-      if (!state.byThread[threadId]?.length) return state
-      return { byThread: { ...state.byThread, [threadId]: NONE } }
-    })
-}))
+// Not persisted: a pending request lives only as long as the CLI process that asked.
+const pendingStore = <T extends { requestId: string }>(none: Array<T>) =>
+  create<PendingStore<T>>()((set) => ({
+    byThread: {},
+    add: (threadId, request) =>
+      set((state) => ({
+        byThread: { ...state.byThread, [threadId]: [...(state.byThread[threadId] ?? none), request] }
+      })),
+    remove: (threadId, requestId) =>
+      set((state) => {
+        const current = state.byThread[threadId]
+        if (!current?.some((request) => request.requestId === requestId)) return state
+        return {
+          byThread: { ...state.byThread, [threadId]: current.filter((request) => request.requestId !== requestId) }
+        }
+      }),
+    clear: (threadId) =>
+      set((state) => {
+        if (!state.byThread[threadId]?.length) return state
+        return { byThread: { ...state.byThread, [threadId]: none } }
+      })
+  }))
 
-export const usePendingApprovals = (threadId: string) => useApprovals((state) => state.byThread[threadId] ?? NONE)
+const NO_APPROVALS: Array<PendingApproval> = []
+const NO_QUESTIONS: Array<PendingQuestion> = []
+
+export const useApprovals = pendingStore(NO_APPROVALS)
+
+export const useQuestions = pendingStore(NO_QUESTIONS)
+
+export const usePendingApprovals = (threadId: string) =>
+  useApprovals((state) => state.byThread[threadId] ?? NO_APPROVALS)
+
+export const usePendingQuestions = (threadId: string) =>
+  useQuestions((state) => state.byThread[threadId] ?? NO_QUESTIONS)
 
 export const useNeedsApproval = (threadId: string) =>
   useApprovals((state) => (state.byThread[threadId]?.length ?? 0) > 0)
+
+export const useNeedsInput = (threadId: string) => useQuestions((state) => (state.byThread[threadId]?.length ?? 0) > 0)
+
+export const useHasPendingRequest = (threadId: string) => {
+  const needsApproval = useNeedsApproval(threadId)
+  const needsInput = useNeedsInput(threadId)
+  return needsApproval || needsInput
+}
+
+// Kept outside the panel so answers in progress survive switching threads.
+type QuestionDraftsStore = {
+  byRequest: Record<string, QuestionsDraft>
+  save: (requestId: string, draft: QuestionsDraft) => void
+  drop: (requestId: string) => void
+}
+
+export const useQuestionDrafts = create<QuestionDraftsStore>()((set) => ({
+  byRequest: {},
+  save: (requestId, draft) => set((state) => ({ byRequest: { ...state.byRequest, [requestId]: draft } })),
+  drop: (requestId) =>
+    set((state) => {
+      if (!(requestId in state.byRequest)) return state
+      const { [requestId]: _dropped, ...rest } = state.byRequest
+      return { byRequest: rest }
+    })
+}))
 
 // Not persisted: one request per send that attaches folders outside the thread's root, answered in order.
 type DirGrantsStore = {

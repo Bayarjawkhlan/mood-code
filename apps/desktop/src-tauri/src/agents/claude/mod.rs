@@ -22,6 +22,7 @@ use self::protocol::Incoming;
 use super::approval::{self, Ask, PendingApproval, Replies};
 use super::ledger::SharedLedger;
 use super::provider::Runtime;
+use super::question::{self, PendingQuestion};
 use super::{ImageInput, SessionEvent, SessionOptions, SinkSlot};
 use crate::error::{AppError, AppResult};
 
@@ -205,10 +206,22 @@ impl ClaudeProcess {
                         }
                     }
                     Some(Incoming::ControlCancel { request_id }) => {
-                        if ledger.lock().approvals.remove(&request_id).is_some() {
+                        let (approval, question) = {
+                            let mut state = ledger.lock();
+                            (
+                                state.approvals.remove(&request_id).is_some(),
+                                state.questions.remove(&request_id).is_some(),
+                            )
+                        };
+                        if approval {
                             sink.emit(SessionEvent::ApprovalResolved {
                                 request_id,
                                 decision: None,
+                            });
+                        } else if question {
+                            sink.emit(SessionEvent::QuestionResolved {
+                                request_id,
+                                answers: None,
                             });
                         }
                     }
@@ -387,6 +400,13 @@ fn ask_permission(
 ) {
     let tool = request["tool_name"].as_str().unwrap_or("tool").to_string();
     let input = request.get("input").cloned().unwrap_or_else(|| json!({}));
+    // Checked before the remembered rules: "Allow for this thread" on a question must never answer the next one.
+    if tool == question::CLAUDE_TOOL
+        && let Some(event) = ask_question(request_id, &input, stdin, ledger)
+    {
+        sink.emit(event);
+        return;
+    }
     let ask = {
         let mut state = ledger.lock();
         if state
@@ -406,6 +426,7 @@ fn ask_permission(
                     once: allow.clone(),
                     session: allow,
                     deny: protocol::permission_reply(request_id, false, &input),
+                    reason_at: Some(protocol::DENY_MESSAGE_AT),
                 },
                 remember: approval::claude_rule(&tool, &input, &request["permission_suggestions"]),
                 stdin: stdin.clone(),
@@ -421,6 +442,39 @@ fn ask_permission(
         }
     };
     sink.emit(ask.event());
+}
+
+fn ask_question(
+    request_id: &str,
+    input: &Value,
+    stdin: &mpsc::UnboundedSender<String>,
+    ledger: &SharedLedger,
+) -> Option<SessionEvent> {
+    let questions = question::claude_questions(input);
+    if questions.is_empty() {
+        return None;
+    }
+    let reply = {
+        let request_id = request_id.to_string();
+        let input = input.clone();
+        let questions = questions.clone();
+        Box::new(move |answers: Option<&[String]>| match answers {
+            Some(answers) => protocol::permission_reply(
+                &request_id,
+                true,
+                &question::claude_answered_input(&input, &questions, answers),
+            ),
+            None => protocol::permission_reply(&request_id, false, &input),
+        })
+    };
+    ledger.lock().questions.insert(
+        request_id.to_string(),
+        PendingQuestion::new(questions.len(), reply, stdin.clone()),
+    );
+    Some(SessionEvent::QuestionRequested {
+        request_id: request_id.to_string(),
+        questions,
+    })
 }
 
 fn apply_parsed(parsed: parse::Parsed, ledger: &SharedLedger) -> Vec<SessionEvent> {
@@ -472,4 +526,60 @@ fn tail_text(tail: &StderrTail) -> String {
         .unwrap_or_default()
         .trim()
         .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::agents::approval::AllowRule;
+
+    // Captured from claude 2.1.339 launched as a Full access thread (`--permission-mode bypassPermissions
+    // --permission-prompt-tool stdio`): the CLI still asks, so the Questions panel works at every access level.
+    const FULL_ACCESS_QUESTION: &str = r#"{"type":"control_request","request_id":"2fff5c2d-45c6-4c36-8df2-7c82ac4ed80d","request":{"subtype":"can_use_tool","tool_name":"AskUserQuestion","display_name":"AskUserQuestion","input":{"questions":[{"question":"Which color do you choose?","header":"Color","options":[{"label":"Red","description":"Choose red."},{"label":"Blue","description":"Choose blue."}],"multiSelect":false},{"question":"Which toppings do you want?","header":"Toppings","options":[{"label":"Cheese","description":"Add cheese."},{"label":"Ham","description":"Add ham."},{"label":"Olives","description":"Add olives."}],"multiSelect":true}]},"tool_use_id":"toolu_0142oXs5bL2oAEasJQeTef77","requires_user_interaction":true}}"#;
+
+    #[test]
+    fn a_full_access_question_opens_the_panel_and_its_answer_reaches_the_cli() {
+        let Some(Incoming::ControlRequest {
+            request_id,
+            subtype,
+            request,
+        }) = protocol::classify(FULL_ACCESS_QUESTION)
+        else {
+            panic!("not a control request");
+        };
+        assert_eq!(subtype, "can_use_tool");
+        let ledger = SharedLedger::new(None);
+        // A remembered "Allow for this thread" rule for the tool must not answer a question on the user's behalf.
+        ledger
+            .lock()
+            .allowed
+            .push(AllowRule::Tool(question::CLAUDE_TOOL.into()));
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let sink = {
+            let events = events.clone();
+            SinkSlot::new(Arc::new(move |event| events.lock().unwrap().push(event)))
+        };
+        let (stdin, mut lines) = mpsc::unbounded_channel();
+        ask_permission(&request_id, &request, &stdin, &ledger, &sink);
+
+        assert!(lines.try_recv().is_err());
+        let emitted = events.lock().unwrap().clone();
+        let [SessionEvent::QuestionRequested { questions, .. }] = emitted.as_slice() else {
+            panic!("expected one question request, got {emitted:?}");
+        };
+        assert_eq!(questions.len(), 2);
+        assert!(ledger.lock().approvals.is_empty());
+
+        let pending = ledger.lock().questions.remove(&request_id).unwrap();
+        pending
+            .answer(&["Blue".into(), "Cheese, Olives".into()])
+            .unwrap();
+        let reply: Value = serde_json::from_str(&lines.try_recv().unwrap()).unwrap();
+        assert_eq!(reply["response"]["request_id"], request_id.as_str());
+        assert_eq!(reply["response"]["response"]["behavior"], "allow");
+        assert_eq!(
+            reply["response"]["response"]["updatedInput"]["answers"],
+            json!({ "Which color do you choose?": "Blue", "Which toppings do you want?": "Cheese, Olives" })
+        );
+    }
 }

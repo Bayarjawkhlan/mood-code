@@ -66,3 +66,84 @@ fn unknown_fields_are_ignored() {
         }
     );
 }
+
+fn examples<T: DeserializeOwned>(file: &str) -> Vec<(String, T)> {
+    let path = format!("{}/fixtures/{file}", env!("CARGO_MANIFEST_DIR"));
+    let values: Vec<Value> =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    values
+        .into_iter()
+        .map(|value| {
+            let name = value["type"].as_str().unwrap().to_owned();
+            (name, serde_json::from_value(value).unwrap())
+        })
+        .collect()
+}
+
+fn assert_desktop_only(found: Vec<(String, bool)>, desktop_only: &[&str]) {
+    for name in desktop_only {
+        assert!(
+            found.iter().any(|(seen, _)| seen == name),
+            "{name} has no fixture"
+        );
+    }
+    for (name, is_desktop_only) in found {
+        assert_eq!(
+            is_desktop_only,
+            desktop_only.contains(&name.as_str()),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn exactly_the_desktop_commands_are_desktop_only() {
+    let found = examples::<Command>("commands.json")
+        .into_iter()
+        .map(|(name, command)| (name, command.is_desktop_only()))
+        .collect();
+    assert_desktop_only(
+        found,
+        &[
+            "desktopSync",
+            "desktopThread",
+            "desktopSend",
+            "desktopStart",
+            "desktopSetChoice",
+            "desktopAnswerQuestion",
+            "fileWrite",
+            "desktopTerminalOpen",
+            "fileCreate",
+            "fileRename",
+            "fileTrash",
+            "fileTransfer",
+            "fileWatch",
+            "fileUnwatch",
+            "desktopFolderList",
+            "desktopProjectAdd",
+            "appUpdate",
+            "desktopUnpair",
+        ],
+    );
+    assert!(!Command::Unknown.is_desktop_only());
+}
+
+#[test]
+fn exactly_the_desktop_events_are_desktop_only() {
+    let found = examples::<Event>("events.json")
+        .into_iter()
+        .map(|(name, event)| (name, event.is_desktop_only()))
+        .collect();
+    assert_desktop_only(
+        found,
+        &[
+            "desktopThreadChanged",
+            "desktopThreadRemoved",
+            "desktopItems",
+            "desktopPending",
+            "desktopProjects",
+            "desktopProviders",
+            "filesChanged",
+        ],
+    );
+}

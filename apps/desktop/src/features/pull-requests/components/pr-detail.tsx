@@ -1,0 +1,349 @@
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
+import { openUrl } from '@tauri-apps/plugin-opener'
+import { useEffect, useState } from 'react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { formatCount } from '@/features/git/utils'
+import { timeAgo } from '@/features/issues/utils'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { copyToClipboard } from '@/features/sidebar/utils'
+import { useDateFormat } from '@/lib/dates'
+import { ipc } from '@/lib/ipc'
+import type { PrAction, PrDetail, PrRef } from '@/lib/ipc'
+import {
+  CopyIcon,
+  ExternalLinkIcon,
+  GitBranchIcon,
+  GitMergeIcon,
+  GitPullRequestClosedIcon,
+  GitPullRequestDraftIcon,
+  GitPullRequestIcon,
+  LinkIcon,
+  MoreHorizontalIcon,
+  RefreshCwIcon,
+  RotateCcwIcon
+} from 'lucide-react'
+import { DIALOG_REFRESH_MS } from '../constants'
+import type { PrTab } from '../types'
+import { errorText, failedRunIds, runPrAction } from '../utils'
+import { MergeDialog } from './merge-dialog'
+import { PrCodeTab } from './pr-code-tab'
+import { PrStateBadge } from './pr-state-icon'
+import { PrSummaryTab } from './pr-summary-tab'
+import { PrTimelineTab } from './pr-timeline-tab'
+
+type Load = { token: number } & ({ status: 'ready'; pr: PrDetail } | { status: 'failed'; message: string })
+
+type PrDetailViewProps = { pr: PrRef; root: string | null }
+
+export const PrDetailView = ({ pr, root }: PrDetailViewProps) => {
+  const { t } = useLingui()
+
+  const [reloads, setReloads] = useState(0)
+  const [load, setLoad] = useState<Load | null>(null)
+  const [tab, setTab] = useState<PrTab>('summary')
+  const [busy, setBusy] = useState<PrAction['type'] | null>(null)
+  const [isMergeOpen, setMergeOpen] = useState(false)
+  const [isDirtyCheckout, setDirtyCheckout] = useState(false)
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    let isCurrent = true
+    ipc
+      .prView(pr.repo, pr.number)
+      .then((detail) => {
+        if (!isCurrent) return
+        setNow(Date.now())
+        setLoad({ token: reloads, status: 'ready', pr: detail })
+      })
+      .catch((error: unknown) => {
+        if (isCurrent) setLoad({ token: reloads, status: 'failed', message: errorText(error) })
+      })
+    return () => {
+      isCurrent = false
+    }
+  }, [pr.repo, pr.number, reloads])
+
+  useEffect(() => {
+    const timer = setInterval(() => setReloads((count) => count + 1), DIALOG_REFRESH_MS)
+    return () => clearInterval(timer)
+  }, [])
+
+  const handleAction = async (action: PrAction) => {
+    if (busy !== null) return false
+    setBusy(action.type)
+    const isDone = await runPrAction(pr, action, action.type === 'checkout' ? root : null)
+    setBusy(null)
+    setReloads((count) => count + 1)
+    return isDone
+  }
+
+  const handleCheckout = async () => {
+    if (root === null) return
+    const status = await ipc.gitStatus(root).catch(() => null)
+    if (status && status.files.length > 0) setDirtyCheckout(true)
+    else void handleAction({ type: 'checkout' })
+  }
+
+  if (load === null) {
+    return (
+      <div className='flex flex-col gap-3 p-4'>
+        <Skeleton className='h-5 w-1/3' />
+        <Skeleton className='h-7 w-2/3' />
+        <Skeleton className='h-4 w-1/2' />
+        <Skeleton className='h-40 w-full' />
+      </div>
+    )
+  }
+  if (load.status === 'failed') {
+    return (
+      <div className='flex flex-col items-start gap-3 p-4'>
+        <p className='text-sm text-destructive select-text'>{load.message}</p>
+        <Button size='sm' variant='outline' onClick={() => setReloads((count) => count + 1)}>
+          <RotateCcwIcon />
+          <Trans>Retry</Trans>
+        </Button>
+      </div>
+    )
+  }
+
+  const detail = load.pr
+  const isRefreshing = load.token !== reloads
+  return (
+    <div className='flex min-h-0 flex-1 flex-col'>
+      <PrHeader
+        pr={detail}
+        root={root}
+        now={now}
+        busy={busy}
+        isRefreshing={isRefreshing}
+        onAction={(action) => void handleAction(action)}
+        onMerge={() => setMergeOpen(true)}
+        onCheckout={() => void handleCheckout()}
+        onRefresh={() => setReloads((count) => count + 1)}
+      />
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setTab(value as PrTab)}
+        className='flex min-h-0 flex-1 flex-col gap-0'
+      >
+        <TabsList variant='line' className='shrink-0 border-b px-4'>
+          <TabsTrigger value='summary'>
+            <Trans>Summary</Trans>
+          </TabsTrigger>
+          <TabsTrigger value='timeline'>
+            <Trans>Timeline</Trans>
+          </TabsTrigger>
+          <TabsTrigger value='code'>
+            <Trans>Code</Trans>
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value='summary' className='min-h-0 flex-1'>
+          <PrSummaryTab pr={detail} busy={busy} onAction={handleAction} />
+        </TabsContent>
+        <TabsContent value='timeline' className='min-h-0 flex-1'>
+          <PrTimelineTab pr={detail} busy={busy} onAction={handleAction} />
+        </TabsContent>
+        <TabsContent value='code' className='min-h-0 flex-1'>
+          <PrCodeTab pr={detail} />
+        </TabsContent>
+      </Tabs>
+      {isMergeOpen ? (
+        <MergeDialog
+          pr={detail}
+          isBusy={busy === 'merge'}
+          onMerge={(action) => void handleAction(action).then((isDone) => isDone && setMergeOpen(false))}
+          onClose={() => setMergeOpen(false)}
+        />
+      ) : null}
+      <AlertDialog open={isDirtyCheckout} onOpenChange={setDirtyCheckout}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t`Check out with uncommitted changes?`}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t`The project folder has changes that are not committed. gh carries them over to the pull request's branch, or stops if they clash with it.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>
+              <Trans>Cancel</Trans>
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleAction({ type: 'checkout' })}>
+              <Trans>Check out anyway</Trans>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  )
+}
+
+type PrHeaderProps = {
+  pr: PrDetail
+  root: string | null
+  now: number
+  busy: PrAction['type'] | null
+  isRefreshing: boolean
+  onAction: (action: PrAction) => void
+  onMerge: () => void
+  onCheckout: () => void
+  onRefresh: () => void
+}
+
+const PrHeader = ({ pr, root, now, busy, isRefreshing, onAction, onMerge, onCheckout, onRefresh }: PrHeaderProps) => {
+  const { t } = useLingui()
+  useDateFormat()
+
+  const { author, number, changedFiles } = pr
+  const age = timeAgo(pr.updatedAt, now)
+  const checkout = `gh pr checkout ${pr.number}`
+  const isOpen = pr.state === 'open' || pr.state === 'draft'
+  const canMerge = pr.state === 'open' && pr.merge.canMerge && (pr.merge.squash || pr.merge.merge || pr.merge.rebase)
+  const failedRuns = failedRunIds(pr.checks)
+  const isBusy = busy !== null
+  return (
+    <header className='flex shrink-0 flex-col gap-2 border-b px-4 py-3'>
+      <div className='flex items-center gap-2 text-sm'>
+        <button
+          type='button'
+          onClick={() => void openUrl(pr.url)}
+          className='flex items-center gap-1 rounded font-medium text-muted-foreground focus-ring hover:text-foreground'
+        >
+          {`${pr.repo} #${number}`}
+          <ExternalLinkIcon aria-hidden className='size-3.5' />
+        </button>
+        <PrStateBadge state={pr.state} />
+        <div className='ml-auto flex items-center gap-1.5'>
+          <IconTooltip label={t`Refresh`}>
+            <Button size='icon-sm' variant='ghost' aria-label={t`Refresh pull request`} onClick={onRefresh}>
+              <RefreshCwIcon className={isRefreshing ? 'animate-spin' : undefined} />
+            </Button>
+          </IconTooltip>
+          {pr.state === 'draft' ? (
+            <Button size='sm' variant='outline' disabled={isBusy} onClick={() => onAction({ type: 'ready' })}>
+              {busy === 'ready' ? <Spinner /> : <GitPullRequestIcon />}
+              <Trans>Ready for review</Trans>
+            </Button>
+          ) : null}
+          {canMerge ? (
+            <Button size='sm' disabled={isBusy} onClick={onMerge}>
+              {busy === 'merge' ? <Spinner /> : <GitMergeIcon />}
+              <Trans>Merge</Trans>
+            </Button>
+          ) : null}
+          <DropdownMenu>
+            <IconTooltip label={t`Pull request actions`}>
+              <DropdownMenuTrigger asChild>
+                <Button size='icon-sm' variant='ghost' aria-label={t`Pull request actions`}>
+                  {isBusy ? <Spinner /> : <MoreHorizontalIcon />}
+                </Button>
+              </DropdownMenuTrigger>
+            </IconTooltip>
+            <DropdownMenuContent align='end' className='min-w-56'>
+              <DropdownMenuItem onSelect={() => void openUrl(pr.url)}>
+                <ExternalLinkIcon />
+                <Trans>Open on GitHub</Trans>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void copyToClipboard(pr.url, t`Link`)}>
+                <LinkIcon />
+                <Trans>Copy link</Trans>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={isBusy || root === null || pr.state === 'merged'} onSelect={onCheckout}>
+                <GitBranchIcon />
+                {root === null ? t`Check out (no local project)` : t`Check out`}
+              </DropdownMenuItem>
+              {isOpen ? (
+                <DropdownMenuItem disabled={isBusy} onSelect={() => onAction({ type: 'updateBranch' })}>
+                  <RefreshCwIcon />
+                  <Trans>Update branch</Trans>
+                </DropdownMenuItem>
+              ) : null}
+              {pr.state === 'open' ? (
+                <DropdownMenuItem disabled={isBusy} onSelect={() => onAction({ type: 'draft' })}>
+                  <GitPullRequestDraftIcon />
+                  <Trans>Convert to draft</Trans>
+                </DropdownMenuItem>
+              ) : null}
+              {pr.state === 'draft' ? (
+                <DropdownMenuItem disabled={isBusy} onSelect={() => onAction({ type: 'ready' })}>
+                  <GitPullRequestIcon />
+                  <Trans>Ready for review</Trans>
+                </DropdownMenuItem>
+              ) : null}
+              {failedRuns.length > 0 ? (
+                <DropdownMenuItem
+                  disabled={isBusy}
+                  onSelect={() => onAction({ type: 'rerunFailed', runIds: failedRuns })}
+                >
+                  <RotateCcwIcon />
+                  <Trans>Re-run failed checks</Trans>
+                </DropdownMenuItem>
+              ) : null}
+              {isOpen ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant='destructive'
+                    disabled={isBusy}
+                    onSelect={() => onAction({ type: 'close' })}
+                  >
+                    <GitPullRequestClosedIcon />
+                    <Trans>Close pull request</Trans>
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+              {pr.state === 'closed' ? (
+                <DropdownMenuItem disabled={isBusy} onSelect={() => onAction({ type: 'reopen' })}>
+                  <GitPullRequestIcon />
+                  <Trans>Reopen pull request</Trans>
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+      <h2 className='text-lg leading-snug font-semibold text-foreground select-text'>{pr.title}</h2>
+      <div className='flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground'>
+        <span>{author ? t`${author} · updated ${age}` : t`updated ${age}`}</span>
+        <button
+          type='button'
+          onClick={() => void copyToClipboard(checkout, t`Command`)}
+          className='flex items-center gap-1.5 rounded-md border bg-muted px-2 py-0.5 font-mono text-[11px] text-foreground focus-ring hover:bg-accent'
+        >
+          {checkout}
+          <CopyIcon aria-hidden className='size-3' />
+        </button>
+        <span className='flex min-w-0 items-center gap-1 font-mono'>
+          <span className='truncate'>{pr.baseRef}</span>
+          <span aria-hidden>←</span>
+          <span className='truncate'>{pr.headRef}</span>
+        </span>
+        <span className='flex items-center gap-1.5 tabular-nums'>
+          <Plural value={changedFiles} one='# file' other='# files' />
+          <span className='font-mono text-diff-added'>+{formatCount(pr.additions)}</span>
+          <span className='font-mono text-diff-deleted'>−{formatCount(pr.deletions)}</span>
+        </span>
+      </div>
+    </header>
+  )
+}

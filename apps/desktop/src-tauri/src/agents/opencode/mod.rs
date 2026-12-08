@@ -1024,6 +1024,7 @@ fn ask(
                 once: line("once"),
                 session: line("once"),
                 deny: line("reject"),
+                reason_at: None,
             },
             remember,
             stdin: replies.clone(),
@@ -1061,6 +1062,16 @@ pub fn permission_rules(access: Access, extra_dirs: &[String]) -> Value {
         Access::Auto => vec![rule("edit", "*", "allow")],
         Access::Full => vec![rule("*", "*", "allow")],
     };
+    // Simulator tools that act ask wherever a shell command does; the ones that only look never ask.
+    if matches!(access, Access::Supervised | Access::AutoEdits) {
+        let server = crate::memory::mcp::SERVER_NAME;
+        rules.push(rule(&format!("{server}_simulator_*"), "*", "ask"));
+        rules.extend(
+            crate::simulators::agent::READ_ONLY
+                .iter()
+                .map(|tool| rule(&format!("{server}_{tool}"), "*", "allow")),
+        );
+    }
     rules.extend(extra_dirs.iter().map(|dir| {
         rule(
             "external_directory",
@@ -1342,6 +1353,14 @@ mod tests {
             json!({ "permission": "edit", "pattern": "*", "action": "ask" })
         );
         assert_eq!(supervised[1]["action"], "ask");
+        assert_eq!(
+            supervised[2],
+            json!({ "permission": "mood-code_simulator_*", "pattern": "*", "action": "ask" })
+        );
+        assert_eq!(
+            supervised[3],
+            json!({ "permission": "mood-code_simulator_list", "pattern": "*", "action": "allow" })
+        );
         assert_eq!(
             permission_rules(Access::AutoEdits, &[])[0]["action"],
             "allow"

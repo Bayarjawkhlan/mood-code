@@ -12,7 +12,7 @@ Requires Node 24+, pnpm, Rust (stable) and at least one signed-in agent CLI (`cl
 
 ```sh
 pnpm install
-pnpm app          # tauri dev
+pnpm desktop      # tauri dev
 ```
 
 Checks: `pnpm check`.
@@ -24,7 +24,7 @@ The website (home, download, privacy, licenses) is in `apps/web/`: `pnpm dev:web
 
 `MOOD_CODE_DATA_DIR=/absolute/path` is a supported option in dev and release builds: the app keeps `state.json` and
 scratch folders in that folder instead of the app data folder. Use it whenever you test, so your real threads are
-never touched, for example `MOOD_CODE_DATA_DIR=/tmp/mood-dev pnpm app`.
+never touched, for example `MOOD_CODE_DATA_DIR=/tmp/mood-dev pnpm desktop`.
 
 ## Docs
 

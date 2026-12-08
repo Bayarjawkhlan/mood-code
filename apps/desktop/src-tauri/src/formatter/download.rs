@@ -14,13 +14,14 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const STALL_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_REDIRECTS: usize = 5;
 
-// GitHub release assets redirect to its asset CDN; PyPI files are served directly.
+// GitHub release assets redirect to its asset CDN; PyPI and npm files are served directly.
 const DOWNLOAD_HOSTS: &[&str] = &[
     "github.com",
     "objects.githubusercontent.com",
     "release-assets.githubusercontent.com",
     "pypi.org",
     "files.pythonhosted.org",
+    "registry.npmjs.org",
 ];
 
 #[derive(Debug, Clone, Copy)]
@@ -28,11 +29,13 @@ pub enum Archive {
     Binary,
     TarGz(&'static str),
     Zip(&'static str),
+    // An npm tarball: everything under `package/` is unpacked, and `binary` is a file inside it.
+    NpmPackage,
 }
 
 #[derive(Debug)]
 pub struct Release {
-    pub tool: Tool,
+    pub name: &'static str,
     pub version: &'static str,
     pub dir: &'static str,
     pub binary: &'static str,
@@ -46,7 +49,7 @@ pub struct Release {
 #[cfg(target_arch = "aarch64")]
 const RELEASES: &[Release] = &[
     Release {
-        tool: Tool::Ruff,
+        name: "Ruff",
         version: "0.17.6",
         dir: "ruff",
         binary: "ruff",
@@ -56,7 +59,7 @@ const RELEASES: &[Release] = &[
         archive: Archive::TarGz("ruff-aarch64-apple-darwin/ruff"),
     },
     Release {
-        tool: Tool::Shfmt,
+        name: "shfmt",
         version: "3.15.0",
         dir: "shfmt",
         binary: "shfmt",
@@ -66,7 +69,7 @@ const RELEASES: &[Release] = &[
         archive: Archive::Binary,
     },
     Release {
-        tool: Tool::GoogleJavaFormat,
+        name: "google-java-format",
         version: "2.0.0",
         dir: "google-java-format",
         binary: "google-java-format",
@@ -76,7 +79,7 @@ const RELEASES: &[Release] = &[
         archive: Archive::Binary,
     },
     Release {
-        tool: Tool::ClangFormat,
+        name: "clang-format",
         version: "23.1.5",
         dir: "clang-format",
         binary: "clang-format",
@@ -91,7 +94,7 @@ const RELEASES: &[Release] = &[
 #[cfg(not(target_arch = "aarch64"))]
 const RELEASES: &[Release] = &[
     Release {
-        tool: Tool::Ruff,
+        name: "Ruff",
         version: "0.17.6",
         dir: "ruff",
         binary: "ruff",
@@ -101,7 +104,7 @@ const RELEASES: &[Release] = &[
         archive: Archive::TarGz("ruff-x86_64-apple-darwin/ruff"),
     },
     Release {
-        tool: Tool::Shfmt,
+        name: "shfmt",
         version: "3.15.0",
         dir: "shfmt",
         binary: "shfmt",
@@ -111,7 +114,7 @@ const RELEASES: &[Release] = &[
         archive: Archive::Binary,
     },
     Release {
-        tool: Tool::ClangFormat,
+        name: "clang-format",
         version: "23.1.5",
         dir: "clang-format",
         binary: "clang-format",
@@ -123,7 +126,7 @@ const RELEASES: &[Release] = &[
 ];
 
 pub fn release(tool: Tool) -> Option<&'static Release> {
-    RELEASES.iter().find(|release| release.tool == tool)
+    RELEASES.iter().find(|release| release.name == tool.name())
 }
 
 pub fn tool_dir(managed: &Path, release: &Release) -> PathBuf {
@@ -139,8 +142,8 @@ pub fn binary_path(managed: &Path, release: &Release) -> PathBuf {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DownloadProgress {
-    downloaded: u64,
-    total: u64,
+    pub downloaded: u64,
+    pub total: u64,
 }
 
 struct Checked<'a> {
@@ -184,7 +187,7 @@ impl<'a> Checked<'a> {
 fn mismatch(release: &Release) -> AppError {
     AppError::msg(format!(
         "The {} download did not match its published checksum, so it was discarded. Try again.",
-        release.tool.name()
+        release.name
     ))
 }
 
@@ -226,10 +229,7 @@ async fn fetch(
     on_progress: &mut impl FnMut(DownloadProgress),
 ) -> AppResult<()> {
     let network = |error: reqwest::Error| {
-        AppError::msg(format!(
-            "Could not download {}: {error}",
-            release.tool.name()
-        ))
+        AppError::msg(format!("Could not download {}: {error}", release.name))
     };
     let mut response = client()
         .map_err(network)?
@@ -265,11 +265,12 @@ async fn fetch(
     checked.finish()
 }
 
-fn extract(archive: &Path, kind: Archive, target: &Path) -> AppResult<()> {
+fn extract(archive: &Path, kind: Archive, staging: &Path, binary: &str) -> AppResult<()> {
     let missing = |member: &str| AppError::msg(format!("The download has no {member} in it."));
+    let target = staging.join(binary);
     match kind {
         Archive::Binary => {
-            std::fs::copy(archive, target)?;
+            std::fs::copy(archive, &target)?;
         }
         Archive::TarGz(member) => {
             let decoder = flate2::read::GzDecoder::new(std::fs::File::open(archive)?);
@@ -279,7 +280,7 @@ fn extract(archive: &Path, kind: Archive, target: &Path) -> AppResult<()> {
                 .filter_map(Result::ok)
                 .find(|entry| entry.path().is_ok_and(|path| path == Path::new(member)))
                 .ok_or_else(|| missing(member))?;
-            let mut out = std::fs::File::create(target)?;
+            let mut out = std::fs::File::create(&target)?;
             std::io::copy(&mut entry, &mut out)?;
         }
         Archive::Zip(member) => {
@@ -288,13 +289,55 @@ fn extract(archive: &Path, kind: Archive, target: &Path) -> AppResult<()> {
             let mut entry = zip.by_name(member).map_err(|_| missing(member))?;
             let mut bytes = Vec::new();
             entry.read_to_end(&mut bytes)?;
-            std::fs::write(target, bytes)?;
+            std::fs::write(&target, bytes)?;
+        }
+        Archive::NpmPackage => {
+            unpack_npm(archive, staging)?;
+            if !target.is_file() {
+                return Err(missing(binary));
+            }
+            return Ok(());
         }
     }
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(target, std::fs::Permissions::from_mode(0o755))?;
+        std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o755))?;
+    }
+    Ok(())
+}
+
+// Only plain files and folders under `package/`; a link or a `..` in a path could write outside the staging folder.
+fn unpack_npm(archive: &Path, staging: &Path) -> AppResult<()> {
+    let decoder = flate2::read::GzDecoder::new(std::fs::File::open(archive)?);
+    let mut tar = tar::Archive::new(decoder);
+    for entry in tar.entries()? {
+        let mut entry = entry?;
+        let kind = entry.header().entry_type();
+        if !kind.is_file() && !kind.is_dir() {
+            continue;
+        }
+        let path = entry.path()?.into_owned();
+        let Ok(relative) = path.strip_prefix("package") else {
+            continue;
+        };
+        if relative.as_os_str().is_empty()
+            || !relative
+                .components()
+                .all(|part| matches!(part, std::path::Component::Normal(_)))
+        {
+            continue;
+        }
+        let target = staging.join(relative);
+        if kind.is_dir() {
+            std::fs::create_dir_all(&target)?;
+            continue;
+        }
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let mut out = std::fs::File::create(&target)?;
+        std::io::copy(&mut entry, &mut out)?;
     }
     Ok(())
 }
@@ -307,7 +350,7 @@ fn install_archive(managed: &Path, release: &Release, archive: &Path) -> AppResu
     std::fs::create_dir_all(&staging)?;
     let version = dir.join(release.version);
     let aside = dir.join(format!(".previous-{}", uuid::Uuid::new_v4()));
-    let result = extract(archive, release.archive, &staging.join(release.binary)).and_then(|()| {
+    let result = extract(archive, release.archive, &staging, release.binary).and_then(|()| {
         let had_version = version.exists();
         if had_version {
             std::fs::rename(&version, &aside)?;
@@ -372,7 +415,7 @@ mod tests {
             .map(|byte| format!("{byte:02x}"))
             .collect();
         Release {
-            tool: Tool::Shfmt,
+            name: "shfmt",
             version: "1.0.0",
             dir: "shfmt",
             binary: "shfmt",
@@ -386,7 +429,7 @@ mod tests {
     #[test]
     fn every_pinned_release_has_a_sha256_and_an_official_source() {
         for release in RELEASES {
-            assert_eq!(release.sha256.len(), 64, "{:?}", release.tool);
+            assert_eq!(release.sha256.len(), 64, "{}", release.name);
             assert!(release.sha256.chars().all(|c| c.is_ascii_hexdigit()));
             assert!(
                 release
@@ -458,10 +501,12 @@ mod tests {
             builder.append_data(&mut header, name, body).unwrap();
         }
         builder.into_inner().unwrap().finish().unwrap();
-        let target = temp.path().join("ruff");
-        extract(&archive, Archive::TarGz("pkg/ruff"), &target).unwrap();
-        assert_eq!(std::fs::read(&target).unwrap(), b"ruff-bin");
-        assert!(extract(&archive, Archive::TarGz("pkg/other"), &target).is_err());
+        extract(&archive, Archive::TarGz("pkg/ruff"), temp.path(), "ruff").unwrap();
+        assert_eq!(
+            std::fs::read(temp.path().join("ruff")).unwrap(),
+            b"ruff-bin"
+        );
+        assert!(extract(&archive, Archive::TarGz("pkg/other"), temp.path(), "ruff").is_err());
     }
 
     #[test]
@@ -479,14 +524,56 @@ mod tests {
             std::io::Write::write_all(&mut writer, body).unwrap();
         }
         writer.finish().unwrap();
-        let target = temp.path().join("clang-format");
         extract(
             &archive,
             Archive::Zip("clang_format/data/bin/clang-format"),
-            &target,
+            temp.path(),
+            "clang-format",
         )
         .unwrap();
-        assert_eq!(std::fs::read(&target).unwrap(), b"clang-bin");
+        assert_eq!(
+            std::fs::read(temp.path().join("clang-format")).unwrap(),
+            b"clang-bin"
+        );
+    }
+
+    #[test]
+    fn an_npm_package_unpacks_its_files_and_nothing_else() {
+        let temp = tempfile::tempdir().unwrap();
+        let archive = temp.path().join("pkg.tgz");
+        let encoder = flate2::write::GzEncoder::new(
+            std::fs::File::create(&archive).unwrap(),
+            flate2::Compression::default(),
+        );
+        let mut builder = tar::Builder::new(encoder);
+        for (name, body) in [
+            ("package/package.json", &b"{}"[..]),
+            ("package/lib/cli.mjs", &b"cli"[..]),
+            ("elsewhere/file", &b"no"[..]),
+        ] {
+            let mut header = tar::Header::new_gnu();
+            header.set_size(body.len() as u64);
+            header.set_mode(0o644);
+            header.set_cksum();
+            builder.append_data(&mut header, name, body).unwrap();
+        }
+        let mut link = tar::Header::new_gnu();
+        link.set_entry_type(tar::EntryType::Symlink);
+        link.set_size(0);
+        builder
+            .append_link(&mut link, "package/lib/escape", "/etc/passwd")
+            .unwrap();
+        builder.into_inner().unwrap().finish().unwrap();
+        let staging = temp.path().join("staging");
+        std::fs::create_dir_all(&staging).unwrap();
+        extract(&archive, Archive::NpmPackage, &staging, "lib/cli.mjs").unwrap();
+        assert_eq!(std::fs::read(staging.join("lib/cli.mjs")).unwrap(), b"cli");
+        assert!(staging.join("package.json").is_file());
+        assert!(!staging.join("lib/escape").exists());
+        assert!(!staging.join("elsewhere").exists());
+        let other = temp.path().join("other");
+        std::fs::create_dir_all(&other).unwrap();
+        assert!(extract(&archive, Archive::NpmPackage, &other, "lib/missing.mjs").is_err());
     }
 
     #[test]

@@ -4,17 +4,16 @@ import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { MemoryChatLine } from '@/features/memory/components/memory-chat-line'
-import { useCapabilities } from '@/features/models/store'
+import { PrCards } from '@/features/pull-requests/components/pr-card'
 import { PathScopeProvider } from '@/features/response-links/components/path-scope-provider'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
-import type { ChatItem, SubThread, UserItem } from '@/features/workspace/types'
+import type { ChatItem, LinkedPullRequest, SubThread, UserItem } from '@/features/workspace/types'
 import { formatDuration } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 import { GitForkIcon, PencilIcon } from 'lucide-react'
-import { usePendingApprovals } from '../store'
-import { answerApproval, filterTranscript, transcriptRows, useSkillNames, useThreadField } from '../utils'
-import { ApprovalCard, ChatItemView } from './chat-items'
+import { filterTranscript, transcriptRows, useSkillNames, useThreadField } from '../utils'
+import { ChatItemView } from './chat-items'
 import { SubThreadCard } from './sub-thread-card'
 import { SubagentGroup } from './subagent-group'
 
@@ -33,11 +32,22 @@ export const ChatTranscript = ({ threadId, items, subThreads, isRunning, onEdit,
   const skillNames = useSkillNames(threadId)
   const agent = useThreadField(threadId, 'agent')
   const toolCalls = useSettings((state) => state.toolCalls)
+  const pullRequests = useThreadField(threadId, 'pullRequests')
+  const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
 
   const rows = useMemo(
     () => transcriptRows(filterTranscript(items, toolCalls), subThreads),
     [items, toolCalls, subThreads]
   )
+  const cardsByItem = useMemo(() => {
+    const byItem = new Map<string, Array<LinkedPullRequest>>()
+    if (!isGithubOn) return byItem
+    for (const pullRequest of pullRequests ?? []) {
+      if (pullRequest.itemId === null) continue
+      byItem.set(pullRequest.itemId, [...(byItem.get(pullRequest.itemId) ?? []), pullRequest])
+    }
+    return byItem
+  }, [pullRequests, isGithubOn])
   const editBlockedReason = (item: UserItem) => {
     if (isRunning) return t`Stop the current turn to edit`
     return item.messageId === null ? t`Sent before editing was supported` : null
@@ -53,6 +63,7 @@ export const ChatTranscript = ({ threadId, items, subThreads, isRunning, onEdit,
               item={row.item}
               skillNames={skillNames}
               subThread={row.subThread}
+              pullRequests={cardsByItem.get(row.item.id)}
               editBlocked={row.item.kind === 'user' ? editBlockedReason(row.item) : null}
               onEdit={onEdit}
               onForkFrom={onForkFrom}
@@ -65,37 +76,7 @@ export const ChatTranscript = ({ threadId, items, subThreads, isRunning, onEdit,
         }
         return <SubagentGroup key={row.id} threadId={threadId} agent={agent} subThreads={row.subThreads} />
       })}
-      <PendingApprovals threadId={threadId} />
     </PathScopeProvider>
-  )
-}
-
-type PendingApprovalsProps = { threadId: string }
-
-const PendingApprovals = ({ threadId }: PendingApprovalsProps) => {
-  const { t } = useLingui()
-
-  const approvals = usePendingApprovals(threadId)
-  const agent = useThreadField(threadId, 'agent')
-  const canAllowForThread = useCapabilities(agent)?.allowForSession === true
-
-  const latest = approvals.at(-1)
-  const latestTool = latest?.tool ?? ''
-  return (
-    <>
-      {approvals.map((approval) => (
-        <ApprovalCard
-          key={approval.requestId}
-          approval={approval}
-          canAllowForThread={canAllowForThread}
-          onAnswer={(decision) => answerApproval(threadId, approval.requestId, decision)}
-        />
-      ))}
-      {/* Always mounted: a live region inserted together with its text is not announced. */}
-      <div aria-live='assertive' className='sr-only'>
-        {latest ? t`${latestTool} needs approval` : ''}
-      </div>
-    </>
   )
 }
 
@@ -104,13 +85,29 @@ type ChatRowProps = {
   item: ChatItem
   skillNames: ReadonlySet<string>
   subThread: SubThread | undefined
+  // Linked pull requests whose card sits under this item.
+  pullRequests: ReadonlyArray<LinkedPullRequest> | undefined
   editBlocked: string | null
   onEdit?: (item: UserItem) => void
   onForkFrom?: (itemId: string) => void
 }
 
 // Memoized so a streaming flush re-renders only the row whose item changed; callers must pass stable handlers.
-const ChatRow = memo(({ threadId, item, skillNames, subThread, editBlocked, onEdit, onForkFrom }: ChatRowProps) => {
+const ChatRow = memo((props: ChatRowProps) => {
+  const { pullRequests } = props
+  const row = <ChatRowItem {...props} />
+  if (!pullRequests) return row
+  return (
+    <>
+      {row}
+      <PrCards pullRequests={pullRequests} />
+    </>
+  )
+})
+
+ChatRow.displayName = 'ChatRow'
+
+const ChatRowItem = ({ threadId, item, skillNames, subThread, editBlocked, onEdit, onForkFrom }: ChatRowProps) => {
   const { t } = useLingui()
 
   switch (item.kind) {
@@ -149,13 +146,12 @@ const ChatRow = memo(({ threadId, item, skillNames, subThread, editBlocked, onEd
       )
     case 'tool':
     case 'notice':
+    case 'questions':
       return <ChatItemView item={item} />
     case 'memory':
       return <MemoryChatLine threadId={threadId} item={item} />
   }
-})
-
-ChatRow.displayName = 'ChatRow'
+}
 
 type MessageActionsProps = { align: 'start' | 'end'; children: [ReactNode, ...Array<ReactNode>] }
 

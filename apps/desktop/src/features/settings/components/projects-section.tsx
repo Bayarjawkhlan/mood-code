@@ -4,7 +4,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/u
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
-import { paletteProjects, pickProjectFolder, setProjectArchived } from '@/features/workspace/utils'
+import { localProjects, paletteProjects, pickProjectFolder, setProjectArchived } from '@/features/workspace/utils'
 import { ArchiveRestoreIcon, ChevronRightIcon, FolderPlusIcon, PinIcon } from 'lucide-react'
 import { useSettingsDialog } from '../store'
 import { ProjectPage } from './project-page'
@@ -22,8 +22,8 @@ export const ProjectsSection = () => {
   const project = projects.find((candidate) => candidate.id === projectId)
   if (project) return <ProjectPage project={project} onBack={() => openProject(null)} />
 
-  const active = paletteProjects(projects)
-  const archived = projects.filter((candidate) => candidate.archived === true)
+  const active = paletteProjects(localProjects(projects))
+  const archived = localProjects(projects).filter((candidate) => candidate.archived === true)
   return (
     <div className='flex flex-col gap-6'>
       <div className='flex flex-col gap-2'>

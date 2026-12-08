@@ -1,6 +1,7 @@
-import type { ChatItemView, Event, ThreadSummary } from '@mood-code/protocol'
-import type { PendingApproval } from '@/features/threads/types'
-import type { ChatItem, SubThread, Thread } from '@/features/workspace/types'
+import type { ChatItemView, Command, Event, ThreadSummary } from '@mood-code/protocol'
+import type { RemoteProviders } from '@/features/environments/types'
+import type { PendingApproval, PendingQuestion } from '@/features/threads/types'
+import type { ChatItem, Project, SubThread, Thread } from '@/features/workspace/types'
 
 export type TranscriptKey = string
 
@@ -14,14 +15,51 @@ export type PublishedTranscript = {
 export type Published = {
   threads: Map<string, { thread: Thread; summary: ThreadSummary; sentAt: number }>
   approvals: Map<string, ReadonlyArray<PendingApproval>>
+  questions: Map<string, ReadonlyArray<PendingQuestion>>
   transcripts: Map<TranscriptKey, PublishedTranscript>
 }
 
 export type PublishInput = {
   threads: ReadonlyArray<Thread>
   approvals: Record<string, ReadonlyArray<PendingApproval>>
+  questions: Record<string, ReadonlyArray<PendingQuestion>>
   watched: ReadonlySet<string>
   now: number
 }
 
 export type PublishResult = { events: Array<Event>; next: Published }
+
+export type DesktopCommand = Extract<
+  Command,
+  {
+    type:
+      | 'desktopSync'
+      | 'desktopThread'
+      | 'desktopSend'
+      | 'desktopStart'
+      | 'desktopSetChoice'
+      | 'desktopAnswerQuestion'
+      | 'desktopProjectAdd'
+  }
+>
+
+export type DesktopPending = { approvals: ReadonlyArray<PendingApproval>; questions: ReadonlyArray<PendingQuestion> }
+
+export type DesktopInput = {
+  threads: ReadonlyArray<Thread>
+  projects: ReadonlyArray<Project>
+  approvals: Record<string, ReadonlyArray<PendingApproval>>
+  questions: Record<string, ReadonlyArray<PendingQuestion>>
+  providers: RemoteProviders
+  watched: ReadonlySet<string>
+}
+
+export type DesktopPublished = {
+  heads: Map<string, { thread: Thread; json: string }>
+  items: Map<string, ReadonlyArray<ChatItem>>
+  pending: Map<string, DesktopPending>
+  projects: ReadonlyArray<Project>
+  providers: string
+}
+
+export type ItemsChange = { items: Array<ChatItem>; removed: Array<string>; reset: boolean }

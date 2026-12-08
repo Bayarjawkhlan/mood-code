@@ -17,6 +17,17 @@ pub enum ListenMode {
     #[default]
     All,
     Tailscale,
+    // Reached only through an SSH tunnel from another desktop.
+    Localhost,
+}
+
+// Set by which pairing the device redeemed, never by what it claims; devices saved before desktops are phones.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DeviceKind {
+    #[default]
+    Phone,
+    Desktop,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,6 +40,8 @@ pub struct PairedDevice {
     pub paired_at: u64,
     #[serde(default)]
     pub last_seen_at: Option<u64>,
+    #[serde(default)]
+    pub kind: DeviceKind,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -190,6 +203,7 @@ mod tests {
         assert_eq!(config.port, 50000);
         assert_eq!(config.listen, ListenMode::Tailscale);
         assert_eq!(config.device("d1").unwrap().name, "Pixel");
+        assert_eq!(config.device("d1").unwrap().kind, DeviceKind::Phone);
         let again = parse(&serde_json::to_vec(&config).unwrap()).unwrap();
         assert_eq!(again, config);
     }

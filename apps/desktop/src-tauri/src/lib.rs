@@ -2,9 +2,11 @@ mod agents;
 mod app;
 mod appearance;
 mod automation;
+mod environments;
 mod error;
 mod formatter;
 mod git;
+mod lsp;
 pub mod memory;
 mod providers;
 mod remote;
@@ -18,6 +20,7 @@ mod workspace;
 pub fn run() {
     let providers = providers::Providers::default();
     let remote = remote::Remote::default();
+    let environments = environments::Environments::default();
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -26,9 +29,11 @@ pub fn run() {
         .manage(agents::RunsState::default())
         .manage(agents::SessionHost::new(providers.clone()))
         .manage(providers.clone())
+        .manage(providers::usage::scan::UsageLogs::default())
         .manage(workspace::fs::WatcherState::default())
         .manage(voice::VoiceState::default())
         .manage(formatter::FormatterDownloads::default())
+        .manage(lsp::LanguageServers::default())
         .manage(terminal::Terminals::default())
         .manage(terminal::history::History::default())
         .manage(workspace::search::Searches::default())
@@ -41,6 +46,7 @@ pub fn run() {
         .manage(automation::limit_resume::LimitResumes::default())
         .manage(app::updates::Updates::default())
         .manage(remote.clone())
+        .manage(environments.clone())
         .on_window_event(terminal::on_window_event)
         .on_page_load(remote::on_page_load)
         .on_window_event(app::tray::on_window_event)
@@ -55,6 +61,7 @@ pub fn run() {
             automation::limit_resume::start(app.handle());
             git::source_control::warm_git_probe(app.handle());
             remote.init(app.handle(), app::store::data_dir(app.handle())?);
+            environments.init(app.handle(), app::store::data_dir(app.handle())?);
             Ok(())
         });
     #[cfg(target_os = "macos")]
@@ -75,6 +82,10 @@ pub fn run() {
             workspace::fs::watch_dir,
             workspace::fs::fs_create_file,
             workspace::fs::fs_create_dir,
+            workspace::fs::fs_copy,
+            workspace::fs::fs_move,
+            workspace::fs::fs_rename,
+            workspace::fs::fs_trash,
             workspace::fs::fs_resolve_paths,
             formatter::format_resolve,
             formatter::format_text,
@@ -82,6 +93,9 @@ pub fn run() {
             formatter::formatters_status,
             formatter::formatter_download,
             formatter::formatter_uninstall,
+            lsp::lsp_start,
+            lsp::lsp_send,
+            lsp::lsp_stop,
             git::git_status,
             git::git_init,
             git::git_diff_summary,
@@ -101,6 +115,15 @@ pub fn run() {
             git::issues::issues_list,
             git::issues::issues_view,
             git::issues::issues_labels,
+            git::pull_requests::pr_repos,
+            git::pull_requests::pr_list,
+            git::pull_requests::pr_view,
+            git::pull_requests::pr_files,
+            git::pull_requests::pr_file_text,
+            git::pull_requests::pr_states,
+            git::pull_requests::pr_labels,
+            git::pull_requests::pr_reviewer_candidates,
+            git::pull_requests::pr_action,
             git::source_control::git_tool_status,
             git::source_control::scm_provider_status,
             simulators::simulator_tools,
@@ -108,6 +131,8 @@ pub fn run() {
             simulators::simulator_open,
             simulators::simulator_shutdown,
             simulators::simulator_erase,
+            simulators::engine::simulator_engine,
+            simulators::engine::simulator_screenshot_url,
             workspace::projects::project_icon,
             workspace::projects::image_data_url,
             workspace::projects::scratch_dir,
@@ -125,6 +150,7 @@ pub fn run() {
             agents::host::session_interrupt,
             agents::host::session_set_options,
             agents::host::agent_answer_approval,
+            agents::host::agent_answer_question,
             agents::attachments::agent_inspect_paths,
             agents::host::session_rewind,
             agents::host::session_fork,
@@ -143,6 +169,7 @@ pub fn run() {
             providers::accounts::accounts_detect,
             providers::accounts::account_inspect,
             providers::usage::usage_read,
+            providers::usage::dashboard::usage_dashboard,
             automation::limit_resume::limit_resume_set,
             automation::limit_resume::limit_resume_clear,
             git::checkpoints::checkpoint_create,
@@ -195,6 +222,28 @@ pub fn run() {
             remote::remote_publish,
             remote::remote_file_list,
             remote::remote_file_read,
+            remote::remote_file_write,
+            remote::remote_file_create,
+            remote::remote_file_rename,
+            remote::remote_file_trash,
+            remote::remote_file_transfer,
+            remote::remote_files_watch,
+            remote::remote_files_unwatch,
+            remote::remote_project_folder,
+            remote::remote_terminal_relay,
+            environments::environments_list,
+            environments::environments_attach,
+            environments::environment_probe,
+            environments::environment_pair,
+            environments::environment_pair_cancel,
+            environments::environment_ssh_hosts,
+            environments::environment_ssh_probe,
+            environments::environment_ssh_pair,
+            environments::environment_rename,
+            environments::environment_remove,
+            environments::environment_reconnect,
+            environments::environment_request,
+            environments::environment_update,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
@@ -202,7 +251,9 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
                 app.state::<agents::SessionHost>().kill_servers_now();
+                app.state::<lsp::LanguageServers>().kill_all_now();
                 app.state::<remote::Remote>().shutdown();
+                environments::shutdown(app);
             }
             app::tray::on_run_event(app, event);
         });

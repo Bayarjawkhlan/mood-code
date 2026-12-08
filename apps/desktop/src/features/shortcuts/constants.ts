@@ -1,13 +1,14 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 
-export const COMMAND_CATEGORIES = ['General', 'View', 'Thread', 'Editor', 'Terminal', 'Scripts'] as const
+export const COMMAND_CATEGORIES = ['General', 'View', 'Thread', 'Editor', 'Files', 'Terminal', 'Scripts'] as const
 
 export const CATEGORY_LABELS: Record<(typeof COMMAND_CATEGORIES)[number], MessageDescriptor> = {
   General: msg`General`,
   View: msg`View`,
   Thread: msg`Thread`,
   Editor: msg`Editor`,
+  Files: msg`Files`,
   Terminal: msg`Terminal`,
   Scripts: msg`Scripts`
 }
@@ -19,7 +20,7 @@ export const ISSUES_URL = 'https://github.com/Bayarjawkhlan/mood-code/issues/new
 // How long the recorder waits after a first step for a second key before recording a single combination.
 export const SECOND_STEP_MS = 1000
 
-export const COMMAND_WHENS = ['always', 'terminal', 'editor', 'composer', 'thread'] as const
+export const COMMAND_WHENS = ['always', 'terminal', 'editor', 'files', 'composer', 'thread'] as const
 
 // Bump with a new entry in OLD_DEFAULTS whenever a default changes.
 export const DEFAULTS_VERSION = 1

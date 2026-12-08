@@ -3,7 +3,7 @@ import { memo, useRef } from 'react'
 import { Pressable, View } from 'react-native'
 
 import { Trans, useLingui } from '@lingui/react/macro'
-import type { ProjectView, ThreadSummary } from '@mood-code/protocol'
+import type { ProjectView, PullRequestView, ThreadSummary } from '@mood-code/protocol'
 import { router } from 'expo-router'
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable'
 
@@ -94,6 +94,15 @@ function StatusLabel({ thread, now }: { thread: ThreadSummary; now: number }) {
         </Txt>
       </View>
     )
+  if ((thread.pendingQuestions ?? 0) > 0 && thread.pendingApprovals === 0)
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+        <Icon name='bubble' size={15} color={theme.warning} />
+        <Txt variant='meta' weight='semibold' color={theme.warning}>
+          <Trans>Needs input</Trans>
+        </Txt>
+      </View>
+    )
   if (thread.status === 'waitingApproval' || thread.pendingApprovals > 0)
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -135,14 +144,39 @@ function StatusLabel({ thread, now }: { thread: ThreadSummary; now: number }) {
   )
 }
 
-type RowProps = { thread: ThreadSummary; project: ProjectView | undefined; now: number }
+function PullRequestBadge({ pullRequest }: { pullRequest: PullRequestView }) {
+  const theme = useTheme()
+  const { t } = useLingui()
+  const { number } = pullRequest
+  const color = {
+    open: theme.success,
+    draft: theme.textSecondary,
+    merged: theme.merged,
+    closed: theme.danger
+  }[pullRequest.state]
+  return (
+    <View
+      accessible
+      accessibilityLabel={t`Pull request #${number}`}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
+    >
+      <Icon name='pullRequest' size={12} color={color} />
+      <Txt variant='small' color={color} style={{ fontVariant: ['tabular-nums'] }}>
+        #{number}
+      </Txt>
+    </View>
+  )
+}
 
-export const ThreadRow = memo(function ThreadRow({ thread, project, now }: RowProps) {
+type RowProps = { thread: ThreadSummary; project: ProjectView | undefined; environment?: string; now: number }
+
+export const ThreadRow = memo(function ThreadRow({ thread, project, environment, now }: RowProps) {
   const theme = useTheme()
   const { t } = useLingui()
   const faded = thread.status === 'running'
   const queued = thread.queued
   const preview = thread.preview || ' '
+  const projectName = project?.name ?? t`No project`
   return (
     <Swipe thread={thread}>
       <Pressable
@@ -156,7 +190,7 @@ export const ThreadRow = memo(function ThreadRow({ thread, project, now }: RowPr
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: faded ? 0.55 : 1 }}>
               <ProjectIcon project={project} size={14} />
               <Txt variant='meta' tone='secondary' numberOfLines={1} style={{ flexShrink: 1 }}>
-                {project?.name ?? t`No project`}
+                {environment ? `${projectName} · ${environment}` : projectName}
               </Txt>
               {thread.pinned ? <Icon name='pin' size={11} color={theme.textTertiary} /> : null}
             </View>
@@ -170,6 +204,7 @@ export const ThreadRow = memo(function ThreadRow({ thread, project, now }: RowPr
               <Txt variant='small' tone='secondary' numberOfLines={1} style={{ flex: 1 }}>
                 {thread.queued > 0 ? t`${queued} queued · ${preview}` : preview}
               </Txt>
+              {thread.pullRequest ? <PullRequestBadge pullRequest={thread.pullRequest} /> : null}
               <ProviderMark agent={thread.agent} />
             </View>
           </View>

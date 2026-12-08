@@ -2,12 +2,12 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use sha2::{Digest, Sha512};
 pub use x25519_dalek::{PublicKey, StaticSecret};
-use zeroize::Zeroizing;
+pub use zeroize::Zeroizing;
 
 use crate::cipher::{Opener, Sealer, open_with, seal_with};
 use crate::envelope::{
-    AcceptPayload, ConnectPayload, HandshakeFrame, HandshakeMode, Hs1, Hs2, HsError,
-    MAX_HANDSHAKE_FRAME_BYTES, PairPayload,
+    AcceptPayload, ConnectPayload, DesktopKey, HandshakeFrame, HandshakeMode, Hs1, Hs2, HsError,
+    KeyRequest, MAX_HANDSHAKE_FRAME_BYTES, PairPayload,
 };
 use crate::errors::ErrorCode;
 use crate::{MIN_PROTOCOL_VERSION, PROTOCOL_VERSION};
@@ -18,6 +18,12 @@ pub const LABEL_K2: &[u8] = b"mcr1/k2";
 pub const LABEL_TRANSPORT: &[u8] = b"mcr1/session";
 pub const TOKEN_ID_BYTES: usize = 16;
 pub const PAIR_SECRET_BYTES: usize = 32;
+pub const LABEL_CODE_TOKEN: &[u8] = b"mcr1/code-token";
+pub const LABEL_CODE_SECRET: &[u8] = b"mcr1/code-secret";
+pub const PAIR_CODE_CHARS: usize = 16;
+// No I, O, 0 or 1, so a code read off another screen is never mistyped; 32 symbols give 80 bits, since the token id
+// in hs1 lets anyone who sees it test guesses offline.
+pub const PAIR_CODE_ALPHABET: &[u8; 32] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 pub type TokenId = [u8; TOKEN_ID_BYTES];
 pub type PairSecret = Zeroizing<[u8; PAIR_SECRET_BYTES]>;
@@ -69,7 +75,7 @@ pub fn decode<const N: usize>(text: &str) -> Result<[u8; N]> {
     })
 }
 
-pub(crate) fn decode_vec(text: &str) -> Result<Vec<u8>> {
+pub fn decode_vec(text: &str) -> Result<Vec<u8>> {
     URL_SAFE_NO_PAD
         .decode(text)
         .map_err(|error| HandshakeError::Malformed(error.to_string()))
@@ -207,6 +213,62 @@ fn to_json<T: serde::Serialize>(value: &T) -> Vec<u8> {
     serde_json::to_vec(value).expect("handshake types always serialize")
 }
 
+// Uppercases and drops spaces and dashes; None unless exactly PAIR_CODE_CHARS symbols of the alphabet remain.
+pub fn normalize_pair_code(code: &str) -> Option<String> {
+    let cleaned: String = code
+        .chars()
+        .filter(|char| !char.is_whitespace() && *char != '-')
+        .map(|char| char.to_ascii_uppercase())
+        .collect();
+    let valid = cleaned.len() == PAIR_CODE_CHARS
+        && cleaned
+            .bytes()
+            .all(|byte| PAIR_CODE_ALPHABET.contains(&byte));
+    valid.then_some(cleaned)
+}
+
+pub fn random_pair_code() -> Result<String> {
+    let bytes = random_bytes::<PAIR_CODE_CHARS>()?;
+    Ok(bytes
+        .iter()
+        .map(|byte| PAIR_CODE_ALPHABET[usize::from(*byte) % PAIR_CODE_ALPHABET.len()] as char)
+        .collect())
+}
+
+// The pair token and secret of a desktop pairing code, so a code typed by hand is enough to run pair mode.
+pub fn code_token(code: &str) -> Result<(TokenId, PairSecret)> {
+    let code = normalize_pair_code(code)
+        .ok_or_else(|| HandshakeError::Malformed("not a pairing code".into()))?;
+    let token = kdf(LABEL_CODE_TOKEN, &[code.as_bytes()]);
+    let mut token_id = [0u8; TOKEN_ID_BYTES];
+    token_id.copy_from_slice(&token[..TOKEN_ID_BYTES]);
+    let secret = kdf(LABEL_CODE_SECRET, &[code.as_bytes()]);
+    Ok((token_id, secret))
+}
+
+pub fn key_request_frame(protocol_version: u16) -> Vec<u8> {
+    to_json(&HandshakeFrame::KeyRequest(KeyRequest { protocol_version }))
+}
+
+pub fn is_key_request(raw: &[u8]) -> bool {
+    matches!(parse_frame(raw), Ok(HandshakeFrame::KeyRequest(_)))
+}
+
+pub fn desktop_key_frame(desktop: &PublicKey, machine_name: &str) -> Vec<u8> {
+    to_json(&HandshakeFrame::DesktopKey(DesktopKey {
+        k: encode(desktop.as_bytes()),
+        n: machine_name.to_owned(),
+    }))
+}
+
+pub fn parse_desktop_key(raw: &[u8]) -> Result<(PublicKey, String)> {
+    match parse_frame(raw)? {
+        HandshakeFrame::DesktopKey(key) => Ok((PublicKey::from(decode::<32>(&key.k)?), key.n)),
+        HandshakeFrame::HsError(error) => Err(HandshakeError::Refused(error)),
+        _ => Err(HandshakeError::UnexpectedFrame("desktopKey")),
+    }
+}
+
 pub fn hs_error_frame(code: ErrorCode, message: impl Into<String>) -> Vec<u8> {
     to_json(&HandshakeFrame::HsError(HsError {
         code,
@@ -329,7 +391,11 @@ impl DeviceHandshake {
         let hs2 = match parse_frame(hs2_raw)? {
             HandshakeFrame::Hs2(hs2) => hs2,
             HandshakeFrame::HsError(error) => return Err(HandshakeError::Refused(error)),
-            HandshakeFrame::Hs1(_) => return Err(HandshakeError::UnexpectedFrame("hs2")),
+            HandshakeFrame::Hs1(_)
+            | HandshakeFrame::KeyRequest(_)
+            | HandshakeFrame::DesktopKey(_) => {
+                return Err(HandshakeError::UnexpectedFrame("hs2"));
+            }
         };
         let desktop_ephemeral = PublicKey::from(decode::<32>(&hs2.e)?);
         let k2 = derive_k2(
@@ -612,6 +678,93 @@ mod tests {
         let (accepted, device_keys) = device.finish(&hs2).unwrap();
         assert_eq!(accepted.device_id, "dev-new");
         assert_channels_work(device_keys, desktop_keys);
+    }
+
+    #[test]
+    fn pairing_codes_normalize_and_derive_a_stable_token() {
+        assert_eq!(
+            normalize_pair_code(" abcd-efgh-jklm-npqr ").as_deref(),
+            Some("ABCDEFGHJKLMNPQR")
+        );
+        assert_eq!(normalize_pair_code("ABCDEFGH"), None);
+        assert_eq!(normalize_pair_code("ABCDEFGHJKLMNPQ"), None);
+        assert_eq!(normalize_pair_code("ABCDEFGHJKLMNPQRS"), None);
+        assert_eq!(normalize_pair_code("ABCDEFGHJKLMNPQ0"), None);
+        assert_eq!(normalize_pair_code("ABCDEFGHJKLMNPQI"), None);
+        let (token, secret) = code_token("abcd-efgh-jklm-npqr").unwrap();
+        let (again, same) = code_token("ABCDEFGHJKLMNPQR").unwrap();
+        assert_eq!(token, again);
+        assert_eq!(*secret, *same);
+        let (other, _) = code_token("ABCDEFGHJKLMNPQS").unwrap();
+        assert_ne!(token, other);
+        assert!(code_token("short").is_err());
+        let code = random_pair_code().unwrap();
+        assert_eq!(normalize_pair_code(&code), Some(code));
+    }
+
+    #[test]
+    fn a_code_pairing_runs_pair_mode_with_the_derived_token() {
+        let desktop = secret(1);
+        let (token_id, pair_secret) = code_token("WXYZ2345ABCDEFGH").unwrap();
+        let mode = DeviceMode::Pair {
+            token_id,
+            pair_secret,
+            device_name: "Studio".into(),
+            platform: "macos".into(),
+        };
+        let (hs1, device) = device_hs1(
+            &PublicKey::from(&desktop),
+            secret(2),
+            secret(5),
+            PROTOCOL_VERSION,
+            mode,
+        )
+        .unwrap();
+        let received = ReceivedHs1::parse(&hs1).unwrap();
+        let (stored_token, stored_secret) = code_token("wxyz-2345-abcd-efgh").unwrap();
+        assert_eq!(received.token_id(), Some(&stored_token));
+        let (wrong_token, wrong_secret) = code_token("WXYZ2345ABCDEFGJ").unwrap();
+        assert_ne!(received.token_id(), Some(&wrong_token));
+        assert!(matches!(
+            ReceivedHs1::parse(&hs1)
+                .unwrap()
+                .open(&desktop, Some(&wrong_secret)),
+            Err(HandshakeError::Rejected)
+        ));
+        let opened = received.open(&desktop, Some(&stored_secret)).unwrap();
+        let (hs2, desktop_keys) = opened
+            .accept(&desktop, secret(6), Acceptance::Pair { device_id: "mac-2" })
+            .unwrap();
+        let (accepted, device_keys) = device.finish(&hs2).unwrap();
+        assert_eq!(accepted.device_id, "mac-2");
+        assert_channels_work(device_keys, desktop_keys);
+    }
+
+    #[test]
+    fn the_key_request_returns_the_desktop_key_and_nothing_else() {
+        let request = key_request_frame(PROTOCOL_VERSION);
+        assert!(is_key_request(&request));
+        assert!(!is_key_request(
+            b"{\"kind\":\"hs2\",\"e\":\"\",\"box\":\"\"}"
+        ));
+        assert!(!is_key_request(&vec![b' '; MAX_HANDSHAKE_FRAME_BYTES + 1]));
+        assert!(matches!(
+            ReceivedHs1::parse(&request),
+            Err(HandshakeError::UnexpectedFrame("hs1"))
+        ));
+        let desktop = PublicKey::from(&secret(1));
+        let (key, name) = parse_desktop_key(&desktop_key_frame(&desktop, "Studio")).unwrap();
+        assert_eq!(key, desktop);
+        assert_eq!(name, "Studio");
+        let refused = hs_error_frame(ErrorCode::NotFound, "no code");
+        assert!(matches!(
+            parse_desktop_key(&refused),
+            Err(HandshakeError::Refused(_))
+        ));
+        assert!(matches!(
+            parse_desktop_key(&request),
+            Err(HandshakeError::UnexpectedFrame("desktopKey"))
+        ));
     }
 
     #[test]

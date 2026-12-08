@@ -6,9 +6,11 @@ import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { useSettings } from '@/features/settings/store'
 import { useSplits } from '@/features/splits/store'
-import { useApprovals } from '@/features/threads/store'
+import { questionsSummary } from '@/features/threads/questions'
+import { useApprovals, useQuestions } from '@/features/threads/store'
 import {
   answerApproval,
+  answerQuestion,
   choiceProvider,
   deleteThread,
   newThreadChoice,
@@ -418,6 +420,9 @@ const timeOutApproval = (threadId: string) => {
   for (const approval of useApprovals.getState().byThread[threadId] ?? []) {
     void answerApproval(threadId, approval.requestId, 'deny')
   }
+  for (const question of useQuestions.getState().byThread[threadId] ?? []) {
+    void answerQuestion(threadId, question.requestId, null)
+  }
   stopTurn(threadId)
   const minutes = APPROVAL_TIMEOUT_MS / 60_000
   const reason = plural(minutes, {
@@ -427,11 +432,13 @@ const timeOutApproval = (threadId: string) => {
   finishRun(entry.scheduleId, entry.run, thread, reason)
 }
 
-// No one may be at the computer during a run, so a wait for approval has a deadline.
-const watchApprovals = (byThread: Record<string, ReadonlyArray<unknown>>) => {
-  const waiting = new Set(
-    running.flatMap(({ run }) => (run.threadId && (byThread[run.threadId]?.length ?? 0) > 0 ? [run.threadId] : []))
-  )
+const isWaiting = (threadId: string) =>
+  (useApprovals.getState().byThread[threadId]?.length ?? 0) > 0 ||
+  (useQuestions.getState().byThread[threadId]?.length ?? 0) > 0
+
+// No one may be at the computer during a run, so a wait for approval or an answer has a deadline.
+const watchApprovals = () => {
+  const waiting = new Set(running.flatMap(({ run }) => (run.threadId && isWaiting(run.threadId) ? [run.threadId] : [])))
   for (const [threadId, timer] of approvalTimers) {
     if (waiting.has(threadId)) continue
     clearTimeout(timer)
@@ -453,7 +460,10 @@ export const startScheduler = () => {
   running = runningRuns()
   stops.push(
     useApprovals.subscribe((state, previous) => {
-      if (state.byThread !== previous.byThread) watchApprovals(state.byThread)
+      if (state.byThread !== previous.byThread) watchApprovals()
+    }),
+    useQuestions.subscribe((state, previous) => {
+      if (state.byThread !== previous.byThread) watchApprovals()
     }),
     useSchedules.subscribe((state, previous) => {
       if (state.schedules === previous.schedules) return
@@ -601,6 +611,8 @@ const itemText = (item: ChatItem) => {
       return `Tool ${item.name}: ${item.detail}${item.output ? `\n${item.output}` : ''}`
     case 'notice':
       return `Note: ${item.text}`
+    case 'questions':
+      return `Questions:\n${questionsSummary(item.questions, item.answers)}`
     case 'subThread':
     case 'memory':
       return ''

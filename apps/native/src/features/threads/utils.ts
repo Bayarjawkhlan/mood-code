@@ -1,4 +1,4 @@
-import type { ThreadSummary } from '@mood-code/protocol'
+import type { ProjectView, ThreadSummary } from '@mood-code/protocol'
 
 export type ThreadFilter = { projectId: string | null; query: string }
 
@@ -19,4 +19,12 @@ export function splitThreads(threads: Record<string, ThreadSummary>, filter: Thr
   active.sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.lastActivityAt - a.lastActivityAt)
   settled.sort((a, b) => (b.settledAt ?? b.lastActivityAt) - (a.settledAt ?? a.lastActivityAt))
   return { active, settled }
+}
+
+// The desktop's own projects have no environment name; null stands for them. Two or more means the desktop relays
+// threads from other computers, so lists name the machine and a new thread asks which one runs it.
+export function environmentNames(projects: readonly ProjectView[]): (string | null)[] {
+  const names = new Set<string | null>([null])
+  for (const project of projects) if (!project.archived) names.add(project.environmentName ?? null)
+  return [...names]
 }

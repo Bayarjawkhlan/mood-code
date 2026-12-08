@@ -128,6 +128,7 @@ mod tests {
             ConnHandle::new(
                 format!("d{id}"),
                 PeerKind::Local,
+                false,
                 tx,
                 close,
                 Default::default(),

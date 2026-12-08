@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Outlet, createRootRoute, useParams } from '@tanstack/react-router'
+import { Outlet, createRootRoute, useParams, useRouter } from '@tanstack/react-router'
 import { usePanelRef } from 'react-resizable-panels'
 import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
@@ -7,11 +7,15 @@ import { EditorPanel } from '@/features/editor/components/editor-panel'
 import { QuickOpen } from '@/features/editor/components/quick-open'
 import { SaveChangesDialog } from '@/features/editor/components/save-changes-dialog'
 import { useHasTabs } from '@/features/editor/store'
+import { AddProjectDialog } from '@/features/environments/components/add-project-dialog'
+import { onFilesChanged, watchEnvironments, watchFolder } from '@/features/environments/utils'
 import { useFiles } from '@/features/files/store'
 import { BranchGuardDialog } from '@/features/git/components/branch-guard-dialog'
 import { CommitDialog } from '@/features/git/components/commit-dialog'
 import { useGit } from '@/features/git/store'
 import { watchMemory } from '@/features/memory/utils'
+import { PullRequestsDialog } from '@/features/pull-requests/components/pull-requests-dialog'
+import { watchPullRequests } from '@/features/pull-requests/utils'
 import { watchRemote } from '@/features/remote/utils'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
 import { startScheduler } from '@/features/schedules/utils'
@@ -33,22 +37,27 @@ import { watchTerminalFocus } from '@/features/terminal/utils'
 import { GrantDirsDialog } from '@/features/threads/components/grant-dirs-dialog'
 import { watchAutoSettle, watchKeepAwake, watchLimitResumes } from '@/features/threads/utils'
 import { watchUpdates } from '@/features/updates/utils'
+import { UsageDashboard } from '@/features/usage/components/usage-dashboard'
 import { useWorkspace } from '@/features/workspace/store'
 import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspace/utils'
-import { ipc } from '@/lib/ipc'
 
 export const Route = createRootRoute({ component: Page })
 
 function Page() {
   const { threadId } = useParams({ strict: false })
+  const router = useRouter()
 
-  const rootPath = useActiveLocation()?.root ?? null
+  const location = useActiveLocation()
+  const shownRoot = location?.root ?? null
+  // Git, the folder watcher and the commit dialogs only work on this Mac's folders.
+  const rootPath = location?.environmentId === undefined ? shownRoot : null
   const hasEditor = useHasTabs()
   const resetFiles = useFiles((state) => state.reset)
   const refreshFiles = useFiles((state) => state.refreshLoaded)
   const refreshGit = useGit((state) => state.refresh)
   const draftOpen = useWorkspace((state) => state.draftOpen)
-  const sidebarOpen = useLayout((state) => state.sidebarOpen)
+  const isIdeView = useLayout((state) => state.ideView !== null)
+  const sidebarOpen = useLayout((state) => state.sidebarOpen && state.ideView === null)
   const rightSidebarOpen = useLayout((state) => state.rightSidebarOpen)
   const terminalOpen = useLayout((state) => state.terminalOpen)
   const zoom = useLayout((state) => state.zoom)
@@ -77,9 +86,25 @@ function Page() {
 
   useEffect(() => watchRemote(), [])
 
+  useEffect(() => watchEnvironments(), [])
+
+  useEffect(() => watchPullRequests(), [])
+
   useEffect(() => watchMemory(), [])
 
   useEffect(() => startScheduler(), [])
+
+  // Opening a thread or a draft always navigates; IDE view turns off once the route has changed, since the thread area
+  // mounting on the old route would close the draft. The launch load has no `fromLocation` and keeps IDE view.
+  useEffect(
+    () =>
+      router.subscribe('onResolved', ({ fromLocation, toLocation }) => {
+        if (!fromLocation) return
+        const opensThread = toLocation.pathname.startsWith('/threads') || useWorkspace.getState().draftOpen
+        if (opensThread) useLayout.getState().leaveIdeView()
+      }),
+    [router]
+  )
 
   useEffect(() => {
     applyZoom(zoom)
@@ -88,12 +113,12 @@ function Page() {
   useEffect(() => {
     resetFiles()
     void refreshGit(rootPath)
-    if (rootPath) ipc.watchDir(rootPath).catch((error: unknown) => console.error('Watch failed', error))
-  }, [rootPath, resetFiles, refreshGit])
+    return shownRoot ? watchFolder(shownRoot) : undefined
+  }, [shownRoot, rootPath, resetFiles, refreshGit])
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
-    const unlisten = ipc.onFsChanged(() => {
+    const unlisten = onFilesChanged(() => {
       clearTimeout(timer)
       timer = setTimeout(() => {
         void refreshFiles()
@@ -125,8 +150,9 @@ function Page() {
     if (isUserInteraction && height) setTerminalHeight(height)
   }
 
-  const hasEditorArea = hasEditor || terminalOpen
-  const hasThreadArea = threadId !== undefined || draftOpen || !hasEditorArea
+  const hasEditorPanel = hasEditor || isIdeView
+  const hasEditorArea = hasEditorPanel || terminalOpen
+  const hasThreadArea = !isIdeView && (threadId !== undefined || draftOpen || !hasEditorArea)
   return (
     <>
       <ResizablePanelGroup orientation='horizontal' className='h-full' onLayoutChanged={handleOuterLayoutChanged}>
@@ -167,12 +193,12 @@ function Page() {
                     className='h-full'
                     onLayoutChanged={handleEditorAreaLayoutChanged}
                   >
-                    {hasEditor ? (
+                    {hasEditorPanel ? (
                       <ResizablePanel id='editor' minSize={120}>
                         <EditorPanel />
                       </ResizablePanel>
                     ) : null}
-                    {hasEditor && terminalOpen ? <ResizableHandle /> : null}
+                    {hasEditorPanel && terminalOpen ? <ResizableHandle /> : null}
                     {terminalOpen ? (
                       <RememberedPanel id='bottom-panel' sizeKey='terminalHeight' panelRef={terminalRef} minSize={100}>
                         <TerminalPanel />
@@ -202,6 +228,7 @@ function Page() {
       <ShortcutHandler />
       <QuickOpen />
       <SaveChangesDialog />
+      <AddProjectDialog />
       <GrantDirsDialog />
       {rootPath === null ? null : (
         <>
@@ -213,6 +240,8 @@ function Page() {
       <NewThreadPalette />
       <SettingsDialog />
       <SimulatorPicker />
+      <UsageDashboard />
+      <PullRequestsDialog />
       <ThreadDragLayer />
       <QuitHandler />
     </>

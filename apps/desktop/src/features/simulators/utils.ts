@@ -32,6 +32,8 @@ export const isPlatformShown = (tools: SimulatorTools | null, platform: SimPlatf
 const isReady = (tools: SimulatorTools | null, platform: SimPlatform) =>
   platform === 'ios' ? tools?.ios.type === 'ready' : tools?.android.type === 'ready'
 
+export const canDriveDevices = (tools: SimulatorTools) => isReady(tools, 'ios') || isReady(tools, 'android')
+
 const latestLoad: Record<SimPlatform, number> = { ios: 0, android: 0 }
 let transitionTimer: number | null = null
 

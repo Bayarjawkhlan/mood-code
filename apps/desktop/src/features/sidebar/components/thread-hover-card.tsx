@@ -1,8 +1,12 @@
 import { useLingui } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { useEnvironments } from '@/features/environments/store'
+import { withEnvironment } from '@/features/environments/utils'
 import { useProviders } from '@/features/models/store'
 import { choiceLabel, providerLabel } from '@/features/models/utils'
+import { PrStateIcon } from '@/features/pull-requests/components/pr-state-icon'
+import { useSettings } from '@/features/settings/store'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
 import { threadRootIn } from '@/features/threads/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
@@ -39,6 +43,8 @@ const HoverCardBody = ({ thread, project }: HoverCardBodyProps) => {
   const { t } = useLingui()
   const root = useWorkspace((state) => threadRootIn(state.projects, thread))
   const models = useProviders((state) => (thread.choice ? state.catalogs[thread.choice.instanceId]?.models : undefined))
+  const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
+  const environments = useEnvironments((state) => state.environments)
 
   const [branch, setBranch] = useState<string | null>(null)
 
@@ -59,7 +65,9 @@ const HoverCardBody = ({ thread, project }: HoverCardBodyProps) => {
     <>
       <span className='truncate text-[0.8125rem] font-medium text-foreground'>{thread.title}</span>
       <div className='flex flex-col gap-1.5 text-[0.8125rem] text-muted-foreground'>
-        <CardLine icon={<ProjectAvatar project={project} size='sm' />}>{project?.name ?? t`No project`}</CardLine>
+        <CardLine icon={<ProjectAvatar project={project} size='sm' />}>
+          {withEnvironment(project?.name ?? t`No project`, thread.environmentId, environments)}
+        </CardLine>
         {branch ? (
           <CardLine icon={<GitBranchIcon className='size-4' />} className='text-muted-foreground/80'>
             {branch}
@@ -71,6 +79,16 @@ const HoverCardBody = ({ thread, project }: HoverCardBodyProps) => {
         {running > 0 ? (
           <CardLine icon={<BotIcon className='size-4' />}>{subagentsRunningLabel(running)}</CardLine>
         ) : null}
+        {isGithubOn
+          ? (thread.pullRequests ?? []).map((pullRequest) => (
+              <CardLine
+                key={`${pullRequest.repo}#${pullRequest.number}`}
+                icon={<PrStateIcon state={pullRequest.state} className='size-4' />}
+              >
+                {`#${pullRequest.number} ${pullRequest.title ?? pullRequest.repo}`}
+              </CardLine>
+            ))
+          : null}
       </div>
     </>
   )

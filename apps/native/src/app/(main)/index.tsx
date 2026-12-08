@@ -17,7 +17,7 @@ import { Txt } from '@/components/text'
 import { forgetDesktop, reconnectNow } from '@/connection/session'
 import { refreshThreads } from '@/connection/sync'
 import { SettledDivider, SettledRow, ThreadRow } from '@/features/threads/thread-row'
-import { splitThreads } from '@/features/threads/utils'
+import { environmentNames, splitThreads } from '@/features/threads/utils'
 import { showActions } from '@/lib/action-sheet'
 import { appear, disappear, reflow } from '@/lib/motion'
 import { useNow } from '@/lib/use-now'
@@ -145,6 +145,8 @@ export default function ThreadsScreen() {
   const [refreshing, setRefreshing] = useState(false)
 
   const projectById = useMemo(() => new Map(projects.map((project) => [project.id, project])), [projects])
+  const machineName = useConnection((state) => state.hello?.machineName ?? '')
+  const showEnvironments = useMemo(() => environmentNames(projects).length > 1, [projects])
   const { active, settled } = useMemo(() => splitThreads(threads, { projectId, query }), [threads, projectId, query])
   const showSettled = settledOpen || query.trim().length > 0
 
@@ -264,7 +266,14 @@ export default function ThreadsScreen() {
         renderItem={({ item }) => {
           switch (item.type) {
             case 'active':
-              return <ThreadRow thread={item.thread} project={projectById.get(item.thread.projectId ?? '')} now={now} />
+              return (
+                <ThreadRow
+                  thread={item.thread}
+                  project={projectById.get(item.thread.projectId ?? '')}
+                  environment={showEnvironments ? (item.thread.environmentName ?? machineName) : undefined}
+                  now={now}
+                />
+              )
             case 'settled':
               return (
                 <SettledRow thread={item.thread} project={projectById.get(item.thread.projectId ?? '')} now={now} />

@@ -302,50 +302,49 @@ pub(crate) mod keychain {
 
     #[cfg(target_os = "macos")]
     mod platform {
-        use security_framework::item::{ItemClass, ItemSearchOptions, SearchResult};
+        use std::process::{Command, Stdio};
 
-        use super::Read;
+        use security_framework::item::{ItemClass, ItemSearchOptions};
+
+        use super::{Read, decode_security_output};
         use crate::error::{AppError, AppResult};
 
-        const ITEM_NOT_FOUND: i32 = -25300;
-        const USER_CANCELED: i32 = -128;
-        const AUTH_FAILED: i32 = -25293;
-        const INTERACTION_NOT_ALLOWED: i32 = -25308;
-
-        fn search(service: &str) -> ItemSearchOptions {
-            let mut options = ItemSearchOptions::new();
-            options
-                .class(ItemClass::generic_password())
-                .service(service)
-                .limit(1);
-            options
-        }
+        // `security` exits with the low byte of the keychain status: -25300, -128, -25293, -25308.
+        const ITEM_NOT_FOUND: i32 = 44;
+        const USER_CANCELED: i32 = 128;
+        const AUTH_FAILED: i32 = 51;
+        const INTERACTION_NOT_ALLOWED: i32 = 36;
 
         // Attributes are readable without the user's permission, so this never shows a keychain prompt.
         pub fn item_exists(service: &str) -> bool {
-            search(service)
+            ItemSearchOptions::new()
+                .class(ItemClass::generic_password())
+                .service(service)
+                .limit(1)
                 .load_attributes(true)
                 .search()
                 .is_ok_and(|items| !items.is_empty())
         }
 
-        // Reading the secret shows macOS's keychain prompt until the user picks "Always Allow".
+        // Claude Code's item trusts `/usr/bin/security`; reading in-process asks again after every rebuild.
         pub fn read(service: &str) -> AppResult<Read> {
-            match search(service).load_data(true).search() {
-                Ok(items) => Ok(items
-                    .into_iter()
-                    .find_map(|item| match item {
-                        SearchResult::Data(bytes) => Some(Read::Found(bytes)),
-                        _ => None,
-                    })
-                    .unwrap_or(Read::NotFound)),
-                Err(error) => match error.code() {
-                    ITEM_NOT_FOUND => Ok(Read::NotFound),
-                    USER_CANCELED | AUTH_FAILED | INTERACTION_NOT_ALLOWED => Ok(Read::Denied),
-                    code => Err(AppError::msg(format!(
-                        "Could not read the keychain (error {code})"
-                    ))),
-                },
+            let output = Command::new("/usr/bin/security")
+                .args(["find-generic-password", "-s", service, "-w"])
+                .stdin(Stdio::null())
+                .output()
+                .map_err(|error| {
+                    AppError::msg(format!("Could not run the keychain tool: {error}"))
+                })?;
+            match output.status.code() {
+                Some(0) => Ok(Read::Found(decode_security_output(&output.stdout))),
+                Some(ITEM_NOT_FOUND) => Ok(Read::NotFound),
+                Some(USER_CANCELED | AUTH_FAILED | INTERACTION_NOT_ALLOWED) => Ok(Read::Denied),
+                Some(code) => Err(AppError::msg(format!(
+                    "Could not read the keychain (security exited with {code})"
+                ))),
+                None => Err(AppError::msg(
+                    "Could not read the keychain: security was stopped",
+                )),
             }
         }
     }
@@ -364,12 +363,42 @@ pub(crate) mod keychain {
         }
     }
 
+    // `security -w` prints a secret with non-printable bytes as bare hex instead of the text.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub(super) fn decode_security_output(stdout: &[u8]) -> Vec<u8> {
+        let text = stdout.strip_suffix(b"\n").unwrap_or(stdout);
+        let is_hex = !text.is_empty()
+            && text.len().is_multiple_of(2)
+            && text.iter().all(u8::is_ascii_hexdigit);
+        if !is_hex {
+            return text.to_vec();
+        }
+        text.chunks(2)
+            .map(|pair| {
+                let digit = |byte: u8| (byte as char).to_digit(16).unwrap_or(0) as u8;
+                digit(pair[0]) << 4 | digit(pair[1])
+            })
+            .collect()
+    }
+
     pub use platform::{item_exists, read};
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn security_output_drops_the_newline_and_decodes_hex() {
+        use keychain::decode_security_output;
+        assert_eq!(
+            decode_security_output(b"{\"claudeAiOauth\":{}}\n"),
+            b"{\"claudeAiOauth\":{}}"
+        );
+        assert_eq!(decode_security_output(b"7b7d0a\n"), b"{}\n");
+        assert_eq!(decode_security_output(b"abc\n"), b"abc");
+        assert_eq!(decode_security_output(b"\n"), b"");
+    }
 
     #[test]
     fn keychain_service_follows_the_cli_naming_rule() {

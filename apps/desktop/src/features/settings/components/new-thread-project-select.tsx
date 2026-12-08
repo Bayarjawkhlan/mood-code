@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/select'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
-import { paletteProjects } from '@/features/workspace/utils'
+import { localProjects, paletteProjects } from '@/features/workspace/utils'
 import { NEW_THREAD_PROJECT } from '../constants'
 import { useSettings } from '../store'
 
@@ -22,7 +22,7 @@ export const NewThreadProjectSelect = ({ id, describedBy }: NewThreadProjectSele
   const update = useSettings((state) => state.update)
   const projects = useWorkspace((state) => state.projects)
 
-  const ordered = paletteProjects(projects)
+  const ordered = paletteProjects(localProjects(projects))
   const isKnown = value === NEW_THREAD_PROJECT.none || ordered.some((project) => project.id === value)
   return (
     <Select

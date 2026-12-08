@@ -10,6 +10,7 @@ import { SettingsRowFrame } from '@/features/settings/components/settings-card'
 import { CHEAPEST_MODEL } from '@/features/settings/constants'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useWorkspace } from '@/features/workspace/store'
+import { localProjects } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import type { MemoryNote } from '@/lib/ipc'
 import { FolderOpenIcon, PencilIcon, SearchIcon, Trash2Icon } from 'lucide-react'
@@ -227,7 +228,7 @@ const MemoryNotes = ({ vaultPath }: MemoryNotesProps) => {
   const [projectNames, setProjectNames] = useState<ReadonlyMap<string, string>>(new Map())
 
   useEffect(() => {
-    loadProjectNames(projects)
+    loadProjectNames(localProjects(projects))
       .then(setProjectNames)
       .catch((error: unknown) => console.error('Could not read memory project folders', error))
   }, [projects, notes])

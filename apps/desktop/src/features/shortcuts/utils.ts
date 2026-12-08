@@ -95,6 +95,8 @@ const FOCUS_SELECTORS: ReadonlyArray<[FocusContext, string]> = [
   ['palette', '[cmdk-root], [data-shortcut-context="palette"]'],
   ['terminal', '[data-terminal-panel]'],
   ['editor', '[data-shortcut-context="editor"]'],
+  // A tree row, not the tree: the inline name fields inside it keep their own keys.
+  ['files', '[data-shortcut-context="files"] [role="treeitem"]'],
   ['composer', '[data-composer-input]'],
   ['thread', '[data-shortcut-context="thread"]']
 ]
@@ -215,6 +217,8 @@ export const contextLabel = (when: CommandWhen) => {
       return t`In the terminal`
     case 'editor':
       return t`In the editor`
+    case 'files':
+      return t`In the Files tree`
     case 'composer':
       return t`In the message box`
     case 'thread':

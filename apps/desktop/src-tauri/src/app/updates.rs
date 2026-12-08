@@ -208,6 +208,42 @@ pub async fn update_install<R: Runtime>(
     Ok(())
 }
 
+// A paired desktop asks for this when the two apps run different versions. The answer goes back once the check is
+// done; downloading, installing and the restart carry on without anyone watching here.
+pub async fn update_in_background(app: AppHandle) -> AppResult<Option<String>> {
+    require_ready(&app)?;
+    let found = app
+        .updater()
+        .map_err(|error| AppError::msg(format!("Could not check for updates: {error}")))?
+        .check()
+        .await
+        .map_err(|error| AppError::msg(format!("Could not check for updates: {error}")))?;
+    let Some(update) = found else {
+        return Ok(None);
+    };
+    let version = update.version.clone();
+    tauri::async_runtime::spawn(async move {
+        let bytes = match update.download(|_, _| {}, || {}).await {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                eprintln!("The requested update did not download: {error}");
+                return;
+            }
+        };
+        #[cfg(windows)]
+        {
+            use tauri::Manager;
+            app.state::<crate::agents::SessionHost>().kill_servers_now();
+        }
+        match blocking(move || Ok(update.install(&bytes))).await {
+            Ok(Ok(())) => app.request_restart(),
+            Ok(Err(error)) => eprintln!("The requested update did not install: {error}"),
+            Err(error) => eprintln!("The requested update did not install: {error}"),
+        }
+    });
+    Ok(Some(version))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

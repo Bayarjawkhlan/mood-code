@@ -71,6 +71,15 @@ export const commands = [
     "decision": "once"
   },
   {
+    "type": "answerQuestion",
+    "threadId": "thr-1",
+    "requestId": "req-11",
+    "answers": [
+      "Blue",
+      "Cheese, Ham"
+    ]
+  },
+  {
     "type": "getSnoozeOptions"
   },
   {
@@ -123,6 +132,134 @@ export const commands = [
     "projectId": "proj-1",
     "path": "src/main.rs",
     "maxBytes": 65536
+  },
+  {
+    "type": "desktopSync"
+  },
+  {
+    "type": "desktopThread",
+    "threadId": "t1"
+  },
+  {
+    "type": "desktopSend",
+    "threadId": "t1",
+    "prompt": {
+      "text": "fix the build",
+      "images": []
+    }
+  },
+  {
+    "type": "desktopStart",
+    "projectId": "p1",
+    "choice": {
+      "instanceId": "claude",
+      "model": null,
+      "effort": null,
+      "fast": false,
+      "ultracode": false,
+      "access": "ask"
+    },
+    "prompt": {
+      "text": "fix the build",
+      "images": []
+    }
+  },
+  {
+    "type": "desktopSetChoice",
+    "threadId": "t1",
+    "choice": {
+      "instanceId": "claude",
+      "model": null,
+      "effort": null,
+      "fast": false,
+      "ultracode": false,
+      "access": "ask"
+    }
+  },
+  {
+    "type": "desktopAnswerQuestion",
+    "threadId": "t1",
+    "requestId": "q1",
+    "answers": [
+      "Yes"
+    ]
+  },
+  {
+    "type": "desktopAnswerQuestion",
+    "threadId": "t1",
+    "requestId": "q1",
+    "answers": null
+  },
+  {
+    "type": "fileWrite",
+    "projectId": "p1",
+    "path": "src/main.rs",
+    "text": "fn main() {}\n"
+  },
+  {
+    "type": "desktopTerminalOpen",
+    "cols": 120,
+    "rows": 32
+  },
+  {
+    "type": "fileCreate",
+    "projectId": "p1",
+    "path": "src/lib",
+    "directory": true
+  },
+  {
+    "type": "fileRename",
+    "projectId": "p1",
+    "path": "src/main.rs",
+    "name": "app.rs"
+  },
+  {
+    "type": "fileTrash",
+    "projectId": "p1",
+    "paths": [
+      "notes.txt",
+      "build"
+    ]
+  },
+  {
+    "type": "fileTransfer",
+    "projectId": "p1",
+    "paths": [
+      "README.md"
+    ],
+    "folder": "docs",
+    "mode": "copy"
+  },
+  {
+    "type": "fileTransfer",
+    "projectId": "p1",
+    "paths": [
+      "src/old.rs"
+    ],
+    "folder": "",
+    "mode": "move"
+  },
+  {
+    "type": "fileWatch",
+    "projectId": "p1"
+  },
+  {
+    "type": "fileUnwatch",
+    "projectId": "p1"
+  },
+  {
+    "type": "desktopFolderList",
+    "path": "code"
+  },
+  {
+    "type": "desktopProjectAdd",
+    "path": "code/app"
+  },
+  {
+    "type": "appUpdate"
+  },
+  {
+    "type": "desktopUnpair"
   }
 ] satisfies Array<Command>
 
@@ -155,6 +292,16 @@ export const results = [
         "color": "violet",
         "pinned": true,
         "archived": false
+      },
+      {
+        "id": "env-1~proj-2",
+        "name": "Server",
+        "path": "/home/me/server",
+        "shortName": "SE",
+        "color": "blue",
+        "pinned": false,
+        "archived": false,
+        "environmentName": "Studio"
       }
     ]
   },
@@ -197,7 +344,8 @@ export const results = [
         "limit": {
           "resetsAt": 1765080000000
         },
-        "preview": "Usage limit reached"
+        "preview": "Usage limit reached",
+        "environmentName": "Studio"
       }
     ]
   },
@@ -320,6 +468,71 @@ export const results = [
     "type": "answerApproval"
   },
   {
+    "type": "answerQuestion"
+  },
+  {
+    "type": "getThread",
+    "thread": {
+      "id": "thr-4",
+      "projectId": "proj-1",
+      "title": "Pick a colour",
+      "agent": "claude",
+      "status": "waitingApproval",
+      "turnStartedAt": 1765065500000,
+      "lastActivityAt": 1765065590000,
+      "unread": false,
+      "pinned": false,
+      "snoozedUntil": null,
+      "settledAt": null,
+      "pendingApprovals": 0,
+      "pendingQuestions": 1,
+      "queued": 0,
+      "subThreadsRunning": 0,
+      "limit": null,
+      "preview": ""
+    },
+    "approvals": [],
+    "questions": [
+      {
+        "requestId": "req-11",
+        "questions": [
+          {
+            "question": "Which color do you want?",
+            "header": "Color",
+            "options": [
+              {
+                "label": "Red",
+                "description": "Warm"
+              },
+              {
+                "label": "Blue",
+                "description": "Cool"
+              }
+            ],
+            "multiSelect": false
+          },
+          {
+            "question": "Which toppings do you want?",
+            "header": "Toppings",
+            "options": [
+              {
+                "label": "Cheese",
+                "description": "Cheese topping"
+              },
+              {
+                "label": "Ham",
+                "description": "Ham topping"
+              }
+            ],
+            "multiSelect": true
+          }
+        ]
+      }
+    ],
+    "queued": 0,
+    "subThreads": []
+  },
+  {
     "type": "getSnoozeOptions",
     "options": [
       {
@@ -400,6 +613,137 @@ export const results = [
     "binary": true,
     "size": 20480,
     "truncated": false
+  },
+  {
+    "type": "desktopSync",
+    "projects": [
+      {
+        "id": "p1",
+        "name": "app",
+        "path": "/Users/me/app"
+      }
+    ],
+    "threads": [
+      {
+        "id": "t1",
+        "projectId": "p1",
+        "title": "Fix the build",
+        "items": [],
+        "subThreads": []
+      }
+    ],
+    "pending": [
+      {
+        "threadId": "t1",
+        "approvals": [
+          {
+            "requestId": "a1",
+            "kind": "command",
+            "tool": "Bash",
+            "detail": "ls"
+          }
+        ],
+        "questions": []
+      }
+    ],
+    "providers": {
+      "instances": [],
+      "statuses": {}
+    }
+  },
+  {
+    "type": "desktopThread",
+    "thread": {
+      "id": "t1",
+      "projectId": "p1",
+      "title": "Fix the build",
+      "items": [
+        {
+          "id": "i1",
+          "kind": "assistant",
+          "text": "Done."
+        }
+      ],
+      "subThreads": []
+    },
+    "omitted": 0
+  },
+  {
+    "type": "desktopSend",
+    "disposition": "queued"
+  },
+  {
+    "type": "desktopStart",
+    "threadId": "t2"
+  },
+  {
+    "type": "desktopSetChoice"
+  },
+  {
+    "type": "fileWrite",
+    "path": "src/main.rs",
+    "size": 13
+  },
+  {
+    "type": "desktopTerminalOpen",
+    "terminalId": "7"
+  },
+  {
+    "type": "desktopAnswerQuestion"
+  },
+  {
+    "type": "fileCreate",
+    "path": "src/lib"
+  },
+  {
+    "type": "fileRename",
+    "path": "src/app.rs"
+  },
+  {
+    "type": "fileTrash"
+  },
+  {
+    "type": "fileTransfer",
+    "moves": [
+      {
+        "from": "README.md",
+        "to": "docs/README copy.md"
+      }
+    ]
+  },
+  {
+    "type": "fileWatch"
+  },
+  {
+    "type": "fileUnwatch"
+  },
+  {
+    "type": "desktopFolderList",
+    "home": "/Users/me",
+    "path": "code",
+    "folders": [
+      "app",
+      "site"
+    ]
+  },
+  {
+    "type": "desktopProjectAdd",
+    "project": {
+      "id": "p3",
+      "name": "app",
+      "path": "/Users/me/code/app"
+    }
+  },
+  {
+    "type": "appUpdate",
+    "version": "0.4.0"
+  },
+  {
+    "type": "appUpdate",
+    "version": null
+  },
+  {
+    "type": "desktopUnpair"
   }
 ] satisfies Array<CommandResult>
 
@@ -443,6 +787,11 @@ export const events = [
       "queued": 0,
       "subThreadsRunning": 0,
       "limit": null,
+      "pullRequest": {
+        "repo": "acme/app",
+        "number": 3,
+        "state": "merged"
+      },
       "preview": "Done."
     }
   },
@@ -500,6 +849,50 @@ export const events = [
     "requestId": "req-10"
   },
   {
+    "type": "questionRequested",
+    "threadId": "thr-1",
+    "question": {
+      "requestId": "req-11",
+      "questions": [
+        {
+          "question": "Which color do you want?",
+          "header": "Color",
+          "options": [
+            {
+              "label": "Red",
+              "description": "Warm"
+            },
+            {
+              "label": "Blue",
+              "description": "Cool"
+            }
+          ],
+          "multiSelect": false
+        },
+        {
+          "question": "Which toppings do you want?",
+          "header": "Toppings",
+          "options": [
+            {
+              "label": "Cheese",
+              "description": "Cheese topping"
+            },
+            {
+              "label": "Ham",
+              "description": "Ham topping"
+            }
+          ],
+          "multiSelect": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "questionResolved",
+    "threadId": "thr-1",
+    "requestId": "req-11"
+  },
+  {
     "type": "turnEnded",
     "threadId": "thr-1",
     "status": "done",
@@ -541,6 +934,81 @@ export const events = [
   },
   {
     "type": "deviceRevoked"
+  },
+  {
+    "type": "desktopThreadChanged",
+    "thread": {
+      "id": "t1",
+      "projectId": "p1",
+      "title": "Fix the build",
+      "items": [],
+      "subThreads": []
+    }
+  },
+  {
+    "type": "desktopItems",
+    "threadId": "t1",
+    "items": [
+      {
+        "id": "i1",
+        "kind": "assistant",
+        "text": "Done."
+      }
+    ],
+    "removed": [],
+    "reset": false
+  },
+  {
+    "type": "desktopItems",
+    "threadId": "t1",
+    "subThreadId": "s1",
+    "items": [],
+    "removed": [],
+    "reset": true
+  },
+  {
+    "type": "desktopPending",
+    "pending": {
+      "threadId": "t1",
+      "approvals": [],
+      "questions": [
+        {
+          "requestId": "q1",
+          "questions": []
+        }
+      ]
+    }
+  },
+  {
+    "type": "desktopProjects",
+    "projects": [
+      {
+        "id": "p1",
+        "name": "app",
+        "path": "/Users/me/app"
+      }
+    ]
+  },
+  {
+    "type": "desktopThreadRemoved",
+    "threadId": "t1"
+  },
+  {
+    "type": "desktopProviders",
+    "providers": {
+      "instances": [],
+      "statuses": [],
+      "models": {},
+      "lastChoice": null
+    }
+  },
+  {
+    "type": "filesChanged",
+    "projectId": "p1",
+    "paths": [
+      "src/main.rs",
+      "src/new"
+    ]
   }
 ] satisfies Array<Event>
 
@@ -620,6 +1088,15 @@ export const handshake = [
     "kind": "hsError",
     "code": "notFound",
     "message": "unknown device"
+  },
+  {
+    "kind": "keyRequest",
+    "protocolVersion": 1
+  },
+  {
+    "kind": "desktopKey",
+    "k": "j0mEPJnlZ7KxMwnKcDw4Xbpw0BqbUcAWJn7-0uoXg3w",
+    "n": "Studio"
   }
 ] satisfies Array<HandshakeFrame>
 

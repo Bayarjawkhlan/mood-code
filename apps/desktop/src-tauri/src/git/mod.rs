@@ -1,5 +1,6 @@
 pub mod checkpoints;
 pub mod issues;
+pub mod pull_requests;
 pub mod source_control;
 
 use std::path::{Component, Path};

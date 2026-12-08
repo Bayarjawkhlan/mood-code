@@ -51,4 +51,6 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
 - When a file changes on disk (`fs-changed` event) and its buffer is clean, it reloads as one minimal change kept out
   of undo history, so selections and scroll stay; a dirty buffer is left alone. The panel holds the one listener, so
   a file shown in both groups reloads once. A diff buffer carries a `revision`; every view of it rebuilds when it moves.
-- Planned: LSP diagnostics and hover through a Rust language-server host. See the [PRD](../../../../../docs/PRD.md).
+- Language features (spec `desktop/0034`) live in `features/language-server/`: a generic `@codemirror/lsp-client`
+  client with one shared workspace per project (not `LSPPlugin`, whose workspace is per view while our views swap
+  states). Hover, diagnostics and definition are our own extensions; buffers report open, edit, save and close there.

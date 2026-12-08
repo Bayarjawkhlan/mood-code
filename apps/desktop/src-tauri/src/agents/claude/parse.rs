@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 
+use crate::agents::question::CLAUDE_TOOL as QUESTION_TOOL;
 use crate::agents::{
     AccountRef, SessionEvent, SubagentStatus, UsageWindow, str_at, tool_detail, truncate,
 };
@@ -22,6 +23,8 @@ pub struct StreamParser {
     reported_cost: f64,
     subagents: HashMap<String, Subagent>,
     finished_subagents: HashSet<String>,
+    // Question tool calls: the Questions panel and its answer card stand for them, so their JSON never shows.
+    question_tools: HashSet<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -40,6 +43,7 @@ impl StreamParser {
             reported_cost: 0.0,
             subagents: HashMap::new(),
             finished_subagents: HashSet::new(),
+            question_tools: HashSet::new(),
         }
     }
 
@@ -118,6 +122,10 @@ impl StreamParser {
                     let id = block["id"].as_str()?.to_string();
                     let name = block["name"].as_str().unwrap_or("tool").to_string();
                     let input = &block["input"];
+                    if name == QUESTION_TOOL {
+                        self.question_tools.insert(id);
+                        return None;
+                    }
                     if SUBAGENT_TOOLS.contains(&name.as_str()) {
                         let subagent = Subagent {
                             name: input["subagent_type"]
@@ -161,6 +169,9 @@ impl StreamParser {
             let Some(id) = block["tool_use_id"].as_str() else {
                 continue;
             };
+            if self.question_tools.remove(id) {
+                continue;
+            }
             let is_error = block["is_error"].as_bool().unwrap_or(false);
             if let Some(subagent) = self.subagents.get(id) {
                 if subagent.background && !is_error {
@@ -447,6 +458,21 @@ mod tests {
                 duration_ms: Some(6940)
             }]
         );
+    }
+
+    #[test]
+    fn question_tool_calls_and_results_stay_out_of_the_transcript() {
+        // Captured from claude 2.1.339; the answer comes back through the permission reply.
+        const QUESTION_USE: &str = r#"{"type":"assistant","message":{"model":"claude-haiku-5-5","id":"msg_011Chp7Y1zauML4nH4PSGTsD","type":"message","role":"assistant","content":[{"type":"tool_use","id":"toolu_01YTwH4UH8iZT9S7V3ikjZwq","name":"AskUserQuestion","input":{"questions":[{"question":"Which color do you want?","header":"Color","multiSelect":false,"options":[{"label":"Red","description":"Red"},{"label":"Blue","description":"Blue"}]}]},"caller":{"type":"direct"}}],"stop_reason":null},"parent_tool_use_id":null,"session_id":"5b4ceb50-098b-4a0b-bd97-18b63d291e13","uuid":"cbde1613-d47c-42e0-a184-3d89c329ada5"}"#;
+        const QUESTION_RESULT: &str = r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"Your questions have been answered: \"Which color do you want?\"=\"Blue\". You can now continue with these answers in mind.","tool_use_id":"toolu_01YTwH4UH8iZT9S7V3ikjZwq"}]},"parent_tool_use_id":null,"session_id":"5b4ceb50-098b-4a0b-bd97-18b63d291e13","uuid":"d8fc485c-bbea-474f-9dce-88d2b135aeb0"}"#;
+        let mut parser = parser();
+        let used = parse(&mut parser, QUESTION_USE);
+        assert!(used.events.is_empty());
+        assert_eq!(
+            used.head.as_deref(),
+            Some("cbde1613-d47c-42e0-a184-3d89c329ada5")
+        );
+        assert!(parse(&mut parser, QUESTION_RESULT).events.is_empty());
     }
 
     #[test]

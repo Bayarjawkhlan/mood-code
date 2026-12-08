@@ -17,17 +17,17 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Switch } from '@/components/ui/switch'
 import { SettingsRowFrame } from '@/features/settings/components/settings-card'
 import { useTranslate } from '@/lib/i18n'
-import type { RemoteListenMode, RemoteStatus } from '@/lib/ipc'
+import type { RemoteDeviceKind, RemoteListenMode, RemoteStatus } from '@/lib/ipc'
 import { XIcon } from 'lucide-react'
 import { ADDRESS_REFRESH_MS, DEFAULT_PORT, LISTEN_OPTIONS, MAX_CUSTOM_ADDRESSES } from '../constants'
 import { useRemote } from '../store'
 import { cleanAddress, configureRemote, openTailscale, resetPairingKey, serverText } from '../utils'
 import { DeviceRow } from './device-row'
-import { PairPhoneDialog } from './pair-phone-dialog'
+import { PairDialog } from './pair-dialog'
 
 type GroupProps = { title: string; description?: string; action?: ReactNode; children: ReactNode }
 
-const Group = ({ title, description, action, children }: GroupProps) => (
+export const Group = ({ title, description, action, children }: GroupProps) => (
   <div className='flex flex-col gap-3'>
     <div className='flex min-h-7 items-end gap-3 px-4'>
       <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
@@ -167,7 +167,7 @@ export const DevicesSection = () => {
   const error = useRemote((state) => state.error)
   const refresh = useRemote((state) => state.refresh)
 
-  const [isPairing, setIsPairing] = useState(false)
+  const [pairing, setPairing] = useState<RemoteDeviceKind | null>(null)
   const [isResetting, setIsResetting] = useState(false)
   const [now, setNow] = useState(Date.now)
 
@@ -228,7 +228,7 @@ export const DevicesSection = () => {
         <SettingsRowFrame
           id='remote-listen'
           title={t`Listen on`}
-          description={t`Tailscale only accepts phones on your tailnet and ignores the local network.`}
+          description={t`Tailscale only accepts phones on your tailnet and ignores the local network. This computer only takes nothing from the network: other desktops reach it over SSH.`}
         >
           <Select
             value={status.listen}
@@ -250,22 +250,27 @@ export const DevicesSection = () => {
         </SettingsRowFrame>
       </div>
 
-      {isListening ? <Addresses status={status} /> : null}
+      {isListening && status.listen !== 'localhost' ? <Addresses status={status} /> : null}
 
       <Group
         title={t`Paired devices`}
-        description={t`Each phone pairs once by scanning a QR code; Revoke disconnects it for good.`}
+        description={t`Each phone or desktop pairs once; Revoke disconnects it for good.`}
         action={
-          <Button size='sm' disabled={!isListening} onClick={() => setIsPairing(true)}>
-            <Trans>Pair a phone</Trans>
-          </Button>
+          <div className='flex gap-2'>
+            <Button size='sm' variant='outline' disabled={!isListening} onClick={() => setPairing('desktop')}>
+              <Trans>Pair a desktop</Trans>
+            </Button>
+            <Button size='sm' disabled={!isListening} onClick={() => setPairing('phone')}>
+              <Trans>Pair a phone</Trans>
+            </Button>
+          </div>
         }
       >
         {status.devices.length > 0 ? (
           status.devices.map((device) => <DeviceRow key={device.id} device={device} now={now} />)
         ) : (
           <p className='px-4 py-3 text-xs text-muted-foreground'>
-            {isListening ? t`No phones paired yet.` : t`Turn on Allow mobile connections to pair a phone.`}
+            {isListening ? t`No devices paired yet.` : t`Turn on Allow mobile connections to pair a device.`}
           </p>
         )}
       </Group>
@@ -274,7 +279,7 @@ export const DevicesSection = () => {
         <SettingsRowFrame
           id='remote-reset'
           title={t`Reset pairing key`}
-          description={t`Makes a new key for this computer and unpairs every phone.`}
+          description={t`Makes a new key for this computer and unpairs every phone and desktop.`}
         >
           <Button id='remote-reset' variant='outline' size='sm' onClick={() => setIsResetting(true)}>
             <Trans>Reset…</Trans>
@@ -282,7 +287,13 @@ export const DevicesSection = () => {
         </SettingsRowFrame>
       </div>
 
-      <PairPhoneDialog open={isPairing} onOpenChange={setIsPairing} />
+      <PairDialog
+        kind={pairing ?? 'phone'}
+        open={pairing !== null}
+        onOpenChange={(open) => {
+          if (!open) setPairing(null)
+        }}
+      />
       <AlertDialog open={isResetting} onOpenChange={setIsResetting}>
         <AlertDialogContent>
           <AlertDialogHeader>

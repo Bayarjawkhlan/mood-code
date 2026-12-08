@@ -142,6 +142,8 @@ pub fn refuse_control_request(request_id: &str, subtype: &str) -> String {
     json!({ "type": "control_response", "response": response }).to_string()
 }
 
+pub const DENY_MESSAGE_AT: &str = "/response/response/message";
+
 // An allow must carry the tool input back (`updatedInput`), or the CLI runs the tool with an empty one.
 pub fn permission_reply(request_id: &str, allow: bool, input: &Value) -> String {
     let decision = if allow {
@@ -432,6 +434,7 @@ mod tests {
         );
         let deny: Value = serde_json::from_str(&permission_reply("c1", false, &json!({}))).unwrap();
         assert_eq!(deny["response"]["response"]["behavior"], "deny");
+        assert!(deny.pointer(DENY_MESSAGE_AT).is_some_and(Value::is_string));
         let allow: Value =
             serde_json::from_str(&permission_reply("c3", true, &json!({ "command": "ls" })))
                 .unwrap();

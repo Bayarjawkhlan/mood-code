@@ -12,25 +12,36 @@ handshake is encrypted; the protocol, its types and the handshake live in `packa
 | -------------- | ----------------------------------------------------------------------------------------------- |
 | `mod.rs`       | `Remote` (managed state), the `remote_*` commands, starting and stopping the server             |
 | `config.rs`    | `remote.json`: on/off, port, listen mode, custom addresses, paired devices                      |
-| `keys.rs`      | The desktop's static key: the keychain, or a 0600 file when `MOOD_CODE_DATA_DIR` is set         |
+| `keys.rs`      | Static keys (this server's, and the environments client's): keychain, or 0600 files in dev      |
 | `net.rs`       | LAN and Tailscale addresses (a 100.64/10 address counts only on a Tailscale interface)          |
-| `pairing.rs`   | Single-use tokens, the pairing link and QR, the Allow question, fingerprints                    |
+| `pairing.rs`   | Single-use tokens, the phone QR, the desktop code and link, the Allow question, fingerprints    |
 | `server.rs`    | Accept loop, pre-auth limits, the handshake, `hello`, the reader and writer task per connection |
 | `hub.rs`       | Live connections: one per device, their queues, watched threads and subscribed terminals        |
 | `bridge.rs`    | Commands to the web view and replies back, publishing events to phones                          |
 | `terminals.rs` | Mirroring pty output to subscribed phones, with a 64 KiB scrollback                             |
-| `files.rs`     | `fileList` and `fileRead` inside a project root                                                 |
+| `files.rs`     | File reads, writes, create, rename, trash, copy and move inside a project root; home folders    |
+| `watch.rs`     | `fileWatch`: one watcher per connection and project, batched `filesChanged` events              |
+| `relay.rs`     | Local ids (2^31 and up) for a phone's terminals on an environment, and where each one runs      |
+| `grants.rs`    | `listening.json` for a client over SSH, and redeeming its single-use grants in `ssh-grants/`    |
 
 The web view side is `src/features/remote/`: `utils.ts` (the dispatcher, projections, the publisher, `watchRemote()`
-mounted in `__root.tsx`, the first-connect toast) and `components/` (Settings → Devices, and the top-bar indicator
-shown while the server listens).
+mounted in `__root.tsx`, the first-connect toast), `desktop.ts` and `desktop-sync.ts` (the `desktop*` commands and
+the diff behind the desktop-only events) and `components/` (Settings → Devices with `pair-dialog.tsx` for both
+kinds, and the top-bar indicator shown while the server listens).
+
+A paired desktop is a device of kind `desktop` (spec `_root/0033`, [ADR 0019](../../../../../docs/adr/0019-environments-reuse-the-phone-protocol.md)).
+Its client side is `src-tauri/src/environments/` (`environments.json`, pairing by code, link or SSH in `ssh.rs`, one
+connection per environment) and `src/features/environments/`. Listen mode `localhost` binds 127.0.0.1 only, for
+clients that arrive through an SSH tunnel.
 
 ## Flow
 
 1. A connection is unauthenticated until its first encrypted frame is a `hello` from the device the handshake named.
    Until then it gets no events, saves nothing and counts against the 8 pre-auth sockets and the 10 s deadline.
-2. `bridge.rs` answers `hello`, `ping`, `watchThread`, `unwatchThread`, `terminalInput` and `terminalResize` itself.
-   Every other command goes to the web view over the bridge channel and comes back through `remote_reply`.
+2. `bridge.rs` answers `hello`, `ping`, `watchThread`, `unwatchThread`, `terminalInput`, `terminalResize`,
+   `desktopFolderList` and `appUpdate` itself, and forwards a relayed terminal's input, resize and close to its
+   environment. Every other command goes to the web view over the bridge channel and comes back through
+   `remote_reply`.
 3. The page attaches with `remote_attach` (a channel Rust calls into). Without one, commands get `desktopNotReady`; a
    page reload detaches it in `on_page_load`.
 4. While a phone is connected, the web view diffs its stores every 150 ms and sends events with `remote_publish`.
@@ -45,10 +56,20 @@ shown while the server listens).
 - The protocol types are written once in `packages/protocol/src/` (repo root). After changing one, run
   `pnpm --filter @mood-code/protocol gen` and commit `ts/generated/`; `pnpm gen:check` fails on a stale copy.
 - A command from a phone calls the same function the desktop UI calls (`submitPrompt`, `answerApproval`, the
-  terminal feature's tabs). No command changes a thread's access level or model.
-- A `sendPrompt` or `startThread` whose text starts with `/` (after spaces) gets `badRequest`: agent CLIs read it as a
-  command (`/model`, `/permissions`). `bridge.rs` refuses it before it reaches the web view.
-- Every pairing waits for **Allow** on the desktop; there is no setting to skip it.
+  terminal feature's tabs). Only a paired desktop changes a thread's access level or model (`desktopSetChoice`).
+- From a phone, a `sendPrompt` or `startThread` whose text starts with `/` (after spaces) gets `badRequest`: agent
+  CLIs read it as a command (`/model`, `/permissions`). `bridge.rs` refuses it before it reaches the web view.
+- `desktop*` commands from a phone get `badRequest`, and desktop-only events never reach a phone (`hub.rs`).
+- Every pairing waits for **Allow** on the desktop; there is no setting to skip it. A desktop code is 80 bits because
+  hs1's token id lets anyone who sees it test guesses offline; the fingerprints on both screens are the second check,
+  and the key request is answered only while a code is live. The one exception is an SSH grant: a file in `ssh-grants/` owned by this user and not writable by
+  others, at most 10 minutes old, redeemed once and only from a loopback peer. It pairs a desktop, never a phone.
+- `fileWrite`, `fileCreate`, `fileRename`, `fileTrash`, `fileTransfer`, `fileWatch`, `desktopTerminalOpen`,
+  `desktopFolderList`, `desktopProjectAdd`, `appUpdate` and `desktopUnpair` are desktop-only; `is_desktop_only` is an
+  exhaustive match, so a new command does not compile until it is classed. A write replaces an existing regular file
+  atomically, never creates folders, never follows a symlink, and is refused over 2 MiB. Create, rename, trash, copy
+  and move never follow the item's own final symlink and refuse a folder outside the root; trash uses the remote's
+  Trash. The folder browser lists real folders under the remote's home only, without dot folders.
 - The device record is checked again before every command, so a revoked phone loses access on its next request.
   Revoking sends the encrypted `deviceRevoked` event, then closes with 4403.
 - Never log keys, pairing secrets, tokens, links or decrypted payloads, and never put them in an error.
@@ -67,6 +88,9 @@ shown while the server listens).
   | Handshakes per address (counted once admitted)   | 20 a minute            | `server.rs`                |
   | User, assistant and notice text in a view        | 64 KB, `textTruncated` | `features/remote/`         |
   | File text, JSON-encoded                          | 2 MiB                  | `files.rs`                 |
+  | Watched projects per connection                  | 8                      | `watch.rs`                 |
+  | `filesChanged` batch                             | 300 ms, 500 paths      | `watch.rs`                 |
+  | Relayed terminals on environments                | 256                    | `relay.rs`                 |
   | Terminals a phone opens                          | 8, then `rateLimited`  | `features/remote/utils.ts` |
   | `snooze.until`                                   | at most a year ahead   | `features/remote/utils.ts` |
 

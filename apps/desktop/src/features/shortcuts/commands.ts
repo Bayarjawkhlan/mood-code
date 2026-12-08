@@ -123,6 +123,14 @@ registerCommands([
     run: () => useLayout.getState().toggleSidebar()
   },
   {
+    id: 'view.toggleIdeView',
+    title: msg`Toggle IDE view`,
+    category: 'View',
+    defaultKeys: keys('Ctrl+Meta+KeyE'),
+    when: 'always',
+    run: () => useLayout.getState().toggleIdeView()
+  },
+  {
     id: 'view.toggleTerminal',
     title: msg`Toggle bottom panel`,
     category: 'View',

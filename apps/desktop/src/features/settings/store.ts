@@ -16,6 +16,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifyToast: true,
   confirmDeleteThread: true,
   confirmCloseTerminal: true,
+  confirmTrash: true,
   quitMode: 'hold',
   keepAwake: true,
   threadTimes: 'relative',
@@ -32,6 +33,7 @@ export const DEFAULT_SETTINGS: Settings = {
   editorFontSize: 13,
   editorWordWrap: false,
   formatOnSave: true,
+  languageFeatures: true,
   customFormatters: [],
   disabledFormatters: [],
   useProjectFormatter: true,
@@ -72,6 +74,7 @@ export const DEFAULT_SETTINGS: Settings = {
   usageInTopBar: true,
   simulatorsInTopBar: true,
   simulatorColdBoot: false,
+  agentsUseSimulators: true,
   autoCheckUpdates: true,
   skippedUpdateVersion: ''
 }

@@ -10,6 +10,8 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useEnvironments } from '@/features/environments/store'
+import { remoteProjectGroups, withEnvironment } from '@/features/environments/utils'
 import { useSettingsDialog } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
@@ -21,6 +23,7 @@ import {
   changeProjectImage,
   detectProjectIcon,
   findProject,
+  localProjects,
   paletteProjects,
   pickProjectFolder
 } from '@/features/workspace/utils'
@@ -33,6 +36,7 @@ export const ProjectFilter = () => {
   const { t } = useLingui()
   const filter = useWorkspace((state) => state.projectFilter)
   const projects = useWorkspace((state) => state.projects)
+  const environments = useEnvironments((state) => state.environments)
   const setFilter = useWorkspace((state) => state.setProjectFilter)
 
   const [isOpen, setOpen] = useState(false)
@@ -62,7 +66,14 @@ export const ProjectFilter = () => {
 
   const current = findProject(projects, filter)
   const label =
-    filter === null ? t`All projects` : filter === NO_PROJECT ? t`No project` : (current?.name ?? t`All projects`)
+    filter === null
+      ? t`All projects`
+      : filter === NO_PROJECT
+        ? t`No project`
+        : current
+          ? withEnvironment(current.name, current.environmentId, environments)
+          : t`All projects`
+  const remoteGroups = remoteProjectGroups(projects, environments)
   return (
     <>
       <Popover open={isOpen} onOpenChange={handleOpenChange}>
@@ -108,9 +119,9 @@ export const ProjectFilter = () => {
                   <Trans>No project</Trans>
                 </FilterItem>
               </CommandGroup>
-              {projects.length > 0 ? (
+              {localProjects(projects).length > 0 ? (
                 <CommandGroup heading={t`Projects`}>
-                  {paletteProjects(projects).map((project) =>
+                  {paletteProjects(localProjects(projects)).map((project) =>
                     project.id === renamingId ? (
                       <RenameRow key={project.id} project={project} onDone={() => setRenamingId(null)} />
                     ) : (
@@ -127,6 +138,21 @@ export const ProjectFilter = () => {
                   )}
                 </CommandGroup>
               ) : null}
+              {remoteGroups.map(({ environment, projects: group }) => (
+                <CommandGroup key={environment.id} heading={environment.name}>
+                  {group.map((project) => (
+                    <FilterItem
+                      key={project.id}
+                      value={`${projectItemValue(project)} ${environment.name}`}
+                      isChecked={filter === project.id}
+                      onSelect={() => handleChoose(project.id)}
+                    >
+                      <ProjectAvatar project={project} size='sm' />
+                      <span className='min-w-0 truncate'>{project.name}</span>
+                    </FilterItem>
+                  ))}
+                </CommandGroup>
+              ))}
             </CommandList>
           </Command>
         </PopoverContent>
@@ -163,7 +189,7 @@ const ProjectRow = ({ project, isChecked, onSelect, onRename, onRemove, onOpenSe
     <CommandItem
       value={projectItemValue(project)}
       onSelect={onSelect}
-      title={project.path}
+      title={project.remotePath ?? project.path}
       className='group/project gap-2 pr-1 has-data-[state=open]:bg-muted [&>svg:last-child]:hidden'
     >
       <ProjectAvatar project={project} size='sm' />

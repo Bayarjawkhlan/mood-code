@@ -1,7 +1,8 @@
 use std::sync::Mutex;
 
 use mood_protocol::handshake::{
-    PAIR_SECRET_BYTES, PairSecret, TOKEN_ID_BYTES, TokenId, encode, random_bytes,
+    PAIR_SECRET_BYTES, PairSecret, TOKEN_ID_BYTES, TokenId, code_token, encode, random_bytes,
+    random_pair_code,
 };
 use qrcode::render::svg;
 use qrcode::{EcLevel, QrCode};
@@ -9,11 +10,13 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use tokio::sync::oneshot;
 
+use super::config::DeviceKind;
 use crate::error::{AppError, AppResult};
 
 pub const TOKEN_LIFETIME_MS: u64 = 5 * 60 * 1000;
 pub const APPROVAL_TIMEOUT_SECS: u64 = 60;
 const LINK_PREFIX: &str = "moodcode://pair#";
+const DESKTOP_LINK_PREFIX: &str = "moodcode://desktop#";
 const FINGERPRINT_CHARS: usize = 8;
 const BASE32: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
@@ -21,6 +24,7 @@ struct Token {
     id: TokenId,
     secret: PairSecret,
     expires_at: u64,
+    kind: DeviceKind,
 }
 
 struct Ask {
@@ -28,6 +32,7 @@ struct Ask {
     device_name: String,
     platform: String,
     fingerprint: String,
+    kind: DeviceKind,
     answer: oneshot::Sender<bool>,
 }
 
@@ -38,6 +43,7 @@ pub struct PairRequest {
     pub device_name: String,
     pub platform: String,
     pub fingerprint: String,
+    pub kind: DeviceKind,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -50,6 +56,7 @@ pub struct Paired {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PairingStatus {
+    pub kind: Option<DeviceKind>,
     pub expires_at: Option<u64>,
     pub request: Option<PairRequest>,
     pub paired: Option<Paired>,
@@ -58,6 +65,7 @@ pub struct PairingStatus {
 #[derive(Default)]
 struct State {
     token: Option<Token>,
+    kind: Option<DeviceKind>,
     expires_at: Option<u64>,
     ask: Option<Ask>,
     paired: Option<Paired>,
@@ -79,12 +87,27 @@ pub struct PairLinkData {
     pub x: u64,
 }
 
+// A desktop link carries the code instead of the token and secret: both derive from it.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DesktopLinkData {
+    pub v: u16,
+    pub n: String,
+    pub a: Vec<String>,
+    pub p: u16,
+    pub k: String,
+    pub c: String,
+    pub x: u64,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PairStart {
     pub link: String,
     pub svg: String,
     pub expires_at: u64,
+    pub code: Option<String>,
+    pub fingerprint: String,
 }
 
 fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
@@ -117,6 +140,23 @@ pub fn link(data: &PairLinkData) -> AppResult<String> {
     ))
 }
 
+pub fn desktop_link(data: &DesktopLinkData) -> AppResult<String> {
+    Ok(format!(
+        "{DESKTOP_LINK_PREFIX}{}",
+        encode(&serde_json::to_vec(data)?)
+    ))
+}
+
+// Shown as ABCD-EFGH-JKLM-NPQR; the dashes and case are dropped again when the code is typed.
+pub fn display_code(code: &str) -> String {
+    let chars: Vec<char> = code.chars().collect();
+    chars
+        .chunks(4)
+        .map(|group| group.iter().collect::<String>())
+        .collect::<Vec<_>>()
+        .join("-")
+}
+
 pub fn qr_svg(link: &str) -> AppResult<String> {
     let code = QrCode::with_error_correction_level(link.as_bytes(), EcLevel::M)
         .map_err(|error| AppError::msg(format!("Could not draw the QR code: {error}")))?;
@@ -141,19 +181,49 @@ impl Pairing {
             random_bytes::<TOKEN_ID_BYTES>().map_err(|error| AppError::msg(error.to_string()))?;
         let secret = random_bytes::<PAIR_SECRET_BYTES>()
             .map_err(|error| AppError::msg(error.to_string()))?;
+        let expires_at = self.replace_token(*id, secret.clone(), now, DeviceKind::Phone)?;
+        Ok((*id, secret, expires_at))
+    }
+
+    pub fn issue_desktop(&self, now: u64) -> AppResult<(String, u64)> {
+        let code = random_pair_code().map_err(|error| AppError::msg(error.to_string()))?;
+        let (id, secret) = code_token(&code).map_err(|error| AppError::msg(error.to_string()))?;
+        let expires_at = self.replace_token(id, secret, now, DeviceKind::Desktop)?;
+        Ok((code, expires_at))
+    }
+
+    fn replace_token(
+        &self,
+        id: TokenId,
+        secret: PairSecret,
+        now: u64,
+        kind: DeviceKind,
+    ) -> AppResult<u64> {
         let expires_at = now + TOKEN_LIFETIME_MS;
         let mut state = self.state()?;
         if let Some(ask) = state.ask.take() {
             let _ = ask.answer.send(false);
         }
         state.token = Some(Token {
-            id: *id,
-            secret: secret.clone(),
+            id,
+            secret,
             expires_at,
+            kind,
         });
+        state.kind = Some(kind);
         state.expires_at = Some(expires_at);
         state.paired = None;
-        Ok((*id, secret, expires_at))
+        Ok(expires_at)
+    }
+
+    // Only while a desktop code is showing does the server hand its key to a stranger who asks.
+    pub fn desktop_code_active(&self, now: u64) -> bool {
+        self.0.lock().is_ok_and(|state| {
+            state
+                .token
+                .as_ref()
+                .is_some_and(|token| token.kind == DeviceKind::Desktop && now < token.expires_at)
+        })
     }
 
     pub fn cancel(&self) {
@@ -166,7 +236,7 @@ impl Pairing {
     }
 
     // Burns the token on first use, whether or not it was still valid.
-    pub fn redeem(&self, token_id: &TokenId, now: u64) -> Option<PairSecret> {
+    pub fn redeem(&self, token_id: &TokenId, now: u64) -> Option<(PairSecret, DeviceKind)> {
         let mut state = self.0.lock().ok()?;
         let matches = state
             .token
@@ -177,7 +247,7 @@ impl Pairing {
         }
         let token = state.token.take()?;
         state.expires_at = None;
-        (now < token.expires_at).then_some(token.secret)
+        (now < token.expires_at).then_some((token.secret, token.kind))
     }
 
     pub fn ask(
@@ -186,6 +256,7 @@ impl Pairing {
         device_name: String,
         platform: String,
         fingerprint: String,
+        kind: DeviceKind,
     ) -> Option<oneshot::Receiver<bool>> {
         let (answer, receiver) = oneshot::channel();
         let mut state = self.0.lock().ok()?;
@@ -197,6 +268,7 @@ impl Pairing {
             device_name,
             platform,
             fingerprint,
+            kind,
             answer,
         });
         Some(receiver)
@@ -241,12 +313,14 @@ impl Pairing {
             return PairingStatus::default();
         };
         PairingStatus {
+            kind: state.kind,
             expires_at: state.expires_at.filter(|expires_at| *expires_at > now),
             request: state.ask.as_ref().map(|ask| PairRequest {
                 request_id: ask.request_id.clone(),
                 device_name: ask.device_name.clone(),
                 platform: ask.platform.clone(),
                 fingerprint: ask.fingerprint.clone(),
+                kind: ask.kind,
             }),
             paired: state.paired.clone(),
         }
@@ -263,8 +337,9 @@ mod tests {
         let (id, secret, expires_at) = pairing.issue(1_000).unwrap();
         assert_eq!(expires_at, 1_000 + TOKEN_LIFETIME_MS);
         assert_eq!(pairing.status(1_000).expires_at, Some(expires_at));
-        let redeemed = pairing.redeem(&id, 2_000).unwrap();
+        let (redeemed, kind) = pairing.redeem(&id, 2_000).unwrap();
         assert_eq!(*redeemed, *secret);
+        assert_eq!(kind, DeviceKind::Phone);
         assert!(pairing.redeem(&id, 2_000).is_none());
         assert_eq!(pairing.status(2_000).expires_at, None);
     }
@@ -304,6 +379,7 @@ mod tests {
                 "Pixel".into(),
                 "android".into(),
                 "ABCDEFGH".into(),
+                DeviceKind::Phone,
             )
             .unwrap();
         let request = pairing.status(0).request.unwrap();
@@ -319,10 +395,34 @@ mod tests {
     fn cancel_denies_a_waiting_phone() {
         let pairing = Pairing::default();
         let mut waiting = pairing
-            .ask("r1".into(), "Pixel".into(), "android".into(), "X".into())
+            .ask(
+                "r1".into(),
+                "Pixel".into(),
+                "android".into(),
+                "X".into(),
+                DeviceKind::Phone,
+            )
             .unwrap();
         pairing.cancel();
         assert_eq!(waiting.try_recv(), Ok(false));
+    }
+
+    #[test]
+    fn a_desktop_code_redeems_as_a_desktop_and_opens_the_key_request_only_while_live() {
+        let pairing = Pairing::default();
+        assert!(!pairing.desktop_code_active(0));
+        let (code, expires_at) = pairing.issue_desktop(0).unwrap();
+        assert_eq!(code.len(), 16);
+        assert!(pairing.desktop_code_active(1));
+        assert!(!pairing.desktop_code_active(expires_at));
+        let (token, secret) = code_token(&display_code(&code).to_lowercase()).unwrap();
+        let (redeemed, kind) = pairing.redeem(&token, 1).unwrap();
+        assert_eq!(*redeemed, *secret);
+        assert_eq!(kind, DeviceKind::Desktop);
+        assert!(!pairing.desktop_code_active(1));
+        pairing.issue_desktop(0).unwrap();
+        pairing.issue(0).unwrap();
+        assert!(!pairing.desktop_code_active(1));
     }
 
     #[test]
@@ -350,5 +450,20 @@ mod tests {
         let decoded = mood_protocol::handshake::encode(&serde_json::to_vec(&data).unwrap());
         assert_eq!(&link[LINK_PREFIX.len()..], decoded);
         assert!(qr_svg(&link).unwrap().starts_with("<?xml"));
+        let desktop = DesktopLinkData {
+            v: 1,
+            n: "Mac".into(),
+            a: vec!["192.168.1.2".into()],
+            p: 47321,
+            k: "key".into(),
+            c: "ABCDEFGHJKLMNPQR".into(),
+            x: 9,
+        };
+        assert!(
+            desktop_link(&desktop)
+                .unwrap()
+                .starts_with(DESKTOP_LINK_PREFIX)
+        );
+        assert_eq!(display_code("ABCDEFGHJKLMNPQR"), "ABCD-EFGH-JKLM-NPQR");
     }
 }

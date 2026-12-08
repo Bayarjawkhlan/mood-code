@@ -18,6 +18,7 @@ import {
   MonitorSmartphoneIcon,
   PaletteIcon,
   PencilIcon,
+  ServerIcon,
   ShieldCheckIcon,
   ShieldOffIcon,
   SmartphoneIcon,
@@ -120,7 +121,7 @@ export const CHAT_WIDTH_OPTIONS = [
   { id: 'narrow', label: msg`Narrow`, width: '640px' },
   { id: 'comfortable', label: msg`Comfortable`, width: '760px' },
   { id: 'wide', label: msg`Wide`, width: '960px' },
-  { id: 'full', label: msg`Full`, width: 'none' }
+  { id: 'full', label: msg`Full`, width: '100%' }
 ] as const
 
 export const SEND_WITH_OPTIONS = [
@@ -271,6 +272,11 @@ export const SETTINGS_SECTIONS = [
         description: msg`Ask before closing or killing a terminal whose command is still running.`
       },
       {
+        field: 'confirmTrash',
+        title: msg`Confirm before moving files to Trash`,
+        description: msg`Ask before a file or folder in the Files tree goes to the Trash. Off, Delete and ⌘⌫ act at once.`
+      },
+      {
         field: 'quitMode',
         title: msg`Quit with ⌘Q`,
         description: msg`Holding ⌘Q for a second keeps a stray press from closing every running thread.`
@@ -286,7 +292,7 @@ export const SETTINGS_SECTIONS = [
         description: msg`How the thread list shows when a thread was last active.`
       }
     ],
-    keywords: msg`notifications confirm quit sleep awake caffeinate time clock`
+    keywords: msg`notifications confirm quit sleep awake caffeinate time clock trash delete`
   },
   {
     id: 'appearance',
@@ -360,9 +366,15 @@ export const SETTINGS_SECTIONS = [
         field: 'formatOnSave',
         title: msg`Format on save`,
         description: msg`Format a file each time you save it. Settings → Formatters picks the formatter for each language.`
+      },
+      {
+        field: 'languageFeatures',
+        title: msg`Language features`,
+        description: msg`Types and docs on hover, errors in the code and Go to Definition, from a language server. TypeScript and JavaScript for now.`
       }
     ],
-    keywords: msg`font size wrap`
+    component: 'editor',
+    keywords: msg`font size wrap language server lsp typescript javascript hover errors diagnostics definition tsserver node`
   },
   {
     id: 'diffs',
@@ -652,6 +664,11 @@ export const SETTINGS_SECTIONS = [
     icon: SmartphoneIcon,
     rows: [
       {
+        field: 'agentsUseSimulators',
+        title: msg`Agents can use simulators`,
+        description: msg`New threads get tools to boot a simulator, launch apps, tap, type, read the screen and take screenshots. The device still opens in its own window.`
+      },
+      {
         field: 'simulatorsInTopBar',
         title: msg`Open simulator button in the top bar`,
         description: msg`The phone button beside Usage. The command palette and Window → Open Simulator… work either way.`
@@ -663,7 +680,7 @@ export const SETTINGS_SECTIONS = [
       }
     ],
     component: 'simulators',
-    keywords: msg`simulators simulator emulators emulator mobile ios iphone ipad android avd virtual device xcode simctl adb sdk boot shut down erase cold boot`
+    keywords: msg`simulators simulator emulators emulator mobile ios iphone ipad android avd virtual device xcode simctl adb sdk boot shut down erase cold boot agents agent-device tools tap screenshot`
   },
   {
     id: 'devices',
@@ -672,7 +689,16 @@ export const SETTINGS_SECTIONS = [
     icon: MonitorSmartphoneIcon,
     rows: [],
     component: 'devices',
-    keywords: msg`devices phone phones mobile remote pair pairing paired qr code scan revoke unpair tailscale lan wifi network port listen address connect connection key reset`
+    keywords: msg`devices phone phones mobile remote pair pairing paired qr code scan revoke unpair tailscale lan wifi network port listen address connect connection key reset desktop`
+  },
+  {
+    id: 'environments',
+    label: msg`Environments`,
+    group: msg`Mood Code`,
+    icon: ServerIcon,
+    rows: [],
+    component: 'environments',
+    keywords: msg`environments environment remote computer mac machine server another desktop pair link code connect ssh offline reconnect rename remove`
   },
   {
     id: 'about',

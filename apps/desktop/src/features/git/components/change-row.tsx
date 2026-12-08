@@ -1,6 +1,6 @@
 import { useLingui } from '@lingui/react/macro'
 import { FileIcon } from '@/features/files/components/file-icon'
-import { baseName } from '@/features/files/utils'
+import { baseName } from '@/features/files/paths'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'

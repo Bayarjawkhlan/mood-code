@@ -38,6 +38,7 @@
       "queued": 0,
       "subThreadsRunning": 0,
       "limit": null,
+      "pullRequest": { "repo": "acme/app", "number": 3, "state": "merged" },
       "preview": "Done."
     }
   },
@@ -69,6 +70,8 @@
     "approval": { "requestId": "req-10", "kind": "fileChange", "tool": "Edit", "detail": "tests/login.spec.ts" }
   },
   { "type": "permissionResolved", "threadId": "thr-1", "requestId": "req-10" },
+  { "type": "questionRequested", "threadId": "thr-1", "question": { "requestId": "req-11", "questions": [{ "question": "Which color do you want?", "header": "Color", "options": [{ "label": "Red", "description": "Warm" }, { "label": "Blue", "description": "Cool" }], "multiSelect": false }, { "question": "Which toppings do you want?", "header": "Toppings", "options": [{ "label": "Cheese", "description": "Cheese topping" }, { "label": "Ham", "description": "Ham topping" }], "multiSelect": true }] } },
+  { "type": "questionResolved", "threadId": "thr-1", "requestId": "req-11" },
   { "type": "turnEnded", "threadId": "thr-1", "status": "done", "durationMs": 48211, "costUsd": 0.42 },
   { "type": "turnEnded", "threadId": "thr-1", "status": "stopped", "durationMs": null },
   { "type": "desktopStatus", "ready": false },
@@ -80,5 +83,25 @@
   { "type": "terminalOutput", "terminalId": "term-1", "data": "total 48\r\ndrwxr-xr-x  12 me  staff  384 .\r\n" },
   { "type": "terminalExited", "terminalId": "term-1", "code": 0 },
   { "type": "deviceRevoked", "reason": "Removed on the desktop" },
-  { "type": "deviceRevoked" }
+  { "type": "deviceRevoked" },
+  {
+    "type": "desktopThreadChanged",
+    "thread": { "id": "t1", "projectId": "p1", "title": "Fix the build", "items": [], "subThreads": [] }
+  },
+  {
+    "type": "desktopItems",
+    "threadId": "t1",
+    "items": [{ "id": "i1", "kind": "assistant", "text": "Done." }],
+    "removed": [],
+    "reset": false
+  },
+  { "type": "desktopItems", "threadId": "t1", "subThreadId": "s1", "items": [], "removed": [], "reset": true },
+  {
+    "type": "desktopPending",
+    "pending": { "threadId": "t1", "approvals": [], "questions": [{ "requestId": "q1", "questions": [] }] }
+  },
+  { "type": "desktopProjects", "projects": [{ "id": "p1", "name": "app", "path": "/Users/me/app" }] },
+  { "type": "desktopThreadRemoved", "threadId": "t1" },
+  { "type": "desktopProviders", "providers": { "instances": [], "statuses": [], "models": {}, "lastChoice": null } },
+  { "type": "filesChanged", "projectId": "p1", "paths": ["src/main.rs", "src/new"] }
 ]

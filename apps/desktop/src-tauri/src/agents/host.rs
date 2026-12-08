@@ -20,7 +20,7 @@ use super::{
     ImageInput, SessionEvent, SessionInfo, SessionOptions, SinkSlot, is_safe_id, scratch_cwd,
 };
 use crate::error::{AppError, AppResult, blocking};
-use crate::memory::{self, MemoryRequest, SessionMemory};
+use crate::memory::{self, MemoryRequest, SessionMemory, ToolServer};
 use crate::providers::Providers;
 
 const REAP_EVERY: Duration = Duration::from_secs(30);
@@ -60,6 +60,8 @@ struct SessionState {
     claude_start: Option<Start>,
     // None when memory is off for this session.
     memory: Option<SessionMemory>,
+    // Mood Code's MCP server as this session registers it; None when neither memory nor simulators are on.
+    tools: Option<ToolServer>,
     // The next prompt carries the Memory block: the first prompt, and the first after a rewind or fork.
     memory_due: bool,
 }
@@ -135,6 +137,8 @@ pub struct OpenRequest {
     pub options: SessionOptions,
     #[serde(default)]
     pub memory: Option<MemoryRequest>,
+    #[serde(default)]
+    pub simulators: bool,
 }
 
 type OpenCodeSlot = Arc<tokio::sync::Mutex<Option<Arc<OpenCodeServer>>>>;
@@ -267,7 +271,7 @@ impl SessionHost {
 
     #[cfg(test)]
     pub async fn open(&self, request: OpenRequest, sink: EventSink) -> AppResult<SessionInfo> {
-        self.open_with_memory(request, sink, None).await
+        self.open_with_memory(request, sink, None, None).await
     }
 
     pub async fn open_with_memory(
@@ -275,6 +279,7 @@ impl SessionHost {
         mut request: OpenRequest,
         sink: EventSink,
         memory: Option<SessionMemory>,
+        tools: Option<ToolServer>,
     ) -> AppResult<SessionInfo> {
         self.start_reaper();
         request.account = self.canonical(&request.account);
@@ -307,6 +312,7 @@ impl SessionHost {
                         live: None,
                         claude_start,
                         memory: None,
+                        tools: None,
                         memory_due,
                     },
                     request.resume_id.clone(),
@@ -322,6 +328,7 @@ impl SessionHost {
             .sink
             .watch_memory(memory.as_ref().map(|memory| memory.vault.clone()));
         state.memory = memory;
+        state.tools = tools;
         if state.account != request.account {
             self.transfer(&session, &mut state, request.account).await?;
         }
@@ -477,9 +484,9 @@ impl SessionHost {
                 }
                 session.set_provider_id(start.session_id());
                 let extra_args = state
-                    .memory
+                    .tools
                     .as_ref()
-                    .map(SessionMemory::claude_args)
+                    .map(ToolServer::claude_args)
                     .unwrap_or_default();
                 let spawned = ClaudeProcess::spawn(
                     Launch {
@@ -508,7 +515,7 @@ impl SessionHost {
             AgentKind::Codex => {
                 let server = self.codex_server(&runtime).await?;
                 let resume = session.ledger.lock().provider_id.clone();
-                let config = state.memory.as_ref().map(SessionMemory::codex_config);
+                let config = state.tools.as_ref().map(ToolServer::codex_config);
                 let thread_id = codex::open_thread(
                     &server,
                     &state.cwd,
@@ -522,7 +529,7 @@ impl SessionHost {
                 state.live = Some(Live::Codex { server, thread_id });
             }
             AgentKind::OpenCode => {
-                let server = self.opencode_server(runtime, state.memory.as_ref()).await?;
+                let server = self.opencode_server(runtime, state.tools.as_ref()).await?;
                 let resume = session.ledger.lock().provider_id.clone();
                 let session_id = match resume {
                     Some(id) => {
@@ -556,9 +563,9 @@ impl SessionHost {
                         resume: resume.as_deref(),
                         options: &state.options,
                         mcp_servers: state
-                            .memory
+                            .tools
                             .as_ref()
-                            .map(SessionMemory::acp_servers)
+                            .map(ToolServer::acp_servers)
                             .unwrap_or_default(),
                     },
                     session.ledger.clone(),
@@ -583,12 +590,12 @@ impl SessionHost {
         Ok(server)
     }
 
-    // A server started without the memory server (by the model picker, or a session with memory off) is restarted
-    // for a session that wants memory, unless other sessions are using it.
+    // A server started without Mood Code's MCP server, or with other tools on it (by the model picker, or a session with
+    // memory or simulators off), is restarted for a session that wants it, unless other sessions are using it.
     async fn opencode_server(
         &self,
         runtime: Runtime,
-        memory: Option<&SessionMemory>,
+        tools: Option<&ToolServer>,
     ) -> AppResult<Arc<OpenCodeServer>> {
         let slot = self
             .0
@@ -599,13 +606,13 @@ impl SessionHost {
             .or_default()
             .clone();
         let mut slot = slot.lock().await;
-        let wanted = memory.map(|memory| memory.opencode_env().1);
+        let wanted = tools.map(|tools| tools.opencode_env().1);
         if let Some(server) = slot.as_ref().filter(|server| server.is_alive())
             && (wanted.is_none() || server.memory() == wanted.as_deref() || server.has_sessions())
         {
             return Ok(server.clone());
         }
-        let server = OpenCodeServer::start(&with_opencode_memory(runtime, memory), wanted).await?;
+        let server = OpenCodeServer::start(&with_opencode_tools(runtime, tools), wanted).await?;
         *slot = Some(server.clone());
         Ok(server)
     }
@@ -803,6 +810,7 @@ impl SessionHost {
         session_id: &str,
         request_id: &str,
         decision: ApprovalDecision,
+        reason: Option<&str>,
     ) -> AppResult<()> {
         let session = self.session(session_id)?;
         let pending = session
@@ -811,13 +819,38 @@ impl SessionHost {
             .approvals
             .remove(request_id)
             .ok_or_else(|| AppError::msg("The agent no longer waits for this answer"))?;
-        let remember = pending.answer(decision)?;
+        let remember = pending.answer(decision, reason)?;
         if let Some(rule) = remember {
             session.ledger.lock().allowed.push(rule);
         }
         session.sink.emit(SessionEvent::ApprovalResolved {
             request_id: request_id.to_string(),
             decision: Some(decision),
+        });
+        Ok(())
+    }
+
+    // `None` declines the questions.
+    pub fn answer_question(
+        &self,
+        session_id: &str,
+        request_id: &str,
+        answers: Option<Vec<String>>,
+    ) -> AppResult<()> {
+        let session = self.session(session_id)?;
+        let pending = session
+            .ledger
+            .lock()
+            .questions
+            .remove(request_id)
+            .ok_or_else(|| AppError::msg("The agent no longer waits for this answer"))?;
+        match &answers {
+            Some(answers) => pending.answer(answers)?,
+            None => pending.decline(),
+        }
+        session.sink.emit(SessionEvent::QuestionResolved {
+            request_id: request_id.to_string(),
+            answers,
         });
         Ok(())
     }
@@ -1008,6 +1041,7 @@ impl SessionHost {
                 live: None,
                 claude_start,
                 memory: state.memory.clone(),
+                tools: state.tools.clone(),
                 memory_due: true,
             },
             Some(new_provider_id),
@@ -1095,11 +1129,11 @@ impl SessionHost {
     }
 }
 
-// An OpenCode server serves every session of its instance, so the memory server joins it when the server starts. A
-// config the instance sets itself wins.
-fn with_opencode_memory(mut runtime: Runtime, memory: Option<&SessionMemory>) -> Runtime {
-    if let Some(memory) = memory {
-        let (name, value) = memory.opencode_env();
+// An OpenCode server serves every session of its instance, so Mood Code's MCP server joins it when the server starts.
+// A config the instance sets itself wins.
+fn with_opencode_tools(mut runtime: Runtime, tools: Option<&ToolServer>) -> Runtime {
+    if let Some(tools) = tools {
+        let (name, value) = tools.opencode_env();
         if !runtime.env.iter().any(|(existing, _)| *existing == name) {
             runtime.env.push((name, value));
         }
@@ -1328,7 +1362,13 @@ pub async fn session_open(
     }
     check_options(&request.options)?;
     let memory = memory::session_memory(&app, &memory, request.memory.as_ref()).await?;
-    host.open_with_memory(request, channel_sink(on_event), memory)
+    let simulators = if request.simulators && crate::simulators::agent_ready().await {
+        Some(crate::app::store::data_dir(&app)?)
+    } else {
+        None
+    };
+    let tools = ToolServer::new(memory.clone(), simulators)?;
+    host.open_with_memory(request, channel_sink(on_event), memory, tools)
         .await
 }
 
@@ -1367,8 +1407,20 @@ pub async fn agent_answer_approval(
     session_id: String,
     request_id: String,
     decision: ApprovalDecision,
+    reason: Option<String>,
 ) -> AppResult<()> {
-    host.answer_approval(&session_id, &request_id, decision)
+    let reason = reason.filter(|reason| !reason.trim().is_empty());
+    host.answer_approval(&session_id, &request_id, decision, reason.as_deref())
+}
+
+#[tauri::command]
+pub async fn agent_answer_question(
+    host: State<'_, SessionHost>,
+    session_id: String,
+    request_id: String,
+    answers: Option<Vec<String>>,
+) -> AppResult<()> {
+    host.answer_question(&session_id, &request_id, answers)
 }
 
 #[tauri::command]
@@ -1572,6 +1624,7 @@ mod tests {
                             ..SessionOptions::default()
                         },
                         memory: None,
+                        simulators: false,
                     },
                     sink,
                 )
@@ -1718,6 +1771,7 @@ mod tests {
                     pending_start: None,
                     options: options.clone(),
                     memory: None,
+                    simulators: false,
                 },
                 sink,
             )
@@ -1739,7 +1793,7 @@ mod tests {
                 unreachable!()
             };
             println!("asked: {kind:?} {tool} {detail}");
-            host.answer_approval("c1", &request_id, ApprovalDecision::Session)
+            host.answer_approval("c1", &request_id, ApprovalDecision::Session, None)
                 .unwrap();
             wait_for(&events, from, is_turn_done).await;
 
@@ -1832,9 +1886,15 @@ mod tests {
                         ..SessionOptions::default()
                     },
                     memory: None,
+                    simulators: false,
                 },
                 sink,
-                Some(SessionMemory::for_test(&vault, project, &program)),
+                Some(SessionMemory::for_test(&vault, project.clone())),
+                Some(ToolServer::for_test(
+                    Some(SessionMemory::for_test(&vault, project)),
+                    None,
+                    &program,
+                )),
             )
             .await
             .unwrap();
@@ -1879,6 +1939,7 @@ mod tests {
                         ..SessionOptions::default()
                     },
                     memory: None,
+                    simulators: false,
                 },
                 sink,
             )
@@ -1898,7 +1959,7 @@ mod tests {
                 unreachable!()
             };
             println!("asked: {kind:?} {tool}\n{detail}");
-            host.answer_approval("x1", &request_id, ApprovalDecision::Deny)
+            host.answer_approval("x1", &request_id, ApprovalDecision::Deny, None)
                 .unwrap();
             wait_for(&events, from, is_turn_done).await;
             for event in events.lock().unwrap()[from..].iter() {
@@ -1976,6 +2037,7 @@ mod tests {
                         pending_start: None,
                         options: options.clone(),
                         memory: None,
+                        simulators: false,
                     },
                     sink,
                 )
@@ -1997,7 +2059,7 @@ mod tests {
                 unreachable!()
             };
             println!("asked: {kind:?} {tool} {detail}");
-            host.answer_approval("o1", &request_id, ApprovalDecision::Session)
+            host.answer_approval("o1", &request_id, ApprovalDecision::Session, None)
                 .unwrap();
             println!(
                 "first turn: {:?}",
@@ -2046,6 +2108,7 @@ mod tests {
                     pending_start: None,
                     options: options.clone(),
                     memory: None,
+                    simulators: false,
                 },
                 fork_sink,
             )
@@ -2129,6 +2192,7 @@ mod tests {
                         pending_start: None,
                         options: options.clone(),
                         memory: None,
+                        simulators: false,
                     },
                     sink,
                 )
@@ -2162,6 +2226,7 @@ mod tests {
                     pending_start: None,
                     options,
                     memory: None,
+                    simulators: false,
                 },
                 sink,
             )

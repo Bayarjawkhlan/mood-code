@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fs::OpenOptions;
 use std::io::{ErrorKind, Write};
 use std::path::{Component, Path, PathBuf};
@@ -26,6 +26,12 @@ pub struct DirEntry {
     is_ignored: bool,
 }
 
+const HIDDEN_NAMES: [&str; 3] = [".git", ".DS_Store", "Thumbs.db"];
+
+pub fn is_hidden(name: &OsStr) -> bool {
+    HIDDEN_NAMES.iter().any(|hidden| name == *hidden)
+}
+
 #[derive(Default)]
 pub struct WatcherState(Mutex<Option<notify::RecommendedWatcher>>);
 
@@ -36,7 +42,7 @@ fn walker(root: &Path) -> WalkBuilder {
         .git_ignore(true)
         .git_global(true)
         .require_git(false)
-        .filter_entry(|entry| entry.file_name() != ".git");
+        .filter_entry(|entry| !is_hidden(entry.file_name()));
     builder
 }
 
@@ -62,7 +68,7 @@ fn read_entries(root: &Path) -> AppResult<Vec<DirEntry>> {
         .collect();
     let mut entries: Vec<DirEntry> = listing
         .filter_map(Result::ok)
-        .filter(|entry| entry.file_name() != ".git")
+        .filter(|entry| !is_hidden(&entry.file_name()))
         .map(|entry| {
             let name = entry.file_name();
             DirEntry {
@@ -185,6 +191,14 @@ fn known_roots(app: &AppHandle) -> AppResult<Vec<PathBuf>> {
 }
 
 fn checked_new_path(path: &Path, roots: &[PathBuf]) -> AppResult<PathBuf> {
+    inside_roots(
+        path,
+        roots,
+        "New files and folders can only be created inside a project.",
+    )
+}
+
+fn inside_roots(path: &Path, roots: &[PathBuf], outside: &str) -> AppResult<PathBuf> {
     let name = path
         .file_name()
         .ok_or_else(|| AppError::msg("Enter a name."))?;
@@ -198,9 +212,7 @@ fn checked_new_path(path: &Path, roots: &[PathBuf]) -> AppResult<PathBuf> {
         .filter_map(|root| root.canonicalize().ok())
         .any(|root| parent.starts_with(root));
     if !is_inside {
-        return Err(AppError::msg(
-            "New files and folders can only be created inside a project.",
-        ));
+        return Err(AppError::msg(outside));
     }
     Ok(parent.join(name))
 }
@@ -216,7 +228,7 @@ fn creation_error(path: &Path, error: std::io::Error) -> AppError {
     AppError::msg(format!("{name} already exists here. Choose another name."))
 }
 
-fn create_file_at(path: &Path) -> AppResult<()> {
+pub(crate) fn create_file_at(path: &Path) -> AppResult<()> {
     OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -225,7 +237,7 @@ fn create_file_at(path: &Path) -> AppResult<()> {
         .map_err(|error| creation_error(path, error))
 }
 
-fn create_dir_at(path: &Path) -> AppResult<()> {
+pub(crate) fn create_dir_at(path: &Path) -> AppResult<()> {
     std::fs::create_dir(path).map_err(|error| creation_error(path, error))
 }
 
@@ -243,6 +255,284 @@ pub async fn fs_create_dir(app: AppHandle, path: String) -> AppResult<()> {
     blocking(move || {
         let target = checked_new_path(Path::new(&path), &known_roots(&app)?)?;
         create_dir_at(&target)
+    })
+    .await
+}
+
+const OUTSIDE_PROJECT: &str = "Only files and folders inside a project can be changed.";
+
+fn item_name(path: &Path) -> String {
+    path.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+// A project root has no parent inside a root, so it is refused like any path outside one.
+fn checked_item(path: &Path, roots: &[PathBuf]) -> AppResult<PathBuf> {
+    let item = inside_roots(path, roots, OUTSIDE_PROJECT)?;
+    if item.symlink_metadata().is_err() {
+        let name = item_name(path);
+        return Err(AppError::msg(format!("{name} no longer exists.")));
+    }
+    Ok(item)
+}
+
+fn checked_folder(path: &Path, roots: &[PathBuf]) -> AppResult<PathBuf> {
+    let folder = path
+        .canonicalize()
+        .map_err(|_| AppError::msg("The folder no longer exists."))?;
+    if !folder.is_dir() {
+        return Err(AppError::msg(format!("Not a folder: {}", path.display())));
+    }
+    let is_inside = roots
+        .iter()
+        .filter_map(|root| root.canonicalize().ok())
+        .any(|root| folder.starts_with(root));
+    if !is_inside {
+        return Err(AppError::msg(OUTSIDE_PROJECT));
+    }
+    Ok(folder)
+}
+
+fn split_extension(name: &str, is_dir: bool) -> (&str, &str) {
+    match name.rfind('.') {
+        Some(dot) if dot > 0 && !is_dir => name.split_at(dot),
+        _ => (name, ""),
+    }
+}
+
+// Finder counts on from the original name: copying "a copy.txt" beside itself gives "a copy 2.txt".
+fn copy_base(stem: &str) -> &str {
+    if let Some(base) = stem.strip_suffix(" copy") {
+        return base;
+    }
+    match stem.rsplit_once(" copy ") {
+        Some((base, number))
+            if !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()) =>
+        {
+            base
+        }
+        _ => stem,
+    }
+}
+
+fn free_name(name: &str, is_dir: bool, is_taken: impl Fn(&str) -> bool) -> String {
+    if !is_taken(name) {
+        return name.to_owned();
+    }
+    let (stem, extension) = split_extension(name, is_dir);
+    let base = copy_base(stem);
+    let mut candidate = format!("{base} copy{extension}");
+    let mut number = 2;
+    while is_taken(&candidate) {
+        candidate = format!("{base} copy {number}{extension}");
+        number += 1;
+    }
+    candidate
+}
+
+#[cfg(unix)]
+fn copy_link(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(std::fs::read_link(from)?, to)
+}
+
+#[cfg(not(unix))]
+fn copy_link(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::copy(from, to).map(|_| ())
+}
+
+// Symlinks are copied as links, so a link to a parent folder cannot make the copy recurse forever.
+fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    let kind = from.symlink_metadata()?.file_type();
+    if kind.is_dir() {
+        std::fs::create_dir(to)?;
+        for entry in std::fs::read_dir(from)? {
+            let entry = entry?;
+            copy_tree(&entry.path(), &to.join(entry.file_name()))?;
+        }
+        Ok(())
+    } else if kind.is_symlink() {
+        copy_link(from, to)
+    } else {
+        std::fs::copy(from, to).map(|_| ())
+    }
+}
+
+fn remove_item(path: &Path) -> std::io::Result<()> {
+    if path.symlink_metadata()?.is_dir() {
+        std::fs::remove_dir_all(path)
+    } else {
+        std::fs::remove_file(path)
+    }
+}
+
+fn copy_item(from: &Path, to: &Path) -> AppResult<()> {
+    let copied = copy_tree(from, to);
+    if copied.is_err() {
+        let _ = remove_item(to);
+    }
+    Ok(copied?)
+}
+
+fn move_item(from: &Path, to: &Path) -> AppResult<()> {
+    match std::fs::rename(from, to) {
+        Err(error) if error.kind() == ErrorKind::CrossesDevices => {
+            copy_item(from, to)?;
+            Ok(remove_item(from)?)
+        }
+        renamed => Ok(renamed?),
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Transfer {
+    Copy,
+    Move,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MovedPath {
+    pub(crate) from: String,
+    pub(crate) to: String,
+}
+
+// Paths go back in the form they came in, so they match the file tree and open tabs even under a symlinked root.
+pub(crate) fn transfer(
+    sources: &[String],
+    target_dir: &str,
+    roots: &[PathBuf],
+    mode: Transfer,
+) -> AppResult<Vec<MovedPath>> {
+    let folder = checked_folder(Path::new(target_dir), roots)?;
+    let mut done = Vec::with_capacity(sources.len());
+    for source in sources {
+        let item = checked_item(Path::new(source), roots)?;
+        let name = item_name(&item);
+        if folder.starts_with(&item) {
+            return Err(AppError::msg(match mode {
+                Transfer::Copy => format!("Cannot copy {name} into itself."),
+                Transfer::Move => format!("Cannot move {name} into itself."),
+            }));
+        }
+        if mode == Transfer::Move && item.parent() == Some(folder.as_path()) {
+            done.push(MovedPath {
+                from: source.clone(),
+                to: source.clone(),
+            });
+            continue;
+        }
+        let is_dir = item.symlink_metadata()?.is_dir();
+        let free = free_name(&name, is_dir, |candidate| {
+            folder.join(candidate).symlink_metadata().is_ok()
+        });
+        let destination = folder.join(&free);
+        match mode {
+            Transfer::Copy => copy_item(&item, &destination)?,
+            Transfer::Move => move_item(&item, &destination)?,
+        }
+        done.push(MovedPath {
+            from: source.clone(),
+            to: Path::new(target_dir)
+                .join(&free)
+                .to_string_lossy()
+                .into_owned(),
+        });
+    }
+    Ok(done)
+}
+
+#[tauri::command]
+pub async fn fs_copy(
+    app: AppHandle,
+    sources: Vec<String>,
+    target_dir: String,
+) -> AppResult<Vec<MovedPath>> {
+    blocking(move || transfer(&sources, &target_dir, &known_roots(&app)?, Transfer::Copy)).await
+}
+
+#[tauri::command]
+pub async fn fs_move(
+    app: AppHandle,
+    sources: Vec<String>,
+    target_dir: String,
+) -> AppResult<Vec<MovedPath>> {
+    blocking(move || transfer(&sources, &target_dir, &known_roots(&app)?, Transfer::Move)).await
+}
+
+#[cfg(unix)]
+fn is_same_file(a: &Path, b: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    match (a.symlink_metadata(), b.symlink_metadata()) {
+        (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),
+        _ => false,
+    }
+}
+
+#[cfg(not(unix))]
+fn is_same_file(_a: &Path, _b: &Path) -> bool {
+    false
+}
+
+// A case-only rename ("readme.md" to "README.md") finds the item itself under the new name on macOS.
+pub(crate) fn rename_item(item: &Path, name: &str) -> AppResult<PathBuf> {
+    if name.is_empty() || name == "." || name == ".." {
+        return Err(AppError::msg("Choose another name."));
+    }
+    if name.contains(['/', '\\']) {
+        return Err(AppError::msg("A name cannot contain a slash."));
+    }
+    let destination = item.with_file_name(name);
+    if destination == item {
+        return Ok(destination);
+    }
+    if destination.symlink_metadata().is_ok() && !is_same_file(item, &destination) {
+        return Err(AppError::msg(format!(
+            "{name} already exists here. Choose another name."
+        )));
+    }
+    std::fs::rename(item, &destination)?;
+    Ok(destination)
+}
+
+#[tauri::command]
+pub async fn fs_rename(app: AppHandle, path: String, name: String) -> AppResult<String> {
+    blocking(move || {
+        let item = checked_item(Path::new(&path), &known_roots(&app)?)?;
+        rename_item(&item, &name)?;
+        Ok(Path::new(&path)
+            .with_file_name(&name)
+            .to_string_lossy()
+            .into_owned())
+    })
+    .await
+}
+
+// Finder's method asks for permission to control Finder; the file manager call needs none.
+#[cfg(target_os = "macos")]
+pub(crate) fn trash_context() -> trash::TrashContext {
+    use trash::macos::{DeleteMethod, TrashContextExtMacos};
+    let mut context = trash::TrashContext::default();
+    context.set_delete_method(DeleteMethod::NsFileManager);
+    context
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn trash_context() -> trash::TrashContext {
+    trash::TrashContext::default()
+}
+
+#[tauri::command]
+pub async fn fs_trash(app: AppHandle, paths: Vec<String>) -> AppResult<()> {
+    blocking(move || {
+        let roots = known_roots(&app)?;
+        let items = paths
+            .iter()
+            .map(|path| checked_item(Path::new(path), &roots))
+            .collect::<AppResult<Vec<_>>>()?;
+        trash_context()
+            .delete_all(&items)
+            .map_err(|error| AppError::msg(format!("Could not move to the Trash: {error}")))
     })
     .await
 }
@@ -322,7 +612,7 @@ pub fn watch_dir(app: AppHandle, state: State<'_, WatcherState>, path: String) -
         let paths: Vec<String> = event
             .paths
             .iter()
-            .filter(|path| !path.components().any(|part| part.as_os_str() == ".git"))
+            .filter(|path| !path.components().any(|part| is_hidden(part.as_os_str())))
             .filter(|path| !path.to_string_lossy().ends_with(".mood-tmp"))
             .map(|path| path.to_string_lossy().into_owned())
             .collect();
@@ -387,8 +677,20 @@ mod tests {
     }
 
     #[test]
+    fn is_hidden_matches_only_os_junk_and_dot_git() {
+        for name in [".git", ".DS_Store", "Thumbs.db"] {
+            assert!(is_hidden(OsStr::new(name)), "{name}");
+        }
+        for name in [".env", ".gitignore", ".github", "ds_store", "thumbs.db.bak"] {
+            assert!(!is_hidden(OsStr::new(name)), "{name}");
+        }
+    }
+
+    #[test]
     fn read_entries_flags_ignored_entries_and_hides_dot_git() {
         let dir = project("flags");
+        dir.write(".DS_Store", "");
+        dir.write("src/Thumbs.db", "");
         let entries = read_entries(&dir.0).unwrap();
         assert_eq!(
             listing(&entries),
@@ -495,9 +797,228 @@ mod tests {
     #[test]
     fn walk_files_excludes_ignored_files() {
         let dir = project("walk");
+        dir.write(".DS_Store", "");
+        dir.write("src/.DS_Store", "");
         let mut files = walk_files(&dir.0);
         files.sort();
         assert_eq!(files, vec![".gitignore", "README.md", "src/main.ts"]);
+    }
+
+    fn taken(names: &[&str]) -> impl Fn(&str) -> bool {
+        let names: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
+        move |candidate| names.iter().any(|name| name == candidate)
+    }
+
+    #[test]
+    fn free_name_keeps_a_name_that_is_free() {
+        assert_eq!(free_name("a.txt", false, taken(&["b.txt"])), "a.txt");
+    }
+
+    #[test]
+    fn free_name_uses_finder_copy_names() {
+        assert_eq!(free_name("a.txt", false, taken(&["a.txt"])), "a copy.txt");
+        assert_eq!(
+            free_name("a.txt", false, taken(&["a.txt", "a copy.txt"])),
+            "a copy 2.txt"
+        );
+        assert_eq!(
+            free_name(
+                "a.txt",
+                false,
+                taken(&["a.txt", "a copy.txt", "a copy 2.txt"])
+            ),
+            "a copy 3.txt"
+        );
+        assert_eq!(
+            free_name("archive.tar.gz", false, taken(&["archive.tar.gz"])),
+            "archive.tar copy.gz"
+        );
+    }
+
+    #[test]
+    fn free_name_counts_on_from_a_copy() {
+        assert_eq!(
+            free_name("a copy.txt", false, taken(&["a.txt", "a copy.txt"])),
+            "a copy 2.txt"
+        );
+        assert_eq!(
+            free_name(
+                "a copy 2.txt",
+                false,
+                taken(&["a.txt", "a copy.txt", "a copy 2.txt"])
+            ),
+            "a copy 3.txt"
+        );
+    }
+
+    #[test]
+    fn free_name_never_splits_folders_dotfiles_or_bare_names() {
+        assert_eq!(free_name("src", true, taken(&["src"])), "src copy");
+        assert_eq!(
+            free_name("src", true, taken(&["src", "src copy"])),
+            "src copy 2"
+        );
+        assert_eq!(free_name("v1.2", true, taken(&["v1.2"])), "v1.2 copy");
+        assert_eq!(free_name(".env", false, taken(&[".env"])), ".env copy");
+        assert_eq!(
+            free_name(".env.local", false, taken(&[".env.local"])),
+            ".env copy.local"
+        );
+        assert_eq!(
+            free_name("Makefile", false, taken(&["Makefile"])),
+            "Makefile copy"
+        );
+    }
+
+    fn path_string(path: &Path) -> String {
+        path.to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn transfer_copies_beside_itself_with_a_copy_name() {
+        let dir = project("copy-beside");
+        dir.write("src/lib/a.ts", "a");
+        let roots = [dir.0.clone()];
+        let source = path_string(&dir.0.join("src/main.ts"));
+        let target = path_string(&dir.0.join("src"));
+        let first = transfer(
+            std::slice::from_ref(&source),
+            &target,
+            &roots,
+            Transfer::Copy,
+        )
+        .unwrap();
+        assert_eq!(
+            first,
+            vec![MovedPath {
+                from: source.clone(),
+                to: path_string(&dir.0.join("src/main copy.ts")),
+            }]
+        );
+        transfer(
+            std::slice::from_ref(&source),
+            &target,
+            &roots,
+            Transfer::Copy,
+        )
+        .unwrap();
+        assert!(dir.0.join("src/main copy 2.ts").is_file());
+        let folder = path_string(&dir.0.join("src/lib"));
+        transfer(&[folder], &target, &roots, Transfer::Copy).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dir.0.join("src/lib copy/a.ts")).unwrap(),
+            "a"
+        );
+    }
+
+    #[test]
+    fn transfer_moves_and_names_a_clash() {
+        let dir = project("move");
+        dir.write("docs/README.md", "docs");
+        let roots = [dir.0.clone()];
+        let source = path_string(&dir.0.join("docs/README.md"));
+        let moved = transfer(
+            std::slice::from_ref(&source),
+            &path_string(&dir.0),
+            &roots,
+            Transfer::Move,
+        )
+        .unwrap();
+        assert_eq!(moved[0].to, path_string(&dir.0.join("README copy.md")));
+        assert!(!dir.0.join("docs/README.md").exists());
+        assert_eq!(
+            std::fs::read_to_string(dir.0.join("README copy.md")).unwrap(),
+            "docs"
+        );
+    }
+
+    #[test]
+    fn transfer_leaves_a_move_into_its_own_folder_alone() {
+        let dir = project("move-same");
+        let roots = [dir.0.clone()];
+        let source = path_string(&dir.0.join("src/main.ts"));
+        let moved = transfer(
+            std::slice::from_ref(&source),
+            &path_string(&dir.0.join("src")),
+            &roots,
+            Transfer::Move,
+        )
+        .unwrap();
+        assert_eq!(moved[0].to, source);
+        assert!(dir.0.join("src/main.ts").is_file());
+    }
+
+    #[test]
+    fn transfer_refuses_a_folder_into_itself() {
+        let dir = project("into-itself");
+        dir.write("src/lib/a.ts", "");
+        let roots = [dir.0.clone()];
+        let source = path_string(&dir.0.join("src"));
+        for target in [dir.0.join("src"), dir.0.join("src/lib")] {
+            let error = transfer(
+                std::slice::from_ref(&source),
+                &path_string(&target),
+                &roots,
+                Transfer::Move,
+            )
+            .err()
+            .unwrap();
+            assert_eq!(error.to_string(), "Cannot move src into itself.");
+            let error = transfer(
+                std::slice::from_ref(&source),
+                &path_string(&target),
+                &roots,
+                Transfer::Copy,
+            )
+            .err()
+            .unwrap();
+            assert_eq!(error.to_string(), "Cannot copy src into itself.");
+        }
+        assert!(dir.0.join("src/lib/a.ts").is_file());
+    }
+
+    #[test]
+    fn transfer_refuses_paths_outside_every_root() {
+        let dir = project("transfer-outside");
+        let roots = [dir.0.join("src")];
+        let readme = path_string(&dir.0.join("README.md"));
+        let error = transfer(
+            &[readme],
+            &path_string(&dir.0.join("src")),
+            &roots,
+            Transfer::Move,
+        )
+        .err()
+        .unwrap();
+        assert_eq!(error.to_string(), OUTSIDE_PROJECT);
+        let main = path_string(&dir.0.join("src/main.ts"));
+        assert!(transfer(&[main], &path_string(&dir.0), &roots, Transfer::Copy).is_err());
+        let root = path_string(&dir.0.join("src"));
+        assert!(transfer(&[root], &path_string(&dir.0), &roots, Transfer::Move).is_err());
+    }
+
+    #[test]
+    fn rename_item_refuses_a_clash_but_allows_a_case_change() {
+        let dir = project("rename");
+        let item = dir.0.join("src/main.ts");
+        let error = rename_item(&dir.0.join("README.md"), ".gitignore")
+            .err()
+            .unwrap();
+        assert_eq!(
+            error.to_string(),
+            ".gitignore already exists here. Choose another name."
+        );
+        assert!(rename_item(&item, "a/b.ts").is_err());
+        assert!(rename_item(&item, "..").is_err());
+        let renamed = rename_item(&item, "index.ts").unwrap();
+        assert!(renamed.is_file());
+        assert!(!item.exists());
+        rename_item(&renamed, "Index.ts").unwrap();
+        let names: Vec<String> = std::fs::read_dir(dir.0.join("src"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names, vec!["Index.ts"]);
     }
 
     fn resolved(path: PathBuf, is_dir: bool) -> Option<ResolvedPath> {

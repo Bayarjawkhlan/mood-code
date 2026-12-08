@@ -164,6 +164,7 @@ export function mockThreads(now: number): ThreadSummary[] {
         title: 'Working Branch Not Showing Updates',
         pinned: true,
         lastActivityAt: now - 2 * DAY,
+        pullRequest: { repo: 'Bayarjawkhlan/mood-code', number: 3, state: 'merged' },
         preview: 'The branch label now follows HEAD after a checkout.'
       },
       now

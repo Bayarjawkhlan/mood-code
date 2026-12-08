@@ -1,13 +1,6 @@
 import { acceptCompletion, autocompletion } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, insertNewline, insertNewlineAndIndent } from '@codemirror/commands'
-import {
-  deleteMarkupBackward,
-  insertNewlineContinueMarkupCommand,
-  markdown,
-  markdownLanguage
-} from '@codemirror/lang-markdown'
-import { syntaxHighlighting } from '@codemirror/language'
-import { languages } from '@codemirror/language-data'
+import { deleteMarkupBackward, insertNewlineContinueMarkupCommand } from '@codemirror/lang-markdown'
 import { Compartment, EditorState } from '@codemirror/state'
 import { EditorView, drawSelection, keymap, placeholder as placeholderText } from '@codemirror/view'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -25,33 +18,44 @@ import { keys } from '@/features/shortcuts/utils'
 import { ipc } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { ArrowUpIcon, FileIcon, FolderIcon, PaperclipIcon, SquareIcon } from 'lucide-react'
+import { imageIdsIn, imagesToTokens, serializeImages } from '../prompt-text'
 import type { ComposerAttachment, ComposerImage, ComposerProps } from '../types'
 import {
   attachedFiles,
   attachedImage,
   attachmentToken,
+  backspaceInCodeBlock,
+  chipImages,
   commandName,
   commandSource,
-  composerHighlight,
-  composerTheme,
+  composerActions,
+  dedentInCodeBlock,
   deleteFileChipBackward,
-  fileChips,
+  deleteForwardInCodeBlock,
+  enterInCodeBlock,
+  fenceLanguageAt,
+  indentInCodeBlock,
   insertAtCursor,
+  insertImageTokens,
   isInsideCodeBlock,
-  mentionHighlight,
+  leaveCodeBlockDown,
   mentionSource,
+  promptExtensions,
   readImageFiles,
   recallAnnotation,
   registerComposer,
+  removeImageTokens,
   renderCompletionDescription,
   replaceDoc,
-  skillChips,
+  setFenceLanguage,
   skillNames,
   tokenPaths,
   unchipBackward
 } from '../utils'
 import { DictationButton } from './dictation-button'
 import { ImageThumbnails } from './image-thumbnails'
+import { ImageViewer } from './image-viewer'
+import { LanguagePicker } from './language-picker'
 
 const FILE_LIST_TTL_MS = 15_000
 
@@ -61,6 +65,11 @@ const composerAttributes = (label: string) =>
   EditorView.contentAttributes.of({ 'data-composer-input': '', 'aria-label': label })
 
 const continueMarkup = insertNewlineContinueMarkupCommand({ nonTightLists: false })
+
+const sameIds = (images: Array<ComposerImage>, ids: Array<string>) =>
+  images.length === ids.length && images.every((image, index) => image.id === ids[index])
+
+type LanguagePick = { from: number; anchor: HTMLElement; value: string }
 
 export const Composer = ({
   ref,
@@ -93,9 +102,13 @@ export const Composer = ({
   const namesCompartment = useRef(new Compartment())
   const labelCompartment = useRef(new Compartment())
   const attachedCompartment = useRef(new Compartment())
+  const imagesCompartment = useRef(new Compartment())
+  // Every image this composer has held, by id. The chips in the text decide which are attached, so undoing a
+  // deleted chip brings its image back.
+  const imageRegistry = useRef(new Map<string, ComposerImage>())
+  const pickerFocused = useRef(false)
   const recallIndex = useRef(-1)
   const fileCache = useRef<{ at: number; files: Promise<Array<string>> } | null>(null)
-  const imagesRef = useRef<Array<ComposerImage>>([])
   const attachmentsRef = useRef<Array<ComposerAttachment>>([])
   const latest = useRef({
     onSubmit,
@@ -108,10 +121,13 @@ export const Composer = ({
     autoFocus
   })
   const dictateRef = useRef(() => {})
-  const addPathsRef = useRef<(paths: Array<string>) => Promise<void>>(() => Promise.resolve())
+  const addPathsRef = useRef<(paths: Array<string>, atCursor: boolean) => Promise<void>>(() => Promise.resolve())
   const [images, setImages] = useState<Array<ComposerImage>>([])
   const [hasText, setHasText] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null)
+  const [languagePick, setLanguagePick] = useState<LanguagePick | null>(null)
+  const openImageRef = useRef((_id: string) => {})
 
   const getFiles = useCallback(() => {
     const fetchFiles = latest.current.listFiles
@@ -133,25 +149,40 @@ export const Composer = ({
     viewRef.current?.dispatch({ effects: attachedCompartment.current.reconfigure(attachedFiles.of(byPath)) })
   }, [])
 
+  const registerImages = useCallback((added: Array<ComposerImage>) => {
+    for (const image of added) imageRegistry.current.set(image.id, image)
+    const registry = new Map(imageRegistry.current)
+    viewRef.current?.dispatch({ effects: imagesCompartment.current.reconfigure(chipImages.of(registry)) })
+  }, [])
+
   const clear = useCallback(() => {
     const view = viewRef.current
     setAttached([])
     if (view) replaceDoc(view, '')
     recallIndex.current = -1
-    setImages([])
   }, [setAttached])
 
   const submit = useCallback(() => {
     const view = viewRef.current
     if (!view) return true
-    const text = view.state.doc.toString().trim()
-    const attached = imagesRef.current
+    const { text, images: attached } = serializeImages(view.state.doc.toString().trim(), imageRegistry.current)
     const mentioned = tokenPaths(text)
     const paths = attachmentsRef.current.filter((attachment) => mentioned.has(attachment.path))
     if (!text && attached.length === 0 && paths.length === 0) return true
     if (latest.current.onSubmit({ text, images: attached, attachments: paths }) !== false) clear()
     return true
   }, [clear])
+
+  const addImages = (added: Array<ComposerImage>, atCursor: boolean) => {
+    const view = viewRef.current
+    if (!view || added.length === 0) return
+    registerImages(added)
+    insertImageTokens(
+      view,
+      added.map((image) => image.id),
+      atCursor
+    )
+  }
 
   const recallOlder = useCallback((view: EditorView) => {
     const entries = latest.current.promptHistory ?? []
@@ -177,12 +208,12 @@ export const Composer = ({
     return true
   }, [])
 
-  const addPaths = async (paths: Array<string>) => {
+  const addPaths = async (paths: Array<string>, atCursor: boolean) => {
     if (paths.length === 0) return
     try {
       const inspected = await ipc.agentInspectPaths(paths)
       const added = inspected.flatMap((entry) => (entry.image ? [attachedImage(entry.name, entry.image)] : []))
-      if (added.length > 0) setImages((current) => [...current, ...added])
+      addImages(added, atCursor)
       const files = inspected
         .filter((entry) => entry.image === null)
         .map(({ path, name, isDir, size }): ComposerAttachment => ({ path, name, isDir, size }))
@@ -220,7 +251,10 @@ export const Composer = ({
     latest.current = { onSubmit, onChange, listFiles, commands, promptHistory, placeholder, messageLabel, autoFocus }
     dictateRef.current = () => void handleDictate()
     addPathsRef.current = addPaths
-    imagesRef.current = images
+    openImageRef.current = (id) => {
+      const index = images.findIndex((image) => image.id === id)
+      if (index >= 0) setViewerIndex(index)
+    }
   })
 
   useEffect(() => {
@@ -233,28 +267,33 @@ export const Composer = ({
           history(),
           drawSelection(),
           EditorView.lineWrapping,
-          markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: false, completeHTMLTags: false }),
-          syntaxHighlighting(composerHighlight),
-          mentionHighlight,
+          promptExtensions,
           namesCompartment.current.of(skillNames.of(new Set((initial.commands ?? []).map(commandName)))),
-          skillChips,
           attachedCompartment.current.of(attachedFiles.of(new Map())),
-          fileChips,
+          imagesCompartment.current.of(chipImages.of(new Map())),
+          composerActions.of({
+            openImage: (id) => openImageRef.current(id),
+            pickLanguage: (from, anchor) => {
+              const value = fenceLanguageAt(view.state, from)
+              if (value !== null) setLanguagePick({ from, anchor, value })
+            }
+          }),
           autocompletion({
             override: [commandSource(() => latest.current.commands ?? []), mentionSource(getFiles)],
             icons: false,
             maxRenderedOptions: 80,
             addToOptions: [{ render: renderCompletionDescription, position: 90 }]
           }),
-          composerTheme,
           colorScheme(),
           placeholderCompartment.current.of(placeholderText(initial.placeholder)),
           labelCompartment.current.of(composerAttributes(initial.messageLabel)),
           keymap.of([
             { key: 'Tab', run: acceptCompletion },
+            { key: 'Tab', run: indentInCodeBlock, shift: dedentInCodeBlock },
             {
               key: 'Enter',
               run: (target) => {
+                if (enterInCodeBlock(target)) return true
                 if (isInsideCodeBlock(target.state)) return insertNewlineAndIndent(target)
                 if (continueMarkup(target)) return true
                 // With ⌘Enter to send, the thread.send shortcut sends and Enter is a plain new line.
@@ -264,10 +303,15 @@ export const Composer = ({
             { key: 'Shift-Enter', run: insertNewline },
             {
               key: 'Backspace',
-              run: (target) => deleteFileChipBackward(target) || unchipBackward(target) || deleteMarkupBackward(target)
+              run: (target) =>
+                backspaceInCodeBlock(target) ||
+                deleteFileChipBackward(target) ||
+                unchipBackward(target) ||
+                deleteMarkupBackward(target)
             },
+            { key: 'Delete', run: deleteForwardInCodeBlock },
             { key: 'ArrowUp', run: recallOlder },
-            { key: 'ArrowDown', run: recallNewer },
+            { key: 'ArrowDown', run: (target) => leaveCodeBlockDown(target) || recallNewer(target) },
             ...historyKeymap,
             ...defaultKeymap
           ]),
@@ -278,6 +322,10 @@ export const Composer = ({
             }
             const text = update.state.doc.toString()
             setHasText(text.trim().length > 0)
+            const ids = imageIdsIn(text).filter((id) => imageRegistry.current.has(id))
+            setImages((current) =>
+              sameIds(current, ids) ? current : ids.flatMap((id) => imageRegistry.current.get(id) ?? [])
+            )
             latest.current.onChange?.(text)
           })
         ]
@@ -330,7 +378,7 @@ export const Composer = ({
             return
           case 'drop':
             setIsDragging(false)
-            if (isOver(payload.position)) void addPathsRef.current(payload.paths)
+            if (isOver(payload.position)) void addPathsRef.current(payload.paths, viewRef.current?.hasFocus === true)
             return
           case 'leave':
             setIsDragging(false)
@@ -351,11 +399,19 @@ export const Composer = ({
     ref,
     () => ({
       focus: () => viewRef.current?.focus(),
-      setText: (text, nextImages) => {
+      setText: (text, nextImages = []) => {
         const view = viewRef.current
         setAttached([])
-        if (view) replaceDoc(view, text)
-        setImages(nextImages ?? [])
+        registerImages(nextImages)
+        if (view) {
+          replaceDoc(
+            view,
+            imagesToTokens(
+              text,
+              nextImages.map((image) => image.id)
+            )
+          )
+        }
         view?.focus()
       },
       insertText: (text) => {
@@ -366,7 +422,7 @@ export const Composer = ({
       },
       clear: () => clear()
     }),
-    [clear, setAttached]
+    [clear, setAttached, registerImages]
   )
 
   const addFiles = async (files: Array<File>) => {
@@ -377,7 +433,7 @@ export const Composer = ({
         const names = rejected.join(', ')
         toast.error(t`Only images can be attached: ${names}`)
       }
-      if (added.length > 0) setImages((current) => [...current, ...added])
+      addImages(added, true)
     } catch (error) {
       const reason = String(error)
       toast.error(t`Could not attach the image: ${reason}`)
@@ -398,7 +454,7 @@ export const Composer = ({
         kind === 'files'
           ? await open({ multiple: true, title: t`Attach files` })
           : await open({ directory: true, multiple: true, title: t`Attach folders` })
-      if (picked) await addPaths(picked)
+      if (picked) await addPaths(picked, pickerFocused.current)
     } catch (error) {
       const reason = String(error)
       toast.error(t`Could not open the picker: ${reason}`)
@@ -406,8 +462,17 @@ export const Composer = ({
   }
 
   const handleRemoveImage = (id: string) => {
-    setImages((current) => current.filter((image) => image.id !== id))
-    viewRef.current?.focus()
+    const view = viewRef.current
+    if (!view) return
+    removeImageTokens(view, id)
+    view.focus()
+  }
+
+  const handlePickLanguage = (token: string) => {
+    const view = viewRef.current
+    if (view && languagePick) setFenceLanguage(view, languagePick.from, token)
+    setLanguagePick(null)
+    view?.focus()
   }
 
   const handleCardMouseDown = (event: React.MouseEvent) => {
@@ -430,7 +495,9 @@ export const Composer = ({
         className
       )}
     >
-      {images.length > 0 && <ImageThumbnails images={images} onRemove={handleRemoveImage} />}
+      {images.length > 0 && (
+        <ImageThumbnails images={images} className='px-3 pt-3' onOpen={setViewerIndex} onRemove={handleRemoveImage} />
+      )}
       <div ref={hostRef} onMouseDown={handleCardMouseDown} className='min-w-0 px-4 pt-3 pb-1 select-text' />
       <div onMouseDown={handleCardMouseDown} className='flex items-center gap-1 px-2 pt-1 pb-2'>
         <DropdownMenu>
@@ -441,6 +508,9 @@ export const Composer = ({
                 variant='ghost'
                 size='icon-sm'
                 aria-label={t`Attach`}
+                onPointerDown={() => {
+                  pickerFocused.current = viewRef.current?.hasFocus === true
+                }}
                 className='rounded-full text-muted-foreground hover:text-foreground'
               >
                 <PaperclipIcon />
@@ -499,6 +569,21 @@ export const Composer = ({
           </IconTooltip>
         )}
       </div>
+      <ImageViewer
+        images={images}
+        index={viewerIndex}
+        onIndexChange={setViewerIndex}
+        onClose={() => setViewerIndex(null)}
+      />
+      {languagePick ? (
+        <LanguagePicker
+          key={languagePick.from}
+          anchor={languagePick.anchor}
+          value={languagePick.value}
+          onPick={handlePickLanguage}
+          onClose={() => setLanguagePick(null)}
+        />
+      ) : null}
     </div>
   )
 }

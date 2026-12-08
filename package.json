@@ -7,11 +7,11 @@
     "node": ">=24"
   },
   "scripts": {
-    "app": "pnpm --filter @mood-code/desktop run app",
+    "desktop": "pnpm --filter @mood-code/desktop run app",
     "tauri": "pnpm --filter @mood-code/desktop run tauri",
     "themes": "pnpm --filter @mood-code/desktop run themes",
     "release": "node scripts/release.ts",
-    "dev": "pnpm run --parallel \"/^(app|dev:web|dev:native)$/\"",
+    "dev": "pnpm run --parallel \"/^(desktop|dev:web|dev:native)$/\"",
     "dev:desktop": "pnpm --filter @mood-code/desktop run dev",
     "dev:web": "pnpm --filter @mood-code/web --fail-if-no-match run dev",
     "dev:native": "pnpm --filter @mood-code/native --fail-if-no-match run dev",

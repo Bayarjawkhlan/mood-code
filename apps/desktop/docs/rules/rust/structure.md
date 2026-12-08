@@ -10,12 +10,12 @@ src/
   system/       process, shell_env, power
   appearance/   themes, fonts
   workspace/    fs, search, projects
-  git/          git (mod.rs), source_control, issues, checkpoints
+  git/          git (mod.rs), source_control, issues, pull_requests, checkpoints
   terminal/     terminal (mod.rs), history
   providers/    providers (mod.rs), accounts, usage
   automation/   scheduler, limit_resume
-  agents/  formatter/  memory/  remote/
-  simulators.rs  voice.rs
+  agents/  environments/  formatter/  lsp/  memory/  remote/
+  simulators/  voice.rs
 ```
 
 ## Rules
@@ -27,14 +27,15 @@ src/
   domain's main code in `mod.rs` and its parts beside it.
 - Folder modules use `mod.rs`, never `foo.rs` next to `foo/`; clippy's `self_named_module_files` enforces it.
 - At most three levels below `src/` (`agents/claude/parse.rs`).
-- The root holds only `main.rs`, `lib.rs`, `error.rs` and single-file domains with no group (`simulators.rs`,
-  `voice.rs`). A new domain goes into a group when one fits; a root file that gains a second file becomes a folder.
+- The root holds only `main.rs`, `lib.rs`, `error.rs` and single-file domains with no group
+  (`voice.rs`). A new domain goes into a group when one fits; a root file that gains a second file becomes a folder.
 - No crates under `src-tauri/crates/` for now. Revisit when build times or a module's own tests and features call
   for one.
 
 ## Where things are
 
-- `main.rs`: runs the memory MCP server instead of the app when started with `--memory-mcp`; otherwise fixes `PATH`
+- `main.rs`: runs Mood Code's MCP server (memory and simulator tools) instead of the app when started with
+  `--memory-mcp`; otherwise fixes `PATH`
   (`system::shell_env`), then calls `lib::run`. Nothing else.
 - `lib.rs`: the Tauri builder only: plugins, managed state, and the `generate_handler!` list, every command by its
   module path (`app::window::window_close`).
@@ -66,6 +67,8 @@ src/
   - `source_control.rs`: the git check (`GitProbe`, cached; every git command calls `require` first so the macOS
     stub git never runs) and the source control providers' CLI status, install and sign-in (spec `desktop/0019`).
   - `issues.rs`: GitHub issues through `gh`.
+  - `pull_requests.rs`: GitHub pull requests through `gh` (spec `desktop/0031`): list, detail, files, linked states
+    and every action.
   - `checkpoints.rs`: git checkpoints of the work tree before each turn, restored by "Revert files too".
 - `terminal/`
   - `mod.rs`: PTY shells for the terminal panel (`Terminals`), output streamed in batches over a channel; an
@@ -75,7 +78,11 @@ src/
   - `mod.rs`: provider instances (`Providers`, `providers.json`, migrated from `state.json` accounts), their
     detection (version, sign-in) and keychain-stored secret environment variables.
   - `accounts.rs`: detecting accounts per provider and inspecting a config folder (signed in, email, plan).
-  - `usage.rs`: `usage_read` and the one `UsageWindow` type that `SessionEvent::Usage` also uses.
+  - `usage/`: `mod.rs` holds `usage_read` and the one `UsageWindow` type that `SessionEvent::Usage` also uses. The
+    usage dashboard (spec `desktop/0030`): `scan.rs` (the record shape, finding log files, the per-file cache in
+    `usage-cache.json` keyed by size and modified time), one parser per CLI (`claude.rs`, `codex.rs`, `gemini.rs`,
+    `opencode.rs`), `prices.rs` (the bundled `prices.json`, made by `pnpm --filter @mood-code/desktop prices`) and
+    `dashboard.rs` (`usage_dashboard`: totals per range, provider, model and day).
 - `automation/`: timers that start or resume runs; the web view starts the run itself.
   - `scheduler.rs`: schedule timing (`Scheduler`, cron via `croner`), schedule folders under `user_dir`, and the
     Claude desktop task import. It only emits `schedule-fired`.
@@ -86,14 +93,26 @@ src/
 - `formatter/`: formatting (spec 0013). `mod.rs` (formatter choice, running a formatter, the `format_*` and
   `formatter_*` commands), `builtin.rs` (the built-in tool per language, finding it on the system), `download.rs`
   (pinned downloads into `<data dir>/formatters/`, checksums, uninstall), `custom.rs` (custom formatters),
-  `prettier.rs` (a project's own Prettier or Biome, Prettier config for the bundled one).
+  `prettier.rs` (a project's own Prettier or Biome, Prettier config for the bundled one). `download.rs` also serves
+  `lsp/`.
+- `lsp/`: language servers (spec `desktop/0034`). `mod.rs` (one server per project, the `lsp_*` commands, a channel per
+  server), `framing.rs` (Content-Length framing), `resolve.rs` (the pinned packages, the project's TypeScript, Node).
 - `memory/`: the memory vault (spec 0012). `vault.rs` (layout, index lines, notes, search, secret check, undo),
   `block.rs` (the Memory block of a thread's first prompt), `mcp.rs` (the stdio MCP server the app binary runs with
-  `--memory-mcp`), `curator.rs` (the one-shot curator run and its JSON answer), `mod.rs` (`Memory` state, the
-  `memory_*` commands, `SessionMemory`: how each CLI registers the server).
+  `--memory-mcp`; it also serves the simulator tools), `curator.rs` (the one-shot curator run and its JSON answer),
+  `mod.rs` (`Memory` state, the `memory_*` commands, `SessionMemory`, `ToolServer`: how each CLI registers the
+  server).
 - `remote/`: the phone server, pairing and the bridge to the web view's dispatcher (spec `desktop/0021`); see
   [remote.md](remote.md).
-- `simulators.rs`: iOS Simulator and Android Emulator devices (spec `desktop/0020`).
+- `environments/`: this Mac as the client of other computers' servers (spec `_root/0033`). `config.rs`
+  (`environments.json`, written only here), `pairing.rs` (host, code and link input, the key request, pair mode),
+  `socket.rs` (sealed frames), `ssh.rs` (`~/.ssh/config` hosts, the bootstrap script, the tunnel), `connection.rs`
+  (one task per environment: route, connect, `hello`, version check, backoff), `mod.rs` (`Environments` state and the
+  `environment*` commands).
+- `simulators/`: iOS Simulator and Android Emulator devices. `mod.rs` (spec `desktop/0020`: tool lookup, device
+  lists, open, shut down, erase), `engine.rs` (the pinned `agent-device` download into
+  `<data dir>/simulator-agent/`, Node lookup, screenshots), `agent.rs` (the agents' simulator tools, spec
+  `desktop/0032`: schemas, argument building, the device a session drives).
 - `voice.rs`: Whisper model download and on-device transcription.
 
 ## State and commands

@@ -6,9 +6,11 @@ import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { startIdeWindow } from '@/features/ide-window/utils'
 import { isDarkTheme, useSettings } from '@/features/settings/store'
 import { activateLanguage, i18n } from '@/lib/i18n'
 import { hydrate } from '@/lib/persist'
+import { isIdeWindow } from '@/lib/window'
 import { LucideProvider } from 'lucide-react'
 import { routeTree } from './routeTree.gen'
 
@@ -41,7 +43,8 @@ const AppToaster = () => {
 }
 
 // State loads before the first render so persisted threads never flash.
-void hydrate().then((notice) => {
+void hydrate({ readOnly: isIdeWindow }).then((notice) => {
+  startIdeWindow()
   activateLanguage(useSettings.getState().language)
   createRoot(root).render(
     <StrictMode>

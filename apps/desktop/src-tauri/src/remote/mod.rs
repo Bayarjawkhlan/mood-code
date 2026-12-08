@@ -869,7 +869,10 @@ pub fn on_page_load<R: tauri::Runtime>(
     webview: &tauri::Webview<R>,
     payload: &tauri::webview::PageLoadPayload<'_>,
 ) {
-    if payload.event() == tauri::webview::PageLoadEvent::Started {
+    // Only the main window attaches the bridge; an IDE window loading must not drop it.
+    if payload.event() == tauri::webview::PageLoadEvent::Started
+        && webview.label() == crate::app::window::MAIN_WINDOW
+    {
         webview.state::<Remote>().page_loading();
     }
 }

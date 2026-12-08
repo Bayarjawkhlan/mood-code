@@ -45,9 +45,13 @@ pub fn run() {
         .manage(git::source_control::GitProbe::default())
         .manage(automation::limit_resume::LimitResumes::default())
         .manage(app::updates::Updates::default())
+        .manage(app::window::IdeBounds::default())
         .manage(remote.clone())
         .manage(environments.clone())
         .on_window_event(terminal::on_window_event)
+        .on_window_event(workspace::fs::on_window_event)
+        .on_window_event(lsp::on_window_event)
+        .on_window_event(app::window::on_window_event)
         .on_page_load(remote::on_page_load)
         .on_window_event(app::tray::on_window_event)
         .setup(move |app| {
@@ -207,6 +211,8 @@ pub fn run() {
             app::menu::menu_set,
             app::window::window_close,
             app::window::window_show,
+            app::window::ide_window_open,
+            app::window::window_show_settings,
             memory::memory_configure,
             memory::memory_vault,
             memory::memory_notes,
@@ -256,6 +262,7 @@ pub fn run() {
                 use tauri::Manager;
                 app.state::<agents::SessionHost>().kill_servers_now();
                 app.state::<lsp::LanguageServers>().kill_all_now();
+                app::window::save_ide_bounds(app);
                 app.state::<remote::Remote>().shutdown();
                 environments::shutdown(app);
             }

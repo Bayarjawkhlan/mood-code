@@ -15,11 +15,17 @@ Chromium runtimes. One Tauri app cuts that memory.
 
 - **Layout**: left sidebar (threads only) | up to three thread splits | editor area with the bottom panel
   (terminal) under it | full-height right sidebar. The editor area fills when no thread is open; threads fill when
-  nothing on the right is open. Header toggles on the right: IDE view, bottom panel, right sidebar, open simulator,
-  usage, settings. The sidebar header reads `[sidebar toggle] Mood Code ← →`, after the traffic lights in a window
-  and from the left edge in full screen; with the sidebar collapsed it moves to the start of the top bar. IDE view (⌃⌘E, View menu; spec `desktop/0035`) hides the threads sidebar and the splits so the
-  editor and the right sidebar fill the window; turning it off brings the thread layout back as it was, opening a
-  thread or a new draft turns it off, and it survives a restart.
+  nothing on the right is open. Header toggles on the right: bottom panel, right sidebar, open simulator, usage,
+  settings. The sidebar header reads `[sidebar toggle] Mood Code ← →`, after the traffic lights in a window and from
+  the left edge in full screen; with the sidebar collapsed it moves to the start of the top bar.
+- **IDE window** (spec `desktop/0039`, replaces the IDE view of `desktop/0035`): a second window, titled
+  `<project> — IDE`, with only the editor, its bottom panel (that project's terminals) and the right sidebar for one
+  project. It opens from the button after the project folder name under the composer, ⌃⌘E (the active project), the
+  View menu or the palette; opening it again for the same project brings that window forward, another project gets
+  its own. Closing it asks about unsaved files and never closes the main window; quitting closes all. Its size and
+  place are remembered. Settings and keybindings changed in either window apply in both, and Settings always open in
+  the main window, which alone saves the app state; a file saved in one window reloads in the other when its buffer
+  is clean.
 - **Active project**: the project of the last focused split, or the one picked at the top of the right sidebar. It
   drives ⌘B (right sidebar Files), the terminal folder, terminal tabs and the new-thread palette.
 - **Project icons**: adding a project scans its folder (bounded depth, entries and time) for a favicon, app icon,
@@ -125,7 +131,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   not. Interface font and code font pickers list the installed fonts; interface font size; ⌘+ / ⌘- / ⌘0 zoom.
 - **Shortcuts**: one registry of commands with Cursor's keys where Cursor has the action, else T3 Code's, else our
   own (spec `desktop/ui/0003`); keys act by focus (terminal, then editor, then app), are rebindable in Settings → Keybindings,
-  and every icon-only button shows its name and current keys in a tooltip. A shortcut can be two steps, VS Code style
+  and every icon-only button shows its name and current keys in a tooltip. ⌃⌘E opens the IDE window. A shortcut can be two steps, VS Code style
   (⌘R then W, spec `desktop/ui/0005`): a corner hint waits for the second key, Escape cancels, and the menu bar shows such
   keys in the item title.
 - **Settings**: grouped Preferences (General, Notifications, Appearance, Chat, Editor, Diffs, Formatters, Terminal,

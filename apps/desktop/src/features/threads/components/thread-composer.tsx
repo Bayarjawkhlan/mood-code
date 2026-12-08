@@ -6,13 +6,17 @@ import { BranchSwitcher } from '@/features/composer/components/branch-switcher'
 import { Composer } from '@/features/composer/components/composer'
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
 import { RemoteModelPicker } from '@/features/environments/components/remote-model-picker'
+import { baseName } from '@/features/files/paths'
+import { OpenIdeWindowButton } from '@/features/ide-window/components/open-ide-window-button'
 import { ModelPicker } from '@/features/models/components/model-picker'
 import { useCapabilities, useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { useSettings } from '@/features/settings/store'
+import { useWorkspace } from '@/features/workspace/store'
 import { ipc } from '@/lib/ipc'
 import type { AgentKind } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
+import { FolderIcon } from 'lucide-react'
 import { COMPACT_COMPOSER_PX, SIDE_QUESTION_ENTRY } from '../constants'
 import { choiceProvider, useDictation, useIsFolderBusy } from '../utils'
 
@@ -59,6 +63,13 @@ export const ThreadComposer = ({
   const loadCatalog = useProviders((state) => state.loadCatalog)
   const capabilities = useCapabilities(threadProvider ?? choiceProvider(choice))
   const isFolderBusy = useIsFolderBusy(projectPath)
+  // A thread without a project works in its scratch folder, whose path is its location key.
+  const locationKey = useWorkspace((state) =>
+    projectPath === null
+      ? null
+      : (state.projects.find((project) => project.path === projectPath && project.environmentId === undefined)?.id ??
+        projectPath)
+  )
 
   const sendKey = useSettings((state) => (state.sendWith === 'enter' ? 'Enter' : '⌘Enter'))
 
@@ -122,7 +133,15 @@ export const ThreadComposer = ({
           )
         }
       />
-      <div className='flex min-w-0 items-center justify-end gap-0.5 pt-1'>
+      <div className='flex min-w-0 items-center gap-0.5 pt-1'>
+        {projectPath && locationKey && environmentId === undefined ? (
+          <div className='flex min-w-0 items-center gap-1 pl-2 text-xs text-muted-foreground'>
+            <FolderIcon className='size-3.5 shrink-0' />
+            {isCompact ? null : <span className='truncate'>{baseName(projectPath)}</span>}
+            <OpenIdeWindowButton locationKey={locationKey} />
+          </div>
+        ) : null}
+        <div className='flex-1' />
         {projectPath ? <BranchSwitcher root={projectPath} isBusy={isFolderBusy} isCompact={isCompact} /> : null}
         <AccessPicker
           value={choice.access}

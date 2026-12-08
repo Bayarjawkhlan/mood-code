@@ -41,7 +41,9 @@ src/
   module path (`app::window::window_close`).
 - `error.rs`: `AppError`, `AppResult`, and `blocking()` for running sync work off the async runtime.
 - `app/`: the desktop shell around the web view.
-  - `window.rs`: creates the main window (`create: false` in `tauri.conf.json`) in the saved theme; `window_close`, `window_show` (a notification click).
+  - `window.rs`: creates the main window (`create: false` in `tauri.conf.json`) in the saved theme; `window_close`, `window_show` (a notification click);
+    the IDE windows (`ide_window_open`, their remembered size in `ide-window.json`). Watchers, terminals, language
+    servers and searches are kept per window label, so closing an IDE window ends only its own.
   - `menu.rs`: the macOS menu bar. `menu_set` builds it from the web view's spec (`features/menu-bar`); an app item
     emits `menu-command`, which the web view replays as its keys. Also hold-to-quit and the built-in menu shown
     until the first `menu_set`.

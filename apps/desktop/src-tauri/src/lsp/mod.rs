@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 use tauri::ipc::Channel;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, Runtime, State, Window, WindowEvent};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
 use tokio::sync::mpsc;
 
@@ -145,6 +145,22 @@ impl LanguageServers {
         Ok(())
     }
 
+    fn stop_window(&self, label: &str) {
+        let prefix = server_key(label, "");
+        let mut registry = self
+            .registry
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        registry.latest.retain(|key, _| !key.starts_with(&prefix));
+        registry.servers.retain(|key, running| {
+            let keep = !key.starts_with(&prefix);
+            if !keep {
+                running.kill();
+            }
+            keep
+        });
+    }
+
     // Called when the app exits, when async tasks no longer run.
     pub fn kill_all_now(&self) {
         let registry = self
@@ -154,6 +170,19 @@ impl LanguageServers {
         for running in registry.servers.values() {
             running.kill();
         }
+    }
+}
+
+// Each window runs its own server per project, since a server answers on the channel of the window that started it.
+fn server_key(label: &str, root: &str) -> String {
+    format!("{label}\n{root}")
+}
+
+pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
+    if let WindowEvent::Destroyed = event {
+        window
+            .state::<LanguageServers>()
+            .stop_window(window.label());
     }
 }
 
@@ -252,12 +281,14 @@ fn spawn_input(mut stdin: tokio::process::ChildStdin) -> mpsc::UnboundedSender<V
 #[tauri::command]
 pub async fn lsp_start(
     app: AppHandle,
+    window: Window,
     servers: State<'_, LanguageServers>,
     root: String,
     file: String,
     on_event: Channel<LspEvent>,
 ) -> AppResult<LspStart> {
-    let id = servers.begin(&root)?;
+    let key = server_key(window.label(), &root);
+    let id = servers.begin(&key)?;
     let (root_path, file_path) = (PathBuf::from(&root), PathBuf::from(&file));
     let (project, node) = blocking(move || {
         Ok((
@@ -309,7 +340,7 @@ pub async fn lsp_start(
         stopped: Arc::clone(&stopped),
     };
     spawn_output(child, stdout, stderr, stopped, on_event);
-    servers.finish(&root, id, running)?;
+    servers.finish(&key, id, running)?;
 
     let tsserver_path = tsserver.to_string_lossy().into_owned();
     Ok(LspStart::Started {
@@ -330,14 +361,19 @@ pub async fn lsp_start(
 
 #[tauri::command]
 pub async fn lsp_send(
+    window: Window,
     servers: State<'_, LanguageServers>,
     root: String,
     messages: Vec<String>,
 ) -> AppResult<()> {
-    servers.send(&root, messages)
+    servers.send(&server_key(window.label(), &root), messages)
 }
 
 #[tauri::command]
-pub async fn lsp_stop(servers: State<'_, LanguageServers>, root: String) -> AppResult<()> {
-    servers.stop(&root)
+pub async fn lsp_stop(
+    window: Window,
+    servers: State<'_, LanguageServers>,
+    root: String,
+) -> AppResult<()> {
+    servers.stop(&server_key(window.label(), &root))
 }

@@ -15,6 +15,17 @@ export const CATEGORY_LABELS: Record<(typeof COMMAND_CATEGORIES)[number], Messag
 
 export const THREAD_JUMP_COUNT = 9
 
+// An IDE window has no threads, threads sidebar or main-window dialogs, so these stay out of its registry.
+export const MAIN_WINDOW_COMMANDS: ReadonlySet<string> = new Set([
+  'general.addProject',
+  'view.toggleSidebar',
+  'view.back',
+  'view.forward',
+  'view.openIdeWindow',
+  'simulators.open',
+  'usage.openDashboard'
+])
+
 export const ISSUES_URL = 'https://github.com/Bayarjawkhlan/mood-code/issues/new'
 
 // How long the recorder waits after a first step for a second key before recording a single combination.

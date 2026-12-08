@@ -34,7 +34,9 @@ export const IdeWorkbench = () => {
   const refreshFiles = useFiles((state) => state.refreshLoaded)
   const refreshGit = useGit((state) => state.refresh)
   const rightSidebarOpen = useLayout((state) => state.rightSidebarOpen)
-  const sidebarLeft = useSettings((state) => state.ideSidebarLeft)
+  const movedSide = useLayout((state) => state.ideSidebarSide)
+  const initialSide = useSettings((state) => state.ideSidebarSide)
+  const sidebarLeft = (movedSide ?? initialSide) === 'left'
   const terminalOpen = useLayout((state) => state.terminalOpen)
   const zoom = useLayout((state) => state.zoom)
   const setRightSidebarWidth = useLayout((state) => state.setRightSidebarWidth)

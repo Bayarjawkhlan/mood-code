@@ -18,6 +18,7 @@ import {
   DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
   FONT_SIZES,
+  IDE_SIDEBAR_SIDE_OPTIONS,
   INTERFACE_FONT_SIZES,
   LANGUAGE_OPTIONS,
   QUIT_OPTIONS,
@@ -84,6 +85,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <OptionSelect field={field} options={LANGUAGE_OPTIONS} id={id} describedBy={describedBy} />
     case 'chatWidth':
       return <OptionSelect field={field} options={CHAT_WIDTH_OPTIONS} id={id} describedBy={describedBy} />
+    case 'ideSidebarSide':
+      return <OptionSelect field={field} options={IDE_SIDEBAR_SIDE_OPTIONS} id={id} describedBy={describedBy} />
     case 'sendWith':
       return <OptionSelect field={field} options={SEND_WITH_OPTIONS} id={id} describedBy={describedBy} />
     case 'toolCalls':
@@ -160,7 +163,6 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'confirmTrash':
     case 'keepAwake':
     case 'cacheCountdown':
-    case 'ideSidebarLeft':
     case 'diffHideWhitespace':
     case 'diffWordWrap':
     case 'diffLineNumbers':
@@ -283,6 +285,7 @@ type OptionFieldName =
   | 'timeFormat'
   | 'language'
   | 'chatWidth'
+  | 'ideSidebarSide'
   | 'sendWith'
   | 'toolCalls'
   | 'diffLayout'

@@ -2,10 +2,10 @@ import { msg } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { dictateAt, submitComposerAt } from '@/features/composer/utils'
 import { useEditor } from '@/features/editor/store'
-import { openIdeWindow } from '@/features/ide-window/utils'
+import { moveIdeSidebar, openIdeWindow } from '@/features/ide-window/utils'
 import { SAVED_PROMPT_COMMANDS } from '@/features/saved-prompts/constants'
 import { useSavedPrompts } from '@/features/saved-prompts/store'
-import { useSettings, useSettingsDialog } from '@/features/settings/store'
+import { useSettingsDialog } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { startDraft, threadsByBucket } from '@/features/sidebar/utils'
 import { useSplits } from '@/features/splits/store'
@@ -147,10 +147,7 @@ registerCommands([
     category: 'View',
     defaultKeys: keys('Ctrl+Meta+KeyB'),
     when: 'always',
-    run: () => {
-      const settings = useSettings.getState()
-      settings.update({ ideSidebarLeft: !settings.ideSidebarLeft })
-    }
+    run: () => moveIdeSidebar()
   },
   {
     id: 'view.toggleTerminal',

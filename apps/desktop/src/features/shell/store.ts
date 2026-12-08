@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { RightSidebarTabId } from '@/features/right-sidebar/types'
+import type { IdeSidebarSide } from '@/features/settings/types'
 import {
   DEFAULT_EDITOR_WIDTH,
   DEFAULT_RIGHT_SIDEBAR_WIDTH,
@@ -12,6 +13,8 @@ type LayoutStore = {
   sidebarOpen: boolean
   rightSidebarOpen: boolean
   rightSidebarTab: RightSidebarTabId
+  // An IDE window's own side once moved; until then it follows the setting.
+  ideSidebarSide: IdeSidebarSide | null
   terminalOpen: boolean
   sidebarWidth: number
   editorWidth: number
@@ -41,6 +44,7 @@ export const useLayout = create<LayoutStore>()((set) => ({
   sidebarOpen: true,
   rightSidebarOpen: false,
   rightSidebarTab: 'files',
+  ideSidebarSide: null,
   terminalOpen: false,
   sidebarWidth: DEFAULT_SIDEBAR_WIDTH,
   editorWidth: DEFAULT_EDITOR_WIDTH,

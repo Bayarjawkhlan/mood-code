@@ -29,6 +29,15 @@ export const openIdeWindow = () => {
   else openIdeWindowFor(key)
 }
 
+export const moveIdeSidebar = () => {
+  if (ideWindowKey === null) {
+    toast(t`Open an IDE window to move its sidebar`)
+    return
+  }
+  const side = useLayout.getState().ideSidebarSide ?? useSettings.getState().ideSidebarSide
+  useLayout.setState({ ideSidebarSide: side === 'left' ? 'right' : 'left' })
+}
+
 // The IDE window shows only its own project, whatever thread the saved state last focused.
 export const startIdeWindow = () => {
   if (ideWindowKey === null) return

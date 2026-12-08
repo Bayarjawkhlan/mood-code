@@ -11,6 +11,7 @@ import type {
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
+  IDE_SIDEBAR_SIDE_OPTIONS,
   LANGUAGE_OPTIONS,
   QUIT_OPTIONS,
   SEND_WITH_OPTIONS,
@@ -32,6 +33,8 @@ type Language = (typeof LANGUAGE_OPTIONS)[number]['id']
 type ChatWidth = (typeof CHAT_WIDTH_OPTIONS)[number]['id']
 
 type SendWith = (typeof SEND_WITH_OPTIONS)[number]['id']
+
+export type IdeSidebarSide = (typeof IDE_SIDEBAR_SIDE_OPTIONS)[number]['id']
 
 export type ToolCallsMode = (typeof TOOL_CALL_OPTIONS)[number]['id']
 
@@ -75,7 +78,7 @@ export type Settings = {
   sendWith: SendWith
   toolCalls: ToolCallsMode
   cacheCountdown: boolean
-  ideSidebarLeft: boolean
+  ideSidebarSide: IdeSidebarSide
   codeFontFamily: string
   editorFontSize: number
   editorWordWrap: boolean

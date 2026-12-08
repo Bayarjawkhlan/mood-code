@@ -120,6 +120,11 @@ export const CHAT_WIDTH_OPTIONS = [
   { id: 'full', label: msg`Full`, width: '100%' }
 ] as const
 
+export const IDE_SIDEBAR_SIDE_OPTIONS = [
+  { id: 'right', label: msg`Right` },
+  { id: 'left', label: msg`Left` }
+] as const
+
 export const SEND_WITH_OPTIONS = [
   { id: 'enter', label: msg`Enter`, hint: msg`Shift+Enter for a new line` },
   { id: 'modEnter', label: msg`⌘Enter`, hint: msg`Enter for a new line` }
@@ -440,9 +445,9 @@ export const SETTINGS_SECTIONS = [
         description: msg`Types and docs on hover, errors in the code and Go to Definition, from a language server. TypeScript and JavaScript for now.`
       },
       {
-        field: 'ideSidebarLeft',
-        title: msg`IDE window sidebar on the left`,
-        description: msg`Puts the IDE window's sidebar (Files, Git, Search and Scripts) to the left of the editor instead of the right.`
+        field: 'ideSidebarSide',
+        title: msg`IDE window sidebar`,
+        description: msg`The side of the editor the sidebar (Files, Git, Search and Scripts) is on when an IDE window opens. Move IDE sidebar to the other side switches it in an open window.`
       }
     ],
     component: 'editor',

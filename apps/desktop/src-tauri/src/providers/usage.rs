@@ -1,4 +1,6 @@
+use std::collections::HashMap;
 use std::process::Stdio;
+use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -117,13 +119,54 @@ fn now_millis() -> i64 {
 }
 
 // Deliberately no Debug or Serialize: the token must never reach a log, an error or the frontend.
-struct AccessToken(String);
+#[derive(Clone)]
+struct AccessToken {
+    secret: String,
+    expires_at: Option<i64>,
+}
+
+impl AccessToken {
+    fn is_expired(&self) -> bool {
+        self.expires_at
+            .is_some_and(|expires| expires <= now_millis())
+    }
+}
 
 enum Credential {
     Token(AccessToken),
     Expired,
     Denied,
     Missing,
+}
+
+// Keyed by keychain service. Each keychain read can prompt, so a token is read again only once it stops working.
+static CLAUDE_TOKENS: LazyLock<Mutex<HashMap<String, AccessToken>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn cached_token(service: &str) -> AppResult<Option<AccessToken>> {
+    let tokens = CLAUDE_TOKENS
+        .lock()
+        .map_err(|error| AppError::msg(error.to_string()))?;
+    Ok(tokens
+        .get(service)
+        .filter(|token| !token.is_expired())
+        .cloned())
+}
+
+fn cache_token(service: &str, token: Option<AccessToken>) -> AppResult<()> {
+    let mut tokens = CLAUDE_TOKENS
+        .lock()
+        .map_err(|error| AppError::msg(error.to_string()))?;
+    match token {
+        Some(token) => tokens.insert(service.to_string(), token),
+        None => tokens.remove(service),
+    };
+    Ok(())
+}
+
+enum Fetched {
+    Usage(UsageRead),
+    Unauthorized,
 }
 
 #[derive(Deserialize)]
@@ -148,20 +191,23 @@ fn parse_credential(bytes: &[u8]) -> Credential {
     };
     match oauth.access_token {
         None => Credential::Missing,
-        Some(_)
-            if oauth
-                .expires_at
-                .is_some_and(|expires| expires <= now_millis()) =>
-        {
-            Credential::Expired
+        Some(secret) => {
+            let token = AccessToken {
+                secret,
+                expires_at: oauth.expires_at,
+            };
+            if token.is_expired() {
+                Credential::Expired
+            } else {
+                Credential::Token(token)
+            }
         }
-        Some(token) => Credential::Token(AccessToken(token)),
     }
 }
 
 // Never refreshes the token: refreshing would rotate the CLI's refresh token under its feet.
-fn claude_credential(config_dir: Option<&str>) -> AppResult<Credential> {
-    match keychain::read(&accounts::claude_keychain_service(config_dir))? {
+fn claude_credential(service: &str, config_dir: Option<&str>) -> AppResult<Credential> {
+    match keychain::read(service)? {
         keychain::Read::Found(bytes) => Ok(parse_credential(&bytes)),
         keychain::Read::Denied => Ok(Credential::Denied),
         keychain::Read::NotFound => {
@@ -173,23 +219,40 @@ fn claude_credential(config_dir: Option<&str>) -> AppResult<Credential> {
 }
 
 async fn claude_usage(config_dir: Option<String>) -> AppResult<UsageRead> {
-    let token = match blocking(move || claude_credential(config_dir.as_deref())).await? {
+    let service = accounts::claude_keychain_service(config_dir.as_deref());
+    if let Some(token) = cached_token(&service)? {
+        match fetch_claude_usage(token).await? {
+            Fetched::Usage(usage) => return Ok(usage),
+            Fetched::Unauthorized => cache_token(&service, None)?,
+        }
+    }
+    let read_service = service.clone();
+    let credential =
+        blocking(move || claude_credential(&read_service, config_dir.as_deref())).await?;
+    let token = match credential {
         Credential::Token(token) => token,
         Credential::Expired => return Ok(UsageRead::TokenExpired),
         Credential::Denied => return Ok(UsageRead::KeychainDenied),
         Credential::Missing => return Ok(UsageRead::NotSignedIn),
     };
-    fetch_claude_usage(token).await
+    cache_token(&service, Some(token.clone()))?;
+    match fetch_claude_usage(token).await? {
+        Fetched::Usage(usage) => Ok(usage),
+        Fetched::Unauthorized => {
+            cache_token(&service, None)?;
+            Ok(UsageRead::TokenExpired)
+        }
+    }
 }
 
-async fn fetch_claude_usage(token: AccessToken) -> AppResult<UsageRead> {
+async fn fetch_claude_usage(token: AccessToken) -> AppResult<Fetched> {
     let client = reqwest::Client::builder()
         .timeout(CLAUDE_TIMEOUT)
         .build()
         .map_err(|error| AppError::msg(format!("Could not set up the usage request: {error}")))?;
     let response = client
         .get(CLAUDE_USAGE_URL)
-        .bearer_auth(&token.0)
+        .bearer_auth(&token.secret)
         .header("anthropic-beta", "oauth-2025-04-20")
         .send()
         .await
@@ -197,7 +260,7 @@ async fn fetch_claude_usage(token: AccessToken) -> AppResult<UsageRead> {
     drop(token);
     let status = response.status();
     if status == reqwest::StatusCode::UNAUTHORIZED {
-        return Ok(UsageRead::TokenExpired);
+        return Ok(Fetched::Unauthorized);
     }
     if !status.is_success() {
         return Err(AppError::msg(format!(
@@ -209,7 +272,10 @@ async fn fetch_claude_usage(token: AccessToken) -> AppResult<UsageRead> {
         .await
         .map_err(|error| AppError::msg(format!("Could not read the usage response: {error}")))?;
     let body: Value = serde_json::from_slice(&bytes)?;
-    Ok(fresh(parse_claude_usage(&body), UsageSource::Api))
+    Ok(Fetched::Usage(fresh(
+        parse_claude_usage(&body),
+        UsageSource::Api,
+    )))
 }
 
 // The endpoint reports utilisation as a percentage (0–100), checked against a live response on 2026-12-04.
@@ -693,6 +759,13 @@ mod tests {
         let Credential::Token(token) = parse_credential(&bytes) else {
             panic!("no usable credential on stdin");
         };
-        print_windows(tauri::async_runtime::block_on(fetch_claude_usage(token)));
+        let read =
+            tauri::async_runtime::block_on(fetch_claude_usage(token)).map(
+                |fetched| match fetched {
+                    Fetched::Usage(usage) => usage,
+                    Fetched::Unauthorized => UsageRead::TokenExpired,
+                },
+            );
+        print_windows(read);
     }
 }

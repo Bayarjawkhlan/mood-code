@@ -10,7 +10,7 @@ this app's docs are relative to `apps/desktop/`.
   wrapped in `src/lib/ipc.ts`.
 - Every user-visible string goes through Lingui ([translations](docs/rules/ui/i18n.md)).
 - Rust crates are added with `cargo add` in `src-tauri/`.
-- Run the app with `pnpm app` from the repo root.
+- Run the app with `pnpm desktop` from the repo root.
 - When Rust changed, `pnpm lint:rust` and `pnpm test:rust` must pass before the work is done.
 
 ## Read when the task touches

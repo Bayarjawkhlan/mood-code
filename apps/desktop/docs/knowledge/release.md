@@ -91,7 +91,7 @@ TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/mood-code.key)" TAURI_SIGNING_PRIVATE_
   pnpm tauri build --config '{"bundle":{"createUpdaterArtifacts":true}}'
 ```
 
-Development builds (`pnpm app`) never check for updates.
+Development builds (`pnpm desktop`) never check for updates.
 
 ## CI
 

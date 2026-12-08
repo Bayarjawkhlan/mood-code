@@ -53,6 +53,7 @@ type PersistedState = {
   workspace: Pick<WorkspaceState, 'projects' | 'threads' | 'projectFilter' | 'lastThreadId' | 'activeProjectKey'>
   layout: Pick<
     LayoutState,
+    | 'ideView'
     | 'sidebarOpen'
     | 'rightSidebarOpen'
     | 'rightSidebarTab'
@@ -317,10 +318,17 @@ const parseLayout = (raw: unknown): PersistedState['layout'] => {
   const terminalOpen = typeof stored.terminalOpen === 'boolean' ? stored.terminalOpen : defaults.terminalOpen
   const rightSidebarOpen =
     typeof stored.rightSidebarOpen === 'boolean' ? stored.rightSidebarOpen : defaults.rightSidebarOpen
+  const ideView = isRecord(stored.ideView)
+    ? {
+        rightSidebarOpen: stored.ideView.rightSidebarOpen === true,
+        rightSidebarTab: oneOf(stored.ideView.rightSidebarTab, RIGHT_SIDEBAR_TAB_IDS, defaults.rightSidebarTab)
+      }
+    : null
   return {
+    ideView,
     sidebarOpen: typeof stored.sidebarOpen === 'boolean' ? stored.sidebarOpen : defaults.sidebarOpen,
-    // The bottom panel opening at launch opens the right sidebar with it, as opening it any other way does.
-    rightSidebarOpen: rightSidebarOpen || terminalOpen,
+    // The bottom panel or IDE view at launch opens the right sidebar with it, as turning either on does.
+    rightSidebarOpen: rightSidebarOpen || terminalOpen || ideView !== null,
     rightSidebarTab: oneOf(stored.rightSidebarTab, RIGHT_SIDEBAR_TAB_IDS, defaults.rightSidebarTab),
     terminalOpen,
     terminalHeight: numberOr(stored.terminalHeight, defaults.terminalHeight),
@@ -468,6 +476,7 @@ const snapshot = (): PersistedState => {
     settings,
     workspace: { projects, threads, projectFilter, lastThreadId, activeProjectKey },
     layout: {
+      ideView: layout.ideView,
       sidebarOpen: layout.sidebarOpen,
       rightSidebarOpen: layout.rightSidebarOpen,
       rightSidebarTab: layout.rightSidebarTab,

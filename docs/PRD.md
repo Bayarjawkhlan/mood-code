@@ -15,8 +15,10 @@ Chromium runtimes. One Tauri app cuts that memory.
 
 - **Layout**: left sidebar (threads only) | up to three thread splits | editor area with the bottom panel
   (terminal) under it | full-height right sidebar. The editor area fills when no thread is open; threads fill when
-  nothing on the right is open. Header toggles on the right: bottom panel, right sidebar, open simulator, usage,
-  settings.
+  nothing on the right is open. Header toggles on the right: IDE view, bottom panel, right sidebar, open simulator,
+  usage, settings. IDE view (⌃⌘E, View menu; spec `desktop/0035`) hides the threads sidebar and the splits so the
+  editor and the right sidebar fill the window; turning it off brings the thread layout back as it was, opening a
+  thread or a new draft turns it off, and it survives a restart.
 - **Active project**: the project of the last focused split, or the one picked at the top of the right sidebar. It
   drives ⌘B (right sidebar Files), the terminal folder, terminal tabs and the new-thread palette.
 - **Project icons**: adding a project scans its folder (bounded depth, entries and time) for a favicon, app icon,

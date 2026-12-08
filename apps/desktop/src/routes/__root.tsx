@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Outlet, createRootRoute, useParams } from '@tanstack/react-router'
+import { Outlet, createRootRoute, useParams, useRouter } from '@tanstack/react-router'
 import { usePanelRef } from 'react-resizable-panels'
 import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
@@ -41,6 +41,7 @@ export const Route = createRootRoute({ component: Page })
 
 function Page() {
   const { threadId } = useParams({ strict: false })
+  const router = useRouter()
 
   const rootPath = useActiveLocation()?.root ?? null
   const hasEditor = useHasTabs()
@@ -48,7 +49,8 @@ function Page() {
   const refreshFiles = useFiles((state) => state.refreshLoaded)
   const refreshGit = useGit((state) => state.refresh)
   const draftOpen = useWorkspace((state) => state.draftOpen)
-  const sidebarOpen = useLayout((state) => state.sidebarOpen)
+  const isIdeView = useLayout((state) => state.ideView !== null)
+  const sidebarOpen = useLayout((state) => state.sidebarOpen && state.ideView === null)
   const rightSidebarOpen = useLayout((state) => state.rightSidebarOpen)
   const terminalOpen = useLayout((state) => state.terminalOpen)
   const zoom = useLayout((state) => state.zoom)
@@ -80,6 +82,18 @@ function Page() {
   useEffect(() => watchMemory(), [])
 
   useEffect(() => startScheduler(), [])
+
+  // Opening a thread or a draft always navigates; IDE view turns off once the route has changed, since the thread area
+  // mounting on the old route would close the draft. The launch load has no `fromLocation` and keeps IDE view.
+  useEffect(
+    () =>
+      router.subscribe('onResolved', ({ fromLocation, toLocation }) => {
+        if (!fromLocation) return
+        const opensThread = toLocation.pathname.startsWith('/threads') || useWorkspace.getState().draftOpen
+        if (opensThread) useLayout.getState().leaveIdeView()
+      }),
+    [router]
+  )
 
   useEffect(() => {
     applyZoom(zoom)
@@ -125,8 +139,9 @@ function Page() {
     if (isUserInteraction && height) setTerminalHeight(height)
   }
 
-  const hasEditorArea = hasEditor || terminalOpen
-  const hasThreadArea = threadId !== undefined || draftOpen || !hasEditorArea
+  const hasEditorPanel = hasEditor || isIdeView
+  const hasEditorArea = hasEditorPanel || terminalOpen
+  const hasThreadArea = !isIdeView && (threadId !== undefined || draftOpen || !hasEditorArea)
   return (
     <>
       <ResizablePanelGroup orientation='horizontal' className='h-full' onLayoutChanged={handleOuterLayoutChanged}>
@@ -167,12 +182,12 @@ function Page() {
                     className='h-full'
                     onLayoutChanged={handleEditorAreaLayoutChanged}
                   >
-                    {hasEditor ? (
+                    {hasEditorPanel ? (
                       <ResizablePanel id='editor' minSize={120}>
                         <EditorPanel />
                       </ResizablePanel>
                     ) : null}
-                    {hasEditor && terminalOpen ? <ResizableHandle /> : null}
+                    {hasEditorPanel && terminalOpen ? <ResizableHandle /> : null}
                     {terminalOpen ? (
                       <RememberedPanel id='bottom-panel' sizeKey='terminalHeight' panelRef={terminalRef} minSize={100}>
                         <TerminalPanel />

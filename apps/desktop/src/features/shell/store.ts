@@ -8,7 +8,11 @@ import {
 } from './constants'
 import { steppedZoom } from './utils'
 
+// While IDE view is on, it holds the right sidebar to put back when it turns off.
+type IdeView = { rightSidebarOpen: boolean; rightSidebarTab: RightSidebarTabId }
+
 type LayoutStore = {
+  ideView: IdeView | null
   sidebarOpen: boolean
   rightSidebarOpen: boolean
   rightSidebarTab: RightSidebarTabId
@@ -18,6 +22,8 @@ type LayoutStore = {
   terminalHeight: number
   rightSidebarWidth: number
   zoom: number
+  toggleIdeView: () => void
+  leaveIdeView: () => void
   toggleSidebar: () => void
   toggleRightSidebar: () => void
   showRightSidebar: (tab?: RightSidebarTabId) => void
@@ -32,7 +38,14 @@ type LayoutStore = {
   resetZoom: () => void
 }
 
+const leftIdeView = (state: LayoutStore, ideView: IdeView) => ({
+  ideView: null,
+  rightSidebarOpen: ideView.rightSidebarOpen,
+  rightSidebarTab: ideView.rightSidebarOpen ? state.rightSidebarTab : ideView.rightSidebarTab
+})
+
 export const useLayout = create<LayoutStore>()((set) => ({
+  ideView: null,
   sidebarOpen: true,
   rightSidebarOpen: false,
   rightSidebarTab: 'files',
@@ -42,7 +55,22 @@ export const useLayout = create<LayoutStore>()((set) => ({
   terminalHeight: DEFAULT_TERMINAL_HEIGHT,
   rightSidebarWidth: DEFAULT_RIGHT_SIDEBAR_WIDTH,
   zoom: 1,
-  toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
+  toggleIdeView: () =>
+    set((state) =>
+      state.ideView
+        ? leftIdeView(state, state.ideView)
+        : {
+            ideView: { rightSidebarOpen: state.rightSidebarOpen, rightSidebarTab: state.rightSidebarTab },
+            rightSidebarOpen: true,
+            rightSidebarTab: state.rightSidebarOpen ? state.rightSidebarTab : 'files'
+          }
+    ),
+  leaveIdeView: () => set((state) => (state.ideView ? leftIdeView(state, state.ideView) : state)),
+  // The threads sidebar is hidden in IDE view, so showing it leaves IDE view.
+  toggleSidebar: () =>
+    set((state) =>
+      state.ideView ? { ...leftIdeView(state, state.ideView), sidebarOpen: true } : { sidebarOpen: !state.sidebarOpen }
+    ),
   toggleRightSidebar: () => set((state) => ({ rightSidebarOpen: !state.rightSidebarOpen })),
   showRightSidebar: (tab) =>
     set((state) => ({ rightSidebarOpen: true, rightSidebarTab: tab ?? state.rightSidebarTab })),

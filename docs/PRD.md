@@ -23,7 +23,11 @@ Chromium runtimes. One Tauri app cuts that memory.
   logo, `icons` folder, Tauri, iOS or Android icon and uses the best square one. Without one, the project's tile shows
   its short name (1–3 letters) on one of twelve colours, picked at random when it is added; both are editable in
   Settings → Projects, which can also detect the icon again or remove it (spec `desktop/0017`).
-- **Right sidebar**: project picker and four tabs. Files (tree with New File, New Folder, Refresh, Collapse), Search
+- **Right sidebar**: project picker and four tabs. Files (tree with New File, New Folder, Refresh, Collapse; right-click
+  a folder or file for new file or folder, Reveal in Finder, Open in Integrated Terminal, Find in Folder, Cut, Copy and
+  Paste with Finder's `name copy.ext` names, Copy Path / Relative Path, inline Rename, Delete to the Trash after a confirm
+  that Settings → General can switch off, and Open to the Side for files; each with a rebindable key while the tree has
+  focus, spec `desktop/0027`), Search
   (ripgrep's libraries, match case / whole word / regex, include and exclude globs, streamed and cancellable; the
   tree, Search and ⌘P skip `.git`, `.DS_Store` and `Thumbs.db`, spec `desktop/0026`), Git
   (branch, Commit & push with Commit / Push / Create PR, changes against origin, commit box with a generated message,

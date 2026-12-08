@@ -5,7 +5,7 @@
 | Folder                    | Holds                                                                            |
 | ------------------------- | -------------------------------------------------------------------------------- |
 | `src/app/`                | Expo Router routes: the screens and `_layout.tsx`                                |
-| `src/features/<feature>/` | UI and helpers one feature owns (`chat`, `files`, `pairing`, `settings`, `terminal`, `threads`) |
+| `src/features/<feature>/` | UI and helpers one feature owns (`chat`, `files`, `pairing`, `pull-requests`, `settings`, `terminal`, `threads`, `usage`) |
 | `src/components/`         | UI shared across screens and features                                            |
 | `src/connection/`         | The socket, session, sync and secure storage                                     |
 | `src/stores/`             | Every Zustand store                                                              |

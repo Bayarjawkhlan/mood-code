@@ -59,6 +59,9 @@ clients that arrive through an SSH tunnel.
   terminal feature's tabs). Only a paired desktop changes a thread's access level or model (`desktopSetChoice`).
 - From a phone, a `sendPrompt` or `startThread` whose text starts with `/` (after spaces) gets `badRequest`: agent
   CLIs read it as a command (`/model`, `/permissions`). `bridge.rs` refuses it before it reaches the web view.
+- Pull request commands (`src/features/remote/pull-requests.ts`) run this computer's `gh` and only on repositories
+  of its projects or its environments' (`listPullRequestRepos`); label and author filters that could widen the search
+  are refused. Patch text is capped per file and per reply (`pull-request-views.ts`).
 - `desktop*` commands from a phone get `badRequest`, and desktop-only events never reach a phone (`hub.rs`).
 - A phone changes a desktop setting only through `setServerSetting`, which `settingsPatch` in
   `src/features/remote/settings.ts` checks against `PHONE_TOGGLES` and the known access levels and accounts. Add a

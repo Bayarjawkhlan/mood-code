@@ -205,6 +205,69 @@ export const commands = [
     "type": "getUsageLimits"
   },
   {
+    "type": "listPullRequests",
+    "state": "open",
+    "scope": "all"
+  },
+  {
+    "type": "listPullRequests",
+    "state": "merged",
+    "scope": "reviewRequested",
+    "labels": [
+      "bug"
+    ],
+    "author": "octocat",
+    "projectIds": [
+      "proj-1"
+    ],
+    "after": "Y3Vyc29yOjMw"
+  },
+  {
+    "type": "listPullRequestRepos"
+  },
+  {
+    "type": "getPullRequest",
+    "repo": "acme/app",
+    "number": 42
+  },
+  {
+    "type": "actOnPullRequest",
+    "repo": "acme/app",
+    "number": 42,
+    "action": {
+      "type": "merge",
+      "method": "squash",
+      "deleteBranch": true
+    }
+  },
+  {
+    "type": "actOnPullRequest",
+    "repo": "acme/app",
+    "number": 42,
+    "action": {
+      "type": "approve",
+      "body": ""
+    }
+  },
+  {
+    "type": "actOnPullRequest",
+    "repo": "acme/app",
+    "number": 42,
+    "action": {
+      "type": "requestChanges",
+      "body": "Please add a test."
+    }
+  },
+  {
+    "type": "actOnPullRequest",
+    "repo": "acme/app",
+    "number": 42,
+    "action": {
+      "type": "comment",
+      "body": "Looks good."
+    }
+  },
+  {
     "type": "terminalList",
     "projectId": "proj-1"
   },
@@ -874,6 +937,221 @@ export const results = [
         "fetchedAt": 1765152000000
       }
     ]
+  },
+  {
+    "type": "listPullRequests",
+    "pullRequests": [
+      {
+        "repo": "acme/app",
+        "number": 42,
+        "title": "Add pull requests to the phone",
+        "state": "open",
+        "url": "https://github.com/acme/app/pull/42",
+        "author": "octocat",
+        "createdAt": 1765152000000,
+        "updatedAt": 1765155600000,
+        "headRef": "feat/pulls",
+        "baseRef": "main",
+        "comments": 3,
+        "labels": [
+          {
+            "name": "enhancement",
+            "color": "a2eeef"
+          }
+        ],
+        "checks": "passing",
+        "review": "approved"
+      },
+      {
+        "repo": "acme/app",
+        "number": 41,
+        "title": "Fix the build",
+        "state": "draft",
+        "url": "https://github.com/acme/app/pull/41",
+        "author": null,
+        "createdAt": 1765152000000,
+        "updatedAt": 1765152000000,
+        "headRef": "fix/build",
+        "baseRef": "main",
+        "comments": 0,
+        "labels": [],
+        "checks": null,
+        "review": null
+      }
+    ],
+    "total": 2,
+    "nextCursor": null,
+    "viewer": "octocat",
+    "repos": [
+      {
+        "repo": "acme/app",
+        "projectId": "proj-1",
+        "projectName": "app"
+      },
+      {
+        "repo": "acme/api",
+        "projectId": "env:e1:p2",
+        "projectName": "api",
+        "environmentName": "Build box"
+      }
+    ]
+  },
+  {
+    "type": "listPullRequestRepos",
+    "repos": [
+      {
+        "repo": "acme/api",
+        "projectId": "p2",
+        "projectName": "api"
+      }
+    ]
+  },
+  {
+    "type": "getPullRequest",
+    "pullRequest": {
+      "repo": "acme/app",
+      "number": 42,
+      "title": "Add pull requests to the phone",
+      "state": "open",
+      "url": "https://github.com/acme/app/pull/42",
+      "author": "octocat",
+      "createdAt": 1765152000000,
+      "updatedAt": 1765155600000,
+      "baseRef": "main",
+      "headRef": "feat/pulls",
+      "additions": 120,
+      "deletions": 8,
+      "changedFiles": 2,
+      "body": "Adds a **Pulls** tab.",
+      "labels": [
+        {
+          "name": "enhancement",
+          "color": "a2eeef"
+        }
+      ],
+      "reviewers": [
+        {
+          "login": "hubot",
+          "state": "approved"
+        },
+        {
+          "login": "acme/core",
+          "state": "requested"
+        }
+      ],
+      "checks": [
+        {
+          "name": "js",
+          "workflow": "CI",
+          "state": "passed",
+          "url": "https://github.com/acme/app/actions/runs/1/job/2"
+        },
+        {
+          "name": "vercel",
+          "workflow": null,
+          "state": "pending",
+          "url": null
+        }
+      ],
+      "review": "approved",
+      "activity": [
+        {
+          "type": "opened",
+          "at": 1765152000000,
+          "author": "octocat"
+        },
+        {
+          "type": "commit",
+          "at": 1765152100000,
+          "oid": "f03ba22210822935c9de2783a630574074c5b764",
+          "headline": "feat: pulls tab",
+          "author": "octocat"
+        },
+        {
+          "type": "comment",
+          "at": 1765152200000,
+          "author": "hubot",
+          "body": "Nice."
+        },
+        {
+          "type": "review",
+          "at": 1765152300000,
+          "author": "hubot",
+          "state": "approved",
+          "body": ""
+        },
+        {
+          "type": "merged",
+          "at": 1765152400000,
+          "author": "octocat"
+        },
+        {
+          "type": "closed",
+          "at": 1765152400000
+        }
+      ],
+      "files": [
+        {
+          "path": "src/pulls.tsx",
+          "previousPath": null,
+          "status": "added",
+          "additions": 118,
+          "deletions": 0,
+          "patch": "@@ -0,0 +1,2 @@\n+export {}\n+"
+        },
+        {
+          "path": "src/new.ts",
+          "previousPath": "src/old.ts",
+          "status": "renamed",
+          "additions": 2,
+          "deletions": 8,
+          "patch": null
+        }
+      ],
+      "merge": {
+        "methods": [
+          "squash",
+          "merge"
+        ],
+        "deleteBranch": true,
+        "canMerge": true
+      },
+      "viewer": "octocat"
+    }
+  },
+  {
+    "type": "getPullRequest",
+    "pullRequest": {
+      "repo": "acme/app",
+      "number": 41,
+      "title": "Fix the build",
+      "state": "closed",
+      "url": "https://github.com/acme/app/pull/41",
+      "author": null,
+      "createdAt": 1765152000000,
+      "updatedAt": 1765152000000,
+      "baseRef": "main",
+      "headRef": "fix/build",
+      "additions": 0,
+      "deletions": 0,
+      "changedFiles": 0,
+      "body": "",
+      "labels": [],
+      "reviewers": [],
+      "checks": [],
+      "review": null,
+      "activity": [],
+      "files": null,
+      "merge": {
+        "methods": [],
+        "deleteBranch": false,
+        "canMerge": false
+      },
+      "viewer": "octocat"
+    }
+  },
+  {
+    "type": "actOnPullRequest"
   },
   {
     "type": "terminalList",

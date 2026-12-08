@@ -460,6 +460,7 @@ pub fn capabilities() -> Vec<String> {
         capability::SERVER_SETTINGS,
         capability::USAGE,
         capability::WORKTREE,
+        capability::PULL_REQUESTS,
     ]
     .into_iter()
     .map(String::from)

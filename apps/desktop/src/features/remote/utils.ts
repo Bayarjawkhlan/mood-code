@@ -96,6 +96,7 @@ import {
 import { desktopInput, handleDesktopCommand, isLocal } from './desktop'
 import { baselineWatched, diffDesktop } from './desktop-sync'
 import { choiceFromPick, providerViews, toModelPick, validImages } from './new-thread'
+import { actOnPullRequest, getPullRequest, listPullRequests, localPullRequestRepos } from './pull-requests'
 import { accountCommand, limitsViews, serverSettingsView, settingsPatch, usageView } from './settings'
 import { useRemote } from './store'
 import type {
@@ -883,6 +884,14 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       const { instances, usage } = useProviders.getState()
       return ok({ type: 'getUsageLimits', providers: limitsViews(instances, usage) })
     }
+    case 'listPullRequests':
+      return listPullRequests(command)
+    case 'listPullRequestRepos':
+      return ok({ type: 'listPullRequestRepos', repos: await localPullRequestRepos() })
+    case 'getPullRequest':
+      return getPullRequest(command.repo, command.number)
+    case 'actOnPullRequest':
+      return actOnPullRequest(command.repo, command.number, command.action)
     case 'terminalList': {
       const project = projectOf(command.projectId)
       if (!project) return noProject(command.projectId)

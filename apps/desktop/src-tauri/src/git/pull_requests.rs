@@ -60,6 +60,7 @@ pub enum PrView {
     ReviewRequested,
     AllOpen,
     Closed,
+    All,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -280,6 +281,7 @@ pub struct PrFile {
     status: FileStatus,
     additions: u64,
     deletions: u64,
+    patch: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -567,6 +569,7 @@ struct RawFile {
     additions: u64,
     deletions: u64,
     previous_filename: Option<String>,
+    patch: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -657,8 +660,12 @@ fn search_query(query: &PrQuery) -> String {
         PrView::ReviewRequested => parts.push("review-requested:@me".into()),
         PrView::AllOpen => parts.push("is:open".into()),
         PrView::Closed => parts.push("is:closed".into()),
+        PrView::All => {}
     }
-    if matches!(query.view, PrView::Mine | PrView::ReviewRequested) {
+    if matches!(
+        query.view,
+        PrView::Mine | PrView::ReviewRequested | PrView::All
+    ) {
         match query.state {
             PrStateFilter::All => {}
             PrStateFilter::Open => parts.push("is:open".into()),
@@ -937,6 +944,7 @@ fn parse_files(text: &str) -> AppResult<Vec<PrFile>> {
             previous_path: file.previous_filename,
             additions: file.additions,
             deletions: file.deletions,
+            patch: file.patch,
         })
         .collect())
 }
@@ -1453,6 +1461,14 @@ mod tests {
             search_query(&query(PrView::AllOpen, PrStateFilter::Merged)),
             "repo:Bayarjawkhlan/mood-code repo:cli/cli is:pr is:open sort:updated-desc"
         );
+        assert_eq!(
+            search_query(&query(PrView::All, PrStateFilter::Merged)),
+            "repo:Bayarjawkhlan/mood-code repo:cli/cli is:pr is:merged sort:updated-desc"
+        );
+        assert_eq!(
+            search_query(&query(PrView::All, PrStateFilter::All)),
+            "repo:Bayarjawkhlan/mood-code repo:cli/cli is:pr sort:updated-desc"
+        );
         let typed = PrQuery {
             search: "label:bug author:octo is:draft repo:x/y -org:z crash".into(),
             sort: PrSort::Comments,
@@ -1593,10 +1609,12 @@ mod tests {
 
     #[test]
     fn files_from_paginated_rest() {
-        let text = r#"[[{"sha":"d0","filename":".oxlintrc.json","status":"modified","additions":17,"deletions":0,"changes":17},{"sha":"d1","filename":"apps/native/babel.config.js","status":"added","additions":9,"deletions":0,"changes":9}],[{"sha":"d2","filename":"new/name.ts","status":"renamed","additions":1,"deletions":1,"changes":2,"previous_filename":"old/name.ts"},{"sha":"d3","filename":"gone.ts","status":"removed","additions":0,"deletions":4,"changes":4}]]"#;
+        let text = r#"[[{"sha":"d0","filename":".oxlintrc.json","status":"modified","additions":17,"deletions":0,"changes":17},{"sha":"d1","filename":"apps/native/babel.config.js","status":"added","additions":9,"deletions":0,"changes":9,"patch":"@@ -0,0 +1 @@\n+x"}],[{"sha":"d2","filename":"new/name.ts","status":"renamed","additions":1,"deletions":1,"changes":2,"previous_filename":"old/name.ts"},{"sha":"d3","filename":"gone.ts","status":"removed","additions":0,"deletions":4,"changes":4}]]"#;
         let files = parse_files(text).unwrap();
         assert_eq!(files.len(), 4);
         assert_eq!(files[1].status, FileStatus::Added);
+        assert_eq!(files[1].patch.as_deref(), Some("@@ -0,0 +1 @@\n+x"));
+        assert_eq!(files[0].patch, None);
         assert_eq!(files[2].previous_path.as_deref(), Some("old/name.ts"));
         assert_eq!(files[3].status, FileStatus::Removed);
     }

@@ -92,7 +92,13 @@ const ICONS = {
   wrench: ['wrench.and.screwdriver', 'build'],
   newThread: ['plus.bubble', 'add_comment'],
   agentBehavior: ['gearshape.2', 'settings_suggest'],
-  resume: ['arrow.uturn.forward', 'redo']
+  resume: ['arrow.uturn.forward', 'redo'],
+  filter: ['line.3.horizontal.decrease', 'filter_list'],
+  merge: ['arrow.triangle.merge', 'merge'],
+  checkCircleFill: ['checkmark.circle.fill', 'check_circle'],
+  minusCircle: ['minus.circle', 'do_not_disturb_on'],
+  eye: ['eye', 'visibility'],
+  safari: ['safari', 'open_in_browser']
 } as const satisfies Record<string, readonly [SfName, MaterialName]>
 
 export type IconName = keyof typeof ICONS

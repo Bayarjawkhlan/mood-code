@@ -227,6 +227,16 @@ Chromium runtimes. One Tauri app cuts that memory.
   **App → Usage** shows the desktop's usage dashboard: **Usage** (24h, 7d, 30d or 90d; cost at full API rates or
   tokens; a bar chart; each provider's share) and **Limits** (each account's session and weekly windows with percent
   left, pace and time to reset).
+  The phone app has a native tab bar with **Threads** and **Pulls**; the compose button floats above it on Threads
+  (spec `_root/0045`, `pullRequests.v1`). **Pulls** lists the GitHub pull requests of the desktop's projects and its
+  environments' projects, read with the desktop's `gh`: each row shows the project, title, number, author, labels,
+  updated time, checks and review state; pull to refresh, scroll for more; native filter chips **Filters** (project),
+  state (Open, Closed, Merged, All), scope (All PRs, Created by me, Review requested), **Labels** and **Author**. A
+  pull request opens with its title, state, branch → base, description, checks, reviewers, changed files (each with
+  its diff) and activity; its menu merges with a method the repository allows after a confirmation, approves, requests
+  changes or comments (a sheet for the text) and opens it on GitHub. Offline, the last list and pull requests stay
+  readable and the actions are off; GitHub errors (no `gh`, signed out, GitHub turned off) show as the desktop words
+  them.
 - **Environments** (spec `_root/0033`): another computer running Mood Code becomes an environment of this window. On it,
   Settings → Devices → **Pair a desktop** shows a single-use 16-character code (5 minutes) and a link; here, Settings →
   Environments → **Add environment** takes the address and code or the link, both screens show the key fingerprints, and

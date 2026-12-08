@@ -3,7 +3,7 @@ import { View } from 'react-native'
 import { type MenuAction, MenuView } from '@expo/ui/community/menu'
 import * as Haptics from 'expo-haptics'
 
-import { Icon } from '@/components/icon'
+import { Icon, type IconName } from '@/components/icon'
 import { Txt } from '@/components/text'
 import { readableTextOn } from '@/lib/color'
 import { useTheme } from '@/theme/use-theme'
@@ -16,6 +16,11 @@ type Props = {
   options: readonly FilterOption[]
   selectedId: string | null
   onSelect: (id: string | null) => void
+  // The chip's text and icon while nothing is picked, when they differ from the menu's first row.
+  placeholder?: string
+  icon?: IconName
+  // A chip whose default is a real choice (Open) stays plain while that choice is picked.
+  highlight?: boolean
 }
 
 const ALL = 'all'
@@ -39,11 +44,12 @@ function menuActions(header: string, allLabel: string, options: readonly FilterO
   ]
 }
 
-export function FilterMenu({ header, allLabel, options, selectedId, onSelect }: Props) {
+export function FilterMenu({ header, allLabel, options, selectedId, onSelect, placeholder, icon, highlight }: Props) {
   const theme = useTheme()
   const selected = options.find((option) => option.id === selectedId)
-  const active = selected !== undefined
-  const label = selected?.label ?? allLabel
+  const picked = selected !== undefined
+  const active = highlight ?? picked
+  const label = selected?.label ?? placeholder ?? allLabel
   const textColor = active ? readableTextOn(theme.tint) : theme.text
 
   const choose = (event: string) => {
@@ -56,7 +62,7 @@ export function FilterMenu({ header, allLabel, options, selectedId, onSelect }: 
   return (
     <MenuView
       title={header}
-      actions={menuActions(header, allLabel, options, active ? selectedId : null)}
+      actions={menuActions(header, allLabel, options, picked ? selectedId : null)}
       onPressAction={({ nativeEvent }) => choose(nativeEvent.event)}
       colorScheme={theme.scheme}
     >
@@ -80,6 +86,7 @@ export function FilterMenu({ header, allLabel, options, selectedId, onSelect }: 
           boxShadow: active || theme.scheme === 'dark' ? undefined : '0 1px 4px rgba(0, 0, 0, 0.05)'
         }}
       >
+        {icon ? <Icon name={icon} size={15} color={textColor} /> : null}
         <Txt variant='meta' weight={active ? 'medium' : 'regular'} color={textColor} numberOfLines={1}>
           {label}
         </Txt>

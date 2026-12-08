@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::git::{GitBranchView, GitCommitPlan, GitPushView, GitStatusView};
 use crate::pull_requests::{
     PullRequestAction, PullRequestDetail, PullRequestRepo, PullRequestScope,
     PullRequestStateFilter, PullRequestSummary,
@@ -201,6 +202,43 @@ pub enum Command {
         repo: String,
         number: u64,
         action: PullRequestAction,
+    },
+    // Git on the thread's folder (its worktree, else its project), behind `git.v1`.
+    GitStatus {
+        thread_id: String,
+    },
+    GitDiff {
+        thread_id: String,
+        path: String,
+    },
+    GitBranches {
+        thread_id: String,
+    },
+    GitGenerateMessage {
+        thread_id: String,
+    },
+    // An empty `message` is written by the desktop's generator; `paths` missing commits every change.
+    GitCommit {
+        thread_id: String,
+        message: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        paths: Option<Vec<String>>,
+        plan: GitCommitPlan,
+    },
+    // Never forced; sets the upstream when the branch has none.
+    GitPush {
+        thread_id: String,
+        create_pr: bool,
+    },
+    GitDiscard {
+        thread_id: String,
+        path: String,
+    },
+    // Refused on a worktree thread; git itself refuses when uncommitted changes would be overwritten.
+    GitSwitchBranch {
+        thread_id: String,
+        branch: String,
     },
     TerminalList {
         project_id: String,
@@ -435,6 +473,36 @@ pub enum CommandResult {
         pull_request: PullRequestDetail,
     },
     ActOnPullRequest,
+    GitStatus {
+        status: GitStatusView,
+    },
+    // `patch` is a unified diff against HEAD, null for a binary file; `truncated` when it was cut short.
+    GitDiff {
+        path: String,
+        #[serde(default)]
+        patch: Option<String>,
+        binary: bool,
+        truncated: bool,
+    },
+    GitBranches {
+        current: Option<String>,
+        default_branch: Option<String>,
+        branches: Vec<GitBranchView>,
+    },
+    GitGenerateMessage {
+        message: String,
+    },
+    GitCommit {
+        hash: String,
+        summary: String,
+        #[serde(default)]
+        push: Option<GitPushView>,
+    },
+    GitPush {
+        push: GitPushView,
+    },
+    GitDiscard,
+    GitSwitchBranch,
     TerminalList {
         terminals: Vec<TerminalView>,
     },
@@ -596,6 +664,14 @@ impl Command {
             | Self::ListPullRequestRepos
             | Self::GetPullRequest { .. }
             | Self::ActOnPullRequest { .. }
+            | Self::GitStatus { .. }
+            | Self::GitDiff { .. }
+            | Self::GitBranches { .. }
+            | Self::GitGenerateMessage { .. }
+            | Self::GitCommit { .. }
+            | Self::GitPush { .. }
+            | Self::GitDiscard { .. }
+            | Self::GitSwitchBranch { .. }
             | Self::TerminalList { .. }
             | Self::TerminalOpen { .. }
             | Self::TerminalInput { .. }

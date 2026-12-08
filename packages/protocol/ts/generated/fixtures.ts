@@ -268,6 +268,53 @@ export const commands = [
     }
   },
   {
+    "type": "gitStatus",
+    "threadId": "thread-1"
+  },
+  {
+    "type": "gitDiff",
+    "threadId": "thread-1",
+    "path": "src/app.ts"
+  },
+  {
+    "type": "gitBranches",
+    "threadId": "thread-1"
+  },
+  {
+    "type": "gitGenerateMessage",
+    "threadId": "thread-1"
+  },
+  {
+    "type": "gitCommit",
+    "threadId": "thread-1",
+    "message": "",
+    "plan": "commit"
+  },
+  {
+    "type": "gitCommit",
+    "threadId": "thread-1",
+    "message": "fix(app): keep the title",
+    "paths": [
+      "src/app.ts"
+    ],
+    "plan": "createPr"
+  },
+  {
+    "type": "gitPush",
+    "threadId": "thread-1",
+    "createPr": false
+  },
+  {
+    "type": "gitDiscard",
+    "threadId": "thread-1",
+    "path": "notes.txt"
+  },
+  {
+    "type": "gitSwitchBranch",
+    "threadId": "thread-1",
+    "branch": "main"
+  },
+  {
     "type": "terminalList",
     "projectId": "proj-1"
   },
@@ -1152,6 +1199,116 @@ export const results = [
   },
   {
     "type": "actOnPullRequest"
+  },
+  {
+    "type": "gitStatus",
+    "status": {
+      "isRepo": true,
+      "branch": "feat/login",
+      "upstream": "origin/feat/login",
+      "remote": "origin",
+      "defaultBranch": "main",
+      "ahead": 2,
+      "behind": 0,
+      "worktree": false,
+      "files": [
+        {
+          "path": "src/app.ts",
+          "change": "modified",
+          "staged": false,
+          "added": 12,
+          "removed": 3
+        },
+        {
+          "path": "logo.png",
+          "change": "added",
+          "staged": true,
+          "added": null,
+          "removed": null
+        },
+        {
+          "path": "notes.txt",
+          "change": "untracked",
+          "staged": false,
+          "added": 4,
+          "removed": 0
+        }
+      ],
+      "omitted": 0
+    }
+  },
+  {
+    "type": "gitDiff",
+    "path": "src/app.ts",
+    "patch": "@@ -1,2 +1,2 @@\n-const a = 1\n+const a = 2\n const b = 3\n",
+    "binary": false,
+    "truncated": false
+  },
+  {
+    "type": "gitDiff",
+    "path": "logo.png",
+    "patch": null,
+    "binary": true,
+    "truncated": false
+  },
+  {
+    "type": "gitBranches",
+    "current": "feat/login",
+    "defaultBranch": "main",
+    "branches": [
+      {
+        "name": "feat/login",
+        "isRemote": false,
+        "isCurrent": true,
+        "ahead": 2,
+        "behind": 0,
+        "committedAt": 1765000000000
+      },
+      {
+        "name": "origin/main",
+        "isRemote": true,
+        "isCurrent": false,
+        "ahead": 0,
+        "behind": 0,
+        "committedAt": 1764900000000
+      }
+    ]
+  },
+  {
+    "type": "gitGenerateMessage",
+    "message": "fix(app): keep the title"
+  },
+  {
+    "type": "gitCommit",
+    "hash": "a1b2c3d",
+    "summary": "fix(app): keep the title",
+    "push": null
+  },
+  {
+    "type": "gitCommit",
+    "hash": "a1b2c3d",
+    "summary": "fix(app): keep the title",
+    "push": {
+      "remote": "origin",
+      "branch": "feat/login",
+      "setUpstream": true,
+      "pullRequestUrl": "https://github.com/acme/app/pull/43"
+    }
+  },
+  {
+    "type": "gitPush",
+    "push": {
+      "remote": "origin",
+      "branch": "feat/login",
+      "setUpstream": false,
+      "pullRequestUrl": null
+    }
+  },
+  {
+    "type": "gitDiscard"
+  },
+  {
+    "type": "gitSwitchBranch"
   },
   {
     "type": "terminalList",

@@ -59,6 +59,12 @@ export type WorktreeEntry = {
   uncommitted: number
   size: number
 }
+// `added` and `removed` are null for binary files.
+type GitFileStat = { path: string; added: number | null; removed: number | null }
+// `remote` is where a push without an upstream goes.
+export type GitChangeStats = { files: Array<GitFileStat>; remote: string | null }
+// `patch` starts at the first hunk; null for a binary file.
+export type GitFilePatch = { patch: string | null; binary: boolean; truncated: boolean }
 export type GitPushResult = { branch: string; remote: string; setUpstream: boolean }
 export type GhStatus = { installed: boolean; authenticated: boolean }
 
@@ -831,6 +837,8 @@ export const ipc = {
   gitStatus: (root: string) => invoke<GitStatus>('git_status', { root }),
   gitDiffSummary: (root: string) => invoke<GitDiffSummary>('git_diff_summary', { root }),
   gitBranches: (root: string) => invoke<GitBranches>('git_branches', { root }),
+  gitChanges: (root: string) => invoke<GitChangeStats>('git_changes', { root }),
+  gitFilePatch: (root: string, path: string) => invoke<GitFilePatch>('git_file_patch', { root, path }),
   gitCheckout: (root: string, branch: string) => invoke<void>('git_checkout', { root, branch }),
   gitCreateBranch: (root: string, name: string, checkout: boolean) =>
     invoke<void>('git_create_branch', { root, name, checkout }),

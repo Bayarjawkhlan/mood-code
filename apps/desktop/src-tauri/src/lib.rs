@@ -103,6 +103,8 @@ pub fn run() {
             git::git_status,
             git::git_init,
             git::git_diff_summary,
+            git::git_changes,
+            git::git_file_patch,
             git::git_branches,
             git::git_checkout,
             git::git_create_branch,

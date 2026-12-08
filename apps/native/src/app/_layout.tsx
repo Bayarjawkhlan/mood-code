@@ -63,6 +63,10 @@ function AppStack({ theme }: { theme: Palette }) {
       <Stack.Screen name='thread/[threadId]/index' options={{ headerShown: false }} />
       <Stack.Screen name='thread/[threadId]/files' options={{ headerShown: false }} />
       <Stack.Screen name='thread/[threadId]/file' options={{ headerShown: false }} />
+      <Stack.Screen name='thread/[threadId]/changes' options={{ headerShown: false }} />
+      <Stack.Screen name='thread/[threadId]/diff' options={{ headerShown: false }} />
+      <Stack.Screen name='thread/[threadId]/commit' options={sheet} />
+      <Stack.Screen name='thread/[threadId]/branches' options={sheet} />
       <Stack.Screen name='terminal/[terminalId]' options={{ headerShown: false }} />
       <Stack.Screen name='pull/index' options={{ headerShown: false }} />
       <Stack.Screen name='pull/file' options={{ headerShown: false }} />

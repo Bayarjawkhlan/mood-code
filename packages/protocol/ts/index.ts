@@ -19,6 +19,7 @@ export const CAPABILITY_SERVER_SETTINGS = 'serverSettings.v1'
 export const CAPABILITY_USAGE = 'usage.v1'
 export const CAPABILITY_WORKTREE = 'worktree.v1'
 export const CAPABILITY_PULL_REQUESTS = 'pullRequests.v1'
+export const CAPABILITY_GIT = 'git.v1'
 
 export const MAX_HANDSHAKE_FRAME_BYTES = 4 * 1024
 export const MAX_FRAME_BYTES = 4 * 1024 * 1024

@@ -28,6 +28,10 @@ All in `src/app/`.
 | `thread/[threadId]/index.tsx` | Chat, approvals, composer; also a sub-thread, with `?sub=`   |
 | `thread/[threadId]/files.tsx` | The project's file tree                                      |
 | `thread/[threadId]/file.tsx`  | Read-only, highlighted file                                  |
+| `thread/[threadId]/changes.tsx` | The thread folder's git changes, staged and unstaged       |
+| `thread/[threadId]/diff.tsx`  | One changed file's diff against HEAD, with Discard file      |
+| `thread/[threadId]/commit.tsx` | Sheet: choose files, write or generate the message, commit  |
+| `thread/[threadId]/branches.tsx` | Sheet: search and switch the thread folder's branch       |
 | `terminal/[terminalId].tsx`   | xterm in a WebView with a key bar                            |
 | `new-thread.tsx`              | Sheet: choose a project, then the first prompt in that sheet |
 | `settings/_layout.tsx`        | Sheet with its own stack: Settings pushes its screens inside |
@@ -47,6 +51,7 @@ In `src/stores/`, in memory only:
 | `alerts`      | The in-app alert banner's current alert, raised from `threadUpdated` events             |
 | `server-settings` | The paired desktop's settings view; `serverSettingsChanged` events replace it       |
 | `pull-requests` | The last pull request list and each opened pull request, kept for offline reading     |
+| `git`         | The last git status per thread, read by the header menu and the git screens             |
 
 What fills them is in [connection](connection.md). The terminal and file screens are shown only when the desktop's
 `hello` lists the `terminal.v1` or `files.v1` capability.

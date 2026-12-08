@@ -2,6 +2,7 @@ import {
   type ApprovalView,
   CAPABILITY_ARCHIVE,
   CAPABILITY_FILES,
+  CAPABILITY_GIT,
   CAPABILITY_NEW_THREAD,
   CAPABILITY_PROMPT_IMAGES,
   CAPABILITY_PULL_REQUESTS,
@@ -62,6 +63,7 @@ import {
   mockTranscripts
 } from '@/dev/mock-data'
 import { mockList, mockRead } from '@/dev/mock-files'
+import { answerGit } from '@/dev/mock-git'
 import { answerPullRequests } from '@/dev/mock-pull-requests'
 import { type MockShell, createMockShell } from '@/dev/mock-shell'
 import { randomBytes } from '@/lib/random'
@@ -677,6 +679,18 @@ function answer(command: Command, connection: Connection): Answer {
     case 'getPullRequest':
     case 'actOnPullRequest':
       return answerPullRequests(command)
+    case 'gitStatus':
+    case 'gitDiff':
+    case 'gitBranches':
+    case 'gitGenerateMessage':
+    case 'gitCommit':
+    case 'gitPush':
+    case 'gitDiscard':
+    case 'gitSwitchBranch': {
+      const thread = threads.get(command.threadId)
+      if (!thread) return notFound(`thread ${command.threadId}`)
+      return answerGit(command, thread.status === 'running')
+    }
     case 'terminalList':
       return {
         result: {
@@ -848,7 +862,8 @@ function serve(end: DesktopEnd) {
                 CAPABILITY_SERVER_SETTINGS,
                 CAPABILITY_USAGE,
                 CAPABILITY_WORKTREE,
-                CAPABILITY_PULL_REQUESTS
+                CAPABILITY_PULL_REQUESTS,
+                CAPABILITY_GIT
               ],
               desktopReady: true,
               serverTime: Date.now()

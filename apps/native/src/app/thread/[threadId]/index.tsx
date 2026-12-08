@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, View } from '
 
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { CAPABILITY_PROMPT_IMAGES, type ChatItemView } from '@mood-code/protocol'
+import { CAPABILITY_GIT, CAPABILITY_PROMPT_IMAGES, type ChatItemView } from '@mood-code/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -19,6 +19,7 @@ import { ApprovalCard } from '@/features/chat/approval-card'
 import { ChatItem } from '@/features/chat/chat-item'
 import { Composer } from '@/features/chat/composer'
 import { QuestionCard } from '@/features/chat/question-card'
+import { GitMenu } from '@/features/git/git-menu'
 import { EnvironmentMenu } from '@/features/threads/environment-menu'
 import { markOpenedRead } from '@/features/threads/thread-actions'
 import { showActions } from '@/lib/action-sheet'
@@ -105,6 +106,7 @@ export default function ThreadScreen() {
   const canTerminal = useCapability('terminal.v1')
   const canFiles = useCapability('files.v1')
   const canAttach = useCapability(CAPABILITY_PROMPT_IMAGES)
+  const canGit = useCapability(CAPABILITY_GIT)
   const keyboard = useKeyboardVisible()
   const [composerHeight, setComposerHeight] = useState(48)
 
@@ -143,6 +145,7 @@ export default function ThreadScreen() {
   const subtitle = [subThreadId ? t`Sub-thread` : project?.name, desktop?.machineName].filter(Boolean).join(' · ')
   const projectId = thread?.projectId ?? null
   const showTools = !subThreadId && projectId !== null && (canTerminal || canFiles)
+  const showGit = !subThreadId && projectId !== null && canGit && thread !== undefined && !thread.environmentName
 
   const footer = (
     <View style={{ paddingHorizontal: SIDE, gap: 12, paddingBottom: 12 }}>
@@ -238,23 +241,28 @@ export default function ThreadScreen() {
           title={title}
           subtitle={subtitle}
           right={
-            showTools && projectId ? (
-              <GlassCapsule
-                buttons={[
-                  {
-                    icon: 'terminal',
-                    label: t`Terminals`,
-                    hidden: !canTerminal,
-                    onPress: () => void openTerminalMenu(projectId, project?.name)
-                  },
-                  {
-                    icon: 'folder',
-                    label: t`Files`,
-                    hidden: !canFiles,
-                    onPress: () => router.push({ pathname: '/thread/[threadId]/files', params: { threadId } })
-                  }
-                ]}
-              />
+            showTools || showGit ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                {showGit && thread ? <GitMenu thread={thread} running={running} /> : null}
+                {showTools && projectId ? (
+                  <GlassCapsule
+                    buttons={[
+                      {
+                        icon: 'terminal',
+                        label: t`Terminals`,
+                        hidden: !canTerminal,
+                        onPress: () => void openTerminalMenu(projectId, project?.name)
+                      },
+                      {
+                        icon: 'folder',
+                        label: t`Files`,
+                        hidden: !canFiles,
+                        onPress: () => router.push({ pathname: '/thread/[threadId]/files', params: { threadId } })
+                      }
+                    ]}
+                  />
+                ) : null}
+              </View>
             ) : undefined
           }
         />

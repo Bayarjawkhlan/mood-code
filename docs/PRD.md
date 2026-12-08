@@ -220,7 +220,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   Settings → **Server settings** reads and changes the paired desktop's own settings (spec `_root/0044`): **Provider
   accounts** (each account's state, a masked email and plan; **Sign in** opens the CLI's sign-in in a terminal tab on
   the desktop and says so, **Sign out** runs the CLI's logout there for Claude and Codex), **New threads** (default
-  workspace, for now always the current checkout; default model per account with its CLI default; default access
+  workspace: the current checkout, while each project's worktree default is set on the desktop; default model per account with its CLI default; default access
   level, Full access after a warning), **Source control** and **Agent behavior** (the desktop's commit, usage-limit,
   auto-settle and simulator switches) and **Maintenance** (check for updates, continue after usage limits). The
   desktop accepts only the switches on its allow-list, and changes from either side show on the other at once.
@@ -237,6 +237,18 @@ Chromium runtimes. One Tauri app cuts that memory.
   changes or comments (a sheet for the text) and opens it on GitHub. Offline, the last list and pull requests stay
   readable and the actions are off; GitHub errors (no `gh`, signed out, GitHub turned off) show as the desktop words
   them.
+  A thread of a project on the desktop itself gets a **Git** button in its header (spec `_root/0046`, `git.v1`). Its
+  native menu shows the branch with "n changed · n ahead" (or "not pushed yet"), **Commit & push**, **Commit, push &
+  PR**, **Review changes**, **View pull request** when the thread has one, and **More** (Commit only, Push only,
+  Switch branch). **Review changes** lists the staged and unstaged files with their status letter and +/− counts; a
+  file opens its unified diff against HEAD, syntax-coloured with line numbers, and its menu has **Discard file**
+  (confirmed; an untracked file goes to the Trash on the computer). The commit sheet chooses files (all at first), takes
+  a message or **Generate**s one with the desktop's commit message generator (an empty message is generated on
+  commit), warns on the default branch, and commits, commits and pushes, or also opens a pull request. Push and Switch
+  branch ask first; a push is never forced and sets the upstream when missing, and switching is refused on a worktree
+  thread. Results and errors show as banners; a new pull request's banner opens it in Pulls. While an agent works in
+  the folder the commit, push, discard and branch actions are off with a note, and the desktop refuses them too. All of
+  it runs through the desktop Git tab's own code.
 - **Environments** (spec `_root/0033`): another computer running Mood Code becomes an environment of this window. On it,
   Settings → Devices → **Pair a desktop** shows a single-use 16-character code (5 minutes) and a link; here, Settings →
   Environments → **Add environment** takes the address and code or the link, both screens show the key fingerprints, and

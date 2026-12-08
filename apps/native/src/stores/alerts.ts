@@ -5,7 +5,11 @@ import { useConnection } from '@/stores/connection'
 
 export type AlertKind = 'needsInput' | 'finished'
 
-export type InAppAlert = { id: number; kind: AlertKind; threadId: string; title: string }
+export type ToastKind = 'success' | 'failure'
+
+export type InAppAlert =
+  | { id: number; kind: AlertKind; threadId: string; title: string }
+  | { id: number; kind: ToastKind; title: string; message: string; pullRequest?: { repo: string; number: number } }
 
 export const useAlerts = create<{ alert: InAppAlert | null }>(() => ({ alert: null }))
 
@@ -30,6 +34,15 @@ export function noticeThreadChange(before: ThreadSummary | undefined, after: Thr
   const { alertApprovals, alertFinished } = useConnection.getState().settings
   if (kind === 'needsInput' ? !alertApprovals : !alertFinished) return
   useAlerts.setState({ alert: { id: ++counter, kind, threadId: after.id, title: after.title } })
+}
+
+export function showToast(
+  kind: ToastKind,
+  title: string,
+  message: string,
+  pullRequest?: { repo: string; number: number }
+) {
+  useAlerts.setState({ alert: { id: ++counter, kind, title, message, ...(pullRequest && { pullRequest }) } })
 }
 
 export function dismissAlert(id: number) {

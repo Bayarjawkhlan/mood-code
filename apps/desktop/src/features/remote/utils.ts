@@ -95,6 +95,7 @@ import {
 } from './constants'
 import { desktopInput, handleDesktopCommand, isLocal } from './desktop'
 import { baselineWatched, diffDesktop } from './desktop-sync'
+import { handleGitCommand } from './git'
 import { choiceFromPick, providerViews, toModelPick, validImages } from './new-thread'
 import { actOnPullRequest, getPullRequest, listPullRequests, localPullRequestRepos } from './pull-requests'
 import { accountCommand, limitsViews, serverSettingsView, settingsPatch, usageView } from './settings'
@@ -892,6 +893,15 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       return getPullRequest(command.repo, command.number)
     case 'actOnPullRequest':
       return actOnPullRequest(command.repo, command.number, command.action)
+    case 'gitStatus':
+    case 'gitDiff':
+    case 'gitBranches':
+    case 'gitGenerateMessage':
+    case 'gitCommit':
+    case 'gitPush':
+    case 'gitDiscard':
+    case 'gitSwitchBranch':
+      return handleGitCommand(command)
     case 'terminalList': {
       const project = projectOf(command.projectId)
       if (!project) return noProject(command.projectId)

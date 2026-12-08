@@ -18,6 +18,8 @@ use crate::error::blocking;
 use crate::terminal::Terminals;
 
 const DISPATCH_TIMEOUT: Duration = Duration::from_secs(10);
+// A phone's commit can write its message, commit, push and open a pull request in one reply, each under git's own limit.
+const GIT_DISPATCH_TIMEOUT: Duration = Duration::from_secs(7 * 60);
 const MAX_THREAD_ID_BYTES: usize = 128;
 // Agent CLIs read a leading slash as a command (/model, /permissions); v1 never lets a phone change either.
 const SLASH_REFUSED: &str = "Slash commands aren't available from a phone";
@@ -367,6 +369,12 @@ fn dispatch(session: &Session, id: String, command: Command) {
         }
         _ => DispatchKind::Plain,
     };
+    let timeout = match command {
+        Command::GitGenerateMessage { .. }
+        | Command::GitCommit { .. }
+        | Command::GitPush { .. } => GIT_DISPATCH_TIMEOUT,
+        _ => DISPATCH_TIMEOUT,
+    };
     let Some(dispatch_id) = bridge.begin(Dispatch {
         conn: session.conn,
         request_id: id.clone(),
@@ -390,7 +398,7 @@ fn dispatch(session: &Session, id: String, command: Command) {
     }
     let remote = remote.clone();
     tokio::spawn(async move {
-        tokio::time::sleep(DISPATCH_TIMEOUT).await;
+        tokio::time::sleep(timeout).await;
         if let Some(dispatch) = remote.0.bridge.finish(dispatch_id) {
             let outcome = Outcome::Error {
                 error: mood_protocol::ProtocolError::new(
@@ -461,6 +469,7 @@ pub fn capabilities() -> Vec<String> {
         capability::USAGE,
         capability::WORKTREE,
         capability::PULL_REQUESTS,
+        capability::GIT,
     ]
     .into_iter()
     .map(String::from)

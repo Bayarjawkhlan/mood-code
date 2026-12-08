@@ -2,6 +2,7 @@ import {
   type ApprovalView,
   CAPABILITY_FILES,
   CAPABILITY_NEW_THREAD,
+  CAPABILITY_PROMPT_IMAGES,
   CAPABILITY_TERMINAL,
   CAPABILITY_THREADS,
   CLOSE_CODES,
@@ -177,14 +178,14 @@ function reply(text: string) {
   return `On it. I read the relevant files and made the change.\n\n- Updated \`src/features/workspace/store.ts\`\n- Added a migration for the old shape\n\nRun \`pnpm check-types\` to confirm.`
 }
 
-function runTurn(threadId: string, text: string) {
+function runTurn(threadId: string, text: string, imageCount = 0) {
   updateThread(threadId, {
     status: 'running',
     turnStartedAt: Date.now(),
     lastActivityAt: Date.now(),
     preview: text.slice(0, 80)
   })
-  append(threadId, { kind: 'user', id: nextId('user'), text, imageCount: 0 })
+  append(threadId, { kind: 'user', id: nextId('user'), text, imageCount })
   const toolId = nextId('tool')
   later(threadId, 700, () =>
     append(threadId, {
@@ -363,7 +364,7 @@ function answer(command: Command, connection: Connection): Answer {
         updateThread(thread.id, { queued: queue.length })
         return { result: { type: 'sendPrompt', disposition: 'queued' } }
       }
-      setTimeout(() => runTurn(thread.id, command.text))
+      setTimeout(() => runTurn(thread.id, command.text, command.images?.length ?? 0))
       return { result: { type: 'sendPrompt', disposition: 'sent' } }
     }
     case 'newThreadOptions': {
@@ -405,7 +406,7 @@ function answer(command: Command, connection: Connection): Answer {
       threads.set(id, thread)
       transcripts.set(id, [])
       broadcast({ type: 'threadCreated', thread })
-      setTimeout(() => runTurn(id, command.text), 300)
+      setTimeout(() => runTurn(id, command.text, command.images?.length ?? 0), 300)
       return { result: { type: 'startThread', threadId: id } }
     }
     case 'interrupt': {
@@ -644,7 +645,13 @@ function serve(end: DesktopEnd) {
               appVersion: '0.1.0',
               machineName: MOCK_MACHINE,
               protocolVersion: PROTOCOL_VERSION,
-              capabilities: [CAPABILITY_THREADS, CAPABILITY_TERMINAL, CAPABILITY_FILES, CAPABILITY_NEW_THREAD],
+              capabilities: [
+                CAPABILITY_THREADS,
+                CAPABILITY_TERMINAL,
+                CAPABILITY_FILES,
+                CAPABILITY_NEW_THREAD,
+                CAPABILITY_PROMPT_IMAGES
+              ],
               desktopReady: true,
               serverTime: Date.now()
             }

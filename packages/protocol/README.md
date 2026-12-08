@@ -83,6 +83,9 @@ thread would start with, the project's branch) and takes `startThread` without a
 project), with a `choice` (account, model, effort; access stays the desktop's) and with `images`. A client checks the
 capability before sending any of them: an older desktop refuses a `startThread` without a `projectId`.
 
+A desktop that lists `promptImages.v1` takes `images` on `sendPrompt`, and a prompt with images and no text. An older
+desktop ignores the field and sends the text alone, so a client checks the capability before offering to attach.
+
 ## Plaintext signals are advisory
 
 WebSocket close codes (4403 included) and `hsError` frames travel in plaintext, so anyone on the path can forge them.

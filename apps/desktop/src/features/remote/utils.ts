@@ -689,9 +689,16 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
     case 'sendPrompt': {
       const thread = liveThread(command.threadId)
       if (!thread) return noThread(command.threadId)
-      if (command.text.trim() === '') return failure('badRequest', 'The prompt is empty.')
+      const images = command.images ?? []
+      if (command.text.trim() === '' && images.length === 0) return failure('badRequest', 'The prompt is empty.')
+      if (!validImages(images)) return failure('badRequest', 'Only images can be attached.')
       const disposition = isRunning(thread) ? 'queued' : 'sent'
-      if (!submitPrompt(thread.id, { text: command.text, images: [], attachments: [] })) {
+      const submission = {
+        text: command.text,
+        images: toComposerImages({ text: command.text, images }),
+        attachments: []
+      }
+      if (!submitPrompt(thread.id, submission)) {
         return failure('invalidState', 'The desktop did not accept that prompt.')
       }
       return ok({ type: 'sendPrompt', disposition })

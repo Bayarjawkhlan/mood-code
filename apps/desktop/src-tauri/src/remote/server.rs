@@ -1303,6 +1303,7 @@ mod tests {
         let slash = Command::SendPrompt {
             thread_id: "t1".into(),
             text: "/model opus".into(),
+            images: Vec::new(),
         };
         let Outcome::Error { error } = request(&mut phone, slash).await else {
             panic!("expected a refusal");

@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, View } from 'react-native'
 
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import type { ChatItemView } from '@mood-code/protocol'
+import { CAPABILITY_PROMPT_IMAGES, type ChatItemView } from '@mood-code/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -20,6 +20,7 @@ import { ChatItem } from '@/features/chat/chat-item'
 import { Composer } from '@/features/chat/composer'
 import { QuestionCard } from '@/features/chat/question-card'
 import { showActions } from '@/lib/action-sheet'
+import { type PickedImage, promptImages } from '@/lib/pick-images'
 import { elapsed } from '@/lib/time'
 import { useKeyboardVisible } from '@/lib/use-keyboard-visible'
 import { useNow } from '@/lib/use-now'
@@ -101,7 +102,9 @@ export default function ThreadScreen() {
   const connected = useConnection((state) => state.status.kind === 'connected')
   const canTerminal = useCapability('terminal.v1')
   const canFiles = useCapability('files.v1')
+  const canAttach = useCapability(CAPABILITY_PROMPT_IMAGES)
   const keyboard = useKeyboardVisible()
+  const [composerHeight, setComposerHeight] = useState(48)
 
   useEffect(() => {
     watchThread(threadId)
@@ -154,7 +157,10 @@ export default function ThreadScreen() {
     </View>
   )
 
-  const composerSpace = subThreadId ? insets.bottom + 16 : (keyboard ? 0 : insets.bottom) + 92
+  const composerSpace = subThreadId ? insets.bottom + 16 : (keyboard ? 0 : insets.bottom) + composerHeight + 44
+
+  const send = (text: string, images: PickedImage[]) =>
+    request({ type: 'sendPrompt', threadId, text, ...(images.length > 0 ? { images: promptImages(images) } : {}) })
 
   return (
     <KeyboardAvoidingView
@@ -202,6 +208,7 @@ export default function ThreadScreen() {
         )}
         {subThreadId ? null : (
           <View
+            onLayout={(event) => setComposerHeight(event.nativeEvent.layout.height)}
             style={{
               position: 'absolute',
               left: 13,
@@ -210,11 +217,15 @@ export default function ThreadScreen() {
             }}
           >
             <Composer
-              placeholder={thread?.agent.toLowerCase().includes('codex') ? t`Ask Codex…` : t`Ask Claude…`}
+              placeholder={t`Ask anything…`}
+              inputLabel={t`Message`}
+              sendLabel={running ? t`Queue message` : t`Send`}
+              failedTitle={t`Not sent`}
+              disabled={!connected}
+              canAttach={canAttach}
               running={running}
               queued={detail.queued}
-              disabled={!connected}
-              onSend={(text) => request({ type: 'sendPrompt', threadId, text })}
+              onSend={send}
               onStop={() => request({ type: 'interrupt', threadId })}
             />
           </View>

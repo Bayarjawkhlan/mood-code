@@ -56,6 +56,18 @@ export const commands = [
     "text": "Run the tests again"
   },
   {
+    "type": "sendPrompt",
+    "threadId": "thr-1",
+    "text": "Why does this look off?",
+    "images": [
+      {
+        "name": "screen.jpg",
+        "mediaType": "image/jpeg",
+        "dataBase64": "/9j/4AAQ"
+      }
+    ]
+  },
+  {
     "type": "startThread",
     "projectId": "proj-1",
     "text": "Fix the flaky login test"

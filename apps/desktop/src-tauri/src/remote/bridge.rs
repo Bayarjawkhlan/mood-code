@@ -441,6 +441,7 @@ pub fn capabilities() -> Vec<String> {
         capability::QUESTIONS,
         capability::DESKTOP,
         capability::NEW_THREAD,
+        capability::PROMPT_IMAGES,
     ]
     .into_iter()
     .map(String::from)
@@ -456,6 +457,7 @@ mod tests {
         let prompt = |text: &str| Command::SendPrompt {
             thread_id: "t1".into(),
             text: text.into(),
+            images: Vec::new(),
         };
         assert!(is_slash_prompt(&prompt("/model opus")));
         assert!(is_slash_prompt(&prompt(" \n\t/permissions")));

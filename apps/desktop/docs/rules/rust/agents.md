@@ -173,18 +173,22 @@ file tools only for paths inside the working folder and extra folders, never und
   while a process holds it, so a restart waits for the old process to exit before resuming.
 - Commit messages and one-shot runs support Claude and Codex only.
 
-## Memory
+## Memory and simulator tools
 
 When memory is on for a thread (`OpenRequest.memory`), the host prepends the Memory block (`memory/block.rs`) to the
-first prompt and to the first prompt after a rewind or fork; a prompt starting with `/` keeps it for the next one. The
-memory MCP server is the app binary with `--memory-mcp --vault <dir> [--project <slug>]`, registered per session,
-never in the user's CLI config:
+first prompt and to the first prompt after a rewind or fork; a prompt starting with `/` keeps it for the next one.
+Mood Code's MCP server (`ToolServer` in `memory/mod.rs`, named `mood-code`) is the app binary with
+`--memory-mcp [--vault <dir> [--project <slug>]] [--simulators <data dir>]`: the memory tools when memory is on, the
+simulator tools (spec `desktop/0032`) when `OpenRequest.simulators` is set and Xcode or the Android SDK is found. It is
+registered per session, never in the user's CLI config. The memory tools and the simulator tools that only look
+(`simulator_list`, `simulator_snapshot`, `simulator_screenshot`) never ask; the other simulator tools ask like other
+tools:
 
 | Provider | Registration                                                                                          |
 | -------- | ----------------------------------------------------------------------------------------------------- |
-| Claude   | `--mcp-config <json>` plus `--allowedTools` for its three tools                                        |
-| Codex    | `thread/start` / `thread/resume` `config` `{"mcp_servers.mood-memory": {…, default_tools_approval_mode: "approve"}}` |
-| OpenCode | `OPENCODE_CONFIG_CONTENT` when the instance's server starts (shared, so no project; the block names the scope) |
+| Claude   | `--mcp-config <json>` plus `--allowedTools` for the tools that never ask                               |
+| Codex    | `thread/start` / `thread/resume` `config` `{"mcp_servers.mood-code": {…, tools: {<tool>: {approval_mode: "approve"}}}}` |
+| OpenCode | `OPENCODE_CONFIG_CONTENT` when the instance's server starts (shared, so no project; the block names the scope); `permission_rules` ask for `mood-code_simulator_*` where they ask for `bash` |
 | Gemini, Muse | ACP `mcpServers` in `session/new`, `session/resume` and `session/load`                           |
 
 The block also gives the vault folder, so an agent that did not start the server can read the files.

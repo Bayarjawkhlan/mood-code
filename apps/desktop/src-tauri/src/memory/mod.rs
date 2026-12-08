@@ -54,7 +54,6 @@ pub struct MemoryRequest {
 pub struct SessionMemory {
     pub vault: PathBuf,
     pub project: Option<ProjectRef>,
-    program: String,
 }
 
 fn server_program() -> AppResult<String> {
@@ -77,39 +76,93 @@ pub async fn session_memory(
         }
         None => None,
     };
-    Ok(Some(SessionMemory {
-        vault,
-        project,
-        program: server_program()?,
-    }))
+    Ok(Some(SessionMemory { vault, project }))
 }
 
 impl SessionMemory {
     #[cfg(test)]
-    pub fn for_test(vault: &std::path::Path, project: Option<ProjectRef>, program: &str) -> Self {
+    pub fn for_test(vault: &std::path::Path, project: Option<ProjectRef>) -> Self {
         Self {
             vault: vault.to_path_buf(),
             project,
-            program: program.into(),
         }
-    }
-
-    fn args(&self) -> Vec<String> {
-        mcp::launch_args(&self.vault, self.project.as_ref())
     }
 
     pub fn block(&self) -> Option<String> {
         block::memory_block(&Vault::new(&self.vault), self.project.as_ref())
     }
+}
 
-    // `--mcp-config` adds to the user's own servers; the vault tools are allowed so they never stop for approval.
+// Mood Code's built-in MCP server (the app binary with `--memory-mcp`), registered per session with the memory tools,
+// the simulator tools or both.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ToolServer {
+    program: String,
+    memory: Option<SessionMemory>,
+    // Mood Code's data folder when the simulator tools are on.
+    simulators: Option<PathBuf>,
+}
+
+impl ToolServer {
+    pub fn new(
+        memory: Option<SessionMemory>,
+        simulators: Option<PathBuf>,
+    ) -> AppResult<Option<Self>> {
+        if memory.is_none() && simulators.is_none() {
+            return Ok(None);
+        }
+        Ok(Some(Self {
+            program: server_program()?,
+            memory,
+            simulators,
+        }))
+    }
+
+    #[cfg(test)]
+    pub fn for_test(
+        memory: Option<SessionMemory>,
+        simulators: Option<&str>,
+        program: &str,
+    ) -> Self {
+        Self {
+            program: program.into(),
+            memory,
+            simulators: simulators.map(PathBuf::from),
+        }
+    }
+
+    fn args(&self, with_project: bool) -> Vec<String> {
+        let memory = self.memory.as_ref();
+        mcp::launch_args(
+            memory.map(|memory| memory.vault.as_path()),
+            memory
+                .and_then(|memory| memory.project.as_ref())
+                .filter(|_| with_project),
+            self.simulators.as_deref(),
+        )
+    }
+
+    // The vault tools and the simulator tools that only look never stop for approval; the rest ask like other tools.
+    fn approved(&self) -> Vec<&'static str> {
+        let mut tools = Vec::new();
+        if self.memory.is_some() {
+            tools.extend(mcp::TOOLS);
+        }
+        if self.simulators.is_some() {
+            tools.extend(crate::simulators::agent::READ_ONLY);
+        }
+        tools
+    }
+
+    // `--mcp-config` adds to the user's own servers.
     pub fn claude_args(&self) -> Vec<String> {
         let config = json!({
             "mcpServers": {
-                mcp::SERVER_NAME: { "type": "stdio", "command": self.program, "args": self.args() }
+                mcp::SERVER_NAME: { "type": "stdio", "command": self.program, "args": self.args(true) }
             }
         });
-        let allowed: Vec<String> = mcp::TOOLS
+        let allowed: Vec<String> = self
+            .approved()
             .iter()
             .map(|tool| format!("mcp__{}__{tool}", mcp::SERVER_NAME))
             .collect();
@@ -123,26 +176,31 @@ impl SessionMemory {
 
     // Thread config overrides use `-c` style dotted keys.
     pub fn codex_config(&self) -> Value {
+        let tools: serde_json::Map<String, Value> = self
+            .approved()
+            .iter()
+            .map(|tool| (tool.to_string(), json!({ "approval_mode": "approve" })))
+            .collect();
         json!({
             format!("mcp_servers.{}", mcp::SERVER_NAME): {
                 "command": self.program,
-                "args": self.args(),
-                "default_tools_approval_mode": "approve",
+                "args": self.args(true),
+                "tools": tools,
             }
         })
     }
 
     pub fn acp_servers(&self) -> Vec<Value> {
         vec![
-            json!({ "name": mcp::SERVER_NAME, "command": self.program, "args": self.args(), "env": [] }),
+            json!({ "name": mcp::SERVER_NAME, "command": self.program, "args": self.args(true), "env": [] }),
         ]
     }
 
-    // One OpenCode server serves every project of its instance, so its memory server has no project; the Memory
+    // One OpenCode server serves every project of its instance, so its tool server has no project; the Memory
     // block names the project scope for the agent instead.
     pub fn opencode_env(&self) -> (String, String) {
         let mut command = vec![self.program.clone()];
-        command.extend(mcp::launch_args(&self.vault, None));
+        command.extend(self.args(false));
         let config = json!({
             "mcp": { mcp::SERVER_NAME: { "type": "local", "command": command, "enabled": true } }
         });
@@ -301,16 +359,17 @@ mod tests {
     #[test]
     fn registrations_point_every_cli_at_the_same_server() {
         let project = ProjectRef::from_path("Mood Code", "/p/mood-code");
-        let memory = SessionMemory::for_test(
-            std::path::Path::new("/v"),
-            project,
-            "/Applications/Mood Code.app/Contents/MacOS/mood-code",
+        let program = "/Applications/Mood Code.app/Contents/MacOS/mood-code";
+        let server = ToolServer::for_test(
+            Some(SessionMemory::for_test(std::path::Path::new("/v"), project)),
+            Some("/data"),
+            program,
         );
-        let claude = memory.claude_args();
+        let claude = server.claude_args();
         assert_eq!(claude[0], "--mcp-config");
         let config: Value = serde_json::from_str(&claude[1]).unwrap();
         assert_eq!(
-            config["mcpServers"]["mood-memory"]["args"],
+            config["mcpServers"]["mood-code"]["args"],
             json!([
                 "--memory-mcp",
                 "--vault",
@@ -318,31 +377,43 @@ mod tests {
                 "--project",
                 "mood-code",
                 "--project-name",
-                "Mood Code"
+                "Mood Code",
+                "--simulators",
+                "/data"
             ])
         );
         assert_eq!(
             claude[3],
-            "mcp__mood-memory__memory_search,mcp__mood-memory__memory_read,mcp__mood-memory__memory_write"
+            "mcp__mood-code__memory_search,mcp__mood-code__memory_read,mcp__mood-code__memory_write,\
+             mcp__mood-code__simulator_list,mcp__mood-code__simulator_snapshot,mcp__mood-code__simulator_screenshot"
         );
-        let codex = memory.codex_config();
-        assert_eq!(
-            codex["mcp_servers.mood-memory"]["command"],
-            "/Applications/Mood Code.app/Contents/MacOS/mood-code"
-        );
-        assert_eq!(memory.acp_servers()[0]["name"], "mood-memory");
-        let (name, value) = memory.opencode_env();
+        let codex = server.codex_config();
+        assert_eq!(codex["mcp_servers.mood-code"]["command"], program);
+        let approved = codex["mcp_servers.mood-code"]["tools"].as_object().unwrap();
+        assert_eq!(approved["memory_write"]["approval_mode"], "approve");
+        assert_eq!(approved["simulator_screenshot"]["approval_mode"], "approve");
+        assert!(!approved.contains_key("simulator_tap"));
+        assert_eq!(server.acp_servers()[0]["name"], "mood-code");
+        let (name, value) = server.opencode_env();
         assert_eq!(name, "OPENCODE_CONFIG_CONTENT");
         let opencode: Value = serde_json::from_str(&value).unwrap();
         assert_eq!(
-            opencode["mcp"]["mood-memory"]["command"],
+            opencode["mcp"]["mood-code"]["command"],
             json!([
-                "/Applications/Mood Code.app/Contents/MacOS/mood-code",
+                program,
                 "--memory-mcp",
                 "--vault",
-                "/v"
+                "/v",
+                "--simulators",
+                "/data"
             ])
         );
+        let simulators_only = ToolServer::for_test(None, Some("/data"), program);
+        assert_eq!(
+            simulators_only.claude_args()[3],
+            "mcp__mood-code__simulator_list,mcp__mood-code__simulator_snapshot,mcp__mood-code__simulator_screenshot"
+        );
+        assert_eq!(ToolServer::new(None, None).unwrap(), None);
     }
 
     // LIVE_VAULT=<scratch vault>; runs the curator twice with Claude haiku on the default account.

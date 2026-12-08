@@ -7,7 +7,7 @@ app's state and decides what happens next.
 
 | File                      | Does                                                                                          |
 | ------------------------- | --------------------------------------------------------------------------------------------- |
-| `src-tauri/src/main.rs`   | Runs the memory MCP server when started with `--memory-mcp`; otherwise fixes `PATH` and runs  |
+| `src-tauri/src/main.rs`   | Runs Mood Code's MCP server when started with `--memory-mcp`; otherwise fixes `PATH` and runs |
 | `src-tauri/src/lib.rs`    | `run()`: plugins, managed state, startup work, and the `generate_handler!` list               |
 | `src/main.tsx`            | Loads the saved state with `hydrate()`, then renders, so saved threads never flash            |
 | `src/routes/__root.tsx`   | The app shell, and where the app-wide watchers start (remote, scheduler, updates, memory, …)  |

@@ -1,3 +1,6 @@
+pub mod agent;
+pub mod engine;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::{Output, Stdio};
@@ -717,6 +720,14 @@ async fn open_ios(tools: &Tools, udid: &str) -> AppResult<OpenOutcome> {
     Ok(outcome)
 }
 
+// `simctl boot` returns while the home screen is still loading; `bootstatus` waits until the device can be used.
+async fn wait_for_ios(tools: &Tools, udid: &str) -> AppResult<()> {
+    require_udid(udid)?;
+    let xcrun = ios_ready(tools).await?;
+    let result = run(&xcrun, &["simctl", "bootstatus", udid], BOOT_TIMEOUT).await?;
+    succeeded(result, "The simulator did not finish booting").map(|_| ())
+}
+
 fn log_excerpt(text: &str) -> String {
     let errors: Vec<&str> = text
         .lines()
@@ -841,6 +852,15 @@ async fn erase(tools: &Tools, udid: &str) -> AppResult<()> {
     succeeded(result, "Could not erase the simulator").map(|_| ())
 }
 
+// Whether a new session gets the simulator tools: Xcode's simulators or an Android emulator is there to drive.
+pub async fn agent_ready() -> bool {
+    let tools = Tools::system();
+    tools.emulator.is_some()
+        || (cfg!(target_os = "macos")
+            && tools.xcrun.is_some()
+            && developer_dir(&tools).await.is_some())
+}
+
 #[tauri::command]
 pub async fn simulator_tools() -> SimulatorTools {
     tools_status(&Tools::system()).await
@@ -879,7 +899,7 @@ pub async fn simulator_erase(id: String) -> AppResult<()> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     const SIMCTL: &str = r#"{
@@ -939,7 +959,7 @@ mod tests {
         assert!(status.success(), "{command}");
     }
 
-    fn script(dir: &Path, name: &str, body: &str) {
+    pub(crate) fn script(dir: &Path, name: &str, body: &str) {
         let path = dir.join(name);
         std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
         sh(&format!("chmod +x '{}'", path.display()));
@@ -1114,12 +1134,12 @@ mod tests {
         );
     }
 
-    struct Fake {
-        dir: tempfile::TempDir,
+    pub(crate) struct Fake {
+        pub(crate) dir: tempfile::TempDir,
     }
 
     impl Fake {
-        fn new() -> Self {
+        pub(crate) fn new() -> Self {
             let dir = tempfile::tempdir().unwrap();
             let root = dir.path();
             let developer = root.join("Xcode.app/Contents/Developer");
@@ -1198,7 +1218,7 @@ esac"#,
             Tools::in_dir(self.dir.path())
         }
 
-        fn calls(&self) -> String {
+        pub(crate) fn calls(&self) -> String {
             std::fs::read_to_string(self.dir.path().join("calls.log")).unwrap_or_default()
         }
     }

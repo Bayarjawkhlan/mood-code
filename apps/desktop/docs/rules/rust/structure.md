@@ -15,7 +15,7 @@ src/
   providers/    providers (mod.rs), accounts, usage
   automation/   scheduler, limit_resume
   agents/  formatter/  lsp/  memory/  remote/
-  simulators.rs  voice.rs
+  simulators/  voice.rs
 ```
 
 ## Rules
@@ -27,14 +27,15 @@ src/
   domain's main code in `mod.rs` and its parts beside it.
 - Folder modules use `mod.rs`, never `foo.rs` next to `foo/`; clippy's `self_named_module_files` enforces it.
 - At most three levels below `src/` (`agents/claude/parse.rs`).
-- The root holds only `main.rs`, `lib.rs`, `error.rs` and single-file domains with no group (`simulators.rs`,
-  `voice.rs`). A new domain goes into a group when one fits; a root file that gains a second file becomes a folder.
+- The root holds only `main.rs`, `lib.rs`, `error.rs` and single-file domains with no group
+  (`voice.rs`). A new domain goes into a group when one fits; a root file that gains a second file becomes a folder.
 - No crates under `src-tauri/crates/` for now. Revisit when build times or a module's own tests and features call
   for one.
 
 ## Where things are
 
-- `main.rs`: runs the memory MCP server instead of the app when started with `--memory-mcp`; otherwise fixes `PATH`
+- `main.rs`: runs Mood Code's MCP server (memory and simulator tools) instead of the app when started with
+  `--memory-mcp`; otherwise fixes `PATH`
   (`system::shell_env`), then calls `lib::run`. Nothing else.
 - `lib.rs`: the Tauri builder only: plugins, managed state, and the `generate_handler!` list, every command by its
   module path (`app::window::window_close`).
@@ -98,11 +99,15 @@ src/
   server), `framing.rs` (Content-Length framing), `resolve.rs` (the pinned packages, the project's TypeScript, Node).
 - `memory/`: the memory vault (spec 0012). `vault.rs` (layout, index lines, notes, search, secret check, undo),
   `block.rs` (the Memory block of a thread's first prompt), `mcp.rs` (the stdio MCP server the app binary runs with
-  `--memory-mcp`), `curator.rs` (the one-shot curator run and its JSON answer), `mod.rs` (`Memory` state, the
-  `memory_*` commands, `SessionMemory`: how each CLI registers the server).
+  `--memory-mcp`; it also serves the simulator tools), `curator.rs` (the one-shot curator run and its JSON answer),
+  `mod.rs` (`Memory` state, the `memory_*` commands, `SessionMemory`, `ToolServer`: how each CLI registers the
+  server).
 - `remote/`: the phone server, pairing and the bridge to the web view's dispatcher (spec `desktop/0021`); see
   [remote.md](remote.md).
-- `simulators.rs`: iOS Simulator and Android Emulator devices (spec `desktop/0020`).
+- `simulators/`: iOS Simulator and Android Emulator devices. `mod.rs` (spec `desktop/0020`: tool lookup, device
+  lists, open, shut down, erase), `engine.rs` (the pinned `agent-device` download into
+  `<data dir>/simulator-agent/`, Node lookup, screenshots), `agent.rs` (the agents' simulator tools, spec
+  `desktop/0032`: schemas, argument building, the device a session drives).
 - `voice.rs`: Whisper model download and on-device transcription.
 
 ## State and commands

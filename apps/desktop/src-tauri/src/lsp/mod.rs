@@ -1,5 +1,5 @@
 mod framing;
-mod resolve;
+pub mod resolve;
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};

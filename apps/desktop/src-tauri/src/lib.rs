@@ -127,6 +127,8 @@ pub fn run() {
             simulators::simulator_open,
             simulators::simulator_shutdown,
             simulators::simulator_erase,
+            simulators::engine::simulator_engine,
+            simulators::engine::simulator_screenshot_url,
             workspace::projects::project_icon,
             workspace::projects::image_data_url,
             workspace::projects::scratch_dir,

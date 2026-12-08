@@ -888,11 +888,6 @@ impl Vault {
         Ok(std::fs::read_to_string(&file)?)
     }
 
-    pub fn file_path(&self, raw: &str) -> AppResult<PathBuf> {
-        let rel = self.rel(raw)?;
-        self.file(&rel)
-    }
-
     pub fn notes(&self) -> Vec<NoteEntry> {
         let mut files = Vec::new();
         collect_markdown(&self.root, &self.root, &mut files);

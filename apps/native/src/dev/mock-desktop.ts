@@ -517,6 +517,7 @@ function answer(command: Command, connection: Connection): Answer {
     case 'desktopFolderList':
     case 'desktopProjectAdd':
     case 'appUpdate':
+    case 'desktopUnpair':
       return { error: { code: 'badRequest', message: 'Only a paired desktop can do that.', retryable: false } }
   }
 }

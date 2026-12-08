@@ -55,7 +55,11 @@ Chromium runtimes. One Tauri app cuts that memory.
   ("3 subagents", "2 working · 1 done", elapsed time) that stays open while any runs; each entry shows its live
   activity and opens its sub-thread (spec `desktop/ui/0008`).
 - **Composer**: access level (Supervised, Auto-accept edits, Auto, Full access) with inline approval cards; branch
-  switcher; attach files and folders (folders outside the project only after a confirm); `/skill` chips.
+  switcher; attach files and folders (folders outside the project only after a confirm); `/skill` chips. ` ``` ` and ↩
+  opens a code block with a searchable language picker (` ```ts ` picks one too), sent as a normal fence. Each image
+  gets a chip in the text where it was added, kept in step with the thumbnails (removing either removes both, undo
+  brings it back) and sent as `[Image #N]` in text order. A sent prompt shows in the thread in a read-only composer
+  view, long ones collapsed; clicking any image opens a full-window viewer with ←/→ (spec `desktop/0028`).
 - **Providers**: Claude Code, Codex, OpenCode (`opencode serve`), Gemini CLI (ACP) and Muse Code (`muse acp`) as
   provider instances with their own binary, config folder, launch arguments, environment (secrets in the keychain) and
   model list (favourites, order, hidden, custom). Operations a CLI can't do are hidden. Usage meters for Claude and

@@ -242,6 +242,18 @@ pub async fn handle_request(session: &Session, id: String, command: Command) {
             None => dispatch(session, id, Command::TerminalClose { terminal_id }),
         },
         Command::DesktopFolderList { path } => list_folders(session, id, path).await,
+        Command::DesktopLoad => match blocking(|| Ok(crate::system::load::read())).await {
+            Ok(load) => session.reply_ok(
+                id,
+                CommandResult::DesktopLoad {
+                    cpus: load.cpus,
+                    load: load.load,
+                    free_memory: load.free_memory,
+                    total_memory: load.total_memory,
+                },
+            ),
+            Err(error) => session.reply_error(id, ErrorCode::Internal, error.to_string()),
+        },
         Command::AppUpdate => update(session, id).await,
         Command::DesktopUnpair => match session.remote.forget_device(&session.device_id) {
             Ok(()) => {
@@ -443,6 +455,7 @@ pub fn capabilities() -> Vec<String> {
         capability::NEW_THREAD,
         capability::PROMPT_IMAGES,
         capability::ARCHIVE,
+        capability::RUNS_ON,
     ]
     .into_iter()
     .map(String::from)

@@ -4,6 +4,7 @@ import {
   CAPABILITY_FILES,
   CAPABILITY_NEW_THREAD,
   CAPABILITY_PROMPT_IMAGES,
+  CAPABILITY_RUNS_ON,
   CAPABILITY_TERMINAL,
   CAPABILITY_THREADS,
   CLOSE_CODES,
@@ -11,6 +12,7 @@ import {
   type Command,
   type CommandResult,
   type Envelope,
+  type EnvironmentChoice,
   type Event,
   MAX_FILE_READ_BYTES,
   PROTOCOL_VERSION,
@@ -316,6 +318,12 @@ const MOCK_PROVIDERS: ProviderView[] = [
   }
 ]
 
+const MOCK_ENVIRONMENTS: EnvironmentChoice[] = [
+  { environmentId: null, name: MOCK_MACHINE, connected: true, canRun: true },
+  { environmentId: 'env-linux', name: 'Linux box', connected: true, canRun: true },
+  { environmentId: 'env-laptop', name: 'Old laptop', connected: false, canRun: false }
+]
+
 function notFound(what: string): Answer {
   return { error: { code: 'notFound', message: `no ${what}`, retryable: false } }
 }
@@ -340,6 +348,21 @@ function answer(command: Command, connection: Connection): Answer {
           (!command.statuses || command.statuses.includes(thread.status))
       )
       return { result: { type: 'listThreads', threads: list } }
+    }
+    case 'listEnvironments':
+      return { result: { type: 'listEnvironments', environments: MOCK_ENVIRONMENTS } }
+    case 'setRunsOn': {
+      const thread = threads.get(command.threadId)
+      if (!thread) return notFound(`thread ${command.threadId}`)
+      const target = MOCK_ENVIRONMENTS.find((choice) => choice.environmentId === command.environmentId)
+      if (!target?.canRun)
+        return { error: { code: 'invalidState', message: 'That computer is offline.', retryable: false } }
+      const { runsOn: _previous, ...rest } = thread
+      const runsOn =
+        command.environmentId === null ? {} : { runsOn: { environmentId: command.environmentId, name: target.name } }
+      threads.set(thread.id, { ...rest, ...runsOn })
+      broadcast({ type: 'threadUpdated', thread: { ...rest, ...runsOn } })
+      return { result: { type: 'setRunsOn' } }
     }
     case 'getThread': {
       const thread = threads.get(command.threadId)
@@ -592,6 +615,8 @@ function answer(command: Command, connection: Connection): Answer {
     case 'fileUnwatch':
     case 'desktopFolderList':
     case 'desktopProjectAdd':
+    case 'desktopMirror':
+    case 'desktopLoad':
     case 'appUpdate':
     case 'desktopUnpair':
       return { error: { code: 'badRequest', message: 'Only a paired desktop can do that.', retryable: false } }
@@ -680,7 +705,8 @@ function serve(end: DesktopEnd) {
                 CAPABILITY_FILES,
                 CAPABILITY_NEW_THREAD,
                 CAPABILITY_PROMPT_IMAGES,
-                CAPABILITY_ARCHIVE
+                CAPABILITY_ARCHIVE,
+                CAPABILITY_RUNS_ON
               ],
               desktopReady: true,
               serverTime: Date.now()

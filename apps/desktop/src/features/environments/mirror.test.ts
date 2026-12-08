@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest'
 import type { ChatItem, Project, Thread } from '@/features/workspace/types'
 import {
   applyItemChange,
+  isShadowTurnOver,
   mergeHead,
   parseRemoteKey,
   parseRemotePath,
   remoteKey,
   remoteRoot,
+  shadowItems,
   toLocalProject,
   toLocalThread
 } from './mirror'
@@ -89,5 +91,24 @@ describe('mirroring', () => {
     expect(merged.items).toEqual([item('a')])
     expect(merged.subThreads[0]?.items).toEqual([item('b')])
     expect(mergeHead(head, undefined).items).toEqual([])
+  })
+})
+
+describe('shadow threads', () => {
+  it('copy only this turn, without the prompt, under prefixed ids', () => {
+    const user = { id: 'u2', kind: 'user', text: 'go', images: [], messageId: null, fileSnapshot: { kind: 'none' } }
+    const sub = { id: 's1', kind: 'subThread', subThreadId: 'sub-1' } as ChatItem
+    const items = [item('a1'), user as ChatItem, item('a2'), sub]
+    expect(shadowItems('env', items, new Set(['a1']))).toEqual([
+      item('env~a2', 'a2'),
+      { id: 'env~s1', kind: 'subThread', subThreadId: 'env~sub-1' }
+    ])
+  })
+
+  it('end their turn when the end time changes, whatever the clocks say', () => {
+    expect(isShadowTurnOver({ turnStartedAt: 5, lastTurnEndedAt: 1 }, 1)).toBe(false)
+    expect(isShadowTurnOver({ turnStartedAt: null, lastTurnEndedAt: 1 }, 1)).toBe(false)
+    expect(isShadowTurnOver({ turnStartedAt: null, lastTurnEndedAt: 0 }, 1)).toBe(true)
+    expect(isShadowTurnOver({ turnStartedAt: null, lastTurnEndedAt: 7 }, null)).toBe(true)
   })
 })

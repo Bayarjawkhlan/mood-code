@@ -188,7 +188,7 @@ fn project_paths(state: &serde_json::Value) -> Vec<PathBuf> {
 }
 
 // Project folders live only in the saved state, so that file is the list of folders the app may create in.
-fn known_roots(app: &AppHandle) -> AppResult<Vec<PathBuf>> {
+pub(crate) fn known_roots(app: &AppHandle) -> AppResult<Vec<PathBuf>> {
     let dir = data_dir(app)?;
     let mut roots = vec![dir.join("scratch")];
     match std::fs::read(dir.join("state.json")) {

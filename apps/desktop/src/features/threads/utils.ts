@@ -13,6 +13,13 @@ import {
   useMicrophoneCapture
 } from '@/features/composer/utils'
 import {
+  answerApprovalOnEnvironment,
+  answerQuestionOnEnvironment,
+  isComputeRunning,
+  runOnEnvironment,
+  stopOnEnvironment
+} from '@/features/environments/compute'
+import {
   isRemote,
   isRemoteThread,
   refuseOnRemote,
@@ -40,6 +47,7 @@ import { newId, useWorkspace } from '@/features/workspace/store'
 import type {
   ChatItem,
   FileSnapshot,
+  NoticeAction,
   Project,
   ProjectId,
   Prompt,
@@ -416,8 +424,8 @@ const linkFrom = (threadId: string, itemId: string | null, text: string) => {
 const appendItem = (threadId: string, target: Target, item: ChatItem) =>
   change(threadId, (thread) => changeItems(thread, target, (items) => [...items, item]))
 
-const appendNotice = (threadId: string, text: string, tone: 'info' | 'error') =>
-  appendItem(threadId, null, { id: newId(), kind: 'notice', text, tone })
+const appendNotice = (threadId: string, text: string, tone: 'info' | 'error', action?: NoticeAction) =>
+  appendItem(threadId, null, { id: newId(), kind: 'notice', text, tone, ...(action && { action }) })
 
 const resolveQuestion = (threadId: string, requestId: string, answers: Array<string> | null) => {
   const pending = useQuestions.getState().byThread[threadId]?.find((question) => question.requestId === requestId)
@@ -630,8 +638,8 @@ const ensureOpen = (threadId: string) => {
   return opening
 }
 
-const failTurn = (threadId: string, message: string) => {
-  appendNotice(threadId, message, 'error')
+const failTurn = (threadId: string, message: string, action?: NoticeAction) => {
+  appendNotice(threadId, message, 'error', action)
   toast.error(message)
   const thread = findThread(threadId)
   const endedAt = Date.now()
@@ -689,6 +697,10 @@ const runTurn = async (threadId: string, prompt: Prompt) => {
     turnStartedAt: Date.now(),
     items: [...current.items, userItem]
   }))
+  if (thread.runsOn !== undefined && thread.environmentId === undefined) {
+    await runTurnOnEnvironment(threadId, thread, userItem, prompt)
+    return
+  }
   try {
     const cwd = await resolveCwd(thread)
     await ensureOpen(threadId)
@@ -721,6 +733,50 @@ const runTurn = async (threadId: string, prompt: Prompt) => {
   }
 }
 
+// The snapshot is of this Mac's folder, so "Revert files too" also undoes what came back from the environment.
+const runTurnOnEnvironment = async (threadId: string, thread: Thread, userItem: UserItem, prompt: Prompt) => {
+  try {
+    const cwd = await resolveCwd(thread)
+    const fileSnapshot = await takeFileSnapshot(cwd, threadId, userItem.messageId ?? userItem.id)
+    change(threadId, (current) => ({
+      ...current,
+      items: current.items.map((item) =>
+        item.id === userItem.id && item.kind === 'user' ? { ...item, fileSnapshot } : item
+      )
+    }))
+  } catch (error) {
+    failTurn(threadId, error instanceof Error ? error.message : String(error))
+    return
+  }
+  await runOnEnvironment(threadId, prompt, {
+    onEnd: (status, quiet) => endTurn(threadId, status, null, quiet),
+    onFail: (message, action) => failTurn(threadId, message, action)
+  })
+}
+
+export const changeRunsOn = (threadId: string, environmentId: string | null) => {
+  const thread = findThread(threadId)
+  if (!thread || thread.environmentId !== undefined) return
+  if (isRunning(thread)) {
+    toast.info(t`Change where this thread runs after this turn.`)
+    return
+  }
+  const runsOn = environmentId ?? undefined
+  if (thread.runsOn === runsOn) return
+  useWorkspace.getState().updateThread(threadId, { runsOn })
+  if (thread.projectId !== null) useWorkspace.getState().updateProject(thread.projectId, { lastRunsOn: runsOn })
+}
+
+// After a failed turn on an environment: the thread moves back to This Mac and sends the same prompt again.
+export const runHere = (threadId: string) => {
+  const thread = findThread(threadId)
+  if (!thread || isRunning(thread)) return
+  const last = thread.items.findLast((item): item is UserItem => item.kind === 'user')
+  useWorkspace.getState().updateThread(threadId, { runsOn: undefined })
+  if (thread.projectId !== null) useWorkspace.getState().updateProject(thread.projectId, { lastRunsOn: undefined })
+  if (last) sendOrQueue(threadId, { text: last.text, images: last.images })
+}
+
 const turnNotice = (status: TurnStatus, durationMs: number, costUsd: number | null) => {
   switch (status) {
     case 'done': {
@@ -736,14 +792,14 @@ const turnNotice = (status: TurnStatus, durationMs: number, costUsd: number | nu
   }
 }
 
-const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null) => {
+const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, quiet = false) => {
   const thread = findThread(threadId)
   if (!thread) return
   const live = liveState(threadId)
   live.streaming.clear()
   const endedAt = Date.now()
   const durationMs = endedAt - (thread.turnStartedAt ?? endedAt)
-  const notice = turnNotice(status, durationMs, costUsd)
+  const notice = quiet ? null : turnNotice(status, durationMs, costUsd)
   const isViewing = isThreadShown(threadId)
   change(threadId, (current) => ({
     ...current,
@@ -882,6 +938,7 @@ export const answerApproval = async (
   denyReason: string | null = null
 ) => {
   if (isRemoteThread(threadId)) return remoteAnswerApproval(threadId, requestId, decision)
+  if (await answerApprovalOnEnvironment(threadId, requestId, decision)) return
   try {
     await ipc.agentAnswerApproval(threadId, requestId, decision, denyReason)
   } catch (error) {
@@ -894,6 +951,12 @@ export const answerApproval = async (
 // `null` declines the questions.
 export const answerQuestion = async (threadId: string, requestId: string, answers: Array<string> | null) => {
   if (isRemoteThread(threadId)) return remoteAnswerQuestion(threadId, requestId, answers)
+  if (isComputeRunning(threadId)) {
+    useQuestions.getState().remove(threadId, requestId)
+    useQuestionDrafts.getState().drop(requestId)
+    await answerQuestionOnEnvironment(threadId, requestId, answers)
+    return
+  }
   try {
     await ipc.agentAnswerQuestion(threadId, requestId, answers)
   } catch (error) {
@@ -907,6 +970,7 @@ export const stopTurn = (threadId: string) => {
   const thread = findThread(threadId)
   if (!thread || !isRunning(thread)) return
   if (isRemote(thread)) return remoteStop(threadId)
+  if (stopOnEnvironment(threadId)) return
   liveState(threadId).stopRequested = true
   if (!opened.has(threadId)) return
   ipc.sessionInterrupt(threadId).catch(notifyStopFailed)

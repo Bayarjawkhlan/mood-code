@@ -187,6 +187,10 @@ function Page() {
             composerRef={composerRef}
             choice={choice}
             projectPath={project?.path ?? null}
+            runsOn={project ? (project.lastRunsOn ?? null) : undefined}
+            onRunsOnChange={(next) => {
+              if (project) useWorkspace.getState().updateProject(project.id, { lastRunsOn: next ?? undefined })
+            }}
             onChoiceChange={handleChoiceChange}
             onSubmit={handleSubmit}
           />

@@ -230,6 +230,19 @@ Chromium runtimes. One Tauri app cuts that memory.
   projects and threads too, named by environment when there are two or more, its new thread sheet names each
   project's environment, and its terminals on a remote project run on that computer through this one; forks, pins, archive and queue
   edits on remote threads come later.
+- **Environments as compute** (spec `_root/0048`): an environment also lends memory and CPU to this Mac's own threads.
+  The composer footer's environment button (bottom left, beside branch and access; hidden without environments) picks
+  where the thread's next turn runs: **This Mac** or a connected environment, with its free memory and CPUs and a
+  warning when it has no signed-in account for the thread's agent. It is disabled while a turn runs. The choice is
+  kept per thread, shown on the thread's hover card, and a new thread takes its project's last choice. Before each
+  turn the project (files git does not ignore; `.env*` only when the project's **Send .env files to environments**
+  is on) is copied to `~/.mood-code/mirrors/<project id>` there with rsync over SSH; the agent runs in that copy with
+  the other computer's account, streaming, approvals and Questions as usual. After the turn (or Stop) the changed,
+  created and deleted files come back; a file that also changed here keeps this Mac's version, and the notice lists
+  it with **Compare** against the agent's copy. Git stays on this Mac, and "Revert files too" undoes what came back.
+  If the environment drops mid-turn nothing is applied and the notice offers **Run on This Mac**. Pairing-link
+  environments are listed but need SSH for now. The phone's thread composer has the same choice in a native menu,
+  and its environment filter counts a thread where it runs.
 
 - **Languages and time format** (spec `desktop/0024`): the desktop app speaks English and German (Lingui, PO catalogs),
   picked in Settings → Appearance → Language (System, English, Deutsch) and applied at once, native menu bar included.

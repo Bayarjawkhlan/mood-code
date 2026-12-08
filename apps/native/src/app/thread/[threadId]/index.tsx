@@ -19,6 +19,7 @@ import { ApprovalCard } from '@/features/chat/approval-card'
 import { ChatItem } from '@/features/chat/chat-item'
 import { Composer } from '@/features/chat/composer'
 import { QuestionCard } from '@/features/chat/question-card'
+import { EnvironmentMenu } from '@/features/threads/environment-menu'
 import { showActions } from '@/lib/action-sheet'
 import { type PickedImage, promptImages } from '@/lib/pick-images'
 import { elapsed } from '@/lib/time'
@@ -217,6 +218,7 @@ export default function ThreadScreen() {
               bottom: keyboard ? 8 : Math.max(insets.bottom, 12) + 8
             }}
           >
+            {thread ? <EnvironmentMenu thread={thread} running={running} /> : null}
             <Composer
               placeholder={t`Ask anything…`}
               inputLabel={t`Message`}

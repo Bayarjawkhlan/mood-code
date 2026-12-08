@@ -1,7 +1,7 @@
 import type { ProjectView, ThreadSummary } from '@mood-code/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { environmentNames, groupByProject, liveEnvironmentFilter, splitThreads } from './utils'
+import { environmentNames, groupByProject, liveEnvironmentFilter, projectRunsOn, splitThreads } from './utils'
 
 const project = (id: string, environmentName?: string, archived = false): ProjectView => ({
   id,
@@ -83,6 +83,19 @@ describe('groupByProject', () => {
       ['x', ['1', '3']],
       [null, ['2']]
     ])
+  })
+})
+
+describe('threads that run on an environment', () => {
+  const computed = { ...thread('c'), projectId: 'p1', runsOn: { environmentId: 'env-1', name: 'Linux box' } }
+  const threads = { a: thread('a'), c: computed }
+
+  it('filter by where they run and add that environment to the filter', () => {
+    const ids = splitThreads(threads, { projectId: null, environment: { environment: 'Linux box' }, query: '' })
+    expect(ids.active.map((item) => item.id)).toEqual(['c'])
+    expect(environmentNames([project('p1')], Object.values(threads))).toEqual([null, 'Linux box'])
+    expect(projectRunsOn(project('p1'), 'Linux box', Object.values(threads))).toBe(true)
+    expect(projectRunsOn(project('p2'), 'Linux box', Object.values(threads))).toBe(false)
   })
 })
 

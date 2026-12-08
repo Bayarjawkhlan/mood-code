@@ -19,7 +19,14 @@ import { forgetDesktop, reconnectNow, setEnvironmentFilter } from '@/connection/
 import type { EnvironmentFilter } from '@/connection/storage'
 import { refreshThreads } from '@/connection/sync'
 import { SettledDivider, SettledRow, ThreadRow } from '@/features/threads/thread-row'
-import { environmentNames, groupByProject, liveEnvironmentFilter, splitThreads } from '@/features/threads/utils'
+import {
+  environmentNames,
+  groupByProject,
+  liveEnvironmentFilter,
+  projectRunsOn,
+  splitThreads,
+  whereItRuns
+} from '@/features/threads/utils'
 import { showActions } from '@/lib/action-sheet'
 import { appear, disappear, reflow } from '@/lib/motion'
 import { useNow } from '@/lib/use-now'
@@ -143,7 +150,8 @@ export default function ThreadsScreen() {
   const projectById = useMemo(() => new Map(projects.map((project) => [project.id, project])), [projects])
   const machineName = useConnection((state) => state.hello?.machineName)
   const ownName = machineName ?? desktopName ?? t`This computer`
-  const environments = useMemo(() => environmentNames(projects), [projects])
+  const threadList = useMemo(() => Object.values(threads), [threads])
+  const environments = useMemo(() => environmentNames(projects, threadList), [projects, threadList])
   const showEnvironments = environments.length > 1
   const environment = loaded ? liveEnvironmentFilter(savedEnvironment, environments) : savedEnvironment
   const environmentOptions: FilterOption[] = environments.map((name) => ({
@@ -152,7 +160,7 @@ export default function ThreadsScreen() {
   }))
   const projectOptions: FilterOption[] = projects
     .filter((project) => !project.archived)
-    .filter((project) => !environment || (project.environmentName ?? null) === environment.environment)
+    .filter((project) => !environment || projectRunsOn(project, environment.environment, threadList))
     .map((project) => ({ id: project.id, label: project.name }))
   const projectFilter = projectOptions.some((option) => option.id === projectId) ? projectId : null
   const filtered = environment !== null || projectFilter !== null
@@ -357,7 +365,7 @@ export default function ThreadsScreen() {
                 <ThreadRow
                   thread={item.thread}
                   project={projectById.get(item.thread.projectId ?? '')}
-                  environment={showEnvironments ? (item.thread.environmentName ?? ownName) : undefined}
+                  environment={showEnvironments ? (whereItRuns(item.thread) ?? ownName) : undefined}
                   now={now}
                 />
               )

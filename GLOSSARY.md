@@ -107,8 +107,10 @@ Mood Code over the network, listed in Settings → Devices with its name, platfo
 revoked or the pairing key is reset.
 
 **Environment**: a machine that runs Mood Code's backend and can run threads. This Mac is the **local environment**;
-others are **remote environments**, added over SSH or by a remote link. A project belongs to one environment, and its
-threads, terminals and files live there. Not a **Paired device**: a phone drives environments, it never is one.
+others are **remote environments**, added over SSH or by a remote link. Mainly an environment is extra compute: a
+thread of a project on this Mac can run its turns there, on a mirror of the project, and the changed files come back
+(the thread **runs on** that environment). A remote environment's own projects, with their threads, terminals and
+files, can show here too. Not a **Paired device**: a phone drives environments, it never is one.
 
 **Phone app**: Mood Code on an iPhone or Android phone. Once paired, it lists and drives the desktop's threads,
 terminals and project files. "Native" names only its folder and package, and "mobile app" is not a term.

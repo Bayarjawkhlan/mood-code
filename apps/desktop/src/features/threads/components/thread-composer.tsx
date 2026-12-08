@@ -5,6 +5,7 @@ import { AccessPicker } from '@/features/composer/components/access-picker'
 import { BranchSwitcher } from '@/features/composer/components/branch-switcher'
 import { Composer } from '@/features/composer/components/composer'
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
+import { EnvironmentPicker } from '@/features/environments/components/environment-picker'
 import { RemoteModelPicker } from '@/features/environments/components/remote-model-picker'
 import { baseName } from '@/features/files/paths'
 import { OpenIdeWindowButton } from '@/features/ide-window/components/open-ide-window-button'
@@ -32,6 +33,9 @@ type ThreadComposerProps = {
   threadProvider?: AgentKind
   // Set for a thread or draft on another computer: its agents and models come from there.
   environmentId?: string
+  // Where this Mac's thread runs its turns; undefined hides the picker (a remote thread, or no project).
+  runsOn?: string | null
+  onRunsOnChange?: (environmentId: string | null) => void
   onChoiceChange: (choice: ModelChoice) => void
   onStartNewThread?: (choice: ModelChoice) => void
   onSubmit: (submission: ComposerSubmission) => boolean
@@ -48,6 +52,8 @@ export const ThreadComposer = ({
   history,
   threadProvider,
   environmentId,
+  runsOn,
+  onRunsOnChange,
   onChoiceChange,
   onStartNewThread,
   onSubmit,
@@ -134,6 +140,15 @@ export const ThreadComposer = ({
         }
       />
       <div className='flex min-w-0 items-center gap-0.5 pt-1'>
+        {runsOn !== undefined && onRunsOnChange ? (
+          <EnvironmentPicker
+            value={runsOn}
+            agent={threadProvider ?? choiceProvider(choice)}
+            isRunning={isRunning}
+            isCompact={isCompact}
+            onChange={onRunsOnChange}
+          />
+        ) : null}
         {projectPath && locationKey && environmentId === undefined ? (
           <div className='flex min-w-0 items-center gap-1 pl-2 text-xs text-muted-foreground'>
             <FolderIcon className='size-3.5 shrink-0' />

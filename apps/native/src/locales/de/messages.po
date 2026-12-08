@@ -51,6 +51,10 @@ msgstr "{name} · {effort}"
 msgid "{name} · {when}"
 msgstr "{name} · {when}"
 
+#: src/features/threads/environment-menu.tsx:79
+msgid "{name} · change after this turn"
+msgstr "{name} · nach diesem Durchlauf ändern"
+
 #: src/app/thread/[threadId]/file.tsx:128
 msgid "{name} is {size} and can’t be shown as text."
 msgstr "{name} ist {size} groß und kann nicht als Text angezeigt werden."
@@ -74,6 +78,10 @@ msgstr "{reason} Deine Nachricht steht noch im Eingabefeld."
 #: src/lib/time.ts:26
 msgid "{relative} ago"
 msgstr "vor {relative}"
+
+#: src/features/threads/environment-menu.tsx:51
+msgid "{title} · {reason}"
+msgstr "{title} · {reason}"
 
 #: src/lib/time.ts:39
 msgid "{total}s"
@@ -112,11 +120,11 @@ msgstr "Aktionen"
 msgid "Alerts show at the top of the screen while Mood Code is open and connected to the desktop, for threads you are not looking at. There are no push notifications: when the app is closed, nothing arrives."
 msgstr "Hinweise erscheinen oben auf dem Bildschirm, solange Mood Code geöffnet und mit dem Desktop verbunden ist, für Threads, die du gerade nicht ansiehst. Es gibt keine Push-Benachrichtigungen: Ist die App geschlossen, kommt nichts an."
 
-#: src/app/(main)/index.tsx:264
+#: src/app/(main)/index.tsx:272
 msgid "All environments"
 msgstr "Alle Umgebungen"
 
-#: src/app/(main)/index.tsx:271
+#: src/app/(main)/index.tsx:279
 msgid "All projects"
 msgstr "Alle Projekte"
 
@@ -159,7 +167,7 @@ msgid "Archived threads"
 msgstr "Archivierte Threads"
 
 #: src/app/new-thread.tsx:349
-#: src/app/thread/[threadId]/index.tsx:221
+#: src/app/thread/[threadId]/index.tsx:223
 msgid "Ask anything…"
 msgstr "Frag irgendwas …"
 
@@ -233,12 +241,12 @@ msgstr "Wähle „Telefon koppeln“ und scanne dann den angezeigten Code."
 msgid "Choose project"
 msgstr "Projekt wählen"
 
-#: src/app/(main)/index.tsx:282
-#: src/app/(main)/index.tsx:388
+#: src/app/(main)/index.tsx:290
+#: src/app/(main)/index.tsx:396
 msgid "Clear filters"
 msgstr "Filter zurücksetzen"
 
-#: src/app/(main)/index.tsx:387
+#: src/app/(main)/index.tsx:395
 msgid "Clear search"
 msgstr "Suche löschen"
 
@@ -252,7 +260,7 @@ msgstr "Schließen"
 msgid "Close actions"
 msgstr "Aktionen schließen"
 
-#: src/app/(main)/index.tsx:231
+#: src/app/(main)/index.tsx:239
 msgid "Close search"
 msgstr "Suche schließen"
 
@@ -347,6 +355,10 @@ msgstr "Antwort kopieren"
 msgid "Could not attach the photo"
 msgstr "Foto konnte nicht angehängt werden"
 
+#: src/features/threads/environment-menu.tsx:64
+msgid "Could not change where it runs"
+msgstr "Konnte nicht ändern, wo er läuft"
+
 #: src/app/terminal/[terminalId].tsx:154
 msgid "Could not close it"
 msgstr "Konnte nicht geschlossen werden"
@@ -359,11 +371,11 @@ msgstr "Dateien konnten nicht aufgelistet werden"
 msgid "Could not load archived threads"
 msgstr "Archivierte Threads konnten nicht geladen werden"
 
-#: src/app/thread/[threadId]/index.tsx:176
+#: src/app/thread/[threadId]/index.tsx:177
 msgid "Could not load this thread"
 msgstr "Dieser Thread konnte nicht geladen werden"
 
-#: src/app/thread/[threadId]/index.tsx:81
+#: src/app/thread/[threadId]/index.tsx:82
 msgid "Could not open a terminal"
 msgstr "Terminal konnte nicht geöffnet werden"
 
@@ -490,15 +502,15 @@ msgid "File actions"
 msgstr "Dateiaktionen"
 
 #: src/app/thread/[threadId]/files.tsx:235
-#: src/app/thread/[threadId]/index.tsx:249
+#: src/app/thread/[threadId]/index.tsx:251
 msgid "Files"
 msgstr "Dateien"
 
-#: src/app/(main)/index.tsx:263
+#: src/app/(main)/index.tsx:271
 msgid "Filter threads by environment"
 msgstr "Threads nach Umgebung filtern"
 
-#: src/app/(main)/index.tsx:270
+#: src/app/(main)/index.tsx:278
 msgid "Filter threads by project"
 msgstr "Threads nach Projekt filtern"
 
@@ -605,11 +617,11 @@ msgstr "Dateien werden geladen…"
 msgid "Loading languages…"
 msgstr "Sprachen werden geladen …"
 
-#: src/app/thread/[threadId]/index.tsx:173
+#: src/app/thread/[threadId]/index.tsx:174
 msgid "Loading the thread…"
 msgstr "Thread wird geladen…"
 
-#: src/app/(main)/index.tsx:335
+#: src/app/(main)/index.tsx:343
 msgid "Loading threads…"
 msgstr "Threads werden geladen…"
 
@@ -633,7 +645,7 @@ msgstr "Mittel"
 msgid "Memory undone: {summary}"
 msgstr "Gedächtnis rückgängig gemacht: {summary}"
 
-#: src/app/thread/[threadId]/index.tsx:222
+#: src/app/thread/[threadId]/index.tsx:224
 msgid "Message"
 msgstr "Nachricht"
 
@@ -674,12 +686,16 @@ msgstr "Genehmigung nötig"
 msgid "Needs input"
 msgstr "Eingabe nötig"
 
+#: src/features/threads/environment-menu.tsx:48
+msgid "needs SSH for now"
+msgstr "braucht vorerst SSH"
+
 #: src/app/settings/notifications.tsx:20
 #: src/components/alert-banner.tsx:65
 msgid "Needs your answer"
 msgstr "Braucht deine Antwort"
 
-#: src/app/(main)/index.tsx:395
+#: src/app/(main)/index.tsx:403
 #: src/app/new-thread.tsx:288
 msgid "New thread"
 msgstr "Neuer Thread"
@@ -688,11 +704,11 @@ msgstr "Neuer Thread"
 msgid "No account. The phone talks only to your computer, encrypted."
 msgstr "Kein Konto. Das Telefon spricht nur mit deinem Computer, verschlüsselt."
 
-#: src/app/(main)/index.tsx:379
+#: src/app/(main)/index.tsx:387
 msgid "No active threads"
 msgstr "Keine aktiven Threads"
 
-#: src/app/(main)/index.tsx:384
+#: src/app/(main)/index.tsx:392
 msgid "No active threads match these filters."
 msgstr "Keine aktiven Threads passen zu diesen Filtern."
 
@@ -704,12 +720,12 @@ msgstr "Keine archivierten Threads"
 msgid "No loaded file matches. Open more folders to search inside them."
 msgstr "Keine geladene Datei passt. Öffne weitere Ordner, um darin zu suchen."
 
-#: src/app/(main)/index.tsx:379
+#: src/app/(main)/index.tsx:387
 #: src/app/settings/archived.tsx:136
 msgid "No matching threads"
 msgstr "Keine passenden Threads"
 
-#: src/app/thread/[threadId]/index.tsx:199
+#: src/app/thread/[threadId]/index.tsx:200
 msgid "No messages yet."
 msgstr "Noch keine Nachrichten."
 
@@ -717,7 +733,7 @@ msgstr "Noch keine Nachrichten."
 msgid "No pairing link"
 msgstr "Kein Kopplungslink"
 
-#: src/app/(main)/index.tsx:352
+#: src/app/(main)/index.tsx:360
 #: src/app/new-thread.tsx:238
 #: src/app/new-thread.tsx:240
 #: src/app/thread/[threadId]/file.tsx:110
@@ -734,11 +750,11 @@ msgstr "Kein Projekt passt."
 msgid "No projects on this desktop yet. Add one in Mood Code on the desktop."
 msgstr "Auf diesem Desktop gibt es noch keine Projekte. Füge eins in Mood Code auf dem Desktop hinzu."
 
-#: src/app/thread/[threadId]/index.tsx:67
+#: src/app/thread/[threadId]/index.tsx:68
 msgid "No shells are open for {projectName} yet."
 msgstr "Für {projectName} ist noch keine Shell offen."
 
-#: src/app/thread/[threadId]/index.tsx:68
+#: src/app/thread/[threadId]/index.tsx:69
 msgid "No shells are open for this project yet."
 msgstr "Für dieses Projekt ist noch keine Shell offen."
 
@@ -755,7 +771,7 @@ msgstr "Nicht jetzt"
 msgid "Not paired"
 msgstr "Nicht gekoppelt"
 
-#: src/app/thread/[threadId]/index.tsx:224
+#: src/app/thread/[threadId]/index.tsx:226
 msgid "Not sent"
 msgstr "Nicht gesendet"
 
@@ -768,6 +784,10 @@ msgstr "Benachrichtigungen"
 #: src/lib/time.ts:31
 msgid "now"
 msgstr "jetzt"
+
+#: src/features/threads/environment-menu.tsx:48
+msgid "offline"
+msgstr "offline"
 
 #: src/app/settings/environments.tsx:61
 #: src/app/settings/environments.tsx:75
@@ -795,7 +815,7 @@ msgstr "Eine Liste"
 msgid "Open Mood Code on your computer."
 msgstr "Öffne Mood Code auf deinem Computer."
 
-#: src/app/thread/[threadId]/index.tsx:77
+#: src/app/thread/[threadId]/index.tsx:78
 msgid "Open new terminal"
 msgstr "Neues Terminal öffnen"
 
@@ -887,7 +907,7 @@ msgstr "Protokoll"
 msgid "Pull request #{number}"
 msgstr "Pull Request #{number}"
 
-#: src/app/thread/[threadId]/index.tsx:223
+#: src/app/thread/[threadId]/index.tsx:225
 msgid "Queue message"
 msgstr "Nachricht einreihen"
 
@@ -895,7 +915,7 @@ msgstr "Nachricht einreihen"
 msgid "Reached through {activeName}"
 msgstr "Erreichbar über {activeName}"
 
-#: src/app/(main)/index.tsx:105
+#: src/app/(main)/index.tsx:112
 msgid "Remove"
 msgstr "Entfernen"
 
@@ -903,11 +923,11 @@ msgstr "Entfernen"
 msgid "Remove {name}"
 msgstr "{name} entfernen"
 
-#: src/app/(main)/index.tsx:97
+#: src/app/(main)/index.tsx:104
 msgid "Remove {name}?"
 msgstr "{name} entfernen?"
 
-#: src/app/(main)/index.tsx:98
+#: src/app/(main)/index.tsx:105
 msgid "Remove desktop"
 msgstr "Desktop entfernen"
 
@@ -916,7 +936,7 @@ msgstr "Desktop entfernen"
 msgid "Restore"
 msgstr "Wiederherstellen"
 
-#: src/app/(main)/index.tsx:111
+#: src/app/(main)/index.tsx:118
 msgid "Retry now"
 msgstr "Jetzt erneut versuchen"
 
@@ -939,6 +959,14 @@ msgstr "Nach rechts"
 #: src/features/chat/approval-card.tsx:16
 msgid "Run a command?"
 msgstr "Befehl ausführen?"
+
+#: src/features/threads/environment-menu.tsx:90
+msgid "Run the agent on"
+msgstr "Agent ausführen auf"
+
+#: src/features/threads/environment-menu.tsx:72
+msgid "Runs on"
+msgstr "Läuft auf"
 
 #: src/features/chat/chat-item.tsx:230
 msgid "Saved to memory: {summary}"
@@ -969,8 +997,8 @@ msgstr "Dateien durchsuchen"
 msgid "Search projects"
 msgstr "Projekte durchsuchen"
 
-#: src/app/(main)/index.tsx:227
-#: src/app/(main)/index.tsx:250
+#: src/app/(main)/index.tsx:235
+#: src/app/(main)/index.tsx:258
 msgid "Search threads"
 msgstr "Threads durchsuchen"
 
@@ -978,7 +1006,7 @@ msgstr "Threads durchsuchen"
 msgid "Security"
 msgstr "Sicherheit"
 
-#: src/app/thread/[threadId]/index.tsx:223
+#: src/app/thread/[threadId]/index.tsx:225
 msgid "Send"
 msgstr "Senden"
 
@@ -987,7 +1015,7 @@ msgstr "Senden"
 msgid "Send message"
 msgstr "Nachricht senden"
 
-#: src/app/(main)/index.tsx:249
+#: src/app/(main)/index.tsx:257
 #: src/app/settings/index.tsx:29
 msgid "Settings"
 msgstr "Einstellungen"
@@ -1022,11 +1050,11 @@ msgstr "Erledigte Threads stehen immer unter den anderen."
 msgid "Settled threads show only when you search."
 msgstr "Erledigte Threads erscheinen nur bei einer Suche."
 
-#: src/app/thread/[threadId]/index.tsx:64
+#: src/app/thread/[threadId]/index.tsx:65
 msgid "Shells running in {projectName}"
 msgstr "Laufende Shells in {projectName}"
 
-#: src/app/thread/[threadId]/index.tsx:65
+#: src/app/thread/[threadId]/index.tsx:66
 msgid "Shells running in this project"
 msgstr "Laufende Shells in diesem Projekt"
 
@@ -1077,11 +1105,11 @@ msgstr "Spracherkennung"
 msgid "Start a thread without a project"
 msgstr "Einen Thread ohne Projekt starten"
 
-#: src/app/thread/[threadId]/index.tsx:192
+#: src/app/thread/[threadId]/index.tsx:193
 msgid "Start of the thread"
 msgstr "Anfang des Threads"
 
-#: src/app/(main)/index.tsx:385
+#: src/app/(main)/index.tsx:393
 msgid "Start one with the compose button."
 msgstr "Starte einen mit der Schreiben-Taste."
 
@@ -1109,8 +1137,8 @@ msgstr "Durchlauf stoppen"
 msgid "Stopped"
 msgstr "Gestoppt"
 
-#: src/app/thread/[threadId]/index.tsx:140
 #: src/app/thread/[threadId]/index.tsx:141
+#: src/app/thread/[threadId]/index.tsx:142
 msgid "Sub-thread"
 msgstr "Sub-Thread"
 
@@ -1140,19 +1168,19 @@ msgstr "Zum erneuten Versuch tippen."
 
 #: src/app/settings/appearance.tsx:334
 #: src/app/terminal/[terminalId].tsx:237
-#: src/app/thread/[threadId]/index.tsx:70
+#: src/app/thread/[threadId]/index.tsx:71
 msgid "Terminal"
 msgstr "Terminal"
 
-#: src/app/thread/[threadId]/index.tsx:80
+#: src/app/thread/[threadId]/index.tsx:81
 msgid "Terminal {count}"
 msgstr "Terminal {count}"
 
-#: src/app/thread/[threadId]/index.tsx:243
+#: src/app/thread/[threadId]/index.tsx:245
 msgid "Terminals"
 msgstr "Terminals"
 
-#: src/app/thread/[threadId]/index.tsx:55
+#: src/app/thread/[threadId]/index.tsx:56
 msgid "Terminals unavailable"
 msgstr "Terminals nicht verfügbar"
 
@@ -1197,7 +1225,7 @@ msgstr "Der Desktop startet den Thread mit seinem Standard-Agenten und den Einst
 msgid "The pairing link is incomplete. Copy it again from the desktop, or scan the QR code."
 msgstr "Der Kopplungslink ist unvollständig. Kopiere ihn erneut vom Desktop oder scanne den QR-Code."
 
-#: src/app/(main)/index.tsx:99
+#: src/app/(main)/index.tsx:106
 msgid "The phone forgets this desktop. Pair again from its Settings → Devices."
 msgstr "Das Telefon vergisst diesen Desktop. Kopple erneut über seine Einstellungen → Geräte."
 
@@ -1225,7 +1253,9 @@ msgstr "Diese Computer sind Umgebungen des Desktops. Ihre Threads kommen über i
 msgid "This app"
 msgstr "Diese App"
 
-#: src/app/(main)/index.tsx:145
+#: src/app/(main)/index.tsx:152
+#: src/features/threads/environment-menu.tsx:44
+#: src/features/threads/environment-menu.tsx:47
 msgid "This computer"
 msgstr "Dieser Computer"
 
@@ -1274,7 +1304,7 @@ msgstr "Dieser Thread hat kein Projekt."
 msgid "Those images are too large to send together. Choose fewer."
 msgstr "Diese Bilder sind zusammen zu groß zum Senden. Wähle weniger aus."
 
-#: src/app/thread/[threadId]/index.tsx:140
+#: src/app/thread/[threadId]/index.tsx:141
 msgid "Thread"
 msgstr "Thread"
 
@@ -1302,11 +1332,11 @@ msgstr "Transkribiert auf"
 #: src/app/pair.tsx:173
 #: src/app/thread/[threadId]/file.tsx:117
 #: src/app/thread/[threadId]/files.tsx:213
-#: src/app/thread/[threadId]/index.tsx:178
+#: src/app/thread/[threadId]/index.tsx:179
 msgid "Try again"
 msgstr "Erneut versuchen"
 
-#: src/app/(main)/index.tsx:382
+#: src/app/(main)/index.tsx:390
 #: src/app/settings/archived.tsx:136
 msgid "Try another word, or clear the search."
 msgstr "Versuche ein anderes Wort oder lösche die Suche."
@@ -1363,8 +1393,8 @@ msgstr "Warte auf Genehmigung auf {machine}"
 msgid "Waiting for approval on your computer"
 msgstr "Warte auf Genehmigung auf deinem Computer"
 
-#: src/app/(main)/index.tsx:335
-#: src/app/thread/[threadId]/index.tsx:173
+#: src/app/(main)/index.tsx:343
+#: src/app/thread/[threadId]/index.tsx:174
 msgid "Waiting for the desktop…"
 msgstr "Warte auf den Desktop…"
 
@@ -1385,13 +1415,13 @@ msgstr "Was sollen wir in <0>{projectName}</0> bauen?"
 msgid "What should we build?"
 msgstr "Was sollen wir bauen?"
 
-#: src/app/thread/[threadId]/index.tsx:44
+#: src/app/thread/[threadId]/index.tsx:45
 #: src/features/chat/chat-item.tsx:142
 #: src/features/threads/thread-row.tsx:26
 msgid "Working"
 msgstr "Arbeitet"
 
-#: src/app/thread/[threadId]/index.tsx:44
+#: src/app/thread/[threadId]/index.tsx:45
 msgid "Working · {duration}"
 msgstr "Arbeitet · {duration}"
 

@@ -70,6 +70,11 @@
   { "type": "fileUnwatch", "projectId": "p1" },
   { "type": "desktopFolderList", "path": "code" },
   { "type": "desktopProjectAdd", "path": "code/app" },
+  { "type": "desktopMirror", "projectId": "3f2b9c1e-aa01", "name": "mood-code" },
+  { "type": "desktopLoad" },
+  { "type": "listEnvironments" },
+  { "type": "setRunsOn", "threadId": "thr-1", "environmentId": "env-1" },
+  { "type": "setRunsOn", "threadId": "thr-1", "environmentId": null },
   { "type": "appUpdate" },
   { "type": "desktopUnpair" }
 ]

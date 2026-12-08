@@ -40,6 +40,7 @@ export type DesktopCommand = Extract<
       | 'desktopSetChoice'
       | 'desktopAnswerQuestion'
       | 'desktopProjectAdd'
+      | 'desktopMirror'
   }
 >
 

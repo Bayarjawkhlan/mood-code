@@ -1,4 +1,4 @@
-import type { ChatItem, Project, ProjectId, Thread } from '@/features/workspace/types'
+import type { ChatItem, Project, ProjectId, SubThread, Thread } from '@/features/workspace/types'
 import type { RemoteKey, RemotePath } from './types'
 
 // Joins an environment id and a remote thread or project id; neither a UUID nor the remote's own ids contain it.
@@ -84,3 +84,36 @@ export const applyItemChange = (
   }
   return next
 }
+
+// A shadow thread's items as the local thread shows them: ids prefixed, the remote's copy of the prompt dropped
+// (the local one is already shown) and items from earlier turns left out.
+export const shadowItems = (
+  environmentId: string,
+  items: ReadonlyArray<ChatItem>,
+  baseline: ReadonlySet<string>
+): Array<ChatItem> =>
+  items
+    .filter((item) => item.kind !== 'user' && !baseline.has(item.id))
+    .map((item) =>
+      item.kind === 'subThread'
+        ? { ...item, id: remoteKey(environmentId, item.id), subThreadId: remoteKey(environmentId, item.subThreadId) }
+        : { ...item, id: remoteKey(environmentId, item.id) }
+    )
+
+export const shadowSubThreads = (
+  environmentId: string,
+  subThreads: ReadonlyArray<SubThread>,
+  existing: ReadonlyArray<SubThread>
+): Array<SubThread> => {
+  const mapped = subThreads.map((sub) => {
+    const id = remoteKey(environmentId, sub.id)
+    const known = existing.find((candidate) => candidate.id === id)
+    return { ...sub, id, items: known?.items ?? shadowItems(environmentId, sub.items, new Set()) }
+  })
+  const ids = new Set(mapped.map((sub) => sub.id))
+  return [...existing.filter((sub) => !ids.has(sub.id)), ...mapped]
+}
+
+// The remote's clock may differ from this Mac's, so the end is a change of `lastTurnEndedAt`, not a comparison.
+export const isShadowTurnOver = (head: Pick<Thread, 'turnStartedAt' | 'lastTurnEndedAt'>, endedBefore: number | null) =>
+  head.turnStartedAt === null && head.lastTurnEndedAt !== null && head.lastTurnEndedAt !== endedBefore

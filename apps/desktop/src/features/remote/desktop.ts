@@ -123,6 +123,20 @@ export const handleDesktopCommand = async (command: DesktopCommand): Promise<Out
       await answerQuestion(command.threadId, command.requestId, command.answers)
       return ok({ type: 'desktopAnswerQuestion' })
     }
+    case 'desktopMirror': {
+      let folder: string
+      try {
+        folder = await ipc.remoteMirrorFolder(command.projectId)
+      } catch (error) {
+        return failure('badRequest', String(error))
+      }
+      const project = localProjects().find((candidate) => candidate.path === folder) ?? addProjectAt(folder)
+      const name = command.name.trim().slice(0, 120) || project.name
+      if (project.mirror !== true || project.name !== name) {
+        useWorkspace.getState().updateProject(project.id, { mirror: true, name })
+      }
+      return ok({ type: 'desktopMirror', projectId: project.id, path: folder })
+    }
     case 'desktopProjectAdd': {
       let folder: string
       try {

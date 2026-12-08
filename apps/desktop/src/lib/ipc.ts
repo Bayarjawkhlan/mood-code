@@ -747,6 +747,26 @@ export type EnvironmentProbe = {
 type SshTarget = { host: string; user: string | null; port: number | null }
 export type SshHost = { alias: string; hostName: string | null; user: string | null; port: number | null }
 // Read over SSH from the other machine's running app; the user checks `fingerprint` before pairing.
+// `remoteDir` is the mirror folder the environment named; `turnId` ties a sync out to its sync back.
+export type SyncRequest = {
+  id: string
+  projectId: string
+  root: string
+  remoteDir: string
+  envFiles: boolean
+  turnId: string
+}
+
+export type SyncOutReport = { files: number; sent: number; deleted: number; full: boolean }
+
+type SyncConflictKind = 'changed' | 'deleted' | 'unsafe'
+
+export type SyncBackReport = {
+  written: Array<string>
+  deleted: Array<string>
+  conflicts: Array<{ path: string; kind: SyncConflictKind; copy: string | null }>
+}
+
 export type SshProbe = {
   target: SshTarget
   machineName: string
@@ -1058,6 +1078,7 @@ export const ipc = {
     invoke<void>('remote_files_unwatch', { deviceId, projectId }),
   // Rejects unless the folder, relative to home, is a real folder inside it.
   remoteProjectFolder: (path: string) => invoke<string>('remote_project_folder', { path }),
+  remoteMirrorFolder: (projectId: string) => invoke<string>('remote_mirror_folder', { projectId }),
   // The ids phones use for an environment's terminals; null once too many are relayed.
   remoteTerminalRelay: (environmentId: string, terminalIds: Array<string>) =>
     invoke<Array<number | null>>('remote_terminal_relay', { environmentId, terminalIds }),
@@ -1082,6 +1103,10 @@ export const ipc = {
   environmentRemove: (id: string) => invoke<boolean>('environment_remove', { id }),
   environmentReconnect: (id: string) => invoke<void>('environment_reconnect', { id }),
   environmentRequest: (id: string, command: Command) => invoke<Outcome>('environment_request', { id, command }),
+  environmentSyncOut: (request: SyncRequest) => invoke<SyncOutReport>('environment_sync_out', request),
+  environmentSyncBack: (request: SyncRequest) => invoke<SyncBackReport>('environment_sync_back', request),
+  environmentSyncAbandon: (id: string, projectId: string, turnId: string) =>
+    invoke<void>('environment_sync_abandon', { id, projectId, turnId }),
   // Over SSH only: resolves with the version the other app is installing, or null when it is already up to date.
   environmentUpdate: (id: string) => invoke<string | null>('environment_update', { id })
 }

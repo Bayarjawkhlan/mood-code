@@ -74,6 +74,29 @@ pub struct ThreadSummary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub environment_name: Option<String>,
+    // Set on a thread of this desktop whose turns run on one of its environments (`runsOn.v1`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub runs_on: Option<RunsOnView>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct RunsOnView {
+    pub environment_id: String,
+    pub name: String,
+}
+
+// `environmentId` null is the desktop itself; `canRun` is false while it is offline or reached without SSH.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct EnvironmentChoice {
+    pub environment_id: Option<String>,
+    pub name: String,
+    pub connected: bool,
+    pub can_run: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

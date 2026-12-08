@@ -65,7 +65,8 @@ clients that arrive through an SSH tunnel.
   and the key request is answered only while a code is live. The one exception is an SSH grant: a file in `ssh-grants/` owned by this user and not writable by
   others, at most 10 minutes old, redeemed once and only from a loopback peer. It pairs a desktop, never a phone.
 - `fileWrite`, `fileCreate`, `fileRename`, `fileTrash`, `fileTransfer`, `fileWatch`, `desktopTerminalOpen`,
-  `desktopFolderList`, `desktopProjectAdd`, `appUpdate` and `desktopUnpair` are desktop-only; `is_desktop_only` is an
+  `desktopFolderList`, `desktopProjectAdd`, `desktopMirror`, `desktopLoad`, `appUpdate` and `desktopUnpair` are
+  desktop-only; `is_desktop_only` is an
   exhaustive match, so a new command does not compile until it is classed. A write replaces an existing regular file
   atomically, never creates folders, never follows a symlink, and is refused over 2 MiB. Create, rename, trash, copy
   and move never follow the item's own final symlink and refuse a folder outside the root; trash uses the remote's

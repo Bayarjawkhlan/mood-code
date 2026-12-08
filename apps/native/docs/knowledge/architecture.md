@@ -24,7 +24,7 @@ All in `src/app/`.
 | `thread/[threadId]/files.tsx` | The project's file tree                                      |
 | `thread/[threadId]/file.tsx`  | Read-only, highlighted file                                  |
 | `terminal/[terminalId].tsx`   | xterm in a WebView with a key bar                            |
-| `new-thread.tsx`              | Sheet: choose a project, write the first prompt              |
+| `new-thread.tsx`              | Sheet: choose a project, then the first prompt in that sheet |
 | `settings.tsx`                | Sheet: desktops, appearance, language, key, about            |
 | `licenses.tsx`                | Sheet: open source licenses (a hand-kept list)               |
 | `+native-intent.tsx`          | Turns a `moodcode://pair` deep link into the pair screen     |

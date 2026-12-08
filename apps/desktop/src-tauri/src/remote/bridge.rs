@@ -440,6 +440,7 @@ pub fn capabilities() -> Vec<String> {
         capability::FILES,
         capability::QUESTIONS,
         capability::DESKTOP,
+        capability::NEW_THREAD,
     ]
     .into_iter()
     .map(String::from)
@@ -459,8 +460,10 @@ mod tests {
         assert!(is_slash_prompt(&prompt("/model opus")));
         assert!(is_slash_prompt(&prompt(" \n\t/permissions")));
         assert!(is_slash_prompt(&Command::StartThread {
-            project_id: "p1".into(),
+            project_id: Some("p1".into()),
             text: "/init".into(),
+            choice: None,
+            images: Vec::new(),
         }));
         assert!(!is_slash_prompt(&prompt("fix src/main.rs")));
         assert!(!is_slash_prompt(&prompt("why does a/b fail?")));

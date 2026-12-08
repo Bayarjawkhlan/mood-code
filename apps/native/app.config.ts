@@ -2,6 +2,12 @@ import type { ConfigContext, ExpoConfig } from 'expo/config'
 
 const easProjectId = process.env.EAS_PROJECT_ID
 
+// Every plugin that names a permission gets the same text: one set to false deletes the key another one needs.
+const CAMERA_PERMISSION = 'Mood Code uses the camera to scan the pairing code shown on your computer.'
+const MICROPHONE_PERMISSION = 'Mood Code uses the microphone to turn what you say into a prompt.'
+const SPEECH_PERMISSION = 'Mood Code turns what you say into text for your prompts.'
+const PHOTOS_PERMISSION = 'Mood Code attaches the photos you choose to a prompt.'
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'Mood Code',
@@ -31,14 +37,17 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       backgroundColor: '#262A33'
     }
   },
-  // The English permission texts live in infoPlist and the expo-camera plugin; these are their German versions.
+  // The English permission texts live in infoPlist and the constants above; these are their German versions.
   locales: {
     de: {
       ios: {
         NSCameraUsageDescription:
           'Mood Code nutzt die Kamera, um den Kopplungscode zu scannen, den dein Computer anzeigt.',
         NSLocalNetworkUsageDescription:
-          'Mood Code verbindet sich über dein lokales Netzwerk mit der Mood-Code-App auf deinem Computer.'
+          'Mood Code verbindet sich über dein lokales Netzwerk mit der Mood-Code-App auf deinem Computer.',
+        NSMicrophoneUsageDescription: 'Mood Code nutzt das Mikrofon, um Gesprochenes in einen Prompt zu verwandeln.',
+        NSSpeechRecognitionUsageDescription: 'Mood Code wandelt Gesprochenes in Text für deine Prompts um.',
+        NSPhotoLibraryUsageDescription: 'Mood Code hängt die Fotos, die du auswählst, an einen Prompt an.'
       }
     }
   },
@@ -63,9 +72,24 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-camera',
       {
-        cameraPermission: 'Mood Code uses the camera to scan the pairing code shown on your computer.',
-        microphonePermission: false,
+        cameraPermission: CAMERA_PERMISSION,
+        microphonePermission: MICROPHONE_PERMISSION,
         recordAudioAndroid: false
+      }
+    ],
+    [
+      'expo-image-picker',
+      {
+        photosPermission: PHOTOS_PERMISSION,
+        cameraPermission: CAMERA_PERMISSION,
+        microphonePermission: MICROPHONE_PERMISSION
+      }
+    ],
+    [
+      'expo-speech-recognition',
+      {
+        microphonePermission: MICROPHONE_PERMISSION,
+        speechRecognitionPermission: SPEECH_PERMISSION
       }
     ],
     [

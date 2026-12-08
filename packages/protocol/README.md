@@ -78,6 +78,11 @@ desktop app's own JSON (`unknown` in TypeScript): both ends must run the same ap
 `hello`. `ProjectView` and `ThreadSummary` carry `environmentName` when the desktop relays them from one of its
 environments to a phone.
 
+A desktop that lists `newThread.v1` answers `newThreadOptions` (its provider accounts and their models, the choice a new
+thread would start with, the project's branch) and takes `startThread` without a `projectId` (a thread with no
+project), with a `choice` (account, model, effort; access stays the desktop's) and with `images`. A client checks the
+capability before sending any of them: an older desktop refuses a `startThread` without a `projectId`.
+
 ## Plaintext signals are advisory
 
 WebSocket close codes (4403 included) and `hsError` frames travel in plaintext, so anyone on the path can forge them.

@@ -365,11 +365,11 @@ msgstr "{name} (Diff)"
 msgid "{name} {version} is installed"
 msgstr "{name} {version} ist installiert"
 
-#: src/features/remote/utils.ts:1006
+#: src/features/remote/utils.ts:1049
 msgid "{name} can no longer connect"
 msgstr "{name} kann sich nicht mehr verbinden"
 
-#: src/features/remote/utils.ts:953
+#: src/features/remote/utils.ts:996
 msgid "{name} connected"
 msgstr "{name} verbunden"
 
@@ -964,7 +964,7 @@ msgstr "Alle Apps, Daten und Einstellungen auf diesem Simulator ({runtime}) werd
 msgid "All apps, data and settings on this simulator are deleted, as on a new device. This cannot be undone."
 msgstr "Alle Apps, Daten und Einstellungen auf diesem Simulator werden gelöscht, wie bei einem neuen Gerät. Das lässt sich nicht rückgängig machen."
 
-#: src/features/remote/constants.ts:33
+#: src/features/remote/constants.ts:35
 msgid "All networks"
 msgstr "Alle Netzwerke"
 
@@ -2241,7 +2241,7 @@ msgstr "Kosten nach Art"
 msgid "Could not add the provider"
 msgstr "Anbieter konnte nicht hinzugefügt werden"
 
-#: src/features/remote/utils.ts:999
+#: src/features/remote/utils.ts:1042
 msgid "Could not answer the phone"
 msgstr "Das Telefon konnte nicht beantwortet werden"
 
@@ -2270,7 +2270,7 @@ msgstr "Bild konnte nicht angehängt werden: {reason}"
 msgid "Could not attach: {reason}"
 msgstr "Anhängen fehlgeschlagen: {reason}"
 
-#: src/features/remote/utils.ts:976
+#: src/features/remote/utils.ts:1019
 msgid "Could not change mobile connections"
 msgstr "Mobile Verbindungen konnten nicht geändert werden"
 
@@ -2300,7 +2300,7 @@ msgstr "Anmeldung konnte nicht geprüft werden: {detail}"
 msgid "Could not clear the terminal history"
 msgstr "Terminal-Verlauf konnte nicht gelöscht werden"
 
-#: src/features/remote/utils.ts:1030
+#: src/features/remote/utils.ts:1073
 #: src/features/response-links/components/code-block-frame.tsx:26
 msgid "Could not copy the code"
 msgstr "Code konnte nicht kopiert werden"
@@ -2310,7 +2310,7 @@ msgstr "Code konnte nicht kopiert werden"
 msgid "Could not copy the command"
 msgstr "Befehl konnte nicht kopiert werden"
 
-#: src/features/remote/utils.ts:1024
+#: src/features/remote/utils.ts:1067
 msgid "Could not copy the link"
 msgstr "Link konnte nicht kopiert werden"
 
@@ -2386,7 +2386,7 @@ msgid "Could not open {name}"
 msgstr "{name} konnte nicht geöffnet werden"
 
 #: src/features/language-server/extensions.tsx:416
-#: src/features/remote/utils.ts:1037
+#: src/features/remote/utils.ts:1080
 #: src/features/simulators/utils.ts:202
 #: src/features/source-control/utils.ts:168
 msgid "Could not open the page"
@@ -2441,7 +2441,7 @@ msgstr "Zeitplan-Ordner konnte nicht entfernt werden: {detail}"
 msgid "Could not rename the environment"
 msgstr "Umgebung konnte nicht umbenannt werden"
 
-#: src/features/remote/utils.ts:1017
+#: src/features/remote/utils.ts:1060
 msgid "Could not reset the pairing key"
 msgstr "Kopplungsschlüssel konnte nicht zurückgesetzt werden"
 
@@ -2449,7 +2449,7 @@ msgstr "Kopplungsschlüssel konnte nicht zurückgesetzt werden"
 msgid "Could not reveal {name}: {reason}"
 msgstr "{name} konnte nicht im Finder gezeigt werden: {reason}"
 
-#: src/features/remote/utils.ts:1008
+#: src/features/remote/utils.ts:1051
 msgid "Could not revoke the device"
 msgstr "Gerät konnte nicht widerrufen werden"
 
@@ -2490,7 +2490,7 @@ msgstr "Dateien vor diesem Prompt konnten nicht gesichert werden"
 msgid "Could not stage"
 msgstr "Stagen fehlgeschlagen"
 
-#: src/features/remote/utils.ts:985
+#: src/features/remote/utils.ts:1028
 msgid "Could not start pairing"
 msgstr "Kopplung konnte nicht gestartet werden"
 
@@ -3240,7 +3240,7 @@ msgstr "Jede Farbe der App, des Editors, des Git-Status und des Terminals. Die V
 msgid "Every paired phone disconnects and has to scan a new QR code. This cannot be undone."
 msgstr "Alle gekoppelten Telefone werden getrennt und müssen einen neuen QR-Code scannen. Das kann nicht rückgängig gemacht werden."
 
-#: src/features/remote/utils.ts:1015
+#: src/features/remote/utils.ts:1058
 msgid "Every phone has to pair again."
 msgstr "Jedes Telefon muss erneut gekoppelt werden."
 
@@ -4114,7 +4114,7 @@ msgstr "Schrift der Oberfläche"
 msgid "Interface font size"
 msgstr "Schriftgröße der Oberfläche"
 
-#: src/features/remote/constants.ts:38
+#: src/features/remote/constants.ts:40
 msgid "Internet"
 msgstr "Internet"
 
@@ -4281,11 +4281,11 @@ msgstr "Sprache"
 msgid "Language features"
 msgstr "Sprachfunktionen"
 
-#: src/features/remote/utils.ts:1066
+#: src/features/remote/utils.ts:1109
 msgid "last seen {age} ago"
 msgstr "zuletzt gesehen vor {age}"
 
-#: src/features/remote/utils.ts:1066
+#: src/features/remote/utils.ts:1109
 msgid "last seen just now"
 msgstr "zuletzt gerade eben gesehen"
 
@@ -4349,7 +4349,7 @@ msgid "Listen on"
 msgstr "Lauscht auf"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1047
+#: src/features/remote/utils.ts:1090
 msgid "Listening on port {0}."
 msgstr "Lauscht auf Port {0}."
 
@@ -4793,7 +4793,7 @@ msgstr "Benötigt Xcode, siehe oben."
 msgid "Neutral"
 msgstr "Neutral"
 
-#: src/features/remote/utils.ts:1064
+#: src/features/remote/utils.ts:1107
 msgid "never connected"
 msgstr "nie verbunden"
 
@@ -5666,15 +5666,15 @@ msgstr "Gekoppelt mit {0}"
 msgid "Pairing code"
 msgstr "Kopplungscode"
 
-#: src/features/remote/utils.ts:1029
+#: src/features/remote/utils.ts:1072
 msgid "Pairing code copied"
 msgstr "Kopplungscode kopiert"
 
-#: src/features/remote/utils.ts:1015
+#: src/features/remote/utils.ts:1058
 msgid "Pairing key reset"
 msgstr "Kopplungsschlüssel zurückgesetzt"
 
-#: src/features/remote/utils.ts:1023
+#: src/features/remote/utils.ts:1066
 msgid "Pairing link copied"
 msgstr "Kopplungslink kopiert"
 
@@ -5825,7 +5825,7 @@ msgid "Port"
 msgstr "Port"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1049
+#: src/features/remote/utils.ts:1092
 msgid "Port in use: another app already listens on {0}. Pick another port."
 msgstr "Port belegt: Eine andere App lauscht bereits auf {0}. Wähle einen anderen Port."
 
@@ -6725,7 +6725,7 @@ msgstr "Im Gedächtnis gespeichert: {label}"
 msgid "Scales text and spacing across the app. 14 is the standard size."
 msgstr "Skaliert Text und Abstände in der ganzen App. 14 ist die Standardgröße."
 
-#: src/features/remote/utils.ts:996
+#: src/features/remote/utils.ts:1039
 msgid "Scan the code again on the phone."
 msgstr "Scanne den Code erneut am Telefon."
 
@@ -7675,7 +7675,7 @@ msgstr "Tabulator"
 msgid "Tailscale not running"
 msgstr "Tailscale läuft nicht"
 
-#: src/features/remote/constants.ts:34
+#: src/features/remote/constants.ts:36
 msgid "Tailscale only"
 msgstr "Nur Tailscale"
 
@@ -7923,7 +7923,7 @@ msgstr "Der andere Computer hat diesen Mac unter Einstellungen → Geräte wider
 msgid "The phone button beside Usage. The command palette and Window → Open Simulator… work either way."
 msgstr "Der Telefon-Button neben der Nutzung. Die Befehlspalette und Fenster → Simulator öffnen… funktionieren in beiden Fällen."
 
-#: src/features/remote/utils.ts:996
+#: src/features/remote/utils.ts:1039
 msgid "The phone stopped waiting"
 msgstr "Das Telefon wartet nicht mehr"
 
@@ -8021,7 +8021,7 @@ msgstr "Heute Nachmittag"
 msgid "This command"
 msgstr "Dieser Befehl"
 
-#: src/features/remote/constants.ts:35
+#: src/features/remote/constants.ts:37
 msgid "This computer only (SSH)"
 msgstr "Nur dieser Computer (SSH)"
 
@@ -8053,7 +8053,7 @@ msgstr "Dieser Ordner ist kein Git-Repository"
 
 #: src/features/environments/components/add-project-dialog.tsx:45
 #: src/features/environments/components/environments-section.tsx:215
-#: src/features/remote/constants.ts:38
+#: src/features/remote/constants.ts:40
 msgid "This Mac"
 msgstr "Dieser Mac"
 

@@ -31,4 +31,5 @@ pub mod capability {
     pub const FILES: &str = "files.v1";
     pub const QUESTIONS: &str = "questions.v1";
     pub const DESKTOP: &str = "desktop.v1";
+    pub const NEW_THREAD: &str = "newThread.v1";
 }

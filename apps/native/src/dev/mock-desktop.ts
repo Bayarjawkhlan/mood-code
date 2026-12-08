@@ -1,6 +1,7 @@
 import {
   type ApprovalView,
   CAPABILITY_FILES,
+  CAPABILITY_NEW_THREAD,
   CAPABILITY_TERMINAL,
   CAPABILITY_THREADS,
   CLOSE_CODES,
@@ -12,6 +13,7 @@ import {
   MAX_FILE_READ_BYTES,
   PROTOCOL_VERSION,
   type ProtocolError,
+  type ProviderView,
   type SnoozeOption,
   type SubThreadView,
   type TerminalView,
@@ -265,6 +267,37 @@ function snoozeOptions(): SnoozeOption[] {
   ]
 }
 
+const MOCK_PROVIDERS: ProviderView[] = [
+  {
+    id: 'claude:default',
+    name: 'Claude',
+    agent: 'claude',
+    models: [
+      {
+        id: 'claude-opus-5-5',
+        name: 'Claude Opus 5.5',
+        efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+        defaultEffort: 'high'
+      },
+      {
+        id: 'claude-sonnet-5-5',
+        name: 'Claude Sonnet 5.5',
+        efforts: ['low', 'medium', 'high'],
+        defaultEffort: 'medium'
+      },
+      { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', efforts: [], defaultEffort: null }
+    ]
+  },
+  {
+    id: 'codex:default',
+    name: 'Codex',
+    agent: 'codex',
+    models: [
+      { id: 'gpt-5.5-codex', name: 'GPT-5.5 Codex', efforts: ['low', 'medium', 'high'], defaultEffort: 'medium' }
+    ]
+  }
+]
+
 function notFound(what: string): Answer {
   return { error: { code: 'notFound', message: `no ${what}`, retryable: false } }
 }
@@ -333,16 +366,29 @@ function answer(command: Command, connection: Connection): Answer {
       setTimeout(() => runTurn(thread.id, command.text))
       return { result: { type: 'sendPrompt', disposition: 'sent' } }
     }
+    case 'newThreadOptions': {
+      const project = MOCK_PROJECTS.find((candidate) => candidate.id === command.projectId)
+      if (command.projectId !== undefined && !project) return notFound(`project ${command.projectId}`)
+      return {
+        result: {
+          type: 'newThreadOptions',
+          providers: MOCK_PROVIDERS,
+          choice: { providerId: 'claude:default', model: 'claude-opus-5-5', effort: null },
+          branch: project ? 'main' : null
+        }
+      }
+    }
     case 'startThread': {
       const project = MOCK_PROJECTS.find((candidate) => candidate.id === command.projectId)
-      if (!project) return notFound(`project ${command.projectId}`)
+      if (command.projectId !== undefined && !project) return notFound(`project ${command.projectId}`)
+      const agent = MOCK_PROVIDERS.find((provider) => provider.id === command.choice?.providerId)?.agent ?? 'claude'
       const id = nextId('t')
       const words = command.text.split(/\s+/).slice(0, 6)
       const thread: ThreadSummary = {
         id,
-        projectId: project.id,
+        projectId: project?.id ?? null,
         title: words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ') || 'New thread',
-        agent: 'claude',
+        agent,
         status: 'idle',
         turnStartedAt: null,
         lastActivityAt: Date.now(),
@@ -598,7 +644,7 @@ function serve(end: DesktopEnd) {
               appVersion: '0.1.0',
               machineName: MOCK_MACHINE,
               protocolVersion: PROTOCOL_VERSION,
-              capabilities: [CAPABILITY_THREADS, CAPABILITY_TERMINAL, CAPABILITY_FILES],
+              capabilities: [CAPABILITY_THREADS, CAPABILITY_TERMINAL, CAPABILITY_FILES, CAPABILITY_NEW_THREAD],
               desktopReady: true,
               serverTime: Date.now()
             }

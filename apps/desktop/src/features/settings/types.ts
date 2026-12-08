@@ -121,6 +121,7 @@ export type Settings = {
   usageInTopBar: boolean
   simulatorsInTopBar: boolean
   simulatorColdBoot: boolean
+  agentsUseSimulators: boolean
   autoCheckUpdates: boolean
   // The update version the automatic check already announced, so its toast shows once.
   skippedUpdateVersion: string

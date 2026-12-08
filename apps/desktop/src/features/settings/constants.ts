@@ -663,6 +663,11 @@ export const SETTINGS_SECTIONS = [
     icon: SmartphoneIcon,
     rows: [
       {
+        field: 'agentsUseSimulators',
+        title: msg`Agents can use simulators`,
+        description: msg`New threads get tools to boot a simulator, launch apps, tap, type, read the screen and take screenshots. The device still opens in its own window.`
+      },
+      {
         field: 'simulatorsInTopBar',
         title: msg`Open simulator button in the top bar`,
         description: msg`The phone button beside Usage. The command palette and Window → Open Simulator… work either way.`
@@ -674,7 +679,7 @@ export const SETTINGS_SECTIONS = [
       }
     ],
     component: 'simulators',
-    keywords: msg`simulators simulator emulators emulator mobile ios iphone ipad android avd virtual device xcode simctl adb sdk boot shut down erase cold boot`
+    keywords: msg`simulators simulator emulators emulator mobile ios iphone ipad android avd virtual device xcode simctl adb sdk boot shut down erase cold boot agents agent-device tools tap screenshot`
   },
   {
     id: 'devices',

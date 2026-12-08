@@ -3,6 +3,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { AgentsSimulatorSwitch } from '@/features/simulators/components/agents-simulator-switch'
 import { ThemePicker } from '@/features/themes/components/theme-picker'
 import { useTranslate } from '@/lib/i18n'
 import type { Label } from '@/lib/i18n'
@@ -184,6 +185,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
           onCheckedChange={(checked) => settings.update({ [field]: checked })}
         />
       )
+    case 'agentsUseSimulators':
+      return <AgentsSimulatorSwitch id={id} describedBy={describedBy} />
     case 'voiceLanguage': {
       const options = voiceLanguageOptions()
       return (

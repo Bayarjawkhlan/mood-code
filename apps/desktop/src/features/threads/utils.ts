@@ -593,7 +593,8 @@ const openThread = async (threadId: string) => {
       resumeId: thread.externalId,
       pendingStart: thread.pendingStart,
       options: optionsOf(choice, thread.extraDirs ?? []),
-      memory: memoryRequestFor(thread)
+      memory: memoryRequestFor(thread),
+      simulators: useSettings.getState().agentsUseSimulators
     },
     (event) => handleEvent(threadId, event)
   )

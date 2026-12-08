@@ -81,6 +81,8 @@ type AndroidTool =
   | { type: 'missing'; install: string | null }
 export type SimulatorTools = { ios: IosTool; android: AndroidTool; homebrew: boolean }
 export type SimOpenOutcome = 'opened' | 'openedInDeviceHub' | 'alreadyRunning'
+// The pinned agent-device release the simulator tools run; `installed` is false until a first tool call downloads it.
+export type SimulatorEngine = { name: string; version: string; installed: boolean }
 
 export type IssueState = 'open' | 'completed' | 'notPlanned'
 export type IssueSort = 'newest' | 'oldest' | 'updated' | 'comments'
@@ -455,8 +457,10 @@ export type OpenSessionRequest = {
   resumeId: string | null
   pendingStart: PendingStart | null
   options: SessionOptions
-  // Null when memory is off for this thread: no Memory block and no memory server.
+  // Null when memory is off for this thread: no Memory block and no memory tools.
   memory: MemoryRequest | null
+  // Whether the thread's agent gets the simulator tools; Rust also checks that Xcode or the Android SDK is there.
+  simulators: boolean
 }
 
 type MemoryProject = { name: string; path: string }
@@ -731,6 +735,9 @@ export const ipc = {
     invoke<SimOpenOutcome>('simulator_open', { platform, id, coldBoot }),
   simulatorShutdown: (platform: SimPlatform, id: string) => invoke<void>('simulator_shutdown', { platform, id }),
   simulatorErase: (id: string) => invoke<void>('simulator_erase', { id }),
+  simulatorEngine: () => invoke<SimulatorEngine>('simulator_engine'),
+  // A data URL for a screenshot the simulator tools saved; any other path is refused.
+  simulatorScreenshotUrl: (path: string) => invoke<string>('simulator_screenshot_url', { path }),
   issuesList: (root: string, query: IssueQuery) => invoke<IssuePage>('issues_list', { root, query }),
   issuesView: (root: string, number: number) => invoke<IssueDetail>('issues_view', { root, number }),
   issuesLabels: (root: string) => invoke<Array<IssueLabel>>('issues_labels', { root }),

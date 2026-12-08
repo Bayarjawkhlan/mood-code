@@ -74,6 +74,7 @@ export const DEFAULT_SETTINGS: Settings = {
   usageInTopBar: true,
   simulatorsInTopBar: true,
   simulatorColdBoot: false,
+  agentsUseSimulators: true,
   autoCheckUpdates: true,
   skippedUpdateVersion: ''
 }

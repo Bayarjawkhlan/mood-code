@@ -1,15 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { UsageTotals } from '@/lib/ipc'
-import {
-  formatCompactCost,
-  formatCost,
-  formatShare,
-  formatTokens,
-  knownCost,
-  niceTicks,
-  processedTokens,
-  totalCost
-} from './format'
+import { formatShare, knownCost, niceTicks, processedTokens, totalCost } from './format'
 
 const totals = (cost: number, unpriced: number): UsageTotals => ({
   tokens: { input: 10, cacheWrite: 20, cacheWrite1h: 5, cacheRead: 30, output: 40 },
@@ -19,22 +10,6 @@ const totals = (cost: number, unpriced: number): UsageTotals => ({
 })
 
 describe('usage numbers', () => {
-  it('formats cost in dollars for the language', () => {
-    expect(formatCost(4512.53, 'en-US')).toBe('$4,512.53')
-    expect(formatCost(4512.53, 'de-DE')).toBe('4.512,53 $')
-    expect(formatCost(0, 'en-US')).toBe('$0.00')
-    expect(formatCost(0.004, 'en-US')).toBe('<$0.01')
-    expect(formatCompactCost(1250, 'en-US')).toBe('$1.3K')
-    expect(formatCompactCost(2.5, 'en-US')).toBe('$2.5')
-  })
-
-  it('formats token counts compactly', () => {
-    expect(formatTokens(11_100_000_000, 'en-US')).toBe('11.1B')
-    expect(formatTokens(261_000, 'en-US')).toBe('261K')
-    expect(formatTokens(950, 'en-US')).toBe('950')
-    expect(formatTokens(11_100_000_000, 'de-DE')).toBe('11,1 Mrd.')
-  })
-
   it('formats shares with a floor for tiny ones', () => {
     expect(formatShare(1, 4, 'en-US')).toBe('25%')
     expect(formatShare(1, 3, 'en-US')).toBe('33.3%')

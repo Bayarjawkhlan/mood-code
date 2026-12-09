@@ -15,6 +15,7 @@ import { ChartAreaIcon } from 'lucide-react'
 import type { SettingsRowDef, SettingsSectionDef } from '../types'
 import { componentOf } from '../utils'
 import { ArchiveSection } from './archive-section'
+import { PermissionsSection } from './permissions-section'
 import { ProjectsSection } from './projects-section'
 import { ProvidersSection } from './providers-section'
 import { SettingsCard, SettingsRowFrame } from './settings-card'
@@ -61,6 +62,8 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       return <SourceControlSection rows={section.rows} />
     case 'simulators':
       return <SimulatorsSection rows={section.rows} />
+    case 'permissions':
+      return <PermissionsSection />
     case 'devices':
       return <DevicesSection />
     case 'environments':

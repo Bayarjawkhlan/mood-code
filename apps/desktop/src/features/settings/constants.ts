@@ -1,4 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
+import type { OsPermissionId } from '@/lib/ipc'
 import {
   ArchiveIcon,
   BellIcon,
@@ -6,6 +8,7 @@ import {
   ChartColumnIcon,
   CodeXmlIcon,
   FileDiffIcon,
+  FingerprintIcon,
   FolderGit2Icon,
   FolderTreeIcon,
   GaugeIcon,
@@ -211,6 +214,38 @@ export const TERMINAL_GPU_OPTIONS = [
   { id: 'on', label: msg`On` },
   { id: 'off', label: msg`Off` }
 ] as const
+
+export const OS_PERMISSIONS: Record<OsPermissionId, { title: MessageDescriptor; description: MessageDescriptor }> = {
+  microphone: { title: msg`Microphone`, description: msg`Dictation in the composer.` },
+  camera: { title: msg`Camera`, description: msg`Simulators and tools that agents run with the camera.` },
+  screenRecording: {
+    title: msg`Screen recording`,
+    description: msg`Agents and tools that take screenshots of other windows.`
+  },
+  accessibility: { title: msg`Accessibility`, description: msg`Agents and tools that control other apps.` },
+  fullDiskAccess: {
+    title: msg`Full Disk Access`,
+    description: msg`Agents that work in protected folders, such as Mail, Messages or Safari data.`
+  },
+  automation: {
+    title: msg`Automation`,
+    description: msg`Agents that script other apps with AppleScript. macOS asks for each app the first time.`
+  },
+  localNetwork: {
+    title: msg`Local network`,
+    description: msg`The phone app connecting over Wi-Fi. macOS asks the first time the phone server starts.`
+  },
+  firewall: { title: msg`Firewall`, description: msg`Lets the phone app reach this computer over the network.` },
+  developerMode: {
+    title: msg`Developer Mode`,
+    description: msg`Symbolic links, which skill installs use.`
+  },
+  screenCapture: {
+    title: msg`Screen capture`,
+    description: msg`Agents and tools that take screenshots, through the desktop portal on Wayland.`
+  },
+  kvm: { title: msg`Android emulator`, description: msg`The emulator needs access to /dev/kvm, through the kvm group.` }
+}
 
 // `newThreadProject` holds one of these or a project id.
 export const NEW_THREAD_PROJECT = { active: 'active', none: 'none' } as const
@@ -940,6 +975,15 @@ export const SETTINGS_SECTIONS = [
     ],
     component: 'voice',
     keywords: msg`dictation microphone whisper model download`
+  },
+  {
+    id: 'permissions',
+    label: msg`Permissions`,
+    group: msg`System`,
+    icon: FingerprintIcon,
+    rows: [],
+    component: 'permissions',
+    keywords: msg`permissions privacy security microphone camera screen recording accessibility full disk access automation local network firewall developer mode symlinks kvm emulator portal grant allow`
   },
   {
     id: 'devices',

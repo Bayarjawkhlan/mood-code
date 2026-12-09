@@ -7,7 +7,7 @@
 src/
   main.rs  lib.rs  error.rs
   app/          window, menu, tray, updates, notifications, store
-  system/       process, shell_env, power
+  system/       process, shell_env, power, permissions
   appearance/   themes, fonts
   workspace/    fs, search, projects
   git/          git (mod.rs), source_control, issues, pull_requests, checkpoints
@@ -58,6 +58,7 @@ src/
   - `process.rs`: `in_own_group` and `kill_group`, so a timed-out child is killed with everything it started.
   - `shell_env.rs`: copies the login shell's `PATH` at startup.
   - `power.rs`: `power_keep_awake`.
+  - `permissions.rs`: Settings → Permissions; each OS's statuses, prompts and settings links in its own `os` module.
   - `load.rs`: free memory, CPUs and load average, answered to `desktopLoad`.
 - `appearance/`
   - `themes.rs`: theme import (spec `desktop/0016`): Open VSX search, VSIX download with its SHA-256 check, the

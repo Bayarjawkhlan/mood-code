@@ -239,7 +239,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   keys in the item title.
 - **Settings** (spec `desktop/0059`): five groups, Agents (Threads, Providers, Memory, Usage, Archive), Workspace
   (Projects, Worktrees, Source control, Simulators), Editor & terminal (Editor, Diffs, Terminal), Interface (General,
-  Appearance, Chat, Notifications, Keybindings, Voice) and System (Devices, Environments, About);
+  Appearance, Chat, Notifications, Keybindings, Voice) and System (Permissions, Devices, Environments, About);
+  Permissions lists only the running OS's permissions (macOS: microphone, camera, screen recording, accessibility,
+  Full Disk Access, automation, local network; Windows: microphone, camera, firewall, Developer Mode; Linux:
+  microphone, screen capture, the Android emulator's `kvm` access, firewall), each with what needs it, Granted, Not
+  granted, Not asked yet or Check manually where the OS can't be read, Request where the OS can prompt, Open settings,
+  and a Refresh that also runs when the window regains focus;
   confirmations, hold ⌘Q to quit, keep this Mac awake while agents are working (off by default; `caffeinate -i` while
   any local thread or schedule run is in a turn, released when all are idle or on quit, also a switch in the
   activity bar's ⋯ More menu, which shows a dot while it holds, spec `desktop/0054`); Threads holds new thread defaults (agent,

@@ -161,6 +161,9 @@ lists in Settings → Simulators and opens in its own window, Simulator.app's or
 A thread's agent can drive a booted one with the simulator tools.
 Not a **Device**: that word is kept for pairing a real phone.
 
+**Permissions page**: Settings → Permissions, listing the operating system permissions Mood Code and the tools it
+runs may need, with each one's status and a button to grant it. Avoid: privacy page, macOS permissions.
+
 **Paired device**: a phone, or another desktop using this one as an environment, that the user allowed to control
 Mood Code over the network, listed in Settings → Devices with its name, platform and key fingerprint. It reads and drives threads, terminals and project files until it is
 revoked or the pairing key is reset.

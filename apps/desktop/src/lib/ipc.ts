@@ -18,6 +18,25 @@ export type UpdateProgress = { downloaded: number; total: number | null }
 
 export type NotificationPermission = 'granted' | 'denied' | 'unknown'
 
+export type OsPermissionId =
+  | 'microphone'
+  | 'camera'
+  | 'screenRecording'
+  | 'accessibility'
+  | 'fullDiskAccess'
+  | 'automation'
+  | 'localNetwork'
+  | 'firewall'
+  | 'developerMode'
+  | 'screenCapture'
+  | 'kvm'
+
+export type OsPermission = {
+  id: OsPermissionId
+  status: 'granted' | 'notGranted' | 'notAsked' | 'unknown'
+  canRequest: boolean
+}
+
 export type DirEntry = { name: string; path: string; isDir: boolean; isIgnored: boolean }
 export type ResolvedPath = { path: string; isDir: boolean }
 // `to` equals `from` when a move had nothing to do: the item was already in that folder.
@@ -1195,6 +1214,9 @@ export const ipc = {
   notificationSoundPlay: (sound: string, volume: number) => invoke<void>('notification_sound_play', { sound, volume }),
   notificationPermission: () => invoke<NotificationPermission>('notification_permission'),
   notificationSettingsOpen: () => invoke<void>('notification_settings_open'),
+  permissionsList: () => invoke<Array<OsPermission>>('permissions_list'),
+  permissionRequest: (id: OsPermissionId) => invoke<void>('permission_request', { id }),
+  permissionOpenSettings: (id: OsPermissionId) => invoke<void>('permission_open_settings', { id }),
   appQuit: () => invoke<void>('app_quit'),
   onQuitRequested: (handler: () => void) => listen('quit-requested', () => handler()),
   onQuitHoldReleased: (handler: () => void) => listen('quit-hold-released', () => handler()),

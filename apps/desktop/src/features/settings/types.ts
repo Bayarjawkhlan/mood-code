@@ -217,6 +217,7 @@ type SettingsSectionComponent =
   | 'editor'
   | 'sourceControl'
   | 'simulators'
+  | 'permissions'
   | 'devices'
   | 'environments'
   | 'usage'

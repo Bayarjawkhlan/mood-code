@@ -128,6 +128,9 @@ run to a project.
 **Schedule run**: one thread started by a schedule; listed only in that schedule's history, never in the thread list,
 and in the **Inbox** only while it needs the user. Opened in a **run card**, which is not a split.
 
+**Run card**: the card beside the open schedule on the Schedules **page** that shows one **schedule run**, headed by
+its date and time. It cannot be split or dragged. Avoid: run split, thread detail.
+
 **Template**: a ready-made **schedule** the user picks when creating one.
 
 **Memory vault**: small Markdown notes Mood Code keeps about the user and each project (`~/.mood-code/vault/`), listed

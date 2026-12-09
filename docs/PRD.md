@@ -133,11 +133,21 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Memory**: a Markdown vault at `~/.mood-code/vault` (global, `me/`, per project). The first prompt carries the note
   labels; agents read notes through a built-in MCP server; a strict curator (Claude Haiku by default) saves at most
   three changes after a thread idles or settles, each with Undo. Settings → Memory turns it off.
-- **Schedules**: own scheduler with a menu bar icon (closing the window keeps them running; the icon shows the Needs
-  you count and lists those threads, each opening its thread, plus Open Inbox); the Schedules page lists them (File →
-  New Schedule… opens its create dialog), and each schedule is a page
-  like a thread with a chat that edits its `INSTRUCTIONS.md`; runs are threads; "Improve from this run" proposes a
-  diff to apply or discard; Claude desktop scheduled tasks import paused.
+- **Schedules** (spec `desktop/0055`): own scheduler with a menu bar icon (closing the window keeps them running; the
+  icon shows the Needs you count and lists those threads, each opening its thread, plus Open Inbox). The Schedules
+  page has the schedule cards in its left sidebar (Import from Claude and New schedule above them) and one rounded
+  card on the right: the open schedule with **Detail** (description, next run, folder, Run on, repeat, agent, model,
+  access, the instructions as Markdown, Suggest improvements after each run, the proposal diff to Apply or Discard)
+  and **History** (runs newest first with status, ran late, skipped reason and environment). Clicking a run opens the
+  **run card** beside it, a full thread view with the composer that is not a split; the divider resizes and the
+  widths, open schedule, tab and run are remembered. Schedule runs never join the thread list, splits or project
+  filters; Inbox lists one only while it needs the user (an approval, a question, a failure not yet opened), and it or
+  its notification opens the run card. One dialog creates and edits a schedule (File → New Schedule… opens it): Use
+  template (six built-in templates), any folder (projects as shortcuts, Choose folder…, or a new scratch folder each
+  run; never tied to a project), Run on (This Mac or a connected environment, mirrored and synced back as in spec
+  `_root/0048`; offline when due skips the run "Environment offline"), agent, model, access and repeat. "Improve from
+  this run" starts a hidden one-off agent turn in the schedule folder that proposes new instructions; there is no
+  schedule chat. Claude desktop scheduled tasks import paused.
 - **Terminal**: PTY tabs per project, numbered Terminal 1, 2, 3 within the project and renumbered as tabs close;
   rename by double-click or the tab's right-click menu (an empty name brings the number back); a tab opened to run
   one command (a project script) is named after it (spec `desktop/ui/0007`). Warp-style ghost suggestions from a per-project

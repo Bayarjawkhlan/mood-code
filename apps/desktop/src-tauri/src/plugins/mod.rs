@@ -432,6 +432,10 @@ pub async fn icon_theme_load(
     app.asset_protocol_scope()
         .allow_directory(&root, true)
         .map_err(|error| AppError::msg(format!("Could not show {}: {error}", plugin.name)))?;
+    if plugin.id == "seti" {
+        let mapping = release.binary;
+        return blocking(move || icons::load_seti(&root, mapping, &scheme)).await;
+    }
     let file = icons::theme_file(plugin.id, release.binary, &scheme);
     blocking(move || icons::load(&root, &file, &scheme)).await
 }
@@ -542,6 +546,17 @@ mod network_tests {
                 assert!(probe::run_probe(&path, args).await.is_some(), "{}", tool.id);
             }
         }
+        let seti = catalog::plugin("seti").unwrap();
+        install_tool(&dir, seti, seti.tool("icons").unwrap(), |_| {})
+            .await
+            .unwrap();
+        let root = dir.join("seti/icons/1.11.0");
+        let theme =
+            icons::load_seti(&root, "styles/components/icons/mapping.less", "dark").unwrap();
+        assert!(theme.file_extensions.len() > 200);
+        assert!(theme.file_extensions.contains_key("go"));
+        assert!(theme.file_names.contains_key("dockerfile"));
+        assert!(theme.icons.values().all(|path| Path::new(path).is_file()));
         let node_modules = dir.join("shell/bash-language-server/5.8.1/node_modules");
         assert!(
             node_modules

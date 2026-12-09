@@ -992,7 +992,22 @@ pub static CATALOG: &[Plugin] = &[
             binary: "",
         }],
     ),
-    icon_theme!("seti", "Seti", 2, &[planned("icons", "Seti", ICONS)]),
+    icon_theme!(
+        "seti",
+        "Seti",
+        1,
+        &[Tool {
+            id: "icons",
+            name: "Seti",
+            roles: ICONS,
+            install: Install::Download(Download {
+                arm: Some(SETI),
+                intel: Some(SETI),
+            }),
+            needs: None,
+            binary: "",
+        }],
+    ),
 ];
 
 const JDTLS: Release = release(
@@ -1070,6 +1085,19 @@ const VSCODE_ICONS: Release = release(
     "0f38ea41a7a9395d79d2ca712b5930009416fa609b9a77f9eb90247125258983",
     2_506_003,
     Archive::ZipTree("extension/"),
+);
+
+// The theme's author publishes it to npm with the font's source SVG and its mapping; icons.rs turns the glyphs into
+// coloured SVG files on first load.
+const SETI: Release = release(
+    "Seti",
+    "1.11.0",
+    "icons",
+    "styles/components/icons/mapping.less",
+    "https://registry.npmjs.org/seti-ui/-/seti-ui-1.11.0.tgz",
+    "36c62e3845337a61df23c2e577b624c461f6150df21a5fce69c9687480174fa1",
+    2_937_347,
+    Archive::NpmPackage,
 );
 
 // rustup components take no version, so they have none.

@@ -5712,8 +5712,8 @@ msgstr "No notes match."
 #: src/features/sidebar/components/thread-row.tsx:74
 #: src/features/sidebar/components/thread-row.tsx:285
 #: src/features/splits/components/split-header.tsx:36
-#: src/features/splits/components/split-thread-picker.tsx:42
-#: src/features/splits/components/split-thread-picker.tsx:71
+#: src/features/splits/components/split-thread-picker.tsx:45
+#: src/features/splits/components/split-thread-picker.tsx:79
 #: src/features/workspace/utils.ts:353
 #: src/features/workspace/utils.ts:376
 #: src/routes/index.tsx:167
@@ -5819,7 +5819,7 @@ msgstr "No tasks in ~/.claude/scheduled-tasks."
 msgid "No terminal in {folderName} yet."
 msgstr "No terminal in {folderName} yet."
 
-#: src/features/splits/components/split-thread-picker.tsx:68
+#: src/features/splits/components/split-thread-picker.tsx:76
 msgid "No thread matches."
 msgstr "No thread matches."
 
@@ -6145,7 +6145,7 @@ msgstr "Open in New Split…"
 msgid "Open in split"
 msgstr "Open in split"
 
-#: src/features/splits/components/split-thread-picker.tsx:65
+#: src/features/splits/components/split-thread-picker.tsx:73
 msgid "Open in split…"
 msgstr "Open in split…"
 
@@ -6211,7 +6211,7 @@ msgstr "Open the run’s thread"
 msgid "Open thread in new split"
 msgstr "Open thread in new split"
 
-#: src/features/splits/components/split-thread-picker.tsx:58
+#: src/features/splits/components/split-thread-picker.tsx:66
 msgid "Open thread in split"
 msgstr "Open thread in split"
 
@@ -6484,7 +6484,7 @@ msgstr "Pick a model to use fast mode."
 msgid "Pick a simulator or emulator to boot in its own window"
 msgstr "Pick a simulator or emulator to boot in its own window"
 
-#: src/features/splits/components/split-thread-picker.tsx:61
+#: src/features/splits/components/split-thread-picker.tsx:69
 msgid "Pick a thread from any project to show next to this one"
 msgstr "Pick a thread from any project to show next to this one"
 

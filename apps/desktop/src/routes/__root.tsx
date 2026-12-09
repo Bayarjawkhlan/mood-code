@@ -45,6 +45,7 @@ import { ShortcutHandler } from '@/features/shortcuts/components/shortcut-handle
 import { AppSidebar } from '@/features/sidebar/components/app-sidebar'
 import { NewThreadPalette } from '@/features/sidebar/components/new-thread-palette'
 import { SimulatorPicker } from '@/features/simulators/components/simulator-picker'
+import { SplitThreadPicker } from '@/features/splits/components/split-thread-picker'
 import { ThreadDragLayer } from '@/features/splits/components/thread-drag-layer'
 import { TerminalPanel } from '@/features/terminal/components/terminal-panel'
 import { revealTerminalTab, watchTerminalFocus } from '@/features/terminal/utils'
@@ -293,6 +294,7 @@ function Page() {
       <UsageDashboard />
       <PullRequestsDialog />
       <WorktreeDialogs />
+      <SplitThreadPicker />
       <ThreadDragLayer />
       <QuitHandler />
     </>

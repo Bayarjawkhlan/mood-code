@@ -79,7 +79,7 @@ export const openPage = (pageId: PageId, navigate: ReturnType<typeof useNavigate
   const page = PAGES.find((item) => item.id === pageId)
   if (!page) return
   if (page.path !== null) {
-    if (fullPage !== page.id) void navigate({ to: page.path })
+    if (window.location.pathname !== page.path) void navigate({ to: page.path })
     return
   }
   const layout = useLayout.getState()

@@ -5,7 +5,6 @@ import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { isRemoteThread } from '@/features/environments/utils'
 import { SplitPane } from '@/features/splits/components/split-pane'
-import { SplitThreadPicker } from '@/features/splits/components/split-thread-picker'
 import { MIN_SPLIT_WIDTH } from '@/features/splits/constants'
 import { useSplits } from '@/features/splits/store'
 import { isRestoredFocus, splitKey, splitsLayout, takeStartupSplit } from '@/features/splits/utils'
@@ -127,7 +126,6 @@ function Page() {
           </Fragment>
         ))}
       </ResizablePanelGroup>
-      <SplitThreadPicker />
     </div>
   )
 }

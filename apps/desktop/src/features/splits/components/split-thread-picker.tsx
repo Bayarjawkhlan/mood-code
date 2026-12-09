@@ -1,4 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useNavigate } from '@tanstack/react-router'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
@@ -26,6 +27,8 @@ const groupByProject = (threads: Array<Thread>, projects: Array<Project>): Array
 
 export const SplitThreadPicker = () => {
   const { t } = useLingui()
+  const navigate = useNavigate()
+
   const isOpen = useSplits((state) => state.isPickerOpen)
   const setOpen = useSplits((state) => state.setPickerOpen)
   const openInSplit = useSplits((state) => state.openInSplit)
@@ -43,8 +46,13 @@ export const SplitThreadPicker = () => {
 
   const handleChoose = (threadId: string) => {
     setOpen(false)
-    if (hasRoomForSplit()) openInSplit(threadId)
-    else notEnoughRoom()
+    if (!hasRoomForSplit()) {
+      notEnoughRoom()
+      return
+    }
+    openInSplit(threadId)
+    // From a full page or the new thread page the splits are not on screen until the URL names the thread.
+    void navigate({ to: '/threads/$threadId', params: { threadId } })
   }
 
   return (

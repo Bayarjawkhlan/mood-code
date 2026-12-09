@@ -5712,8 +5712,8 @@ msgstr "Keine passenden Notizen."
 #: src/features/sidebar/components/thread-row.tsx:74
 #: src/features/sidebar/components/thread-row.tsx:285
 #: src/features/splits/components/split-header.tsx:36
-#: src/features/splits/components/split-thread-picker.tsx:42
-#: src/features/splits/components/split-thread-picker.tsx:71
+#: src/features/splits/components/split-thread-picker.tsx:45
+#: src/features/splits/components/split-thread-picker.tsx:79
 #: src/features/workspace/utils.ts:353
 #: src/features/workspace/utils.ts:376
 #: src/routes/index.tsx:167
@@ -5819,7 +5819,7 @@ msgstr "Keine Aufgaben in ~/.claude/scheduled-tasks."
 msgid "No terminal in {folderName} yet."
 msgstr "Noch kein Terminal in {folderName}."
 
-#: src/features/splits/components/split-thread-picker.tsx:68
+#: src/features/splits/components/split-thread-picker.tsx:76
 msgid "No thread matches."
 msgstr "Kein passender Thread."
 
@@ -6145,7 +6145,7 @@ msgstr "In neuem Split öffnen…"
 msgid "Open in split"
 msgstr "Im Split öffnen"
 
-#: src/features/splits/components/split-thread-picker.tsx:65
+#: src/features/splits/components/split-thread-picker.tsx:73
 msgid "Open in split…"
 msgstr "Im Split öffnen…"
 
@@ -6211,7 +6211,7 @@ msgstr "Thread des Durchlaufs öffnen"
 msgid "Open thread in new split"
 msgstr "Thread in neuem Split öffnen"
 
-#: src/features/splits/components/split-thread-picker.tsx:58
+#: src/features/splits/components/split-thread-picker.tsx:66
 msgid "Open thread in split"
 msgstr "Thread im Split öffnen"
 
@@ -6484,7 +6484,7 @@ msgstr "Wähle ein Modell, um den schnellen Modus zu nutzen."
 msgid "Pick a simulator or emulator to boot in its own window"
 msgstr "Wähle einen Simulator oder Emulator, der in einem eigenen Fenster startet"
 
-#: src/features/splits/components/split-thread-picker.tsx:61
+#: src/features/splits/components/split-thread-picker.tsx:69
 msgid "Pick a thread from any project to show next to this one"
 msgstr "Wähle einen Thread aus einem beliebigen Projekt, der neben diesem angezeigt wird"
 

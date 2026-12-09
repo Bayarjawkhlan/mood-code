@@ -1,0 +1,447 @@
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::time::Duration;
+
+use serde::Serialize;
+use tokio::process::Command;
+
+use super::catalog::{Install, Needs, Plugin, Tool};
+use super::npm;
+use crate::formatter::builtin::{is_executable, parse_version, system_dirs};
+
+const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum Found {
+    Bundled,
+    Managed {
+        path: String,
+        version: String,
+        outdated: bool,
+    },
+    System {
+        path: String,
+    },
+    Missing,
+}
+
+pub struct Locator {
+    pub plugins: PathBuf,
+    pub dirs: Vec<PathBuf>,
+    pub use_xcrun: bool,
+}
+
+// Gems install their executables beside the Ruby that ran `gem install`, which a GUI app's PATH rarely has.
+fn ruby_dirs(home: Option<&Path>) -> Vec<PathBuf> {
+    let versions_in = |parent: PathBuf| -> Vec<PathBuf> {
+        let Ok(entries) = std::fs::read_dir(parent) else {
+            return Vec::new();
+        };
+        let mut found: Vec<PathBuf> = entries
+            .filter_map(Result::ok)
+            .map(|entry| entry.path().join("bin"))
+            .collect();
+        found.sort();
+        found.reverse();
+        found
+    };
+    let mut dirs = Vec::new();
+    if let Some(home) = home {
+        dirs.extend(versions_in(home.join(".gem/ruby")));
+        for shims in [".rbenv/shims", ".asdf/shims", ".local/share/mise/shims"] {
+            dirs.push(home.join(shims));
+        }
+    }
+    for brew in ["/opt/homebrew", "/usr/local"] {
+        dirs.push(PathBuf::from(brew).join("opt/ruby/bin"));
+        dirs.extend(versions_in(PathBuf::from(brew).join("lib/ruby/gems")));
+    }
+    dirs
+}
+
+pub fn search_dirs() -> Vec<PathBuf> {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let mut dirs = system_dirs();
+    dirs.extend(ruby_dirs(home.as_deref()));
+    dirs.push(PathBuf::from("/usr/local/share/dotnet"));
+    dirs
+}
+
+impl Locator {
+    pub fn new(plugins: PathBuf) -> Self {
+        Self {
+            plugins,
+            dirs: search_dirs(),
+            use_xcrun: cfg!(target_os = "macos"),
+        }
+    }
+
+    pub fn tool_dir(&self, plugin: &Plugin, tool: &Tool) -> Option<PathBuf> {
+        let root = self.plugins.join(plugin.id);
+        match &tool.install {
+            Install::Download(download) => Some(root.join(download.release()?.dir)),
+            Install::Npm { .. } => Some(root.join(tool.id)),
+            _ => None,
+        }
+    }
+
+    // The pinned version first; an older version still works until the user updates it.
+    pub fn managed(&self, plugin: &Plugin, tool: &Tool) -> Option<(PathBuf, String, bool)> {
+        let dir = self.tool_dir(plugin, tool)?;
+        let (pinned, inner) = match &tool.install {
+            Install::Download(download) => {
+                let release = download.release()?;
+                (release.version.to_owned(), release.binary)
+            }
+            Install::Npm { lock, entry } => (npm::lock(lock)?.version.clone(), *entry),
+            _ => return None,
+        };
+        let path = dir.join(&pinned).join(inner);
+        if path.is_file() {
+            return Some((path, pinned, false));
+        }
+        let mut others: Vec<String> = std::fs::read_dir(&dir)
+            .ok()?
+            .filter_map(Result::ok)
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .filter(|name| !name.starts_with('.'))
+            .collect();
+        others.sort();
+        others.into_iter().rev().find_map(|version| {
+            let path = dir.join(&version).join(inner);
+            path.is_file().then_some((path, version, true))
+        })
+    }
+
+    pub fn on_path(&self, binary: &str) -> Option<PathBuf> {
+        if binary.is_empty() {
+            return None;
+        }
+        self.dirs
+            .iter()
+            .map(|dir| dir.join(binary))
+            .find(|file| is_executable(file))
+    }
+
+    pub fn system(&self, tool: &Tool) -> Option<PathBuf> {
+        if let Some(path) = self.on_path(tool.binary) {
+            return Some(path);
+        }
+        let in_xcode = matches!(tool.id, "swift-format" | "sourcekit-lsp");
+        (in_xcode && self.use_xcrun)
+            .then(|| xcrun_find(tool.binary))
+            .flatten()
+    }
+
+    pub fn locate(&self, plugin: &Plugin, tool: &Tool) -> Found {
+        if matches!(tool.install, Install::Bundled) {
+            return Found::Bundled;
+        }
+        if let Some((path, version, outdated)) = self.managed(plugin, tool) {
+            return Found::Managed {
+                path: path.to_string_lossy().into_owned(),
+                version,
+                outdated,
+            };
+        }
+        match self.system(tool) {
+            Some(path) => Found::System {
+                path: path.to_string_lossy().into_owned(),
+            },
+            None => Found::Missing,
+        }
+    }
+}
+
+fn quiet(program: &str, args: &[&str]) -> Option<std::process::Output> {
+    std::process::Command::new(program)
+        .args(args)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+}
+
+// `xcrun` without developer tools opens an install dialog, so it is asked only when a developer folder is set.
+pub fn xcrun_find(binary: &str) -> Option<PathBuf> {
+    quiet("/usr/bin/xcode-select", &["-p"])?;
+    let output = quiet("/usr/bin/xcrun", &["--find", binary])?;
+    let path = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
+    is_executable(&path).then_some(path)
+}
+
+pub async fn run_probe(program: &Path, args: &[&str]) -> Option<String> {
+    let mut command = Command::new(program);
+    command
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    let output = tokio::time::timeout(PROBE_TIMEOUT, command.output())
+        .await
+        .ok()?
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
+    text.push_str(&String::from_utf8_lossy(&output.stderr));
+    Some(text)
+}
+
+fn version_args(tool: &Tool) -> Option<&'static [&'static str]> {
+    match tool.id {
+        "gopls" => Some(&["version"]),
+        "gofmt" | "sourcekit-lsp" | "jdtls" | "kotlin-lsp" => None,
+        _ => Some(&["--version"]),
+    }
+}
+
+// gofmt has no version flag; the `go` binary beside it reports the toolchain's.
+async fn system_version(tool: &Tool, path: &Path) -> Option<String> {
+    if tool.id == "gofmt" {
+        let go = path.parent()?.join("go");
+        return run_probe(&go, &["version"])
+            .await
+            .as_deref()
+            .and_then(parse_version);
+    }
+    let args = version_args(tool)?;
+    run_probe(path, args)
+        .await
+        .as_deref()
+        .and_then(parse_version)
+}
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolStatus {
+    pub id: &'static str,
+    pub found: Found,
+    pub version: Option<String>,
+}
+
+// rustup puts proxies for rustfmt and cargo-clippy in ~/.cargo/bin even when the component is not installed, so
+// those count as found only when they run.
+pub async fn tool_status(locator: &Locator, plugin: &Plugin, tool: &'static Tool) -> ToolStatus {
+    let found = locator.locate(plugin, tool);
+    let version = match &found {
+        Found::Managed { version, .. } => Some(version.clone()),
+        Found::System { path } => system_version(tool, Path::new(path)).await,
+        Found::Bundled | Found::Missing => None,
+    };
+    let is_proxy = matches!(tool.id, "rustfmt" | "clippy");
+    let found = match found {
+        Found::System { .. } if is_proxy && version.is_none() => Found::Missing,
+        other => other,
+    };
+    ToolStatus {
+        id: tool.id,
+        found,
+        version,
+    }
+}
+
+#[derive(Serialize, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct NeedStatus {
+    pub needs: Needs,
+    pub path: Option<String>,
+    pub version: Option<String>,
+}
+
+fn java_major(banner: &str) -> Option<u32> {
+    let start = banner.find('"')? + 1;
+    let version = &banner[start..];
+    let end = version.find('"')?;
+    let version = &version[..end];
+    let mut parts = version.split(['.', '-', '+']);
+    let first: u32 = parts.next()?.parse().ok()?;
+    if first == 1 {
+        return parts.next()?.parse().ok();
+    }
+    Some(first)
+}
+
+// /usr/bin/java is a stub that opens a download dialog when no JDK is installed, so it is never run directly.
+pub async fn find_java(minimum: u32) -> Option<(PathBuf, u32)> {
+    let mut candidates = Vec::new();
+    if let Some(output) = quiet("/usr/libexec/java_home", &["-v", &format!("{minimum}+")]) {
+        candidates
+            .push(PathBuf::from(String::from_utf8_lossy(&output.stdout).trim()).join("bin/java"));
+    }
+    for brew in ["/opt/homebrew/opt", "/usr/local/opt"] {
+        for name in ["openjdk", "openjdk@25", "openjdk@21", "openjdk@17"] {
+            candidates.push(PathBuf::from(brew).join(name).join("bin/java"));
+        }
+    }
+    for java in candidates.into_iter().filter(|path| is_executable(path)) {
+        let banner = run_probe(&java, &["-version"]).await;
+        if let Some(major) = banner.as_deref().and_then(java_major)
+            && major >= minimum
+        {
+            return Some((java, major));
+        }
+    }
+    None
+}
+
+pub async fn need_status(locator: &Locator, needs: Needs) -> NeedStatus {
+    let mut status = NeedStatus {
+        needs,
+        path: None,
+        version: None,
+    };
+    let found = match needs {
+        Needs::Jdk | Needs::Jdk21 => {
+            let minimum = if needs == Needs::Jdk21 { 21 } else { 11 };
+            if let Some((path, major)) = find_java(minimum).await {
+                status.path = Some(path.to_string_lossy().into_owned());
+                status.version = Some(major.to_string());
+            }
+            return status;
+        }
+        Needs::Node => crate::lsp::resolve::find_node(),
+        Needs::Xcode => xcrun_find("swift"),
+        Needs::Go => locator.on_path("go"),
+        Needs::Rust => locator.on_path("rustup"),
+        Needs::Dotnet => locator.on_path("dotnet"),
+        // macOS's own Ruby is too old for these gems and installs only with sudo.
+        Needs::Ruby => locator
+            .on_path("gem")
+            .filter(|path| !path.starts_with("/usr/bin")),
+        Needs::Php => locator.on_path("php"),
+    };
+    if let Some(path) = found {
+        let args: &[&str] = match needs {
+            Needs::Go => &["version"],
+            _ => &["--version"],
+        };
+        status.version = run_probe(&path, args)
+            .await
+            .as_deref()
+            .and_then(parse_version);
+        status.path = Some(path.to_string_lossy().into_owned());
+    }
+    status
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::plugins::catalog;
+
+    fn executable(path: &Path) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, "#!/bin/sh\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    }
+
+    fn locator(root: &Path) -> Locator {
+        Locator {
+            plugins: root.join("plugins"),
+            dirs: vec![root.join("bin")],
+            use_xcrun: false,
+        }
+    }
+
+    #[test]
+    fn a_managed_copy_wins_and_an_old_version_is_outdated() {
+        let temp = tempfile::tempdir().unwrap();
+        let locator = locator(temp.path());
+        let shell = catalog::plugin("shell").unwrap();
+        let shfmt = shell.tool("shfmt").unwrap();
+        assert_eq!(locator.locate(shell, shfmt), Found::Missing);
+
+        executable(&temp.path().join("bin/shfmt"));
+        assert!(matches!(locator.locate(shell, shfmt), Found::System { .. }));
+
+        executable(&temp.path().join("plugins/shell/shfmt/3.0.0/shfmt"));
+        assert_eq!(
+            locator.locate(shell, shfmt),
+            Found::Managed {
+                path: temp
+                    .path()
+                    .join("plugins/shell/shfmt/3.0.0/shfmt")
+                    .to_string_lossy()
+                    .into_owned(),
+                version: "3.0.0".into(),
+                outdated: true
+            }
+        );
+        executable(&temp.path().join("plugins/shell/shfmt/3.15.0/shfmt"));
+        assert!(matches!(
+            locator.locate(shell, shfmt),
+            Found::Managed {
+                outdated: false,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn npm_tools_are_found_by_their_entry_script() {
+        let temp = tempfile::tempdir().unwrap();
+        let locator = locator(temp.path());
+        let python = catalog::plugin("python").unwrap();
+        let pyright = python.tool("pyright").unwrap();
+        assert_eq!(locator.locate(python, pyright), Found::Missing);
+        let version = &npm::lock("pyright").unwrap().version;
+        let entry = temp
+            .path()
+            .join("plugins/python/pyright")
+            .join(version)
+            .join("node_modules/pyright/langserver.index.js");
+        std::fs::create_dir_all(entry.parent().unwrap()).unwrap();
+        std::fs::write(&entry, "").unwrap();
+        assert!(matches!(
+            locator.locate(python, pyright),
+            Found::Managed {
+                outdated: false,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn bundled_tools_are_always_there() {
+        let temp = tempfile::tempdir().unwrap();
+        let typescript = catalog::plugin("typescript").unwrap();
+        assert_eq!(
+            locator(temp.path()).locate(typescript, typescript.tool("prettier").unwrap()),
+            Found::Bundled
+        );
+    }
+
+    #[test]
+    fn java_versions_are_read_from_both_banner_styles() {
+        assert_eq!(
+            java_major("openjdk version \"21.0.4\" 2024-07-16"),
+            Some(21)
+        );
+        assert_eq!(java_major("java version \"1.8.0_381\""), Some(8));
+        assert_eq!(java_major("openjdk version \"25\" 2025-09-16"), Some(25));
+        assert_eq!(java_major("nothing"), None);
+    }
+
+    #[test]
+    fn gem_folders_are_searched_newest_first() {
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(temp.path().join(".gem/ruby/3.2.0")).unwrap();
+        std::fs::create_dir_all(temp.path().join(".gem/ruby/3.4.0")).unwrap();
+        let dirs = ruby_dirs(Some(temp.path()));
+        assert_eq!(dirs[0], temp.path().join(".gem/ruby/3.4.0/bin"));
+        assert_eq!(dirs[1], temp.path().join(".gem/ruby/3.2.0/bin"));
+    }
+}

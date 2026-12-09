@@ -8,6 +8,7 @@ mod formatter;
 mod git;
 mod lsp;
 pub mod memory;
+mod plugins;
 mod providers;
 mod remote;
 mod simulators;
@@ -33,7 +34,7 @@ pub fn run() {
         .manage(providers::usage::scan::UsageLogs::default())
         .manage(workspace::fs::WatcherState::default())
         .manage(voice::VoiceState::default())
-        .manage(formatter::FormatterDownloads::default())
+        .manage(plugins::Plugins::default())
         .manage(lsp::LanguageServers::default())
         .manage(terminal::Terminals::default())
         .manage(terminal::history::History::default())
@@ -96,9 +97,15 @@ pub fn run() {
             formatter::format_resolve,
             formatter::format_text,
             formatter::prettier::prettier_config,
-            formatter::formatters_status,
-            formatter::formatter_download,
-            formatter::formatter_uninstall,
+            formatter::formatter_project,
+            plugins::plugins_catalog,
+            plugins::plugins_status,
+            plugins::plugin_tool_install,
+            plugins::plugin_tool_remove,
+            plugins::plugin_remove,
+            plugins::plugins_adopt,
+            plugins::plugins_languages,
+            plugins::icon_theme_load,
             lsp::lsp_start,
             lsp::lsp_send,
             lsp::lsp_stop,

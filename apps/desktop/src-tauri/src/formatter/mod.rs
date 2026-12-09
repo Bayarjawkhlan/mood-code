@@ -1,35 +1,27 @@
 pub(crate) mod builtin;
 mod custom;
-pub mod download;
 pub mod prettier;
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::Mutex;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use tauri::ipc::Channel;
-use tauri::{AppHandle, State};
+use tauri::AppHandle;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 
-use crate::app::store;
-use crate::error::{AppError, AppResult, blocking};
+use crate::error::{AppResult, blocking};
+use crate::plugins::catalog;
+use crate::plugins::probe::{self, Found, Locator};
 use crate::system::process;
 
 pub use builtin::Tool;
-use builtin::{Locator, Source, TOOLS, ToolKind};
 use custom::CustomFormatter;
-use download::DownloadProgress;
 use prettier::ProjectFormatter;
 
 const FORMAT_TIMEOUT: Duration = Duration::from_secs(10);
 const CUSTOM_TIMEOUT: Duration = Duration::from_secs(20);
-const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
-// macOS checks a freshly downloaded binary on its first run, which can take far longer than a normal probe.
-const FIRST_RUN_TIMEOUT: Duration = Duration::from_secs(60);
 const MAX_OUTPUT_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_ERROR_CHARS: usize = 300;
 
@@ -70,18 +62,9 @@ pub enum RouteInfo {
 )]
 pub enum FormatError {
     Unsupported,
-    Missing {
-        tool: Tool,
-        download: Option<DownloadInfo>,
-    },
-    Failed {
-        name: String,
-        message: String,
-    },
-    TimedOut {
-        name: String,
-        seconds: u64,
-    },
+    Missing { tool: Tool, plugin: &'static str },
+    Failed { name: String, message: String },
+    TimedOut { name: String, seconds: u64 },
 }
 
 pub fn extension(path: &Path) -> String {
@@ -283,38 +266,6 @@ async fn run(mut command: Command, run: Run<'_>, text: String) -> Result<String,
         .map_err(|_| failed("The formatter returned text that is not UTF-8".into()))
 }
 
-#[derive(Debug, PartialEq)]
-enum Probe {
-    Printed(String),
-    Failed,
-    TimedOut,
-}
-
-async fn run_probe(program: &Path, args: &[&str], timeout: Duration) -> Probe {
-    let mut command = Command::new(program);
-    command
-        .args(args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
-    let output = match tokio::time::timeout(timeout, command.output()).await {
-        Ok(Ok(output)) if output.status.success() => output,
-        Ok(_) => return Probe::Failed,
-        Err(_) => return Probe::TimedOut,
-    };
-    let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
-    text.push_str(&String::from_utf8_lossy(&output.stderr));
-    Probe::Printed(text)
-}
-
-async fn probe(program: &Path, args: &[&str]) -> Option<String> {
-    match run_probe(program, args, PROBE_TIMEOUT).await {
-        Probe::Printed(text) => Some(text),
-        Probe::Failed | Probe::TimedOut => None,
-    }
-}
-
 async fn format_with(
     locator: Locator,
     root: PathBuf,
@@ -372,16 +323,16 @@ async fn format_with(
             run(command, settings, text).await
         }
         Route::Builtin(tool) => {
-            let found = blocking(move || Ok(locator.locate(tool)))
+            let found = blocking(move || Ok(locate(&locator, tool)))
                 .await
                 .ok()
                 .flatten()
                 .ok_or_else(|| missing(tool))?;
             // ~/.cargo/bin/rustfmt is a rustup proxy that exists even when the rustfmt component is not installed.
-            if tool == Tool::Rustfmt && probe(&found.path, &["--version"]).await.is_none() {
+            if tool == Tool::Rustfmt && probe::run_probe(&found, &["--version"]).await.is_none() {
                 return Err(missing(tool));
             }
-            let mut command = Command::new(&found.path);
+            let mut command = Command::new(&found);
             command.args(tool.args(&root, &path)).current_dir(&cwd);
             let settings = Run {
                 name: tool.name().into(),
@@ -390,13 +341,26 @@ async fn format_with(
                 is_custom: false,
                 succeeded: &|code| tool.succeeded(code),
             };
-            run(command, settings, text).await
+            let formatted = run(command, settings, text).await?;
+            // RuboCop may print a delimiter line before the corrected source.
+            Ok(match tool {
+                Tool::Rubocop => formatted
+                    .strip_prefix("====================\n")
+                    .map(str::to_owned)
+                    .unwrap_or(formatted),
+                _ => formatted,
+            })
         }
     }
 }
 
-fn managed_dir(app: &AppHandle) -> AppResult<PathBuf> {
-    Ok(store::data_dir(app)?.join("formatters"))
+fn locate(locator: &Locator, tool: Tool) -> Option<PathBuf> {
+    let (plugin, id) = tool.plugin_tool();
+    let plugin = catalog::plugin(plugin)?;
+    match locator.locate(plugin, plugin.tool(id)?) {
+        Found::Managed { path, .. } | Found::System { path } => Some(PathBuf::from(path)),
+        Found::Bundled | Found::Missing => None,
+    }
 }
 
 #[tauri::command]
@@ -407,12 +371,12 @@ pub async fn format_text(
     text: String,
     config: FormatterConfig,
 ) -> Result<String, FormatError> {
-    let managed = managed_dir(&app).map_err(|error| FormatError::Failed {
+    let plugins = crate::plugins::plugins_dir(&app).map_err(|error| FormatError::Failed {
         name: "Formatter".into(),
         message: error.to_string(),
     })?;
     format_with(
-        Locator::new(managed),
+        Locator::new(plugins),
         PathBuf::from(root),
         PathBuf::from(path),
         text,
@@ -423,228 +387,30 @@ pub async fn format_text(
 
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
-pub struct DownloadInfo {
-    version: &'static str,
-    size: u64,
-}
-
-#[derive(Serialize, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct ToolStatus {
-    tool: Tool,
-    name: &'static str,
-    kind: ToolKind,
-    source: Option<Source>,
-    path: Option<String>,
-    version: Option<String>,
-    download: Option<DownloadInfo>,
-}
-
-#[derive(Serialize, Debug)]
-#[serde(rename_all = "camelCase")]
 pub struct ProjectFormatterInfo {
     name: &'static str,
     path: String,
 }
 
-#[derive(Serialize, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct FormattersStatus {
-    tools: Vec<ToolStatus>,
-    project: Vec<ProjectFormatterInfo>,
-}
-
-fn download_info(tool: Tool) -> Option<DownloadInfo> {
-    download::release(tool).map(|release| DownloadInfo {
-        version: release.version,
-        size: release.size,
-    })
-}
-
-fn missing(tool: Tool) -> FormatError {
-    FormatError::Missing {
-        tool,
-        download: download_info(tool),
-    }
-}
-
-async fn tool_status(tool: Tool, found: Option<builtin::Found>) -> ToolStatus {
-    let banner = match &found {
-        Some(found) => {
-            let (program, args) = builtin::version_command(tool, &found.path);
-            probe(&program, &args).await
-        }
-        None => None,
-    };
-    status_of(tool, found, banner)
-}
-
-fn status_of(tool: Tool, found: Option<builtin::Found>, banner: Option<String>) -> ToolStatus {
-    let download = download_info(tool);
-    let mut status = ToolStatus {
-        tool,
-        name: tool.name(),
-        kind: tool.kind(),
-        source: None,
-        path: None,
-        version: None,
-        download,
-    };
-    let Some(found) = found else {
-        return status;
-    };
-    if tool == Tool::Rustfmt && banner.is_none() {
-        return status;
-    }
-    status.version = banner.as_deref().and_then(builtin::parse_version);
-    status.source = Some(found.source);
-    status.path = Some(found.path.to_string_lossy().into_owned());
-    status
-}
-
 #[tauri::command]
-pub async fn formatters_status(
-    app: AppHandle,
-    root: Option<String>,
-) -> AppResult<FormattersStatus> {
-    let locator = Locator::new(managed_dir(&app)?);
-    let (located, project) = blocking(move || {
-        let located: Vec<_> = TOOLS
-            .iter()
-            .map(|&tool| {
-                (
-                    tool,
-                    (tool != Tool::Prettier)
-                        .then(|| locator.locate(tool))
-                        .flatten(),
-                )
-            })
-            .collect();
-        let project = root
-            .filter(|root| !root.is_empty())
-            .map(|root| prettier::project_formatters_at(Path::new(&root)))
-            .unwrap_or_default()
+pub async fn formatter_project(root: String) -> AppResult<Vec<ProjectFormatterInfo>> {
+    blocking(move || {
+        Ok(prettier::project_formatters_at(Path::new(&root))
             .into_iter()
             .map(|found| ProjectFormatterInfo {
                 name: found.name(),
                 path: found.program().to_string_lossy().into_owned(),
             })
-            .collect();
-        Ok((located, project))
+            .collect())
     })
-    .await?;
-    let mut probes = tokio::task::JoinSet::new();
-    for (index, (tool, found)) in located.into_iter().enumerate() {
-        probes.spawn(async move { (index, tool_status(tool, found).await) });
+    .await
+}
+
+fn missing(tool: Tool) -> FormatError {
+    FormatError::Missing {
+        tool,
+        plugin: tool.plugin_tool().0,
     }
-    let mut tools: Vec<(usize, ToolStatus)> = probes.join_all().await;
-    tools.sort_by_key(|(index, _)| *index);
-    Ok(FormattersStatus {
-        tools: tools.into_iter().map(|(_, status)| status).collect(),
-        project,
-    })
-}
-
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Busy {
-    Downloading,
-    Uninstalling,
-}
-
-#[derive(Default)]
-pub struct FormatterDownloads(Mutex<HashMap<Tool, Busy>>);
-
-struct DownloadGuard<'a>(&'a FormatterDownloads, Tool);
-
-impl Drop for DownloadGuard<'_> {
-    fn drop(&mut self) {
-        if let Ok(mut running) = self.0.0.lock() {
-            running.remove(&self.1);
-        }
-    }
-}
-
-impl FormatterDownloads {
-    fn claim(&self, tool: Tool, work: Busy) -> AppResult<DownloadGuard<'_>> {
-        let mut running = self
-            .0
-            .lock()
-            .map_err(|_| AppError::msg("The download list is unavailable. Restart Mood Code."))?;
-        if let Some(busy) = running.get(&tool) {
-            return Err(AppError::msg(match busy {
-                Busy::Downloading => format!(
-                    "{} is downloading. Try again when it finishes.",
-                    tool.name()
-                ),
-                Busy::Uninstalling => format!("{} is being uninstalled.", tool.name()),
-            }));
-        }
-        running.insert(tool, work);
-        Ok(DownloadGuard(self, tool))
-    }
-}
-
-fn downloadable(tool: Tool) -> AppResult<&'static download::Release> {
-    if tool.kind() != ToolKind::Download {
-        return Err(AppError::msg(format!(
-            "{} is not downloaded by Mood Code.",
-            tool.name()
-        )));
-    }
-    download::release(tool).ok_or_else(|| {
-        AppError::msg(format!(
-            "{} has no download for this Mac. Add it as a custom formatter instead.",
-            tool.name()
-        ))
-    })
-}
-
-#[tauri::command]
-pub async fn formatter_download(
-    app: AppHandle,
-    downloads: State<'_, FormatterDownloads>,
-    tool: Tool,
-    on_progress: Channel<DownloadProgress>,
-) -> AppResult<ToolStatus> {
-    let release = downloadable(tool)?;
-    let managed = managed_dir(&app)?;
-    let _guard = downloads.claim(tool, Busy::Downloading)?;
-    let path = download::install(&managed, release, |progress| {
-        let _ = on_progress.send(progress);
-    })
-    .await?;
-    let (program, args) = builtin::version_command(tool, &path);
-    let found = builtin::Found {
-        path,
-        source: Source::Managed,
-    };
-    // A probe that is only slow keeps the install; the next status check reads the version.
-    match run_probe(&program, &args, FIRST_RUN_TIMEOUT).await {
-        Probe::Printed(banner) => Ok(status_of(tool, Some(found), Some(banner))),
-        Probe::TimedOut => Ok(status_of(tool, Some(found), None)),
-        Probe::Failed => {
-            download::uninstall(&managed, release).await?;
-            Err(AppError::msg(format!(
-                "{} downloaded, but macOS would not run it, so it was removed.",
-                tool.name()
-            )))
-        }
-    }
-}
-
-#[tauri::command]
-pub async fn formatter_uninstall(
-    app: AppHandle,
-    downloads: State<'_, FormatterDownloads>,
-    tool: Tool,
-) -> AppResult<ToolStatus> {
-    let release = downloadable(tool)?;
-    let managed = managed_dir(&app)?;
-    let _guard = downloads.claim(tool, Busy::Uninstalling)?;
-    download::uninstall(&managed, release).await?;
-    let locator = Locator::new(managed);
-    let found = blocking(move || Ok(locator.locate(tool))).await?;
-    Ok(tool_status(tool, found).await)
 }
 
 #[cfg(test)]
@@ -666,14 +432,6 @@ pub(crate) mod tests {
             let path = self.root().join(relative);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(&path, text).unwrap();
-            path
-        }
-
-        #[cfg(unix)]
-        pub fn executable(&self, relative: &str) -> PathBuf {
-            use std::os::unix::fs::PermissionsExt;
-            let path = self.write(relative, "#!/bin/sh\n");
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
             path
         }
 
@@ -713,7 +471,7 @@ pub(crate) mod tests {
 
         fn locator(&self) -> Locator {
             Locator {
-                managed: self.root().join(".data/formatters"),
+                plugins: self.root().join(".data/plugins"),
                 dirs: vec![self.root().join(".bin")],
                 use_xcrun: false,
             }
@@ -959,44 +717,6 @@ pub(crate) mod tests {
         }
     }
 
-    #[cfg(unix)]
-    #[tokio::test]
-    async fn probes_tell_a_slow_tool_from_a_broken_one() {
-        let project = Project::new();
-        let tool = |relative: &str, body: &str| {
-            use std::os::unix::fs::PermissionsExt;
-            let path = project.write(relative, body);
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-            path
-        };
-        let good = tool("good", "#!/bin/sh\necho 'tool 1.2.3'\n");
-        let bad = tool("bad", "#!/bin/sh\nexit 3\n");
-        let slow = tool("slow", "#!/bin/sh\nsleep 5\n");
-        let (long, short) = (Duration::from_secs(10), Duration::from_millis(300));
-        assert_eq!(
-            run_probe(&good, &["--version"], long).await,
-            Probe::Printed("tool 1.2.3\n".into())
-        );
-        assert_eq!(run_probe(&bad, &[], long).await, Probe::Failed);
-        assert_eq!(
-            run_probe(&project.root().join("none"), &[], long).await,
-            Probe::Failed
-        );
-        assert_eq!(run_probe(&slow, &[], short).await, Probe::TimedOut);
-    }
-
-    #[test]
-    fn a_tool_cannot_be_uninstalled_while_it_downloads() {
-        let downloads = FormatterDownloads::default();
-        let download = downloads.claim(Tool::Shfmt, Busy::Downloading).unwrap();
-        assert!(downloads.claim(Tool::Shfmt, Busy::Uninstalling).is_err());
-        assert!(downloads.claim(Tool::Shfmt, Busy::Downloading).is_err());
-        let other = downloads.claim(Tool::Ruff, Busy::Uninstalling).unwrap();
-        drop(download);
-        assert!(downloads.claim(Tool::Shfmt, Busy::Uninstalling).is_ok());
-        drop(other);
-    }
-
     #[tokio::test]
     async fn a_missing_builtin_tool_is_reported_by_tool() {
         let project = Project::new();
@@ -1051,11 +771,11 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn rustfmt_runs_with_the_project_edition() {
         let system = Locator {
-            managed: PathBuf::from("/nonexistent"),
+            plugins: PathBuf::from("/nonexistent"),
             dirs: builtin::system_dirs(),
             use_xcrun: false,
         };
-        if system.locate(Tool::Rustfmt).is_none() {
+        if locate(&system, Tool::Rustfmt).is_none() {
             return;
         }
         let project = Project::new();
@@ -1066,7 +786,7 @@ pub(crate) mod tests {
         let path = project.root().join("src/main.rs");
         let format = |text: &str| {
             let locator = Locator {
-                managed: PathBuf::from("/nonexistent"),
+                plugins: PathBuf::from("/nonexistent"),
                 dirs: builtin::system_dirs(),
                 use_xcrun: false,
             };

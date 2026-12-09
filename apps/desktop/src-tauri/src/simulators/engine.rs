@@ -7,8 +7,8 @@ use tokio::process::Command;
 
 use crate::error::{AppError, AppResult, blocking};
 use crate::formatter::builtin::{is_executable, system_dirs};
-use crate::formatter::download::{self, Archive, Release};
 use crate::lsp::resolve::node_candidates;
+use crate::plugins::download::{self, Archive, Release};
 
 // Checked against npm's published sha512 for the same tarball; bump version, url, size and sha256 together.
 pub static ENGINE: Release = Release {

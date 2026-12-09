@@ -13,9 +13,8 @@ use tauri::{AppHandle, Manager, Runtime, State, Window, WindowEvent};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
 use tokio::sync::mpsc;
 
-use crate::app::store;
 use crate::error::{AppError, AppResult, blocking};
-use crate::formatter::download::{self, Release};
+use crate::plugins::download::{self, Release};
 use crate::system::process::{in_own_group, kill_group};
 use framing::{FrameReader, encode};
 use resolve::{SERVER, TYPESCRIPT, TypescriptSource};
@@ -187,7 +186,7 @@ pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
 }
 
 fn managed_dir(app: &AppHandle) -> AppResult<PathBuf> {
-    Ok(store::data_dir(app)?.join("language-servers"))
+    Ok(crate::plugins::plugins_dir(app)?.join("typescript"))
 }
 
 async fn ensure(

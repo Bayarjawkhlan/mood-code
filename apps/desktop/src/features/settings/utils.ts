@@ -38,7 +38,8 @@ import {
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
   USAGE_DISPLAY_OPTIONS,
-  VOICE_LANGUAGE_CODES
+  VOICE_LANGUAGE_CODES,
+  WORKTREE_INACTIVE_DAYS
 } from './constants'
 import { DEFAULT_SETTINGS, useSettings } from './store'
 import type { CommitAgent, Settings, SettingsField, SettingsRowDef, SettingsSection, SettingsSectionDef } from './types'
@@ -216,12 +217,16 @@ const clampVolume = (value: unknown) =>
 export const clampSettleDays = (value: number) =>
   Math.min(AUTO_SETTLE_DAYS.max, Math.max(AUTO_SETTLE_DAYS.min, Math.round(value)))
 
+export const clampInactiveDays = (value: number) =>
+  Math.min(WORKTREE_INACTIVE_DAYS.max, Math.max(WORKTREE_INACTIVE_DAYS.min, Math.round(value)))
+
 export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
   const { notifySound, quitMode, threadTimes, timeFormat, language, chatWidth, sendWith, toolCalls } = DEFAULT_SETTINGS
   const { diffLayout } = DEFAULT_SETTINGS
   const { diffContext, diffColors, usageDisplay } = DEFAULT_SETTINGS
   const fontSize = INTERFACE_FONT_SIZES.find((size) => size === stored.interfaceFontSize)
   const days = stored.autoSettleDays
+  const inactiveDays = stored.worktreeInactiveDays
   const font = typeof stored.codeFontFamily === 'string' ? stored.codeFontFamily.trim() : ''
   const uiFont = typeof stored.interfaceFontFamily === 'string' ? stored.interfaceFontFamily.trim() : ''
   return {
@@ -250,6 +255,10 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     interfaceFontSize: fontSize ?? DEFAULT_SETTINGS.interfaceFontSize,
     autoSettleDays:
       typeof days === 'number' && Number.isFinite(days) ? clampSettleDays(days) : DEFAULT_SETTINGS.autoSettleDays,
+    worktreeInactiveDays:
+      typeof inactiveDays === 'number' && Number.isFinite(inactiveDays)
+        ? clampInactiveDays(inactiveDays)
+        : DEFAULT_SETTINGS.worktreeInactiveDays,
     codeFontFamily: font || DEFAULT_CODE_FONT,
     interfaceFontFamily: uiFont || DEFAULT_INTERFACE_FONT,
     userThemes: parseUserThemes(stored.userThemes),

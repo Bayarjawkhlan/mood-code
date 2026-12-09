@@ -200,6 +200,7 @@ pub fn run() {
             git::checkpoints::checkpoint_restore,
             git::checkpoints::checkpoints_prune,
             git::worktrees::worktree_create,
+            git::worktrees::worktree_cleanup,
             git::worktrees::worktree_state,
             git::worktrees::worktree_merge,
             git::worktrees::worktree_remove,

@@ -8,6 +8,7 @@ import { SoundVolumeSlider } from '@/features/notifications/components/sound-vol
 import { IconThemeSelect } from '@/features/plugins/components/icon-theme-select'
 import { AgentsSimulatorSwitch } from '@/features/simulators/components/agents-simulator-switch'
 import { ThemePicker } from '@/features/themes/components/theme-picker'
+import { WorktreeLocationInput } from '@/features/worktrees/components/worktree-location-input'
 import { useTranslate } from '@/lib/i18n'
 import type { Label } from '@/lib/i18n'
 import type { Access } from '@/lib/ipc'
@@ -27,11 +28,12 @@ import {
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
-  USAGE_DISPLAY_OPTIONS
+  USAGE_DISPLAY_OPTIONS,
+  WORKTREE_INACTIVE_DAYS
 } from '../constants'
 import { DEFAULT_SETTINGS, useSettings } from '../store'
 import type { Settings, SettingsField } from '../types'
-import { clampSettleDays, voiceLanguageOptions } from '../utils'
+import { clampInactiveDays, clampSettleDays, voiceLanguageOptions } from '../utils'
 import { CommitAgentSelect } from './commit-agent-select'
 import { CommitModelSelect } from './commit-model-select'
 import {
@@ -161,6 +163,42 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
           <Plural value={settings.autoSettleDays} one='day' other='days' />
         </div>
       )
+    case 'worktreeInactiveDays':
+      return (
+        <div className='flex items-center gap-2 text-[13px] text-muted-foreground'>
+          <Input
+            id={id}
+            aria-describedby={describedBy}
+            type='number'
+            inputMode='numeric'
+            min={WORKTREE_INACTIVE_DAYS.min}
+            max={WORKTREE_INACTIVE_DAYS.max}
+            step={1}
+            value={settings.worktreeInactiveDays}
+            onChange={(event) => {
+              const days = event.target.valueAsNumber
+              if (Number.isFinite(days)) settings.update({ worktreeInactiveDays: clampInactiveDays(days) })
+            }}
+            className='w-20 tabular-nums md:text-[13px]'
+          />
+          <Plural value={settings.worktreeInactiveDays} one='day' other='days' />
+        </div>
+      )
+    case 'worktreeLocation':
+      return <WorktreeLocationInput id={id} describedBy={describedBy} />
+    case 'worktreeBranchPrefix':
+      return (
+        <Input
+          id={id}
+          aria-describedby={describedBy}
+          value={settings.worktreeBranchPrefix}
+          onChange={(event) => settings.update({ worktreeBranchPrefix: event.target.value.replace(/\s/g, '') })}
+          placeholder={t`No prefix`}
+          spellCheck={false}
+          autoComplete='off'
+          className='w-44 font-mono md:text-[13px]'
+        />
+      )
     case 'confirmDeleteThread':
     case 'confirmCloseTerminal':
     case 'confirmTrash':
@@ -191,6 +229,15 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'languageFeatures':
     case 'commitEditFirst':
     case 'commitAskDefaultBranch':
+    case 'prDraft':
+    case 'prUseTemplate':
+    case 'prFillWithAgent':
+    case 'prOpenInBrowser':
+    case 'keepMainUpToDate':
+    case 'worktreeFromRemote':
+    case 'worktreeDeleteWithThread':
+    case 'worktreeDeleteMerged':
+    case 'worktreeDeleteInactive':
     case 'terminalSuggestions':
     case 'autoCheckUpdates':
       return (

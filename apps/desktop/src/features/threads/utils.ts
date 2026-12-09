@@ -60,7 +60,7 @@ import type {
   UserItem
 } from '@/features/workspace/types'
 import { formatDuration, lastActivityAt, snoozeThread, threadBucket, titleFromPrompt } from '@/features/workspace/utils'
-import { createThreadWorktree, newThreadWorktree } from '@/features/worktrees/utils'
+import { createThreadWorktree, deleteWorktreeOfDeletedThread, newThreadWorktree } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
 import type {
   AgentKind,
@@ -604,6 +604,7 @@ export const deleteThread = (threadId: string) => {
   if (thread.limit?.resumeAt != null) void clearLimitTimer(threadId)
   const workspace = useWorkspace.getState()
   workspace.deleteThread(threadId)
+  if (thread.worktree) void deleteWorktreeOfDeletedThread(thread, interruptsBeforeClose.get(threadId))
   const { scratchPath } = thread
   if (thread.projectId !== null || scratchPath === null) return
   if (workspace.threads.some((other) => other.id !== threadId && other.scratchPath === scratchPath)) return

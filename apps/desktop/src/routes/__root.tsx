@@ -55,6 +55,7 @@ import { UsageDashboard } from '@/features/usage/components/usage-dashboard'
 import { useWorkspace } from '@/features/workspace/store'
 import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspace/utils'
 import { WorktreeDialogs } from '@/features/worktrees/components/worktree-dialogs'
+import { watchWorktreeCleanup } from '@/features/worktrees/utils'
 import { watchSavedPromptsExport } from '@/lib/persist'
 import { isIdeWindow } from '@/lib/window'
 
@@ -103,6 +104,8 @@ function Page() {
   useEffect(() => watchKeepAwake(), [])
 
   useEffect(() => watchAutoSettle(), [])
+
+  useEffect(() => watchWorktreeCleanup(), [])
   useEffect(() => watchUpdates(), [])
 
   useEffect(() => watchLimitResumes(), [])

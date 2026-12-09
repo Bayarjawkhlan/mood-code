@@ -45,6 +45,15 @@ export type GitFileVersions = { original: string | null; modified: string | null
 export type GitCommitResult = { hash: string; summary: string }
 
 // `path` is the project's folder inside the worktree; `root` the worktree itself (they differ for a subfolder project).
+export type WorktreeOptions = { location: string; fromRemote: boolean; keepMainUpToDate: boolean }
+
+export type PrOptions = {
+  draft: boolean
+  useTemplate: boolean
+  // The commit message agent writes the title and description; null takes them from the template or the commits.
+  describeWith: { account: InstanceRef; model: string | null } | null
+}
+
 export type CreatedWorktree = { path: string; root: string; branch: string; copied: Array<string> }
 
 export type WorktreeState = { exists: boolean; uncommitted: number; unmerged: number | null }
@@ -981,16 +990,20 @@ export const ipc = {
   gitGenerateCommitMessage: (root: string, account: AccountRef, model: string | null, styleHint: string | null) =>
     invoke<string>('git_generate_commit_message', { root, account, model, styleHint }),
   ghStatus: () => invoke<GhStatus>('gh_status'),
-  ghPrCreate: (root: string) => invoke<string>('gh_pr_create', { root }),
-  worktreeCreate: (root: string, projectId: string, slug: string, base: string) =>
-    invoke<CreatedWorktree>('worktree_create', { root, projectId, slug, base }),
+  ghPrCreate: (root: string, options: PrOptions) => invoke<string>('gh_pr_create', { root, options }),
+  // `base` falls back to the local branch quietly when `fromRemote` cannot fetch.
+  worktreeCreate: (root: string, projectId: string, branch: string, base: string, options: WorktreeOptions) =>
+    invoke<CreatedWorktree>('worktree_create', { root, projectId, branch, base, options }),
+  // Returns the worktrees removed; one with uncommitted changes is skipped, and branches are kept.
+  worktreeCleanup: (root: string, worktrees: Array<string>, mergedOnly: boolean) =>
+    invoke<Array<string>>('worktree_cleanup', { root, worktrees, mergedOnly }),
   worktreeState: (path: string, base: string | null) => invoke<WorktreeState>('worktree_state', { path, base }),
   worktreeMerge: (root: string, path: string, branch: string, base: string, squash: boolean, message: string) =>
     invoke<WorktreeMergeResult>('worktree_merge', { root, path, branch, base, squash, message }),
   // Without `force` a worktree with uncommitted changes is refused; the branch goes only when it is merged.
   worktreeRemove: (root: string, path: string, branch: string | null, base: string | null, force: boolean) =>
     invoke<{ branchDeleted: boolean }>('worktree_remove', { root, path, branch, base, force }),
-  worktreeList: (root: string) => invoke<Array<WorktreeEntry>>('worktree_list', { root }),
+  worktreeList: (root: string, location: string) => invoke<Array<WorktreeEntry>>('worktree_list', { root, location }),
   // `owner/repo` of the project's GitHub remote (origin first), or null.
   issuesRepo: (root: string) => invoke<string | null>('issues_repo', { root }),
   gitToolStatus: (force: boolean) => invoke<GitTool>('git_tool_status', { force }),

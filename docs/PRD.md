@@ -229,7 +229,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   (⌘R then W, spec `desktop/ui/0005`): a corner hint waits for the second key, Escape cancels, and the menu bar shows such
   keys in the item title.
 - **Settings** (spec `desktop/0059`): five groups, Agents (Threads, Providers, Memory, Usage, Archive), Workspace
-  (Projects, Source control, Simulators), Editor & terminal (Editor, Diffs, Terminal), Interface (General,
+  (Projects, Worktrees, Source control, Simulators), Editor & terminal (Editor, Diffs, Terminal), Interface (General,
   Appearance, Chat, Notifications, Keybindings, Voice) and System (Devices, Environments, About);
   confirmations, hold ⌘Q to quit, keep this Mac awake while agents are working (off by default; `caffeinate -i` while
   any local thread or schedule run is in a turn, released when all are idle or on quit, also a switch in the
@@ -251,7 +251,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   installs it with Homebrew in a terminal tab, shows "Installing…", and turns it on when the CLI appears. Switching
   GitHub off disables Issues and Create PR and hides Pull requests. When git is missing (including macOS without the Command Line Tools),
   the Git tab shows an alert with Install (`xcode-select --install`, or Homebrew), Check again, and git commands stop
-  running instead of failing.
+  running instead of failing. Below them (spec `desktop/0059`): Commits; Pull requests (Create as draft, Use the
+  repository's template, Write the title and description with the commit message agent, Open the pull request in the
+  browser; only the template one on by default; the agent falls back to the template or the commits when it fails);
+  and Branches: **Keep local main up to date** (off), which fast-forwards the local default branch to the remote's
+  whenever Mood Code fetches, skipped when it has commits of its own or is checked out with uncommitted changes to
+  tracked files.
 - **Simulators** (spec `desktop/0020`): Settings → Simulators shows Xcode (`simctl`) and the Android SDK (`emulator`,
   `adb`) with versions, or what is missing and how to get it, and lists every iOS simulator (by runtime, newest first)
   and Android virtual device with its state, Open, Shut down and, for a shut-down iOS simulator, Erase after a
@@ -379,6 +384,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   Settings → Projects lists the project's worktrees with size, merged and stale (no thread uses it, or its folder is
   gone) and Delete. A worktree thread runs on This Mac only. The phone's new thread sheet toggles **New worktree from
   <branch>** on the branch line, defaulting to the project's setting.
+- **Worktrees page** (spec `desktop/0059`): Settings → Worktrees holds the defaults for every project. Worktree
+  location (a folder; empty is `<app data>/worktrees`; existing worktrees stay put and are still listed). Start from
+  remote (on): fetch the base branch's remote (its upstream, or `origin`) with a 30 s limit and branch from its tip,
+  falling back to the local branch quietly without a remote or offline. Branch prefix (default `mood/`, empty for
+  none; the folder is named after the branch's last part). Cleanup, all off: delete a worktree when its thread is
+  deleted (unless another thread uses it); delete worktrees whose branch is merged into the default branch, locally
+  or on `origin` (a branch that never moved is not counted as merged); delete worktrees whose threads have been
+  inactive for N days (default 30). The last two run at launch, hourly and when switched on, skip running threads, and
+  never delete a worktree with uncommitted changes (checked right before) or a branch.
 
 - **Saved prompts removed** (spec `desktop/0059`, superseding `desktop/0052`): there is no Saved prompts section, `/`
   entry, palette command, terminal tab item or Save as prompt. On the first launch after the update, anyone who had

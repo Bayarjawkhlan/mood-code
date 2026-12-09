@@ -125,6 +125,19 @@ export type Settings = {
   // Empty means the provider's cheapest model.
   commitModel: string
   commitAskDefaultBranch: boolean
+  prDraft: boolean
+  prUseTemplate: boolean
+  prFillWithAgent: boolean
+  prOpenInBrowser: boolean
+  keepMainUpToDate: boolean
+  // An absolute folder; empty is `<data dir>/worktrees`.
+  worktreeLocation: string
+  worktreeFromRemote: boolean
+  worktreeBranchPrefix: string
+  worktreeDeleteWithThread: boolean
+  worktreeDeleteMerged: boolean
+  worktreeDeleteInactive: boolean
+  worktreeInactiveDays: number
   // Source control providers switched on in Settings → Source control.
   scmProviders: Array<ScmProvider>
   terminalFontSize: number

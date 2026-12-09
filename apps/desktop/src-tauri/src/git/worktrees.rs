@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+use std::time::{Duration, Instant};
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::Serialize;
@@ -12,8 +13,9 @@ use crate::git::source_control::GitProbe;
 
 const INCLUDE_FILE: &str = ".worktreeinclude";
 const DEFAULT_INCLUDE: &str = ".env*";
-const BRANCH_PREFIX: &str = "mood/";
 const SLUG_MAX: usize = 60;
+// Long enough for a slow network; offline, the fetch fails fast or this cuts it off and the local branch is used.
+const FETCH_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -67,6 +69,33 @@ struct Listed {
 
 fn worktrees_dir(app: &AppHandle) -> AppResult<PathBuf> {
     Ok(data_dir(app)?.join("worktrees"))
+}
+
+// An empty location is the data folder.
+fn location_dir(app: &AppHandle, location: Option<&str>) -> AppResult<PathBuf> {
+    match location.map(str::trim).filter(|text| !text.is_empty()) {
+        Some(dir) if Path::new(dir).is_absolute() => Ok(PathBuf::from(dir)),
+        Some(dir) => Err(AppError::msg(format!(
+            "The worktree location {dir} is not a full path"
+        ))),
+        None => worktrees_dir(app),
+    }
+}
+
+// The folder is named after the branch's last part, so a prefix like `feature/` never adds a level.
+fn folder_slug(branch: &str) -> Option<String> {
+    let last = branch.rsplit('/').next().unwrap_or(branch).to_lowercase();
+    let mut slug = String::new();
+    for char in last.chars() {
+        if char.is_ascii_lowercase() || char.is_ascii_digit() {
+            slug.push(char);
+        } else if !slug.ends_with('-') {
+            slug.push('-');
+        }
+    }
+    let slug: String = slug.trim_matches('-').chars().take(SLUG_MAX).collect();
+    let slug = slug.trim_end_matches('-').to_string();
+    is_slug(&slug).then_some(slug)
 }
 
 fn is_slug(text: &str) -> bool {
@@ -216,13 +245,8 @@ fn copy_included(root: &Path, dest: &Path) -> AppResult<Vec<String>> {
     Ok(copied)
 }
 
-fn create(root: &Path, top: &Path, slug: &str, base: &str) -> AppResult<CreatedWorktree> {
-    if !is_slug(slug) {
-        return Err(AppError::msg(format!(
-            "{slug} is not a usable worktree name"
-        )));
-    }
-    let branch = format!("{BRANCH_PREFIX}{slug}");
+fn create(root: &Path, top: &Path, branch: &str, base: &str) -> AppResult<CreatedWorktree> {
+    let branch = branch.to_string();
     check_ref(root, &branch)?;
     let start = commit_of(root, base)?;
     if succeeds(
@@ -555,8 +579,11 @@ fn dir_size(path: &Path) -> u64 {
         .unwrap_or(0)
 }
 
-fn list(root: &Path, managed: &Path) -> AppResult<Vec<WorktreeEntry>> {
-    let managed = fs::canonicalize(managed).unwrap_or_else(|_| managed.to_path_buf());
+fn list(root: &Path, managed: &[PathBuf]) -> AppResult<Vec<WorktreeEntry>> {
+    let managed: Vec<PathBuf> = managed
+        .iter()
+        .map(|dir| fs::canonicalize(dir).unwrap_or_else(|_| dir.clone()))
+        .collect();
     let base =
         trimmed(root, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_else(|_| "HEAD".into());
     Ok(listed(root)?
@@ -564,7 +591,7 @@ fn list(root: &Path, managed: &Path) -> AppResult<Vec<WorktreeEntry>> {
         .skip(1)
         .filter(|item| {
             let path = fs::canonicalize(&item.path).unwrap_or_else(|_| item.path.clone());
-            path.starts_with(&managed)
+            managed.iter().any(|dir| path.starts_with(dir))
         })
         .map(|item| {
             let missing = item.prunable || !item.path.is_dir();
@@ -587,13 +614,243 @@ fn list(root: &Path, managed: &Path) -> AppResult<Vec<WorktreeEntry>> {
         .collect())
 }
 
+fn fetch(root: &Path, remote: &str, branches: &[String]) -> bool {
+    if remote.starts_with('-') || branches.iter().any(|branch| branch.starts_with('-')) {
+        return false;
+    }
+    let mut command = git(root);
+    command
+        .args(["fetch", "--quiet", "--no-tags", "--", remote])
+        .args(branches)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    let Ok(mut child) = command.spawn() else {
+        return false;
+    };
+    let deadline = Instant::now() + FETCH_TIMEOUT;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return status.success(),
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(100)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return false;
+            }
+        }
+    }
+}
+
+// The remote and branch a base follows: its upstream, a remote-tracking name itself, or `origin` by the same name.
+fn remote_of(root: &Path, base: &str) -> Option<(String, String)> {
+    if base.starts_with('-') {
+        return None;
+    }
+    let upstream = format!("{base}@{{upstream}}");
+    if let Ok(name) = trimmed(
+        root,
+        &[
+            "rev-parse",
+            "--abbrev-ref",
+            "--symbolic-full-name",
+            &upstream,
+        ],
+    ) && let Some((remote, branch)) = name.split_once('/')
+    {
+        return Some((remote.to_string(), branch.to_string()));
+    }
+    let tracking = format!("refs/remotes/{base}");
+    if succeeds(root, &["rev-parse", "--verify", "--quiet", &tracking])
+        && let Some((remote, branch)) = base.split_once('/')
+    {
+        return Some((remote.to_string(), branch.to_string()));
+    }
+    let remotes = run(root, &["remote"]).ok()?;
+    remotes
+        .lines()
+        .any(|name| name == "origin")
+        .then(|| ("origin".to_string(), base.to_string()))
+}
+
+fn default_branch_of(root: &Path, remote: &str) -> Option<String> {
+    let head = format!("refs/remotes/{remote}/HEAD");
+    if let Ok(name) = trimmed(root, &["symbolic-ref", "--quiet", "--short", &head])
+        && let Some(branch) = name.strip_prefix(&format!("{remote}/"))
+    {
+        return Some(branch.to_string());
+    }
+    ["main", "master"]
+        .into_iter()
+        .find(|name| {
+            succeeds(
+                root,
+                &[
+                    "rev-parse",
+                    "--verify",
+                    "--quiet",
+                    &format!("refs/heads/{name}"),
+                ],
+            )
+        })
+        .map(str::to_string)
+}
+
+#[derive(Debug, PartialEq)]
+enum FastForward {
+    Done,
+    UpToDate,
+    LocalCommits,
+    Uncommitted,
+    Missing,
+}
+
+// Skips a branch with commits the remote lacks, and one checked out with uncommitted changes to tracked files.
+fn fast_forward(root: &Path, remote: &str, branch: &str) -> AppResult<FastForward> {
+    check_ref(root, branch)?;
+    let local_ref = format!("refs/heads/{branch}");
+    let (Ok(old), Ok(new)) = (
+        commit_of(root, &local_ref),
+        commit_of(root, &format!("refs/remotes/{remote}/{branch}")),
+    ) else {
+        return Ok(FastForward::Missing);
+    };
+    if old == new {
+        return Ok(FastForward::UpToDate);
+    }
+    if !succeeds(root, &["merge-base", "--is-ancestor", &old, &new]) {
+        return Ok(FastForward::LocalCommits);
+    }
+    let checkout = listed(root)?
+        .into_iter()
+        .find(|item| item.branch.as_deref() == Some(branch) && !item.prunable);
+    match checkout {
+        Some(item) => {
+            let dirty = run(
+                &item.path,
+                &["status", "--porcelain=v1", "--untracked-files=no"],
+            )?;
+            if !dirty.trim().is_empty() {
+                return Ok(FastForward::Uncommitted);
+            }
+            run(&item.path, &["merge", "--ff-only", "--quiet", &new])?;
+        }
+        None => {
+            run(root, &["update-ref", &local_ref, &new, &old])?;
+        }
+    }
+    Ok(FastForward::Done)
+}
+
+// What a new worktree branches from. Any failure (no remote, offline) falls back to the local base without a word.
+fn start_point(root: &Path, base: &str, from_remote: bool, keep_main: bool) -> String {
+    if !from_remote && !keep_main {
+        return base.to_string();
+    }
+    let Some((remote, branch)) = remote_of(root, base) else {
+        return base.to_string();
+    };
+    let default = keep_main
+        .then(|| default_branch_of(root, &remote))
+        .flatten();
+    let mut branches = vec![branch.clone()];
+    if let Some(default) = &default
+        && *default != branch
+    {
+        branches.push(default.clone());
+    }
+    if !fetch(root, &remote, &branches) {
+        return base.to_string();
+    }
+    if let Some(default) = default {
+        let _ = fast_forward(root, &remote, &default);
+    }
+    let tip = format!("refs/remotes/{remote}/{branch}");
+    if from_remote && commit_of(root, &tip).is_ok() {
+        tip
+    } else {
+        base.to_string()
+    }
+}
+
+// A new branch has a reflog of one entry; it counts as merged only once it moved (a commit or a reset).
+fn has_moved(root: &Path, branch: &str) -> bool {
+    let reference = format!("refs/heads/{branch}");
+    run(root, &["reflog", "show", "--format=%H", &reference])
+        .map(|text| text.lines().count() > 1)
+        .unwrap_or(false)
+}
+
+fn merged_into_default(root: &Path, branch: &str) -> bool {
+    let remote = run(root, &["remote"]).ok().and_then(|text| {
+        text.lines()
+            .find(|name| *name == "origin")
+            .map(str::to_string)
+    });
+    let default = default_branch_of(root, remote.as_deref().unwrap_or("origin"));
+    let Some(default) = default else {
+        return false;
+    };
+    let mut targets = vec![default.clone()];
+    if let Some(remote) = remote {
+        let tracking = format!("{remote}/{default}");
+        if commit_of(root, &tracking).is_ok() {
+            targets.push(tracking);
+        }
+    }
+    has_moved(root, branch) && targets.iter().any(|target| is_merged(root, branch, target))
+}
+
+// Never deletes a worktree with uncommitted changes, checked right before; its branch is always kept.
+fn cleanup(root: &Path, worktrees: &[String], merged_only: bool) -> AppResult<Vec<String>> {
+    let items = listed(root)?;
+    let mut removed = Vec::new();
+    for worktree in worktrees {
+        let path = Path::new(worktree);
+        let Some(item) = items
+            .iter()
+            .skip(1)
+            .find(|item| same_path(&item.path, path))
+        else {
+            continue;
+        };
+        if item.prunable || !path.is_dir() {
+            continue;
+        }
+        if merged_only
+            && !item
+                .branch
+                .as_deref()
+                .is_some_and(|branch| merged_into_default(root, branch))
+        {
+            continue;
+        }
+        if !matches!(uncommitted(path), Ok(0)) {
+            continue;
+        }
+        if remove_listed(root, path, false).is_ok() {
+            removed.push(worktree.clone());
+        }
+    }
+    run(root, &["worktree", "prune"])?;
+    Ok(removed)
+}
+
+#[derive(serde::Deserialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct WorktreeOptions {
+    location: Option<String>,
+    from_remote: bool,
+    keep_main_up_to_date: bool,
+}
+
 #[tauri::command]
 pub async fn worktree_create(
     app: AppHandle,
     root: String,
     project_id: String,
-    slug: String,
+    branch: String,
     base: String,
+    options: WorktreeOptions,
     probe: State<'_, GitProbe>,
 ) -> AppResult<CreatedWorktree> {
     probe.require().await?;
@@ -602,10 +859,36 @@ pub async fn worktree_create(
             "The project id is not usable as a folder name",
         ));
     }
-    let top = worktrees_dir(&app)?
+    let Some(slug) = folder_slug(&branch) else {
+        return Err(AppError::msg(format!(
+            "{branch} is not a usable worktree name"
+        )));
+    };
+    let top = location_dir(&app, options.location.as_deref())?
         .join(project_id.to_lowercase())
-        .join(&slug);
-    blocking(move || create(Path::new(&root), &top, &slug, &base)).await
+        .join(slug);
+    blocking(move || {
+        let root = Path::new(&root);
+        let start = start_point(
+            root,
+            &base,
+            options.from_remote,
+            options.keep_main_up_to_date,
+        );
+        create(root, &top, &branch, &start)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn worktree_cleanup(
+    root: String,
+    worktrees: Vec<String>,
+    merged_only: bool,
+    probe: State<'_, GitProbe>,
+) -> AppResult<Vec<String>> {
+    probe.require().await?;
+    blocking(move || cleanup(Path::new(&root), &worktrees, merged_only)).await
 }
 
 #[tauri::command]
@@ -668,10 +951,15 @@ pub async fn worktree_remove(
 pub async fn worktree_list(
     app: AppHandle,
     root: String,
+    location: Option<String>,
     probe: State<'_, GitProbe>,
 ) -> AppResult<Vec<WorktreeEntry>> {
     probe.require().await?;
-    let managed = worktrees_dir(&app)?;
+    let mut managed = vec![worktrees_dir(&app)?];
+    let chosen = location_dir(&app, location.as_deref())?;
+    if !managed.contains(&chosen) {
+        managed.push(chosen);
+    }
     blocking(move || list(Path::new(&root), &managed)).await
 }
 
@@ -712,7 +1000,7 @@ mod tests {
     #[test]
     fn create_checks_out_a_new_branch_and_copies_env_files_by_default() {
         let (dir, root) = repo();
-        let made = create(&root, &top(&dir, "fix-login"), "fix-login", "main").unwrap();
+        let made = create(&root, &top(&dir, "fix-login"), "mood/fix-login", "main").unwrap();
         let path = PathBuf::from(&made.path);
         assert_eq!(made.branch, "mood/fix-login");
         assert_eq!(fs::read_to_string(path.join("a.txt")).unwrap(), "one\n");
@@ -733,7 +1021,7 @@ mod tests {
     fn create_follows_the_worktreeinclude_file() {
         let (dir, root) = repo();
         fs::write(root.join(INCLUDE_FILE), "node_modules/\n*.log\n").unwrap();
-        let made = create(&root, &top(&dir, "deps"), "deps", "main").unwrap();
+        let made = create(&root, &top(&dir, "deps"), "mood/deps", "main").unwrap();
         let path = PathBuf::from(&made.path);
         assert!(path.join("node_modules/pkg/index.js").is_file());
         assert!(path.join("debug.log").is_file());
@@ -743,17 +1031,18 @@ mod tests {
     #[test]
     fn create_refuses_bad_names_unknown_bases_and_taken_branches() {
         let (dir, root) = repo();
-        assert!(create(&root, &top(&dir, "x"), "../x", "main").is_err());
-        assert!(create(&root, &top(&dir, "x"), "x", "nope").is_err());
-        assert!(create(&root, &top(&dir, "x"), "x", "--detach").is_err());
-        create(&root, &top(&dir, "x"), "x", "main").unwrap();
-        assert!(create(&root, &top(&dir, "x2"), "x", "main").is_err());
+        assert!(create(&root, &top(&dir, "x"), "mood/../x", "main").is_err());
+        assert!(create(&root, &top(&dir, "x"), "mood/x", "nope").is_err());
+        assert!(create(&root, &top(&dir, "x"), "mood/x", "--detach").is_err());
+        create(&root, &top(&dir, "x"), "mood/x", "main").unwrap();
+        assert!(create(&root, &top(&dir, "x2"), "mood/x", "main").is_err());
+        assert!(create(&root, &top(&dir, "x3"), "mood x", "main").is_err());
     }
 
     #[test]
     fn state_counts_uncommitted_changes_and_unmerged_commits() {
         let (dir, root) = repo();
-        let made = create(&root, &top(&dir, "work"), "work", "main").unwrap();
+        let made = create(&root, &top(&dir, "work"), "mood/work", "main").unwrap();
         let path = PathBuf::from(&made.path);
         fs::write(path.join("b.txt"), "new\n").unwrap();
         sh(&path, &["add", "b.txt"]);
@@ -774,7 +1063,7 @@ mod tests {
     #[test]
     fn remove_refuses_uncommitted_changes_without_force() {
         let (dir, root) = repo();
-        let made = create(&root, &top(&dir, "dirty"), "dirty", "main").unwrap();
+        let made = create(&root, &top(&dir, "dirty"), "mood/dirty", "main").unwrap();
         let path = PathBuf::from(&made.path);
         fs::write(path.join("a.txt"), "changed\n").unwrap();
         assert!(remove(&root, &path, Some(&made.branch), Some("main"), false).is_err());
@@ -788,7 +1077,7 @@ mod tests {
     #[test]
     fn remove_keeps_an_unmerged_branch_and_never_the_main_folder() {
         let (dir, root) = repo();
-        let made = create(&root, &top(&dir, "keep"), "keep", "main").unwrap();
+        let made = create(&root, &top(&dir, "keep"), "mood/keep", "main").unwrap();
         let path = PathBuf::from(&made.path);
         fs::write(path.join("b.txt"), "new\n").unwrap();
         sh(&path, &["add", "b.txt"]);
@@ -806,7 +1095,7 @@ mod tests {
     fn merge_and_squash_land_on_the_checked_out_base() {
         let (dir, root) = repo();
         for (slug, squash) in [("merge", false), ("squash", true)] {
-            let made = create(&root, &top(&dir, slug), slug, "main").unwrap();
+            let made = create(&root, &top(&dir, slug), &format!("mood/{slug}"), "main").unwrap();
             let path = PathBuf::from(&made.path);
             fs::write(path.join(format!("{slug}.txt")), "x\n").unwrap();
             sh(&path, &["add", "-A"]);
@@ -825,7 +1114,7 @@ mod tests {
     #[test]
     fn merge_refuses_conflicts_and_leaves_both_sides_alone() {
         let (dir, root) = repo();
-        let made = create(&root, &top(&dir, "clash"), "clash", "main").unwrap();
+        let made = create(&root, &top(&dir, "clash"), "mood/clash", "main").unwrap();
         let path = PathBuf::from(&made.path);
         fs::write(path.join("a.txt"), "theirs\n").unwrap();
         sh(&path, &["commit", "-q", "-am", "theirs"]);
@@ -845,7 +1134,7 @@ mod tests {
     fn merge_updates_a_base_that_is_not_checked_out() {
         let (dir, root) = repo();
         sh(&root, &["branch", "release"]);
-        let made = create(&root, &top(&dir, "rel"), "rel", "release").unwrap();
+        let made = create(&root, &top(&dir, "rel"), "mood/rel", "release").unwrap();
         let path = PathBuf::from(&made.path);
         fs::write(path.join("r.txt"), "x\n").unwrap();
         sh(&path, &["add", "-A"]);
@@ -858,7 +1147,7 @@ mod tests {
     #[test]
     fn list_reports_only_managed_worktrees_with_size_and_status() {
         let (dir, root) = repo();
-        let made = create(&root, &top(&dir, "one"), "one", "main").unwrap();
+        let made = create(&root, &top(&dir, "one"), "mood/one", "main").unwrap();
         let elsewhere = dir.path().join("other");
         sh(
             &root,
@@ -871,13 +1160,13 @@ mod tests {
                 elsewhere.to_str().unwrap(),
             ],
         );
-        let entries = list(&root, &dir.path().join("worktrees")).unwrap();
+        let entries = list(&root, &[dir.path().join("worktrees")]).unwrap();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].branch.as_deref(), Some("mood/one"));
         assert!(entries[0].merged);
         assert!(entries[0].size > 0);
         fs::remove_dir_all(&made.path).unwrap();
-        let entries = list(&root, &dir.path().join("worktrees")).unwrap();
+        let entries = list(&root, &[dir.path().join("worktrees")]).unwrap();
         assert!(entries[0].missing);
     }
 
@@ -904,5 +1193,138 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn folder_slug_takes_the_branch_s_last_part() {
+        assert_eq!(folder_slug("mood/fix-login").as_deref(), Some("fix-login"));
+        assert_eq!(folder_slug("fix-login").as_deref(), Some("fix-login"));
+        assert_eq!(
+            folder_slug("Feature/Fix Login!").as_deref(),
+            Some("fix-login")
+        );
+        assert_eq!(folder_slug("mood/..."), None);
+    }
+
+    // A clone of `upstream` with main checked out, and one more commit on upstream's main.
+    fn cloned() -> (tempfile::TempDir, PathBuf, PathBuf) {
+        let (dir, upstream) = repo();
+        let root = dir.path().join("clone");
+        sh(
+            dir.path(),
+            &[
+                "clone",
+                "-q",
+                upstream.to_str().unwrap(),
+                root.to_str().unwrap(),
+            ],
+        );
+        sh(&root, &["config", "user.name", "Test"]);
+        sh(&root, &["config", "user.email", "test@example.com"]);
+        fs::write(upstream.join("a.txt"), "two\n").unwrap();
+        sh(&upstream, &["commit", "-q", "-am", "two"]);
+        (dir, upstream, root)
+    }
+
+    #[test]
+    fn start_point_uses_the_fetched_remote_tip_and_keeps_local_main_up_to_date() {
+        let (_dir, upstream, root) = cloned();
+        let tip = sh(&upstream, &["rev-parse", "HEAD"]);
+        let start = start_point(&root, "main", true, false);
+        assert_eq!(start, "refs/remotes/origin/main");
+        assert_eq!(sh(&root, &["rev-parse", &start]), tip);
+        assert_ne!(sh(&root, &["rev-parse", "main"]), tip);
+
+        fs::write(upstream.join("a.txt"), "three\n").unwrap();
+        sh(&upstream, &["commit", "-q", "-am", "three"]);
+        start_point(&root, "main", false, true);
+        assert_eq!(
+            sh(&root, &["rev-parse", "main"]),
+            sh(&upstream, &["rev-parse", "HEAD"])
+        );
+        assert_eq!(fs::read_to_string(root.join("a.txt")).unwrap(), "three\n");
+    }
+
+    #[test]
+    fn start_point_falls_back_to_the_local_branch_without_a_reachable_remote() {
+        let (dir, root) = repo();
+        assert_eq!(start_point(&root, "main", true, true), "main");
+        let gone = dir.path().join("gone");
+        sh(&root, &["remote", "add", "origin", gone.to_str().unwrap()]);
+        assert_eq!(start_point(&root, "main", true, true), "main");
+    }
+
+    #[test]
+    fn fast_forward_skips_local_commits_and_uncommitted_changes() {
+        let (_dir, _upstream, root) = cloned();
+        assert!(fetch(&root, "origin", &["main".to_string()]));
+        fs::write(root.join("a.txt"), "edited\n").unwrap();
+        assert_eq!(
+            fast_forward(&root, "origin", "main").unwrap(),
+            FastForward::Uncommitted
+        );
+        sh(&root, &["commit", "-q", "-am", "local"]);
+        assert_eq!(
+            fast_forward(&root, "origin", "main").unwrap(),
+            FastForward::LocalCommits
+        );
+    }
+
+    #[test]
+    fn fast_forward_moves_a_branch_that_is_not_checked_out() {
+        let (_dir, upstream, root) = cloned();
+        sh(&root, &["checkout", "-q", "-b", "work"]);
+        assert!(fetch(&root, "origin", &["main".to_string()]));
+        assert_eq!(
+            fast_forward(&root, "origin", "main").unwrap(),
+            FastForward::Done
+        );
+        assert_eq!(
+            sh(&root, &["rev-parse", "main"]),
+            sh(&upstream, &["rev-parse", "HEAD"])
+        );
+        assert_eq!(
+            fast_forward(&root, "origin", "main").unwrap(),
+            FastForward::UpToDate
+        );
+    }
+
+    #[test]
+    fn cleanup_removes_only_clean_merged_worktrees_and_keeps_branches() {
+        let (dir, root) = repo();
+        let fresh = create(&root, &top(&dir, "fresh"), "mood/fresh", "main").unwrap();
+        let landed = create(&root, &top(&dir, "landed"), "mood/landed", "main").unwrap();
+        let dirty = create(&root, &top(&dir, "dirty"), "mood/dirty", "main").unwrap();
+        for made in [&landed, &dirty] {
+            let path = PathBuf::from(&made.path);
+            fs::write(
+                path.join(format!("{}.txt", made.branch.replace('/', "-"))),
+                "x\n",
+            )
+            .unwrap();
+            sh(&path, &["add", "-A"]);
+            sh(&path, &["commit", "-q", "-m", "work"]);
+            merge(&root, &path, &made.branch, "main", false, "Land").unwrap();
+        }
+        fs::write(PathBuf::from(&dirty.path).join("a.txt"), "wip\n").unwrap();
+        let all: Vec<String> = [&fresh, &landed, &dirty]
+            .iter()
+            .map(|made| made.root.clone())
+            .collect();
+
+        let removed = cleanup(&root, &all, true).unwrap();
+
+        assert_eq!(removed, vec![landed.root.clone()]);
+        assert!(!Path::new(&landed.root).exists());
+        assert!(Path::new(&fresh.root).is_dir());
+        assert!(Path::new(&dirty.root).is_dir());
+        assert!(succeeds(
+            &root,
+            &["rev-parse", "--verify", "--quiet", "refs/heads/mood/landed"]
+        ));
+
+        let removed = cleanup(&root, &all, false).unwrap();
+        assert_eq!(removed, vec![fresh.root.clone()]);
+        assert!(Path::new(&dirty.root).is_dir());
     }
 }

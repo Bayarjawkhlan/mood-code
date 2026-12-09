@@ -8,7 +8,7 @@ import { useSettings } from '@/features/settings/store'
 import { commitInstanceOf, commitProvider } from '@/features/settings/utils'
 import { i18n } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
-import type { GitBranch, GitCommitResult, GitStatus, InstanceRef } from '@/lib/ipc'
+import type { GitBranch, GitCommitResult, GitStatus, InstanceRef, PrOptions } from '@/lib/ipc'
 import { useGit } from './store'
 import type { ChangeGroup, ChangedFile, CommitPlan, GitAction, GitChange } from './types'
 
@@ -118,6 +118,11 @@ const messageAgent = (): { account: InstanceRef; model: string | null } => {
   }
 }
 
+export const prOptions = (): PrOptions => {
+  const { prDraft, prUseTemplate, prFillWithAgent } = useSettings.getState()
+  return { draft: prDraft, useTemplate: prUseTemplate, describeWith: prFillWithAgent ? messageAgent() : null }
+}
+
 export const generateMessage = (root: string) => {
   const { account, model } = messageAgent()
   const hint = useSettings.getState().commitStyleHint.trim()
@@ -174,13 +179,20 @@ const ship = async (root: string, plan: CommitPlan, step: Step, commit: GitCommi
   step(t`Opening pull request…`)
   let url: string
   try {
-    url = await ipc.ghPrCreate(root)
+    url = await ipc.ghPrCreate(root, prOptions())
   } catch (error) {
     const reason = errorText(error)
     throw new Error(t`Pushed to ${target}, but gh could not open the pull request: ${reason}`, { cause: error })
   }
-  await openUrl(url)
-  toast.success(t`Pull request opened`, { description: url })
+  if (useSettings.getState().prOpenInBrowser) {
+    await openUrl(url)
+    toast.success(t`Pull request opened`, { description: url })
+    return
+  }
+  toast.success(t`Pull request created`, {
+    description: url,
+    action: { label: t`Open`, onClick: () => void openUrl(url) }
+  })
 }
 
 const commitAndShip = async (root: string, message: string, plan: CommitPlan, stageAll: boolean, step: Step) => {

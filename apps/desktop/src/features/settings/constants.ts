@@ -7,6 +7,7 @@ import {
   CodeXmlIcon,
   FileDiffIcon,
   FolderGit2Icon,
+  FolderTreeIcon,
   GaugeIcon,
   GitBranchIcon,
   InfoIcon,
@@ -173,6 +174,8 @@ export const USAGE_DISPLAY_OPTIONS = [
 export const NEW_THREAD_PROJECT = { active: 'active', none: 'none' } as const
 
 export const AUTO_SETTLE_DAYS = { min: 1, max: 30 } as const
+
+export const WORKTREE_INACTIVE_DAYS = { min: 1, max: 365 } as const
 
 // Ids match the `[data-theme]` blocks that scripts/themes/generate.ts writes to src/styles/themes.css, and THEMES in
 // src-tauri/src/window.rs. The first is the default.
@@ -393,6 +396,58 @@ export const SETTINGS_SECTIONS = [
     keywords: msg`project rename icon image pin archive remove scripts defaults folder`
   },
   {
+    id: 'worktrees',
+    label: msg`Worktrees`,
+    group: msg`Workspace`,
+    icon: FolderTreeIcon,
+    rows: [
+      {
+        field: 'worktreeLocation',
+        title: msg`Worktree location`,
+        description: msg`The folder new worktrees go in. Empty uses Mood Code’s data folder. Existing worktrees stay where they are.`,
+        group: msg`New worktrees`
+      },
+      {
+        field: 'worktreeFromRemote',
+        title: msg`Start from remote`,
+        description: msg`Fetch first, then branch from the base branch’s tip on the remote. Without a remote, or offline, the local branch is used.`,
+        group: msg`New worktrees`
+      },
+      {
+        field: 'worktreeBranchPrefix',
+        title: msg`Branch prefix`,
+        description: msg`Put before each new worktree branch, as in mood/fix-login. Leave empty for none.`,
+        group: msg`New worktrees`
+      },
+      {
+        field: 'worktreeDeleteWithThread',
+        title: msg`Delete a worktree when its thread is deleted`,
+        description: msg`A worktree with uncommitted changes is never deleted, and its branch is always kept.`,
+        group: msg`Cleanup`
+      },
+      {
+        field: 'worktreeDeleteMerged',
+        title: msg`Delete worktrees whose branch is merged`,
+        description: msg`Merged into the default branch, here or on the remote. Checked at launch and every hour.`,
+        group: msg`Cleanup`
+      },
+      {
+        field: 'worktreeDeleteInactive',
+        title: msg`Delete worktrees of inactive threads`,
+        description: msg`When the thread has had no activity for the days below. Checked at launch and every hour.`,
+        group: msg`Cleanup`
+      },
+      {
+        field: 'worktreeInactiveDays',
+        title: msg`Days of inactivity`,
+        description: msg`Any new prompt counts as activity. A running thread keeps its worktree.`,
+        group: msg`Cleanup`,
+        dependsOn: 'worktreeDeleteInactive'
+      }
+    ],
+    keywords: msg`worktree worktrees git branch prefix mood location folder remote fetch origin cleanup delete merged inactive stale`
+  },
+  {
     id: 'sourceControl',
     label: msg`Source control`,
     group: msg`Workspace`,
@@ -401,31 +456,66 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'commitAgent',
         title: msg`Commit message agent`,
-        description: msg`Writes commit messages for ✨ and for Commit & push when the message box is empty.`
+        description: msg`Writes commit messages for ✨ and for Commit & push when the message box is empty.`,
+        group: msg`Commits`
       },
       {
         field: 'commitModel',
         title: msg`Commit message model`,
-        description: msg`Cheapest is fast and low-cost. Pick Claude or Codex above to choose another model.`
+        description: msg`Cheapest is fast and low-cost. Pick Claude or Codex above to choose another model.`,
+        group: msg`Commits`
       },
       {
         field: 'commitAskDefaultBranch',
         title: msg`Ask before committing to the default branch`,
-        description: msg`Offers to check out a feature branch first when you commit on main or the remote’s default branch.`
+        description: msg`Offers to check out a feature branch first when you commit on main or the remote’s default branch.`,
+        group: msg`Commits`
       },
       {
         field: 'commitEditFirst',
         title: msg`Always let me edit the commit message first`,
-        description: msg`Commit & push opens the generated message for you to change before it commits.`
+        description: msg`Commit & push opens the generated message for you to change before it commits.`,
+        group: msg`Commits`
       },
       {
         field: 'commitStyleHint',
         title: msg`Message style`,
-        description: msg`Passed to the model that writes commit messages. Leave empty for conventional commits.`
+        description: msg`Passed to the model that writes commit messages. Leave empty for conventional commits.`,
+        group: msg`Commits`
+      },
+      {
+        field: 'prDraft',
+        title: msg`Create as draft`,
+        description: msg`New pull requests open as drafts, so nobody is asked to review them yet.`,
+        group: msg`Pull requests`
+      },
+      {
+        field: 'prUseTemplate',
+        title: msg`Use the repository’s template`,
+        description: msg`When the repository has a pull request template, the description starts from it.`,
+        group: msg`Pull requests`
+      },
+      {
+        field: 'prFillWithAgent',
+        title: msg`Write the title and description with the commit message agent`,
+        description: msg`The agent reads the branch’s commits and changes, and fills in the template when there is one. Without it, the commits give the text.`,
+        group: msg`Pull requests`
+      },
+      {
+        field: 'prOpenInBrowser',
+        title: msg`Open the pull request in the browser`,
+        description: msg`After creating it. Otherwise a notice links to it.`,
+        group: msg`Pull requests`
+      },
+      {
+        field: 'keepMainUpToDate',
+        title: msg`Keep local main up to date`,
+        description: msg`When Mood Code fetches, such as for a worktree that starts from the remote, the local default branch moves up to the remote’s. Skipped when it has commits of its own, or is checked out with uncommitted changes.`,
+        group: msg`Branches`
       }
     ],
     component: 'sourceControl',
-    keywords: msg`git github gitlab forgejo gitea bitbucket azure devops gh glab fj az cli install sign in login providers command line tools xcode commit`
+    keywords: msg`git github gitlab forgejo gitea bitbucket azure devops gh glab fj az cli install sign in login providers command line tools xcode commit pull request pr draft template browser main fetch fast-forward`
   },
   {
     id: 'simulators',

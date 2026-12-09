@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { revealInFinder } from '@/features/files/utils'
 import { SettingsRowFrame } from '@/features/settings/components/settings-card'
+import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
@@ -20,12 +21,13 @@ type ProjectWorktreesGroupProps = { project: Project }
 export const ProjectWorktreesGroup = ({ project }: ProjectWorktreesGroupProps) => {
   const { t } = useLingui()
   const updateProject = useWorkspace((state) => state.updateProject)
+  const location = useSettings((state) => state.worktreeLocation)
 
   const [entries, setEntries] = useState<Array<WorktreeEntry> | null>(null)
 
   const load = useCallback(() => {
-    ipc.worktreeList(project.path).then(setEntries, () => setEntries([]))
-  }, [project.path])
+    ipc.worktreeList(project.path, location).then(setEntries, () => setEntries([]))
+  }, [project.path, location])
 
   useEffect(() => {
     load()

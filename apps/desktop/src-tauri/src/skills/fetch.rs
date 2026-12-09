@@ -1,13 +1,17 @@
 use std::io::{Cursor, Read, Write};
 use std::path::{Component, Path, PathBuf};
+use std::process::Stdio;
 use std::time::Duration;
 
 use reqwest::{StatusCode, Url};
 use serde::Serialize;
+use tokio::io::AsyncReadExt;
+use tokio::process::Command;
 
 use crate::appearance::themes::{cause, is_public_host, url_client};
 use crate::error::{AppError, AppResult};
-use crate::git::{gh, gh_status, output};
+use crate::git::{gh, gh_status};
+use crate::system::process;
 
 use super::link::SkillLink;
 use super::scan::{MAX_SKILL_BYTES, name_and_description};
@@ -132,6 +136,8 @@ pub fn unpack_tar_gz(bytes: &[u8], into: &Path, strip: usize) -> AppResult<()> {
         let mut entry =
             entry.map_err(|_| AppError::msg("The download is not a readable archive."))?;
         let kind = entry.header().entry_type();
+        let size = if kind.is_file() { entry.size() } else { 0 };
+        budget.take(size)?;
         let path = entry.path()?.into_owned();
         let Some(relative) = safe_relative(&path, strip)? else {
             continue;
@@ -143,8 +149,6 @@ pub fn unpack_tar_gz(bytes: &[u8], into: &Path, strip: usize) -> AppResult<()> {
         if !kind.is_file() {
             continue;
         }
-        let size = entry.size();
-        budget.take(size)?;
         let executable = entry.header().mode().is_ok_and(|mode| mode & 0o111 != 0);
         write_file(&into.join(relative), &mut entry, size, executable)?;
     }
@@ -159,6 +163,9 @@ pub fn unpack_zip(bytes: &[u8], into: &Path) -> AppResult<()> {
         let mut file = archive
             .by_index(index)
             .map_err(|_| AppError::msg("The .zip file is damaged."))?;
+        let is_file = !file.is_dir() && !file.is_symlink();
+        let size = if is_file { file.size() } else { 0 };
+        budget.take(size)?;
         if file.is_symlink() {
             continue;
         }
@@ -170,8 +177,6 @@ pub fn unpack_zip(bytes: &[u8], into: &Path) -> AppResult<()> {
             std::fs::create_dir_all(into.join(relative))?;
             continue;
         }
-        let size = file.size();
-        budget.take(size)?;
         let executable = file.unix_mode().is_some_and(|mode| mode & 0o111 != 0);
         write_file(&into.join(relative), &mut file, size, executable)?;
     }
@@ -413,16 +418,84 @@ async fn anonymous_tarball(owner: &str, repo: &str, git_ref: Option<&str>) -> Ap
     read_capped(response, MAX_DOWNLOAD_BYTES).await
 }
 
+struct CappedOutput {
+    success: bool,
+    stdout: Vec<u8>,
+    stderr: Vec<u8>,
+}
+
+fn too_large() -> AppError {
+    AppError::msg("The download is larger than Mood Code accepts for a skill.")
+}
+
+// Stdout is read as it arrives and the process is killed at `cap`, so a huge download never sits in memory whole.
+async fn output_capped(
+    mut command: Command,
+    cap: usize,
+    limit: Duration,
+) -> AppResult<CappedOutput> {
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    process::in_own_group(&mut command);
+    let program = command.as_std().get_program().to_string_lossy().to_string();
+    let mut child = command
+        .spawn()
+        .map_err(|error| AppError::msg(format!("Could not run {program}: {error}")))?;
+    let pid = child.id();
+    let (Some(mut stdout), Some(mut stderr)) = (child.stdout.take(), child.stderr.take()) else {
+        return Err(AppError::msg(format!("Could not read {program}'s output.")));
+    };
+    let errors = tokio::spawn(async move {
+        let mut bytes = Vec::new();
+        let _ = stderr.read_to_end(&mut bytes).await;
+        bytes
+    });
+    let run = async {
+        let mut bytes = Vec::new();
+        let mut chunk = vec![0u8; 64 * 1024];
+        loop {
+            let read = stdout.read(&mut chunk).await?;
+            if read == 0 {
+                break;
+            }
+            if bytes.len() + read > cap {
+                return Err(too_large());
+            }
+            bytes.extend_from_slice(&chunk[..read]);
+        }
+        let status = child.wait().await?;
+        Ok((status, bytes))
+    };
+    let result = match tokio::time::timeout(limit, run).await {
+        Ok(result) => result,
+        Err(_) => Err(AppError::msg(format!(
+            "{program} did not finish within {} seconds",
+            limit.as_secs()
+        ))),
+    };
+    let (status, stdout) = match result {
+        Ok(done) => done,
+        Err(error) => {
+            process::kill_group(pid);
+            errors.abort();
+            return Err(error);
+        }
+    };
+    Ok(CappedOutput {
+        success: status.success(),
+        stdout,
+        stderr: errors.await.unwrap_or_default(),
+    })
+}
+
 async fn gh_tarball(owner: &str, repo: &str, git_ref: Option<&str>) -> AppResult<Vec<u8>> {
     let mut command = gh();
     command.arg("api").arg(tarball_path(owner, repo, git_ref));
-    let result = output(command, None, DOWNLOAD_TIMEOUT).await?;
-    if result.status.success() {
-        if result.stdout.len() > MAX_DOWNLOAD_BYTES {
-            return Err(AppError::msg(
-                "The download is larger than Mood Code accepts for a skill.",
-            ));
-        }
+    let result = output_capped(command, MAX_DOWNLOAD_BYTES, DOWNLOAD_TIMEOUT).await?;
+    if result.success {
         return Ok(result.stdout);
     }
     let stderr = String::from_utf8_lossy(&result.stderr);
@@ -701,5 +774,45 @@ mod tests {
         for name in ["", ".hidden", "../x", "a/b", "a b"] {
             assert!(!is_safe_name(name), "{name}");
         }
+    }
+
+    #[test]
+    fn folders_and_dropped_entries_count_toward_the_entry_limit() {
+        let mut builder = tar::Builder::new(flate2::write::GzEncoder::new(
+            Vec::new(),
+            flate2::Compression::fast(),
+        ));
+        for index in 0..=MAX_ENTRIES {
+            let mut header = tar::Header::new_gnu();
+            header.set_entry_type(tar::EntryType::Directory);
+            header.set_size(0);
+            header.set_mode(0o755);
+            builder
+                .append_data(&mut header, format!("top/d{index}/"), std::io::empty())
+                .unwrap();
+        }
+        let bytes = builder.into_inner().unwrap().finish().unwrap();
+        let dir = temp("folders");
+        assert!(unpack_tar_gz(&bytes, dir.path(), 1).is_err());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn command_output_stops_at_the_cap() {
+        let mut big = Command::new("sh");
+        big.args(["-c", "yes | head -c 100000"]);
+        assert!(
+            output_capped(big, 1000, Duration::from_secs(10))
+                .await
+                .is_err()
+        );
+        let mut small = Command::new("sh");
+        small.args(["-c", "printf abc; printf oops >&2; exit 3"]);
+        let result = output_capped(small, 1000, Duration::from_secs(10))
+            .await
+            .unwrap();
+        assert!(!result.success);
+        assert_eq!(result.stdout, b"abc");
+        assert_eq!(result.stderr, b"oops");
     }
 }

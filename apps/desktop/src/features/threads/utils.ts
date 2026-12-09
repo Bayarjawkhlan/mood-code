@@ -32,6 +32,7 @@ import {
   remoteStop
 } from '@/features/environments/utils'
 import { baseName } from '@/features/files/paths'
+import { useMemory } from '@/features/memory/store'
 import { memoryRequestFor } from '@/features/memory/utils'
 import { capabilitiesOf, useProviders } from '@/features/models/store'
 import type { InstanceUsage, ModelChoice } from '@/features/models/types'
@@ -560,6 +561,7 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
       return
     case 'memory':
       appendItem(threadId, null, { id: newId(), kind: 'memory', change: event.change, undone: false })
+      useMemory.getState().bumpRevision()
       return
     case 'exited':
       opened.delete(threadId)

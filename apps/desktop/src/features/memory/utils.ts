@@ -1,26 +1,39 @@
 import { t } from '@lingui/core/macro'
 import { open } from '@tauri-apps/plugin-dialog'
+import type { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
-import { useEditor } from '@/features/editor/store'
 import { useProviders } from '@/features/models/store'
 import { refOf } from '@/features/models/utils'
 import { useSettingsDialog } from '@/features/settings/store'
+import { openPage } from '@/features/shell/utils'
 import { questionsSummary } from '@/features/threads/questions'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, Project, Thread } from '@/features/workspace/types'
+import { localProjects } from '@/features/workspace/utils'
 import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
-import type { CurateRequest, MemoryChange, MemoryNote, MemoryRequest } from '@/lib/ipc'
+import type {
+  CurateRequest,
+  MemoryChange,
+  MemoryChangeKind,
+  MemoryFolder,
+  MemoryNote,
+  MemoryNoteInput,
+  MemoryRecentChange,
+  MemoryRequest,
+  MemoryUndo
+} from '@/lib/ipc'
 import {
   CURATOR_IDLE_MS,
   CURATOR_KINDS,
   CURATOR_MAX_AGE_MS,
   CURATOR_POLL_MS,
-  SCOPE_LABELS,
+  FOLDER_LABELS,
   TRANSCRIPT_LIMIT
 } from './constants'
 import { useMemory } from './store'
-import type { CuratorKind } from './types'
+import { folderOf } from './tree'
+import type { CuratorKind, FolderId, FolderOption, VaultView } from './types'
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -97,6 +110,7 @@ const curateThread = async (thread: Thread, now: number) => {
   }
   const changes = await ipc.memoryCurate(request)
   if (changes.length === 0) return
+  useMemory.getState().bumpRevision()
   const lines: Array<ChatItem> = changes.map((change) => ({ id: newId(), kind: 'memory', change, undone: false }))
   useWorkspace.getState().changeThread(thread.id, (current) => ({ ...current, items: [...current.items, ...lines] }))
 }
@@ -168,6 +182,7 @@ export const undoMemoryChange = async (threadId: string, itemId: string) => {
     toast.error(t`Could not undo: ${reason}`)
     return
   }
+  useMemory.getState().bumpRevision()
   useWorkspace.getState().changeThread(threadId, (thread) => ({
     ...thread,
     items: thread.items.map((candidate) =>
@@ -186,69 +201,199 @@ export const chooseVaultFolder = async (current: string | null) => {
   return typeof selected === 'string' ? selected : null
 }
 
-export const openNote = (note: MemoryNote) => {
-  useSettingsDialog.getState().close()
-  useEditor.getState().openFile(note.file)
+const sameUndo = (a: MemoryUndo, b: MemoryUndo) =>
+  a.path === b.path &&
+  a.index === b.index &&
+  a.previous === b.previous &&
+  a.lineBefore === b.lineBefore &&
+  a.lineAfter === b.lineAfter
+
+const markLinesUndone = (undo: MemoryUndo) => {
+  const { threads, changeThread } = useWorkspace.getState()
+  for (const thread of threads) {
+    const isListed = thread.items.some(
+      (item) => item.kind === 'memory' && !item.undone && sameUndo(item.change.undo, undo)
+    )
+    if (!isListed) continue
+    changeThread(thread.id, (current) => ({
+      ...current,
+      items: current.items.map((item) =>
+        item.kind === 'memory' && sameUndo(item.change.undo, undo) ? { ...item, undone: true } : item
+      )
+    }))
+  }
 }
 
-export const deleteNote = async (note: MemoryNote, onChanged: () => void) => {
+// Folder slug → the project that owns it; Rust keeps the map, since two projects can share a folder name.
+const loadFolderProjects = async () => {
+  const projects = localProjects(useWorkspace.getState().projects)
+  const folders = await ipc.memoryProjectFolders(projects.map((project) => project.path))
+  return Object.fromEntries(
+    projects.flatMap((project) => {
+      const folder = folders[project.path]
+      return folder ? [[folder, project] as const] : []
+    })
+  )
+}
+
+type Renamed = { from: string; to: string }
+
+// A renamed or moved note swaps its path in the same update as the vault, so its editor never sees it missing.
+export const loadVault = async (renamed?: Renamed) => {
+  try {
+    const [notes, changes, projects] = await Promise.all([ipc.memoryNotes(), ipc.memoryChanges(), loadFolderProjects()])
+    useMemory.setState((state) => {
+      const vault = { notes, changes, projects }
+      if (!renamed || renamed.from === renamed.to) return { vault }
+      const { from, to } = renamed
+      return {
+        vault,
+        selectedPath: state.selectedPath === from ? to : state.selectedPath,
+        selectedFolder: state.selectedPath === from ? folderOf(to) : state.selectedFolder,
+        draft: state.draft?.kind === 'edit' && state.draft.path === from ? { kind: 'edit', path: to } : state.draft
+      }
+    })
+  } catch (error) {
+    console.error('Could not read the memory vault', error)
+  }
+}
+
+export const folderName = (id: FolderId, vault: VaultView | null) =>
+  id === 'me' || id === 'notes' ? translate(FOLDER_LABELS[id]) : (vault?.projects[id]?.name ?? id)
+
+const PROJECT_PREFIX = 'project:'
+
+export const folderOptions = (vault: VaultView | null, projects: ReadonlyArray<Project>): Array<FolderOption> => {
+  const owned = new Map(Object.entries(vault?.projects ?? {}).map(([slug, project]) => [project.id, slug]))
+  const named = [...projects]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((project) => ({ id: owned.get(project.id) ?? `${PROJECT_PREFIX}${project.id}`, name: project.name, project }))
+  const orphans = [...new Set((vault?.notes ?? []).map((note) => note.scope))]
+    .filter((scope) => scope !== 'me' && scope !== 'notes' && !(scope in (vault?.projects ?? {})))
+    .sort()
+    .map((slug) => ({ id: slug, name: slug, project: null }))
+  return [
+    { id: 'me', name: translate(FOLDER_LABELS.me), project: null },
+    { id: 'notes', name: translate(FOLDER_LABELS.notes), project: null },
+    ...named,
+    ...orphans
+  ]
+}
+
+const folderInput = (option: FolderOption): MemoryFolder => {
+  if (option.id === 'me') return { type: 'me' }
+  if (option.id === 'notes') return { type: 'notes' }
+  if (option.project) return { type: 'project', name: option.project.name, path: option.project.path }
+  return { type: 'folder', slug: option.id }
+}
+
+export const changeSummary = (kind: MemoryChangeKind, when: string) => {
+  switch (kind) {
+    case 'added':
+      return t`Saved ${when}`
+    case 'updated':
+      return t`Updated ${when}`
+    case 'removed':
+      return t`Removed ${when}`
+  }
+}
+
+const errorMessage = (prefix: (reason: string) => string) => (error: unknown) => {
+  toast.error(prefix(errorText(error)))
+}
+
+export const openMemoryLink = (target: string) => {
+  const path = decodeURI(target)
+  const { vault, selectNote, selectFolder } = useMemory.getState()
+  if (vault?.notes.some((note) => note.path === path)) {
+    selectNote(path, folderOf(path))
+    return
+  }
+  // An index link (`me/index`, `slug/notes/index`) stands for its folder.
+  if (path.endsWith('/index') || path === 'index') {
+    selectFolder(folderOf(path))
+    return
+  }
+  toast.info(t`There is no note at ${path}`)
+}
+
+export const editMemoryNote = (path: string) => {
+  const { selectNote, setDraft } = useMemory.getState()
+  selectNote(path, folderOf(path))
+  setDraft({ kind: 'edit', path })
+}
+
+export const createMemoryNote = async (folder: FolderOption, note: MemoryNoteInput) => {
+  try {
+    const path = await ipc.memoryCreate(folderInput(folder), note)
+    await loadVault()
+    useMemory.getState().selectNote(path, folderOf(path))
+    return path
+  } catch (error) {
+    errorMessage((reason) => t`Could not save the note: ${reason}`)(error)
+    return null
+  }
+}
+
+export const saveMemoryNote = async (path: string, note: MemoryNoteInput) => {
+  try {
+    const saved = await ipc.memorySave(path, note)
+    await loadVault({ from: path, to: saved })
+    return saved
+  } catch (error) {
+    errorMessage((reason) => t`Could not save the note: ${reason}`)(error)
+    return null
+  }
+}
+
+export const moveMemoryNote = async (note: MemoryNote, folder: FolderOption) => {
+  try {
+    const path = await ipc.memoryMove(note.path, folderInput(folder))
+    await loadVault({ from: note.path, to: path })
+  } catch (error) {
+    errorMessage((reason) => t`Could not move the note: ${reason}`)(error)
+  }
+}
+
+export const deleteMemoryNote = async (note: MemoryNote) => {
   try {
     const change = await ipc.memoryDelete(note.path)
-    onChanged()
-    const { label } = note
-    toast(t`Deleted “${label}”`, {
-      // The open dialog sets pointer-events: none on <body>, which the toaster inherits.
-      className: 'pointer-events-auto',
+    await loadVault()
+    const { title } = note
+    toast(t`Moved “${title}” to the Trash`, {
       action: {
         label: t`Undo`,
         onClick: () =>
           void ipc
             .memoryUndo(change.undo)
-            .then(onChanged)
-            .catch((error: unknown) => {
-              const reason = errorText(error)
-              toast.error(t`Could not undo: ${reason}`)
-            })
+            .then(() => loadVault())
+            .catch(errorMessage((reason) => t`Could not undo: ${reason}`))
       }
     })
   } catch (error) {
-    const reason = errorText(error)
-    toast.error(t`Could not delete the note: ${reason}`)
+    errorMessage((reason) => t`Could not delete the note: ${reason}`)(error)
   }
 }
 
-export const scopeLabel = (scope: string, projectNames: ReadonlyMap<string, string>) =>
-  scope === 'me' || scope === 'notes' ? translate(SCOPE_LABELS[scope]) : (projectNames.get(scope) ?? scope)
-
-// Folder names come from Rust: two projects with the same folder name get `name` and `name-2`.
-export const loadProjectNames = async (projects: ReadonlyArray<Project>) => {
-  const folders = await ipc.memoryProjectFolders(projects.map((project) => project.path))
-  const names = new Map<string, string>()
-  for (const project of projects) {
-    const folder = folders[project.path]
-    if (folder) names.set(folder, project.name)
+export const undoRecentChange = async (change: MemoryRecentChange) => {
+  try {
+    const undo = await ipc.memoryUndoChange(change.id)
+    markLinesUndone(undo)
+  } catch (error) {
+    errorMessage((reason) => t`Could not undo: ${reason}`)(error)
   }
-  return names
+  await loadVault()
 }
 
-export const showProjectNotes = async (project: Project) => {
+export const openProjectMemory = async (project: Project, navigate: ReturnType<typeof useNavigate>) => {
   try {
     const folder = (await ipc.memoryProjectFolders([project.path]))[project.path]
     const { name } = project
-    if (!folder) toast.info(t`No notes for ${name} yet`)
-    useMemory.getState().setNoteQuery(folder ? `${folder}/` : '')
-    useSettingsDialog.getState().open('memory')
+    if (folder) useMemory.getState().selectFolder(folder)
+    else toast.info(t`No notes for ${name} yet`)
   } catch (error) {
-    const reason = errorText(error)
-    toast.error(t`Could not open the project's notes: ${reason}`)
+    errorMessage((reason) => t`Could not open the project's notes: ${reason}`)(error)
   }
-}
-
-export const groupNotes = (notes: ReadonlyArray<MemoryNote>, query: string) => {
-  const needle = query.trim().toLowerCase()
-  const matching = needle ? notes.filter((note) => `${note.label} ${note.path}`.toLowerCase().includes(needle)) : notes
-  const groups = new Map<string, Array<MemoryNote>>()
-  for (const note of matching) groups.set(note.scope, [...(groups.get(note.scope) ?? []), note])
-  const rank = (scope: string) => (scope === 'me' ? 0 : scope === 'notes' ? 1 : 2)
-  return [...groups.entries()].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
+  useSettingsDialog.getState().close()
+  openPage('memory', navigate)
 }

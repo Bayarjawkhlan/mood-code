@@ -430,7 +430,7 @@ const viewExtensions = (fontSize: number, wrap: boolean, showLineNumbers = true)
   wrapCompartment.of(wrapExtension(wrap))
 ]
 
-const editingExtensions = (tabId: string, onChange: (update: ViewUpdate) => void): Extension => [
+const editingKeys = (onChange: (update: ViewUpdate) => void): Extension => [
   history(),
   dropCursor(),
   EditorState.allowMultipleSelections.of(true),
@@ -440,7 +440,6 @@ const editingExtensions = (tabId: string, onChange: (update: ViewUpdate) => void
   rectangularSelection(),
   crosshairCursor(),
   highlightCursorLine,
-  trackView(tabId),
   keymap.of([
     ...closeBracketsKeymap,
     ...defaultKeymap,
@@ -455,6 +454,17 @@ const editingExtensions = (tabId: string, onChange: (update: ViewUpdate) => void
     if (update.docChanged) onChange(update)
   })
 ]
+
+const editingExtensions = (tabId: string, onChange: (update: ViewUpdate) => void): Extension => [
+  trackView(tabId),
+  editingKeys(onChange)
+]
+
+export const plainEditorExtensions = (
+  fontSize: number,
+  wrap: boolean,
+  onChange: (update: ViewUpdate) => void
+): Extension => [viewExtensions(fontSize, wrap, false), editingKeys(onChange)]
 
 const revealRange = (path: string, { start, end }: LspRange) =>
   revealInFile(path, {

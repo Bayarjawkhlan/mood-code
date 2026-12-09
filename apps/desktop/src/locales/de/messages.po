@@ -40,7 +40,7 @@ msgstr "„{title}“, seine Sub-Threads und sein Scratch-Ordner werden aus Mood
 msgid "“Not now” on a missing formatter stops asking in that project. Reset to be asked again."
 msgstr "„Nicht jetzt“ bei einem fehlenden Formatierer stellt die Nachfrage in diesem Projekt ein. Zurücksetzen, um wieder gefragt zu werden."
 
-#: src/features/threads/utils.ts:667
+#: src/features/threads/utils.ts:669
 msgid "\"Revert files too\" will not be available for it. {reason}"
 msgstr "„Auch Dateien zurücksetzen“ ist dafür nicht verfügbar. {reason}"
 
@@ -170,7 +170,7 @@ msgstr "{comments, plural, one {# Kommentar} other {# Kommentare}}"
 msgid "{count, plural, one {# file changed here and on {name} during this turn. Yours is kept; compare it with the agent's version.} other {# files changed here and on {name} during this turn. Yours are kept; compare them with the agent's versions.}}"
 msgstr "{count, plural, one {# Datei wurde in diesem Durchlauf hier und auf {name} geändert. Deine bleibt; vergleiche sie mit der Version des Agenten.} other {# Dateien wurden in diesem Durchlauf hier und auf {name} geändert. Deine bleiben; vergleiche sie mit den Versionen des Agenten.}}"
 
-#: src/features/threads/utils.ts:1550
+#: src/features/threads/utils.ts:1552
 msgid "{count, plural, one {# image} other {# images}}"
 msgstr "{count, plural, one {# Bild} other {# Bilder}}"
 
@@ -206,7 +206,7 @@ msgstr "{count, plural, one {{first} hinzugefügt} other {# Themes hinzugefügt:
 msgid "{count, plural, one {Move # item to the Trash?} other {Move # items to the Trash?}}"
 msgstr "{count, plural, one {# Objekt in den Papierkorb legen?} other {# Objekte in den Papierkorb legen?}}"
 
-#: src/features/threads/utils.ts:1630
+#: src/features/threads/utils.ts:1632
 msgid "{count} done"
 msgstr "{count} fertig"
 
@@ -214,15 +214,15 @@ msgstr "{count} fertig"
 msgid "{count} earlier items are only on {name}."
 msgstr "{count} frühere Einträge gibt es nur auf {name}."
 
-#: src/features/threads/utils.ts:1632
+#: src/features/threads/utils.ts:1634
 msgid "{count} failed"
 msgstr "{count} fehlgeschlagen"
 
-#: src/features/threads/utils.ts:1634
+#: src/features/threads/utils.ts:1636
 msgid "{count} stopped"
 msgstr "{count} gestoppt"
 
-#: src/features/threads/utils.ts:1628
+#: src/features/threads/utils.ts:1630
 msgid "{count} working"
 msgstr "{count} arbeiten"
 
@@ -284,6 +284,10 @@ msgstr "{failed} von {total} fehlgeschlagen"
 msgid "{free} GB free · {cores}"
 msgstr "{free} GB frei · {cores}"
 
+#: src/features/memory/components/recent-changes.tsx:49
+msgid "{hidden, plural, one {Show # more} other {Show # more}}"
+msgstr "{hidden, plural, one {# weitere anzeigen} other {# weitere anzeigen}}"
+
 #: src/features/models/utils.ts:262
 #: src/lib/dates.ts:38
 msgid "{hours}h"
@@ -302,7 +306,7 @@ msgstr "{id} ist bereits in der Liste"
 msgid "{imported, plural, one {Imported # paused schedule} other {Imported # paused schedules}}"
 msgstr "{imported, plural, one {# pausierter Zeitplan importiert} other {# pausierte Zeitpläne importiert}}"
 
-#: src/features/threads/utils.ts:1207
+#: src/features/threads/utils.ts:1209
 msgid "{instanceName} cannot take over a running thread; start a new thread to use it"
 msgstr "{instanceName} kann einen laufenden Thread nicht übernehmen; starte einen neuen Thread, um sie zu nutzen"
 
@@ -599,7 +603,7 @@ msgstr "{size} MB"
 msgid "{size} px"
 msgstr "{size} px"
 
-#: src/features/threads/utils.ts:1164
+#: src/features/threads/utils.ts:1166
 msgid "{sourceTitle} (fork)"
 msgstr "{sourceTitle} (Fork)"
 
@@ -698,7 +702,7 @@ msgstr "Jeden {weekday} um {time}"
 msgid "{years}y ago"
 msgstr "vor {years} J."
 
-#: src/features/threads/utils.ts:936
+#: src/features/threads/utils.ts:938
 msgid "/, the home folder and hidden folders in it are never granted; the agent gets the path only."
 msgstr "/, der Home-Ordner und darin versteckte Ordner werden nie freigegeben; der Agent erhält nur den Pfad."
 
@@ -1078,6 +1082,10 @@ msgstr "Abbrechen"
 msgid "About"
 msgstr "Info"
 
+#: src/features/memory/constants.ts:16
+msgid "About me"
+msgstr "Über mich"
+
 #: src/features/settings/constants.ts:797
 msgid "about version update updates upgrade release releases release notes changelog build commit tauri webview licence licences license licenses github website report issue"
 msgstr "info about version update updates aktualisierung upgrade release releases versionshinweise release notes changelog build commit tauri webview lizenz lizenzen licence licences license licenses github website webseite problem melden report issue"
@@ -1166,7 +1174,7 @@ msgstr "Umgebung hinzufügen"
 msgid "Add formatter"
 msgstr "Formatierer hinzufügen"
 
-#: src/features/editor/utils.ts:1158
+#: src/features/editor/utils.ts:1168
 msgid "Add next occurrence"
 msgstr "Nächstes Vorkommen hinzufügen"
 
@@ -1758,6 +1766,7 @@ msgstr "Eingabe aus dem Cache"
 #: src/features/git/components/changes-list.tsx:102
 #: src/features/git/components/commit-dialog.tsx:69
 #: src/features/ide-window/components/close-window-guard.tsx:78
+#: src/features/memory/components/note-editor.tsx:106
 #: src/features/pull-requests/components/merge-dialog.tsx:67
 #: src/features/pull-requests/components/pr-detail.tsx:188
 #: src/features/remote/components/device-row.tsx:72
@@ -1829,13 +1838,17 @@ msgstr "Tastenkürzel für {title} ändern, aktuell {spokenKeys}"
 msgid "Change the shortcut for {title}, now none"
 msgstr "Tastenkürzel für {title} ändern, aktuell keines"
 
-#: src/features/threads/utils.ts:764
+#: src/features/threads/utils.ts:766
 msgid "Change where this thread runs after this turn."
 msgstr "Ändere nach diesem Durchlauf, wo dieser Thread läuft."
 
-#: src/features/memory/components/memory-section.tsx:95
+#: src/features/memory/components/memory-section.tsx:91
 msgid "Change…"
 msgstr "Ändern…"
+
+#: src/features/memory/components/memory-sidebar.tsx:188
+msgid "Changed by an agent"
+msgstr "Von einem Agenten geändert"
 
 #: src/features/pull-requests/components/pr-code-tab.tsx:71
 msgid "Changed files"
@@ -1878,11 +1891,11 @@ msgstr "Chatbreite"
 msgid "Cheapest ({0})"
 msgstr "Günstigstes ({0})"
 
-#: src/features/memory/components/memory-section.tsx:189
+#: src/features/memory/components/memory-section.tsx:196
 msgid "Cheapest ({cheapest})"
 msgstr "Günstigstes ({cheapest})"
 
-#: src/features/memory/components/memory-section.tsx:109
+#: src/features/memory/components/memory-section.tsx:105
 msgid "Cheapest is fast and low-cost."
 msgstr "Das günstigste ist schnell und kostengünstig."
 
@@ -2171,7 +2184,7 @@ msgstr "Schließe einen Split, das rechte Panel oder die rechte Seitenleiste, um
 msgid "Close All"
 msgstr "Alle schließen"
 
-#: src/features/editor/utils.ts:1115
+#: src/features/editor/utils.ts:1125
 msgid "Close all tabs"
 msgstr "Alle Tabs schließen"
 
@@ -2180,7 +2193,7 @@ msgstr "Alle Tabs schließen"
 msgid "Close issue"
 msgstr "Issue schließen"
 
-#: src/features/editor/utils.ts:1112
+#: src/features/editor/utils.ts:1122
 msgid "Close other tabs"
 msgstr "Andere Tabs schließen"
 
@@ -2198,7 +2211,7 @@ msgstr "Pull Request schließen"
 msgid "Close Saved"
 msgstr "Gespeicherte schließen"
 
-#: src/features/editor/utils.ts:1114
+#: src/features/editor/utils.ts:1124
 msgid "Close saved tabs"
 msgstr "Gespeicherte Tabs schließen"
 
@@ -2219,7 +2232,7 @@ msgid "Close Split"
 msgstr "Split schließen"
 
 #: src/features/editor/components/editor-tab.tsx:58
-#: src/features/editor/utils.ts:1111
+#: src/features/editor/utils.ts:1121
 msgid "Close tab"
 msgstr "Tab schließen"
 
@@ -2598,7 +2611,7 @@ msgstr "Fehler kopieren"
 msgid "Copy file"
 msgstr "Datei kopieren"
 
-#: src/features/editor/utils.ts:1155
+#: src/features/editor/utils.ts:1165
 msgid "Copy line down"
 msgstr "Zeile nach unten kopieren"
 
@@ -2606,7 +2619,7 @@ msgstr "Zeile nach unten kopieren"
 msgid "Copy Line Down"
 msgstr "Zeile nach unten kopieren"
 
-#: src/features/editor/utils.ts:1154
+#: src/features/editor/utils.ts:1164
 msgid "Copy line up"
 msgstr "Zeile nach oben kopieren"
 
@@ -2620,7 +2633,7 @@ msgstr "Zeile nach oben kopieren"
 msgid "Copy link"
 msgstr "Link kopieren"
 
-#: src/features/editor/utils.ts:1116
+#: src/features/editor/utils.ts:1126
 #: src/features/files/utils.ts:432
 #: src/features/sidebar/components/thread-context-menu.tsx:110
 #: src/features/threads/components/thread-actions-menu.tsx:105
@@ -2637,7 +2650,7 @@ msgstr "Pfad kopieren"
 msgid "Copy Path"
 msgstr "Pfad kopieren"
 
-#: src/features/editor/utils.ts:1117
+#: src/features/editor/utils.ts:1127
 #: src/features/files/utils.ts:433
 msgid "Copy relative path"
 msgstr "Relativen Pfad kopieren"
@@ -2671,12 +2684,12 @@ msgstr "Anbieter konnte nicht hinzugefügt werden"
 msgid "Could not answer the phone"
 msgstr "Das Telefon konnte nicht beantwortet werden"
 
-#: src/features/threads/utils.ts:959
-#: src/features/threads/utils.ts:977
+#: src/features/threads/utils.ts:961
+#: src/features/threads/utils.ts:979
 msgid "Could not answer: {reason}"
 msgstr "Antworten fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:1224
+#: src/features/threads/utils.ts:1226
 msgid "Could not apply the model options: {reason}"
 msgstr "Modelloptionen konnten nicht angewendet werden: {reason}"
 
@@ -2749,7 +2762,7 @@ msgstr "Link konnte nicht kopiert werden"
 msgid "Could not copy: {0}"
 msgstr "Kopieren fehlgeschlagen: {0}"
 
-#: src/features/editor/utils.ts:632
+#: src/features/editor/utils.ts:642
 #: src/features/language-server/components/hover-card.tsx:61
 msgid "Could not copy: {reason}"
 msgstr "Kopieren fehlgeschlagen: {reason}"
@@ -2763,7 +2776,7 @@ msgstr "Der Worktree konnte nicht erstellt werden: {reason}"
 msgid "Could not delete {0}"
 msgstr "{0} konnte nicht gelöscht werden"
 
-#: src/features/memory/utils.ts:216
+#: src/features/memory/utils.ts:374
 msgid "Could not delete the note: {reason}"
 msgstr "Notiz konnte nicht gelöscht werden: {reason}"
 
@@ -2784,7 +2797,7 @@ msgstr "Vorschlag konnte nicht verworfen werden: {detail}"
 msgid "Could not download the dictation model"
 msgstr "Diktatmodell konnte nicht heruntergeladen werden"
 
-#: src/features/threads/utils.ts:1096
+#: src/features/threads/utils.ts:1098
 msgid "Could not edit from here: {reason}"
 msgstr "Bearbeiten ab hier fehlgeschlagen: {reason}"
 
@@ -2796,7 +2809,7 @@ msgstr "{name} konnte nicht zurückgesetzt werden"
 msgid "Could not find the definition: {reason}"
 msgstr "Die Definition wurde nicht gefunden: {reason}"
 
-#: src/features/threads/utils.ts:1187
+#: src/features/threads/utils.ts:1189
 msgid "Could not fork: {reason}"
 msgstr "Forken fehlgeschlagen: {reason}"
 
@@ -2828,6 +2841,10 @@ msgstr "Modellliste konnte nicht geladen werden."
 msgid "Could not merge the worktree"
 msgstr "Der Worktree konnte nicht gemergt werden"
 
+#: src/features/memory/utils.ts:354
+msgid "Could not move the note: {reason}"
+msgstr "Die Notiz konnte nicht verschoben werden: {reason}"
+
 #: src/features/files/utils.ts:358
 msgid "Could not move to the Trash: {reason}"
 msgstr "In den Papierkorb legen fehlgeschlagen: {reason}"
@@ -2851,11 +2868,11 @@ msgstr "Seite konnte nicht geöffnet werden"
 msgid "Could not open the picker: {reason}"
 msgstr "Auswahl konnte nicht geöffnet werden: {reason}"
 
-#: src/features/memory/utils.ts:243
+#: src/features/memory/utils.ts:395
 msgid "Could not open the project's notes: {reason}"
 msgstr "Notizen des Projekts konnten nicht geöffnet werden: {reason}"
 
-#: src/features/editor/utils.ts:644
+#: src/features/editor/utils.ts:654
 #: src/features/files/utils.ts:309
 msgid "Could not paste: {reason}"
 msgstr "Einsetzen fehlgeschlagen: {reason}"
@@ -2920,16 +2937,21 @@ msgstr "Umgebung konnte nicht gespeichert werden"
 msgid "Could not save the models"
 msgstr "Modelle konnten nicht gespeichert werden"
 
+#: src/features/memory/utils.ts:333
+#: src/features/memory/utils.ts:344
+msgid "Could not save the note: {reason}"
+msgstr "Die Notiz konnte nicht gespeichert werden: {reason}"
+
 #: src/features/schedules/components/schedule-dialog.tsx:160
 msgid "Could not save the schedule: {detail}"
 msgstr "Zeitplan konnte nicht gespeichert werden: {detail}"
 
 #: src/features/editor/utils.ts:413
-#: src/features/editor/utils.ts:744
+#: src/features/editor/utils.ts:754
 msgid "Could not save: {reason}"
 msgstr "Speichern fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:1452
+#: src/features/threads/utils.ts:1454
 msgid "Could not schedule the resume: {reason}"
 msgstr "Fortsetzen konnte nicht geplant werden: {reason}"
 
@@ -2937,7 +2959,7 @@ msgstr "Fortsetzen konnte nicht geplant werden: {reason}"
 msgid "Could not shut down {name}"
 msgstr "{name} konnte nicht heruntergefahren werden"
 
-#: src/features/threads/utils.ts:666
+#: src/features/threads/utils.ts:668
 msgid "Could not snapshot the files before this prompt"
 msgstr "Dateien vor diesem Prompt konnten nicht gesichert werden"
 
@@ -2954,11 +2976,11 @@ msgstr "Kopplung konnte nicht gestartet werden"
 msgid "Could not start the terminal"
 msgstr "Terminal konnte nicht gestartet werden"
 
-#: src/features/threads/utils.ts:675
+#: src/features/threads/utils.ts:677
 msgid "Could not stop: {reason}"
 msgstr "Stoppen fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:1215
+#: src/features/threads/utils.ts:1217
 msgid "Could not switch instances: {reason}"
 msgstr "Instanz konnte nicht gewechselt werden: {reason}"
 
@@ -2970,8 +2992,9 @@ msgstr "{name} konnte nicht ausgeschaltet werden"
 msgid "Could not turn {name} on"
 msgstr "{name} konnte nicht eingeschaltet werden"
 
-#: src/features/memory/utils.ts:168
-#: src/features/memory/utils.ts:210
+#: src/features/memory/utils.ts:182
+#: src/features/memory/utils.ts:370
+#: src/features/memory/utils.ts:383
 msgid "Could not undo: {reason}"
 msgstr "Rückgängig machen fehlgeschlagen: {reason}"
 
@@ -2995,7 +3018,7 @@ msgstr "Mood Code konnte nicht aktualisiert werden."
 msgid "Could not update to Mood Code {version}"
 msgstr "Update auf Mood Code {version} fehlgeschlagen"
 
-#: src/features/memory/utils.ts:136
+#: src/features/memory/utils.ts:150
 msgid "Could not use that vault folder: {reason}"
 msgstr "Dieser Vault-Ordner kann nicht verwendet werden: {reason}"
 
@@ -3060,11 +3083,11 @@ msgstr "Branch wird erstellt…"
 msgid "Cron pattern"
 msgstr "Cron-Muster"
 
-#: src/features/memory/components/memory-section.tsx:101
+#: src/features/memory/components/memory-section.tsx:97
 msgid "Curator"
 msgstr "Kurator"
 
-#: src/features/memory/components/memory-section.tsx:108
+#: src/features/memory/components/memory-section.tsx:104
 msgid "Curator model"
 msgstr "Kurator-Modell"
 
@@ -3158,6 +3181,10 @@ msgstr "Dunkel"
 msgid "Database"
 msgstr "Datenbank"
 
+#: src/features/memory/constants.ts:21
+msgid "Date"
+msgstr "Datum"
+
 #: src/features/usage/components/spend-view.tsx:172
 #: src/features/usage/constants.ts:20
 msgid "Day"
@@ -3177,7 +3204,7 @@ msgstr "Standard"
 
 #: src/features/environments/components/remote-model-picker.tsx:94
 #: src/features/environments/components/remote-model-picker.tsx:112
-#: src/features/memory/components/memory-section.tsx:82
+#: src/features/memory/components/memory-section.tsx:78
 #: src/features/models/components/picker-efforts.tsx:35
 #: src/features/models/components/picker-efforts.tsx:72
 #: src/features/models/utils.ts:176
@@ -3198,7 +3225,7 @@ msgstr "Standard ({0})"
 msgid "Default agent"
 msgstr "Standard-Agent"
 
-#: src/features/memory/components/memory-section.tsx:142
+#: src/features/memory/components/memory-section.tsx:149
 msgid "Default Claude"
 msgstr "Claude-Standard"
 
@@ -3218,7 +3245,8 @@ msgstr "Definitionen"
 #: src/features/files/components/file-tree.tsx:338
 #: src/features/files/components/file-tree.tsx:388
 #: src/features/formatter/components/custom-formatter-list.tsx:124
-#: src/features/memory/components/memory-section.tsx:287
+#: src/features/memory/components/note-menu.tsx:63
+#: src/features/memory/components/note-menu.tsx:102
 #: src/features/saved-prompts/components/saved-prompts-section.tsx:83
 #: src/features/schedules/components/delete-schedule-dialog.tsx:42
 #: src/features/scripts/components/script-list.tsx:111
@@ -3251,10 +3279,6 @@ msgstr "{0} löschen?"
 #: src/features/themes/components/theme-picker.tsx:152
 msgid "Delete {deletingLabel}?"
 msgstr "{deletingLabel} löschen?"
-
-#: src/features/memory/components/memory-section.tsx:291
-msgid "Delete {label}"
-msgstr "{label} löschen"
 
 #: src/features/formatter/components/custom-formatter-list.tsx:128
 #: src/features/saved-prompts/components/saved-prompts-section.tsx:87
@@ -3329,10 +3353,6 @@ msgstr "Löschen…"
 #: src/features/git/constants.ts:19
 msgid "deleted"
 msgstr "gelöscht"
-
-#: src/features/memory/utils.ts:199
-msgid "Deleted “{label}”"
-msgstr "„{label}“ gelöscht"
 
 #. placeholder {0}: instance.displayName
 #: src/features/settings/components/provider-detail.tsx:108
@@ -3523,6 +3543,7 @@ msgstr "Nicht speichern"
 
 #: src/features/formatter/components/formatter-alert.tsx:59
 #: src/features/inbox/utils.ts:55
+#: src/features/memory/components/note-editor.tsx:113
 #: src/features/remote/components/pair-dialog.tsx:125
 #: src/features/schedules/utils.ts:106
 #: src/features/settings/components/add-provider-dialog.tsx:273
@@ -3628,7 +3649,8 @@ msgid "Each phone or desktop pairs once; Revoke disconnects it for good."
 msgstr "Jedes Telefon und jeder Desktop wird einmal gekoppelt; Widerrufen trennt es endgültig."
 
 #: src/features/formatter/components/custom-formatter-list.tsx:113
-#: src/features/memory/components/memory-section.tsx:277
+#: src/features/memory/components/note-menu.tsx:41
+#: src/features/memory/components/note-view.tsx:73
 #: src/features/menu-bar/constants.ts:69
 #: src/features/saved-prompts/components/saved-prompts-section.tsx:72
 #: src/features/schedules/components/schedule-card.tsx:93
@@ -3640,10 +3662,6 @@ msgstr "Jedes Telefon und jeder Desktop wird einmal gekoppelt; Widerrufen trennt
 #: src/features/threads/components/prompt-queue.tsx:169
 msgid "Edit"
 msgstr "Bearbeiten"
-
-#: src/features/memory/components/memory-section.tsx:281
-msgid "Edit {label}"
-msgstr "{label} bearbeiten"
 
 #: src/features/formatter/components/custom-formatter-list.tsx:117
 #: src/features/saved-prompts/components/saved-prompts-section.tsx:76
@@ -3671,6 +3689,7 @@ msgstr "Anweisungen bearbeiten"
 msgid "Edit labels"
 msgstr "Labels bearbeiten"
 
+#: src/features/memory/components/note-editor.tsx:103
 #: src/features/review-notes/components/note-card.tsx:34
 #: src/features/review-notes/components/note-card.tsx:35
 msgid "Edit note"
@@ -3840,7 +3859,7 @@ msgstr "Alle Tastenkürzel sind wieder auf Standard"
 msgid "Everything outside code blocks and the terminal."
 msgstr "Alles außerhalb von Codeblöcken und Terminal."
 
-#: src/features/editor/utils.ts:1153
+#: src/features/editor/utils.ts:1163
 msgid "Expand selection"
 msgstr "Auswahl erweitern"
 
@@ -3876,7 +3895,7 @@ msgstr "fehlgeschlagen"
 #: src/features/schedules/utils.ts:108
 #: src/features/sidebar/components/thread-row.tsx:243
 #: src/features/threads/constants.ts:25
-#: src/features/threads/utils.ts:1269
+#: src/features/threads/utils.ts:1271
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
@@ -4003,7 +4022,7 @@ msgstr "„Nur finale Antworten“ behält deine Prompts und die letzte Antwort 
 msgid "Find"
 msgstr "Suchen"
 
-#: src/features/editor/utils.ts:1131
+#: src/features/editor/utils.ts:1141
 msgid "Find in file"
 msgstr "In Datei suchen"
 
@@ -4027,7 +4046,7 @@ msgstr "Finde Open-Source-Themes für VS Code auf Open VSX."
 msgid "Finish later"
 msgstr "Später beenden"
 
-#: src/features/threads/utils.ts:1269
+#: src/features/threads/utils.ts:1271
 msgid "Finished"
 msgstr "Fertig"
 
@@ -4047,6 +4066,7 @@ msgstr "Suche nach wackeligen Tests"
 msgid "Focused input"
 msgstr "Fokussierte Eingabe"
 
+#: src/features/memory/components/note-editor.tsx:120
 #: src/features/schedules/components/schedule-detail.tsx:64
 #: src/features/schedules/components/schedule-dialog.tsx:236
 #: src/features/settings/components/project-page.tsx:210
@@ -4110,7 +4130,7 @@ msgstr "Thread forken"
 msgid "Format a file each time you save it. Settings → Formatters picks the formatter for each language."
 msgstr "Formatiert eine Datei bei jedem Speichern. Unter Einstellungen → Formatierer wählst du den Formatierer je Sprache."
 
-#: src/features/editor/utils.ts:1105
+#: src/features/editor/utils.ts:1115
 msgid "Format document"
 msgstr "Dokument formatieren"
 
@@ -4297,7 +4317,7 @@ msgid "Go to Definition"
 msgstr "Zur Definition wechseln"
 
 #: src/features/editor/components/quick-open.tsx:76
-#: src/features/editor/utils.ts:1086
+#: src/features/editor/utils.ts:1096
 msgid "Go to file"
 msgstr "Gehe zu Datei"
 
@@ -4353,7 +4373,7 @@ msgstr "Zugriff gewähren"
 msgid "Green"
 msgstr "Grün"
 
-#: src/features/threads/utils.ts:556
+#: src/features/threads/utils.ts:557
 msgid "Has a question for you"
 msgstr "Hat eine Frage an dich"
 
@@ -4987,6 +5007,10 @@ msgstr "Terminal beenden"
 msgid "Kind"
 msgstr "Art"
 
+#: src/features/memory/components/note-editor.tsx:154
+msgid "Label"
+msgstr "Label"
+
 #: src/features/pull-requests/components/pr-summary-tab.tsx:83
 msgid "Labels"
 msgstr "Labels"
@@ -5241,26 +5265,30 @@ msgstr "Groß-/Kleinschreibung beachten"
 msgid "Max"
 msgstr "Max"
 
-#: src/features/memory/constants.ts:15
-msgid "Me"
-msgstr "Ich"
-
 #: src/features/models/constants.ts:25
 msgid "Medium"
 msgstr "Mittel"
 
-#: src/features/memory/components/project-memory-group.tsx:24
+#: src/features/memory/components/memory-sidebar.tsx:38
+#: src/features/memory/components/project-memory-group.tsx:26
 #: src/features/settings/constants.ts:690
 #: src/features/shell/constants.ts:49
-#: src/routes/memory.tsx:15
 msgid "Memory"
 msgstr "Gedächtnis"
 
-#: src/features/memory/components/project-memory-group.tsx:33
+#: src/features/memory/components/memory-sidebar.tsx:72
+msgid "Memory folders"
+msgstr "Gedächtnisordner"
+
+#: src/routes/memory.tsx:76
+msgid "Memory is off"
+msgstr "Gedächtnis ist aus"
+
+#: src/features/memory/components/project-memory-group.tsx:35
 msgid "Memory is off for every project in Settings → Memory."
 msgstr "Das Gedächtnis ist für alle Projekte unter Einstellungen → Gedächtnis ausgeschaltet."
 
-#: src/features/memory/utils.ts:183
+#: src/features/memory/utils.ts:198
 msgid "Memory vault folder"
 msgstr "Gedächtnis-Vault-Ordner"
 
@@ -5473,6 +5501,8 @@ msgstr "Kopie von Mood Code · {path}"
 msgid "Mood Code’s git features are off until it works."
 msgstr "Die Git-Funktionen von Mood Code sind aus, bis es funktioniert."
 
+#: src/features/memory/components/note-menu.tsx:74
+#: src/features/memory/components/note-menu.tsx:76
 #: src/features/shell/components/more-menu.tsx:26
 msgid "More"
 msgstr "Mehr"
@@ -5537,7 +5567,7 @@ msgstr "IDE-Seitenleiste auf die andere Seite"
 msgid "Move IDE sidebar to the other side"
 msgstr "IDE-Seitenleiste auf die andere Seite verschieben"
 
-#: src/features/editor/utils.ts:1157
+#: src/features/editor/utils.ts:1167
 msgid "Move line down"
 msgstr "Zeile nach unten verschieben"
 
@@ -5545,13 +5575,18 @@ msgstr "Zeile nach unten verschieben"
 msgid "Move Line Down"
 msgstr "Zeile nach unten verschieben"
 
-#: src/features/editor/utils.ts:1156
+#: src/features/editor/utils.ts:1166
 msgid "Move line up"
 msgstr "Zeile nach oben verschieben"
 
 #: src/features/menu-bar/constants.ts:94
 msgid "Move Line Up"
 msgstr "Zeile nach oben verschieben"
+
+#: src/features/memory/components/note-menu.tsx:46
+#: src/features/memory/components/note-menu.tsx:85
+msgid "Move to"
+msgstr "Verschieben nach"
 
 #: src/features/files/components/trash-dialog.tsx:49
 #: src/features/files/utils.ts:435
@@ -5562,6 +5597,10 @@ msgstr "In den Papierkorb legen"
 #: src/features/settings/components/provider-models.tsx:201
 msgid "Move up"
 msgstr "Nach oben"
+
+#: src/features/memory/utils.ts:363
+msgid "Moved “{title}” to the Trash"
+msgstr "„{title}“ in den Papierkorb gelegt"
 
 #: src/features/themes/components/theme-preview.tsx:114
 msgid "Muted description text"
@@ -5598,7 +5637,7 @@ msgstr "Schmal"
 msgid "Needs approval"
 msgstr "Genehmigung nötig"
 
-#: src/features/threads/utils.ts:1296
+#: src/features/threads/utils.ts:1298
 msgid "Needs approval: {tool}"
 msgstr "Braucht Genehmigung: {tool}"
 
@@ -5698,6 +5737,18 @@ msgstr "Name des neuen Ordners"
 #: src/features/files/components/file-tree.tsx:349
 msgid "New Folder…"
 msgstr "Neuer Ordner…"
+
+#: src/features/memory/components/memory-sidebar.tsx:40
+#: src/features/memory/components/memory-sidebar.tsx:43
+#: src/features/memory/components/note-editor.tsx:103
+#: src/routes/memory.tsx:140
+msgid "New note"
+msgstr "Neue Notiz"
+
+#: src/features/memory/components/memory-sidebar.tsx:127
+#: src/features/memory/components/memory-sidebar.tsx:130
+msgid "New note in {name}"
+msgstr "Neue Notiz in {name}"
 
 #: src/features/schedules/components/schedule-card.tsx:51
 msgid "New run"
@@ -5810,7 +5861,7 @@ msgstr "Nächstes Bild"
 msgid "Next run: {when}"
 msgstr "Nächster Durchlauf: {when}"
 
-#: src/features/editor/utils.ts:1147
+#: src/features/editor/utils.ts:1157
 msgid "Next tab"
 msgstr "Nächster Tab"
 
@@ -5834,7 +5885,7 @@ msgstr "Nächste Woche"
 msgid "Next: {next}"
 msgstr "Nächster: {next}"
 
-#: src/features/threads/utils.ts:935
+#: src/features/threads/utils.ts:937
 msgid "No access granted to {paths}"
 msgstr "Kein Zugriff gewährt auf {paths}"
 
@@ -5944,7 +5995,7 @@ msgstr "Noch keine Favoriten. Markiere ein Modell mit einem Stern, um es hier zu
 msgid "No file open"
 msgstr "Keine Datei geöffnet"
 
-#: src/features/threads/utils.ts:240
+#: src/features/threads/utils.ts:241
 msgid "No file snapshot for this prompt"
 msgstr "Kein Datei-Snapshot für diesen Prompt"
 
@@ -6002,13 +6053,21 @@ msgstr "Kein Modell passt."
 msgid "No models to show. Hidden models come back in Settings → Providers."
 msgstr "Keine Modelle zum Anzeigen. Ausgeblendete Modelle findest du unter Einstellungen → Anbieter wieder."
 
-#: src/features/memory/utils.ts:238
+#: src/routes/memory.tsx:126
+msgid "No note open"
+msgstr "Keine Notiz geöffnet"
+
+#: src/features/memory/utils.ts:393
 msgid "No notes for {name} yet"
 msgstr "Noch keine Notizen für {name}"
 
-#: src/features/memory/components/memory-section.tsx:259
+#: src/features/memory/components/memory-sidebar.tsx:69
 msgid "No notes match."
 msgstr "Keine passenden Notizen."
+
+#: src/features/memory/components/memory-sidebar.tsx:144
+msgid "No notes yet"
+msgstr "Noch keine Notizen"
 
 #: src/features/inbox/components/inbox-row.tsx:59
 #: src/features/right-sidebar/components/project-picker.tsx:107
@@ -6277,8 +6336,12 @@ msgstr "Nicht angemeldet"
 msgid "Not signed in. Open Settings to sign in."
 msgstr "Nicht angemeldet. Öffne die Einstellungen, um dich anzumelden."
 
-#: src/features/memory/components/memory-section.tsx:240
-#: src/features/memory/constants.ts:15
+#: src/features/memory/components/note-editor.tsx:166
+msgid "Note text"
+msgstr "Notiztext"
+
+#: src/features/memory/components/memory-section.tsx:114
+#: src/features/memory/constants.ts:16
 msgid "Notes"
 msgstr "Notizen"
 
@@ -6289,10 +6352,6 @@ msgstr "Nichts passt zu dieser Ansicht und diesen Filtern."
 #: src/features/saved-prompts/components/saved-prompt-picker.tsx:91
 msgid "Nothing matches."
 msgstr "Keine Treffer."
-
-#: src/features/memory/components/memory-section.tsx:258
-msgid "Nothing saved yet. The curator adds notes after threads go idle, or ask an agent to remember something."
-msgstr "Noch nichts gespeichert. Der Kurator fügt Notizen hinzu, nachdem Threads untätig sind, oder bitte einen Agenten, sich etwas zu merken."
 
 #: src/features/git/utils.ts:263
 msgid "Nothing to amend"
@@ -6365,6 +6424,10 @@ msgstr "Öffne auf dem anderen Mac Einstellungen → Umgebungen → Umgebung hin
 msgid "On this Mac"
 msgstr "Auf diesem Mac"
 
+#: src/features/memory/components/note-editor.tsx:159
+msgid "One line agents read to decide whether to open the note"
+msgstr "Eine Zeile, an der Agenten erkennen, ob sie die Notiz öffnen sollen"
+
 #: src/features/formatter/components/formatters-section.tsx:90
 msgid "One per language. Ruff, clang-format, shfmt and google-java-format download into Mood Code’s own folder; the others come with their language’s toolchain. A switched-off formatter is skipped."
 msgstr "Einer pro Sprache. Ruff, clang-format, shfmt und google-java-format werden in den eigenen Ordner von Mood Code geladen; die übrigen kommen mit der Toolchain ihrer Sprache. Ein ausgeschalteter Formatierer wird übersprungen."
@@ -6394,7 +6457,7 @@ msgid "Only when Mood Code is in the background"
 msgstr "Nur wenn Mood Code im Hintergrund ist"
 
 #: src/features/simulators/components/device-row.tsx:101
-#: src/features/threads/utils.ts:1259
+#: src/features/threads/utils.ts:1261
 msgid "Open"
 msgstr "Öffnen"
 
@@ -6473,6 +6536,10 @@ msgstr "Im Split öffnen…"
 msgid "Open Inbox"
 msgstr "Eingang öffnen"
 
+#: src/features/memory/components/memory-section.tsx:119
+msgid "Open Memory page"
+msgstr "Gedächtnis-Seite öffnen"
+
 #: src/features/inbox/utils.ts:75
 msgid "Open Mood Code"
 msgstr "Mood Code öffnen"
@@ -6490,7 +6557,7 @@ msgstr "Anbieter öffnen"
 msgid "Open settings"
 msgstr "Einstellungen öffnen"
 
-#: src/routes/memory.tsx:20
+#: src/routes/memory.tsx:84
 msgid "Open Settings → Memory"
 msgstr "Einstellungen → Gedächtnis öffnen"
 
@@ -6729,7 +6796,7 @@ msgstr "Datei einsetzen"
 msgid "pasted image"
 msgstr "eingefügtes Bild"
 
-#: src/features/editor/utils.ts:875
+#: src/features/editor/utils.ts:885
 #: src/features/files/utils.ts:387
 #: src/features/sidebar/components/thread-context-menu.tsx:108
 #: src/features/threads/components/thread-actions-menu.tsx:109
@@ -6796,6 +6863,10 @@ msgstr "Der Zugriff für Telefone und Desktops war in Mood Code auf {0} aus. Er 
 #: src/features/models/utils.ts:155
 msgid "Pick a model to use fast mode."
 msgstr "Wähle ein Modell, um den schnellen Modus zu nutzen."
+
+#: src/routes/memory.tsx:129
+msgid "Pick a note on the left to read it, or write one yourself. Agents read these notes by their labels; the ones you write are never changed by the curator."
+msgstr "Wähle links eine Notiz zum Lesen oder schreib selbst eine. Agenten lesen diese Notizen anhand ihrer Labels; deine eigenen ändert der Kurator nie."
 
 #: src/features/simulators/components/simulator-picker.tsx:73
 msgid "Pick a simulator or emulator to boot in its own window"
@@ -6909,7 +6980,7 @@ msgstr "Tasten drücken… (Backspace löscht)"
 msgid "Previous image"
 msgstr "Vorheriges Bild"
 
-#: src/features/editor/utils.ts:1139
+#: src/features/editor/utils.ts:1149
 msgid "Previous tab"
 msgstr "Vorheriger Tab"
 
@@ -6934,6 +7005,7 @@ msgstr "Primär"
 msgid "Processed tokens"
 msgstr "Verarbeitete Tokens"
 
+#: src/features/memory/constants.ts:22
 #: src/features/right-sidebar/components/right-sidebar.tsx:52
 #: src/features/settings/components/project-page.tsx:81
 #: src/features/settings/constants.ts:588
@@ -6944,7 +7016,7 @@ msgstr "Projekt"
 msgid "Project name"
 msgstr "Projektname"
 
-#: src/features/memory/components/project-memory-group.tsx:46
+#: src/features/memory/components/project-memory-group.tsx:48
 msgid "Project notes"
 msgstr "Projektnotizen"
 
@@ -6991,7 +7063,7 @@ msgstr "Projekte auf diesem Mac"
 
 #: src/features/saved-prompts/components/saved-prompt-dialog.tsx:173
 #: src/features/saved-prompts/constants.ts:5
-#: src/features/threads/utils.ts:1549
+#: src/features/threads/utils.ts:1551
 msgid "Prompt"
 msgstr "Prompt"
 
@@ -7002,6 +7074,11 @@ msgstr "Prompt-Cache-Countdown"
 #: src/features/saved-prompts/components/saved-prompts-section.tsx:107
 msgid "Prompts you send often and terminal commands you run often. Type / in the composer for prompts, or use Run saved prompt… and Run saved command… in the command palette."
 msgstr "Prompts, die du oft sendest, und Terminalbefehle, die du oft ausführst. Tippe / im Nachrichtenfeld für Prompts oder nutze „Gespeicherten Prompt ausführen…“ und „Gespeicherten Befehl ausführen…“ in der Befehlspalette."
+
+#: src/features/memory/components/note-view.tsx:92
+#: src/features/memory/components/note-view.tsx:94
+msgid "Properties"
+msgstr "Eigenschaften"
 
 #: src/features/schedules/components/proposal-card.tsx:27
 msgid "Proposed changes to the instructions"
@@ -7172,10 +7249,6 @@ msgstr "Fehlgeschlagene Checks erneut ausführen"
 msgid "Re-running failed checks…"
 msgstr "Fehlgeschlagene Checks werden erneut ausgeführt…"
 
-#: src/routes/memory.tsx:17
-msgid "Read and edit the memory vault’s notes here. Until then, they are in Settings → Memory."
-msgstr "Hier liest und bearbeitest du die Notizen des Gedächtnisses. Bis dahin findest du sie unter Einstellungen → Gedächtnis."
-
 #: src/features/simulators/constants.ts:63
 msgid "Read screen"
 msgstr "Bildschirm lesen"
@@ -7188,6 +7261,10 @@ msgstr "Logs neu einlesen"
 #: src/features/settings/components/provider-detail.tsx:215
 msgid "Read usage limits"
 msgstr "Nutzungslimits lesen"
+
+#: src/features/memory/components/memory-section.tsx:115
+msgid "Read, write, move and delete notes, and undo what agents saved, on the Memory page."
+msgstr "Auf der Gedächtnis-Seite liest, schreibst, verschiebst und löschst du Notizen und machst rückgängig, was Agenten gespeichert haben."
 
 #: src/features/environments/components/add-project-dialog.tsx:197
 msgid "Reading folders…"
@@ -7227,6 +7304,11 @@ msgstr "Reasoning-Stufe"
 #: src/features/pull-requests/constants.ts:75
 msgid "Rebase and merge"
 msgstr "Rebasen und mergen"
+
+#: src/features/memory/components/recent-changes.tsx:26
+#: src/features/memory/components/recent-changes.tsx:34
+msgid "Recent changes"
+msgstr "Letzte Änderungen"
 
 #: src/features/issues/constants.ts:11
 #: src/features/pull-requests/constants.ts:13
@@ -7295,7 +7377,7 @@ msgstr "Pull Requests aktualisieren"
 msgid "Relative"
 msgstr "Relativ"
 
-#: src/features/editor/utils.ts:877
+#: src/features/editor/utils.ts:887
 #: src/features/files/utils.ts:390
 msgid "Relative path"
 msgstr "Relativer Pfad"
@@ -7421,7 +7503,11 @@ msgstr "{name} entfernt"
 msgid "Removed {name}, but it still trusts this computer"
 msgstr "{name} entfernt, vertraut diesem Computer aber noch"
 
-#: src/features/memory/utils.ts:80
+#: src/features/memory/utils.ts:297
+msgid "Removed {when}"
+msgstr "Entfernt {when}"
+
+#: src/features/memory/utils.ts:93
 msgid "Removed from memory: {label}"
 msgstr "Aus dem Gedächtnis entfernt: {label}"
 
@@ -7460,7 +7546,7 @@ msgstr "Umbenennen…"
 msgid "renamed"
 msgstr "umbenannt"
 
-#: src/features/editor/utils.ts:1123
+#: src/features/editor/utils.ts:1133
 msgid "Reopen closed tab"
 msgstr "Geschlossenen Tab wieder öffnen"
 
@@ -7631,15 +7717,17 @@ msgctxt "key"
 msgid "Return"
 msgstr "Zeilenschalter"
 
-#: src/features/memory/components/memory-section.tsx:92
+#: src/features/memory/components/memory-section.tsx:88
 msgid "Reveal"
 msgstr "Anzeigen"
 
 #: src/features/editor/components/tab-context-menu.tsx:44
-#: src/features/editor/utils.ts:1118
+#: src/features/editor/utils.ts:1128
 #: src/features/files/components/file-tree.tsx:314
 #: src/features/files/components/file-tree.tsx:353
 #: src/features/files/utils.ts:426
+#: src/features/memory/components/note-menu.tsx:58
+#: src/features/memory/components/note-menu.tsx:97
 #: src/features/menu-bar/constants.ts:65
 #: src/features/settings/components/project-page.tsx:224
 #: src/features/threads/components/thread-actions-menu.tsx:115
@@ -7881,7 +7969,7 @@ msgid "Same time as an option above"
 msgstr "Gleiche Zeit wie eine Option darüber"
 
 #: src/features/editor/components/save-changes-dialog.tsx:79
-#: src/features/editor/utils.ts:1097
+#: src/features/editor/utils.ts:1107
 #: src/features/environments/components/environments-section.tsx:72
 #: src/features/formatter/components/custom-formatter-dialog.tsx:140
 #: src/features/ide-window/components/close-window-guard.tsx:81
@@ -7916,6 +8004,10 @@ msgstr "Speichere Befehle, die du oft ausführst, in {name}, etwa <0>pnpm dev</0
 msgid "Save theme"
 msgstr "Theme speichern"
 
+#: src/features/memory/utils.ts:293
+msgid "Saved {when}"
+msgstr "Gespeichert {when}"
+
 #: src/features/settings/components/provider-env.tsx:131
 msgid "Saved in the keychain"
 msgstr "Im Schlüsselbund gespeichert"
@@ -7929,7 +8021,7 @@ msgstr "Gespeicherte Prompts"
 msgid "saved prompts snippets templates quick commands terminal command slash placeholder selection file"
 msgstr "gespeicherte prompts snippets vorlagen schnellbefehle terminalbefehl slash platzhalter auswahl datei"
 
-#: src/features/memory/utils.ts:76
+#: src/features/memory/utils.ts:89
 msgid "Saved to memory: {label}"
 msgstr "Im Gedächtnis gespeichert: {label}"
 
@@ -7974,6 +8066,10 @@ msgstr "Zeitpläne"
 #: src/features/themes/components/theme-editor-dialog.tsx:156
 msgid "Scheme"
 msgstr "Schema"
+
+#: src/features/memory/constants.ts:20
+msgid "Scope"
+msgstr "Bereich"
 
 #: src/features/simulators/components/simulator-tool-card.tsx:34
 #: src/features/simulators/constants.ts:68
@@ -8079,7 +8175,7 @@ msgstr "Issues suchen, z. B. crash label:bug"
 msgid "Search keyboard shortcuts"
 msgstr "Tastenkürzel durchsuchen"
 
-#: src/features/memory/components/memory-section.tsx:245
+#: src/features/memory/components/memory-sidebar.tsx:54
 msgid "Search memory notes"
 msgstr "Gedächtnisnotizen durchsuchen"
 
@@ -8087,7 +8183,7 @@ msgstr "Gedächtnisnotizen durchsuchen"
 msgid "Search models…"
 msgstr "Modelle suchen…"
 
-#: src/features/memory/components/memory-section.tsx:246
+#: src/features/memory/components/memory-sidebar.tsx:55
 msgid "Search notes"
 msgstr "Notizen durchsuchen"
 
@@ -8163,7 +8259,7 @@ msgstr "Alles auswählen"
 msgid "Select All"
 msgstr "Alles auswählen"
 
-#: src/features/editor/utils.ts:1161
+#: src/features/editor/utils.ts:1171
 msgid "Select all occurrences"
 msgstr "Alle Vorkommen auswählen"
 
@@ -8189,7 +8285,7 @@ msgstr "Senden"
 msgid "Send .env files to environments"
 msgstr ".env-Dateien an Umgebungen senden"
 
-#: src/features/threads/utils.ts:1139
+#: src/features/threads/utils.ts:1141
 msgid "Send a prompt before forking this thread"
 msgstr "Sende einen Prompt, bevor du diesen Thread forkst"
 
@@ -8377,6 +8473,10 @@ msgstr "Alle Projekte anzeigen"
 msgid "Show diffs side by side or inline. The toggle in the diff toolbar changes it per tab."
 msgstr "Diffs nebeneinander oder inline anzeigen. Der Schalter in der Diff-Leiste ändert es je Tab."
 
+#: src/features/memory/components/recent-changes.tsx:49
+msgid "Show fewer"
+msgstr "Weniger anzeigen"
+
 #: src/features/shortcuts/commands.ts:196
 msgid "Show files"
 msgstr "Dateien anzeigen"
@@ -8393,7 +8493,7 @@ msgstr "Hover anzeigen"
 msgid "Show in the picker"
 msgstr "In der Auswahl anzeigen"
 
-#: src/features/memory/components/project-memory-group.tsx:51
+#: src/features/memory/components/project-memory-group.tsx:53
 msgid "Show its memory"
 msgstr "Gedächtnis anzeigen"
 
@@ -8693,7 +8793,7 @@ msgstr "Geschwindigkeit"
 msgid "split"
 msgstr "Split"
 
-#: src/features/editor/utils.ts:1119
+#: src/features/editor/utils.ts:1129
 msgid "Split editor left"
 msgstr "Editor nach links teilen"
 
@@ -8701,7 +8801,7 @@ msgstr "Editor nach links teilen"
 msgid "Split Editor Left"
 msgstr "Editor nach links teilen"
 
-#: src/features/editor/utils.ts:1120
+#: src/features/editor/utils.ts:1130
 msgid "Split editor right"
 msgstr "Editor nach rechts teilen"
 
@@ -8860,7 +8960,7 @@ msgstr "Stoppe zuerst den Agenten"
 msgid "Stop the current turn"
 msgstr "Aktuellen Durchlauf stoppen"
 
-#: src/features/threads/utils.ts:1088
+#: src/features/threads/utils.ts:1090
 msgid "Stop the current turn before editing"
 msgstr "Stoppe den aktuellen Durchlauf vor dem Bearbeiten"
 
@@ -8875,7 +8975,7 @@ msgstr "gestoppt"
 #: src/features/schedules/utils.ts:110
 #: src/features/sidebar/components/thread-row.tsx:249
 #: src/features/threads/constants.ts:26
-#: src/features/threads/utils.ts:792
+#: src/features/threads/utils.ts:794
 msgid "Stopped"
 msgstr "Gestoppt"
 
@@ -8913,7 +9013,7 @@ msgstr "Sub-Threads · {count}"
 msgid "Sub-threads · {count} · {running} running"
 msgstr "Sub-Threads · {count} · {running} laufen"
 
-#: src/features/threads/utils.ts:279
+#: src/features/threads/utils.ts:280
 msgid "Subagent"
 msgstr "Subagent"
 
@@ -9083,7 +9183,7 @@ msgstr "Diese Umgebung wurde entfernt."
 msgid "That file is too large to open from another computer."
 msgstr "Diese Datei ist zu groß, um sie von einem anderen Computer zu öffnen."
 
-#: src/features/threads/utils.ts:1201
+#: src/features/threads/utils.ts:1203
 msgid "That instance belongs to another agent; start a new thread to use it"
 msgstr "Diese Instanz gehört zu einem anderen Agent; starte einen neuen Thread, um sie zu nutzen"
 
@@ -9107,7 +9207,7 @@ msgstr "Diesem Mood-Code-Theme fehlen Schema oder Hintergrund."
 msgid "That path is not in a project on the other computer."
 msgstr "Dieser Pfad liegt in keinem Projekt auf dem anderen Computer."
 
-#: src/features/threads/utils.ts:1003
+#: src/features/threads/utils.ts:1005
 msgid "That prompt was already sent, so your edit was queued as a new prompt"
 msgstr "Dieser Prompt wurde bereits gesendet, daher wurde deine Änderung als neuer Prompt eingereiht"
 
@@ -9167,7 +9267,7 @@ msgstr "Der Branch {branch} bleibt mit seinen {commits} erhalten."
 msgid "The branch {branch} keeps its unmerged commits."
 msgstr "Der Branch {branch} behält seine nicht gemergten Commits."
 
-#: src/features/threads/utils.ts:1108
+#: src/features/threads/utils.ts:1110
 msgid "The chat was rewound, but the files could not be reverted"
 msgstr "Der Chat wurde zurückgesetzt, aber die Dateien konnten nicht zurückgesetzt werden"
 
@@ -9324,11 +9424,11 @@ msgstr "Der Projektordner hat Änderungen, die nicht committet sind. gh nimmt si
 msgid "The project is copied there for each turn and the changed files come back here. Git stays on this Mac."
 msgstr "Für jeden Durchlauf wird das Projekt dorthin kopiert, und die geänderten Dateien kommen hierher zurück. Git bleibt auf diesem Mac."
 
-#: src/features/threads/utils.ts:183
+#: src/features/threads/utils.ts:184
 msgid "The provider instance this thread used was deleted. Pick another model to continue."
 msgstr "Die Anbieter-Instanz dieses Threads wurde gelöscht. Wähle ein anderes Modell, um fortzufahren."
 
-#: src/features/memory/components/memory-section.tsx:102
+#: src/features/memory/components/memory-section.tsx:98
 msgid "The provider that decides, after a thread has been idle for 10 minutes or is settled, what is worth keeping."
 msgstr "Der Anbieter, der entscheidet, was behalten werden soll, nachdem ein Thread 10 Minuten untätig war oder erledigt wurde."
 
@@ -9372,7 +9472,7 @@ msgstr "Das Theme wird aus Mood Code entfernt. Falls es in Verwendung ist, wechs
 msgid "The thread is still running in this worktree."
 msgstr "Der Thread läuft noch in diesem Worktree."
 
-#: src/features/threads/utils.ts:615
+#: src/features/threads/utils.ts:617
 msgid "The thread no longer exists."
 msgstr "Der Thread existiert nicht mehr."
 
@@ -9418,6 +9518,10 @@ msgstr "Theme-JSON oder Link"
 msgid "There is no build for this Mac. Add it as a custom formatter in Settings → Formatters."
 msgstr "Für diesen Mac gibt es keinen Build. Füge ihn unter Einstellungen → Formatierer als eigenen Formatierer hinzu."
 
+#: src/features/memory/utils.ts:317
+msgid "There is no note at {path}"
+msgstr "Unter {path} gibt es keine Notiz"
+
 #: src/features/workspace/utils.ts:122
 msgid "This afternoon"
 msgstr "Heute Nachmittag"
@@ -9452,7 +9556,7 @@ msgid "This folder is empty."
 msgstr "Dieser Ordner ist leer."
 
 #: src/features/git/components/git-tab.tsx:65
-#: src/features/threads/utils.ts:238
+#: src/features/threads/utils.ts:239
 msgid "This folder is not a git repository"
 msgstr "Dieser Ordner ist kein Git-Repository"
 
@@ -9466,7 +9570,7 @@ msgstr "Dieser Ordner ist kein Git-Repository"
 msgid "This Mac"
 msgstr "Dieser Mac"
 
-#: src/features/threads/utils.ts:1147
+#: src/features/threads/utils.ts:1149
 msgid "This message was sent before forking was supported"
 msgstr "Diese Nachricht wurde gesendet, bevor Forken unterstützt wurde"
 
@@ -9482,7 +9586,7 @@ msgstr "Heute Morgen"
 msgid "this project"
 msgstr "diesem Projekt"
 
-#: src/features/threads/utils.ts:1042
+#: src/features/threads/utils.ts:1044
 msgid "This provider has no side questions"
 msgstr "Dieser Anbieter unterstützt keine Zwischenfragen"
 
@@ -9515,7 +9619,7 @@ msgid "This thread runs in a scratch folder. Pick a project above to see and run
 msgstr "Dieser Thread läuft in einem temporären Ordner. Wähle oben ein Projekt, um seine Skripte zu sehen und auszuführen."
 
 #: src/features/environments/compute.ts:271
-#: src/features/threads/utils.ts:577
+#: src/features/threads/utils.ts:579
 msgid "This thread’s project was removed."
 msgstr "Das Projekt dieses Threads wurde entfernt."
 
@@ -9564,7 +9668,7 @@ msgstr "Thread-Zeiten"
 msgid "Threads"
 msgstr "Threads"
 
-#: src/features/memory/components/project-memory-group.tsx:32
+#: src/features/memory/components/project-memory-group.tsx:34
 msgid "Threads here get the memory labels and tools, and the curator may save notes about this project."
 msgstr "Threads hier erhalten die Gedächtnis-Labels und -Werkzeuge, und der Kurator darf Notizen zu diesem Projekt speichern."
 
@@ -9572,7 +9676,7 @@ msgstr "Threads hier erhalten die Gedächtnis-Labels und -Werkzeuge, und der Kur
 msgid "threads new thread default agent model effort reasoning fallback out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive schedule"
 msgstr "threads neuer thread new thread standard default agent agenten modell model aufwand effort denken reasoning ausweichen fallback nutzung usage zugriff access berechtigungen permissions projekt project zurückstellen snooze vorgaben presets optionen options später later heute abend tonight morgen tomorrow nächste woche next week erinnern remind nutzungslimits usage limits kontingent quota rate limit reset zurücksetzen fortsetzen resume continue aufwecken wake automatisch erledigen auto-settle settle inaktiv inactive idle ungelesen unread archiv archive zeitplan schedule"
 
-#: src/features/memory/components/memory-section.tsx:65
+#: src/features/memory/components/memory-section.tsx:61
 msgid "Threads start with the labels of saved notes and get tools to read them; a cheap model saves what stays useful. Turn it off if you keep your own memory."
 msgstr "Threads starten mit den Labels gespeicherter Notizen und erhalten Werkzeuge, um sie zu lesen; ein günstiges Modell speichert, was nützlich bleibt. Schalte es aus, wenn du dein eigenes Gedächtnis pflegst."
 
@@ -9600,6 +9704,10 @@ msgstr "Verlauf"
 #: src/features/schedules/components/repeat-field.tsx:129
 msgid "Times are in {zone}."
 msgstr "Zeiten gelten in {zone}."
+
+#: src/features/memory/components/note-editor.tsx:140
+msgid "Title"
+msgstr "Titel"
 
 #: src/features/sidebar/components/new-thread-palette.tsx:203
 msgid "to close"
@@ -9716,10 +9824,15 @@ msgstr "Erneut versuchen"
 msgid "Turn on Allow mobile connections to pair a device."
 msgstr "Schalte „Mobile Verbindungen erlauben“ ein, um ein Gerät zu koppeln."
 
+#: src/routes/memory.tsx:79
+msgid "Turn on Mood Code memory to keep notes about you and your projects that agents can read."
+msgstr "Schalte das Mood Code Gedächtnis ein, um Notizen über dich und deine Projekte zu behalten, die Agenten lesen können."
+
 #: src/features/settings/components/provider-detail.tsx:159
 msgid "Turned off: it is hidden from the model picker and cannot start threads."
 msgstr "Deaktiviert: Es ist in der Modellauswahl ausgeblendet und kann keine Threads starten."
 
+#: src/features/memory/constants.ts:19
 #: src/features/simulators/constants.ts:65
 msgid "Type"
 msgstr "Text eingeben"
@@ -9732,7 +9845,7 @@ msgstr "Tippe / im Nachrichtenfeld, um einen Prompt einzufügen, oder führe bei
 msgid "Type a command…"
 msgstr "Befehl eingeben…"
 
-#: src/features/threads/utils.ts:882
+#: src/features/threads/utils.ts:884
 msgid "Type a question after {slashCommand}"
 msgstr "Gib nach {slashCommand} eine Frage ein"
 
@@ -9778,7 +9891,8 @@ msgid "Uncommitted changes"
 msgstr "Nicht committete Änderungen"
 
 #: src/features/memory/components/memory-chat-line.tsx:40
-#: src/features/memory/utils.ts:203
+#: src/features/memory/components/recent-changes.tsx:120
+#: src/features/memory/utils.ts:365
 #: src/features/menu-bar/constants.ts:20
 #: src/features/review-notes/utils.ts:83
 #: src/features/saved-prompts/utils.ts:34
@@ -9882,7 +9996,11 @@ msgstr "Aktualisiert {0}"
 msgid "updated {age}"
 msgstr "aktualisiert {age}"
 
-#: src/features/memory/utils.ts:78
+#: src/features/memory/utils.ts:295
+msgid "Updated {when}"
+msgstr "Aktualisiert {when}"
+
+#: src/features/memory/utils.ts:91
 msgid "Updated memory: {label}"
 msgstr "Gedächtnis aktualisiert: {label}"
 
@@ -9944,7 +10062,7 @@ msgstr "Nutzungslimit erreicht oder fortgesetzt"
 msgid "Usage limit reached."
 msgstr "Nutzungslimit erreicht."
 
-#: src/features/threads/utils.ts:1304
+#: src/features/threads/utils.ts:1306
 msgid "Usage limit reset, continuing"
 msgstr "Nutzungslimit zurückgesetzt, es geht weiter"
 
@@ -9974,11 +10092,11 @@ msgstr "Vorlage verwenden"
 msgid "Use Full access"
 msgstr "Vollzugriff verwenden"
 
-#: src/features/memory/components/project-memory-group.tsx:29
+#: src/features/memory/components/project-memory-group.tsx:31
 msgid "Use memory in this project"
 msgstr "Gedächtnis in diesem Projekt verwenden"
 
-#: src/features/memory/components/memory-section.tsx:64
+#: src/features/memory/components/memory-section.tsx:60
 msgid "Use Mood Code memory"
 msgstr "Mood-Code-Gedächtnis verwenden"
 
@@ -10028,7 +10146,7 @@ msgstr "Wert von {0}"
 msgid "Value of the variable"
 msgstr "Wert der Variable"
 
-#: src/features/memory/components/memory-section.tsx:76
+#: src/features/memory/components/memory-section.tsx:72
 msgid "Vault location"
 msgstr "Vault-Speicherort"
 
@@ -10061,7 +10179,7 @@ msgstr "Violett"
 msgid "Voice"
 msgstr "Spracheingabe"
 
-#: src/features/threads/utils.ts:1340
+#: src/features/threads/utils.ts:1342
 msgid "Voice model ready. Click the microphone to dictate."
 msgstr "Sprachmodell bereit. Klicke auf das Mikrofon zum Diktieren."
 
@@ -10137,9 +10255,13 @@ msgstr "Was sollen wir bauen?"
 msgid "What the agent should do on each run, in Markdown."
 msgstr "Was der Agent bei jedem Durchlauf tun soll, in Markdown."
 
-#: src/features/memory/components/project-memory-group.tsx:47
+#: src/features/memory/components/project-memory-group.tsx:49
 msgid "What the memory vault keeps about this project."
 msgstr "Was der Gedächtnis-Vault über dieses Projekt enthält."
+
+#: src/features/memory/components/note-editor.tsx:146
+msgid "What the note is about"
+msgstr "Worum es in der Notiz geht"
 
 #: src/features/schedules/components/schedule-dialog.tsx:214
 msgid "What this schedule is for"
@@ -10216,11 +10338,11 @@ msgstr "Gearbeitet"
 msgid "Worked {0}"
 msgstr "Gearbeitet {0}"
 
-#: src/features/threads/utils.ts:787
+#: src/features/threads/utils.ts:789
 msgid "Worked {duration}"
 msgstr "Gearbeitet {duration}"
 
-#: src/features/threads/utils.ts:789
+#: src/features/threads/utils.ts:791
 msgid "Worked {duration} · ${cost}"
 msgstr "Gearbeitet {duration} · ${cost}"
 
@@ -10292,6 +10414,10 @@ msgstr "Schreibt Commit-Nachrichten für ✨ und für „Commit & Push“, wenn 
 #: src/features/git/utils.ts:212
 msgid "Writing message…"
 msgstr "Nachricht wird geschrieben…"
+
+#: src/features/memory/components/note-view.tsx:87
+msgid "Written by you"
+msgstr "Von dir geschrieben"
 
 #: src/features/git/components/commit-dialog.tsx:50
 msgid "Written from your changes. Edit it before committing."

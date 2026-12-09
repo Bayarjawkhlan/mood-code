@@ -35,7 +35,7 @@ const HighlightedCode = ({ code, language }: HighlightedCodeProps) => {
   )
 }
 
-const MarkdownPre = ({ children, node: _node, ...props }: ComponentProps<'pre'> & ExtraProps) => {
+export const MarkdownPre = ({ children, node: _node, ...props }: ComponentProps<'pre'> & ExtraProps) => {
   if (isValidElement<{ className?: string; children?: ReactNode }>(children)) {
     const language = /language-(\S+)/.exec(children.props.className ?? '')?.[1]
     const code = children.props.children

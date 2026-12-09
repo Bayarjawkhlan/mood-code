@@ -1,0 +1,169 @@
+import { Trans, useLingui } from '@lingui/react/macro'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { useCommandKeys } from '@/features/shortcuts/store'
+import { comboFromEvent } from '@/features/shortcuts/utils'
+import type { MemoryNote, MemoryNoteInput } from '@/lib/ipc'
+import { useMemory } from '../store'
+import type { FolderId, FolderOption } from '../types'
+import { createMemoryNote, saveMemoryNote } from '../utils'
+import { BodyEditor } from './body-editor'
+
+type NoteEditorProps = { note: MemoryNote | null; folder: FolderId; folders: ReadonlyArray<FolderOption> }
+
+const sameInput = (a: MemoryNoteInput, b: MemoryNoteInput) =>
+  a.title.trim() === b.title.trim() && a.label.trim() === b.label.trim() && a.body.trim() === b.body.trim()
+
+export const NoteEditor = ({ note, folder, folders }: NoteEditorProps) => {
+  const { t } = useLingui()
+  const setDraft = useMemory((state) => state.setDraft)
+  const saveKeys = useCommandKeys('editor.save')
+
+  const [saved, setSaved] = useState<MemoryNoteInput>(() => ({
+    title: note?.title ?? '',
+    label: note?.label ?? '',
+    body: note?.body ?? ''
+  }))
+  const [input, setInput] = useState(saved)
+  const [folderId, setFolderId] = useState(folder)
+  const [isSaving, setIsSaving] = useState(false)
+  // The last values, so leaving the editor any other way (picking another note, another page) still saves.
+  const pendingRef = useRef<{ note: MemoryNote | null; input: MemoryNoteInput; isDirty: boolean }>(null)
+  const isClosingRef = useRef(false)
+
+  const isDirty = !sameInput(input, saved)
+  const isEmpty = input.title.trim() === '' && input.body.trim() === ''
+
+  useLayoutEffect(() => {
+    pendingRef.current = { note, input, isDirty: isDirty && !(note === null && isEmpty) }
+  })
+
+  useEffect(
+    () => () => {
+      const pending = pendingRef.current
+      if (isClosingRef.current || !pending?.isDirty || pending.note === null) return
+      void saveMemoryNote(pending.note.path, pending.input)
+    },
+    []
+  )
+
+  const save = async () => {
+    if (note !== null && !isDirty) return note.path
+    const option = folders.find((candidate) => candidate.id === folderId)
+    if (note === null && !option) return null
+    setIsSaving(true)
+    const path = note ? await saveMemoryNote(note.path, input) : option ? await createMemoryNote(option, input) : null
+    setIsSaving(false)
+    if (path !== null) setSaved(input)
+    return path
+  }
+
+  const handleSave = async () => {
+    const path = await save()
+    if (path !== null && note === null) setDraft({ kind: 'edit', path })
+  }
+
+  const handleDone = async () => {
+    if (note === null && isEmpty) {
+      handleCancel()
+      return
+    }
+    const path = await save()
+    if (path === null) return
+    isClosingRef.current = true
+    setDraft(null)
+  }
+
+  const handleCancel = () => {
+    isClosingRef.current = true
+    setDraft(null)
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented) return
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      void handleDone()
+      return
+    }
+    if (saveKeys !== null && comboFromEvent(event.nativeEvent) === saveKeys) {
+      event.preventDefault()
+      void handleSave()
+    }
+  }
+
+  const change = (patch: Partial<MemoryNoteInput>) => setInput((current) => ({ ...current, ...patch }))
+  return (
+    <div className='flex h-full min-h-0 flex-col' onKeyDown={handleKeyDown}>
+      <header className='flex h-11 shrink-0 items-center gap-2 border-b px-4'>
+        <h2 className='flex-1 truncate text-[13px] font-medium'>
+          {note ? <Trans>Edit note</Trans> : <Trans>New note</Trans>}
+        </h2>
+        <Button variant='ghost' size='sm' onClick={handleCancel}>
+          <Trans>Cancel</Trans>
+        </Button>
+        <Button
+          size='sm'
+          disabled={isSaving || (note === null && input.title.trim() === '')}
+          onClick={() => void handleDone()}
+        >
+          <Trans>Done</Trans>
+        </Button>
+      </header>
+      <div className='flex shrink-0 flex-col gap-3 border-b px-4 py-3'>
+        {note === null ? (
+          <label className='flex items-center gap-3 text-xs text-muted-foreground'>
+            <span className='w-12 shrink-0'>
+              <Trans>Folder</Trans>
+            </span>
+            <Select value={folderId} onValueChange={setFolderId}>
+              <SelectTrigger size='sm' className='w-64 text-[13px]'>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position='popper' className='max-h-80'>
+                <SelectGroup>
+                  {folders.map((option) => (
+                    <SelectItem key={option.id} value={option.id} className='text-[13px]'>
+                      {option.name}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </label>
+        ) : null}
+        <label className='flex items-center gap-3 text-xs text-muted-foreground'>
+          <span className='w-12 shrink-0'>
+            <Trans>Title</Trans>
+          </span>
+          <Input
+            autoFocus={note === null}
+            value={input.title}
+            onChange={(event) => change({ title: event.target.value })}
+            placeholder={t`What the note is about`}
+            spellCheck={false}
+            autoComplete='off'
+            className='h-7 md:text-[13px]'
+          />
+        </label>
+        <label className='flex items-center gap-3 text-xs text-muted-foreground'>
+          <span className='w-12 shrink-0'>
+            <Trans>Label</Trans>
+          </span>
+          <Input
+            value={input.label}
+            onChange={(event) => change({ label: event.target.value })}
+            placeholder={t`One line agents read to decide whether to open the note`}
+            spellCheck={false}
+            autoComplete='off'
+            className='h-7 md:text-[13px]'
+          />
+        </label>
+      </div>
+      <BodyEditor initial={saved.body} label={t`Note text`} onChange={(body) => change({ body })} />
+    </div>
+  )
+}

@@ -1,21 +1,23 @@
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useNavigate } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { SettingsRowFrame } from '@/features/settings/components/settings-card'
 import type { Project } from '@/features/workspace/types'
 import { BrainIcon } from 'lucide-react'
 import { useMemory } from '../store'
-import { showProjectNotes } from '../utils'
+import { openProjectMemory } from '../utils'
 
 type ProjectMemoryGroupProps = { project: Project }
 
 export const ProjectMemoryGroup = ({ project }: ProjectMemoryGroupProps) => {
+  const navigate = useNavigate()
   const { t } = useLingui()
   const isEnabled = useMemory((state) => state.enabled)
   const isProjectOn = useMemory((state) => !state.disabledProjects.includes(project.id))
   const setProjectEnabled = useMemory((state) => state.setProjectEnabled)
 
-  const handleShowNotes = () => void showProjectNotes(project)
+  const handleShowNotes = () => void openProjectMemory(project, navigate)
 
   const id = `project-memory-${project.id}`
   return (

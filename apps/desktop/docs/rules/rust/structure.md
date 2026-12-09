@@ -7,7 +7,7 @@
 src/
   main.rs  lib.rs  error.rs
   app/          window, menu, tray, updates, notifications, store
-  system/       process, shell_env, power, permissions
+  system/       process, shell_env, power, permissions, load, activity/
   appearance/   themes, fonts
   workspace/    fs, search, projects
   git/          git (mod.rs), source_control, issues, pull_requests, checkpoints
@@ -60,6 +60,11 @@ src/
   - `power.rs`: `power_keep_awake`.
   - `permissions.rs`: Settings → Permissions; each OS's statuses, prompts and settings links in its own `os` module.
   - `load.rs`: free memory, CPUs and load average, answered to `desktopLoad`.
+  - `activity/`: the Activity monitor and Open ports (spec `desktop/0060`). `tree.rs` (each process counted toward
+    the nearest Mood Code root above it: a thread's agent, a shared agent server, a terminal, or the app; the Stop
+    guard), `ports.rs` (listening TCP ports from `lsof` on macOS, `/proc/net/tcp*` on Linux, `netstat` on Windows),
+    `mod.rs` (`Activity` state: a `sysinfo` table held only while the panel is open; the `activity_*` commands). The
+    roots come from `SessionHost::process_roots` and `Terminals::process_roots`.
 - `appearance/`
   - `themes.rs`: theme import (spec `desktop/0016`): Open VSX search, VSIX download with its SHA-256 check, the
     package's theme text files, and fetching a theme link. It never maps colours; `src/lib/theme-map.ts` does.

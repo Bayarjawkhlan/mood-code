@@ -16,8 +16,8 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Layout** (spec `desktop/ui/0009`): activity bar | left sidebar | thread splits | right panel (editor groups with
   the bottom panel under them) | full-height right sidebar. The **activity bar** at the far left never collapses: its
   top icons are the pages Workspace, Inbox (with its count badge), Schedules, Skills, Memory and Plugins (⌥⌘1–⌥⌘6,
-  Go menu); its bottom group is the update item (only while an update is pending), the ⋯ More menu (keep this Mac
-  awake, with a dot while it holds), phone access (status, Allow mobile connections, Paired devices…), Usage (the
+  Go menu); its bottom group is the update item (only while an update is pending), the ⋯ More menu (Activity
+  monitor, Open ports, keep this Mac awake, with a dot while it holds), phone access (status, Allow mobile connections, Paired devices…), Usage (the
   usage dashboard) and Settings. Clicking the current Workspace or Inbox icon, or ⌥⌘B, hides or shows the left
   sidebar, which is headed by the traffic lights and "Mood Code". Workspace and Inbox share the same splits and
   differ only in the left sidebar (the thread list or the inbox list); Schedules, Skills and Memory are full pages right
@@ -130,6 +130,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   `desktop/0059`). Usage meters for Claude and
   Codex; on macOS the Claude sign-in is read through `/usr/bin/security`, which its keychain item trusts, and kept
   for the app's run (spec `desktop/0026`).
+- **Activity monitor and Open ports** (spec `desktop/0060`): the ⋯ More menu opens one floating panel beside the
+  activity bar with two tabs, refreshed every 2 seconds only while it is open. Activity shows a memory bar of this
+  computer's total split into Mood Code, Agents and Terminals, then rows by project for each thread's agent CLI,
+  each shared agent server (Codex, OpenCode) and each terminal tab, with CPU and memory summed over the whole process
+  tree, sorted by memory and Mood Code last; each row's menu has Open and Stop (asks first; a thread's turn stops as
+  Stop does). Ports lists every TCP port listening on this computer, From Mood Code (with project and thread or tab)
+  before Other apps, with Open in browser, Copy URL and, only for Mood Code's own agents and terminals, Stop. Rust
+  checks every Stop against a fresh process table and refuses any process not under one of Mood Code's own agents,
+  servers or terminals. Work on other environments shows as "Running on <environment>" rows without numbers.
 - **Usage dashboard**: the activity bar's Usage icon, Go → Usage, Settings → Usage and the command palette open a full-window dialog
   with Cost, Tokens and Limits over the past 24 hours, 7, 30 or 90 days, for all providers or one: the total with its
   sessions, a line per provider, a daily (hourly for 24 hours) chart, totals with cache savings, cost or tokens by

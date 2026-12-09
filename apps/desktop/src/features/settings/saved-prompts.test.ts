@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseLegacySavedPrompts, savedPromptsMarkdown } from './saved-prompts'
+import { parseLegacySavedPrompts, savedPromptsMarkdown, unreadableSavedPrompts } from './saved-prompts'
 
 const LABELS = {
   title: 'Saved prompts',
@@ -9,7 +9,8 @@ const LABELS = {
   kind: 'Kind',
   scope: 'Scope',
   allProjects: 'All projects',
-  unknownProject: 'A removed project'
+  unknownProject: 'A removed project',
+  unreadable: 'Unreadable entries'
 }
 
 describe('parseLegacySavedPrompts', () => {
@@ -32,7 +33,31 @@ describe('parseLegacySavedPrompts', () => {
   })
 })
 
+describe('unreadableSavedPrompts', () => {
+  it('keeps every entry that is not a readable prompt, so none is lost', () => {
+    const odd = { id: 'c', name: 3, text: 'x' }
+    expect(unreadableSavedPrompts([{ name: 'Review', text: 'Review this' }, odd, null, 'loose'])).toEqual([
+      odd,
+      'loose'
+    ])
+    expect(unreadableSavedPrompts({ name: 'x' })).toEqual([{ name: 'x' }])
+    expect(unreadableSavedPrompts(undefined)).toEqual([])
+  })
+})
+
 describe('savedPromptsMarkdown', () => {
+  it('writes unreadable entries as raw JSON after the prompts', () => {
+    const markdown = savedPromptsMarkdown(
+      [{ name: 'Review', kind: 'prompt', projectId: null, text: 'Review this' }],
+      () => null,
+      LABELS,
+      [{ name: 3 }]
+    )
+    expect(markdown).toContain(
+      '```text\nReview this\n```\n\n## Unreadable entries\n\n```json\n{\n  "name": 3\n}\n```\n'
+    )
+  })
+
   it('writes the name, kind, scope and text of each prompt', () => {
     const markdown = savedPromptsMarkdown(
       [

@@ -252,7 +252,7 @@ msgstr "{count} arbeiten"
 msgid "{cpus, plural, one {# CPU} other {# CPUs}}"
 msgstr "{cpus, plural, one {# CPU} other {# CPUs}}"
 
-#: src/features/schedules/utils.ts:95
+#: src/features/schedules/utils.ts:96
 msgid "{date} at {clock}"
 msgstr "{date} um {clock}"
 
@@ -277,7 +277,7 @@ msgstr "{displayName} (deaktiviert)"
 msgid "{displayName} is signed in"
 msgstr "{displayName} ist angemeldet"
 
-#: src/features/schedules/utils.ts:317
+#: src/features/schedules/utils.ts:318
 msgid "{displayName} is turned off in Settings → Providers"
 msgstr "{displayName} ist unter Einstellungen → Anbieter deaktiviert"
 
@@ -406,7 +406,7 @@ msgstr "{matches, plural, one {# Ergebnis} other {# Ergebnisse}}"
 msgid "{megabytes} MB"
 msgstr "{megabytes} MB"
 
-#: src/features/schedules/utils.ts:449
+#: src/features/schedules/utils.ts:455
 msgid "{minutes, plural, one {no one answered an approval within # minute} other {no one answered an approval within # minutes}}"
 msgstr "{minutes, plural, one {niemand hat eine Genehmigung innerhalb von # Minute beantwortet} other {niemand hat eine Genehmigung innerhalb von # Minuten beantwortet}}"
 
@@ -549,7 +549,7 @@ msgid "{name}: {message}"
 msgstr "{name}: {message}"
 
 #: src/features/environments/utils.ts:144
-#: src/features/schedules/utils.ts:292
+#: src/features/schedules/utils.ts:293
 msgid "{name}: {reason}"
 msgstr "{name}: {reason}"
 
@@ -764,7 +764,7 @@ msgstr "{unsavedCount, plural, one {Änderungen an # Datei speichern?} other {Ä
 msgid "{updates, plural, one {# update} other {# updates}}"
 msgstr "{updates, plural, one {# Update} other {# Updates}}"
 
-#: src/features/schedules/utils.ts:71
+#: src/features/schedules/utils.ts:72
 msgid "{weekday}s at {time}"
 msgstr "Jeden {weekday} um {time}"
 
@@ -1176,7 +1176,7 @@ msgstr "Eine Übersicht der Release-Risiken aus dem aktuellen Stand."
 msgid "a removed environment"
 msgstr "einer entfernten Umgebung"
 
-#: src/lib/persist.ts:591
+#: src/lib/persist.ts:595
 msgid "A removed project"
 msgstr "Ein entferntes Projekt"
 
@@ -1279,7 +1279,7 @@ msgstr "Aktionen für {title}"
 msgid "Active"
 msgstr "Aktiv"
 
-#: src/features/schedules/utils.ts:83
+#: src/features/schedules/utils.ts:84
 msgid "Active · {repeat}"
 msgstr "Aktiv · {repeat}"
 
@@ -1552,7 +1552,7 @@ msgstr "Alle Plugins"
 #: src/features/sidebar/components/project-filter.tsx:75
 #: src/features/sidebar/components/project-filter.tsx:111
 #: src/features/skills/components/skill-filters.tsx:82
-#: src/lib/persist.ts:590
+#: src/lib/persist.ts:594
 msgid "All projects"
 msgstr "Alle Projekte"
 
@@ -3035,11 +3035,11 @@ msgstr "Antworten fehlgeschlagen: {reason}"
 msgid "Could not apply the model options: {reason}"
 msgstr "Modelloptionen konnten nicht angewendet werden: {reason}"
 
-#: src/features/schedules/utils.ts:774
+#: src/features/schedules/utils.ts:780
 msgid "Could not apply the proposal: {detail}"
 msgstr "Vorschlag konnte nicht angewendet werden: {detail}"
 
-#: src/features/schedules/utils.ts:763
+#: src/features/schedules/utils.ts:769
 msgid "Could not ask for improvements: {detail}"
 msgstr "Verbesserungen konnten nicht angefragt werden: {detail}"
 
@@ -3140,7 +3140,7 @@ msgstr "Der Worktree konnte nicht gelöscht werden"
 msgid "Could not discard changes"
 msgstr "Änderungen konnten nicht verworfen werden"
 
-#: src/features/schedules/utils.ts:774
+#: src/features/schedules/utils.ts:780
 msgid "Could not discard the proposal: {detail}"
 msgstr "Vorschlag konnte nicht verworfen werden: {detail}"
 
@@ -3168,11 +3168,11 @@ msgstr "Forken fehlgeschlagen: {reason}"
 msgid "Could not format {file}"
 msgstr "{file} konnte nicht formatiert werden"
 
-#: src/features/schedules/utils.ts:622
+#: src/features/schedules/utils.ts:628
 msgid "Could not import {name}: {detail}"
 msgstr "{name} konnte nicht importiert werden: {detail}"
 
-#: src/features/schedules/utils.ts:703
+#: src/features/schedules/utils.ts:709
 msgid "Could not improve the instructions"
 msgstr "Die Anweisungen konnten nicht verbessert werden"
 
@@ -3180,7 +3180,7 @@ msgstr "Die Anweisungen konnten nicht verbessert werden"
 msgid "Could not install {name}"
 msgstr "{name} konnte nicht installiert werden"
 
-#: src/features/schedules/utils.ts:696
+#: src/features/schedules/utils.ts:702
 msgid "Could not keep the proposal: {detail}"
 msgstr "Der Vorschlag konnte nicht übernommen werden: {detail}"
 
@@ -3251,7 +3251,7 @@ msgstr "Beenden fehlgeschlagen: {reason}"
 msgid "Could not read that image"
 msgstr "Dieses Bild konnte nicht gelesen werden"
 
-#: src/features/schedules/utils.ts:265
+#: src/features/schedules/utils.ts:266
 msgid "Could not read the instructions: {detail}"
 msgstr "Anweisungen konnten nicht gelesen werden: {detail}"
 
@@ -3276,7 +3276,7 @@ msgstr "{name} konnte nicht entfernt werden"
 msgid "Could not remove the environment"
 msgstr "Umgebung konnte nicht entfernt werden"
 
-#: src/features/schedules/utils.ts:597
+#: src/features/schedules/utils.ts:603
 msgid "Could not remove the schedule folder: {detail}"
 msgstr "Zeitplan-Ordner konnte nicht entfernt werden: {detail}"
 
@@ -3504,7 +3504,7 @@ msgstr "Aktueller Checkout"
 msgid "Custom"
 msgstr "Benutzerdefiniert"
 
-#: src/features/schedules/utils.ts:75
+#: src/features/schedules/utils.ts:76
 msgid "Custom ({cron})"
 msgstr "Benutzerdefiniert ({cron})"
 
@@ -3552,7 +3552,7 @@ msgstr "Datei ausschneiden"
 msgid "Daily"
 msgstr "Täglich"
 
-#: src/features/schedules/utils.ts:61
+#: src/features/schedules/utils.ts:62
 msgid "Daily at {time}"
 msgstr "Täglich um {time}"
 
@@ -3991,7 +3991,7 @@ msgstr "Nicht speichern"
 #: src/features/inbox/utils.ts:55
 #: src/features/memory/components/note-editor.tsx:113
 #: src/features/remote/components/pair-dialog.tsx:125
-#: src/features/schedules/utils.ts:106
+#: src/features/schedules/utils.ts:107
 #: src/features/settings/components/add-provider-dialog.tsx:311
 #: src/features/threads/constants.ts:24
 msgid "Done"
@@ -4223,11 +4223,15 @@ msgstr "Enter"
 msgid "Enter for a new line"
 msgstr "Enter für neue Zeile"
 
+#: src/lib/persist.ts:596
+msgid "Entries that could not be read"
+msgstr "Einträge, die nicht gelesen werden konnten"
+
 #: src/features/environments/components/environments-section.tsx:59
 msgid "Environment name"
 msgstr "Name der Umgebung"
 
-#: src/features/schedules/utils.ts:322
+#: src/features/schedules/utils.ts:323
 msgid "Environment offline"
 msgstr "Umgebung offline"
 
@@ -4340,7 +4344,7 @@ msgstr "fehlgeschlagen"
 
 #: src/features/inbox/utils.ts:51
 #: src/features/pull-requests/constants.ts:58
-#: src/features/schedules/utils.ts:108
+#: src/features/schedules/utils.ts:109
 #: src/features/sidebar/components/thread-row.tsx:243
 #: src/features/threads/constants.ts:25
 #: src/features/threads/utils.ts:1272
@@ -4567,7 +4571,7 @@ msgstr "Ordner fehlt"
 msgid "Folder name"
 msgstr "Ordnername"
 
-#: src/features/schedules/utils.ts:131
+#: src/features/schedules/utils.ts:132
 msgid "Folder the schedule runs in"
 msgstr "Ordner, in dem der Zeitplan läuft"
 
@@ -5037,7 +5041,7 @@ msgstr "Host oder Alias"
 msgid "Hourly"
 msgstr "Stündlich"
 
-#: src/features/schedules/utils.ts:57
+#: src/features/schedules/utils.ts:58
 msgid "Hourly at :{minute}"
 msgstr "Stündlich bei :{minute}"
 
@@ -5178,7 +5182,7 @@ msgstr "Importiert"
 msgid "Imported from T3 Code"
 msgstr "Aus T3 Code importiert"
 
-#: src/features/schedules/utils.ts:741
+#: src/features/schedules/utils.ts:747
 msgid "Improve {name}"
 msgstr "{name} verbessern"
 
@@ -5562,7 +5566,7 @@ msgstr "Ein eigener Checkout auf einem neuen Branch, damit die Dateien anderer T
 msgid "Its own key must read <0>{0}</0> in its Pair a desktop window. If either key differs, cancel."
 msgstr "Sein eigener Schlüssel muss in seinem Fenster „Desktop koppeln“ <0>{0}</0> lauten. Weicht einer der Schlüssel ab, brich ab."
 
-#: src/features/schedules/utils.ts:312
+#: src/features/schedules/utils.ts:313
 msgid "Its provider instance was deleted; edit the schedule to pick another"
 msgstr "Die Anbieter-Instanz wurde gelöscht; bearbeite den Zeitplan, um eine andere zu wählen"
 
@@ -5570,7 +5574,7 @@ msgstr "Die Anbieter-Instanz wurde gelöscht; bearbeite den Zeitplan, um eine an
 msgid "Its settings, models and secret variables are removed from Mood Code. The config folder stays on disk."
 msgstr "Einstellungen, Modelle und geheime Variablen werden aus Mood Code entfernt. Der Konfigurationsordner bleibt auf der Festplatte."
 
-#: src/features/schedules/utils.ts:426
+#: src/features/schedules/utils.ts:432
 msgid "its thread was deleted"
 msgstr "sein Thread wurde gelöscht"
 
@@ -5659,7 +5663,7 @@ msgstr "Terminal beenden"
 msgid "Kill Terminal"
 msgstr "Terminal beenden"
 
-#: src/lib/persist.ts:588
+#: src/lib/persist.ts:592
 msgid "Kind"
 msgstr "Art"
 
@@ -5926,7 +5930,7 @@ msgid "Makes a new key for this computer and unpairs every phone and desktop."
 msgstr "Erstellt einen neuen Schlüssel für diesen Computer und entkoppelt alle Telefone und Desktops."
 
 #: src/features/schedules/constants.ts:5
-#: src/features/schedules/utils.ts:54
+#: src/features/schedules/utils.ts:55
 msgid "Manual"
 msgstr "Manuell"
 
@@ -6223,7 +6227,7 @@ msgstr "Mood Code vergisst die Befehle, die in seinen Terminals {where} ausgefü
 msgid "Mood Code is up to date."
 msgstr "Mood Code ist auf dem neuesten Stand."
 
-#: src/lib/persist.ts:585
+#: src/lib/persist.ts:589
 msgid "Mood Code no longer has saved prompts. These are the ones you had, kept here so none are lost."
 msgstr "Mood Code hat keine gespeicherten Prompts mehr. Hier stehen deine bisherigen, damit keiner verloren geht."
 
@@ -6428,7 +6432,7 @@ msgstr "Benötigt Xcode, siehe oben."
 
 #: src/features/inbox/utils.ts:25
 #: src/features/inbox/utils.ts:68
-#: src/features/schedules/utils.ts:101
+#: src/features/schedules/utils.ts:102
 msgid "Needs you"
 msgstr "Braucht dich"
 
@@ -7671,7 +7675,7 @@ msgstr "Pausieren"
 
 #: src/features/schedules/components/schedule-panel.tsx:47
 #: src/features/schedules/components/schedule-panel.tsx:50
-#: src/features/schedules/utils.ts:81
+#: src/features/schedules/utils.ts:82
 msgid "Paused"
 msgstr "Pausiert"
 
@@ -7945,7 +7949,7 @@ msgid "Projects on this Mac"
 msgstr "Projekte auf diesem Mac"
 
 #: src/features/threads/utils.ts:1563
-#: src/lib/persist.ts:586
+#: src/lib/persist.ts:590
 msgid "Prompt"
 msgstr "Prompt"
 
@@ -8629,7 +8633,7 @@ msgstr "Fortsetzung: {resumeTime}"
 
 #: src/features/issues/components/gh-setup.tsx:31
 #: src/features/pull-requests/components/pr-detail.tsx:123
-#: src/features/schedules/utils.ts:676
+#: src/features/schedules/utils.ts:682
 msgid "Retry"
 msgstr "Erneut versuchen"
 
@@ -8661,7 +8665,7 @@ msgstr "Datei zeigen"
 #: src/features/threads/components/thread-card.tsx:90
 #: src/features/worktrees/components/project-worktrees-group.tsx:184
 #: src/features/worktrees/components/project-worktrees-group.tsx:188
-#: src/lib/persist.ts:620
+#: src/lib/persist.ts:627
 msgid "Reveal in Finder"
 msgstr "Im Finder zeigen"
 
@@ -8829,7 +8833,7 @@ msgstr "läuft"
 
 #: src/features/inbox/utils.ts:53
 #: src/features/pull-requests/constants.ts:56
-#: src/features/schedules/utils.ts:104
+#: src/features/schedules/utils.ts:105
 #: src/features/simulators/utils.ts:182
 #: src/features/threads/constants.ts:23
 msgid "Running"
@@ -8936,11 +8940,11 @@ msgstr "Gespeichert {when}"
 msgid "Saved in the keychain"
 msgstr "Im Schlüsselbund gespeichert"
 
-#: src/lib/persist.ts:584
+#: src/lib/persist.ts:588
 msgid "Saved prompts"
 msgstr "Gespeicherte Prompts"
 
-#: src/lib/persist.ts:615
+#: src/lib/persist.ts:622
 msgid "Saved prompts were removed"
 msgstr "Gespeicherte Prompts wurden entfernt"
 
@@ -8995,7 +8999,7 @@ msgid "Scheme"
 msgstr "Schema"
 
 #: src/features/memory/constants.ts:20
-#: src/lib/persist.ts:589
+#: src/lib/persist.ts:593
 msgid "Scope"
 msgstr "Bereich"
 
@@ -9671,7 +9675,7 @@ msgstr "Diese Version überspringen"
 msgid "Skipped"
 msgstr "Übersprungen"
 
-#: src/features/schedules/utils.ts:113
+#: src/features/schedules/utils.ts:114
 msgid "Skipped ({reason})"
 msgstr "Übersprungen ({reason})"
 
@@ -9943,8 +9947,8 @@ msgstr "Status"
 msgid "Still missing after the install commands: {names}"
 msgstr "Nach den Installationsbefehlen fehlt noch: {names}"
 
-#: src/features/schedules/utils.ts:112
-#: src/features/schedules/utils.ts:377
+#: src/features/schedules/utils.ts:113
+#: src/features/schedules/utils.ts:381
 msgid "still running"
 msgstr "läuft noch"
 
@@ -10003,7 +10007,7 @@ msgstr "Stoppen …"
 msgid "stopped"
 msgstr "gestoppt"
 
-#: src/features/schedules/utils.ts:110
+#: src/features/schedules/utils.ts:111
 #: src/features/sidebar/components/thread-row.tsx:249
 #: src/features/threads/constants.ts:26
 #: src/features/threads/utils.ts:795
@@ -10191,7 +10195,7 @@ msgstr "Terminal {number}"
 msgid "Terminal bell"
 msgstr "Terminal-Glocke"
 
-#: src/lib/persist.ts:587
+#: src/lib/persist.ts:591
 msgid "Terminal command"
 msgstr "Terminalbefehl"
 
@@ -10277,15 +10281,15 @@ msgstr "Dieser Pfad liegt in keinem Projekt auf dem anderen Computer."
 msgid "That prompt was already sent, so your edit was queued as a new prompt"
 msgstr "Dieser Prompt wurde bereits gesendet, daher wurde deine Änderung als neuer Prompt eingereiht"
 
-#: src/features/schedules/utils.ts:726
+#: src/features/schedules/utils.ts:732
 msgid "That run’s thread no longer exists"
 msgstr "Der Thread dieses Durchlaufs existiert nicht mehr"
 
-#: src/features/schedules/utils.ts:754
+#: src/features/schedules/utils.ts:760
 msgid "The agent did not take the prompt"
 msgstr "Der Agent hat den Prompt nicht angenommen"
 
-#: src/features/schedules/utils.ts:703
+#: src/features/schedules/utils.ts:709
 msgid "The agent finished without proposing new instructions"
 msgstr "Der Agent ist fertig, ohne neue Anweisungen vorzuschlagen"
 
@@ -10409,7 +10413,7 @@ msgstr "Bei der GitHub CLI ist niemand angemeldet"
 msgid "The input dictation records from. Test shows its level."
 msgstr "Der Eingang, von dem das Diktat aufnimmt. Test zeigt seinen Pegel."
 
-#: src/features/schedules/utils.ts:306
+#: src/features/schedules/utils.ts:307
 msgid "The instructions are empty"
 msgstr "Die Anweisungen sind leer"
 
@@ -10505,7 +10509,7 @@ msgstr "Das Telefon wartet nicht mehr"
 msgid "The port must be a number from 1 to 65535."
 msgstr "Der Port muss eine Zahl von 1 bis 65535 sein."
 
-#: src/features/schedules/utils.ts:356
+#: src/features/schedules/utils.ts:360
 msgid "The previous run is still going"
 msgstr "Der vorherige Durchlauf läuft noch"
 
@@ -10839,7 +10843,7 @@ msgstr "zum Starten"
 msgid "Today"
 msgstr "Heute"
 
-#: src/features/schedules/utils.ts:91
+#: src/features/schedules/utils.ts:92
 msgid "today at {clock}"
 msgstr "heute um {clock}"
 
@@ -10890,7 +10894,7 @@ msgstr "Tokens nach Art"
 msgid "Tomorrow"
 msgstr "Morgen"
 
-#: src/features/schedules/utils.ts:92
+#: src/features/schedules/utils.ts:93
 msgid "tomorrow at {clock}"
 msgstr "morgen um {clock}"
 
@@ -11361,7 +11365,7 @@ msgstr "Werktägliche Repo-Prüfung"
 msgid "Weekdays"
 msgstr "Wochentags"
 
-#: src/features/schedules/utils.ts:65
+#: src/features/schedules/utils.ts:66
 msgid "Weekdays at {time}"
 msgstr "Wochentags um {time}"
 
@@ -11374,7 +11378,7 @@ msgstr "Wöchentlich"
 msgid "Weekly · {label}"
 msgstr "Wöchentlich · {label}"
 
-#: src/features/schedules/utils.ts:69
+#: src/features/schedules/utils.ts:70
 msgid "Weekly at {time}"
 msgstr "Wöchentlich um {time}"
 
@@ -11633,7 +11637,7 @@ msgstr "Das simctl von Xcode läuft nicht."
 msgid "Yellow"
 msgstr "Gelb"
 
-#: src/features/schedules/utils.ts:93
+#: src/features/schedules/utils.ts:94
 msgid "yesterday at {clock}"
 msgstr "gestern um {clock}"
 
@@ -11667,19 +11671,19 @@ msgstr "Dein gewähltes Mikrofon ist nicht verbunden. Aufnahme über den Systems
 msgid "Your chosen microphone is not connected. Testing the system default."
 msgstr "Dein gewähltes Mikrofon ist nicht verbunden. Der Systemstandard wird getestet."
 
-#: src/lib/persist.ts:617
+#: src/lib/persist.ts:624
 msgid "Your saved prompts are kept in saved-prompts.md in Mood Code’s data folder."
 msgstr "Deine gespeicherten Prompts liegen in saved-prompts.md im Datenordner von Mood Code."
 
-#: src/lib/persist.ts:666
+#: src/lib/persist.ts:673
 msgid "Your saved state could not be read or moved aside, so changes in this run are not saved. {reason}"
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen oder beiseitegelegt werden, daher werden Änderungen in dieser Sitzung nicht gespeichert. {reason}"
 
-#: src/lib/persist.ts:661
+#: src/lib/persist.ts:668
 msgid "Your saved state could not be read, so Mood Code started fresh."
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen werden, daher startet Mood Code neu."
 
-#: src/lib/persist.ts:660
+#: src/lib/persist.ts:667
 msgid "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen werden, daher startet Mood Code neu. Die alte Datei bleibt als {backup} erhalten."
 

@@ -19,7 +19,11 @@ import { hydrateSchedules, schedulesSnapshot, useSchedules } from '@/features/sc
 import { migrateScheduleThreads } from '@/features/schedules/utils'
 import { parseScript } from '@/features/scripts/utils'
 import { AGENT_OPTIONS, COMMIT_AGENT_OPTIONS, FONT_SIZES } from '@/features/settings/constants'
-import { parseLegacySavedPrompts, savedPromptsMarkdown } from '@/features/settings/saved-prompts'
+import {
+  parseLegacySavedPrompts,
+  savedPromptsMarkdown,
+  unreadableSavedPrompts
+} from '@/features/settings/saved-prompts'
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/store'
 import type { Settings } from '@/features/settings/types'
 import { parseAccess, parseSettingsAdditions } from '@/features/settings/utils'
@@ -577,7 +581,7 @@ const snapshot = (): PersistedState => {
 
 let legacyFormatter: unknown
 let legacySavedPrompts: unknown
-let requestSave: (() => void) | null = null
+let saveNow: (() => Promise<void>) | null = null
 let savedPromptsExport: Promise<string | null> | null = null
 
 const savedPromptsLabels = () => ({
@@ -588,26 +592,29 @@ const savedPromptsLabels = () => ({
   kind: t`Kind`,
   scope: t`Scope`,
   allProjects: t`All projects`,
-  unknownProject: t`A removed project`
+  unknownProject: t`A removed project`,
+  unreadable: t`Entries that could not be read`
 })
 
+// The cleared state is written at once: a launch before a debounced save would export the prompts a second time.
 const exportSavedPrompts = async (): Promise<string | null> => {
   const prompts = parseLegacySavedPrompts(legacySavedPrompts)
-  if (prompts.length === 0) {
+  const unreadable = unreadableSavedPrompts(legacySavedPrompts)
+  if (prompts.length === 0 && unreadable.length === 0) {
     legacySavedPrompts = undefined
     return null
   }
   const names = new Map<string, string>(useWorkspace.getState().projects.map((project) => [project.id, project.name]))
-  const markdown = savedPromptsMarkdown(prompts, (id) => names.get(id) ?? null, savedPromptsLabels())
+  const markdown = savedPromptsMarkdown(prompts, (id) => names.get(id) ?? null, savedPromptsLabels(), unreadable)
   const path = await ipc.savedPromptsExport(markdown)
   legacySavedPrompts = undefined
-  requestSave?.()
+  await saveNow?.().catch((error: unknown) => console.error('Could not save state', error))
   return path
 }
 
 // Runs once per launch in the main window; prompts stay in state.json until the file is written.
 export const watchSavedPromptsExport = () => {
-  if (requestSave === null) return
+  if (saveNow === null) return
   savedPromptsExport ??= exportSavedPrompts()
   savedPromptsExport.then(
     (path) => {
@@ -694,7 +701,10 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
       ipc.saveState(snapshot()).catch((error: unknown) => console.error('Could not save state', error))
     }, 400)
   }
-  requestSave = save
+  saveNow = async () => {
+    clearTimeout(timer)
+    await ipc.saveState(snapshot())
+  }
   useSettings.subscribe(save)
   useLayout.subscribe(save)
   usePlugins.subscribe((state, previous) => {

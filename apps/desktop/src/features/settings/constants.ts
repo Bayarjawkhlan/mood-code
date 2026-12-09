@@ -790,7 +790,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'autoCheckUpdates',
         title: msg`Automatically check for updates`,
-        description: msg`Checks at launch and every 6 hours, and says when a new version is ready to install.`
+        description: msg`Checks at launch and every 6 hours and downloads a new version in the background. The activity bar shows when it is ready to install.`
       }
     ],
     component: 'about',

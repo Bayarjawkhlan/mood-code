@@ -6,6 +6,7 @@ import { useInbox } from '@/features/inbox/utils'
 import { PhoneAccessButton } from '@/features/remote/components/phone-access-button'
 import { useSettingsDialog } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { UpdateItem } from '@/features/updates/components/update-item'
 import { openUsageDashboard } from '@/features/usage/utils'
 import { useNow } from '@/hooks/use-now'
 import { useTranslate } from '@/lib/i18n'
@@ -34,6 +35,7 @@ export const ActivityBar = () => {
       </div>
       <div data-tauri-drag-region='deep' className='min-h-4 w-full flex-1' />
       <div className='flex flex-col items-center gap-1'>
+        <UpdateItem />
         <MoreMenu />
         <PhoneAccessButton />
         <BarButton

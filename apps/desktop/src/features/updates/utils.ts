@@ -1,5 +1,3 @@
-import { t } from '@lingui/core/macro'
-import { toast } from 'sonner'
 import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { ipc } from '@/lib/ipc'
 import type { AppAbout, UpdateInfo } from '@/lib/ipc'
@@ -31,22 +29,7 @@ const fail = (error: unknown, step: UpdateStep, update: UpdateInfo | null) =>
 const isBusy = (status: UpdateStatus) =>
   status.kind === 'checking' || status.kind === 'downloading' || status.kind === 'ready' || status.kind === 'installing'
 
-const announce = (update: UpdateInfo) => {
-  const { skippedUpdateVersion, update: save } = useSettings.getState()
-  if (skippedUpdateVersion === update.version) return
-  save({ skippedUpdateVersion: update.version })
-  const { version } = update
-  toast(t`Mood Code ${version} is available`, {
-    id: 'update-available',
-    duration: 15_000,
-    // The open settings dialog sets pointer-events: none on <body>, which the toaster inherits.
-    className: 'pointer-events-auto',
-    action: {
-      label: t({ message: 'View', context: 'button' }),
-      onClick: () => useSettingsDialog.getState().open('about')
-    }
-  })
-}
+const isSkipped = (update: UpdateInfo) => useSettings.getState().skippedUpdateVersion === update.version
 
 let checking: Promise<void> | null = null
 
@@ -64,7 +47,8 @@ const runCheck = async (automatic: boolean) => {
       lastCheckedAt: checkedAt,
       status: update ? { kind: 'available', update } : { kind: 'upToDate', checkedAt }
     })
-    if (update && automatic) announce(update)
+    // With automatic checks on, a found update downloads at once and the activity bar shows its progress.
+    if (update && useSettings.getState().autoCheckUpdates && !isSkipped(update)) void downloadUpdate(update)
   } catch (error) {
     // A failed background check (offline, no release yet) stays quiet; the next one may work.
     if (automatic) {
@@ -131,3 +115,6 @@ export const watchUpdates = () => {
     stopSettings()
   }
 }
+
+export const skipUpdate = (update: UpdateInfo) =>
+  useSettings.getState().update({ skippedUpdateVersion: update.version })

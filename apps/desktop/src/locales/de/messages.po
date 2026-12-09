@@ -186,7 +186,7 @@ msgstr "{count, plural, one {# Sitzung} other {# Sitzungen}}"
 msgid "{count, plural, one {# subagent running} other {# subagents running}}"
 msgstr "{count, plural, one {# Subagent läuft} other {# Subagenten laufen}}"
 
-#: src/features/shell/components/activity-bar.tsx:107
+#: src/features/shell/components/activity-bar.tsx:109
 msgid "{count, plural, one {# thread needs you or is unread} other {# threads need you or are unread}}"
 msgstr "{count, plural, one {# Thread braucht dich oder ist ungelesen} other {# Threads brauchen dich oder sind ungelesen}}"
 
@@ -267,7 +267,8 @@ msgstr "{displayName}: {detail}"
 msgid "{displayName}: could not read {failed}"
 msgstr "{displayName}: {failed} konnte nicht gelesen werden"
 
-#: src/features/updates/components/about-section.tsx:179
+#: src/features/updates/components/about-section.tsx:152
+#: src/features/updates/components/update-item.tsx:156
 msgid "{downloaded} of {total}"
 msgstr "{downloaded} von {total}"
 
@@ -564,7 +565,7 @@ msgid "{running} of {total} running"
 msgstr "{running} von {total} laufen"
 
 #: src/features/shell/components/quit-handler.tsx:59
-#: src/features/updates/components/about-section.tsx:107
+#: src/features/updates/components/restart-dialog.tsx:29
 msgid "{runningCount, plural, one {# thread is still working and will be stopped.} other {# threads are still working and will be stopped.}}"
 msgstr "{runningCount, plural, one {# Thread arbeitet noch und wird gestoppt.} other {# Threads arbeiten noch und werden gestoppt.}}"
 
@@ -1481,9 +1482,9 @@ msgid "Brings the commits of {branch} into {base}. If the two conflict nothing i
 msgstr "Bringt die Commits von {branch} nach {base}. Gibt es Konflikte, wird nichts gemergt und der Worktree bleibt, wie er ist."
 
 #: src/features/scripts/constants.ts:7
-#: src/features/updates/components/about-section.tsx:297
-#: src/features/updates/components/about-section.tsx:299
-#: src/features/updates/components/about-section.tsx:303
+#: src/features/updates/components/about-section.tsx:270
+#: src/features/updates/components/about-section.tsx:272
+#: src/features/updates/components/about-section.tsx:276
 msgid "Build"
 msgstr "Build"
 
@@ -1552,7 +1553,7 @@ msgstr "Eingabe aus dem Cache"
 #: src/features/themes/components/theme-editor-dialog.tsx:242
 #: src/features/themes/components/theme-picker.tsx:160
 #: src/features/threads/components/edit-from-here-dialog.tsx:55
-#: src/features/updates/components/about-section.tsx:115
+#: src/features/updates/components/restart-dialog.tsx:37
 #: src/features/workspace/components/remove-project-dialog.tsx:50
 #: src/features/worktrees/components/worktree-dialogs.tsx:94
 #: src/features/worktrees/components/worktree-dialogs.tsx:190
@@ -1673,12 +1674,12 @@ msgstr "„Günstigstes“ ist schnell und kostengünstig. Wähle oben Claude od
 msgid "Check again"
 msgstr "Erneut prüfen"
 
-#: src/features/updates/components/about-section.tsx:140
+#: src/features/updates/components/about-section.tsx:113
 msgid "Check for a newer version of Mood Code."
 msgstr "Nach einer neueren Version von Mood Code suchen."
 
 #: src/features/shortcuts/commands.ts:106
-#: src/features/updates/components/about-section.tsx:227
+#: src/features/updates/components/about-section.tsx:200
 msgid "Check for updates"
 msgstr "Nach Updates suchen"
 
@@ -1719,7 +1720,7 @@ msgstr "Version und Anmeldung erneut prüfen"
 msgid "Checked {0}"
 msgstr "{0} geprüft"
 
-#: src/features/updates/components/about-section.tsx:157
+#: src/features/updates/components/about-section.tsx:130
 msgid "Checked at {checkedAt}"
 msgstr "Geprüft um {checkedAt}"
 
@@ -1736,7 +1737,7 @@ msgstr "{0} wird geprüft…"
 msgid "Checking {name}…"
 msgstr "{name} wird geprüft…"
 
-#: src/features/updates/components/about-section.tsx:147
+#: src/features/updates/components/about-section.tsx:120
 msgid "Checking for updates…"
 msgstr "Suche nach Updates…"
 
@@ -1765,8 +1766,8 @@ msgid "Checks"
 msgstr "Checks"
 
 #: src/features/settings/constants.ts:793
-msgid "Checks at launch and every 6 hours, and says when a new version is ready to install."
-msgstr "Sucht beim Start und alle 6 Stunden und meldet, wenn eine neue Version zur Installation bereitsteht."
+msgid "Checks at launch and every 6 hours and downloads a new version in the background. The activity bar shows when it is ready to install."
+msgstr "Sucht beim Start und alle 6 Stunden und lädt eine neue Version im Hintergrund. Die Aktivitätsleiste zeigt, wann sie zur Installation bereitsteht."
 
 #: src/features/pull-requests/components/pr-row.tsx:88
 msgid "Checks failed"
@@ -2468,7 +2469,7 @@ msgstr "Mobile Verbindungen konnten nicht geändert werden"
 msgid "Could not check {0}"
 msgstr "{0} konnte nicht geprüft werden"
 
-#: src/features/updates/components/about-section.tsx:205
+#: src/features/updates/components/about-section.tsx:178
 msgid "Could not check for updates."
 msgstr "Suche nach Updates fehlgeschlagen."
 
@@ -2738,9 +2739,17 @@ msgstr "Unstagen fehlgeschlagen"
 msgid "Could not update {name}"
 msgstr "{name} konnte nicht aktualisiert werden"
 
-#: src/features/updates/components/about-section.tsx:205
+#: src/features/updates/components/update-item.tsx:58
+msgid "Could not update Mood Code"
+msgstr "Mood Code konnte nicht aktualisiert werden"
+
+#: src/features/updates/components/about-section.tsx:178
 msgid "Could not update Mood Code."
 msgstr "Mood Code konnte nicht aktualisiert werden."
+
+#: src/features/updates/components/update-item.tsx:143
+msgid "Could not update to Mood Code {version}"
+msgstr "Update auf Mood Code {version} fehlgeschlagen"
 
 #: src/features/memory/utils.ts:135
 msgid "Could not use that vault folder: {reason}"
@@ -3136,7 +3145,7 @@ msgstr "Automatisch erkennen"
 msgid "Detect icon again"
 msgstr "Symbol neu erkennen"
 
-#: src/features/updates/components/about-section.tsx:303
+#: src/features/updates/components/about-section.tsx:276
 msgid "Development build"
 msgstr "Entwicklungs-Build"
 
@@ -3279,13 +3288,18 @@ msgstr "Pfeil nach unten"
 msgid "Download"
 msgstr "Herunterladen"
 
-#: src/features/updates/components/about-section.tsx:233
+#: src/features/updates/components/about-section.tsx:206
 msgid "Download and install"
 msgstr "Laden und installieren"
 
 #: src/features/settings/components/voice-model-row.tsx:68
 msgid "Download progress"
 msgstr "Download-Fortschritt"
+
+#: src/features/updates/components/update-item.tsx:56
+#: src/features/updates/components/update-item.tsx:185
+msgid "Download update"
+msgstr "Update laden"
 
 #. placeholder {0}: formatMegabytes(done)
 #. placeholder {1}: formatMegabytes(total)
@@ -3305,11 +3319,13 @@ msgstr "{name} wird geladen"
 msgid "Downloading {name}… {percent}%"
 msgstr "{name} wird heruntergeladen … {percent} %"
 
-#: src/features/updates/components/about-section.tsx:94
+#: src/features/updates/components/about-section.tsx:85
+#: src/features/updates/components/update-item.tsx:154
 msgid "Downloading Mood Code {version}"
 msgstr "Mood Code {version} wird heruntergeladen"
 
-#: src/features/updates/components/about-section.tsx:176
+#: src/features/updates/components/about-section.tsx:149
+#: src/features/updates/components/update-item.tsx:59
 msgid "Downloading Mood Code {version}…"
 msgstr "Mood Code {version} wird heruntergeladen…"
 
@@ -4098,7 +4114,7 @@ msgstr "In der Auswahl ausblenden"
 msgid "Hide it from the pickers and the thread list filter. Its threads are kept."
 msgstr "Blendet es in den Auswahlen und im Filter der Thread-Liste aus. Seine Threads bleiben erhalten."
 
-#: src/features/shell/components/activity-bar.tsx:76
+#: src/features/shell/components/activity-bar.tsx:78
 msgid "Hide sidebar"
 msgstr "Seitenleiste ausblenden"
 
@@ -4457,7 +4473,8 @@ msgstr "Installiert. Melde dich an, um es zu nutzen."
 msgid "Installing in a terminal tab. It turns on when the command-line tool is found."
 msgstr "Die Installation läuft in einem Terminal-Tab. Sie wird aktiv, sobald das Kommandozeilen-Tool gefunden wird."
 
-#: src/features/updates/components/about-section.tsx:198
+#: src/features/updates/components/about-section.tsx:171
+#: src/features/updates/components/update-item.tsx:163
 msgid "Installing Mood Code {version}…"
 msgstr "Mood Code {version} wird installiert…"
 
@@ -4728,7 +4745,7 @@ msgstr "Eckige Klammer auf"
 msgid "Left Sidebar"
 msgstr "Linke Seitenleiste"
 
-#: src/features/updates/constants.ts:18
+#: src/features/updates/constants.ts:20
 msgid "Licenses"
 msgstr "Lizenzen"
 
@@ -5085,15 +5102,23 @@ msgstr "Mood Code"
 msgid "Mood Code {remoteVersion} is updating itself there; this Mac reconnects once it restarts."
 msgstr "Mood Code {remoteVersion} aktualisiert sich dort; dieser Mac verbindet sich wieder, sobald es neu gestartet ist."
 
-#: src/features/updates/utils.ts:39
-msgid "Mood Code {version} is available"
-msgstr "Mood Code {version} ist verfügbar"
+#: src/features/updates/components/update-item.tsx:145
+msgid "Mood Code {version}"
+msgstr "Mood Code {version}"
 
-#: src/features/updates/components/about-section.tsx:165
+#: src/features/updates/components/update-item.tsx:54
+msgid "Mood Code {version} — Restart to update"
+msgstr "Mood Code {version} — Zum Aktualisieren neu starten"
+
+#: src/features/updates/components/about-section.tsx:138
 msgid "Mood Code {version} is available."
 msgstr "Mood Code {version} ist verfügbar."
 
-#: src/features/updates/components/about-section.tsx:187
+#: src/features/updates/components/update-item.tsx:141
+msgid "Mood Code {version} is ready"
+msgstr "Mood Code {version} ist bereit"
+
+#: src/features/updates/components/about-section.tsx:160
 msgid "Mood Code {version} is ready."
 msgstr "Mood Code {version} ist bereit."
 
@@ -5105,7 +5130,7 @@ msgstr "Mood Code installiert keine CLIs. Führe das in einem Terminal aus; dies
 msgid "Mood Code forgets the commands run in its terminals {where} and stops suggesting them. Your shell’s own history is not touched."
 msgstr "Mood Code vergisst die Befehle, die in seinen Terminals {where} ausgeführt wurden, und schlägt sie nicht mehr vor. Der Verlauf deiner Shell bleibt unberührt."
 
-#: src/features/updates/components/about-section.tsx:154
+#: src/features/updates/components/about-section.tsx:127
 msgid "Mood Code is up to date."
 msgstr "Mood Code ist auf dem neuesten Stand."
 
@@ -6286,7 +6311,7 @@ msgctxt "key"
 msgid "Page up"
 msgstr "Bild auf"
 
-#: src/features/shell/components/activity-bar.tsx:28
+#: src/features/shell/components/activity-bar.tsx:29
 msgid "Pages"
 msgstr "Seiten"
 
@@ -6934,7 +6959,7 @@ msgstr "Relativ"
 msgid "Relative path"
 msgstr "Relativer Pfad"
 
-#: src/features/updates/constants.ts:17
+#: src/features/updates/constants.ts:19
 msgid "Release notes"
 msgstr "Release Notes"
 
@@ -7112,7 +7137,7 @@ msgid "Replace"
 msgstr "Ersetzen"
 
 #: src/features/shortcuts/commands.ts:114
-#: src/features/updates/constants.ts:19
+#: src/features/updates/constants.ts:21
 msgid "Report an issue"
 msgstr "Problem melden"
 
@@ -7186,12 +7211,13 @@ msgstr "Zurücksetzung: {resetTime}"
 msgid "Restart"
 msgstr "Neu starten"
 
-#: src/features/updates/components/about-section.tsx:190
+#: src/features/updates/components/about-section.tsx:163
 msgid "Restart Mood Code to finish updating."
 msgstr "Starte Mood Code neu, um das Update abzuschließen."
 
-#: src/features/updates/components/about-section.tsx:118
-#: src/features/updates/components/about-section.tsx:242
+#: src/features/updates/components/about-section.tsx:215
+#: src/features/updates/components/restart-dialog.tsx:40
+#: src/features/updates/components/update-item.tsx:181
 msgid "Restart now"
 msgstr "Jetzt neu starten"
 
@@ -7200,7 +7226,7 @@ msgstr "Jetzt neu starten"
 msgid "Restart server"
 msgstr "Server neu starten"
 
-#: src/features/updates/components/about-section.tsx:103
+#: src/features/updates/components/restart-dialog.tsx:25
 msgid "Restart to update?"
 msgstr "Für Update neu starten?"
 
@@ -7871,7 +7897,7 @@ msgstr "Setzt <0>{0}</0>."
 
 #: src/features/settings/components/settings-dialog.tsx:127
 #: src/features/settings/components/settings-dialog.tsx:132
-#: src/features/shell/components/activity-bar.tsx:49
+#: src/features/shell/components/activity-bar.tsx:51
 #: src/features/shell/components/panel-toggles.tsx:44
 msgid "Settings"
 msgstr "Einstellungen"
@@ -8026,7 +8052,7 @@ msgstr "Pull Requests anzeigen"
 msgid "Show scripts"
 msgstr "Skripte anzeigen"
 
-#: src/features/shell/components/activity-bar.tsx:76
+#: src/features/shell/components/activity-bar.tsx:78
 msgid "Show sidebar"
 msgstr "Seitenleiste einblenden"
 
@@ -8177,6 +8203,10 @@ msgstr "Skills"
 #: src/features/settings/constants.ts:333
 msgid "Skip the thread or terminal shown in the window, even while you are in another app."
 msgstr "Lässt den Thread oder das Terminal aus, das im Fenster zu sehen ist, auch wenn du in einer anderen App bist."
+
+#: src/features/updates/components/update-item.tsx:177
+msgid "Skip this version"
+msgstr "Diese Version überspringen"
 
 #: src/features/pull-requests/constants.ts:59
 msgid "Skipped"
@@ -9260,7 +9290,8 @@ msgstr "Versuche ein kürzeres oder anderes Wort."
 #: src/features/formatter/components/download-button.tsx:47
 #: src/features/models/components/picker-models.tsx:111
 #: src/features/settings/components/voice-model-row.tsx:93
-#: src/features/updates/components/about-section.tsx:248
+#: src/features/updates/components/about-section.tsx:221
+#: src/features/updates/components/update-item.tsx:189
 #: src/features/usage/components/usage-dashboard.tsx:170
 msgid "Try again"
 msgstr "Erneut versuchen"
@@ -9355,7 +9386,7 @@ msgstr "Deinstallieren"
 msgid "Uninstall {name}?"
 msgstr "{name} deinstallieren?"
 
-#: src/features/updates/components/about-section.tsx:305
+#: src/features/updates/components/about-section.tsx:278
 msgid "Unknown"
 msgstr "Unbekannt"
 
@@ -9439,16 +9470,16 @@ msgstr "aktualisiert {age}"
 msgid "Updated memory: {label}"
 msgstr "Gedächtnis aktualisiert: {label}"
 
-#: src/features/updates/components/about-section.tsx:287
-#: src/features/updates/components/about-section.tsx:289
+#: src/features/updates/components/about-section.tsx:260
+#: src/features/updates/components/about-section.tsx:262
 msgid "Updates"
 msgstr "Updates"
 
-#: src/features/updates/components/about-section.tsx:75
+#: src/features/updates/components/about-section.tsx:66
 msgid "Updates are off for development builds."
 msgstr "Updates sind für Entwicklungs-Builds aus."
 
-#: src/features/updates/components/about-section.tsx:76
+#: src/features/updates/components/about-section.tsx:67
 msgid "Updates aren’t set up for this build."
 msgstr "Updates sind für diesen Build nicht eingerichtet."
 
@@ -9475,7 +9506,7 @@ msgstr "Aktualisiere…"
 
 #: src/features/settings/components/provider-detail.tsx:212
 #: src/features/settings/constants.ts:652
-#: src/features/shell/components/activity-bar.tsx:40
+#: src/features/shell/components/activity-bar.tsx:42
 #: src/features/usage/components/usage-dashboard.tsx:93
 msgid "Usage"
 msgstr "Nutzung"
@@ -9576,11 +9607,11 @@ msgstr "Wert der Variable"
 msgid "Vault location"
 msgstr "Vault-Speicherort"
 
-#: src/features/updates/components/about-section.tsx:302
+#: src/features/updates/components/about-section.tsx:275
 msgid "Version"
 msgstr "Version"
 
-#: src/features/updates/components/about-section.tsx:283
+#: src/features/updates/components/about-section.tsx:256
 msgid "Version {version}"
 msgstr "Version {version}"
 
@@ -9592,11 +9623,6 @@ msgstr "Versionsverwaltung"
 #: src/features/shortcuts/constants.ts:9
 msgid "View"
 msgstr "Darstellung"
-
-#: src/features/updates/utils.ts:45
-msgctxt "button"
-msgid "View"
-msgstr "Ansehen"
 
 #: src/features/pull-requests/components/pr-toolbar.tsx:143
 msgid "Views"
@@ -9639,7 +9665,7 @@ msgstr "Aufwecken"
 msgid "Web"
 msgstr "Web"
 
-#: src/features/updates/constants.ts:15
+#: src/features/updates/constants.ts:17
 #: src/features/workspace/constants.ts:92
 msgid "Website"
 msgstr "Website"
@@ -9689,6 +9715,10 @@ msgstr "Was der Gedächtnis-Vault über dieses Projekt enthält."
 #: src/features/schedules/components/schedule-dialog.tsx:148
 msgid "What this schedule is for"
 msgstr "Wofür dieser Zeitplan ist"
+
+#: src/features/updates/components/update-item.tsx:172
+msgid "What’s new"
+msgstr "Neuerungen"
 
 #: src/features/settings/constants.ts:328
 #: src/features/settings/constants.ts:334
@@ -9874,7 +9904,8 @@ msgstr "Du kannst diesen Thread lesen; Senden geht erst wieder, wenn der Compute
 msgid "You can restore it from the Trash."
 msgstr "Du kannst es aus dem Papierkorb wiederherstellen."
 
-#: src/features/updates/components/about-section.tsx:168
+#: src/features/updates/components/about-section.tsx:141
+#: src/features/updates/components/update-item.tsx:149
 msgid "You have {currentVersion}."
 msgstr "Du hast {currentVersion}."
 

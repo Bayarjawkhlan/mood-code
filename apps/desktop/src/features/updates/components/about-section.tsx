@@ -1,4 +1,4 @@
-import { Plural, Trans, useLingui } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { de } from 'date-fns/locale'
 import { useEffect, useState } from 'react'
@@ -6,16 +6,6 @@ import { format } from 'date-fns'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { MarkdownLink } from '@/components/markdown-link'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
@@ -31,6 +21,7 @@ import { aboutLinks } from '../constants'
 import { useUpdates } from '../store'
 import type { UpdateStatus } from '../types'
 import { checkForUpdates, downloadUpdate, installUpdate, loadAbout, retryUpdate } from '../utils'
+import { RestartDialog } from './restart-dialog'
 
 const REMARK_PLUGINS = [remarkGfm]
 
@@ -96,30 +87,12 @@ const UpdateRow = ({ about }: { about: AppAbout }) => {
       ) : null}
       {update && status.kind !== 'error' ? <ReleaseNotes update={update} /> : null}
       {update ? (
-        <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
-          <AlertDialogContent size='sm'>
-            <AlertDialogHeader>
-              <AlertDialogTitle>
-                <Trans>Restart to update?</Trans>
-              </AlertDialogTitle>
-              <AlertDialogDescription>
-                <Plural
-                  value={runningCount}
-                  one='# thread is still working and will be stopped.'
-                  other='# threads are still working and will be stopped.'
-                />
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>
-                <Trans>Cancel</Trans>
-              </AlertDialogCancel>
-              <AlertDialogAction autoFocus onClick={() => void installUpdate(update)}>
-                <Trans>Restart now</Trans>
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <RestartDialog
+          open={isConfirming}
+          runningCount={runningCount}
+          onOpenChange={setIsConfirming}
+          onRestart={() => void installUpdate(update)}
+        />
       ) : null}
     </div>
   )

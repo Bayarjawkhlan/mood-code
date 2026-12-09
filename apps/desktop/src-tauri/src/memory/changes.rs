@@ -1,0 +1,225 @@
+use serde::{Deserialize, Serialize};
+
+use super::vault::{Applied, ChangeKind, Undo, Vault};
+use crate::error::{AppError, AppResult};
+
+const LOG_FILE: &str = ".changes.json";
+const KEEP: usize = 200;
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+struct Logged {
+    id: String,
+    at: i64,
+    kind: ChangeKind,
+    label: String,
+    path: String,
+    thread_id: Option<String>,
+    undo: Undo,
+    // Undo is offered only while the note still reads exactly like this.
+    after: Option<String>,
+    undone: bool,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentChange {
+    pub id: String,
+    pub at: i64,
+    pub kind: ChangeKind,
+    pub label: String,
+    pub path: String,
+    pub thread_id: Option<String>,
+    pub can_undo: bool,
+}
+
+impl Vault {
+    // The log is a convenience, so an unreadable one starts over instead of blocking saves.
+    fn log(&self) -> Vec<Logged> {
+        self.read(LOG_FILE)
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
+    }
+
+    fn save_log(&self, log: &[Logged]) -> AppResult<()> {
+        self.write(LOG_FILE, &serde_json::to_string_pretty(log)?)
+    }
+
+    fn can_undo(&self, entry: &Logged) -> bool {
+        !entry.undone && self.note_text(&entry.path) == entry.after
+    }
+
+    pub fn record(&self, changes: &[Applied], thread_id: Option<&str>, at: i64) -> AppResult<()> {
+        if changes.is_empty() {
+            return Ok(());
+        }
+        self.locked(|| {
+            let mut log = self.log();
+            for change in changes {
+                let after = match change.kind {
+                    ChangeKind::Removed => None,
+                    ChangeKind::Added | ChangeKind::Updated => self.note_text(&change.path),
+                };
+                log.insert(
+                    0,
+                    Logged {
+                        id: uuid::Uuid::new_v4().to_string(),
+                        at,
+                        kind: change.kind,
+                        label: change.label.clone(),
+                        path: change.path.clone(),
+                        thread_id: thread_id.map(str::to_string),
+                        undo: change.undo.clone(),
+                        after,
+                        undone: false,
+                    },
+                );
+            }
+            log.truncate(KEEP);
+            self.save_log(&log)
+        })
+    }
+
+    pub fn recent_changes(&self) -> Vec<RecentChange> {
+        self.log()
+            .into_iter()
+            .map(|entry| RecentChange {
+                can_undo: self.can_undo(&entry),
+                id: entry.id,
+                at: entry.at,
+                kind: entry.kind,
+                label: entry.label,
+                path: entry.path,
+                thread_id: entry.thread_id,
+            })
+            .collect()
+    }
+
+    pub fn undo_change(&self, id: &str) -> AppResult<Undo> {
+        self.locked(|| {
+            let entry = self
+                .log()
+                .into_iter()
+                .find(|entry| entry.id == id)
+                .ok_or_else(|| AppError::msg("That change is no longer in the list"))?;
+            if !self.can_undo(&entry) {
+                return Err(AppError::msg(
+                    "The note has changed since, so this can no longer be undone",
+                ));
+            }
+            self.undo_unlocked(&entry.undo)?;
+            self.mark_undone_unlocked(&entry.undo)?;
+            Ok(entry.undo)
+        })
+    }
+
+    pub(super) fn mark_undone_unlocked(&self, undo: &Undo) -> AppResult<()> {
+        let mut log = self.log();
+        let mut changed = false;
+        for entry in log
+            .iter_mut()
+            .filter(|entry| &entry.undo == undo && !entry.undone)
+        {
+            entry.undone = true;
+            changed = true;
+        }
+        if changed { self.save_log(&log) } else { Ok(()) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::vault::Scope;
+    use super::*;
+
+    fn vault() -> (tempfile::TempDir, Vault) {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::new(dir.path().join("vault"));
+        (dir, vault)
+    }
+
+    fn add(vault: &Vault, title: &str) -> Applied {
+        vault
+            .add(&Scope::Notes, None, title, "", "Body.", "2026-12-10")
+            .unwrap()
+    }
+
+    #[test]
+    fn the_log_survives_a_restart_newest_first() {
+        let (_dir, vault) = vault();
+        let first = add(&vault, "First");
+        vault.record(&[first], Some("thread-1"), 1).unwrap();
+        let second = add(&vault, "Second");
+        vault.record(&[second], None, 2).unwrap();
+        let reopened = Vault::new(vault.root());
+        let changes = reopened.recent_changes();
+        assert_eq!(changes.len(), 2);
+        assert_eq!(changes[0].path, "notes/2026-12-10-second");
+        assert_eq!(changes[1].thread_id.as_deref(), Some("thread-1"));
+        assert!(changes.iter().all(|change| change.can_undo));
+        assert!(
+            vault
+                .notes()
+                .iter()
+                .all(|note| !note.path.contains("changes"))
+        );
+    }
+
+    #[test]
+    fn undo_restores_the_note_and_its_index_line_once() {
+        let (_dir, vault) = vault();
+        let added = add(&vault, "Use pnpm");
+        let removed = vault.remove(&added.path).unwrap();
+        vault.record(&[removed], Some("t"), 1).unwrap();
+        assert_eq!(
+            super::super::vault::entry_count(&vault.index_text("notes/index.md").unwrap()),
+            0
+        );
+        let id = vault.recent_changes()[0].id.clone();
+        vault.undo_change(&id).unwrap();
+        assert!(vault.note_text(&added.path).is_some());
+        assert!(
+            vault
+                .index_text("notes/index.md")
+                .unwrap()
+                .contains(&format!("[[{}]]", added.path))
+        );
+        assert!(!vault.recent_changes()[0].can_undo);
+        assert!(vault.undo_change(&id).is_err());
+        assert!(vault.undo_change("missing").is_err());
+    }
+
+    #[test]
+    fn undo_is_withdrawn_once_the_note_changes() {
+        let (_dir, vault) = vault();
+        let added = add(&vault, "Tabs");
+        vault.record(std::slice::from_ref(&added), None, 1).unwrap();
+        vault
+            .save_note(
+                &added.path,
+                &super::super::edit::NoteInput {
+                    title: "Tabs".into(),
+                    label: String::new(),
+                    body: "Two spaces.".into(),
+                },
+                "2026-12-10",
+            )
+            .unwrap();
+        let change = &vault.recent_changes()[0];
+        assert!(!change.can_undo);
+        assert!(vault.undo_change(&change.id).is_err());
+        assert!(vault.note_text(&added.path).is_some());
+    }
+
+    #[test]
+    fn the_thread_lines_undo_marks_the_logged_change() {
+        let (_dir, vault) = vault();
+        let added = add(&vault, "Short answers");
+        vault
+            .record(std::slice::from_ref(&added), Some("t"), 1)
+            .unwrap();
+        vault.undo(&added.undo).unwrap();
+        assert!(!vault.recent_changes()[0].can_undo);
+        assert!(vault.note_text(&added.path).is_none());
+    }
+}

@@ -89,6 +89,7 @@ const curateThread = async (thread: Thread, now: number) => {
   if (!instance) return
   const { curatorModel } = useMemory.getState()
   const request: CurateRequest = {
+    threadId: thread.id,
     account: refOf(instance),
     model: curatorModel.trim() === '' ? null : curatorModel.trim(),
     project: projectOf(thread),

@@ -271,6 +271,7 @@ pub type EventSink = Arc<dyn Fn(SessionEvent) + Send + Sync>;
 #[derive(Default)]
 struct MemoryWatch {
     vault: Option<PathBuf>,
+    thread_id: Option<String>,
     reported: std::collections::HashSet<String>,
 }
 
@@ -294,9 +295,12 @@ impl SinkSlot {
         }
     }
 
-    fn watch_memory(&self, vault: Option<PathBuf>) {
+    fn watch_memory(&self, vault: Option<PathBuf>, thread_id: Option<&str>) {
         if let Ok(mut memory) = self.memory.lock() {
             memory.vault = vault;
+            if let Some(thread_id) = thread_id {
+                memory.thread_id = Some(thread_id.to_string());
+            }
         }
     }
 
@@ -321,11 +325,17 @@ impl SinkSlot {
 
     fn saved_note(&self, output: &str) -> Option<crate::memory::Applied> {
         let mut memory = self.memory.lock().ok()?;
-        let change = crate::memory::saved_by_tool(memory.vault.as_deref()?, output)?;
-        memory
-            .reported
-            .insert(change.path.clone())
-            .then_some(change)
+        let vault = memory.vault.clone()?;
+        let change = crate::memory::saved_by_tool(&vault, output)?;
+        if !memory.reported.insert(change.path.clone()) {
+            return None;
+        }
+        crate::memory::record_changes(
+            &vault,
+            std::slice::from_ref(&change),
+            memory.thread_id.as_deref(),
+        );
+        Some(change)
     }
 }
 

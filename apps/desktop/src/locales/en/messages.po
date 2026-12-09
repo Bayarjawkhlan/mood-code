@@ -2763,7 +2763,7 @@ msgstr "Could not create the worktree: {reason}"
 msgid "Could not delete {0}"
 msgstr "Could not delete {0}"
 
-#: src/features/memory/utils.ts:215
+#: src/features/memory/utils.ts:216
 msgid "Could not delete the note: {reason}"
 msgstr "Could not delete the note: {reason}"
 
@@ -2851,7 +2851,7 @@ msgstr "Could not open the page"
 msgid "Could not open the picker: {reason}"
 msgstr "Could not open the picker: {reason}"
 
-#: src/features/memory/utils.ts:242
+#: src/features/memory/utils.ts:243
 msgid "Could not open the project's notes: {reason}"
 msgstr "Could not open the project's notes: {reason}"
 
@@ -2970,8 +2970,8 @@ msgstr "Could not turn {name} off"
 msgid "Could not turn {name} on"
 msgstr "Could not turn {name} on"
 
-#: src/features/memory/utils.ts:167
-#: src/features/memory/utils.ts:209
+#: src/features/memory/utils.ts:168
+#: src/features/memory/utils.ts:210
 msgid "Could not undo: {reason}"
 msgstr "Could not undo: {reason}"
 
@@ -2995,7 +2995,7 @@ msgstr "Could not update Mood Code."
 msgid "Could not update to Mood Code {version}"
 msgstr "Could not update to Mood Code {version}"
 
-#: src/features/memory/utils.ts:135
+#: src/features/memory/utils.ts:136
 msgid "Could not use that vault folder: {reason}"
 msgstr "Could not use that vault folder: {reason}"
 
@@ -3330,7 +3330,7 @@ msgstr "Delete…"
 msgid "deleted"
 msgstr "deleted"
 
-#: src/features/memory/utils.ts:198
+#: src/features/memory/utils.ts:199
 msgid "Deleted “{label}”"
 msgstr "Deleted “{label}”"
 
@@ -5260,7 +5260,7 @@ msgstr "Memory"
 msgid "Memory is off for every project in Settings → Memory."
 msgstr "Memory is off for every project in Settings → Memory."
 
-#: src/features/memory/utils.ts:182
+#: src/features/memory/utils.ts:183
 msgid "Memory vault folder"
 msgstr "Memory vault folder"
 
@@ -6002,7 +6002,7 @@ msgstr "No models match."
 msgid "No models to show. Hidden models come back in Settings → Providers."
 msgstr "No models to show. Hidden models come back in Settings → Providers."
 
-#: src/features/memory/utils.ts:237
+#: src/features/memory/utils.ts:238
 msgid "No notes for {name} yet"
 msgstr "No notes for {name} yet"
 
@@ -9778,7 +9778,7 @@ msgid "Uncommitted changes"
 msgstr "Uncommitted changes"
 
 #: src/features/memory/components/memory-chat-line.tsx:40
-#: src/features/memory/utils.ts:202
+#: src/features/memory/utils.ts:203
 #: src/features/menu-bar/constants.ts:20
 #: src/features/review-notes/utils.ts:83
 #: src/features/saved-prompts/utils.ts:34

@@ -1,5 +1,7 @@
 mod block;
+mod changes;
 mod curator;
+mod edit;
 pub mod mcp;
 mod vault;
 
@@ -14,6 +16,8 @@ use crate::agents::InstanceRef;
 use crate::error::{AppError, AppResult, blocking};
 use crate::providers::Providers;
 pub use block::with_block;
+pub use changes::RecentChange;
+pub use edit::{FolderInput, NoteInput};
 use vault::Vault;
 pub use vault::{Applied, NoteEntry, ProjectRef, Undo, contains_secret};
 
@@ -254,7 +258,78 @@ pub async fn memory_delete(
     path: String,
 ) -> AppResult<Applied> {
     let vault = Vault::new(vault_dir(&app, &memory)?);
-    blocking(move || vault.remove(&path)).await
+    blocking(move || vault.trash(&path)).await
+}
+
+#[tauri::command]
+pub async fn memory_create(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    folder: FolderInput,
+    note: NoteInput,
+) -> AppResult<String> {
+    let vault = Vault::new(vault_dir(&app, &memory)?);
+    blocking(move || {
+        let scope = vault.folder(&folder)?;
+        vault.create_note(&scope, &note, &mcp::today())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn memory_save(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    path: String,
+    note: NoteInput,
+) -> AppResult<String> {
+    let vault = Vault::new(vault_dir(&app, &memory)?);
+    blocking(move || vault.save_note(&path, &note, &mcp::today())).await
+}
+
+#[tauri::command]
+pub async fn memory_move(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    path: String,
+    folder: FolderInput,
+) -> AppResult<String> {
+    let vault = Vault::new(vault_dir(&app, &memory)?);
+    blocking(move || {
+        let scope = vault.folder(&folder)?;
+        vault.move_note(&path, &scope)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn memory_changes(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+) -> AppResult<Vec<RecentChange>> {
+    let vault = Vault::new(vault_dir(&app, &memory)?);
+    blocking(move || Ok(vault.recent_changes())).await
+}
+
+#[tauri::command]
+pub async fn memory_undo_change(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    id: String,
+) -> AppResult<Undo> {
+    let vault = Vault::new(vault_dir(&app, &memory)?);
+    blocking(move || vault.undo_change(&id)).await
+}
+
+fn now_ms() -> i64 {
+    chrono::Utc::now().timestamp_millis()
+}
+
+// The thread's chat line already shows the change, so a log that cannot be written must not fail the save.
+pub fn record_changes(vault: &std::path::Path, changes: &[Applied], thread_id: Option<&str>) {
+    if let Err(error) = Vault::new(vault).record(changes, thread_id, now_ms()) {
+        eprintln!("Could not record memory changes: {error}");
+    }
 }
 
 #[tauri::command]
@@ -266,6 +341,8 @@ pub async fn memory_undo(app: AppHandle, memory: State<'_, Memory>, undo: Undo) 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CurateRequest {
+    #[serde(default)]
+    pub thread_id: Option<String>,
     pub account: InstanceRef,
     pub model: Option<String>,
     pub project: Option<ProjectInput>,
@@ -341,13 +418,16 @@ pub async fn memory_curate(
     let model = request.model.filter(|model| !model.trim().is_empty());
     let raw = curator::run(&runtime, model.as_deref(), &input).await?;
     let changes = curator::parse_changes(&raw)?;
+    let thread_id = request.thread_id;
     blocking(move || {
-        Ok(apply_changes(
-            &Vault::new(root),
+        let applied = apply_changes(
+            &Vault::new(&root),
             &changes,
             project.as_ref(),
             &mcp::today(),
-        ))
+        );
+        record_changes(&root, &applied, thread_id.as_deref());
+        Ok(applied)
     })
     .await
 }

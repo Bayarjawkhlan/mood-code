@@ -86,7 +86,10 @@ impl Session {
         let ledger = SharedLedger::new(provider_id);
         ledger.lock().roots = state.roots();
         let sink = SinkSlot::new(sink);
-        sink.watch_memory(state.memory.as_ref().map(|memory| memory.vault.clone()));
+        sink.watch_memory(
+            state.memory.as_ref().map(|memory| memory.vault.clone()),
+            None,
+        );
         Arc::new(Self {
             sink,
             ledger,
@@ -324,9 +327,10 @@ impl SessionHost {
         };
 
         let mut state = session.state.lock().await;
-        session
-            .sink
-            .watch_memory(memory.as_ref().map(|memory| memory.vault.clone()));
+        session.sink.watch_memory(
+            memory.as_ref().map(|memory| memory.vault.clone()),
+            Some(&request.session_id),
+        );
         state.memory = memory;
         state.tools = tools;
         if state.account != request.account {

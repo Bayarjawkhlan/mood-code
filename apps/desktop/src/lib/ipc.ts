@@ -513,9 +513,37 @@ export type MemoryUndo = {
 }
 export type MemoryChangeKind = 'added' | 'updated' | 'removed'
 export type MemoryChange = { kind: MemoryChangeKind; label: string; path: string; undo: MemoryUndo }
-// `scope` is `me`, `notes` or a project's slug; `file` is the absolute path for the editor.
-export type MemoryNote = { path: string; file: string; scope: string; label: string; date: string | null }
+// `scope` is `me`, `notes` or a project's slug; `file` is the absolute path. `body` leaves out the front matter and
+// the title heading; `properties` leaves out `by`, which `byUser` reports.
+export type MemoryNote = {
+  path: string
+  file: string
+  scope: string
+  title: string
+  label: string
+  date: string | null
+  body: string
+  properties: Array<{ key: string; value: string }>
+  byUser: boolean
+}
+// `folder` is a vault folder whose project is no longer in the app.
+export type MemoryFolder =
+  | { type: 'me' }
+  | { type: 'notes' }
+  | { type: 'project'; name: string; path: string }
+  | { type: 'folder'; slug: string }
+export type MemoryNoteInput = { title: string; label: string; body: string }
+export type MemoryRecentChange = {
+  id: string
+  at: number
+  kind: MemoryChangeKind
+  label: string
+  path: string
+  threadId: string | null
+  canUndo: boolean
+}
 export type CurateRequest = {
+  threadId: string
   account: AccountRef
   model: string | null
   project: MemoryProject | null
@@ -1092,8 +1120,16 @@ export const ipc = {
   memoryNotes: () => invoke<Array<MemoryNote>>('memory_notes'),
   // Project path → its vault folder; a project that never ran a thread with memory is missing.
   memoryProjectFolders: (paths: Array<string>) => invoke<Record<string, string>>('memory_project_folders', { paths }),
+  // Moves the note to the Trash; the change's undo writes it back.
   memoryDelete: (path: string) => invoke<MemoryChange>('memory_delete', { path }),
   memoryUndo: (undo: MemoryUndo) => invoke<void>('memory_undo', { undo }),
+  // These three resolve to the note's path, which changes with a new title or folder.
+  memoryCreate: (folder: MemoryFolder, note: MemoryNoteInput) => invoke<string>('memory_create', { folder, note }),
+  memorySave: (path: string, note: MemoryNoteInput) => invoke<string>('memory_save', { path, note }),
+  memoryMove: (path: string, folder: MemoryFolder) => invoke<string>('memory_move', { path, folder }),
+  memoryChanges: () => invoke<Array<MemoryRecentChange>>('memory_changes'),
+  // Resolves to the undone change's undo record, so the thread's line can show it as undone too.
+  memoryUndoChange: (id: string) => invoke<MemoryUndo>('memory_undo_change', { id }),
   // Runs the curator once; resolves to the changes it made, usually none.
   memoryCurate: (request: CurateRequest) => invoke<Array<MemoryChange>>('memory_curate', { request }),
   remoteStatus: () => invoke<RemoteStatus>('remote_status'),

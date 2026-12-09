@@ -32,6 +32,14 @@ Hydration is easy to break: `src/main.tsx` loads the route's lazy chunk before h
 React's image preload hints out of `#root` into the head. It also preloads the Geist font file, which keeps the home
 page's first paint fast.
 
+## Screenshots
+
+Every product picture on the site is a shot id from `scripts/shots/shots.json`: the page it sits on, the device, its
+display width and what the app shows in it. `src/components/screenshot.tsx` renders a shot as an AVIF and WebP
+`<picture>` once `src/data/shot-manifest.json` lists it, and the HTML demo passed as `standIn` until then. Phone shots
+sit in a CSS iPhone frame. The capture steps (a demo profile from `pnpm shots:seed`, never real data) and
+`pnpm shots:encode` are in [scripts/shots/README.md](../../scripts/shots/README.md).
+
 ## `SITE_URL`
 
 Set `SITE_URL` (for example `https://mood-code.pages.dev`) when building for production. It adds canonical links and

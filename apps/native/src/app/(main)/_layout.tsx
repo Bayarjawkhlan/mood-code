@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro'
-import { CAPABILITY_INBOX } from '@mood-code/protocol'
+import { CAPABILITY_INBOX, CAPABILITY_SCHEDULES } from '@mood-code/protocol'
 import { router } from 'expo-router'
 import { NativeTabs } from 'expo-router/native-tabs'
 
@@ -13,6 +13,7 @@ export default function MainTabs() {
   const theme = useTheme()
   const { t } = useLingui()
   const hasInbox = useKnownCapability(CAPABILITY_INBOX)
+  const hasSchedules = useKnownCapability(CAPABILITY_SCHEDULES)
   const badge = useInbox((state) => badgeText(state.inbox?.count ?? 0))
   return (
     <NativeTabs tintColor={theme.tint} labelStyle={{ fontFamily: FONTS.medium }} minimizeBehavior='never'>
@@ -24,6 +25,10 @@ export default function MainTabs() {
         <NativeTabs.Trigger.Label>{t`Inbox`}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf='tray' md='inbox' />
         <NativeTabs.Trigger.Badge hidden={badge === null}>{badge ?? undefined}</NativeTabs.Trigger.Badge>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name='schedules' hidden={!hasSchedules}>
+        <NativeTabs.Trigger.Label>{t`Schedules`}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf='clock.arrow.circlepath' md='schedule' />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name='pulls'>
         <NativeTabs.Trigger.Label>{t`Pulls`}</NativeTabs.Trigger.Label>

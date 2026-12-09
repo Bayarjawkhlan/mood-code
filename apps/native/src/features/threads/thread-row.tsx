@@ -117,7 +117,7 @@ export const ThreadRow = memo(function ThreadRow({ thread, project, environment,
   const faded = thread.status === 'running'
   const queued = thread.queued
   const preview = thread.preview || ' '
-  const projectName = project?.name ?? t`No project`
+  const projectName = thread.scheduleId ? t`Schedule run` : (project?.name ?? t`No project`)
   const actions = useRowAccessibilityActions(thread)
   return (
     <SwipeRow thread={thread} primary={swipe}>

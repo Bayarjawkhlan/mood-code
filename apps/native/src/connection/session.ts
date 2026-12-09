@@ -40,6 +40,7 @@ import {
 import { resetGit } from '@/stores/git'
 import { resetInbox } from '@/stores/inbox'
 import { resetPullRequests } from '@/stores/pull-requests'
+import { resetSchedules } from '@/stores/schedules'
 import { resetThreads } from '@/stores/threads'
 import { resetTranscripts } from '@/stores/transcripts'
 
@@ -332,6 +333,7 @@ export function switchDesktop(id: string) {
   resetTranscripts()
   resetPullRequests()
   resetInbox()
+  resetSchedules()
   resetGit()
   useConnection.setState({ hello: null })
   setSettings({ activeDesktopId: id })
@@ -356,6 +358,7 @@ export async function forgetDesktop(id: string) {
   resetTranscripts()
   resetPullRequests()
   resetInbox()
+  resetSchedules()
   resetGit()
   useConnection.setState({ hello: null })
   setSettings({ activeDesktopId: desktops[0]?.id ?? null })
@@ -495,6 +498,7 @@ export async function startPairing(link: PairLink) {
     resetTranscripts()
     resetPullRequests()
     resetInbox()
+    resetSchedules()
     resetGit()
     const desktops = [...useConnection.getState().desktops.filter((desktop) => desktop.id !== record.id), record]
     useConnection.setState({ desktops })

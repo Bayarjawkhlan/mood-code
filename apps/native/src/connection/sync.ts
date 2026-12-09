@@ -1,9 +1,10 @@
-import { CAPABILITY_INBOX, type Event } from '@mood-code/protocol'
+import { CAPABILITY_INBOX, CAPABILITY_SCHEDULES, type Event } from '@mood-code/protocol'
 import type { ProtocolClient } from '@mood-code/protocol/client'
 
 import { noticeThreadChange } from '@/stores/alerts'
 import { useConnection } from '@/stores/connection'
 import { setInbox } from '@/stores/inbox'
+import { setSchedules } from '@/stores/schedules'
 import { setServerSettings } from '@/stores/server-settings'
 import { patchThread, removeThread, setThreads, upsertThread, useThreads } from '@/stores/threads'
 import {
@@ -115,6 +116,10 @@ function handleEvent(event: Event) {
       assertShape(isRecord(event.inbox) && Array.isArray(event.inbox.needsYou), event.type)
       setInbox(event.inbox)
       return
+    case 'schedulesChanged':
+      assertShape(Array.isArray(event.schedules), event.type)
+      setSchedules(event.schedules)
+      return
     case 'serverSettingsChanged':
       assertShape(
         isRecord(event.settings) && Array.isArray(event.settings.accounts) && Array.isArray(event.settings.toggles),
@@ -157,6 +162,16 @@ async function loadInbox(client: ProtocolClient) {
   if (client === active) setInbox(inbox)
 }
 
+async function loadSchedules(client: ProtocolClient) {
+  if (!supports(CAPABILITY_SCHEDULES)) return
+  const { schedules } = await client.request({ type: 'listSchedules' })
+  if (client === active) setSchedules(schedules)
+}
+
+export async function refreshSchedules() {
+  if (active) await loadSchedules(active)
+}
+
 export async function refreshInbox() {
   if (active) await Promise.all([loadInitial(active), loadInbox(active)])
 }
@@ -179,6 +194,7 @@ export function attachClient(
   })
   void loadInitial(client).catch(onFault)
   void loadInbox(client).catch(() => undefined)
+  void loadSchedules(client).catch(() => undefined)
   for (const threadId of watched.keys()) void rewatch(client, threadId)
 }
 

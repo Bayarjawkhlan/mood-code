@@ -65,10 +65,19 @@ msgstr "{count}w"
 msgid "{count}y"
 msgstr "{count}y"
 
+#: src/app/schedule/[scheduleId].tsx:54
+msgid "{date}, {status}"
+msgstr "{date}, {status}"
+
+#: src/app/schedule/[scheduleId].tsx:54
+msgid "{date}, {status}, {duration}"
+msgstr "{date}, {status}, {duration}"
+
 #: src/features/usage/utils.ts:37
 msgid "{days}d {restHours}h"
 msgstr "{days}d {restHours}h"
 
+#: src/features/schedules/utils.ts:31
 #: src/features/usage/utils.ts:34
 #: src/lib/time.ts:45
 msgid "{hours}h {rest}m"
@@ -77,6 +86,10 @@ msgstr "{hours}h {rest}m"
 #: src/features/chat/chat-item.tsx:39
 msgid "{imageCount, plural, one {# image} other {# images}}"
 msgstr "{imageCount, plural, one {# image} other {# images}}"
+
+#: src/features/schedules/utils.ts:28
+msgid "{minutes} min"
+msgstr "{minutes} min"
 
 #: src/features/usage/utils.ts:31
 msgid "{minutes}m"
@@ -105,6 +118,10 @@ msgstr "{name} is {size} and can’t be shown as text."
 #: src/app/new-thread.tsx:270
 msgid "{name} on {environment}"
 msgstr "{name} on {environment}"
+
+#: src/app/(main)/schedules.tsx:41
+msgid "{name}, new run"
+msgstr "{name}, new run"
 
 #: src/app/thread/[threadId]/diff.tsx:64
 msgid "{path} · +{added} −{removed}"
@@ -142,6 +159,7 @@ msgstr "{shareText} of tokens · {tokens} tokens"
 msgid "{title} · {reason}"
 msgstr "{title} · {reason}"
 
+#: src/features/schedules/utils.ts:26
 #: src/lib/time.ts:39
 msgid "{total}s"
 msgstr "{total}s"
@@ -149,6 +167,10 @@ msgstr "{total}s"
 #: src/app/settings/appearance.tsx:181
 msgid "{value} pt"
 msgstr "{value} pt"
+
+#: src/app/(main)/schedules.tsx:59
+msgid "{when} · Last run {lastStatus}, {lastAge}"
+msgstr "{when} · Last run {lastStatus}, {lastAge}"
 
 #: src/app/pull/index.tsx:111
 msgid "{who} merged this {when}"
@@ -202,6 +224,10 @@ msgstr "About Mood Code"
 #: src/app/settings/thread-behavior.tsx:16
 msgid "Actions"
 msgstr "Actions"
+
+#: src/app/(main)/schedules.tsx:55
+msgid "Active"
+msgstr "Active"
 
 #: src/app/pull/index.tsx:384
 msgid "Activity"
@@ -306,7 +332,7 @@ msgid "Archived threads"
 msgstr "Archived threads"
 
 #: src/app/new-thread.tsx:383
-#: src/app/thread/[threadId]/index.tsx:227
+#: src/app/thread/[threadId]/index.tsx:230
 msgid "Ask anything…"
 msgstr "Ask anything…"
 
@@ -695,6 +721,10 @@ msgstr "Cost over time"
 msgid "Could not attach the photo"
 msgstr "Could not attach the photo"
 
+#: src/features/schedules/schedule-menu.tsx:39
+msgid "Could not change the schedule"
+msgstr "Could not change the schedule"
+
 #: src/features/settings/server-settings.tsx:83
 msgid "Could not change the setting"
 msgstr "Could not change the setting"
@@ -735,7 +765,11 @@ msgstr "Could not load the desktop’s settings"
 msgid "Could not load the diff"
 msgstr "Could not load the diff"
 
-#: src/app/thread/[threadId]/index.tsx:181
+#: src/app/schedule/[scheduleId].tsx:128
+msgid "Could not load the History"
+msgstr "Could not load the History"
+
+#: src/app/thread/[threadId]/index.tsx:184
 msgid "Could not load this thread"
 msgstr "Could not load this thread"
 
@@ -758,6 +792,10 @@ msgstr "Could not read the changes"
 #: src/app/settings/usage.tsx:269
 msgid "Could not refresh; showing the last values read."
 msgstr "Could not refresh; showing the last values read."
+
+#: src/features/schedules/schedule-menu.tsx:28
+msgid "Could not run the schedule"
+msgstr "Could not run the schedule"
 
 #: src/app/settings/provider-accounts.tsx:49
 msgid "Could not sign out"
@@ -906,6 +944,7 @@ msgid "Dismisses the message"
 msgstr "Dismisses the message"
 
 #: src/features/chat/chat-item.tsx:143
+#: src/features/schedules/utils.ts:40
 msgid "Done"
 msgstr "Done"
 
@@ -952,6 +991,7 @@ msgstr "Extra high"
 
 #: src/features/chat/chat-item.tsx:144
 #: src/features/pull-requests/badges.tsx:31
+#: src/features/schedules/utils.ts:42
 msgid "Failed"
 msgstr "Failed"
 
@@ -961,7 +1001,7 @@ msgid "File actions"
 msgstr "File actions"
 
 #: src/app/thread/[threadId]/files.tsx:235
-#: src/app/thread/[threadId]/index.tsx:258
+#: src/app/thread/[threadId]/index.tsx:261
 msgid "Files"
 msgstr "Files"
 
@@ -1079,6 +1119,10 @@ msgstr "Hide keyboard"
 msgid "High"
 msgstr "High"
 
+#: src/app/schedule/[scheduleId].tsx:156
+msgid "History"
+msgstr "History"
+
 #: src/app/settings/notifications.tsx:16
 msgid "In-app alerts"
 msgstr "In-app alerts"
@@ -1087,7 +1131,7 @@ msgstr "In-app alerts"
 msgid "Inactivity does not settle a thread whose last reply you have not opened."
 msgstr "Inactivity does not settle a thread whose last reply you have not opened."
 
-#: src/app/(main)/_layout.tsx:24
+#: src/app/(main)/_layout.tsx:25
 msgid "Inbox"
 msgstr "Inbox"
 
@@ -1186,15 +1230,23 @@ msgstr "Loading pull request…"
 msgid "Loading pull requests…"
 msgstr "Loading pull requests…"
 
+#: src/app/(main)/schedules.tsx:118
+msgid "Loading schedules…"
+msgstr "Loading schedules…"
+
 #: src/app/thread/[threadId]/diff.tsx:96
 msgid "Loading the diff…"
 msgstr "Loading the diff…"
+
+#: src/app/schedule/[scheduleId].tsx:133
+msgid "Loading the History…"
+msgstr "Loading the History…"
 
 #: src/app/(main)/inbox.tsx:80
 msgid "Loading the Inbox…"
 msgstr "Loading the Inbox…"
 
-#: src/app/thread/[threadId]/index.tsx:178
+#: src/app/thread/[threadId]/index.tsx:181
 msgid "Loading the thread…"
 msgstr "Loading the thread…"
 
@@ -1256,7 +1308,7 @@ msgstr "Merge #{number}?"
 msgid "Merged"
 msgstr "Merged"
 
-#: src/app/thread/[threadId]/index.tsx:228
+#: src/app/thread/[threadId]/index.tsx:231
 msgid "Message"
 msgstr "Message"
 
@@ -1307,6 +1359,7 @@ msgid "needs SSH for now"
 msgstr "needs SSH for now"
 
 #: src/app/(main)/inbox.tsx:30
+#: src/features/schedules/utils.ts:35
 msgid "Needs you"
 msgstr "Needs you"
 
@@ -1319,7 +1372,7 @@ msgstr "Needs your answer"
 msgid "Neutral"
 msgstr "Neutral"
 
-#: src/app/(main)/_layout.tsx:34
+#: src/app/(main)/_layout.tsx:39
 #: src/app/new-thread.tsx:301
 msgid "New thread"
 msgstr "New thread"
@@ -1345,6 +1398,10 @@ msgstr "New threads start with this account and model. The desktop’s project s
 #: src/app/new-thread.tsx:365
 msgid "New worktree from {branch}"
 msgstr "New worktree from {branch}"
+
+#: src/app/(main)/schedules.tsx:33
+msgid "Next run in {next}"
+msgstr "Next run in {next}"
 
 #: src/app/(onboarding)/welcome.tsx:176
 msgid "No account. The phone talks only to your computer, encrypted."
@@ -1404,7 +1461,7 @@ msgstr "No matching pull requests"
 msgid "No matching threads"
 msgstr "No matching threads"
 
-#: src/app/thread/[threadId]/index.tsx:204
+#: src/app/thread/[threadId]/index.tsx:207
 msgid "No messages yet."
 msgstr "No messages yet."
 
@@ -1432,6 +1489,14 @@ msgstr "No project matches."
 #: src/app/new-thread.tsx:281
 msgid "No projects on this desktop yet. Add one in Mood Code on the desktop."
 msgstr "No projects on this desktop yet. Add one in Mood Code on the desktop."
+
+#: src/app/schedule/[scheduleId].tsx:134
+msgid "No runs yet"
+msgstr "No runs yet"
+
+#: src/app/(main)/schedules.tsx:122
+msgid "No schedules yet"
+msgstr "No schedules yet"
 
 #: src/app/thread/[threadId]/index.tsx:70
 msgid "No shells are open for {projectName} yet."
@@ -1469,7 +1534,7 @@ msgstr "Not now"
 msgid "Not paired"
 msgstr "Not paired"
 
-#: src/app/thread/[threadId]/index.tsx:230
+#: src/app/thread/[threadId]/index.tsx:233
 msgid "Not sent"
 msgstr "Not sent"
 
@@ -1535,6 +1600,7 @@ msgid "Offline. Input resumes when the desktop reconnects."
 msgstr "Offline. Input resumes when the desktop reconnects."
 
 #: src/app/new-thread.tsx:333
+#: src/app/schedule/[scheduleId].tsx:43
 msgid "on {environment}"
 msgstr "on {environment}"
 
@@ -1581,10 +1647,18 @@ msgstr "Open the last thread"
 msgid "Opening…"
 msgstr "Opening…"
 
+#: src/app/(main)/schedules.tsx:42
+msgid "Opens its History"
+msgstr "Opens its History"
+
 #: src/components/alert-banner.tsx:51
 #: src/features/pull-requests/pr-row.tsx:33
 msgid "Opens the pull request"
 msgstr "Opens the pull request"
+
+#: src/app/schedule/[scheduleId].tsx:55
+msgid "Opens the run"
+msgstr "Opens the run"
 
 #: src/features/chat/chat-item.tsx:160
 msgid "Opens the sub-thread"
@@ -1635,6 +1709,15 @@ msgstr "Paste link"
 #: src/app/(onboarding)/scan.tsx:35
 msgid "Paste the link instead"
 msgstr "Paste the link instead"
+
+#: src/features/schedules/schedule-menu.tsx:19
+msgid "Pause"
+msgstr "Pause"
+
+#: src/app/(main)/schedules.tsx:33
+#: src/app/(main)/schedules.tsx:55
+msgid "Paused"
+msgstr "Paused"
 
 #: src/app/settings/index.tsx:61
 #: src/app/settings/microphone.tsx:53
@@ -1702,7 +1785,7 @@ msgstr "Pull requests need a newer desktop app"
 msgid "Pull requests show for projects whose git remote is on GitHub."
 msgstr "Pull requests show for projects whose git remote is on GitHub."
 
-#: src/app/(main)/_layout.tsx:29
+#: src/app/(main)/_layout.tsx:34
 msgid "Pulls"
 msgstr "Pulls"
 
@@ -1754,9 +1837,13 @@ msgstr "Pushes {branch} to {remote} and sets it as the upstream. It is never for
 msgid "Pushes {branch} to {upstream}. It is never forced."
 msgstr "Pushes {branch} to {upstream}. It is never forced."
 
-#: src/app/thread/[threadId]/index.tsx:229
+#: src/app/thread/[threadId]/index.tsx:232
 msgid "Queue message"
 msgstr "Queue message"
+
+#: src/app/schedule/[scheduleId].tsx:43
+msgid "Ran late"
+msgstr "Ran late"
 
 #: src/app/settings/usage.tsx:236
 msgid "Range"
@@ -1826,6 +1913,10 @@ msgstr "Resets in {until}"
 msgid "Restore"
 msgstr "Restore"
 
+#: src/features/schedules/schedule-menu.tsx:19
+msgid "Resume"
+msgstr "Resume"
+
 #: src/features/pairing/offline-banner.tsx:61
 msgid "Retry now"
 msgstr "Retry now"
@@ -1868,17 +1959,30 @@ msgstr "Right"
 msgid "Run a command?"
 msgstr "Run a command?"
 
+#: src/app/schedule/[scheduleId].tsx:134
+msgid "Run it now from the menu to try it."
+msgstr "Run it now from the menu to try it."
+
+#: src/features/schedules/schedule-menu.tsx:19
+msgid "Run now"
+msgstr "Run now"
+
 #: src/features/threads/environment-menu.tsx:90
 msgid "Run the agent on"
 msgstr "Run the agent on"
 
 #: src/features/pull-requests/badges.tsx:29
+#: src/features/schedules/utils.ts:38
 msgid "Running"
 msgstr "Running"
 
 #: src/features/threads/environment-menu.tsx:72
 msgid "Runs on"
 msgstr "Runs on"
+
+#: src/app/(main)/schedules.tsx:33
+msgid "Runs only when started"
+msgstr "Runs only when started"
 
 #: src/features/chat/chat-item.tsx:230
 msgid "Saved to memory: {summary}"
@@ -1896,6 +2000,32 @@ msgstr "Scan QR code"
 #: src/app/pair.tsx:117
 msgid "Scan the code on your computer again."
 msgstr "Scan the code on your computer again."
+
+#: src/app/schedule/[scheduleId].tsx:155
+msgid "Schedule"
+msgstr "Schedule"
+
+#: src/app/(main)/schedules.tsx:66
+#: src/app/schedule/[scheduleId].tsx:160
+msgid "Schedule actions"
+msgstr "Schedule actions"
+
+#: src/app/thread/[threadId]/index.tsx:147
+#: src/features/threads/thread-row.tsx:120
+msgid "Schedule run"
+msgstr "Schedule run"
+
+#: src/app/(main)/_layout.tsx:30
+msgid "Schedules"
+msgstr "Schedules"
+
+#: src/app/(main)/schedules.tsx:123
+msgid "Schedules are made on the desktop, in its Schedules page. They show here to watch and run."
+msgstr "Schedules are made on the desktop, in its Schedules page. They show here to watch and run."
+
+#: src/app/(main)/schedules.tsx:112
+msgid "Schedules need a newer desktop app"
+msgstr "Schedules need a newer desktop app"
 
 #: src/app/settings/archived.tsx:140
 msgid "Search archived threads"
@@ -1922,7 +2052,7 @@ msgstr "Search threads"
 msgid "Security"
 msgstr "Security"
 
-#: src/app/thread/[threadId]/index.tsx:229
+#: src/app/thread/[threadId]/index.tsx:232
 msgid "Send"
 msgstr "Send"
 
@@ -1942,6 +2072,7 @@ msgstr "Session"
 #: src/app/(main)/inbox.tsx:64
 #: src/app/(main)/index.tsx:192
 #: src/app/(main)/pulls.tsx:149
+#: src/app/(main)/schedules.tsx:102
 #: src/app/settings/index.tsx:29
 msgid "Settings"
 msgstr "Settings"
@@ -2038,6 +2169,7 @@ msgid "Simulators"
 msgstr "Simulators"
 
 #: src/features/pull-requests/badges.tsx:32
+#: src/features/schedules/utils.ts:46
 msgid "Skipped"
 msgstr "Skipped"
 
@@ -2098,7 +2230,7 @@ msgstr "Start a thread without a project"
 msgid "Start new threads in the project’s own folder."
 msgstr "Start new threads in the project’s own folder."
 
-#: src/app/thread/[threadId]/index.tsx:197
+#: src/app/thread/[threadId]/index.tsx:200
 msgid "Start of the thread"
 msgstr "Start of the thread"
 
@@ -2131,11 +2263,12 @@ msgid "Stop the turn"
 msgstr "Stop the turn"
 
 #: src/features/chat/chat-item.tsx:145
+#: src/features/schedules/utils.ts:44
 msgid "Stopped"
 msgstr "Stopped"
 
 #: src/app/thread/[threadId]/index.tsx:144
-#: src/app/thread/[threadId]/index.tsx:145
+#: src/app/thread/[threadId]/index.tsx:147
 msgid "Sub-thread"
 msgstr "Sub-thread"
 
@@ -2199,7 +2332,7 @@ msgstr "Terminal"
 msgid "Terminal {count}"
 msgstr "Terminal {count}"
 
-#: src/app/thread/[threadId]/index.tsx:252
+#: src/app/thread/[threadId]/index.tsx:255
 msgid "Terminals"
 msgstr "Terminals"
 
@@ -2417,7 +2550,7 @@ msgstr "Thread"
 msgid "Thread behavior"
 msgstr "Thread behavior"
 
-#: src/app/(main)/_layout.tsx:20
+#: src/app/(main)/_layout.tsx:21
 msgid "Threads"
 msgstr "Threads"
 
@@ -2456,11 +2589,12 @@ msgstr "Transcribes on"
 #: src/app/(main)/pulls.tsx:234
 #: src/app/pair.tsx:173
 #: src/app/pull/index.tsx:162
+#: src/app/schedule/[scheduleId].tsx:130
 #: src/app/thread/[threadId]/changes.tsx:70
 #: src/app/thread/[threadId]/diff.tsx:88
 #: src/app/thread/[threadId]/file.tsx:117
 #: src/app/thread/[threadId]/files.tsx:213
-#: src/app/thread/[threadId]/index.tsx:183
+#: src/app/thread/[threadId]/index.tsx:186
 msgid "Try again"
 msgstr "Try again"
 
@@ -2508,6 +2642,10 @@ msgstr "Up"
 #: src/app/(main)/inbox.tsx:75
 msgid "Update Mood Code on the computer to see its Inbox here."
 msgstr "Update Mood Code on the computer to see its Inbox here."
+
+#: src/app/(main)/schedules.tsx:113
+msgid "Update Mood Code on the computer to see its schedules here."
+msgstr "Update Mood Code on the computer to see its schedules here."
 
 #: src/app/(main)/pulls.tsx:226
 msgid "Update Mood Code on the computer to see pull requests here."
@@ -2576,8 +2714,10 @@ msgstr "Waiting for approval on your computer"
 #: src/app/(main)/inbox.tsx:80
 #: src/app/(main)/index.tsx:278
 #: src/app/(main)/pulls.tsx:241
+#: src/app/(main)/schedules.tsx:118
 #: src/app/pull/index.tsx:165
-#: src/app/thread/[threadId]/index.tsx:178
+#: src/app/schedule/[scheduleId].tsx:133
+#: src/app/thread/[threadId]/index.tsx:181
 #: src/features/git/git-menu.tsx:40
 msgid "Waiting for the desktop…"
 msgstr "Waiting for the desktop…"

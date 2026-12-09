@@ -13,6 +13,7 @@ use tokio::sync::Notify;
 
 use crate::app::store::user_dir;
 use crate::error::{AppError, AppResult, blocking};
+use crate::skills::scan::read_meta;
 use crate::workspace::fs::write_atomic;
 use crate::workspace::projects::is_store_id;
 
@@ -468,49 +469,8 @@ pub struct ImportableTask {
     instructions: String,
 }
 
-#[derive(Default, Deserialize)]
-struct SkillMeta {
-    name: Option<String>,
-    description: Option<String>,
-}
-
-fn split_front_matter(text: &str) -> (Option<&str>, &str) {
-    let text = text.trim_start_matches('\u{feff}');
-    let Some(rest) = text
-        .strip_prefix("---\r\n")
-        .or_else(|| text.strip_prefix("---\n"))
-    else {
-        return (None, text);
-    };
-    let mut offset = 0;
-    for line in rest.split_inclusive('\n') {
-        if line.trim_end() == "---" {
-            return (Some(&rest[..offset]), &rest[offset + line.len()..]);
-        }
-        offset += line.len();
-    }
-    (None, text)
-}
-
-// Claude desktop writes values unquoted, so "description: Mondays: post" is not valid YAML; read it line by line.
-fn loose_meta(front: &str) -> SkillMeta {
-    let field = |key: &str| {
-        front.lines().find_map(|line| {
-            let value = line.strip_prefix(key)?.strip_prefix(':')?.trim();
-            Some(value.trim_matches(|c| c == '"' || c == '\'').to_owned())
-        })
-    };
-    SkillMeta {
-        name: field("name"),
-        description: field("description"),
-    }
-}
-
 fn parse_skill(folder: &str, text: &str) -> ImportableTask {
-    let (front, body) = split_front_matter(text);
-    let meta = front
-        .map(|front| yaml_serde::from_str::<SkillMeta>(front).unwrap_or_else(|_| loose_meta(front)))
-        .unwrap_or_default();
+    let (meta, body) = read_meta(text);
     let name = meta
         .name
         .map(|name| name.trim().to_owned())

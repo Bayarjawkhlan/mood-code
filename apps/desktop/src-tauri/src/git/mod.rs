@@ -154,7 +154,7 @@ pub struct CommitResult {
 #[serde(rename_all = "camelCase")]
 pub struct GhStatus {
     installed: bool,
-    authenticated: bool,
+    pub(crate) authenticated: bool,
 }
 
 #[derive(Serialize)]

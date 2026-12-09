@@ -656,6 +656,56 @@ export type ScheduleFire = { scheduleId: string; dueAt: number; firedAt: number;
 export type ScheduleFiles = { instructions: string; proposed: string | null }
 export type ImportableTask = { folder: string; name: string; description: string; instructions: string }
 
+export type SkillAgent = 'claude' | 'codex' | 'shared' | 'cursor' | 'opencode' | 'gemini'
+
+export type SkillSource =
+  | { type: 'home' }
+  | { type: 'project'; projectId: string; projectName: string }
+  | { type: 'plugin'; pluginName: string }
+
+export type Skill = {
+  // The real SKILL.md path: links to one folder are one skill.
+  id: string
+  name: string
+  description: string
+  source: SkillSource
+  agents: Array<SkillAgent>
+  updatedAt: number
+  file: string
+  dir: string
+  links: Array<string>
+  // Other real SKILL.md files with the same name.
+  copies: Array<string>
+}
+
+export type SkillFolder = {
+  path: string
+  agent: SkillAgent
+  source: SkillSource
+  exists: boolean
+  count: number
+  skipped: number
+}
+
+export type SkillScan = { home: string; skills: Array<Skill>; folders: Array<SkillFolder> }
+
+export type SkillProjectRef = { id: string; name: string; path: string }
+
+export type InspectedSkillFile = { path: string; size: number; isFlagged: boolean }
+
+export type InspectedSkill = {
+  key: string
+  name: string
+  description: string
+  installName: string
+  skillMd: string
+  files: Array<InspectedSkillFile>
+  fileCount: number
+  exists: boolean
+}
+
+export type SkillInspection = { id: string; source: string; skills: Array<InspectedSkill> }
+
 // Mirrors QuitMode in src-tauri/src/menu.rs.
 export type QuitMode = 'immediately' | 'hold' | 'ask'
 
@@ -1110,6 +1160,19 @@ export const ipc = {
   scheduleRemove: (scheduleId: string) => invoke<void>('schedule_remove', { scheduleId }),
   // Reads ~/.claude/scheduled-tasks/*/SKILL.md; never writes there.
   scheduleImportList: () => invoke<Array<ImportableTask>>('schedule_import_list'),
+  // Also (re)starts watching the skill folders that exist; `skills-changed` fires when one changes.
+  skillsScan: (projects: Array<SkillProjectRef>) => invoke<SkillScan>('skills_scan', { projects }),
+  skillsUnwatch: () => invoke<void>('skills_unwatch'),
+  // Null undo id: the Trash did not say where it put the folder, so it can't be undone from the app.
+  skillsDelete: (dir: string, links: Array<string>) =>
+    invoke<{ undoId: string | null }>('skills_delete', { dir, links }),
+  skillsUndoDelete: (id: string) => invoke<void>('skills_undo_delete', { id }),
+  // Null project is the home folder. Downloads into a temp folder that lives until install or discard.
+  skillsInspect: (link: string, project: string | null) => invoke<SkillInspection>('skills_inspect', { link, project }),
+  skillsInstall: (id: string, keys: Array<string>, project: string | null, replace: boolean) =>
+    invoke<Array<string>>('skills_install', { id, keys, project, replace }),
+  skillsDiscard: (id: string) => invoke<void>('skills_discard', { id }),
+  onSkillsChanged: (handler: () => void) => listen<null>('skills-changed', () => handler()),
   onScheduleFired: (handler: (fire: ScheduleFire) => void) =>
     listen<ScheduleFire>('schedule-fired', (event) => handler(event.payload)),
   onScheduleFilesChanged: (handler: (scheduleId: string) => void) =>

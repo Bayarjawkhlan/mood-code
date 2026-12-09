@@ -12,6 +12,7 @@ import { PAGES } from '@/features/shell/constants'
 import { useLayout } from '@/features/shell/store'
 import { openPage } from '@/features/shell/utils'
 import { startDraft, threadsByBucket } from '@/features/sidebar/utils'
+import { useSkills } from '@/features/skills/store'
 import { useSplits } from '@/features/splits/store'
 import { openSplitPicker } from '@/features/splits/utils'
 import { stopTurn } from '@/features/threads/utils'
@@ -104,7 +105,10 @@ registerCommands([
     category: 'General',
     defaultKeys: null,
     when: 'always',
-    run: ({ navigate }) => openPage('skills', navigate)
+    run: ({ navigate }) => {
+      openPage('skills', navigate)
+      useSkills.getState().setInstallOpen(true)
+    }
   },
   {
     id: 'remote.phoneAccess',

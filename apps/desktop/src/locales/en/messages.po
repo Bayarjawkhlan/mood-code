@@ -166,9 +166,17 @@ msgstr "{changedFiles, plural, one {# file} other {# files}}"
 msgid "{comments, plural, one {# comment} other {# comments}}"
 msgstr "{comments, plural, one {# comment} other {# comments}}"
 
+#: src/features/skills/components/skill-row.tsx:29
+msgid "{copies, plural, one {# copy} other {# copies}}"
+msgstr "{copies, plural, one {# copy} other {# copies}}"
+
 #: src/features/environments/compute.ts:138
 msgid "{count, plural, one {# file changed here and on {name} during this turn. Yours is kept; compare it with the agent's version.} other {# files changed here and on {name} during this turn. Yours are kept; compare them with the agent's versions.}}"
 msgstr "{count, plural, one {# file changed here and on {name} during this turn. Yours is kept; compare it with the agent's version.} other {# files changed here and on {name} during this turn. Yours are kept; compare them with the agent's versions.}}"
+
+#: src/features/skills/components/skill-folders-popover.tsx:60
+msgid "{count, plural, one {# folder} other {# folders}}"
+msgstr "{count, plural, one {# folder} other {# folders}}"
 
 #: src/features/threads/utils.ts:1552
 msgid "{count, plural, one {# image} other {# images}}"
@@ -181,6 +189,10 @@ msgstr "{count, plural, one {# note} other {# notes}}"
 #: src/features/usage/components/spend-view.tsx:52
 msgid "{count, plural, one {# session} other {# sessions}}"
 msgstr "{count, plural, one {# session} other {# sessions}}"
+
+#: src/features/skills/components/skill-folders-popover.tsx:34
+msgid "{count, plural, one {# skill} other {# skills}}"
+msgstr "{count, plural, one {# skill} other {# skills}}"
 
 #: src/features/workspace/utils.ts:209
 msgid "{count, plural, one {# subagent running} other {# subagents running}}"
@@ -201,6 +213,14 @@ msgstr "{count, plural, one {# unmerged commit} other {# unmerged commits}}"
 #: src/features/themes/components/add-theme-dialog.tsx:55
 msgid "{count, plural, one {Added {first}} other {Added # themes: {list}}}"
 msgstr "{count, plural, one {Added {first}} other {Added # themes: {list}}}"
+
+#: src/features/skills/components/install-dialog.tsx:175
+msgid "{count, plural, one {Install # skill} other {Install # skills}}"
+msgstr "{count, plural, one {Install # skill} other {Install # skills}}"
+
+#: src/features/skills/utils.ts:100
+msgid "{count, plural, one {Installed # skill to {target}} other {Installed # skills to {target}}}"
+msgstr "{count, plural, one {Installed # skill to {target}} other {Installed # skills to {target}}}"
 
 #: src/features/files/components/trash-dialog.tsx:33
 msgid "{count, plural, one {Move # item to the Trash?} other {Move # items to the Trash?}}"
@@ -280,9 +300,21 @@ msgstr "{duration} ago"
 msgid "{failed} of {total} failed"
 msgstr "{failed} of {total} failed"
 
+#: src/features/skills/components/install-review.tsx:78
+msgid "{fileCount, plural, one {# file} other {# files}}"
+msgstr "{fileCount, plural, one {# file} other {# files}}"
+
+#: src/features/skills/components/install-review.tsx:92
+msgid "{flagged, plural, one {# script to check} other {# scripts to check}}"
+msgstr "{flagged, plural, one {# script to check} other {# scripts to check}}"
+
 #: src/features/environments/compute.ts:420
 msgid "{free} GB free · {cores}"
 msgstr "{free} GB free · {cores}"
+
+#: src/features/skills/components/install-review.tsx:103
+msgid "{hidden, plural, one {and # more file} other {and # more files}}"
+msgstr "{hidden, plural, one {and # more file} other {and # more files}}"
 
 #: src/features/memory/components/recent-changes.tsx:49
 msgid "{hidden, plural, one {Show # more} other {Show # more}}"
@@ -556,6 +588,10 @@ msgstr "{projectName} has its own {foundNames}, used for the files it formats."
 msgid "{projectName} has no Prettier or Biome of its own, so the formatters below are used."
 msgstr "{projectName} has no Prettier or Biome of its own, so the formatters below are used."
 
+#: src/features/skills/components/skills-toolbar.tsx:42
+msgid "{resultCount, plural, one {# result} other {# results}}"
+msgstr "{resultCount, plural, one {# result} other {# results}}"
+
 #: src/features/search/components/search-tab.tsx:180
 msgid "{results} in {fileCount}"
 msgstr "{results} in {fileCount}"
@@ -603,6 +639,10 @@ msgstr "{size} MB"
 msgid "{size} px"
 msgstr "{size} px"
 
+#: src/features/skills/components/skill-folders-popover.tsx:38
+msgid "{skipped, plural, one {# skipped} other {# skipped}}"
+msgstr "{skipped, plural, one {# skipped} other {# skipped}}"
+
 #: src/features/threads/utils.ts:1166
 msgid "{sourceTitle} (fork)"
 msgstr "{sourceTitle} (fork)"
@@ -626,6 +666,10 @@ msgstr "{summary} (results limited to the first 2,000)"
 #: src/features/models/components/picker-models.tsx:94
 msgid "{summary} is not signed in."
 msgstr "{summary} is not signed in."
+
+#: src/features/skills/components/install-dialog.tsx:244
+msgid "{takenCount, plural, one {Replace # skill?} other {Replace # skills?}}"
+msgstr "{takenCount, plural, one {Replace # skill?} other {Replace # skills?}}"
 
 #: src/features/settings/components/provider-detail.tsx:368
 msgid "{threadCount, plural, one {# thread uses it; they continue on the default {kindLabel} instance.} other {# threads use it; they continue on the default {kindLabel} instance.}}"
@@ -1050,6 +1094,10 @@ msgstr "A removed project"
 msgid "A schedule runs an agent on its own at set times, like a morning summary or a nightly check."
 msgstr "A schedule runs an agent on its own at set times, like a morning summary or a nightly check."
 
+#: src/features/skills/components/install-review.tsx:21
+msgid "A script or executable file. An agent may run it when it uses this skill."
+msgstr "A script or executable file. An agent may run it when it uses this skill."
+
 #: src/features/settings/constants.ts:321
 msgid "A terminal you are not looking at rings its bell, as many tools do when a long command ends."
 msgstr "A terminal you are not looking at rings its bell, as many tools do when a long command ends."
@@ -1195,7 +1243,7 @@ msgid "Add option"
 msgstr "Add option"
 
 #: src/features/environments/components/add-project-dialog.tsx:195
-#: src/features/shortcuts/commands.ts:81
+#: src/features/shortcuts/commands.ts:82
 msgid "Add project"
 msgstr "Add project"
 
@@ -1295,6 +1343,7 @@ msgstr "Agent, model and access"
 #: src/features/settings/constants.ts:700
 #: src/features/settings/constants.ts:709
 #: src/features/settings/constants.ts:744
+#: src/features/skills/components/skill-detail-dialog.tsx:78
 msgid "Agents"
 msgstr "Agents"
 
@@ -1304,8 +1353,13 @@ msgstr "Agents can use simulators"
 
 #: src/features/issues/constants.ts:18
 #: src/features/pull-requests/constants.ts:26
+#: src/features/skills/constants.ts:6
 msgid "All"
 msgstr "All"
+
+#: src/features/skills/components/skill-filters.tsx:63
+msgid "All agents"
+msgstr "All agents"
 
 #: src/features/simulators/components/device-row.tsx:45
 msgid "All apps, data and settings on this simulator ({runtime}) are deleted, as on a new device. This cannot be undone."
@@ -1332,6 +1386,7 @@ msgstr "All open"
 #: src/features/sidebar/components/project-filter.tsx:70
 #: src/features/sidebar/components/project-filter.tsx:75
 #: src/features/sidebar/components/project-filter.tsx:111
+#: src/features/skills/components/skill-filters.tsx:82
 msgid "All projects"
 msgstr "All projects"
 
@@ -1379,6 +1434,10 @@ msgstr "Allow only if the phone in your hand shows this code. The phone waits up
 #: src/features/remote/components/pair-dialog.tsx:151
 msgid "Allowing it gives {0} full access to this computer: it can open terminals here, and read, change and delete files in your home folder."
 msgstr "Allowing it gives {0} full access to this computer: it can open terminals here, and read, change and delete files in your home folder."
+
+#: src/features/skills/components/install-dialog.tsx:247
+msgid "Already in {targetName}: {takenNames}. Replace moves the old folders to the Trash first; nothing is merged."
+msgstr "Already in {targetName}: {takenNames}. Replace moves the old folders to the Trash first; nothing is merged."
 
 #: src/features/settings/constants.ts:664
 msgid "Also list weekly limits that apply to one model, such as Opus or Spark."
@@ -1606,6 +1665,7 @@ msgstr "Available in"
 #: src/features/environments/components/add-project-dialog.tsx:210
 #: src/features/menu-bar/constants.ts:137
 #: src/features/settings/components/add-provider-dialog.tsx:259
+#: src/features/skills/components/install-dialog.tsx:171
 #: src/features/threads/components/request-panel.tsx:246
 msgid "Back"
 msgstr "Back"
@@ -1784,6 +1844,9 @@ msgstr "Cached input"
 #: src/features/shortcuts/components/keybinding-row.tsx:180
 #: src/features/sidebar/components/delete-thread-dialog.tsx:59
 #: src/features/simulators/components/device-row.tsx:58
+#: src/features/skills/components/delete-skill-dialog.tsx:50
+#: src/features/skills/components/install-dialog.tsx:229
+#: src/features/skills/components/install-dialog.tsx:255
 #: src/features/terminal/components/clear-history-button.tsx:53
 #: src/features/terminal/components/terminal-panel.tsx:200
 #: src/features/themes/components/add-theme-dialog.tsx:267
@@ -1923,7 +1986,7 @@ msgstr "Check dependencies, failing tests and risky open changes."
 msgid "Check for a newer version of Mood Code."
 msgstr "Check for a newer version of Mood Code."
 
-#: src/features/shortcuts/commands.ts:135
+#: src/features/shortcuts/commands.ts:139
 #: src/features/updates/components/about-section.tsx:200
 msgid "Check for updates"
 msgstr "Check for updates"
@@ -2087,7 +2150,7 @@ msgstr "Choose folder…"
 msgid "Choose icon"
 msgstr "Choose icon"
 
-#: src/features/shortcuts/commands.ts:331
+#: src/features/shortcuts/commands.ts:335
 msgid "Choose model"
 msgstr "Choose model"
 
@@ -2107,6 +2170,10 @@ msgstr "Claude Code, Codex, OpenCode and Gemini CLI write their token counts to 
 msgid "Claude's Ultracode mode for this thread"
 msgstr "Claude's Ultracode mode for this thread"
 
+#: src/features/skills/components/skill-filters.tsx:97
+msgid "Clear filters"
+msgstr "Clear filters"
+
 #: src/features/terminal/components/clear-history-button.tsx:56
 msgid "Clear history"
 msgstr "Clear history"
@@ -2115,6 +2182,10 @@ msgstr "Clear history"
 #: src/features/sidebar/components/threads-view.tsx:67
 msgid "Clear search"
 msgstr "Clear search"
+
+#: src/routes/skills.tsx:102
+msgid "Clear search and filters"
+msgstr "Clear search and filters"
 
 #: src/features/terminal/components/terminal-panel.tsx:137
 msgid "Clear terminal"
@@ -2220,7 +2291,7 @@ msgstr "Close saved tabs"
 msgid "Close settings"
 msgstr "Close settings"
 
-#: src/features/shortcuts/commands.ts:320
+#: src/features/shortcuts/commands.ts:324
 #: src/features/splits/components/split-header.tsx:59
 #: src/features/splits/components/split-header.tsx:62
 #: src/features/threads/components/thread-actions-menu.tsx:187
@@ -2254,7 +2325,7 @@ msgstr "Close this terminal?"
 msgid "Close usage dashboard"
 msgstr "Close usage dashboard"
 
-#: src/features/shortcuts/commands.ts:119
+#: src/features/shortcuts/commands.ts:123
 msgid "Close window"
 msgstr "Close window"
 
@@ -2571,6 +2642,10 @@ msgstr "Converting to draft…"
 msgid "Copied"
 msgstr "Copied"
 
+#: src/features/skills/components/skill-detail-dialog.tsx:97
+msgid "Copies"
+msgstr "Copies"
+
 #: src/features/schedules/components/import-dialog.tsx:72
 msgid "Copies the instructions of Claude desktop’s scheduled tasks. Imported schedules start paused and run only by hand until you set a time; turn the task off in Claude desktop so it does not run twice. Claude’s files are not changed."
 msgstr "Copies the instructions of Claude desktop’s scheduled tasks. Imported schedules start paused and run only by hand until you set a time; turn the task off in Claude desktop so it does not run twice. Claude’s files are not changed."
@@ -2636,6 +2711,7 @@ msgstr "Copy link"
 #: src/features/editor/utils.ts:1126
 #: src/features/files/utils.ts:432
 #: src/features/sidebar/components/thread-context-menu.tsx:110
+#: src/features/skills/components/skill-detail-dialog.tsx:88
 #: src/features/threads/components/thread-actions-menu.tsx:105
 #: src/features/threads/components/thread-actions-menu.tsx:108
 #: src/features/threads/components/thread-card.tsx:77
@@ -2776,6 +2852,10 @@ msgstr "Could not create the worktree: {reason}"
 msgid "Could not delete {0}"
 msgstr "Could not delete {0}"
 
+#: src/features/skills/utils.ts:80
+msgid "Could not delete {name}: {reason}"
+msgstr "Could not delete {name}: {reason}"
+
 #: src/features/memory/utils.ts:374
 msgid "Could not delete the note: {reason}"
 msgstr "Could not delete the note: {reason}"
@@ -2889,6 +2969,10 @@ msgstr "Could not read the instructions: {detail}"
 msgid "Could not read the usage logs"
 msgstr "Could not read the usage logs"
 
+#: src/features/skills/utils.ts:34
+msgid "Could not read your skills: {reason}"
+msgstr "Could not read your skills: {reason}"
+
 #: src/features/settings/components/provider-detail.tsx:53
 msgid "Could not refresh."
 msgstr "Could not refresh."
@@ -2995,6 +3079,7 @@ msgstr "Could not turn {name} on"
 #: src/features/memory/utils.ts:182
 #: src/features/memory/utils.ts:370
 #: src/features/memory/utils.ts:383
+#: src/features/skills/utils.ts:74
 msgid "Could not undo: {reason}"
 msgstr "Could not undo: {reason}"
 
@@ -3285,6 +3370,10 @@ msgstr "Delete {deletingLabel}?"
 msgid "Delete {name}"
 msgstr "Delete {name}"
 
+#: src/features/skills/components/delete-skill-dialog.tsx:35
+msgid "Delete {name}?"
+msgstr "Delete {name}?"
+
 #: src/features/worktrees/components/project-worktrees-group.tsx:151
 msgid "Delete and lose {changes}"
 msgstr "Delete and lose {changes}"
@@ -3347,6 +3436,7 @@ msgstr "Delete worktree…"
 
 #: src/features/schedules/components/schedule-card.tsx:98
 #: src/features/schedules/components/schedule-panel.tsx:72
+#: src/features/skills/components/skill-detail-dialog.tsx:136
 msgid "Delete…"
 msgstr "Delete…"
 
@@ -3934,6 +4024,10 @@ msgstr "Favorites"
 msgid "feat(scope): what changed"
 msgstr "feat(scope): what changed"
 
+#: src/features/skills/components/install-dialog.tsx:233
+msgid "Fetching…"
+msgstr "Fetching…"
+
 #: src/features/settings/components/snooze-presets-editor.tsx:65
 msgid "Fewer {label}"
 msgstr "Fewer {label}"
@@ -3957,8 +4051,13 @@ msgstr "File types"
 #: src/features/menu-bar/constants.ts:111
 #: src/features/right-sidebar/constants.ts:9
 #: src/features/shortcuts/constants.ts:12
+#: src/features/skills/components/install-review.tsx:89
 msgid "Files"
 msgstr "Files"
+
+#: src/features/skills/utils.ts:101
+msgid "Files are in {where}."
+msgstr "Files are in {where}."
 
 #: src/features/search/components/search-tab.tsx:129
 msgid "Files to exclude"
@@ -3989,6 +4088,11 @@ msgstr "Files…"
 msgid "Filter"
 msgstr "Filter"
 
+#: src/features/skills/components/skill-filters.tsx:58
+#: src/features/skills/components/skill-filters.tsx:60
+msgid "Filter by agent"
+msgstr "Filter by agent"
+
 #: src/features/sidebar/components/project-filter.tsx:84
 msgid "Filter by project, showing {label}"
 msgstr "Filter by project, showing {label}"
@@ -4007,6 +4111,8 @@ msgstr "Filter projects…"
 
 #: src/features/issues/components/issues-toolbar.tsx:99
 #: src/features/pull-requests/components/pr-toolbar.tsx:90
+#: src/features/skills/components/skill-filters.tsx:51
+#: src/features/skills/components/skill-filters.tsx:53
 msgid "Filters"
 msgstr "Filters"
 
@@ -4171,6 +4277,10 @@ msgstr "Forward delete"
 msgid "Found at {0}"
 msgstr "Found at {0}"
 
+#: src/features/skills/components/install-dialog.tsx:144
+msgid "From {source} into {targetName}. Check each skill and its scripts before you install it."
+msgstr "From {source} into {targetName}. Check each skill and its scripts before you install it."
+
 #: src/features/environments/components/add-environment-dialog.tsx:316
 msgid "From ssh config"
 msgstr "From ssh config"
@@ -4284,6 +4394,10 @@ msgstr "GitHub is off in Settings → Source control"
 msgid "GitHub issues of {repo}"
 msgstr "GitHub issues of {repo}"
 
+#: src/features/skills/components/install-dialog.tsx:190
+msgid "GitHub link, owner/repo, or skill link"
+msgstr "GitHub link, owner/repo, or skill link"
+
 #: src/features/pull-requests/components/pull-requests-dialog.tsx:100
 msgid "GitHub pull requests of your projects"
 msgstr "GitHub pull requests of your projects"
@@ -4300,11 +4414,11 @@ msgstr "Glass"
 msgid "Go"
 msgstr "Go"
 
-#: src/features/shortcuts/commands.ts:220
+#: src/features/shortcuts/commands.ts:224
 msgid "Go back"
 msgstr "Go back"
 
-#: src/features/shortcuts/commands.ts:228
+#: src/features/shortcuts/commands.ts:232
 msgid "Go forward"
 msgstr "Go forward"
 
@@ -4357,7 +4471,7 @@ msgstr "Go to Skills"
 msgid "Go to Thread"
 msgstr "Go to Thread"
 
-#: src/features/shortcuts/commands.ts:46
+#: src/features/shortcuts/commands.ts:47
 msgid "Go to thread {position}"
 msgstr "Go to thread {position}"
 
@@ -4451,6 +4565,13 @@ msgstr "Holding ⌘Q for a second keeps a stray press from closing every running
 #: src/features/shell/components/more-menu.tsx:47
 msgid "Holding the Mac awake"
 msgstr "Holding the Mac awake"
+
+#: src/features/skills/components/install-dialog.tsx:123
+#: src/features/skills/constants.ts:7
+#: src/features/skills/utils.ts:48
+#: src/features/skills/utils.ts:98
+msgid "Home"
+msgstr "Home"
 
 #: src/features/shortcuts/constants.ts:76
 msgctxt "key"
@@ -4690,6 +4811,10 @@ msgstr "Inline"
 msgid "Input"
 msgstr "Input"
 
+#: src/features/skills/components/install-dialog.tsx:233
+msgid "Inspect"
+msgstr "Inspect"
+
 #: src/features/simulators/components/tool-rows.tsx:150
 #: src/features/source-control/components/git-install-actions.tsx:53
 #: src/features/source-control/components/git-install-actions.tsx:63
@@ -4720,6 +4845,12 @@ msgstr "Install Android Studio"
 msgid "Install app"
 msgstr "Install app"
 
+#: src/features/skills/components/install-dialog.tsx:140
+#: src/features/skills/components/skills-header.tsx:30
+#: src/routes/skills.tsx:106
+msgid "Install from link"
+msgstr "Install from link"
+
 #: src/features/source-control/utils.ts:163
 msgid "Install Git"
 msgstr "Install Git"
@@ -4736,7 +4867,7 @@ msgstr "Install it to format {file}."
 msgid "Install prompts you turned off"
 msgstr "Install prompts you turned off"
 
-#: src/features/shortcuts/commands.ts:103
+#: src/features/shortcuts/commands.ts:104
 msgid "Install skill from link"
 msgstr "Install skill from link"
 
@@ -4758,6 +4889,7 @@ msgstr "Install Xcode from the App Store and open it once to add its simulators.
 
 #: src/features/formatter/components/formatter-row.tsx:75
 #: src/features/settings/components/add-provider-dialog.tsx:185
+#: src/features/skills/components/install-review.tsx:72
 #: src/features/themes/components/add-theme-dialog.tsx:341
 msgid "Installed"
 msgstr "Installed"
@@ -5096,6 +5228,7 @@ msgid "Lines {lines}"
 msgstr "Lines {lines}"
 
 #: src/features/pull-requests/components/pr-detail.tsx:266
+#: src/features/skills/components/install-dialog.tsx:183
 msgid "Link"
 msgstr "Link"
 
@@ -5233,7 +5366,7 @@ msgstr "Marimba"
 
 #: src/features/inbox/components/inbox-row.tsx:213
 #: src/features/inbox/components/inbox-row.tsx:216
-#: src/features/shortcuts/commands.ts:350
+#: src/features/shortcuts/commands.ts:354
 #: src/features/sidebar/components/thread-context-menu.tsx:136
 msgid "Mark as read"
 msgstr "Mark as read"
@@ -5244,7 +5377,7 @@ msgstr "Mark as Read"
 
 #: src/features/inbox/components/inbox-row.tsx:213
 #: src/features/inbox/components/inbox-row.tsx:216
-#: src/features/shortcuts/commands.ts:339
+#: src/features/shortcuts/commands.ts:343
 #: src/features/sidebar/components/thread-context-menu.tsx:136
 msgid "Mark as unread"
 msgstr "Mark as unread"
@@ -5563,7 +5696,7 @@ msgstr "Move down"
 msgid "Move IDE Sidebar to Other Side"
 msgstr "Move IDE Sidebar to Other Side"
 
-#: src/features/shortcuts/commands.ts:180
+#: src/features/shortcuts/commands.ts:184
 msgid "Move IDE sidebar to the other side"
 msgstr "Move IDE sidebar to the other side"
 
@@ -5590,6 +5723,7 @@ msgstr "Move to"
 
 #: src/features/files/components/trash-dialog.tsx:49
 #: src/features/files/utils.ts:435
+#: src/features/skills/components/delete-skill-dialog.tsx:53
 msgid "Move to Trash"
 msgstr "Move to Trash"
 
@@ -5601,6 +5735,10 @@ msgstr "Move up"
 #: src/features/memory/utils.ts:363
 msgid "Moved “{title}” to the Trash"
 msgstr "Moved “{title}” to the Trash"
+
+#: src/features/skills/utils.ts:62
+msgid "Moved {name} to the Trash"
+msgstr "Moved {name} to the Trash"
 
 #: src/features/themes/components/theme-preview.tsx:114
 msgid "Muted description text"
@@ -5758,7 +5896,7 @@ msgstr "New run"
 #: src/features/schedules/components/schedules-sidebar.tsx:27
 #: src/features/schedules/components/schedules-sidebar.tsx:30
 #: src/features/schedules/components/schedules-sidebar.tsx:56
-#: src/features/shortcuts/commands.ts:92
+#: src/features/shortcuts/commands.ts:93
 msgid "New schedule"
 msgstr "New schedule"
 
@@ -5776,7 +5914,7 @@ msgstr "New terminal"
 msgid "New Terminal"
 msgstr "New Terminal"
 
-#: src/features/shortcuts/commands.ts:269
+#: src/features/shortcuts/commands.ts:273
 #: src/features/sidebar/components/new-thread-palette.tsx:98
 #: src/features/sidebar/components/threads-view.tsx:77
 #: src/features/sidebar/components/threads-view.tsx:80
@@ -5799,7 +5937,7 @@ msgstr "New thread in {filterName}"
 msgid "New thread in…"
 msgstr "New thread in…"
 
-#: src/features/shortcuts/commands.ts:278
+#: src/features/shortcuts/commands.ts:282
 #: src/features/sidebar/components/threads-view.tsx:184
 msgid "New thread without a project"
 msgstr "New thread without a project"
@@ -6179,6 +6317,14 @@ msgstr "No simulators or emulators found."
 msgid "No simulators yet. Add an iOS runtime in Xcode → Settings → Components, or get the latest one here."
 msgstr "No simulators yet. Add an iOS runtime in Xcode → Settings → Components, or get the latest one here."
 
+#: src/routes/skills.tsx:79
+msgid "No skills match"
+msgstr "No skills match"
+
+#: src/routes/skills.tsx:79
+msgid "No skills yet"
+msgstr "No skills yet"
+
 #: src/features/threads/components/thread-header.tsx:42
 msgid "No sub-threads"
 msgstr "No sub-threads"
@@ -6259,6 +6405,10 @@ msgstr "None"
 msgid "None (a new scratch folder each run)"
 msgstr "None (a new scratch folder each run)"
 
+#: src/features/skills/components/install-dialog.tsx:211
+msgid "None (install for all projects)"
+msgstr "None (install for all projects)"
+
 #: src/features/git/components/changes-list.tsx:71
 msgid "None."
 msgstr "None."
@@ -6296,6 +6446,10 @@ msgstr "Not enough room"
 #: src/features/settings/constants.ts:332
 msgid "Not for the thread I’m looking at"
 msgstr "Not for the thread I’m looking at"
+
+#: src/features/skills/components/skill-folders-popover.tsx:77
+msgid "Not found ({missingCount})"
+msgstr "Not found ({missingCount})"
 
 #: src/features/models/utils.ts:193
 #: src/features/settings/components/add-provider-dialog.tsx:187
@@ -6344,6 +6498,10 @@ msgstr "Note text"
 #: src/features/memory/constants.ts:16
 msgid "Notes"
 msgstr "Notes"
+
+#: src/features/skills/components/install-dialog.tsx:197
+msgid "Nothing is installed until you review it."
+msgstr "Nothing is installed until you review it."
 
 #: src/features/pull-requests/components/pr-list.tsx:157
 msgid "Nothing matches this view and these filters."
@@ -6503,13 +6661,17 @@ msgid "Open an IDE window to move its sidebar"
 msgstr "Open an IDE window to move its sidebar"
 
 #: src/features/shell/components/panel-toggles.tsx:23
-#: src/features/shortcuts/commands.ts:172
+#: src/features/shortcuts/commands.ts:176
 msgid "Open IDE window"
 msgstr "Open IDE window"
 
 #: src/features/menu-bar/constants.ts:108
 msgid "Open IDE Window"
 msgstr "Open IDE Window"
+
+#: src/features/skills/components/skill-detail-dialog.tsx:130
+msgid "Open in editor"
+msgstr "Open in editor"
 
 #: src/features/files/utils.ts:427
 msgid "Open in integrated terminal"
@@ -6553,7 +6715,7 @@ msgstr "Open on GitHub"
 msgid "Open Providers"
 msgstr "Open Providers"
 
-#: src/features/shortcuts/commands.ts:73
+#: src/features/shortcuts/commands.ts:74
 msgid "Open settings"
 msgstr "Open settings"
 
@@ -6590,7 +6752,7 @@ msgstr "Open System Settings"
 msgid "Open terminal"
 msgstr "Open terminal"
 
-#: src/features/shortcuts/commands.ts:312
+#: src/features/shortcuts/commands.ts:316
 msgid "Open thread in new split"
 msgstr "Open thread in new split"
 
@@ -6799,6 +6961,8 @@ msgstr "pasted image"
 #: src/features/editor/utils.ts:885
 #: src/features/files/utils.ts:387
 #: src/features/sidebar/components/thread-context-menu.tsx:108
+#: src/features/skills/components/skill-detail-dialog.tsx:82
+#: src/features/skills/components/skill-detail-dialog.tsx:90
 #: src/features/threads/components/thread-actions-menu.tsx:109
 #: src/features/threads/components/thread-card.tsx:81
 msgid "Path"
@@ -6919,6 +7083,10 @@ msgstr "Play"
 msgid "Plays with each system notification."
 msgstr "Plays with each system notification."
 
+#: src/features/skills/constants.ts:8
+msgid "Plugin"
+msgstr "Plugin"
+
 #: src/features/shell/constants.ts:57
 #: src/routes/plugins.tsx:13
 msgid "Plugins"
@@ -7009,6 +7177,9 @@ msgstr "Processed tokens"
 #: src/features/right-sidebar/components/right-sidebar.tsx:52
 #: src/features/settings/components/project-page.tsx:81
 #: src/features/settings/constants.ts:588
+#: src/features/skills/components/install-dialog.tsx:202
+#: src/features/skills/components/skill-filters.tsx:77
+#: src/features/skills/components/skill-filters.tsx:79
 msgid "Project"
 msgstr "Project"
 
@@ -7356,6 +7527,7 @@ msgstr "Redo"
 #: src/features/issues/components/issues-toolbar.tsx:160
 #: src/features/pull-requests/components/pr-detail.tsx:236
 #: src/features/pull-requests/components/pr-toolbar.tsx:151
+#: src/features/skills/components/skills-header.tsx:25
 #: src/features/worktrees/components/project-worktrees-group.tsx:70
 #: src/features/worktrees/components/project-worktrees-group.tsx:71
 msgid "Refresh"
@@ -7483,6 +7655,10 @@ msgstr "Remove project"
 msgid "Remove snooze option {0}"
 msgstr "Remove snooze option {0}"
 
+#: src/features/skills/components/skill-detail-dialog.tsx:119
+msgid "Remove the plugin to remove this skill."
+msgstr "Remove the plugin to remove this skill."
+
 #: src/features/settings/components/provider-env.tsx:154
 msgid "Remove variable"
 msgstr "Remove variable"
@@ -7569,6 +7745,7 @@ msgstr "Repeat"
 
 #: src/features/schedules/components/schedule-dialog.tsx:359
 #: src/features/shortcuts/components/keybinding-row.tsx:177
+#: src/features/skills/components/install-dialog.tsx:258
 msgid "Replace"
 msgstr "Replace"
 
@@ -7580,7 +7757,7 @@ msgstr "Replace what you wrote?"
 msgid "Repo health"
 msgstr "Repo health"
 
-#: src/features/shortcuts/commands.ts:143
+#: src/features/shortcuts/commands.ts:147
 #: src/features/updates/constants.ts:21
 msgid "Report an issue"
 msgstr "Report an issue"
@@ -7639,7 +7816,7 @@ msgstr "Reset to {defaultLabel}"
 msgid "Reset to no shortcut"
 msgstr "Reset to no shortcut"
 
-#: src/features/shortcuts/commands.ts:261
+#: src/features/shortcuts/commands.ts:265
 msgid "Reset zoom"
 msgstr "Reset zoom"
 
@@ -7720,6 +7897,10 @@ msgstr "Return"
 #: src/features/memory/components/memory-section.tsx:88
 msgid "Reveal"
 msgstr "Reveal"
+
+#: src/features/skills/components/skill-detail-dialog.tsx:126
+msgid "Reveal file"
+msgstr "Reveal file"
 
 #: src/features/editor/components/tab-context-menu.tsx:44
 #: src/features/editor/utils.ts:1128
@@ -7870,7 +8051,7 @@ msgstr "Run on This Mac"
 msgid "Run saved command"
 msgstr "Run saved command"
 
-#: src/features/shortcuts/commands.ts:377
+#: src/features/shortcuts/commands.ts:381
 msgid "Run saved command…"
 msgstr "Run saved command…"
 
@@ -7878,7 +8059,7 @@ msgstr "Run saved command…"
 msgid "Run saved prompt"
 msgstr "Run saved prompt"
 
-#: src/features/shortcuts/commands.ts:369
+#: src/features/shortcuts/commands.ts:373
 msgid "Run saved prompt…"
 msgstr "Run saved prompt…"
 
@@ -8080,6 +8261,10 @@ msgstr "Screenshot"
 msgid "Screenshot of {device}"
 msgstr "Screenshot of {device}"
 
+#: src/features/skills/components/install-review.tsx:18
+msgid "Script"
+msgstr "Script"
+
 #: src/features/menu-bar/constants.ts:114
 #: src/features/right-sidebar/constants.ts:12
 #: src/features/settings/components/project-page.tsx:205
@@ -8223,6 +8408,11 @@ msgstr "Search saved prompts…"
 msgid "Search settings"
 msgstr "Search settings"
 
+#: src/features/skills/components/skills-toolbar.tsx:53
+#: src/features/skills/components/skills-toolbar.tsx:54
+msgid "Search skills"
+msgstr "Search skills"
+
 #: src/features/themes/components/add-theme-dialog.tsx:182
 msgid "Search themes…"
 msgstr "Search themes…"
@@ -8246,10 +8436,6 @@ msgstr "Secret"
 #: src/features/settings/components/provider-env.tsx:138
 msgid "Secret: kept in the keychain"
 msgstr "Secret: kept in the keychain"
-
-#: src/routes/skills.tsx:15
-msgid "See, install and remove the skills your agents can use, in one place."
-msgstr "See, install and remove the skills your agents can use, in one place."
 
 #: src/features/shortcuts/constants.ts:98
 msgid "Select all"
@@ -8293,7 +8479,7 @@ msgstr "Send a prompt before forking this thread"
 msgid "send enter composer tools transcript cache timer countdown"
 msgstr "send enter composer tools transcript cache timer countdown"
 
-#: src/features/shortcuts/commands.ts:293
+#: src/features/shortcuts/commands.ts:297
 msgid "Send message"
 msgstr "Send message"
 
@@ -8411,6 +8597,10 @@ msgstr "Share"
 msgid "Share bar"
 msgstr "Share bar"
 
+#: src/features/skills/constants.ts:14
+msgid "Shared (.agents)"
+msgstr "Shared (.agents)"
+
 #: src/features/settings/constants.ts:513
 msgid "Shell"
 msgstr "Shell"
@@ -8461,7 +8651,7 @@ msgstr "Show a toast when a thread you are not looking at finishes or needs you.
 msgid "Show all"
 msgstr "Show all"
 
-#: src/features/shortcuts/commands.ts:61
+#: src/features/shortcuts/commands.ts:62
 msgid "Show all commands"
 msgstr "Show all commands"
 
@@ -8477,11 +8667,11 @@ msgstr "Show diffs side by side or inline. The toggle in the diff toolbar change
 msgid "Show fewer"
 msgstr "Show fewer"
 
-#: src/features/shortcuts/commands.ts:196
+#: src/features/shortcuts/commands.ts:200
 msgid "Show files"
 msgstr "Show files"
 
-#: src/features/shortcuts/commands.ts:204
+#: src/features/shortcuts/commands.ts:208
 msgid "Show Git tab"
 msgstr "Show Git tab"
 
@@ -8497,7 +8687,7 @@ msgstr "Show in the picker"
 msgid "Show its memory"
 msgstr "Show its memory"
 
-#: src/features/shortcuts/commands.ts:127
+#: src/features/shortcuts/commands.ts:131
 msgid "Show keyboard shortcuts"
 msgstr "Show keyboard shortcuts"
 
@@ -8517,7 +8707,7 @@ msgstr "Show more"
 msgid "Show per-model weekly limits"
 msgstr "Show per-model weekly limits"
 
-#: src/features/shortcuts/commands.ts:111
+#: src/features/shortcuts/commands.ts:115
 msgid "Show phone access"
 msgstr "Show phone access"
 
@@ -8525,7 +8715,7 @@ msgstr "Show phone access"
 msgid "Show pull requests"
 msgstr "Show pull requests"
 
-#: src/features/shortcuts/commands.ts:212
+#: src/features/shortcuts/commands.ts:216
 msgid "Show scripts"
 msgstr "Show scripts"
 
@@ -8672,10 +8862,22 @@ msgstr "simulators simulator emulators emulator mobile ios iphone ipad android a
 msgid "Single use. Expires in {0}"
 msgstr "Single use. Expires in {0}"
 
+#: src/features/skills/components/skill-folders-popover.tsx:66
+msgid "Skill folders"
+msgstr "Skill folders"
+
 #: src/features/shell/constants.ts:41
-#: src/routes/skills.tsx:13
+#: src/features/skills/components/skills-header.tsx:20
 msgid "Skills"
 msgstr "Skills"
+
+#: src/features/skills/components/install-dialog.tsx:150
+msgid "Skills from GitHub, skills.sh, or a link to a SKILL.md or .zip file."
+msgstr "Skills from GitHub, skills.sh, or a link to a SKILL.md or .zip file."
+
+#: src/routes/skills.tsx:83
+msgid "Skills teach your agents a task. Install one from a link, or add a folder with a SKILL.md to a skill folder."
+msgstr "Skills teach your agents a task. Install one from a link, or add a folder with a SKILL.md to a skill folder."
 
 #: src/features/settings/constants.ts:333
 msgid "Skip the thread or terminal shown in the window, even while you are in another app."
@@ -8905,7 +9107,7 @@ msgstr "Start new threads in a worktree"
 msgid "Start one in a project or in a scratch folder."
 msgstr "Start one in a project or in a scratch folder."
 
-#: src/features/shortcuts/commands.ts:361
+#: src/features/shortcuts/commands.ts:365
 msgid "Start or stop dictation"
 msgstr "Start or stop dictation"
 
@@ -8956,7 +9158,7 @@ msgstr "Stop dictation"
 msgid "Stop the agent first"
 msgstr "Stop the agent first"
 
-#: src/features/shortcuts/commands.ts:301
+#: src/features/shortcuts/commands.ts:305
 msgid "Stop the current turn"
 msgstr "Stop the current turn"
 
@@ -9522,6 +9724,10 @@ msgstr "There is no build for this Mac. Add it as a custom formatter in Settings
 msgid "There is no note at {path}"
 msgstr "There is no note at {path}"
 
+#: src/features/skills/components/delete-skill-dialog.tsx:38
+msgid "These move to the Trash. Agents that lose the skill: {agents}."
+msgstr "These move to the Trash. Agents that lose the skill: {agents}."
+
 #: src/features/workspace/utils.ts:122
 msgid "This afternoon"
 msgstr "This afternoon"
@@ -9730,7 +9936,7 @@ msgid "today at {clock}"
 msgstr "today at {clock}"
 
 #: src/features/shell/components/panel-toggles.tsx:28
-#: src/features/shortcuts/commands.ts:188
+#: src/features/shortcuts/commands.ts:192
 msgid "Toggle bottom panel"
 msgstr "Toggle bottom panel"
 
@@ -9738,12 +9944,12 @@ msgstr "Toggle bottom panel"
 msgid "Toggle Full Screen"
 msgstr "Toggle Full Screen"
 
-#: src/features/shortcuts/commands.ts:163
+#: src/features/shortcuts/commands.ts:167
 msgid "Toggle left sidebar"
 msgstr "Toggle left sidebar"
 
 #: src/features/shell/components/panel-toggles.tsx:36
-#: src/features/shortcuts/commands.ts:151
+#: src/features/shortcuts/commands.ts:155
 msgid "Toggle right sidebar"
 msgstr "Toggle right sidebar"
 
@@ -9819,6 +10025,10 @@ msgstr "Try a shorter or different word."
 #: src/features/usage/components/usage-dashboard.tsx:170
 msgid "Try again"
 msgstr "Try again"
+
+#: src/routes/skills.tsx:88
+msgid "Try another tab, or clear the search and filters."
+msgstr "Try another tab, or clear the search and filters."
 
 #: src/features/remote/components/devices-section.tsx:273
 msgid "Turn on Allow mobile connections to pair a device."
@@ -9900,6 +10110,7 @@ msgstr "Uncommitted changes"
 #: src/features/settings/utils.ts:115
 #: src/features/shortcuts/components/keybindings-section.tsx:129
 #: src/features/shortcuts/constants.ts:99
+#: src/features/skills/utils.ts:67
 msgid "Undo"
 msgstr "Undo"
 
@@ -9985,6 +10196,10 @@ msgstr "Update"
 #: src/features/pull-requests/components/pr-detail.tsx:278
 msgid "Update branch"
 msgstr "Update branch"
+
+#: src/features/skills/components/skill-detail-dialog.tsx:79
+msgid "Updated"
+msgstr "Updated"
 
 #. placeholder {0}: formatAge(read.fetchedAt, now)
 #: src/features/settings/components/usage-list.tsx:62
@@ -10485,7 +10700,7 @@ msgstr "Your saved state could not be read, so Mood Code started fresh. The old 
 msgid "Zoom"
 msgstr "Zoom"
 
-#: src/features/shortcuts/commands.ts:236
+#: src/features/shortcuts/commands.ts:240
 msgid "Zoom in"
 msgstr "Zoom in"
 
@@ -10493,11 +10708,11 @@ msgstr "Zoom in"
 msgid "Zoom In"
 msgstr "Zoom In"
 
-#: src/features/shortcuts/commands.ts:245
+#: src/features/shortcuts/commands.ts:249
 msgid "Zoom in (⌘+)"
 msgstr "Zoom in (⌘+)"
 
-#: src/features/shortcuts/commands.ts:253
+#: src/features/shortcuts/commands.ts:257
 msgid "Zoom out"
 msgstr "Zoom out"
 

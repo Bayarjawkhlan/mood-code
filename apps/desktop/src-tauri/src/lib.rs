@@ -11,6 +11,7 @@ pub mod memory;
 mod providers;
 mod remote;
 mod simulators;
+mod skills;
 pub mod system;
 mod terminal;
 mod voice;
@@ -41,6 +42,7 @@ pub fn run() {
         .manage(app::menu::QuitState::default())
         .manage(automation::scheduler::Scheduler::default())
         .manage(memory::Memory::default())
+        .manage(skills::Skills::default())
         .manage(appearance::fonts::Fonts::default())
         .manage(git::source_control::GitProbe::default())
         .manage(automation::limit_resume::LimitResumes::default())
@@ -139,6 +141,13 @@ pub fn run() {
             simulators::simulator_erase,
             simulators::engine::simulator_engine,
             simulators::engine::simulator_screenshot_url,
+            skills::skills_scan,
+            skills::skills_unwatch,
+            skills::skills_delete,
+            skills::skills_undo_delete,
+            skills::skills_inspect,
+            skills::skills_install,
+            skills::skills_discard,
             workspace::projects::project_icon,
             workspace::projects::image_data_url,
             workspace::projects::scratch_dir,

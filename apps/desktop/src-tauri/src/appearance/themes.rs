@@ -88,7 +88,7 @@ fn client(timeout: Duration) -> AppResult<reqwest::Client> {
 }
 
 // A proxy would resolve the host itself and bypass `PublicResolver`, so URL imports connect directly.
-fn url_client(timeout: Duration) -> AppResult<reqwest::Client> {
+pub(crate) fn url_client(timeout: Duration) -> AppResult<reqwest::Client> {
     builder(timeout)
         .redirect(reqwest::redirect::Policy::none())
         .no_proxy()
@@ -155,21 +155,24 @@ impl reqwest::dns::Resolve for PublicResolver {
     }
 }
 
-fn import_url(url: &str) -> AppResult<reqwest::Url> {
-    let parsed = reqwest::Url::parse(url.trim())
-        .ok()
-        .filter(|url| url.scheme() == "https")
-        .ok_or_else(|| AppError::msg("Paste an https:// link to a theme .json file."))?;
-    let host = parsed.host_str().unwrap_or_default();
+pub(crate) fn is_public_host(url: &reqwest::Url) -> bool {
+    let host = url.host_str().unwrap_or_default();
     let unbracketed = host.trim_start_matches('[').trim_end_matches(']');
-    let public = match unbracketed.parse::<IpAddr>() {
+    match unbracketed.parse::<IpAddr>() {
         Ok(ip) => is_public(ip),
         Err(_) => {
             let domain = host.trim_end_matches('.').to_ascii_lowercase();
             !domain.is_empty() && domain != "localhost" && !domain.ends_with(".localhost")
         }
-    };
-    if !public {
+    }
+}
+
+fn import_url(url: &str) -> AppResult<reqwest::Url> {
+    let parsed = reqwest::Url::parse(url.trim())
+        .ok()
+        .filter(|url| url.scheme() == "https")
+        .ok_or_else(|| AppError::msg("Paste an https:// link to a theme .json file."))?;
+    if !is_public_host(&parsed) {
         return Err(AppError::msg(
             "Mood Code only imports themes from public https links, not from this computer or a private network.",
         ));
@@ -178,7 +181,7 @@ fn import_url(url: &str) -> AppResult<reqwest::Url> {
 }
 
 // reqwest's own message stops at "error sending request"; the reason is at the end of its source chain.
-fn cause(error: &reqwest::Error) -> String {
+pub(crate) fn cause(error: &reqwest::Error) -> String {
     let mut root: &dyn std::error::Error = error;
     while let Some(inner) = root.source() {
         root = inner;

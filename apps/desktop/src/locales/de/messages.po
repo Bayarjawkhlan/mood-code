@@ -459,7 +459,7 @@ msgstr "{name} war nicht erreichbar. Öffne auf {name} Einstellungen → Geräte
 msgid "{name} could not format {file}"
 msgstr "{name} konnte {file} nicht formatieren"
 
-#: src/features/plugins/components/plugin-card.tsx:55
+#: src/features/plugins/components/plugin-card.tsx:56
 msgid "{name} details"
 msgstr "Details zu {name}"
 
@@ -516,7 +516,7 @@ msgid "{name} no longer trusts this computer."
 msgstr "{name} vertraut diesem Computer nicht mehr."
 
 #: src/features/plugins/utils.ts:113
-#: src/features/plugins/utils.ts:189
+#: src/features/plugins/utils.ts:193
 msgid "{name} plugin is installed"
 msgstr "Das {name}-Plugin ist installiert"
 
@@ -2650,9 +2650,9 @@ msgstr "Kommt mit {language}"
 msgid "Comfortable"
 msgstr "Komfortabel"
 
-#: src/features/plugins/components/plugin-card.tsx:66
+#: src/features/plugins/components/plugin-card.tsx:67
 #: src/features/plugins/components/plugin-detail-dialog.tsx:49
-#: src/features/plugins/components/plugin-detail-dialog.tsx:323
+#: src/features/plugins/components/plugin-detail-dialog.tsx:324
 #: src/features/settings/components/add-provider-dialog.tsx:212
 #: src/features/source-control/components/source-control-section.tsx:40
 msgid "Coming soon"
@@ -3834,7 +3834,7 @@ msgstr "Detached HEAD"
 msgid "Detail"
 msgstr "Details"
 
-#: src/features/plugins/components/plugin-card.tsx:113
+#: src/features/plugins/components/plugin-card.tsx:114
 msgid "Details"
 msgstr "Details"
 
@@ -4683,6 +4683,10 @@ msgstr "Gefunden unter {0}"
 msgid "Found on this Mac"
 msgstr "Auf diesem Mac gefunden"
 
+#: src/features/plugins/components/plugin-detail-dialog.tsx:43
+msgid "Found on this Mac, update available"
+msgstr "Auf diesem Mac gefunden, Update verfügbar"
+
 #: src/features/plugins/components/install-picker-dialog.tsx:28
 msgid "Found, version {version}"
 msgstr "Gefunden, Version {version}"
@@ -5105,7 +5109,7 @@ msgstr "Wie breit die Unterhaltung und das Nachrichtenfeld werden."
 msgid "Icon"
 msgstr "Symbol"
 
-#: src/features/plugins/components/plugin-card.tsx:71
+#: src/features/plugins/components/plugin-card.tsx:72
 #: src/features/settings/constants.ts:827
 msgid "Icon theme"
 msgstr "Symboldesign"
@@ -5246,8 +5250,8 @@ msgstr "Im Nachrichtenfeld"
 msgid "In the terminal"
 msgstr "Im Terminal"
 
-#: src/features/plugins/components/plugin-card.tsx:96
-#: src/features/plugins/components/plugin-detail-dialog.tsx:312
+#: src/features/plugins/components/plugin-card.tsx:97
+#: src/features/plugins/components/plugin-detail-dialog.tsx:313
 msgid "In use"
 msgstr "In Verwendung"
 
@@ -5300,7 +5304,7 @@ msgid "Inspect"
 msgstr "Prüfen"
 
 #: src/features/plugins/components/install-picker-dialog.tsx:134
-#: src/features/plugins/components/plugin-card.tsx:125
+#: src/features/plugins/components/plugin-card.tsx:126
 #: src/features/simulators/components/tool-rows.tsx:150
 #: src/features/source-control/components/git-install-actions.tsx:53
 #: src/features/source-control/components/git-install-actions.tsx:63
@@ -5315,7 +5319,7 @@ msgstr "Installieren"
 msgid "Install {name}"
 msgstr "{name} installieren"
 
-#: src/features/plugins/utils.ts:181
+#: src/features/plugins/utils.ts:182
 msgid "Install {name} plugin"
 msgstr "{name}-Plugin installieren"
 
@@ -5371,12 +5375,12 @@ msgstr "Installiere Xcode aus dem App Store und öffne es einmal, um die Simulat
 
 #: src/features/formatter/utils.ts:75
 #: src/features/plugins/components/plugin-detail-dialog.tsx:121
-#: src/features/plugins/components/plugin-detail-dialog.tsx:323
+#: src/features/plugins/components/plugin-detail-dialog.tsx:324
 #: src/features/plugins/components/plugin-nudge.tsx:41
 msgid "Install…"
 msgstr "Installieren…"
 
-#: src/features/plugins/components/plugin-card.tsx:103
+#: src/features/plugins/components/plugin-card.tsx:104
 #: src/features/plugins/components/plugin-detail-dialog.tsx:41
 #: src/features/plugins/constants.ts:7
 #: src/features/settings/components/add-provider-dialog.tsx:188
@@ -5406,7 +5410,7 @@ msgstr "Installiert, Update verfügbar"
 msgid "Installed. Sign in to use it."
 msgstr "Installiert. Melde dich an, um es zu nutzen."
 
-#: src/features/plugins/components/plugin-card.tsx:78
+#: src/features/plugins/components/plugin-card.tsx:79
 #: src/features/plugins/components/plugin-detail-dialog.tsx:133
 msgid "Installing {name}"
 msgstr "{name} wird installiert"
@@ -6275,7 +6279,7 @@ msgstr "Mehr {label}"
 msgid "More commit actions"
 msgstr "Weitere Commit-Aktionen"
 
-#: src/features/plugins/components/plugin-card.tsx:107
+#: src/features/plugins/components/plugin-card.tsx:108
 #: src/features/simulators/components/device-row.tsx:109
 msgid "More for {name}"
 msgstr "Mehr für {name}"
@@ -8400,8 +8404,8 @@ msgstr "Entferne das Plugin, um diesen Skill zu entfernen."
 msgid "Remove variable"
 msgstr "Variable entfernen"
 
-#: src/features/plugins/components/plugin-card.tsx:117
-#: src/features/plugins/components/plugin-detail-dialog.tsx:319
+#: src/features/plugins/components/plugin-card.tsx:118
+#: src/features/plugins/components/plugin-detail-dialog.tsx:320
 #: src/features/settings/components/project-page.tsx:254
 msgid "Remove…"
 msgstr "Entfernen…"
@@ -9943,7 +9947,11 @@ msgstr "Status"
 msgid "Status"
 msgstr "Status"
 
-#: src/features/plugins/utils.ts:190
+#: src/features/plugins/utils.ts:192
+msgid "Still an older version after the install commands: {oldNames}"
+msgstr "Nach den Installationsbefehlen immer noch eine ältere Version: {oldNames}"
+
+#: src/features/plugins/utils.ts:191
 msgid "Still missing after the install commands: {names}"
 msgstr "Nach den Installationsbefehlen fehlt noch: {names}"
 
@@ -11093,14 +11101,19 @@ msgstr "Pfeil nach oben"
 msgid "Update"
 msgstr "Aktualisieren"
 
-#: src/features/plugins/components/plugin-card.tsx:86
-#: src/features/plugins/components/plugin-detail-dialog.tsx:302
+#: src/features/plugins/components/plugin-card.tsx:87
+#: src/features/plugins/components/plugin-detail-dialog.tsx:303
 msgid "Update ({updateSize})"
 msgstr "Aktualisieren ({updateSize})"
 
 #: src/features/pull-requests/components/pr-detail.tsx:278
 msgid "Update branch"
 msgstr "Branch aktualisieren"
+
+#: src/features/plugins/components/plugin-card.tsx:87
+#: src/features/plugins/components/plugin-detail-dialog.tsx:303
+msgid "Update…"
+msgstr "Aktualisieren…"
 
 #: src/features/skills/components/skill-detail-dialog.tsx:79
 msgid "Updated"
@@ -11203,8 +11216,8 @@ msgstr "Nutzungslimits"
 msgid "usage limits quota rate limit five hour 5-hour weekly window reset remaining used percent meter"
 msgstr "nutzung usage limits limit kontingent quota rate limit fünf stunden five hour 5-hour 5-stunden wöchentlich weekly zeitfenster window reset zurücksetzen verbleibend remaining verbraucht used prozent percent anzeige meter"
 
-#: src/features/plugins/components/plugin-card.tsx:96
-#: src/features/plugins/components/plugin-detail-dialog.tsx:312
+#: src/features/plugins/components/plugin-card.tsx:97
+#: src/features/plugins/components/plugin-detail-dialog.tsx:313
 msgid "Use"
 msgstr "Verwenden"
 

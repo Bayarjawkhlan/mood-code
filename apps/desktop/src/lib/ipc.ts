@@ -683,7 +683,8 @@ export type PluginInfo = {
 export type ToolFound =
   | { type: 'bundled' }
   | { type: 'managed'; path: string; version: string; outdated: boolean }
-  | { type: 'system'; path: string }
+  // A system tool is `outdated` when it is a toolchain tool older than its pinned install command.
+  | { type: 'system'; path: string; outdated: boolean }
   | { type: 'missing' }
 export type PluginToolStatus = { id: string; found: ToolFound; version: string | null }
 export type NeedStatus = { needs: PluginNeeds; path: string | null; version: string | null }

@@ -5,6 +5,7 @@ import {
   nudgeFor,
   outdatedTools,
   pluginForPath,
+  splitUpdate,
   suggestedPlugins,
   toolState,
   toolsToDownload,
@@ -124,7 +125,7 @@ describe('suggestedPlugins', () => {
 
 describe('tool states and install plans', () => {
   const goStatus = status('go', {
-    gofmt: { type: 'system', path: '/usr/local/go/bin/gofmt' },
+    gofmt: { type: 'system', path: '/usr/local/go/bin/gofmt', outdated: false },
     gopls: { type: 'missing' },
     'golangci-lint': { type: 'missing' }
   })
@@ -164,6 +165,22 @@ describe('tool states and install plans', () => {
     expect(outdatedTools(python, { tools: ['pyright'] }, old)).toEqual([])
     expect(outdatedTools(python, undefined, old)).toEqual([])
     expect(updateCount(catalog, { python: { tools: ['ruff'] } }, { python: old })).toBe(1)
+  })
+
+  it('counts a toolchain tool older than its pin and updates it by its commands', () => {
+    const old = status('go', {
+      gofmt: { type: 'system', path: '/go/bin/gofmt', outdated: false },
+      gopls: { type: 'system', path: '/home/go/bin/gopls', outdated: true },
+      'golangci-lint': { type: 'managed', path: '/l', version: '1', outdated: true }
+    })
+    const all = { tools: ['gofmt', 'gopls', 'golangci-lint'] }
+    const outdated = outdatedTools(go, all, old)
+    expect(outdated.map((item) => item.id)).toEqual(['gopls', 'golangci-lint'])
+    expect(outdatedTools(go, { tools: ['gofmt'] }, old)).toEqual([])
+    const { downloads, commands } = splitUpdate(outdated)
+    expect(downloads.map((item) => item.id)).toEqual(['golangci-lint'])
+    expect(commands.map((item) => item.id)).toEqual(['gopls'])
+    expect(updateCount(catalog, { go: { tools: ['gopls'] } }, { go: old })).toBe(1)
   })
 })
 

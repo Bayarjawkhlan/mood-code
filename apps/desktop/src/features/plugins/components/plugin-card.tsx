@@ -47,7 +47,8 @@ export const PluginCard = ({ plugin }: { plugin: PluginInfo }) => {
   const { name } = plugin
   const isIconTheme = plugin.category === 'iconTheme'
   const isInUse = isIconTheme && iconTheme === plugin.id
-  const updateSize = formatSize(downloadSize(outdated))
+  const updateBytes = downloadSize(outdated)
+  const updateSize = formatSize(updateBytes)
   return (
     <li className='relative flex flex-col gap-3 rounded-lg border bg-card p-3 hover:bg-accent/40'>
       <button
@@ -83,7 +84,7 @@ export const PluginCard = ({ plugin }: { plugin: PluginInfo }) => {
         {outdated.length > 0 ? (
           <Button size='xs' variant='secondary' onClick={() => void updatePlugin(plugin)}>
             <RefreshCwIcon data-icon='inline-start' />
-            <Trans>Update ({updateSize})</Trans>
+            {updateBytes > 0 ? <Trans>Update ({updateSize})</Trans> : <Trans>Update…</Trans>}
           </Button>
         ) : null}
         {isIconTheme && isInstalled ? (

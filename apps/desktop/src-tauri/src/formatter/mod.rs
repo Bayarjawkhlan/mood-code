@@ -358,7 +358,7 @@ fn locate(locator: &Locator, tool: Tool) -> Option<PathBuf> {
     let (plugin, id) = tool.plugin_tool();
     let plugin = catalog::plugin(plugin)?;
     match locator.locate(plugin, plugin.tool(id)?) {
-        Found::Managed { path, .. } | Found::System { path } => Some(PathBuf::from(path)),
+        Found::Managed { path, .. } | Found::System { path, .. } => Some(PathBuf::from(path)),
         Found::Bundled | Found::Missing => None,
     }
 }

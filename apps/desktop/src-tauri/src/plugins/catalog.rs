@@ -1072,6 +1072,22 @@ const VSCODE_ICONS: Release = release(
     Archive::ZipTree("extension/"),
 );
 
+// rustup components take no version, so they have none.
+pub fn pinned_version(commands: &[&'static str]) -> Option<&'static str> {
+    commands.iter().find_map(|command| {
+        let mut words = command.split_whitespace();
+        while let Some(word) = words.next() {
+            if let Some((_, version)) = word.split_once("@v") {
+                return Some(version);
+            }
+            if word == "--version" || word == "-v" {
+                return words.next();
+            }
+        }
+        None
+    })
+}
+
 pub fn plugin(id: &str) -> Option<&'static Plugin> {
     CATALOG.iter().find(|plugin| plugin.id == id)
 }
@@ -1198,6 +1214,26 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn toolchain_versions_are_read_from_their_commands() {
+        let pinned = |plugin: &str, tool: &str| {
+            let Install::Toolchain { commands, .. } = plugin_tool(plugin, tool).install else {
+                panic!("{tool} is not a toolchain tool");
+            };
+            pinned_version(commands)
+        };
+        assert_eq!(pinned("go", "gopls"), Some("0.24.0"));
+        assert_eq!(pinned("csharp", "csharpier"), Some("1.4.2"));
+        assert_eq!(pinned("ruby", "rubocop"), Some("1.93.0"));
+        assert_eq!(pinned("rust", "rustfmt"), None);
+    }
+
+    fn plugin_tool(plugin: &str, tool: &str) -> &'static Tool {
+        super::plugin(plugin)
+            .and_then(|found| found.tool(tool))
+            .unwrap()
     }
 
     #[test]

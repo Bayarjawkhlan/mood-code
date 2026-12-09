@@ -1,4 +1,12 @@
-import type { LanguageCount, NeedStatus, PluginInfo, PluginStatus, PluginToolInfo, PluginToolStatus } from '@/lib/ipc'
+import type {
+  LanguageCount,
+  NeedStatus,
+  PluginInfo,
+  PluginStatus,
+  PluginToolInfo,
+  PluginToolStatus,
+  ToolFound
+} from '@/lib/ipc'
 import type { InstalledPlugin, PluginFilters, PluginsSnapshot, ToolState } from './types'
 
 export const isComingSoon = (plugin: PluginInfo) => plugin.wave > 1
@@ -114,17 +122,26 @@ export const downloadSize = (tools: ReadonlyArray<PluginToolInfo>) =>
 
 export const pluginSize = (plugin: PluginInfo) => downloadSize(plugin.tools.filter(isDownloaded))
 
+export const isOutdated = (found: ToolFound | undefined) =>
+  (found?.type === 'managed' || found?.type === 'system') && found.outdated
+
 export const outdatedTools = (
   plugin: PluginInfo,
   installed: InstalledPlugin | undefined,
   status: PluginStatus | undefined
 ) =>
   installed
-    ? plugin.tools.filter((tool) => {
-        const found = status?.tools.find((item) => item.id === tool.id)?.found
-        return installed.tools.includes(tool.id) && found?.type === 'managed' && found.outdated
-      })
+    ? plugin.tools.filter(
+        (tool) =>
+          installed.tools.includes(tool.id) && isOutdated(status?.tools.find((item) => item.id === tool.id)?.found)
+      )
     : []
+
+// An update downloads Mood Code's own copies and runs the pinned commands of toolchain tools after a confirm.
+export const splitUpdate = (tools: ReadonlyArray<PluginToolInfo>) => ({
+  downloads: tools.filter(isDownloaded),
+  commands: tools.filter((tool) => tool.kind === 'toolchain')
+})
 
 export const updateCount = (
   catalog: ReadonlyArray<PluginInfo>,

@@ -5,7 +5,7 @@ use std::time::Duration;
 use serde::Serialize;
 use tokio::process::Command;
 
-use super::catalog::{Install, Needs, Plugin, Tool};
+use super::catalog::{self, Install, Needs, Plugin, Tool};
 use super::npm;
 use crate::formatter::builtin::{is_executable, parse_version, system_dirs};
 
@@ -24,8 +24,10 @@ pub enum Found {
         version: String,
         outdated: bool,
     },
+    // `outdated`: a toolchain tool older than the version its pinned command installs.
     System {
         path: String,
+        outdated: bool,
     },
     Missing,
 }
@@ -152,6 +154,7 @@ impl Locator {
         match self.system(tool) {
             Some(path) => Found::System {
                 path: path.to_string_lossy().into_owned(),
+                outdated: false,
             },
             None => Found::Missing,
         }
@@ -220,6 +223,29 @@ async fn system_version(tool: &Tool, path: &Path) -> Option<String> {
         .and_then(parse_version)
 }
 
+// Older only, never just different: the user's own newer copy is not downgraded.
+fn is_older(installed: &str, pinned: &str) -> bool {
+    let parts = |version: &str| -> Option<Vec<u64>> {
+        version.split('.').map(|part| part.parse().ok()).collect()
+    };
+    match (parts(installed), parts(pinned)) {
+        (Some(mut installed), Some(mut pinned)) => {
+            let len = installed.len().max(pinned.len());
+            installed.resize(len, 0);
+            pinned.resize(len, 0);
+            installed < pinned
+        }
+        _ => installed != pinned,
+    }
+}
+
+fn is_behind_pin(tool: &Tool, installed: &str) -> bool {
+    let Install::Toolchain { commands, .. } = tool.install else {
+        return false;
+    };
+    catalog::pinned_version(commands).is_some_and(|pinned| is_older(installed, pinned))
+}
+
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolStatus {
@@ -234,12 +260,18 @@ pub async fn tool_status(locator: &Locator, plugin: &Plugin, tool: &'static Tool
     let found = locator.locate(plugin, tool);
     let version = match &found {
         Found::Managed { version, .. } => Some(version.clone()),
-        Found::System { path } => system_version(tool, Path::new(path)).await,
+        Found::System { path, .. } => system_version(tool, Path::new(path)).await,
         Found::Bundled | Found::Missing => None,
     };
     let is_proxy = matches!(tool.id, "rustfmt" | "clippy");
     let found = match found {
         Found::System { .. } if is_proxy && version.is_none() => Found::Missing,
+        Found::System { path, .. } => Found::System {
+            outdated: version
+                .as_deref()
+                .is_some_and(|installed| is_behind_pin(tool, installed)),
+            path,
+        },
         other => other,
     };
     ToolStatus {
@@ -421,6 +453,66 @@ mod tests {
         assert_eq!(
             locator(temp.path()).locate(typescript, typescript.tool("prettier").unwrap()),
             Found::Bundled
+        );
+    }
+
+    #[test]
+    fn versions_compare_by_number_and_only_older_counts() {
+        assert!(is_older("0.23.0", "0.24.0"));
+        assert!(is_older("0.9.9", "0.24.0"));
+        assert!(is_older("1.4", "1.4.2"));
+        assert!(!is_older("0.24.0", "0.24.0"));
+        assert!(!is_older("0.29.0", "0.29.0.0"));
+        assert!(!is_older("0.25.1", "0.24.0"));
+        assert!(is_older("1.0.0", "1.0.0-beta"));
+    }
+
+    fn fake_tool(path: &Path, output: &str) {
+        executable(path);
+        std::fs::write(path, format!("#!/bin/sh\necho '{output}'\n")).unwrap();
+    }
+
+    async fn system_outdated(locator: &Locator, plugin: &str, tool: &str) -> Option<bool> {
+        let plugin = catalog::plugin(plugin).unwrap();
+        let status = tool_status(locator, plugin, plugin.tool(tool).unwrap()).await;
+        match status.found {
+            Found::System { outdated, .. } => Some(outdated),
+            _ => None,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_toolchain_tool_older_than_its_pin_is_outdated() {
+        let temp = tempfile::tempdir().unwrap();
+        let locator = locator(temp.path());
+        let gopls = temp.path().join("bin/gopls");
+        fake_tool(&gopls, "golang.org/x/tools/gopls v0.23.1");
+        assert_eq!(system_outdated(&locator, "go", "gopls").await, Some(true));
+        fake_tool(&gopls, "golang.org/x/tools/gopls v0.24.0");
+        assert_eq!(system_outdated(&locator, "go", "gopls").await, Some(false));
+        fake_tool(&gopls, "golang.org/x/tools/gopls v0.25.0");
+        assert_eq!(system_outdated(&locator, "go", "gopls").await, Some(false));
+
+        fake_tool(&temp.path().join("bin/rubocop"), "1.80.0");
+        assert_eq!(
+            system_outdated(&locator, "ruby", "rubocop").await,
+            Some(true)
+        );
+    }
+
+    #[tokio::test]
+    async fn tools_without_a_pin_are_never_outdated() {
+        let temp = tempfile::tempdir().unwrap();
+        let locator = locator(temp.path());
+        fake_tool(&temp.path().join("bin/rustfmt"), "rustfmt 1.0.0-stable");
+        assert_eq!(
+            system_outdated(&locator, "rust", "rustfmt").await,
+            Some(false)
+        );
+        fake_tool(&temp.path().join("bin/shfmt"), "v3.0.0");
+        assert_eq!(
+            system_outdated(&locator, "shell", "shfmt").await,
+            Some(false)
         );
     }
 

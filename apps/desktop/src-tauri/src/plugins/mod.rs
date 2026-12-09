@@ -89,7 +89,13 @@ fn tool_info(tool: &Tool) -> ToolInfo {
         Install::Toolchain {
             commands,
             uninstall,
-        } => (Kind::Toolchain, Some(0), None, *commands, Some(*uninstall)),
+        } => (
+            Kind::Toolchain,
+            Some(0),
+            catalog::pinned_version(commands).map(str::to_owned),
+            *commands,
+            Some(*uninstall),
+        ),
         Install::System => (Kind::System, Some(0), None, &[][..], None),
         Install::Planned => (Kind::Planned, None, None, &[][..], None),
     };

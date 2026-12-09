@@ -54,7 +54,7 @@ fn located(
 ) -> AppResult<(PathBuf, Option<String>)> {
     match locator.locate(plugin, tool) {
         Found::Managed { path, version, .. } => Ok((PathBuf::from(path), Some(version))),
-        Found::System { path } => Ok((PathBuf::from(path), None)),
+        Found::System { path, .. } => Ok((PathBuf::from(path), None)),
         Found::Bundled | Found::Missing => Err(AppError::msg(format!(
             "{} is not installed. Install it from the {} plugin on the Plugins page.",
             tool.name, plugin.name

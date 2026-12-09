@@ -22,7 +22,7 @@ import { ipc } from '@/lib/ipc'
 import type { PluginInfo, PluginStatus, PluginToolInfo, ProjectFormatterInfo } from '@/lib/ipc'
 import { RefreshCwIcon, RotateCcwIcon, Trash2Icon } from 'lucide-react'
 import { DESCRIPTIONS, ROLE_LABELS } from '../constants'
-import { downloadSize, isComingSoon, isNeedMissing, outdatedTools, toolState } from '../filter'
+import { downloadSize, isComingSoon, isNeedMissing, isOutdated, outdatedTools, toolState } from '../filter'
 import { usePlugins } from '../store'
 import type { ToolState } from '../types'
 import { addTool, downloadKey, formatSize, installTool, refreshStatuses, removeTool, updatePlugin } from '../utils'
@@ -33,14 +33,14 @@ const formatterOf = (plugin: PluginInfo, tool: PluginToolInfo) =>
   FORMATTER_TOOLS.find((id) => FORMATTER_CATALOG[id].plugin === plugin.id && FORMATTER_CATALOG[id].tool === tool.id) ??
   null
 
-const StateLabel = ({ state, isOutdated }: { state: ToolState; isOutdated: boolean }) => {
+const StateLabel = ({ state, hasUpdate }: { state: ToolState; hasUpdate: boolean }) => {
   switch (state) {
     case 'bundled':
       return <Trans>Bundled with Mood Code</Trans>
     case 'installed':
-      return isOutdated ? <Trans>Installed, update available</Trans> : <Trans>Installed</Trans>
+      return hasUpdate ? <Trans>Installed, update available</Trans> : <Trans>Installed</Trans>
     case 'found':
-      return <Trans>Found on this Mac</Trans>
+      return hasUpdate ? <Trans>Found on this Mac, update available</Trans> : <Trans>Found on this Mac</Trans>
     case 'missing':
       return <Trans>Missing</Trans>
     case 'leftOut':
@@ -63,7 +63,7 @@ const ToolRow = ({ plugin, tool, status }: ToolRowProps) => {
   const toolStatus = status?.tools.find((item) => item.id === tool.id)
   const state = toolState(tool, installed, toolStatus)
   const found = toolStatus?.found
-  const isOutdated = found?.type === 'managed' && found.outdated
+  const isToolOutdated = isOutdated(found)
   const isInstalled = installed !== undefined
   const formatter = formatterOf(plugin, tool)
   const roles = tool.roles.map((role) => translate(ROLE_LABELS[role])).join(', ')
@@ -82,7 +82,7 @@ const ToolRow = ({ plugin, tool, status }: ToolRowProps) => {
             {version ? <span className='text-xs text-muted-foreground tabular-nums'>{version}</span> : null}
           </span>
           <span className='text-xs text-muted-foreground'>
-            <StateLabel state={state} isOutdated={isOutdated} />
+            <StateLabel state={state} hasUpdate={isToolOutdated} />
           </span>
           {found?.type === 'managed' ? (
             <span className='truncate text-xs text-muted-foreground' title={found.path}>
@@ -245,7 +245,8 @@ export const PluginDetailDialog = ({ plugin, onClose }: PluginDetailDialogProps)
   const isInstalled = installed !== undefined
   const isSoon = isComingSoon(plugin)
   const outdated = outdatedTools(plugin, installed, status)
-  const updateSize = formatSize(downloadSize(outdated))
+  const updateBytes = downloadSize(outdated)
+  const updateSize = formatSize(updateBytes)
   const description = DESCRIPTIONS[plugin.id]
   const missingNeeds = [
     ...new Set(
@@ -299,7 +300,7 @@ export const PluginDetailDialog = ({ plugin, onClose }: PluginDetailDialogProps)
             {outdated.length > 0 ? (
               <Button size='sm' variant='secondary' onClick={() => void updatePlugin(plugin)}>
                 <RefreshCwIcon data-icon='inline-start' />
-                <Trans>Update ({updateSize})</Trans>
+                {updateBytes > 0 ? <Trans>Update ({updateSize})</Trans> : <Trans>Update…</Trans>}
               </Button>
             ) : null}
             {isIconTheme && isInstalled ? (

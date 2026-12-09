@@ -248,7 +248,7 @@ pub async fn lint_file(
         })?;
     let locator = Locator::new(crate::plugins::plugins_dir(&app)?);
     let program = match locator.locate(plugin, tool) {
-        Found::Managed { path, .. } | Found::System { path } => PathBuf::from(path),
+        Found::Managed { path, .. } | Found::System { path, .. } => PathBuf::from(path),
         Found::Bundled | Found::Missing => {
             return Err(AppError::msg(format!("{} is not installed.", tool.name)));
         }

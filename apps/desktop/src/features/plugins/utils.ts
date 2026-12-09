@@ -14,7 +14,7 @@ import { ipc } from '@/lib/ipc'
 import type { PluginInfo } from '@/lib/ipc'
 import { saveStateNow } from '@/lib/persist'
 import { MATERIAL_ICON_THEME } from './constants'
-import { isComingSoon, outdatedTools, toolsToDownload, toolsToRun } from './filter'
+import { isComingSoon, isOutdated, outdatedTools, splitUpdate, toolsToDownload, toolsToRun } from './filter'
 import { usePlugins, withAdopted } from './store'
 
 type Navigate = ReturnType<typeof useNavigate>
@@ -153,10 +153,11 @@ export const removePlugin = async (plugin: PluginInfo) => {
 }
 
 export const updatePlugin = async (plugin: PluginInfo) => {
-  const { installed, statuses } = usePlugins.getState()
-  const tools = outdatedTools(plugin, installed[plugin.id], statuses[plugin.id])
-  for (const tool of tools) await installTool(plugin, tool.id)
-  await refreshStatuses([plugin.id])
+  const { installed, statuses, openToolchain } = usePlugins.getState()
+  const { downloads, commands } = splitUpdate(outdatedTools(plugin, installed[plugin.id], statuses[plugin.id]))
+  if (commands.length > 0) openToolchain({ pluginId: plugin.id, toolIds: commands.map((tool) => tool.id) })
+  for (const tool of downloads) await installTool(plugin, tool.id)
+  if (downloads.length > 0) await refreshStatuses([plugin.id])
 }
 
 const runInTerminal = (title: string, commands: Array<string>, navigate: Navigate, onDone: () => void) => {
@@ -181,13 +182,15 @@ export const runToolchain = (plugin: PluginInfo, toolIds: Array<string>, navigat
   runInTerminal(t`Install ${name} plugin`, commands, navigate, () => {
     void refreshStatuses([plugin.id]).then(() => {
       const status = usePlugins.getState().statuses[plugin.id]
-      const missing = plugin.tools.filter(
-        (tool) =>
-          toolIds.includes(tool.id) && status?.tools.find((item) => item.id === tool.id)?.found.type === 'missing'
-      )
+      const ran = plugin.tools.filter((tool) => toolIds.includes(tool.id))
+      const foundOf = (toolId: string) => status?.tools.find((item) => item.id === toolId)?.found
+      const missing = ran.filter((tool) => foundOf(tool.id)?.type === 'missing')
+      const old = ran.filter((tool) => isOutdated(foundOf(tool.id)))
       const names = missing.map((tool) => tool.name).join(', ')
-      if (missing.length === 0) toast.success(t`${name} plugin is installed`)
-      else toast.error(t`Still missing after the install commands: ${names}`)
+      const oldNames = old.map((tool) => tool.name).join(', ')
+      if (missing.length > 0) toast.error(t`Still missing after the install commands: ${names}`)
+      else if (old.length > 0) toast.error(t`Still an older version after the install commands: ${oldNames}`)
+      else toast.success(t`${name} plugin is installed`)
     })
   })
 }

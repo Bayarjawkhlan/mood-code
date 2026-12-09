@@ -1,9 +1,10 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { AGENTS, AgentLogo } from '@/components/agent-logo'
+import { AppWindow } from '@/components/app-window'
+import { AccessDemo } from '@/components/demos/access-demo'
 import { PhoneThreadsScreen } from '@/components/demos/phone-screens'
 import { DownloadRow } from '@/components/download-row'
 import { FeatureTabs } from '@/components/feature-tabs'
-import { GithubMark } from '@/components/github-mark'
 import { HeroApp } from '@/components/hero-app'
 import { HeroGround } from '@/components/hero-ground'
 import { InboxMoment } from '@/components/inbox-moment'
@@ -40,66 +41,51 @@ const SectionHeading = ({
 )
 
 const Hero = () => (
-  <section className='hero relative overflow-hidden pt-16 pb-16 md:pt-24 md:pb-20' data-enter>
+  <section
+    className='hero relative flex flex-col overflow-hidden pt-16 md:min-h-svh lg:h-svh lg:min-h-[44rem] lg:pb-6'
+    data-enter
+  >
     <HeroGround />
-    <div className='relative wrap flex flex-col items-center text-center'>
-      <p className='flex enter items-center gap-2 rounded-full border border-white/15 px-3 py-1 text-sm text-muted-foreground'>
-        <span className='rounded-full bg-orange px-2 py-0.5 text-[11px] font-semibold text-black'>Free</span>
-        Open source desktop app for macOS
-      </p>
-      <h1
-        className='mt-7 max-w-6xl enter text-5xl leading-[1.02] font-semibold tracking-[-0.045em] text-balance sm:text-6xl lg:text-[5.25rem]'
-        style={{ animationDelay: '60ms' }}
-      >
-        Your coding agents, editor and terminal in <span className='text-orange'>one window</span>
-      </h1>
-      <p
-        className='mt-6 max-w-2xl enter text-lg text-pretty text-muted-foreground sm:text-xl'
-        style={{ animationDelay: '120ms' }}
-      >
-        Run Claude Code, Codex, OpenCode and Gemini CLI threads side by side, read the code they change, and keep a
-        terminal below. With your own plans, no account.
-      </p>
-      <div className='mt-9 w-full enter sm:w-auto' style={{ animationDelay: '180ms' }}>
-        <DownloadRow />
+    <div className='relative z-[1] wrap flex min-h-0 flex-1 flex-col items-center pt-12 text-center md:pt-16'>
+      <div className='hero-text flex min-h-0 w-full flex-1 flex-col items-center'>
+        <p className='enter text-sm text-muted-foreground'>
+          <span className='font-semibold text-orange'>Free</span> and open source, for macOS, Windows and Linux
+        </p>
+        <h1
+          className='mt-5 max-w-5xl enter text-[2.75rem] leading-[1.02] font-semibold tracking-[-0.045em] text-balance sm:text-6xl lg:text-[4.5rem]'
+          style={{ animationDelay: '60ms' }}
+        >
+          Your coding agents, editor and terminal in <span className='text-orange'>one window</span>
+        </h1>
+        <p
+          className='mt-5 max-w-2xl enter text-lg text-pretty text-muted-foreground'
+          style={{ animationDelay: '120ms' }}
+        >
+          Run agent threads side by side, read the code they change, and keep a terminal below. With your own plans, no
+          account.
+        </p>
+        <div className='mt-7 w-full enter sm:w-auto' style={{ animationDelay: '180ms' }}>
+          <DownloadRow />
+        </div>
+        <ul
+          aria-label='Agents it runs'
+          className='mt-5 flex enter flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-white'
+          style={{ animationDelay: '240ms' }}
+        >
+          {AGENTS.map((agent) => (
+            <li key={agent.id} className='flex items-center gap-2'>
+              <AgentLogo agent={agent.id} className='size-4' />
+              {agent.label}
+            </li>
+          ))}
+        </ul>
+        <div className='hero-frame mt-10 w-full flex-1 enter-media'>
+          <Screenshot id='hero' priority standIn={<HeroApp />} />
+        </div>
       </div>
-    </div>
-    <div className='relative wrap mt-14 enter-media md:mt-20'>
-      <Screenshot id='hero' priority standIn={<HeroApp />} />
     </div>
   </section>
 )
-
-const AgentStrip = () => {
-  const row = (hidden: boolean) => (
-    <ul
-      className={`flex shrink-0 items-center gap-16 pr-16 ${hidden ? 'motion-reduce:hidden' : 'motion-reduce:w-full motion-reduce:flex-wrap motion-reduce:justify-center motion-reduce:gap-x-10 motion-reduce:gap-y-6 motion-reduce:px-5'}`}
-      aria-hidden={hidden ? 'true' : undefined}
-    >
-      {AGENTS.map((agent) => (
-        <li key={agent.id} className='flex items-center gap-3 text-2xl font-semibold tracking-tight whitespace-nowrap'>
-          <AgentLogo agent={agent.id} className='size-7' />
-          {agent.label}
-        </li>
-      ))}
-    </ul>
-  )
-  return (
-    <section aria-labelledby='agents-heading' className='border-y border-white/10 py-10'>
-      <h2 id='agents-heading' className='wrap text-center text-sm text-muted-foreground'>
-        Runs the agent CLIs you already use, signed in with your own plan
-      </h2>
-      <div className='mt-8 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_12%,#000_88%,transparent)] motion-reduce:[mask-image:none]'>
-        <div className='flex w-max marquee motion-reduce:w-full'>
-          {row(false)}
-          {row(true)}
-          {row(true)}
-          {row(true)}
-        </div>
-      </div>
-    </section>
-  )
-}
 
 const SAFETY: ReadonlyArray<{ icon: LucideIcon; title: string; body: string; tone: string }> = [
   {
@@ -128,47 +114,37 @@ const SAFETY: ReadonlyArray<{ icon: LucideIcon; title: string; body: string; ton
   }
 ]
 
-const LEVELS = [
-  { name: 'Supervised', body: 'Asks before commands and file changes', color: 'bg-lime text-black' },
-  { name: 'Auto-accept edits', body: 'Approves edits, asks before other actions', color: 'bg-[#e2f53d] text-black' },
-  { name: 'Auto', body: 'Supported agents approve routine actions; others still ask', color: 'bg-orange text-black' },
-  { name: 'Full access', body: 'Allows commands and edits without prompts', color: 'bg-red text-black' }
-]
-
 const Safety = () => (
-  <section id='safety' className='scroll-mt-16 py-24 md:py-32'>
-    <div className='wrap'>
-      <SectionHeading
-        eyebrow='Safe by default'
-        tone='text-lime'
-        title='Four access levels, and no server of our own'
-        body='Pick how much an agent may do on its own for each thread. Your code, prompts and threads stay on your computer.'
-      />
-      <div className='mt-14 grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]'>
-        <ol className='flex flex-col gap-2 rounded-3xl border border-white/12 bg-surface p-3'>
-          {LEVELS.map((level, index) => (
-            <li key={level.name} className='flex items-center gap-4 rounded-2xl p-3 sm:p-4'>
-              <span
-                className={`flex size-10 shrink-0 items-center justify-center rounded-full font-mono text-sm font-bold ${level.color}`}
-              >
-                {index + 1}
-              </span>
-              <div>
-                <p className='text-lg font-semibold text-white'>{level.name}</p>
-                <p className='text-sm text-muted-foreground'>{level.body}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-        <ul className='grid gap-4 sm:grid-cols-2'>
+  <section id='safety' className='screen scroll-mt-16'>
+    <div className='wrap grid items-start gap-12 lg:grid-cols-12 lg:gap-x-6'>
+      <div className='min-w-0 lg:col-span-5'>
+        <SectionHeading
+          eyebrow='Safe by default'
+          tone='text-lime'
+          title='Four access levels for every agent thread'
+          body='Pick how much an agent may do on its own in each thread. Your code, prompts and threads stay on your computer.'
+        />
+        <ul className='mt-10 grid gap-x-8 gap-y-6 sm:grid-cols-2'>
           {SAFETY.map(({ icon: Icon, title, body, tone }) => (
-            <li key={title} className='rounded-3xl border border-white/12 bg-surface p-6'>
-              <Icon className={`size-6 ${tone}`} strokeWidth={1.75} aria-hidden='true' />
-              <h3 className='mt-5 text-lg font-semibold text-white'>{title}</h3>
-              <p className='mt-2 text-sm text-muted-foreground'>{body}</p>
+            <li key={title}>
+              <Icon className={`size-5 ${tone}`} strokeWidth={1.75} aria-hidden='true' />
+              <h3 className='mt-3 text-xl font-semibold tracking-tight text-white'>{title}</h3>
+              <p className='mt-1 text-sm text-muted-foreground'>{body}</p>
             </li>
           ))}
         </ul>
+      </div>
+      <div className='shot-ground min-w-0 lg:col-span-7'>
+        <Screenshot
+          id='safety'
+          standIn={
+            <AppWindow title='cors'>
+              <div className='h-[400px] lg:h-full'>
+                <AccessDemo />
+              </div>
+            </AppWindow>
+          }
+        />
       </div>
     </div>
   </section>
@@ -181,18 +157,14 @@ const PHONE_STEPS = [
 ]
 
 const Phone = () => (
-  <section
-    id='phone'
-    data-scroll-moment='phone'
-    className='relative overflow-hidden border-t border-white/10 bg-blue py-24 text-black md:py-32'
-  >
-    <div className='wrap grid items-center gap-14 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-24'>
-      <div>
-        <p className='mb-4 font-mono text-sm font-medium text-black/80'>Phone app</p>
-        <h2 className='h-section text-black'>Your threads in your pocket</h2>
-        <p className='mt-5 max-w-xl text-lg text-pretty text-black/85'>
-          The phone app for iPhone and Android drives the desktop app while you are away from your desk. It is coming to
-          the App Store and Google Play.
+  <section id='phone' data-scroll-moment='phone' className='relative screen overflow-hidden bg-blue text-black'>
+    <div className='wrap grid items-center gap-14 lg:grid-cols-12 lg:gap-x-6'>
+      <div className='min-w-0 lg:col-span-5'>
+        <p className='mb-4 font-mono text-sm font-medium text-black'>Phone app</p>
+        <h2 className='h-section text-black'>The phone app keeps your threads in reach</h2>
+        <p className='mt-5 max-w-xl text-lg text-pretty text-black'>
+          The phone app for iPhone and Android drives the desktop app while you are away from your desk, with its Inbox
+          and Schedules. It is coming to the App Store and Google Play.
         </p>
         <ul className='mt-8 flex flex-col gap-4'>
           {PHONE_STEPS.map(({ icon: Icon, text }) => (
@@ -204,11 +176,18 @@ const Phone = () => (
             </li>
           ))}
         </ul>
-        <Link to='/mobile' className='mt-10 btn h-12 bg-black px-6 text-[15px] text-white hover:bg-black/80'>
+        <Link
+          to='/mobile'
+          className='mt-10 btn h-12 bg-black px-6 text-[15px] text-white hover:bg-black/80 focus-visible:outline-black'
+        >
           Read about the phone app
         </Link>
       </div>
-      <Screenshot id='phone-section' standIn={<PhoneThreadsScreen />} className='phone-rise mx-auto' />
+      <Screenshot
+        id='phone-section'
+        standIn={<PhoneThreadsScreen />}
+        className='phone-rise flex justify-center lg:col-span-7'
+      />
     </div>
   </section>
 )
@@ -235,7 +214,7 @@ const MARKS: Record<Mark, { icon: LucideIcon; label: string; className: string }
 const MarkCell = ({ mark }: { mark: Mark }) => {
   const { icon: Icon, label, className } = MARKS[mark]
   return (
-    <td className='px-1 py-4 text-center sm:px-3'>
+    <td className='px-1 py-2 text-center sm:px-3'>
       <span className={`inline-flex size-7 items-center justify-center rounded-full ${className}`}>
         <Icon className='size-4' strokeWidth={2.5} aria-hidden='true' />
         <span className='sr-only'>{label}</span>
@@ -245,18 +224,18 @@ const MarkCell = ({ mark }: { mark: Mark }) => {
 }
 
 const Comparison = () => (
-  <section id='compare' className='py-24 md:py-32'>
+  <section id='compare' className='screen'>
     <div className='wrap'>
       <SectionHeading
         eyebrow='Compare'
         tone='text-orange'
         title='Mood Code next to IDEs and wrappers'
-        body='An IDE with an agent panel keeps one agent. A wrapper keeps the agents but sends you elsewhere to read the code. Mood Code keeps both.'
+        body='An IDE with an agent panel keeps one agent. A wrapper keeps the agents but sends you elsewhere to read the code. Mood Code keeps both. “Some” means it depends on the product or needs an extension.'
       />
-      <div className='relative mt-14 overflow-x-auto rounded-3xl border border-white/12'>
+      <div className='relative mt-10 overflow-x-auto rounded-3xl border border-white/12'>
         <table className='w-full border-collapse text-left'>
           <thead>
-            <tr className='border-b border-white/12'>
+            <tr>
               <th scope='col' className='px-4 py-5 text-sm font-medium text-muted-foreground sm:px-6'>
                 <span className='sr-only'>Feature</span>
               </th>
@@ -284,7 +263,7 @@ const Comparison = () => (
           <tbody>
             {COMPARISON.map((item) => (
               <tr key={item.row} className='border-b border-white/[0.08] last:border-b-0'>
-                <th scope='row' className='px-4 py-4 text-sm font-normal text-white sm:px-6 sm:text-[15px]'>
+                <th scope='row' className='px-4 py-2 text-sm font-normal text-white sm:px-6 sm:text-[15px]'>
                   {item.row}
                 </th>
                 <MarkCell mark={item.ours} />
@@ -295,9 +274,6 @@ const Comparison = () => (
           </tbody>
         </table>
       </div>
-      <p className='mt-4 text-sm text-muted-foreground'>
-        “Some” means it depends on the product or needs an extension.
-      </p>
     </div>
   </section>
 )
@@ -342,9 +318,9 @@ const FAQ = [
 ]
 
 const Faq = () => (
-  <section id='faq' className='scroll-mt-16 border-t border-white/10 py-24 md:py-32'>
-    <div className='wrap grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:gap-20'>
-      <div>
+  <section id='faq' className='screen scroll-mt-16'>
+    <div className='wrap grid gap-12 lg:grid-cols-12 lg:gap-x-6'>
+      <div className='lg:col-span-5'>
         <p className='mb-4 font-mono text-sm font-medium text-blue'>FAQ</p>
         <h2 className='h-section'>Questions and answers</h2>
         <p className='mt-5 text-lg text-muted-foreground'>
@@ -355,7 +331,7 @@ const Faq = () => (
           .
         </p>
       </div>
-      <div className='border-t border-white/12'>
+      <div className='border-t border-white/12 lg:col-span-7'>
         {FAQ.map((item) => (
           <details key={item.q} className='group border-b border-white/12'>
             <summary className='flex min-h-16 cursor-pointer list-none items-center gap-4 py-4 text-lg font-medium text-white transition-colors hover:text-orange [&::-webkit-details-marker]:hidden'>
@@ -375,45 +351,19 @@ const Faq = () => (
   </section>
 )
 
-const FinalCta = () => (
-  <section className='relative overflow-hidden border-t border-white/10 py-28 md:py-40'>
-    <div
-      aria-hidden='true'
-      className='pointer-events-none absolute inset-0 bg-[radial-gradient(35%_60%_at_20%_100%,rgb(255_107_44/0.5),transparent),radial-gradient(35%_60%_at_80%_100%,rgb(59_130_255/0.5),transparent)] blur-2xl'
-    />
-    <div className='relative wrap flex flex-col items-center text-center'>
-      <h2 className='max-w-4xl text-5xl leading-[1.02] font-semibold tracking-[-0.045em] text-balance sm:text-6xl lg:text-7xl'>
-        Download Mood Code
-      </h2>
-      <p className='mt-5 max-w-xl text-lg text-muted-foreground'>
-        Free and open source. No account. Bring the agent CLIs you already pay for.
-      </p>
-      <div className='mt-10 w-full sm:w-auto'>
-        <DownloadRow />
-      </div>
-      <a href={REPO_URL} className='mt-4 inline-flex min-h-11 items-center gap-2 text-sm text-white hover:text-orange'>
-        <GithubMark className='size-4' />
-        Read the source on GitHub
-      </a>
-    </div>
-  </section>
-)
-
 const Home = () => (
   <>
     <Hero />
-    <AgentStrip />
-    <section id='features' className='scroll-mt-16 overflow-x-clip py-24 md:py-32'>
+    <section id='features' className='screen scroll-mt-16 overflow-x-clip'>
       <div className='wrap'>
-        <SectionHeading
-          eyebrow='Features'
-          tone='text-orange'
-          title='Threads, editor, terminal and Git in one place'
-          body='The parts of a coding day with agents that usually take three apps.'
+        <FeatureTabs
+          heading={
+            <>
+              <p className='mb-4 font-mono text-sm font-medium text-orange'>Features</p>
+              <h2 className='h-section'>Everything in the Mood Code window</h2>
+            </>
+          }
         />
-        <div className='mt-12'>
-          <FeatureTabs />
-        </div>
       </div>
     </section>
     <InboxMoment />
@@ -421,7 +371,6 @@ const Home = () => (
     <Phone />
     <Comparison />
     <Faq />
-    <FinalCta />
   </>
 )
 

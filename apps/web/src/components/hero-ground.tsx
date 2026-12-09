@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 const VERTEX = `attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`
 
@@ -78,6 +78,7 @@ const start = (canvas: HTMLCanvasElement) => {
 
 export const HeroGround = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const [live, setLive] = useState(false)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -146,11 +147,24 @@ export const HeroGround = () => {
   }, [])
 
   return (
-    <div
-      aria-hidden='true'
-      className='hero-ground pointer-events-none absolute inset-x-0 top-[34rem] h-[46rem] md:top-[24rem]'
-    >
-      <canvas ref={canvasRef} className='size-full' />
-    </div>
+    <>
+      {live ? null : (
+        <img
+          src='/hero-ground.webp'
+          alt=''
+          aria-hidden='true'
+          width={1600}
+          height={640}
+          decoding='async'
+          className='hero-ground pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[62%] w-full object-cover'
+        />
+      )}
+      <canvas
+        ref={canvasRef}
+        aria-hidden='true'
+        onTransitionEnd={(event) => setLive(event.currentTarget.dataset.on !== undefined)}
+        className='hero-ground pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[62%] w-full'
+      />
+    </>
   )
 }

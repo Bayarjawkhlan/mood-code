@@ -95,7 +95,7 @@ const TABS: ReadonlyArray<{
 
 const STEP: Partial<Record<string, number>> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
 
-export const FeatureTabs = () => {
+export const FeatureTabs = ({ heading }: { heading: ReactNode }) => {
   const [active, setActive] = useState(0)
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
   const panelRefs = useRef<Array<HTMLDivElement | null>>([])
@@ -136,32 +136,35 @@ export const FeatureTabs = () => {
   }
 
   return (
-    <div className='grid gap-8 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-12'>
-      <div
-        role='tablist'
-        aria-label='Features'
-        onKeyDown={onKeyDown}
-        className='tab-scroller -mx-5 flex gap-2 px-5 sm:-mx-8 sm:px-8 lg:mx-0 lg:flex-col lg:gap-1 lg:px-0'
-      >
-        {TABS.map((tab, index) => (
-          <button
-            key={tab.id}
-            ref={(node) => {
-              tabRefs.current[index] = node
-            }}
-            type='button'
-            role='tab'
-            id={`tab-${tab.id}`}
-            aria-selected={index === active}
-            tabIndex={index === active ? 0 : -1}
-            onClick={() => select(index, false)}
-            className='feature-tab'
-          >
-            {tab.label}
-          </button>
-        ))}
+    <div className='grid gap-8 lg:grid-cols-12 lg:gap-x-6'>
+      <div className='min-w-0 lg:col-span-5'>
+        {heading}
+        <div
+          role='tablist'
+          aria-label='Features'
+          onKeyDown={onKeyDown}
+          className='tab-scroller -mx-5 mt-8 flex gap-2 px-5 sm:-mx-8 sm:px-8 lg:mx-0 lg:mt-10 lg:flex-col lg:gap-1 lg:px-0'
+        >
+          {TABS.map((tab, index) => (
+            <button
+              key={tab.id}
+              ref={(node) => {
+                tabRefs.current[index] = node
+              }}
+              type='button'
+              role='tab'
+              id={`tab-${tab.id}`}
+              aria-selected={index === active}
+              tabIndex={index === active ? 0 : -1}
+              onClick={() => select(index, false)}
+              className='feature-tab'
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className='grid'>
+      <div className='grid min-w-0 lg:col-span-7'>
         {TABS.map((tab, index) => {
           const selected = index === active
           return (
@@ -176,9 +179,9 @@ export const FeatureTabs = () => {
               className='[grid-area:1/1]'
             >
               <div className={selected ? 'panel-enter' : undefined}>
-                <h3 className='text-2xl font-semibold tracking-tight text-white sm:text-3xl'>{tab.title}</h3>
+                <h3 className='text-xl font-semibold tracking-tight text-white'>{tab.title}</h3>
                 <p className='mt-3 max-w-2xl text-pretty text-muted-foreground'>{tab.body}</p>
-                <div className='shot-ground mt-8 flex justify-center rounded-3xl'>
+                <div className='shot-ground mt-6 flex justify-center rounded-3xl'>
                   <Screenshot
                     id={tab.shot}
                     standIn={tab.standIn}

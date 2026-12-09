@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Link, Outlet, createRootRoute, useRouterState } from '@tanstack/react-router'
+import { FinalCta } from '@/components/final-cta'
 import { SiteFooter } from '@/components/site-footer'
 import { SiteHeader } from '@/components/site-header'
 import { pageMeta } from '@/lib/site'
@@ -20,10 +21,10 @@ const RootLayout = () => {
         Skip to content
       </a>
       <SiteHeader />
-      <main id='main' className='flex-1'>
+      <main id='main' className={pathname === '/' ? 'flex-1' : 'flex-1 pt-16'}>
         <Outlet />
       </main>
-      <SiteFooter />
+      <SiteFooter close={pathname === '/' ? <FinalCta /> : null} />
     </div>
   )
 }

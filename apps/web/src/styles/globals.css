@@ -55,7 +55,23 @@
 }
 
 @utility wrap {
-  @apply mx-auto w-full max-w-7xl px-5 sm:px-8;
+  margin-inline: auto;
+  width: min(80rem, calc(100% - 2.5rem));
+  @media (width >= 40rem) {
+    width: min(80rem, calc(100% - 4rem));
+  }
+}
+
+/* A home section is one or two screens tall (--h) on a desktop, so each screenful shows one section. */
+@utility screen {
+  padding-block: 6rem;
+  @media (width >= 64rem) and (height >= 43rem) {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: calc(var(--h, 1) * 100svh);
+    padding-block: 6rem 4rem;
+  }
 }
 
 @utility btn {
@@ -79,7 +95,7 @@
 }
 
 @utility h-section {
-  @apply text-4xl font-semibold tracking-[-0.03em] text-balance sm:text-5xl lg:text-6xl;
+  @apply text-4xl font-semibold tracking-[-0.03em] text-balance sm:text-5xl;
 }
 
 @utility prose-page {
@@ -149,9 +165,7 @@
 }
 
 @utility demo-before {
-  grid-area: 1 / 1;
-  opacity: 0;
-  visibility: hidden;
+  display: none;
 }
 
 @utility demo-after {
@@ -159,17 +173,27 @@
 }
 
 .hero-ground {
-  background:
-    radial-gradient(40% 50% at 25% 40%, rgb(255 107 44 / 0.45), transparent),
-    radial-gradient(40% 50% at 75% 50%, rgb(59 130 255 / 0.45), transparent);
   mask-image: radial-gradient(60% 55% at 50% 50%, #000 40%, transparent);
+}
 
-  & canvas {
-    opacity: 0;
-    transition: opacity 1.2s ease-out;
-  }
-  & canvas[data-on] {
+canvas.hero-ground {
+  opacity: 0;
+  transition: opacity 1.2s ease-out;
+
+  &[data-on] {
     opacity: 1;
+  }
+}
+
+.hero-frame {
+  max-height: 18rem;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+
+  @media (width >= 64rem) {
+    min-height: 0;
+    max-height: none;
+    mask-image: linear-gradient(to bottom, #000 78%, transparent);
   }
 }
 
@@ -180,7 +204,7 @@
   &::before {
     content: '';
     position: absolute;
-    inset: -2.5rem -1.5rem -1.5rem;
+    inset: -2.5rem -1rem -1.5rem;
     z-index: -1;
     border-radius: 3rem;
     background:

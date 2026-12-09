@@ -1,13 +1,15 @@
+import type { ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import { GithubMark } from '@/components/github-mark'
 import { REPO_URL } from '@/lib/site'
 
 const LINK = 'flex min-h-11 items-center text-sm text-muted-foreground transition-colors hover:text-white'
 
-export const SiteFooter = () => (
-  <footer className='border-t border-white/10'>
-    <div className='wrap grid gap-10 py-14 md:grid-cols-[minmax(0,1fr)_auto_auto] md:gap-20'>
-      <div className='flex flex-col gap-3'>
+export const SiteFooter = ({ close }: { close: ReactNode }) => (
+  <footer className={close ? 'closing flex flex-col lg:min-h-svh' : 'border-t border-white/10'}>
+    {close}
+    <div className={`wrap grid gap-10 py-14 md:grid-cols-12 md:gap-x-6 ${close ? 'border-t border-white/10' : ''}`}>
+      <div className='flex flex-col gap-3 md:col-span-6'>
         <Link to='/' className='flex w-fit items-center gap-2.5 font-semibold text-white'>
           <img src='/favicon.svg' alt='' width={28} height={28} className='size-7' />
           Mood Code
@@ -16,7 +18,7 @@ export const SiteFooter = () => (
           Agent threads, a code editor and a terminal in one desktop window. Free and open source.
         </p>
       </div>
-      <nav aria-label='Product' className='flex flex-col'>
+      <nav aria-label='Product' className='flex flex-col md:col-span-3'>
         <p className='mb-1 eyebrow'>Product</p>
         <Link to='/' hash='features' className={LINK}>
           Features
@@ -28,7 +30,7 @@ export const SiteFooter = () => (
           Mobile
         </Link>
       </nav>
-      <nav aria-label='Project' className='flex flex-col'>
+      <nav aria-label='Project' className='flex flex-col md:col-span-3'>
         <p className='mb-1 eyebrow'>Project</p>
         <a href={REPO_URL} className={`${LINK} gap-2`}>
           <GithubMark className='size-4' />

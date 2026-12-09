@@ -11,9 +11,9 @@ export const SiteHeader = () => {
   const open = openOn === pathname
 
   return (
-    <header className='sticky top-0 z-30 border-b border-white/10 bg-black'>
+    <header className='nav fixed inset-x-0 top-0 z-30 border-b border-white/10 bg-black'>
       <div className='wrap flex h-16 items-center justify-between gap-6'>
-        <Link to='/' className='-ml-1 flex min-h-11 items-center gap-2.5 rounded-md px-1 font-semibold text-white'>
+        <Link to='/' className='flex min-h-11 items-center gap-2.5 rounded-md font-semibold text-white'>
           <img src='/favicon.svg' alt='' width={28} height={28} className='size-7' />
           Mood Code
         </Link>

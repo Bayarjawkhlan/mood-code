@@ -13,25 +13,20 @@ const frame = (title: string, content: ReactNode) => (
 )
 
 export const InboxMoment = () => (
-  <section
-    id='inbox'
-    aria-labelledby='inbox-heading'
-    data-scroll-moment='inbox'
-    className='inbox-moment scroll-mt-16 border-t border-white/10'
-  >
-    <div className='inbox-pin'>
-      <div className='wrap grid gap-10 py-24 md:py-28 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-center lg:gap-16'>
-        <div>
+  <section id='inbox' aria-labelledby='inbox-heading' data-scroll-moment='inbox' className='inbox-moment scroll-mt-16'>
+    <div className='inbox-pin wrap'>
+      <div className='grid w-full gap-10 py-24 lg:grid-cols-12 lg:items-center lg:gap-x-6'>
+        <div className='min-w-0 lg:col-span-5'>
           <p className='mb-4 font-mono text-sm font-medium text-orange'>Inbox</p>
-          <h2 id='inbox-heading' className='h-section lg:text-5xl'>
-            Ten threads running, and you see who needs you
+          <h2 id='inbox-heading' className='h-section'>
+            The Inbox shows which thread needs you
           </h2>
           <p className='mt-5 text-lg text-pretty text-muted-foreground'>
             Threads from every project and computer land in one list: Needs you, Working and Done, unread. A reply stays
             unread until you open it.
           </p>
         </div>
-        <div className='relative'>
+        <div className='relative min-w-0 lg:col-span-7'>
           <div aria-hidden='true' className='inbox-deck pointer-events-none absolute inset-0'>
             {STACK.map((id, index) => {
               const thread = INBOX_THREADS[index]

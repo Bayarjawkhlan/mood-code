@@ -9,6 +9,7 @@ import { useSettingsDialog } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { startDraft, threadsByBucket } from '@/features/sidebar/utils'
 import { useSplits } from '@/features/splits/store'
+import { openSplitPicker } from '@/features/splits/utils'
 import { stopTurn } from '@/features/threads/utils'
 import { openAboutAndCheck } from '@/features/updates/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
@@ -272,6 +273,14 @@ registerCommands([
       const threadId = useWorkspace.getState().viewingThreadId
       if (threadId) stopTurn(threadId)
     }
+  },
+  {
+    id: 'thread.openInSplit',
+    title: msg`Open thread in new split`,
+    category: 'Thread',
+    defaultKeys: null,
+    when: 'always',
+    run: openSplitPicker
   },
   {
     id: 'thread.closeSplit',

@@ -959,7 +959,7 @@ msgid "Add option"
 msgstr "Add option"
 
 #: src/features/environments/components/add-project-dialog.tsx:195
-#: src/features/shortcuts/commands.ts:67
+#: src/features/shortcuts/commands.ts:68
 msgid "Add project"
 msgstr "Add project"
 
@@ -1238,7 +1238,7 @@ msgstr "Archive a thread from its right-click menu to hide it from the list with
 msgid "archive archived threads hidden restore delete unarchive"
 msgstr "archive archived threads hidden restore delete unarchive"
 
-#: src/features/sidebar/components/thread-context-menu.tsx:158
+#: src/features/sidebar/components/thread-context-menu.tsx:164
 msgid "Archive thread"
 msgstr "Archive thread"
 
@@ -1451,7 +1451,7 @@ msgid "Branch from"
 msgstr "Branch from"
 
 #: src/features/git/components/branch-picker.tsx:59
-#: src/features/sidebar/components/thread-context-menu.tsx:108
+#: src/features/sidebar/components/thread-context-menu.tsx:114
 msgid "Branch name"
 msgstr "Branch name"
 
@@ -1677,7 +1677,7 @@ msgstr "Check again"
 msgid "Check for a newer version of Mood Code."
 msgstr "Check for a newer version of Mood Code."
 
-#: src/features/shortcuts/commands.ts:94
+#: src/features/shortcuts/commands.ts:95
 #: src/features/updates/components/about-section.tsx:227
 msgid "Check for updates"
 msgstr "Check for updates"
@@ -1837,7 +1837,7 @@ msgstr "Choose file…"
 msgid "Choose icon"
 msgstr "Choose icon"
 
-#: src/features/shortcuts/commands.ts:289
+#: src/features/shortcuts/commands.ts:298
 msgid "Choose model"
 msgstr "Choose model"
 
@@ -1926,6 +1926,10 @@ msgstr "Close {label}"
 msgid "Close {title}"
 msgstr "Close {title}"
 
+#: src/features/splits/utils.ts:52
+msgid "Close a split, the right panel or the right sidebar to add another."
+msgstr "Close a split, the right panel or the right sidebar to add another."
+
 #: src/features/editor/components/tab-context-menu.tsx:33
 #: src/features/menu-bar/constants.ts:57
 msgid "Close All"
@@ -1967,12 +1971,12 @@ msgstr "Close saved tabs"
 msgid "Close settings"
 msgstr "Close settings"
 
-#: src/features/shortcuts/commands.ts:278
+#: src/features/shortcuts/commands.ts:287
 #: src/features/threads/components/thread-actions-menu.tsx:187
 msgid "Close split"
 msgstr "Close split"
 
-#: src/features/menu-bar/constants.ts:162
+#: src/features/menu-bar/constants.ts:163
 msgid "Close Split"
 msgstr "Close Split"
 
@@ -1994,7 +1998,7 @@ msgstr "Close this terminal?"
 msgid "Close usage dashboard"
 msgstr "Close usage dashboard"
 
-#: src/features/shortcuts/commands.ts:78
+#: src/features/shortcuts/commands.ts:79
 msgid "Close window"
 msgstr "Close window"
 
@@ -2331,7 +2335,7 @@ msgstr "Copy"
 msgid "Copy and move work within one project on another computer."
 msgstr "Copy and move work within one project on another computer."
 
-#: src/features/sidebar/components/thread-context-menu.tsx:111
+#: src/features/sidebar/components/thread-context-menu.tsx:117
 msgid "Copy branch"
 msgstr "Copy branch"
 
@@ -2374,7 +2378,7 @@ msgstr "Copy link"
 
 #: src/features/editor/utils.ts:1116
 #: src/features/files/utils.ts:432
-#: src/features/sidebar/components/thread-context-menu.tsx:104
+#: src/features/sidebar/components/thread-context-menu.tsx:110
 #: src/features/threads/components/thread-actions-menu.tsx:105
 #: src/features/threads/components/thread-actions-menu.tsx:108
 #: src/features/threads/components/thread-card.tsx:77
@@ -3036,11 +3040,11 @@ msgstr "Delete this thread?"
 msgid "Delete this worktree?"
 msgstr "Delete this worktree?"
 
-#: src/features/sidebar/components/thread-context-menu.tsx:165
+#: src/features/sidebar/components/thread-context-menu.tsx:171
 msgid "Delete thread"
 msgstr "Delete thread"
 
-#: src/features/sidebar/components/thread-context-menu.tsx:165
+#: src/features/sidebar/components/thread-context-menu.tsx:171
 msgid "Delete thread…"
 msgstr "Delete thread…"
 
@@ -3806,7 +3810,7 @@ msgstr "Forget the commands run in Mood Code’s terminals, for all projects."
 msgid "Fork from here"
 msgstr "Fork from here"
 
-#: src/features/sidebar/components/thread-context-menu.tsx:139
+#: src/features/sidebar/components/thread-context-menu.tsx:145
 #: src/features/threads/components/thread-actions-menu.tsx:137
 #: src/features/threads/components/thread-card.tsx:59
 msgid "Fork thread"
@@ -3987,11 +3991,11 @@ msgstr "Glass"
 msgid "Go"
 msgstr "Go"
 
-#: src/features/shortcuts/commands.ts:186
+#: src/features/shortcuts/commands.ts:187
 msgid "Go back"
 msgstr "Go back"
 
-#: src/features/shortcuts/commands.ts:194
+#: src/features/shortcuts/commands.ts:195
 msgid "Go forward"
 msgstr "Go forward"
 
@@ -4024,7 +4028,7 @@ msgstr "Go to previous problem"
 msgid "Go to Thread"
 msgstr "Go to Thread"
 
-#: src/features/shortcuts/commands.ts:32
+#: src/features/shortcuts/commands.ts:33
 msgid "Go to thread {position}"
 msgstr "Go to thread {position}"
 
@@ -4048,7 +4052,7 @@ msgstr "HEAD → deleted"
 msgid "HEAD → working tree"
 msgstr "HEAD → working tree"
 
-#: src/features/menu-bar/constants.ts:192
+#: src/features/menu-bar/constants.ts:193
 msgid "Help"
 msgstr "Help"
 
@@ -4607,7 +4611,7 @@ msgstr "Keeps every commit of the branch"
 msgid "Keybindings"
 msgstr "Keybindings"
 
-#: src/features/menu-bar/constants.ts:195
+#: src/features/menu-bar/constants.ts:196
 msgid "Keyboard Shortcuts"
 msgstr "Keyboard Shortcuts"
 
@@ -4624,7 +4628,7 @@ msgstr "Keyboard shortcuts reset to defaults"
 msgid "Kill terminal"
 msgstr "Kill terminal"
 
-#: src/features/menu-bar/constants.ts:173
+#: src/features/menu-bar/constants.ts:174
 msgid "Kill Terminal"
 msgstr "Kill Terminal"
 
@@ -4837,8 +4841,8 @@ msgstr "Marimba"
 
 #: src/features/inbox/components/inbox-row.tsx:200
 #: src/features/inbox/components/inbox-row.tsx:203
-#: src/features/shortcuts/commands.ts:308
-#: src/features/sidebar/components/thread-context-menu.tsx:130
+#: src/features/shortcuts/commands.ts:317
+#: src/features/sidebar/components/thread-context-menu.tsx:136
 msgid "Mark as read"
 msgstr "Mark as read"
 
@@ -4848,8 +4852,8 @@ msgstr "Mark as Read"
 
 #: src/features/inbox/components/inbox-row.tsx:200
 #: src/features/inbox/components/inbox-row.tsx:203
-#: src/features/shortcuts/commands.ts:297
-#: src/features/sidebar/components/thread-context-menu.tsx:130
+#: src/features/shortcuts/commands.ts:306
+#: src/features/sidebar/components/thread-context-menu.tsx:136
 msgid "Mark as unread"
 msgstr "Mark as unread"
 
@@ -5143,7 +5147,7 @@ msgstr "Move down"
 msgid "Move IDE Sidebar to Other Side"
 msgstr "Move IDE Sidebar to Other Side"
 
-#: src/features/shortcuts/commands.ts:146
+#: src/features/shortcuts/commands.ts:147
 msgid "Move IDE sidebar to the other side"
 msgstr "Move IDE sidebar to the other side"
 
@@ -5324,12 +5328,12 @@ msgstr "New schedule"
 msgid "New terminal"
 msgstr "New terminal"
 
-#: src/features/menu-bar/constants.ts:169
+#: src/features/menu-bar/constants.ts:170
 msgid "New Terminal"
 msgstr "New Terminal"
 
 #: src/features/shell/components/top-bar.tsx:44
-#: src/features/shortcuts/commands.ts:235
+#: src/features/shortcuts/commands.ts:236
 #: src/features/sidebar/components/new-thread-palette.tsx:98
 #: src/features/sidebar/components/threads-view.tsx:89
 #: src/features/sidebar/components/threads-view.tsx:92
@@ -5352,7 +5356,7 @@ msgstr "New thread in {filterName}"
 msgid "New thread in…"
 msgstr "New thread in…"
 
-#: src/features/shortcuts/commands.ts:244
+#: src/features/shortcuts/commands.ts:245
 #: src/features/sidebar/components/threads-view.tsx:196
 msgid "New thread without a project"
 msgstr "New thread without a project"
@@ -5426,7 +5430,7 @@ msgstr "Next Tab"
 msgid "Next terminal"
 msgstr "Next terminal"
 
-#: src/features/menu-bar/constants.ts:176
+#: src/features/menu-bar/constants.ts:177
 msgid "Next Terminal"
 msgstr "Next Terminal"
 
@@ -5631,7 +5635,7 @@ msgstr "No notes match."
 #: src/features/sidebar/components/thread-row.tsx:74
 #: src/features/sidebar/components/thread-row.tsx:285
 #: src/features/splits/components/split-thread-picker.tsx:42
-#: src/features/splits/components/split-thread-picker.tsx:70
+#: src/features/splits/components/split-thread-picker.tsx:71
 #: src/features/threads/components/thread-header.tsx:65
 #: src/features/workspace/utils.ts:353
 #: src/features/workspace/utils.ts:376
@@ -5738,7 +5742,7 @@ msgstr "No tasks in ~/.claude/scheduled-tasks."
 msgid "No terminal in {folderName} yet."
 msgstr "No terminal in {folderName} yet."
 
-#: src/features/splits/components/split-thread-picker.tsx:67
+#: src/features/splits/components/split-thread-picker.tsx:68
 msgid "No thread matches."
 msgstr "No thread matches."
 
@@ -5831,6 +5835,11 @@ msgstr "Not answered yet"
 #: src/features/ide-window/utils.ts:16
 msgid "Not available on remote environments yet"
 msgstr "Not available on remote environments yet"
+
+#: src/features/sidebar/components/thread-context-menu.tsx:104
+#: src/features/splits/utils.ts:52
+msgid "Not enough room"
+msgstr "Not enough room"
 
 #: src/features/settings/constants.ts:332
 msgid "Not for the thread I’m looking at"
@@ -6034,7 +6043,7 @@ msgid "Open an IDE window to move its sidebar"
 msgstr "Open an IDE window to move its sidebar"
 
 #: src/features/ide-window/components/open-ide-window-button.tsx:12
-#: src/features/shortcuts/commands.ts:138
+#: src/features/shortcuts/commands.ts:139
 msgid "Open IDE window"
 msgstr "Open IDE window"
 
@@ -6051,15 +6060,19 @@ msgstr "Open in integrated terminal"
 msgid "Open in Integrated Terminal"
 msgstr "Open in Integrated Terminal"
 
-#: src/features/sidebar/components/thread-context-menu.tsx:100
+#: src/features/menu-bar/constants.ts:162
+msgid "Open in New Split…"
+msgstr "Open in New Split…"
+
+#: src/features/sidebar/components/thread-context-menu.tsx:101
 msgid "Open in split"
 msgstr "Open in split"
 
-#: src/features/splits/components/split-thread-picker.tsx:64
+#: src/features/splits/components/split-thread-picker.tsx:65
 msgid "Open in split…"
 msgstr "Open in split…"
 
-#: src/features/shortcuts/commands.ts:130
+#: src/features/shortcuts/commands.ts:131
 msgid "Open inbox"
 msgstr "Open inbox"
 
@@ -6080,7 +6093,7 @@ msgstr "Open on GitHub"
 msgid "Open Providers"
 msgstr "Open Providers"
 
-#: src/features/shortcuts/commands.ts:59
+#: src/features/shortcuts/commands.ts:60
 msgid "Open settings"
 msgstr "Open settings"
 
@@ -6101,7 +6114,7 @@ msgstr "Open simulator button in the top bar"
 msgid "Open simulator…"
 msgstr "Open simulator…"
 
-#: src/features/menu-bar/constants.ts:186
+#: src/features/menu-bar/constants.ts:187
 msgid "Open Simulator…"
 msgstr "Open Simulator…"
 
@@ -6117,7 +6130,11 @@ msgstr "Open terminal"
 msgid "Open the run’s thread"
 msgstr "Open the run’s thread"
 
-#: src/features/splits/components/split-thread-picker.tsx:57
+#: src/features/shortcuts/commands.ts:279
+msgid "Open thread in new split"
+msgstr "Open thread in new split"
+
+#: src/features/splits/components/split-thread-picker.tsx:58
 msgid "Open thread in split"
 msgstr "Open thread in split"
 
@@ -6314,7 +6331,7 @@ msgstr "pasted image"
 
 #: src/features/editor/utils.ts:875
 #: src/features/files/utils.ts:387
-#: src/features/sidebar/components/thread-context-menu.tsx:102
+#: src/features/sidebar/components/thread-context-menu.tsx:108
 #: src/features/threads/components/thread-actions-menu.tsx:109
 #: src/features/threads/components/thread-card.tsx:81
 msgid "Path"
@@ -6375,7 +6392,7 @@ msgstr "Pick a model to use fast mode."
 msgid "Pick a simulator or emulator to boot in its own window"
 msgstr "Pick a simulator or emulator to boot in its own window"
 
-#: src/features/splits/components/split-thread-picker.tsx:60
+#: src/features/splits/components/split-thread-picker.tsx:61
 msgid "Pick a thread from any project to show next to this one"
 msgstr "Pick a thread from any project to show next to this one"
 
@@ -6392,7 +6409,7 @@ msgstr "Pin"
 msgid "Pin {0}"
 msgstr "Pin {0}"
 
-#: src/features/sidebar/components/thread-context-menu.tsx:134
+#: src/features/sidebar/components/thread-context-menu.tsx:140
 msgid "Pin thread"
 msgstr "Pin thread"
 
@@ -6490,7 +6507,7 @@ msgstr "Previous Tab"
 msgid "Previous terminal"
 msgstr "Previous terminal"
 
-#: src/features/menu-bar/constants.ts:175
+#: src/features/menu-bar/constants.ts:176
 msgid "Previous Terminal"
 msgstr "Previous Terminal"
 
@@ -6526,7 +6543,7 @@ msgid "project rename icon image pin archive remove scripts defaults folder"
 msgstr "project rename icon image pin archive remove scripts defaults folder"
 
 #: src/features/sidebar/components/project-filter.tsx:245
-#: src/features/sidebar/components/thread-context-menu.tsx:118
+#: src/features/sidebar/components/thread-context-menu.tsx:124
 #: src/features/threads/components/thread-actions-menu.tsx:129
 #: src/features/threads/components/thread-card.tsx:101
 msgid "Project settings…"
@@ -7034,12 +7051,12 @@ msgstr "Repeat"
 msgid "Replace"
 msgstr "Replace"
 
-#: src/features/shortcuts/commands.ts:102
+#: src/features/shortcuts/commands.ts:103
 #: src/features/updates/constants.ts:19
 msgid "Report an issue"
 msgstr "Report an issue"
 
-#: src/features/menu-bar/constants.ts:196
+#: src/features/menu-bar/constants.ts:197
 msgid "Report an Issue…"
 msgstr "Report an Issue…"
 
@@ -7093,7 +7110,7 @@ msgstr "Reset to {defaultLabel}"
 msgid "Reset to no shortcut"
 msgstr "Reset to no shortcut"
 
-#: src/features/shortcuts/commands.ts:227
+#: src/features/shortcuts/commands.ts:228
 msgid "Reset zoom"
 msgstr "Reset zoom"
 
@@ -7129,7 +7146,7 @@ msgstr "Restart to update?"
 
 #: src/features/settings/components/archive-section.tsx:129
 #: src/features/settings/components/projects-section.tsx:77
-#: src/features/sidebar/components/thread-context-menu.tsx:153
+#: src/features/sidebar/components/thread-context-menu.tsx:159
 #: src/features/sidebar/components/thread-row.tsx:302
 #: src/features/threads/components/parked-notice.tsx:52
 msgid "Restore"
@@ -7315,7 +7332,7 @@ msgstr "Run on This Mac"
 msgid "Run saved command"
 msgstr "Run saved command"
 
-#: src/features/shortcuts/commands.ts:335
+#: src/features/shortcuts/commands.ts:344
 msgid "Run saved command…"
 msgstr "Run saved command…"
 
@@ -7323,7 +7340,7 @@ msgstr "Run saved command…"
 msgid "Run saved prompt"
 msgstr "Run saved prompt"
 
-#: src/features/shortcuts/commands.ts:327
+#: src/features/shortcuts/commands.ts:336
 msgid "Run saved prompt…"
 msgstr "Run saved prompt…"
 
@@ -7720,7 +7737,7 @@ msgstr "Send a prompt before forking this thread"
 msgid "send enter composer tools transcript cache timer countdown"
 msgstr "send enter composer tools transcript cache timer countdown"
 
-#: src/features/shortcuts/commands.ts:259
+#: src/features/shortcuts/commands.ts:260
 msgid "Send message"
 msgstr "Send message"
 
@@ -7807,7 +7824,7 @@ msgstr "Settings…"
 
 #: src/features/inbox/components/inbox-row.tsx:228
 #: src/features/inbox/components/inbox-row.tsx:231
-#: src/features/sidebar/components/thread-context-menu.tsx:153
+#: src/features/sidebar/components/thread-context-menu.tsx:159
 #: src/features/sidebar/components/thread-row.tsx:167
 #: src/features/sidebar/components/thread-row.tsx:170
 msgid "Settle"
@@ -7887,7 +7904,7 @@ msgstr "Show a toast when a thread you are not looking at finishes or needs you.
 msgid "Show all"
 msgstr "Show all"
 
-#: src/features/shortcuts/commands.ts:47
+#: src/features/shortcuts/commands.ts:48
 msgid "Show all commands"
 msgstr "Show all commands"
 
@@ -7899,11 +7916,11 @@ msgstr "Show all projects"
 msgid "Show diffs side by side or inline. The toggle in the diff toolbar changes it per tab."
 msgstr "Show diffs side by side or inline. The toggle in the diff toolbar changes it per tab."
 
-#: src/features/shortcuts/commands.ts:162
+#: src/features/shortcuts/commands.ts:163
 msgid "Show files"
 msgstr "Show files"
 
-#: src/features/shortcuts/commands.ts:170
+#: src/features/shortcuts/commands.ts:171
 msgid "Show Git tab"
 msgstr "Show Git tab"
 
@@ -7919,7 +7936,7 @@ msgstr "Show in the picker"
 msgid "Show its memory"
 msgstr "Show its memory"
 
-#: src/features/shortcuts/commands.ts:86
+#: src/features/shortcuts/commands.ts:87
 msgid "Show keyboard shortcuts"
 msgstr "Show keyboard shortcuts"
 
@@ -7943,7 +7960,7 @@ msgstr "Show per-model weekly limits"
 msgid "Show pull requests"
 msgstr "Show pull requests"
 
-#: src/features/shortcuts/commands.ts:178
+#: src/features/shortcuts/commands.ts:179
 msgid "Show scripts"
 msgstr "Show scripts"
 
@@ -8120,7 +8137,7 @@ msgstr "Slate"
 #: src/features/inbox/components/inbox-row.tsx:213
 #: src/features/inbox/components/inbox-row.tsx:221
 #: src/features/settings/constants.ts:597
-#: src/features/sidebar/components/thread-context-menu.tsx:145
+#: src/features/sidebar/components/thread-context-menu.tsx:151
 #: src/features/sidebar/components/thread-row.tsx:151
 #: src/features/sidebar/components/thread-row.tsx:153
 #: src/features/sidebar/components/thread-row.tsx:161
@@ -8232,7 +8249,7 @@ msgstr "Split Right"
 msgid "Split terminal"
 msgstr "Split terminal"
 
-#: src/features/menu-bar/constants.ts:171
+#: src/features/menu-bar/constants.ts:172
 #: src/features/terminal/components/terminal-tab.tsx:141
 msgid "Split Terminal"
 msgstr "Split Terminal"
@@ -8311,7 +8328,7 @@ msgstr "Start new threads in a worktree"
 msgid "Start one in a project or in a scratch folder."
 msgstr "Start one in a project or in a scratch folder."
 
-#: src/features/shortcuts/commands.ts:319
+#: src/features/shortcuts/commands.ts:328
 msgid "Start or stop dictation"
 msgstr "Start or stop dictation"
 
@@ -8362,7 +8379,7 @@ msgstr "Stop dictation"
 msgid "Stop the agent first"
 msgstr "Stop the agent first"
 
-#: src/features/shortcuts/commands.ts:267
+#: src/features/shortcuts/commands.ts:268
 msgid "Stop the current turn"
 msgstr "Stop the current turn"
 
@@ -8514,7 +8531,7 @@ msgid "Tells two instances of one provider apart."
 msgstr "Tells two instances of one provider apart."
 
 #: src/features/menu-bar/constants.ts:114
-#: src/features/menu-bar/constants.ts:166
+#: src/features/menu-bar/constants.ts:167
 #: src/features/settings/constants.ts:506
 #: src/features/shortcuts/constants.ts:13
 #: src/features/terminal/components/terminal-panel.tsx:99
@@ -9097,7 +9114,7 @@ msgid "today at {clock}"
 msgstr "today at {clock}"
 
 #: src/features/shell/components/panel-toggles.tsx:23
-#: src/features/shortcuts/commands.ts:154
+#: src/features/shortcuts/commands.ts:155
 msgid "Toggle bottom panel"
 msgstr "Toggle bottom panel"
 
@@ -9105,12 +9122,12 @@ msgstr "Toggle bottom panel"
 msgid "Toggle Full Screen"
 msgstr "Toggle Full Screen"
 
-#: src/features/shortcuts/commands.ts:122
+#: src/features/shortcuts/commands.ts:123
 msgid "Toggle left sidebar"
 msgstr "Toggle left sidebar"
 
 #: src/features/shell/components/panel-toggles.tsx:31
-#: src/features/shortcuts/commands.ts:110
+#: src/features/shortcuts/commands.ts:111
 msgid "Toggle right sidebar"
 msgstr "Toggle right sidebar"
 
@@ -9124,7 +9141,7 @@ msgstr "Toggle Sidebar"
 msgid "Toggle terminal"
 msgstr "Toggle terminal"
 
-#: src/features/menu-bar/constants.ts:170
+#: src/features/menu-bar/constants.ts:171
 msgid "Toggle Terminal"
 msgstr "Toggle Terminal"
 
@@ -9297,7 +9314,7 @@ msgstr "Unpin"
 msgid "Unpin {0}"
 msgstr "Unpin {0}"
 
-#: src/features/sidebar/components/thread-context-menu.tsx:134
+#: src/features/sidebar/components/thread-context-menu.tsx:140
 #: src/features/sidebar/components/thread-row.tsx:192
 #: src/features/sidebar/components/thread-row.tsx:195
 msgid "Unpin thread"
@@ -9660,7 +9677,7 @@ msgstr "Whole word"
 msgid "Wide"
 msgstr "Wide"
 
-#: src/features/menu-bar/constants.ts:180
+#: src/features/menu-bar/constants.ts:181
 msgid "Window"
 msgstr "Window"
 
@@ -9820,7 +9837,7 @@ msgstr "Your saved state could not be read, so Mood Code started fresh. The old 
 msgid "Zoom"
 msgstr "Zoom"
 
-#: src/features/shortcuts/commands.ts:202
+#: src/features/shortcuts/commands.ts:203
 msgid "Zoom in"
 msgstr "Zoom in"
 
@@ -9828,11 +9845,11 @@ msgstr "Zoom in"
 msgid "Zoom In"
 msgstr "Zoom In"
 
-#: src/features/shortcuts/commands.ts:211
+#: src/features/shortcuts/commands.ts:212
 msgid "Zoom in (⌘+)"
 msgstr "Zoom in (⌘+)"
 
-#: src/features/shortcuts/commands.ts:219
+#: src/features/shortcuts/commands.ts:220
 msgid "Zoom out"
 msgstr "Zoom out"
 

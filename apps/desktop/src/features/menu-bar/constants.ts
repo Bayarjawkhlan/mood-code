@@ -159,6 +159,7 @@ export const MENUS: ReadonlyArray<MenuDef> = [
       command(msg`Mark as Unread`, 'thread.markUnread'),
       command(msg`Mark as Read`, 'thread.markRead'),
       SEPARATOR,
+      command(msg`Open in New Split…`, 'thread.openInSplit'),
       command(msg`Close Split`, 'thread.closeSplit')
     ]
   },

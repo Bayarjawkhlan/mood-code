@@ -4,7 +4,7 @@ import { newId } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import { boxOf, dropZoneAt, halfOf, trackPointerDrag } from '@/lib/drop-zones'
 import type { Box } from '@/lib/drop-zones'
-import { MAX_SPLITS } from './constants'
+import { splitsFit } from './fit'
 import { useSplits } from './store'
 import type { Split, ThreadDrag, ThreadDropTarget } from './types'
 
@@ -26,10 +26,10 @@ const hitAt = (threadId: string, x: number, y: number): DropHit => {
     return area.querySelector('[data-split-index]') ? NO_HIT : { target: { kind: 'show' }, overlay: boxOf(area) }
   }
   const index = Number(pane.dataset.splitIndex)
-  const { splits } = useSplits.getState()
+  const { splits, areaWidth } = useSplits.getState()
   const box = boxOf(pane)
   const isOwn = shownIndex(splits, threadId) === index
-  const zone = isOwn || splits.length >= MAX_SPLITS ? 'center' : dropZoneAt(box, x)
+  const zone = isOwn || !splitsFit(splits.length + 1, areaWidth) ? 'center' : dropZoneAt(box, x)
   if (zone === 'center') return { target: { kind: 'split', index }, overlay: box }
   return { target: { kind: 'new', index, side: zone }, overlay: halfOf(box, zone) }
 }

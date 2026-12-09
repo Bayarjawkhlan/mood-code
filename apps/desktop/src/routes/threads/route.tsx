@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { createFileRoute, useMatch, useNavigate, useParams } from '@tanstack/react-router'
 import { useGroupRef } from 'react-resizable-panels'
 import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
@@ -40,6 +40,7 @@ function Page() {
   const setViewingThread = useWorkspace((state) => state.setViewingThread)
 
   const groupRef = useGroupRef()
+  const areaRef = useRef<HTMLDivElement>(null)
   // Read once: a changed default makes the library re-register its panels, which cancels a drag in progress.
   const [defaultLayout] = useState(() => splitsLayout(useSplits.getState().splits))
 
@@ -114,17 +115,29 @@ function Page() {
     return () => cancelAnimationFrame(frame)
   }, [idsKey, groupRef])
 
+  useEffect(() => {
+    const area = areaRef.current
+    if (!area) return
+    const measure = () => useSplits.getState().setAreaWidth(area.clientWidth)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(area)
+    return () => observer.disconnect()
+  }, [])
+
   const handleLayoutChanged = (layout: Layout, { isUserInteraction }: LayoutChangedMeta) => {
     if (isUserInteraction) resize(layout)
   }
 
   return (
-    <>
+    <div ref={areaRef} className='h-full overflow-x-auto overflow-y-hidden overscroll-x-contain'>
+      {/* Splits keep their minimum width when the card narrows after they were placed; the row scrolls instead. */}
       <ResizablePanelGroup
         orientation='horizontal'
         groupRef={groupRef}
         defaultLayout={defaultLayout}
         onLayoutChanged={handleLayoutChanged}
+        style={{ minWidth: splits.length * MIN_SPLIT_WIDTH }}
       >
         {splits.map((split, index) => (
           <Fragment key={split.id}>
@@ -136,6 +149,6 @@ function Page() {
         ))}
       </ResizablePanelGroup>
       <SplitThreadPicker />
-    </>
+    </div>
   )
 }

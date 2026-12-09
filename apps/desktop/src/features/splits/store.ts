@@ -1,13 +1,15 @@
 import { create } from 'zustand'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
-import { MAX_SPLITS } from './constants'
+import { splitsFit } from './fit'
 import type { Split, SplitPage } from './types'
 
 type SplitsStore = {
   splits: Array<Split>
   focused: number
   isPickerOpen: boolean
+  // The splits card's inner width in pixels, null until it is first measured.
+  areaWidth: number | null
   show: (threadId: string, subId: string | null) => void
   showPage: (page: SplitPage) => void
   openInSplit: (threadId: string) => void
@@ -15,6 +17,7 @@ type SplitsStore = {
   close: (index: number) => void
   resize: (sizes: Record<string, number>) => void
   setPickerOpen: (open: boolean) => void
+  setAreaWidth: (areaWidth: number) => void
 }
 
 export const pageKey = (page: SplitPage) => (page.kind === 'schedule' ? `schedule:${page.scheduleId}` : page.kind)
@@ -48,6 +51,7 @@ export const useSplits = create<SplitsStore>()((set, get) => ({
   splits: [],
   focused: 0,
   isPickerOpen: false,
+  areaWidth: null,
   show: (threadId, subId) => {
     const { splits, focused } = get()
     if (splits.length === 0) {
@@ -88,8 +92,8 @@ export const useSplits = create<SplitsStore>()((set, get) => ({
     })
   },
   openInSplit: (threadId) => {
-    const { splits, focused } = get()
-    if (splits.length >= MAX_SPLITS || splits.some((split) => split.threadId === threadId)) return
+    const { splits, focused, areaWidth } = get()
+    if (!splitsFit(splits.length + 1, areaWidth) || splits.some((split) => split.threadId === threadId)) return
     const at = splits.length === 0 ? 0 : focused + 1
     const next = [...splits.slice(0, at), newSplit(threadId, null, 0), ...splits.slice(at)]
     set({ splits: evenSizes(next), focused: at })
@@ -100,7 +104,10 @@ export const useSplits = create<SplitsStore>()((set, get) => ({
   close: (index) => set((state) => withoutSplit(state.splits, state.focused, index)),
   resize: (sizes) =>
     set((state) => ({ splits: state.splits.map((split) => ({ ...split, size: sizes[split.id] ?? split.size })) })),
-  setPickerOpen: (isPickerOpen) => set({ isPickerOpen })
+  setPickerOpen: (isPickerOpen) => set({ isPickerOpen }),
+  setAreaWidth: (areaWidth) => {
+    if (areaWidth !== get().areaWidth) set({ areaWidth })
+  }
 }))
 
 useWorkspace.subscribe((state, previous) => {
@@ -156,7 +163,7 @@ export const hydrateSplits = (data: unknown, threads: Array<Thread>) => {
   rawSplits.forEach((raw, index) => {
     const split = parseSplit(raw, byId)
     const key = split?.page ? pageKey(split.page) : split?.threadId
-    if (!split || key === undefined || seen.has(key) || splits.length >= MAX_SPLITS) return
+    if (!split || key === undefined || seen.has(key)) return
     seen.add(key)
     if (index === rawFocused) focused = splits.length
     splits.push(split)

@@ -14,7 +14,7 @@
   `[data-theme="theme"]`) holds Theme; every other theme has its own `[data-theme]` block. Every block has
   `color-scheme` and every token:
   - shadcn tokens (`--background`, `--primary`, `--sidebar`, …) plus `--input-background` for inset fields and
-    `--titlebar` for the top bar;
+    `--titlebar` for the title bar in theme previews;
   - `--code-*` for syntax and editor chrome (comment, keyword, string, number, function, support, type, variable,
     attribute, operator, punctuation, cursor, selection, line highlight, line numbers, and error, warning and info
     for diagnostics);

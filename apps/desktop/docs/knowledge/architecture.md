@@ -18,8 +18,11 @@ The folders behind them are in [UI structure](../rules/ui/structure.md) and
 ## Routes
 
 - `/`: the new thread page. On startup it redirects to what the focused split last showed.
-- `/threads`: a layout route that renders the thread splits. Its children (a thread, a sub-thread, the schedules pages)
-  have no component: the URL only says what the focused split shows.
+- `/threads`: a layout route that renders the thread splits. Its children (a thread, a sub-thread) have no component:
+  the URL only says what the focused split shows. Workspace and Inbox are both these routes; which left sidebar shows
+  is `workspacePage` in the layout store.
+- `/schedules`, `/schedules/$scheduleId`, `/skills`, `/memory`, `/plugins`: full pages that replace everything right of
+  the activity bar (`fullPageOfPath` in `features/shell/pages.ts`). Leaving one returns to the last workspace URL.
 - `/ide`: an IDE window (spec `desktop/0039`), one per project, label `ide-<hash>`. Rust passes the project's
   location key in `window.__MOOD_IDE_KEY__` (`lib/window.ts`), and the root route renders `features/ide-window`
   instead of the shell. It reads `state.json` but never saves it (`save_state` refuses any window but `main`);

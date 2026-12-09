@@ -11,16 +11,27 @@ An open-source, desktop-only app (not monetised) that puts three tools in one li
 Problem: developers run an agent harness and a separate editor side by side, usually two Electron apps and two
 Chromium runtimes. One Tauri app cuts that memory.
 
-## What works today (desktop specs 0002–0016, 0018–0020, 0022, 0024, desktop/ui/0001–0008, 2026-12-07)
+## What works today (desktop specs 0002–0016, 0018–0020, 0022, 0024, desktop/ui/0001–0009, 2026-12-10)
 
-- **Layout**: left sidebar (threads only) | up to three thread splits | editor area with the bottom panel
-  (terminal) under it | full-height right sidebar. The editor area fills when no thread is open; threads fill when
-  nothing on the right is open. Header toggles on the right: bottom panel, right sidebar, open simulator, usage,
-  settings. The sidebar header reads `[sidebar toggle] Mood Code ← →`, after the traffic lights in a window and from
-  the left edge in full screen; with the sidebar collapsed it moves to the start of the top bar.
+- **Layout** (spec `desktop/ui/0009`): activity bar | left sidebar | thread splits | right panel (editor groups with
+  the bottom panel under them) | full-height right sidebar. The **activity bar** at the far left never collapses: its
+  top icons are the pages Workspace, Inbox (with its count badge), Schedules, Skills, Memory and Plugins (⌥⌘1–⌥⌘6,
+  Go menu); its bottom group is the update item (only while an update is pending), the ⋯ More menu (keep this Mac
+  awake, with a dot while it holds), phone access (status, Allow mobile connections, Paired devices…), Usage (the
+  usage dashboard) and Settings. Clicking the current Workspace or Inbox icon, or ⌥⌘B, hides or shows the left
+  sidebar, which is headed by the traffic lights and "Mood Code". Workspace and Inbox share the same splits and
+  differ only in the left sidebar (the thread list or the inbox list); Schedules is a full page right of the
+  activity bar, and leaving it returns to the same thread; Skills, Memory and Plugins show "Coming soon" until their
+  specs. There is no top bar: the splits sit in one rounded card, each with a header (project avatar, project /
+  thread title, the thread card button when the card has no room, a close × on hover, right-click for the thread
+  menu). There are as many splits as fit at 320px; an add that would push one below is refused ("Not enough room"),
+  and splits placed earlier keep 320px and scroll sideways when the card narrows. The **panel toggles** (Open IDE
+  window, bottom panel, right sidebar, open simulator) sit in the right sidebar's header; with it closed, at the end
+  of the rightmost editor group's tab row, else of the bottom panel's tab row, else in a thin strip above the splits
+  (Open IDE window only shows in the right sidebar's header). The editor area fills when no thread is open.
 - **IDE window** (spec `desktop/0039`, replaces the IDE view of `desktop/0035`): a second window, titled
   `<project> — IDE`, with only the editor, its bottom panel (that project's terminals) and the right sidebar for one
-  project. It opens from the button after the project folder name under the composer, ⌃⌘E (the active project), the
+  project. It opens from the first panel toggle in the right sidebar's header, ⌃⌘E (the active project), the
   View menu or the palette; opening it again for the same project brings that window forward, another project gets
   its own. Closing it asks about unsaved files and never closes the main window; quitting closes all. Its size and
   place are remembered. Settings and keybindings changed in either window apply in both, and Settings always open in
@@ -53,15 +64,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   there, or onto a split to show it there (desktop/ui/0006).
   Long-lived CLI connections, queue, rewind and fork, side questions, per-thread model and effort. Messages and the
   composer share one centred column per split; the thread's card (project, Project settings, Fork, branch, Commit &
-  push, Pull requests, changes) floats beside a lone thread whenever it fits, else the top bar's Thread actions button
-  opens it as a popover; splits keep the ⋯ menu (specs `desktop/0026`, `desktop/0037`). A Claude or Codex
+  push, Pull requests, changes) floats beside the chat in its split whenever it fits, else the split header's Thread
+  actions button opens it as a popover (specs `desktop/0026`, `desktop/0037`, `desktop/ui/0009`). A Claude or Codex
   turn stopped by a usage limit shows when the limit resets; the thread can resume on its own a minute after, and
   can snooze until then (spec `desktop/0018`).
-- **Inbox** (spec `desktop/0051`): the sidebar's inbox button (its badge counts Needs you plus unread), ⌘⇧I or Go →
-  Inbox open a page in the thread area that lists, across every project and environment, **Needs you** (approvals,
+- **Inbox** (spec `desktop/0051`): the activity bar's Inbox icon (its badge counts Needs you plus unread), ⌥⌘2 or
+  Go → Inbox switch the left sidebar to a list of, across every project and environment, **Needs you** (approvals,
   the agent's questions, failed turns not yet opened), **Working** and **Done, unread**. A row shows the project,
   title, status, elapsed time and the reply's last line; it approves or denies an approval inline, marks read or
-  unread, snoozes and settles, and opens the thread on a click. A finished turn the user has not opened is unread
+  unread, snoozes and settles, and opens the thread in the focused split on a click. A finished turn the user has not opened is unread
   until opened; Mark as unread or Mark as read (row right-click, the palette, the Thread menu) sets it by hand.
 - **Agent replies**: file paths the agent writes as inline code or links, and the files named on tool cards, are links
   when the file exists (`src/greet.ts:42` too): a click opens the file at that line and selects it in the Files tree.
@@ -112,7 +123,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   model list (favourites, order, hidden, custom). Operations a CLI can't do are hidden. Usage meters for Claude and
   Codex; on macOS the Claude sign-in is read through `/usr/bin/security`, which its keychain item trusts, and kept
   for the app's run (spec `desktop/0026`).
-- **Usage dashboard**: the top bar's usage popup, Settings → Usage and the command palette open a full-window dialog
+- **Usage dashboard**: the activity bar's Usage icon, Go → Usage, Settings → Usage and the command palette open a full-window dialog
   with Cost, Tokens and Limits over the past 24 hours, 7, 30 or 90 days, for all providers or one: the total with its
   sessions, a line per provider, a daily (hourly for 24 hours) chart, totals with cache savings, cost or tokens by
   type, and a breakdown by model or day. It counts every session on this Mac from the CLIs' own logs (Claude Code,
@@ -123,7 +134,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   labels; agents read notes through a built-in MCP server; a strict curator (Claude Haiku by default) saves at most
   three changes after a thread idles or settles, each with Undo. Settings → Memory turns it off.
 - **Schedules**: own scheduler with a menu bar icon (closing the window keeps them running; the icon shows the Needs
-  you count and lists those threads, each opening its thread, plus Open Inbox); each schedule is a page
+  you count and lists those threads, each opening its thread, plus Open Inbox); the Schedules page lists them (File →
+  New Schedule… opens its create dialog), and each schedule is a page
   like a thread with a chat that edits its `INSTRUCTIONS.md`; runs are threads; "Improve from this run" proposes a
   diff to apply or discard; Claude desktop scheduled tasks import paused.
 - **Terminal**: PTY tabs per project, numbered Terminal 1, 2, 3 within the project and renumbered as tabs close;
@@ -157,8 +169,8 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Settings**: grouped Preferences (General, Notifications, Appearance, Chat, Editor, Diffs, Formatters, Terminal,
   Keybindings, Voice) and Agents (Threads, Providers, Usage, Projects, Archive, Memory, Saved prompts, Source control);
   confirmations, hold ⌘Q to quit, keep this Mac awake while agents are working (off by default; `caffeinate -i` while
-  any local thread or schedule run is in a turn, released when all are idle or on quit, a coffee cup in the top bar
-  while held, spec `desktop/0054`); Threads holds new thread defaults (agent,
+  any local thread or schedule run is in a turn, released when all are idle or on quit, also a switch in the
+  activity bar's ⋯ More menu, which shows a dot while it holds, spec `desktop/0054`); Threads holds new thread defaults (agent,
   model, effort, a fallback model for an account out of usage, access, project), snooze options, usage limit resume
   and auto-settle (days, keep unread threads); Usage shows each account's limits as remaining or used; a Projects
   page per project (short name, colour, icon, pin, archive, defaults, scripts, terminal history, memory, remove); a
@@ -181,9 +193,9 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Simulators** (spec `desktop/0020`): Settings → Simulators shows Xcode (`simctl`) and the Android SDK (`emulator`,
   `adb`) with versions, or what is missing and how to get it, and lists every iOS simulator (by runtime, newest first)
   and Android virtual device with its state, Open, Shut down and, for a shut-down iOS simulator, Erase after a
-  confirm. The top bar's phone button, the command **Open simulator…** and **Window → Open Simulator…** open a
+  confirm. The phone panel toggle, the command **Open simulator…** and **Window → Open Simulator…** open a
   searchable picker; a picked device boots in its own window (Simulator.app, Device Hub from Xcode 27, or the
-  emulator's window), never in Mood Code's. Switches: **Agents can use simulators**, the top-bar button, and cold boot
+  emulator's window), never in Mood Code's. Switches: **Agents can use simulators**, the panel toggle, and cold boot
   for Android emulators.
 - **Simulator tools for agents** (spec `desktop/0032`): with **Agents can use simulators** on (the default) and Xcode
   or the Android SDK found, every new thread's agent gets `simulator_*` tools on Mood Code's built-in MCP server: list,
@@ -194,7 +206,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   opens in the image viewer.
 - **About and updates** (spec `desktop/0022`): Settings → About shows the version, build, Tauri and webview versions
   and links, and checks GitHub releases for a signed update (at launch, every 6 hours, or **Check for Updates…**),
-  downloads it with progress and restarts into it. `pnpm release` tags a version; a workflow builds draft releases for
+  downloads it with progress and restarts into it. With automatic checks on, a found update downloads in the
+  background at once; the activity bar's update item shows the progress, then a restart icon whose popover has the
+  version, What's new, Restart now and Skip this version (spec `desktop/ui/0009`, replacing the "is available"
+  toast). `pnpm release` tags a version; a workflow builds draft releases for
   macOS, Windows and Linux ([release.md](../apps/desktop/docs/knowledge/release.md)).
 
 - **Phone remote** (spec `desktop/0021`): Settings → Devices turns on an encrypted WebSocket server (off by default),

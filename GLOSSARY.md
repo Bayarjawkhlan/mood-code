@@ -111,6 +111,13 @@ only suggested in that project. Outside any project, history is kept per folder.
 **Split**: one thread view in the row of thread views on the **Workspace** and **Inbox** pages; there are as many as
 fit at their minimum width. Clicking a thread shows it in the split focused last. A split holds only a thread.
 
+**Right panel**: the editor groups with the bottom panel under them, between the splits and the right sidebar. Not
+the right sidebar.
+
+**Panel toggles**: the buttons at the top right of the main window, in this order: Open IDE window (only in the right
+sidebar's header), bottom panel, right sidebar, open simulator. They sit in whatever is at the top right: the right
+sidebar's header, the rightmost editor group's tab row, the bottom panel's tab row, or a thin strip above the splits.
+
 **Editor group**: one side of the editor panel, with its own row of tabs; the editor has one or two. Not a split:
 splits hold threads, editor groups hold files.
 

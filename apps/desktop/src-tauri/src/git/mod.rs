@@ -4,6 +4,7 @@ pub mod pull_requests;
 pub mod source_control;
 pub mod worktrees;
 
+use crate::agents::acp_kinds;
 use std::path::{Component, Path};
 use std::process::Stdio;
 use std::time::Duration;
@@ -1089,7 +1090,7 @@ impl MessageCli {
         match kind {
             AgentKind::Claude => Some(Self::Claude),
             AgentKind::Codex => Some(Self::Codex),
-            AgentKind::OpenCode | AgentKind::Gemini | AgentKind::Muse => None,
+            AgentKind::OpenCode | acp_kinds!() => None,
         }
     }
 }

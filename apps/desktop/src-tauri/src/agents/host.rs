@@ -1,3 +1,4 @@
+use crate::agents::acp_kinds;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -429,7 +430,7 @@ impl SessionHost {
                     }
                 }
             }
-            AgentKind::OpenCode | AgentKind::Gemini | AgentKind::Muse => {}
+            AgentKind::OpenCode | acp_kinds!() => {}
         }
         state.account = account;
         Ok(())
@@ -558,7 +559,7 @@ impl SessionHost {
                     applied: (state.options.access, state.options.extra_dirs.clone()),
                 });
             }
-            AgentKind::Gemini | AgentKind::Muse => {
+            acp_kinds!() => {
                 let resume = session.ledger.lock().provider_id.clone();
                 let process = AcpProcess::spawn(
                     AcpLaunch {
@@ -926,7 +927,7 @@ impl SessionHost {
                     .rewind(session_id, &state.cwd, before_message_id)
                     .await?;
             }
-            kind @ (AgentKind::Gemini | AgentKind::Muse) => {
+            kind @ (acp_kinds!()) => {
                 return Err(unsupported(kind, "edit an earlier prompt"));
             }
         }
@@ -1028,7 +1029,7 @@ impl SessionHost {
                     .await?;
                 (new_id, None)
             }
-            kind @ (AgentKind::Gemini | AgentKind::Muse) => {
+            kind @ (acp_kinds!()) => {
                 return Err(unsupported(kind, "fork a conversation"));
             }
         };
@@ -1115,7 +1116,7 @@ impl SessionHost {
                 let server = self.opencode_server(runtime, None).await?;
                 server.catalog().await
             }
-            AgentKind::Gemini | AgentKind::Muse => {
+            acp_kinds!() => {
                 if let Some(catalog) = cached {
                     return Ok(catalog);
                 }
@@ -2015,6 +2016,7 @@ mod tests {
                     config_dir: Some(home.join("oc").to_string_lossy().into_owned()),
                     launch_args: Vec::new(),
                     usage_access: false,
+                    icon: None,
                 },
             );
             let catalog = host.catalog(&account).await.unwrap();
@@ -2174,6 +2176,7 @@ mod tests {
                     config_dir: Some(home.join("muse-xdg").to_string_lossy().into_owned()),
                     launch_args: vec!["--provider".into(), "echo".into()],
                     usage_access: false,
+                    icon: None,
                 },
             );
             println!(

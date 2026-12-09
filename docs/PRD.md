@@ -2,7 +2,7 @@
 
 An open-source, desktop-only app (not monetised) that puts three tools in one lightweight window:
 
-1. An agent harness for coding agents (Claude Code, Codex, OpenCode, Gemini CLI, Muse Code), like T3 Code but smaller
+1. An agent harness for coding agents (Claude Code, Codex, OpenCode, Gemini CLI, Muse Code and any ACP agent), like T3 Code but smaller
    in scope.
 2. A code editor with Zed's feel: file tree, tabs, built-in themes plus imported VS Code themes, no extension
    marketplace.
@@ -121,7 +121,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   Settings → Chat turns it off (spec `desktop/0054`).
 - **Providers**: Claude Code, Codex, OpenCode (`opencode serve`), Gemini CLI (ACP) and Muse Code (`muse acp`) as
   provider instances with their own binary, config folder, launch arguments, environment (secrets in the keychain) and
-  model list (favourites, order, hidden, custom). Operations a CLI can't do are hidden. Usage meters for Claude and
+  model list (favourites, order, hidden, custom). Operations a CLI can't do are hidden. Cursor, Qwen Code, MiniMax
+  Code, Grok, Kiro, Kimi, Cline and Pi (through `pi-acp`) run through the same ACP adapter; they start turned off and
+  show their install command until found. DeepSeek Harness shows as Coming soon. **Add custom agent** in Add provider
+  takes a name, an icon (picked or uploaded, kept as a 64 px PNG), the launch command that starts ACP mode and
+  environment variables; a custom agent has no usage meter and can be deleted like any instance (spec
+  `desktop/0059`). Usage meters for Claude and
   Codex; on macOS the Claude sign-in is read through `/usr/bin/security`, which its keychain item trusts, and kept
   for the app's run (spec `desktop/0026`).
 - **Usage dashboard**: the activity bar's Usage icon, Go → Usage, Settings → Usage and the command palette open a full-window dialog

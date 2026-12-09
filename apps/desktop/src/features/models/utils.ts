@@ -12,7 +12,7 @@ import type {
   ProviderInstanceStatus,
   UsageWindow
 } from '@/lib/ipc'
-import { EFFORT_LABELS, PROVIDERS, SECOND_FOLDER_STEM, WINDOW_LENGTHS_MS } from './constants'
+import { CUSTOM_ICON_PX, EFFORT_LABELS, PROVIDERS, SECOND_FOLDER_STEM, WINDOW_LENGTHS_MS } from './constants'
 import type {
   InstanceUsage,
   ModelChoice,
@@ -326,4 +326,19 @@ export const parseProvidersSnapshot = (raw: unknown): ProvidersSnapshot | null =
     }
   }
   return { usage, lastChoice: parseChoice(raw.lastChoice) }
+}
+
+export const resizeIcon = async (file: Blob): Promise<string> => {
+  const bitmap = await createImageBitmap(file)
+  const canvas = document.createElement('canvas')
+  canvas.width = CUSTOM_ICON_PX
+  canvas.height = CUSTOM_ICON_PX
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('No 2D canvas')
+  const scale = Math.min(CUSTOM_ICON_PX / bitmap.width, CUSTOM_ICON_PX / bitmap.height)
+  const width = bitmap.width * scale
+  const height = bitmap.height * scale
+  context.drawImage(bitmap, (CUSTOM_ICON_PX - width) / 2, (CUSTOM_ICON_PX - height) / 2, width, height)
+  bitmap.close()
+  return canvas.toDataURL('image/png')
 }

@@ -61,7 +61,7 @@ export const PickerRail = ({ tab, instances, statuses, needsNewThread, onTabChan
               onClick={() => onTabChange({ kind: 'instance', instanceId: instance.id })}
               className={cn(RAIL_BUTTON, isActive && 'bg-muted', needsNewThread(instance) && !isActive && 'opacity-55')}
             >
-              <AgentLogo agent={instance.kind} className='size-4' />
+              <AgentLogo agent={instance.kind} icon={instance.icon} className='size-4' />
               {badge ? (
                 <span
                   className='absolute right-0.5 bottom-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-sm bg-background px-0.5 text-[9px] leading-none font-semibold text-muted-foreground ring-1 ring-border'

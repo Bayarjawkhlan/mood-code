@@ -158,7 +158,7 @@ const EnvironmentRow = ({ environment }: { environment: Environment }) => {
           <ul className='flex flex-wrap gap-x-3 gap-y-1'>
             {accounts.map(({ instance, status }) => (
               <li key={instance.id} className='flex items-center gap-1'>
-                <AgentLogo agent={instance.kind} className='size-3.5' />
+                <AgentLogo agent={instance.kind} icon={instance.icon} className='size-3.5' />
                 {instanceSummary(instance, status ?? undefined)}
               </li>
             ))}

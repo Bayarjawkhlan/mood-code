@@ -286,7 +286,21 @@ export type PrAction =
   | { type: 'rerunFailed'; runIds: Array<number> }
   | { type: 'review'; commitId: string; body: string; comments: Array<PrReviewComment> }
 
-export type AgentKind = 'claude' | 'codex' | 'opencode' | 'gemini' | 'muse'
+export type AgentKind =
+  | 'claude'
+  | 'codex'
+  | 'opencode'
+  | 'gemini'
+  | 'muse'
+  | 'cursor'
+  | 'qwen'
+  | 'minimax'
+  | 'grok'
+  | 'kiro'
+  | 'kimi'
+  | 'cline'
+  | 'pi'
+  | 'custom'
 export type Access = 'supervised' | 'autoEdits' | 'auto' | 'full'
 export type ApprovalKind = 'command' | 'fileChange' | 'tool'
 export type ApprovalDecision = 'once' | 'session' | 'deny'
@@ -371,6 +385,8 @@ export type ProviderInstance = {
   env: Array<ProviderEnvVar>
   models: ModelPrefs
   usageAccess: boolean
+  // Custom agents only: a CUSTOM_AGENT_ICONS id or an uploaded image's data URL.
+  icon?: string | null
 }
 
 export type ProviderInstanceDraft = {
@@ -382,6 +398,7 @@ export type ProviderInstanceDraft = {
   configDir: string | null
   launchArgs: Array<string>
   usageAccess: boolean
+  icon?: string | null
 }
 
 export type ProviderInstanceState = 'authenticated' | 'notSignedIn' | 'notInstalled' | 'disabled'

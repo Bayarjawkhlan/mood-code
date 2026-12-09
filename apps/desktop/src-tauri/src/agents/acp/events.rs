@@ -302,6 +302,12 @@ pub fn modes(result: &Value) -> (Vec<String>, Option<String>) {
     (available, str_at(result, "/modes/currentModeId"))
 }
 
+pub fn model_option_id(result: &Value) -> Option<String> {
+    config_option(result, "model")
+        .and_then(|option| option["id"].as_str())
+        .map(str::to_string)
+}
+
 fn config_option<'a>(result: &'a Value, category: &str) -> Option<&'a Value> {
     result["configOptions"]
         .as_array()?

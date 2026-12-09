@@ -32,15 +32,52 @@ pub enum AgentKind {
     OpenCode,
     Gemini,
     Muse,
+    Cursor,
+    Qwen,
+    Minimax,
+    Grok,
+    Kiro,
+    Kimi,
+    Cline,
+    Pi,
+    // Each instance is one agent the user added by its ACP launch command.
+    Custom,
 }
 
+// Every kind the ACP adapter drives; a pattern, so each `match` on a kind still lists them all.
+macro_rules! acp_kinds {
+    () => {
+        AgentKind::Gemini
+            | AgentKind::Muse
+            | AgentKind::Cursor
+            | AgentKind::Qwen
+            | AgentKind::Minimax
+            | AgentKind::Grok
+            | AgentKind::Kiro
+            | AgentKind::Kimi
+            | AgentKind::Cline
+            | AgentKind::Pi
+            | AgentKind::Custom
+    };
+}
+pub(crate) use acp_kinds;
+
 impl AgentKind {
-    pub const ALL: [AgentKind; 5] = [
+    pub const ALL: [AgentKind; 14] = [
         AgentKind::Claude,
         AgentKind::Codex,
         AgentKind::OpenCode,
         AgentKind::Gemini,
         AgentKind::Muse,
+        AgentKind::Cursor,
+        AgentKind::Qwen,
+        AgentKind::Minimax,
+        AgentKind::Grok,
+        AgentKind::Kiro,
+        AgentKind::Kimi,
+        AgentKind::Cline,
+        AgentKind::Pi,
+        AgentKind::Custom,
     ];
 
     pub fn id(self) -> &'static str {
@@ -50,6 +87,15 @@ impl AgentKind {
             Self::OpenCode => "opencode",
             Self::Gemini => "gemini",
             Self::Muse => "muse",
+            Self::Cursor => "cursor",
+            Self::Qwen => "qwen",
+            Self::Minimax => "minimax",
+            Self::Grok => "grok",
+            Self::Kiro => "kiro",
+            Self::Kimi => "kimi",
+            Self::Cline => "cline",
+            Self::Pi => "pi",
+            Self::Custom => "custom",
         }
     }
 }

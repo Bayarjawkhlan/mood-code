@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use crate::agents::acp_kinds;
 use serde_json::Value;
 
 use super::vault::{Change, ProjectRef, Vault};
@@ -193,7 +194,7 @@ pub async fn run(runtime: &Runtime, model: Option<&str>, input: &str) -> AppResu
                 .arg("-");
             (command, format!("{SYSTEM_PROMPT}\n\n{input}"))
         }
-        AgentKind::OpenCode | AgentKind::Gemini | AgentKind::Muse => {
+        AgentKind::OpenCode | acp_kinds!() => {
             return Err(AppError::msg(
                 "The memory curator needs a Claude or Codex instance for now",
             ));

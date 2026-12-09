@@ -312,8 +312,18 @@ fn sources(instances: &[Instance]) -> Vec<Source> {
                     add(Format::OpenCode, data.join("opencode/opencode.db"));
                 }
             }
-            // Muse Code's session logs record zero tokens for every model call, so there is nothing to count.
-            AgentKind::Muse => {}
+            // Muse Code's session logs record zero tokens for every model call, so there is nothing to count. The
+            // later ACP agents keep no logs Mood Code reads.
+            AgentKind::Muse
+            | AgentKind::Cursor
+            | AgentKind::Qwen
+            | AgentKind::Minimax
+            | AgentKind::Grok
+            | AgentKind::Kiro
+            | AgentKind::Kimi
+            | AgentKind::Cline
+            | AgentKind::Pi
+            | AgentKind::Custom => {}
         }
     }
     sources.dedup();
@@ -548,6 +558,7 @@ mod tests {
             env: Vec::new(),
             models: Default::default(),
             usage_access: true,
+            icon: None,
         };
         let found = sources(&[
             instance(AgentKind::Claude, "/work/claude"),

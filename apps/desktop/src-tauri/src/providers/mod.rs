@@ -70,6 +70,9 @@ pub struct Instance {
     pub models: ModelPrefs,
     #[serde(default = "yes")]
     pub usage_access: bool,
+    // A built-in icon name, or an uploaded image as a data URL; custom agents only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 
 impl Instance {
@@ -79,13 +82,14 @@ impl Instance {
             kind,
             display_name: provider(kind).label().to_string(),
             color: None,
-            enabled: true,
+            enabled: provider(kind).enabled_by_default(),
             binary_path: None,
             config_dir: None,
             launch_args: Vec::new(),
             env: Vec::new(),
             models: ModelPrefs::default(),
             usage_access: true,
+            icon: None,
         }
     }
 
@@ -115,6 +119,8 @@ pub struct InstanceDraft {
     pub launch_args: Vec<String>,
     #[serde(default = "yes")]
     pub usage_access: bool,
+    #[serde(default)]
+    pub icon: Option<String>,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -358,11 +364,12 @@ impl Providers {
                 .position(|instance| instance.id == id)
                 .ok_or_else(|| AppError::msg("That provider instance no longer exists"))?;
             let kind = instances[index].kind;
-            if instances
-                .iter()
-                .filter(|instance| instance.kind == kind)
-                .count()
-                == 1
+            if kind != AgentKind::Custom
+                && instances
+                    .iter()
+                    .filter(|instance| instance.kind == kind)
+                    .count()
+                    == 1
             {
                 return Err(AppError::msg(format!(
                     "{} needs at least one instance",
@@ -482,11 +489,24 @@ fn apply_draft(instance: &mut Instance, draft: InstanceDraft) -> AppResult<()> {
         .binary_path
         .map(|path| path.trim().to_string())
         .filter(|path| !path.is_empty());
-    if binary_path
+    // A custom agent's program may be a bare name found on PATH, like any launch command.
+    if instance.kind == AgentKind::Custom {
+        if binary_path.is_none() {
+            return Err(AppError::msg(
+                "Enter the command that starts the agent in ACP mode",
+            ));
+        }
+    } else if binary_path
         .as_deref()
         .is_some_and(|path| !Path::new(path).is_absolute())
     {
         return Err(AppError::msg("The binary path must be absolute"));
+    }
+    let icon = draft.icon.filter(|icon| !icon.is_empty());
+    if let Some(icon) = &icon
+        && !valid_icon(icon)
+    {
+        return Err(AppError::msg("That icon cannot be used"));
     }
     let config_dir = match draft.config_dir.as_deref().map(str::trim) {
         None | Some("") => None,
@@ -510,7 +530,24 @@ fn apply_draft(instance: &mut Instance, draft: InstanceDraft) -> AppResult<()> {
         .filter(|arg| !arg.is_empty())
         .collect();
     instance.usage_access = draft.usage_access;
+    if instance.kind == AgentKind::Custom {
+        instance.icon = icon;
+    }
     Ok(())
+}
+
+const ICON_DATA_LIMIT: usize = 200_000;
+
+fn valid_icon(icon: &str) -> bool {
+    let is_name = icon.len() <= 40
+        && icon
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+    let is_image = icon.len() <= ICON_DATA_LIMIT
+        && ["png", "jpeg", "webp", "gif"]
+            .iter()
+            .any(|format| icon.starts_with(&format!("data:image/{format};base64,")));
+    is_name || is_image
 }
 
 fn valid_env_name(name: &str) -> bool {
@@ -621,7 +658,7 @@ fn migrate(stored: Option<&Value>, legacy: Option<&Value>) -> (Vec<Instance>, Ve
         instances.extend(legacy_instances(legacy));
     }
     for kind in AgentKind::ALL {
-        if !instances.iter().any(|instance| instance.kind == kind) {
+        if kind != AgentKind::Custom && !instances.iter().any(|instance| instance.kind == kind) {
             let position = instances
                 .iter()
                 .position(|instance| kind_rank(instance.kind) > kind_rank(kind))
@@ -652,6 +689,7 @@ fn legacy_instances(legacy: Option<&Value>) -> Vec<Instance> {
         .collect();
     let mut instances: Vec<Instance> = AgentKind::ALL
         .into_iter()
+        .filter(|kind| *kind != AgentKind::Custom)
         .map(Instance::default_for)
         .collect();
     for account in accounts
@@ -1008,7 +1046,15 @@ mod tests {
                 "codex:default",
                 "opencode:default",
                 "gemini:default",
-                "muse:default"
+                "muse:default",
+                "cursor:default",
+                "qwen:default",
+                "minimax:default",
+                "grok:default",
+                "kiro:default",
+                "kimi:default",
+                "cline:default",
+                "pi:default"
             ]
         );
         assert_eq!(instances[1].display_name, "work@example.com");
@@ -1019,6 +1065,11 @@ mod tests {
         assert_eq!(instances[0].models.favorites, ["opus"]);
         assert_eq!(instances[1].models.favorites, ["sonnet"]);
         assert_eq!(instances[2].models.favorites, ["gpt-6-luna"]);
+        assert!(instances[5].enabled, "Muse keeps the switch it always had");
+        assert!(
+            !instances[6].enabled,
+            "ACP agents added later start switched off"
+        );
 
         let stored = json!({ "version": 1, "instances": instances });
         let (again, _, changed) = migrate(Some(&stored), Some(&legacy_state()));
@@ -1034,7 +1085,7 @@ mod tests {
         ] });
         let (instances, _, changed) = migrate(Some(&stored), None);
         assert!(changed);
-        assert_eq!(instances.len(), 5);
+        assert_eq!(instances.len(), 13);
         assert!(!instances[1].enabled);
         assert!(instances[0].usage_access);
         assert_eq!(instances[2].kind, AgentKind::OpenCode);
@@ -1072,7 +1123,7 @@ mod tests {
         std::fs::write(dir.path().join(FILE), b"{ \"instances\": [ trunc").unwrap();
         let providers = Providers::default();
         providers.init(dir.path());
-        assert_eq!(providers.list().unwrap().len(), 5);
+        assert_eq!(providers.list().unwrap().len(), 13);
         let names: Vec<String> = std::fs::read_dir(dir.path())
             .unwrap()
             .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
@@ -1091,13 +1142,13 @@ mod tests {
     #[test]
     fn unreadable_entries_survive_a_save_and_newer_files_are_not_overwritten() {
         let dir = tempfile::tempdir().unwrap();
-        let future = json!({ "id": "pi:1", "kind": "pi", "displayName": "Pi" });
+        let future = json!({ "id": "later:1", "kind": "later", "displayName": "Later" });
         let stored = json!({ "version": 1, "instances": [
             { "id": "claude:default", "kind": "claude", "displayName": "Claude" }, future.clone()] });
         std::fs::write(dir.path().join(FILE), stored.to_string()).unwrap();
         let providers = Providers::default();
         providers.init(dir.path());
-        assert_eq!(providers.list().unwrap().len(), 5);
+        assert_eq!(providers.list().unwrap().len(), 13);
         providers
             .set_models("claude:default", ModelPrefs::default())
             .unwrap();
@@ -1119,6 +1170,44 @@ mod tests {
             std::fs::read_to_string(dir.path().join(FILE)).unwrap(),
             newer.to_string()
         );
+    }
+
+    #[test]
+    fn custom_agents_take_a_command_on_path_and_need_no_default_instance() {
+        let dir = tempfile::tempdir().unwrap();
+        let providers = Providers::default();
+        providers.init(dir.path());
+        assert!(
+            !providers
+                .list()
+                .unwrap()
+                .iter()
+                .any(|instance| instance.kind == AgentKind::Custom)
+        );
+        let draft = |binary: Option<&str>, icon: Option<&str>| InstanceDraft {
+            kind: AgentKind::Custom,
+            display_name: "Goose".into(),
+            color: None,
+            enabled: true,
+            binary_path: binary.map(str::to_string),
+            config_dir: None,
+            launch_args: vec!["acp".into()],
+            usage_access: false,
+            icon: icon.map(str::to_string),
+        };
+        assert!(providers.create(draft(None, None)).is_err());
+        assert!(
+            providers
+                .create(draft(Some("goose"), Some("<svg onload=x>")))
+                .is_err()
+        );
+        let created = providers.create(draft(Some("goose"), Some("bot"))).unwrap();
+        assert!(created.id.starts_with("custom:"));
+        assert_eq!(created.icon.as_deref(), Some("bot"));
+        let runtime = runtime_of(&created, Vec::new());
+        assert_eq!(runtime.program, "goose");
+        assert_eq!(runtime.launch_args, ["acp"]);
+        providers.delete(&created.id).unwrap();
     }
 
     #[test]
@@ -1150,7 +1239,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let providers = Providers::default();
         providers.init(dir.path());
-        assert_eq!(providers.list().unwrap().len(), 5);
+        assert_eq!(providers.list().unwrap().len(), 13);
         let created = providers
             .create(InstanceDraft {
                 kind: AgentKind::OpenCode,
@@ -1161,6 +1250,7 @@ mod tests {
                 config_dir: Some("/tmp/oc-work/".into()),
                 launch_args: vec!["--log-level".into(), "".into(), "WARN".into()],
                 usage_access: false,
+                icon: None,
             })
             .unwrap();
         assert!(created.id.starts_with("opencode:"));
@@ -1247,6 +1337,7 @@ mod tests {
                         config_dir: None,
                         launch_args: Vec::new(),
                         usage_access: true,
+                        icon: None,
                     }
                 )
                 .is_err()

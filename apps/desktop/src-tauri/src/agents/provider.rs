@@ -38,6 +38,10 @@ pub trait Provider: Sync {
     }
     fn capabilities(&self) -> Capabilities;
     fn install_hint(&self) -> &'static str;
+    // A kind added after release starts switched off, so a CLI the user never installed stays out of the pickers.
+    fn enabled_by_default(&self) -> bool {
+        true
+    }
     fn default_config_dir(&self, home: &Path) -> PathBuf;
     // The variables a custom config folder sets; the first one names the setting in the UI.
     fn config_env(&self, dir: &str) -> Vec<(&'static str, String)>;
@@ -60,6 +64,15 @@ pub fn provider(kind: AgentKind) -> &'static dyn Provider {
         AgentKind::OpenCode => &super::opencode::Kind,
         AgentKind::Gemini => &super::gemini::Kind,
         AgentKind::Muse => &super::muse::Kind,
+        AgentKind::Cursor => &super::acp::kinds::CURSOR,
+        AgentKind::Qwen => &super::acp::kinds::QWEN,
+        AgentKind::Minimax => &super::acp::kinds::MINIMAX,
+        AgentKind::Grok => &super::acp::kinds::GROK,
+        AgentKind::Kiro => &super::acp::kinds::KIRO,
+        AgentKind::Kimi => &super::acp::kinds::KIMI,
+        AgentKind::Cline => &super::acp::kinds::CLINE,
+        AgentKind::Pi => &super::acp::kinds::PI,
+        AgentKind::Custom => &super::acp::kinds::CustomKind,
     }
 }
 

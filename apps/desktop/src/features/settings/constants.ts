@@ -58,7 +58,16 @@ export const AGENT_OPTIONS = [
   { id: 'codex', label: 'Codex' },
   { id: 'opencode', label: 'OpenCode' },
   { id: 'gemini', label: 'Gemini' },
-  { id: 'muse', label: 'Muse Code' }
+  { id: 'muse', label: 'Muse Code' },
+  { id: 'cursor', label: 'Cursor' },
+  { id: 'qwen', label: 'Qwen Code' },
+  { id: 'minimax', label: 'MiniMax Code' },
+  { id: 'grok', label: 'Grok' },
+  { id: 'kiro', label: 'Kiro' },
+  { id: 'kimi', label: 'Kimi' },
+  { id: 'cline', label: 'Cline' },
+  { id: 'pi', label: 'Pi' },
+  { id: 'custom', label: 'Custom agent' }
 ] as const
 
 // Only these kinds write commit messages (git.rs refuses the others).

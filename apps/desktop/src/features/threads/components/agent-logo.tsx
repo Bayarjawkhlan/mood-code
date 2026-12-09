@@ -1,5 +1,17 @@
+import type { CUSTOM_AGENT_ICONS } from '@/features/models/constants'
 import type { AgentKind } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
+import {
+  BotIcon,
+  BrainIcon,
+  CodeXmlIcon,
+  CpuIcon,
+  RocketIcon,
+  SparklesIcon,
+  SquareTerminalIcon,
+  ZapIcon
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 
 // Paths from simple-icons (CC0): "Claude" and "OpenAI".
 const CLAUDE_PATH =
@@ -14,18 +26,54 @@ const OPENCODE_PATH = 'M4 2h16v20H4ZM8 6v12h8V6ZM8 12h8v6H8Z'
 const GEMINI_PATH = 'M12 1C12.6 7 17 11.4 23 12C17 12.6 12.6 17 12 23C11.4 17 7 12.6 1 12C7 11.4 11.4 7 12 1Z'
 const MUSE_PATH = 'M2 21V3h4.2L12 11.4 17.8 3H22v18h-4V9.6l-6 8.4-6-8.4V21Z'
 
-const LOGOS: Record<AgentKind, { label: string; path: string; className: string }> = {
+// The later ACP agents get a letter in a rounded square, drawn for the app, not the vendors' artwork.
+type Logo = { label: string; className: string } & ({ path: string } | { letter: string })
+
+const LOGOS: Record<AgentKind, Logo> = {
   claude: { label: 'Claude', path: CLAUDE_PATH, className: 'text-[#d97757]' },
   codex: { label: 'Codex', path: OPENAI_PATH, className: 'text-foreground' },
   opencode: { label: 'OpenCode', path: OPENCODE_PATH, className: 'text-foreground' },
   gemini: { label: 'Gemini', path: GEMINI_PATH, className: 'text-[#4f8df7]' },
-  muse: { label: 'Muse Code', path: MUSE_PATH, className: 'text-[#a78bfa]' }
+  muse: { label: 'Muse Code', path: MUSE_PATH, className: 'text-[#a78bfa]' },
+  cursor: { label: 'Cursor', letter: 'C', className: 'text-foreground' },
+  qwen: { label: 'Qwen Code', letter: 'Q', className: 'text-[#615ced]' },
+  minimax: { label: 'MiniMax Code', letter: 'M', className: 'text-[#f2545b]' },
+  grok: { label: 'Grok', letter: 'G', className: 'text-foreground' },
+  kiro: { label: 'Kiro', letter: 'K', className: 'text-[#9046ff]' },
+  kimi: { label: 'Kimi', letter: 'K', className: 'text-[#3b82f6]' },
+  cline: { label: 'Cline', letter: 'C', className: 'text-muted-foreground' },
+  pi: { label: 'Pi', letter: 'π', className: 'text-[#10b981]' },
+  custom: { label: 'Custom agent', path: '', className: 'text-muted-foreground' }
 }
 
-type AgentLogoProps = { agent: AgentKind; className?: string }
+const CUSTOM_ICONS: Record<(typeof CUSTOM_AGENT_ICONS)[number], LucideIcon> = {
+  bot: BotIcon,
+  sparkles: SparklesIcon,
+  terminal: SquareTerminalIcon,
+  cpu: CpuIcon,
+  brain: BrainIcon,
+  zap: ZapIcon,
+  rocket: RocketIcon,
+  code: CodeXmlIcon
+}
 
-export const AgentLogo = ({ agent, className }: AgentLogoProps) => {
+const isCustomIcon = (icon: string): icon is (typeof CUSTOM_AGENT_ICONS)[number] => icon in CUSTOM_ICONS
+
+type CustomAgentIconProps = { icon: string | null | undefined; label: string; className?: string }
+
+export const CustomAgentIcon = ({ icon, label, className }: CustomAgentIconProps) => {
+  const classes = cn('size-3.5 shrink-0 text-muted-foreground', className)
+  if (icon?.startsWith('data:image/'))
+    return <img src={icon} alt={label} className={cn(classes, 'rounded-sm object-cover')} />
+  const Icon = icon && isCustomIcon(icon) ? CUSTOM_ICONS[icon] : BotIcon
+  return <Icon role='img' aria-label={label} className={classes} />
+}
+
+type AgentLogoProps = { agent: AgentKind; icon?: string | null; className?: string }
+
+export const AgentLogo = ({ agent, icon, className }: AgentLogoProps) => {
   const logo = LOGOS[agent]
+  if (agent === 'custom') return <CustomAgentIcon icon={icon} label={logo.label} className={className} />
   return (
     <svg
       viewBox='0 0 24 24'
@@ -34,7 +82,16 @@ export const AgentLogo = ({ agent, className }: AgentLogoProps) => {
       className={cn('size-3.5 shrink-0', logo.className, className)}
     >
       <title>{logo.label}</title>
-      <path d={logo.path} fill='currentColor' />
+      {'path' in logo ? (
+        <path d={logo.path} fill='currentColor' />
+      ) : (
+        <>
+          <rect x='1.5' y='1.5' width='21' height='21' rx='5' fill='none' stroke='currentColor' strokeWidth='2' />
+          <text x='12' y='16.6' textAnchor='middle' fontSize='13' fontWeight='700' fill='currentColor'>
+            {logo.letter}
+          </text>
+        </>
+      )}
     </svg>
   )
 }

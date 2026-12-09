@@ -1,7 +1,7 @@
 # Agent CLIs
 
 Mood Code does not run its own agent loop. It drives the official CLIs the user is already signed in to (Claude Code,
-Codex, OpenCode, Gemini CLI, Muse Code), so their subscription, tools, MCP servers and skills all apply. Each thread
+Codex, OpenCode, Gemini CLI, Muse Code and the ACP agents below), so their subscription, tools, MCP servers and skills all apply. Each thread
 keeps a long-lived CLI process (or a session on a shared server) and talks to it over the CLI's own protocol. Spec:
 [0011](../../../../../docs/specs/desktop/0011-providers.md). See [ADR 0004](../../../../../docs/adr/0004-drive-official-agent-clis.md) and
 [ADR 0009](../../../../../docs/adr/0009-long-lived-cli-sessions.md).
@@ -34,6 +34,7 @@ keyed by the thread's id. So `SessionHost` and the `session_*` commands keep the
 | `opencode/events.rs`   | Server events → `SessionEvent`s, permission asks, turn end                                    |
 | `acp/mod.rs`           | `AcpProcess`: a generic Agent Client Protocol client over stdio (Gemini, Muse, any later ACP agent) |
 | `acp/events.rs`        | `session/update` → `SessionEvent`s, permission options → answers, modes, catalogs            |
+| `acp/kinds.rs`         | `AcpAgent`: the table-driven `Provider` for Cursor, Qwen, MiniMax, Grok, Kiro, Kimi, Cline and Pi; `CustomKind` for custom agents; generic mode names |
 | `oneshot/`             | The old `agent_run` / `agent_cancel` one-shot runner, kept until the frontend moves over     |
 
 ## Flow
@@ -83,14 +84,19 @@ are stored in the macOS keychain (service `Mood Code provider environment`, acco
 | OpenCode | `opencode serve --hostname 127.0.0.1 --port 0`, one per instance, started lazily; a watchdog shell in its process group kills it when the app exits or dies | one OpenCode session |
 | Gemini   | `gemini --experimental-acp` (or `--acp` when `--help` lists it)                              | one process                                   |
 | Muse     | `muse acp`                                                                                   | one process                                   |
+| Cursor, Qwen, MiniMax, Grok, Kiro, Kimi, Cline | `agent acp`, `qwen --acp`, `mcode acp`, `grok agent stdio`, `kiro-cli acp`, `kimi acp`, `cline --acp` | one process |
+| Pi       | `pi-acp` (an adapter that drives `pi --mode rpc`)                                            | one process                                   |
+| Custom   | the instance's own launch command: `binaryPath` (a bare name is looked up on `PATH`) plus `launchArgs` | one process                   |
 
 | Kind     | Config folder sets                                              | Signed in when                                       |
 | -------- | --------------------------------------------------------------- | ---------------------------------------------------- |
 | OpenCode | `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME` = `<dir>/config`, `/data`, … | always (its free models need no sign-in); the plan lists connected providers |
 | Gemini   | `GEMINI_CLI_HOME` (files in `<dir>/.gemini`)                     | `oauth_creds.json`, or `GEMINI_API_KEY` / `GOOGLE_API_KEY` set |
 | Muse     | `XDG_CONFIG_HOME` (files in `<dir>/muse`)                        | `muse/auth.json`, or `META_API_KEY` set              |
+| Other ACP agents | nothing (no documented variable; instances differ by environment) | a known credential file (Cursor, Qwen, Pi) or an API key variable; agents whose sign-in can't be read count as signed in and report their own auth error |
+| Custom   | nothing                                                          | always                                               |
 
-| Operation  | OpenCode (HTTP)                                                      | Gemini / Muse (ACP)                                    |
+| Operation  | OpenCode (HTTP)                                                      | Gemini, Muse and the other ACP agents                  |
 | ---------- | -------------------------------------------------------------------- | ------------------------------------------------------ |
 | New        | `POST /session` with the access level's `permission` rules           | `session/new`                                          |
 | Resume     | `GET /session/{id}`, then `PATCH` its permission rules               | `session/resume` if offered, else `session/load`       |
@@ -98,7 +104,7 @@ are stored in the macOS keychain (service `Mood Code provider environment`, acco
 | Stop       | `POST /session/{id}/abort`                                           | `session/cancel` notification                          |
 | Rewind     | `DELETE` the prompt's message and every later one                    | not offered (hidden)                                   |
 | Fork       | `POST /session/{id}/fork { messageID: next prompt }`                 | not offered (hidden)                                   |
-| Options    | model and `variant` (effort) sent with every prompt                  | access → `session/set_mode`; model, effort and Muse's sandbox are launch flags, so a change restarts the process and resumes |
+| Options    | model and `variant` (effort) sent with every prompt                  | access → `session/set_mode`; for Gemini and Muse, model, effort and Muse's sandbox are launch flags, so a change restarts the process and resumes; other ACP agents get the model through `session/set_config_option` (or `session/set_model`) after `session/new` |
 | Catalog    | `GET /config/providers` (`provider/model` ids, variants as efforts) and `GET /command` | a throwaway `session/new` in the scratch folder: `configOptions` (or legacy `models`), commands; Muse falls back to `muse exec --list-models` |
 
 `Capabilities` (`provider.rs`, sent by `providers_kinds`) says per kind which of fork, rewind, side question, images,
@@ -189,7 +195,7 @@ tools:
 | Claude   | `--mcp-config <json>` plus `--allowedTools` for the tools that never ask                               |
 | Codex    | `thread/start` / `thread/resume` `config` `{"mcp_servers.mood-code": {…, tools: {<tool>: {approval_mode: "approve"}}}}` |
 | OpenCode | `OPENCODE_CONFIG_CONTENT` when the instance's server starts (shared, so no project; the block names the scope); `permission_rules` ask for `mood-code_simulator_*` where they ask for `bash` |
-| Gemini, Muse | ACP `mcpServers` in `session/new`, `session/resume` and `session/load`                           |
+| ACP agents | ACP `mcpServers` in `session/new`, `session/resume` and `session/load`                             |
 
 The block also gives the vault folder, so an agent that did not start the server can read the files.
 
@@ -203,7 +209,7 @@ schema with `codex app-server generate-json-schema --out <dir>` and check enum s
 ## Adding a provider
 
 1. A module in `src-tauri/src/agents/` with a `Kind` implementing `Provider`, a process or server type, a parser to
-   `SessionEvent` and tests from real output. An ACP agent only needs its flags and mode mapping wired into `acp/mod.rs`.
+   `SessionEvent` and tests from real output. An ACP agent only needs an `AcpAgent` entry in `acp/kinds.rs` (launch line, install and sign-in hints, credential files) and an arm in the `acp_kinds!` macro in `mod.rs`. New ACP kinds are seeded turned off.
 2. A variant in `AgentKind` (and `AgentKind::ALL`), an arm in `provider()`, and an arm in each `SessionHost`
    operation. `providers/` then seeds a default instance for it on the next start.
 3. The `AgentKind` union in `src/lib/ipc.ts` and the agent choices in the UI.

@@ -43,7 +43,7 @@ export const CommitAgentSelect = ({ id, describedBy }: CommitAgentSelectProps) =
               .filter((instance) => instance.kind === kind.id && instance.enabled)
               .map((instance) => (
                 <SelectItem key={instance.id} value={instance.id} className='text-[13px]'>
-                  <AgentLogo agent={instance.kind} />
+                  <AgentLogo agent={instance.kind} icon={instance.icon} />
                   {instance.displayName}
                 </SelectItem>
               ))

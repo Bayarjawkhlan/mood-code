@@ -26,8 +26,10 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { ProviderInstance, ProviderInstanceDraft, ProviderInstanceStatus } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { FolderOpenIcon, LogInIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
+import { joinCommand, splitCommand } from '../command-line'
 import { ColorSwatches } from './color-swatches'
 import { CommitInput } from './commit-input'
+import { CustomAgentIconPicker } from './custom-agent-icon-picker'
 import { DetailSection } from './detail-section'
 import { ProviderEnv } from './provider-env'
 import { ProviderModels } from './provider-models'
@@ -63,8 +65,9 @@ const usageNotice = (instance: ProviderInstance, usage: InstanceUsage, now: numb
 export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDetailProps) => {
   const { t } = useLingui()
   const kindInfo = useProviders((state) => state.kinds.find((info) => info.kind === instance.kind))
+  const isCustom = instance.kind === 'custom'
   const isLastOfKind = useProviders(
-    (state) => state.instances.filter((candidate) => candidate.kind === instance.kind).length <= 1
+    (state) => !isCustom && state.instances.filter((candidate) => candidate.kind === instance.kind).length <= 1
   )
   const usage = useProviders((state) => state.usage[instance.id])
   const isUsageLoading = useProviders((state) => state.usageLoading[instance.id] === true)
@@ -86,6 +89,15 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
       toast.error(t`Could not save`, { description: errorMessage(error) })
       throw error
     }
+  }
+
+  const handleCommand = async (value: string) => {
+    const [program, ...args] = splitCommand(value.trim()) ?? []
+    if (!program) {
+      toast.error(t`Write the command that starts the agent; close any open quote.`)
+      return
+    }
+    await save({ binaryPath: program, launchArgs: args })
   }
 
   const handleRefresh = async () => {
@@ -120,7 +132,7 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
   return (
     <div className='flex min-h-0 min-w-0 flex-col'>
       <header className='flex h-11 shrink-0 items-center gap-2.5 border-b pr-2 pl-4'>
-        <AgentLogo agent={instance.kind} className='size-4' />
+        <AgentLogo agent={instance.kind} icon={instance.icon} className='size-4' />
         <h3 className='truncate text-[13px] font-medium text-foreground'>{instance.displayName}</h3>
         <span className='truncate text-xs text-muted-foreground'>
           {kindLabel}
@@ -195,6 +207,14 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
               onCommit={(displayName) => save({ displayName })}
             />
           </SettingsRowFrame>
+          {isCustom ? (
+            <SettingsRowFrame id={id('icon')} title={t`Icon`} description={t`Shown wherever this agent appears.`}>
+              <CustomAgentIconPicker
+                value={instance.icon ?? 'bot'}
+                onChange={(icon) => void save({ icon }).catch(() => undefined)}
+              />
+            </SettingsRowFrame>
+          ) : null}
           <SettingsRowFrame
             id={id('color')}
             title={t`Colour`}
@@ -251,75 +271,96 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
         ) : null}
 
         <DetailSection title={t`Runtime`}>
-          <SettingsRowFrame
-            id={id('binary')}
-            title={t`Binary path`}
-            description={
-              status?.binary ? t`Found at ${status.binary}` : t`Empty runs ${kindInfo?.program ?? ''} from PATH.`
-            }
-          >
-            <CommitInput
-              id={id('binary')}
-              value={instance.binaryPath ?? ''}
-              placeholder={kindInfo?.program}
-              className='w-64 font-mono'
-              onCommit={(value) => save({ binaryPath: value.trim() === '' ? null : value })}
-            />
-          </SettingsRowFrame>
-          <SettingsRowFrame
-            id={id('config')}
-            title={t`Config folder`}
-            description={
-              <>
-                {kindInfo?.configEnv ? (
-                  <>
-                    <Trans>
-                      Sets <code className='font-mono'>{kindInfo.configEnv}</code>.
-                    </Trans>{' '}
-                  </>
-                ) : null}
-                {kindInfo?.defaultConfigDir ? (
-                  <Trans>Empty uses the CLI’s default ({kindInfo.defaultConfigDir}).</Trans>
-                ) : (
-                  <Trans>Empty uses the CLI’s default.</Trans>
-                )}
-              </>
-            }
-          >
-            <span className='flex items-center gap-1'>
+          {isCustom ? (
+            <SettingsRowFrame
+              id={id('command')}
+              title={t`Launch command`}
+              description={
+                status?.binary
+                  ? t`Found at ${status.binary}`
+                  : t`Starts the agent in ACP mode. Quote a path or argument that has spaces.`
+              }
+            >
               <CommitInput
-                id={id('config')}
-                value={instance.configDir ?? ''}
-                placeholder={t`Default`}
-                className='w-56 font-mono'
-                onCommit={(value) => save({ configDir: value.trim() === '' ? null : value })}
+                id={id('command')}
+                value={joinCommand([instance.binaryPath ?? '', ...instance.launchArgs])}
+                className='w-64 font-mono'
+                onCommit={handleCommand}
               />
-              <IconTooltip label={t`Choose a folder`}>
-                <Button
-                  variant='ghost'
-                  size='icon-sm'
-                  aria-label={t`Choose a folder`}
-                  onClick={() => void handlePickFolder()}
-                  className='text-muted-foreground'
-                >
-                  <FolderOpenIcon />
-                </Button>
-              </IconTooltip>
-            </span>
-          </SettingsRowFrame>
-          <SettingsRowFrame
-            id={id('args')}
-            title={t`Launch arguments`}
-            description={t`Added after the program on every run. Quote an argument that has spaces.`}
-          >
-            <CommitInput
-              id={id('args')}
-              value={formatArgs(instance.launchArgs)}
-              placeholder='--flag value'
-              className='w-64 font-mono'
-              onCommit={(value) => save({ launchArgs: parseArgs(value) })}
-            />
-          </SettingsRowFrame>
+            </SettingsRowFrame>
+          ) : (
+            <>
+              <SettingsRowFrame
+                id={id('binary')}
+                title={t`Binary path`}
+                description={
+                  status?.binary ? t`Found at ${status.binary}` : t`Empty runs ${kindInfo?.program ?? ''} from PATH.`
+                }
+              >
+                <CommitInput
+                  id={id('binary')}
+                  value={instance.binaryPath ?? ''}
+                  placeholder={kindInfo?.program}
+                  className='w-64 font-mono'
+                  onCommit={(value) => save({ binaryPath: value.trim() === '' ? null : value })}
+                />
+              </SettingsRowFrame>
+              <SettingsRowFrame
+                id={id('config')}
+                title={t`Config folder`}
+                description={
+                  <>
+                    {kindInfo?.configEnv ? (
+                      <>
+                        <Trans>
+                          Sets <code className='font-mono'>{kindInfo.configEnv}</code>.
+                        </Trans>{' '}
+                      </>
+                    ) : null}
+                    {kindInfo?.defaultConfigDir ? (
+                      <Trans>Empty uses the CLI’s default ({kindInfo.defaultConfigDir}).</Trans>
+                    ) : (
+                      <Trans>Empty uses the CLI’s default.</Trans>
+                    )}
+                  </>
+                }
+              >
+                <span className='flex items-center gap-1'>
+                  <CommitInput
+                    id={id('config')}
+                    value={instance.configDir ?? ''}
+                    placeholder={t`Default`}
+                    className='w-56 font-mono'
+                    onCommit={(value) => save({ configDir: value.trim() === '' ? null : value })}
+                  />
+                  <IconTooltip label={t`Choose a folder`}>
+                    <Button
+                      variant='ghost'
+                      size='icon-sm'
+                      aria-label={t`Choose a folder`}
+                      onClick={() => void handlePickFolder()}
+                      className='text-muted-foreground'
+                    >
+                      <FolderOpenIcon />
+                    </Button>
+                  </IconTooltip>
+                </span>
+              </SettingsRowFrame>
+              <SettingsRowFrame
+                id={id('args')}
+                title={t`Launch arguments`}
+                description={t`Added after the program on every run. Quote an argument that has spaces.`}
+              >
+                <CommitInput
+                  id={id('args')}
+                  value={formatArgs(instance.launchArgs)}
+                  placeholder='--flag value'
+                  className='w-64 font-mono'
+                  onCommit={(value) => save({ launchArgs: parseArgs(value) })}
+                />
+              </SettingsRowFrame>
+            </>
+          )}
         </DetailSection>
 
         <ProviderEnv key={instance.id} instance={instance} />

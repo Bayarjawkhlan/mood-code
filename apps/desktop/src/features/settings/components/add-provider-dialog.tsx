@@ -16,7 +16,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { SignInCommand } from '@/features/models/components/sign-in-command'
-import { PROVIDERS, SIGN_IN_POLL_MS } from '@/features/models/constants'
+import { COMING_SOON_AGENTS, PROVIDERS, SIGN_IN_POLL_MS } from '@/features/models/constants'
 import { signInInTerminal, useProviders } from '@/features/models/store'
 import { errorMessage, suggestedConfigDir } from '@/features/models/utils'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
@@ -24,8 +24,9 @@ import { useTranslate } from '@/lib/i18n'
 import type { Label } from '@/lib/i18n'
 import type { AgentKind, ProviderInstance } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-import { CheckCircle2Icon, CheckIcon, FolderOpenIcon, LogInIcon } from 'lucide-react'
+import { CheckCircle2Icon, CheckIcon, FolderOpenIcon, LogInIcon, PlusIcon } from 'lucide-react'
 import { ColorSwatches } from './color-swatches'
+import { CustomAgentForm } from './custom-agent-form'
 
 type Step = 'provider' | 'identity' | 'config'
 
@@ -67,6 +68,7 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
   const [configDir, setConfigDir] = useState('')
   const [isCreating, setIsCreating] = useState(false)
   const [created, setCreated] = useState<ProviderInstance | null>(null)
+  const [isCustom, setIsCustom] = useState(false)
 
   const createdId = created?.id ?? null
   const createdStatus = createdId ? statuses[createdId] : undefined
@@ -120,6 +122,7 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
   const kindLabel = kindInfo?.label ?? kind
   const usesDefaultFolder = instances.some((instance) => instance.kind === kind && instance.configDir === null)
   const stepIndex = STEPS.findIndex((entry) => entry.id === step)
+  if (isCustom) return <CustomAgentForm onCreated={onCreated} onBack={() => setIsCustom(false)} onClose={onClose} />
   return (
     <>
       <DialogHeader>
@@ -157,7 +160,7 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
       {step === 'provider' ? (
         <>
           <div role='radiogroup' aria-label={t`Provider`} className='grid grid-cols-2 gap-2'>
-            {PROVIDERS.map((provider) => {
+            {PROVIDERS.filter((provider) => provider.id !== 'custom').map((provider) => {
               const own = instances.filter((instance) => instance.kind === provider.id)
               const found = own.map((instance) => statuses[instance.id]).find((status) => status?.binary)
               const isChecked = own.some((instance) => statuses[instance.id] !== undefined)
@@ -191,6 +194,41 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
                 </button>
               )
             })}
+            {COMING_SOON_AGENTS.map((agent) => (
+              <div
+                key={agent.id}
+                aria-disabled
+                className='flex items-center gap-3 rounded-lg border border-dashed px-3 py-2.5 text-left opacity-60'
+              >
+                <span
+                  aria-hidden
+                  className='flex size-5 items-center justify-center rounded-sm bg-muted text-[11px] font-semibold'
+                >
+                  {agent.label.charAt(0)}
+                </span>
+                <span className='flex min-w-0 flex-col'>
+                  <span className='text-[13px] text-foreground'>{agent.label}</span>
+                  <span className='truncate text-xs text-muted-foreground'>
+                    <Trans>Coming soon</Trans>
+                  </span>
+                </span>
+              </div>
+            ))}
+            <button
+              type='button'
+              onClick={() => setIsCustom(true)}
+              className='flex items-center gap-3 rounded-lg border border-dashed px-3 py-2.5 text-left focus-ring hover:bg-muted/50'
+            >
+              <PlusIcon className='size-5 text-muted-foreground' />
+              <span className='flex min-w-0 flex-col'>
+                <span className='text-[13px] text-foreground'>
+                  <Trans>Add custom agent</Trans>
+                </span>
+                <span className='truncate text-xs text-muted-foreground'>
+                  <Trans>Any ACP agent CLI</Trans>
+                </span>
+              </span>
+            </button>
           </div>
           <DialogFooter>
             <Button variant='ghost' onClick={onClose}>

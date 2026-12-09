@@ -1,6 +1,7 @@
 mod claude;
 mod codex;
 
+use crate::agents::acp_kinds;
 use std::collections::HashMap;
 use std::process::Stdio;
 use std::sync::Mutex;
@@ -56,7 +57,7 @@ fn adapter_for(kind: AgentKind) -> AppResult<Box<dyn Adapter>> {
     match kind {
         AgentKind::Claude => Ok(Box::new(claude::Claude)),
         AgentKind::Codex => Ok(Box::new(codex::Codex)),
-        AgentKind::OpenCode | AgentKind::Gemini | AgentKind::Muse => Err(AppError::msg(
+        AgentKind::OpenCode | acp_kinds!() => Err(AppError::msg(
             "One-shot runs need Claude or Codex; open a thread instead",
         )),
     }

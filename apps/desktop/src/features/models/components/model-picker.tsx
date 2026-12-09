@@ -173,7 +173,7 @@ export const ModelPicker = ({
           className
         )}
       >
-        {currentInstance ? <AgentLogo agent={currentInstance.kind} /> : null}
+        {currentInstance ? <AgentLogo agent={currentInstance.kind} icon={currentInstance.icon} /> : null}
         {showsLogoOnly ? null : (
           <>
             <span className='truncate text-foreground'>{choiceName}</span>

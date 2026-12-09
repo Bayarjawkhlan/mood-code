@@ -315,6 +315,29 @@ export const commands = [
     "branch": "main"
   },
   {
+    "type": "getInbox"
+  },
+  {
+    "type": "listSchedules"
+  },
+  {
+    "type": "getScheduleHistory",
+    "scheduleId": "s1"
+  },
+  {
+    "type": "runSchedule",
+    "scheduleId": "s1"
+  },
+  {
+    "type": "setScheduleEnabled",
+    "scheduleId": "s1",
+    "enabled": false
+  },
+  {
+    "type": "markScheduleRead",
+    "scheduleId": "s1"
+  },
+  {
     "type": "terminalList",
     "projectId": "proj-1"
   },
@@ -1311,6 +1334,139 @@ export const results = [
     "type": "gitSwitchBranch"
   },
   {
+    "type": "getInbox",
+    "inbox": {
+      "needsYou": [
+        {
+          "threadId": "t10",
+          "reason": "approval"
+        },
+        {
+          "threadId": "t3",
+          "reason": "failed"
+        }
+      ],
+      "working": [
+        {
+          "threadId": "t1",
+          "reason": "running"
+        }
+      ],
+      "unread": [
+        {
+          "threadId": "t2",
+          "reason": "done"
+        }
+      ],
+      "count": 3
+    }
+  },
+  {
+    "type": "listSchedules",
+    "schedules": [
+      {
+        "id": "s1",
+        "name": "Weekday repo audit",
+        "description": "Check dependencies, failing tests and risky open changes.",
+        "enabled": true,
+        "nextRunAt": 1765522800000,
+        "unread": true,
+        "lastRun": {
+          "id": "r2",
+          "threadId": "t10",
+          "startedAt": 1765436400000,
+          "endedAt": null,
+          "status": "running",
+          "late": true,
+          "needsYou": true,
+          "reason": null,
+          "environmentName": "Build box"
+        },
+        "runCount": 3
+      },
+      {
+        "id": "s2",
+        "name": "Stale branch cleanup",
+        "description": "",
+        "enabled": false,
+        "nextRunAt": null,
+        "unread": false,
+        "lastRun": null,
+        "runCount": 0
+      }
+    ]
+  },
+  {
+    "type": "getScheduleHistory",
+    "schedule": {
+      "id": "s1",
+      "name": "Weekday repo audit",
+      "description": "Check dependencies, failing tests and risky open changes.",
+      "enabled": true,
+      "nextRunAt": 1765522800000,
+      "unread": true,
+      "lastRun": {
+        "id": "r2",
+        "threadId": "t10",
+        "startedAt": 1765436400000,
+        "endedAt": null,
+        "status": "running",
+        "late": true,
+        "needsYou": true,
+        "reason": null,
+        "environmentName": "Build box"
+      },
+      "runCount": 3
+    },
+    "runs": [
+      {
+        "id": "r2",
+        "threadId": "t10",
+        "startedAt": 1765436400000,
+        "endedAt": null,
+        "status": "running",
+        "late": true,
+        "needsYou": true,
+        "reason": null,
+        "environmentName": "Build box"
+      },
+      {
+        "id": "r1",
+        "threadId": "t9",
+        "startedAt": 1765350000000,
+        "endedAt": 1765350420000,
+        "status": "done",
+        "late": false,
+        "needsYou": false,
+        "reason": null
+      },
+      {
+        "id": "r0",
+        "threadId": null,
+        "startedAt": 1765263600000,
+        "endedAt": 1765263600000,
+        "status": "skipped",
+        "late": false,
+        "needsYou": false,
+        "reason": "still running"
+      }
+    ]
+  },
+  {
+    "type": "runSchedule",
+    "threadId": "t11"
+  },
+  {
+    "type": "runSchedule",
+    "threadId": null
+  },
+  {
+    "type": "setScheduleEnabled"
+  },
+  {
+    "type": "markScheduleRead"
+  },
+  {
     "type": "terminalList",
     "terminals": [
       {
@@ -1842,6 +1998,72 @@ export const events = [
         }
       ]
     }
+  },
+  {
+    "type": "threadCreated",
+    "thread": {
+      "id": "t10",
+      "projectId": null,
+      "title": "Weekday repo audit",
+      "agent": "claude",
+      "status": "waitingApproval",
+      "turnStartedAt": 1765436400000,
+      "lastActivityAt": 1765436460000,
+      "unread": true,
+      "pinned": false,
+      "snoozedUntil": null,
+      "settledAt": null,
+      "pendingApprovals": 1,
+      "queued": 0,
+      "subThreadsRunning": 0,
+      "limit": null,
+      "preview": "Running the tests.",
+      "scheduleId": "s1"
+    }
+  },
+  {
+    "type": "inboxChanged",
+    "inbox": {
+      "needsYou": [],
+      "working": [],
+      "unread": [],
+      "count": 0
+    }
+  },
+  {
+    "type": "schedulesChanged",
+    "schedules": [
+      {
+        "id": "s1",
+        "name": "Weekday repo audit",
+        "description": "Check dependencies, failing tests and risky open changes.",
+        "enabled": true,
+        "nextRunAt": 1765522800000,
+        "unread": true,
+        "lastRun": {
+          "id": "r2",
+          "threadId": "t10",
+          "startedAt": 1765436400000,
+          "endedAt": null,
+          "status": "running",
+          "late": true,
+          "needsYou": true,
+          "reason": null,
+          "environmentName": "Build box"
+        },
+        "runCount": 3
+      },
+      {
+        "id": "s2",
+        "name": "Stale branch cleanup",
+        "description": "",
+        "enabled": false,
+        "nextRunAt": null,
+        "unread": false,
+        "lastRun": null,
+        "runCount": 0
+      }
+    ]
   },
   {
     "type": "filesChanged",

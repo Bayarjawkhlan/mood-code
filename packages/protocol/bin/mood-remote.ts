@@ -46,6 +46,11 @@ const USAGE = `mood-remote <command> [args] [--key file] [--address host] [--por
   snooze <threadId> <until ms | option id | clear>
   settle <threadId> [--undo]
   unread <threadId> [--undo]         mark a thread unread, or read with --undo
+  inbox                              the desktop's Inbox groups and count
+  schedules                          list schedules
+  history <scheduleId>               a schedule's runs, newest first
+  run-schedule <scheduleId>          run a schedule now
+  pause <scheduleId> [--undo]        pause a schedule, or resume it with --undo
   watch <threadId> [--seconds n]     print events for a thread
   terminal <projectId> [--run text] [--seconds n] [--list] [--attach id]
   ls <projectId> [path]              list a folder in a project
@@ -413,6 +418,29 @@ const main = async () => {
           type: 'markUnread',
           threadId: args[0] ?? fail('unread needs a thread id'),
           unread: !flags.undo
+        })
+      )
+      return done()
+    case 'inbox':
+      print((await run(client, { type: 'getInbox' })).inbox)
+      return done()
+    case 'schedules':
+      print((await run(client, { type: 'listSchedules' })).schedules)
+      return done()
+    case 'history':
+      print(
+        await run(client, { type: 'getScheduleHistory', scheduleId: args[0] ?? fail('history needs a schedule id') })
+      )
+      return done()
+    case 'run-schedule':
+      print(await run(client, { type: 'runSchedule', scheduleId: args[0] ?? fail('run-schedule needs a schedule id') }))
+      return done()
+    case 'pause':
+      print(
+        await run(client, {
+          type: 'setScheduleEnabled',
+          scheduleId: args[0] ?? fail('pause needs a schedule id'),
+          enabled: Boolean(flags.undo)
         })
       )
       return done()

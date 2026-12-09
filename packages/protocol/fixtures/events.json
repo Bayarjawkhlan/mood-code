@@ -104,5 +104,63 @@
   { "type": "desktopThreadRemoved", "threadId": "t1" },
   { "type": "desktopProviders", "providers": { "instances": [], "statuses": [], "models": {}, "lastChoice": null } },
   { "type": "serverSettingsChanged", "settings": { "access": "autoEdits", "defaultModel": { "providerId": "claude:default", "model": "opus", "effort": null }, "accounts": [{ "id": "claude:default", "name": "Claude", "agent": "claude", "state": "authenticated", "email": "b•••@g•••.com", "plan": "max", "canSignIn": false, "canSignOut": true }, { "id": "codex:default", "name": "Codex", "agent": "codex", "state": "notSignedIn", "email": null, "plan": null, "canSignIn": true, "canSignOut": false }], "toggles": [{ "key": "resumeAfterLimit", "value": true }] } },
+  {
+    "type": "threadCreated",
+    "thread": {
+      "id": "t10",
+      "projectId": null,
+      "title": "Weekday repo audit",
+      "agent": "claude",
+      "status": "waitingApproval",
+      "turnStartedAt": 1765436400000,
+      "lastActivityAt": 1765436460000,
+      "unread": true,
+      "pinned": false,
+      "snoozedUntil": null,
+      "settledAt": null,
+      "pendingApprovals": 1,
+      "queued": 0,
+      "subThreadsRunning": 0,
+      "limit": null,
+      "preview": "Running the tests.",
+      "scheduleId": "s1"
+    }
+  },
+  { "type": "inboxChanged", "inbox": { "needsYou": [], "working": [], "unread": [], "count": 0 } },
+  {
+    "type": "schedulesChanged",
+    "schedules": [
+      {
+        "id": "s1",
+        "name": "Weekday repo audit",
+        "description": "Check dependencies, failing tests and risky open changes.",
+        "enabled": true,
+        "nextRunAt": 1765522800000,
+        "unread": true,
+        "lastRun": {
+          "id": "r2",
+          "threadId": "t10",
+          "startedAt": 1765436400000,
+          "endedAt": null,
+          "status": "running",
+          "late": true,
+          "needsYou": true,
+          "reason": null,
+          "environmentName": "Build box"
+        },
+        "runCount": 3
+      },
+      {
+        "id": "s2",
+        "name": "Stale branch cleanup",
+        "description": "",
+        "enabled": false,
+        "nextRunAt": null,
+        "unread": false,
+        "lastRun": null,
+        "runCount": 0
+      }
+    ]
+  },
   { "type": "filesChanged", "projectId": "p1", "paths": ["src/main.rs", "src/new"] }
 ]

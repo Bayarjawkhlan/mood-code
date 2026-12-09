@@ -3,10 +3,12 @@ import {
   CAPABILITY_ARCHIVE,
   CAPABILITY_FILES,
   CAPABILITY_GIT,
+  CAPABILITY_INBOX,
   CAPABILITY_NEW_THREAD,
   CAPABILITY_PROMPT_IMAGES,
   CAPABILITY_PULL_REQUESTS,
   CAPABILITY_RUNS_ON,
+  CAPABILITY_SCHEDULES,
   CAPABILITY_SERVER_SETTINGS,
   CAPABILITY_TERMINAL,
   CAPABILITY_THREADS,
@@ -20,6 +22,7 @@ import {
   type Envelope,
   type EnvironmentChoice,
   type Event,
+  type InboxView,
   MAX_FILE_READ_BYTES,
   PROTOCOL_VERSION,
   type ProtocolError,
@@ -65,6 +68,7 @@ import {
 import { mockList, mockRead } from '@/dev/mock-files'
 import { answerGit } from '@/dev/mock-git'
 import { answerPullRequests } from '@/dev/mock-pull-requests'
+import { type MockSchedule, mockInbox, mockRunThread, mockSchedules, scheduleView } from '@/dev/mock-schedules'
 import { type MockShell, createMockShell } from '@/dev/mock-shell'
 import { randomBytes } from '@/lib/random'
 
@@ -93,6 +97,8 @@ const subThreads = new Map<string, SubThreadView[]>()
 const queues = new Map<string, string[]>()
 const turns = new Map<string, Turn>()
 const terminals = new Map<string, Terminal>()
+let schedules: MockSchedule[] = []
+let inbox: InboxView | null = null
 let counter = 0
 let seeded = false
 
@@ -101,6 +107,14 @@ function seed() {
   seeded = true
   const now = Date.now()
   for (const thread of mockThreads(now)) threads.set(thread.id, thread)
+  const runThread = mockRunThread(now)
+  threads.set(runThread.id, runThread)
+  approvals.set(runThread.id, [{ requestId: 'req-audit', kind: 'command', tool: 'Bash', detail: 'pnpm audit --prod' }])
+  transcripts.set(runThread.id, [
+    { kind: 'user', id: 'audit-u1', text: 'Run the schedule "Weekday repo audit".', imageCount: 0 },
+    { kind: 'assistant', id: 'audit-a1', text: 'Checking for dependencies with known advisories first.' }
+  ])
+  schedules = mockSchedules(now)
   const sample = threads.values().next().value
   if (sample) {
     const old = now - 9 * 24 * 60 * 60 * 1000
@@ -129,6 +143,65 @@ function broadcast(event: Event, threadId?: string) {
   for (const connection of connections) {
     if (!threadId || connection.watching.has(threadId)) connection.send(event)
   }
+  if (event.type === 'threadCreated' || event.type === 'threadUpdated' || event.type === 'threadRemoved') syncInbox()
+}
+
+function syncInbox() {
+  const next = mockInbox(threads.values())
+  if (inbox !== null && JSON.stringify(inbox) === JSON.stringify(next)) return
+  inbox = next
+  broadcast({ type: 'inboxChanged', inbox: next })
+}
+
+function changeSchedule(id: string, change: (schedule: MockSchedule) => MockSchedule) {
+  schedules = schedules.map((schedule) => (schedule.id === id ? change(schedule) : schedule))
+  broadcast({ type: 'schedulesChanged', schedules: schedules.map(scheduleView) })
+}
+
+function runSchedule(schedule: MockSchedule) {
+  const now = Date.now()
+  const threadId = nextId('t-run')
+  const runId = nextId('r')
+  const sample = mockRunThread(now)
+  const thread: ThreadSummary = {
+    ...sample,
+    id: threadId,
+    title: schedule.name,
+    status: 'idle',
+    turnStartedAt: null,
+    pendingApprovals: 0,
+    unread: false,
+    preview: '',
+    scheduleId: schedule.id
+  }
+  threads.set(threadId, thread)
+  transcripts.set(threadId, [])
+  broadcast({ type: 'threadCreated', thread })
+  changeSchedule(schedule.id, (current) => ({
+    ...current,
+    runs: [
+      {
+        id: runId,
+        threadId,
+        startedAt: now,
+        endedAt: null,
+        status: 'running',
+        late: false,
+        needsYou: false,
+        reason: null
+      },
+      ...current.runs
+    ]
+  }))
+  runTurn(threadId, `Run the schedule "${schedule.name}".`)
+  later(threadId, 6000, () =>
+    changeSchedule(schedule.id, (current) => ({
+      ...current,
+      unread: true,
+      runs: current.runs.map((run) => (run.id === runId ? { ...run, status: 'done', endedAt: Date.now() } : run))
+    }))
+  )
+  return threadId
 }
 
 function updateThread(id: string, patch: Partial<ThreadSummary>) {
@@ -679,6 +752,36 @@ function answer(command: Command, connection: Connection): Answer {
     case 'getPullRequest':
     case 'actOnPullRequest':
       return answerPullRequests(command)
+    case 'getInbox':
+      return { result: { type: 'getInbox', inbox: inbox ?? mockInbox(threads.values()) } }
+    case 'listSchedules':
+      return { result: { type: 'listSchedules', schedules: schedules.map(scheduleView) } }
+    case 'getScheduleHistory': {
+      const schedule = schedules.find((candidate) => candidate.id === command.scheduleId)
+      if (!schedule) return notFound(`schedule ${command.scheduleId}`)
+      return { result: { type: 'getScheduleHistory', schedule: scheduleView(schedule), runs: schedule.runs } }
+    }
+    case 'runSchedule': {
+      const schedule = schedules.find((candidate) => candidate.id === command.scheduleId)
+      if (!schedule) return notFound(`schedule ${command.scheduleId}`)
+      if (schedule.runs.some((run) => run.status === 'running'))
+        return { error: { code: 'invalidState', message: 'The previous run is still going.', retryable: false } }
+      return { result: { type: 'runSchedule', threadId: runSchedule(schedule) } }
+    }
+    case 'setScheduleEnabled':
+      if (!schedules.some((candidate) => candidate.id === command.scheduleId))
+        return notFound(`schedule ${command.scheduleId}`)
+      changeSchedule(command.scheduleId, (schedule) => ({
+        ...schedule,
+        enabled: command.enabled,
+        nextRunAt: command.enabled ? Date.now() + 20 * 60 * 60_000 : null
+      }))
+      return { result: { type: 'setScheduleEnabled' } }
+    case 'markScheduleRead':
+      if (!schedules.some((candidate) => candidate.id === command.scheduleId))
+        return notFound(`schedule ${command.scheduleId}`)
+      changeSchedule(command.scheduleId, (schedule) => ({ ...schedule, unread: false }))
+      return { result: { type: 'markScheduleRead' } }
     case 'gitStatus':
     case 'gitDiff':
     case 'gitBranches':
@@ -863,7 +966,9 @@ function serve(end: DesktopEnd) {
                 CAPABILITY_USAGE,
                 CAPABILITY_WORKTREE,
                 CAPABILITY_PULL_REQUESTS,
-                CAPABILITY_GIT
+                CAPABILITY_GIT,
+                CAPABILITY_INBOX,
+                CAPABILITY_SCHEDULES
               ],
               desktopReady: true,
               serverTime: Date.now()

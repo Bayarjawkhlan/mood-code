@@ -290,6 +290,110 @@
   { "type": "gitPush", "push": { "remote": "origin", "branch": "feat/login", "setUpstream": false, "pullRequestUrl": null } },
   { "type": "gitDiscard" },
   { "type": "gitSwitchBranch" },
+  {
+    "type": "getInbox",
+    "inbox": {
+      "needsYou": [{ "threadId": "t10", "reason": "approval" }, { "threadId": "t3", "reason": "failed" }],
+      "working": [{ "threadId": "t1", "reason": "running" }],
+      "unread": [{ "threadId": "t2", "reason": "done" }],
+      "count": 3
+    }
+  },
+  {
+    "type": "listSchedules",
+    "schedules": [
+      {
+        "id": "s1",
+        "name": "Weekday repo audit",
+        "description": "Check dependencies, failing tests and risky open changes.",
+        "enabled": true,
+        "nextRunAt": 1765522800000,
+        "unread": true,
+        "lastRun": {
+          "id": "r2",
+          "threadId": "t10",
+          "startedAt": 1765436400000,
+          "endedAt": null,
+          "status": "running",
+          "late": true,
+          "needsYou": true,
+          "reason": null,
+          "environmentName": "Build box"
+        },
+        "runCount": 3
+      },
+      {
+        "id": "s2",
+        "name": "Stale branch cleanup",
+        "description": "",
+        "enabled": false,
+        "nextRunAt": null,
+        "unread": false,
+        "lastRun": null,
+        "runCount": 0
+      }
+    ]
+  },
+  {
+    "type": "getScheduleHistory",
+    "schedule": {
+      "id": "s1",
+      "name": "Weekday repo audit",
+      "description": "Check dependencies, failing tests and risky open changes.",
+      "enabled": true,
+      "nextRunAt": 1765522800000,
+      "unread": true,
+      "lastRun": {
+        "id": "r2",
+        "threadId": "t10",
+        "startedAt": 1765436400000,
+        "endedAt": null,
+        "status": "running",
+        "late": true,
+        "needsYou": true,
+        "reason": null,
+        "environmentName": "Build box"
+      },
+      "runCount": 3
+    },
+    "runs": [
+      {
+        "id": "r2",
+        "threadId": "t10",
+        "startedAt": 1765436400000,
+        "endedAt": null,
+        "status": "running",
+        "late": true,
+        "needsYou": true,
+        "reason": null,
+        "environmentName": "Build box"
+      },
+      {
+        "id": "r1",
+        "threadId": "t9",
+        "startedAt": 1765350000000,
+        "endedAt": 1765350420000,
+        "status": "done",
+        "late": false,
+        "needsYou": false,
+        "reason": null
+      },
+      {
+        "id": "r0",
+        "threadId": null,
+        "startedAt": 1765263600000,
+        "endedAt": 1765263600000,
+        "status": "skipped",
+        "late": false,
+        "needsYou": false,
+        "reason": "still running"
+      }
+    ]
+  },
+  { "type": "runSchedule", "threadId": "t11" },
+  { "type": "runSchedule", "threadId": null },
+  { "type": "setScheduleEnabled" },
+  { "type": "markScheduleRead" },
   { "type": "terminalList", "terminals": [{ "terminalId": "term-1", "title": "zsh", "cols": 80, "rows": 24 }] },
   { "type": "terminalOpen", "terminalId": "term-2" },
   { "type": "terminalInput" },

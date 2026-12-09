@@ -38,17 +38,26 @@ const runContext = (): RunContext => {
 }
 
 const nextRuns = new Map<string, { at: number | null }>()
+// The publisher asks on every busy tick, so one lookup per repeat is shared until it answers.
+const asking = new Map<string, Promise<number | null>>()
 
 const nextRunAt = async (schedule: Schedule, now: number) => {
   const key = repeatKey(schedule)
   const cached = nextRuns.get(key)
   if (!isStale(cached, now)) return cached?.at ?? null
-  const at = await ipc
-    .schedulePreview(schedule.repeat, 1)
-    .then((times) => times[0] ?? null)
-    .catch(() => null)
-  nextRuns.set(key, { at })
-  return at
+  const pending =
+    asking.get(key) ??
+    ipc
+      .schedulePreview(schedule.repeat, 1)
+      .then((times) => times[0] ?? null)
+      .catch(() => null)
+      .then((at) => {
+        nextRuns.set(key, { at })
+        asking.delete(key)
+        return at
+      })
+  asking.set(key, pending)
+  return pending
 }
 
 export const scheduleViews = async (): Promise<Array<ScheduleView>> => {

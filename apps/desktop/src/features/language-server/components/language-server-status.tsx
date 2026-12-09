@@ -6,7 +6,7 @@ import { useWorkspace } from '@/features/workspace/store'
 import { RotateCcwIcon } from 'lucide-react'
 import { useLanguageServers } from '../store'
 import type { ServerState } from '../types'
-import { restartServer } from '../utils'
+import { parseConnectionKey, restartServer, serverName } from '../utils'
 
 const ServerDescription = ({ server }: { server: ServerState }) => {
   switch (server.kind) {
@@ -21,18 +21,27 @@ const ServerDescription = ({ server }: { server: ServerState }) => {
       )
     }
     case 'running': {
-      const { typescriptVersion, serverVersion, nodePath } = server.info
+      const { typescript, name, version, path } = server.info
+      if (!typescript) {
+        return (
+          <span className='font-mono break-all'>
+            {name} {version} · {path}
+          </span>
+        )
+      }
+      const typescriptVersion = typescript.version
+      const { nodePath } = typescript
       return (
         <span className='flex flex-col gap-0.5'>
           <span>
-            {server.info.source === 'project' ? (
+            {typescript.source === 'project' ? (
               <Trans>TypeScript {typescriptVersion}, from the project’s node_modules</Trans>
             ) : (
               <Trans>TypeScript {typescriptVersion}, Mood Code’s copy (the project has no TypeScript 6 or older)</Trans>
             )}
           </span>
           <span className='font-mono break-all'>
-            typescript-language-server {serverVersion} · {nodePath}
+            {name} {version} · {nodePath}
           </span>
         </span>
       )
@@ -51,35 +60,37 @@ export const LanguageServerStatus = () => {
   const servers = useLanguageServers((state) => state.servers)
   const projects = useWorkspace((state) => state.projects)
 
-  const roots = Object.keys(servers).sort()
-  if (roots.length === 0) {
+  const keys = Object.keys(servers).sort()
+  if (keys.length === 0) {
     return (
       <SettingsRowFrame
         id='language-server-status'
-        title={t`TypeScript server`}
-        description={t`Not running. It starts when you open a TypeScript or JavaScript file in a project.`}
+        title={t`Language servers`}
+        description={t`None running. One starts when you open a file of a language whose plugin is installed.`}
       >
         {null}
       </SettingsRowFrame>
     )
   }
-  return roots.map((root) => {
-    const server = servers[root]
+  return keys.map((key) => {
+    const server = servers[key]
     if (!server) return null
+    const { root } = parseConnectionKey(key)
     const name = projects.find((project) => project.path === root)?.name ?? baseName(root)
+    const title = serverName(parseConnectionKey(key).server)
     return (
       <SettingsRowFrame
-        key={root}
-        id={`language-server-${root}`}
-        title={t`TypeScript server: ${name}`}
+        key={key}
+        id={`language-server-${key}`}
+        title={t`${title}: ${name}`}
         description={<ServerDescription server={server} />}
       >
         <Button
-          id={`language-server-${root}`}
+          id={`language-server-${key}`}
           size='sm'
           variant='secondary'
           disabled={server.kind === 'starting'}
-          onClick={() => restartServer(root)}
+          onClick={() => restartServer(key)}
         >
           <RotateCcwIcon />
           <Trans>Restart server</Trans>

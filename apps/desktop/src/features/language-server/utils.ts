@@ -4,12 +4,13 @@ import { ChangeSet } from '@codemirror/state'
 import type { Text } from '@codemirror/state'
 import { t } from '@lingui/core/macro'
 import { isRemotePath } from '@/features/environments/mirror'
+import { baseName } from '@/features/files/paths'
 import { usePlugins } from '@/features/plugins/store'
 import { useSettings } from '@/features/settings/store'
 import { projectRootOf } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import type { LspEvent, LspServerInfo } from '@/lib/ipc'
-import { REQUEST_TIMEOUT_MS, SYNC_DELAY_MS } from './constants'
+import { LANGUAGE_PLUGINS, REQUEST_TIMEOUT_MS, SERVERS, SYNC_DELAY_MS } from './constants'
 import {
   definitionTargets,
   languageIdOf,
@@ -33,15 +34,17 @@ import type {
 
 type FileUpdate = ReturnType<Workspace['syncFiles']>[number]
 
-type TrackedDocument = { root: string; languageId: string; doc: Text }
+// `servers` are the `plugin/tool` ids that get this file: the installed servers of its language.
+type TrackedDocument = { root: string; languageId: string; doc: Text; servers: Array<string> }
 
-// Every open TypeScript or JavaScript buffer, whether or not its server runs, so a server started later gets them all.
+// Every open buffer of a language with servers, whether or not one runs, so a server started later gets them all.
 const documents = new Map<string, TrackedDocument>()
 
 // Files outside every project (a library's .d.ts) opened from Go to Definition use the server they came from.
 const externalRoots = new Map<string, string>()
 
-const diagnostics = new Map<string, Array<EditorDiagnostic>>()
+// Path to server to that server's diagnostics; the editor shows them merged.
+const diagnostics = new Map<string, Map<string, Array<EditorDiagnostic>>>()
 
 const diagnosticListeners = new Set<(path: string) => void>()
 
@@ -69,11 +72,12 @@ class DocumentWorkspace extends Workspace {
 
   constructor(
     client: LSPClient,
-    readonly root: string
+    readonly root: string,
+    server: string
   ) {
     super(client)
     this.files = [...documents]
-      .filter(([, tracked]) => tracked.root === root)
+      .filter(([, tracked]) => tracked.root === root && tracked.servers.includes(server))
       .map(([path, tracked]) => new SyncedFile(path, uriFromPath(path), tracked.languageId, tracked.doc, tracked.doc))
   }
 
@@ -134,18 +138,40 @@ class DocumentWorkspace extends Workspace {
 
 type Connection = {
   root: string
+  server: string
   client: LSPClient | null
   workspace: DocumentWorkspace | null
   syncTimer: ReturnType<typeof setTimeout> | undefined
 }
 
+// Keyed by `connectionKey`: one server per project and `plugin/tool`.
 const connections = new Map<string, Connection>()
 
-const isServerInstalled = (installed: ReturnType<typeof usePlugins.getState>['installed']) =>
-  installed.typescript?.tools.includes('typescript-language-server') === true
+const connectionKey = (server: string, root: string) => `${server}\n${root}`
 
-export const isEnabled = () =>
-  useSettings.getState().languageFeatures && isServerInstalled(usePlugins.getState().installed)
+export const parseConnectionKey = (key: string) => {
+  const split = key.indexOf('\n')
+  return { server: key.slice(0, split), root: key.slice(split + 1) }
+}
+
+export const serverName = (server: string) => SERVERS.find((item) => item.id === server)?.name ?? server
+
+const toolOf = (server: string) => server.slice(server.indexOf('/') + 1)
+
+const isMain = (server: string) => SERVERS.find((item) => item.id === server)?.isMain === true
+
+export const isEnabled = () => useSettings.getState().languageFeatures
+
+type Installed = ReturnType<typeof usePlugins.getState>['installed']
+
+// Main servers first, so hover and Go to Definition ask the language server before a linter.
+const serversOf = (languageId: string, installed: Installed) => {
+  const plugin = LANGUAGE_PLUGINS[languageId]
+  const tools = plugin ? (installed[plugin]?.tools ?? []) : []
+  return SERVERS.filter((item) => item.id.startsWith(`${plugin}/`) && tools.includes(toolOf(item.id)))
+    .sort((a, b) => Number(b.isMain) - Number(a.isMain))
+    .map((item): string => item.id)
+}
 
 const setServer = useLanguageServers.getState().setServer
 
@@ -153,19 +179,87 @@ const notifyDiagnostics = (path: string) => {
   for (const listener of diagnosticListeners) listener(path)
 }
 
-const setDiagnostics = (path: string, items: Array<EditorDiagnostic> | null) => {
-  if (items === null && !diagnostics.has(path)) return
-  if (items === null) diagnostics.delete(path)
-  else diagnostics.set(path, items)
+const setDiagnostics = (path: string, server: string, items: Array<EditorDiagnostic> | null) => {
+  const byServer = diagnostics.get(path)
+  if (items === null && !byServer?.has(server)) return
+  const next = new Map(byServer)
+  if (items === null) next.delete(server)
+  else next.set(server, items)
+  if (next.size === 0) diagnostics.delete(path)
+  else diagnostics.set(path, next)
   notifyDiagnostics(path)
 }
 
-const clearRootDiagnostics = (root: string) => {
-  for (const [path, tracked] of documents) if (tracked.root === root) setDiagnostics(path, null)
+const clearConnectionDiagnostics = (connection: Connection) => {
+  for (const [path, tracked] of documents)
+    if (tracked.root === connection.root) setDiagnostics(path, connection.server, null)
+}
+
+const workspaceFolder = (root: string) => ({ uri: uriFromPath(root), name: baseName(root) })
+
+// What the editor tells a server for `initializationOptions` and `workspace/configuration`.
+const serverSettings = (server: string, root: string) => {
+  switch (server) {
+    case 'rust/rust-analyzer': {
+      const tools = usePlugins.getState().installed.rust?.tools ?? []
+      return { check: { command: tools.includes('clippy') ? 'clippy' : 'check' } }
+    }
+    case 'typescript/eslint':
+      return {
+        validate: 'on',
+        run: 'onType',
+        nodePath: null,
+        quiet: false,
+        onIgnoredFiles: 'off',
+        options: {},
+        rulesCustomizations: [],
+        format: false,
+        problems: { shortenToSingleLine: false },
+        codeAction: {
+          disableRuleComment: { enable: false, location: 'separateLine' },
+          showDocumentation: { enable: false }
+        },
+        codeActionOnSave: { enable: false, mode: 'all' },
+        workingDirectory: { mode: 'location' },
+        workspaceFolder: workspaceFolder(root)
+      }
+    default:
+      return null
+  }
+}
+
+type ServerRequest = { id: number | string; method: string; params?: { items?: Array<unknown> } }
+
+// The CodeMirror client answers every server request with "method not found"; these servers need a real answer.
+const answerRequest = (server: string, root: string, request: ServerRequest): unknown => {
+  switch (request.method) {
+    case 'workspace/configuration':
+      return (request.params?.items ?? []).map(() => serverSettings(server, root))
+    case 'workspace/workspaceFolders':
+      return [workspaceFolder(root)]
+    case 'client/registerCapability':
+    case 'client/unregisterCapability':
+    case 'window/workDoneProgress/create':
+    case 'window/showMessageRequest':
+      return null
+    default:
+      return undefined
+  }
+}
+
+const serverRequest = (body: string): ServerRequest | null => {
+  if (!body.includes('"method"') || !body.includes('"id"')) return null
+  try {
+    const message: unknown = JSON.parse(body)
+    if (typeof message !== 'object' || message === null || !('id' in message) || !('method' in message)) return null
+    return message as ServerRequest
+  } catch {
+    return null
+  }
 }
 
 // One request in flight at a time keeps the server's messages in order; messages sent meanwhile go in the next batch.
-const createTransport = (root: string) => {
+const createTransport = (root: string, server: string) => {
   const handlers = new Set<(message: string) => void>()
   let queue: Array<string> = []
   let flushing = false
@@ -176,7 +270,7 @@ const createTransport = (root: string) => {
       const batch = queue
       queue = []
       try {
-        await ipc.lspSend(root, batch)
+        await ipc.lspSend(root, server, batch)
       } catch (error) {
         console.error('Could not reach the language server', error)
       }
@@ -197,6 +291,12 @@ const createTransport = (root: string) => {
     }
   }
   const receive = (body: string) => {
+    const request = server === 'typescript/typescript-language-server' ? null : serverRequest(body)
+    const answer = request ? answerRequest(server, root, request) : undefined
+    if (request && answer !== undefined) {
+      transport.send(JSON.stringify({ jsonrpc: '2.0', id: request.id, result: answer }))
+      return
+    }
     for (const handler of handlers) handler(body)
   }
   return { transport, receive }
@@ -204,14 +304,14 @@ const createTransport = (root: string) => {
 
 type PublishDiagnostics = { uri: string; version?: number | null; diagnostics: Array<LspDiagnostic> }
 
-const receiveDiagnostics = (workspace: DocumentWorkspace, params: PublishDiagnostics) => {
+const receiveDiagnostics = (workspace: DocumentWorkspace, server: string, params: PublishDiagnostics) => {
   const path = pathFromUri(params.uri)
   const file = path ? workspace.fileAt(path) : null
   if (!path || !file) return
   if (typeof params.version === 'number' && params.version !== file.version) return
   // Positions are in the text the server has; edits made since then move them.
   const items = toEditorDiagnostics(file.doc, params.diagnostics)
-  setDiagnostics(path, file.pending ? mapDiagnostics(items, file.pending) : items)
+  setDiagnostics(path, server, file.pending ? mapDiagnostics(items, file.pending) : items)
 }
 
 const failureMessage = (code: number | null, stderr: string) => {
@@ -223,16 +323,16 @@ const failureMessage = (code: number | null, stderr: string) => {
 const connectClient = (connection: Connection, info: LspServerInfo, transport: Transport) => {
   const client = new LSPClient({
     rootUri: uriFromPath(connection.root),
-    initializationOptions: info.initializationOptions,
+    initializationOptions: info.initializationOptions ?? serverSettings(connection.server, connection.root),
     timeout: REQUEST_TIMEOUT_MS,
     workspace: (lspClient) => {
-      const workspace = new DocumentWorkspace(lspClient, connection.root)
+      const workspace = new DocumentWorkspace(lspClient, connection.root, connection.server)
       connection.workspace = workspace
       return workspace
     },
     notificationHandlers: {
       'textDocument/publishDiagnostics': (_client, params: PublishDiagnostics) => {
-        if (connection.workspace) receiveDiagnostics(connection.workspace, params)
+        if (connection.workspace) receiveDiagnostics(connection.workspace, connection.server, params)
         return true
       },
       'window/logMessage': () => true,
@@ -251,12 +351,13 @@ const connectClient = (connection: Connection, info: LspServerInfo, transport: T
   client.connect(transport)
 }
 
-const startServer = async (root: string, path: string) => {
-  const connection: Connection = { root, client: null, workspace: null, syncTimer: undefined }
-  connections.set(root, connection)
-  setServer(root, { kind: 'starting', download: null })
-  const { transport, receive } = createTransport(root)
-  const isCurrent = () => connections.get(root) === connection
+const startServer = async (root: string, server: string, path: string) => {
+  const key = connectionKey(server, root)
+  const connection: Connection = { root, server, client: null, workspace: null, syncTimer: undefined }
+  connections.set(key, connection)
+  setServer(key, { kind: 'starting', download: null })
+  const { transport, receive } = createTransport(root, server)
+  const isCurrent = () => connections.get(key) === connection
   const handleEvent = (event: LspEvent) => {
     if (!isCurrent()) return
     switch (event.type) {
@@ -265,46 +366,53 @@ const startServer = async (root: string, path: string) => {
         return
       case 'download': {
         const { name, downloaded, total } = event
-        setServer(root, { kind: 'starting', download: { name, downloaded, total } })
+        setServer(key, { kind: 'starting', download: { name, downloaded, total } })
         return
       }
       case 'exited':
         connection.client?.disconnect()
         connection.client = null
         connection.workspace = null
-        clearRootDiagnostics(root)
-        setServer(root, { kind: 'failed', message: failureMessage(event.code, event.stderr) })
+        clearConnectionDiagnostics(connection)
+        setServer(key, { kind: 'failed', message: failureMessage(event.code, event.stderr) })
     }
   }
   try {
-    const started = await ipc.lspStart(root, path, handleEvent)
+    const started = await ipc.lspStart(root, path, server, handleEvent)
     if (!isCurrent()) return
     if (started.type === 'noNode') {
-      setServer(root, { kind: 'noNode' })
+      setServer(key, { kind: 'noNode' })
       return
     }
     connectClient(connection, started.server, transport)
-    setServer(root, { kind: 'running', info: started.server })
+    setServer(key, { kind: 'running', info: started.server })
   } catch (error) {
-    if (isCurrent()) setServer(root, { kind: 'failed', message: String(error) })
+    if (isCurrent()) setServer(key, { kind: 'failed', message: String(error) })
   }
 }
 
-const stopServer = (root: string) => {
-  const connection = connections.get(root)
+const stopServer = (key: string) => {
+  const connection = connections.get(key)
   if (!connection) return
   clearTimeout(connection.syncTimer)
   connection.client?.disconnect()
-  connections.delete(root)
-  clearRootDiagnostics(root)
-  setServer(root, null)
-  ipc.lspStop(root).catch((error: unknown) => console.error('Could not stop the language server', error))
+  connections.delete(key)
+  clearConnectionDiagnostics(connection)
+  setServer(key, null)
+  ipc
+    .lspStop(connection.root, connection.server)
+    .catch((error: unknown) => console.error('Could not stop the language server', error))
 }
 
-const ensureServer = (root: string, path: string) => {
-  if (!isEnabled() || connections.has(root)) return
-  void startServer(root, path)
+const ensureServer = (root: string, server: string, path: string) => {
+  if (!isEnabled() || connections.has(connectionKey(server, root))) return
+  void startServer(root, server, path)
 }
+
+const isServerInUse = (connection: Connection) =>
+  [...documents.values()].some(
+    (tracked) => tracked.root === connection.root && tracked.servers.includes(connection.server)
+  )
 
 const scheduleSync = (connection: Connection) => {
   clearTimeout(connection.syncTimer)
@@ -312,19 +420,21 @@ const scheduleSync = (connection: Connection) => {
 }
 
 // A remote environment's file has no language server here: one would run on this Mac against no folder.
-export const rootFor = (path: string) =>
-  isRemotePath(path) ? null : (projectRootOf(path) ?? externalRoots.get(path) ?? null)
+const rootFor = (path: string) => (isRemotePath(path) ? null : (projectRootOf(path) ?? externalRoots.get(path) ?? null))
 
 export const isLanguagePath = (path: string) => !isRemotePath(path) && languageIdOf(path) !== null
+
+const connectionsOf = (tracked: TrackedDocument) =>
+  tracked.servers.flatMap((server) => connections.get(connectionKey(server, tracked.root)) ?? [])
 
 export const openDocument = (path: string, doc: Text) => {
   const languageId = languageIdOf(path)
   const root = rootFor(path)
   if (!languageId || !root || documents.has(path)) return
-  const tracked = { root, languageId, doc }
+  const tracked = { root, languageId, doc, servers: serversOf(languageId, usePlugins.getState().installed) }
   documents.set(path, tracked)
-  connections.get(root)?.workspace?.add(path, tracked)
-  ensureServer(root, path)
+  for (const connection of connectionsOf(tracked)) connection.workspace?.add(path, tracked)
+  for (const server of tracked.servers) ensureServer(root, server, path)
 }
 
 export const changeDocument = (path: string, changes: ChangeSet, doc: Text) => {
@@ -332,19 +442,25 @@ export const changeDocument = (path: string, changes: ChangeSet, doc: Text) => {
   if (!tracked) return
   tracked.doc = doc
   const current = diagnostics.get(path)
-  if (current && current.length > 0) diagnostics.set(path, mapDiagnostics(current, changes))
-  const connection = connections.get(tracked.root)
-  if (!connection?.workspace) return
-  connection.workspace.change(path, changes, doc)
-  scheduleSync(connection)
+  if (current) {
+    const mapped = new Map([...current].map(([server, items]) => [server, mapDiagnostics(items, changes)]))
+    diagnostics.set(path, mapped)
+  }
+  for (const connection of connectionsOf(tracked)) {
+    if (!connection.workspace) continue
+    connection.workspace.change(path, changes, doc)
+    scheduleSync(connection)
+  }
 }
 
 export const saveDocument = (path: string) => {
   const tracked = documents.get(path)
-  const client = tracked ? connections.get(tracked.root)?.client : null
-  if (!client?.connected) return
-  client.sync()
-  client.notification('textDocument/didSave', { textDocument: { uri: uriFromPath(path) } })
+  if (!tracked) return
+  for (const { client } of connectionsOf(tracked)) {
+    if (!client?.connected) continue
+    client.sync()
+    client.notification('textDocument/didSave', { textDocument: { uri: uriFromPath(path) } })
+  }
 }
 
 export const closeDocument = (path: string) => {
@@ -352,19 +468,29 @@ export const closeDocument = (path: string) => {
   if (!tracked) return
   documents.delete(path)
   externalRoots.delete(path)
-  setDiagnostics(path, null)
-  connections.get(tracked.root)?.workspace?.remove(path)
-  if (![...documents.values()].some((other) => other.root === tracked.root)) stopServer(tracked.root)
+  if (diagnostics.delete(path)) notifyDiagnostics(path)
+  for (const connection of connectionsOf(tracked)) {
+    connection.workspace?.remove(path)
+    if (!isServerInUse(connection)) stopServer(connectionKey(connection.server, connection.root))
+  }
 }
 
-export const restartServer = (root: string) => {
-  const first = [...documents].find(([, tracked]) => tracked.root === root)?.[0]
-  useLanguageServers.getState().undismissNotice(root)
-  stopServer(root)
-  if (first) ensureServer(root, first)
+export const restartServer = (key: string) => {
+  const { server, root } = parseConnectionKey(key)
+  const first = [...documents].find(([, tracked]) => tracked.root === root && tracked.servers.includes(server))?.[0]
+  useLanguageServers.getState().undismissNotice(key)
+  stopServer(key)
+  if (first) ensureServer(root, server, first)
 }
 
-export const diagnosticsFor = (path: string): ReadonlyArray<EditorDiagnostic> => diagnostics.get(path) ?? []
+// The connection keys of a file's servers, main server first.
+export const serverKeysFor = (path: string) => {
+  const tracked = documents.get(path)
+  return tracked ? tracked.servers.map((server) => connectionKey(server, tracked.root)) : []
+}
+
+export const diagnosticsFor = (path: string): ReadonlyArray<EditorDiagnostic> =>
+  [...(diagnostics.get(path)?.values() ?? [])].flat()
 
 export const onDiagnostics = (listener: (path: string) => void) => {
   diagnosticListeners.add(listener)
@@ -377,11 +503,14 @@ export const serverRootOf = (path: string) => documents.get(path)?.root ?? null
 
 const readyClient = (path: string) => {
   const tracked = documents.get(path)
-  const connection = tracked ? connections.get(tracked.root) : undefined
-  const file = connection?.workspace?.fileAt(path)
-  if (!connection?.client?.connected || !file) return null
-  connection.client.sync()
-  return { client: connection.client, file }
+  if (!tracked) return null
+  for (const connection of connectionsOf(tracked)) {
+    const file = connection.workspace?.fileAt(path)
+    if (!isMain(connection.server) || !connection.client?.connected || !file) continue
+    connection.client.sync()
+    return { client: connection.client, file }
+  }
+  return null
 }
 
 // `pos` is an offset in the document as the editor has it now.
@@ -408,18 +537,28 @@ export const definitionsAt = async (path: string, pos: number): Promise<Array<De
   return targets
 }
 
-const applyEnabled = () => {
-  if (!isEnabled()) {
-    for (const root of [...connections.keys()]) stopServer(root)
-    return
+// Installing or removing a plugin's server, or switching language features, changes which servers each file gets.
+const applyServers = () => {
+  const { installed } = usePlugins.getState()
+  for (const [path, tracked] of documents) {
+    const next = isEnabled() ? serversOf(tracked.languageId, installed) : []
+    for (const server of tracked.servers.filter((item) => !next.includes(item))) {
+      connections.get(connectionKey(server, tracked.root))?.workspace?.remove(path)
+      setDiagnostics(path, server, null)
+    }
+    const added = next.filter((item) => !tracked.servers.includes(item))
+    tracked.servers = next
+    for (const server of added) connections.get(connectionKey(server, tracked.root))?.workspace?.add(path, tracked)
   }
-  for (const [path, tracked] of documents) ensureServer(tracked.root, path)
+  for (const [key, connection] of [...connections]) if (!isServerInUse(connection) || !isEnabled()) stopServer(key)
+  for (const [path, tracked] of documents)
+    for (const server of tracked.servers) ensureServer(tracked.root, server, path)
 }
 
 useSettings.subscribe((state, previous) => {
-  if (state.languageFeatures !== previous.languageFeatures) applyEnabled()
+  if (state.languageFeatures !== previous.languageFeatures) applyServers()
 })
 
 usePlugins.subscribe((state, previous) => {
-  if (isServerInstalled(state.installed) !== isServerInstalled(previous.installed)) applyEnabled()
+  if (state.installed !== previous.installed) applyServers()
 })

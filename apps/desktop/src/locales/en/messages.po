@@ -514,6 +514,10 @@ msgstr "{name} no longer trusts this computer."
 msgid "{name} plugin is installed"
 msgstr "{name} plugin is installed"
 
+#: src/features/language-server/components/language-server-notice.tsx:35
+msgid "{name} stopped: {message}"
+msgstr "{name} stopped: {message}"
+
 #: src/features/formatter/utils.ts:81
 msgid "{name} took too long"
 msgstr "{name} took too long"
@@ -715,6 +719,10 @@ msgstr "{title} keeps its shortcut"
 #: src/features/inbox/components/inbox-row.tsx:72
 msgid "{title}, {projectName}, {status}"
 msgstr "{title}, {projectName}, {status}"
+
+#: src/features/language-server/components/language-server-status.tsx:85
+msgid "{title}: {name}"
+msgstr "{title}: {name}"
 
 #: src/features/source-control/components/git-row.tsx:34
 msgid "{title}. {detail}"
@@ -3639,7 +3647,7 @@ msgstr "Discard changes to {discardName}?"
 msgid "Discard changes to {name}"
 msgstr "Discard changes to {name}"
 
-#: src/features/language-server/components/language-server-notice.tsx:36
+#: src/features/language-server/components/language-server-notice.tsx:43
 #: src/features/threads/components/limit-notice.tsx:70
 #: src/features/threads/components/limit-notice.tsx:71
 msgid "Dismiss"
@@ -4697,9 +4705,9 @@ msgstr "Hourly cost"
 msgid "Hourly tokens"
 msgstr "Hourly tokens"
 
-#: src/features/language-server/components/language-server-notice.tsx:25
-msgid "Hover, errors and Go to Definition are off: Node.js was not found. Install Node.js, then restart the TypeScript server."
-msgstr "Hover, errors and Go to Definition are off: Node.js was not found. Install Node.js, then restart the TypeScript server."
+#: src/features/language-server/components/language-server-notice.tsx:30
+msgid "Hover, errors and Go to Definition are off: {name} needs Node.js, which was not found. Install Node.js, then restart the server."
+msgstr "Hover, errors and Go to Definition are off: {name} needs Node.js, which was not found. Install Node.js, then restart the server."
 
 #: src/features/themes/components/theme-preview.tsx:64
 msgid "Hovered row"
@@ -5296,6 +5304,10 @@ msgstr "Language features"
 #: src/features/plugins/constants.ts:19
 msgid "Language server"
 msgstr "Language server"
+
+#: src/features/language-server/components/language-server-status.tsx:68
+msgid "Language servers"
+msgstr "Language servers"
 
 #: src/features/plugins/constants.ts:12
 msgid "Languages"
@@ -6548,7 +6560,7 @@ msgstr "No virtual devices yet. Create one in Android Studio → Device Manager.
 msgid "No worktrees made by Mood Code."
 msgstr "No worktrees made by Mood Code."
 
-#: src/features/language-server/components/language-server-status.tsx:42
+#: src/features/language-server/components/language-server-status.tsx:51
 msgid "Node.js was not found on the PATH or in Homebrew, nvm, fnm or Volta. Install it, then restart."
 msgstr "Node.js was not found on the PATH or in Homebrew, nvm, fnm or Volta. Install it, then restart."
 
@@ -6571,6 +6583,10 @@ msgstr "None (a new scratch folder each run)"
 #: src/features/skills/components/install-dialog.tsx:211
 msgid "None (install for all projects)"
 msgstr "None (install for all projects)"
+
+#: src/features/language-server/components/language-server-status.tsx:69
+msgid "None running. One starts when you open a file of a language whose plugin is installed."
+msgstr "None running. One starts when you open a file of a language whose plugin is installed."
 
 #: src/features/git/components/changes-list.tsx:71
 msgid "None."
@@ -6637,10 +6653,6 @@ msgstr "Not now"
 #: src/features/plugins/components/plugin-detail-dialog.tsx:201
 msgid "Not now in these projects"
 msgstr "Not now in these projects"
-
-#: src/features/language-server/components/language-server-status.tsx:60
-msgid "Not running. It starts when you open a TypeScript or JavaScript file in a project."
-msgstr "Not running. It starts when you open a TypeScript or JavaScript file in a project."
 
 #: src/features/settings/components/provider-env.tsx:138
 msgid "Not secret: kept in the settings file"
@@ -8035,8 +8047,8 @@ msgstr "Restart Mood Code to finish updating."
 msgid "Restart now"
 msgstr "Restart now"
 
-#: src/features/language-server/components/language-server-notice.tsx:34
-#: src/features/language-server/components/language-server-status.tsx:85
+#: src/features/language-server/components/language-server-notice.tsx:41
+#: src/features/language-server/components/language-server-status.tsx:96
 msgid "Restart server"
 msgstr "Restart server"
 
@@ -9796,11 +9808,11 @@ msgstr "The key that sends a message from the composer."
 msgid "The language of menus, settings and messages. System follows your Mac."
 msgstr "The language of menus, settings and messages. System follows your Mac."
 
-#: src/features/language-server/utils.ts:220
+#: src/features/language-server/utils.ts:320
 msgid "The language server stopped with exit code {code}."
 msgstr "The language server stopped with exit code {code}."
 
-#: src/features/language-server/utils.ts:220
+#: src/features/language-server/utils.ts:320
 msgid "The language server stopped."
 msgstr "The language server stopped."
 
@@ -9947,10 +9959,6 @@ msgstr "The thread stays and works in the project folder from now on."
 #: src/features/settings/components/project-page.tsx:100
 msgid "The tile’s colour when the project has no image."
 msgstr "The tile’s colour when the project has no image."
-
-#: src/features/language-server/components/language-server-notice.tsx:30
-msgid "The TypeScript server stopped: {message}"
-msgstr "The TypeScript server stopped: {message}"
 
 #: src/features/git/utils.ts:203
 msgid "The working tree is clean."
@@ -10340,21 +10348,13 @@ msgstr "Type your own answer, or leave this blank to use the selected option"
 msgid "Types and docs on hover, errors and warnings in the code and Go to Definition, from the language server and linter of each installed language plugin."
 msgstr "Types and docs on hover, errors and warnings in the code and Go to Definition, from the language server and linter of each installed language plugin."
 
-#: src/features/language-server/components/language-server-status.tsx:29
+#: src/features/language-server/components/language-server-status.tsx:38
 msgid "TypeScript {typescriptVersion}, from the project’s node_modules"
 msgstr "TypeScript {typescriptVersion}, from the project’s node_modules"
 
-#: src/features/language-server/components/language-server-status.tsx:31
+#: src/features/language-server/components/language-server-status.tsx:40
 msgid "TypeScript {typescriptVersion}, Mood Code’s copy (the project has no TypeScript 6 or older)"
 msgstr "TypeScript {typescriptVersion}, Mood Code’s copy (the project has no TypeScript 6 or older)"
-
-#: src/features/language-server/components/language-server-status.tsx:59
-msgid "TypeScript server"
-msgstr "TypeScript server"
-
-#: src/features/language-server/components/language-server-status.tsx:74
-msgid "TypeScript server: {name}"
-msgstr "TypeScript server: {name}"
 
 #: src/features/usage/components/spend-view.tsx:89
 msgid "Uncached input"

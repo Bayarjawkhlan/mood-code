@@ -1,5 +1,6 @@
 mod framing;
 pub mod resolve;
+mod servers;
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -14,7 +15,9 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
 use tokio::sync::mpsc;
 
 use crate::error::{AppError, AppResult, blocking};
+use crate::plugins::catalog;
 use crate::plugins::download::{self, Release};
+use crate::plugins::probe::Locator;
 use crate::system::process::{in_own_group, kill_group};
 use framing::{FrameReader, encode};
 use resolve::{SERVER, TYPESCRIPT, TypescriptSource};
@@ -44,13 +47,20 @@ pub enum LspEvent {
 
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
-pub struct ServerInfo {
-    name: &'static str,
-    server_version: &'static str,
-    typescript_version: String,
+pub struct TypescriptInfo {
+    version: String,
     source: TypescriptSource,
     tsserver_path: String,
     node_path: String,
+}
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerInfo {
+    name: &'static str,
+    version: Option<String>,
+    path: String,
+    typescript: Option<TypescriptInfo>,
     initialization_options: serde_json::Value,
 }
 
@@ -145,7 +155,7 @@ impl LanguageServers {
     }
 
     fn stop_window(&self, label: &str) {
-        let prefix = server_key(label, "");
+        let prefix = format!("{label}\n");
         let mut registry = self
             .registry
             .lock()
@@ -172,9 +182,9 @@ impl LanguageServers {
     }
 }
 
-// Each window runs its own server per project, since a server answers on the channel of the window that started it.
-fn server_key(label: &str, root: &str) -> String {
-    format!("{label}\n{root}")
+// Each window runs its own servers per project, since a server answers on the channel of the window that started it.
+fn server_key(label: &str, root: &str, server: &str) -> String {
+    format!("{label}\n{root}\n{server}")
 }
 
 pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
@@ -277,17 +287,51 @@ fn spawn_input(mut stdin: tokio::process::ChildStdin) -> mpsc::UnboundedSender<V
     input
 }
 
-#[tauri::command]
-pub async fn lsp_start(
-    app: AppHandle,
-    window: Window,
-    servers: State<'_, LanguageServers>,
+fn spawn_server(
+    program: &Path,
+    args: &[String],
+    env: &[(&'static str, String)],
+    root: &str,
+    name: &str,
+    on_event: Channel<LspEvent>,
+) -> AppResult<Running> {
+    let mut command = tokio::process::Command::new(program);
+    command
+        .args(args)
+        .envs(env.iter().map(|(key, value)| (*key, value)))
+        .current_dir(root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    in_own_group(&mut command);
+    let mut child = command
+        .spawn()
+        .map_err(|error| AppError::msg(format!("Could not start {name}: {error}")))?;
+    let (Some(stdin), Some(stdout), Some(stderr)) =
+        (child.stdin.take(), child.stdout.take(), child.stderr.take())
+    else {
+        return Err(AppError::msg(format!("Could not connect to {name}.")));
+    };
+    let stopped = Arc::new(AtomicBool::new(false));
+    let running = Running {
+        pid: child.id(),
+        input: spawn_input(stdin),
+        stopped: Arc::clone(&stopped),
+    };
+    spawn_output(child, stdout, stderr, stopped, on_event);
+    Ok(running)
+}
+
+async fn start_typescript(
+    app: &AppHandle,
+    servers: &LanguageServers,
+    key: &str,
+    id: u64,
     root: String,
     file: String,
     on_event: Channel<LspEvent>,
 ) -> AppResult<LspStart> {
-    let key = server_key(window.label(), &root);
-    let id = servers.begin(&key)?;
     let (root_path, file_path) = (PathBuf::from(&root), PathBuf::from(&file));
     let (project, node) = blocking(move || {
         Ok((
@@ -299,7 +343,7 @@ pub async fn lsp_start(
     let Some(node) = node else {
         return Ok(LspStart::NoNode);
     };
-    let managed = managed_dir(&app)?;
+    let managed = managed_dir(app)?;
     let cli = ensure(&managed, &SERVER, &servers.installing, &on_event).await?;
     let (tsserver, typescript_version, source) = match project {
         Some(project) => (project.tsserver, project.version, TypescriptSource::Project),
@@ -309,51 +353,82 @@ pub async fn lsp_start(
             TypescriptSource::Bundled,
         ),
     };
-
-    let mut command = tokio::process::Command::new(&node);
-    command
-        .arg(&cli)
-        .arg("--stdio")
-        .current_dir(&root)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
-    in_own_group(&mut command);
-    let mut child = command.spawn().map_err(|error| {
-        AppError::msg(format!(
-            "Could not start the TypeScript language server: {error}"
-        ))
-    })?;
-    let (Some(stdin), Some(stdout), Some(stderr)) =
-        (child.stdin.take(), child.stdout.take(), child.stderr.take())
-    else {
-        return Err(AppError::msg(
-            "Could not connect to the TypeScript language server.",
-        ));
-    };
-    let stopped = Arc::new(AtomicBool::new(false));
-    let running = Running {
-        pid: child.id(),
-        input: spawn_input(stdin),
-        stopped: Arc::clone(&stopped),
-    };
-    spawn_output(child, stdout, stderr, stopped, on_event);
-    servers.finish(&key, id, running)?;
+    let args = [cli.to_string_lossy().into_owned(), "--stdio".to_string()];
+    let running = spawn_server(
+        &node,
+        &args,
+        &[],
+        &root,
+        "the TypeScript language server",
+        on_event,
+    )?;
+    servers.finish(key, id, running)?;
 
     let tsserver_path = tsserver.to_string_lossy().into_owned();
     Ok(LspStart::Started {
         server: ServerInfo {
             name: SERVER.name,
-            server_version: SERVER.version,
-            typescript_version,
-            source,
+            version: Some(SERVER.version.to_string()),
+            path: cli.to_string_lossy().into_owned(),
             initialization_options: serde_json::json!({
                 "tsserver": { "path": tsserver_path },
                 "preferences": { "includeCompletionsForModuleExports": true }
             }),
-            tsserver_path,
-            node_path: node.to_string_lossy().into_owned(),
+            typescript: Some(TypescriptInfo {
+                version: typescript_version,
+                source,
+                tsserver_path,
+                node_path: node.to_string_lossy().into_owned(),
+            }),
+        },
+    })
+}
+
+// `server` is `plugin/tool`, for example `go/gopls`.
+#[tauri::command]
+pub async fn lsp_start(
+    app: AppHandle,
+    window: Window,
+    servers: State<'_, LanguageServers>,
+    root: String,
+    file: String,
+    server: String,
+    on_event: Channel<LspEvent>,
+) -> AppResult<LspStart> {
+    let (plugin_id, tool_id) = server
+        .split_once('/')
+        .ok_or_else(|| AppError::msg(format!("Unknown language server {server}.")))?;
+    let plugin = catalog::plugin(plugin_id)
+        .ok_or_else(|| AppError::msg(format!("Unknown plugin {plugin_id}.")))?;
+    let tool = plugin
+        .tool(tool_id)
+        .ok_or_else(|| AppError::msg(format!("Unknown tool {tool_id}.")))?;
+    let key = server_key(window.label(), &root, &server);
+    let id = servers.begin(&key)?;
+    if plugin.id == "typescript" && tool.id == "typescript-language-server" {
+        return start_typescript(&app, &servers, &key, id, root, file, on_event).await;
+    }
+    let locator = Locator::new(crate::plugins::plugins_dir(&app)?);
+    let launch = match servers::plan(&locator, plugin, tool, Path::new(&root)).await? {
+        servers::Plan::Ready(launch) => launch,
+        servers::Plan::NoNode => return Ok(LspStart::NoNode),
+    };
+    let running = spawn_server(
+        &launch.program,
+        &launch.args,
+        &launch.env,
+        &root,
+        tool.name,
+        on_event,
+    )?;
+    servers.finish(&key, id, running)?;
+    Ok(LspStart::Started {
+        server: ServerInfo {
+            name: tool.name,
+            version: launch.version,
+            path: launch.path.to_string_lossy().into_owned(),
+            typescript: None,
+            initialization_options: serde_json::Value::Null,
         },
     })
 }
@@ -363,9 +438,10 @@ pub async fn lsp_send(
     window: Window,
     servers: State<'_, LanguageServers>,
     root: String,
+    server: String,
     messages: Vec<String>,
 ) -> AppResult<()> {
-    servers.send(&server_key(window.label(), &root), messages)
+    servers.send(&server_key(window.label(), &root, &server), messages)
 }
 
 #[tauri::command]
@@ -373,6 +449,7 @@ pub async fn lsp_stop(
     window: Window,
     servers: State<'_, LanguageServers>,
     root: String,
+    server: String,
 ) -> AppResult<()> {
-    servers.stop(&server_key(window.label(), &root))
+    servers.stop(&server_key(window.label(), &root, &server))
 }

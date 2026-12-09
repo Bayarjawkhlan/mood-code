@@ -240,7 +240,7 @@ impl Plugins {
     }
 }
 
-async fn install_tool(
+pub(crate) async fn install_tool(
     dir: &Path,
     plugin: &'static Plugin,
     tool: &'static Tool,

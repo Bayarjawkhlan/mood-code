@@ -650,13 +650,12 @@ export type IconThemeMap = {
   icons: Record<string, string>
 }
 
+type LspTypescriptInfo = { version: string; source: 'project' | 'bundled'; tsserverPath: string; nodePath: string }
 export type LspServerInfo = {
   name: string
-  serverVersion: string
-  typescriptVersion: string
-  source: 'project' | 'bundled'
-  tsserverPath: string
-  nodePath: string
+  version: string | null
+  path: string
+  typescript: LspTypescriptInfo | null
   initializationOptions: unknown
 }
 export type LspStart = { type: 'started'; server: LspServerInfo } | { type: 'noNode' }
@@ -1137,13 +1136,15 @@ export const ipc = {
   pluginsLanguages: (roots: Array<string>) => invoke<Array<LanguageCount>>('plugins_languages', { roots }),
   iconThemeLoad: (theme: string, scheme: 'dark' | 'light') =>
     invoke<IconThemeMap>('icon_theme_load', { theme, scheme }),
-  lspStart: (root: string, file: string, onEvent: (event: LspEvent) => void) => {
+  // `server` is `plugin/tool`, for example `go/gopls`.
+  lspStart: (root: string, file: string, server: string, onEvent: (event: LspEvent) => void) => {
     const channel = new Channel<LspEvent>()
     channel.onmessage = onEvent
-    return invoke<LspStart>('lsp_start', { root, file, onEvent: channel })
+    return invoke<LspStart>('lsp_start', { root, file, server, onEvent: channel })
   },
-  lspSend: (root: string, messages: Array<string>) => invoke<void>('lsp_send', { root, messages }),
-  lspStop: (root: string) => invoke<void>('lsp_stop', { root }),
+  lspSend: (root: string, server: string, messages: Array<string>) =>
+    invoke<void>('lsp_send', { root, server, messages }),
+  lspStop: (root: string, server: string) => invoke<void>('lsp_stop', { root, server }),
   onFsChanged: (handler: (paths: Array<string>) => void) =>
     listenHere<Array<string>>('fs-changed', (event) => handler(event.payload)),
   powerKeepAwake: (on: boolean) => invoke<void>('power_keep_awake', { on }),

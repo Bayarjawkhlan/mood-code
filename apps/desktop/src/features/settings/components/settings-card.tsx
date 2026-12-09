@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslate } from '@/lib/i18n'
-import { cn } from '@/lib/utils'
+import { cn, isMacOS } from '@/lib/utils'
 import { useSettings } from '../store'
 import type { SettingsRowDef } from '../types'
 import { rowGroups } from '../utils'
@@ -32,7 +32,7 @@ const SettingsRow = ({ row }: { row: SettingsRowDef }) => {
   const translate = useTranslate()
   const isShown = useSettings((state) => (row.dependsOn ? state[row.dependsOn] : true))
 
-  if (!isShown) return null
+  if (!isShown || (row.macOnly && !isMacOS())) return null
 
   const id = `setting-${row.field}`
   return (

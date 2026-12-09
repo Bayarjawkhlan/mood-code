@@ -26,14 +26,19 @@ import {
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
+  FAST_SCROLL_SPEED_OPTIONS,
   FONT_FALLBACKS,
   INTERFACE_FONT_SIZES,
   LANGUAGE_OPTIONS,
   LEGACY_ACCESS,
+  OPTION_AS_ALT_OPTIONS,
   PAGE_LINKS,
   QUIT_OPTIONS,
+  SCROLLBACK_OPTIONS,
+  SCROLL_SPEED_OPTIONS,
   SEND_WITH_OPTIONS,
   SETTINGS_SECTIONS,
+  TERMINAL_GPU_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
@@ -224,6 +229,8 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
   const { notifySound, quitMode, threadTimes, timeFormat, language, chatWidth, sendWith, toolCalls } = DEFAULT_SETTINGS
   const { diffLayout } = DEFAULT_SETTINGS
   const { diffContext, diffColors, usageDisplay } = DEFAULT_SETTINGS
+  const { terminalOptionAsAlt, terminalScrollSpeed, terminalFastScrollSpeed, terminalScrollback, terminalGpu } =
+    DEFAULT_SETTINGS
   const fontSize = INTERFACE_FONT_SIZES.find((size) => size === stored.interfaceFontSize)
   const days = stored.autoSettleDays
   const inactiveDays = stored.worktreeInactiveDays
@@ -252,6 +259,15 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     diffWordWrap: typeof stored.diffWordWrap === 'boolean' ? stored.diffWordWrap : stored.editorWordWrap === true,
     usageDisplay: optionOr(stored.usageDisplay, USAGE_DISPLAY_OPTIONS, usageDisplay),
     snoozePresets: parseSnoozePresets(stored.snoozePresets),
+    terminalOptionAsAlt: optionOr(stored.terminalOptionAsAlt, OPTION_AS_ALT_OPTIONS, terminalOptionAsAlt),
+    terminalScrollSpeed: optionOr(stored.terminalScrollSpeed, SCROLL_SPEED_OPTIONS, terminalScrollSpeed),
+    terminalFastScrollSpeed: optionOr(
+      stored.terminalFastScrollSpeed,
+      FAST_SCROLL_SPEED_OPTIONS,
+      terminalFastScrollSpeed
+    ),
+    terminalScrollback: optionOr(stored.terminalScrollback, SCROLLBACK_OPTIONS, terminalScrollback),
+    terminalGpu: optionOr(stored.terminalGpu, TERMINAL_GPU_OPTIONS, terminalGpu),
     interfaceFontSize: fontSize ?? DEFAULT_SETTINGS.interfaceFontSize,
     autoSettleDays:
       typeof days === 'number' && Number.isFinite(days) ? clampSettleDays(days) : DEFAULT_SETTINGS.autoSettleDays,

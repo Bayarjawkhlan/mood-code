@@ -19,12 +19,17 @@ import {
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
+  FAST_SCROLL_SPEED_OPTIONS,
   FONT_SIZES,
   IDE_SIDEBAR_SIDE_OPTIONS,
   INTERFACE_FONT_SIZES,
   LANGUAGE_OPTIONS,
+  OPTION_AS_ALT_OPTIONS,
   QUIT_OPTIONS,
+  SCROLLBACK_OPTIONS,
+  SCROLL_SPEED_OPTIONS,
   SEND_WITH_OPTIONS,
+  TERMINAL_GPU_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
@@ -102,6 +107,16 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <OptionSelect field={field} options={DIFF_CONTEXT_OPTIONS} id={id} describedBy={describedBy} />
     case 'usageDisplay':
       return <OptionSelect field={field} options={USAGE_DISPLAY_OPTIONS} id={id} describedBy={describedBy} />
+    case 'terminalOptionAsAlt':
+      return <OptionSelect field={field} options={OPTION_AS_ALT_OPTIONS} id={id} describedBy={describedBy} />
+    case 'terminalScrollSpeed':
+      return <OptionSelect field={field} options={SCROLL_SPEED_OPTIONS} id={id} describedBy={describedBy} />
+    case 'terminalFastScrollSpeed':
+      return <OptionSelect field={field} options={FAST_SCROLL_SPEED_OPTIONS} id={id} describedBy={describedBy} />
+    case 'terminalScrollback':
+      return <OptionSelect field={field} options={SCROLLBACK_OPTIONS} id={id} describedBy={describedBy} />
+    case 'terminalGpu':
+      return <OptionSelect field={field} options={TERMINAL_GPU_OPTIONS} id={id} describedBy={describedBy} />
     case 'diffColors':
       return <DiffColorsSelect id={id} describedBy={describedBy} />
     case 'snoozePresets':
@@ -239,6 +254,11 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'worktreeDeleteMerged':
     case 'worktreeDeleteInactive':
     case 'terminalSuggestions':
+    case 'terminalCopyOnSelect':
+    case 'terminalRightClickPaste':
+    case 'terminalScrollOnInput':
+    case 'terminalOsc52':
+    case 'terminalBoldBright':
     case 'autoCheckUpdates':
       return (
         <Switch
@@ -340,6 +360,11 @@ type OptionFieldName =
   | 'diffLayout'
   | 'diffContext'
   | 'usageDisplay'
+  | 'terminalOptionAsAlt'
+  | 'terminalScrollSpeed'
+  | 'terminalFastScrollSpeed'
+  | 'terminalScrollback'
+  | 'terminalGpu'
 
 type OptionSelectProps<F extends OptionFieldName> = {
   field: F

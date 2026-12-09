@@ -179,6 +179,39 @@ export const USAGE_DISPLAY_OPTIONS = [
   { id: 'used', label: msg`Used` }
 ] as const
 
+export const OPTION_AS_ALT_OPTIONS = [
+  { id: 'off', label: msg`Off` },
+  { id: 'left', label: msg`Left Option` },
+  { id: 'right', label: msg`Right Option` },
+  { id: 'both', label: msg`Both` }
+] as const
+
+export const SCROLL_SPEED_OPTIONS = [
+  { id: '0.5', label: msg`Slow` },
+  { id: '1', label: msg`Normal` },
+  { id: '2', label: msg`Fast` },
+  { id: '3', label: msg`Fastest` }
+] as const
+
+export const FAST_SCROLL_SPEED_OPTIONS = [
+  { id: '3', label: msg`3×` },
+  { id: '5', label: msg`5×` },
+  { id: '10', label: msg`10×` }
+] as const
+
+export const SCROLLBACK_OPTIONS = [
+  { id: '5000', label: msg`5,000 lines` },
+  { id: '10000', label: msg`10,000 lines` },
+  { id: '25000', label: msg`25,000 lines` },
+  { id: '50000', label: msg`50,000 lines` }
+] as const
+
+export const TERMINAL_GPU_OPTIONS = [
+  { id: 'auto', label: msg`Auto` },
+  { id: 'on', label: msg`On` },
+  { id: 'off', label: msg`Off` }
+] as const
+
 // `newThreadProject` holds one of these or a project id.
 export const NEW_THREAD_PROJECT = { active: 'active', none: 'none' } as const
 
@@ -637,10 +670,71 @@ export const SETTINGS_SECTIONS = [
         field: 'terminalSuggestions',
         title: msg`Command suggestions`,
         description: msg`While you type, show the last matching command you ran in this project in grey. → accepts it.`
+      },
+      {
+        field: 'terminalCopyOnSelect',
+        title: msg`Copy on select`,
+        description: msg`Selecting text copies it to the clipboard.`,
+        group: msg`Mouse and clipboard`
+      },
+      {
+        field: 'terminalRightClickPaste',
+        title: msg`Right-click pastes`,
+        description: msg`Paste the clipboard with a right click. ⌃-click still opens the menu.`,
+        group: msg`Mouse and clipboard`
+      },
+      {
+        field: 'terminalScrollOnInput',
+        title: msg`Jump to the bottom when typing`,
+        description: msg`Typing while scrolled up scrolls back to the prompt.`,
+        group: msg`Mouse and clipboard`
+      },
+      {
+        field: 'terminalOsc52',
+        title: msg`Let programs copy to the clipboard`,
+        description: msg`Programs such as tmux, Neovim and ones over SSH can set the clipboard (OSC 52). They can never read it.`,
+        group: msg`Mouse and clipboard`
+      },
+      {
+        field: 'terminalOptionAsAlt',
+        title: msg`Option as Alt`,
+        description: msg`Which Option key sends Alt (Meta) to the shell instead of typing special characters.`,
+        group: msg`Keyboard and scrolling`,
+        macOnly: true
+      },
+      {
+        field: 'terminalScrollSpeed',
+        title: msg`Scroll speed`,
+        description: msg`How far the mouse wheel or trackpad scrolls.`,
+        group: msg`Keyboard and scrolling`
+      },
+      {
+        field: 'terminalFastScrollSpeed',
+        title: msg`Fast scroll speed`,
+        description: msg`Scroll speed while ⌥ is held.`,
+        group: msg`Keyboard and scrolling`
+      },
+      {
+        field: 'terminalScrollback',
+        title: msg`Scrollback`,
+        description: msg`Lines kept above the screen in each terminal. Applies to new output; more lines use more memory.`,
+        group: msg`Keyboard and scrolling`
+      },
+      {
+        field: 'terminalGpu',
+        title: msg`GPU acceleration`,
+        description: msg`Draw the terminal with WebGL. Auto falls back to the standard renderer when WebGL is unavailable.`,
+        group: msg`Rendering`
+      },
+      {
+        field: 'terminalBoldBright',
+        title: msg`Bold text in bright colours`,
+        description: msg`Show bold text in the bright variant of its colour, as most terminals do.`,
+        group: msg`Rendering`
       }
     ],
     component: 'terminal',
-    keywords: msg`history suggestions autosuggest clear commands zsh bash`
+    keywords: msg`history suggestions autosuggest clear commands zsh bash copy paste select right click clipboard osc 52 tmux option alt meta scroll speed scrollback gpu webgl renderer bold bright`
   },
   {
     id: 'general',

@@ -10,11 +10,16 @@ import type {
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
+  FAST_SCROLL_SPEED_OPTIONS,
   IDE_SIDEBAR_SIDE_OPTIONS,
   LANGUAGE_OPTIONS,
+  OPTION_AS_ALT_OPTIONS,
   QUIT_OPTIONS,
+  SCROLLBACK_OPTIONS,
+  SCROLL_SPEED_OPTIONS,
   SEND_WITH_OPTIONS,
   SETTINGS_SECTIONS,
+  TERMINAL_GPU_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
@@ -44,6 +49,16 @@ type DiffContext = (typeof DIFF_CONTEXT_OPTIONS)[number]['id']
 type DiffColors = (typeof DIFF_COLOR_OPTIONS)[number]['id']
 
 type UsageDisplay = (typeof USAGE_DISPLAY_OPTIONS)[number]['id']
+
+type OptionAsAlt = (typeof OPTION_AS_ALT_OPTIONS)[number]['id']
+
+type ScrollSpeed = (typeof SCROLL_SPEED_OPTIONS)[number]['id']
+
+type FastScrollSpeed = (typeof FAST_SCROLL_SPEED_OPTIONS)[number]['id']
+
+type Scrollback = (typeof SCROLLBACK_OPTIONS)[number]['id']
+
+type TerminalGpu = (typeof TERMINAL_GPU_OPTIONS)[number]['id']
 
 export type CommitAgent = (typeof COMMIT_AGENT_OPTIONS)[number]['id']
 
@@ -144,6 +159,16 @@ export type Settings = {
   // Empty means the user's login shell.
   terminalShell: string
   terminalSuggestions: boolean
+  terminalCopyOnSelect: boolean
+  terminalRightClickPaste: boolean
+  terminalScrollOnInput: boolean
+  terminalOsc52: boolean
+  terminalOptionAsAlt: OptionAsAlt
+  terminalScrollSpeed: ScrollSpeed
+  terminalFastScrollSpeed: FastScrollSpeed
+  terminalScrollback: Scrollback
+  terminalGpu: TerminalGpu
+  terminalBoldBright: boolean
   usageDisplay: UsageDisplay
   usageModelWindows: boolean
   simulatorsInTopBar: boolean
@@ -167,6 +192,7 @@ export type SettingsRowDef = {
   group?: MessageDescriptor
   // Hidden while this switch is off.
   dependsOn?: BooleanField
+  macOnly?: boolean
 }
 
 export type SettingsSectionDef = {

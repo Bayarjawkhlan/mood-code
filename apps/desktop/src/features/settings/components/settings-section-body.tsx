@@ -90,15 +90,18 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       )
     case 'terminal':
       return (
-        <SettingsCard rows={section.rows}>
-          <SettingsRowFrame
-            id='terminal-history'
-            title={t`Clear terminal history`}
-            description={t`Forget the commands run in Mood Code’s terminals, for all projects.`}
-          >
-            <ClearHistoryButton id='terminal-history' describedBy='terminal-history-description' scope={null} />
-          </SettingsRowFrame>
-        </SettingsCard>
+        <div className='flex flex-col gap-6'>
+          <SettingsCard rows={section.rows.filter((row) => !row.group)}>
+            <SettingsRowFrame
+              id='terminal-history'
+              title={t`Clear terminal history`}
+              description={t`Forget the commands run in Mood Code’s terminals, for all projects.`}
+            >
+              <ClearHistoryButton id='terminal-history' describedBy='terminal-history-description' scope={null} />
+            </SettingsRowFrame>
+          </SettingsCard>
+          <SettingsCard rows={section.rows.filter((row) => row.group)} />
+        </div>
       )
   }
 }

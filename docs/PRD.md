@@ -206,7 +206,11 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Terminal**: PTY tabs per project, numbered Terminal 1, 2, 3 within the project and renumbered as tabs close;
   rename by double-click or the tab's right-click menu (an empty name brings the number back); a tab opened to run
   one command (a project script) is named after it (spec `desktop/ui/0007`). Warp-style ghost suggestions from a per-project
-  SQLite history (5,000 commands per project) through zsh and bash shell integration.
+  SQLite history (5,000 commands per project) through zsh and bash shell integration. Settings → Terminal adds copy
+  on select, right-click paste (⌃-click keeps the menu), jumping to the bottom on typing, OSC 52 clipboard writes from
+  programs (never reads), Option as Alt (left, right or both, macOS), scroll speed and a faster one while ⌥ is held,
+  5k to 50k lines of scrollback, GPU rendering through WebGL (Auto falls back to the DOM renderer) and bold text in
+  bright colours, all applied to open terminals at once (spec `desktop/0059`).
 - **Editor**: CodeMirror 6 tabs, atomic save, ⌘P, ⌘F, diff tabs (layout, whitespace, wrap, line numbers, context
   lines and red and green or blue and orange colours set in Settings → Diffs). Two editor groups side by side (Split Left / Right
   copies a tab; both copies edit one document), tabs dragged to reorder, to the other group or to an edge to split, and

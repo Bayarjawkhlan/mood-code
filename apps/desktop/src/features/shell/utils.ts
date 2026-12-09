@@ -4,13 +4,12 @@ import { useRouterState } from '@tanstack/react-router'
 import type { useNavigate } from '@tanstack/react-router'
 import { useHasTabs } from '@/features/editor/store'
 import { ipc } from '@/lib/ipc'
+import { isMacOS } from '@/lib/utils'
 import { isIdeWindow } from '@/lib/window'
 import { FULLSCREEN_SETTLE_MS, PAGES, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from './constants'
 import { fullPageOfPath } from './pages'
 import { useLayout } from './store'
 import type { PageId, ToggleSpot } from './types'
-
-const isMacOS = () => navigator.userAgent.includes('Mac')
 
 // Rounded to whole steps so ten presses of 0.1 land on 2.0, not 1.9999999.
 export const steppedZoom = (zoom: number, steps: number) => {

@@ -276,7 +276,58 @@ fn write_link(target: &Path, link_to: &Path) -> AppResult<()> {
     Ok(())
 }
 
+// Each folder on the way is resolved, so links unpacked earlier (`a -> .`, then `a/b -> ..`) cannot carry a later
+// entry outside the staging folder. `root` must already be canonical.
+fn dir_inside(root: &Path, relative: &Path) -> AppResult<Option<PathBuf>> {
+    let mut dir = root.to_path_buf();
+    for part in relative.components() {
+        dir.push(part);
+        if std::fs::symlink_metadata(&dir).is_err() {
+            std::fs::create_dir(&dir)?;
+        }
+        match std::fs::canonicalize(&dir) {
+            Ok(real) if real.starts_with(root) && real.is_dir() => dir = real,
+            _ => return Ok(None),
+        }
+    }
+    Ok(Some(dir))
+}
+
+// A link already at the target would send the write wherever it points, so it is replaced instead.
+fn file_inside(root: &Path, relative: &Path) -> AppResult<Option<PathBuf>> {
+    let (Some(parent), Some(name)) = (relative.parent(), relative.file_name()) else {
+        return Ok(None);
+    };
+    let Some(dir) = dir_inside(root, parent)? else {
+        return Ok(None);
+    };
+    let target = dir.join(name);
+    match std::fs::symlink_metadata(&target) {
+        Ok(meta) if meta.is_dir() => return Ok(None),
+        Ok(_) => std::fs::remove_file(&target)?,
+        Err(_) => {}
+    }
+    Ok(Some(target))
+}
+
+fn drop_escaping_links(root: &Path, dir: &Path) -> AppResult<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        let kind = entry.file_type()?;
+        if kind.is_symlink() {
+            if !std::fs::canonicalize(&path).is_ok_and(|real| real.starts_with(root)) {
+                std::fs::remove_file(&path)?;
+            }
+        } else if kind.is_dir() {
+            drop_escaping_links(root, &path)?;
+        }
+    }
+    Ok(())
+}
+
 fn unpack_tar_tree(archive: &Path, prefix: &str, staging: &Path) -> AppResult<()> {
+    let root = std::fs::canonicalize(staging)?;
     let decoder = flate2::read::GzDecoder::new(std::fs::File::open(archive)?);
     let mut tar = tar::Archive::new(decoder);
     for entry in tar.entries()? {
@@ -289,14 +340,16 @@ fn unpack_tar_tree(archive: &Path, prefix: &str, staging: &Path) -> AppResult<()
         if !safe_relative(relative) {
             continue;
         }
-        let target = staging.join(relative);
         if kind.is_dir() {
-            std::fs::create_dir_all(&target)?;
+            dir_inside(&root, relative)?;
             continue;
         }
-        if let Some(parent) = target.parent() {
-            std::fs::create_dir_all(parent)?;
+        if !kind.is_symlink() && !kind.is_file() {
+            continue;
         }
+        let Some(target) = file_inside(&root, relative)? else {
+            continue;
+        };
         if kind.is_symlink() {
             if let Some(link_to) = entry.link_name()?.map(|link| link.into_owned())
                 && safe_link(relative, &link_to)
@@ -305,21 +358,19 @@ fn unpack_tar_tree(archive: &Path, prefix: &str, staging: &Path) -> AppResult<()
             }
             continue;
         }
-        if !kind.is_file() {
-            continue;
-        }
         let mode = entry.header().mode().unwrap_or(0o644);
         let mut out = std::fs::File::create(&target)?;
         std::io::copy(&mut entry, &mut out)?;
         set_mode(&target, if mode & 0o111 != 0 { 0o755 } else { 0o644 })?;
     }
-    Ok(())
+    drop_escaping_links(&root, &root)
 }
 
 const S_IFMT: u32 = 0o170000;
 const S_IFLNK: u32 = 0o120000;
 
 fn unpack_zip_tree(archive: &Path, prefix: &str, staging: &Path) -> AppResult<()> {
+    let root = std::fs::canonicalize(staging)?;
     let mut zip = zip::ZipArchive::new(std::fs::File::open(archive)?)
         .map_err(|error| AppError::msg(format!("Could not open the download: {error}")))?;
     for index in 0..zip.len() {
@@ -336,14 +387,13 @@ fn unpack_zip_tree(archive: &Path, prefix: &str, staging: &Path) -> AppResult<()
         if !safe_relative(relative) {
             continue;
         }
-        let target = staging.join(relative);
         if entry.is_dir() {
-            std::fs::create_dir_all(&target)?;
+            dir_inside(&root, relative)?;
             continue;
         }
-        if let Some(parent) = target.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
+        let Some(target) = file_inside(&root, relative)? else {
+            continue;
+        };
         let mode = entry.unix_mode().unwrap_or(0o644);
         if mode & S_IFMT == S_IFLNK {
             let mut link_to = String::new();
@@ -358,7 +408,7 @@ fn unpack_zip_tree(archive: &Path, prefix: &str, staging: &Path) -> AppResult<()
         std::io::copy(&mut entry, &mut out)?;
         set_mode(&target, if mode & 0o111 != 0 { 0o755 } else { 0o644 })?;
     }
-    Ok(())
+    drop_escaping_links(&root, &root)
 }
 
 pub fn extract(archive: &Path, kind: Archive, staging: &Path, binary: &str) -> AppResult<()> {
@@ -697,6 +747,34 @@ mod tests {
         assert_eq!(std::fs::read(staging.join("bin/up")).unwrap(), b"jar");
         assert!(std::fs::symlink_metadata(staging.join("bin/out")).is_err());
         assert!(!temp.path().join("escape").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn chained_links_cannot_carry_a_write_out_of_the_tree() {
+        let temp = tempfile::tempdir().unwrap();
+        let archive = temp.path().join("chain.tar.gz");
+        let mut builder = tar_gz(&archive, &[]);
+        for (name, target) in [("a", "."), ("a/b", "..")] {
+            let mut link = tar::Header::new_gnu();
+            link.set_entry_type(tar::EntryType::Symlink);
+            link.set_size(0);
+            builder.append_link(&mut link, name, target).unwrap();
+        }
+        for (name, body) in [("b/x", &b"escaped"[..]), ("bin/tool", &b"tool"[..])] {
+            let mut header = tar::Header::new_gnu();
+            header.set_size(body.len() as u64);
+            header.set_mode(0o755);
+            header.set_cksum();
+            builder.append_data(&mut header, name, body).unwrap();
+        }
+        builder.into_inner().unwrap().finish().unwrap();
+        let staging = temp.path().join("staging");
+        std::fs::create_dir_all(&staging).unwrap();
+        extract(&archive, Archive::TarGzTree(""), &staging, "bin/tool").unwrap();
+        assert!(!temp.path().join("x").exists());
+        assert!(std::fs::symlink_metadata(staging.join("b")).is_err());
+        assert!(staging.join("bin/tool").is_file());
     }
 
     #[cfg(unix)]

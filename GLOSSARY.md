@@ -173,11 +173,32 @@ terminals and project files. "Native" names only its folder and package, and "mo
 or another desktop enters the single-use **pairing code** from Pair a desktop, and the user allows it after checking
 that both screens show the same fingerprint.
 
-**Formatter**: a tool that rewrites a file's layout on save or on Format Document. Each language has one built-in
-formatter; a project's own formatter (its Prettier or Biome) wins over it.
+**Formatter**: a tool that rewrites a file's layout on save or on Format Document. Each **language plugin** has one;
+a project's own formatter (its Prettier or Biome) wins over it.
 
-**Custom formatter**: a formatter the user adds for file types Mood Code doesn't cover, or to replace the built-in one;
-it applies in every project and wins over the built-in formatter, not over a project's own.
+**Custom formatter**: a formatter the user adds for file types Mood Code doesn't cover, or to replace a language
+plugin's; it applies in every project and wins over the plugin's formatter, not over a project's own. Listed under
+Custom on the Plugins page.
+
+**Language plugin**: everything Mood Code runs for one language, installed from the Plugins **page**: a **formatter**,
+a **language server** and a **linter**. Install asks which tools to include; one left out is never installed or run.
+Avoid: extension, language pack.
+
+**Language server**: a program that tells the editor about code in one language (types and docs on hover, errors, Go
+to Definition) over the Language Server Protocol. One runs per project and language while a file of it is open.
+
+**Linter**: a tool that reports likely mistakes and style problems as warnings in the code, labelled with its name,
+for example "(golangci-lint)". Some run as a language server, others run on save.
+
+**Downloaded tool**: a tool of a plugin that Mood Code fetches itself from the tool's official release, pinned and
+checked by checksum, into `<data dir>/plugins/<plugin>/`. Removing the plugin deletes it.
+
+**Toolchain tool**: a tool of a plugin installed with the language's own installer (`go install`, `rustup`, `dotnet
+tool`, `gem`), whose exact commands Mood Code runs in a visible terminal tab after a confirm. It belongs to the user
+and stays when the plugin is removed.
+
+**Icon theme**: the set of file and folder icons used in the file tree, editor tabs, quick open and file chips.
+Material is built in; others (Catppuccin Icons, Symbols, vscode-icons) are plugins. Avoid: file icon pack.
 
 **Skill**: a folder with a `SKILL.md` (front matter `name` and `description`) of instructions an agent loads when a
 task calls for it. A skill linked into several agents' folders is one skill; two real folders with one name are two

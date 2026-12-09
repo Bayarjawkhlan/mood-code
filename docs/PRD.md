@@ -11,7 +11,7 @@ An open-source, desktop-only app (not monetised) that puts three tools in one li
 Problem: developers run an agent harness and a separate editor side by side, usually two Electron apps and two
 Chromium runtimes. One Tauri app cuts that memory.
 
-## What works today (desktop specs 0002–0016, 0018–0020, 0022, 0024, desktop/ui/0001–0009, 2026-12-10)
+## What works today (desktop specs 0002–0016, 0018–0020, 0022, 0024, 0057, desktop/ui/0001–0009, 2026-12-10)
 
 - **Layout** (spec `desktop/ui/0009`): activity bar | left sidebar | thread splits | right panel (editor groups with
   the bottom panel under them) | full-height right sidebar. The **activity bar** at the far left never collapses: its
@@ -21,7 +21,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   usage dashboard) and Settings. Clicking the current Workspace or Inbox icon, or ⌥⌘B, hides or shows the left
   sidebar, which is headed by the traffic lights and "Mood Code". Workspace and Inbox share the same splits and
   differ only in the left sidebar (the thread list or the inbox list); Schedules, Skills and Memory are full pages right
-  of the activity bar, and leaving one returns to the same thread; Plugins shows "Coming soon" until its spec. There is no top bar: the splits sit in one rounded card, each with a header (project avatar, project /
+  of the activity bar, and leaving one returns to the same thread; Plugins is a full page too. There is no top bar: the splits sit in one rounded card, each with a header (project avatar, project /
   thread title, the thread card button when the card has no room, a close × on hover, right-click for the thread
   menu). There are as many splits as fit at 320px; an add that would push one below is refused ("Not enough room"),
   and splits placed earlier keep 320px and scroll sideways when the card narrows. The **panel toggles** (Open IDE
@@ -52,7 +52,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   tree, Search and ⌘P skip `.git`, `.DS_Store` and `Thumbs.db`, spec `desktop/0026`), Git
   (branch, Commit & push with Commit / Push / Create PR, changes against origin, commit box with a generated message,
   default-branch guard, GitHub issues dialog, Pull requests) and Scripts (named project commands, each run in its own terminal tab,
-  with optional shortcuts). A formatter found missing on save shows here as an alert that installs it.
+  with optional shortcuts). When the open file's language has a plugin that isn't installed, an alert here reads "Get
+  the Go plugin for formatting, errors and hovers": Install… opens its install picker, Not now stops asking in that
+  project.
 - **Threads**: flat list with search first, project filter, new thread; pinned threads first; Snoozed and Settled
   docked at the bottom; ⌘1–⌘9 jump to threads. A row shows its running subagents count and its linked pull request
   (`#3`, coloured by state), and hovering it shows a card with the project, branch, model, running subagents and the
@@ -144,6 +146,23 @@ Chromium runtimes. One Tauri app cuts that memory.
   key-like text. A note created or edited there carries `by: user` in its front matter ("Written by you"): the
   curator never updates, merges or prunes it and its prompt says which notes are the user's. No memory graph, no
   backlinks.
+- **Plugins** (spec `desktop/0057`): the Plugins page lists one language plugin per language and the icon themes as
+  cards (logo, what it includes, size, Install or Installed ✓ with ⋯ Details / Remove…, Update with its size), with
+  All / Installed (n) / Not installed tabs, search, the Languages / Icon themes / Custom chips and a "Suggested for
+  your projects" row from the file types in added projects. Twelve languages install today (TypeScript/JavaScript,
+  Python, Go, Rust, Java, Kotlin, C/C++, C#, Swift, Ruby, PHP, Shell); fourteen more are listed as Coming soon. Each
+  bundles a formatter, a language server and a linter; Install opens a picker with a checkbox per tool, its size or
+  the toolchain it uses, and the total download. Downloads (official releases, pinned, checksummed; npm servers by
+  their pinned package tree, with no npm scripts) go into `<data dir>/plugins/<plugin>/`. Toolchain tools (gopls,
+  rustfmt, CSharpier, RuboCop…) run their exact, pinned install commands in a visible terminal tab after a confirm,
+  then every tool is checked again; a missing language (Go, .NET, Java…) shows its install command and download
+  page. A tool already on the Mac shows "Found, version x" and is used as is. The detail dialog lists each tool's
+  state, version and path, Add or Remove per tool, the formatter switch, the TypeScript plugin's "Use the project's
+  own Prettier or Biome" switch and the projects where its nudge was declined, with Reset. Remove deletes Mood Code's
+  copies only, lists the user's own tools that stay with their uninstall command, and waits for a running download.
+  Catppuccin Icons, Symbols and vscode-icons are icon themes: Use, or Settings → Appearance → Icon theme, switches the
+  file tree, tabs, quick open and file chips; Material stays built in and fills any icon a theme lacks. TypeScript
+  starts installed; formatters downloaded before plugins are moved into their plugin, which becomes installed.
 - **Skills** (spec `desktop/0056`): the Skills page lists every skill on this Mac, one row per real `SKILL.md`: a skill
   linked into several agents' folders is one row with all its agents, and two real folders with one name show
   "2 copies". It scans the Home skill folders (`~/.agents`, `~/.claude`, `~/.codex` without `.system`, `~/.cursor`,
@@ -187,15 +206,17 @@ Chromium runtimes. One Tauri app cuts that memory.
   lines and red and green or blue and orange colours set in Settings → Diffs). Two editor groups side by side (Split Left / Right
   copies a tab; both copies edit one document), tabs dragged to reorder, to the other group or to an edge to split, and
   a tab menu: close others / saved / all, copy path and relative path, reveal in Finder (spec `desktop/ui/0004`). Format on
-  save: a project's own Prettier or Biome, else the user's custom formatters, else one built-in per language
-  (Prettier, Ruff, rustfmt, gofmt, google-java-format, clang-format, CSharpier, swift-format, ktlint, shfmt). Ruff,
-  clang-format, shfmt and google-java-format download into Mood Code's data folder on first need, pinned and
-  checksummed; the toolchain ones show their install command. TypeScript and JavaScript files get a language server
-  per project (the project's own TypeScript, else a pinned, checksummed copy; spec `desktop/0034`): a hover card with
+  save: a project's own Prettier or Biome, else the user's custom formatters, else the language plugin's formatter
+  (Prettier, Ruff, rustfmt, gofmt, google-java-format, clang-format, CSharpier, swift-format, ktlint, shfmt, RuboCop,
+  PHP CS Fixer), used whenever it is found; a missing one's toast offers Install…. Each installed language plugin's
+  language server runs per project (TypeScript uses the project's own TypeScript, else a pinned, checksummed copy;
+  spec `desktop/0034`), with its linter as a server (ESLint, Ruff, clangd's clang-tidy, ShellCheck) or run on save
+  (golangci-lint, ktlint, SwiftLint, PHPStan), each diagnostic labelled with its source: a hover card with
   the signature, docs and errors, red and yellow underlines with gutter dots and scrollbar marks, ⌘-hover underlining the whole target (a
   module string, a path, a URL, a name) and ⌘-click (a URL opens in the browser), F12 and a
   right-click Go to Definition (a picker for several results; `node_modules` and `.d.ts` files open read-only), F8 /
-  ⇧F8 between problems, and Settings → Editor → Language features with the server's status and Restart server.
+  ⇧F8 between problems, and Settings → Editor → Language features with each running server's status and Restart
+  server.
 - **Look**: eighteen dark and light themes for the whole app, editor and terminal: Theme (the default) and Theme
   Darker from the owner's Cursor theme, five GitHub themes, VS Code's Dark Modern, Light Modern and Monokai, and T3
   Code's Ocean, Grove, Iris and Ember (each Dark and Light). Create theme edits every colour from any starting theme
@@ -207,16 +228,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   and every icon-only button shows its name and current keys in a tooltip. ⌃⌘E opens the IDE window. A shortcut can be two steps, VS Code style
   (⌘R then W, spec `desktop/ui/0005`): a corner hint waits for the second key, Escape cancels, and the menu bar shows such
   keys in the item title.
-- **Settings**: grouped Preferences (General, Notifications, Appearance, Chat, Editor, Diffs, Formatters, Terminal,
+- **Settings**: grouped Preferences (General, Notifications, Appearance, Chat, Editor, Diffs, Terminal,
   Keybindings, Voice) and Agents (Threads, Providers, Usage, Projects, Archive, Memory, Saved prompts, Source control);
   confirmations, hold ⌘Q to quit, keep this Mac awake while agents are working (off by default; `caffeinate -i` while
   any local thread or schedule run is in a turn, released when all are idle or on quit, also a switch in the
   activity bar's ⋯ More menu, which shows a dot while it holds, spec `desktop/0054`); Threads holds new thread defaults (agent,
   model, effort, a fallback model for an account out of usage, access, project), snooze options, usage limit resume
   and auto-settle (days, keep unread threads); Usage shows each account's limits as remaining or used; a Projects
-  page per project (short name, colour, icon, pin, archive, defaults, scripts, terminal history, memory, remove); a
-  Formatters page (per-language formatter, install and uninstall, switches, custom formatters, reset of declined
-  install prompts).
+  page per project (short name, colour, icon, pin, archive, defaults, scripts, terminal history, memory, remove).
+  Searching "formatters" offers a link to the Plugins page, where formatters now live.
 - **Notifications** (spec `desktop/0049`): Settings → Notifications switches system notifications per event (thread
   finished, needs input, failed, usage limit reached or resumed, terminal bell of a terminal out of sight; the bell is
   off by default), only while Mood Code is in the background (default) and optionally not for the thread on screen.
@@ -377,8 +397,8 @@ Chromium runtimes. One Tauri app cuts that memory.
 ## Planned, in order
 
 1. Terminal: command blocks from the shell marks, argument completion from Fig's MIT autocomplete specs.
-2. Editor intelligence: Problems panel, completions, clickable `file:line:col` in terminal output, Save As. More
-   language servers downloaded per language, Zed-style; DAP last.
+2. Editor intelligence: Problems panel, completions, clickable `file:line:col` in terminal output, Save As. The
+   fourteen Coming soon language plugins and Seti; DAP last.
 3. Agents: diffs of agent edits in the editor, handing a thread between agents.
 
 ## Open questions

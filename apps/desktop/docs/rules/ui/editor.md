@@ -34,7 +34,7 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
 - Saving writes through `ipc.writeFile` (atomic in Rust), formatting first when format on save is on.
 - Formatting goes through `formatDocument` (`features/formatter/utils.ts`), which sends the formatter settings with
   every call. Rust (`formatter/`) picks the formatter: a project's own Prettier or Biome, then the first enabled
-  custom formatter, then the built-in one for the language. Only the bundled Prettier runs in the web view.
+  custom formatter, then the language plugin's formatter (`features/plugins/`, spec `desktop/0057`). Only the bundled Prettier runs in the web view.
   [spec 0013](../../../../../docs/specs/desktop/0013-formatters.md).
 - Every shortcut is a command in the registry (`features/shortcuts`), never a CodeMirror or window key binding.
   A feature registers its commands with `registerCommands`; `<ShortcutHandler />` dispatches them from one
@@ -51,6 +51,7 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
 - When a file changes on disk (`fs-changed` event) and its buffer is clean, it reloads as one minimal change kept out
   of undo history, so selections and scroll stay; a dirty buffer is left alone. The panel holds the one listener, so
   a file shown in both groups reloads once. A diff buffer carries a `revision`; every view of it rebuilds when it moves.
-- Language features (spec `desktop/0034`) live in `features/language-server/`: a generic `@codemirror/lsp-client`
-  client with one shared workspace per project (not `LSPPlugin`, whose workspace is per view while our views swap
-  states). Hover, diagnostics and definition are our own extensions; buffers report open, edit, save and close there.
+- Language features (specs `desktop/0034`, `desktop/0057`) live in `features/language-server/`: a generic
+  `@codemirror/lsp-client` client with one shared workspace per project and server (not `LSPPlugin`, whose workspace
+  is per view while our views swap states). A file gets the servers its installed language plugin includes
+  (`SERVERS` in its constants). Hover, diagnostics and definition are our own extensions; buffers report open, edit, save and close there.

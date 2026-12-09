@@ -53,9 +53,26 @@ settled thread it is not listed at all, only in Settings → Archive, where it i
 **Unread thread**: a thread whose finished turn the user has not opened yet, or one marked unread by hand; it shows
 a blue dot until opened.
 
-**Inbox**: the page that lists, across every project and environment, the threads that need the user (approvals,
-questions, failed turns not yet opened), the ones working, and finished unread ones. Its count is Needs you plus
-unread.
+**Activity bar**: the narrow column of **page** icons at the far left of the main window that never collapses. Not the
+prompt rail, which belongs to a thread.
+
+**Page**: what one activity bar icon shows: Workspace, Inbox, Schedules, Skills, Memory or Plugins. Workspace and Inbox share
+the same splits and differ only in their left sidebar; the other pages fill the window on their own.
+
+**More menu**: the ⋯ button at the bottom of the **activity bar** and its menu: **Activity monitor**, **Open ports**
+and the keep-awake switch.
+
+**Activity monitor**: the panel showing how much memory and CPU Mood Code, its agents and its terminals use on this
+computer, per project and thread.
+
+**Open ports**: the panel listing the TCP ports programs on this computer are listening on, with the process behind
+each; the ones started from Mood Code are grouped first.
+
+**Workspace**: the **page** where threads are worked on, in splits, with the thread list beside them.
+
+**Inbox**: the **page** whose list shows, across every project and environment, the threads that need the user
+(approvals, questions, failed turns not yet opened), the ones working, and finished unread ones. It shares the
+**Workspace**'s splits. Its count is Needs you plus unread.
 
 **Usage**: how much of an account's rate-limit windows (5-hour, weekly, weekly per model) is left, and when
 each resets.
@@ -91,19 +108,27 @@ file. Unlike a project script it has no shortcut or Scripts tab entry.
 **Command history**: the commands run in Mood Code's terminals, kept per project; a command run inside one project is
 only suggested in that project. Outside any project, history is kept per folder.
 
-**Split**: one of up to three thread views shown side by side. Clicking a thread shows it in the split focused
-last.
+**Split**: one thread view in the row of thread views on the **Workspace** and **Inbox** pages; there are as many as
+fit at their minimum width. Clicking a thread shows it in the split focused last. A split holds only a thread.
 
 **Editor group**: one side of the editor panel, with its own row of tabs; the editor has one or two. Not a split:
 splits hold threads, editor groups hold files.
 
-**Schedule**: saved instructions an agent runs on its own at set times (or by hand) in a chosen folder. It has a chat
-for improving its instructions and a history of runs.
+**Schedule**: saved instructions an agent runs on its own at set times (or by hand) in a chosen folder, on this Mac
+or another **environment**. It has a history of runs. A folder only gives the run its files; it does not tie the
+run to a project.
 
-**Schedule run**: one thread started by a schedule; listed in the schedule's history and in the thread list.
+**Schedule run**: one thread started by a schedule; listed only in that schedule's history, never in the thread list,
+and in the **Inbox** only while it needs the user. Opened in a **run card**, which is not a split.
+
+**Template**: a ready-made **schedule** the user picks when creating one.
 
 **Memory vault**: small Markdown notes Mood Code keeps about the user and each project (`~/.mood-code/vault/`), listed
 by label in index files; threads get the labels and read whole notes only when needed.
+
+**Memory page**: the **page** that shows the **memory vault**'s notes by folder, opens one to read or edit, and
+lists what agents changed lately. A note the user created or edited there is the user's, and the **memory curator**
+leaves it alone.
 
 **Memory curator**: the cheap model run that decides, strictly, what from an idle thread is worth keeping in the
 memory vault, and where.
@@ -143,3 +168,12 @@ formatter; a project's own formatter (its Prettier or Biome) wins over it.
 
 **Custom formatter**: a formatter the user adds for file types Mood Code doesn't cover, or to replace the built-in one;
 it applies in every project and wins over the built-in formatter, not over a project's own.
+
+**Skill**: a folder of instructions an agent loads when a task calls for it. A **home skill** is
+installed for the user and seen by every project; a **project skill** lives in one project and is seen only by its
+threads; a **plugin skill** comes inside an agent plugin and is read-only. A **bundled skill** ships inside an agent
+CLI and is not listed.
+
+**Plugin**: something the user installs or removes on the Plugins page: a **language plugin** (a language's formatter,
+plus its errors and warnings in the editor) or an **icon theme** (file and folder icons; Material is built in). Not an
+agent plugin, which belongs to a provider.

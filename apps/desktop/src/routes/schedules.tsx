@@ -16,8 +16,9 @@ function Page() {
   const navigate = useNavigate()
 
   const schedules = useSchedules((state) => state.schedules)
+  const isCreating = useSchedules((state) => state.isCreateOpen)
+  const setIsCreating = useSchedules((state) => state.setCreateOpen)
 
-  const [isCreating, setIsCreating] = useState(false)
   const [isImporting, setIsImporting] = useState(false)
 
   return (

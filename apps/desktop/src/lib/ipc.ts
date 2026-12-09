@@ -1057,6 +1057,8 @@ export const ipc = {
   windowShowSettings: (section: string | null) => invoke<void>('window_show_settings', { section }),
   onOpenSettings: (handler: (section: string | null) => void) =>
     listenHere<string | null>('open-settings', (event) => handler(event.payload)),
+  windowShowPage: (page: string) => invoke<void>('window_show_page', { page }),
+  onOpenPage: (handler: (page: string) => void) => listenHere<string>('open-page', (event) => handler(event.payload)),
   // Reaches every window, the sender included; the payload names its source.
   stateSyncSend: (payload: StateSync) => emit('state-sync', payload),
   onStateSync: (handler: (payload: StateSync) => void) =>

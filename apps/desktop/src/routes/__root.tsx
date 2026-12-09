@@ -33,7 +33,13 @@ import { ThreadAreaFrame } from '@/features/shell/components/thread-area-frame'
 import { TitleRow } from '@/features/shell/components/title-row'
 import { fullPageOfPath } from '@/features/shell/pages'
 import { useLayout } from '@/features/shell/store'
-import { applyZoom, rememberWorkspaceHref, useHasTrafficLights, watchFullscreen } from '@/features/shell/utils'
+import {
+  applyZoom,
+  rememberWorkspaceHref,
+  useHasTrafficLights,
+  watchFullscreen,
+  watchPageRequests
+} from '@/features/shell/utils'
 import { CommandPalette } from '@/features/shortcuts/components/command-palette'
 import { ShortcutHandler } from '@/features/shortcuts/components/shortcut-handler'
 import { AppSidebar } from '@/features/sidebar/components/app-sidebar'
@@ -105,6 +111,8 @@ function Page() {
   useEffect(() => watchDockBadge(), [])
 
   useEffect(() => watchTray(navigate), [navigate])
+
+  useEffect(() => watchPageRequests(navigate), [navigate])
 
   useEffect(() => watchRemote(), [])
 

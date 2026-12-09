@@ -12,6 +12,7 @@ type SchedulesStore = {
   fileVersions: Record<string, number>
   // The schedule whose page is on screen; its runs are read there, so they never mark it unread. Not persisted.
   viewingScheduleId: string | null
+  isCreateOpen: boolean
   add: (schedule: Schedule) => void
   update: (id: string, patch: Partial<Omit<Schedule, 'id'>>) => void
   remove: (id: string) => void
@@ -19,6 +20,7 @@ type SchedulesStore = {
   updateRun: (id: string, runId: string, patch: Partial<Omit<ScheduleRun, 'id'>>) => void
   bumpFiles: (id: string) => void
   setViewingSchedule: (viewingScheduleId: string | null) => void
+  setCreateOpen: (isCreateOpen: boolean) => void
 }
 
 const changeSchedule = (schedules: Array<Schedule>, id: string, change: (schedule: Schedule) => Schedule) =>
@@ -28,6 +30,7 @@ export const useSchedules = create<SchedulesStore>()((set) => ({
   schedules: [],
   fileVersions: {},
   viewingScheduleId: null,
+  isCreateOpen: false,
   add: (schedule) => set((state) => ({ schedules: [schedule, ...state.schedules] })),
   update: (id, patch) =>
     set((state) => ({
@@ -61,7 +64,8 @@ export const useSchedules = create<SchedulesStore>()((set) => ({
         [id]: (state.fileVersions[id] ?? 0) + 1
       }
     })),
-  setViewingSchedule: (viewingScheduleId) => set({ viewingScheduleId })
+  setViewingSchedule: (viewingScheduleId) => set({ viewingScheduleId }),
+  setCreateOpen: (isCreateOpen) => set({ isCreateOpen })
 }))
 
 export const schedulesSnapshot = () => ({

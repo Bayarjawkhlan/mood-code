@@ -16,19 +16,17 @@ export const CATEGORY_LABELS: Record<(typeof COMMAND_CATEGORIES)[number], Messag
 
 export const THREAD_JUMP_COUNT = 9
 
-// An IDE window has no threads, threads sidebar or main-window dialogs, so these stay out of its registry.
+// An IDE window has no threads, threads sidebar or main-window dialogs, so these stay out of its registry. Page
+// commands stay in: from an IDE window they bring the main window forward on that page.
 export const MAIN_WINDOW_COMMANDS: ReadonlySet<string> = new Set([
   'general.addProject',
   'view.toggleSidebar',
   'view.back',
   'view.forward',
   'view.openIdeWindow',
-  'view.workspace',
-  'view.inbox',
-  'view.schedules',
-  'view.skills',
-  'view.memory',
-  'view.plugins',
+  'schedules.new',
+  'skills.installFromLink',
+  'remote.phoneAccess',
   'simulators.open',
   'usage.openDashboard',
   SAVED_PROMPT_COMMANDS.prompt

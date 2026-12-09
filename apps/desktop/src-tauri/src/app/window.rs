@@ -331,6 +331,16 @@ pub async fn window_show_settings(app: AppHandle, section: Option<String>) -> Ap
     Ok(())
 }
 
+// Pages live in the main window; an IDE window's Go menu asks it to come forward and switch.
+#[tauri::command]
+pub async fn window_show_page(app: AppHandle, page: String) -> AppResult<()> {
+    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+        bring_forward(&window)?;
+    }
+    app.emit_to(MAIN_WINDOW, "open-page", page)?;
+    Ok(())
+}
+
 // Brings back a hidden or minimized window, as a click on a notification does.
 #[tauri::command]
 pub fn window_show(app: AppHandle) {

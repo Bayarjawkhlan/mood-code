@@ -221,6 +221,7 @@ pub fn run() {
             app::window::window_show,
             app::window::ide_window_open,
             app::window::window_show_settings,
+            app::window::window_show_page,
             memory::memory_configure,
             memory::memory_vault,
             memory::memory_notes,

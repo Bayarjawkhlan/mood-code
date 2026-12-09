@@ -3,6 +3,8 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useRouterState } from '@tanstack/react-router'
 import type { useNavigate } from '@tanstack/react-router'
 import { useHasTabs } from '@/features/editor/store'
+import { ipc } from '@/lib/ipc'
+import { isIdeWindow } from '@/lib/window'
 import { FULLSCREEN_SETTLE_MS, PAGES, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from './constants'
 import { fullPageOfPath } from './pages'
 import { useLayout } from './store'
@@ -67,6 +69,12 @@ type OpenPageOptions = { toggleSidebar?: boolean }
 
 // The browser history drives the router, so the address bar's path is the current route outside React too.
 export const openPage = (pageId: PageId, navigate: ReturnType<typeof useNavigate>, options: OpenPageOptions = {}) => {
+  if (isIdeWindow) {
+    ipc
+      .windowShowPage(pageId)
+      .catch((error: unknown) => console.error('Could not show the page in the main window', error))
+    return
+  }
   const fullPage = fullPageOfPath(window.location.pathname)
   const page = PAGES.find((item) => item.id === pageId)
   if (!page) return
@@ -93,4 +101,12 @@ export const useToggleSpot = (): ToggleSpot => {
   if (rightSidebarOpen) return 'rightSidebar'
   if (hasTabs) return 'editor'
   return terminalOpen ? 'bottomPanel' : 'topStrip'
+}
+
+export const watchPageRequests = (navigate: ReturnType<typeof useNavigate>) => {
+  const stop = ipc.onOpenPage((pageId) => {
+    const page = PAGES.find((item) => item.id === pageId)
+    if (page) openPage(page.id, navigate)
+  })
+  return () => void stop.then((unlisten) => unlisten())
 }

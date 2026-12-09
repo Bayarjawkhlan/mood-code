@@ -1,5 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
+import { PAGES } from '@/features/shell/constants'
 import { THREAD_JUMP_COUNT } from '@/features/shortcuts/constants'
 import type { NativeMenuItem } from '@/lib/ipc'
 import type { MenuDef, MenuItemDef } from './types'
@@ -47,6 +48,8 @@ export const MENUS: ReadonlyArray<MenuDef> = [
       command(msg`New Thread`, 'thread.new'),
       command(msg`New Thread Without Project`, 'thread.newWithoutProject'),
       command(msg`Add Project…`, 'general.addProject'),
+      command(msg`New Schedule…`, 'schedules.new'),
+      command(msg`Install Skill from Link…`, 'skills.installFromLink'),
       SEPARATOR,
       command(msg`Save`, 'editor.save'),
       command(msg`Reopen Closed Tab`, 'editor.reopenClosedTab'),
@@ -102,15 +105,15 @@ export const MENUS: ReadonlyArray<MenuDef> = [
       command(msg`Command Palette…`, 'general.commandPalette'),
       SEPARATOR,
       command(msg`Left Sidebar`, 'view.toggleSidebar'),
-      command(msg`Right Sidebar`, 'view.toggleRightSidebar'),
       command(msg`Open IDE Window`, 'view.openIdeWindow'),
-      command(msg`Move IDE Sidebar to Other Side`, 'view.moveSidebar'),
+      command(msg`Bottom Panel`, 'view.toggleTerminal'),
+      command(msg`Right Sidebar`, 'view.toggleRightSidebar'),
       command(msg`Files`, 'view.files'),
       command(msg`Search`, 'view.search'),
       command(msg`Git`, 'view.sourceControl'),
       command(msg`Scripts`, 'view.scripts'),
+      command(msg`Move IDE Sidebar to Other Side`, 'view.moveSidebar'),
       SEPARATOR,
-      command(msg`Bottom Panel`, 'view.toggleTerminal'),
       command(msg`Terminal`, 'terminal.toggle'),
       SEPARATOR,
       command(msg`Split Editor Left`, 'editor.splitLeft'),
@@ -128,10 +131,12 @@ export const MENUS: ReadonlyArray<MenuDef> = [
     title: msg`Go`,
     role: null,
     items: [
+      ...PAGES.map((page) => command(page.label, page.command)),
+      command(msg`Usage`, 'usage.openDashboard'),
+      SEPARATOR,
       command(msg`Back`, 'view.back'),
       command(msg`Forward`, 'view.forward'),
       SEPARATOR,
-      command(msg`Inbox`, 'view.inbox'),
       command(msg`Go to File…`, 'editor.quickOpen'),
       {
         kind: 'submenu',
@@ -185,6 +190,7 @@ export const MENUS: ReadonlyArray<MenuDef> = [
       native('zoom'),
       SEPARATOR,
       command(msg`Open Simulator…`, 'simulators.open'),
+      command(msg`Phone Access…`, 'remote.phoneAccess'),
       SEPARATOR,
       native('bringAllToFront')
     ]

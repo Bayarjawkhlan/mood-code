@@ -21,7 +21,6 @@ import type { ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { toast } from 'sonner'
 import { useEditor } from '@/features/editor/store'
-import { useSettings } from '@/features/settings/store'
 import { registerCommands } from '@/features/shortcuts/store'
 import type { Command, CommandRun } from '@/features/shortcuts/types'
 import { keys } from '@/features/shortcuts/utils'
@@ -41,15 +40,13 @@ import {
   worstSeverity
 } from './protocol'
 import type { DefinitionTarget, EditorDiagnostic, HoverContent, LspRange, Severity } from './types'
-import { definitionsAt, diagnosticsFor, hoverAt, onDiagnostics, serverRootOf } from './utils'
+import { definitionsAt, diagnosticsFor, hoverAt, isEnabled, onDiagnostics, serverRootOf } from './utils'
 
 type LanguageContext = { path: string; reveal: (path: string, range: LspRange) => void }
 
 const languageContext = Facet.define<LanguageContext, LanguageContext | null>({
   combine: (values) => values[0] ?? null
 })
-
-const isEnabled = () => useSettings.getState().languageFeatures
 
 const renderInto = (dom: HTMLElement, node: ReactNode) => {
   const root = createRoot(dom)

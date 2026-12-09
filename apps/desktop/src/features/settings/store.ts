@@ -45,6 +45,7 @@ export const DEFAULT_SETTINGS: Settings = {
   editorWordWrap: false,
   formatOnSave: true,
   languageFeatures: true,
+  iconTheme: 'material',
   customFormatters: [],
   disabledFormatters: [],
   useProjectFormatter: true,

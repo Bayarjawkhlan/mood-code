@@ -4,6 +4,7 @@ import { ChangeSet } from '@codemirror/state'
 import type { Text } from '@codemirror/state'
 import { t } from '@lingui/core/macro'
 import { isRemotePath } from '@/features/environments/mirror'
+import { usePlugins } from '@/features/plugins/store'
 import { useSettings } from '@/features/settings/store'
 import { projectRootOf } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
@@ -140,7 +141,11 @@ type Connection = {
 
 const connections = new Map<string, Connection>()
 
-const isEnabled = () => useSettings.getState().languageFeatures
+const isServerInstalled = (installed: ReturnType<typeof usePlugins.getState>['installed']) =>
+  installed.typescript?.tools.includes('typescript-language-server') === true
+
+export const isEnabled = () =>
+  useSettings.getState().languageFeatures && isServerInstalled(usePlugins.getState().installed)
 
 const setServer = useLanguageServers.getState().setServer
 
@@ -403,11 +408,18 @@ export const definitionsAt = async (path: string, pos: number): Promise<Array<De
   return targets
 }
 
-useSettings.subscribe((state, previous) => {
-  if (state.languageFeatures === previous.languageFeatures) return
-  if (!state.languageFeatures) {
+const applyEnabled = () => {
+  if (!isEnabled()) {
     for (const root of [...connections.keys()]) stopServer(root)
     return
   }
   for (const [path, tracked] of documents) ensureServer(tracked.root, path)
+}
+
+useSettings.subscribe((state, previous) => {
+  if (state.languageFeatures !== previous.languageFeatures) applyEnabled()
+})
+
+usePlugins.subscribe((state, previous) => {
+  if (isServerInstalled(state.installed) !== isServerInstalled(previous.installed)) applyEnabled()
 })

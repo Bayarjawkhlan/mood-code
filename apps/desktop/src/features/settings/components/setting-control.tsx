@@ -5,6 +5,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { NotificationSoundSelect } from '@/features/notifications/components/notification-sound-select'
 import { SoundVolumeSlider } from '@/features/notifications/components/sound-volume-slider'
+import { IconThemeSelect } from '@/features/plugins/components/icon-theme-select'
 import { AgentsSimulatorSwitch } from '@/features/simulators/components/agents-simulator-switch'
 import { ThemePicker } from '@/features/themes/components/theme-picker'
 import { useTranslate } from '@/lib/i18n'
@@ -53,6 +54,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
   switch (field) {
     case 'theme':
       return <ThemePicker id={id} describedBy={describedBy} />
+    case 'iconTheme':
+      return <IconThemeSelect id={id} describedBy={describedBy} />
     case 'editorFontSize':
     case 'terminalFontSize':
       return (

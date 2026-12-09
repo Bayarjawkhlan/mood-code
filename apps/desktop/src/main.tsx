@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { startIdeWindow } from '@/features/ide-window/utils'
+import { adoptDownloads } from '@/features/plugins/utils'
 import { isDarkTheme, useSettings } from '@/features/settings/store'
 import { activateLanguage, i18n } from '@/lib/i18n'
 import { hydrate } from '@/lib/persist'
@@ -45,6 +46,7 @@ const AppToaster = () => {
 // State loads before the first render so persisted threads never flash.
 void hydrate({ readOnly: isIdeWindow }).then((notice) => {
   startIdeWindow()
+  if (!isIdeWindow) void adoptDownloads()
   activateLanguage(useSettings.getState().language)
   createRoot(root).render(
     <StrictMode>

@@ -60,7 +60,8 @@ export const CustomFormatterList = () => {
           </h3>
           <p className='text-xs text-muted-foreground'>
             <Trans>
-              Used in every project, ahead of the built-in formatter. The higher one wins when two claim a file.
+              Used in every project, ahead of the language plugin’s formatter. The higher one wins when two claim a
+              file.
             </Trans>
           </p>
         </div>

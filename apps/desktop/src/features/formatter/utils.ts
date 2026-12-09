@@ -1,14 +1,11 @@
 import { t } from '@lingui/core/macro'
 import type { Options, Plugin } from 'prettier'
 import { toast } from 'sonner'
-import { useSettings, useSettingsDialog } from '@/features/settings/store'
-import { useLayout } from '@/features/shell/store'
-import { commandTabKey, openCommandTab } from '@/features/terminal/utils'
-import { i18n } from '@/lib/i18n'
+import { usePlugins } from '@/features/plugins/store'
+import { useSettings } from '@/features/settings/store'
 import { ipc } from '@/lib/ipc'
 import type { CustomFormatter, FormatError, FormatterConfig, FormatterTool } from '@/lib/ipc'
-import { FORMATTERS } from './constants'
-import { useFormatter } from './store'
+import { FORMATTER_CATALOG, FORMATTER_TOOLS } from './constants'
 
 type BundledPrettier = { format: (source: string, options: Options) => Promise<string>; plugins: Array<Plugin> }
 
@@ -39,22 +36,27 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path
 
-export const formatSize = (bytes: number) => {
-  const size = new Intl.NumberFormat(i18n.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(
-    bytes / 1_000_000
-  )
-  return t`${size} MB`
+// A formatter left out of an installed plugin is skipped like a switched-off one; the user formats that language
+// another way.
+const leftOutFormatters = () => {
+  const { installed } = usePlugins.getState()
+  return FORMATTER_TOOLS.filter((tool) => {
+    const { plugin, tool: id } = FORMATTER_CATALOG[tool]
+    const included = installed[plugin]?.tools
+    return included !== undefined && !included.includes(id)
+  })
 }
 
 const formatterConfig = (): FormatterConfig => {
   const { customFormatters, disabledFormatters, useProjectFormatter } = useSettings.getState()
-  return { custom: customFormatters, disabled: disabledFormatters, useProject: useProjectFormatter }
+  const disabled = [...new Set([...disabledFormatters, ...leftOutFormatters()])]
+  return { custom: customFormatters, disabled, useProject: useProjectFormatter }
 }
 
 // A missing tool is toasted once per run, so format on save does not toast on every save.
 const reportedMissing = new Set<FormatterTool>()
 
-const reportFailure = (root: string, path: string, error: unknown) => {
+const reportFailure = (path: string, error: unknown) => {
   const file = fileName(path)
   if (!isFormatError(error)) {
     toast.error(t`Could not format ${file}`, { description: errorText(error) })
@@ -64,13 +66,13 @@ const reportFailure = (root: string, path: string, error: unknown) => {
     case 'unsupported':
       return
     case 'missing': {
-      useFormatter.getState().reportMissing(root, { tool: error.tool, download: error.download })
       if (reportedMissing.has(error.tool)) return
       reportedMissing.add(error.tool)
-      const { name } = FORMATTERS[error.tool]
+      const { name } = FORMATTER_CATALOG[error.tool]
+      const { plugin } = error
       toast.error(t`${name} is not installed`, {
         description: t`Install it to format ${file}.`,
-        action: { label: t`Formatters`, onClick: () => useSettingsDialog.getState().open('formatters') }
+        action: { label: t`Install…`, onClick: () => usePlugins.getState().openPicker(plugin) }
       })
       return
     }
@@ -116,53 +118,9 @@ export const formatDocument = async (root: string, path: string, text: string): 
         return await ipc.formatText(root, path, text, config)
     }
   } catch (error) {
-    reportFailure(root, path, error)
+    reportFailure(path, error)
     return null
   }
-}
-
-export const downloadFormatter = async (tool: FormatterTool) => {
-  const { setDownload, clearMissing, markChanged } = useFormatter.getState()
-  const { name } = FORMATTERS[tool]
-  setDownload(tool, { status: 'downloading', progress: null })
-  try {
-    const status = await ipc.formatterDownload(tool, (progress) =>
-      setDownload(tool, { status: 'downloading', progress })
-    )
-    setDownload(tool, null)
-    clearMissing(tool)
-    reportedMissing.delete(tool)
-    markChanged()
-    const { version } = status
-    toast.success(version ? t`${name} ${version} is installed` : t`${name} is installed`)
-    return status
-  } catch (error) {
-    setDownload(tool, { status: 'failed', message: errorText(error) })
-    toast.error(t`Could not install ${name}`, { description: errorText(error) })
-    return null
-  }
-}
-
-export const uninstallFormatter = async (tool: FormatterTool) => {
-  const { name } = FORMATTERS[tool]
-  try {
-    const status = await ipc.formatterUninstall(tool)
-    useFormatter.getState().markChanged()
-    toast(t`Removed Mood Code’s copy of ${name}`)
-    return status
-  } catch (error) {
-    toast.error(t`Could not remove ${name}`, { description: errorText(error) })
-    return null
-  }
-}
-
-export const runInTerminal = (tool: FormatterTool, command: string) => {
-  const { name } = FORMATTERS[tool]
-  openCommandTab(t`Install ${name}`, null, commandTabKey(), `${command}\r`, () => {
-    useFormatter.getState().markChanged()
-  })
-  useLayout.getState().setTerminalOpen(true)
-  useSettingsDialog.getState().close()
 }
 
 export const parseFileTypes = (text: string) => {
@@ -196,3 +154,22 @@ export const setFormatterEnabled = (tool: FormatterTool, enabled: boolean) => {
   const rest = disabledFormatters.filter((item) => item !== tool)
   update({ disabledFormatters: enabled ? rest : [...rest, tool] })
 }
+
+export const parseFormatterTools = (raw: unknown): Array<FormatterTool> =>
+  Array.isArray(raw) ? FORMATTER_TOOLS.filter((tool) => raw.includes(tool)) : []
+
+const parseCustomFormatter = (raw: unknown): CustomFormatter | null => {
+  if (typeof raw !== 'object' || raw === null) return null
+  const { id, name, fileTypes, command, enabled } = raw as Record<string, unknown>
+  if (typeof id !== 'string' || typeof name !== 'string' || typeof command !== 'string') return null
+  const types = Array.isArray(fileTypes) ? fileTypes.filter((type): type is string => typeof type === 'string') : []
+  return { id, name, fileTypes: types, command, enabled: enabled !== false }
+}
+
+export const parseCustomFormatters = (raw: unknown): Array<CustomFormatter> =>
+  Array.isArray(raw)
+    ? raw.map(parseCustomFormatter).filter((formatter): formatter is CustomFormatter => formatter !== null)
+    : []
+
+// Installing a plugin's formatter makes the next save try it again, and toast again if it is still missing.
+export const forgetMissingFormatters = () => reportedMissing.clear()

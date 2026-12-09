@@ -1,6 +1,5 @@
 import { t } from '@lingui/core/macro'
 import { isGrantableDir } from '@/features/composer/utils'
-import { formatterSnapshot, hydrateFormatter, useFormatter } from '@/features/formatter/store'
 import {
   PERSISTED_MEMORY_KEYS,
   hydrateMemory,
@@ -10,6 +9,7 @@ import {
 } from '@/features/memory/store'
 import { hydrateProviders, initProviders, providersSnapshot, useProviders } from '@/features/models/store'
 import { parseChoice } from '@/features/models/utils'
+import { hydratePlugins, pluginsSnapshot, usePlugins } from '@/features/plugins/store'
 import { hydrateReviewNotes, reviewNotesSnapshot, useReviewNotes } from '@/features/review-notes/store'
 import { RIGHT_SIDEBAR_TABS } from '@/features/right-sidebar/constants'
 import type { RightSidebarTabId } from '@/features/right-sidebar/types'
@@ -68,7 +68,9 @@ type PersistedState = {
     | 'zoom'
   >
   providers: ReturnType<typeof providersSnapshot>
-  formatter: ReturnType<typeof formatterSnapshot>
+  plugins: ReturnType<typeof pluginsSnapshot>
+  // Kept as saved before plugins, so an older Mood Code still finds its formatter prompts.
+  formatter?: unknown
   shortcuts: ReturnType<typeof shortcutsSnapshot>
   splits: ReturnType<typeof splitsSnapshot>
   schedules: ReturnType<typeof schedulesSnapshot>
@@ -76,13 +78,14 @@ type PersistedState = {
   reviewNotes: ReturnType<typeof reviewNotesSnapshot>
 }
 
-// The providers, formatter, shortcuts, splits, schedules, memory and review notes slices are validated by their own
+// The providers, plugins, shortcuts, splits, schedules, memory and review notes slices are validated by their own
 // stores when hydrated.
 type LoadedState = Omit<
   PersistedState,
-  'providers' | 'formatter' | 'shortcuts' | 'splits' | 'schedules' | 'memory' | 'reviewNotes'
+  'providers' | 'plugins' | 'formatter' | 'shortcuts' | 'splits' | 'schedules' | 'memory' | 'reviewNotes'
 > & {
   providers: unknown
+  plugins: unknown
   formatter: unknown
   shortcuts: unknown
   splits: unknown
@@ -507,6 +510,7 @@ const parseState = (stored: unknown, home: string | null): Parsed => {
       layout: parseLayout(raw.layout),
       // States saved before provider instances kept usage and the last choice under `accounts`.
       providers: raw.providers ?? raw.accounts,
+      plugins: raw.plugins,
       formatter: raw.formatter,
       shortcuts: raw.shortcuts,
       splits: raw.splits,
@@ -554,7 +558,8 @@ const snapshot = (): PersistedState => {
       zoom: layout.zoom
     },
     providers: providersSnapshot(),
-    formatter: formatterSnapshot(),
+    plugins: pluginsSnapshot(),
+    formatter: legacyFormatter,
     shortcuts: shortcutsSnapshot(),
     splits: splitsSnapshot(),
     schedules: schedulesSnapshot(),
@@ -562,6 +567,8 @@ const snapshot = (): PersistedState => {
     reviewNotes: reviewNotesSnapshot()
   }
 }
+
+let legacyFormatter: unknown
 
 const PERSISTED_WORKSPACE_KEYS = ['projects', 'threads', 'projectFilter', 'lastThreadId', 'activeProjectKey'] as const
 const PERSISTED_PROVIDER_KEYS = ['usage', 'lastChoice'] as const
@@ -614,7 +621,8 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
     useWorkspace.setState({ ...workspace, projects })
     useLayout.setState(parsed.state.layout)
     hydrateProviders(parsed.state.providers)
-    hydrateFormatter(parsed.state.formatter)
+    legacyFormatter = parsed.state.formatter
+    hydratePlugins(parsed.state.plugins, parsed.state.formatter)
     hydrateShortcuts(parsed.state.shortcuts)
     if (hydrateSchedules(parsed.state.schedules, workspace.threads)) migrateScheduleThreads()
     hydrateSplits(parsed.state.splits, workspace.threads)
@@ -633,8 +641,8 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
   }
   useSettings.subscribe(save)
   useLayout.subscribe(save)
-  useFormatter.subscribe((state, previous) => {
-    if (state.declined !== previous.declined) save()
+  usePlugins.subscribe((state, previous) => {
+    if (state.installed !== previous.installed || state.declined !== previous.declined) save()
   })
   useShortcuts.subscribe((state, previous) => {
     if (state.overrides !== previous.overrides) save()

@@ -84,6 +84,8 @@ export type Settings = {
   editorWordWrap: boolean
   formatOnSave: boolean
   languageFeatures: boolean
+  // `material` (built in) or an installed icon theme plugin's id.
+  iconTheme: string
   // Order is priority: the first enabled one matching a file wins over the built-in formatter.
   customFormatters: Array<CustomFormatter>
   disabledFormatters: Array<FormatterTool>
@@ -176,7 +178,6 @@ type SettingsSectionComponent =
   | 'projects'
   | 'archive'
   | 'memory'
-  | 'formatters'
   | 'editor'
   | 'sourceControl'
   | 'simulators'

@@ -20,7 +20,8 @@ import { cn } from '@/lib/utils'
 import { RotateCcwIcon, XIcon } from 'lucide-react'
 import { useSettings, useSettingsDialog } from '../store'
 import type { SettingsSection } from '../types'
-import { getSection, isSectionDefault, restoreSectionDefaults, searchRows } from '../utils'
+import { getSection, isSectionDefault, restoreSectionDefaults, searchPageLinks, searchRows } from '../utils'
+import { PageLinkCard } from './page-link-card'
 import { SettingsNav } from './settings-nav'
 import { SettingsSectionBody } from './settings-section-body'
 
@@ -92,6 +93,7 @@ export const SettingsDialog = () => {
 
   const isSearching = query.trim().length > 0
   const matches = isSearching ? searchRows(query) : []
+  const links = isSearching ? searchPageLinks(query) : []
   const matchedSections = isSearching ? new Set(matches.map((match) => match.section.id)) : null
   const current = getSection(section)
 
@@ -181,8 +183,11 @@ export const SettingsDialog = () => {
                   !isSearching && current.id === 'accounts' ? 'max-w-5xl' : 'max-w-3xl'
                 )}
               >
+                {links.map((link) => (
+                  <PageLinkCard key={link.id} link={link} />
+                ))}
                 {isSearching ? (
-                  matches.length > 0 ? (
+                  matches.length > 0 || links.length > 0 ? (
                     matches.map((match) => (
                       <section key={match.section.id} className='flex flex-col gap-3'>
                         <h2 className='px-4 text-sm font-medium text-foreground'>{translate(match.section.label)}</h2>

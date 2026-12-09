@@ -18,6 +18,7 @@ import { syncAcrossWindows, watchSettingsRequests } from '@/features/ide-window/
 import { watchTray } from '@/features/inbox/utils'
 import { watchMemory } from '@/features/memory/utils'
 import { watchDockBadge, watchNotificationClicks } from '@/features/notifications/utils'
+import { PluginDialogs } from '@/features/plugins/components/plugin-dialogs'
 import { PullRequestsDialog } from '@/features/pull-requests/components/pull-requests-dialog'
 import { watchPullRequests } from '@/features/pull-requests/utils'
 import { watchRemote } from '@/features/remote/utils'
@@ -294,6 +295,7 @@ function Page() {
       <UsageDashboard />
       <PullRequestsDialog />
       <WorktreeDialogs />
+      <PluginDialogs />
       <SplitThreadPicker />
       <ThreadDragLayer />
       <QuitHandler />

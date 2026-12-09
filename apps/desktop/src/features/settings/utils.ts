@@ -1,7 +1,7 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
-import { parseCustomFormatters, parseFormatterTools } from '@/features/formatter/store'
+import { parseCustomFormatters, parseFormatterTools } from '@/features/formatter/utils'
 import type { ModelChoice } from '@/features/models/types'
 import { MAX_SOUND_VOLUME, NOTIFICATION_SOUNDS } from '@/features/notifications/constants'
 import { migrateNotificationMode } from '@/features/notifications/rules'
@@ -31,6 +31,7 @@ import {
   INTERFACE_FONT_SIZES,
   LANGUAGE_OPTIONS,
   LEGACY_ACCESS,
+  PAGE_LINKS,
   QUIT_OPTIONS,
   SEND_WITH_OPTIONS,
   SETTINGS_SECTIONS,
@@ -62,6 +63,11 @@ export const navGroups = () =>
     },
     []
   )
+
+export const searchPageLinks = (query: string) => {
+  const needle = query.trim().toLowerCase()
+  return PAGE_LINKS.filter((link) => [link.label, link.keywords].some((text) => searchText(text).includes(needle)))
+}
 
 export const searchRows = (query: string) => {
   const needle = query.trim().toLowerCase()

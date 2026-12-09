@@ -24,8 +24,7 @@ import {
   ShieldOffIcon,
   SlidersHorizontalIcon,
   SmartphoneIcon,
-  SquareTerminalIcon,
-  WandSparklesIcon
+  SquareTerminalIcon
 } from 'lucide-react'
 import type { SettingsSectionDef } from './types'
 
@@ -374,6 +373,11 @@ export const SETTINGS_SECTIONS = [
         stacked: true
       },
       {
+        field: 'iconTheme',
+        title: msg`Icon theme`,
+        description: msg`File and folder icons in the file tree, tabs, quick open and file chips. Install more on the Plugins page.`
+      },
+      {
         field: 'interfaceFontFamily',
         title: msg`Interface font`,
         description: msg`Everything outside code blocks and the terminal.`
@@ -437,12 +441,12 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'formatOnSave',
         title: msg`Format on save`,
-        description: msg`Format a file each time you save it. Settings → Formatters picks the formatter for each language.`
+        description: msg`Format a file each time you save it. Each language plugin on the Plugins page picks its formatter.`
       },
       {
         field: 'languageFeatures',
         title: msg`Language features`,
-        description: msg`Types and docs on hover, errors in the code and Go to Definition, from a language server. TypeScript and JavaScript for now.`
+        description: msg`Types and docs on hover, errors and warnings in the code and Go to Definition, from the language server and linter of each installed language plugin.`
       },
       {
         field: 'ideSidebarSide',
@@ -491,15 +495,6 @@ export const SETTINGS_SECTIONS = [
       }
     ],
     keywords: msg`diff diffs layout split side by side inline stacked unified whitespace wrap line numbers gutter context expanded collapsed unchanged fold colours colors red green blue orange colorblind additions deletions`
-  },
-  {
-    id: 'formatters',
-    label: msg`Formatters`,
-    group: msg`Preferences`,
-    icon: WandSparklesIcon,
-    rows: [],
-    component: 'formatters',
-    keywords: msg`formatters format save prettier biome ruff rustfmt gofmt google-java-format clang-format csharpier swift-format ktlint shfmt black custom command install download uninstall`
   },
   {
     id: 'terminal',
@@ -800,3 +795,14 @@ export const SETTINGS_SECTIONS = [
 
 // Mirrors MODEL_SIZE in src-tauri/src/voice.rs; the backend only reports a size once the file is on disk.
 export const VOICE_MODEL_BYTES = 147_951_465
+
+// Settings that moved to a page: search still finds them and offers the page.
+export const PAGE_LINKS = [
+  {
+    id: 'formatters',
+    page: 'plugins',
+    label: msg`Formatters`,
+    description: msg`Formatters, language servers and linters live on the Plugins page now, one plugin per language. Custom formatters are under Custom there.`,
+    keywords: msg`formatters format save prettier biome ruff rustfmt gofmt google-java-format clang-format csharpier swift-format ktlint shfmt rubocop black custom command install download uninstall language server linter eslint`
+  }
+] as const

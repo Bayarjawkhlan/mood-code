@@ -584,10 +584,11 @@ export type FormatterTool =
   | 'swiftFormat'
   | 'ktlint'
   | 'shfmt'
+  | 'rubocop'
+  | 'phpCsFixer'
 // `fileTypes` holds extensions with their dot (`.ts`) and exact file names (`Dockerfile`).
 export type CustomFormatter = { id: string; name: string; fileTypes: Array<string>; command: string; enabled: boolean }
 export type FormatterConfig = { custom: Array<CustomFormatter>; disabled: Array<FormatterTool>; useProject: boolean }
-export type FormatterDownload = { version: string; size: number }
 export type FormatterRoute =
   | { source: 'project'; name: string }
   | { source: 'custom'; name: string }
@@ -596,21 +597,58 @@ export type FormatterRoute =
 // `format_text` rejects with this object instead of a plain string.
 export type FormatError =
   | { type: 'unsupported' }
-  | { type: 'missing'; tool: FormatterTool; download: FormatterDownload | null }
+  | { type: 'missing'; tool: FormatterTool; plugin: string }
   | { type: 'failed'; name: string; message: string }
   | { type: 'timedOut'; name: string; seconds: number }
-// `source` null: not found. `download` is null for tools Mood Code does not download, or has no build of for this Mac.
-export type FormatterToolStatus = {
-  tool: FormatterTool
+export type ProjectFormatterInfo = { name: string; path: string }
+
+type PluginCategory = 'language' | 'iconTheme'
+export type PluginRole = 'formatter' | 'languageServer' | 'linter' | 'icons'
+export type PluginNeeds = 'go' | 'rust' | 'jdk' | 'jdk21' | 'dotnet' | 'ruby' | 'php' | 'node' | 'xcode'
+type PluginToolKind = 'bundled' | 'download' | 'npm' | 'toolchain' | 'system' | 'planned'
+// `size` is null when there is no build for this Mac; toolchain and system tools have size 0.
+export type PluginToolInfo = {
+  id: string
   name: string
-  kind: 'bundled' | 'download' | 'toolchain'
-  source: 'managed' | 'system' | null
-  path: string | null
+  roles: Array<PluginRole>
+  kind: PluginToolKind
+  size: number | null
   version: string | null
-  download: FormatterDownload | null
+  needs: PluginNeeds | null
+  commands: Array<string>
+  uninstall: string | null
 }
-export type FormattersStatus = { tools: Array<FormatterToolStatus>; project: Array<{ name: string; path: string }> }
-export type FormatterDownloadProgress = { downloaded: number; total: number }
+export type PluginInfo = {
+  id: string
+  name: string
+  category: PluginCategory
+  wave: number
+  extensions: Array<string>
+  fileNames: Array<string>
+  tools: Array<PluginToolInfo>
+}
+export type ToolFound =
+  | { type: 'bundled' }
+  | { type: 'managed'; path: string; version: string; outdated: boolean }
+  | { type: 'system'; path: string }
+  | { type: 'missing' }
+export type PluginToolStatus = { id: string; found: ToolFound; version: string | null }
+export type NeedStatus = { needs: PluginNeeds; path: string | null; version: string | null }
+export type PluginStatus = { id: string; tools: Array<PluginToolStatus>; needs: Array<NeedStatus> }
+export type DownloadProgress = { downloaded: number; total: number }
+export type AdoptedTool = { plugin: string; tool: string }
+export type LanguageCount = { plugin: string; files: number }
+export type IconThemeMap = {
+  file: string | null
+  folder: string | null
+  folderExpanded: string | null
+  fileExtensions: Record<string, string>
+  fileNames: Record<string, string>
+  folderNames: Record<string, string>
+  folderNamesExpanded: Record<string, string>
+  languageIds: Record<string, string>
+  icons: Record<string, string>
+}
 
 export type LspServerInfo = {
   name: string
@@ -1085,13 +1123,20 @@ export const ipc = {
   formatText: (root: string, path: string, text: string, config: FormatterConfig) =>
     invoke<string>('format_text', { root, path, text, config }),
   prettierConfig: (root: string, path: string) => invoke<Record<string, unknown>>('prettier_config', { root, path }),
-  formattersStatus: (root: string | null) => invoke<FormattersStatus>('formatters_status', { root }),
-  formatterDownload: (tool: FormatterTool, onProgress: (progress: FormatterDownloadProgress) => void) => {
-    const channel = new Channel<FormatterDownloadProgress>()
+  formatterProject: (root: string) => invoke<Array<ProjectFormatterInfo>>('formatter_project', { root }),
+  pluginsCatalog: () => invoke<Array<PluginInfo>>('plugins_catalog'),
+  pluginsStatus: (ids: Array<string>) => invoke<Array<PluginStatus>>('plugins_status', { ids }),
+  pluginToolInstall: (plugin: string, tool: string, onProgress: (progress: DownloadProgress) => void) => {
+    const channel = new Channel<DownloadProgress>()
     channel.onmessage = onProgress
-    return invoke<FormatterToolStatus>('formatter_download', { tool, onProgress: channel })
+    return invoke<PluginToolStatus>('plugin_tool_install', { plugin, tool, onProgress: channel })
   },
-  formatterUninstall: (tool: FormatterTool) => invoke<FormatterToolStatus>('formatter_uninstall', { tool }),
+  pluginToolRemove: (plugin: string, tool: string) => invoke<PluginToolStatus>('plugin_tool_remove', { plugin, tool }),
+  pluginRemove: (plugin: string) => invoke<void>('plugin_remove', { plugin }),
+  pluginsAdopt: () => invoke<Array<AdoptedTool>>('plugins_adopt'),
+  pluginsLanguages: (roots: Array<string>) => invoke<Array<LanguageCount>>('plugins_languages', { roots }),
+  iconThemeLoad: (theme: string, scheme: 'dark' | 'light') =>
+    invoke<IconThemeMap>('icon_theme_load', { theme, scheme }),
   lspStart: (root: string, file: string, onEvent: (event: LspEvent) => void) => {
     const channel = new Channel<LspEvent>()
     channel.onmessage = onEvent

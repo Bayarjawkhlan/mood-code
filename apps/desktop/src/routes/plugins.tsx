@@ -1,18 +1,150 @@
-import { useLingui } from '@lingui/react/macro'
+import { Trans } from '@lingui/react/macro'
+import { useEffect, useRef, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { ComingSoonPage } from '@/features/shell/components/coming-soon-page'
+import { Button } from '@/components/ui/button'
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Spinner } from '@/components/ui/spinner'
+import { CustomFormatterList } from '@/features/formatter/components/custom-formatter-list'
+import { PluginCard } from '@/features/plugins/components/plugin-card'
+import { PluginDetailDialog } from '@/features/plugins/components/plugin-detail-dialog'
+import { PluginsHeader } from '@/features/plugins/components/plugins-header'
+import { PluginsToolbar } from '@/features/plugins/components/plugins-toolbar'
+import { RemovePluginDialog } from '@/features/plugins/components/remove-plugin-dialog'
+import { SUGGESTION_LIMIT } from '@/features/plugins/constants'
+import { suggestedPlugins, updateCount, visiblePlugins } from '@/features/plugins/filter'
+import { usePlugins } from '@/features/plugins/store'
+import { loadCatalog, refreshStatuses, scanLanguages, watchFindKey } from '@/features/plugins/utils'
+import { useWorkspace } from '@/features/workspace/store'
 import { PuzzleIcon } from 'lucide-react'
 
 export const Route = createFileRoute('/plugins')({ component: Page })
 
 function Page() {
-  const { t } = useLingui()
+  const catalog = usePlugins((state) => state.catalog)
+  const installed = usePlugins((state) => state.installed)
+  const statuses = usePlugins((state) => state.statuses)
+  const languages = usePlugins((state) => state.languages)
+  const tab = usePlugins((state) => state.tab)
+  const category = usePlugins((state) => state.category)
+  const query = usePlugins((state) => state.query)
+  const detailId = usePlugins((state) => state.detailId)
+  const removeId = usePlugins((state) => state.removeId)
+  const openDetail = usePlugins((state) => state.openDetail)
+  const openRemove = usePlugins((state) => state.openRemove)
+  const setTab = usePlugins((state) => state.setTab)
+  const setCategory = usePlugins((state) => state.setCategory)
+  const setQuery = usePlugins((state) => state.setQuery)
+  const projects = useWorkspace((state) => state.projects)
 
+  const searchRef = useRef<HTMLInputElement>(null)
+  const [isRefreshing, setRefreshing] = useState(false)
+
+  const handleRefresh = () => {
+    setRefreshing(true)
+    void Promise.all([refreshStatuses(), scanLanguages()]).finally(() => setRefreshing(false))
+  }
+
+  useEffect(() => {
+    void loadCatalog().then(() => refreshStatuses())
+  }, [])
+
+  useEffect(() => {
+    void scanLanguages()
+  }, [projects])
+
+  useEffect(() => watchFindKey(() => searchRef.current), [])
+
+  const filters = { tab, category, query }
+  const shown = catalog ? visiblePlugins(catalog, installed, filters) : []
+  const suggested =
+    catalog && tab !== 'installed' && category !== 'iconThemes' && category !== 'custom' && query.trim() === ''
+      ? suggestedPlugins(catalog, languages, installed, SUGGESTION_LIMIT)
+      : []
+  const suggestedIds = new Set(suggested.map((plugin) => plugin.id))
+  const others = shown.filter((plugin) => !suggestedIds.has(plugin.id))
+  const detail = catalog?.find((plugin) => plugin.id === detailId) ?? null
+  const removing = catalog?.find((plugin) => plugin.id === removeId) ?? null
+  const installedCount = catalog?.filter((plugin) => plugin.id in installed).length ?? 0
+  const updates = catalog ? updateCount(catalog, installed, statuses) : 0
   return (
-    <ComingSoonPage
-      title={t`Plugins`}
-      icon={PuzzleIcon}
-      description={t`Install and remove language plugins and agent plugins here.`}
-    />
+    <div className='flex h-full min-w-0 flex-col'>
+      <PluginsHeader
+        count={catalog?.length ?? null}
+        updates={updates}
+        isRefreshing={isRefreshing}
+        onRefresh={handleRefresh}
+      />
+      <PluginsToolbar
+        filters={filters}
+        installedCount={installedCount}
+        resultCount={shown.length}
+        searchRef={searchRef}
+      />
+      {catalog === null ? (
+        <div className='flex flex-1 items-center justify-center'>
+          <Spinner />
+        </div>
+      ) : category === 'custom' ? (
+        <div className='min-h-0 flex-1 overflow-y-auto px-4 py-4'>
+          <CustomFormatterList />
+        </div>
+      ) : shown.length > 0 ? (
+        <div className='flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-4'>
+          {suggested.length > 0 ? (
+            <section className='flex flex-col gap-2'>
+              <h2 className='text-xs font-medium text-muted-foreground'>
+                <Trans>Suggested for your projects</Trans>
+              </h2>
+              <ul className='grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-2'>
+                {suggested.map((plugin) => (
+                  <PluginCard key={plugin.id} plugin={plugin} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          <section className='flex flex-col gap-2'>
+            {suggested.length > 0 ? (
+              <h2 className='text-xs font-medium text-muted-foreground'>
+                <Trans>All plugins</Trans>
+              </h2>
+            ) : null}
+            <ul className='grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-2'>
+              {others.map((plugin) => (
+                <PluginCard key={plugin.id} plugin={plugin} />
+              ))}
+            </ul>
+          </section>
+        </div>
+      ) : (
+        <Empty className='min-h-0 flex-1'>
+          <EmptyHeader>
+            <EmptyMedia variant='icon'>
+              <PuzzleIcon />
+            </EmptyMedia>
+            <EmptyTitle>
+              <Trans>No plugins match</Trans>
+            </EmptyTitle>
+            <EmptyDescription>
+              <Trans>Try another tab, or clear the search and category.</Trans>
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button
+              variant='secondary'
+              size='sm'
+              onClick={() => {
+                setTab('all')
+                setCategory(null)
+                setQuery('')
+              }}
+            >
+              <Trans>Clear search and filters</Trans>
+            </Button>
+          </EmptyContent>
+        </Empty>
+      )}
+      {detail ? <PluginDetailDialog key={detail.id} plugin={detail} onClose={() => openDetail(null)} /> : null}
+      {removing ? <RemovePluginDialog plugin={removing} onClose={() => openRemove(null)} /> : null}
+    </div>
   )
 }

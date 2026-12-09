@@ -1,0 +1,106 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import type { PluginNeeds, PluginRole } from '@/lib/ipc'
+
+export const PLUGIN_TABS = [
+  { id: 'all', label: msg`All` },
+  { id: 'installed', label: msg`Installed` },
+  { id: 'notInstalled', label: msg`Not installed` }
+] as const
+
+export const PLUGIN_CATEGORIES = [
+  { id: 'languages', label: msg`Languages` },
+  { id: 'iconThemes', label: msg`Icon themes` },
+  { id: 'custom', label: msg`Custom` }
+] as const
+
+export const ROLE_LABELS: Record<PluginRole, MessageDescriptor> = {
+  formatter: msg`Formatter`,
+  languageServer: msg`Language server`,
+  linter: msg`Linter`,
+  icons: msg`Icons`
+}
+
+// The language or app a toolchain tool needs, and how to get it.
+export const NEEDS: Record<PluginNeeds, { name: string; command: string | null; url: string }> = {
+  go: { name: 'Go', command: 'brew install go', url: 'https://go.dev/dl/' },
+  rust: {
+    name: 'Rust',
+    command: "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh",
+    url: 'https://rustup.rs'
+  },
+  jdk: { name: 'Java (JDK)', command: 'brew install --cask temurin@21', url: 'https://adoptium.net' },
+  jdk21: { name: 'Java 21+ (JDK)', command: 'brew install --cask temurin@21', url: 'https://adoptium.net' },
+  dotnet: { name: '.NET SDK', command: 'brew install --cask dotnet-sdk', url: 'https://dotnet.microsoft.com/download' },
+  ruby: { name: 'Ruby', command: 'brew install ruby', url: 'https://www.ruby-lang.org/en/downloads/' },
+  php: { name: 'PHP', command: 'brew install php', url: 'https://www.php.net/downloads' },
+  node: { name: 'Node.js', command: 'brew install node', url: 'https://nodejs.org' },
+  xcode: { name: 'Xcode', command: 'xcode-select --install', url: 'https://developer.apple.com/xcode/' }
+}
+
+export const DESCRIPTIONS: Record<string, MessageDescriptor> = {
+  typescript: msg`Formatting, type errors, hovers and Go to Definition for TypeScript and JavaScript.`,
+  python: msg`Ruff formats and lints; pyright checks types and finds definitions.`,
+  go: msg`gofmt, gopls for errors and definitions, and golangci-lint on save.`,
+  rust: msg`rustfmt, rust-analyzer for errors and definitions, and clippy warnings.`,
+  java: msg`google-java-format and the Eclipse language server.`,
+  kotlin: msg`ktlint formats and lints; JetBrains’ Kotlin LSP for errors and definitions.`,
+  cpp: msg`clang-format, and clangd with clang-tidy checks.`,
+  csharp: msg`CSharpier and csharp-ls, installed with dotnet.`,
+  swift: msg`swift-format and sourcekit-lsp from Xcode, and SwiftLint on save.`,
+  ruby: msg`RuboCop formats and lints; ruby-lsp for errors and definitions.`,
+  php: msg`PHP CS Fixer, Intelephense, and PHPStan on save.`,
+  shell: msg`shfmt, bash-language-server and ShellCheck.`,
+  dart: msg`dart format and the Dart analysis server.`,
+  lua: msg`StyLua and lua-language-server.`,
+  elixir: msg`mix format, ElixirLS and Credo.`,
+  zig: msg`zig fmt and ZLS.`,
+  scala: msg`scalafmt and Metals.`,
+  haskell: msg`Ormolu and haskell-language-server.`,
+  sql: msg`sql-formatter and sqls.`,
+  'html-css': msg`Prettier and the HTML and CSS language servers.`,
+  json: msg`Prettier and the JSON language server.`,
+  yaml: msg`Prettier and yaml-language-server.`,
+  toml: msg`Taplo, for formatting and errors.`,
+  markdown: msg`Prettier and marksman.`,
+  terraform: msg`terraform fmt, terraform-ls and tflint.`,
+  dockerfile: msg`dockerfile-language-server and hadolint.`,
+  'catppuccin-icons': msg`Soft pastel file and folder icons, Mocha on dark themes and Latte on light ones.`,
+  symbols: msg`A small, quiet set of file and folder icons.`,
+  'vscode-icons': msg`The long-standing VS Code icon set, with icons for almost every file type.`,
+  seti: msg`The classic Seti UI icons.`
+}
+
+// Material icon names used as each language's logo.
+export const LOGOS: Record<string, string> = {
+  typescript: 'typescript',
+  python: 'python',
+  go: 'go',
+  rust: 'rust',
+  java: 'java',
+  kotlin: 'kotlin',
+  cpp: 'cpp',
+  csharp: 'csharp',
+  swift: 'swift',
+  ruby: 'ruby',
+  php: 'php',
+  shell: 'console',
+  dart: 'dart',
+  lua: 'lua',
+  elixir: 'elixir',
+  zig: 'zig',
+  scala: 'scala',
+  haskell: 'haskell',
+  sql: 'database',
+  'html-css': 'html',
+  json: 'json',
+  yaml: 'yaml',
+  toml: 'toml',
+  markdown: 'markdown',
+  terraform: 'terraform',
+  dockerfile: 'docker'
+}
+
+export const MATERIAL_ICON_THEME = 'material'
+
+export const SUGGESTION_LIMIT = 4

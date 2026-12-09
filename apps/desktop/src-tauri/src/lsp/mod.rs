@@ -80,6 +80,8 @@ struct Running {
     pid: Option<u32>,
     input: mpsc::UnboundedSender<Vec<u8>>,
     stopped: Arc<AtomicBool>,
+    // Set once the process is gone, so its pid, which the system may give to another program, is not measured.
+    exited: Arc<AtomicBool>,
 }
 
 impl Running {
@@ -171,6 +173,21 @@ impl LanguageServers {
         });
     }
 
+    fn running(&self, plugin: &str) -> AppResult<Vec<(String, String, u32)>> {
+        let registry = self.registry.lock().map_err(|_| unavailable())?;
+        Ok(registry
+            .servers
+            .iter()
+            .filter(|(_, running)| !running.exited.load(Ordering::Acquire))
+            .filter_map(|(key, running)| {
+                let (root, server) = split_key(key)?;
+                let (owner, tool) = server.split_once('/')?;
+                let pid = running.pid.filter(|_| owner == plugin)?;
+                Some((tool.to_owned(), root.to_owned(), pid))
+            })
+            .collect())
+    }
+
     // Called when the app exits, when async tasks no longer run.
     pub fn kill_all_now(&self) {
         let registry = self
@@ -186,6 +203,11 @@ impl LanguageServers {
 // Each window runs its own servers per project, since a server answers on the channel of the window that started it.
 fn server_key(label: &str, root: &str, server: &str) -> String {
     format!("{label}\n{root}\n{server}")
+}
+
+fn split_key(key: &str) -> Option<(&str, &str)> {
+    let (_, rest) = key.split_once('\n')?;
+    rest.rsplit_once('\n')
 }
 
 pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
@@ -229,6 +251,7 @@ fn spawn_output(
     stdout: tokio::process::ChildStdout,
     stderr: tokio::process::ChildStderr,
     stopped: Arc<AtomicBool>,
+    exited: Arc<AtomicBool>,
     on_event: Channel<LspEvent>,
 ) {
     let tail = Arc::new(Mutex::new(VecDeque::<String>::new()));
@@ -265,6 +288,7 @@ fn spawn_output(
             }
         }
         let code = child.wait().await.ok().and_then(|status| status.code());
+        exited.store(true, Ordering::Release);
         if stopped.load(Ordering::Acquire) {
             return;
         }
@@ -315,12 +339,14 @@ fn spawn_server(
         return Err(AppError::msg(format!("Could not connect to {name}.")));
     };
     let stopped = Arc::new(AtomicBool::new(false));
+    let exited = Arc::new(AtomicBool::new(false));
     let running = Running {
         pid: child.id(),
         input: spawn_input(stdin),
         stopped: Arc::clone(&stopped),
+        exited: Arc::clone(&exited),
     };
-    spawn_output(child, stdout, stderr, stopped, on_event);
+    spawn_output(child, stdout, stderr, stopped, exited, on_event);
     Ok(running)
 }
 
@@ -453,4 +479,100 @@ pub async fn lsp_stop(
     server: String,
 ) -> AppResult<()> {
     servers.stop(&server_key(window.label(), &root, &server))
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerMemory {
+    tool: String,
+    root: String,
+    memory: u64,
+    processes: u32,
+}
+
+// Every window runs its own server per project, so one project's copies are summed into one row.
+fn server_memory(
+    running: Vec<(String, String, u32)>,
+    measured: &[(u32, u64, u32)],
+) -> Vec<ServerMemory> {
+    let mut rows: Vec<ServerMemory> = Vec::new();
+    for (tool, root, pid) in running {
+        let Some((_, memory, processes)) = measured.iter().find(|(id, ..)| *id == pid) else {
+            continue;
+        };
+        match rows
+            .iter_mut()
+            .find(|row| row.tool == tool && row.root == root)
+        {
+            Some(row) => {
+                row.memory += memory;
+                row.processes += processes;
+            }
+            None => rows.push(ServerMemory {
+                tool,
+                root,
+                memory: *memory,
+                processes: *processes,
+            }),
+        }
+    }
+    rows.sort_by(|a, b| a.tool.cmp(&b.tool).then_with(|| a.root.cmp(&b.root)));
+    rows
+}
+
+#[tauri::command]
+pub async fn lsp_memory(
+    servers: State<'_, LanguageServers>,
+    plugin: String,
+) -> AppResult<Vec<ServerMemory>> {
+    let running = servers.running(&plugin)?;
+    if running.is_empty() {
+        return Ok(Vec::new());
+    }
+    blocking(move || {
+        let pids: Vec<u32> = running.iter().map(|(.., pid)| *pid).collect();
+        let measured = crate::system::activity::trees_memory(&pids)?;
+        Ok(server_memory(running, &measured))
+    })
+    .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keys_split_into_project_and_server() {
+        let key = server_key("main", "/Users/me/my\nproject", "go/gopls");
+        assert_eq!(split_key(&key), Some(("/Users/me/my\nproject", "go/gopls")));
+    }
+
+    #[test]
+    fn one_projects_servers_from_several_windows_are_summed() {
+        let running = vec![
+            ("gopls".to_owned(), "/b".to_owned(), 2),
+            ("gopls".to_owned(), "/a".to_owned(), 1),
+            ("gopls".to_owned(), "/a".to_owned(), 3),
+            ("gopls".to_owned(), "/gone".to_owned(), 4),
+        ];
+        let measured = [(1, 100, 1), (2, 50, 2), (3, 10, 1)];
+        let rows = server_memory(running, &measured);
+        assert_eq!(
+            rows,
+            vec![
+                ServerMemory {
+                    tool: "gopls".into(),
+                    root: "/a".into(),
+                    memory: 110,
+                    processes: 2
+                },
+                ServerMemory {
+                    tool: "gopls".into(),
+                    root: "/b".into(),
+                    memory: 50,
+                    processes: 2
+                },
+            ]
+        );
+    }
 }

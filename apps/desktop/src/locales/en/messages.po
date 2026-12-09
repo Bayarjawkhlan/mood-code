@@ -7,7 +7,7 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
-#: src/features/plugins/components/plugin-detail-dialog.tsx:166
+#: src/features/plugins/components/plugin-detail-dialog.tsx:167
 msgid " and "
 msgstr " and "
 
@@ -581,11 +581,11 @@ msgstr "{path} is missing from the extension"
 msgid "{projectName} · Archived {archivedAt}"
 msgstr "{projectName} · Archived {archivedAt}"
 
-#: src/features/plugins/components/plugin-detail-dialog.tsx:171
+#: src/features/plugins/components/plugin-detail-dialog.tsx:172
 msgid "{projectName} has its own {foundNames}, used for the files it formats."
 msgstr "{projectName} has its own {foundNames}, used for the files it formats."
 
-#: src/features/plugins/components/plugin-detail-dialog.tsx:172
+#: src/features/plugins/components/plugin-detail-dialog.tsx:173
 msgid "{projectName} has no Prettier or Biome of its own, so the plugin’s formatter is used."
 msgstr "{projectName} has no Prettier or Biome of its own, so the plugin’s formatter is used."
 
@@ -1159,7 +1159,7 @@ msgstr "A newly opened diff tab leaves out changes that only touch spaces, tabs 
 msgid "A phone connects to one of these on port {0}."
 msgstr "A phone connects to one of these on port {0}."
 
-#: src/features/plugins/components/plugin-detail-dialog.tsx:169
+#: src/features/plugins/components/plugin-detail-dialog.tsx:170
 msgid "A project’s Prettier or Biome in node_modules wins over the plugin’s formatter."
 msgstr "A project’s Prettier or Biome in node_modules wins over the plugin’s formatter."
 
@@ -1307,7 +1307,7 @@ msgstr "Actual Size"
 msgid "adb not found: device states and Shut down are unavailable. Install the SDK’s Platform Tools in Android Studio."
 msgstr "adb not found: device states and Shut down are unavailable. Install the SDK’s Platform Tools in Android Studio."
 
-#: src/features/plugins/components/plugin-detail-dialog.tsx:109
+#: src/features/plugins/components/plugin-detail-dialog.tsx:110
 #: src/features/remote/components/devices-section.tsx:126
 #: src/features/settings/components/add-provider-dialog.tsx:301
 #: src/features/settings/components/custom-agent-form.tsx:145
@@ -1995,7 +1995,7 @@ msgstr "Built in"
 msgid "Bundled"
 msgstr "Bundled"
 
-#: src/features/plugins/components/plugin-detail-dialog.tsx:39
+#: src/features/plugins/components/plugin-detail-dialog.tsx:40
 msgid "Bundled with Mood Code"
 msgstr "Bundled with Mood Code"
 
@@ -2651,8 +2651,8 @@ msgid "Comfortable"
 msgstr "Comfortable"
 
 #: src/features/plugins/components/plugin-card.tsx:67
-#: src/features/plugins/components/plugin-detail-dialog.tsx:49
-#: src/features/plugins/components/plugin-detail-dialog.tsx:324
+#: src/features/plugins/components/plugin-detail-dialog.tsx:50
+#: src/features/plugins/components/plugin-detail-dialog.tsx:327
 #: src/features/settings/components/add-provider-dialog.tsx:212
 #: src/features/source-control/components/source-control-section.tsx:40
 msgid "Coming soon"
@@ -4010,7 +4010,7 @@ msgctxt "key"
 msgid "Down arrow"
 msgstr "Down arrow"
 
-#: src/features/plugins/components/plugin-detail-dialog.tsx:113
+#: src/features/plugins/components/plugin-detail-dialog.tsx:114
 #: src/features/settings/components/voice-models-card.tsx:153
 msgid "Download"
 msgstr "Download"
@@ -4632,7 +4632,7 @@ msgstr "Format Document"
 msgid "Format on save"
 msgstr "Format on save"
 
-#: src/features/plugins/components/plugin-detail-dialog.tsx:99
+#: src/features/plugins/components/plugin-detail-dialog.tsx:100
 msgid "Format with {name}"
 msgstr "Format with {name}"
 
@@ -4679,11 +4679,11 @@ msgstr "Found"
 msgid "Found at {0}"
 msgstr "Found at {0}"
 
-#: src/features/plugins/components/plugin-detail-dialog.tsx:43
+#: src/features/plugins/components/plugin-detail-dialog.tsx:44
 msgid "Found on this Mac"
 msgstr "Found on this Mac"
 
-#: src/features/plugins/components/plugin-detail-dialog.tsx:43
+#: src/features/plugins/components/plugin-detail-dialog.tsx:44
 msgid "Found on this Mac, update available"
 msgstr "Found on this Mac, update available"
 
@@ -5251,7 +5251,7 @@ msgid "In the terminal"
 msgstr "In the terminal"
 
 #: src/features/plugins/components/plugin-card.tsx:97
-#: src/features/plugins/components/plugin-detail-dialog.tsx:313
+#: src/features/plugins/components/plugin-detail-dialog.tsx:316
 msgid "In use"
 msgstr "In use"
 
@@ -5374,14 +5374,14 @@ msgid "Install Xcode from the App Store and open it once to add its simulators."
 msgstr "Install Xcode from the App Store and open it once to add its simulators."
 
 #: src/features/formatter/utils.ts:75
-#: src/features/plugins/components/plugin-detail-dialog.tsx:121
-#: src/features/plugins/components/plugin-detail-dialog.tsx:324
+#: src/features/plugins/components/plugin-detail-dialog.tsx:122
+#: src/features/plugins/components/plugin-detail-dialog.tsx:327
 #: src/features/plugins/components/plugin-nudge.tsx:41
 msgid "Install…"
 msgstr "Install…"
 
 #: src/features/plugins/components/plugin-card.tsx:104
-#: src/features/plugins/components/plugin-detail-dialog.tsx:41
+#: src/features/plugins/components/plugin-detail-dialog.tsx:42
 #: src/features/plugins/constants.ts:7
 #: src/features/settings/components/add-provider-dialog.tsx:188
 #: src/features/skills/components/install-review.tsx:72
@@ -5402,7 +5402,7 @@ msgstr "Installed ({installedCount})"
 msgid "Installed fonts"
 msgstr "Installed fonts"
 
-#: src/features/plugins/components/plugin-detail-dialog.tsx:41
+#: src/features/plugins/components/plugin-detail-dialog.tsx:42
 msgid "Installed, update available"
 msgstr "Installed, update available"
 
@@ -5411,7 +5411,7 @@ msgid "Installed. Sign in to use it."
 msgstr "Installed. Sign in to use it."
 
 #: src/features/plugins/components/plugin-card.tsx:79
-#: src/features/plugins/components/plugin-detail-dialog.tsx:133
+#: src/features/plugins/components/plugin-detail-dialog.tsx:134
 msgid "Installing {name}"
 msgstr "Installing {name}"
 
@@ -5759,7 +5759,7 @@ msgstr "Left bracket"
 msgid "Left Option"
 msgstr "Left Option"
 
-#: src/features/plugins/components/plugin-detail-dialog.tsx:47
+#: src/features/plugins/components/plugin-detail-dialog.tsx:48
 msgid "Left out"
 msgstr "Left out"
 
@@ -6144,7 +6144,7 @@ msgstr "Minus"
 msgid "Minute, hour, day of month, month, day of week."
 msgstr "Minute, hour, day of month, month, day of week."
 
-#: src/features/plugins/components/plugin-detail-dialog.tsx:45
+#: src/features/plugins/components/plugin-detail-dialog.tsx:46
 #: src/features/simulators/components/tool-rows.tsx:44
 #: src/features/source-control/components/git-row.tsx:29
 msgid "Missing"
@@ -6248,7 +6248,7 @@ msgstr "Mood Code on {name} is already up to date. Update this Mac instead."
 msgid "Mood Code uses your ssh, its keys and ~/.ssh/config, and starts Mood Code over there when it is not running. Log in with a key; passwords are not asked for."
 msgstr "Mood Code uses your ssh, its keys and ~/.ssh/config, and starts Mood Code over there when it is not running. Log in with a key; passwords are not asked for."
 
-#: src/features/plugins/components/plugin-detail-dialog.tsx:89
+#: src/features/plugins/components/plugin-detail-dialog.tsx:90
 msgid "Mood Code’s copy"
 msgstr "Mood Code’s copy"
 
@@ -7044,6 +7044,10 @@ msgstr "None (a new scratch folder each run)"
 msgid "None (install for all projects)"
 msgstr "None (install for all projects)"
 
+#: src/features/plugins/components/running-servers.tsx:25
+msgid "None now. A server starts when you open a file of this language and stops with its last file."
+msgstr "None now. A server starts when you open a file of this language and stops with its last file."
+
 #: src/features/language-server/components/language-server-status.tsx:69
 msgid "None running. One starts when you open a file of a language whose plugin is installed."
 msgstr "None running. One starts when you open a file of a language whose plugin is installed."
@@ -7121,7 +7125,7 @@ msgstr "Not installed. Install runs <0/>"
 msgid "Not now"
 msgstr "Not now"
 
-#: src/features/plugins/components/plugin-detail-dialog.tsx:201
+#: src/features/plugins/components/plugin-detail-dialog.tsx:202
 msgid "Not now in these projects"
 msgstr "Not now in these projects"
 
@@ -8327,7 +8331,7 @@ msgstr "Remote link"
 
 #: src/features/environments/components/environments-section.tsx:142
 #: src/features/environments/components/environments-section.tsx:186
-#: src/features/plugins/components/plugin-detail-dialog.tsx:125
+#: src/features/plugins/components/plugin-detail-dialog.tsx:126
 #: src/features/plugins/components/remove-plugin-dialog.tsx:74
 #: src/features/settings/components/project-page.tsx:454
 #: src/features/settings/components/provider-env.tsx:150
@@ -8405,7 +8409,7 @@ msgid "Remove variable"
 msgstr "Remove variable"
 
 #: src/features/plugins/components/plugin-card.tsx:118
-#: src/features/plugins/components/plugin-detail-dialog.tsx:320
+#: src/features/plugins/components/plugin-detail-dialog.tsx:323
 #: src/features/settings/components/project-page.tsx:254
 msgid "Remove…"
 msgstr "Remove…"
@@ -8430,7 +8434,7 @@ msgstr "Removed {when}"
 msgid "Removed from memory: {label}"
 msgstr "Removed from memory: {label}"
 
-#: src/features/plugins/components/plugin-detail-dialog.tsx:207
+#: src/features/plugins/components/plugin-detail-dialog.tsx:208
 msgid "Removed project"
 msgstr "Removed project"
 
@@ -8526,7 +8530,7 @@ msgstr "Request changes"
 msgid "Requesting changes…"
 msgstr "Requesting changes…"
 
-#: src/features/plugins/components/plugin-detail-dialog.tsx:211
+#: src/features/plugins/components/plugin-detail-dialog.tsx:212
 #: src/features/remote/components/devices-section.tsx:312
 #: src/features/settings/components/project-page.tsx:148
 msgid "Reset"
@@ -8851,6 +8855,10 @@ msgstr "Running · {0}"
 #: src/features/simulators/components/simulator-picker.tsx:29
 msgid "Running · {name}"
 msgstr "Running · {name}"
+
+#: src/features/plugins/components/running-servers.tsx:21
+msgid "Running language servers"
+msgstr "Running language servers"
 
 #: src/features/activity/components/activity-list.tsx:104
 msgid "Running on {environmentName}"
@@ -11102,7 +11110,7 @@ msgid "Update"
 msgstr "Update"
 
 #: src/features/plugins/components/plugin-card.tsx:87
-#: src/features/plugins/components/plugin-detail-dialog.tsx:303
+#: src/features/plugins/components/plugin-detail-dialog.tsx:306
 msgid "Update ({updateSize})"
 msgstr "Update ({updateSize})"
 
@@ -11111,7 +11119,7 @@ msgid "Update branch"
 msgstr "Update branch"
 
 #: src/features/plugins/components/plugin-card.tsx:87
-#: src/features/plugins/components/plugin-detail-dialog.tsx:303
+#: src/features/plugins/components/plugin-detail-dialog.tsx:306
 msgid "Update…"
 msgstr "Update…"
 
@@ -11217,7 +11225,7 @@ msgid "usage limits quota rate limit five hour 5-hour weekly window reset remain
 msgstr "usage limits quota rate limit five hour 5-hour weekly window reset remaining used percent meter"
 
 #: src/features/plugins/components/plugin-card.tsx:97
-#: src/features/plugins/components/plugin-detail-dialog.tsx:313
+#: src/features/plugins/components/plugin-detail-dialog.tsx:316
 msgid "Use"
 msgstr "Use"
 
@@ -11257,7 +11265,7 @@ msgstr "Use regular expression"
 msgid "Use template"
 msgstr "Use template"
 
-#: src/features/plugins/components/plugin-detail-dialog.tsx:177
+#: src/features/plugins/components/plugin-detail-dialog.tsx:178
 msgid "Use the project’s own Prettier or Biome"
 msgstr "Use the project’s own Prettier or Biome"
 

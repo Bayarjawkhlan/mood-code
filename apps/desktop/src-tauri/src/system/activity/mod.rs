@@ -82,6 +82,26 @@ fn procs(system: &System) -> Vec<Proc> {
         .collect()
 }
 
+// Memory needs one read, unlike CPU, so this takes no panel state and keeps no process table afterwards.
+pub fn trees_memory(pids: &[u32]) -> AppResult<Vec<(u32, u64, u32)>> {
+    let mut system = System::new()
+        .map_err(|error| AppError::msg(format!("Could not read processes: {error}")))?;
+    system.refresh_processes_specifics(
+        ProcessesToUpdate::All,
+        true,
+        ProcessRefreshKind::nothing().without_tasks().with_memory(),
+    );
+    let procs = procs(&system);
+    let table = Table::new(&procs);
+    Ok(pids
+        .iter()
+        .filter_map(|&pid| {
+            let (memory, processes) = tree::tree_memory(&table, pid)?;
+            Some((pid, memory, processes))
+        })
+        .collect())
+}
+
 fn refresh(system: &mut System, usage: bool) {
     let kind = ProcessRefreshKind::nothing().without_tasks();
     let kind = if usage {

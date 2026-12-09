@@ -691,6 +691,8 @@ export type NeedStatus = { needs: PluginNeeds; path: string | null; version: str
 export type PluginStatus = { id: string; tools: Array<PluginToolStatus>; needs: Array<NeedStatus> }
 export type DownloadProgress = { downloaded: number; total: number }
 export type AdoptedTool = { plugin: string; tool: string }
+// `memory` is resident bytes of the server and every process under it, summed over windows.
+export type ServerMemory = { tool: string; root: string; memory: number; processes: number }
 export type LanguageCount = { plugin: string; files: number }
 export type IconThemeMap = {
   file: string | null
@@ -1233,6 +1235,7 @@ export const ipc = {
   lspSend: (root: string, server: string, messages: Array<string>) =>
     invoke<void>('lsp_send', { root, server, messages }),
   lspStop: (root: string, server: string) => invoke<void>('lsp_stop', { root, server }),
+  lspMemory: (plugin: string) => invoke<Array<ServerMemory>>('lsp_memory', { plugin }),
   lintFile: (root: string, file: string, server: string) =>
     invoke<Array<LintDiagnostic>>('lint_file', { root, file, server }),
   onFsChanged: (handler: (paths: Array<string>) => void) =>

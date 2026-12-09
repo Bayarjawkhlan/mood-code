@@ -28,6 +28,7 @@ import type { ToolState } from '../types'
 import { addTool, downloadKey, formatSize, installTool, refreshStatuses, removeTool, updatePlugin } from '../utils'
 import { NeedNotice } from './need-notice'
 import { PluginLogo } from './plugin-logo'
+import { RunningServers } from './running-servers'
 
 const formatterOf = (plugin: PluginInfo, tool: PluginToolInfo) =>
   FORMATTER_TOOLS.find((id) => FORMATTER_CATALOG[id].plugin === plugin.id && FORMATTER_CATALOG[id].tool === tool.id) ??
@@ -256,6 +257,7 @@ export const PluginDetailDialog = ({ plugin, onClose }: PluginDetailDialogProps)
     )
   ]
   const isIconTheme = plugin.category === 'iconTheme'
+  const hasServer = isInstalled && plugin.tools.some((tool) => tool.roles.includes('languageServer'))
   return (
     <Dialog open onOpenChange={(isOpen) => (isOpen ? null : onClose())}>
       <DialogContent
@@ -293,6 +295,7 @@ export const PluginDetailDialog = ({ plugin, onClose }: PluginDetailDialogProps)
             />
           ))}
           {plugin.id === 'typescript' ? <ProjectFormatterRow /> : null}
+          {hasServer ? <RunningServers plugin={plugin} /> : null}
           <DeclinedList pluginId={plugin.id} />
         </div>
         <DialogFooter className='sm:justify-between'>

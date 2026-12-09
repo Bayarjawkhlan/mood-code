@@ -153,6 +153,18 @@ pub fn measure(procs: &[Proc], roots: &[Root]) -> Vec<RootUsage> {
     usage
 }
 
+// Memory and process count of a process and everything under it; `None` once it is gone.
+pub fn tree_memory(table: &Table<'_>, pid: u32) -> Option<(u64, u32)> {
+    table.get(pid)?;
+    let pids = table.subtree(pid);
+    let memory = pids
+        .iter()
+        .filter_map(|pid| table.get(*pid))
+        .map(|proc| proc.memory)
+        .sum();
+    Some((memory, u32::try_from(pids.len()).unwrap_or(u32::MAX)))
+}
+
 // Only a process under one of Mood Code's own agents, servers or terminals; never the app itself or anything else.
 pub fn stoppable(table: &Table<'_>, pid: u32, roots: &[Root]) -> bool {
     table
@@ -267,6 +279,15 @@ mod tests {
         assert_eq!(usage[0].memory, 1210);
         let table = Table::new(&procs);
         assert!(!table.subtree(20).contains(&50));
+    }
+
+    #[test]
+    fn tree_memory_sums_a_process_and_its_descendants() {
+        let procs = table();
+        let table = Table::new(&procs);
+        assert_eq!(tree_memory(&table, 20), Some((1210, 3)));
+        assert_eq!(tree_memory(&table, 22), Some((1000, 1)));
+        assert_eq!(tree_memory(&table, 99), None);
     }
 
     #[test]

@@ -188,7 +188,7 @@ msgstr "* bei Abrechnung zum vollen API-Preis"
 msgid "#{number} by {author}"
 msgstr "#{number} von {author}"
 
-#: src/features/settings/server-settings.tsx:52
+#: src/features/settings/server-settings.tsx:88
 msgid "A finished schedule run moves to Settled."
 msgstr "Ein beendeter Zeitplanlauf wandert zu Erledigt."
 
@@ -212,9 +212,13 @@ msgstr "Eine Zeile „Erledigt“, die du zum Öffnen antippst."
 msgid "A thread asks for an approval or an answer."
 msgstr "Ein Thread bittet um eine Freigabe oder eine Antwort."
 
-#: src/features/settings/server-settings.tsx:40
+#: src/features/settings/server-settings.tsx:76
 msgid "A thread stopped by a usage limit is snoozed until the limit resets."
 msgstr "Ein Thread, den ein Nutzungslimit gestoppt hat, wird bis zum Reset des Limits zurückgestellt."
+
+#: src/features/settings/server-settings.tsx:44
+msgid "A worktree with uncommitted changes is never deleted, and its branch is always kept."
+msgstr "Ein Worktree mit nicht committeten Änderungen wird nie gelöscht, und sein Branch bleibt immer erhalten."
 
 #: src/app/settings/about.tsx:28
 #: src/app/settings/index.tsx:117
@@ -233,12 +237,16 @@ msgstr "Aktiv"
 msgid "Activity"
 msgstr "Aktivität"
 
+#: src/features/settings/server-settings.tsx:52
+msgid "After the days of inactivity set on the desktop. Checked at launch and every hour."
+msgstr "Nach den am Desktop eingestellten Tagen ohne Aktivität. Geprüft beim Start und jede Stunde."
+
 #: src/app/settings/agent-behavior.tsx:14
 #: src/app/settings/index.tsx:107
 msgid "Agent behavior"
 msgstr "Agentenverhalten"
 
-#: src/features/settings/server-settings.tsx:55
+#: src/features/settings/server-settings.tsx:91
 msgid "Agents can use simulators"
 msgstr "Agenten dürfen Simulatoren nutzen"
 
@@ -373,7 +381,7 @@ msgstr "Änderungen automatisch genehmigen, vor anderen Aktionen nachfragen."
 msgid "Auto-settle"
 msgstr "Automatisch erledigen"
 
-#: src/features/settings/server-settings.tsx:43
+#: src/features/settings/server-settings.tsx:79
 msgid "Auto-settle inactive threads"
 msgstr "Inaktive Threads automatisch erledigen"
 
@@ -440,7 +448,7 @@ msgstr "Änderungen"
 msgid "Changes requested"
 msgstr "Änderungen angefordert"
 
-#: src/features/settings/server-settings.tsx:64
+#: src/features/settings/server-settings.tsx:100
 msgid "Check for updates"
 msgstr "Nach Updates suchen"
 
@@ -609,7 +617,7 @@ msgstr "Committen, pushen & PR"
 msgid "Commit…"
 msgstr "Committen…"
 
-#: src/app/settings/source-control.tsx:6
+#: src/app/settings/source-control.tsx:7
 msgid "Commits"
 msgstr "Commits"
 
@@ -629,7 +637,7 @@ msgstr "Commit läuft…"
 msgid "Confirm before settling"
 msgstr "Vor dem Erledigen nachfragen"
 
-#: src/features/settings/server-settings.tsx:143
+#: src/features/settings/server-settings.tsx:179
 msgid "Connect to the desktop to see and change its settings."
 msgstr "Verbinde dich mit dem Desktop, um seine Einstellungen zu sehen und zu ändern."
 
@@ -683,7 +691,7 @@ msgstr "Verbindung: {label}"
 msgid "Connections"
 msgstr "Verbindungen"
 
-#: src/features/settings/server-settings.tsx:59
+#: src/features/settings/server-settings.tsx:95
 msgid "Continue after usage limits"
 msgstr "Nach Nutzungslimits fortsetzen"
 
@@ -725,7 +733,7 @@ msgstr "Foto konnte nicht angehängt werden"
 msgid "Could not change the schedule"
 msgstr "Der Zeitplan konnte nicht geändert werden"
 
-#: src/features/settings/server-settings.tsx:83
+#: src/features/settings/server-settings.tsx:119
 msgid "Could not change the setting"
 msgstr "Die Einstellung konnte nicht geändert werden"
 
@@ -757,7 +765,7 @@ msgstr "Archivierte Threads konnten nicht geladen werden"
 msgid "Could not load limits"
 msgstr "Limits konnten nicht geladen werden"
 
-#: src/features/settings/server-settings.tsx:109
+#: src/features/settings/server-settings.tsx:145
 msgid "Could not load the desktop’s settings"
 msgstr "Die Einstellungen des Desktops konnten nicht geladen werden"
 
@@ -837,6 +845,10 @@ msgstr "Dieser Pull Request konnte nicht geladen werden"
 msgid "Create a merge commit"
 msgstr "Merge-Commit erstellen"
 
+#: src/features/settings/server-settings.tsx:55
+msgid "Create as draft"
+msgstr "Als Entwurf erstellen"
+
 #: src/app/(main)/pulls.tsx:131
 msgid "Created by me"
 msgstr "Von mir erstellt"
@@ -871,6 +883,18 @@ msgstr "Standardberechtigungen"
 #: src/app/settings/new-threads.tsx:79
 msgid "Default workspace"
 msgstr "Standard-Arbeitsbereich"
+
+#: src/features/settings/server-settings.tsx:43
+msgid "Delete a worktree when its thread is deleted"
+msgstr "Worktree löschen, wenn sein Thread gelöscht wird"
+
+#: src/features/settings/server-settings.tsx:51
+msgid "Delete worktrees of inactive threads"
+msgstr "Worktrees inaktiver Threads löschen"
+
+#: src/features/settings/server-settings.tsx:47
+msgid "Delete worktrees whose branch is merged"
+msgstr "Worktrees löschen, deren Branch gemergt ist"
 
 #: src/features/chat/approval-card.tsx:107
 msgid "Deny"
@@ -994,6 +1018,10 @@ msgstr "Sehr hoch"
 #: src/features/schedules/utils.ts:42
 msgid "Failed"
 msgstr "Fehlgeschlagen"
+
+#: src/features/settings/server-settings.tsx:40
+msgid "Fetch first, then branch from the base branch’s tip on the remote. Without a remote, or offline, the local branch is used."
+msgstr "Erst fetchen, dann vom neuesten Stand des Basis-Branches auf dem Remote abzweigen. Ohne Remote oder offline wird der lokale Branch genutzt."
 
 #: src/app/thread/[threadId]/diff.tsx:131
 #: src/app/thread/[threadId]/file.tsx:174
@@ -1127,7 +1155,7 @@ msgstr "Verlauf"
 msgid "In-app alerts"
 msgstr "Hinweise in der App"
 
-#: src/features/settings/server-settings.tsx:48
+#: src/features/settings/server-settings.tsx:84
 msgid "Inactivity does not settle a thread whose last reply you have not opened."
 msgstr "Inaktivität erledigt keinen Thread, dessen letzte Antwort du noch nicht geöffnet hast."
 
@@ -1152,7 +1180,11 @@ msgstr "Es gibt keinen Text-Diff zum Anzeigen."
 msgid "just now"
 msgstr "gerade eben"
 
-#: src/features/settings/server-settings.tsx:47
+#: src/features/settings/server-settings.tsx:71
+msgid "Keep local main up to date"
+msgstr "Lokalen main aktuell halten"
+
+#: src/features/settings/server-settings.tsx:83
 msgid "Keep threads with unread replies"
 msgstr "Threads mit ungelesenen Antworten behalten"
 
@@ -1308,6 +1340,10 @@ msgstr "#{number} mergen?"
 msgid "Merged"
 msgstr "Gemergt"
 
+#: src/features/settings/server-settings.tsx:48
+msgid "Merged into the default branch, here or on the remote. Checked at launch and every hour."
+msgstr "In den Standard-Branch gemergt, hier oder auf dem Remote. Geprüft beim Start und jede Stunde."
+
 #: src/app/thread/[threadId]/index.tsx:231
 msgid "Message"
 msgstr "Nachricht"
@@ -1372,6 +1408,10 @@ msgstr "Braucht deine Antwort"
 msgid "Neutral"
 msgstr "Neutral"
 
+#: src/features/settings/server-settings.tsx:56
+msgid "New pull requests open as drafts, so nobody is asked to review them yet."
+msgstr "Neue Pull Requests starten als Entwurf, damit noch niemand um ein Review gebeten wird."
+
 #: src/app/(main)/_layout.tsx:39
 #: src/app/new-thread.tsx:301
 msgid "New thread"
@@ -1382,7 +1422,7 @@ msgstr "Neuer Thread"
 msgid "New threads"
 msgstr "Neue Threads"
 
-#: src/features/settings/server-settings.tsx:56
+#: src/features/settings/server-settings.tsx:92
 msgid "New threads get tools to boot a simulator, tap, type and take screenshots."
 msgstr "Neue Threads bekommen Werkzeuge, um einen Simulator zu starten, zu tippen, zu schreiben und Screenshots zu machen."
 
@@ -1518,7 +1558,7 @@ msgstr "Kein Git-Repository"
 #: src/app/settings/about.tsx:35
 #: src/app/settings/archived.tsx:104
 #: src/app/settings/usage.tsx:83
-#: src/features/settings/server-settings.tsx:143
+#: src/features/settings/server-settings.tsx:179
 msgid "Not connected"
 msgstr "Nicht verbunden"
 
@@ -1608,6 +1648,10 @@ msgstr "auf {environment}"
 msgid "On pace"
 msgstr "Im Plan"
 
+#: src/features/settings/server-settings.tsx:68
+msgid "On the desktop, after creating it. Otherwise a notice links to it."
+msgstr "Am Desktop, nach dem Erstellen. Sonst verlinkt ein Hinweis darauf."
+
 #: src/app/settings/organization.tsx:17
 msgid "One list"
 msgstr "Eine Liste"
@@ -1642,6 +1686,10 @@ msgstr "Einstellungen öffnen"
 #: src/app/settings/thread-behavior.tsx:29
 msgid "Open the last thread"
 msgstr "Letzten Thread öffnen"
+
+#: src/features/settings/server-settings.tsx:67
+msgid "Open the pull request in the browser"
+msgstr "Pull Request im Browser öffnen"
 
 #: src/app/thread/[threadId]/file.tsx:125
 msgid "Opening…"
@@ -1772,6 +1820,10 @@ msgstr "Pull Request geöffnet"
 #: src/app/(main)/pulls.tsx:167
 msgid "Pull request state"
 msgstr "Status des Pull Requests"
+
+#: src/app/settings/source-control.tsx:13
+msgid "Pull requests"
+msgstr "Pull Requests"
 
 #: src/app/(main)/pulls.tsx:254
 msgid "Pull requests from the selected environments' projects appear here."
@@ -2083,7 +2135,7 @@ msgstr "Einstellungen"
 msgid "Settle"
 msgstr "Erledigen"
 
-#: src/features/settings/server-settings.tsx:51
+#: src/features/settings/server-settings.tsx:87
 msgid "Settle finished schedule runs"
 msgstr "Beendete Zeitplanläufe erledigen"
 
@@ -2111,7 +2163,7 @@ msgstr "Erledigte Threads stehen immer unter den anderen."
 msgid "Settled threads show only when you search."
 msgstr "Erledigte Threads erscheinen nur bei einer Suche."
 
-#: src/features/settings/server-settings.tsx:44
+#: src/features/settings/server-settings.tsx:80
 msgid "Settles threads with no activity and no running turn, at launch and every hour."
 msgstr "Erledigt Threads ohne Aktivität und ohne laufenden Durchlauf, beim Start und stündlich."
 
@@ -2184,7 +2236,7 @@ msgstr "Zurückstellen"
 msgid "Snooze until"
 msgstr "Zurückstellen bis"
 
-#: src/features/settings/server-settings.tsx:39
+#: src/features/settings/server-settings.tsx:75
 msgid "Snooze until limits reset"
 msgstr "Bis zum Reset der Limits zurückstellen"
 
@@ -2206,7 +2258,7 @@ msgid "Sort threads by"
 msgstr "Threads sortieren nach"
 
 #: src/app/settings/index.tsx:101
-#: src/app/settings/source-control.tsx:10
+#: src/app/settings/source-control.tsx:20
 msgid "Source control"
 msgstr "Versionsverwaltung"
 
@@ -2225,6 +2277,10 @@ msgstr "Gestagt"
 #: src/app/new-thread.tsx:252
 msgid "Start a thread without a project"
 msgstr "Einen Thread ohne Projekt starten"
+
+#: src/features/settings/server-settings.tsx:39
+msgid "Start from the remote branch"
+msgstr "Vom Remote-Branch starten"
 
 #: src/app/settings/new-threads.tsx:83
 msgid "Start new threads in the project’s own folder."
@@ -2372,6 +2428,10 @@ msgstr "Der Agent arbeitet. Committen, Pushen und Verwerfen gehen nach diesem Du
 msgid "The agent is working. Switch branch after this turn."
 msgstr "Der Agent arbeitet. Wechsle den Branch nach diesem Durchlauf."
 
+#: src/features/settings/server-settings.tsx:64
+msgid "The agent reads the branch’s commits and changes. Without it, the commits give the text."
+msgstr "Der Agent liest die Commits und Änderungen des Branches. Ohne ihn kommt der Text aus den Commits."
+
 #: src/features/chat/approval-card.tsx:69
 #: src/features/chat/question-card.tsx:125
 msgid "The answer was not sent"
@@ -2385,7 +2445,7 @@ msgstr "Der Branch wird nach dem Merge gelöscht."
 msgid "The composer on the desktop can still change a thread’s access."
 msgstr "Der Composer am Desktop kann den Zugriff eines Threads weiterhin ändern."
 
-#: src/features/settings/server-settings.tsx:65
+#: src/features/settings/server-settings.tsx:101
 msgid "The desktop checks for a new Mood Code at launch and every 6 hours."
 msgstr "Der Desktop sucht beim Start und alle 6 Stunden nach einer neuen Version von Mood Code."
 
@@ -2480,7 +2540,7 @@ msgstr "Dieser Computer"
 msgid "This desktop’s Mood Code is too old to share its archived threads. Update it, then come back."
 msgstr "Mood Code auf diesem Desktop ist zu alt, um archivierte Threads zu teilen. Aktualisiere es und komm dann zurück."
 
-#: src/features/settings/server-settings.tsx:148
+#: src/features/settings/server-settings.tsx:184
 msgid "This desktop’s Mood Code is too old to share its settings. Update it, then come back."
 msgstr "Mood Code auf diesem Desktop ist zu alt, um seine Einstellungen zu teilen. Aktualisiere es und komm dann zurück."
 
@@ -2653,7 +2713,7 @@ msgstr "Aktualisiere Mood Code auf dem Computer, um Pull Requests hier zu sehen.
 
 #: src/app/settings/archived.tsx:108
 #: src/app/settings/usage.tsx:87
-#: src/features/settings/server-settings.tsx:147
+#: src/features/settings/server-settings.tsx:183
 msgid "Update the desktop"
 msgstr "Desktop aktualisieren"
 
@@ -2690,6 +2750,10 @@ msgstr "Ein Tool verwenden?"
 #: src/app/(onboarding)/welcome.tsx:171
 msgid "Use the demo desktop"
 msgstr "Demo-Desktop verwenden"
+
+#: src/features/settings/server-settings.tsx:59
+msgid "Use the repository’s template"
+msgstr "Vorlage des Repositorys verwenden"
 
 #: src/app/settings/environments.tsx:107
 msgid "Use this desktop"
@@ -2751,9 +2815,17 @@ msgstr "Was sollen wir in <0>{projectName}</0> bauen?"
 msgid "What should we build?"
 msgstr "Was sollen wir bauen?"
 
-#: src/features/settings/server-settings.tsx:60
+#: src/features/settings/server-settings.tsx:96
 msgid "When a turn stops on a usage limit, the desktop sends “Continue” once the limit resets."
 msgstr "Stoppt ein Durchlauf an einem Nutzungslimit, sendet der Desktop „Continue“, sobald das Limit zurückgesetzt ist."
+
+#: src/features/settings/server-settings.tsx:72
+msgid "When the desktop fetches, the local default branch moves up to the remote’s, unless it has commits or uncommitted changes of its own."
+msgstr "Wenn der Desktop fetcht, rückt der lokale Standard-Branch auf den Stand des Remotes vor, außer er hat eigene Commits oder nicht committete Änderungen."
+
+#: src/features/settings/server-settings.tsx:60
+msgid "When the repository has a pull request template, the description starts from it."
+msgstr "Hat das Repository eine Pull-Request-Vorlage, beginnt die Beschreibung damit."
 
 #: src/app/(main)/pulls.tsx:175
 msgid "Whose pull requests"
@@ -2769,6 +2841,14 @@ msgstr "Arbeitet"
 #: src/app/thread/[threadId]/index.tsx:47
 msgid "Working · {duration}"
 msgstr "Arbeitet · {duration}"
+
+#: src/app/settings/source-control.tsx:9
+msgid "Worktrees"
+msgstr "Worktrees"
+
+#: src/features/settings/server-settings.tsx:63
+msgid "Write the title and description with the commit message agent"
+msgstr "Titel und Beschreibung mit dem Commit-Nachrichten-Agenten schreiben"
 
 #: src/app/thread/[threadId]/commit.tsx:97
 msgid "Writing and committing…"

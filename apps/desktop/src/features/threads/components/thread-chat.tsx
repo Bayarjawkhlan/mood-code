@@ -42,9 +42,9 @@ import { PromptRail } from './prompt-rail'
 import { RequestPanel } from './request-panel'
 import { ThreadCard } from './thread-card'
 import { ThreadComposer } from './thread-composer'
-import { ThreadHeader } from './thread-header'
 
-type ThreadChatProps = { threadId: string; autoFocus: boolean; layout?: 'split' | 'embedded' }
+// A `card` is a schedule run's run card: no header, no forks and no side questions.
+type ThreadChatProps = { threadId: string; autoFocus: boolean; layout?: 'split' | 'card' }
 
 export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChatProps) => {
   const navigate = useNavigate()
@@ -100,6 +100,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
   }, [hasRequest])
 
   const isInSplit = layout === 'split'
+  const isCard = layout === 'card'
   const isFound = items !== undefined
   useEffect(() => {
     const element = rootRef.current
@@ -167,8 +168,8 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
   const isRemote = environmentId !== undefined
   const isOffline = isRemote && !isConnected(environment?.status)
   const onFork = capabilities?.fork && !isRemote ? () => void fork(null) : undefined
-  // A split gets the floating card when it has room beside the chat, else its header opens it as a popover; an
-  // embedded chat gets the thread header. The column narrows on both sides so it stays centred beside the card.
+  // A split gets the floating card when it has room beside the chat, else its header opens it as a popover. The column
+  // narrows on both sides so it stays centred beside the card.
   const hasCard = isInSplit && cardFits === true
   const column = cn(
     'mx-auto w-full max-w-(--chat-width) px-4',
@@ -176,7 +177,6 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
   )
   return (
     <div ref={rootRef} className='@container relative flex h-full flex-col'>
-      {isInSplit ? null : <ThreadHeader threadId={threadId} subThreads={subThreads} onFork={onFork} />}
       {hasCard ? (
         <ThreadCard
           threadId={threadId}
@@ -199,7 +199,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
               subThreads={subThreads}
               isRunning={isRunning}
               onEdit={capabilities?.rewind && !isRemote && runsOn === null ? setEditing : undefined}
-              onForkFrom={capabilities?.fork && !isRemote && runsOn === null ? handleForkFrom : undefined}
+              onForkFrom={capabilities?.fork && !isRemote && !isCard && runsOn === null ? handleForkFrom : undefined}
             />
             {turnStartedAt !== null ? <WorkingIndicator startedAt={turnStartedAt} /> : null}
           </div>
@@ -233,6 +233,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
           history={promptHistory(items)}
           threadProvider={agent}
           environmentId={environmentId}
+          hasSideQuestion={!isCard}
           runsOn={environmentId === undefined && projectId !== null && !hasWorktree ? runsOn : undefined}
           onRunsOnChange={(next) => changeRunsOn(threadId, next)}
           onChoiceChange={(choice) => void changeChoice(threadId, choice)}

@@ -1,0 +1,147 @@
+import { Trans, useLingui } from '@lingui/react/macro'
+import { useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
+import { usePanelRef } from 'react-resizable-panels'
+import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
+import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
+import { Switch } from '@/components/ui/switch'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { useTranslate } from '@/lib/i18n'
+import { EllipsisIcon, PencilIcon, PlayIcon, Trash2Icon } from 'lucide-react'
+import { MIN_RUN_CARD_WIDTH, MIN_SCHEDULE_CARD_WIDTH, SCHEDULE_TABS } from '../constants'
+import { useSchedules } from '../store'
+import type { Schedule, ScheduleTab, SchedulesView } from '../types'
+import { runNow, setScheduleEnabled } from '../utils'
+import { DeleteScheduleDialog } from './delete-schedule-dialog'
+import { RunCard } from './run-card'
+import { ScheduleDetail } from './schedule-detail'
+import { ScheduleDialog } from './schedule-dialog'
+import { ScheduleHistory } from './schedule-history'
+
+type SchedulePanelProps = { schedule: Schedule; view: SchedulesView }
+
+export const SchedulePanel = ({ schedule, view }: SchedulePanelProps) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
+  const setTab = useSchedules((state) => state.setTab)
+  const openRun = useSchedules((state) => state.openRun)
+
+  const [isEditing, setIsEditing] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+
+  const tab = view.scheduleId === schedule.id ? view.tab : 'detail'
+  const openRunEntry =
+    view.scheduleId === schedule.id && view.runId !== null
+      ? (schedule.history.find((run) => run.id === view.runId && run.threadId !== null) ?? null)
+      : null
+  const scheduleCard = (
+    <div className='flex h-full min-w-0 flex-col'>
+      <header className='flex h-11 shrink-0 items-center gap-2 border-b pr-2 pl-4'>
+        <h1 className='min-w-0 flex-1 truncate text-sm font-medium'>{schedule.name}</h1>
+        <Switch
+          checked={schedule.enabled}
+          onCheckedChange={(checked) => setScheduleEnabled(schedule.id, checked)}
+          aria-label={schedule.enabled ? t`Active` : t`Paused`}
+        />
+        <span className='w-12 text-xs text-muted-foreground'>
+          {schedule.enabled ? <Trans>Active</Trans> : <Trans>Paused</Trans>}
+        </span>
+        <Button size='sm' onClick={() => void runNow(schedule.id)}>
+          <PlayIcon />
+          <Trans>Run now</Trans>
+        </Button>
+        <IconTooltip label={t`Edit`}>
+          <button type='button' aria-label={t`Edit`} onClick={() => setIsEditing(true)} className='icon-action'>
+            <PencilIcon />
+          </button>
+        </IconTooltip>
+        <DropdownMenu>
+          <IconTooltip label={t`Schedule actions`}>
+            <DropdownMenuTrigger asChild>
+              <button type='button' aria-label={t`Schedule actions`} className='icon-action'>
+                <EllipsisIcon />
+              </button>
+            </DropdownMenuTrigger>
+          </IconTooltip>
+          <DropdownMenuContent align='end' className='min-w-40'>
+            <DropdownMenuItem variant='destructive' onSelect={() => setIsDeleting(true)}>
+              <Trash2Icon />
+              <Trans>Delete…</Trans>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </header>
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setTab(value as ScheduleTab)}
+        className='flex min-h-0 flex-1 flex-col gap-0'
+      >
+        <TabsList variant='line' className='shrink-0 border-b px-4'>
+          {SCHEDULE_TABS.map((item) => (
+            <TabsTrigger key={item.id} value={item.id}>
+              {translate(item.label)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value='detail' className='min-h-0 flex-1 overflow-y-auto'>
+          <ScheduleDetail schedule={schedule} onEdit={() => setIsEditing(true)} />
+        </TabsContent>
+        <TabsContent value='history' className='min-h-0 flex-1 overflow-y-auto'>
+          <ScheduleHistory schedule={schedule} openRunId={openRunEntry?.id ?? null} onOpen={openRun} />
+        </TabsContent>
+      </Tabs>
+      {isEditing ? <ScheduleDialog schedule={schedule} onClose={() => setIsEditing(false)} /> : null}
+      <DeleteScheduleDialog schedule={schedule} open={isDeleting} onOpenChange={setIsDeleting} />
+    </div>
+  )
+
+  return (
+    <RunSplit
+      side={openRunEntry ? <RunCard key={openRunEntry.id} run={openRunEntry} onClose={() => openRun(null)} /> : null}
+    >
+      {scheduleCard}
+    </RunSplit>
+  )
+}
+
+type RunSplitProps = { side: ReactNode | null; children: ReactNode }
+
+// The schedule card shrinks first: the run card keeps its pixel width when the window narrows.
+const RunSplit = ({ side, children }: RunSplitProps) => {
+  const setRunCardWidth = useSchedules((state) => state.setRunCardWidth)
+
+  const runPanelRef = usePanelRef()
+  const hasSide = side !== null
+  // Read when the run card opens: the library re-registers a panel whose default size changes, which cancels a drag.
+  const runCardWidth = useMemo(() => (hasSide ? useSchedules.getState().runCardWidth : 0), [hasSide])
+
+  const handleLayoutChanged = (_layout: Layout, { isUserInteraction }: LayoutChangedMeta) => {
+    const width = runPanelRef.current?.getSize().inPixels
+    if (isUserInteraction && width) setRunCardWidth(width)
+  }
+
+  return (
+    <ResizablePanelGroup orientation='horizontal' className='h-full' onLayoutChanged={handleLayoutChanged}>
+      <ResizablePanel id='schedule-card' minSize={MIN_SCHEDULE_CARD_WIDTH}>
+        {children}
+      </ResizablePanel>
+      {side === null ? null : (
+        <>
+          <ResizableHandle />
+          <ResizablePanel
+            id='run-card'
+            panelRef={runPanelRef}
+            defaultSize={runCardWidth}
+            minSize={MIN_RUN_CARD_WIDTH}
+            groupResizeBehavior='preserve-pixel-size'
+          >
+            {side}
+          </ResizablePanel>
+        </>
+      )}
+    </ResizablePanelGroup>
+  )
+}

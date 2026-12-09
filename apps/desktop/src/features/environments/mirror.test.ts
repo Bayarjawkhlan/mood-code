@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ChatItem, Project, Thread } from '@/features/workspace/types'
 import {
   applyItemChange,
+  folderMirrorKey,
   isShadowTurnOver,
   mergeHead,
   parseRemoteKey,
@@ -21,6 +22,15 @@ describe('remote keys', () => {
     expect(parseRemoteKey('local-id')).toBeNull()
     expect(parseRemoteKey('~x')).toBeNull()
     expect(parseRemoteKey('env~')).toBeNull()
+  })
+})
+
+describe('folder mirror keys', () => {
+  it('are stable per folder, differ between folders and are safe as a folder name', async () => {
+    const key = await folderMirrorKey('/Users/me/code/app')
+    expect(await folderMirrorKey('/Users/me/code/app')).toBe(key)
+    expect(await folderMirrorKey('/Users/me/code/other')).not.toBe(key)
+    expect(key).toMatch(/^folder-[0-9a-f]{24}$/)
   })
 })
 

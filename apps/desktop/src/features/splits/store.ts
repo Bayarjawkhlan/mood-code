@@ -111,7 +111,8 @@ const parseSplit = (raw: unknown, threads: ReadonlyMap<string, Thread>): Split |
   const { id, threadId, subId, size } = raw as Record<string, unknown>
   if (typeof id !== 'string' || typeof threadId !== 'string') return null
   const thread = threads.get(threadId)
-  if (!thread) return null
+  // Schedule runs open only in the Schedules page's run card.
+  if (!thread || thread.schedule !== undefined) return null
   const knownSub = typeof subId === 'string' && thread.subThreads.some((sub) => sub.id === subId)
   return {
     id,

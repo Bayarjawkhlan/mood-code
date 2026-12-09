@@ -1,6 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
-import { Link } from '@tanstack/react-router'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -8,19 +7,24 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useEnvironments } from '@/features/environments/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { EllipsisIcon, PauseIcon, PencilIcon, PlayIcon, Trash2Icon } from 'lucide-react'
+import { EllipsisIcon, PauseIcon, PencilIcon, PlayIcon, Trash2Icon, TriangleAlertIcon } from 'lucide-react'
+import { useSchedules } from '../store'
 import type { Schedule } from '../types'
-import { runNow, scheduleStatusLabel, setScheduleEnabled } from '../utils'
+import { isEnvironmentMissing, runNow, scheduleStatusLabel, setScheduleEnabled } from '../utils'
 import { DeleteScheduleDialog } from './delete-schedule-dialog'
 import { ScheduleDialog } from './schedule-dialog'
 
-type ScheduleCardProps = { schedule: Schedule }
+type ScheduleCardProps = { schedule: Schedule; isOpen: boolean }
 
-export const ScheduleCard = ({ schedule }: ScheduleCardProps) => {
+export const ScheduleCard = ({ schedule, isOpen }: ScheduleCardProps) => {
   const { t } = useLingui()
+  const openSchedule = useSchedules((state) => state.openSchedule)
+  const isEnvironmentGone = useEnvironments((state) => isEnvironmentMissing(schedule, state.environments))
   useDateFormat()
 
   const [isEditing, setIsEditing] = useState(false)
@@ -29,11 +33,17 @@ export const ScheduleCard = ({ schedule }: ScheduleCardProps) => {
   const { name } = schedule
   const status = scheduleStatusLabel(schedule)
   return (
-    <div className='group/card relative flex min-h-28 flex-col gap-1.5 rounded-lg border bg-card p-3 hover:bg-accent/40'>
-      <Link
-        to='/schedules/$scheduleId'
-        params={{ scheduleId: schedule.id }}
+    <li
+      className={cn(
+        'group/card relative flex flex-col gap-1 rounded-lg border bg-card p-2.5 hover:bg-accent/40 has-data-[state=open]:bg-accent/40',
+        isOpen && 'border-ring/60 bg-accent/60 hover:bg-accent/60'
+      )}
+    >
+      <button
+        type='button'
+        aria-current={isOpen ? 'true' : undefined}
         aria-label={schedule.unread ? t`${name}, ${status}, new run` : t`${name}, ${status}`}
+        onClick={() => openSchedule(schedule.id)}
         className='absolute inset-0 rounded-lg focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none'
       />
       <div className='pointer-events-none flex items-center gap-1.5'>
@@ -43,6 +53,20 @@ export const ScheduleCard = ({ schedule }: ScheduleCardProps) => {
         <span className={cn('min-w-0 flex-1 truncate text-[13px]', schedule.unread && 'font-medium')}>
           {schedule.name}
         </span>
+        {isEnvironmentGone ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <TriangleAlertIcon
+                role='img'
+                aria-label={t`Its environment was removed`}
+                className='pointer-events-auto relative size-3.5 shrink-0 text-amber-500'
+              />
+            </TooltipTrigger>
+            <TooltipContent>
+              <Trans>Its environment was removed, so it runs on This Mac. Edit it to pick another.</Trans>
+            </TooltipContent>
+          </Tooltip>
+        ) : null}
         <DropdownMenu>
           <IconTooltip label={t`Schedule actions`}>
             <DropdownMenuTrigger asChild>
@@ -79,7 +103,7 @@ export const ScheduleCard = ({ schedule }: ScheduleCardProps) => {
       <p className='pointer-events-none line-clamp-2 text-xs text-muted-foreground'>{schedule.description}</p>
       <span
         className={cn(
-          'pointer-events-none mt-auto text-[11px]',
+          'pointer-events-none text-[11px]',
           schedule.enabled ? 'text-foreground' : 'text-muted-foreground'
         )}
       >
@@ -87,6 +111,6 @@ export const ScheduleCard = ({ schedule }: ScheduleCardProps) => {
       </span>
       {isEditing ? <ScheduleDialog schedule={schedule} onClose={() => setIsEditing(false)} /> : null}
       <DeleteScheduleDialog schedule={schedule} open={isDeleting} onOpenChange={setIsDeleting} />
-    </div>
+    </li>
   )
 }

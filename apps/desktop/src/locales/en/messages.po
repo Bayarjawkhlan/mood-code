@@ -16,9 +16,9 @@ msgctxt "home heading, after the project"
 msgid "?"
 msgstr "?"
 
-#: src/features/schedules/components/delete-schedule-dialog.tsx:40
-msgid "“{name}”, its instructions, its chat and its history are removed. The threads of its past runs stay in the thread list. This cannot be undone."
-msgstr "“{name}”, its instructions, its chat and its history are removed. The threads of its past runs stay in the thread list. This cannot be undone."
+#: src/features/schedules/components/delete-schedule-dialog.tsx:31
+msgid "“{name}”, its instructions and its history are removed. The threads of its past runs move to Settings → Archive. This cannot be undone."
+msgstr "“{name}”, its instructions and its history are removed. The threads of its past runs move to Settings → Archive. This cannot be undone."
 
 #: src/features/sidebar/components/delete-thread-dialog.tsx:34
 msgid "“{title}”, its sub-threads and its file checkpoints are removed from Mood Code, and its running turn is stopped. The agent CLI keeps its own transcript files. This cannot be undone."
@@ -153,7 +153,7 @@ msgstr "{author} opened {opened}"
 msgid "{author} opened this pull request · {at}"
 msgstr "{author} opened this pull request · {at}"
 
-#: src/features/environments/compute.ts:118
+#: src/features/environments/compute.ts:148
 msgid "{changed, plural, one {Brought back # changed file from {name}} other {Brought back # changed files from {name}}}"
 msgstr "{changed, plural, one {Brought back # changed file from {name}} other {Brought back # changed files from {name}}}"
 
@@ -166,11 +166,11 @@ msgstr "{changedFiles, plural, one {# file} other {# files}}"
 msgid "{comments, plural, one {# comment} other {# comments}}"
 msgstr "{comments, plural, one {# comment} other {# comments}}"
 
-#: src/features/environments/compute.ts:108
+#: src/features/environments/compute.ts:138
 msgid "{count, plural, one {# file changed here and on {name} during this turn. Yours is kept; compare it with the agent's version.} other {# files changed here and on {name} during this turn. Yours are kept; compare them with the agent's versions.}}"
 msgstr "{count, plural, one {# file changed here and on {name} during this turn. Yours is kept; compare it with the agent's version.} other {# files changed here and on {name} during this turn. Yours are kept; compare them with the agent's versions.}}"
 
-#: src/features/threads/utils.ts:1549
+#: src/features/threads/utils.ts:1550
 msgid "{count, plural, one {# image} other {# images}}"
 msgstr "{count, plural, one {# image} other {# images}}"
 
@@ -206,7 +206,7 @@ msgstr "{count, plural, one {Added {first}} other {Added # themes: {list}}}"
 msgid "{count, plural, one {Move # item to the Trash?} other {Move # items to the Trash?}}"
 msgstr "{count, plural, one {Move # item to the Trash?} other {Move # items to the Trash?}}"
 
-#: src/features/threads/utils.ts:1629
+#: src/features/threads/utils.ts:1630
 msgid "{count} done"
 msgstr "{count} done"
 
@@ -214,19 +214,19 @@ msgstr "{count} done"
 msgid "{count} earlier items are only on {name}."
 msgstr "{count} earlier items are only on {name}."
 
-#: src/features/threads/utils.ts:1631
+#: src/features/threads/utils.ts:1632
 msgid "{count} failed"
 msgstr "{count} failed"
 
-#: src/features/threads/utils.ts:1633
+#: src/features/threads/utils.ts:1634
 msgid "{count} stopped"
 msgstr "{count} stopped"
 
-#: src/features/threads/utils.ts:1627
+#: src/features/threads/utils.ts:1628
 msgid "{count} working"
 msgstr "{count} working"
 
-#: src/features/environments/compute.ts:385
+#: src/features/environments/compute.ts:417
 msgid "{cpus, plural, one {# CPU} other {# CPUs}}"
 msgstr "{cpus, plural, one {# CPU} other {# CPUs}}"
 
@@ -247,7 +247,7 @@ msgstr "{days}d {restHours}h"
 msgid "{detail} Install runs <0/>"
 msgstr "{detail} Install runs <0/>"
 
-#: src/features/schedules/components/schedule-summary.tsx:45
+#: src/features/schedules/components/schedule-detail.tsx:52
 msgid "{displayName} (turned off)"
 msgstr "{displayName} (turned off)"
 
@@ -255,7 +255,7 @@ msgstr "{displayName} (turned off)"
 msgid "{displayName} is signed in"
 msgstr "{displayName} is signed in"
 
-#: src/features/schedules/utils.ts:301
+#: src/features/schedules/utils.ts:317
 msgid "{displayName} is turned off in Settings → Providers"
 msgstr "{displayName} is turned off in Settings → Providers"
 
@@ -280,7 +280,7 @@ msgstr "{duration} ago"
 msgid "{failed} of {total} failed"
 msgstr "{failed} of {total} failed"
 
-#: src/features/environments/compute.ts:388
+#: src/features/environments/compute.ts:420
 msgid "{free} GB free · {cores}"
 msgstr "{free} GB free · {cores}"
 
@@ -302,7 +302,7 @@ msgstr "{id} is already in the list"
 msgid "{imported, plural, one {Imported # paused schedule} other {Imported # paused schedules}}"
 msgstr "{imported, plural, one {Imported # paused schedule} other {Imported # paused schedules}}"
 
-#: src/features/threads/utils.ts:1206
+#: src/features/threads/utils.ts:1207
 msgid "{instanceName} cannot take over a running thread; start a new thread to use it"
 msgstr "{instanceName} cannot take over a running thread; start a new thread to use it"
 
@@ -368,7 +368,7 @@ msgstr "{matches, plural, one {# result} other {# results}}"
 msgid "{megabytes} MB"
 msgstr "{megabytes} MB"
 
-#: src/features/schedules/utils.ts:426
+#: src/features/schedules/utils.ts:449
 msgid "{minutes, plural, one {no one answered an approval within # minute} other {no one answered an approval within # minutes}}"
 msgstr "{minutes, plural, one {no one answered an approval within # minute} other {no one answered an approval within # minutes}}"
 
@@ -406,11 +406,11 @@ msgstr "{name} (diff)"
 msgid "{name} {version} is installed"
 msgstr "{name} {version} is installed"
 
-#: src/features/remote/utils.ts:1203
+#: src/features/remote/utils.ts:1208
 msgid "{name} can no longer connect"
 msgstr "{name} can no longer connect"
 
-#: src/features/remote/utils.ts:1150
+#: src/features/remote/utils.ts:1155
 msgid "{name} connected"
 msgstr "{name} connected"
 
@@ -442,10 +442,6 @@ msgstr "{name} has no build for this Mac. Add it as a custom formatter below."
 msgid "{name} has no fast mode."
 msgstr "{name} has no fast mode."
 
-#: src/features/schedules/utils.ts:590
-msgid "{name} instructions"
-msgstr "{name} instructions"
-
 #: src/features/simulators/utils.ts:114
 msgid "{name} is already running"
 msgstr "{name} is already running"
@@ -454,7 +450,7 @@ msgstr "{name} is already running"
 msgid "{name} is booted"
 msgstr "{name} is booted"
 
-#: src/features/environments/compute.ts:82
+#: src/features/environments/compute.ts:111
 msgid "{name} is connected by a pairing link. Running here needs SSH for now."
 msgstr "{name} is connected by a pairing link. Running here needs SSH for now."
 
@@ -475,7 +471,7 @@ msgstr "{name} is not installed"
 msgid "{name} is not installed."
 msgstr "{name} is not installed."
 
-#: src/features/environments/compute.ts:83
+#: src/features/environments/compute.ts:112
 msgid "{name} is offline."
 msgstr "{name} is offline."
 
@@ -499,15 +495,15 @@ msgstr "{name} uses the editor’s file or selection. Open a file, or select tex
 msgid "{name} was not installed"
 msgstr "{name} was not installed"
 
-#: src/features/environments/compute.ts:366
+#: src/features/environments/compute.ts:398
 msgid "{name} went offline during this turn. Nothing from it was applied here."
 msgstr "{name} went offline during this turn. Nothing from it was applied here."
 
-#: src/features/schedules/components/schedule-card.tsx:36
+#: src/features/schedules/components/schedule-card.tsx:45
 msgid "{name}, {status}"
 msgstr "{name}, {status}"
 
-#: src/features/schedules/components/schedule-card.tsx:36
+#: src/features/schedules/components/schedule-card.tsx:45
 msgid "{name}, {status}, new run"
 msgstr "{name}, {status}, new run"
 
@@ -516,7 +512,7 @@ msgid "{name}: {message}"
 msgstr "{name}: {message}"
 
 #: src/features/environments/utils.ts:144
-#: src/features/schedules/utils.ts:276
+#: src/features/schedules/utils.ts:292
 msgid "{name}: {reason}"
 msgstr "{name}: {reason}"
 
@@ -603,7 +599,7 @@ msgstr "{size} MB"
 msgid "{size} px"
 msgstr "{size} px"
 
-#: src/features/threads/utils.ts:1163
+#: src/features/threads/utils.ts:1164
 msgid "{sourceTitle} (fork)"
 msgstr "{sourceTitle} (fork)"
 
@@ -668,7 +664,7 @@ msgstr "{title} is now {spoken}. The other command has no shortcut."
 msgid "{title} keeps its shortcut"
 msgstr "{title} keeps its shortcut"
 
-#: src/features/inbox/components/inbox-row.tsx:63
+#: src/features/inbox/components/inbox-row.tsx:72
 msgid "{title}, {projectName}, {status}"
 msgstr "{title}, {projectName}, {status}"
 
@@ -702,9 +698,231 @@ msgstr "{weekday}s at {time}"
 msgid "{years}y ago"
 msgstr "{years}y ago"
 
-#: src/features/threads/utils.ts:935
+#: src/features/threads/utils.ts:936
 msgid "/, the home folder and hidden folders in it are never granted; the agent gets the path only."
 msgstr "/, the home folder and hidden folders in it are never granted; the agent gets the path only."
+
+#: src/features/schedules/constants.ts:103
+msgid "# Daily change review\n"
+"\n"
+"Review today's commits in the repository in this folder like a careful senior reviewer.\n"
+"\n"
+"## Steps\n"
+"\n"
+"1. List today's commits on every local branch (`git log --since=midnight --all`).\n"
+"2. For each commit, read the diff and look for:\n"
+"   - correctness bugs: wrong conditions, missed edge cases, error handling, races;\n"
+"   - user experience problems: confusing text, missing loading or empty states, broken keyboard use;\n"
+"   - test gaps: changed behaviour with no test that covers it.\n"
+"\n"
+"## Report\n"
+"\n"
+"- One section per commit with its hash and title, then the findings, most serious first, each with the file and line.\n"
+"- Leave out commits with nothing to report, and say so at the end.\n"
+"\n"
+"Report what you find; do not change, commit or delete anything unless the instructions above say otherwise."
+msgstr "# Daily change review\n"
+"\n"
+"Review today's commits in the repository in this folder like a careful senior reviewer.\n"
+"\n"
+"## Steps\n"
+"\n"
+"1. List today's commits on every local branch (`git log --since=midnight --all`).\n"
+"2. For each commit, read the diff and look for:\n"
+"   - correctness bugs: wrong conditions, missed edge cases, error handling, races;\n"
+"   - user experience problems: confusing text, missing loading or empty states, broken keyboard use;\n"
+"   - test gaps: changed behaviour with no test that covers it.\n"
+"\n"
+"## Report\n"
+"\n"
+"- One section per commit with its hash and title, then the findings, most serious first, each with the file and line.\n"
+"- Leave out commits with nothing to report, and say so at the end.\n"
+"\n"
+"Report what you find; do not change, commit or delete anything unless the instructions above say otherwise."
+
+#: src/features/schedules/constants.ts:128
+msgid "# Dependency updates\n"
+"\n"
+"Find the outdated dependencies of the project in this folder and say which upgrades are safe.\n"
+"\n"
+"## Steps\n"
+"\n"
+"1. Run the package manager's outdated command for every package file in the repository.\n"
+"2. For each outdated package, read its changelog or release notes between the current and the latest version.\n"
+"3. Sort the upgrades into safe (patch and minor releases without breaking changes) and needs work (major releases or breaking changes), and say what would break.\n"
+"\n"
+"## Report\n"
+"\n"
+"- A table of package, current version, latest version and safe or needs work.\n"
+"- For each upgrade that needs work, the breaking changes that affect this project.\n"
+"- The exact commands to apply the safe upgrades.\n"
+"\n"
+"Report what you find; do not change, commit or delete anything unless the instructions above say otherwise."
+msgstr "# Dependency updates\n"
+"\n"
+"Find the outdated dependencies of the project in this folder and say which upgrades are safe.\n"
+"\n"
+"## Steps\n"
+"\n"
+"1. Run the package manager's outdated command for every package file in the repository.\n"
+"2. For each outdated package, read its changelog or release notes between the current and the latest version.\n"
+"3. Sort the upgrades into safe (patch and minor releases without breaking changes) and needs work (major releases or breaking changes), and say what would break.\n"
+"\n"
+"## Report\n"
+"\n"
+"- A table of package, current version, latest version and safe or needs work.\n"
+"- For each upgrade that needs work, the breaking changes that affect this project.\n"
+"- The exact commands to apply the safe upgrades.\n"
+"\n"
+"Report what you find; do not change, commit or delete anything unless the instructions above say otherwise."
+
+#: src/features/schedules/constants.ts:176
+msgid "# Flaky test hunt\n"
+"\n"
+"Find tests in the project in this folder that pass and fail without a code change.\n"
+"\n"
+"## Steps\n"
+"\n"
+"1. Find the test command (README, `package.json`, `Cargo.toml` or the Makefile).\n"
+"2. Run the whole suite three times in a row, and note every test that failed in at least one run but not in all.\n"
+"3. For each flaky test, read it and guess the cause: timing, shared state, test order, network or the clock.\n"
+"\n"
+"## Report\n"
+"\n"
+"- Each flaky test with its file, how many of the three runs it failed and the likely cause.\n"
+"- Tests that failed in every run, listed separately as real failures.\n"
+"- Say so plainly when nothing was flaky.\n"
+"\n"
+"Report what you find; do not change, commit or delete anything unless the instructions above say otherwise."
+msgstr "# Flaky test hunt\n"
+"\n"
+"Find tests in the project in this folder that pass and fail without a code change.\n"
+"\n"
+"## Steps\n"
+"\n"
+"1. Find the test command (README, `package.json`, `Cargo.toml` or the Makefile).\n"
+"2. Run the whole suite three times in a row, and note every test that failed in at least one run but not in all.\n"
+"3. For each flaky test, read it and guess the cause: timing, shared state, test order, network or the clock.\n"
+"\n"
+"## Report\n"
+"\n"
+"- Each flaky test with its file, how many of the three runs it failed and the likely cause.\n"
+"- Tests that failed in every run, listed separately as real failures.\n"
+"- Say so plainly when nothing was flaky.\n"
+"\n"
+"Report what you find; do not change, commit or delete anything unless the instructions above say otherwise."
+
+#: src/features/schedules/constants.ts:78
+msgid "# Release readiness\n"
+"\n"
+"Decide how ready the repository in this folder is for a release and summarise the risks.\n"
+"\n"
+"## Steps\n"
+"\n"
+"1. Read the commits since the last release tag (`git describe --tags --abbrev=0`), or the last two weeks when there is no tag.\n"
+"2. Run the build and the test suite and note anything that fails.\n"
+"3. Check for open TODOs, debug code, disabled tests and version numbers that were not bumped in the changed files.\n"
+"4. Check that the changelog or release notes cover the user-visible changes.\n"
+"\n"
+"## Report\n"
+"\n"
+"- A one-line verdict: ready, ready with risks, or not ready.\n"
+"- The changes in this release, grouped by area.\n"
+"- Each risk with its file, how bad it is and what would fix it.\n"
+"\n"
+"Report what you find; do not change, commit or delete anything unless the instructions above say otherwise."
+msgstr "# Release readiness\n"
+"\n"
+"Decide how ready the repository in this folder is for a release and summarise the risks.\n"
+"\n"
+"## Steps\n"
+"\n"
+"1. Read the commits since the last release tag (`git describe --tags --abbrev=0`), or the last two weeks when there is no tag.\n"
+"2. Run the build and the test suite and note anything that fails.\n"
+"3. Check for open TODOs, debug code, disabled tests and version numbers that were not bumped in the changed files.\n"
+"4. Check that the changelog or release notes cover the user-visible changes.\n"
+"\n"
+"## Report\n"
+"\n"
+"- A one-line verdict: ready, ready with risks, or not ready.\n"
+"- The changes in this release, grouped by area.\n"
+"- Each risk with its file, how bad it is and what would fix it.\n"
+"\n"
+"Report what you find; do not change, commit or delete anything unless the instructions above say otherwise."
+
+#: src/features/schedules/constants.ts:152
+msgid "# Stale branch cleanup\n"
+"\n"
+"List the branches of the repository in this folder that can be deleted.\n"
+"\n"
+"## Steps\n"
+"\n"
+"1. Run `git fetch --prune` and list local and remote branches with the date of their last commit.\n"
+"2. Mark branches already merged into the default branch.\n"
+"3. Mark branches with no commits in the last 60 days that are not merged, with their last commit's author and title.\n"
+"\n"
+"## Report\n"
+"\n"
+"- **Merged**: branches that are safe to delete.\n"
+"- **Abandoned**: unmerged branches with no recent work, with what each holds, so the owner can decide.\n"
+"- The commands that would delete the merged ones, for the owner to run.\n"
+"\n"
+"Report what you find; do not change, commit or delete anything unless the instructions above say otherwise."
+msgstr "# Stale branch cleanup\n"
+"\n"
+"List the branches of the repository in this folder that can be deleted.\n"
+"\n"
+"## Steps\n"
+"\n"
+"1. Run `git fetch --prune` and list local and remote branches with the date of their last commit.\n"
+"2. Mark branches already merged into the default branch.\n"
+"3. Mark branches with no commits in the last 60 days that are not merged, with their last commit's author and title.\n"
+"\n"
+"## Report\n"
+"\n"
+"- **Merged**: branches that are safe to delete.\n"
+"- **Abandoned**: unmerged branches with no recent work, with what each holds, so the owner can decide.\n"
+"- The commands that would delete the merged ones, for the owner to run.\n"
+"\n"
+"Report what you find; do not change, commit or delete anything unless the instructions above say otherwise."
+
+#: src/features/schedules/constants.ts:53
+msgid "# Weekday repo audit\n"
+"\n"
+"Audit the health of the repository in this folder and write a short report.\n"
+"\n"
+"## Steps\n"
+"\n"
+"1. Run the project's install and test commands (look in the README, `package.json`, `Cargo.toml` or the Makefile). List every failing test with its error.\n"
+"2. List dependencies that are outdated, deprecated or have known security advisories, using the package manager's own audit or outdated command.\n"
+"3. Look at uncommitted changes and branches with recent commits that are not merged. Flag changes that look risky: large deletions, edited migrations, changed secrets or config, code without tests.\n"
+"\n"
+"## Report\n"
+"\n"
+"- **Tests**: passing or failing, with the failures.\n"
+"- **Dependencies**: what needs attention, most urgent first.\n"
+"- **Risky changes**: each with the file and why.\n"
+"- End with the three things to do first.\n"
+"\n"
+"Report what you find; do not change, commit or delete anything unless the instructions above say otherwise."
+msgstr "# Weekday repo audit\n"
+"\n"
+"Audit the health of the repository in this folder and write a short report.\n"
+"\n"
+"## Steps\n"
+"\n"
+"1. Run the project's install and test commands (look in the README, `package.json`, `Cargo.toml` or the Makefile). List every failing test with its error.\n"
+"2. List dependencies that are outdated, deprecated or have known security advisories, using the package manager's own audit or outdated command.\n"
+"3. Look at uncommitted changes and branches with recent commits that are not merged. Flag changes that look risky: large deletions, edited migrations, changed secrets or config, code without tests.\n"
+"\n"
+"## Report\n"
+"\n"
+"- **Tests**: passing or failing, with the failures.\n"
+"- **Dependencies**: what needs attention, most urgent first.\n"
+"- **Risky changes**: each with the file and why.\n"
+"- End with the three things to do first.\n"
+"\n"
+"Report what you find; do not change, commit or delete anything unless the instructions above say otherwise."
 
 #: src/features/issues/components/issue-row.tsx:36
 msgid "#{number} · updated {age}"
@@ -787,12 +1005,16 @@ msgid "A favicon, app icon or logo found in the folder, or one you pick; else th
 msgstr "A favicon, app icon or logo found in the folder, or one you pick; else the short name."
 
 #: src/features/settings/constants.ts:634
-msgid "A finished schedule run moves to Settled; its schedule’s history still opens it."
-msgstr "A finished schedule run moves to Settled; its schedule’s history still opens it."
+msgid "A finished schedule run is marked settled. Runs live only in their schedule’s History either way."
+msgstr "A finished schedule run is marked settled. Runs live only in their schedule’s History either way."
 
 #: src/features/files/utils.ts:220
 msgid "A name cannot contain a slash."
 msgstr "A name cannot contain a slash."
+
+#: src/features/schedules/components/folder-chip.tsx:20
+msgid "A new scratch folder each run"
+msgstr "A new scratch folder each run"
 
 #: src/features/settings/constants.ts:470
 msgid "A newly opened diff tab leaves out changes that only touch spaces, tabs or line breaks."
@@ -807,6 +1029,11 @@ msgstr "A phone connects to one of these on port {0}."
 msgid "A project’s Prettier or Biome in node_modules wins over everything else. Open a project to see what it has."
 msgstr "A project’s Prettier or Biome in node_modules wins over everything else. Open a project to see what it has."
 
+#: src/features/schedules/constants.ts:76
+msgid "A release risk summary from the current state."
+msgstr "A release risk summary from the current state."
+
+#: src/features/schedules/components/schedule-history.tsx:72
 #: src/features/sidebar/components/thread-hover-card.tsx:67
 msgid "a removed environment"
 msgstr "a removed environment"
@@ -815,9 +1042,9 @@ msgstr "a removed environment"
 msgid "A removed project"
 msgstr "A removed project"
 
-#: src/routes/schedules.tsx:52
-msgid "A schedule runs an agent on its own at set times, like a morning summary or a nightly check. Each run is a thread you can open."
-msgstr "A schedule runs an agent on its own at set times, like a morning summary or a nightly check. Each run is a thread you can open."
+#: src/features/schedules/components/schedules-sidebar.tsx:48
+msgid "A schedule runs an agent on its own at set times, like a morning summary or a nightly check."
+msgstr "A schedule runs an agent on its own at set times, like a morning summary or a nightly check."
 
 #: src/features/settings/constants.ts:321
 msgid "A terminal you are not looking at rings its bell, as many tools do when a long command ends."
@@ -859,7 +1086,7 @@ msgstr "about version update updates upgrade release releases release notes chan
 msgid "Accent"
 msgstr "Accent"
 
-#: src/features/schedules/components/schedule-summary.tsx:82
+#: src/features/schedules/components/schedule-detail.tsx:100
 msgid "Access"
 msgstr "Access"
 
@@ -873,8 +1100,8 @@ msgstr "Access level"
 msgid "Access revoked"
 msgstr "Access revoked"
 
-#: src/features/schedules/components/schedule-summary.tsx:54
-#: src/features/schedules/components/schedule-summary.tsx:57
+#: src/features/schedules/components/schedule-panel.tsx:47
+#: src/features/schedules/components/schedule-panel.tsx:50
 msgid "Active"
 msgstr "Active"
 
@@ -1039,7 +1266,7 @@ msgstr "Address or link"
 msgid "Addresses"
 msgstr "Addresses"
 
-#: src/features/schedules/components/schedule-summary.tsx:76
+#: src/features/schedules/components/schedule-detail.tsx:94
 msgid "Agent"
 msgstr "Agent"
 
@@ -1047,7 +1274,7 @@ msgstr "Agent"
 msgid "Agent and model"
 msgstr "Agent and model"
 
-#: src/features/schedules/components/schedule-dialog.tsx:202
+#: src/features/schedules/components/schedule-dialog.tsx:319
 msgid "Agent, model and access"
 msgstr "Agent, model and access"
 
@@ -1109,7 +1336,7 @@ msgstr "All providers"
 msgid "Allow"
 msgstr "Allow"
 
-#: src/features/inbox/components/inbox-row.tsx:174
+#: src/features/inbox/components/inbox-row.tsx:187
 #: src/features/threads/components/request-panel.tsx:354
 msgid "Allow {tool}?"
 msgstr "Allow {tool}?"
@@ -1127,7 +1354,7 @@ msgstr "Allow for this thread"
 msgid "Allow mobile connections"
 msgstr "Allow mobile connections"
 
-#: src/features/inbox/components/inbox-row.tsx:184
+#: src/features/inbox/components/inbox-row.tsx:197
 #: src/features/threads/components/request-panel.tsx:299
 msgid "Allow once"
 msgstr "Allow once"
@@ -1169,9 +1396,9 @@ msgstr "Amending…"
 msgid "An agent asks for your approval or has a question."
 msgstr "An agent asks for your approval or has a question."
 
-#: src/features/schedules/components/schedule-dialog.tsx:122
-msgid "An agent runs the instructions on its own at the set times, as a new thread each time."
-msgstr "An agent runs the instructions on its own at the set times, as a new thread each time."
+#: src/features/schedules/components/schedule-dialog.tsx:188
+msgid "An agent runs the instructions on its own at the set times. Each run is listed in History."
+msgstr "An agent runs the instructions on its own at the set times. Each run is listed in History."
 
 #: src/features/shortcuts/components/key-conflicts.tsx:45
 msgid "and"
@@ -1537,9 +1764,10 @@ msgstr "Cached input"
 #: src/features/remote/components/devices-section.tsx:309
 #: src/features/review-notes/components/note-card.tsx:121
 #: src/features/saved-prompts/components/saved-prompt-dialog.tsx:194
-#: src/features/schedules/components/delete-schedule-dialog.tsx:48
+#: src/features/schedules/components/delete-schedule-dialog.tsx:39
 #: src/features/schedules/components/import-dialog.tsx:112
-#: src/features/schedules/components/schedule-dialog.tsx:219
+#: src/features/schedules/components/schedule-dialog.tsx:336
+#: src/features/schedules/components/schedule-dialog.tsx:356
 #: src/features/scripts/components/script-dialog.tsx:206
 #: src/features/settings/components/add-provider-dialog.tsx:197
 #: src/features/settings/components/provider-detail.tsx:378
@@ -1673,6 +1901,10 @@ msgstr "Cheapest is fast and low-cost. Pick Claude or Codex above to choose anot
 #: src/features/source-control/components/source-control-section.tsx:75
 msgid "Check again"
 msgstr "Check again"
+
+#: src/features/schedules/constants.ts:51
+msgid "Check dependencies, failing tests and risky open changes."
+msgstr "Check dependencies, failing tests and risky open changes."
 
 #: src/features/updates/components/about-section.tsx:113
 msgid "Check for a newer version of Mood Code."
@@ -1833,6 +2065,10 @@ msgstr "Choose file"
 msgid "Choose file…"
 msgstr "Choose file…"
 
+#: src/features/schedules/components/schedule-dialog.tsx:267
+msgid "Choose folder…"
+msgstr "Choose folder…"
+
 #: src/features/scripts/components/script-dialog.tsx:118
 #: src/features/settings/components/project-page.tsx:422
 msgid "Choose icon"
@@ -1846,7 +2082,6 @@ msgstr "Choose model"
 msgid "Choose Model…"
 msgstr "Choose Model…"
 
-#: src/features/schedules/components/schedule-dialog.tsx:195
 #: src/features/settings/components/add-provider-dialog.tsx:244
 msgid "Choose…"
 msgstr "Choose…"
@@ -1927,7 +2162,7 @@ msgstr "Close {label}"
 msgid "Close {title}"
 msgstr "Close {title}"
 
-#: src/features/splits/utils.ts:51
+#: src/features/splits/utils.ts:44
 msgid "Close a split, the right panel or the right sidebar to add another."
 msgstr "Close a split, the right panel or the right sidebar to add another."
 
@@ -1991,6 +2226,11 @@ msgstr "Close tab"
 #: src/features/terminal/components/terminal-tab.tsx:175
 msgid "Close Terminal"
 msgstr "Close Terminal"
+
+#: src/features/schedules/components/run-card.tsx:41
+#: src/features/schedules/components/run-card.tsx:42
+msgid "Close the run"
+msgstr "Close the run"
 
 #: src/features/terminal/components/terminal-panel.tsx:192
 msgid "Close this terminal?"
@@ -2427,24 +2667,24 @@ msgstr "Cost by type"
 msgid "Could not add the provider"
 msgstr "Could not add the provider"
 
-#: src/features/remote/utils.ts:1196
+#: src/features/remote/utils.ts:1201
 msgid "Could not answer the phone"
 msgstr "Could not answer the phone"
 
-#: src/features/threads/utils.ts:958
-#: src/features/threads/utils.ts:976
+#: src/features/threads/utils.ts:959
+#: src/features/threads/utils.ts:977
 msgid "Could not answer: {reason}"
 msgstr "Could not answer: {reason}"
 
-#: src/features/threads/utils.ts:1223
+#: src/features/threads/utils.ts:1224
 msgid "Could not apply the model options: {reason}"
 msgstr "Could not apply the model options: {reason}"
 
-#: src/features/schedules/utils.ts:644
+#: src/features/schedules/utils.ts:774
 msgid "Could not apply the proposal: {detail}"
 msgstr "Could not apply the proposal: {detail}"
 
-#: src/features/schedules/utils.ts:634
+#: src/features/schedules/utils.ts:763
 msgid "Could not ask for improvements: {detail}"
 msgstr "Could not ask for improvements: {detail}"
 
@@ -2456,11 +2696,11 @@ msgstr "Could not attach the image: {reason}"
 msgid "Could not attach: {reason}"
 msgstr "Could not attach: {reason}"
 
-#: src/features/environments/compute.ts:165
+#: src/features/environments/compute.ts:195
 msgid "Could not bring the changes back from {name}; nothing was applied. {reason}"
 msgstr "Could not bring the changes back from {name}; nothing was applied. {reason}"
 
-#: src/features/remote/utils.ts:1173
+#: src/features/remote/utils.ts:1178
 msgid "Could not change mobile connections"
 msgstr "Could not change mobile connections"
 
@@ -2490,7 +2730,7 @@ msgstr "Could not check the sign-in: {detail}"
 msgid "Could not clear the terminal history"
 msgstr "Could not clear the terminal history"
 
-#: src/features/remote/utils.ts:1227
+#: src/features/remote/utils.ts:1232
 #: src/features/response-links/components/code-block-frame.tsx:26
 msgid "Could not copy the code"
 msgstr "Could not copy the code"
@@ -2500,7 +2740,7 @@ msgstr "Could not copy the code"
 msgid "Could not copy the command"
 msgstr "Could not copy the command"
 
-#: src/features/remote/utils.ts:1221
+#: src/features/remote/utils.ts:1226
 msgid "Could not copy the link"
 msgstr "Could not copy the link"
 
@@ -2536,7 +2776,7 @@ msgstr "Could not delete the worktree"
 msgid "Could not discard changes"
 msgstr "Could not discard changes"
 
-#: src/features/schedules/utils.ts:644
+#: src/features/schedules/utils.ts:774
 msgid "Could not discard the proposal: {detail}"
 msgstr "Could not discard the proposal: {detail}"
 
@@ -2544,7 +2784,7 @@ msgstr "Could not discard the proposal: {detail}"
 msgid "Could not download the dictation model"
 msgstr "Could not download the dictation model"
 
-#: src/features/threads/utils.ts:1095
+#: src/features/threads/utils.ts:1096
 msgid "Could not edit from here: {reason}"
 msgstr "Could not edit from here: {reason}"
 
@@ -2556,7 +2796,7 @@ msgstr "Could not erase {name}"
 msgid "Could not find the definition: {reason}"
 msgstr "Could not find the definition: {reason}"
 
-#: src/features/threads/utils.ts:1186
+#: src/features/threads/utils.ts:1187
 msgid "Could not fork: {reason}"
 msgstr "Could not fork: {reason}"
 
@@ -2564,13 +2804,21 @@ msgstr "Could not fork: {reason}"
 msgid "Could not format {file}"
 msgstr "Could not format {file}"
 
-#: src/features/schedules/utils.ts:572
+#: src/features/schedules/utils.ts:622
 msgid "Could not import {name}: {detail}"
 msgstr "Could not import {name}: {detail}"
+
+#: src/features/schedules/utils.ts:703
+msgid "Could not improve the instructions"
+msgstr "Could not improve the instructions"
 
 #: src/features/formatter/utils.ts:141
 msgid "Could not install {name}"
 msgstr "Could not install {name}"
+
+#: src/features/schedules/utils.ts:696
+msgid "Could not keep the proposal: {detail}"
+msgstr "Could not keep the proposal: {detail}"
 
 #: src/features/models/components/picker-models.tsx:108
 msgid "Could not load the model list."
@@ -2593,7 +2841,7 @@ msgid "Could not open the IDE window"
 msgstr "Could not open the IDE window"
 
 #: src/features/language-server/extensions.tsx:416
-#: src/features/remote/utils.ts:1234
+#: src/features/remote/utils.ts:1239
 #: src/features/simulators/utils.ts:202
 #: src/features/source-control/utils.ts:168
 msgid "Could not open the page"
@@ -2607,10 +2855,6 @@ msgstr "Could not open the picker: {reason}"
 msgid "Could not open the project's notes: {reason}"
 msgstr "Could not open the project's notes: {reason}"
 
-#: src/routes/schedules_.$scheduleId.tsx:59
-msgid "Could not open the schedule’s chat: {detail}"
-msgstr "Could not open the schedule’s chat: {detail}"
-
 #: src/features/editor/utils.ts:644
 #: src/features/files/utils.ts:309
 msgid "Could not paste: {reason}"
@@ -2620,7 +2864,7 @@ msgstr "Could not paste: {reason}"
 msgid "Could not quit: {reason}"
 msgstr "Could not quit: {reason}"
 
-#: src/features/schedules/utils.ts:260
+#: src/features/schedules/utils.ts:265
 msgid "Could not read the instructions: {detail}"
 msgstr "Could not read the instructions: {detail}"
 
@@ -2640,7 +2884,7 @@ msgstr "Could not remove {name}"
 msgid "Could not remove the environment"
 msgstr "Could not remove the environment"
 
-#: src/features/schedules/utils.ts:548
+#: src/features/schedules/utils.ts:597
 msgid "Could not remove the schedule folder: {detail}"
 msgstr "Could not remove the schedule folder: {detail}"
 
@@ -2648,7 +2892,7 @@ msgstr "Could not remove the schedule folder: {detail}"
 msgid "Could not rename the environment"
 msgstr "Could not rename the environment"
 
-#: src/features/remote/utils.ts:1214
+#: src/features/remote/utils.ts:1219
 msgid "Could not reset the pairing key"
 msgstr "Could not reset the pairing key"
 
@@ -2656,11 +2900,11 @@ msgstr "Could not reset the pairing key"
 msgid "Could not reveal {name}: {reason}"
 msgstr "Could not reveal {name}: {reason}"
 
-#: src/features/remote/utils.ts:1205
+#: src/features/remote/utils.ts:1210
 msgid "Could not revoke the device"
 msgstr "Could not revoke the device"
 
-#: src/features/environments/compute.ts:265
+#: src/features/environments/compute.ts:297
 msgid "Could not run this turn on {name}: {reason}"
 msgstr "Could not run this turn on {name}: {reason}"
 
@@ -2676,7 +2920,7 @@ msgstr "Could not save the environment"
 msgid "Could not save the models"
 msgstr "Could not save the models"
 
-#: src/features/schedules/components/schedule-dialog.tsx:102
+#: src/features/schedules/components/schedule-dialog.tsx:160
 msgid "Could not save the schedule: {detail}"
 msgstr "Could not save the schedule: {detail}"
 
@@ -2685,7 +2929,7 @@ msgstr "Could not save the schedule: {detail}"
 msgid "Could not save: {reason}"
 msgstr "Could not save: {reason}"
 
-#: src/features/threads/utils.ts:1451
+#: src/features/threads/utils.ts:1452
 msgid "Could not schedule the resume: {reason}"
 msgstr "Could not schedule the resume: {reason}"
 
@@ -2701,7 +2945,7 @@ msgstr "Could not snapshot the files before this prompt"
 msgid "Could not stage"
 msgstr "Could not stage"
 
-#: src/features/remote/utils.ts:1182
+#: src/features/remote/utils.ts:1187
 msgid "Could not start pairing"
 msgstr "Could not start pairing"
 
@@ -2714,7 +2958,7 @@ msgstr "Could not start the terminal"
 msgid "Could not stop: {reason}"
 msgstr "Could not stop: {reason}"
 
-#: src/features/threads/utils.ts:1214
+#: src/features/threads/utils.ts:1215
 msgid "Could not switch instances: {reason}"
 msgstr "Could not switch instances: {reason}"
 
@@ -2758,6 +3002,10 @@ msgstr "Could not use that vault folder: {reason}"
 #: src/features/pull-requests/constants.ts:74
 msgid "Create a merge commit"
 msgstr "Create a merge commit"
+
+#: src/routes/schedules.tsx:93
+msgid "Create a schedule, or start from a template, with the buttons on the left."
+msgstr "Create a schedule, or start from a template, with the buttons on the left."
 
 #: src/features/git/components/branch-picker.tsx:64
 msgid "Create and switch"
@@ -2829,7 +3077,7 @@ msgstr "current"
 msgid "Current checkout"
 msgstr "Current checkout"
 
-#: src/features/schedules/constants.ts:9
+#: src/features/schedules/constants.ts:10
 #: src/features/settings/components/provider-models.tsx:196
 #: src/features/themes/components/theme-editor-dialog.tsx:188
 #: src/features/themes/components/theme-picker.tsx:57
@@ -2876,13 +3124,17 @@ msgstr "Cut"
 msgid "Cut file"
 msgstr "Cut file"
 
-#: src/features/schedules/constants.ts:6
+#: src/features/schedules/constants.ts:7
 msgid "Daily"
 msgstr "Daily"
 
 #: src/features/schedules/utils.ts:61
 msgid "Daily at {time}"
 msgstr "Daily at {time}"
+
+#: src/features/schedules/constants.ts:100
+msgid "Daily change review"
+msgstr "Daily change review"
 
 #: src/features/usage/components/spend-view.tsx:59
 msgid "Daily cost"
@@ -2968,18 +3220,16 @@ msgstr "Definitions"
 #: src/features/formatter/components/custom-formatter-list.tsx:124
 #: src/features/memory/components/memory-section.tsx:287
 #: src/features/saved-prompts/components/saved-prompts-section.tsx:83
-#: src/features/schedules/components/delete-schedule-dialog.tsx:51
+#: src/features/schedules/components/delete-schedule-dialog.tsx:42
 #: src/features/scripts/components/script-list.tsx:111
 #: src/features/settings/components/archive-section.tsx:139
 #: src/features/settings/components/provider-detail.tsx:348
 #: src/features/settings/components/provider-detail.tsx:381
 #: src/features/sidebar/components/delete-thread-dialog.tsx:62
-#: src/features/sidebar/components/thread-row.tsx:305
+#: src/features/sidebar/components/thread-row.tsx:300
 #: src/features/themes/components/theme-picker.tsx:169
 #: src/features/themes/components/theme-picker.tsx:202
 #: src/features/themes/components/theme-preview.tsx:124
-#: src/routes/schedules_.$scheduleId.tsx:94
-#: src/routes/schedules_.$scheduleId.tsx:95
 msgid "Delete"
 msgstr "Delete"
 
@@ -3040,7 +3290,7 @@ msgstr "Delete the branch after merging"
 msgid "Delete the worktree and lose {changes}? This cannot be undone."
 msgstr "Delete the worktree and lose {changes}? This cannot be undone."
 
-#: src/features/schedules/components/delete-schedule-dialog.tsx:37
+#: src/features/schedules/components/delete-schedule-dialog.tsx:28
 msgid "Delete this schedule?"
 msgstr "Delete this schedule?"
 
@@ -3071,7 +3321,8 @@ msgstr "Delete worktree"
 msgid "Delete worktree…"
 msgstr "Delete worktree…"
 
-#: src/features/schedules/components/schedule-card.tsx:74
+#: src/features/schedules/components/schedule-card.tsx:98
+#: src/features/schedules/components/schedule-panel.tsx:72
 msgid "Delete…"
 msgstr "Delete…"
 
@@ -3097,7 +3348,7 @@ msgstr "Deleted {name}"
 msgid "deleted by the agent, kept here"
 msgstr "deleted by the agent, kept here"
 
-#: src/features/schedules/components/schedule-run-badge.tsx:12
+#: src/features/inbox/components/inbox-row.tsx:60
 msgid "Deleted schedule"
 msgstr "Deleted schedule"
 
@@ -3105,7 +3356,7 @@ msgstr "Deleted schedule"
 msgid "Deletes Mood Code’s copy in its own data folder. A {name} installed elsewhere on this Mac is not touched, and {language} files use it if there is one."
 msgstr "Deletes Mood Code’s copy in its own data folder. A {name} installed elsewhere on this Mac is not touched, and {language} files use it if there is one."
 
-#: src/features/inbox/components/inbox-row.tsx:187
+#: src/features/inbox/components/inbox-row.tsx:200
 #: src/features/remote/components/pair-dialog.tsx:165
 #: src/features/threads/components/request-panel.tsx:301
 msgid "Deny"
@@ -3115,8 +3366,12 @@ msgstr "Deny"
 msgid "Deny with reason"
 msgstr "Deny with reason"
 
+#: src/features/schedules/constants.ts:125
+msgid "Dependency updates"
+msgstr "Dependency updates"
+
 #: src/features/pull-requests/components/pr-summary-tab.tsx:116
-#: src/features/schedules/components/schedule-dialog.tsx:142
+#: src/features/schedules/components/schedule-dialog.tsx:208
 msgid "Description"
 msgstr "Description"
 
@@ -3135,6 +3390,10 @@ msgstr "detached HEAD"
 #: src/features/worktrees/components/project-worktrees-group.tsx:157
 msgid "Detached HEAD"
 msgstr "Detached HEAD"
+
+#: src/features/schedules/constants.ts:36
+msgid "Detail"
+msgstr "Detail"
 
 #: src/features/settings/utils.ts:125
 msgid "Detect automatically"
@@ -3372,13 +3631,13 @@ msgstr "Each phone or desktop pairs once; Revoke disconnects it for good."
 #: src/features/memory/components/memory-section.tsx:277
 #: src/features/menu-bar/constants.ts:69
 #: src/features/saved-prompts/components/saved-prompts-section.tsx:72
-#: src/features/schedules/components/schedule-card.tsx:69
+#: src/features/schedules/components/schedule-card.tsx:93
+#: src/features/schedules/components/schedule-panel.tsx:56
+#: src/features/schedules/components/schedule-panel.tsx:57
 #: src/features/scripts/components/script-list.tsx:51
 #: src/features/themes/components/theme-picker.tsx:192
 #: src/features/threads/components/prompt-queue.tsx:164
 #: src/features/threads/components/prompt-queue.tsx:169
-#: src/routes/schedules_.$scheduleId.tsx:89
-#: src/routes/schedules_.$scheduleId.tsx:90
 msgid "Edit"
 msgstr "Edit"
 
@@ -3403,6 +3662,10 @@ msgstr "Edit from here"
 #: src/features/threads/components/edit-from-here-dialog.tsx:44
 msgid "Edit from here?"
 msgstr "Edit from here?"
+
+#: src/features/schedules/components/schedule-detail.tsx:111
+msgid "Edit instructions"
+msgstr "Edit instructions"
 
 #: src/features/pull-requests/components/pr-summary-tab.tsx:87
 msgid "Edit labels"
@@ -3429,7 +3692,7 @@ msgstr "Edit saved prompt"
 msgid "Edit saved prompts…"
 msgstr "Edit saved prompts…"
 
-#: src/features/schedules/components/schedule-dialog.tsx:120
+#: src/features/schedules/components/schedule-dialog.tsx:177
 msgid "Edit schedule"
 msgstr "Edit schedule"
 
@@ -3498,6 +3761,10 @@ msgstr "Enter for a new line"
 msgid "Environment name"
 msgstr "Environment name"
 
+#: src/features/schedules/utils.ts:322
+msgid "Environment offline"
+msgstr "Environment offline"
+
 #: src/features/settings/components/provider-env.tsx:75
 msgid "Environment saved"
 msgstr "Environment saved"
@@ -3557,7 +3824,7 @@ msgstr "Every finished thread is read."
 msgid "Every paired phone disconnects and has to scan a new QR code. This cannot be undone."
 msgstr "Every paired phone disconnects and has to scan a new QR code. This cannot be undone."
 
-#: src/features/remote/utils.ts:1212
+#: src/features/remote/utils.ts:1217
 msgid "Every phone has to pair again."
 msgstr "Every phone has to pair again."
 
@@ -3607,9 +3874,9 @@ msgstr "failed"
 #: src/features/inbox/utils.ts:51
 #: src/features/pull-requests/constants.ts:58
 #: src/features/schedules/utils.ts:108
-#: src/features/sidebar/components/thread-row.tsx:245
+#: src/features/sidebar/components/thread-row.tsx:243
 #: src/features/threads/constants.ts:25
-#: src/features/threads/utils.ts:1268
+#: src/features/threads/utils.ts:1269
 msgid "Failed"
 msgstr "Failed"
 
@@ -3760,7 +4027,7 @@ msgstr "Find open-source VS Code themes on Open VSX."
 msgid "Finish later"
 msgstr "Finish later"
 
-#: src/features/threads/utils.ts:1268
+#: src/features/threads/utils.ts:1269
 msgid "Finished"
 msgstr "Finished"
 
@@ -3772,12 +4039,16 @@ msgstr "Finishing on the other computer…"
 msgid "Finishing on the phone…"
 msgstr "Finishing on the phone…"
 
+#: src/features/schedules/constants.ts:173
+msgid "Flaky test hunt"
+msgstr "Flaky test hunt"
+
 #: src/features/themes/components/theme-preview.tsx:130
 msgid "Focused input"
 msgstr "Focused input"
 
-#: src/features/schedules/components/schedule-dialog.tsx:170
-#: src/features/schedules/components/schedule-summary.tsx:63
+#: src/features/schedules/components/schedule-detail.tsx:64
+#: src/features/schedules/components/schedule-dialog.tsx:236
 #: src/features/settings/components/project-page.tsx:210
 #: src/features/workspace/constants.ts:90
 msgid "Folder"
@@ -3791,7 +4062,7 @@ msgstr "Folder missing"
 msgid "Folder name"
 msgstr "Folder name"
 
-#: src/features/schedules/utils.ts:124
+#: src/features/schedules/utils.ts:131
 msgid "Folder the schedule runs in"
 msgstr "Folder the schedule runs in"
 
@@ -4136,8 +4407,8 @@ msgstr "Hide whitespace changes"
 msgid "High"
 msgstr "High"
 
-#: src/features/schedules/components/schedule-history.tsx:28
-#: src/features/schedules/components/schedule-history.tsx:30
+#: src/features/schedules/components/schedule-history.tsx:38
+#: src/features/schedules/constants.ts:37
 msgid "History"
 msgstr "History"
 
@@ -4178,7 +4449,7 @@ msgstr "Host names or IPs added to the QR code, for a VPN or a port forward. A p
 msgid "Host or alias"
 msgstr "Host or alias"
 
-#: src/features/schedules/constants.ts:5
+#: src/features/schedules/constants.ts:6
 msgid "Hourly"
 msgstr "Hourly"
 
@@ -4277,8 +4548,12 @@ msgstr "Import"
 msgid "Import {count}"
 msgstr "Import {count}"
 
+#: src/features/schedules/components/schedules-sidebar.tsx:22
+#: src/features/schedules/components/schedules-sidebar.tsx:23
+msgid "Import from Claude"
+msgstr "Import from Claude"
+
 #: src/features/schedules/components/import-dialog.tsx:69
-#: src/routes/schedules.tsx:33
 msgid "Import from Claude desktop"
 msgstr "Import from Claude desktop"
 
@@ -4291,10 +4566,19 @@ msgstr "Imported"
 msgid "Imported from T3 Code"
 msgstr "Imported from T3 Code"
 
-#: src/features/schedules/components/schedule-history.tsx:83
-#: src/features/schedules/components/schedule-history.tsx:86
+#: src/features/schedules/utils.ts:741
+msgid "Improve {name}"
+msgstr "Improve {name}"
+
+#: src/features/schedules/components/schedule-history.tsx:115
+#: src/features/schedules/components/schedule-history.tsx:118
 msgid "Improve from this run"
 msgstr "Improve from this run"
+
+#: src/features/schedules/components/schedule-history.tsx:115
+#: src/features/schedules/components/schedule-history.tsx:118
+msgid "Improving the instructions…"
+msgstr "Improving the instructions…"
 
 #: src/features/settings/components/snooze-presets-editor.tsx:118
 #: src/features/settings/components/snooze-presets-editor.tsx:123
@@ -4494,8 +4778,9 @@ msgstr "Installing…"
 msgid "Instances"
 msgstr "Instances"
 
-#: src/features/schedules/components/schedule-dialog.tsx:155
-#: src/routes/schedules_.$scheduleId.tsx:111
+#: src/features/schedules/components/schedule-detail.tsx:104
+#: src/features/schedules/components/schedule-detail.tsx:107
+#: src/features/schedules/components/schedule-dialog.tsx:221
 msgid "Instructions"
 msgstr "Instructions"
 
@@ -4590,6 +4875,15 @@ msgstr "Its config folder stays on disk."
 msgid "Its emulator window is open."
 msgstr "Its emulator window is open."
 
+#: src/features/schedules/components/schedule-card.tsx:61
+#: src/features/schedules/components/schedule-detail.tsx:82
+msgid "Its environment was removed"
+msgstr "Its environment was removed"
+
+#: src/features/schedules/components/schedule-card.tsx:66
+msgid "Its environment was removed, so it runs on This Mac. Edit it to pick another."
+msgstr "Its environment was removed, so it runs on This Mac. Edit it to pick another."
+
 #: src/features/worktrees/components/worktree-dialogs.tsx:156
 msgid "Its folder is already gone; Mood Code forgets it and prunes git’s record of it."
 msgstr "Its folder is already gone; Mood Code forgets it and prunes git’s record of it."
@@ -4611,7 +4905,7 @@ msgstr "Its own checkout on a new branch, so other threads’ files stay apart"
 msgid "Its own key must read <0>{0}</0> in its Pair a desktop window. If either key differs, cancel."
 msgstr "Its own key must read <0>{0}</0> in its Pair a desktop window. If either key differs, cancel."
 
-#: src/features/schedules/utils.ts:296
+#: src/features/schedules/utils.ts:312
 msgid "Its provider instance was deleted; edit the schedule to pick another"
 msgstr "Its provider instance was deleted; edit the schedule to pick another"
 
@@ -4619,7 +4913,7 @@ msgstr "Its provider instance was deleted; edit the schedule to pick another"
 msgid "Its settings, models and secret variables are removed from Mood Code. The config folder stays on disk."
 msgstr "Its settings, models and secret variables are removed from Mood Code. The config folder stays on disk."
 
-#: src/features/schedules/utils.ts:403
+#: src/features/schedules/utils.ts:426
 msgid "its thread was deleted"
 msgstr "its thread was deleted"
 
@@ -4710,11 +5004,11 @@ msgstr "Language"
 msgid "Language features"
 msgstr "Language features"
 
-#: src/features/remote/utils.ts:1263
+#: src/features/remote/utils.ts:1268
 msgid "last seen {age} ago"
 msgstr "last seen {age} ago"
 
-#: src/features/remote/utils.ts:1263
+#: src/features/remote/utils.ts:1268
 msgid "last seen just now"
 msgstr "last seen just now"
 
@@ -4781,6 +5075,14 @@ msgstr "Lines {lines}"
 msgid "Link"
 msgstr "Link"
 
+#: src/features/schedules/constants.ts:150
+msgid "List merged or abandoned branches to delete."
+msgstr "List merged or abandoned branches to delete."
+
+#: src/features/schedules/constants.ts:126
+msgid "List outdated packages and safe upgrades."
+msgstr "List outdated packages and safe upgrades."
+
 #: src/features/simulators/constants.ts:58
 msgid "List simulators"
 msgstr "List simulators"
@@ -4790,7 +5092,7 @@ msgid "Listen on"
 msgstr "Listen on"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1244
+#: src/features/remote/utils.ts:1249
 msgid "Listening on port {0}."
 msgstr "Listening on port {0}."
 
@@ -4826,8 +5128,8 @@ msgstr "Loading pull requests"
 #: src/features/files/components/file-tree.tsx:633
 #: src/features/pull-requests/components/pick-popover.tsx:53
 #: src/features/remote/components/devices-section.tsx:186
-#: src/features/schedules/components/schedule-dialog.tsx:161
-#: src/routes/schedules_.$scheduleId.tsx:115
+#: src/features/schedules/components/schedule-detail.tsx:117
+#: src/features/schedules/components/schedule-dialog.tsx:227
 msgid "Loading…"
 msgstr "Loading…"
 
@@ -4883,21 +5185,30 @@ msgstr "macOS ships git only as part of the Command Line Tools, which are not in
 msgid "Main chat"
 msgstr "Main chat"
 
+#: src/features/schedules/constants.ts:124
+#: src/features/schedules/constants.ts:148
+msgid "Maintenance"
+msgstr "Maintenance"
+
 #: src/features/remote/components/devices-section.tsx:282
 msgid "Makes a new key for this computer and unpairs every phone and desktop."
 msgstr "Makes a new key for this computer and unpairs every phone and desktop."
 
-#: src/features/schedules/constants.ts:4
+#: src/features/schedules/constants.ts:5
 #: src/features/schedules/utils.ts:54
 msgid "Manual"
 msgstr "Manual"
+
+#: src/features/schedules/components/schedule-detail.tsx:43
+msgid "Manual; runs only when you press Run now."
+msgstr "Manual; runs only when you press Run now."
 
 #: src/features/notifications/constants.ts:9
 msgid "Marimba"
 msgstr "Marimba"
 
-#: src/features/inbox/components/inbox-row.tsx:200
-#: src/features/inbox/components/inbox-row.tsx:203
+#: src/features/inbox/components/inbox-row.tsx:213
+#: src/features/inbox/components/inbox-row.tsx:216
 #: src/features/shortcuts/commands.ts:350
 #: src/features/sidebar/components/thread-context-menu.tsx:136
 msgid "Mark as read"
@@ -4907,8 +5218,8 @@ msgstr "Mark as read"
 msgid "Mark as Read"
 msgstr "Mark as Read"
 
-#: src/features/inbox/components/inbox-row.tsx:200
-#: src/features/inbox/components/inbox-row.tsx:203
+#: src/features/inbox/components/inbox-row.tsx:213
+#: src/features/inbox/components/inbox-row.tsx:216
 #: src/features/shortcuts/commands.ts:339
 #: src/features/sidebar/components/thread-context-menu.tsx:136
 msgid "Mark as unread"
@@ -5188,7 +5499,7 @@ msgstr "More for {name}"
 msgid "More push actions"
 msgstr "More push actions"
 
-#: src/features/schedules/components/schedule-dialog.tsx:135
+#: src/features/schedules/components/schedule-dialog.tsx:201
 msgid "Morning inbox summary"
 msgstr "Morning inbox summary"
 
@@ -5258,7 +5569,7 @@ msgstr "Muted description text"
 
 #: src/features/formatter/components/custom-formatter-dialog.tsx:76
 #: src/features/saved-prompts/components/saved-prompt-dialog.tsx:96
-#: src/features/schedules/components/schedule-dialog.tsx:128
+#: src/features/schedules/components/schedule-dialog.tsx:194
 #: src/features/scripts/components/script-dialog.tsx:114
 #: src/features/settings/components/project-page.tsx:82
 #: src/features/settings/components/provider-env.tsx:120
@@ -5283,12 +5594,11 @@ msgid "Narrow"
 msgstr "Narrow"
 
 #: src/features/inbox/utils.ts:47
-#: src/features/schedules/utils.ts:101
 #: src/features/threads/components/needs-approval-badge.tsx:27
 msgid "Needs approval"
 msgstr "Needs approval"
 
-#: src/features/threads/utils.ts:1295
+#: src/features/threads/utils.ts:1296
 msgid "Needs approval: {tool}"
 msgstr "Needs approval: {tool}"
 
@@ -5307,6 +5617,7 @@ msgid "Needs Rust from rustup.rs."
 msgstr "Needs Rust from rustup.rs."
 
 #: src/features/environments/components/environment-picker.tsx:57
+#: src/features/schedules/components/schedule-dialog.tsx:302
 msgid "Needs SSH for now"
 msgstr "Needs SSH for now"
 
@@ -5332,6 +5643,7 @@ msgstr "Needs Xcode, above."
 
 #: src/features/inbox/utils.ts:25
 #: src/features/inbox/utils.ts:68
+#: src/features/schedules/utils.ts:101
 msgid "Needs you"
 msgstr "Needs you"
 
@@ -5339,7 +5651,7 @@ msgstr "Needs you"
 msgid "Neutral"
 msgstr "Neutral"
 
-#: src/features/remote/utils.ts:1261
+#: src/features/remote/utils.ts:1266
 msgid "never connected"
 msgstr "never connected"
 
@@ -5387,14 +5699,15 @@ msgstr "New folder name"
 msgid "New Folder…"
 msgstr "New Folder…"
 
-#: src/features/schedules/components/schedule-card.tsx:41
+#: src/features/schedules/components/schedule-card.tsx:51
 msgid "New run"
 msgstr "New run"
 
-#: src/features/schedules/components/schedule-dialog.tsx:120
+#: src/features/schedules/components/schedule-dialog.tsx:177
+#: src/features/schedules/components/schedules-sidebar.tsx:27
+#: src/features/schedules/components/schedules-sidebar.tsx:30
+#: src/features/schedules/components/schedules-sidebar.tsx:56
 #: src/features/shortcuts/commands.ts:92
-#: src/routes/schedules.tsx:37
-#: src/routes/schedules.tsx:61
 msgid "New schedule"
 msgstr "New schedule"
 
@@ -5493,7 +5806,7 @@ msgstr "Next {weekday}"
 msgid "Next image"
 msgstr "Next image"
 
-#: src/features/schedules/components/schedule-summary.tsx:39
+#: src/features/schedules/components/schedule-detail.tsx:46
 msgid "Next run: {when}"
 msgstr "Next run: {when}"
 
@@ -5521,7 +5834,7 @@ msgstr "Next week"
 msgid "Next: {next}"
 msgstr "Next: {next}"
 
-#: src/features/threads/utils.ts:934
+#: src/features/threads/utils.ts:935
 msgid "No access granted to {paths}"
 msgstr "No access granted to {paths}"
 
@@ -5652,7 +5965,7 @@ msgstr "No icon found in {0}"
 msgid "No installed font matches."
 msgstr "No installed font matches."
 
-#: src/routes/schedules_.$scheduleId.tsx:115
+#: src/features/schedules/components/schedule-detail.tsx:123
 msgid "No instructions yet."
 msgstr "No instructions yet."
 
@@ -5697,7 +6010,7 @@ msgstr "No notes for {name} yet"
 msgid "No notes match."
 msgstr "No notes match."
 
-#: src/features/inbox/components/inbox-row.tsx:51
+#: src/features/inbox/components/inbox-row.tsx:59
 #: src/features/right-sidebar/components/project-picker.tsx:107
 #: src/features/right-sidebar/components/project-picker.tsx:115
 #: src/features/right-sidebar/components/right-sidebar.tsx:105
@@ -5709,11 +6022,11 @@ msgstr "No notes match."
 #: src/features/sidebar/components/project-filter.tsx:72
 #: src/features/sidebar/components/project-filter.tsx:119
 #: src/features/sidebar/components/thread-hover-card.tsx:73
-#: src/features/sidebar/components/thread-row.tsx:74
-#: src/features/sidebar/components/thread-row.tsx:285
+#: src/features/sidebar/components/thread-row.tsx:73
+#: src/features/sidebar/components/thread-row.tsx:283
 #: src/features/splits/components/split-header.tsx:36
-#: src/features/splits/components/split-thread-picker.tsx:45
-#: src/features/splits/components/split-thread-picker.tsx:79
+#: src/features/splits/components/split-thread-picker.tsx:46
+#: src/features/splits/components/split-thread-picker.tsx:80
 #: src/features/workspace/utils.ts:353
 #: src/features/workspace/utils.ts:376
 #: src/routes/index.tsx:167
@@ -5758,9 +6071,9 @@ msgstr "No results"
 msgid "No reviewers"
 msgstr "No reviewers"
 
-#: src/features/schedules/components/schedule-history.tsx:34
-msgid "No runs yet."
-msgstr "No runs yet."
+#: src/features/schedules/components/schedule-history.tsx:32
+msgid "No runs yet. Press Run now to try it."
+msgstr "No runs yet. Press Run now to try it."
 
 #: src/features/terminal/components/terminal-tab.tsx:152
 msgid "No saved commands"
@@ -5778,7 +6091,11 @@ msgstr "No saved prompts here."
 msgid "No saved prompts yet. Add one, or choose Save as prompt in the composer’s menu."
 msgstr "No saved prompts yet. Add one, or choose Save as prompt in the composer’s menu."
 
-#: src/routes/schedules.tsx:49
+#: src/routes/schedules.tsx:90
+msgid "No schedule open"
+msgstr "No schedule open"
+
+#: src/features/schedules/components/schedules-sidebar.tsx:45
 msgid "No schedules yet"
 msgstr "No schedules yet"
 
@@ -5819,7 +6136,7 @@ msgstr "No tasks in ~/.claude/scheduled-tasks."
 msgid "No terminal in {folderName} yet."
 msgstr "No terminal in {folderName} yet."
 
-#: src/features/splits/components/split-thread-picker.tsx:76
+#: src/features/splits/components/split-thread-picker.tsx:77
 msgid "No thread matches."
 msgstr "No thread matches."
 
@@ -5879,8 +6196,7 @@ msgstr "none"
 msgid "None"
 msgstr "None"
 
-#: src/features/schedules/components/schedule-dialog.tsx:183
-#: src/features/schedules/utils.ts:118
+#: src/features/schedules/components/schedule-dialog.tsx:245
 msgid "None (a new scratch folder each run)"
 msgstr "None (a new scratch folder each run)"
 
@@ -5914,7 +6230,7 @@ msgid "Not available on remote environments yet"
 msgstr "Not available on remote environments yet"
 
 #: src/features/sidebar/components/thread-context-menu.tsx:104
-#: src/features/splits/utils.ts:51
+#: src/features/splits/utils.ts:44
 msgid "Not enough room"
 msgstr "Not enough room"
 
@@ -6015,7 +6331,7 @@ msgid "Notify me when"
 msgstr "Notify me when"
 
 #: src/features/models/utils.ts:258
-#: src/features/sidebar/components/thread-row.tsx:115
+#: src/features/sidebar/components/thread-row.tsx:113
 #: src/features/workspace/utils.ts:52
 msgid "now"
 msgstr "now"
@@ -6025,13 +6341,17 @@ msgid "Offers to check out a feature branch first when you commit on main or the
 msgstr "Offers to check out a feature branch first when you commit on main or the remote’s default branch."
 
 #: src/features/environments/constants.ts:10
-#: src/features/sidebar/components/thread-row.tsx:107
+#: src/features/sidebar/components/thread-row.tsx:106
 msgid "Offline"
 msgstr "Offline"
 
 #: src/features/issues/constants.ts:10
 msgid "Oldest"
 msgstr "Oldest"
+
+#: src/features/schedules/components/schedule-history.tsx:79
+msgid "on {environmentName}"
+msgstr "on {environmentName}"
 
 #: src/features/environments/components/add-environment-dialog.tsx:223
 msgid "On the other computer, open Settings → Devices → Pair a desktop. Enter its address and code, or paste its link."
@@ -6057,7 +6377,7 @@ msgstr "One to three letters on the project’s tile. Clear it to use the name�
 msgid "One to three letters, shown when the project has no image or icon."
 msgstr "One to three letters, shown when the project has no image or icon."
 
-#: src/features/environments/compute.ts:85
+#: src/features/environments/compute.ts:115
 msgid "Only a project on this Mac can run on {name}."
 msgstr "Only a project on this Mac can run on {name}."
 
@@ -6074,7 +6394,7 @@ msgid "Only when Mood Code is in the background"
 msgstr "Only when Mood Code is in the background"
 
 #: src/features/simulators/components/device-row.tsx:101
-#: src/features/threads/utils.ts:1258
+#: src/features/threads/utils.ts:1259
 msgid "Open"
 msgstr "Open"
 
@@ -6145,7 +6465,7 @@ msgstr "Open in New Split…"
 msgid "Open in split"
 msgstr "Open in split"
 
-#: src/features/splits/components/split-thread-picker.tsx:73
+#: src/features/splits/components/split-thread-picker.tsx:74
 msgid "Open in split…"
 msgstr "Open in split…"
 
@@ -6203,15 +6523,11 @@ msgstr "Open System Settings"
 msgid "Open terminal"
 msgstr "Open terminal"
 
-#: src/features/schedules/components/schedule-history.tsx:74
-msgid "Open the run’s thread"
-msgstr "Open the run’s thread"
-
 #: src/features/shortcuts/commands.ts:312
 msgid "Open thread in new split"
 msgstr "Open thread in new split"
 
-#: src/features/splits/components/split-thread-picker.tsx:66
+#: src/features/splits/components/split-thread-picker.tsx:67
 msgid "Open thread in split"
 msgstr "Open thread in split"
 
@@ -6366,15 +6682,15 @@ msgstr "Paired with {0}"
 msgid "Pairing code"
 msgstr "Pairing code"
 
-#: src/features/remote/utils.ts:1226
+#: src/features/remote/utils.ts:1231
 msgid "Pairing code copied"
 msgstr "Pairing code copied"
 
-#: src/features/remote/utils.ts:1212
+#: src/features/remote/utils.ts:1217
 msgid "Pairing key reset"
 msgstr "Pairing key reset"
 
-#: src/features/remote/utils.ts:1220
+#: src/features/remote/utils.ts:1225
 msgid "Pairing link copied"
 msgstr "Pairing link copied"
 
@@ -6425,16 +6741,17 @@ msgstr "Path"
 msgid "Paths only"
 msgstr "Paths only"
 
-#: src/features/schedules/components/schedule-card.tsx:65
+#: src/features/schedules/components/schedule-card.tsx:89
 msgid "Pause"
 msgstr "Pause"
 
-#: src/features/schedules/components/schedule-summary.tsx:57
+#: src/features/schedules/components/schedule-panel.tsx:47
+#: src/features/schedules/components/schedule-panel.tsx:50
 #: src/features/schedules/utils.ts:81
 msgid "Paused"
 msgstr "Paused"
 
-#: src/features/schedules/components/schedule-summary.tsx:34
+#: src/features/schedules/components/schedule-detail.tsx:41
 msgid "Paused; nothing runs until you resume it."
 msgstr "Paused; nothing runs until you resume it."
 
@@ -6484,7 +6801,7 @@ msgstr "Pick a model to use fast mode."
 msgid "Pick a simulator or emulator to boot in its own window"
 msgstr "Pick a simulator or emulator to boot in its own window"
 
-#: src/features/splits/components/split-thread-picker.tsx:69
+#: src/features/splits/components/split-thread-picker.tsx:70
 msgid "Pick a thread from any project to show next to this one"
 msgstr "Pick a thread from any project to show next to this one"
 
@@ -6550,7 +6867,7 @@ msgid "Port"
 msgstr "Port"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1246
+#: src/features/remote/utils.ts:1251
 msgid "Port in use: another app already listens on {0}. Pick another port."
 msgstr "Port in use: another app already listens on {0}. Pick another port."
 
@@ -6668,9 +6985,13 @@ msgstr "Project’s own formatter"
 msgid "Projects"
 msgstr "Projects"
 
+#: src/features/schedules/components/schedule-dialog.tsx:256
+msgid "Projects on this Mac"
+msgstr "Projects on this Mac"
+
 #: src/features/saved-prompts/components/saved-prompt-dialog.tsx:173
 #: src/features/saved-prompts/constants.ts:5
-#: src/features/threads/utils.ts:1548
+#: src/features/threads/utils.ts:1549
 msgid "Prompt"
 msgstr "Prompt"
 
@@ -6784,7 +7105,7 @@ msgstr "Questions"
 msgid "Queue"
 msgstr "Queue"
 
-#: src/features/threads/components/thread-composer.tsx:126
+#: src/features/threads/components/thread-composer.tsx:130
 msgid "Queue a follow-up. {sendKey} adds it to the list"
 msgstr "Queue a follow-up. {sendKey} adds it to the list"
 
@@ -6823,7 +7144,7 @@ msgctxt "key"
 msgid "Quote"
 msgstr "Quote"
 
-#: src/features/schedules/components/schedule-history.tsx:56
+#: src/features/schedules/components/schedule-history.tsx:77
 msgid "Ran late"
 msgstr "Ran late"
 
@@ -6930,6 +7251,10 @@ msgstr "Recording a shortcut. Press the keys, Escape cancels, Backspace removes 
 msgid "Recording cancelled. {title} keeps its shortcut"
 msgstr "Recording cancelled. {title} keeps its shortcut"
 
+#: src/features/schedules/constants.ts:99
+msgid "Recurring review"
+msgstr "Recurring review"
+
 #: src/features/workspace/constants.ts:29
 msgid "Red"
 msgstr "Red"
@@ -6978,6 +7303,14 @@ msgstr "Relative path"
 #: src/features/updates/constants.ts:19
 msgid "Release notes"
 msgstr "Release notes"
+
+#: src/features/schedules/constants.ts:74
+msgid "Release prep"
+msgstr "Release prep"
+
+#: src/features/schedules/constants.ts:75
+msgid "Release readiness"
+msgstr "Release readiness"
 
 #: src/features/themes/constants.ts:14
 msgid "Relevance"
@@ -7143,14 +7476,23 @@ msgstr "Reopen pull request"
 msgid "Reopening…"
 msgstr "Reopening…"
 
-#: src/features/schedules/components/schedule-dialog.tsx:212
-#: src/features/schedules/components/schedule-summary.tsx:69
+#: src/features/schedules/components/schedule-detail.tsx:87
+#: src/features/schedules/components/schedule-dialog.tsx:329
 msgid "Repeat"
 msgstr "Repeat"
 
+#: src/features/schedules/components/schedule-dialog.tsx:359
 #: src/features/shortcuts/components/keybinding-row.tsx:177
 msgid "Replace"
 msgstr "Replace"
+
+#: src/features/schedules/components/schedule-dialog.tsx:348
+msgid "Replace what you wrote?"
+msgstr "Replace what you wrote?"
+
+#: src/features/schedules/constants.ts:49
+msgid "Repo health"
+msgstr "Repo health"
 
 #: src/features/shortcuts/commands.ts:143
 #: src/features/updates/constants.ts:21
@@ -7249,7 +7591,7 @@ msgstr "Restart to update?"
 #: src/features/settings/components/archive-section.tsx:129
 #: src/features/settings/components/projects-section.tsx:77
 #: src/features/sidebar/components/thread-context-menu.tsx:159
-#: src/features/sidebar/components/thread-row.tsx:302
+#: src/features/sidebar/components/thread-row.tsx:297
 #: src/features/threads/components/parked-notice.tsx:52
 msgid "Restore"
 msgstr "Restore"
@@ -7258,7 +7600,7 @@ msgstr "Restore"
 msgid "Restore defaults"
 msgstr "Restore defaults"
 
-#: src/features/schedules/components/schedule-card.tsx:65
+#: src/features/schedules/components/schedule-card.tsx:89
 msgid "Resume"
 msgstr "Resume"
 
@@ -7280,6 +7622,7 @@ msgstr "Resumes {resumeTime}"
 
 #: src/features/issues/components/gh-setup.tsx:31
 #: src/features/pull-requests/components/pr-detail.tsx:123
+#: src/features/schedules/utils.ts:676
 msgid "Retry"
 msgstr "Retry"
 
@@ -7420,10 +7763,15 @@ msgstr "Run {name}"
 msgid "Run in terminal"
 msgstr "Run in terminal"
 
-#: src/features/schedules/components/schedule-card.tsx:61
-#: src/routes/schedules_.$scheduleId.tsx:101
+#: src/features/schedules/components/schedule-card.tsx:85
+#: src/features/schedules/components/schedule-panel.tsx:54
 msgid "Run now"
 msgstr "Run now"
+
+#: src/features/schedules/components/schedule-detail.tsx:70
+#: src/features/schedules/components/schedule-dialog.tsx:279
+msgid "Run on"
+msgstr "Run on"
 
 #: src/features/environments/components/compute-notice.tsx:52
 msgid "Run on This Mac"
@@ -7454,6 +7802,10 @@ msgstr "Run tests"
 msgid "Run the agent on"
 msgstr "Run the agent on"
 
+#: src/features/schedules/constants.ts:174
+msgid "Run the test suite and report tests that failed intermittently."
+msgstr "Run the test suite and report tests that failed intermittently."
+
 #: src/features/models/components/picker-models.tsx:97
 msgid "Run this in a terminal, then check again."
 msgstr "Run this in a terminal, then check again."
@@ -7475,7 +7827,7 @@ msgid "Running"
 msgstr "Running"
 
 #. placeholder {0}: formatDuration(now - startedAt)
-#: src/features/sidebar/components/thread-row.tsx:220
+#: src/features/sidebar/components/thread-row.tsx:218
 msgid "Running · {0}"
 msgstr "Running · {0}"
 
@@ -7517,7 +7869,6 @@ msgid "Runs on: {name}"
 msgstr "Runs on: {name}"
 
 #: src/features/schedules/components/repeat-field.tsx:112
-#: src/features/schedules/components/schedule-summary.tsx:36
 msgid "Runs only when you press Run now."
 msgstr "Runs only when you press Run now."
 
@@ -7537,7 +7888,7 @@ msgstr "Same time as an option above"
 #: src/features/menu-bar/constants.ts:54
 #: src/features/review-notes/components/note-card.tsx:124
 #: src/features/saved-prompts/components/saved-prompt-dialog.tsx:197
-#: src/features/schedules/components/schedule-dialog.tsx:222
+#: src/features/schedules/components/schedule-dialog.tsx:339
 #: src/features/scripts/components/script-dialog.tsx:209
 #: src/features/settings/components/provider-env.tsx:103
 msgid "Save"
@@ -7586,30 +7937,36 @@ msgstr "Saved to memory: {label}"
 msgid "Scales text and spacing across the app. 14 is the standard size."
 msgstr "Scales text and spacing across the app. 14 is the standard size."
 
-#: src/features/remote/utils.ts:1193
+#: src/features/remote/utils.ts:1198
 msgid "Scan the code again on the phone."
 msgstr "Scan the code again on the phone."
+
+#: src/features/schedules/constants.ts:101
+msgid "Scan the day's commits for correctness, UX and test gaps."
+msgstr "Scan the day's commits for correctness, UX and test gaps."
 
 #: src/features/remote/components/pair-dialog.tsx:227
 msgid "Scan this code with the Mood Code app. The phone has to reach this computer on one of its addresses."
 msgstr "Scan this code with the Mood Code app. The phone has to reach this computer on one of its addresses."
 
-#: src/features/schedules/components/schedule-card.tsx:47
-#: src/features/schedules/components/schedule-card.tsx:51
+#: src/features/schedules/components/schedule-card.tsx:71
+#: src/features/schedules/components/schedule-card.tsx:75
+#: src/features/schedules/components/schedule-panel.tsx:62
+#: src/features/schedules/components/schedule-panel.tsx:64
 msgid "Schedule actions"
 msgstr "Schedule actions"
 
-#: src/routes/schedules_.$scheduleId.tsx:66
-msgid "Schedule not found."
-msgstr "Schedule not found."
+#: src/features/inbox/components/inbox-row.tsx:79
+msgid "Schedule run"
+msgstr "Schedule run"
 
-#: src/features/schedules/components/schedule-run-badge.tsx:15
-msgid "Schedule run: {label}"
-msgstr "Schedule run: {label}"
+#: src/features/schedules/components/run-card.tsx:36
+msgid "Schedule run from {when}"
+msgstr "Schedule run from {when}"
 
+#: src/features/schedules/components/schedules-sidebar.tsx:20
+#: src/features/schedules/components/schedules-sidebar.tsx:65
 #: src/features/shell/constants.ts:33
-#: src/routes/schedules_.$scheduleId.tsx:79
-#: src/routes/schedules.tsx:28
 msgid "Schedules"
 msgstr "Schedules"
 
@@ -7832,7 +8189,7 @@ msgstr "Send"
 msgid "Send .env files to environments"
 msgstr "Send .env files to environments"
 
-#: src/features/threads/utils.ts:1138
+#: src/features/threads/utils.ts:1139
 msgid "Send a prompt before forking this thread"
 msgstr "Send a prompt before forking this thread"
 
@@ -7926,11 +8283,11 @@ msgstr "Settings sections"
 msgid "Settings…"
 msgstr "Settings…"
 
-#: src/features/inbox/components/inbox-row.tsx:228
-#: src/features/inbox/components/inbox-row.tsx:231
+#: src/features/inbox/components/inbox-row.tsx:241
+#: src/features/inbox/components/inbox-row.tsx:244
 #: src/features/sidebar/components/thread-context-menu.tsx:159
-#: src/features/sidebar/components/thread-row.tsx:167
-#: src/features/sidebar/components/thread-row.tsx:170
+#: src/features/sidebar/components/thread-row.tsx:165
+#: src/features/sidebar/components/thread-row.tsx:168
 msgid "Settle"
 msgstr "Settle"
 
@@ -8249,14 +8606,14 @@ msgstr "Slash"
 msgid "Slate"
 msgstr "Slate"
 
-#: src/features/inbox/components/inbox-row.tsx:211
-#: src/features/inbox/components/inbox-row.tsx:213
-#: src/features/inbox/components/inbox-row.tsx:221
+#: src/features/inbox/components/inbox-row.tsx:224
+#: src/features/inbox/components/inbox-row.tsx:226
+#: src/features/inbox/components/inbox-row.tsx:234
 #: src/features/settings/constants.ts:597
 #: src/features/sidebar/components/thread-context-menu.tsx:151
+#: src/features/sidebar/components/thread-row.tsx:149
 #: src/features/sidebar/components/thread-row.tsx:151
-#: src/features/sidebar/components/thread-row.tsx:153
-#: src/features/sidebar/components/thread-row.tsx:161
+#: src/features/sidebar/components/thread-row.tsx:159
 msgid "Snooze"
 msgstr "Snooze"
 
@@ -8415,6 +8772,10 @@ msgstr "Staged"
 msgid "stale"
 msgstr "stale"
 
+#: src/features/schedules/constants.ts:149
+msgid "Stale branch cleanup"
+msgstr "Stale branch cleanup"
+
 #: src/features/models/components/picker-footer.tsx:44
 msgid "Standard"
 msgstr "Standard"
@@ -8468,7 +8829,7 @@ msgid "Status"
 msgstr "Status"
 
 #: src/features/schedules/utils.ts:112
-#: src/features/schedules/utils.ts:355
+#: src/features/schedules/utils.ts:377
 msgid "still running"
 msgstr "still running"
 
@@ -8499,7 +8860,7 @@ msgstr "Stop the agent first"
 msgid "Stop the current turn"
 msgstr "Stop the current turn"
 
-#: src/features/threads/utils.ts:1087
+#: src/features/threads/utils.ts:1088
 msgid "Stop the current turn before editing"
 msgstr "Stop the current turn before editing"
 
@@ -8512,7 +8873,7 @@ msgid "stopped"
 msgstr "stopped"
 
 #: src/features/schedules/utils.ts:110
-#: src/features/sidebar/components/thread-row.tsx:251
+#: src/features/sidebar/components/thread-row.tsx:249
 #: src/features/threads/constants.ts:26
 #: src/features/threads/utils.ts:792
 msgid "Stopped"
@@ -8560,7 +8921,7 @@ msgstr "Subagent"
 msgid "Submit"
 msgstr "Submit"
 
-#: src/features/schedules/components/schedule-summary.tsx:92
+#: src/features/schedules/components/schedule-detail.tsx:134
 msgid "Suggest improvements after each run"
 msgstr "Suggest improvements after each run"
 
@@ -8646,6 +9007,10 @@ msgstr "Teal"
 msgid "Tells two instances of one provider apart."
 msgstr "Tells two instances of one provider apart."
 
+#: src/features/schedules/components/template-menu.tsx:29
+msgid "Templates"
+msgstr "Templates"
+
 #: src/features/menu-bar/constants.ts:117
 #: src/features/menu-bar/constants.ts:172
 #: src/features/settings/constants.ts:506
@@ -8698,6 +9063,10 @@ msgstr "Test"
 msgid "Test notification"
 msgstr "Test notification"
 
+#: src/features/schedules/constants.ts:172
+msgid "Tests"
+msgstr "Tests"
+
 #: src/features/settings/constants.ts:431
 msgid "Text size in the code editor, in pixels."
 msgstr "Text size in the code editor, in pixels."
@@ -8706,7 +9075,7 @@ msgstr "Text size in the code editor, in pixels."
 msgid "Text size in the terminal, in pixels."
 msgstr "Text size in the terminal, in pixels."
 
-#: src/features/environments/compute.ts:80
+#: src/features/environments/compute.ts:109
 msgid "That environment was removed."
 msgstr "That environment was removed."
 
@@ -8714,7 +9083,7 @@ msgstr "That environment was removed."
 msgid "That file is too large to open from another computer."
 msgstr "That file is too large to open from another computer."
 
-#: src/features/threads/utils.ts:1200
+#: src/features/threads/utils.ts:1201
 msgid "That instance belongs to another agent; start a new thread to use it"
 msgstr "That instance belongs to another agent; start a new thread to use it"
 
@@ -8738,13 +9107,21 @@ msgstr "That Mood Code theme has no scheme or background."
 msgid "That path is not in a project on the other computer."
 msgstr "That path is not in a project on the other computer."
 
-#: src/features/threads/utils.ts:1002
+#: src/features/threads/utils.ts:1003
 msgid "That prompt was already sent, so your edit was queued as a new prompt"
 msgstr "That prompt was already sent, so your edit was queued as a new prompt"
 
-#: src/features/schedules/utils.ts:624
+#: src/features/schedules/utils.ts:726
 msgid "That run’s thread no longer exists"
 msgstr "That run’s thread no longer exists"
+
+#: src/features/schedules/utils.ts:754
+msgid "The agent did not take the prompt"
+msgstr "The agent did not take the prompt"
+
+#: src/features/schedules/utils.ts:703
+msgid "The agent finished without proposing new instructions"
+msgstr "The agent finished without proposing new instructions"
 
 #: src/features/threads/components/request-panel.tsx:50
 msgid "The agent has a question"
@@ -8790,7 +9167,7 @@ msgstr "The branch {branch} is kept with its {commits}."
 msgid "The branch {branch} keeps its unmerged commits."
 msgstr "The branch {branch} keeps its unmerged commits."
 
-#: src/features/threads/utils.ts:1107
+#: src/features/threads/utils.ts:1108
 msgid "The chat was rewound, but the files could not be reverted"
 msgstr "The chat was rewound, but the files could not be reverted"
 
@@ -8831,6 +9208,10 @@ msgstr "The download failed: {0}"
 msgid "The editor, diffs, code in chat and the terminal."
 msgstr "The editor, diffs, code in chat and the terminal."
 
+#: src/features/schedules/components/schedule-dialog.tsx:309
+msgid "The folder is copied there for each run and the changed files come back here. This Mac still starts every run, so it must be awake when one is due; an environment that is offline then skips the run."
+msgstr "The folder is copied there for each run and the changed files come back here. This Mac still starts every run, so it must be awake when one is due; an environment that is offline then skips the run."
+
 #: src/features/workspace/components/remove-project-dialog.tsx:38
 msgid "The folder stays on disk."
 msgstr "The folder stays on disk."
@@ -8843,7 +9224,7 @@ msgstr "The GitHub CLI is not installed"
 msgid "The GitHub CLI is not signed in"
 msgstr "The GitHub CLI is not signed in"
 
-#: src/features/schedules/utils.ts:290
+#: src/features/schedules/utils.ts:306
 msgid "The instructions are empty"
 msgstr "The instructions are empty"
 
@@ -8875,7 +9256,7 @@ msgstr "The Mac does not go to sleep while a thread or schedule is running. The 
 msgid "The model a new thread starts with, from the default agent’s list."
 msgstr "The model a new thread starts with, from the default agent’s list."
 
-#: src/features/environments/compute.ts:42
+#: src/features/environments/compute.ts:50
 msgid "the other computer"
 msgstr "the other computer"
 
@@ -8895,7 +9276,7 @@ msgstr "The other computer did not copy them."
 msgid "The other computer did not list its folders."
 msgstr "The other computer did not list its folders."
 
-#: src/features/environments/compute.ts:243
+#: src/features/environments/compute.ts:273
 msgid "The other computer did not make the mirror folder."
 msgstr "The other computer did not make the mirror folder."
 
@@ -8907,11 +9288,11 @@ msgstr "The other computer did not rename it."
 msgid "The other computer did not send the file."
 msgstr "The other computer did not send the file."
 
-#: src/features/environments/compute.ts:103
+#: src/features/environments/compute.ts:133
 msgid "The other computer did not send the thread."
 msgstr "The other computer did not send the thread."
 
-#: src/features/environments/compute.ts:205
+#: src/features/environments/compute.ts:235
 msgid "The other computer did not start the thread."
 msgstr "The other computer did not start the thread."
 
@@ -8923,7 +9304,7 @@ msgstr "The other computer revoked this Mac in Settings → Devices. Remove it a
 msgid "The phone button at the right end of the panel toggles. The command palette and Window → Open Simulator… work either way."
 msgstr "The phone button at the right end of the panel toggles. The command palette and Window → Open Simulator… work either way."
 
-#: src/features/remote/utils.ts:1193
+#: src/features/remote/utils.ts:1198
 msgid "The phone stopped waiting"
 msgstr "The phone stopped waiting"
 
@@ -8931,7 +9312,7 @@ msgstr "The phone stopped waiting"
 msgid "The port must be a number from 1 to 65535."
 msgstr "The port must be a number from 1 to 65535."
 
-#: src/features/schedules/utils.ts:334
+#: src/features/schedules/utils.ts:356
 msgid "The previous run is still going"
 msgstr "The previous run is still going"
 
@@ -8959,6 +9340,10 @@ msgstr "The questions went unanswered"
 msgid "The reasoning effort a new thread starts with. Pick a default model that offers a choice."
 msgstr "The reasoning effort a new thread starts with. Pick a default model that offers a choice."
 
+#: src/features/schedules/components/schedule-dialog.tsx:272
+msgid "The run works with the folder’s files; it does not join that project’s threads."
+msgstr "The run works with the folder’s files; it does not join that project’s threads."
+
 #: src/features/settings/components/provider-detail.tsx:55
 msgid "The saved sign-in has expired; running a prompt with this instance renews it."
 msgstr "The saved sign-in has expired; running a prompt with this instance renews it."
@@ -8970,6 +9355,10 @@ msgstr "The side of the editor the sidebar (Files, Git, Search and Scripts) is o
 #: src/features/settings/components/provider-detail.tsx:59
 msgid "The sign-in could not be read."
 msgstr "The sign-in could not be read."
+
+#: src/features/schedules/components/schedule-dialog.tsx:351
+msgid "The template fills in the name, description, instructions and repeat."
+msgstr "The template fills in the name, description, instructions and repeat."
 
 #: src/features/source-control/utils.ts:111
 msgid "The terminal tab shows what went wrong."
@@ -9072,10 +9461,12 @@ msgstr "This folder is not a git repository"
 #: src/features/environments/components/environment-picker.tsx:112
 #: src/features/environments/components/environments-section.tsx:215
 #: src/features/remote/constants.ts:42
+#: src/features/schedules/components/schedule-detail.tsx:78
+#: src/features/schedules/components/schedule-dialog.tsx:290
 msgid "This Mac"
 msgstr "This Mac"
 
-#: src/features/threads/utils.ts:1146
+#: src/features/threads/utils.ts:1147
 msgid "This message was sent before forking was supported"
 msgstr "This message was sent before forking was supported"
 
@@ -9091,9 +9482,13 @@ msgstr "This morning"
 msgid "this project"
 msgstr "this project"
 
-#: src/features/threads/utils.ts:1041
+#: src/features/threads/utils.ts:1042
 msgid "This provider has no side questions"
 msgstr "This provider has no side questions"
+
+#: src/features/schedules/components/run-card.tsx:50
+msgid "This run did not start a thread."
+msgstr "This run did not start a thread."
 
 #: src/features/settings/components/provider-detail.tsx:242
 msgid "This sign-in reports no usage limits."
@@ -9119,6 +9514,7 @@ msgstr "This thread is settled. Sending a prompt brings it back."
 msgid "This thread runs in a scratch folder. Pick a project above to see and run its scripts."
 msgstr "This thread runs in a scratch folder. Pick a project above to see and run its scripts."
 
+#: src/features/environments/compute.ts:271
 #: src/features/threads/utils.ts:577
 msgid "This thread’s project was removed."
 msgstr "This thread’s project was removed."
@@ -9151,7 +9547,7 @@ msgid "Thread finished"
 msgstr "Thread finished"
 
 #: src/features/threads/components/sub-thread-view.tsx:19
-#: src/features/threads/components/thread-chat.tsx:161
+#: src/features/threads/components/thread-chat.tsx:162
 msgid "Thread not found."
 msgstr "Thread not found."
 
@@ -9336,7 +9732,7 @@ msgstr "Type / in the composer to insert a prompt, or run either kind from the c
 msgid "Type a command…"
 msgstr "Type a command…"
 
-#: src/features/threads/utils.ts:881
+#: src/features/threads/utils.ts:882
 msgid "Type a question after {slashCommand}"
 msgstr "Type a question after {slashCommand}"
 
@@ -9414,7 +9810,7 @@ msgstr "Unknown"
 msgid "Unknown model"
 msgstr "Unknown model"
 
-#: src/features/schedules/components/schedule-summary.tsx:43
+#: src/features/schedules/components/schedule-detail.tsx:50
 msgid "Unknown provider"
 msgstr "Unknown provider"
 
@@ -9428,8 +9824,8 @@ msgid "Unpin {0}"
 msgstr "Unpin {0}"
 
 #: src/features/sidebar/components/thread-context-menu.tsx:140
-#: src/features/sidebar/components/thread-row.tsx:192
-#: src/features/sidebar/components/thread-row.tsx:195
+#: src/features/sidebar/components/thread-row.tsx:190
+#: src/features/sidebar/components/thread-row.tsx:193
 msgid "Unpin thread"
 msgstr "Unpin thread"
 
@@ -9437,8 +9833,8 @@ msgstr "Unpin thread"
 msgid "unread"
 msgstr "unread"
 
-#: src/features/inbox/components/inbox-row.tsx:83
-#: src/features/sidebar/components/thread-row.tsx:120
+#: src/features/inbox/components/inbox-row.tsx:96
+#: src/features/sidebar/components/thread-row.tsx:118
 msgid "Unread result"
 msgstr "Unread result"
 
@@ -9548,7 +9944,7 @@ msgstr "Usage limit reached or resumed"
 msgid "Usage limit reached."
 msgstr "Usage limit reached."
 
-#: src/features/threads/utils.ts:1303
+#: src/features/threads/utils.ts:1304
 msgid "Usage limit reset, continuing"
 msgstr "Usage limit reset, continuing"
 
@@ -9570,6 +9966,10 @@ msgstr "Use “{query}”"
 msgid "Use {name} for formatting"
 msgstr "Use {name} for formatting"
 
+#: src/features/schedules/components/schedules-sidebar.tsx:60
+msgid "Use a template"
+msgstr "Use a template"
+
 #: src/features/composer/components/access-picker.tsx:126
 msgid "Use Full access"
 msgstr "Use Full access"
@@ -9585,6 +9985,10 @@ msgstr "Use Mood Code memory"
 #: src/features/search/constants.ts:9
 msgid "Use regular expression"
 msgstr "Use regular expression"
+
+#: src/features/schedules/components/template-menu.tsx:25
+msgid "Use template"
+msgstr "Use template"
 
 #: src/features/settings/components/usage-meter.tsx:19
 msgid "used"
@@ -9657,7 +10061,7 @@ msgstr "Violet"
 msgid "Voice"
 msgstr "Voice"
 
-#: src/features/threads/utils.ts:1339
+#: src/features/threads/utils.ts:1340
 msgid "Voice model ready. Click the microphone to dictate."
 msgstr "Voice model ready. Click the microphone to dictate."
 
@@ -9677,7 +10081,7 @@ msgstr "Waiting for the first message…"
 msgid "Waiting for the install…"
 msgstr "Waiting for the install…"
 
-#: src/features/sidebar/components/thread-row.tsx:311
+#: src/features/sidebar/components/thread-row.tsx:306
 #: src/features/threads/components/parked-notice.tsx:52
 msgid "Wake"
 msgstr "Wake"
@@ -9695,7 +10099,11 @@ msgstr "Website"
 msgid "Weekday"
 msgstr "Weekday"
 
-#: src/features/schedules/constants.ts:7
+#: src/features/schedules/constants.ts:50
+msgid "Weekday repo audit"
+msgstr "Weekday repo audit"
+
+#: src/features/schedules/constants.ts:8
 msgid "Weekdays"
 msgstr "Weekdays"
 
@@ -9704,7 +10112,7 @@ msgid "Weekdays at {time}"
 msgstr "Weekdays at {time}"
 
 #: src/features/models/utils.ts:232
-#: src/features/schedules/constants.ts:8
+#: src/features/schedules/constants.ts:9
 msgid "Weekly"
 msgstr "Weekly"
 
@@ -9725,7 +10133,7 @@ msgstr "What should we build in"
 msgid "What should we build?"
 msgstr "What should we build?"
 
-#: src/features/schedules/components/schedule-dialog.tsx:161
+#: src/features/schedules/components/schedule-dialog.tsx:227
 msgid "What the agent should do on each run, in Markdown."
 msgstr "What the agent should do on each run, in Markdown."
 
@@ -9733,7 +10141,7 @@ msgstr "What the agent should do on each run, in Markdown."
 msgid "What the memory vault keeps about this project."
 msgstr "What the memory vault keeps about this project."
 
-#: src/features/schedules/components/schedule-dialog.tsx:148
+#: src/features/schedules/components/schedule-dialog.tsx:214
 msgid "What this schedule is for"
 msgstr "What this schedule is for"
 
@@ -9799,12 +10207,12 @@ msgstr "Word wrap"
 msgid "Work in"
 msgstr "Work in"
 
-#: src/features/sidebar/components/thread-row.tsx:235
+#: src/features/sidebar/components/thread-row.tsx:233
 msgid "Worked"
 msgstr "Worked"
 
 #. placeholder {0}: formatDuration(thread.lastTurnDurationMs)
-#: src/features/sidebar/components/thread-row.tsx:239
+#: src/features/sidebar/components/thread-row.tsx:237
 msgid "Worked {0}"
 msgstr "Worked {0}"
 
@@ -9935,15 +10343,15 @@ msgstr "You have {currentVersion}."
 msgid "Your changes are lost if you don’t save them."
 msgstr "Your changes are lost if you don’t save them."
 
-#: src/lib/persist.ts:601
+#: src/lib/persist.ts:605
 msgid "Your saved state could not be read or moved aside, so changes in this run are not saved. {reason}"
 msgstr "Your saved state could not be read or moved aside, so changes in this run are not saved. {reason}"
 
-#: src/lib/persist.ts:596
+#: src/lib/persist.ts:600
 msgid "Your saved state could not be read, so Mood Code started fresh."
 msgstr "Your saved state could not be read, so Mood Code started fresh."
 
-#: src/lib/persist.ts:595
+#: src/lib/persist.ts:599
 msgid "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 msgstr "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 

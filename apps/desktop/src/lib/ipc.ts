@@ -1076,6 +1076,9 @@ export const ipc = {
     invoke<void>('schedule_write_instructions', { scheduleId, text }),
   scheduleResolveProposal: (scheduleId: string, apply: boolean) =>
     invoke<void>('schedule_resolve_proposal', { scheduleId, apply }),
+  // True when a kept draft became the proposal.
+  scheduleFinishDraft: (scheduleId: string, keep: boolean) =>
+    invoke<boolean>('schedule_finish_draft', { scheduleId, keep }),
   scheduleRemove: (scheduleId: string) => invoke<void>('schedule_remove', { scheduleId }),
   // Reads ~/.claude/scheduled-tasks/*/SKILL.md; never writes there.
   scheduleImportList: () => invoke<Array<ImportableTask>>('schedule_import_list'),

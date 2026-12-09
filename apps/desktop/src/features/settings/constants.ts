@@ -631,7 +631,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'settleScheduleRuns',
         title: msg`Settle schedule runs automatically when they finish`,
-        description: msg`A finished schedule run moves to Settled; its schedule’s history still opens it.`,
+        description: msg`A finished schedule run is marked settled. Runs live only in their schedule’s History either way.`,
         group: msg`Auto-settle`
       }
     ],

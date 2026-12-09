@@ -431,7 +431,7 @@ const diffPublished = (
   const next = emptyPublished()
 
   for (const thread of threads) {
-    if (thread.archivedAt !== null) continue
+    if (thread.archivedAt !== null || thread.schedule?.role === 'improve') continue
     const pending = approvals[thread.id] ?? NO_APPROVALS
     const asked = questions[thread.id] ?? NO_QUESTIONS
     const before = previous.threads.get(thread.id)
@@ -542,7 +542,12 @@ const listThreads = (projectId: string | null, statuses: ReadonlyArray<ThreadSta
   const now = Date.now()
   return useWorkspace
     .getState()
-    .threads.filter((thread) => thread.archivedAt === null && (projectId === null || thread.projectId === projectId))
+    .threads.filter(
+      (thread) =>
+        thread.archivedAt === null &&
+        thread.schedule?.role !== 'improve' &&
+        (projectId === null || thread.projectId === projectId)
+    )
     .sort((a, b) => Number(b.pinnedAt !== null) - Number(a.pinnedAt !== null) || listOrderAt(b) - listOrderAt(a))
     .map((thread) =>
       toThreadSummary(thread, { approvals: pendingOf(thread.id), questions: questionsOf(thread.id) }, now)

@@ -25,7 +25,7 @@ export const threadsByBucket = (
 ): Record<ThreadBucket, Array<Thread>> => {
   const query = search.trim().toLowerCase()
   const matches = (thread: Thread) =>
-    thread.schedule?.role !== 'chat' &&
+    thread.schedule === undefined &&
     (filter === null || (filter === NO_PROJECT ? thread.projectId === null : thread.projectId === filter)) &&
     (!query || thread.title.toLowerCase().includes(query))
   const visible = threads.filter(matches).sort((a, b) => listOrderAt(b) - listOrderAt(a))

@@ -203,6 +203,7 @@ pub fn run() {
             automation::scheduler::schedule_files,
             automation::scheduler::schedule_write_instructions,
             automation::scheduler::schedule_resolve_proposal,
+            automation::scheduler::schedule_finish_draft,
             automation::scheduler::schedule_remove,
             automation::scheduler::schedule_import_list,
             system::power::power_keep_awake,

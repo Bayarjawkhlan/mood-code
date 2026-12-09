@@ -37,6 +37,7 @@ type ThreadComposerProps = {
   threadProvider?: AgentKind
   // Set for a thread or draft on another computer: its agents and models come from there.
   environmentId?: string
+  hasSideQuestion?: boolean
   // Where this Mac's thread runs its turns; undefined hides the picker (a remote thread, or no project).
   runsOn?: string | null
   onRunsOnChange?: (environmentId: string | null) => void
@@ -60,6 +61,7 @@ export const ThreadComposer = ({
   history,
   threadProvider,
   environmentId,
+  hasSideQuestion = true,
   runsOn,
   onRunsOnChange,
   workspaceSlot,
@@ -106,7 +108,9 @@ export const ThreadComposer = ({
     (command) => command.name.replace(/^\//, '') !== SIDE_QUESTION_ENTRY.name
   )
   const commands =
-    capabilities?.sideQuestion && environmentId === undefined ? [SIDE_QUESTION_ENTRY, ...cliCommands] : cliCommands
+    hasSideQuestion && capabilities?.sideQuestion && environmentId === undefined
+      ? [SIDE_QUESTION_ENTRY, ...cliCommands]
+      : cliCommands
   const listFiles = projectPath ? () => ipc.listFiles(projectPath) : undefined
   const snippets = savedPromptsFor(savedPrompts, 'prompt', projectId).map((prompt): ComposerSnippet => ({
     name: prompt.name,

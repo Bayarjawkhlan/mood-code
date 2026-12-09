@@ -1,3 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
+import { showRunOfThread } from '@/features/schedules/utils'
 
-export const Route = createFileRoute('/threads/$threadId')({})
+export const Route = createFileRoute('/threads/$threadId')({
+  beforeLoad: ({ params, preload }) => {
+    if (!preload && showRunOfThread(params.threadId)) throw redirect({ to: '/schedules' })
+  }
+})

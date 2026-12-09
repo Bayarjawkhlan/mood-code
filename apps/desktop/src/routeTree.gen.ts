@@ -16,7 +16,6 @@ import { Route as PluginsRouteImport } from './routes/plugins'
 import { Route as SchedulesRouteImport } from './routes/schedules'
 import { Route as SkillsRouteImport } from './routes/skills'
 import { Route as ThreadsRouteRouteImport } from './routes/threads/route'
-import { Route as SchedulesScheduleIdRouteImport } from './routes/schedules_.$scheduleId'
 import { Route as ThreadsThreadIdRouteImport } from './routes/threads/$threadId'
 import { Route as ThreadsThreadIdSubThreadIdRouteImport } from './routes/threads/$threadId_.$subThreadId'
 
@@ -55,11 +54,6 @@ const ThreadsRouteRoute = ThreadsRouteRouteImport.update({
   path: '/threads',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SchedulesScheduleIdRoute = SchedulesScheduleIdRouteImport.update({
-  id: '/schedules_/$scheduleId',
-  path: '/schedules/$scheduleId',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ThreadsThreadIdRoute = ThreadsThreadIdRouteImport.update({
   id: '/$threadId',
   path: '/$threadId',
@@ -80,7 +74,6 @@ export interface FileRoutesByFullPath {
   '/plugins': typeof PluginsRoute
   '/schedules': typeof SchedulesRoute
   '/skills': typeof SkillsRoute
-  '/schedules/$scheduleId': typeof SchedulesScheduleIdRoute
   '/threads/$threadId': typeof ThreadsThreadIdRoute
   '/threads/$threadId/$subThreadId': typeof ThreadsThreadIdSubThreadIdRoute
 }
@@ -92,7 +85,6 @@ export interface FileRoutesByTo {
   '/plugins': typeof PluginsRoute
   '/schedules': typeof SchedulesRoute
   '/skills': typeof SkillsRoute
-  '/schedules/$scheduleId': typeof SchedulesScheduleIdRoute
   '/threads/$threadId': typeof ThreadsThreadIdRoute
   '/threads/$threadId/$subThreadId': typeof ThreadsThreadIdSubThreadIdRoute
 }
@@ -105,7 +97,6 @@ export interface FileRoutesById {
   '/plugins': typeof PluginsRoute
   '/schedules': typeof SchedulesRoute
   '/skills': typeof SkillsRoute
-  '/schedules_/$scheduleId': typeof SchedulesScheduleIdRoute
   '/threads/$threadId': typeof ThreadsThreadIdRoute
   '/threads/$threadId_/$subThreadId': typeof ThreadsThreadIdSubThreadIdRoute
 }
@@ -119,7 +110,6 @@ export interface FileRouteTypes {
     | '/plugins'
     | '/schedules'
     | '/skills'
-    | '/schedules/$scheduleId'
     | '/threads/$threadId'
     | '/threads/$threadId/$subThreadId'
   fileRoutesByTo: FileRoutesByTo
@@ -131,7 +121,6 @@ export interface FileRouteTypes {
     | '/plugins'
     | '/schedules'
     | '/skills'
-    | '/schedules/$scheduleId'
     | '/threads/$threadId'
     | '/threads/$threadId/$subThreadId'
   id:
@@ -143,7 +132,6 @@ export interface FileRouteTypes {
     | '/plugins'
     | '/schedules'
     | '/skills'
-    | '/schedules_/$scheduleId'
     | '/threads/$threadId'
     | '/threads/$threadId_/$subThreadId'
   fileRoutesById: FileRoutesById
@@ -156,7 +144,6 @@ export interface RootRouteChildren {
   PluginsRoute: typeof PluginsRoute
   SchedulesRoute: typeof SchedulesRoute
   SkillsRoute: typeof SkillsRoute
-  SchedulesScheduleIdRoute: typeof SchedulesScheduleIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -210,13 +197,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ThreadsRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/schedules_/$scheduleId': {
-      id: '/schedules_/$scheduleId'
-      path: '/schedules/$scheduleId'
-      fullPath: '/schedules/$scheduleId'
-      preLoaderRoute: typeof SchedulesScheduleIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/threads/$threadId': {
       id: '/threads/$threadId'
       path: '/$threadId'
@@ -256,7 +236,6 @@ const rootRouteChildren: RootRouteChildren = {
   PluginsRoute: PluginsRoute,
   SchedulesRoute: SchedulesRoute,
   SkillsRoute: SkillsRoute,
-  SchedulesScheduleIdRoute: SchedulesScheduleIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

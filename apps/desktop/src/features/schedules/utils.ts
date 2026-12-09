@@ -2,6 +2,8 @@ import { plural, t } from '@lingui/core/macro'
 import { open } from '@tauri-apps/plugin-dialog'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { useEnvironments } from '@/features/environments/store'
+import { isConnected } from '@/features/environments/utils'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { useSettings } from '@/features/settings/store'
@@ -17,19 +19,17 @@ import {
   submitPrompt
 } from '@/features/threads/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
-import type { ChatItem, ProjectId, ScheduleLink, Thread } from '@/features/workspace/types'
-import { newProjectColor } from '@/features/workspace/utils'
+import type { ChatItem, ScheduleLink, Thread } from '@/features/workspace/types'
 import { WEEKDAY_DAY, formatClock, formatDate } from '@/lib/dates'
 import { ipc } from '@/lib/ipc'
-import type { ImportableTask, Repeat, ScheduleEntry, ScheduleFiles, ScheduleFire } from '@/lib/ipc'
+import type { Environment, ImportableTask, Repeat, ScheduleEntry, ScheduleFiles, ScheduleFire } from '@/lib/ipc'
 import {
   APPROVAL_TIMEOUT_MS,
   DEFAULT_CRON,
   DEFAULT_TIME,
-  IMPROVE_PROMPT,
+  DRAFT_FILE,
   PREVIEW_COUNT,
   PREVIEW_REFRESH_MS,
-  PROPOSAL_RULE,
   SYNC_DELAY_MS,
   TRANSCRIPT_LIMIT
 } from './constants'
@@ -97,8 +97,8 @@ export const formatWhen = (time: number, now: number) => {
 
 export const timeZoneName = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
-export const runStatusLabel = (run: ScheduleRun, needsApproval: boolean) => {
-  if (run.status === 'running' && needsApproval) return t`Needs approval`
+export const runStatusLabel = (run: ScheduleRun, needsYou: boolean) => {
+  if (run.status === 'running' && needsYou) return t`Needs you`
   switch (run.status) {
     case 'running':
       return t`Running`
@@ -115,7 +115,14 @@ export const runStatusLabel = (run: ScheduleRun, needsApproval: boolean) => {
   }
 }
 
-export const folderLabel = (folder: string | null) => folder ?? t`None (a new scratch folder each run)`
+// A schedule whose environment was removed runs on This Mac; null is This Mac.
+export const runEnvironment = (schedule: Pick<Schedule, 'runsOn'>, environments: ReadonlyArray<Environment>) =>
+  schedule.runsOn === null ? null : (environments.find((environment) => environment.id === schedule.runsOn) ?? null)
+
+export const isEnvironmentMissing = (schedule: Pick<Schedule, 'runsOn'>, environments: ReadonlyArray<Environment>) =>
+  schedule.runsOn !== null && runEnvironment(schedule, environments) === null
+
+const canRunOn = (environment: Environment) => environment.via === 'ssh' && isConnected(environment.status)
 
 export const pickFolder = async () => {
   const selected = await open({
@@ -211,17 +218,14 @@ const syncSoon = () => {
   }, SYNC_DELAY_MS)
 }
 
-const newThreadRecord = (
-  choice: ModelChoice,
-  projectId: ProjectId | null,
-  title: string,
-  schedule: ScheduleLink,
-  cwd?: string
-): Thread => {
+type ThreadPlace = { cwd: string | null; runsOn: string | null }
+
+// A schedule's thread never belongs to a project: it works in a fixed folder, or a scratch folder when `cwd` is null.
+const newThreadRecord = (choice: ModelChoice, title: string, schedule: ScheduleLink, place: ThreadPlace): Thread => {
   const now = Date.now()
   return {
     id: newId(),
-    projectId,
+    projectId: null,
     scratchPath: null,
     title,
     agent: choiceProvider(choice),
@@ -243,7 +247,8 @@ const newThreadRecord = (
     items: [],
     subThreads: [],
     schedule,
-    ...(cwd ? { cwd } : {})
+    ...(place.cwd === null ? {} : { cwd: place.cwd }),
+    ...(place.runsOn === null ? {} : { runsOn: place.runsOn })
   }
 }
 
@@ -260,7 +265,13 @@ export const instructionsError = (error: unknown) => {
   return t`Could not read the instructions: ${detail}`
 }
 
-const failRun = (schedule: Schedule, request: RunRequest, reason: string) => {
+const endWithoutThread = (
+  schedule: Schedule,
+  request: RunRequest,
+  status: 'failed' | 'skipped',
+  reason: string,
+  environmentId: string | null
+) => {
   const now = Date.now()
   useSchedules.getState().addRun(schedule.id, {
     id: newId(),
@@ -268,10 +279,15 @@ const failRun = (schedule: Schedule, request: RunRequest, reason: string) => {
     dueAt: request.dueAt,
     startedAt: now,
     endedAt: now,
-    status: 'failed',
+    status,
     late: request.late,
-    reason
+    reason,
+    environmentId
   })
+}
+
+const failRun = (schedule: Schedule, request: RunRequest, reason: string) => {
+  endWithoutThread(schedule, request, 'failed', reason, null)
   const { name } = schedule
   toast.error(t`${name}: ${reason}`)
 }
@@ -301,14 +317,19 @@ const startRun = async (scheduleId: string, request: RunRequest) => {
     failRun(schedule, request, t`${displayName} is turned off in Settings → Providers`)
     return null
   }
-  const workspace = useWorkspace.getState()
-  const projectId =
-    schedule.folder === null ? null : workspace.addProject(schedule.folder, newProjectColor()).project.id
-  const thread = newThreadRecord(schedule.choice, projectId, schedule.name, {
-    scheduleId,
-    role: 'run'
-  })
-  workspace.addThread(thread)
+  const environment = runEnvironment(schedule, useEnvironments.getState().environments)
+  if (environment && !canRunOn(environment)) {
+    endWithoutThread(schedule, request, 'skipped', t`Environment offline`, environment.id)
+    return null
+  }
+  const environmentId = environment?.id ?? null
+  const thread = newThreadRecord(
+    schedule.choice,
+    schedule.name,
+    { scheduleId, role: 'run' },
+    { cwd: schedule.folder, runsOn: environmentId }
+  )
+  useWorkspace.getState().addThread(thread)
   useSchedules.getState().addRun(scheduleId, {
     id: newId(),
     threadId: thread.id,
@@ -317,7 +338,8 @@ const startRun = async (scheduleId: string, request: RunRequest) => {
     endedAt: null,
     status: 'running',
     late: request.late,
-    reason: null
+    reason: null,
+    environmentId
   })
   submitPrompt(thread.id, {
     text: runPrompt(schedule, request.dueAt, request.late, instructions),
@@ -352,7 +374,8 @@ const handleFire = (fire: ScheduleFire) => {
       endedAt: fire.firedAt,
       status: 'skipped',
       late: false,
-      reason: t`still running`
+      reason: t`still running`,
+      environmentId: null
     })
     return
   }
@@ -434,8 +457,21 @@ const isWaiting = (threadId: string) =>
   (useApprovals.getState().byThread[threadId]?.length ?? 0) > 0 ||
   (useQuestions.getState().byThread[threadId]?.length ?? 0) > 0
 
+// The improve turn is hidden, so nobody could answer it: a request is turned down at once.
+const refuseImproveRequests = () => {
+  for (const threadId of Object.keys(improvingThreads)) {
+    for (const approval of useApprovals.getState().byThread[threadId] ?? []) {
+      void answerApproval(threadId, approval.requestId, 'deny')
+    }
+    for (const question of useQuestions.getState().byThread[threadId] ?? []) {
+      void answerQuestion(threadId, question.requestId, null)
+    }
+  }
+}
+
 // No one may be at the computer during a run, so a wait for approval or an answer has a deadline.
 const watchApprovals = () => {
+  refuseImproveRequests()
   const waiting = new Set(running.flatMap(({ run }) => (run.threadId && isWaiting(run.threadId) ? [run.threadId] : [])))
   for (const [threadId, timer] of approvalTimers) {
     if (waiting.has(threadId)) continue
@@ -469,8 +505,10 @@ export const startScheduler = () => {
       syncSoon()
     }),
     useWorkspace.subscribe((state, previous) => {
+      if (state.threads === previous.threads) return
       // Finishing a run changes the workspace again, so the check runs outside this notification.
-      if (state.threads !== previous.threads && running.length > 0) queueMicrotask(() => checkRuns(state.threads))
+      if (running.length > 0) queueMicrotask(() => checkRuns(state.threads))
+      if (Object.keys(improvingThreads).length > 0) queueMicrotask(() => checkImproves(state.threads))
     })
   )
   void Promise.all([ipc.onScheduleFired(handleFire), ipc.onScheduleFilesChanged(useSchedules.getState().bumpFiles)])
@@ -502,12 +540,13 @@ export const createSchedule = async (draft: ScheduleDraft, enabled = true) => {
     name: draft.name,
     description: draft.description,
     folder: draft.folder,
+    runsOn: draft.runsOn,
     choice: draft.choice,
     repeat: draft.repeat,
     enabled,
     suggestImprovements: false,
     anchorAt: now,
-    chatThreadId: null,
+    improveThreadId: null,
     unread: false,
     createdAt: now,
     history: []
@@ -527,6 +566,7 @@ export const saveSchedule = async (id: string, draft: ScheduleDraft) => {
     name: draft.name,
     description: draft.description,
     folder: draft.folder,
+    runsOn: draft.runsOn,
     choice: draft.choice,
     repeat: draft.repeat,
     ...(repeatChanged ? { anchorAt: Date.now() } : {})
@@ -536,10 +576,19 @@ export const saveSchedule = async (id: string, draft: ScheduleDraft) => {
 export const setScheduleEnabled = (id: string, enabled: boolean) =>
   useSchedules.getState().update(id, enabled ? { enabled, anchorAt: Date.now() } : { enabled })
 
+// A run outlives its schedule only in the archive, as a plain thread.
+const archiveRuns = (threads: Array<Thread>, isGone: (scheduleId: string) => boolean, now: number) =>
+  threads.map((thread): Thread => {
+    if (thread.schedule?.role !== 'run' || !isGone(thread.schedule.scheduleId)) return thread
+    return { ...thread, schedule: undefined, archivedAt: thread.archivedAt ?? now, pinnedAt: null }
+  })
+
 export const deleteSchedule = async (id: string) => {
   const schedule = findSchedule(id)
   if (!schedule) return
-  if (schedule.chatThreadId) deleteThread(schedule.chatThreadId)
+  if (schedule.improveThreadId) deleteThread(schedule.improveThreadId)
+  const { threads } = useWorkspace.getState()
+  useWorkspace.setState({ threads: archiveRuns(threads, (scheduleId) => scheduleId === id, Date.now()) })
   useSchedules.getState().remove(id)
   try {
     await ipc.scheduleRemove(id)
@@ -559,6 +608,7 @@ export const importTasks = async (tasks: Array<ImportableTask>) => {
           name: task.name,
           description: task.description,
           folder: null,
+          runsOn: null,
           choice,
           repeat: { type: 'manual' },
           instructions: task.instructions
@@ -575,23 +625,7 @@ export const importTasks = async (tasks: Array<ImportableTask>) => {
   return imported
 }
 
-// The chat that edits a schedule's instructions, and proposals from runs
-
-export const ensureChatThread = async (scheduleId: string) => {
-  const schedule = findSchedule(scheduleId)
-  if (!schedule) return null
-  if (findThread(schedule.chatThreadId)) return schedule.chatThreadId
-  const dir = await ipc.scheduleDir(scheduleId)
-  const latest = findSchedule(scheduleId)
-  if (!latest) return null
-  if (findThread(latest.chatThreadId)) return latest.chatThreadId
-  const choice: ModelChoice = { ...latest.choice, access: 'autoEdits' }
-  const { name } = latest
-  const thread = newThreadRecord(choice, null, t`${name} instructions`, { scheduleId, role: 'chat' }, dir)
-  useWorkspace.getState().addThread(thread)
-  useSchedules.getState().update(scheduleId, { chatThreadId: thread.id })
-  return thread.id
-}
+// Improve from a run: a hidden one-off turn in the schedule folder writes a draft, which becomes the proposal
 
 const ITEM_LABELS = { user: 'User', assistant: 'Assistant' } as const
 
@@ -617,21 +651,116 @@ const transcriptText = (items: Array<ChatItem>) => {
   return text.length > TRANSCRIPT_LIMIT ? text.slice(-TRANSCRIPT_LIMIT) : text
 }
 
+// The agent reads this, so it stays English whatever language the app shows.
+const improvePrompt = (instructions: string, transcript: string) =>
+  [
+    'Improve the instructions of this schedule from one of its runs.',
+    `The current INSTRUCTIONS.md:\n\n<instructions>\n${instructions}\n</instructions>`,
+    `The run's transcript (its last ${TRANSCRIPT_LIMIT.toLocaleString('en')} characters):\n\n<transcript>\n${transcript}\n</transcript>`,
+    `Write a proposed version of the instructions to ${DRAFT_FILE}: the complete text, not a diff. Leave INSTRUCTIONS.md unchanged, change no other file and do not run the instructions. Then say in one or two lines what you changed and why.`
+  ].join('\n\n')
+
+type Improving = { scheduleId: string; runId: string }
+
+// The hidden improve threads with a turn going, by thread id. Not persisted: a restart ends the turn.
+let improvingThreads: Record<string, Improving> = {}
+
+const dropImproveThread = (scheduleId: string) => {
+  const threadId = findSchedule(scheduleId)?.improveThreadId ?? null
+  if (threadId === null) return
+  useSchedules.getState().update(scheduleId, { improveThreadId: null })
+  if (findThread(threadId)) deleteThread(threadId)
+}
+
+const improveFailed = (scheduleId: string, runId: string, message: string) => {
+  toast.error(message, { action: { label: t`Retry`, onClick: () => void improveFromRun(scheduleId, runId) } })
+}
+
+const finishImprove = async (threadId: string, thread: Thread) => {
+  const entry = improvingThreads[threadId]
+  if (!entry) return
+  const { [threadId]: _done, ...rest } = improvingThreads
+  improvingThreads = rest
+  const { scheduleId, runId } = entry
+  useSchedules.getState().setImproving(scheduleId, null)
+  const isDone = thread.lastTurnStatus === 'done'
+  try {
+    const kept = await ipc.scheduleFinishDraft(scheduleId, isDone)
+    if (kept) {
+      useSchedules.getState().bumpFiles(scheduleId)
+      return
+    }
+  } catch (error) {
+    const detail = String(error)
+    dropImproveThread(scheduleId)
+    improveFailed(scheduleId, runId, t`Could not keep the proposal: ${detail}`)
+    return
+  }
+  dropImproveThread(scheduleId)
+  improveFailed(
+    scheduleId,
+    runId,
+    isDone ? t`The agent finished without proposing new instructions` : t`Could not improve the instructions`
+  )
+}
+
+const checkImproves = (threads: Array<Thread>) => {
+  for (const threadId of Object.keys(improvingThreads)) {
+    const thread = threads.find((candidate) => candidate.id === threadId)
+    if (!thread) {
+      const entry = improvingThreads[threadId]
+      const { [threadId]: _gone, ...rest } = improvingThreads
+      improvingThreads = rest
+      if (entry) useSchedules.getState().setImproving(entry.scheduleId, null)
+      continue
+    }
+    if (thread.turnStartedAt === null && thread.lastTurnStatus !== null) void finishImprove(threadId, thread)
+  }
+}
+
 export const improveFromRun = async (scheduleId: string, runId: string) => {
-  const run = findSchedule(scheduleId)?.history.find((candidate) => candidate.id === runId)
+  const schedule = findSchedule(scheduleId)
+  const run = schedule?.history.find((candidate) => candidate.id === runId)
   const thread = findThread(run?.threadId ?? null)
-  if (!thread) {
+  if (!schedule || !thread) {
     toast.error(t`That run’s thread no longer exists`)
     return
   }
+  if (useSchedules.getState().improving[scheduleId] !== undefined) return
+  useSchedules.getState().setImproving(scheduleId, runId)
+  let hiddenId: string | null = null
   try {
-    const chatId = await ensureChatThread(scheduleId)
-    if (!chatId) return
-    const text = `${IMPROVE_PROMPT} ${PROPOSAL_RULE}\n\nThe run’s transcript (its last ${TRANSCRIPT_LIMIT.toLocaleString()} characters):\n\n<transcript>\n${transcriptText(thread.items)}\n</transcript>`
-    submitPrompt(chatId, { text, images: [], attachments: [] })
+    const dir = await ipc.scheduleDir(scheduleId)
+    await ipc.scheduleFinishDraft(scheduleId, false)
+    const { instructions } = await ipc.scheduleFiles(scheduleId)
+    dropImproveThread(scheduleId)
+    const latest = findSchedule(scheduleId) ?? schedule
+    const { name } = latest
+    const hidden = newThreadRecord(
+      { ...latest.choice, access: 'autoEdits' },
+      t`Improve ${name}`,
+      { scheduleId, role: 'improve' },
+      { cwd: dir, runsOn: null }
+    )
+    hiddenId = hidden.id
+    useWorkspace.getState().addThread(hidden)
+    useSchedules.getState().update(scheduleId, { improveThreadId: hidden.id })
+    improvingThreads = { ...improvingThreads, [hidden.id]: { scheduleId, runId } }
+    const sent = submitPrompt(hidden.id, {
+      text: improvePrompt(instructions.trim(), transcriptText(thread.items)),
+      images: [],
+      attachments: []
+    })
+    if (!sent) throw new Error(t`The agent did not take the prompt`)
   } catch (error) {
+    if (hiddenId !== null) {
+      const { [hiddenId]: _failed, ...rest } = improvingThreads
+      improvingThreads = rest
+    }
+    useSchedules.getState().setImproving(scheduleId, null)
+    dropImproveThread(scheduleId)
     const detail = String(error)
-    toast.error(t`Could not ask for improvements: ${detail}`)
+    improveFailed(scheduleId, runId, t`Could not ask for improvements: ${detail}`)
   }
 }
 
@@ -639,10 +768,39 @@ export const resolveProposal = async (scheduleId: string, apply: boolean) => {
   try {
     await ipc.scheduleResolveProposal(scheduleId, apply)
     useSchedules.getState().bumpFiles(scheduleId)
+    dropImproveThread(scheduleId)
   } catch (error) {
     const detail = String(error)
     toast.error(apply ? t`Could not apply the proposal: ${detail}` : t`Could not discard the proposal: ${detail}`)
   }
+}
+
+// Saved state from before the Schedules page: runs leave their projects and runs of deleted schedules are archived.
+export const migrateScheduleThreads = () => {
+  const { schedules } = useSchedules.getState()
+  const known = new Set(schedules.map((schedule) => schedule.id))
+  const improveIds = new Set(schedules.flatMap((schedule) => schedule.improveThreadId ?? []))
+  const { threads, projects } = useWorkspace.getState()
+  const projectPath = (id: string | null) => projects.find((project) => project.id === id)?.path
+  const kept = threads.filter((thread) => thread.schedule?.role !== 'improve' || improveIds.has(thread.id))
+  const migrated = archiveRuns(kept, (scheduleId) => !known.has(scheduleId), Date.now()).map((thread): Thread => {
+    if (thread.schedule?.role !== 'run' || thread.projectId === null) return thread
+    const path = thread.cwd ?? projectPath(thread.projectId)
+    return path ? { ...thread, projectId: null, cwd: path } : thread
+  })
+  const changed = migrated.length !== threads.length || migrated.some((thread, index) => thread !== threads[index])
+  if (changed) useWorkspace.setState({ threads: migrated })
+}
+
+// Opening a run thread from anywhere (Inbox, a notification, the menu bar icon) shows it in the Schedules page.
+export const showRunOfThread = (threadId: string) => {
+  const thread = findThread(threadId)
+  if (thread?.schedule?.role !== 'run') return false
+  const { scheduleId } = thread.schedule
+  const run = findSchedule(scheduleId)?.history.find((candidate) => candidate.threadId === threadId)
+  if (!run) return false
+  useSchedules.getState().showRun(scheduleId, run.id)
+  return true
 }
 
 // Longest common subsequence over lines; instruction files are small enough for the quadratic table.

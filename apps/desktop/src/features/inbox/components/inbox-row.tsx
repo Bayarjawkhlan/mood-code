@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useEnvironments } from '@/features/environments/store'
 import { withEnvironment } from '@/features/environments/utils'
+import { useSchedules } from '@/features/schedules/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { SnoozeDropdownItems } from '@/features/sidebar/components/snooze-menu-items'
 import { ThreadContextMenu } from '@/features/sidebar/components/thread-context-menu'
@@ -28,6 +29,7 @@ import {
   CheckIcon,
   CircleAlertIcon,
   CircleCheckIcon,
+  ClockIcon,
   MailIcon,
   MailOpenIcon,
   MessageCircleQuestionMarkIcon,
@@ -42,13 +44,20 @@ type InboxRowProps = { entry: InboxEntry; now: number }
 export const InboxRow = memo(({ entry, now }: InboxRowProps) => {
   const { t } = useLingui()
   const { thread, reason } = entry
+  const scheduleId = thread.schedule?.role === 'run' ? thread.schedule.scheduleId : null
 
   const project = useWorkspace((state) => state.projects.find((item) => item.id === thread.projectId) ?? null)
+  const scheduleName = useSchedules((state) =>
+    scheduleId === null ? null : (state.schedules.find((schedule) => schedule.id === scheduleId)?.name ?? null)
+  )
   const environments = useEnvironments((state) => state.environments)
   const approvals = usePendingApprovals(thread.id)
   useDateFormat()
 
-  const projectName = withEnvironment(project?.name ?? t`No project`, thread.environmentId, environments)
+  const projectName =
+    scheduleId === null
+      ? withEnvironment(project?.name ?? t`No project`, thread.environmentId, environments)
+      : (scheduleName ?? t`Deleted schedule`)
   const approval = reason === 'approval' ? approvals[0] : undefined
   const reply = replyLine(thread.items)
   const status = reasonLabel(reason)
@@ -64,7 +73,11 @@ export const InboxRow = memo(({ entry, now }: InboxRowProps) => {
             className='absolute inset-0 rounded-lg focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none'
           />
           <div className='pointer-events-none flex h-4.5 items-center gap-1.5 text-xs text-muted-foreground'>
-            <ProjectAvatar project={project} size='sm' />
+            {scheduleId === null ? (
+              <ProjectAvatar project={project} size='sm' />
+            ) : (
+              <ClockIcon role='img' aria-label={t`Schedule run`} className='size-3.5 shrink-0' />
+            )}
             <span className='min-w-0 truncate'>{projectName}</span>
             <span aria-hidden className='text-muted-foreground/50'>
               ·

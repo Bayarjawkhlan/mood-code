@@ -8,9 +8,17 @@ const listOrderAt = (thread: Thread) => thread.turnStartedAt ?? thread.lastTurnE
 const isParked = (thread: Thread, now: number) =>
   thread.settledAt !== null || (thread.snoozedUntil !== null && thread.snoozedUntil > now)
 
+// A schedule run is listed only while it needs the user: a request, or a failure not yet opened, settled or not.
+const runReason = (thread: Thread, approvals: number, questions: number): InboxReason | null => {
+  if (approvals > 0) return 'approval'
+  if (questions > 0) return 'question'
+  return thread.unread && thread.turnStartedAt === null && thread.lastTurnStatus === 'failed' ? 'failed' : null
+}
+
 // A request or a running turn shows whatever list the thread sits in; a finished turn waits out a snooze or a settle.
 export const inboxReason = (thread: Thread, approvals: number, questions: number, now: number): InboxReason | null => {
-  if (thread.archivedAt !== null || thread.schedule?.role === 'chat') return null
+  if (thread.archivedAt !== null || thread.schedule?.role === 'improve') return null
+  if (thread.schedule?.role === 'run') return runReason(thread, approvals, questions)
   if (approvals > 0) return 'approval'
   if (questions > 0) return 'question'
   if (thread.turnStartedAt !== null) return 'running'

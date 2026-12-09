@@ -14,6 +14,7 @@ import { hydrateReviewNotes, reviewNotesSnapshot, useReviewNotes } from '@/featu
 import { RIGHT_SIDEBAR_TABS } from '@/features/right-sidebar/constants'
 import type { RightSidebarTabId } from '@/features/right-sidebar/types'
 import { hydrateSchedules, schedulesSnapshot, useSchedules } from '@/features/schedules/store'
+import { migrateScheduleThreads } from '@/features/schedules/utils'
 import { parseScript } from '@/features/scripts/utils'
 import { AGENT_OPTIONS, COMMIT_AGENT_OPTIONS, FONT_SIZES } from '@/features/settings/constants'
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/store'
@@ -261,7 +262,7 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     settledAt: numberOr(raw.settledAt, null),
     snoozedUntil: numberOr(raw.snoozedUntil, null),
     pinnedAt: numberOr(raw.pinnedAt, null),
-    archivedAt: numberOr(raw.archivedAt, null),
+    archivedAt: numberOr(raw.archivedAt, isScheduleChat(raw.schedule) ? updatedAt : null),
     turnStartedAt: null,
     lastTurnEndedAt: interruptedAt === null ? numberOr(raw.lastTurnEndedAt, null) : updatedAt,
     lastTurnDurationMs: interruptedAt === null ? numberOr(raw.lastTurnDurationMs, null) : updatedAt - interruptedAt,
@@ -309,9 +310,12 @@ const parsePullRequests = (raw: unknown): { pullRequests?: Array<LinkedPullReque
   return pullRequests.length > 0 ? { pullRequests } : {}
 }
 
+// The schedule chat is gone: its thread is kept in the archive as a plain thread.
+const isScheduleChat = (raw: unknown) => isRecord(raw) && raw.role === 'chat'
+
 const parseScheduleLink = (raw: unknown): { schedule?: ScheduleLink } => {
   if (!isRecord(raw) || typeof raw.scheduleId !== 'string') return {}
-  const role = oneOf(raw.role, ['run', 'chat'], null)
+  const role = oneOf(raw.role, ['run', 'improve'], null)
   return role ? { schedule: { scheduleId: raw.scheduleId, role } } : {}
 }
 
@@ -612,7 +616,7 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
     hydrateProviders(parsed.state.providers)
     hydrateFormatter(parsed.state.formatter)
     hydrateShortcuts(parsed.state.shortcuts)
-    hydrateSchedules(parsed.state.schedules, workspace.threads)
+    if (hydrateSchedules(parsed.state.schedules, workspace.threads)) migrateScheduleThreads()
     hydrateSplits(parsed.state.splits, workspace.threads)
     hydrateMemory(parsed.state.memory, workspace.threads)
     hydrateReviewNotes(parsed.state.reviewNotes)

@@ -17,18 +17,11 @@ export const focusSplit = (index: number) => {
   if (key !== null && key !== workspace.activeProjectKey) workspace.setActiveProjectKey(key)
 }
 
-const isScheduleChatShown = (threadId: string) => {
-  const link = useWorkspace.getState().threads.find((thread) => thread.id === threadId)?.schedule
-  if (link?.role !== 'chat') return false
-  const { scheduleId } = link
-  return useSchedules.getState().viewingScheduleId === scheduleId
-}
-
 // `viewingThreadId` is null while the thread area shows a draft or nothing, so no split is on screen then.
 export const isThreadShown = (threadId: string) =>
   (useWorkspace.getState().viewingThreadId !== null &&
     useSplits.getState().splits.some((split) => split.threadId === threadId)) ||
-  isScheduleChatShown(threadId)
+  useSchedules.getState().shownRunThreadId === threadId
 
 export const splitKey = (split: Split | undefined) => {
   if (!split) return null

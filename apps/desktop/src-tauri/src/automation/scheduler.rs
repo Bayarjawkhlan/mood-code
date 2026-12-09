@@ -20,6 +20,8 @@ const FIRED_EVENT: &str = "schedule-fired";
 const FILES_EVENT: &str = "schedule-files-changed";
 const INSTRUCTIONS: &str = "INSTRUCTIONS.md";
 const PROPOSED: &str = "INSTRUCTIONS.proposed.md";
+// The improve turn writes here; only a turn that ended well renames it to PROPOSED, so a half-written file never shows.
+const DRAFT: &str = "INSTRUCTIONS.draft.md";
 const ROLE_FILES: [&str; 2] = ["CLAUDE.md", "AGENTS.md"];
 // Monotonic sleeps stop while the Mac sleeps, so the loop re-reads the wall clock at least this often.
 const GUARD_TICK: Duration = Duration::from_secs(60);
@@ -33,12 +35,11 @@ const ROLE: &str = "\
 This folder belongs to a Mood Code schedule. `INSTRUCTIONS.md` is the prompt an agent runs on its own at set times,
 in another folder, with no one watching.
 
-Your job here is to edit `INSTRUCTIONS.md` together with the owner:
+An agent here is asked to improve `INSTRUCTIONS.md` from one run's transcript:
 
+- Write the complete proposed instructions to `INSTRUCTIONS.draft.md` and leave `INSTRUCTIONS.md` untouched; the owner
+  applies or discards the proposal.
 - Keep it a complete, self-contained prompt: what to do, where, what to produce and when to stop.
-- Change only what the owner asks for, and say in one or two lines what you changed.
-- When asked to propose changes from a run, write the full proposed instructions to `INSTRUCTIONS.proposed.md` and
-  leave `INSTRUCTIONS.md` untouched; the owner applies or discards the proposal.
 - Do not create other files in this folder and do not run the instructions yourself.
 ";
 
@@ -418,6 +419,31 @@ fn resolve_proposal(dir: &Path, apply: bool) -> AppResult<()> {
         Err(error) if error.kind() == ErrorKind::NotFound => {
             Err(AppError::msg("There is no proposal to apply."))
         }
+        Err(error) => Err(error.into()),
+    }
+}
+
+#[tauri::command]
+pub async fn schedule_finish_draft(
+    app: AppHandle,
+    schedule_id: String,
+    keep: bool,
+) -> AppResult<bool> {
+    let dir = schedule_path(&app, &schedule_id)?;
+    blocking(move || finish_draft(&dir, keep)).await
+}
+
+// True when a kept draft became the proposal.
+fn finish_draft(dir: &Path, keep: bool) -> AppResult<bool> {
+    let draft = dir.join(DRAFT);
+    let result = if keep {
+        std::fs::rename(&draft, dir.join(PROPOSED))
+    } else {
+        std::fs::remove_file(&draft)
+    };
+    match result {
+        Ok(()) => Ok(keep),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
         Err(error) => Err(error.into()),
     }
 }
@@ -894,6 +920,24 @@ mod tests {
             "new"
         );
         assert!(!dir.join(PROPOSED).exists());
+    }
+
+    #[test]
+    fn only_a_kept_draft_becomes_the_proposal() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path();
+        assert!(!finish_draft(dir, true).unwrap());
+        std::fs::write(dir.join(DRAFT), "half").unwrap();
+        assert!(!finish_draft(dir, false).unwrap());
+        assert!(!dir.join(DRAFT).exists());
+        assert!(!dir.join(PROPOSED).exists());
+        std::fs::write(dir.join(DRAFT), "whole").unwrap();
+        assert!(finish_draft(dir, true).unwrap());
+        assert_eq!(
+            std::fs::read_to_string(dir.join(PROPOSED)).unwrap(),
+            "whole"
+        );
+        assert!(!dir.join(DRAFT).exists());
     }
 
     #[test]

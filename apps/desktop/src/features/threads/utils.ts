@@ -870,8 +870,9 @@ export const submitPrompt = (threadId: string, submission: ComposerSubmission) =
   }
   const root = threadRoot(thread)
   const prompt = toPrompt(submission, root)
+  // A schedule run has no sub-threads, so `/btw` goes to the agent as typed.
   const command =
-    capabilitiesOf(thread.agent)?.sideQuestion === true
+    thread.schedule === undefined && capabilitiesOf(thread.agent)?.sideQuestion === true
       ? new RegExp(`^/${SIDE_QUESTION_COMMAND}(?:\\s+([\\s\\S]*))?$`).exec(prompt.text)
       : null
   if (command) {
@@ -1161,7 +1162,7 @@ export const forkThread = async (threadId: string, fromItemId: string | null) =>
       id: forkId,
       scratchPath: source.projectId === null ? cwd : null,
       title: t`${sourceTitle} (fork)`,
-      // A fork is neither a schedule run nor its chat, so it shows in the list like any thread.
+      // A fork of a schedule run is a thread of its own, so it shows in the list like any thread.
       schedule: undefined,
       limit: undefined,
       externalId: info.providerSessionId,
@@ -1264,7 +1265,7 @@ const notifyTurnEnd = async (
   isLimit: boolean
 ) => {
   const thread = findThread(threadId)
-  if (!thread) return
+  if (!thread || thread.schedule?.role === 'improve') return
   const body = status === 'done' ? t`Finished` : (error?.split('\n')[0]?.trim() ?? '') || t`Failed`
   const isFocused = await notify({
     event: turnEndEvent(status, isLimit),
@@ -1280,7 +1281,7 @@ const notifyTurnEnd = async (
 
 const notifyNeedsInput = async (threadId: string, body: string) => {
   const thread = findThread(threadId)
-  if (!thread) return
+  if (!thread || thread.schedule?.role === 'improve') return
   const isFocused = await notify({
     event: 'needsInput',
     title: thread.title,

@@ -7,7 +7,15 @@ import { newId, useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, NoticeAction, Project, Prompt, SubThread, Thread, TurnStatus } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
 import type { ApprovalDecision, SyncBackReport, SyncRequest } from '@/lib/ipc'
-import { applyItemChange, isShadowTurnOver, remoteKey, shadowItems, shadowSubThreads } from './mirror'
+import {
+  applyItemChange,
+  folderMirrorKey,
+  isShadowTurnOver,
+  remoteKey,
+  scratchMirrorKey,
+  shadowItems,
+  shadowSubThreads
+} from './mirror'
 import { useEnvironments } from './store'
 
 export type ComputeHandlers = {
@@ -74,6 +82,27 @@ const shadowOwner = (environmentId: string, remoteThreadId: string) =>
 const projectOf = (thread: Thread) =>
   useWorkspace.getState().projects.find((project) => project.id === thread.projectId) ?? null
 
+const isScheduleRun = (thread: Thread) => thread.schedule?.role === 'run' && thread.projectId === null
+
+// `root` null is a scratch folder made fresh over there: nothing goes out and nothing comes back.
+type MirrorTarget = { key: string; name: string; root: string | null; envFiles: boolean }
+
+const baseName = (path: string) => path.split('/').filter(Boolean).pop() ?? path
+
+const mirrorTargetOf = async (thread: Thread): Promise<MirrorTarget | null> => {
+  if (isScheduleRun(thread)) {
+    if (!thread.cwd) return { key: scratchMirrorKey(thread.id), name: thread.title, root: null, envFiles: false }
+    const { cwd } = thread
+    const project = useWorkspace
+      .getState()
+      .projects.find((candidate) => candidate.environmentId === undefined && candidate.path === cwd)
+    return { key: await folderMirrorKey(cwd), name: baseName(cwd), root: cwd, envFiles: project?.syncEnvFiles === true }
+  }
+  const project = projectOf(thread)
+  if (!project) return null
+  return { key: project.id, name: project.name, root: project.path, envFiles: project.syncEnvFiles === true }
+}
+
 // Why this thread cannot run on that environment now, or null when it can.
 export const computeBlocker = (thread: Thread, environmentId: string): string | null => {
   const environment = environmentById(environmentId)
@@ -81,6 +110,7 @@ export const computeBlocker = (thread: Thread, environmentId: string): string | 
   const name = environment.name
   if (environment.via !== 'ssh') return t`${name} is connected by a pairing link. Running here needs SSH for now.`
   if (environment.status.state !== 'connected') return t`${name} is offline.`
+  if (isScheduleRun(thread)) return null
   const project = projectOf(thread)
   if (!project || project.environmentId !== undefined) return t`Only a project on this Mac can run on ${name}.`
   return null
@@ -224,8 +254,6 @@ export const runOnEnvironment = async (threadId: string, prompt: Prompt, handler
     handlers.onFail(blocker, { kind: 'runHere' })
     return
   }
-  const project = projectOf(thread)
-  if (!project) return
   const run: ComputeRun = {
     threadId,
     environmentId,
@@ -239,18 +267,22 @@ export const runOnEnvironment = async (threadId: string, prompt: Prompt, handler
   }
   runs.set(threadId, run)
   try {
-    const mirror = await request(environmentId, { type: 'desktopMirror', projectId: project.id, name: project.name })
+    const target = await mirrorTargetOf(thread)
+    if (!target) throw new ComputeError(t`This thread’s project was removed.`)
+    const mirror = await request(environmentId, { type: 'desktopMirror', projectId: target.key, name: target.name })
     if (mirror.type !== 'desktopMirror') throw new ComputeError(t`The other computer did not make the mirror folder.`)
     mirrorProjects.add(remoteKey(environmentId, mirror.projectId))
-    run.request = {
-      id: environmentId,
-      projectId: project.id,
-      root: project.path,
-      remoteDir: mirror.path,
-      envFiles: project.syncEnvFiles === true,
-      turnId: newId()
+    if (target.root !== null) {
+      run.request = {
+        id: environmentId,
+        projectId: target.key,
+        root: target.root,
+        remoteDir: mirror.path,
+        envFiles: target.envFiles,
+        turnId: newId()
+      }
+      await ipc.environmentSyncOut(run.request)
     }
-    await ipc.environmentSyncOut(run.request)
     if (runs.get(threadId) !== run) return
     if (run.isStopRequested) {
       await bringBack(run, 'stopped', false)

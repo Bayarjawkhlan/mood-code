@@ -33,6 +33,7 @@ import {
   SYNC_DELAY_MS,
   TRANSCRIPT_LIMIT
 } from './constants'
+import { isStarting, startOnce } from './starting'
 import { useSchedules } from './store'
 import type { DiffLine, RepeatKind, Schedule, ScheduleDraft, ScheduleRun } from './types'
 
@@ -349,14 +350,17 @@ const startRun = async (scheduleId: string, request: RunRequest) => {
   return thread.id
 }
 
+export const isRunGoing = (schedule: Schedule) =>
+  isStarting(schedule.id) || schedule.history.some((run) => run.status === 'running')
+
 export const runNow = async (scheduleId: string) => {
   const schedule = findSchedule(scheduleId)
   if (!schedule) return null
-  if (schedule.history.some((run) => run.status === 'running')) {
+  if (isRunGoing(schedule)) {
     toast.error(t`The previous run is still going`)
     return null
   }
-  return startRun(scheduleId, { dueAt: Date.now(), late: false })
+  return startOnce(scheduleId, () => startRun(scheduleId, { dueAt: Date.now(), late: false }))
 }
 
 const handleFire = (fire: ScheduleFire) => {
@@ -365,7 +369,7 @@ const handleFire = (fire: ScheduleFire) => {
   useSchedules.getState().update(schedule.id, {
     anchorAt: Math.max(schedule.anchorAt, fire.firedAt)
   })
-  if (fire.kind === 'skippedRunning') {
+  if (fire.kind === 'skippedRunning' || isStarting(schedule.id)) {
     useSchedules.getState().addRun(schedule.id, {
       id: newId(),
       threadId: null,
@@ -379,10 +383,12 @@ const handleFire = (fire: ScheduleFire) => {
     })
     return
   }
-  void startRun(schedule.id, {
-    dueAt: fire.dueAt,
-    late: fire.kind === 'runLate'
-  })
+  void startOnce(schedule.id, () =>
+    startRun(schedule.id, {
+      dueAt: fire.dueAt,
+      late: fire.kind === 'runLate'
+    })
+  )
 }
 
 const isScheduleShown = (scheduleId: string) => useSchedules.getState().viewingScheduleId === scheduleId

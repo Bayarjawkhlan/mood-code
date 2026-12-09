@@ -3,7 +3,7 @@ import { useEnvironments } from '@/features/environments/store'
 import { inboxOf } from '@/features/inbox/sections'
 import { useSchedules } from '@/features/schedules/store'
 import type { Schedule } from '@/features/schedules/types'
-import { runNow, setScheduleEnabled } from '@/features/schedules/utils'
+import { isRunGoing, runNow, setScheduleEnabled } from '@/features/schedules/utils'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { useWorkspace } from '@/features/workspace/store'
 import { ipc } from '@/lib/ipc'
@@ -90,7 +90,7 @@ export const handleScheduleCommand = async (command: ScheduleCommand): Promise<O
     case 'runSchedule': {
       const schedule = findSchedule(command.scheduleId)
       if (!schedule) return noSchedule(command.scheduleId)
-      if (schedule.history.some((run) => run.status === 'running')) {
+      if (isRunGoing(schedule)) {
         return failure('invalidState', 'The previous run is still going.')
       }
       return ok({ type: 'runSchedule', threadId: await runNow(schedule.id) })

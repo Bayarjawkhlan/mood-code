@@ -15,7 +15,7 @@ src/
   providers/    providers (mod.rs), accounts, usage
   automation/   scheduler, limit_resume
   agents/  environments/  formatter/  lsp/  memory/  remote/
-  simulators/  voice.rs
+  simulators/  skills/  voice.rs
 ```
 
 ## Rules
@@ -123,6 +123,12 @@ src/
   lists, open, shut down, erase), `engine.rs` (the pinned `agent-device` download into
   `<data dir>/simulator-agent/`, Node lookup, screenshots), `agent.rs` (the agents' simulator tools, spec
   `desktop/0032`: schemas, argument building, the device a session drives).
+- `skills/`: the Skills page (spec `desktop/0056`). `scan.rs` (the skill folders of home, projects and plugins, the
+  SKILL.md front matter the scheduler's import also reads, one skill per real file), `link.rs` (parsing the link
+  shapes Install from link accepts), `fetch.rs` (downloads through `gh` or anonymously, unpacking with path, link and
+  size checks, finding candidates), `install.rs` (`.agents/skills` plus the relative `.claude/skills` link, Delete to
+  the Trash and its Undo), `mod.rs` (`Skills` state: the folder watcher, pending inspections, undos; the `skills_*`
+  commands).
 - `voice.rs`: Whisper model download and on-device transcription.
 
 ## State and commands

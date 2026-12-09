@@ -20,9 +20,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   awake, with a dot while it holds), phone access (status, Allow mobile connections, Paired devices…), Usage (the
   usage dashboard) and Settings. Clicking the current Workspace or Inbox icon, or ⌥⌘B, hides or shows the left
   sidebar, which is headed by the traffic lights and "Mood Code". Workspace and Inbox share the same splits and
-  differ only in the left sidebar (the thread list or the inbox list); Schedules and Memory are full pages right of
-  the activity bar, and leaving one returns to the same thread; Skills and Plugins show "Coming soon" until their
-  specs. There is no top bar: the splits sit in one rounded card, each with a header (project avatar, project /
+  differ only in the left sidebar (the thread list or the inbox list); Schedules, Skills and Memory are full pages right
+  of the activity bar, and leaving one returns to the same thread; Plugins shows "Coming soon" until its spec. There is no top bar: the splits sit in one rounded card, each with a header (project avatar, project /
   thread title, the thread card button when the card has no room, a close × on hover, right-click for the thread
   menu). There are as many splits as fit at 320px; an add that would push one below is refused ("Not enough room"),
   and splits placed earlier keep 320px and scroll sideways when the card narrows. The **panel toggles** (Open IDE
@@ -145,6 +144,26 @@ Chromium runtimes. One Tauri app cuts that memory.
   key-like text. A note created or edited there carries `by: user` in its front matter ("Written by you"): the
   curator never updates, merges or prunes it and its prompt says which notes are the user's. No memory graph, no
   backlinks.
+- **Skills** (spec `desktop/0056`): the Skills page lists every skill on this Mac, one row per real `SKILL.md`: a skill
+  linked into several agents' folders is one row with all its agents, and two real folders with one name show
+  "2 copies". It scans the Home skill folders (`~/.agents`, `~/.claude`, `~/.codex` without `.system`, `~/.cursor`,
+  `~/.config/opencode`, `~/.gemini`, each `/skills`), the same folders in every local project, and the `skills/`
+  folders of Claude's installed plugins and Codex's enabled ones; it rescans on open, on Refresh and when a watched
+  folder changes. Header: count, the "N folders" popover (each folder's path and skill count, "n skipped" for broken
+  links or front matter without a name and description, missing folders under "Not found"), Refresh and **Install
+  from link**. All / Home / Plugin tabs (project skills only under All), Filters (one agent, one project, each with
+  its count) and search over name and description (⌘F). A row opens the detail: source, description, agents, updated
+  date, path with Copy, the other copies, the whole SKILL.md rendered; Reveal file, Open in editor (a main-window
+  editor tab) and Delete… for Home and project skills, which lists the folder and every link to it, moves them to the
+  Trash and offers Undo. Plugin skills say "Remove the plugin to remove this skill". **Install from link** (also File
+  → Install Skill from Link…) takes a GitHub repo, `tree/` or SKILL.md blob link, `owner/repo` (or `owner/repo@skill`),
+  a skills.sh link or install command (read, never run), or an https SKILL.md or .zip link, and a Project (None installs
+  for all projects). Rust downloads into a temp folder (through `gh` when signed in, else anonymously), refusing paths
+  outside the archive, links and oversized downloads, then shows each skill found with a checkbox (all checked when
+  five or fewer), its file list with scripts and executables flagged, its SKILL.md and an "Installed" mark when the
+  name is taken. Install puts each into `.agents/skills/<name>` of the home folder or project with a relative link
+  from `.claude/skills/<name>` (none when `.claude/skills` already links to `.agents/skills`); a taken name asks to
+  Replace (the old folder goes to the Trash) or Cancel. Remote environments' skills are not shown.
 - **Schedules** (spec `desktop/0055`): own scheduler with a menu bar icon (closing the window keeps them running; the
   icon shows the Needs you count and lists those threads, each opening its thread, plus Open Inbox). The Schedules
   page has the schedule cards in its left sidebar (Import from Claude and New schedule above them) and one rounded

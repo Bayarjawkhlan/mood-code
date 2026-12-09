@@ -179,10 +179,29 @@ formatter; a project's own formatter (its Prettier or Biome) wins over it.
 **Custom formatter**: a formatter the user adds for file types Mood Code doesn't cover, or to replace the built-in one;
 it applies in every project and wins over the built-in formatter, not over a project's own.
 
-**Skill**: a folder of instructions an agent loads when a task calls for it. A **home skill** is
-installed for the user and seen by every project; a **project skill** lives in one project and is seen only by its
-threads; a **plugin skill** comes inside an agent plugin and is read-only. A **bundled skill** ships inside an agent
-CLI and is not listed.
+**Skill**: a folder with a `SKILL.md` (front matter `name` and `description`) of instructions an agent loads when a
+task calls for it. A skill linked into several agents' folders is one skill; two real folders with one name are two
+copies.
+
+**Skills page**: the **page** that lists every skill on this Mac in one list (All, Home and Plugin tabs, filters by
+agent and project, search), opens one to read, reveal or delete, and installs skills from a link. Avoid: skills view,
+skill browser.
+
+**Skill folder**: one folder Mood Code scans for skills, such as `~/.agents/skills` or `<project>/.claude/skills`. The
+folder decides which agents see its skills (`.agents` is shared by Codex, Cursor and OpenCode). Avoid: source, skill
+source.
+
+**Home skill**: a skill in a home-folder skill folder, so every project sees it. Install from link puts one in
+`~/.agents/skills` with a link from `~/.claude/skills`. Avoid: global skill, user skill.
+
+**Project skill**: a skill in one project's folder (`.agents/skills`, `.claude/skills`), seen only by that project's
+threads. Avoid: workspace skill, repo skill.
+
+**Plugin skill**: a skill that comes inside an installed agent plugin; read-only, since a plugin update would bring it
+back. Avoid: extension skill.
+
+**Bundled skill**: a skill that ships inside an agent CLI itself (Codex's `~/.codex/skills/.system`); not listed.
+Avoid: built-in skill, system skill.
 
 **Plugin**: something the user installs or removes on the Plugins page: a **language plugin** (a language's formatter,
 plus its errors and warnings in the editor) or an **icon theme** (file and folder icons; Material is built in). Not an

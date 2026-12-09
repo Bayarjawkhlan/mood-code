@@ -180,7 +180,12 @@ export function useRowAccessibilityActions(thread: ThreadSummary) {
   return { accessibilityActions, onAccessibilityAction }
 }
 
-export function SwipeRow({ thread, children }: { thread: ThreadSummary; children: ReactNode }) {
+// The button a full swipe presses: Settle in the thread list, Mark as read or unread in the Inbox.
+export type SwipePrimary = 'settle' | 'read'
+
+type SwipeRowProps = { thread: ThreadSummary; primary?: SwipePrimary; children: ReactNode }
+
+export function SwipeRow({ thread, primary = 'settle', children }: SwipeRowProps) {
   const theme = useTheme()
   const { t } = useLingui()
   const translation = useSharedValue(0)
@@ -197,8 +202,9 @@ export function SwipeRow({ thread, children }: { thread: ThreadSummary; children
   const slots = settled ? 1 : 2
   const panel = slots * metrics.slot + EDGE
   const onTint = readableTextOn(theme.tint)
-  const primaryLabel = settled ? t`Restore` : t`Settle`
-  const primaryIcon: IconName = settled ? 'restore' : 'check'
+  const reads = primary === 'read'
+  const primaryLabel = reads ? (thread.unread ? t`Mark as read` : t`Mark as unread`) : settled ? t`Restore` : t`Settle`
+  const primaryIcon: IconName = reads ? (thread.unread ? 'markRead' : 'markUnread') : settled ? 'restore' : 'check'
 
   const reveal = () => {
     setRevealed(true)
@@ -222,7 +228,8 @@ export function SwipeRow({ thread, children }: { thread: ThreadSummary; children
   }
 
   const runPrimary = async () => {
-    await settle(thread, !settled)
+    if (reads) await markUnread(thread, !thread.unread)
+    else await settle(thread, !settled)
     close()
   }
 

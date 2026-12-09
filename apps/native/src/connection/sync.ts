@@ -1,8 +1,9 @@
-import type { Event } from '@mood-code/protocol'
+import { CAPABILITY_INBOX, type Event } from '@mood-code/protocol'
 import type { ProtocolClient } from '@mood-code/protocol/client'
 
 import { noticeThreadChange } from '@/stores/alerts'
 import { useConnection } from '@/stores/connection'
+import { setInbox } from '@/stores/inbox'
 import { setServerSettings } from '@/stores/server-settings'
 import { patchThread, removeThread, setThreads, upsertThread, useThreads } from '@/stores/threads'
 import {
@@ -110,6 +111,10 @@ function handleEvent(event: Event) {
     case 'deviceRevoked':
       onRevoked?.(event.reason ?? null)
       return
+    case 'inboxChanged':
+      assertShape(isRecord(event.inbox) && Array.isArray(event.inbox.needsYou), event.type)
+      setInbox(event.inbox)
+      return
     case 'serverSettingsChanged':
       assertShape(
         isRecord(event.settings) && Array.isArray(event.settings.accounts) && Array.isArray(event.settings.toggles),
@@ -142,6 +147,20 @@ export async function refreshThreads() {
   if (active) await loadInitial(active)
 }
 
+function supports(capability: string) {
+  return useConnection.getState().hello?.capabilities.includes(capability) ?? false
+}
+
+async function loadInbox(client: ProtocolClient) {
+  if (!supports(CAPABILITY_INBOX)) return
+  const { inbox } = await client.request({ type: 'getInbox' })
+  if (client === active) setInbox(inbox)
+}
+
+export async function refreshInbox() {
+  if (active) await Promise.all([loadInitial(active), loadInbox(active)])
+}
+
 export function attachClient(
   client: ProtocolClient,
   handlers: { fault: () => void; revoked: (reason: string | null) => void }
@@ -159,6 +178,7 @@ export function attachClient(
     }
   })
   void loadInitial(client).catch(onFault)
+  void loadInbox(client).catch(() => undefined)
   for (const threadId of watched.keys()) void rewatch(client, threadId)
 }
 

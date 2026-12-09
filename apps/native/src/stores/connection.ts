@@ -52,3 +52,10 @@ export function useActiveDesktop() {
 export function useCapability(capability: string) {
   return useConnection((state) => state.hello?.capabilities.includes(capability) ?? false)
 }
+
+// Showing or hiding a tab remounts the tab bar, so tabs follow the last known hello rather than the live one.
+export function useKnownCapability(capability: string) {
+  return useConnection((state) =>
+    (state.hello?.capabilities ?? activeDesktop(state)?.capabilities ?? []).includes(capability)
+  )
+}

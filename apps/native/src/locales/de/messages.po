@@ -118,7 +118,7 @@ msgstr "{path} · +{additions} −{deletions}"
 msgid "{queued, plural, one {# message queued · sends when this turn ends} other {# messages queued · sends when this turn ends}}"
 msgstr "{queued, plural, one {# Nachricht in Warteschlange · wird nach diesem Durchlauf gesendet} other {# Nachrichten in Warteschlange · werden nach diesem Durchlauf gesendet}}"
 
-#: src/features/threads/thread-row.tsx:149
+#: src/features/threads/thread-row.tsx:155
 msgid "{queued} queued · {preview}"
 msgstr "{queued} in Warteschlange · {preview}"
 
@@ -492,7 +492,7 @@ msgstr "CLI-Standard"
 msgid "Close"
 msgstr "Schließen"
 
-#: src/features/threads/swipe-row.tsx:383
+#: src/features/threads/swipe-row.tsx:390
 msgid "Close actions"
 msgstr "Aktionen schließen"
 
@@ -1087,6 +1087,10 @@ msgstr "Hinweise in der App"
 msgid "Inactivity does not settle a thread whose last reply you have not opened."
 msgstr "Inaktivität erledigt keinen Thread, dessen letzte Antwort du noch nicht geöffnet hast."
 
+#: src/app/(main)/_layout.tsx:24
+msgid "Inbox"
+msgstr "Eingang"
+
 #: src/app/settings/index.tsx:54
 #: src/app/settings/keyboard.tsx:25
 msgid "Insert new line"
@@ -1186,6 +1190,10 @@ msgstr "Pull Requests werden geladen…"
 msgid "Loading the diff…"
 msgstr "Diff wird geladen…"
 
+#: src/app/(main)/inbox.tsx:80
+msgid "Loading the Inbox…"
+msgstr "Eingang wird geladen…"
+
 #: src/app/thread/[threadId]/index.tsx:178
 msgid "Loading the thread…"
 msgstr "Thread wird geladen…"
@@ -1204,12 +1212,14 @@ msgid "Maintenance"
 msgstr "Wartung"
 
 #: src/features/threads/swipe-row.tsx:148
-#: src/features/threads/thread-row.tsx:123
+#: src/features/threads/swipe-row.tsx:206
+#: src/features/threads/thread-row.tsx:129
 msgid "Mark as read"
 msgstr "Als gelesen markieren"
 
 #: src/features/threads/swipe-row.tsx:149
-#: src/features/threads/thread-row.tsx:124
+#: src/features/threads/swipe-row.tsx:206
+#: src/features/threads/thread-row.tsx:130
 msgid "Mark as unread"
 msgstr "Als ungelesen markieren"
 
@@ -1296,6 +1306,10 @@ msgstr "Eingabe nötig"
 msgid "needs SSH for now"
 msgstr "braucht vorerst SSH"
 
+#: src/app/(main)/inbox.tsx:30
+msgid "Needs you"
+msgstr "Braucht dich"
+
 #: src/app/settings/notifications.tsx:20
 #: src/components/alert-banner.tsx:50
 msgid "Needs your answer"
@@ -1305,7 +1319,7 @@ msgstr "Braucht deine Antwort"
 msgid "Neutral"
 msgstr "Neutral"
 
-#: src/app/(main)/_layout.tsx:23
+#: src/app/(main)/_layout.tsx:34
 #: src/app/new-thread.tsx:301
 msgid "New thread"
 msgstr "Neuer Thread"
@@ -1403,7 +1417,7 @@ msgstr "Kein Kopplungslink"
 #: src/app/new-thread.tsx:253
 #: src/app/thread/[threadId]/file.tsx:110
 #: src/app/thread/[threadId]/files.tsx:206
-#: src/features/threads/thread-row.tsx:114
+#: src/features/threads/thread-row.tsx:120
 msgid "No project"
 msgstr "Kein Projekt"
 
@@ -1467,6 +1481,10 @@ msgstr "Nicht festgelegt"
 #: src/app/settings/usage.tsx:275
 msgid "Not signed in."
 msgstr "Nicht angemeldet."
+
+#: src/app/(main)/inbox.tsx:84
+msgid "Nothing needs you"
+msgstr "Nichts braucht dich"
 
 #: src/features/git/git-menu.tsx:94
 msgid "Nothing to commit"
@@ -1573,7 +1591,7 @@ msgid "Opens the sub-thread"
 msgstr "Öffnet den Sub-Thread"
 
 #: src/components/alert-banner.tsx:51
-#: src/features/threads/thread-row.tsx:128
+#: src/features/threads/thread-row.tsx:134
 msgid "Opens the thread"
 msgstr "Öffnet den Thread"
 
@@ -1684,7 +1702,7 @@ msgstr "Pull Requests brauchen eine neuere Desktop-App"
 msgid "Pull requests show for projects whose git remote is on GitHub."
 msgstr "Pull Requests erscheinen für Projekte, deren Git-Remote auf GitHub liegt."
 
-#: src/app/(main)/_layout.tsx:18
+#: src/app/(main)/_layout.tsx:29
 msgid "Pulls"
 msgstr "Pulls"
 
@@ -1804,7 +1822,7 @@ msgid "Resets in {until}"
 msgstr "Reset in {until}"
 
 #: src/features/threads/swipe-row.tsx:151
-#: src/features/threads/swipe-row.tsx:200
+#: src/features/threads/swipe-row.tsx:206
 msgid "Restore"
 msgstr "Wiederherstellen"
 
@@ -1921,6 +1939,7 @@ msgstr "Server-Einstellungen"
 msgid "Session"
 msgstr "Sitzung"
 
+#: src/app/(main)/inbox.tsx:64
 #: src/app/(main)/index.tsx:192
 #: src/app/(main)/pulls.tsx:149
 #: src/app/settings/index.tsx:29
@@ -1928,7 +1947,7 @@ msgid "Settings"
 msgstr "Einstellungen"
 
 #: src/features/threads/swipe-row.tsx:153
-#: src/features/threads/swipe-row.tsx:200
+#: src/features/threads/swipe-row.tsx:206
 #: src/features/threads/thread-actions.ts:28
 msgid "Settle"
 msgstr "Erledigen"
@@ -1941,11 +1960,11 @@ msgstr "Beendete Zeitplanläufe erledigen"
 msgid "Settle this thread?"
 msgstr "Diesen Thread erledigen?"
 
-#: src/features/threads/thread-row.tsx:209
+#: src/features/threads/thread-row.tsx:215
 msgid "Settled"
 msgstr "Erledigt"
 
-#: src/features/threads/thread-row.tsx:209
+#: src/features/threads/thread-row.tsx:215
 msgid "Settled ({count})"
 msgstr "Erledigt ({count})"
 
@@ -2265,6 +2284,10 @@ msgstr "Der Diff ist hier gekürzt. Den Rest siehst du am Computer."
 msgid "The file goes back to its last committed version. This can’t be undone."
 msgstr "Die Datei kehrt zu ihrer zuletzt committeten Version zurück. Das lässt sich nicht rückgängig machen."
 
+#: src/app/(main)/inbox.tsx:74
+msgid "The Inbox needs a newer desktop app"
+msgstr "Der Eingang braucht eine neuere Desktop-App"
+
 #: src/features/git/actions.ts:135
 msgid "The new file moves to the Trash on the computer."
 msgstr "Die neue Datei wandert auf dem Computer in den Papierkorb."
@@ -2394,9 +2417,13 @@ msgstr "Thread"
 msgid "Thread behavior"
 msgstr "Thread-Verhalten"
 
-#: src/app/(main)/_layout.tsx:14
+#: src/app/(main)/_layout.tsx:20
 msgid "Threads"
 msgstr "Threads"
+
+#: src/app/(main)/inbox.tsx:85
+msgid "Threads that wait for you, are working, or finished without being read show here."
+msgstr "Threads, die auf dich warten, gerade arbeiten oder ungelesen fertig sind, erscheinen hier."
 
 #: src/app/settings/archived.tsx:115
 msgid "Threads you archive on the desktop will appear here."
@@ -2470,9 +2497,17 @@ msgstr "Nicht committete Änderungen kommen mit. Git verweigert, wenn sie übers
 msgid "Under pace"
 msgstr "Unter Plan"
 
+#: src/app/(main)/inbox.tsx:32
+msgid "Unread"
+msgstr "Ungelesen"
+
 #: src/app/terminal/[terminalId].tsx:35
 msgid "Up"
 msgstr "Nach oben"
+
+#: src/app/(main)/inbox.tsx:75
+msgid "Update Mood Code on the computer to see its Inbox here."
+msgstr "Aktualisiere Mood Code auf dem Computer, um seinen Eingang hier zu sehen."
 
 #: src/app/(main)/pulls.tsx:226
 msgid "Update Mood Code on the computer to see pull requests here."
@@ -2538,6 +2573,7 @@ msgstr "Warte auf Genehmigung auf {machine}"
 msgid "Waiting for approval on your computer"
 msgstr "Warte auf Genehmigung auf deinem Computer"
 
+#: src/app/(main)/inbox.tsx:80
 #: src/app/(main)/index.tsx:278
 #: src/app/(main)/pulls.tsx:241
 #: src/app/pull/index.tsx:165
@@ -2551,7 +2587,7 @@ msgid "Waiting up to a minute…"
 msgstr "Wartet bis zu eine Minute…"
 
 #: src/features/threads/swipe-row.tsx:154
-#: src/features/threads/swipe-row.tsx:337
+#: src/features/threads/swipe-row.tsx:344
 msgid "Wake"
 msgstr "Aufwecken"
 
@@ -2583,6 +2619,7 @@ msgstr "Stoppt ein Durchlauf an einem Nutzungslimit, sendet der Desktop „Conti
 msgid "Whose pull requests"
 msgstr "Wessen Pull Requests"
 
+#: src/app/(main)/inbox.tsx:31
 #: src/app/thread/[threadId]/index.tsx:47
 #: src/features/chat/chat-item.tsx:142
 #: src/features/threads/thread-row.tsx:28

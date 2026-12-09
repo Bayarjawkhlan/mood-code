@@ -11,7 +11,7 @@ import { ProjectIcon } from '@/components/project-icon'
 import { ProviderMark } from '@/components/provider-mark'
 import { Spinner } from '@/components/spinner'
 import { Txt } from '@/components/text'
-import { SwipeRow, useRowAccessibilityActions } from '@/features/threads/swipe-row'
+import { type SwipePrimary, SwipeRow, useRowAccessibilityActions } from '@/features/threads/swipe-row'
 import { markUnread } from '@/features/threads/thread-actions'
 import { showActions } from '@/lib/action-sheet'
 import { relativeTime, untilTime } from '@/lib/time'
@@ -103,9 +103,15 @@ function PullRequestBadge({ pullRequest }: { pullRequest: PullRequestView }) {
   )
 }
 
-type RowProps = { thread: ThreadSummary; project: ProjectView | undefined; environment?: string; now: number }
+type RowProps = {
+  thread: ThreadSummary
+  project: ProjectView | undefined
+  environment?: string
+  now: number
+  swipe?: SwipePrimary
+}
 
-export const ThreadRow = memo(function ThreadRow({ thread, project, environment, now }: RowProps) {
+export const ThreadRow = memo(function ThreadRow({ thread, project, environment, now, swipe }: RowProps) {
   const theme = useTheme()
   const { t } = useLingui()
   const faded = thread.status === 'running'
@@ -114,7 +120,7 @@ export const ThreadRow = memo(function ThreadRow({ thread, project, environment,
   const projectName = project?.name ?? t`No project`
   const actions = useRowAccessibilityActions(thread)
   return (
-    <SwipeRow thread={thread}>
+    <SwipeRow thread={thread} primary={swipe}>
       <Pressable
         onPress={() => router.push({ pathname: '/thread/[threadId]', params: { threadId: thread.id } })}
         onLongPress={() =>

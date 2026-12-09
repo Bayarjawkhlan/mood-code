@@ -2,11 +2,11 @@ import { useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useCapabilities } from '@/features/models/store'
-import { ThreadCard } from '@/features/threads/components/thread-card'
-import { useForkThread, useThreadField } from '@/features/threads/utils'
+import { BarButton } from '@/features/shell/components/bar-button'
 import { useThreadLocation } from '@/features/workspace/utils'
 import { MoreHorizontalIcon } from 'lucide-react'
-import { BarButton } from './bar-button'
+import { useForkThread, useThreadField } from '../utils'
+import { ThreadCard } from './thread-card'
 
 export const ThreadCardButton = ({ threadId }: { threadId: string }) => {
   const { t } = useLingui()

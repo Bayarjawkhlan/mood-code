@@ -8,7 +8,6 @@ import type { ComposerHandle, ComposerSnippet, ComposerSubmission } from '@/feat
 import { EnvironmentPicker } from '@/features/environments/components/environment-picker'
 import { RemoteModelPicker } from '@/features/environments/components/remote-model-picker'
 import { baseName } from '@/features/files/paths'
-import { OpenIdeWindowButton } from '@/features/ide-window/components/open-ide-window-button'
 import { ModelPicker } from '@/features/models/components/model-picker'
 import { useCapabilities, useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
@@ -16,7 +15,6 @@ import { fillPlaceholders, savedPromptsFor } from '@/features/saved-prompts/libr
 import { useSavedPrompts } from '@/features/saved-prompts/store'
 import { placeholderValues } from '@/features/saved-prompts/utils'
 import { useSettings } from '@/features/settings/store'
-import { useWorkspace } from '@/features/workspace/store'
 import { ipc } from '@/lib/ipc'
 import type { AgentKind } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
@@ -80,13 +78,6 @@ export const ThreadComposer = ({
   const loadCatalog = useProviders((state) => state.loadCatalog)
   const capabilities = useCapabilities(threadProvider ?? choiceProvider(choice))
   const isFolderBusy = useIsFolderBusy(projectPath)
-  // A thread without a project works in its scratch folder, whose path is its location key.
-  const locationKey = useWorkspace((state) =>
-    projectPath === null
-      ? null
-      : (state.projects.find((project) => project.path === projectPath && project.environmentId === undefined)?.id ??
-        projectPath)
-  )
 
   const sendKey = useSettings((state) => (state.sendWith === 'enter' ? 'Enter' : '⌘Enter'))
   const savedPrompts = useSettings((state) => state.savedPrompts)
@@ -169,7 +160,7 @@ export const ThreadComposer = ({
             onChange={onRunsOnChange}
           />
         ) : null}
-        {projectPath && locationKey && environmentId === undefined ? (
+        {projectPath && environmentId === undefined ? (
           <div className='flex min-w-0 items-center gap-1 pl-2 text-xs text-muted-foreground'>
             {workspaceSlot ?? (
               <>
@@ -177,7 +168,6 @@ export const ThreadComposer = ({
                 {isCompact ? null : <span className='truncate'>{baseName(projectPath)}</span>}
               </>
             )}
-            <OpenIdeWindowButton locationKey={locationKey} />
           </div>
         ) : null}
         {threadId === undefined ? null : <CacheCountdown threadId={threadId} />}

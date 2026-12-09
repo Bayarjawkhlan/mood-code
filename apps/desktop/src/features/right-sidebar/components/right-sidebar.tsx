@@ -54,7 +54,7 @@ export const RightSidebar = () => {
         <div className='flex min-w-0 flex-1'>
           <ProjectPicker location={location} />
         </div>
-        <PanelToggles />
+        <PanelToggles withIdeWindow />
       </div>
       {location?.project && !isRemote ? <FormatterAlert key={location.project.id} project={location.project} /> : null}
       <div

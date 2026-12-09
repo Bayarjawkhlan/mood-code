@@ -7,9 +7,9 @@ import { RequestPanel } from './request-panel'
 import { SubThreadStatusBadge } from './sub-thread-status'
 import { ThreadHeader } from './thread-header'
 
-type SubThreadViewProps = { threadId: string; subThreadId: string; isSplit: boolean }
+type SubThreadViewProps = { threadId: string; subThreadId: string }
 
-export const SubThreadView = ({ threadId, subThreadId, isSplit }: SubThreadViewProps) => {
+export const SubThreadView = ({ threadId, subThreadId }: SubThreadViewProps) => {
   const thread = useWorkspace((state) => state.threads.find((item) => item.id === threadId))
 
   const subThread = thread?.subThreads.find((sub) => sub.id === subThreadId)
@@ -28,12 +28,7 @@ export const SubThreadView = ({ threadId, subThreadId, isSplit }: SubThreadViewP
 
   return (
     <div className='flex h-full flex-col'>
-      <ThreadHeader
-        threadId={thread.id}
-        subThreads={thread.subThreads}
-        subThreadId={subThread.id}
-        showTitle={isSplit}
-      />
+      <ThreadHeader threadId={thread.id} subThreads={thread.subThreads} subThreadId={subThread.id} />
       <div className='min-h-0 flex-1 overflow-y-auto'>
         <div className='mx-auto flex max-w-(--chat-width) flex-col gap-3 px-4 pt-2 pb-6'>
           <div className='flex flex-col gap-1 border-b pb-3'>

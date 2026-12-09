@@ -717,7 +717,7 @@ msgstr "#{number} {state}: {title}"
 msgid "#{number} by {author} · updated {age}"
 msgstr "#{number} by {author} · updated {age}"
 
-#: src/features/editor/components/editor-group.tsx:67
+#: src/features/editor/components/editor-group.tsx:78
 msgid "<0/> to open a file"
 msgstr "<0/> to open a file"
 
@@ -773,7 +773,7 @@ msgstr "7 days"
 msgid "90 days"
 msgstr "90 days"
 
-#: src/features/terminal/components/terminal-panel.tsx:190
+#: src/features/terminal/components/terminal-panel.tsx:195
 msgid "A command is still running in it and will be stopped."
 msgstr "A command is still running in it and will be stopped."
 
@@ -1547,7 +1547,7 @@ msgstr "Cached input"
 #: src/features/sidebar/components/delete-thread-dialog.tsx:59
 #: src/features/simulators/components/device-row.tsx:58
 #: src/features/terminal/components/clear-history-button.tsx:53
-#: src/features/terminal/components/terminal-panel.tsx:195
+#: src/features/terminal/components/terminal-panel.tsx:200
 #: src/features/themes/components/add-theme-dialog.tsx:267
 #: src/features/themes/components/theme-editor-dialog.tsx:242
 #: src/features/themes/components/theme-picker.tsx:160
@@ -1867,7 +1867,7 @@ msgstr "Clear history"
 msgid "Clear search"
 msgstr "Clear search"
 
-#: src/features/terminal/components/terminal-panel.tsx:133
+#: src/features/terminal/components/terminal-panel.tsx:137
 msgid "Clear terminal"
 msgstr "Clear terminal"
 
@@ -1909,11 +1909,11 @@ msgstr "Click to edit"
 #: src/features/composer/components/image-viewer.tsx:94
 #: src/features/editor/components/tab-context-menu.tsx:24
 #: src/features/menu-bar/constants.ts:54
-#: src/features/terminal/components/terminal-panel.tsx:198
+#: src/features/terminal/components/terminal-panel.tsx:203
 msgid "Close"
 msgstr "Close"
 
-#: src/features/terminal/components/terminal-panel.tsx:187
+#: src/features/terminal/components/terminal-panel.tsx:192
 msgid "Close {confirmingTitle}?"
 msgstr "Close {confirmingTitle}?"
 
@@ -1972,6 +1972,8 @@ msgid "Close settings"
 msgstr "Close settings"
 
 #: src/features/shortcuts/commands.ts:291
+#: src/features/splits/components/split-header.tsx:59
+#: src/features/splits/components/split-header.tsx:62
 #: src/features/threads/components/thread-actions-menu.tsx:187
 msgid "Close split"
 msgstr "Close split"
@@ -1989,7 +1991,7 @@ msgstr "Close tab"
 msgid "Close Terminal"
 msgstr "Close Terminal"
 
-#: src/features/terminal/components/terminal-panel.tsx:187
+#: src/features/terminal/components/terminal-panel.tsx:192
 msgid "Close this terminal?"
 msgstr "Close this terminal?"
 
@@ -3428,7 +3430,7 @@ msgstr "Edit…"
 msgid "Editor"
 msgstr "Editor"
 
-#: src/features/editor/components/editor-group.tsx:29
+#: src/features/editor/components/editor-group.tsx:36
 msgid "Editor group"
 msgstr "Editor group"
 
@@ -4104,7 +4106,7 @@ msgstr "Hide sidebar"
 msgid "Hide successful"
 msgstr "Hide successful"
 
-#: src/features/terminal/components/terminal-panel.tsx:148
+#: src/features/terminal/components/terminal-panel.tsx:152
 msgid "Hide terminal"
 msgstr "Hide terminal"
 
@@ -4654,7 +4656,7 @@ msgstr "keyboard shortcuts keys hotkeys bindings command palette"
 msgid "Keyboard shortcuts reset to defaults"
 msgstr "Keyboard shortcuts reset to defaults"
 
-#: src/features/terminal/components/terminal-panel.tsx:141
+#: src/features/terminal/components/terminal-panel.tsx:145
 #: src/features/terminal/utils.ts:857
 msgid "Kill terminal"
 msgstr "Kill terminal"
@@ -4852,8 +4854,8 @@ msgstr "macOS did not let Mood Code read the Claude sign-in from the keychain. C
 msgid "macOS ships git only as part of the Command Line Tools, which are not installed. Commits, branches, diffs and “Revert files too” are off until they are."
 msgstr "macOS ships git only as part of the Command Line Tools, which are not installed. Commits, branches, diffs and “Revert files too” are off until they are."
 
-#: src/features/threads/components/thread-header.tsx:88
-#: src/features/threads/components/thread-header.tsx:109
+#: src/features/threads/components/thread-header.tsx:52
+#: src/features/threads/components/thread-header.tsx:72
 msgid "Main chat"
 msgstr "Main chat"
 
@@ -5363,8 +5365,8 @@ msgstr "New run"
 msgid "New schedule"
 msgstr "New schedule"
 
-#: src/features/terminal/components/terminal-panel.tsx:121
-#: src/features/terminal/components/terminal-panel.tsx:179
+#: src/features/terminal/components/terminal-panel.tsx:125
+#: src/features/terminal/components/terminal-panel.tsx:184
 #: src/features/terminal/utils.ts:834
 msgid "New terminal"
 msgstr "New terminal"
@@ -5373,7 +5375,6 @@ msgstr "New terminal"
 msgid "New Terminal"
 msgstr "New Terminal"
 
-#: src/features/shell/components/top-bar.tsx:37
 #: src/features/shortcuts/commands.ts:240
 #: src/features/sidebar/components/new-thread-palette.tsx:98
 #: src/features/sidebar/components/threads-view.tsx:77
@@ -5589,7 +5590,7 @@ msgstr "No earlier values to show."
 msgid "No favorites yet. Star a model to keep it here."
 msgstr "No favorites yet. Star a model to keep it here."
 
-#: src/features/editor/components/editor-group.tsx:63
+#: src/features/editor/components/editor-group.tsx:74
 msgid "No file open"
 msgstr "No file open"
 
@@ -5634,7 +5635,7 @@ msgstr "No labels"
 msgid "No match."
 msgstr "No match."
 
-#: src/features/threads/components/sub-thread-view.tsx:59
+#: src/features/threads/components/sub-thread-view.tsx:54
 msgid "No messages were reported."
 msgstr "No messages were reported."
 
@@ -5666,8 +5667,6 @@ msgstr "No notes match."
 #: src/features/settings/components/archive-section.tsx:38
 #: src/features/settings/components/archive-section.tsx:110
 #: src/features/settings/components/new-thread-project-select.tsx:41
-#: src/features/shell/components/top-bar.tsx:45
-#: src/features/shell/components/top-bar.tsx:51
 #: src/features/sidebar/components/new-thread-palette.tsx:163
 #: src/features/sidebar/components/new-thread-palette.tsx:169
 #: src/features/sidebar/components/project-filter.tsx:72
@@ -5675,9 +5674,9 @@ msgstr "No notes match."
 #: src/features/sidebar/components/thread-hover-card.tsx:73
 #: src/features/sidebar/components/thread-row.tsx:74
 #: src/features/sidebar/components/thread-row.tsx:285
+#: src/features/splits/components/split-header.tsx:36
 #: src/features/splits/components/split-thread-picker.tsx:42
 #: src/features/splits/components/split-thread-picker.tsx:71
-#: src/features/threads/components/thread-header.tsx:65
 #: src/features/workspace/utils.ts:353
 #: src/features/workspace/utils.ts:376
 #: src/routes/index.tsx:167
@@ -5767,7 +5766,7 @@ msgstr "No simulators or emulators found."
 msgid "No simulators yet. Add an iOS runtime in Xcode → Settings → Components, or get the latest one here."
 msgstr "No simulators yet. Add an iOS runtime in Xcode → Settings → Components, or get the latest one here."
 
-#: src/features/threads/components/thread-header.tsx:56
+#: src/features/threads/components/thread-header.tsx:42
 msgid "No sub-threads"
 msgstr "No sub-threads"
 
@@ -5779,7 +5778,7 @@ msgstr "No system notification while the Mood Code window is focused."
 msgid "No tasks in ~/.claude/scheduled-tasks."
 msgstr "No tasks in ~/.claude/scheduled-tasks."
 
-#: src/features/terminal/components/terminal-panel.tsx:175
+#: src/features/terminal/components/terminal-panel.tsx:180
 msgid "No terminal in {folderName} yet."
 msgstr "No terminal in {folderName} yet."
 
@@ -6059,7 +6058,7 @@ msgstr "Open"
 msgid "Open {name}"
 msgstr "Open {name}"
 
-#: src/features/editor/components/editor-group.tsx:71
+#: src/features/editor/components/editor-group.tsx:82
 msgid "Open a file from the file tree"
 msgstr "Open a file from the file tree"
 
@@ -6083,7 +6082,7 @@ msgstr "Open a thread or pick a project above to see its files here."
 msgid "Open an IDE window to move its sidebar"
 msgstr "Open an IDE window to move its sidebar"
 
-#: src/features/ide-window/components/open-ide-window-button.tsx:12
+#: src/features/shell/components/panel-toggles.tsx:23
 #: src/features/shortcuts/commands.ts:143
 msgid "Open IDE window"
 msgstr "Open IDE window"
@@ -6744,7 +6743,7 @@ msgstr "Questions"
 msgid "Queue"
 msgstr "Queue"
 
-#: src/features/threads/components/thread-composer.tsx:135
+#: src/features/threads/components/thread-composer.tsx:126
 msgid "Queue a follow-up. {sendKey} adds it to the list"
 msgstr "Queue a follow-up. {sendKey} adds it to the list"
 
@@ -7873,7 +7872,7 @@ msgstr "Sets <0>{0}</0>."
 #: src/features/settings/components/settings-dialog.tsx:127
 #: src/features/settings/components/settings-dialog.tsx:132
 #: src/features/shell/components/activity-bar.tsx:49
-#: src/features/shell/components/panel-toggles.tsx:36
+#: src/features/shell/components/panel-toggles.tsx:44
 msgid "Settings"
 msgstr "Settings"
 
@@ -8078,11 +8077,10 @@ msgstr "Shutting down…"
 msgid "Side by side"
 msgstr "Side by side"
 
-#: src/features/shell/components/top-bar.tsx:21
+#: src/features/splits/components/split-header.tsx:50
 #: src/features/threads/components/sub-thread-card.tsx:21
-#: src/features/threads/components/sub-thread-view.tsx:41
+#: src/features/threads/components/sub-thread-view.tsx:36
 #: src/features/threads/components/thread-card.tsx:129
-#: src/features/threads/components/thread-header.tsx:80
 msgid "Side question"
 msgstr "Side question"
 
@@ -8312,7 +8310,7 @@ msgstr "Split Left"
 msgid "Split Right"
 msgstr "Split Right"
 
-#: src/features/terminal/components/terminal-panel.tsx:125
+#: src/features/terminal/components/terminal-panel.tsx:129
 #: src/features/terminal/utils.ts:846
 msgid "Split terminal"
 msgstr "Split terminal"
@@ -8490,17 +8488,17 @@ msgstr "studio.local"
 msgid "studio.local or 192.168.1.20:47321"
 msgstr "studio.local or 192.168.1.20:47321"
 
-#: src/features/threads/components/thread-header.tsx:115
+#: src/features/threads/components/thread-header.tsx:78
 msgid "Sub-threads"
 msgstr "Sub-threads"
 
 #: src/features/threads/components/thread-card.tsx:55
-#: src/features/threads/components/thread-header.tsx:59
+#: src/features/threads/components/thread-header.tsx:45
 msgid "Sub-threads · {count}"
 msgstr "Sub-threads · {count}"
 
 #: src/features/threads/components/thread-card.tsx:55
-#: src/features/threads/components/thread-header.tsx:58
+#: src/features/threads/components/thread-header.tsx:44
 msgid "Sub-threads · {count} · {running} running"
 msgstr "Sub-threads · {count} · {running} running"
 
@@ -8602,8 +8600,8 @@ msgstr "Tells two instances of one provider apart."
 #: src/features/menu-bar/constants.ts:167
 #: src/features/settings/constants.ts:506
 #: src/features/shortcuts/constants.ts:13
-#: src/features/terminal/components/terminal-panel.tsx:99
-#: src/features/terminal/components/terminal-panel.tsx:112
+#: src/features/terminal/components/terminal-panel.tsx:103
+#: src/features/terminal/components/terminal-panel.tsx:116
 #: src/features/terminal/components/terminal-tab.tsx:97
 #: src/features/terminal/utils.ts:263
 #: src/features/themes/constants.ts:20
@@ -8634,7 +8632,7 @@ msgstr "Terminal name"
 msgid "Terminal on {name}"
 msgstr "Terminal on {name}"
 
-#: src/features/terminal/components/terminal-panel.tsx:103
+#: src/features/terminal/components/terminal-panel.tsx:107
 msgid "Terminals"
 msgstr "Terminals"
 
@@ -9006,7 +9004,7 @@ msgstr "This evening"
 msgid "This file is new, so discarding deletes it. This cannot be undone."
 msgstr "This file is new, so discarding deletes it. This cannot be undone."
 
-#: src/features/terminal/components/terminal-panel.tsx:96
+#: src/features/terminal/components/terminal-panel.tsx:100
 msgid "this folder"
 msgstr "this folder"
 
@@ -9084,9 +9082,9 @@ msgstr "Thread"
 msgid "Thread {position}"
 msgstr "Thread {position}"
 
-#: src/features/shell/components/thread-card-button.tsx:29
 #: src/features/threads/components/thread-actions-menu.tsx:88
 #: src/features/threads/components/thread-actions-menu.tsx:91
+#: src/features/threads/components/thread-card-button.tsx:29
 msgid "Thread actions"
 msgstr "Thread actions"
 
@@ -9103,11 +9101,11 @@ msgid "Thread finished"
 msgstr "Thread finished"
 
 #: src/features/threads/components/sub-thread-view.tsx:19
-#: src/features/threads/components/thread-chat.tsx:163
+#: src/features/threads/components/thread-chat.tsx:161
 msgid "Thread not found."
 msgstr "Thread not found."
 
-#: src/features/splits/components/split-pane.tsx:21
+#: src/features/splits/components/split-pane.tsx:22
 msgid "Thread split"
 msgstr "Thread split"
 
@@ -9177,7 +9175,7 @@ msgstr "Today"
 msgid "today at {clock}"
 msgstr "today at {clock}"
 
-#: src/features/shell/components/panel-toggles.tsx:20
+#: src/features/shell/components/panel-toggles.tsx:28
 #: src/features/shortcuts/commands.ts:159
 msgid "Toggle bottom panel"
 msgstr "Toggle bottom panel"
@@ -9190,7 +9188,7 @@ msgstr "Toggle Full Screen"
 msgid "Toggle left sidebar"
 msgstr "Toggle left sidebar"
 
-#: src/features/shell/components/panel-toggles.tsx:28
+#: src/features/shell/components/panel-toggles.tsx:36
 #: src/features/shortcuts/commands.ts:122
 msgid "Toggle right sidebar"
 msgstr "Toggle right sidebar"
@@ -9624,7 +9622,7 @@ msgstr "Volume"
 msgid "Waiting for sign-in…"
 msgstr "Waiting for sign-in…"
 
-#: src/features/threads/components/sub-thread-view.tsx:57
+#: src/features/threads/components/sub-thread-view.tsx:52
 msgid "Waiting for the first message…"
 msgstr "Waiting for the first message…"
 

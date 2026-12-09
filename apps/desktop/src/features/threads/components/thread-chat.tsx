@@ -44,9 +44,9 @@ import { ThreadCard } from './thread-card'
 import { ThreadComposer } from './thread-composer'
 import { ThreadHeader } from './thread-header'
 
-type ThreadChatProps = { threadId: string; autoFocus: boolean; layout?: 'single' | 'split' | 'embedded' }
+type ThreadChatProps = { threadId: string; autoFocus: boolean; layout?: 'split' | 'embedded' }
 
-export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadChatProps) => {
+export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChatProps) => {
   const navigate = useNavigate()
 
   const items = useThreadField(threadId, 'items')
@@ -99,11 +99,11 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
     hadRequest.current = hasRequest
   }, [hasRequest])
 
-  const isSingle = layout === 'single'
+  const isInSplit = layout === 'split'
   const isFound = items !== undefined
   useEffect(() => {
     const element = rootRef.current
-    if (!isSingle || !element) return
+    if (!isInSplit || !element) return
     const measure = () => {
       const rootStyle = getComputedStyle(document.documentElement)
       const rem = Number.parseFloat(rootStyle.fontSize)
@@ -113,15 +113,13 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [isSingle, isFound, chatWidth, interfaceFontSize])
+  }, [isInSplit, isFound, chatWidth, interfaceFontSize])
 
-  const isCardOverflowing = isSingle && cardFits === false
+  const isCardOverflowing = isInSplit && cardFits === false
   useEffect(() => {
     if (!isCardOverflowing) return
-    setThreadCardOverflow(threadId)
-    return () => {
-      if (useLayout.getState().threadCardOverflow === threadId) setThreadCardOverflow(null)
-    }
+    setThreadCardOverflow(threadId, true)
+    return () => setThreadCardOverflow(threadId, false)
   }, [isCardOverflowing, threadId, setThreadCardOverflow])
 
   const handleScroll = () => {
@@ -169,18 +167,16 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
   const isRemote = environmentId !== undefined
   const isOffline = isRemote && !isConnected(environment?.status)
   const onFork = capabilities?.fork && !isRemote ? () => void fork(null) : undefined
-  // A lone thread gets the floating card when it has room beside the chat, else the top bar opens it as a popover;
-  // splits and embedded chats get the header. The column narrows on both sides so it stays centred beside the card.
-  const hasCard = isSingle && cardFits === true
+  // A split gets the floating card when it has room beside the chat, else its header opens it as a popover; an
+  // embedded chat gets the thread header. The column narrows on both sides so it stays centred beside the card.
+  const hasCard = isInSplit && cardFits === true
   const column = cn(
     'mx-auto w-full max-w-(--chat-width) px-4',
     hasCard && 'max-w-[min(var(--chat-width),calc(100cqw-36rem))]'
   )
   return (
     <div ref={rootRef} className='@container relative flex h-full flex-col'>
-      {isSingle ? null : (
-        <ThreadHeader threadId={threadId} subThreads={subThreads} showTitle={layout === 'split'} onFork={onFork} />
-      )}
+      {isInSplit ? null : <ThreadHeader threadId={threadId} subThreads={subThreads} onFork={onFork} />}
       {hasCard ? (
         <ThreadCard
           threadId={threadId}
@@ -194,7 +190,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'single' }: ThreadCha
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className={cn('h-full [scrollbar-gutter:stable_both-edges] overflow-y-auto', isSingle && 'pt-3')}
+          className={cn('h-full [scrollbar-gutter:stable_both-edges] overflow-y-auto', isInSplit && 'pt-3')}
         >
           <div className={cn(column, 'flex flex-col gap-3 pt-2 pb-6')}>
             <ChatTranscript

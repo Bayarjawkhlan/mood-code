@@ -2,10 +2,11 @@ import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useRouterState } from '@tanstack/react-router'
 import type { useNavigate } from '@tanstack/react-router'
+import { useHasTabs } from '@/features/editor/store'
 import { FULLSCREEN_SETTLE_MS, PAGES, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from './constants'
 import { fullPageOfPath } from './pages'
 import { useLayout } from './store'
-import type { PageId } from './types'
+import type { PageId, ToggleSpot } from './types'
 
 const isMacOS = () => navigator.userAgent.includes('Mac')
 
@@ -81,4 +82,15 @@ export const openPage = (pageId: PageId, navigate: ReturnType<typeof useNavigate
   }
   layout.setWorkspacePage(page.id)
   if (fullPage !== null) void navigate({ href: workspaceHref ?? '/' })
+}
+
+// The main window's panel toggles sit at whatever is at its top right.
+export const useToggleSpot = (): ToggleSpot => {
+  const rightSidebarOpen = useLayout((state) => state.rightSidebarOpen)
+  const terminalOpen = useLayout((state) => state.terminalOpen)
+  const hasTabs = useHasTabs()
+
+  if (rightSidebarOpen) return 'rightSidebar'
+  if (hasTabs) return 'editor'
+  return terminalOpen ? 'bottomPanel' : 'topStrip'
 }

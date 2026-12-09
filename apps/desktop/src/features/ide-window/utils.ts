@@ -10,7 +10,7 @@ import type { LocationKey } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
 import { ideWindowKey } from '@/lib/window'
 
-export const openIdeWindowFor = (key: LocationKey) => {
+const openIdeWindowFor = (key: LocationKey) => {
   const project = useWorkspace.getState().projects.find((item) => item.id === key)
   if (project?.environmentId !== undefined) {
     toast.error(t`Not available on remote environments yet`)

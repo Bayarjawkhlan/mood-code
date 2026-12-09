@@ -29,11 +29,11 @@ import { SettingsDialog } from '@/features/settings/components/settings-dialog'
 import { ActivityBar } from '@/features/shell/components/activity-bar'
 import { QuitHandler } from '@/features/shell/components/quit-handler'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
+import { ThreadAreaFrame } from '@/features/shell/components/thread-area-frame'
 import { TitleRow } from '@/features/shell/components/title-row'
-import { TopBar } from '@/features/shell/components/top-bar'
 import { fullPageOfPath } from '@/features/shell/pages'
 import { useLayout } from '@/features/shell/store'
-import { applyZoom, rememberWorkspaceHref, watchFullscreen } from '@/features/shell/utils'
+import { applyZoom, rememberWorkspaceHref, useHasTrafficLights, watchFullscreen } from '@/features/shell/utils'
 import { CommandPalette } from '@/features/shortcuts/components/command-palette'
 import { ShortcutHandler } from '@/features/shortcuts/components/shortcut-handler'
 import { AppSidebar } from '@/features/sidebar/components/app-sidebar'
@@ -77,6 +77,8 @@ function Page() {
   const setRightSidebarWidth = useLayout((state) => state.setRightSidebarWidth)
   const setEditorWidth = useLayout((state) => state.setEditorWidth)
   const setTerminalHeight = useLayout((state) => state.setTerminalHeight)
+
+  const hasTrafficLights = useHasTrafficLights()
 
   const sidebarRef = usePanelRef()
   const rightSidebarRef = usePanelRef()
@@ -197,7 +199,6 @@ function Page() {
             ) : null}
             <ResizablePanel id='workbench' minSize={360}>
               <div className='flex h-full min-w-0 flex-col'>
-                <TopBar hasThreadArea={hasThreadArea} />
                 <ResizablePanelGroup
                   orientation='horizontal'
                   className='min-h-0 flex-1'
@@ -205,37 +206,43 @@ function Page() {
                 >
                   {hasThreadArea ? (
                     <ResizablePanel id='threads' minSize={320}>
-                      <main data-thread-area className='h-full min-w-0'>
+                      <ThreadAreaFrame>
                         <Outlet />
-                      </main>
+                      </ThreadAreaFrame>
                     </ResizablePanel>
                   ) : null}
                   {hasThreadArea && hasEditorArea ? <ResizableHandle /> : null}
                   {hasEditorArea ? (
                     <RememberedPanel id='editor-area' sizeKey='editorWidth' panelRef={editorAreaRef} minSize={280}>
-                      {/* The bottom panel lives only in here, so it never spans the thread area or the right sidebar. */}
-                      <ResizablePanelGroup
-                        orientation='vertical'
-                        className='h-full'
-                        onLayoutChanged={handleEditorAreaLayoutChanged}
-                      >
-                        {hasEditor ? (
-                          <ResizablePanel id='editor' minSize={120}>
-                            <EditorPanel />
-                          </ResizablePanel>
+                      <div className='flex h-full flex-col'>
+                        {/* With no splits and no left sidebar the editor is leftmost, under the traffic lights. */}
+                        {!hasThreadArea && !sidebarOpen && hasTrafficLights ? (
+                          <div data-tauri-drag-region='deep' className='h-11 shrink-0 bg-sidebar' />
                         ) : null}
-                        {hasEditor && terminalOpen ? <ResizableHandle /> : null}
-                        {terminalOpen ? (
-                          <RememberedPanel
-                            id='bottom-panel'
-                            sizeKey='terminalHeight'
-                            panelRef={terminalRef}
-                            minSize={100}
-                          >
-                            <TerminalPanel />
-                          </RememberedPanel>
-                        ) : null}
-                      </ResizablePanelGroup>
+                        {/* The bottom panel lives only in here, so it never spans the thread area or the right sidebar. */}
+                        <ResizablePanelGroup
+                          orientation='vertical'
+                          className='min-h-0 flex-1'
+                          onLayoutChanged={handleEditorAreaLayoutChanged}
+                        >
+                          {hasEditor ? (
+                            <ResizablePanel id='editor' minSize={120}>
+                              <EditorPanel />
+                            </ResizablePanel>
+                          ) : null}
+                          {hasEditor && terminalOpen ? <ResizableHandle /> : null}
+                          {terminalOpen ? (
+                            <RememberedPanel
+                              id='bottom-panel'
+                              sizeKey='terminalHeight'
+                              panelRef={terminalRef}
+                              minSize={100}
+                            >
+                              <TerminalPanel />
+                            </RememberedPanel>
+                          ) : null}
+                        </ResizablePanelGroup>
+                      </div>
                     </RememberedPanel>
                   ) : null}
                 </ResizablePanelGroup>

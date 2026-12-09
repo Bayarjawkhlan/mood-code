@@ -1,4 +1,5 @@
 mod framing;
+pub mod lint;
 pub mod resolve;
 mod servers;
 

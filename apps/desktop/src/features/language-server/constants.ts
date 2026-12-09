@@ -25,6 +25,14 @@ export const SERVERS = [
   { id: 'shell/bash-language-server', name: 'bash-language-server', isMain: true }
 ] as const
 
+// Linters without a language server; Mood Code runs them on save and reads their JSON report.
+export const SAVE_LINTERS = [
+  { id: 'go/golangci-lint', name: 'golangci-lint' },
+  { id: 'kotlin/ktlint', name: 'ktlint' },
+  { id: 'swift/swiftlint', name: 'SwiftLint' },
+  { id: 'php/phpstan', name: 'PHPStan' }
+] as const
+
 export const LANGUAGE_PLUGINS: Record<string, string> = {
   typescript: 'typescript',
   typescriptreact: 'typescript',

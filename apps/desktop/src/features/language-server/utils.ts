@@ -9,8 +9,8 @@ import { usePlugins } from '@/features/plugins/store'
 import { useSettings } from '@/features/settings/store'
 import { projectRootOf } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
-import type { LspEvent, LspServerInfo } from '@/lib/ipc'
-import { LANGUAGE_PLUGINS, REQUEST_TIMEOUT_MS, SERVERS, SYNC_DELAY_MS } from './constants'
+import type { LintDiagnostic, LspEvent, LspServerInfo } from '@/lib/ipc'
+import { LANGUAGE_PLUGINS, REQUEST_TIMEOUT_MS, SAVE_LINTERS, SERVERS, SYNC_DELAY_MS } from './constants'
 import {
   definitionTargets,
   languageIdOf,
@@ -453,9 +453,40 @@ export const changeDocument = (path: string, changes: ChangeSet, doc: Text) => {
   }
 }
 
+const lintDiagnostic = (source: string, item: LintDiagnostic): LspDiagnostic => {
+  const line = item.line - 1
+  const character = item.column === null ? 0 : item.column - 1
+  return {
+    // A linter gives a point; the squiggle runs to the end of the line, which clamps.
+    range: { start: { line, character }, end: { line, character: Number.MAX_SAFE_INTEGER } },
+    severity: { error: 1, warning: 2, info: 3 }[item.severity],
+    code: item.code ?? undefined,
+    source,
+    message: item.message
+  }
+}
+
+const lintOnSave = async (path: string, tracked: TrackedDocument) => {
+  const plugin = LANGUAGE_PLUGINS[tracked.languageId]
+  const tools = plugin ? (usePlugins.getState().installed[plugin]?.tools ?? []) : []
+  const linters = SAVE_LINTERS.filter((item) => item.id.startsWith(`${plugin}/`) && tools.includes(toolOf(item.id)))
+  for (const linter of linters) {
+    try {
+      const items = await ipc.lintFile(tracked.root, path, linter.id)
+      const current = documents.get(path)
+      if (current !== tracked) return
+      const found = items.map((item) => lintDiagnostic(linter.name, item))
+      setDiagnostics(path, linter.id, toEditorDiagnostics(tracked.doc, found))
+    } catch (error) {
+      console.error(`Could not run ${linter.name}`, error)
+    }
+  }
+}
+
 export const saveDocument = (path: string) => {
   const tracked = documents.get(path)
   if (!tracked) return
+  if (isEnabled()) void lintOnSave(path, tracked)
   for (const { client } of connectionsOf(tracked)) {
     if (!client?.connected) continue
     client.sync()

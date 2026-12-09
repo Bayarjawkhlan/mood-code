@@ -658,6 +658,14 @@ export type LspServerInfo = {
   typescript: LspTypescriptInfo | null
   initializationOptions: unknown
 }
+// `line` and `column` are 1-based, as linters report them.
+export type LintDiagnostic = {
+  line: number
+  column: number | null
+  severity: 'error' | 'warning' | 'info'
+  message: string
+  code: string | null
+}
 export type LspStart = { type: 'started'; server: LspServerInfo } | { type: 'noNode' }
 // `body` is one JSON-RPC message from the server, without its Content-Length header.
 export type LspEvent =
@@ -1145,6 +1153,8 @@ export const ipc = {
   lspSend: (root: string, server: string, messages: Array<string>) =>
     invoke<void>('lsp_send', { root, server, messages }),
   lspStop: (root: string, server: string) => invoke<void>('lsp_stop', { root, server }),
+  lintFile: (root: string, file: string, server: string) =>
+    invoke<Array<LintDiagnostic>>('lint_file', { root, file, server }),
   onFsChanged: (handler: (paths: Array<string>) => void) =>
     listenHere<Array<string>>('fs-changed', (event) => handler(event.payload)),
   powerKeepAwake: (on: boolean) => invoke<void>('power_keep_awake', { on }),

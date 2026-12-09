@@ -109,6 +109,7 @@ pub fn run() {
             lsp::lsp_start,
             lsp::lsp_send,
             lsp::lsp_stop,
+            lsp::lint::lint_file,
             git::git_status,
             git::git_init,
             git::git_diff_summary,

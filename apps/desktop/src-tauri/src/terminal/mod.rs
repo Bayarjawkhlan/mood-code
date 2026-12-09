@@ -344,6 +344,7 @@ impl Terminals {
                     .filter_map(|(id, terminal)| {
                         Some(Root {
                             pid: terminal.pid?,
+                            start: None,
                             owner: Owner::Terminal {
                                 terminal_id: *id,
                                 window: terminal.owner.clone(),

@@ -42,10 +42,16 @@ enum Live {
     Acp(AcpProcess),
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum LivePid {
     Own(u32),
     Shared(u32),
+}
+
+#[derive(Clone, Copy)]
+struct SeenPid {
+    pid: LivePid,
+    start: Option<u64>,
 }
 
 impl Live {
@@ -174,9 +180,52 @@ struct HostInner {
     opencode_servers: Mutex<HashMap<AccountRef, OpenCodeSlot>>,
     catalogs: Mutex<HashMap<AccountRef, Catalog>>,
     // Each session's process as last seen, for when its state is locked by a call in progress.
-    live_pids: Mutex<HashMap<String, Option<LivePid>>>,
+    live_pids: Mutex<HashMap<String, Option<SeenPid>>>,
     reaper_started: AtomicBool,
     providers: Providers,
+}
+
+fn remember(
+    pid: LivePid,
+    cached: Option<SeenPid>,
+    start_of: impl Fn(u32) -> Option<u64>,
+) -> SeenPid {
+    let start = match (pid, cached) {
+        (_, Some(cached)) if cached.pid == pid && cached.start.is_some() => cached.start,
+        (LivePid::Own(pid), _) => start_of(pid),
+        (LivePid::Shared(_), _) => None,
+    };
+    SeenPid { pid, start }
+}
+
+fn session_roots(seen: Vec<(String, SeenPid)>, servers: Vec<(&'static str, u32)>) -> Vec<Root> {
+    let mut roots = Vec::new();
+    let mut shared: HashMap<u32, Vec<String>> = HashMap::new();
+    for (id, seen) in seen {
+        match seen.pid {
+            LivePid::Own(pid) => {
+                if let Some(start) = seen.start {
+                    roots.push(Root {
+                        pid,
+                        start: Some(start),
+                        owner: Owner::Thread { thread_id: id },
+                    });
+                }
+            }
+            LivePid::Shared(pid) => shared.entry(pid).or_default().push(id),
+        }
+    }
+    for (label, pid) in servers {
+        roots.push(Root {
+            pid,
+            start: None,
+            owner: Owner::Server {
+                label: label.to_string(),
+                thread_ids: shared.remove(&pid).unwrap_or_default(),
+            },
+        });
+    }
+    roots
 }
 
 #[derive(Default, Clone)]
@@ -220,7 +269,9 @@ impl SessionHost {
         opencode::kill_all_now();
     }
 
-    pub fn process_roots(&self) -> Vec<Root> {
+    // A cached pid may since have been reused by another program, so an own root carries the start time it had when
+    // its session was last seen; a root whose start time is unknown is left out.
+    pub fn process_roots(&self, start_of: impl Fn(u32) -> Option<u64>) -> Vec<Root> {
         let sessions: Vec<(String, Arc<Session>)> = self
             .0
             .sessions
@@ -235,26 +286,23 @@ impl SessionHost {
             return Vec::new();
         };
         cache.retain(|id, _| sessions.iter().any(|(session_id, _)| session_id == id));
-        let mut roots = Vec::new();
-        let mut shared: HashMap<u32, Vec<String>> = HashMap::new();
+        let mut seen = Vec::new();
         for (id, session) in sessions {
             let live = match session.state.try_lock() {
                 Ok(state) => {
                     let live = state.live.as_ref().and_then(Live::pid);
+                    let cached = cache.get(&id).copied().flatten();
+                    let live = live.map(|pid| remember(pid, cached, &start_of));
                     cache.insert(id.clone(), live);
                     live
                 }
                 Err(_) => cache.get(&id).copied().flatten(),
             };
-            match live {
-                Some(LivePid::Own(pid)) => roots.push(Root {
-                    pid,
-                    owner: Owner::Thread { thread_id: id },
-                }),
-                Some(LivePid::Shared(pid)) => shared.entry(pid).or_default().push(id),
-                None => {}
+            if let Some(live) = live {
+                seen.push((id, live));
             }
         }
+        drop(cache);
         let mut servers: Vec<(&'static str, u32)> = Vec::new();
         if let Ok(codex) = self.0.codex_servers.try_lock() {
             servers.extend(
@@ -272,16 +320,7 @@ impl SessionHost {
                 servers.push(("OpenCode", server.pid()));
             }
         }
-        for (label, pid) in servers {
-            roots.push(Root {
-                pid,
-                owner: Owner::Server {
-                    label: label.to_string(),
-                    thread_ids: shared.remove(&pid).unwrap_or_default(),
-                },
-            });
-        }
-        roots
+        session_roots(seen, servers)
     }
 
     fn opencode_slots(&self) -> Vec<OpenCodeSlot> {
@@ -1574,6 +1613,31 @@ pub async fn provider_catalog(
 mod tests {
     use super::*;
     use std::time::SystemTime;
+
+    #[test]
+    fn a_cached_agent_pid_keeps_the_start_time_it_was_seen_with() {
+        let first = remember(LivePid::Own(60), None, |_| Some(100));
+        assert_eq!(first.start, Some(100));
+        let again = remember(LivePid::Own(60), Some(first), |_| Some(999));
+        assert_eq!(
+            again.start,
+            Some(100),
+            "a reused pid's start time is never read in"
+        );
+        let next = remember(LivePid::Own(61), Some(first), |_| Some(200));
+        assert_eq!(next.start, Some(200));
+        let unknown = SeenPid {
+            pid: LivePid::Own(62),
+            start: None,
+        };
+        let roots = session_roots(vec![("t".into(), first), ("u".into(), unknown)], Vec::new());
+        assert_eq!(
+            roots.len(),
+            1,
+            "a pid with no known start time is not a root"
+        );
+        assert_eq!((roots[0].pid, roots[0].start), (60, Some(100)));
+    }
 
     #[test]
     fn options_that_would_read_as_flags_are_refused() {

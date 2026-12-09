@@ -29,7 +29,15 @@ pub enum Owner {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Root {
     pub pid: u32,
+    // Set when the pid was cached: a live process with another start time reused the pid and is not this root.
+    pub start: Option<u64>,
     pub owner: Owner,
+}
+
+impl Root {
+    fn is(&self, proc: &Proc) -> bool {
+        self.pid == proc.pid && self.start.is_none_or(|start| start == proc.start)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -81,7 +89,7 @@ impl<'a> Table<'a> {
     fn nearest_in<'r>(&self, pid: u32, roots: &HashMap<u32, &'r Root>) -> Option<&'r Root> {
         let mut current = self.get(pid)?;
         for _ in 0..MAX_DEPTH {
-            if let Some(root) = roots.get(&current.pid) {
+            if let Some(root) = roots.get(&current.pid).filter(|root| root.is(current)) {
                 return Some(root);
             }
             current = self.parent(current)?;
@@ -118,7 +126,7 @@ pub fn measure(procs: &[Proc], roots: &[Root]) -> Vec<RootUsage> {
     let by_pid: HashMap<u32, &Root> = roots.iter().map(|root| (root.pid, root)).collect();
     let mut usage: Vec<RootUsage> = roots
         .iter()
-        .filter(|root| table.get(root.pid).is_some())
+        .filter(|root| table.get(root.pid).is_some_and(|proc| root.is(proc)))
         .map(|root| RootUsage {
             owner: root.owner.clone(),
             pid: root.pid,
@@ -170,6 +178,7 @@ mod tests {
     fn thread(pid: u32, id: &str) -> Root {
         Root {
             pid,
+            start: None,
             owner: Owner::Thread {
                 thread_id: id.to_string(),
             },
@@ -179,6 +188,7 @@ mod tests {
     fn app(pid: u32) -> Root {
         Root {
             pid,
+            start: None,
             owner: Owner::App,
         }
     }
@@ -203,6 +213,7 @@ mod tests {
             thread(20, "t1"),
             Root {
                 pid: 30,
+                start: None,
                 owner: Owner::Terminal {
                     terminal_id: 1,
                     window: None,
@@ -298,5 +309,35 @@ mod tests {
         assert!(!stoppable(&table, 40, &roots), "another app");
         assert!(!stoppable(&table, 1, &roots), "launchd");
         assert!(!stoppable(&table, 12345, &roots), "an unknown pid");
+    }
+
+    #[test]
+    fn a_cached_root_whose_pid_was_reused_is_refused() {
+        let mut procs = table();
+        // Thread t2's agent was pid 60, started at 60; it died and an unrelated program now runs as pid 60.
+        procs.push(Proc {
+            start: 900,
+            ..proc(60, Some(1), 7)
+        });
+        procs.push(Proc {
+            start: 901,
+            ..proc(61, Some(60), 7)
+        });
+        let table = Table::new(&procs);
+        let mut roots = roots();
+        roots.push(Root {
+            start: Some(60),
+            ..thread(60, "t2")
+        });
+        assert!(!stoppable(&table, 60, &roots), "the reused pid");
+        assert!(!stoppable(&table, 61, &roots), "its child");
+        assert!(measure(&procs, &roots).iter().all(|row| row.pid != 60));
+        if let Some(root) = roots.last_mut() {
+            root.start = Some(900);
+        }
+        assert!(
+            stoppable(&table, 61, &roots),
+            "the same process still matches"
+        );
     }
 }

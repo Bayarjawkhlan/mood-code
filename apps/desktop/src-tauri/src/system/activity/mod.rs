@@ -42,13 +42,26 @@ pub struct PortRow {
 fn app_root() -> Root {
     Root {
         pid: std::process::id(),
+        start: None,
         owner: Owner::App,
     }
 }
 
-fn roots(host: &SessionHost, terminals: &Terminals) -> Vec<Root> {
-    let mut roots = host.process_roots();
-    roots.extend(terminals.process_roots());
+fn start_time(pid: u32) -> Option<u64> {
+    let mut system = System::new().ok()?;
+    let pid = Pid::from_u32(pid);
+    system.refresh_processes_specifics(
+        ProcessesToUpdate::Some(&[pid]),
+        true,
+        ProcessRefreshKind::nothing().without_tasks(),
+    );
+    system.process(pid).map(sysinfo::Process::start_time)
+}
+
+// Reading a new agent's start time touches the process table, so this runs off the async runtime.
+fn roots(host: &SessionHost, terminals: Vec<Root>) -> Vec<Root> {
+    let mut roots = host.process_roots(start_time);
+    roots.extend(terminals);
     roots.push(app_root());
     roots
 }
@@ -175,9 +188,9 @@ pub async fn activity_read(
     host: State<'_, SessionHost>,
     terminals: State<'_, Terminals>,
 ) -> AppResult<ActivitySnapshot> {
-    let roots = roots(&host, &terminals);
+    let (host, terminals) = (host.inner().clone(), terminals.process_roots());
     let activity = activity.inner().clone();
-    blocking(move || snapshot(&activity, &roots)).await
+    blocking(move || snapshot(&activity, &roots(&host, terminals))).await
 }
 
 #[tauri::command]
@@ -186,9 +199,9 @@ pub async fn activity_ports(
     host: State<'_, SessionHost>,
     terminals: State<'_, Terminals>,
 ) -> AppResult<Vec<PortRow>> {
-    let roots = roots(&host, &terminals);
+    let (host, terminals) = (host.inner().clone(), terminals.process_roots());
     let activity = activity.inner().clone();
-    blocking(move || port_rows(&activity, &roots)).await
+    blocking(move || port_rows(&activity, &roots(&host, terminals))).await
 }
 
 #[tauri::command]
@@ -205,8 +218,8 @@ pub async fn activity_stop(
     host: State<'_, SessionHost>,
     terminals: State<'_, Terminals>,
 ) -> AppResult<()> {
-    let roots = roots(&host, &terminals);
-    blocking(move || stop(pid, &roots)).await
+    let (host, terminals) = (host.inner().clone(), terminals.process_roots());
+    blocking(move || stop(pid, &roots(&host, terminals))).await
 }
 
 // A pid that now has another start time was reused by a new process, which is left alone.

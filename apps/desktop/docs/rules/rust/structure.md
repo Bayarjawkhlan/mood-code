@@ -104,7 +104,9 @@ src/
   `lsp/`.
 - `lsp/`: language servers (spec `desktop/0034`). `mod.rs` (one server per project, the `lsp_*` commands, a channel per
   server), `framing.rs` (Content-Length framing), `resolve.rs` (the pinned packages, the project's TypeScript, Node).
-- `memory/`: the memory vault (spec 0012). `vault.rs` (layout, index lines, notes, search, secret check, undo),
+- `memory/`: the memory vault (spec 0012). `vault.rs` (layout, index lines, notes, search, secret check, undo, the
+  `by: user` mark the curator respects), `edit.rs` (the Memory page's hand edits: create, save with rename, move,
+  each with its index line), `changes.rs` (the change log in `<vault>/.changes.json` behind Recent changes),
   `block.rs` (the Memory block of a thread's first prompt), `mcp.rs` (the stdio MCP server the app binary runs with
   `--memory-mcp`; it also serves the simulator tools), `curator.rs` (the one-shot curator run and its JSON answer),
   `mod.rs` (`Memory` state, the `memory_*` commands, `SessionMemory`, `ToolServer`: how each CLI registers the

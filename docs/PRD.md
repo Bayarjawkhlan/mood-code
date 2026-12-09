@@ -20,8 +20,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   awake, with a dot while it holds), phone access (status, Allow mobile connections, Paired devices…), Usage (the
   usage dashboard) and Settings. Clicking the current Workspace or Inbox icon, or ⌥⌘B, hides or shows the left
   sidebar, which is headed by the traffic lights and "Mood Code". Workspace and Inbox share the same splits and
-  differ only in the left sidebar (the thread list or the inbox list); Schedules is a full page right of the
-  activity bar, and leaving it returns to the same thread; Skills, Memory and Plugins show "Coming soon" until their
+  differ only in the left sidebar (the thread list or the inbox list); Schedules and Memory are full pages right of
+  the activity bar, and leaving one returns to the same thread; Skills and Plugins show "Coming soon" until their
   specs. There is no top bar: the splits sit in one rounded card, each with a header (project avatar, project /
   thread title, the thread card button when the card has no room, a close × on hover, right-click for the thread
   menu). There are as many splits as fit at 320px; an add that would push one below is refused ("Not enough room"),
@@ -132,7 +132,19 @@ Chromium runtimes. One Tauri app cuts that memory.
   `10.9B`, `1.2T` and cost `$4,394.92` in every language (spec `desktop/0037`).
 - **Memory**: a Markdown vault at `~/.mood-code/vault` (global, `me/`, per project). The first prompt carries the note
   labels; agents read notes through a built-in MCP server; a strict curator (Claude Haiku by default) saves at most
-  three changes after a thread idles or settles, each with Undo. Settings → Memory turns it off.
+  three changes after a thread idles or settles, each with Undo. Settings → Memory turns it off, moves the vault and
+  picks the curator; its Open Memory page row and a project's memory link lead to the Memory page (spec
+  `desktop/0058`). Its left sidebar shows the vault as a tree with friendly names (About me, Notes, each project with
+  its avatar; a removed project's folder by its slug, dimmed), each note's title over its label, no `index.md`
+  files, and search over title, label and text. **Recent changes** on top lists what agents saved, updated or
+  removed (kept in `<vault>/.changes.json` across restarts), when, and the thread it came from, with Undo while the
+  note is unchanged; a dot marks notes agents changed since the last visit. The open note shows title, label,
+  Properties from its front matter and the body rendered like chat Markdown, with `[[links]]` that open notes; Edit
+  shows title and label fields over a CodeMirror source editor (Done, Esc or the Save key saves). New note, Move to,
+  Reveal in Finder and Delete (to the Trash, with Undo) keep every index line in sync, and the secret check refuses
+  key-like text. A note created or edited there carries `by: user` in its front matter ("Written by you"): the
+  curator never updates, merges or prunes it and its prompt says which notes are the user's. No memory graph, no
+  backlinks.
 - **Schedules** (spec `desktop/0055`): own scheduler with a menu bar icon (closing the window keeps them running; the
   icon shows the Needs you count and lists those threads, each opening its thread, plus Open Inbox). The Schedules
   page has the schedule cards in its left sidebar (Import from Claude and New schedule above them) and one rounded

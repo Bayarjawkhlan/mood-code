@@ -24,6 +24,8 @@ The folders behind them are in [UI structure](../rules/ui/structure.md) and
 - `/schedules`, `/skills`, `/memory`, `/plugins`: full pages that replace everything right of the activity bar
   (`fullPageOfPath` in `features/shell/pages.ts`). Leaving one returns to the last workspace URL. The open schedule,
   tab and run card are `view` in the schedules store, not the URL; a link to a schedule run's thread redirects there.
+  Likewise the Memory page's open note, folder and draft live in the memory store; its route's `onEnter` records the
+  visit for the changed-note dots.
 - `/ide`: an IDE window (spec `desktop/0039`), one per project, label `ide-<hash>`. Rust passes the project's
   location key in `window.__MOOD_IDE_KEY__` (`lib/window.ts`), and the root route renders `features/ide-window`
   instead of the shell. It reads `state.json` but never saves it (`save_state` refuses any window but `main`);

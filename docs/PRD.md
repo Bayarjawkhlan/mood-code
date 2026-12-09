@@ -118,7 +118,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   shows in the thread in a read-only composer view, as plain text with its chips, long ones collapsed; clicking any
   image opens a full-window viewer with ←/→ (spec `desktop/0028`). In a Claude thread, a timer in the composer footer
   counts down the 5 minutes the prompt cache stays warm after a turn ends, muted at 0:00 and hidden while a turn runs;
-  Settings → Chat turns it off (spec `desktop/0054`).
+  Settings → Chat → Prompt cache, with a sentence on why the cache matters, turns it off (specs `desktop/0054`,
+  `desktop/0059`).
 - **Providers**: Claude Code, Codex, OpenCode (`opencode serve`), Gemini CLI (ACP) and Muse Code (`muse acp`) as
   provider instances with their own binary, config folder, launch arguments, environment (secrets in the keychain) and
   model list (favourites, order, hidden, custom). Operations a CLI can't do are hidden. Cursor, Qwen Code, MiniMax

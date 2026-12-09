@@ -190,6 +190,8 @@ export type SettingsRowDef = {
   stacked?: boolean
   // Rows with the same group share a titled card, in the order they first appear.
   group?: MessageDescriptor
+  // Shown under the group's title; set on the group's first row.
+  groupNote?: MessageDescriptor
   // Hidden while this switch is off.
   dependsOn?: BooleanField
   macOnly?: boolean

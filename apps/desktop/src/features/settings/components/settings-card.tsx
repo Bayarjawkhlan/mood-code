@@ -73,6 +73,7 @@ export const SettingsCard = ({ rows, children }: SettingsCardProps) => {
           {group.label ? (
             <h3 className='px-4 text-[13px] font-medium text-muted-foreground'>{translate(group.label)}</h3>
           ) : null}
+          {group.note ? <p className='px-4 text-xs text-muted-foreground'>{translate(group.note)}</p> : null}
           <div className='divide-y rounded-lg border bg-card'>
             {group.rows.map((row) => (
               <SettingsRow key={row.field} row={row} />

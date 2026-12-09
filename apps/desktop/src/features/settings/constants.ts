@@ -871,7 +871,9 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'cacheCountdown',
         title: msg`Prompt cache countdown`,
-        description: msg`In a Claude thread, a timer beside the composer counts down the minutes the prompt cache stays warm after a turn, while replying is cheapest.`
+        description: msg`In a Claude thread, a timer beside the composer counts down the minutes the prompt cache stays warm after a turn, while replying is cheapest.`,
+        group: msg`Prompt cache`,
+        groupNote: msg`Claude caches the conversation so each reply costs less. The cache expires a few minutes after a turn ends, and the next message then costs more.`
       }
     ],
     keywords: msg`send enter composer tools transcript cache timer countdown`

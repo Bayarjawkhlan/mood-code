@@ -95,13 +95,16 @@ export const searchRows = (query: string) => {
 }
 
 export const rowGroups = (rows: ReadonlyArray<SettingsRowDef>) =>
-  rows.reduce<Array<{ label: MessageDescriptor | null; rows: Array<SettingsRowDef> }>>((groups, row) => {
-    const label = row.group ?? null
-    const last = groups.at(-1)
-    if (last && last.label?.id === label?.id) last.rows.push(row)
-    else groups.push({ label, rows: [row] })
-    return groups
-  }, [])
+  rows.reduce<Array<{ label: MessageDescriptor | null; note: MessageDescriptor | null; rows: Array<SettingsRowDef> }>>(
+    (groups, row) => {
+      const label = row.group ?? null
+      const last = groups.at(-1)
+      if (last && last.label?.id === label?.id) last.rows.push(row)
+      else groups.push({ label, note: row.groupNote ?? null, rows: [row] })
+      return groups
+    },
+    []
+  )
 
 const pick = (source: Settings, fields: Array<SettingsField>) =>
   Object.fromEntries(fields.map((field) => [field, source[field]])) as Partial<Settings>

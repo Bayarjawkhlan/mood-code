@@ -198,7 +198,8 @@ function adopt(desktop: DesktopRecord, next: ProtocolClient, host: string, hello
     lastGoodHost: host,
     lastSeenAt: Date.now(),
     machineName: hello.machineName || desktop.machineName,
-    appVersion: hello.appVersion
+    appVersion: hello.appVersion,
+    capabilities: hello.capabilities
   })
   next.onClose((code, reason) => {
     if (ownGeneration !== generation || client !== next) return
@@ -479,7 +480,8 @@ export async function startPairing(link: PairLink) {
       lastGoodHost: host,
       pairedAt: Date.now(),
       lastSeenAt: Date.now(),
-      appVersion: hello.appVersion
+      appVersion: hello.appVersion,
+      capabilities: hello.capabilities
     }
     await saveDesktop(record)
     generation++

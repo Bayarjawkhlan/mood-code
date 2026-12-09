@@ -266,7 +266,7 @@ export default function ThreadsScreen() {
         ListHeaderComponent={header}
         keyboardShouldPersistTaps='handled'
         keyboardDismissMode='on-drag'
-        contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_HEIGHT + 90 }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_HEIGHT + 16 }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.textSecondary} />
         }
@@ -325,7 +325,7 @@ export default function ThreadsScreen() {
                       ? t`Try another word, or clear the search.`
                       : filtered
                         ? t`No active threads match these filters.`
-                        : t`Start one with the compose button.`}
+                        : t`Start one with New thread.`}
                   </Txt>
                   {query ? <PillButton label={t`Clear search`} onPress={() => setQuery('')} /> : null}
                   {!query && filtered ? <PillButton label={t`Clear filters`} onPress={clearFilters} /> : null}
@@ -334,9 +334,6 @@ export default function ThreadsScreen() {
           }
         }}
       />
-      <View style={{ position: 'absolute', right: 20, bottom: insets.bottom + TAB_BAR_HEIGHT + 12 }}>
-        <GlassCircle icon='compose' label={t`New thread`} size={62} onPress={() => router.push('/new-thread')} />
-      </View>
     </View>
   )
 }

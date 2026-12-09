@@ -1,4 +1,5 @@
 import { useLingui } from '@lingui/react/macro'
+import { router } from 'expo-router'
 import { NativeTabs } from 'expo-router/native-tabs'
 
 import { FONTS } from '@/theme/fonts'
@@ -16,6 +17,11 @@ export default function MainTabs() {
       <NativeTabs.Trigger name='pulls'>
         <NativeTabs.Trigger.Label>{t`Pulls`}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf='arrow.triangle.pull' md='merge' />
+      </NativeTabs.Trigger>
+      {/* iOS 26 draws a search-role tab as its own round button; disabled, its press only fires tabPress. */}
+      <NativeTabs.Trigger name='new' role='search' disabled listeners={{ tabPress: () => router.push('/new-thread') }}>
+        <NativeTabs.Trigger.Label>{t`New thread`}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf='square.and.pencil' md='edit_square' />
       </NativeTabs.Trigger>
     </NativeTabs>
   )

@@ -1305,7 +1305,7 @@ msgstr "Needs your answer"
 msgid "Neutral"
 msgstr "Neutral"
 
-#: src/app/(main)/index.tsx:338
+#: src/app/(main)/_layout.tsx:23
 #: src/app/new-thread.tsx:301
 msgid "New thread"
 msgstr "New thread"
@@ -1684,7 +1684,7 @@ msgstr "Pull requests need a newer desktop app"
 msgid "Pull requests show for projects whose git remote is on GitHub."
 msgstr "Pull requests show for projects whose git remote is on GitHub."
 
-#: src/app/(main)/_layout.tsx:17
+#: src/app/(main)/_layout.tsx:18
 msgid "Pulls"
 msgstr "Pulls"
 
@@ -2084,8 +2084,8 @@ msgid "Start of the thread"
 msgstr "Start of the thread"
 
 #: src/app/(main)/index.tsx:328
-msgid "Start one with the compose button."
-msgstr "Start one with the compose button."
+msgid "Start one with New thread."
+msgstr "Start one with New thread."
 
 #: src/app/new-thread.tsx:385
 msgid "Start thread"
@@ -2394,7 +2394,7 @@ msgstr "Thread"
 msgid "Thread behavior"
 msgstr "Thread behavior"
 
-#: src/app/(main)/_layout.tsx:13
+#: src/app/(main)/_layout.tsx:14
 msgid "Threads"
 msgstr "Threads"
 

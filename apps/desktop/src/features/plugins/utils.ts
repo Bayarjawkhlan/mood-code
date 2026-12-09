@@ -12,6 +12,7 @@ import { localProjects } from '@/features/workspace/utils'
 import { i18n } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { PluginInfo } from '@/lib/ipc'
+import { saveStateNow } from '@/lib/persist'
 import { MATERIAL_ICON_THEME } from './constants'
 import { isComingSoon, outdatedTools, toolsToDownload, toolsToRun } from './filter'
 import { usePlugins, withAdopted } from './store'
@@ -64,15 +65,17 @@ export const scanLanguages = async () => {
   }
 }
 
-// Downloads made before plugins move into their plugin's folder once; their plugins become installed.
+// Downloads made before plugins move into their plugin's folder once; their plugins become installed. The files have
+// already moved, so the state is written at once: a quit inside the save debounce would lose the installed marks.
 export const adoptDownloads = async () => {
-  try {
-    const adopted = await ipc.pluginsAdopt()
-    const { installed, declined } = usePlugins.getState()
-    usePlugins.setState(withAdopted({ installed, declined }, adopted))
-  } catch (error) {
+  const adopted = await ipc.pluginsAdopt().catch((error: unknown) => {
     console.error('Could not move earlier downloads into plugins', error)
-  }
+    return []
+  })
+  if (adopted.length === 0) return
+  const { installed, declined } = usePlugins.getState()
+  usePlugins.setState(withAdopted({ installed, declined }, adopted))
+  await saveStateNow().catch((error: unknown) => console.error('Could not save state', error))
 }
 
 export const installTool = async (plugin: PluginInfo, toolId: string) => {

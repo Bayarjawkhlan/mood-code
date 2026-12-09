@@ -612,6 +612,10 @@ const exportSavedPrompts = async (): Promise<string | null> => {
   return path
 }
 
+export const saveStateNow = async () => {
+  await saveNow?.()
+}
+
 // Runs once per launch in the main window; prompts stay in state.json until the file is written.
 export const watchSavedPromptsExport = () => {
   if (saveNow === null) return

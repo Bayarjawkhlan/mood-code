@@ -175,8 +175,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   state, version and path, Add or Remove per tool, the formatter switch, the TypeScript plugin's "Use the project's
   own Prettier or Biome" switch and the projects where its nudge was declined, with Reset. Remove deletes Mood Code's
   copies only, lists the user's own tools that stay with their uninstall command, and waits for a running download.
-  Catppuccin Icons, Symbols and vscode-icons are icon themes: Use, or Settings → Appearance → Icon theme, switches the
-  file tree, tabs, quick open and file chips; Material stays built in and fills any icon a theme lacks. TypeScript
+  A toolchain tool older than its pinned version gets Update, which runs its new command after the same confirm. The
+  detail of an installed language plugin shows its running language servers by project with their memory.
+  Catppuccin Icons, Symbols, vscode-icons and Seti are icon themes: Use, or Settings → Appearance → Icon theme, switches
+  the file tree, tabs, quick open and file chips; Material stays built in and fills any icon a theme lacks. TypeScript
   starts installed; formatters downloaded before plugins are moved into their plugin, which becomes installed.
 - **Skills** (spec `desktop/0056`): the Skills page lists every skill on this Mac, one row per real `SKILL.md`: a skill
   linked into several agents' folders is one row with all its agents, and two real folders with one name show
@@ -446,7 +448,7 @@ Chromium runtimes. One Tauri app cuts that memory.
 
 1. Terminal: command blocks from the shell marks, argument completion from Fig's MIT autocomplete specs.
 2. Editor intelligence: Problems panel, completions, clickable `file:line:col` in terminal output, Save As. The
-   fourteen Coming soon language plugins and Seti; DAP last.
+   fourteen Coming soon language plugins; DAP last.
 3. Agents: diffs of agent edits in the editor, handing a thread between agents.
 
 ## Open questions

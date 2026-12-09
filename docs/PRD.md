@@ -329,19 +329,26 @@ Chromium runtimes. One Tauri app cuts that memory.
   **Keyboard** (Return sends or inserts a new line), **Microphone** (dictation language), **Language**,
   **Organization** (one list or by project, sort by activity or title, the Settled section collapsed, expanded or
   hidden), **Thread behavior** (confirm before settling, open the last thread on launch), **Archived threads**
-  (search, unarchive) and **About**. All of it is stored on the phone. The phone has no schedules.
+  (search, unarchive) and **About**. All of it is stored on the phone.
   Settings → **Server settings** reads and changes the paired desktop's own settings (spec `_root/0044`): **Provider
   accounts** (each account's state, a masked email and plan; **Sign in** opens the CLI's sign-in in a terminal tab on
   the desktop and says so, **Sign out** runs the CLI's logout there for Claude and Codex), **New threads** (default
   workspace: the current checkout, while each project's worktree default is set on the desktop; default model per account with its CLI default; default access
-  level, Full access after a warning), **Source control** and **Agent behavior** (the desktop's commit, usage-limit,
-  auto-settle and simulator switches) and **Maintenance** (check for updates, continue after usage limits). The
+  level, Full access after a warning), **Source control** (the desktop's commit, worktree and pull request switches,
+  and keep local main up to date) and **Agent behavior** (the desktop's usage-limit, auto-settle and simulator switches) and **Maintenance** (check for updates, continue after usage limits). The
   desktop accepts only the switches on its allow-list, and changes from either side show on the other at once.
   **App → Usage** shows the desktop's usage dashboard: **Usage** (24h, 7d, 30d or 90d; cost at full API rates or
   tokens; a bar chart; each provider's share) and **Limits** (each account's session and weekly windows with percent
   left, pace and time to reset).
-  The phone app has a native tab bar with **Threads** and **Pulls**; the compose button floats above it on Threads
-  (spec `_root/0045`, `pullRequests.v1`). **Pulls** lists the GitHub pull requests of the desktop's projects and its
+  The phone app has a native tab bar with **Threads**, **Inbox**, **Schedules** and **Pulls**, and a separate
+  **New thread** button at its end (a round Liquid Glass button on iOS 26, a fifth item on Android) that opens the new
+  thread sheet; it always opens on Threads (spec `native/0044`). **Inbox** (`inbox.v1`) lists the desktop Inbox's
+  Needs you, Working and Unread groups live, with the Inbox count as the tab's badge; a swipe or a long press marks a
+  row read or unread. **Schedules** (`schedules.v1`) lists each schedule's name, next run, Active or Paused and a dot
+  for an unseen run; a schedule opens its History (date, status, duration), a run opens in the thread chat with its
+  composer, and a native menu runs it now, pauses or resumes it. Schedules are created and edited on the desktop only,
+  and schedule runs stay out of the phone's Threads tab. A tab whose capability the desktop doesn't list is hidden.
+  **Pulls** (spec `_root/0045`, `pullRequests.v1`) lists the GitHub pull requests of the desktop's projects and its
   environments' projects, read with the desktop's `gh`: each row shows the project, title, number, author, labels,
   updated time, checks and review state; pull to refresh, scroll for more; native filter chips **Filters** (project),
   state (Open, Closed, Merged, All), scope (All PRs, Created by me, Review requested), **Labels** and **Author**. A

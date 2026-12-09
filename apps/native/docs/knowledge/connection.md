@@ -46,6 +46,8 @@ Only the encrypted `deviceRevoked` event removes a desktop automatically.
 
 - On every connection: projects, threads and snooze options are fetched, and each watched thread is watched again with
   its details and the newest 50 transcript items.
+- The Inbox and the schedule list are fetched too when the desktop lists `inbox.v1` or `schedules.v1`; their events
+  replace them whole. Schedule runs arrive as threads with `scheduleId` and are kept out of the Threads tab.
 - A thread screen calls `watchThread` and `unwatchThread`; the calls are counted, so two screens can share a thread.
 - Older pages are fetched with `before`; a `staleCursor` error or a `transcriptReset` event reloads the newest page.
 - Unknown events from a newer desktop are ignored. A malformed one drops the connection and reconnects.

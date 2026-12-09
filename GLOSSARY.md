@@ -178,7 +178,8 @@ thread of a project on this Mac can run its turns there, on a mirror of the proj
 files, can show here too. Not a **Paired device**: a phone drives environments, it never is one.
 
 **Phone app**: Mood Code on an iPhone or Android phone. Once paired, it lists and drives the desktop's threads,
-terminals and project files. "Native" names only its folder and package, and "mobile app" is not a term.
+terminals and project files, and shows the desktop's **Inbox** and **Schedules** as tabs. "Native" names only its
+folder and package, and "mobile app" is not a term.
 
 **Pairing**: adding a paired device: the phone scans a single-use QR code from Settings → Devices (valid 5 minutes),
 or another desktop enters the single-use **pairing code** from Pair a desktop, and the user allows it after checking

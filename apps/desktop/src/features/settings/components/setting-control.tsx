@@ -23,12 +23,14 @@ import {
   FONT_SIZES,
   IDE_SIDEBAR_SIDE_OPTIONS,
   INTERFACE_FONT_SIZES,
+  KEEP_LOADED_OPTIONS,
   LANGUAGE_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
   QUIT_OPTIONS,
   SCROLLBACK_OPTIONS,
   SCROLL_SPEED_OPTIONS,
   SEND_WITH_OPTIONS,
+  SILENCE_STOP_OPTIONS,
   TERMINAL_GPU_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
@@ -48,6 +50,7 @@ import {
   FallbackModelSelect
 } from './default-agent-select'
 import { FontPicker } from './font-picker'
+import { MicrophoneSelect } from './microphone-select'
 import { NewThreadProjectSelect } from './new-thread-project-select'
 import { SnoozePresetsEditor } from './snooze-presets-editor'
 
@@ -117,6 +120,12 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <OptionSelect field={field} options={SCROLLBACK_OPTIONS} id={id} describedBy={describedBy} />
     case 'terminalGpu':
       return <OptionSelect field={field} options={TERMINAL_GPU_OPTIONS} id={id} describedBy={describedBy} />
+    case 'voiceSilenceStop':
+      return <OptionSelect field={field} options={SILENCE_STOP_OPTIONS} id={id} describedBy={describedBy} />
+    case 'voiceKeepLoaded':
+      return <OptionSelect field={field} options={KEEP_LOADED_OPTIONS} id={id} describedBy={describedBy} />
+    case 'voiceMicrophone':
+      return <MicrophoneSelect id={id} describedBy={describedBy} />
     case 'diffColors':
       return <DiffColorsSelect id={id} describedBy={describedBy} />
     case 'snoozePresets':
@@ -259,6 +268,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'terminalScrollOnInput':
     case 'terminalOsc52':
     case 'terminalBoldBright':
+    case 'voiceUseGpu':
     case 'autoCheckUpdates':
       return (
         <Switch
@@ -365,6 +375,8 @@ type OptionFieldName =
   | 'terminalFastScrollSpeed'
   | 'terminalScrollback'
   | 'terminalGpu'
+  | 'voiceSilenceStop'
+  | 'voiceKeepLoaded'
 
 type OptionSelectProps<F extends OptionFieldName> = {
   field: F

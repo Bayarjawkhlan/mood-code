@@ -25,7 +25,9 @@ tokio = { version = "1", features = ["process", "io-util", "macros", "sync", "ti
 ignore = "0.4"
 notify = "8"
 base64 = "0.23"
-transcribe-rs = { version = "0.3.12", features = ["whisper-cpp"] }
+transcribe-rs = { version = "0.3.12", features = ["whisper-cpp", "onnx"] }
+# transcribe-rs 0.3.12 does not build against later ort release candidates.
+ort = { version = "=2.0.0-rc.12", default-features = false }
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "system-proxy"] }
 sha2 = "0.11.3"
 unicode-normalization = "0.1.26"
@@ -67,7 +69,7 @@ strip = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # Metal exists only on Apple platforms; whisper.cpp's CMake build fails with it on Linux and Windows.
-transcribe-rs = { version = "0.3.12", features = ["whisper-metal"] }
+transcribe-rs = { version = "0.3.12", features = ["whisper-metal", "onnx"] }
 block2 = "0.6.2"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSEvent", "NSSound"] }
 security-framework = "3.7.0"

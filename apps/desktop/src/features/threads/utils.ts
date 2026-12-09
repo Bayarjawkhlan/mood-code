@@ -1330,20 +1330,29 @@ export const useDictation = () => {
   const [state, setState] = useState<DictationState>('idle')
   const [progress, setProgress] = useState(0)
 
-  const start = async () => {
-    const status = await ipc.voiceModelStatus()
-    if (!status.installed) {
+  const start = async (onSilence: () => void) => {
+    const settings = useSettings.getState()
+    const model = (await ipc.voiceModels()).find((entry) => entry.id === settings.voiceModel)
+    if (!model?.installed) {
       setState('downloading')
       setProgress(0)
       try {
-        await ipc.voiceModelDownload(({ downloaded, total }) => setProgress(total > 0 ? downloaded / total : 0))
+        await ipc.voiceModelDownload(settings.voiceModel, ({ downloaded, total }) =>
+          setProgress(total > 0 ? downloaded / total : 0)
+        )
       } finally {
         setState('idle')
       }
-      toast.success(t`Voice model ready. Click the microphone to dictate.`)
+      toast.success(t`Speech model ready. Click the microphone to dictate.`)
       return
     }
-    await microphone.start()
+    const silence = settings.voiceSilenceStop
+    const { fellBack } = await microphone.start({
+      deviceId: settings.voiceMicrophone,
+      silenceMs: silence === 'never' ? null : Number(silence) * 1000,
+      onSilence
+    })
+    if (fellBack) toast(t`Your chosen microphone is not connected. Recording from the system default.`)
     setState('recording')
   }
 
@@ -1352,11 +1361,13 @@ export const useDictation = () => {
     try {
       const samples = await microphone.stop()
       if (samples.length === 0) return ''
-      return await ipc.voiceTranscribe(
-        pcmToBase64(samples),
-        WHISPER_SAMPLE_RATE,
-        voiceLanguageTag(useSettings.getState().voiceLanguage)
-      )
+      const settings = useSettings.getState()
+      return await ipc.voiceTranscribe(pcmToBase64(samples), WHISPER_SAMPLE_RATE, {
+        model: settings.voiceModel,
+        language: voiceLanguageTag(settings.voiceLanguage),
+        useGpu: settings.voiceUseGpu,
+        keepLoadedMinutes: settings.voiceKeepLoaded === 'always' ? null : Number(settings.voiceKeepLoaded)
+      })
     } finally {
       setState('idle')
     }

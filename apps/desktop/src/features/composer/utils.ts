@@ -651,11 +651,54 @@ const toWhisperPcm = async (encoded: ArrayBuffer) => {
   }
 }
 
-type Recording = { recorder: MediaRecorder; stream: MediaStream; chunks: Array<Blob> }
+type Recording = { recorder: MediaRecorder; stream: MediaStream; chunks: Array<Blob>; stopLevel: () => void }
 
 const stopStream = (stream: MediaStream) => {
   for (const track of stream.getTracks()) track.stop()
 }
+
+const LEVEL_INTERVAL_MS = 100
+// Speech RMS sits around 0.05 to 0.3; the gain spreads it over a 0 to 1 meter.
+const LEVEL_GAIN = 4
+const SILENCE_LEVEL = 0.04
+
+// `fellBack` is true when the chosen input is gone and the system default records instead.
+export const openMicrophone = async (deviceId: string) => {
+  const audio = { channelCount: 1, echoCancellation: true, noiseSuppression: true }
+  if (deviceId !== '') {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { ...audio, deviceId: { exact: deviceId } } })
+      return { stream, fellBack: false }
+    } catch (error) {
+      const isMissing =
+        error instanceof DOMException && (error.name === 'OverconstrainedError' || error.name === 'NotFoundError')
+      if (!isMissing) throw error
+    }
+  }
+  return { stream: await navigator.mediaDevices.getUserMedia({ audio }), fellBack: deviceId !== '' }
+}
+
+export const watchLevel = (stream: MediaStream, onLevel: (level: number) => void) => {
+  const context = new AudioContext()
+  const source = context.createMediaStreamSource(stream)
+  const analyser = context.createAnalyser()
+  analyser.fftSize = 2048
+  source.connect(analyser)
+  const samples = new Float32Array(analyser.fftSize)
+  const timer = window.setInterval(() => {
+    analyser.getFloatTimeDomainData(samples)
+    let sum = 0
+    for (const sample of samples) sum += sample * sample
+    onLevel(Math.min(1, Math.sqrt(sum / samples.length) * LEVEL_GAIN))
+  }, LEVEL_INTERVAL_MS)
+  return () => {
+    window.clearInterval(timer)
+    source.disconnect()
+    void context.close()
+  }
+}
+
+type CaptureOptions = { deviceId: string; silenceMs: number | null; onSilence: () => void }
 
 export const useMicrophoneCapture = () => {
   const recording = useRef<Recording | null>(null)
@@ -667,24 +710,37 @@ export const useMicrophoneCapture = () => {
       if (!current) return
       recording.current = null
       if (current.recorder.state !== 'inactive') current.recorder.stop()
+      current.stopLevel()
       stopStream(current.stream)
     },
     []
   )
 
-  const start = useCallback(async () => {
-    if (recording.current) return
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }
-    })
+  const start = useCallback(async ({ deviceId, silenceMs, onSilence }: CaptureOptions) => {
+    if (recording.current) return { fellBack: false }
+    const { stream, fellBack } = await openMicrophone(deviceId)
     const recorder = new MediaRecorder(stream)
     const chunks: Array<Blob> = []
     recorder.ondataavailable = (event) => {
       if (event.data.size > 0) chunks.push(event.data)
     }
+    let lastSound = Date.now()
+    let isSilenceSent = false
+    const stopLevel =
+      silenceMs === null
+        ? () => {}
+        : watchLevel(stream, (level) => {
+            const now = Date.now()
+            if (level >= SILENCE_LEVEL) lastSound = now
+            else if (!isSilenceSent && now - lastSound >= silenceMs) {
+              isSilenceSent = true
+              onSilence()
+            }
+          })
     recorder.start()
-    recording.current = { recorder, stream, chunks }
+    recording.current = { recorder, stream, chunks, stopLevel }
     setIsRecording(true)
+    return { fellBack }
   }, [])
 
   const stop = useCallback(async () => {
@@ -696,6 +752,7 @@ export const useMicrophoneCapture = () => {
     })
     current.recorder.stop()
     await stopped
+    current.stopLevel()
     stopStream(current.stream)
     setIsRecording(false)
     const blob = new Blob(current.chunks, { type: current.recorder.mimeType })
@@ -707,6 +764,7 @@ export const useMicrophoneCapture = () => {
     if (!current) return
     recording.current = null
     if (current.recorder.state !== 'inactive') current.recorder.stop()
+    current.stopLevel()
     stopStream(current.stream)
     setIsRecording(false)
   }, [])

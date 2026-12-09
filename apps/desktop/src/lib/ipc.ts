@@ -483,7 +483,15 @@ export type UsageDashboard = {
   scannedAt: number
 }
 
-export type VoiceModelStatus = { installed: boolean; sizeBytes: number | null; path: string | null }
+// `languages` null means Whisper's ~100; otherwise ISO 639-1 codes.
+export type VoiceModelInfo = { id: string; installed: boolean; sizeBytes: number; languages: Array<string> | null }
+// `keepLoadedMinutes` null keeps the model loaded until the app quits.
+export type VoiceTranscribeOptions = {
+  model: string
+  language: string | null
+  useGpu: boolean
+  keepLoadedMinutes: number | null
+}
 export type VoiceDownloadProgress = { downloaded: number; total: number }
 
 export type SessionOptions = {
@@ -1142,15 +1150,16 @@ export const ipc = {
   checkpointRestore: (root: string, threadId: string, turnId: string) =>
     invoke<void>('checkpoint_restore', { root, threadId, turnId }),
   checkpointsPrune: (root: string, threadId: string) => invoke<void>('checkpoints_prune', { root, threadId }),
-  voiceModelStatus: () => invoke<VoiceModelStatus>('voice_model_status'),
-  voiceModelDownload: (onProgress: (progress: VoiceDownloadProgress) => void) => {
+  voiceModels: () => invoke<Array<VoiceModelInfo>>('voice_models'),
+  voiceModelDownload: (id: string, onProgress: (progress: VoiceDownloadProgress) => void) => {
     const channel = new Channel<VoiceDownloadProgress>()
     channel.onmessage = onProgress
-    return invoke<VoiceModelStatus>('voice_model_download', { onProgress: channel })
+    return invoke<VoiceModelInfo>('voice_model_download', { id, onProgress: channel })
   },
-  // `pcm` is base64 of 16-bit little-endian mono samples; `language` a BCP 47 tag, or null for auto-detect.
-  voiceTranscribe: (pcm: string, sampleRate: number, language: string | null) =>
-    invoke<string>('voice_transcribe', { pcm, sampleRate, language }),
+  voiceModelRemove: (id: string) => invoke<VoiceModelInfo>('voice_model_remove', { id }),
+  // `pcm` is base64 of 16-bit little-endian mono samples; `options.language` a BCP 47 tag, or null for auto-detect.
+  voiceTranscribe: (pcm: string, sampleRate: number, options: VoiceTranscribeOptions) =>
+    invoke<string>('voice_transcribe', { pcm, sampleRate, options }),
   // `cwd` null starts in the home folder; `shell` null or empty uses the login shell.
   terminalOpen: (
     cwd: string | null,

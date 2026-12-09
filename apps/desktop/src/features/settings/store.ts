@@ -71,6 +71,12 @@ export const DEFAULT_SETTINGS: Settings = {
   autoSettleKeepUnread: false,
   settleScheduleRuns: true,
   voiceLanguage: 'system',
+  voiceModel: 'whisper-base',
+  // Empty is the system default input.
+  voiceMicrophone: '',
+  voiceSilenceStop: '60',
+  voiceUseGpu: true,
+  voiceKeepLoaded: '15',
   commitEditFirst: false,
   commitStyleHint: '',
   commitAgent: 'default',

@@ -973,10 +973,32 @@ export const SETTINGS_SECTIONS = [
         field: 'voiceLanguage',
         title: msg`Language`,
         description: msg`The language you dictate in. Detecting it works, but naming it is faster and more accurate.`
+      },
+      {
+        field: 'voiceMicrophone',
+        title: msg`Microphone`,
+        description: msg`The input dictation records from. Test shows its level.`
+      },
+      {
+        field: 'voiceSilenceStop',
+        title: msg`Stop after silence`,
+        description: msg`Dictation stops and transcribes on its own after this much quiet.`
+      },
+      {
+        field: 'voiceUseGpu',
+        title: msg`Use GPU`,
+        description: msg`Run Whisper models on the graphics card. Turn off if dictation freezes the computer.`,
+        group: msg`Advanced`
+      },
+      {
+        field: 'voiceKeepLoaded',
+        title: msg`Keep model loaded`,
+        description: msg`How long the speech model stays in memory after dictation, so the next one starts at once.`,
+        group: msg`Advanced`
       }
     ],
     component: 'voice',
-    keywords: msg`dictation microphone whisper model download`
+    keywords: msg`dictation microphone whisper parakeet speech model download remove input device test level silence stop gpu memory loaded`
   },
   {
     id: 'permissions',
@@ -1023,7 +1045,55 @@ export const SETTINGS_SECTIONS = [
 ] as const satisfies ReadonlyArray<SettingsSectionDef>
 
 // Mirrors MODEL_SIZE in src-tauri/src/voice.rs; the backend only reports a size once the file is on disk.
-export const VOICE_MODEL_BYTES = 147_951_465
+export const VOICE_MODELS = [
+  {
+    id: 'whisper-base',
+    label: msg`Whisper Base`,
+    line: msg`About 100 languages, fastest.`,
+    quality: msg`Light`
+  },
+  {
+    id: 'whisper-small',
+    label: msg`Whisper Small`,
+    line: msg`About 100 languages, more accurate, slower.`,
+    quality: msg`Mid`
+  },
+  {
+    id: 'parakeet-tdt-v2',
+    label: msg`Parakeet TDT v2`,
+    line: msg`English only, fast and accurate.`,
+    quality: msg`Mid`
+  },
+  {
+    id: 'whisper-large-v3-turbo',
+    label: msg`Whisper Large v3 Turbo`,
+    line: msg`About 100 languages, most accurate, needs a fast computer.`,
+    quality: msg`Heavy`
+  },
+  {
+    id: 'parakeet-tdt-v3',
+    label: msg`Parakeet TDT v3`,
+    line: msg`25 European languages, fast and accurate.`,
+    quality: msg`Heavy`
+  }
+] as const
+
+export const DEFAULT_VOICE_MODEL = 'whisper-base'
+
+export const SILENCE_STOP_OPTIONS = [
+  { id: 'never', label: msg`Never` },
+  { id: '10', label: msg`10 seconds` },
+  { id: '30', label: msg`30 seconds` },
+  { id: '60', label: msg`1 minute` },
+  { id: '120', label: msg`2 minutes` }
+] as const
+
+export const KEEP_LOADED_OPTIONS = [
+  { id: '5', label: msg`5 minutes` },
+  { id: '15', label: msg`15 minutes` },
+  { id: '60', label: msg`60 minutes` },
+  { id: 'always', label: msg`Always` }
+] as const
 
 // Settings that moved to a page: search still finds them and offers the page.
 export const PAGE_LINKS = [

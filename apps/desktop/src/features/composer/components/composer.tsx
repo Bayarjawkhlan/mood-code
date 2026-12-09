@@ -220,7 +220,7 @@ export const Composer = ({
     if (!view || !onDictateStart || !onDictateStop) return
     try {
       if (dictationState === 'idle') {
-        await onDictateStart()
+        await onDictateStart(() => void dictateRef.current())
       } else if (dictationState === 'recording') {
         const text = (await onDictateStop()).trim()
         if (text) insertAtCursor(view, text)

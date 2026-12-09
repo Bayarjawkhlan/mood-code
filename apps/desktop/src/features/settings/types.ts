@@ -12,6 +12,7 @@ import type {
   DIFF_LAYOUT_OPTIONS,
   FAST_SCROLL_SPEED_OPTIONS,
   IDE_SIDEBAR_SIDE_OPTIONS,
+  KEEP_LOADED_OPTIONS,
   LANGUAGE_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
   QUIT_OPTIONS,
@@ -19,6 +20,7 @@ import type {
   SCROLL_SPEED_OPTIONS,
   SEND_WITH_OPTIONS,
   SETTINGS_SECTIONS,
+  SILENCE_STOP_OPTIONS,
   TERMINAL_GPU_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
@@ -49,6 +51,10 @@ type DiffContext = (typeof DIFF_CONTEXT_OPTIONS)[number]['id']
 type DiffColors = (typeof DIFF_COLOR_OPTIONS)[number]['id']
 
 type UsageDisplay = (typeof USAGE_DISPLAY_OPTIONS)[number]['id']
+
+type SilenceStop = (typeof SILENCE_STOP_OPTIONS)[number]['id']
+
+type KeepLoaded = (typeof KEEP_LOADED_OPTIONS)[number]['id']
 
 type OptionAsAlt = (typeof OPTION_AS_ALT_OPTIONS)[number]['id']
 
@@ -131,6 +137,11 @@ export type Settings = {
   settleScheduleRuns: boolean
   // 'system' follows the Mac's language, 'auto' lets Whisper detect it, anything else is an ISO 639-1 code.
   voiceLanguage: string
+  voiceModel: string
+  voiceMicrophone: string
+  voiceSilenceStop: SilenceStop
+  voiceUseGpu: boolean
+  voiceKeepLoaded: KeepLoaded
   commitEditFirst: boolean
   commitStyleHint: string
   // 'default' follows `defaultAgent`.

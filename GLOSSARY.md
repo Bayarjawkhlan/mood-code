@@ -161,6 +161,9 @@ lists in Settings → Simulators and opens in its own window, Simulator.app's or
 A thread's agent can drive a booted one with the simulator tools.
 Not a **Device**: that word is kept for pairing a real phone.
 
+**Speech model**: the on-device model dictation transcribes with, picked in Settings → Voice: Whisper Base, Small or
+Large v3 Turbo, or Parakeet TDT v2 or v3. Avoid: voice model, dictation model.
+
 **Permissions page**: Settings → Permissions, listing the operating system permissions Mood Code and the tools it
 runs may need, with each one's status and a button to grant it. Avoid: privacy page, macOS permissions.
 

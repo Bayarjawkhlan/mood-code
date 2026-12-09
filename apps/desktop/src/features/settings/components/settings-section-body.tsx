@@ -20,7 +20,7 @@ import { ProjectsSection } from './projects-section'
 import { ProvidersSection } from './providers-section'
 import { SettingsCard, SettingsRowFrame } from './settings-card'
 import { UsageList } from './usage-list'
-import { VoiceModelRow } from './voice-model-row'
+import { VoiceModelsCard } from './voice-models-card'
 
 type SettingsSectionBodyProps = {
   section: SettingsSectionDef
@@ -40,9 +40,10 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       return <ProvidersSection />
     case 'voice':
       return (
-        <SettingsCard rows={section.rows}>
-          <VoiceModelRow />
-        </SettingsCard>
+        <div className='flex flex-col gap-6'>
+          <VoiceModelsCard />
+          <SettingsCard rows={section.rows} />
+        </div>
       )
     case 'keybindings':
       return <KeybindingsSection />

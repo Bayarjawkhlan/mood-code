@@ -53,6 +53,7 @@ export type ComposerProps = {
   onStop?: () => void
   onChange?: (text: string) => void
   listFiles?: () => Promise<Array<string>>
-  onDictateStart?: () => Promise<void>
+  // `onSilence` stops dictation the way a second click would.
+  onDictateStart?: (onSilence: () => void) => Promise<void>
   onDictateStop?: () => Promise<string>
 }

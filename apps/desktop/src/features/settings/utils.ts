@@ -29,6 +29,7 @@ import {
   FAST_SCROLL_SPEED_OPTIONS,
   FONT_FALLBACKS,
   INTERFACE_FONT_SIZES,
+  KEEP_LOADED_OPTIONS,
   LANGUAGE_OPTIONS,
   LEGACY_ACCESS,
   OPTION_AS_ALT_OPTIONS,
@@ -38,12 +39,14 @@ import {
   SCROLL_SPEED_OPTIONS,
   SEND_WITH_OPTIONS,
   SETTINGS_SECTIONS,
+  SILENCE_STOP_OPTIONS,
   TERMINAL_GPU_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
   USAGE_DISPLAY_OPTIONS,
   VOICE_LANGUAGE_CODES,
+  VOICE_MODELS,
   WORKTREE_INACTIVE_DAYS
 } from './constants'
 import { DEFAULT_SETTINGS, useSettings } from './store'
@@ -234,6 +237,7 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
   const { diffContext, diffColors, usageDisplay } = DEFAULT_SETTINGS
   const { terminalOptionAsAlt, terminalScrollSpeed, terminalFastScrollSpeed, terminalScrollback, terminalGpu } =
     DEFAULT_SETTINGS
+  const { voiceModel, voiceSilenceStop, voiceKeepLoaded } = DEFAULT_SETTINGS
   const fontSize = INTERFACE_FONT_SIZES.find((size) => size === stored.interfaceFontSize)
   const days = stored.autoSettleDays
   const inactiveDays = stored.worktreeInactiveDays
@@ -271,6 +275,9 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     ),
     terminalScrollback: optionOr(stored.terminalScrollback, SCROLLBACK_OPTIONS, terminalScrollback),
     terminalGpu: optionOr(stored.terminalGpu, TERMINAL_GPU_OPTIONS, terminalGpu),
+    voiceModel: VOICE_MODELS.some((model) => model.id === stored.voiceModel) ? String(stored.voiceModel) : voiceModel,
+    voiceSilenceStop: optionOr(stored.voiceSilenceStop, SILENCE_STOP_OPTIONS, voiceSilenceStop),
+    voiceKeepLoaded: optionOr(stored.voiceKeepLoaded, KEEP_LOADED_OPTIONS, voiceKeepLoaded),
     interfaceFontSize: fontSize ?? DEFAULT_SETTINGS.interfaceFontSize,
     autoSettleDays:
       typeof days === 'number' && Number.isFinite(days) ? clampSettleDays(days) : DEFAULT_SETTINGS.autoSettleDays,

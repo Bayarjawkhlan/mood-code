@@ -139,7 +139,8 @@ src/
   size checks, finding candidates), `install.rs` (`.agents/skills` plus the relative `.claude/skills` link, Delete to
   the Trash and its Undo), `mod.rs` (`Skills` state: the folder watcher, pending inspections, undos; the `skills_*`
   commands).
-- `voice.rs`: Whisper model download and on-device transcription.
+- `voice.rs`: the speech model catalog (Whisper on whisper.cpp, Parakeet on ONNX Runtime), download and removal,
+  and on-device transcription with an unload timer.
 
 ## State and commands
 

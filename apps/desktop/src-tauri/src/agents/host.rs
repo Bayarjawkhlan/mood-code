@@ -23,6 +23,7 @@ use super::{
 use crate::error::{AppError, AppResult, blocking};
 use crate::memory::{self, MemoryRequest, SessionMemory, ToolServer};
 use crate::providers::Providers;
+use crate::system::activity::tree::{Owner, Root};
 
 const REAP_EVERY: Duration = Duration::from_secs(30);
 
@@ -41,7 +42,25 @@ enum Live {
     Acp(AcpProcess),
 }
 
+#[derive(Clone, Copy)]
+enum LivePid {
+    Own(u32),
+    Shared(u32),
+}
+
 impl Live {
+    fn pid(&self) -> Option<LivePid> {
+        if !self.is_alive() {
+            return None;
+        }
+        match self {
+            Self::Claude(process) => process.pid().map(LivePid::Own),
+            Self::Acp(process) => process.pid().map(LivePid::Own),
+            Self::Codex { server, .. } => server.pid().map(LivePid::Shared),
+            Self::OpenCode { server, .. } => Some(LivePid::Shared(server.pid())),
+        }
+    }
+
     fn is_alive(&self) -> bool {
         match self {
             Self::Claude(process) => process.is_alive(),
@@ -154,6 +173,8 @@ struct HostInner {
     // One slot per instance, so a server that takes long to start holds up only its own instance.
     opencode_servers: Mutex<HashMap<AccountRef, OpenCodeSlot>>,
     catalogs: Mutex<HashMap<AccountRef, Catalog>>,
+    // Each session's process as last seen, for when its state is locked by a call in progress.
+    live_pids: Mutex<HashMap<String, Option<LivePid>>>,
     reaper_started: AtomicBool,
     providers: Providers,
 }
@@ -197,6 +218,70 @@ impl SessionHost {
     // Servers still starting are covered too.
     pub fn kill_servers_now(&self) {
         opencode::kill_all_now();
+    }
+
+    pub fn process_roots(&self) -> Vec<Root> {
+        let sessions: Vec<(String, Arc<Session>)> = self
+            .0
+            .sessions
+            .lock()
+            .map(|map| {
+                map.iter()
+                    .map(|(id, session)| (id.clone(), session.clone()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let Ok(mut cache) = self.0.live_pids.lock() else {
+            return Vec::new();
+        };
+        cache.retain(|id, _| sessions.iter().any(|(session_id, _)| session_id == id));
+        let mut roots = Vec::new();
+        let mut shared: HashMap<u32, Vec<String>> = HashMap::new();
+        for (id, session) in sessions {
+            let live = match session.state.try_lock() {
+                Ok(state) => {
+                    let live = state.live.as_ref().and_then(Live::pid);
+                    cache.insert(id.clone(), live);
+                    live
+                }
+                Err(_) => cache.get(&id).copied().flatten(),
+            };
+            match live {
+                Some(LivePid::Own(pid)) => roots.push(Root {
+                    pid,
+                    owner: Owner::Thread { thread_id: id },
+                }),
+                Some(LivePid::Shared(pid)) => shared.entry(pid).or_default().push(id),
+                None => {}
+            }
+        }
+        let mut servers: Vec<(&'static str, u32)> = Vec::new();
+        if let Ok(codex) = self.0.codex_servers.try_lock() {
+            servers.extend(
+                codex
+                    .values()
+                    .filter(|server| server.is_alive())
+                    .filter_map(|server| server.pid())
+                    .map(|pid| ("Codex", pid)),
+            );
+        }
+        for slot in self.opencode_slots() {
+            if let Ok(server) = slot.try_lock()
+                && let Some(server) = server.as_ref().filter(|server| server.is_alive())
+            {
+                servers.push(("OpenCode", server.pid()));
+            }
+        }
+        for (label, pid) in servers {
+            roots.push(Root {
+                pid,
+                owner: Owner::Server {
+                    label: label.to_string(),
+                    thread_ids: shared.remove(&pid).unwrap_or_default(),
+                },
+            });
+        }
+        roots
     }
 
     fn opencode_slots(&self) -> Vec<OpenCodeSlot> {

@@ -41,6 +41,7 @@ pub fn run() {
         .manage(terminal::history::History::default())
         .manage(workspace::search::Searches::default())
         .manage(system::power::KeepAwake::default())
+        .manage(system::activity::Activity::default())
         .manage(app::menu::QuitState::default())
         .manage(automation::scheduler::Scheduler::default())
         .manage(memory::Memory::default())
@@ -228,6 +229,10 @@ pub fn run() {
             automation::scheduler::schedule_remove,
             automation::scheduler::schedule_import_list,
             system::power::power_keep_awake,
+            system::activity::activity_read,
+            system::activity::activity_ports,
+            system::activity::activity_stop,
+            system::activity::activity_close,
             system::permissions::permissions_list,
             system::permissions::permission_request,
             system::permissions::permission_open_settings,

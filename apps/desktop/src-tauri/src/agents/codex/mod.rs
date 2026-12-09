@@ -46,6 +46,7 @@ struct Route {
 type Routes = Arc<Mutex<HashMap<String, Route>>>;
 
 pub struct CodexServer {
+    pid: Option<u32>,
     account: AccountRef,
     stdin: mpsc::UnboundedSender<String>,
     pending: Pending,
@@ -78,6 +79,7 @@ impl CodexServer {
         else {
             return Err(AppError::msg("Codex started without its pipes"));
         };
+        let pid = child.id();
 
         let (stdin_tx, mut stdin_rx) = mpsc::unbounded_channel::<String>();
         tokio::spawn(async move {
@@ -114,6 +116,7 @@ impl CodexServer {
         });
 
         let server = Arc::new(Self {
+            pid,
             account: account.clone(),
             stdin: stdin_tx,
             pending: Pending::default(),
@@ -222,6 +225,10 @@ impl CodexServer {
 
     pub fn is_alive(&self) -> bool {
         self.alive.load(Ordering::SeqCst)
+    }
+
+    pub fn pid(&self) -> Option<u32> {
+        self.pid
     }
 
     pub fn idle_for(&self) -> Duration {

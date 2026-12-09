@@ -932,6 +932,25 @@ export type EnvironmentStatus =
   | { state: 'needsUpdate'; remoteVersion: string; localVersion: string }
   | { state: 'updating'; remoteVersion: string }
   | { state: 'revoked' }
+export type ActivityOwner =
+  | { type: 'app' }
+  | { type: 'thread'; threadId: string }
+  | { type: 'server'; label: string; threadIds: Array<string> }
+  | { type: 'terminal'; terminalId: number; window: string | null }
+
+// `cpu` is percent of one core, summed over the process tree; `memory` is resident bytes.
+export type ActivityUsage = { owner: ActivityOwner; pid: number; cpu: number; memory: number; processes: number }
+
+export type ActivitySnapshot = { totalMemory: number; rows: Array<ActivityUsage> }
+
+export type PortRow = {
+  port: number
+  addresses: Array<string>
+  pid: number | null
+  process: string
+  owner: ActivityOwner | null
+}
+
 export type Environment = {
   id: string
   name: string
@@ -1218,6 +1237,11 @@ export const ipc = {
   onFsChanged: (handler: (paths: Array<string>) => void) =>
     listenHere<Array<string>>('fs-changed', (event) => handler(event.payload)),
   powerKeepAwake: (on: boolean) => invoke<void>('power_keep_awake', { on }),
+  activityRead: () => invoke<ActivitySnapshot>('activity_read'),
+  activityPorts: () => invoke<Array<PortRow>>('activity_ports'),
+  // Rust refuses any pid that is not under one of Mood Code's own agents, agent servers or terminals.
+  activityStop: (pid: number) => invoke<void>('activity_stop', { pid }),
+  activityClose: () => invoke<void>('activity_close'),
   appSetQuitMode: (mode: QuitMode) => invoke<void>('app_set_quit_mode', { mode }),
   // `volume` is 0 to 1.
   notificationSoundPlay: (sound: string, volume: number) => invoke<void>('notification_sound_play', { sound, volume }),

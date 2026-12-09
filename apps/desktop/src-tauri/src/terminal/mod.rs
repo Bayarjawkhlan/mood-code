@@ -17,6 +17,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, Runtime, State, Window, WindowEvent};
 
 use crate::error::{AppError, AppResult, blocking};
+use crate::system::activity::tree::{Owner, Root};
 use crate::terminal::history::{History, Recorder};
 
 const FALLBACK_SHELL: &str = "/bin/zsh";
@@ -58,6 +59,7 @@ struct Terminal {
     master: Box<dyn MasterPty + Send>,
     writer: Arc<Mutex<Box<dyn Write + Send>>>,
     killer: Box<dyn ChildKiller + Send + Sync>,
+    pid: Option<u32>,
 }
 
 impl Terminal {
@@ -309,6 +311,7 @@ impl Terminals {
                 master: pair.master,
                 writer: Arc::new(Mutex::new(writer)),
                 killer: child.clone_killer(),
+                pid: child.process_id(),
             },
         );
 
@@ -332,6 +335,24 @@ impl Terminals {
             sink(TerminalEvent::Exit { code });
         });
         Ok(id)
+    }
+
+    pub fn process_roots(&self) -> Vec<Root> {
+        lock(&self.terminals)
+            .map(|map| {
+                map.iter()
+                    .filter_map(|(id, terminal)| {
+                        Some(Root {
+                            pid: terminal.pid?,
+                            owner: Owner::Terminal {
+                                terminal_id: *id,
+                                window: terminal.owner.clone(),
+                            },
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     pub fn observe(&self, observer: Observer) {

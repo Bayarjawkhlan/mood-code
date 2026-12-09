@@ -781,6 +781,14 @@ export const phoneTerminals = (cwdKey: string) => {
     )
 }
 
+export const paneProcesses = () =>
+  new Map(
+    [...panes].map(([paneId, pane]) => [
+      paneId,
+      { ptyId: pane.ptyId, environmentId: pane.remote?.environmentId ?? null }
+    ])
+  )
+
 export const isPtyOpen = (ptyId: number) => [...panes.values()].some((pane) => pane.ptyId === ptyId)
 
 export const closePtyTerminal = (ptyId: number) => {

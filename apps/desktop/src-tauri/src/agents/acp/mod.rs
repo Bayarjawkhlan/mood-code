@@ -111,6 +111,7 @@ struct Shared {
 }
 
 pub struct AcpProcess {
+    pid: Option<u32>,
     kind: AgentKind,
     conn: Arc<Conn>,
     shared: Arc<Shared>,
@@ -264,6 +265,7 @@ impl AcpProcess {
             sink,
         );
         let mut process = Self {
+            pid,
             kind: runtime.kind(),
             conn,
             shared,
@@ -373,6 +375,10 @@ impl AcpProcess {
 
     pub fn is_alive(&self) -> bool {
         self.conn.alive.load(Ordering::SeqCst)
+    }
+
+    pub fn pid(&self) -> Option<u32> {
+        self.pid
     }
 
     pub fn needs_restart(&self, options: &SessionOptions) -> bool {

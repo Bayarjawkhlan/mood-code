@@ -619,6 +619,10 @@ msgstr "Einstellungen für {section} auf Standard zurückgesetzt"
 msgid "{sessions} · API estimate"
 msgstr "{sessions} · API-Schätzung"
 
+#: src/features/activity/components/activity-list.tsx:103
+msgid "{sharedBy, plural, one {Shared by # thread} other {Shared by # threads}}"
+msgstr "{sharedBy, plural, one {Von # Thread geteilt} other {Von # Threads geteilt}}"
+
 #: src/features/issues/components/issues-dialog.tsx:205
 #: src/features/pull-requests/components/pr-list.tsx:206
 msgid "{shown} of {total}"
@@ -738,6 +742,10 @@ msgstr "{tool} braucht Genehmigung"
 #: src/features/plugins/components/remove-plugin-dialog.tsx:58
 msgid "{toolName} in <0>{folder}</0> stays"
 msgstr "{toolName} in <0>{folder}</0> bleibt"
+
+#: src/features/activity/components/memory-bar.tsx:23
+msgid "{total} total"
+msgstr "{total} gesamt"
 
 #: src/features/threads/components/cache-countdown.tsx:53
 msgid "{TTL_MINUTES, plural, one {Prompt cache stays warm for # minute after the last turn} other {Prompt cache stays warm for # minutes after the last turn}}"
@@ -1262,6 +1270,10 @@ msgstr "Zugriff widerrufen"
 msgid "Accessibility"
 msgstr "Bedienungshilfen"
 
+#: src/features/activity/components/activity-list.tsx:125
+msgid "Actions for {title}"
+msgstr "Aktionen für {title}"
+
 #: src/features/schedules/components/schedule-panel.tsx:47
 #: src/features/schedules/components/schedule-panel.tsx:50
 msgid "Active"
@@ -1274,6 +1286,18 @@ msgstr "Aktiv · {repeat}"
 #: src/features/settings/components/new-thread-project-select.tsx:38
 msgid "Active project"
 msgstr "Aktives Projekt"
+
+#: src/features/activity/components/activity-panel.tsx:53
+msgid "Activity"
+msgstr "Aktivität"
+
+#: src/features/shell/components/more-menu.tsx:65
+msgid "Activity monitor"
+msgstr "Aktivitätsanzeige"
+
+#: src/features/activity/components/activity-panel.tsx:36
+msgid "Activity monitor and open ports"
+msgstr "Aktivitätsanzeige und offene Ports"
 
 #: src/features/menu-bar/constants.ts:124
 msgid "Actual Size"
@@ -1447,10 +1471,15 @@ msgstr "Agent"
 msgid "Agent and model"
 msgstr "Agent und Modell"
 
+#: src/features/activity/utils.ts:117
+msgid "Agent servers"
+msgstr "Agent-Server"
+
 #: src/features/schedules/components/schedule-dialog.tsx:319
 msgid "Agent, model and access"
 msgstr "Agent, Modell und Zugriff"
 
+#: src/features/activity/components/memory-bar.tsx:15
 #: src/features/settings/constants.ts:331
 #: src/features/settings/constants.ts:422
 #: src/features/settings/constants.ts:431
@@ -1998,6 +2027,7 @@ msgstr "Kamera"
 msgid "Can’t hear {languageName}, the dictation language."
 msgstr "Versteht {languageName}, die Diktiersprache, nicht."
 
+#: src/features/activity/components/stop-dialog.tsx:45
 #: src/features/composer/components/access-picker.tsx:123
 #: src/features/editor/components/save-changes-dialog.tsx:76
 #: src/features/environments/components/add-environment-dialog.tsx:351
@@ -2861,6 +2891,10 @@ msgstr "Wird in Entwurf umgewandelt…"
 msgid "Copied"
 msgstr "Kopiert"
 
+#: src/features/activity/utils.ts:90
+msgid "Copied {url}"
+msgstr "{url} kopiert"
+
 #: src/features/skills/components/skill-detail-dialog.tsx:97
 msgid "Copies"
 msgstr "Kopien"
@@ -2965,6 +2999,11 @@ msgstr "Relativen Pfad kopieren"
 msgid "Copy theme JSON"
 msgstr "Theme-JSON kopieren"
 
+#: src/features/activity/components/ports-list.tsx:83
+#: src/features/activity/components/ports-list.tsx:84
+msgid "Copy URL"
+msgstr "URL kopieren"
+
 #: src/features/usage/components/breakdown-table.tsx:32
 #: src/features/usage/constants.ts:13
 msgid "Cost"
@@ -3068,6 +3107,7 @@ msgstr "Link konnte nicht kopiert werden"
 msgid "Could not copy: {0}"
 msgstr "Kopieren fehlgeschlagen: {0}"
 
+#: src/features/activity/utils.ts:93
 #: src/features/editor/utils.ts:635
 #: src/features/language-server/components/hover-card.tsx:61
 msgid "Could not copy: {reason}"
@@ -3167,6 +3207,10 @@ msgstr "{name} konnte nicht geöffnet werden"
 #: src/features/settings/components/permissions-section.tsx:53
 msgid "Could not open settings"
 msgstr "Einstellungen konnten nicht geöffnet werden"
+
+#: src/features/activity/utils.ts:82
+msgid "Could not open the browser: {reason}"
+msgstr "Der Browser konnte nicht geöffnet werden: {reason}"
 
 #: src/features/ide-window/utils.ts:22
 msgid "Could not open the IDE window"
@@ -3311,6 +3355,10 @@ msgstr "Kopplung konnte nicht gestartet werden"
 msgid "Could not start the terminal"
 msgstr "Terminal konnte nicht gestartet werden"
 
+#: src/features/activity/utils.ts:75
+msgid "Could not stop it: {reason}"
+msgstr "Konnte nicht gestoppt werden: {reason}"
+
 #: src/features/threads/utils.ts:678
 msgid "Could not stop: {reason}"
 msgstr "Stoppen fehlgeschlagen: {reason}"
@@ -3357,6 +3405,10 @@ msgstr "Update auf Mood Code {version} fehlgeschlagen"
 #: src/features/memory/utils.ts:150
 msgid "Could not use that vault folder: {reason}"
 msgstr "Dieser Vault-Ordner kann nicht verwendet werden: {reason}"
+
+#: src/features/activity/components/activity-list.tsx:46
+msgid "CPU"
+msgstr "CPU"
 
 #: src/features/pull-requests/constants.ts:74
 msgid "Create a merge commit"
@@ -4635,6 +4687,10 @@ msgstr "Gefunden, Version {version}"
 msgid "From {source} into {targetName}. Check each skill and its scripts before you install it."
 msgstr "Von {source} nach {targetName}. Prüfe jeden Skill und seine Skripte, bevor du ihn installierst."
 
+#: src/features/activity/components/ports-list.tsx:26
+msgid "From Mood Code"
+msgstr "Aus Mood Code"
+
 #: src/features/environments/components/add-environment-dialog.tsx:316
 msgid "From ssh config"
 msgstr "Aus der ssh-Konfiguration"
@@ -4949,7 +5005,7 @@ msgstr "⌘Q halten zum Beenden"
 msgid "Holding ⌘Q for a second keeps a stray press from closing every running thread."
 msgstr "Wenn du ⌘Q eine Sekunde gedrückt hältst, schließt ein versehentlicher Tastendruck nicht alle laufenden Threads."
 
-#: src/features/shell/components/more-menu.tsx:47
+#: src/features/shell/components/more-menu.tsx:81
 msgid "Holding the Mac awake"
 msgstr "Hält den Mac wach"
 
@@ -5066,6 +5122,10 @@ msgstr "Seitenleiste im IDE-Fenster"
 #: src/features/settings/components/provider-detail.tsx:197
 msgid "Identity"
 msgstr "Identität"
+
+#: src/features/activity/components/activity-list.tsx:103
+msgid "Idle"
+msgstr "Untätig"
 
 #: src/features/git/constants.ts:20
 msgid "ignored"
@@ -5555,7 +5615,7 @@ msgstr "Modell geladen lassen"
 msgid "Keep this Mac awake while agents are working"
 msgstr "Diesen Mac wach halten, solange Agenten arbeiten"
 
-#: src/features/shell/components/more-menu.tsx:44
+#: src/features/shell/components/more-menu.tsx:78
 msgid "Keep this Mac awake while agents work"
 msgstr "Diesen Mac wach halten, solange Agenten arbeiten"
 
@@ -5591,7 +5651,7 @@ msgid "Keyboard shortcuts reset to defaults"
 msgstr "Tastenkürzel auf Standard zurückgesetzt"
 
 #: src/features/terminal/components/terminal-panel.tsx:143
-#: src/features/terminal/utils.ts:975
+#: src/features/terminal/utils.ts:983
 msgid "Kill terminal"
 msgstr "Terminal beenden"
 
@@ -5928,6 +5988,12 @@ msgstr "Mittel"
 msgid "Memory"
 msgstr "Gedächtnis"
 
+#: src/features/activity/components/activity-list.tsx:49
+#: src/features/activity/components/memory-bar.tsx:21
+msgctxt "RAM"
+msgid "Memory"
+msgstr "Arbeitsspeicher"
+
 #: src/features/memory/components/memory-sidebar.tsx:72
 msgid "Memory folders"
 msgstr "Gedächtnisordner"
@@ -5939,6 +6005,10 @@ msgstr "Gedächtnis ist aus"
 #: src/features/memory/components/project-memory-group.tsx:35
 msgid "Memory is off for every project in Settings → Memory."
 msgstr "Das Gedächtnis ist für alle Projekte unter Einstellungen → Gedächtnis ausgeschaltet."
+
+#: src/features/activity/components/memory-bar.tsx:28
+msgid "Memory used by Mood Code, agents and terminals"
+msgstr "Speicher von Mood Code, Agenten und Terminals"
 
 #: src/features/memory/utils.ts:198
 msgid "Memory vault folder"
@@ -6184,11 +6254,11 @@ msgstr "Die Git-Funktionen von Mood Code sind aus, bis es funktioniert."
 
 #: src/features/memory/components/note-menu.tsx:74
 #: src/features/memory/components/note-menu.tsx:76
-#: src/features/shell/components/more-menu.tsx:26
+#: src/features/shell/components/more-menu.tsx:41
 msgid "More"
 msgstr "Mehr"
 
-#: src/features/shell/components/more-menu.tsx:26
+#: src/features/shell/components/more-menu.tsx:41
 msgid "More · Keeping this Mac awake"
 msgstr "Mehr · Hält diesen Mac wach"
 
@@ -6452,7 +6522,7 @@ msgstr "Neuer Zeitplan…"
 
 #: src/features/terminal/components/terminal-panel.tsx:123
 #: src/features/terminal/components/terminal-panel.tsx:182
-#: src/features/terminal/utils.ts:952
+#: src/features/terminal/utils.ts:960
 msgid "New terminal"
 msgstr "Neues Terminal"
 
@@ -6559,7 +6629,7 @@ msgstr "Nächster Tab"
 msgid "Next Tab"
 msgstr "Nächster Tab"
 
-#: src/features/terminal/utils.ts:994
+#: src/features/terminal/utils.ts:1002
 msgid "Next terminal"
 msgstr "Nächstes Terminal"
 
@@ -6763,14 +6833,23 @@ msgstr "Keine passenden Notizen."
 msgid "No notes yet"
 msgstr "Noch keine Notizen"
 
+#: src/features/activity/components/ports-list.tsx:27
+msgid "No other listening ports"
+msgstr "Keine weiteren offenen Ports"
+
 #: src/routes/plugins.tsx:125
 msgid "No plugins match"
 msgstr "Keine passenden Plugins"
+
+#: src/features/activity/components/ports-list.tsx:26
+msgid "No ports from Mood Code"
+msgstr "Keine Ports aus Mood Code"
 
 #: src/features/settings/components/setting-control.tsx:220
 msgid "No prefix"
 msgstr "Kein Präfix"
 
+#: src/features/activity/utils.ts:115
 #: src/features/inbox/components/inbox-row.tsx:59
 #: src/features/right-sidebar/components/project-picker.tsx:107
 #: src/features/right-sidebar/components/project-picker.tsx:115
@@ -7180,6 +7259,7 @@ msgstr "Nur Bilder können angehängt werden: {names}"
 msgid "Only when Mood Code is in the background"
 msgstr "Nur wenn Mood Code im Hintergrund ist"
 
+#: src/features/activity/components/activity-list.tsx:134
 #: src/features/git/utils.ts:194
 #: src/features/simulators/components/device-row.tsx:101
 #: src/features/threads/utils.ts:1262
@@ -7240,6 +7320,11 @@ msgstr "IDE-Fenster öffnen"
 msgid "Open IDE Window"
 msgstr "IDE-Fenster öffnen"
 
+#: src/features/activity/components/ports-list.tsx:74
+#: src/features/activity/components/ports-list.tsx:75
+msgid "Open in browser"
+msgstr "Im Browser öffnen"
+
 #: src/features/skills/components/skill-detail-dialog.tsx:130
 msgid "Open in editor"
 msgstr "Im Editor öffnen"
@@ -7281,6 +7366,10 @@ msgstr "Mood Code öffnen"
 #: src/features/pull-requests/components/pr-detail.tsx:264
 msgid "Open on GitHub"
 msgstr "Auf GitHub öffnen"
+
+#: src/features/shell/components/more-menu.tsx:69
+msgid "Open ports"
+msgstr "Offene Ports"
 
 #: src/features/models/store.ts:309
 msgid "Open Providers"
@@ -7423,9 +7512,17 @@ msgstr "Ormolu und haskell-language-server."
 msgid "Other"
 msgstr "Andere"
 
+#: src/features/activity/components/ports-list.tsx:27
+msgid "Other apps"
+msgstr "Andere Apps"
+
 #: src/features/settings/components/font-picker.tsx:60
 msgid "Other fonts"
 msgstr "Weitere Schriften"
+
+#: src/features/activity/utils.ts:119
+msgid "Other windows"
+msgstr "Andere Fenster"
 
 #: src/features/review-notes/components/note-card.tsx:30
 #: src/features/review-notes/components/review-bar.tsx:89
@@ -7710,10 +7807,18 @@ msgstr "Beliebt"
 msgid "Port"
 msgstr "Port"
 
+#: src/features/activity/components/ports-list.tsx:52
+msgid "Port {port}"
+msgstr "Port {port}"
+
 #. placeholder {0}: server.port
 #: src/features/remote/utils.ts:1251
 msgid "Port in use: another app already listens on {0}. Pick another port."
 msgstr "Port belegt: Eine andere App lauscht bereits auf {0}. Wähle einen anderen Port."
+
+#: src/features/activity/components/activity-panel.tsx:56
+msgid "Ports"
+msgstr "Ports"
 
 #: src/features/review-notes/components/review-bar.tsx:175
 msgid "Post to GitHub"
@@ -7764,7 +7869,7 @@ msgstr "Vorheriger Tab"
 msgid "Previous Tab"
 msgstr "Vorheriger Tab"
 
-#: src/features/terminal/utils.ts:986
+#: src/features/terminal/utils.ts:994
 msgid "Previous terminal"
 msgstr "Vorheriges Terminal"
 
@@ -8139,6 +8244,7 @@ msgstr "Rot & Grün"
 msgid "Redo"
 msgstr "Wiederholen"
 
+#: src/features/activity/components/activity-panel.tsx:59
 #: src/features/files/components/files-tab.tsx:42
 #: src/features/git/components/git-tab.tsx:46
 #: src/features/git/components/git-tab.tsx:49
@@ -8737,6 +8843,14 @@ msgstr "Läuft · {0}"
 #: src/features/simulators/components/simulator-picker.tsx:29
 msgid "Running · {name}"
 msgstr "Läuft · {name}"
+
+#: src/features/activity/components/activity-list.tsx:104
+msgid "Running on {environmentName}"
+msgstr "Läuft auf {environmentName}"
+
+#: src/features/activity/components/activity-list.tsx:104
+msgid "Running on another environment"
+msgstr "Läuft auf einer anderen Umgebung"
 
 #: src/features/simulators/components/simulator-tool-card.tsx:70
 #: src/features/threads/components/chat-items.tsx:95
@@ -9703,7 +9817,7 @@ msgid "Split Right"
 msgstr "Nach rechts teilen"
 
 #: src/features/terminal/components/terminal-panel.tsx:127
-#: src/features/terminal/utils.ts:964
+#: src/features/terminal/utils.ts:972
 msgid "Split terminal"
 msgstr "Terminal teilen"
 
@@ -9834,6 +9948,9 @@ msgstr "Nach den Installationsbefehlen fehlt noch: {names}"
 msgid "still running"
 msgstr "läuft noch"
 
+#: src/features/activity/components/ports-list.tsx:93
+#: src/features/activity/components/ports-list.tsx:94
+#: src/features/activity/components/stop-dialog.tsx:53
 #: src/features/composer/components/composer.tsx:501
 #: src/features/composer/components/composer.tsx:506
 #: src/features/menu-bar/constants.ts:160
@@ -9848,6 +9965,10 @@ msgstr "Stoppen"
 #: src/features/scripts/components/script-list.tsx:66
 msgid "Stop {name}"
 msgstr "{name} stoppen"
+
+#: src/features/activity/components/stop-dialog.tsx:30
+msgid "Stop {name}?"
+msgstr "{name} stoppen?"
 
 #: src/features/settings/constants.ts:984
 msgid "Stop after silence"
@@ -9873,6 +9994,10 @@ msgstr "Stoppe den aktuellen Durchlauf vor dem Bearbeiten"
 #: src/features/threads/components/chat-transcript.tsx:53
 msgid "Stop the current turn to edit"
 msgstr "Stoppe den aktuellen Durchlauf zum Bearbeiten"
+
+#: src/features/activity/components/activity-list.tsx:139
+msgid "Stop…"
+msgstr "Stoppen …"
 
 #: src/features/sidebar/utils.ts:57
 msgid "stopped"
@@ -10045,6 +10170,7 @@ msgstr "Unterscheidet zwei Instanzen eines Anbieters."
 msgid "Templates"
 msgstr "Vorlagen"
 
+#: src/features/activity/utils.ts:106
 #: src/features/menu-bar/constants.ts:117
 #: src/features/menu-bar/constants.ts:172
 #: src/features/settings/constants.ts:694
@@ -10077,10 +10203,11 @@ msgstr "Terminal-Verlauf gelöscht"
 msgid "Terminal name"
 msgstr "Terminal-Name"
 
-#: src/features/terminal/utils.ts:802
+#: src/features/terminal/utils.ts:810
 msgid "Terminal on {name}"
 msgstr "Terminal auf {name}"
 
+#: src/features/activity/components/memory-bar.tsx:16
 #: src/features/terminal/components/terminal-panel.tsx:107
 msgid "Terminals"
 msgstr "Terminals"
@@ -10382,6 +10509,10 @@ msgstr "Der Port muss eine Zahl von 1 bis 65535 sein."
 msgid "The previous run is still going"
 msgstr "Der vorherige Durchlauf läuft noch"
 
+#: src/features/activity/components/stop-dialog.tsx:39
+msgid "The process ends with everything it started. Unsaved work in it is lost."
+msgstr "Der Prozess endet mit allem, was er gestartet hat. Nicht gesicherte Arbeit darin geht verloren."
+
 #: src/features/pull-requests/components/pr-detail.tsx:183
 msgid "The project folder has changes that are not committed. gh carries them over to the pull request's branch, or stops if they clash with it."
 msgstr "Der Projektordner hat Änderungen, die nicht committet sind. gh nimmt sie in den Branch des Pull Requests mit oder bricht ab, wenn sie damit kollidieren."
@@ -10445,6 +10576,10 @@ msgstr "Der Thread existiert nicht mehr."
 #: src/features/worktrees/components/worktree-dialogs.tsx:177
 msgid "The thread stays and works in the project folder from now on."
 msgstr "Der Thread bleibt und arbeitet ab jetzt im Projektordner."
+
+#: src/features/activity/components/stop-dialog.tsx:34
+msgid "The thread’s turn stops and its agent process ends with everything it started, such as dev servers. The next prompt starts the agent again."
+msgstr "Der Turn des Threads stoppt, und sein Agent-Prozess endet mit allem, was er gestartet hat, etwa Dev-Servern. Der nächste Prompt startet den Agenten neu."
 
 #: src/features/worktrees/utils.ts:252
 msgid "The thread’s worktree was kept"
@@ -10601,6 +10736,7 @@ msgstr "Dieser Thread läuft in einem temporären Ordner. Wähle oben ein Projek
 msgid "This thread’s project was removed."
 msgstr "Das Projekt dieses Threads wurde entfernt."
 
+#: src/features/activity/utils.ts:102
 #: src/features/menu-bar/constants.ts:154
 #: src/features/shortcuts/constants.ts:9
 msgid "Thread"
@@ -10731,7 +10867,7 @@ msgstr "Rechte Seitenleiste ein-/ausblenden"
 msgid "Toggle Sidebar"
 msgstr "Seitenleiste ein-/ausblenden"
 
-#: src/features/terminal/utils.ts:938
+#: src/features/terminal/utils.ts:946
 msgid "Toggle terminal"
 msgstr "Terminal ein-/ausblenden"
 
@@ -10890,6 +11026,10 @@ msgstr "Unbekannt"
 #: src/features/usage/components/spend-view.tsx:67
 msgid "Unknown model"
 msgstr "Unbekanntes Modell"
+
+#: src/features/activity/components/ports-list.tsx:66
+msgid "Unknown process"
+msgstr "Unbekannter Prozess"
 
 #: src/features/schedules/components/schedule-detail.tsx:50
 msgid "Unknown provider"

@@ -1,3 +1,4 @@
+pub(crate) mod activity;
 pub(crate) mod load;
 pub mod permissions;
 pub(crate) mod power;

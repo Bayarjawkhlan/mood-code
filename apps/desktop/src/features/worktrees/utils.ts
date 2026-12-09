@@ -13,6 +13,7 @@ import type { GitBranches, WorktreeEntry, WorktreeState } from '@/lib/ipc'
 import { CLEANUP_INTERVAL_MS, DAY_MS } from './constants'
 import { worktreeSlug } from './names'
 import { useWorktreeDialog } from './store'
+import { idleTargets, worktreeTarget } from './targets'
 import type { WorkspaceChoice } from './types'
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -214,8 +215,6 @@ export const deleteListedWorktree = async (project: Project, entry: WorktreeEntr
   }
 }
 
-const worktreeTarget = (worktree: ThreadWorktree) => worktree.root ?? worktree.path
-
 const localProjectOf = (thread: Thread) => {
   const project = projectOf(thread)
   return project && project.environmentId === undefined && thread.environmentId === undefined ? project : null
@@ -241,11 +240,14 @@ export const deleteWorktreeOfDeletedThread = async (thread: Thread, stopped: Pro
   const target = worktree ? worktreeTarget(worktree) : null
   const project = localProjectOf(thread)
   if (!useSettings.getState().worktreeDeleteWithThread || target === null || !project) return
-  const isShared = useWorkspace
-    .getState()
-    .threads.some((other) => other.worktree !== undefined && worktreeTarget(other.worktree) === target)
-  if (isShared) return
+  const isShared = () =>
+    useWorkspace
+      .getState()
+      .threads.some((other) => other.worktree !== undefined && worktreeTarget(other.worktree) === target)
+  if (isShared()) return
   await stopped
+  // Another thread may have moved onto the worktree while this one stopped.
+  if (isShared()) return
   try {
     const removed = await ipc.worktreeCleanup(project.path, [target], false)
     if (removed.length === 0) {
@@ -288,12 +290,14 @@ const cleanUpWorktrees = async (now: number) => {
   if (!worktreeDeleteMerged && !worktreeDeleteInactive) return
   const cutoff = worktreeDeleteInactive ? now - worktreeInactiveDays * DAY_MS : 0
   const removed: Array<string> = []
-  for (const [project, { inactive, others }] of cleanupCandidates(useWorkspace.getState().threads, cutoff)) {
+  // Candidates are picked before the awaits below, so each call drops a worktree whose thread has started a turn since.
+  const idle = (targets: Array<string>) => idleTargets(useWorkspace.getState().threads, targets)
+  for (const [project, candidates] of cleanupCandidates(useWorkspace.getState().threads, cutoff)) {
     try {
+      const inactive = idle(candidates.inactive)
       if (inactive.length > 0) removed.push(...(await ipc.worktreeCleanup(project.path, inactive, false)))
-      if (worktreeDeleteMerged && others.length > 0) {
-        removed.push(...(await ipc.worktreeCleanup(project.path, others, true)))
-      }
+      const others = worktreeDeleteMerged ? idle(candidates.others) : []
+      if (others.length > 0) removed.push(...(await ipc.worktreeCleanup(project.path, others, true)))
     } catch (error) {
       console.error(`Could not clean up the worktrees of ${project.name}`, error)
     }

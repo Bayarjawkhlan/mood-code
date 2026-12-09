@@ -200,11 +200,11 @@ msgstr "{count, plural, one {# subagent running} other {# subagents running}}"
 msgid "{count, plural, one {# thread needs you or is unread} other {# threads need you or are unread}}"
 msgstr "{count, plural, one {# thread needs you or is unread} other {# threads need you or are unread}}"
 
-#: src/features/worktrees/utils.ts:70
+#: src/features/worktrees/utils.ts:71
 msgid "{count, plural, one {# uncommitted change} other {# uncommitted changes}}"
 msgstr "{count, plural, one {# uncommitted change} other {# uncommitted changes}}"
 
-#: src/features/worktrees/utils.ts:72
+#: src/features/worktrees/utils.ts:73
 msgid "{count, plural, one {# unmerged commit} other {# unmerged commits}}"
 msgstr "{count, plural, one {# unmerged commit} other {# unmerged commits}}"
 
@@ -212,7 +212,7 @@ msgstr "{count, plural, one {# unmerged commit} other {# unmerged commits}}"
 msgid "{count, plural, one {Added {first}} other {Added # themes: {list}}}"
 msgstr "{count, plural, one {Added {first}} other {Added # themes: {list}}}"
 
-#: src/features/worktrees/utils.ts:304
+#: src/features/worktrees/utils.ts:308
 msgid "{count, plural, one {Deleted # worktree} other {Deleted # worktrees}}"
 msgstr "{count, plural, one {Deleted # worktree} other {Deleted # worktrees}}"
 
@@ -515,8 +515,8 @@ msgstr "{name} is open"
 msgid "{name} no longer trusts this computer."
 msgstr "{name} no longer trusts this computer."
 
-#: src/features/plugins/utils.ts:110
-#: src/features/plugins/utils.ts:186
+#: src/features/plugins/utils.ts:113
+#: src/features/plugins/utils.ts:189
 msgid "{name} plugin is installed"
 msgstr "{name} plugin is installed"
 
@@ -641,7 +641,7 @@ msgstr "{size} · Download"
 msgid "{size} (standard)"
 msgstr "{size} (standard)"
 
-#: src/features/plugins/utils.ts:29
+#: src/features/plugins/utils.ts:30
 msgid "{size} MB"
 msgstr "{size} MB"
 
@@ -3113,7 +3113,7 @@ msgstr "Could not copy: {0}"
 msgid "Could not copy: {reason}"
 msgstr "Could not copy: {reason}"
 
-#: src/features/worktrees/utils.ts:62
+#: src/features/worktrees/utils.ts:63
 msgid "Could not create the worktree: {reason}"
 msgstr "Could not create the worktree: {reason}"
 
@@ -3130,9 +3130,9 @@ msgstr "Could not delete {name}: {reason}"
 msgid "Could not delete the note: {reason}"
 msgstr "Could not delete the note: {reason}"
 
-#: src/features/worktrees/utils.ts:137
-#: src/features/worktrees/utils.ts:212
-#: src/features/worktrees/utils.ts:255
+#: src/features/worktrees/utils.ts:138
+#: src/features/worktrees/utils.ts:213
+#: src/features/worktrees/utils.ts:257
 msgid "Could not delete the worktree"
 msgstr "Could not delete the worktree"
 
@@ -3176,7 +3176,7 @@ msgstr "Could not import {name}: {detail}"
 msgid "Could not improve the instructions"
 msgstr "Could not improve the instructions"
 
-#: src/features/plugins/utils.ts:94
+#: src/features/plugins/utils.ts:97
 msgid "Could not install {name}"
 msgstr "Could not install {name}"
 
@@ -3188,7 +3188,7 @@ msgstr "Could not keep the proposal: {detail}"
 msgid "Could not load the model list."
 msgstr "Could not load the model list."
 
-#: src/features/worktrees/utils.ts:104
+#: src/features/worktrees/utils.ts:105
 msgid "Could not merge the worktree"
 msgstr "Could not merge the worktree"
 
@@ -3267,8 +3267,8 @@ msgstr "Could not read your skills: {reason}"
 msgid "Could not refresh."
 msgstr "Could not refresh."
 
-#: src/features/plugins/utils.ts:133
-#: src/features/plugins/utils.ts:147
+#: src/features/plugins/utils.ts:136
+#: src/features/plugins/utils.ts:150
 msgid "Could not remove {name}"
 msgstr "Could not remove {name}"
 
@@ -3756,7 +3756,7 @@ msgstr "Delete worktree"
 
 #: src/features/worktrees/components/worktree-menu-items.tsx:54
 #: src/features/worktrees/components/worktree-menu-items.tsx:89
-#: src/features/worktrees/utils.ts:154
+#: src/features/worktrees/utils.ts:155
 msgid "Delete worktree…"
 msgstr "Delete worktree…"
 
@@ -5315,7 +5315,7 @@ msgstr "Install"
 msgid "Install {name}"
 msgstr "Install {name}"
 
-#: src/features/plugins/utils.ts:178
+#: src/features/plugins/utils.ts:181
 msgid "Install {name} plugin"
 msgstr "Install {name} plugin"
 
@@ -5508,7 +5508,7 @@ msgstr "It disconnects now and can no longer control Mood Code. To use it again,
 msgid "It disconnects now and can no longer use this computer as an environment. To use it again, pair it with a new code."
 msgstr "It disconnects now and can no longer use this computer as an environment. To use it again, pair it with a new code."
 
-#: src/features/worktrees/utils.ts:252
+#: src/features/worktrees/utils.ts:254
 msgid "It has uncommitted changes."
 msgstr "It has uncommitted changes."
 
@@ -5586,7 +5586,7 @@ msgstr "Its threads leave this window, and the other computer is asked to stop t
 msgid "Its unstaged changes are lost. This cannot be undone."
 msgstr "Its unstaged changes are lost. This cannot be undone."
 
-#: src/features/worktrees/utils.ts:152
+#: src/features/worktrees/utils.ts:153
 msgid "Its worktree is still on disk."
 msgstr "Its worktree is still on disk."
 
@@ -6068,7 +6068,7 @@ msgstr "merged"
 msgid "Merged"
 msgstr "Merged"
 
-#: src/features/worktrees/utils.ts:101
+#: src/features/worktrees/utils.ts:102
 msgid "Merged into {base}"
 msgstr "Merged into {base}"
 
@@ -8430,7 +8430,7 @@ msgstr "Removed from memory: {label}"
 msgid "Removed project"
 msgstr "Removed project"
 
-#: src/features/plugins/utils.ts:145
+#: src/features/plugins/utils.ts:148
 msgid "Removed the {name} plugin"
 msgstr "Removed the {name} plugin"
 
@@ -8665,7 +8665,7 @@ msgstr "Reveal file"
 #: src/features/threads/components/thread-card.tsx:90
 #: src/features/worktrees/components/project-worktrees-group.tsx:184
 #: src/features/worktrees/components/project-worktrees-group.tsx:188
-#: src/lib/persist.ts:627
+#: src/lib/persist.ts:631
 msgid "Reveal in Finder"
 msgstr "Reveal in Finder"
 
@@ -8944,7 +8944,7 @@ msgstr "Saved in the keychain"
 msgid "Saved prompts"
 msgstr "Saved prompts"
 
-#: src/lib/persist.ts:622
+#: src/lib/persist.ts:626
 msgid "Saved prompts were removed"
 msgstr "Saved prompts were removed"
 
@@ -9943,7 +9943,7 @@ msgstr "State"
 msgid "Status"
 msgstr "Status"
 
-#: src/features/plugins/utils.ts:187
+#: src/features/plugins/utils.ts:190
 msgid "Still missing after the install commands: {names}"
 msgstr "Still missing after the install commands: {names}"
 
@@ -9983,7 +9983,7 @@ msgid "Stop dictation"
 msgstr "Stop dictation"
 
 #: src/features/worktrees/components/project-worktrees-group.tsx:195
-#: src/features/worktrees/utils.ts:82
+#: src/features/worktrees/utils.ts:83
 msgid "Stop the agent first"
 msgstr "Stop the agent first"
 
@@ -10337,7 +10337,7 @@ msgstr "The branch {branch} is deleted too, once its work is in the base branch.
 msgid "The branch {branch} is kept with its {commits}."
 msgstr "The branch {branch} is kept with its {commits}."
 
-#: src/features/worktrees/utils.ts:133
+#: src/features/worktrees/utils.ts:134
 msgid "The branch {branch} keeps its unmerged commits."
 msgstr "The branch {branch} keeps its unmerged commits."
 
@@ -10569,7 +10569,7 @@ msgstr "The terminal tab shows what went wrong."
 msgid "The theme is removed from Mood Code. If it is in use, the app switches back to Theme."
 msgstr "The theme is removed from Mood Code. If it is in use, the app switches back to Theme."
 
-#: src/features/worktrees/utils.ts:82
+#: src/features/worktrees/utils.ts:83
 msgid "The thread is still running in this worktree."
 msgstr "The thread is still running in this worktree."
 
@@ -10585,7 +10585,7 @@ msgstr "The thread stays and works in the project folder from now on."
 msgid "The thread’s turn stops and its agent process ends with everything it started, such as dev servers. The next prompt starts the agent again."
 msgstr "The thread’s turn stops and its agent process ends with everything it started, such as dev servers. The next prompt starts the agent again."
 
-#: src/features/worktrees/utils.ts:252
+#: src/features/worktrees/utils.ts:254
 msgid "The thread’s worktree was kept"
 msgstr "The thread’s worktree was kept"
 
@@ -10597,7 +10597,7 @@ msgstr "The tile’s colour when the project has no image."
 msgid "The working tree is clean."
 msgstr "The working tree is clean."
 
-#: src/features/worktrees/utils.ts:305
+#: src/features/worktrees/utils.ts:309
 msgid "Their branches are kept. Change this in Settings → Worktrees."
 msgstr "Their branches are kept. Change this in Settings → Worktrees."
 
@@ -10756,7 +10756,7 @@ msgstr "Thread {position}"
 msgid "Thread actions"
 msgstr "Thread actions"
 
-#: src/features/worktrees/utils.ts:151
+#: src/features/worktrees/utils.ts:152
 msgid "Thread archived"
 msgstr "Thread archived"
 
@@ -11546,8 +11546,8 @@ msgstr "Workspace"
 msgid "Worktree"
 msgstr "Worktree"
 
-#: src/features/worktrees/utils.ts:132
-#: src/features/worktrees/utils.ts:209
+#: src/features/worktrees/utils.ts:133
+#: src/features/worktrees/utils.ts:210
 msgid "Worktree deleted"
 msgstr "Worktree deleted"
 
@@ -11559,7 +11559,7 @@ msgstr "Worktree location"
 msgid "Worktree on {branch}"
 msgstr "Worktree on {branch}"
 
-#: src/features/worktrees/utils.ts:35
+#: src/features/worktrees/utils.ts:36
 msgid "Worktree setup"
 msgstr "Worktree setup"
 
@@ -11671,19 +11671,19 @@ msgstr "Your chosen microphone is not connected. Recording from the system defau
 msgid "Your chosen microphone is not connected. Testing the system default."
 msgstr "Your chosen microphone is not connected. Testing the system default."
 
-#: src/lib/persist.ts:624
+#: src/lib/persist.ts:628
 msgid "Your saved prompts are kept in saved-prompts.md in Mood Code’s data folder."
 msgstr "Your saved prompts are kept in saved-prompts.md in Mood Code’s data folder."
 
-#: src/lib/persist.ts:673
+#: src/lib/persist.ts:677
 msgid "Your saved state could not be read or moved aside, so changes in this run are not saved. {reason}"
 msgstr "Your saved state could not be read or moved aside, so changes in this run are not saved. {reason}"
 
-#: src/lib/persist.ts:668
+#: src/lib/persist.ts:672
 msgid "Your saved state could not be read, so Mood Code started fresh."
 msgstr "Your saved state could not be read, so Mood Code started fresh."
 
-#: src/lib/persist.ts:667
+#: src/lib/persist.ts:671
 msgid "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 msgstr "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 

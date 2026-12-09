@@ -1,5 +1,4 @@
 import { AgentLogo } from '@/components/agent-logo'
-import { Pointer } from '@/components/app-window'
 
 const WEEK = [38, 62, 45, 80, 54, 28, 70]
 const MONTH = [
@@ -48,7 +47,6 @@ export const UsageDemo = () => (
                 <RangeChip label={range} active={startsActive} className='demo-before' />
                 <RangeChip label={range} active={!startsActive} className='demo-after' />
               </span>
-              {startsActive ? null : <Pointer from={{ x: -140, y: 160 }} />}
             </span>
           )
         })}

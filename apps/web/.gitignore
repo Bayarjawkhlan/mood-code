@@ -3,3 +3,5 @@ dist-ssr
 .tanstack
 .vite
 coverage
+scripts/shots/captures
+.taste-skill

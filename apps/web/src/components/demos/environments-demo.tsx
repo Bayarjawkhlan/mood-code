@@ -1,6 +1,6 @@
 import { AgentLogo } from '@/components/agent-logo'
 import type { AgentId } from '@/components/agent-logo'
-import { Pointer, StatusDot } from '@/components/app-window'
+import { StatusDot } from '@/components/app-window'
 import { MonitorIcon, PlusIcon, ServerIcon } from 'lucide-react'
 
 const ENVIRONMENTS: ReadonlyArray<{
@@ -48,7 +48,6 @@ export const EnvironmentsDemo = () => (
               <span className='demo-target flex rounded-md bg-white px-2.5 py-1 text-[12px] font-medium text-black'>
                 Open terminal
               </span>
-              <Pointer from={{ x: -160, y: 120 }} />
             </span>
           ) : (
             <span className='rounded-md border border-white/15 px-2.5 py-1 text-[12px]'>

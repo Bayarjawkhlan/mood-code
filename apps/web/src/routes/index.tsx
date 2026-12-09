@@ -1,10 +1,13 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { AGENTS, AgentLogo } from '@/components/agent-logo'
+import { PhoneThreadsScreen } from '@/components/demos/phone-screens'
 import { DownloadRow } from '@/components/download-row'
 import { FeatureTabs } from '@/components/feature-tabs'
 import { GithubMark } from '@/components/github-mark'
 import { HeroApp } from '@/components/hero-app'
-import { PhoneFrame } from '@/components/phone-frame'
+import { HeroGround } from '@/components/hero-ground'
+import { InboxMoment } from '@/components/inbox-moment'
+import { Screenshot } from '@/components/screenshot'
 import { REPO_URL } from '@/lib/site'
 import {
   CheckIcon,
@@ -37,11 +40,8 @@ const SectionHeading = ({
 )
 
 const Hero = () => (
-  <section className='relative overflow-hidden pt-16 pb-16 md:pt-24 md:pb-20'>
-    <div
-      aria-hidden='true'
-      className='pointer-events-none absolute inset-x-0 top-[38rem] h-[40rem] bg-[radial-gradient(40%_50%_at_25%_40%,rgb(255_107_44/0.45),transparent),radial-gradient(40%_50%_at_75%_50%,rgb(59_130_255/0.45),transparent),radial-gradient(30%_30%_at_50%_80%,rgb(184_245_61/0.2),transparent)] blur-3xl md:top-[30rem]'
-    />
+  <section className='hero relative overflow-hidden pt-16 pb-16 md:pt-24 md:pb-20' data-enter>
+    <HeroGround />
     <div className='relative wrap flex flex-col items-center text-center'>
       <p className='flex enter items-center gap-2 rounded-full border border-white/15 px-3 py-1 text-sm text-muted-foreground'>
         <span className='rounded-full bg-orange px-2 py-0.5 text-[11px] font-semibold text-black'>Free</span>
@@ -64,13 +64,8 @@ const Hero = () => (
         <DownloadRow />
       </div>
     </div>
-    <div className='relative wrap mt-14 enter md:mt-20' style={{ animationDelay: '260ms' }}>
-      <div
-        role='img'
-        aria-label='Mood Code with four agent threads on the left, a Claude Code thread that added rate limiting to an invoices API in the middle, and the Git tab with two changed files on the right'
-      >
-        <HeroApp />
-      </div>
+    <div className='relative wrap mt-14 enter-media md:mt-20'>
+      <Screenshot id='hero' priority standIn={<HeroApp />} />
     </div>
   </section>
 )
@@ -185,15 +180,12 @@ const PHONE_STEPS = [
   { icon: CheckIcon, text: 'Send prompts, stop turns and answer approvals' }
 ]
 
-const PHONE_THREADS = [
-  { agent: 'claude', title: 'Rate limit the invoices API', meta: 'Working', tone: 'text-lime' },
-  { agent: 'codex', title: 'Fix half-cent rounding', meta: 'Needs input', tone: 'text-orange' },
-  { agent: 'gemini', title: 'Document the payments endpoints', meta: 'Done', tone: 'text-muted-foreground' },
-  { agent: 'opencode', title: 'Plan the webhook retries', meta: 'Done', tone: 'text-muted-foreground' }
-] as const
-
 const Phone = () => (
-  <section id='phone' className='relative overflow-hidden border-t border-white/10 bg-blue py-24 text-black md:py-32'>
+  <section
+    id='phone'
+    data-scroll-moment='phone'
+    className='relative overflow-hidden border-t border-white/10 bg-blue py-24 text-black md:py-32'
+  >
     <div className='wrap grid items-center gap-14 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-24'>
       <div>
         <p className='mb-4 font-mono text-sm font-medium text-black/80'>Phone app</p>
@@ -216,35 +208,7 @@ const Phone = () => (
           Read about the phone app
         </Link>
       </div>
-      <div
-        className='mx-auto'
-        role='img'
-        aria-label='The phone app listing four threads, one working and one waiting for an answer'
-      >
-        <PhoneFrame className='rotate-0'>
-          <div className='px-4 pt-2 pb-3'>
-            <p className='text-2xl font-semibold tracking-tight'>Threads</p>
-            <p className='text-[11px] text-muted-foreground'>MacBook Pro · connected</p>
-          </div>
-          <div className='flex flex-col gap-2 px-3'>
-            {PHONE_THREADS.map((thread) => (
-              <div key={thread.title} className='rounded-2xl bg-white/[0.06] p-3'>
-                <p className='flex items-center gap-2 text-[11px] text-muted-foreground'>
-                  <AgentLogo agent={thread.agent} />
-                  ledger-api
-                  <span className={`ml-auto ${thread.tone}`}>{thread.meta}</span>
-                </p>
-                <p className='mt-1 truncate text-[13px] font-medium'>{thread.title}</p>
-              </div>
-            ))}
-          </div>
-          <div className='mt-auto px-3 pb-4'>
-            <div className='flex h-11 items-center justify-center rounded-2xl bg-orange text-[13px] font-semibold text-black'>
-              New thread
-            </div>
-          </div>
-        </PhoneFrame>
-      </div>
+      <Screenshot id='phone-section' standIn={<PhoneThreadsScreen />} className='phone-rise mx-auto' />
     </div>
   </section>
 )
@@ -394,16 +358,16 @@ const Faq = () => (
       <div className='border-t border-white/12'>
         {FAQ.map((item) => (
           <details key={item.q} className='group border-b border-white/12'>
-            <summary className='flex min-h-16 cursor-pointer list-none items-center justify-between gap-6 py-4 text-lg font-medium text-white [&::-webkit-details-marker]:hidden'>
-              {item.q}
+            <summary className='flex min-h-16 cursor-pointer list-none items-center gap-4 py-4 text-lg font-medium text-white transition-colors hover:text-orange [&::-webkit-details-marker]:hidden'>
               <span
                 aria-hidden='true'
-                className='flex size-8 shrink-0 items-center justify-center rounded-full border border-white/20 text-xl leading-none transition-transform duration-200 group-open:rotate-45 group-open:border-orange group-open:bg-orange group-open:text-black'
+                className='flex size-8 shrink-0 items-center justify-center rounded-full border border-white/20 text-xl leading-none transition-[rotate,background-color,border-color,color] duration-200 group-open:rotate-45 group-open:border-orange group-open:bg-orange group-open:text-black motion-reduce:transition-colors'
               >
                 +
               </span>
+              {item.q}
             </summary>
-            <p className='faq-body max-w-2xl pb-6 text-muted-foreground'>{item.a}</p>
+            <p className='max-w-2xl pb-6 pl-12 text-muted-foreground'>{item.a}</p>
           </details>
         ))}
       </div>
@@ -452,6 +416,7 @@ const Home = () => (
         </div>
       </div>
     </section>
+    <InboxMoment />
     <Safety />
     <Phone />
     <Comparison />

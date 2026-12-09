@@ -1,4 +1,6 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
+import { PhoneInboxScreen } from '@/components/demos/phone-screens'
+import { Screenshot } from '@/components/screenshot'
 import { LaptopIcon, LockIcon, QrCodeIcon, SmartphoneIcon } from 'lucide-react'
 
 const STEPS = [
@@ -58,8 +60,8 @@ const MobilePage = () => (
           Mood Code on your phone is coming
         </h1>
         <p className='mt-5 max-w-xl enter text-lg text-muted-foreground' style={{ animationDelay: '120ms' }}>
-          A phone app for iPhone and Android is in the works, so you can follow your threads and answer approval cards
-          away from your desk. Store links will be on this page when it ships.
+          A phone app for iPhone and Android is in the works, so you can follow your threads, answer approval cards and
+          check your Inbox away from your desk. Store links will be on this page when it ships.
         </p>
         <div className='mt-8 flex enter flex-col gap-3 sm:flex-row' style={{ animationDelay: '180ms' }}>
           <Link to='/download' className='btn-primary px-5'>
@@ -67,14 +69,17 @@ const MobilePage = () => (
           </Link>
         </div>
       </div>
-      <div className='enter' style={{ animationDelay: '240ms' }}>
-        <PairingDiagram />
+      <div className='shot-ground flex enter-media justify-center py-4'>
+        <Screenshot id='mobile-hero' priority standIn={<PhoneInboxScreen />} />
       </div>
     </div>
 
     <div className='mt-20 border-t pt-12'>
       <h2 className='text-2xl font-semibold tracking-tight text-white md:text-3xl'>How pairing will work</h2>
-      <ol className='mt-8 grid gap-8 md:grid-cols-3'>
+      <div className='mt-8'>
+        <PairingDiagram />
+      </div>
+      <ol className='mt-10 grid gap-8 md:grid-cols-3'>
         {STEPS.map((step, index) => (
           <li key={step.title}>
             <span className='font-mono text-sm font-semibold text-lime'>0{index + 1}</span>

@@ -2,11 +2,9 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
-import { Link } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { InboxButton } from '@/features/inbox/components/inbox-button'
 import { ComboKeys } from '@/features/shortcuts/components/combo-keys'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useCommandKeys } from '@/features/shortcuts/store'
@@ -16,7 +14,7 @@ import type { ParkedBucket, ProjectChoice } from '@/features/workspace/types'
 import { findProject, pickProjectFolder } from '@/features/workspace/utils'
 import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-import { ChevronRightIcon, ClockIcon, FolderPlusIcon, SearchIcon, SquarePenIcon, XIcon } from 'lucide-react'
+import { ChevronRightIcon, FolderPlusIcon, SearchIcon, SquarePenIcon, XIcon } from 'lucide-react'
 import { PARKED_PAGE_SIZE } from '../constants'
 import { threadsByBucket, useStartDraft } from '../utils'
 import { ProjectFilter } from './project-filter'
@@ -76,16 +74,6 @@ export const ThreadsView = ({ now }: ThreadsViewProps) => {
           ) : null}
         </div>
         <ProjectFilter />
-        <InboxButton />
-        <IconTooltip label={t`Schedules`}>
-          <Link
-            to='/threads/schedules'
-            aria-label={t`Schedules`}
-            className='flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'
-          >
-            <ClockIcon className='size-4' />
-          </Link>
-        </IconTooltip>
         <IconTooltip label={t`New thread`} command='thread.new'>
           <button
             type='button'

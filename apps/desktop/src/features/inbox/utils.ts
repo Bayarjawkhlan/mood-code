@@ -1,6 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { useMemo } from 'react'
 import type { useNavigate } from '@tanstack/react-router'
+import { openPage } from '@/features/shell/utils'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { openThreadById } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
@@ -98,7 +99,7 @@ export const watchTray = (navigate: ReturnType<typeof useNavigate>) => {
     i18n.on('change', sync)
   ]
   const stopListening = ipc.onTrayOpen((threadId) => {
-    if (threadId === null) void navigate({ to: '/threads/inbox' })
+    if (threadId === null) openPage('inbox', navigate)
     else openThreadById(threadId)
   })
   return () => {

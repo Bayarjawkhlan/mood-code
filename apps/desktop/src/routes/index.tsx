@@ -29,15 +29,6 @@ export const Route = createFileRoute('/')({
   beforeLoad: ({ preload }) => {
     if (preload) return
     const split = takeStartupSplit()
-    if (split?.page?.kind === 'inbox') throw redirect({ to: '/threads/inbox', replace: true })
-    if (split?.page?.kind === 'schedules') throw redirect({ to: '/threads/schedules', replace: true })
-    if (split?.page?.kind === 'schedule') {
-      throw redirect({
-        to: '/threads/schedules/$scheduleId',
-        params: { scheduleId: split.page.scheduleId },
-        replace: true
-      })
-    }
     if (split?.subId) {
       throw redirect({
         to: '/threads/$threadId/$subThreadId',

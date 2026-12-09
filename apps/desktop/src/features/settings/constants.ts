@@ -275,7 +275,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'keepAwake',
         title: msg`Keep this Mac awake while agents are working`,
-        description: msg`The Mac does not go to sleep while a thread or schedule is running. The display may still sleep. A coffee cup in the top bar shows when it is held.`
+        description: msg`The Mac does not go to sleep while a thread or schedule is running. The display may still sleep. A dot on the ⋯ button at the bottom of the activity bar shows when it is held.`
       },
       {
         field: 'threadTimes',
@@ -662,15 +662,10 @@ export const SETTINGS_SECTIONS = [
         field: 'usageModelWindows',
         title: msg`Show per-model weekly limits`,
         description: msg`Also list weekly limits that apply to one model, such as Opus or Spark.`
-      },
-      {
-        field: 'usageInTopBar',
-        title: msg`Usage button in the top bar`,
-        description: msg`The gauge button beside Settings that opens these meters.`
       }
     ],
     component: 'usage',
-    keywords: msg`usage limits quota rate limit five hour 5-hour weekly window reset remaining used percent meter top bar`
+    keywords: msg`usage limits quota rate limit five hour 5-hour weekly window reset remaining used percent meter`
   },
   {
     id: 'projects',
@@ -756,8 +751,8 @@ export const SETTINGS_SECTIONS = [
       },
       {
         field: 'simulatorsInTopBar',
-        title: msg`Open simulator button in the top bar`,
-        description: msg`The phone button beside Usage. The command palette and Window → Open Simulator… work either way.`
+        title: msg`Open simulator button in the panel toggles`,
+        description: msg`The phone button at the right end of the panel toggles. The command palette and Window → Open Simulator… work either way.`
       },
       {
         field: 'simulatorColdBoot',

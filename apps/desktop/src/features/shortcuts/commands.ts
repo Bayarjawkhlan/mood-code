@@ -6,7 +6,9 @@ import { moveIdeSidebar, openIdeWindow } from '@/features/ide-window/utils'
 import { SAVED_PROMPT_COMMANDS } from '@/features/saved-prompts/constants'
 import { useSavedPrompts } from '@/features/saved-prompts/store'
 import { useSettingsDialog } from '@/features/settings/store'
+import { PAGES } from '@/features/shell/constants'
 import { useLayout } from '@/features/shell/store'
+import { openPage } from '@/features/shell/utils'
 import { startDraft, threadsByBucket } from '@/features/sidebar/utils'
 import { useSplits } from '@/features/splits/store'
 import { openSplitPicker } from '@/features/splits/utils'
@@ -27,6 +29,15 @@ const threadRoot = (target: Element | null) =>
   target?.closest(THREAD_SELECTOR) ??
   document.querySelector(`${THREAD_SELECTOR}[data-focused]`) ??
   document.querySelector(THREAD_SELECTOR)
+
+const pageCommands = PAGES.map((page, index): Command => ({
+  id: page.command,
+  title: page.title,
+  category: 'View',
+  defaultKeys: keys(`Alt+Meta+Digit${index + 1}`),
+  when: 'always',
+  run: ({ navigate }) => openPage(page.id, navigate)
+}))
 
 const jumpToThread = (position: number): Command => ({
   id: `thread.jump${position}`,
@@ -126,14 +137,7 @@ registerCommands([
     when: 'always',
     run: () => useLayout.getState().toggleSidebar()
   },
-  {
-    id: 'view.inbox',
-    title: msg`Open inbox`,
-    category: 'View',
-    defaultKeys: keys('Shift+Meta+KeyI'),
-    when: 'always',
-    run: ({ navigate }) => void navigate({ to: '/threads/inbox' })
-  },
+  ...pageCommands,
   {
     id: 'view.openIdeWindow',
     title: msg`Open IDE window`,

@@ -10,12 +10,15 @@ type SchedulesStore = {
   schedules: Array<Schedule>
   // Bumped when a schedule's folder changes on disk; not persisted.
   fileVersions: Record<string, number>
+  // The schedule whose page is on screen; its runs are read there, so they never mark it unread. Not persisted.
+  viewingScheduleId: string | null
   add: (schedule: Schedule) => void
   update: (id: string, patch: Partial<Omit<Schedule, 'id'>>) => void
   remove: (id: string) => void
   addRun: (id: string, run: ScheduleRun) => void
   updateRun: (id: string, runId: string, patch: Partial<Omit<ScheduleRun, 'id'>>) => void
   bumpFiles: (id: string) => void
+  setViewingSchedule: (viewingScheduleId: string | null) => void
 }
 
 const changeSchedule = (schedules: Array<Schedule>, id: string, change: (schedule: Schedule) => Schedule) =>
@@ -24,6 +27,7 @@ const changeSchedule = (schedules: Array<Schedule>, id: string, change: (schedul
 export const useSchedules = create<SchedulesStore>()((set) => ({
   schedules: [],
   fileVersions: {},
+  viewingScheduleId: null,
   add: (schedule) => set((state) => ({ schedules: [schedule, ...state.schedules] })),
   update: (id, patch) =>
     set((state) => ({
@@ -56,7 +60,8 @@ export const useSchedules = create<SchedulesStore>()((set) => ({
         ...state.fileVersions,
         [id]: (state.fileVersions[id] ?? 0) + 1
       }
-    }))
+    })),
+  setViewingSchedule: (viewingScheduleId) => set({ viewingScheduleId })
 }))
 
 export const schedulesSnapshot = () => ({

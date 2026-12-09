@@ -134,7 +134,6 @@ export type Settings = {
   terminalSuggestions: boolean
   usageDisplay: UsageDisplay
   usageModelWindows: boolean
-  usageInTopBar: boolean
   simulatorsInTopBar: boolean
   simulatorColdBoot: boolean
   agentsUseSimulators: boolean

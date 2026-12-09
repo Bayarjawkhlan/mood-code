@@ -6,13 +6,16 @@ import type { RemoteStatus } from '@/lib/ipc'
 type RemoteStore = {
   status: RemoteStatus | null
   error: string | null
+  isAccessMenuOpen: boolean
   setStatus: (status: RemoteStatus) => void
   refresh: () => Promise<void>
+  setAccessMenuOpen: (isAccessMenuOpen: boolean) => void
 }
 
 export const useRemote = create<RemoteStore>()((set) => ({
   status: null,
   error: null,
+  isAccessMenuOpen: false,
   setStatus: (status) => set({ status, error: null }),
   refresh: async () => {
     try {
@@ -20,5 +23,6 @@ export const useRemote = create<RemoteStore>()((set) => ({
     } catch (error) {
       set({ error: String(error) })
     }
-  }
+  },
+  setAccessMenuOpen: (isAccessMenuOpen) => set({ isAccessMenuOpen })
 }))

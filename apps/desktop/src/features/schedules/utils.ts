@@ -5,7 +5,6 @@ import { toast } from 'sonner'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { useSettings } from '@/features/settings/store'
-import { useSplits } from '@/features/splits/store'
 import { questionsSummary } from '@/features/threads/questions'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import {
@@ -363,8 +362,7 @@ const handleFire = (fire: ScheduleFire) => {
   })
 }
 
-const isScheduleShown = (scheduleId: string) =>
-  useSplits.getState().splits.some((split) => split.page?.kind === 'schedule' && split.page.scheduleId === scheduleId)
+const isScheduleShown = (scheduleId: string) => useSchedules.getState().viewingScheduleId === scheduleId
 
 // `failure` ends a run that is still going; the turn is being stopped, so its own end is not waited for.
 const finishRun = (scheduleId: string, run: ScheduleRun, thread: Thread, failure: string | null = null) => {
@@ -542,11 +540,6 @@ export const deleteSchedule = async (id: string) => {
   const schedule = findSchedule(id)
   if (!schedule) return
   if (schedule.chatThreadId) deleteThread(schedule.chatThreadId)
-  const splits = useSplits.getState()
-  for (let index = splits.splits.length - 1; index >= 0; index--) {
-    const page = splits.splits[index]?.page
-    if (page?.kind === 'schedule' && page.scheduleId === id) useSplits.getState().close(index)
-  }
   useSchedules.getState().remove(id)
   try {
     await ipc.scheduleRemove(id)

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { createFileRoute, useMatch, useNavigate, useParams } from '@tanstack/react-router'
+import { createFileRoute, useNavigate, useParams } from '@tanstack/react-router'
 import { useGroupRef } from 'react-resizable-panels'
 import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
@@ -21,18 +21,13 @@ export const Route = createFileRoute('/threads')({
 })
 
 function Page() {
-  const { threadId, subThreadId, scheduleId } = useParams({ strict: false })
-  const isSchedulesList = useMatch({ from: '/threads/schedules', shouldThrow: false }) !== undefined
-  const isInbox = useMatch({ from: '/threads/inbox', shouldThrow: false }) !== undefined
+  const { threadId, subThreadId } = useParams({ strict: false })
   const navigate = useNavigate()
 
   const splits = useSplits((state) => state.splits)
   const focused = useSplits((state) => state.focused)
   const resize = useSplits((state) => state.resize)
-  const focusedThreadId = useSplits((state) => {
-    const split = state.splits[state.focused]
-    return split && !split.page ? split.threadId : null
-  })
+  const focusedThreadId = useSplits((state) => state.splits[state.focused]?.threadId ?? null)
   const focusedKey = useSplits((state) => splitKey(state.splits[state.focused]))
   const idsKey = useSplits((state) => state.splits.map((split) => split.id).join())
   const focusedExists = useWorkspace((state) => state.threads.some((thread) => thread.id === focusedThreadId))
@@ -49,29 +44,13 @@ function Page() {
   // The URL picks what the focused split shows; this must run before the store-to-URL effect below.
   useEffect(() => {
     if (threadId !== undefined) useSplits.getState().show(threadId, subThreadId ?? null)
-    else if (scheduleId !== undefined) useSplits.getState().showPage({ kind: 'schedule', scheduleId })
-    else if (isSchedulesList) useSplits.getState().showPage({ kind: 'schedules' })
-    else if (isInbox) useSplits.getState().showPage({ kind: 'inbox' })
-  }, [threadId, subThreadId, scheduleId, isSchedulesList, isInbox])
+  }, [threadId, subThreadId])
 
   useEffect(() => {
     const { splits: current, focused: index } = useSplits.getState()
     const target = current[index]
     if (!target) {
       void navigate({ to: '/' })
-      return
-    }
-    if (target.page?.kind === 'inbox') {
-      if (!isInbox) void navigate({ to: '/threads/inbox' })
-      return
-    }
-    if (target.page?.kind === 'schedules') {
-      if (!isSchedulesList) void navigate({ to: '/threads/schedules' })
-      return
-    }
-    if (target.page?.kind === 'schedule') {
-      const pageId = target.page.scheduleId
-      if (pageId !== scheduleId) void navigate({ to: '/threads/schedules/$scheduleId', params: { scheduleId: pageId } })
       return
     }
     if (target.threadId === threadId && target.subId === (subThreadId ?? null)) return
@@ -83,7 +62,7 @@ function Page() {
         params: { threadId: target.threadId, subThreadId: target.subId }
       })
     }
-  }, [focusedKey, threadId, subThreadId, scheduleId, isSchedulesList, isInbox, navigate])
+  }, [focusedKey, threadId, subThreadId, navigate])
 
   useEffect(() => {
     if (focusedThreadId === null || !focusedExists) return

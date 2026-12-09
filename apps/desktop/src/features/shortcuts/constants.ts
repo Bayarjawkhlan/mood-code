@@ -23,7 +23,12 @@ export const MAIN_WINDOW_COMMANDS: ReadonlySet<string> = new Set([
   'view.back',
   'view.forward',
   'view.openIdeWindow',
+  'view.workspace',
   'view.inbox',
+  'view.schedules',
+  'view.skills',
+  'view.memory',
+  'view.plugins',
   'simulators.open',
   'usage.openDashboard',
   SAVED_PROMPT_COMMANDS.prompt
@@ -37,7 +42,7 @@ export const SECOND_STEP_MS = 1000
 export const COMMAND_WHENS = ['always', 'terminal', 'editor', 'files', 'composer', 'thread'] as const
 
 // Bump with a new entry in OLD_DEFAULTS whenever a default changes.
-export const DEFAULTS_VERSION = 1
+export const DEFAULTS_VERSION = 2
 
 // A saved binding equal to a command's old default is dropped on load, so the user gets the new default.
 export const OLD_DEFAULTS: Record<number, Record<string, ReadonlyArray<string>>> = {
@@ -45,6 +50,9 @@ export const OLD_DEFAULTS: Record<number, Record<string, ReadonlyArray<string>>>
     'view.toggleSidebar': ['Meta+KeyB'],
     'view.sourceControl': ['Shift+Meta+KeyG'],
     'thread.newWithoutProject': ['Alt+Meta+KeyN']
+  },
+  2: {
+    'view.inbox': ['Shift+Meta+KeyI']
   }
 }
 

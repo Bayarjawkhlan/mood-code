@@ -7,9 +7,12 @@ import {
   DEFAULT_SIDEBAR_WIDTH,
   DEFAULT_TERMINAL_HEIGHT
 } from './constants'
+import type { WorkspacePageId } from './types'
 import { steppedZoom } from './utils'
 
 type LayoutStore = {
+  // Workspace and Inbox share the splits and differ only in the left sidebar, so they are state, not routes.
+  workspacePage: WorkspacePageId
   sidebarOpen: boolean
   rightSidebarOpen: boolean
   rightSidebarTab: RightSidebarTabId
@@ -24,6 +27,7 @@ type LayoutStore = {
   isFullscreen: boolean
   // The thread whose actions card has no room beside the chat, so the top bar offers it as a popover.
   threadCardOverflow: string | null
+  setWorkspacePage: (workspacePage: WorkspacePageId) => void
   toggleSidebar: () => void
   toggleRightSidebar: () => void
   showRightSidebar: (tab?: RightSidebarTabId) => void
@@ -41,6 +45,7 @@ type LayoutStore = {
 }
 
 export const useLayout = create<LayoutStore>()((set) => ({
+  workspacePage: 'workspace',
   sidebarOpen: true,
   rightSidebarOpen: false,
   rightSidebarTab: 'files',
@@ -53,6 +58,7 @@ export const useLayout = create<LayoutStore>()((set) => ({
   zoom: 1,
   isFullscreen: false,
   threadCardOverflow: null,
+  setWorkspacePage: (workspacePage) => set({ workspacePage, sidebarOpen: true }),
   toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
   toggleRightSidebar: () => set((state) => ({ rightSidebarOpen: !state.rightSidebarOpen })),
   showRightSidebar: (tab) =>

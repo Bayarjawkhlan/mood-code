@@ -1,3 +1,6 @@
+import { msg } from '@lingui/core/macro'
+import { BrainIcon, ClockIcon, InboxIcon, MessagesSquareIcon, PuzzleIcon, SparklesIcon } from 'lucide-react'
+
 export const DEFAULT_SIDEBAR_WIDTH = 280
 
 export const DEFAULT_EDITOR_WIDTH = 560
@@ -13,3 +16,48 @@ export const ZOOM_MAX = 2
 export const ZOOM_STEP = 0.1
 
 export const FULLSCREEN_SETTLE_MS = 400
+
+// Activity bar order; ⌥⌘1–⌥⌘6 follow it. A page with a path fills the window right of the activity bar.
+export const PAGES = [
+  {
+    id: 'workspace',
+    label: msg`Workspace`,
+    title: msg`Go to Workspace`,
+    icon: MessagesSquareIcon,
+    command: 'view.workspace',
+    path: null
+  },
+  { id: 'inbox', label: msg`Inbox`, title: msg`Go to Inbox`, icon: InboxIcon, command: 'view.inbox', path: null },
+  {
+    id: 'schedules',
+    label: msg`Schedules`,
+    title: msg`Go to Schedules`,
+    icon: ClockIcon,
+    command: 'view.schedules',
+    path: '/schedules'
+  },
+  {
+    id: 'skills',
+    label: msg`Skills`,
+    title: msg`Go to Skills`,
+    icon: SparklesIcon,
+    command: 'view.skills',
+    path: '/skills'
+  },
+  {
+    id: 'memory',
+    label: msg`Memory`,
+    title: msg`Go to Memory`,
+    icon: BrainIcon,
+    command: 'view.memory',
+    path: '/memory'
+  },
+  {
+    id: 'plugins',
+    label: msg`Plugins`,
+    title: msg`Go to Plugins`,
+    icon: PuzzleIcon,
+    command: 'view.plugins',
+    path: '/plugins'
+  }
+] as const

@@ -1,15 +1,18 @@
 import { Trans } from '@lingui/react/macro'
 import { useState } from 'react'
-import { useNavigate } from '@tanstack/react-router'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { ImportDialog } from '@/features/schedules/components/import-dialog'
+import { ScheduleCard } from '@/features/schedules/components/schedule-card'
+import { ScheduleDialog } from '@/features/schedules/components/schedule-dialog'
+import { useSchedules } from '@/features/schedules/store'
+import { PageHeader } from '@/features/shell/components/page-header'
 import { ClockIcon, DownloadIcon, PlusIcon } from 'lucide-react'
-import { useSchedules } from '../store'
-import { ImportDialog } from './import-dialog'
-import { ScheduleCard } from './schedule-card'
-import { ScheduleDialog } from './schedule-dialog'
 
-export const SchedulesView = () => {
+export const Route = createFileRoute('/schedules')({ component: Page })
+
+function Page() {
   const navigate = useNavigate()
 
   const schedules = useSchedules((state) => state.schedules)
@@ -19,7 +22,7 @@ export const SchedulesView = () => {
 
   return (
     <div className='flex h-full min-w-0 flex-col'>
-      <header className='flex h-11 shrink-0 items-center gap-2 border-b px-4'>
+      <PageHeader>
         <h1 className='text-sm font-medium'>
           <Trans>Schedules</Trans>
         </h1>
@@ -33,7 +36,7 @@ export const SchedulesView = () => {
             <Trans>New schedule</Trans>
           </Button>
         </div>
-      </header>
+      </PageHeader>
       <div className='min-h-0 flex-1 overflow-y-auto p-4'>
         {schedules.length === 0 ? (
           <Empty className='h-full'>
@@ -72,7 +75,7 @@ export const SchedulesView = () => {
           onClose={() => setIsCreating(false)}
           onCreated={(schedule) =>
             void navigate({
-              to: '/threads/schedules/$scheduleId',
+              to: '/schedules/$scheduleId',
               params: { scheduleId: schedule.id }
             })
           }

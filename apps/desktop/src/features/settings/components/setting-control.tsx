@@ -170,7 +170,6 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'snoozeUntilLimitReset':
     case 'autoSettleKeepUnread':
     case 'usageModelWindows':
-    case 'usageInTopBar':
     case 'simulatorsInTopBar':
     case 'simulatorColdBoot':
     case 'autoSettle':

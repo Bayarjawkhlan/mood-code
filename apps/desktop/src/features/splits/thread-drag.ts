@@ -14,8 +14,7 @@ type DropHit = { target: ThreadDropTarget | null; overlay: Box | null }
 
 const NO_HIT: DropHit = { target: null, overlay: null }
 
-const shownIndex = (splits: Array<Split>, threadId: string) =>
-  splits.findIndex((split) => !split.page && split.threadId === threadId)
+const shownIndex = (splits: Array<Split>, threadId: string) => splits.findIndex((split) => split.threadId === threadId)
 
 const hitAt = (threadId: string, x: number, y: number): DropHit => {
   const element = document.elementFromPoint(x, y)

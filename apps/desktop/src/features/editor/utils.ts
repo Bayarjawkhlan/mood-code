@@ -622,13 +622,6 @@ const selectedIn = (state: EditorState) =>
 
 const selectedText = (view: EditorView) => selectedIn(view.state)
 
-export const editorFocus = () => {
-  const { activePath, focusedGroupId } = useEditor.getState()
-  if (activePath === null) return null
-  const slot = buffers.get(activePath)?.slots.get(focusedGroupId)
-  return { path: activePath, selection: slot ? selectedIn(stateOf(slot)) : '' }
-}
-
 export const copySelection = (view: EditorView, isCut: boolean) => {
   const text = selectedText(view)
   view.focus()

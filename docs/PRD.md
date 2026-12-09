@@ -228,8 +228,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   and every icon-only button shows its name and current keys in a tooltip. ⌃⌘E opens the IDE window. A shortcut can be two steps, VS Code style
   (⌘R then W, spec `desktop/ui/0005`): a corner hint waits for the second key, Escape cancels, and the menu bar shows such
   keys in the item title.
-- **Settings**: grouped Preferences (General, Notifications, Appearance, Chat, Editor, Diffs, Terminal,
-  Keybindings, Voice) and Agents (Threads, Providers, Usage, Projects, Archive, Memory, Saved prompts, Source control);
+- **Settings** (spec `desktop/0059`): five groups, Agents (Threads, Providers, Memory, Usage, Archive), Workspace
+  (Projects, Source control, Simulators), Editor & terminal (Editor, Diffs, Terminal), Interface (General,
+  Appearance, Chat, Notifications, Keybindings, Voice) and System (Devices, Environments, About);
   confirmations, hold ⌘Q to quit, keep this Mac awake while agents are working (off by default; `caffeinate -i` while
   any local thread or schedule run is in a turn, released when all are idle or on quit, also a switch in the
   activity bar's ⋯ More menu, which shows a dot while it holds, spec `desktop/0054`); Threads holds new thread defaults (agent,
@@ -379,15 +380,11 @@ Chromium runtimes. One Tauri app cuts that memory.
   gone) and Delete. A worktree thread runs on This Mac only. The phone's new thread sheet toggles **New worktree from
   <branch>** on the branch line, defaulting to the project's setting.
 
-- **Saved prompts** (spec `desktop/0052`): Settings → Saved prompts lists the user's prompts and terminal commands,
-  each with a name, a kind (Prompt or Terminal command), where it is available (all projects or one project) and its
-  text; add, edit, delete with Undo, and move up or down. Typing `/` in the composer lists the prompts after the
-  agent's commands and skills, under Saved prompts; picking one replaces `/…` with its text. The palette's **Run saved
-  prompt…** sends one to the thread in front, or starts a new thread in its project (or the active project), and
-  **Run saved command…** runs one in a new terminal tab of the project; a terminal tab's menu has **Run saved
-  command** for that tab. `{{selection}}` and `{{file}}` are filled from the editor (the selected text, and the open
-  file relative to the project); left unfilled in the composer, they block a run from the palette or a tab with a
-  message. The composer's attach menu has **Save as prompt…**, which opens the editor with the composer's text.
+- **Saved prompts removed** (spec `desktop/0059`, superseding `desktop/0052`): there is no Saved prompts section, `/`
+  entry, palette command, terminal tab item or Save as prompt. On the first launch after the update, anyone who had
+  saved prompts gets them written to `saved-prompts.md` in the app's data folder (name, kind, scope and text; an
+  existing file is never replaced), with a one-time notice that has Reveal in Finder. The prompts stay in `state.json`
+  until the file is written.
 - **Languages and time format** (spec `desktop/0024`): the desktop app speaks English and German (Lingui, PO catalogs),
   picked in Settings → Appearance → Language (System, English, Deutsch) and applied at once, native menu bar included.
   Time format (System, 12-hour, 24-hour) drives every clock time and date the app prints.

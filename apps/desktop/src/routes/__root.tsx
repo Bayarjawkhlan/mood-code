@@ -23,8 +23,6 @@ import { PullRequestsDialog } from '@/features/pull-requests/components/pull-req
 import { watchPullRequests } from '@/features/pull-requests/utils'
 import { watchRemote } from '@/features/remote/utils'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
-import { SavedPromptDialog } from '@/features/saved-prompts/components/saved-prompt-dialog'
-import { SavedPromptPicker } from '@/features/saved-prompts/components/saved-prompt-picker'
 import { startScheduler } from '@/features/schedules/utils'
 import { SettingsDialog } from '@/features/settings/components/settings-dialog'
 import { ActivityBar } from '@/features/shell/components/activity-bar'
@@ -57,6 +55,7 @@ import { UsageDashboard } from '@/features/usage/components/usage-dashboard'
 import { useWorkspace } from '@/features/workspace/store'
 import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspace/utils'
 import { WorktreeDialogs } from '@/features/worktrees/components/worktree-dialogs'
+import { watchSavedPromptsExport } from '@/lib/persist'
 import { isIdeWindow } from '@/lib/window'
 
 // An IDE window shows only the editor, the bottom panel and the right sidebar, whatever its URL.
@@ -129,6 +128,8 @@ function Page() {
   useEffect(() => syncAcrossWindows(), [])
 
   useEffect(() => watchSettingsRequests(), [])
+
+  useEffect(() => watchSavedPromptsExport(), [])
 
   useEffect(() => {
     applyZoom(zoom)
@@ -289,8 +290,6 @@ function Page() {
       <CommandPalette />
       <NewThreadPalette />
       <SettingsDialog />
-      <SavedPromptPicker />
-      <SavedPromptDialog />
       <SimulatorPicker />
       <UsageDashboard />
       <PullRequestsDialog />

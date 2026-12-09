@@ -226,7 +226,6 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
           isHidden={hasRequest || isOffline}
           autoFocus={autoFocus}
           choice={savedChoice ?? defaultChoice(agent)}
-          projectId={projectId}
           projectPath={projectPath}
           isRunning={isRunning}
           threadId={threadId}

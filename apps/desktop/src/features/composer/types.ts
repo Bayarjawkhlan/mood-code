@@ -23,13 +23,6 @@ export type ComposerCommand = {
   argumentHint?: string
 }
 
-export type ComposerSnippet = {
-  name: string
-  preview: string
-  // Called when picked, so placeholders take the editor's state at that moment.
-  resolve: () => string
-}
-
 export type ComposerSubmission = {
   text: string
   images: Array<ComposerImage>
@@ -52,7 +45,6 @@ export type ComposerProps = {
   isRunning?: boolean
   history?: Array<string>
   commands?: Array<ComposerCommand>
-  snippets?: Array<ComposerSnippet>
   modelSlot?: ReactNode
   dictationState?: DictationState
   dictationProgress?: number
@@ -60,7 +52,6 @@ export type ComposerProps = {
   onSubmit: (submission: ComposerSubmission) => boolean | void
   onStop?: () => void
   onChange?: (text: string) => void
-  onSaveAsPrompt?: (text: string) => void
   listFiles?: () => Promise<Array<string>>
   onDictateStart?: () => Promise<void>
   onDictateStop?: () => Promise<string>

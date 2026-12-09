@@ -100,10 +100,8 @@ options or typing an own answer; the answers go to the agent together once the u
 **Project script**: a named command saved for one project (for example `pnpm dev`), run from the Scripts tab or its
 shortcut in a terminal tab of its own.
 
-**Saved prompt**: a named prompt or terminal command the user keeps for all projects or one, set in Settings → Saved
-prompts. A prompt is inserted from the composer's `/` list or sent from the palette; a terminal command runs in a new
-terminal tab or in a tab's menu. `{{selection}}` and `{{file}}` in its text take the editor's selection and open
-file. Unlike a project script it has no shortcut or Scripts tab entry.
+**Saved prompt**: removed (spec `desktop/0059`). Prompts saved before are kept in `saved-prompts.md` in the app's
+data folder.
 
 **Command history**: the commands run in Mood Code's terminals, kept per project; a command run inside one project is
 only suggested in that project. Outside any project, history is kept per folder.

@@ -948,6 +948,8 @@ export const ipc = {
   listFiles: (root: string) => invoke<Array<string>>('list_files', { root }),
   readFile: (path: string) => invoke<string>('read_file', { path }),
   writeFile: (path: string, contents: string) => invoke<void>('write_file', { path, contents }),
+  // Returns the file written in the data folder; an existing file is never replaced.
+  savedPromptsExport: (markdown: string) => invoke<string>('saved_prompts_export', { markdown }),
   watchDir: (path: string) => invoke<void>('watch_dir', { path }),
   fsCreateFile: (path: string) => invoke<void>('fs_create_file', { path }),
   fsCreateDir: (path: string) => invoke<void>('fs_create_dir', { path }),

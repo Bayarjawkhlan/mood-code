@@ -4,8 +4,6 @@ import { dictateAt, submitComposerAt } from '@/features/composer/utils'
 import { useEditor } from '@/features/editor/store'
 import { moveIdeSidebar, openIdeWindow } from '@/features/ide-window/utils'
 import { useRemote } from '@/features/remote/store'
-import { SAVED_PROMPT_COMMANDS } from '@/features/saved-prompts/constants'
-import { useSavedPrompts } from '@/features/saved-prompts/store'
 import { useSchedules } from '@/features/schedules/store'
 import { useSettingsDialog } from '@/features/settings/store'
 import { PAGES } from '@/features/shell/constants'
@@ -367,21 +365,5 @@ registerCommands([
     defaultKeys: keys('Shift+Meta+KeyD'),
     when: 'composer',
     run: ({ target }) => dictateAt(target)
-  },
-  {
-    id: SAVED_PROMPT_COMMANDS.prompt,
-    title: msg`Run saved prompt…`,
-    category: 'Thread',
-    defaultKeys: null,
-    when: 'always',
-    run: () => useSavedPrompts.getState().openPicker('prompt')
-  },
-  {
-    id: SAVED_PROMPT_COMMANDS.command,
-    title: msg`Run saved command…`,
-    category: 'Terminal',
-    defaultKeys: null,
-    when: 'always',
-    run: () => useSavedPrompts.getState().openPicker('command')
   }
 ])

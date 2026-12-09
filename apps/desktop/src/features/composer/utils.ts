@@ -1,4 +1,3 @@
-import { pickedCompletion } from '@codemirror/autocomplete'
 import type { Completion, CompletionContext, CompletionResult, CompletionSource } from '@codemirror/autocomplete'
 import { Annotation, Facet, Prec, RangeSetBuilder, StateEffect, StateField } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
@@ -9,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { translate } from '@/lib/i18n'
 import type { ImageInput } from '@/lib/ipc'
 import { imageToken, imageTokenRanges } from './prompt-text'
-import type { ComposerAttachment, ComposerCommand, ComposerImage, ComposerSnippet } from './types'
+import type { ComposerAttachment, ComposerCommand, ComposerImage } from './types'
 
 export const WHISPER_SAMPLE_RATE = 16_000
 
@@ -512,25 +511,8 @@ export const renderCompletionDescription = (completion: CommandCompletion) => {
   return span
 }
 
-const snippetCompletion = (snippet: ComposerSnippet, section: string): CommandCompletion => ({
-  label: `/${snippet.name}`,
-  description: snippet.preview,
-  section: { name: section, rank: 1 },
-  apply: (view, completion, from, to) => {
-    const insert = snippet.resolve()
-    view.dispatch({
-      changes: { from, to, insert },
-      selection: { anchor: from + insert.length },
-      annotations: pickedCompletion.of(completion),
-      scrollIntoView: true,
-      userEvent: 'input.complete'
-    })
-  }
-})
-
-// Saved prompts sit in a section of their own, which CodeMirror ranks below the unsectioned commands.
 export const commandSource =
-  (getCommands: () => Array<ComposerCommand>, getSnippets: () => Array<ComposerSnippet>): CompletionSource =>
+  (getCommands: () => Array<ComposerCommand>): CompletionSource =>
   (context: CompletionContext): CompletionResult | null => {
     const before = context.state.sliceDoc(0, context.pos)
     if (!/^\/[\w:.-]*$/.test(before)) return null
@@ -543,9 +525,7 @@ export const commandSource =
         apply: `/${name} `
       }
     })
-    const section = t`Saved prompts`
-    const options = [...commands, ...getSnippets().map((snippet) => snippetCompletion(snippet, section))]
-    return options.length ? { from: 0, options, validFor: /^\/[\w:.-]*$/ } : null
+    return commands.length ? { from: 0, options: commands, validFor: /^\/[\w:.-]*$/ } : null
   }
 
 export const mentionSource =

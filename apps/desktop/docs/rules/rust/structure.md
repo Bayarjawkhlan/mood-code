@@ -52,7 +52,8 @@ src/
     restart; off in development builds and while the updater key in `tauri.conf.json` is the placeholder.
   - `notifications.rs`: notification sounds (synthesized by `scripts/sounds/generate.ts` into `sounds/`, built into
     the binary, played with `NSSound`), macOS notification permission, and opening its System Settings page.
-  - `store.rs`: the app state file, `data_dir` and `user_dir` (~/.mood-code), both honouring `MOOD_CODE_DATA_DIR`.
+  - `store.rs`: the app state file, `data_dir` and `user_dir` (~/.mood-code), both honouring `MOOD_CODE_DATA_DIR`;
+    `saved_prompts_export` writes the removed saved prompts to `saved-prompts.md` once, never replacing a file.
 - `system/`: OS helpers the other domains share.
   - `process.rs`: `in_own_group` and `kill_group`, so a timed-out child is killed with everything it started.
   - `shell_env.rs`: copies the login shell's `PATH` at startup.

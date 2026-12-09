@@ -166,6 +166,7 @@ pub fn run() {
             app::store::load_state,
             app::store::save_state,
             app::store::backup_state,
+            app::store::saved_prompts_export,
             agents::oneshot::agent_run,
             agents::oneshot::agent_cancel,
             agents::host::session_open,

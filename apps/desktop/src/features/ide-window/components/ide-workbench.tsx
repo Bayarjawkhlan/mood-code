@@ -12,7 +12,6 @@ import { CommitDialog } from '@/features/git/components/commit-dialog'
 import { useGit } from '@/features/git/store'
 import { PullRequestsDialog } from '@/features/pull-requests/components/pull-requests-dialog'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
-import { SavedPromptPicker } from '@/features/saved-prompts/components/saved-prompt-picker'
 import { useSettings } from '@/features/settings/store'
 import { PanelToggles } from '@/features/shell/components/panel-toggles'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
@@ -151,7 +150,6 @@ export const IdeWorkbench = () => {
         </>
       )}
       <CommandPalette />
-      <SavedPromptPicker />
       <PullRequestsDialog />
       <CloseWindowGuard />
     </>

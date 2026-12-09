@@ -1,6 +1,5 @@
 import type { MessageDescriptor } from '@lingui/core'
 import type { NotificationSound } from '@/features/notifications/types'
-import type { SavedPrompt } from '@/features/saved-prompts/types'
 import type { UserTheme } from '@/features/themes/types'
 import type { SnoozePreset } from '@/features/workspace/types'
 import type { Access, AgentKind, CustomFormatter, FormatterTool, ScmProvider } from '@/lib/ipc'
@@ -128,8 +127,6 @@ export type Settings = {
   commitAskDefaultBranch: boolean
   // Source control providers switched on in Settings → Source control.
   scmProviders: Array<ScmProvider>
-  // Order is the order shown in Settings, the composer and the palette.
-  savedPrompts: Array<SavedPrompt>
   terminalFontSize: number
   // Empty means the user's login shell.
   terminalShell: string
@@ -185,7 +182,6 @@ type SettingsSectionComponent =
   | 'environments'
   | 'usage'
   | 'notifications'
-  | 'savedPrompts'
   | 'about'
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']

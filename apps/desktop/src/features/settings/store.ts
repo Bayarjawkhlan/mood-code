@@ -78,7 +78,6 @@ export const DEFAULT_SETTINGS: Settings = {
   commitModel: '',
   commitAskDefaultBranch: true,
   scmProviders: ['github'],
-  savedPrompts: [],
   terminalFontSize: 13,
   terminalShell: '',
   terminalSuggestions: true,

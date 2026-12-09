@@ -1,6 +1,5 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
-import { SAVED_PROMPT_COMMANDS } from '@/features/saved-prompts/constants'
 
 export const COMMAND_CATEGORIES = ['General', 'View', 'Thread', 'Editor', 'Files', 'Terminal', 'Scripts'] as const
 
@@ -28,8 +27,7 @@ export const MAIN_WINDOW_COMMANDS: ReadonlySet<string> = new Set([
   'skills.installFromLink',
   'remote.phoneAccess',
   'simulators.open',
-  'usage.openDashboard',
-  SAVED_PROMPT_COMMANDS.prompt
+  'usage.openDashboard'
 ])
 
 export const ISSUES_URL = 'https://github.com/Bayarjawkhlan/mood-code/issues/new'

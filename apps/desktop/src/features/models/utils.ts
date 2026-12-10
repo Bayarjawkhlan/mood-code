@@ -47,6 +47,7 @@ export const draftOf = (instance: ProviderInstance): ProviderInstanceDraft => ({
   configDir: instance.configDir,
   launchArgs: instance.launchArgs,
   usageAccess: instance.usageAccess,
+  icon: instance.icon ?? null,
   baseUrl: instance.baseUrl ?? null
 })
 

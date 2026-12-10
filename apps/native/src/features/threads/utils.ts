@@ -1,6 +1,8 @@
-import type { ProjectView, ThreadSummary } from '@mood-code/protocol'
+import { msg, plural } from '@lingui/core/macro'
+import type { ProjectView, ThreadSummary, TurnSubThreadsView } from '@mood-code/protocol'
 
 import type { EnvironmentFilter, ThreadSorting } from '@/connection/storage'
+import type { Translate } from '@/locales/i18n'
 
 export type ThreadFilter = { projectId: string | null; environment: EnvironmentFilter | null; query: string }
 
@@ -74,4 +76,15 @@ export function liveEnvironmentFilter(
   environments: readonly (string | null)[]
 ): EnvironmentFilter | null {
   return saved && environments.includes(saved.environment) ? saved : null
+}
+
+export function runningSubagents(thread: ThreadSummary | undefined): TurnSubThreadsView | null {
+  const counts = thread?.turnSubThreads
+  return counts && counts.running > 0 ? counts : null
+}
+
+export function subagentsRunningLabel(t: Translate, { running, started }: TurnSubThreadsView) {
+  return t(
+    msg`${plural(started, { one: `${running} of # subagent running`, other: `${running} of # subagents running` })}`
+  )
 }

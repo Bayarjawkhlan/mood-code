@@ -141,6 +141,7 @@ export function mockThreads(now: number): ThreadSummary[] {
         turnStartedAt: now - 42_000,
         lastActivityAt: now - 10_000,
         subThreadsRunning: 1,
+        turnSubThreads: { running: 1, started: 4 },
         preview: 'Moving the panel layout state into one store…'
       },
       now
@@ -222,6 +223,12 @@ export const MOCK_APPROVALS: Record<string, ApprovalView[]> = {
   ]
 }
 
+const LAYOUT_DONE: [string, string][] = [
+  ['sub-layout-2', 'Find every panel size read'],
+  ['sub-layout-3', 'List the stores that save layout'],
+  ['sub-layout-4', 'Check the per-project settings shape']
+]
+
 export const MOCK_SUBTHREADS: Record<string, SubThreadView[]> = {
   't-links': [
     {
@@ -243,7 +250,16 @@ export const MOCK_SUBTHREADS: Record<string, SubThreadView[]> = {
       status: 'running',
       createdAt: Date.now() - 30_000,
       endedAt: null
-    }
+    },
+    ...LAYOUT_DONE.map(([id, title], index) => ({
+      id,
+      kind: 'subagent' as const,
+      title,
+      description: title,
+      status: 'done' as const,
+      createdAt: Date.now() - 38_000,
+      endedAt: Date.now() - 20_000 + index * 4000
+    }))
   ]
 }
 
@@ -385,6 +401,14 @@ export function mockTranscripts(): Record<string, ChatItemView[]> {
         title: 'Audit panel sizes in state.json',
         status: 'running'
       },
+      ...LAYOUT_DONE.map(([subThreadId, title]) => ({
+        kind: 'subThread' as const,
+        id: `layout-${subThreadId}`,
+        subThreadId,
+        subKind: 'subagent' as const,
+        title,
+        status: 'done' as const
+      })),
       {
         kind: 'tool',
         id: 'layout-t1',

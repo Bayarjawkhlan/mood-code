@@ -512,7 +512,8 @@ mod tests {
         let info: Vec<ToolInfo> = rust.tools.iter().map(tool_info).collect();
         assert_eq!(info[0].commands, ["rustup component add rustfmt"]);
         assert_eq!(info[0].uninstall, Some("rustup component remove rustfmt"));
-        assert!(info[1].size.is_some_and(|size| size > 10_000_000));
+        let released = matches!(&rust.tools[1].install, Install::Download(download) if download.release().is_some());
+        assert_eq!(info[1].size.is_some_and(|size| size > 10_000_000), released);
         assert!(matches!(info[1].kind, Kind::Download));
     }
 }

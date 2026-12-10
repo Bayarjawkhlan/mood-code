@@ -101,7 +101,8 @@ impl Locator {
     pub fn tool_dir(&self, plugin: &Plugin, tool: &Tool) -> Option<PathBuf> {
         let root = self.plugins.join(plugin.id);
         match &tool.install {
-            Install::Download(download) => Some(root.join(download.release()?.dir)),
+            // Any release names the folder, so a copy left on a platform that lost its release can still be removed.
+            Install::Download(download) => Some(root.join(download.releases().next()?.dir)),
             Install::Npm { .. } => Some(root.join(tool.id)),
             _ => None,
         }
@@ -428,29 +429,29 @@ mod tests {
     fn a_managed_copy_wins_and_an_old_version_is_outdated() {
         let temp = tempfile::tempdir().unwrap();
         let locator = locator(temp.path());
-        let shell = catalog::plugin("shell").unwrap();
-        let shfmt = shell.tool("shfmt").unwrap();
-        assert_eq!(locator.locate(shell, shfmt), Found::Missing);
+        let php = catalog::plugin("php").unwrap();
+        let phpstan = php.tool("phpstan").unwrap();
+        assert_eq!(locator.locate(php, phpstan), Found::Missing);
 
-        executable(&temp.path().join("bin/shfmt"));
-        assert!(matches!(locator.locate(shell, shfmt), Found::System { .. }));
+        executable(&temp.path().join("bin/phpstan"));
+        assert!(matches!(locator.locate(php, phpstan), Found::System { .. }));
 
-        executable(&temp.path().join("plugins/shell/shfmt/3.0.0/shfmt"));
+        executable(&temp.path().join("plugins/php/phpstan/2.0.0/phpstan"));
         assert_eq!(
-            locator.locate(shell, shfmt),
+            locator.locate(php, phpstan),
             Found::Managed {
                 path: temp
                     .path()
-                    .join("plugins/shell/shfmt/3.0.0/shfmt")
+                    .join("plugins/php/phpstan/2.0.0/phpstan")
                     .to_string_lossy()
                     .into_owned(),
-                version: "3.0.0".into(),
+                version: "2.0.0".into(),
                 outdated: true
             }
         );
-        executable(&temp.path().join("plugins/shell/shfmt/3.15.0/shfmt"));
+        executable(&temp.path().join("plugins/php/phpstan/2.4.0/phpstan"));
         assert!(matches!(
-            locator.locate(shell, shfmt),
+            locator.locate(php, phpstan),
             Found::Managed {
                 outdated: false,
                 ..

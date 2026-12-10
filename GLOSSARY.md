@@ -46,8 +46,11 @@ work to a subagent) or a **side chat** (`/btw`: a question asked without interru
 
 **Fork**: a new thread that starts with a copy of another thread's history, whole or up to a chosen message.
 
-**Rewind**: cutting a thread's history back to before a chosen prompt, optionally undoing the agent's file edits
-since then.
+**Rewind**: cutting a thread's history back to before a chosen prompt, and with **Restore files** resetting its
+folder to that prompt's turn snapshot. **Roll back to start** is a rewind to the first prompt.
+
+**Turn snapshot**: a hidden git ref `refs/mood/<thread>/turn-N` holding the thread folder's full state right before
+turn N; `turn-0` is the start point. Avoid: checkpoint, backup.
 
 **Snoozed**: a thread hidden from the list until a chosen time.
 

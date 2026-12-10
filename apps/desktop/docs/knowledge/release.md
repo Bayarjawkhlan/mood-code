@@ -1,8 +1,8 @@
 # Releasing Mood Code
 
-A release is a version tag pushed to GitHub. The **Release** workflow (`.github/workflows/release.yml`) builds macOS
-(Apple Silicon and Intel), Windows x64 and Linux x64 bundles and attaches them, their updater signatures and
-`latest.json` to a **draft** GitHub release. Nothing reaches users until you publish the draft. Spec:
+A release is a merged pull request that changes the version in `src-tauri/tauri.conf.json`. The **Release** workflow
+(`.github/workflows/release.yml`) then builds macOS (Apple Silicon and Intel), Windows x64 and Linux x64 bundles and
+attaches them, their updater signatures and `latest.json` to a **draft** GitHub release tagged `vX.Y.Z`. Nothing reaches users until you publish the draft. Spec:
 [0022](../../../../docs/specs/desktop/0022-about-updates-release.md).
 
 ## One-time setup
@@ -50,16 +50,24 @@ chooses Open. Windows builds are not code signed, so SmartScreen warns on first 
 On an up-to-date, clean `main`:
 
 ```sh
-pnpm release patch        # 0.1.0 → 0.1.1; also minor, major, or an exact version such as 0.2.0
-git push origin main v0.1.1
+pnpm release patch
 ```
 
-`pnpm release` refuses a dirty tree or a branch other than `main`. It writes the version to
-`package.json`, `src-tauri/tauri.conf.json`, `Cargo.toml` and `Cargo.lock`, commits `chore(release): vX.Y.Z` and
-tags `vX.Y.Z`. It never pushes; it prints the push command.
+The argument is `patch` (0.1.1 → 0.1.2), `minor`, `major` or an exact version such as `0.2.0`.
 
-Pushing the tag starts the Release workflow. You can also run it by hand from the Actions tab; it then builds the
-version in `tauri.conf.json` and tags that commit `vX.Y.Z` if the tag does not exist yet.
+`pnpm release` refuses a dirty tree, a branch other than `main`, a `main` out of sync with `origin/main`, or a version whose tag
+already exists. It creates the branch `release/vX.Y.Z`, writes the version to `package.json`,
+`src-tauri/tauri.conf.json`, `Cargo.toml` and `Cargo.lock`, commits `chore: release vX.Y.Z`, pushes the branch, opens
+its pull request with `gh` and switches back to `main`. It never tags: the `main` ruleset only takes changes through a
+pull request, and the tag must be on the squash-merged commit.
+
+Merge the pull request once its checks pass. The push to `main` starts the Release workflow. Its first job reads the
+version from `tauri.conf.json` and builds only when no tag or release (draft included) exists for it, so other changes
+to that file never start a release. tauri-action creates the draft release, and GitHub creates the `vX.Y.Z` tag when
+you publish it.
+
+You can also run the workflow by hand from the Actions tab; it then builds the version in `tauri.conf.json` without
+the check.
 
 ## Publishing the draft
 

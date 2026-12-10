@@ -51,7 +51,7 @@ msgid "{0, plural, one {# file} other {# files}}"
 msgstr "{0, plural, one {# file} other {# files}}"
 
 #. placeholder {0}: subThreads.length
-#: src/features/threads/components/subagent-group.tsx:109
+#: src/features/threads/components/subagent-group.tsx:110
 msgid "{0, plural, one {# subagent} other {# subagents}}"
 msgstr "{0, plural, one {# subagent} other {# subagents}}"
 
@@ -424,7 +424,7 @@ msgstr "{label} hex"
 msgid "{label} threads"
 msgstr "{label} threads"
 
-#: src/features/threads/components/subagent-group.tsx:114
+#: src/features/threads/components/subagent-group.tsx:115
 msgid "{label}: {summaryText}"
 msgstr "{label}: {summaryText}"
 

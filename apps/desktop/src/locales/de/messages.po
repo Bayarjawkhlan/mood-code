@@ -6278,6 +6278,10 @@ msgstr "Mood Code auf {0} hat diesen Schlüssel:"
 msgid "Mood Code on {name} is already up to date. Update this Mac instead."
 msgstr "Mood Code auf {name} ist schon aktuell. Aktualisiere stattdessen diesen Mac."
 
+#: src/features/language-server/utils.ts:311
+msgid "Mood Code uses only its bundled schemas and does not download others."
+msgstr "Mood Code nutzt nur die mitgelieferten Schemas und lädt keine weiteren herunter."
+
 #: src/features/environments/components/add-environment-dialog.tsx:274
 msgid "Mood Code uses your ssh, its keys and ~/.ssh/config, and starts Mood Code over there when it is not running. Log in with a key; passwords are not asked for."
 msgstr "Mood Code nutzt dein ssh, seine Schlüssel und ~/.ssh/config und startet Mood Code dort, wenn es nicht läuft. Melde dich mit einem Schlüssel an; nach Passwörtern wird nicht gefragt."
@@ -10522,11 +10526,11 @@ msgstr "Die Taste, die eine Nachricht aus dem Nachrichtenfeld sendet."
 msgid "The language of menus, settings and messages. System follows your Mac."
 msgstr "Die Sprache von Menüs, Einstellungen und Meldungen. „System“ folgt deinem Mac."
 
-#: src/features/language-server/utils.ts:334
+#: src/features/language-server/utils.ts:340
 msgid "The language server stopped with exit code {code}."
 msgstr "Der Sprachserver wurde mit Exit-Code {code} beendet."
 
-#: src/features/language-server/utils.ts:334
+#: src/features/language-server/utils.ts:340
 msgid "The language server stopped."
 msgstr "Der Sprachserver wurde beendet."
 

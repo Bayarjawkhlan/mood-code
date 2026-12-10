@@ -306,6 +306,12 @@ const createTransport = (connection: Connection) => {
   }
   const receive = (body: string) => {
     const request = server === 'typescript/typescript-language-server' ? null : serverRequest(body)
+    // The JSON and YAML servers ask here for every schema not on disk; Mood Code never downloads one.
+    if (request?.method === 'vscode/content') {
+      const message = t`Mood Code uses only its bundled schemas and does not download others.`
+      transport.send(JSON.stringify({ jsonrpc: '2.0', id: request.id, error: { code: -32803, message } }))
+      return
+    }
     const answer = request ? answerRequest(connection, request) : undefined
     if (request && answer !== undefined) {
       transport.send(JSON.stringify({ jsonrpc: '2.0', id: request.id, result: answer }))

@@ -1,6 +1,6 @@
 [package]
 name = "mood-code"
-version = "0.1.2"
+version = "0.1.3"
 description = "Agent harness, code editor and terminal in one window"
 authors = ["Bayarjawkhlan"]
 license = "MIT"

@@ -772,7 +772,11 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
   change(threadId, (current) => ({
     ...current,
     limit: undefined,
-    title: current.items.some((item) => item.kind === 'user') ? current.title : titleFromPrompt(prompt.text),
+    // A sub-thread's first prompt starts with Mood Code's preamble, and its creator already named it.
+    title:
+      current.parent !== undefined || current.items.some((item) => item.kind === 'user')
+        ? current.title
+        : titleFromPrompt(prompt.text),
     turnStartedAt: Date.now(),
     items: [...current.items, userItem]
   }))

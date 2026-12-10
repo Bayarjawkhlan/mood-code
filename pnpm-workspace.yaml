@@ -34,6 +34,8 @@ minimumReleaseAgeExclude:
   - 'expo@58.1.2'
   - 'react-native@0.88.2'
   # The packageManager pin, which Vercel downloads before installing. Remove after 2026-12-11.
+  - '@pnpm/exe.android-arm64@12.28.0'
+  - '@pnpm/exe.android-x64@12.28.0'
   - '@pnpm/exe.darwin-arm64@12.28.0'
   - '@pnpm/exe.darwin-x64@12.28.0'
   - '@pnpm/exe.freebsd-x64@12.28.0'

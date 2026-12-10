@@ -32,6 +32,7 @@ import {
 } from '@/features/environments/utils'
 import { signInInTerminal, signOutInTerminal, useProviders } from '@/features/models/store'
 import { pickerModels, providerLabel } from '@/features/models/utils'
+import { childrenOf } from '@/features/orchestration/views'
 import { latestPullRequest } from '@/features/pull-requests/utils'
 import { useSchedules } from '@/features/schedules/store'
 import { useSettings } from '@/features/settings/store'
@@ -39,6 +40,7 @@ import { commitInstanceOf, defaultChoiceOf } from '@/features/settings/utils'
 import { closePtyTerminal, isPtyOpen, openPhoneTerminal, phoneTerminals } from '@/features/terminal/utils'
 import { questionsSummary } from '@/features/threads/questions'
 import { useApprovals, useQuestions } from '@/features/threads/store'
+import { workFolds } from '@/features/threads/tool-runs'
 import type { PendingApproval, PendingQuestion } from '@/features/threads/types'
 import {
   answerApproval,
@@ -66,6 +68,7 @@ import {
   snoozeChoices,
   snoozeThread
 } from '@/features/workspace/utils'
+import { startsInWorktree } from '@/features/worktrees/migrate'
 import { compactAge } from '@/lib/dates'
 import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
@@ -92,6 +95,7 @@ import {
   RUNNING_SUMMARY_INTERVAL_MS,
   SNOOZE_RECHECK_TICKS,
   TAILSCALE_URL,
+  THINKING_TEXT_MAX_BYTES,
   TOOL_DETAIL_MAX_BYTES,
   TOOL_OUTPUT_MAX_BYTES,
   TRANSCRIPT_PAGE_MAX_BYTES
@@ -104,6 +108,7 @@ import { actOnPullRequest, getPullRequest, listPullRequests, localPullRequestRep
 import { currentInbox, handleScheduleCommand, scheduleViews } from './schedules'
 import { accountCommand, limitsViews, serverSettingsView, settingsPatch, usageView } from './settings'
 import { useRemote } from './store'
+import { turnSubThreads } from './thread-views'
 import type {
   DesktopPublished,
   PublishInput,
@@ -182,6 +187,12 @@ const environmentChoices = () => [
   }))
 ]
 
+const turnSubThreadsOf = (thread: Thread): Pick<ThreadSummary, 'turnSubThreads'> => {
+  const children = thread.turnStartedAt === null ? [] : childrenOf(useWorkspace.getState().threads, thread.id)
+  const counts = turnSubThreads(thread, children)
+  return counts ? { turnSubThreads: counts } : {}
+}
+
 const toThreadSummary = (thread: Thread, { approvals, questions }: Pending, now: number): ThreadSummary => ({
   id: thread.id,
   projectId: thread.projectId,
@@ -198,6 +209,7 @@ const toThreadSummary = (thread: Thread, { approvals, questions }: Pending, now:
   ...(questions.length > 0 && { pendingQuestions: questions.length }),
   queued: thread.queue.length,
   subThreadsRunning: runningSubagents(thread),
+  ...turnSubThreadsOf(thread),
   limit: thread.limit ? { resetsAt: thread.limit.resetsAt } : null,
   ...pullRequestOf(thread),
   preview: previewOf(thread.items),
@@ -241,12 +253,22 @@ const toQuestionView = (question: PendingQuestion): QuestionView => ({
 
 const MEMORY_VERBS = { added: 'Saved', updated: 'Updated', removed: 'Removed' } as const
 
-const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>): ChatItemView => {
+type WorkFolds = ReturnType<typeof workFolds>
+
+const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>, folds: WorkFolds): ChatItemView => {
   switch (item.kind) {
     case 'user': {
       const { text, truncated } = clipBytes(item.text, MESSAGE_TEXT_MAX_BYTES)
       const imageCount = item.images.length
-      return { kind: 'user', id: item.id, text, imageCount, ...(truncated && { textTruncated: true }) }
+      const workFold = folds.get(item.id)
+      return {
+        kind: 'user',
+        id: item.id,
+        text,
+        imageCount,
+        ...(truncated && { textTruncated: true }),
+        ...(workFold && { workFold })
+      }
     }
     case 'assistant': {
       const { text, truncated } = clipBytes(item.text, MESSAGE_TEXT_MAX_BYTES)
@@ -261,8 +283,14 @@ const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>): C
         detail: clipBytes(item.detail, TOOL_DETAIL_MAX_BYTES).text,
         output: output?.text ?? null,
         outputTruncated: output?.truncated ?? false,
-        isError: item.isError
+        isError: item.isError,
+        ...(item.added !== undefined && { added: item.added }),
+        ...(item.removed !== undefined && { removed: item.removed })
       }
+    }
+    case 'thinking': {
+      const { text, truncated } = clipBytes(item.text, THINKING_TEXT_MAX_BYTES)
+      return { kind: 'thinking', id: item.id, text, ...(truncated && { textTruncated: true }) }
     }
     case 'subThread': {
       const sub = subThreads.find((candidate) => candidate.id === item.subThreadId)
@@ -288,6 +316,18 @@ const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>): C
         summary: `${MEMORY_VERBS[item.change.kind]} ${item.change.label}`,
         undone: item.undone
       }
+    case 'handoff': {
+      const { target } = item
+      const text =
+        item.sendAt === null
+          ? `Hand-off to ${target} is waiting to be sent from the desktop.`
+          : `Hand-off to ${target} sends on its own in a moment.`
+      return { kind: 'notice', id: item.id, text, tone: 'info' }
+    }
+    case 'threadResult': {
+      const { text, truncated } = clipBytes(item.text, MESSAGE_TEXT_MAX_BYTES)
+      return { kind: 'assistant', id: item.id, text, ...(truncated && { textTruncated: true }) }
+    }
   }
 }
 
@@ -306,10 +346,11 @@ const transcriptPage = (
   const page: Array<ChatItemView> = []
   let bytes = 0
   let start = end
+  const folds = workFolds(items)
   while (start > 0 && page.length < wanted) {
     const item = items[start - 1]
     if (!item) break
-    const view = toChatItemView(item, subThreads)
+    const view = toChatItemView(item, subThreads, folds)
     const size = byteLength(JSON.stringify(view))
     if (page.length > 0 && bytes + size > TRANSCRIPT_PAGE_MAX_BYTES) break
     bytes += size
@@ -347,8 +388,9 @@ const transcriptEvents = (
   const location = subThreadId === null ? { threadId } : { threadId, subThreadId }
   const rewound =
     items.length < previous.items.length || previous.items.some((item, index) => items[index]?.id !== item.id)
+  const folds = workFolds(items)
   if (rewound) {
-    const views = items.map((item) => toChatItemView(item, subThreads))
+    const views = items.map((item) => toChatItemView(item, subThreads, folds))
     return {
       events: [{ type: 'transcriptReset', ...location, epoch: nextEpoch(transcriptKey(threadId, subThreadId)) }],
       next: { items, views, subThreads }
@@ -360,8 +402,8 @@ const transcriptEvents = (
   items.forEach((item, index) => {
     const before = previous.items[index]
     const beforeView = previous.views[index]
-    if (before === item && !(subThreadsChanged && item.kind === 'subThread')) return
-    const view = toChatItemView(item, subThreads)
+    if (before === item && !(subThreadsChanged && item.kind === 'subThread') && item.kind !== 'user') return
+    const view = toChatItemView(item, subThreads, folds)
     views[index] = view
     if (!before || !beforeView) {
       events.push({ type: 'chatItemAppended', ...location, item: view })
@@ -385,7 +427,10 @@ const transcriptEvents = (
 const baselineTranscript = (
   items: ReadonlyArray<ChatItem>,
   subThreads: ReadonlyArray<SubThread>
-): PublishedTranscript => ({ items, views: items.map((item) => toChatItemView(item, subThreads)), subThreads })
+): PublishedTranscript => {
+  const folds = workFolds(items)
+  return { items, views: items.map((item) => toChatItemView(item, subThreads, folds)), subThreads }
+}
 
 const approvalEvents = (
   threadId: string,
@@ -435,6 +480,14 @@ const diffPublished = (
   const endedEvents: Array<Event> = []
   const next = emptyPublished()
 
+  // A sub-thread starting or ending changes its parent's phone pill, so the parent is sent again.
+  const parentsOfChanged = new Set(
+    threads.flatMap((thread) =>
+      thread.parent && thread.archivedAt === null && previous.threads.get(thread.id)?.thread !== thread
+        ? [thread.parent.threadId]
+        : []
+    )
+  )
   for (const thread of threads) {
     if (thread.archivedAt !== null || thread.schedule?.role === 'improve') continue
     const pending = approvals[thread.id] ?? NO_APPROVALS
@@ -444,7 +497,11 @@ const diffPublished = (
     const beforeQuestions = previous.questions.get(thread.id) ?? NO_QUESTIONS
     const snoozeEnded =
       before?.summary.status === 'snoozed' && thread.snoozedUntil !== null && thread.snoozedUntil <= now
-    const unchanged = before?.thread === thread && beforeApprovals === pending && beforeQuestions === asked
+    const unchanged =
+      before?.thread === thread &&
+      beforeApprovals === pending &&
+      beforeQuestions === asked &&
+      !parentsOfChanged.has(thread.id)
     if (before && unchanged && !snoozeEnded) {
       next.threads.set(thread.id, before)
     } else {
@@ -783,7 +840,7 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
         providers: providerViews(instances, (instance) => pickerModels(instance, catalogs[instance.id])),
         choice: toModelPick(projectThreadChoice(project, Date.now())),
         branch: status?.branch ?? null,
-        ...(project?.worktreeByDefault === true && status?.isRepo === true && { worktreeDefault: true })
+        ...(project && startsInWorktree(project) && status?.isRepo === true && { worktreeDefault: true })
       })
     }
     case 'startThread': {

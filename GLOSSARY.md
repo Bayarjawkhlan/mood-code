@@ -36,18 +36,40 @@ only the provider CLI's own session, which a thread keeps open and resumes by it
 
 **Turn**: one prompt from the user and everything the agent does in reply until it finishes, fails or is stopped.
 
+**Tool call**: one use of a tool by the agent (a command, a file read, an edit, an MCP call), one row in the chat.
+Avoid: tool card, tool box.
+
+**Tool run**: the tool calls (and thoughts) between two agent messages in a turn. Two or more fold under a **run
+summary**, the one line that words them ("Used Sentry, ran 2 commands and changed 1 file"); a lone call shows as its
+own row. Avoid: batch, tool group.
+
+**Kind**: the shared category a tool maps to (command, read, edit, search, web, task, MCP, other), which decides its
+icon, verb and what its row opens.
+
+**Thought**: a dimmed row holding the agent's thinking, inside the tool run it belongs to.
+
+**Work fold**: the "Worked for <duration>" line a finished turn's in-between messages, thoughts and tool runs fold
+under, leaving the final reply open. A turn that failed or asked the user something does not fold.
+
 **Prompt cache countdown**: the timer beside a Claude thread's composer showing how long the provider's prompt cache
 stays warm after the last turn, while a reply rereads the thread at the cached price.
 
 **Queue** (waiting list): prompts the user sent while a turn was running; they are sent one by one as turns end.
 
-**Sub-thread**: a conversation inside a thread with its own page. Either a **subagent run** (the agent delegated
-work to a subagent) or a **side chat** (`/btw`: a question asked without interrupting the main conversation).
+**Sub-thread**: a thread another thread's agent started with `thread_create`. It is a full thread, listed under its
+**parent thread** in the sidebar, and posts its final reply back into the parent. Avoid: child thread, worker.
+
+**Subagent run** and **side chat**: conversations inside a thread with their own page: a subagent the agent
+delegated work to, or a question asked with `/btw` without interrupting the main conversation. The thread header
+still groups them as "Sub-threads"; in new copy call them subagent runs and side chats.
 
 **Fork**: a new thread that starts with a copy of another thread's history, whole or up to a chosen message.
 
-**Rewind**: cutting a thread's history back to before a chosen prompt, optionally undoing the agent's file edits
-since then.
+**Rewind**: cutting a thread's history back to before a chosen prompt, and with **Restore files** resetting its
+folder to that prompt's turn snapshot. **Roll back to start** is a rewind to the first prompt.
+
+**Turn snapshot**: a hidden git ref `refs/mood/<thread>/turn-N` holding the thread folder's full state right before
+turn N; `turn-0` is the start point. Avoid: checkpoint, backup.
 
 **Snoozed**: a thread hidden from the list until a chosen time.
 

@@ -123,9 +123,7 @@ export type Settings = {
   defaultModel: string
   // '' is the CLI's default effort.
   defaultEffort: string
-  // '' means no fallback; `fallbackModel` '' is that instance's CLI default.
-  fallbackInstance: string
-  fallbackModel: string
+  fallbackChain: Array<FallbackEntry>
   // A NEW_THREAD_PROJECT value or a project id.
   newThreadProject: string
   snoozePresets: Array<SnoozePreset>
@@ -135,6 +133,11 @@ export type Settings = {
   autoSettleDays: number
   autoSettleKeepUnread: boolean
   settleScheduleRuns: boolean
+  // Sub-threads one thread runs at once; more wait for a slot.
+  subThreadsMax: number
+  // How deep sub-threads nest: at 2, a sub-thread's own sub-thread cannot start more.
+  subThreadDepth: number
+  subThreadsOtherProviders: boolean
   // 'system' follows the Mac's language, 'auto' lets Whisper detect it, anything else is an ISO 639-1 code.
   voiceLanguage: string
   voiceModel: string
@@ -238,3 +241,6 @@ type SettingsSectionComponent =
   | 'about'
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']
+
+// `model` null is the instance's CLI default; its effort is always that model's default.
+export type FallbackEntry = { instanceId: string; model: string | null }

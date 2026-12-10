@@ -206,6 +206,12 @@ tools:
 
 The block also gives the vault folder, so an agent that did not start the server can read the files.
 
+The thread tools (`thread_create`, `thread_send`, `thread_read`, `thread_wait`, `thread_list`, spec `desktop/0071`)
+come from the same server when `OpenRequest.threads` is set: the server gets `--threads <port> --thread-token <token>`
+and forwards each call over loopback to the app (`orchestration/`), which hands it to the web view. OpenCode never
+gets them, because its server is shared by every thread on the instance. `thread_read`, `thread_wait` and
+`thread_list` never ask.
+
 ## Changing a parser
 
 When a CLI changes its output, capture real lines from it in a scratch folder (never a real project) and add them to

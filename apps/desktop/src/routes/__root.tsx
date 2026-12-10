@@ -18,6 +18,7 @@ import { syncAcrossWindows, watchSettingsRequests } from '@/features/ide-window/
 import { watchTray } from '@/features/inbox/utils'
 import { watchMemory } from '@/features/memory/utils'
 import { watchDockBadge, watchNotificationClicks } from '@/features/notifications/utils'
+import { watchOrchestration } from '@/features/orchestration/utils'
 import { PluginDialogs } from '@/features/plugins/components/plugin-dialogs'
 import { PullRequestsDialog } from '@/features/pull-requests/components/pull-requests-dialog'
 import { watchPullRequests } from '@/features/pull-requests/utils'
@@ -49,7 +50,13 @@ import { ThreadDragLayer } from '@/features/splits/components/thread-drag-layer'
 import { TerminalPanel } from '@/features/terminal/components/terminal-panel'
 import { revealTerminalTab, watchTerminalFocus } from '@/features/terminal/utils'
 import { GrantDirsDialog } from '@/features/threads/components/grant-dirs-dialog'
-import { openThreadById, watchAutoSettle, watchKeepAwake, watchLimitResumes } from '@/features/threads/utils'
+import {
+  openThreadById,
+  watchAutoSettle,
+  watchHandoffs,
+  watchKeepAwake,
+  watchLimitResumes
+} from '@/features/threads/utils'
 import { watchUpdates } from '@/features/updates/utils'
 import { UsageDashboard } from '@/features/usage/components/usage-dashboard'
 import { useWorkspace } from '@/features/workspace/store'
@@ -109,6 +116,8 @@ function Page() {
   useEffect(() => watchUpdates(), [])
 
   useEffect(() => watchLimitResumes(), [])
+  useEffect(() => watchHandoffs(), [])
+  useEffect(() => watchOrchestration(), [])
 
   useEffect(() => watchNotificationClicks({ thread: openThreadById, terminal: revealTerminalTab }), [])
 

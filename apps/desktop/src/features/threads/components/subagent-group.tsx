@@ -103,7 +103,8 @@ export const SubagentGroup = memo(({ threadId, agent, subThreads }: SubagentGrou
   const isRunning = subThreads.some((sub) => sub.status === 'running')
   const now = useNow(isRunning)
 
-  const open = toggled ?? isRunning
+  // Several rows would push the chat away, so only a lone running subagent opens by itself.
+  const open = toggled ?? (isRunning && subThreads.length === 1)
   const elapsed = subagentGroupElapsed(subThreads, now)
   const summary = subagentSummary(subThreads)
   const label = plural(subThreads.length, { one: '# subagent', other: '# subagents' })
@@ -119,7 +120,7 @@ export const SubagentGroup = memo(({ threadId, agent, subThreads }: SubagentGrou
       >
         <span aria-hidden className='flex shrink-0 items-center -space-x-1.5'>
           {subThreads.slice(0, MAX_AVATARS).map((sub) => (
-            <SubagentAvatar key={sub.id} agent={agent} />
+            <SubagentAvatar key={sub.id} agent={agent} status={sub.status} />
           ))}
           {subThreads.length > MAX_AVATARS ? (
             <span className='relative inline-flex size-6 items-center justify-center rounded-full border bg-muted text-[10px] font-medium text-muted-foreground ring-2 ring-background'>
@@ -146,7 +147,7 @@ export const SubagentGroup = memo(({ threadId, agent, subThreads }: SubagentGrou
         />
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <div className='mt-1 flex flex-col rounded-lg border bg-card/40 p-1'>
+        <div className='mt-1 flex max-h-72 flex-col overflow-y-auto rounded-lg border bg-card/40 p-1'>
           {subThreads.map((sub) => (
             <SubagentEntry key={sub.id} threadId={threadId} agent={agent} subThread={sub} now={now} />
           ))}

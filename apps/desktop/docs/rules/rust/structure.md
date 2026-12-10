@@ -10,11 +10,11 @@ src/
   system/       process, shell_env, power, permissions, load, activity/
   appearance/   themes, fonts
   workspace/    fs, search, projects
-  git/          git (mod.rs), source_control, issues, pull_requests, checkpoints
+  git/          git (mod.rs), source_control, issues, pull_requests, snapshots, worktrees
   terminal/     terminal (mod.rs), history
   providers/    providers (mod.rs), accounts, usage
   automation/   scheduler, limit_resume
-  agents/  environments/  formatter/  lsp/  memory/  plugins/  remote/
+  agents/  environments/  formatter/  lsp/  memory/  orchestration/  plugins/  remote/
   simulators/  skills/  voice.rs
 ```
 
@@ -81,7 +81,8 @@ src/
   - `issues.rs`: GitHub issues through `gh`.
   - `pull_requests.rs`: GitHub pull requests through `gh` (spec `desktop/0031`): list, detail, files, linked states
     and every action.
-  - `checkpoints.rs`: git checkpoints of the work tree before each turn, restored by "Revert files too".
+  - `snapshots.rs`: turn snapshots (ADR 0020) under `refs/mood/<thread>/turn-<N>` through a temporary index, restore
+    and prune; also restores and prunes the older `refs/mood-code/checkpoints` refs.
   - `worktrees.rs`: a git worktree per thread (spec `desktop/0053`) under `<data dir>/worktrees/` or the Worktrees
     page's location: start from the fetched remote tip, fast-forward the local default branch (spec `desktop/0059`),
     create with the `.worktreeinclude` copy, state, merge (squash or merge commit, refused on conflicts), remove, list
@@ -123,9 +124,13 @@ src/
   `by: user` mark the curator respects), `edit.rs` (the Memory page's hand edits: create, save with rename, move,
   each with its index line), `changes.rs` (the change log in `<vault>/.changes.json` behind Recent changes),
   `block.rs` (the Memory block of a thread's first prompt), `mcp.rs` (the stdio MCP server the app binary runs with
-  `--memory-mcp`; it also serves the simulator tools), `curator.rs` (the one-shot curator run and its JSON answer),
+  `--memory-mcp`; it also serves the simulator and thread tools), `curator.rs` (the one-shot curator run and its JSON answer),
   `mod.rs` (`Memory` state, the `memory_*` commands, `SessionMemory`, `ToolServer`: how each CLI registers the
   server).
+- `orchestration/`: sub-threads (spec `desktop/0071`). `policy.rs` (pure: account and provider pick, access, cap
+  and depth, the result text), `tools.rs` (the thread tools' schemas and the MCP side of the loopback call), `mod.rs`
+  (the token bridge to the web view and the `threads_*` commands). Sub-thread worktrees and merges are in
+  `git/worktrees.rs` and `git/snapshots.rs`.
 - `remote/`: the phone server, pairing and the bridge to the web view's dispatcher (spec `desktop/0021`); see
   [remote.md](remote.md).
 - `environments/`: this Mac as the client of other computers' servers (spec `_root/0033`). `config.rs`

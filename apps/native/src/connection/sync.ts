@@ -26,6 +26,7 @@ type TerminalListener = { output: (data: string) => void; exited: (code: number 
 
 const PAGE = 50
 const watched = new Map<string, number>()
+const detailRefreshes = new Map<string, ReturnType<typeof setTimeout>>()
 const terminalListeners = new Map<string, Set<TerminalListener>>()
 let active: ProtocolClient | null = null
 let unsubscribe: (() => void) | null = null
@@ -54,10 +55,12 @@ function handleEvent(event: Event) {
     case 'chatItemAppended':
       assertShape(isRecord(event.item) && typeof event.item.id === 'string', event.type)
       appendItem(transcriptKey(event.threadId, event.subThreadId), event.item)
+      if (!event.subThreadId && event.item.kind === 'subThread') refreshDetailSoon(event.threadId)
       return
     case 'chatItemUpdated':
       assertShape(isRecord(event.item) && typeof event.item.id === 'string', event.type)
       updateItem(transcriptKey(event.threadId, event.subThreadId), event.item)
+      if (!event.subThreadId && event.item.kind === 'subThread') refreshDetailSoon(event.threadId)
       return
     case 'chatItemStreaming':
       assertShape(typeof event.append === 'string' && typeof event.itemId === 'string', event.type)
@@ -211,6 +214,16 @@ async function rewatch(client: ProtocolClient, threadId: string) {
     return
   }
   await Promise.all([loadDetail(threadId), loadTail(threadId, null)])
+}
+
+// Sub-thread start and end times live only in the detail; a batch of subagents shares one refresh.
+function refreshDetailSoon(threadId: string) {
+  if (!watched.has(threadId) || detailRefreshes.has(threadId)) return
+  const timer = setTimeout(() => {
+    detailRefreshes.delete(threadId)
+    void loadDetail(threadId)
+  }, 500)
+  detailRefreshes.set(threadId, timer)
 }
 
 async function loadDetail(threadId: string) {

@@ -8,10 +8,10 @@ import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, ProjectChoice, Thread, ThreadBucket } from '@/features/workspace/types'
 import {
+  helpersRunningLabel,
   lastActivityAt,
   listOrderAt,
   runningSubagents,
-  subagentsRunningLabel,
   threadBucket
 } from '@/features/workspace/utils'
 import { formatDateTime, timeAgo } from '@/lib/dates'
@@ -58,7 +58,7 @@ const turnLabel = (thread: Thread) => {
   }
 }
 
-export const threadRowLabel = (thread: Thread, projectName: string, now: number) => {
+export const threadRowLabel = (thread: Thread, projectName: string, now: number, subThreads = 0) => {
   const activity = thread.turnStartedAt !== null ? null : timeAgo(lastActivityAt(thread), now)
   const subagents = runningSubagents(thread)
   return [
@@ -67,7 +67,7 @@ export const threadRowLabel = (thread: Thread, projectName: string, now: number)
     thread.pinnedAt !== null && threadBucket(thread, now) === 'active' ? t`pinned` : null,
     thread.unread ? t`unread` : null,
     turnLabel(thread),
-    subagents > 0 ? subagentsRunningLabel(subagents) : null,
+    subagents + subThreads > 0 ? helpersRunningLabel(subagents, subThreads) : null,
     activity
   ]
     .filter((part) => part !== null)

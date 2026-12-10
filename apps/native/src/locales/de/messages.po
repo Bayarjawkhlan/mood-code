@@ -7,7 +7,7 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: de\n"
 
-#: src/features/chat/chat-item.tsx:126
+#: src/features/chat/tool-run.tsx:92
 msgid "(no output)"
 msgstr "(keine Ausgabe)"
 
@@ -45,15 +45,71 @@ msgstr "{branch} · {changed} geändert · noch nicht gepusht"
 msgid "{branch} · {count} changed"
 msgstr "{branch} · {count} geändert"
 
-#: src/lib/time.ts:57
+#: src/features/chat/utils.ts:102
+msgid "{count, plural, one {# done} other {# done}}"
+msgstr "{count, plural, one {# fertig} other {# fertig}}"
+
+#: src/features/chat/utils.ts:104
+msgid "{count, plural, one {# failed} other {# failed}}"
+msgstr "{count, plural, one {# fehlgeschlagen} other {# fehlgeschlagen}}"
+
+#: src/features/chat/utils.ts:106
+msgid "{count, plural, one {# stopped} other {# stopped}}"
+msgstr "{count, plural, one {# gestoppt} other {# gestoppt}}"
+
+#: src/features/chat/utils.ts:111
+msgid "{count, plural, one {# subagent} other {# subagents}}"
+msgstr "{count, plural, one {# Subagent} other {# Subagenten}}"
+
+#: src/features/chat/utils.ts:100
+msgid "{count, plural, one {# working} other {# working}}"
+msgstr "{count, plural, one {# arbeitet} other {# arbeiten}}"
+
+#: src/features/chat/tool-runs.ts:52
+msgid "{count, plural, one {changed # file} other {changed # files}}"
+msgstr "{count, plural, one {# Datei geändert} other {# Dateien geändert}}"
+
+#: src/features/chat/tool-runs.ts:56
+msgid "{count, plural, one {fetched # page} other {fetched # pages}}"
+msgstr "{count, plural, one {# Seite abgerufen} other {# Seiten abgerufen}}"
+
+#: src/features/chat/tool-runs.ts:50
+msgid "{count, plural, one {listed # folder} other {listed # folders}}"
+msgstr "{count, plural, one {# Ordner aufgelistet} other {# Ordner aufgelistet}}"
+
+#: src/features/chat/tool-runs.ts:46
+msgid "{count, plural, one {ran # command} other {ran # commands}}"
+msgstr "{count, plural, one {# Befehl ausgeführt} other {# Befehle ausgeführt}}"
+
+#: src/features/chat/tool-runs.ts:48
+msgid "{count, plural, one {read # file} other {read # files}}"
+msgstr "{count, plural, one {# Datei gelesen} other {# Dateien gelesen}}"
+
+#: src/features/chat/tool-runs.ts:54
+msgid "{count, plural, one {searched # time} other {searched # times}}"
+msgstr "{count, plural, one {einmal gesucht} other {# Mal gesucht}}"
+
+#: src/features/chat/tool-runs.ts:58
+msgid "{count, plural, one {searched the web} other {searched the web # times}}"
+msgstr "{count, plural, one {im Web gesucht} other {# Mal im Web gesucht}}"
+
+#: src/features/chat/tool-runs.ts:62
+msgid "{count, plural, one {started # agent} other {started # agents}}"
+msgstr "{count, plural, one {# Agent gestartet} other {# Agenten gestartet}}"
+
+#: src/features/chat/tool-runs.ts:68
+msgid "{count, plural, one {used # tool} other {used # tools}}"
+msgstr "{count, plural, one {# Tool verwendet} other {# Tools verwendet}}"
+
+#: src/lib/time.ts:61
 msgid "{count}d"
 msgstr "{count} T."
 
-#: src/lib/time.ts:53
+#: src/lib/time.ts:57
 msgid "{count}h"
 msgstr "{count} Std."
 
-#: src/lib/time.ts:49
+#: src/lib/time.ts:53
 msgid "{count}m"
 msgstr "{count} Min."
 
@@ -77,15 +133,31 @@ msgstr "{date}, {status}, {duration}"
 msgid "{days}d {restHours}h"
 msgstr "{days} T. {restHours} Std."
 
+#: src/features/chat/tool-run.tsx:239
+msgid "{failed} failed"
+msgstr "{failed} fehlgeschlagen"
+
+#: src/features/chat/tool-runs.ts:79
+msgid "{head} and {last}"
+msgstr "{head} und {last}"
+
+#: src/features/chat/tool-runs.ts:78
+msgid "{head}, {text}"
+msgstr "{head}, {text}"
+
 #: src/features/schedules/utils.ts:31
 #: src/features/usage/utils.ts:34
-#: src/lib/time.ts:45
+#: src/lib/time.ts:49
 msgid "{hours}h {rest}m"
 msgstr "{hours} Std. {rest} Min."
 
 #: src/features/chat/chat-item.tsx:39
 msgid "{imageCount, plural, one {# image} other {# images}}"
 msgstr "{imageCount, plural, one {# Bild} other {# Bilder}}"
+
+#: src/features/chat/utils.ts:119
+msgid "{label}: {summary}"
+msgstr "{label}: {summary}"
 
 #: src/features/schedules/utils.ts:28
 msgid "{minutes} min"
@@ -95,7 +167,7 @@ msgstr "{minutes} Min."
 msgid "{minutes}m"
 msgstr "{minutes} Min."
 
-#: src/lib/time.ts:42
+#: src/lib/time.ts:46
 msgid "{minutes}m {seconds}s"
 msgstr "{minutes} Min. {seconds} s"
 
@@ -135,7 +207,7 @@ msgstr "{path} · +{additions} −{deletions}"
 msgid "{queued, plural, one {# message queued · sends when this turn ends} other {# messages queued · sends when this turn ends}}"
 msgstr "{queued, plural, one {# Nachricht in Warteschlange · wird nach diesem Durchlauf gesendet} other {# Nachrichten in Warteschlange · werden nach diesem Durchlauf gesendet}}"
 
-#: src/features/threads/thread-row.tsx:155
+#: src/features/threads/thread-row.tsx:175
 msgid "{queued} queued · {preview}"
 msgstr "{queued} in Warteschlange · {preview}"
 
@@ -155,12 +227,24 @@ msgstr "{shareText} der Kosten · {tokens} Tokens"
 msgid "{shareText} of tokens · {tokens} tokens"
 msgstr "{shareText} der Tokens · {tokens} Tokens"
 
+#: src/features/threads/utils.ts:88
+msgid "{started, plural, one {{running} of # subagent running} other {{running} of # subagents running}}"
+msgstr "{started, plural, one {{running} von # Subagent aktiv} other {{running} von # Subagenten aktiv}}"
+
 #: src/features/threads/environment-menu.tsx:51
 msgid "{title} · {reason}"
 msgstr "{title} · {reason}"
 
+#: src/features/chat/subagent-group.tsx:112
+msgid "{title}, {status}"
+msgstr "{title}, {status}"
+
+#: src/features/chat/subagent-group.tsx:112
+msgid "{title}, {status}, {shownTime}"
+msgstr "{title}, {status}, {shownTime}"
+
 #: src/features/schedules/utils.ts:26
-#: src/lib/time.ts:39
+#: src/lib/time.ts:43
 msgid "{total}s"
 msgstr "{total} s"
 
@@ -240,6 +324,10 @@ msgstr "Aktivität"
 #: src/features/settings/server-settings.tsx:52
 msgid "After the days of inactivity set on the desktop. Checked at launch and every hour."
 msgstr "Nach den am Desktop eingestellten Tagen ohne Aktivität. Geprüft beim Start und jede Stunde."
+
+#: src/features/chat/tool-runs.ts:159
+msgid "Agent"
+msgstr "Agent"
 
 #: src/app/settings/agent-behavior.tsx:14
 #: src/app/settings/index.tsx:107
@@ -340,7 +428,7 @@ msgid "Archived threads"
 msgstr "Archivierte Threads"
 
 #: src/app/new-thread.tsx:383
-#: src/app/thread/[threadId]/index.tsx:230
+#: src/app/thread/[threadId]/index.tsx:312
 msgid "Ask anything…"
 msgstr "Frag irgendwas …"
 
@@ -777,7 +865,7 @@ msgstr "Diff konnte nicht geladen werden"
 msgid "Could not load the History"
 msgstr "Der Verlauf konnte nicht geladen werden"
 
-#: src/app/thread/[threadId]/index.tsx:184
+#: src/app/thread/[threadId]/index.tsx:247
 msgid "Could not load this thread"
 msgstr "Dieser Thread konnte nicht geladen werden"
 
@@ -785,7 +873,7 @@ msgstr "Dieser Thread konnte nicht geladen werden"
 msgid "Could not load usage"
 msgstr "Nutzung konnte nicht geladen werden"
 
-#: src/app/thread/[threadId]/index.tsx:84
+#: src/app/thread/[threadId]/index.tsx:89
 msgid "Could not open a terminal"
 msgstr "Terminal konnte nicht geöffnet werden"
 
@@ -896,6 +984,10 @@ msgstr "Worktrees inaktiver Threads löschen"
 msgid "Delete worktrees whose branch is merged"
 msgstr "Worktrees löschen, deren Branch gemergt ist"
 
+#: src/features/chat/tool-runs.ts:147
+msgid "Deleted"
+msgstr "Gelöscht"
+
 #: src/features/chat/approval-card.tsx:107
 msgid "Deny"
 msgstr "Ablehnen"
@@ -967,7 +1059,7 @@ msgstr "Verworfen"
 msgid "Dismisses the message"
 msgstr "Schließt die Meldung"
 
-#: src/features/chat/chat-item.tsx:143
+#: src/features/chat/chat-item.tsx:75
 #: src/features/schedules/utils.ts:40
 msgid "Done"
 msgstr "Fertig"
@@ -983,6 +1075,14 @@ msgstr "Entwurf"
 #: src/app/(onboarding)/welcome.tsx:97
 msgid "Drive your desktop’s agent threads from your phone: read along, answer approvals, send prompts, open a terminal and browse files."
 msgstr "Steuere die Agent-Threads deines Desktops vom Telefon aus: mitlesen, Genehmigungen beantworten, Prompts senden, ein Terminal öffnen und Dateien durchsehen."
+
+#: src/features/chat/tool-runs.ts:143
+msgid "Edited"
+msgstr "Bearbeitet"
+
+#: src/features/chat/tool-runs.ts:113
+msgid "Editing {name}"
+msgstr "Bearbeite {name}"
 
 #: src/features/threads/model-menu.tsx:79
 msgid "Effort"
@@ -1005,6 +1105,10 @@ msgstr "Umgebungen"
 msgid "Every thread in one list, pinned ones first."
 msgstr "Alle Threads in einer Liste, angeheftete zuerst."
 
+#: src/features/chat/tool-run.tsx:94
+msgid "Exit code {code}"
+msgstr "Exit-Code {code}"
+
 #: src/app/settings/organization.tsx:26
 msgid "Expanded"
 msgstr "Ausgeklappt"
@@ -1013,7 +1117,12 @@ msgstr "Ausgeklappt"
 msgid "Extra high"
 msgstr "Sehr hoch"
 
-#: src/features/chat/chat-item.tsx:144
+#: src/features/chat/tool-run.tsx:153
+msgid "failed"
+msgstr "fehlgeschlagen"
+
+#: src/features/chat/chat-item.tsx:76
+#: src/features/chat/tool-run.tsx:94
 #: src/features/pull-requests/badges.tsx:31
 #: src/features/schedules/utils.ts:42
 msgid "Failed"
@@ -1023,13 +1132,21 @@ msgstr "Fehlgeschlagen"
 msgid "Fetch first, then branch from the base branch’s tip on the remote. Without a remote, or offline, the local branch is used."
 msgstr "Erst fetchen, dann vom neuesten Stand des Basis-Branches auf dem Remote abzweigen. Ohne Remote oder offline wird der lokale Branch genutzt."
 
+#: src/features/chat/tool-runs.ts:153
+msgid "Fetched"
+msgstr "Abgerufen"
+
+#: src/features/chat/tool-runs.ts:117
+msgid "Fetching {target}"
+msgstr "Rufe {target} ab"
+
 #: src/app/thread/[threadId]/diff.tsx:131
 #: src/app/thread/[threadId]/file.tsx:174
 msgid "File actions"
 msgstr "Dateiaktionen"
 
 #: src/app/thread/[threadId]/files.tsx:235
-#: src/app/thread/[threadId]/index.tsx:261
+#: src/app/thread/[threadId]/index.tsx:343
 msgid "Files"
 msgstr "Dateien"
 
@@ -1246,6 +1363,10 @@ msgstr "Limits"
 msgid "Limits show for Claude and Codex accounts that are signed in on the desktop."
 msgstr "Limits erscheinen für Claude- und Codex-Konten, die am Desktop angemeldet sind."
 
+#: src/features/chat/tool-runs.ts:141
+msgid "Listed"
+msgstr "Aufgelistet"
+
 #: src/app/thread/[threadId]/files.tsx:208
 msgid "Loading files…"
 msgstr "Dateien werden geladen…"
@@ -1278,7 +1399,7 @@ msgstr "Verlauf wird geladen…"
 msgid "Loading the Inbox…"
 msgstr "Eingang wird geladen…"
 
-#: src/app/thread/[threadId]/index.tsx:181
+#: src/app/thread/[threadId]/index.tsx:244
 msgid "Loading the thread…"
 msgstr "Thread wird geladen…"
 
@@ -1297,13 +1418,13 @@ msgstr "Wartung"
 
 #: src/features/threads/swipe-row.tsx:148
 #: src/features/threads/swipe-row.tsx:206
-#: src/features/threads/thread-row.tsx:129
+#: src/features/threads/thread-row.tsx:149
 msgid "Mark as read"
 msgstr "Als gelesen markieren"
 
 #: src/features/threads/swipe-row.tsx:149
 #: src/features/threads/swipe-row.tsx:206
-#: src/features/threads/thread-row.tsx:130
+#: src/features/threads/thread-row.tsx:150
 msgid "Mark as unread"
 msgstr "Als ungelesen markieren"
 
@@ -1323,7 +1444,7 @@ msgstr "Maß"
 msgid "Medium"
 msgstr "Mittel"
 
-#: src/features/chat/chat-item.tsx:230
+#: src/features/chat/chat-item.tsx:166
 msgid "Memory undone: {summary}"
 msgstr "Gedächtnis rückgängig gemacht: {summary}"
 
@@ -1344,7 +1465,7 @@ msgstr "Gemergt"
 msgid "Merged into the default branch, here or on the remote. Checked at launch and every hour."
 msgstr "In den Standard-Branch gemergt, hier oder auf dem Remote. Geprüft beim Start und jede Stunde."
 
-#: src/app/thread/[threadId]/index.tsx:231
+#: src/app/thread/[threadId]/index.tsx:313
 msgid "Message"
 msgstr "Nachricht"
 
@@ -1382,11 +1503,15 @@ msgstr "Mood Code nutzt die Kamera nur, um den Kopplungscode auf dem Bildschirm 
 msgid "More"
 msgstr "Mehr"
 
-#: src/features/threads/thread-row.tsx:46
+#: src/features/chat/tool-runs.ts:149
+msgid "Moved"
+msgstr "Verschoben"
+
+#: src/features/threads/thread-row.tsx:47
 msgid "Needs approval"
 msgstr "Genehmigung nötig"
 
-#: src/features/threads/thread-row.tsx:37
+#: src/features/threads/thread-row.tsx:38
 msgid "Needs input"
 msgstr "Eingabe nötig"
 
@@ -1501,7 +1626,7 @@ msgstr "Keine passenden Pull Requests"
 msgid "No matching threads"
 msgstr "Keine passenden Threads"
 
-#: src/app/thread/[threadId]/index.tsx:207
+#: src/app/thread/[threadId]/index.tsx:272
 msgid "No messages yet."
 msgstr "Noch keine Nachrichten."
 
@@ -1514,7 +1639,7 @@ msgstr "Kein Kopplungslink"
 #: src/app/new-thread.tsx:253
 #: src/app/thread/[threadId]/file.tsx:110
 #: src/app/thread/[threadId]/files.tsx:206
-#: src/features/threads/thread-row.tsx:120
+#: src/features/threads/thread-row.tsx:139
 msgid "No project"
 msgstr "Kein Projekt"
 
@@ -1538,11 +1663,11 @@ msgstr "Noch keine Durchläufe"
 msgid "No schedules yet"
 msgstr "Noch keine Zeitpläne"
 
-#: src/app/thread/[threadId]/index.tsx:70
+#: src/app/thread/[threadId]/index.tsx:75
 msgid "No shells are open for {projectName} yet."
 msgstr "Für {projectName} ist noch keine Shell offen."
 
-#: src/app/thread/[threadId]/index.tsx:71
+#: src/app/thread/[threadId]/index.tsx:76
 msgid "No shells are open for this project yet."
 msgstr "Für dieses Projekt ist noch keine Shell offen."
 
@@ -1574,7 +1699,7 @@ msgstr "Nicht jetzt"
 msgid "Not paired"
 msgstr "Nicht gekoppelt"
 
-#: src/app/thread/[threadId]/index.tsx:233
+#: src/app/thread/[threadId]/index.tsx:315
 msgid "Not sent"
 msgstr "Nicht gesendet"
 
@@ -1670,7 +1795,7 @@ msgstr "Offen"
 msgid "Open Mood Code on your computer."
 msgstr "Öffne Mood Code auf deinem Computer."
 
-#: src/app/thread/[threadId]/index.tsx:80
+#: src/app/thread/[threadId]/index.tsx:85
 msgid "Open new terminal"
 msgstr "Neues Terminal öffnen"
 
@@ -1708,12 +1833,13 @@ msgstr "Öffnet den Pull Request"
 msgid "Opens the run"
 msgstr "Öffnet den Durchlauf"
 
-#: src/features/chat/chat-item.tsx:160
+#: src/features/chat/chat-item.tsx:94
+#: src/features/chat/subagent-group.tsx:113
 msgid "Opens the sub-thread"
 msgstr "Öffnet den Sub-Thread"
 
 #: src/components/alert-banner.tsx:51
-#: src/features/threads/thread-row.tsx:134
+#: src/features/threads/thread-row.tsx:154
 msgid "Opens the thread"
 msgstr "Öffnet den Thread"
 
@@ -1722,7 +1848,7 @@ msgstr "Öffnet den Thread"
 msgid "Organization"
 msgstr "Ordnung"
 
-#: src/features/chat/chat-item.tsx:132
+#: src/features/chat/tool-run.tsx:95
 msgid "Output truncated on the desktop."
 msgstr "Ausgabe auf dem Desktop gekürzt."
 
@@ -1805,7 +1931,7 @@ msgstr "Anbieterkonten"
 msgid "Providers"
 msgstr "Anbieter"
 
-#: src/features/threads/thread-row.tsx:95
+#: src/features/threads/thread-row.tsx:96
 msgid "Pull request #{number}"
 msgstr "Pull Request #{number}"
 
@@ -1889,7 +2015,7 @@ msgstr "Pusht {branch} nach {remote} und setzt ihn als Upstream. Nie erzwungen."
 msgid "Pushes {branch} to {upstream}. It is never forced."
 msgstr "Pusht {branch} nach {upstream}. Nie erzwungen."
 
-#: src/app/thread/[threadId]/index.tsx:232
+#: src/app/thread/[threadId]/index.tsx:314
 msgid "Queue message"
 msgstr "Nachricht einreihen"
 
@@ -1908,6 +2034,14 @@ msgstr "Reine Token-Kosten"
 #: src/app/settings/environments.tsx:140
 msgid "Reached through {activeName}"
 msgstr "Erreichbar über {activeName}"
+
+#: src/features/chat/tool-runs.ts:139
+msgid "Read"
+msgstr "Gelesen"
+
+#: src/features/chat/tool-runs.ts:108
+msgid "Reading {name}"
+msgstr "Lese {name}"
 
 #: src/app/thread/[threadId]/branches.tsx:120
 msgid "Reading branches…"
@@ -2028,6 +2162,10 @@ msgstr "Agent ausführen auf"
 msgid "Running"
 msgstr "Läuft"
 
+#: src/features/chat/tool-runs.ts:105
+msgid "Running {target}"
+msgstr "Führe {target} aus"
+
 #: src/features/threads/environment-menu.tsx:72
 msgid "Runs on"
 msgstr "Läuft auf"
@@ -2036,7 +2174,7 @@ msgstr "Läuft auf"
 msgid "Runs only when started"
 msgstr "Läuft nur, wenn du ihn startest"
 
-#: src/features/chat/chat-item.tsx:230
+#: src/features/chat/chat-item.tsx:166
 msgid "Saved to memory: {summary}"
 msgstr "Im Gedächtnis gespeichert: {summary}"
 
@@ -2062,8 +2200,8 @@ msgstr "Zeitplan"
 msgid "Schedule actions"
 msgstr "Zeitplan-Aktionen"
 
-#: src/app/thread/[threadId]/index.tsx:147
-#: src/features/threads/thread-row.tsx:120
+#: src/app/thread/[threadId]/index.tsx:208
+#: src/features/threads/thread-row.tsx:139
 msgid "Schedule run"
 msgstr "Zeitplan-Durchlauf"
 
@@ -2100,11 +2238,27 @@ msgstr "Projekte durchsuchen"
 msgid "Search threads"
 msgstr "Threads durchsuchen"
 
+#: src/features/chat/tool-runs.ts:151
+msgid "Searched"
+msgstr "Gesucht"
+
+#: src/features/chat/tool-runs.ts:155
+msgid "Searched the web"
+msgstr "Im Web gesucht"
+
+#: src/features/chat/tool-runs.ts:115
+msgid "Searching {target}"
+msgstr "Suche {target}"
+
+#: src/features/chat/tool-runs.ts:119
+msgid "Searching the web for {target}"
+msgstr "Suche im Web nach {target}"
+
 #: src/app/settings/about.tsx:40
 msgid "Security"
 msgstr "Sicherheit"
 
-#: src/app/thread/[threadId]/index.tsx:232
+#: src/app/thread/[threadId]/index.tsx:314
 msgid "Send"
 msgstr "Senden"
 
@@ -2143,11 +2297,11 @@ msgstr "Beendete Zeitplanläufe erledigen"
 msgid "Settle this thread?"
 msgstr "Diesen Thread erledigen?"
 
-#: src/features/threads/thread-row.tsx:215
+#: src/features/threads/thread-row.tsx:236
 msgid "Settled"
 msgstr "Erledigt"
 
-#: src/features/threads/thread-row.tsx:215
+#: src/features/threads/thread-row.tsx:236
 msgid "Settled ({count})"
 msgstr "Erledigt ({count})"
 
@@ -2167,19 +2321,35 @@ msgstr "Erledigte Threads erscheinen nur bei einer Suche."
 msgid "Settles threads with no activity and no running turn, at launch and every hour."
 msgstr "Erledigt Threads ohne Aktivität und ohne laufenden Durchlauf, beim Start und stündlich."
 
-#: src/app/thread/[threadId]/index.tsx:67
+#: src/app/thread/[threadId]/index.tsx:72
 msgid "Shells running in {projectName}"
 msgstr "Laufende Shells in {projectName}"
 
-#: src/app/thread/[threadId]/index.tsx:68
+#: src/app/thread/[threadId]/index.tsx:73
 msgid "Shells running in this project"
 msgstr "Laufende Shells in diesem Projekt"
+
+#: src/features/chat/tool-run.tsx:280
+msgid "Show the work"
+msgstr "Arbeitsschritte anzeigen"
 
 #: src/app/thread/[threadId]/file.tsx:150
 msgid "Showing the first {shown} of {total}. Open it on the desktop to see the rest."
 msgstr "Die ersten {shown} von {total} werden angezeigt. Öffne die Datei auf dem Desktop, um den Rest zu sehen."
 
-#: src/features/chat/chat-item.tsx:84
+#: src/features/chat/tool-run.tsx:225
+msgid "Shows each tool call"
+msgstr "Zeigt jeden Tool-Aufruf"
+
+#: src/features/chat/tool-run.tsx:267
+msgid "Shows the messages and tool calls before the reply"
+msgstr "Zeigt die Nachrichten und Tool-Aufrufe vor der Antwort"
+
+#: src/features/chat/subagents-pill.tsx:26
+msgid "Shows the subagents of this turn"
+msgstr "Zeigt die Subagenten dieses Durchlaufs"
+
+#: src/features/chat/tool-run.tsx:120
 msgid "Shows the tool output"
 msgstr "Zeigt die Tool-Ausgabe"
 
@@ -2187,7 +2357,11 @@ msgstr "Zeigt die Tool-Ausgabe"
 msgid "Shows the unarchive action"
 msgstr "Zeigt die Aktion zum Zurückholen aus dem Archiv"
 
-#: src/features/chat/chat-item.tsx:180
+#: src/features/chat/tool-run.tsx:174
+msgid "Shows the whole thought"
+msgstr "Zeigt den ganzen Gedanken"
+
+#: src/features/chat/chat-item.tsx:114
 msgid "Side thread"
 msgstr "Neben-Thread"
 
@@ -2240,11 +2414,11 @@ msgstr "Zurückstellen bis"
 msgid "Snooze until limits reset"
 msgstr "Bis zum Reset der Limits zurückstellen"
 
-#: src/features/threads/thread-row.tsx:67
+#: src/features/threads/thread-row.tsx:68
 msgid "Snoozed"
 msgstr "Zurückgestellt"
 
-#: src/features/threads/thread-row.tsx:67
+#: src/features/threads/thread-row.tsx:68
 msgid "Snoozed · {until}"
 msgstr "Zurückgestellt · {until}"
 
@@ -2286,7 +2460,7 @@ msgstr "Vom Remote-Branch starten"
 msgid "Start new threads in the project’s own folder."
 msgstr "Neue Threads im Ordner des Projekts starten."
 
-#: src/app/thread/[threadId]/index.tsx:200
+#: src/app/thread/[threadId]/index.tsx:265
 msgid "Start of the thread"
 msgstr "Anfang des Threads"
 
@@ -2306,9 +2480,17 @@ msgstr "Dort weitermachen, wo du aufgehört hast, statt in der Thread-Liste."
 msgid "Starting"
 msgstr "Startet"
 
+#: src/features/chat/tool-runs.ts:123
+msgid "Starting an agent"
+msgstr "Starte einen Agenten"
+
 #: src/app/new-thread.tsx:353
 msgid "Starts the thread in its own checkout on a new branch"
 msgstr "Startet den Thread in einem eigenen Checkout auf einem neuen Branch"
+
+#: src/features/chat/tool-run.tsx:91
+msgid "Still running…"
+msgstr "Läuft noch…"
 
 #: src/features/chat/composer.tsx:266
 msgid "Stop dictation"
@@ -2318,23 +2500,27 @@ msgstr "Diktieren beenden"
 msgid "Stop the turn"
 msgstr "Durchlauf stoppen"
 
-#: src/features/chat/chat-item.tsx:145
+#: src/features/chat/chat-item.tsx:77
 #: src/features/schedules/utils.ts:44
 msgid "Stopped"
 msgstr "Gestoppt"
 
-#: src/app/thread/[threadId]/index.tsx:144
-#: src/app/thread/[threadId]/index.tsx:147
+#: src/app/thread/[threadId]/index.tsx:205
+#: src/app/thread/[threadId]/index.tsx:208
 msgid "Sub-thread"
 msgstr "Sub-Thread"
 
-#: src/features/chat/chat-item.tsx:180
+#: src/features/chat/chat-item.tsx:114
 msgid "Subagent"
 msgstr "Subagent"
 
 #: src/features/chat/question-card.tsx:205
 msgid "Submit"
 msgstr "Absenden"
+
+#: src/features/chat/tool-run.tsx:94
+msgid "Succeeded"
+msgstr "Erfolgreich"
 
 #: src/app/settings/new-threads.tsx:21
 msgid "Supervised"
@@ -2380,19 +2566,19 @@ msgstr "Zum erneuten Versuch tippen."
 
 #: src/app/settings/appearance.tsx:334
 #: src/app/terminal/[terminalId].tsx:237
-#: src/app/thread/[threadId]/index.tsx:73
+#: src/app/thread/[threadId]/index.tsx:78
 msgid "Terminal"
 msgstr "Terminal"
 
-#: src/app/thread/[threadId]/index.tsx:83
+#: src/app/thread/[threadId]/index.tsx:88
 msgid "Terminal {count}"
 msgstr "Terminal {count}"
 
-#: src/app/thread/[threadId]/index.tsx:255
+#: src/app/thread/[threadId]/index.tsx:337
 msgid "Terminals"
 msgstr "Terminals"
 
-#: src/app/thread/[threadId]/index.tsx:58
+#: src/app/thread/[threadId]/index.tsx:63
 msgid "Terminals unavailable"
 msgstr "Terminals nicht verfügbar"
 
@@ -2496,6 +2682,10 @@ msgstr "Das Telefon vergisst diesen Desktop. Kopple erneut über seine Einstellu
 #: src/app/settings/appearance.tsx:319
 msgid "The quick brown fox jumps over the lazy dog."
 msgstr "Zwölf Boxkämpfer jagen Viktor quer über den großen Sylter Deich."
+
+#: src/features/chat/tool-run.tsx:190
+msgid "The rest of this thought is on the desktop."
+msgstr "Der Rest dieses Gedankens ist auf dem Desktop."
 
 #: src/app/settings/usage.tsx:271
 msgid "The saved sign-in has expired; running a prompt with this account renews it."
@@ -2601,7 +2791,11 @@ msgstr "Der Ordner dieses Threads steht nicht unter Git."
 msgid "Those images are too large to send together. Choose fewer."
 msgstr "Diese Bilder sind zusammen zu groß zum Senden. Wähle weniger aus."
 
-#: src/app/thread/[threadId]/index.tsx:144
+#: src/features/chat/tool-run.tsx:177
+msgid "Thought"
+msgstr "Gedanke"
+
+#: src/app/thread/[threadId]/index.tsx:205
 msgid "Thread"
 msgstr "Thread"
 
@@ -2654,7 +2848,7 @@ msgstr "Transkribiert auf"
 #: src/app/thread/[threadId]/diff.tsx:88
 #: src/app/thread/[threadId]/file.tsx:117
 #: src/app/thread/[threadId]/files.tsx:213
-#: src/app/thread/[threadId]/index.tsx:186
+#: src/app/thread/[threadId]/index.tsx:249
 msgid "Try again"
 msgstr "Erneut versuchen"
 
@@ -2717,9 +2911,21 @@ msgstr "Aktualisiere Mood Code auf dem Computer, um Pull Requests hier zu sehen.
 msgid "Update the desktop"
 msgstr "Desktop aktualisieren"
 
+#: src/features/chat/tool-runs.ts:60
+msgid "updated the to-do list"
+msgstr "die To-do-Liste aktualisiert"
+
+#: src/features/chat/tool-runs.ts:157
+msgid "Updated the to-do list"
+msgstr "To-do-Liste aktualisiert"
+
 #: src/app/settings/maintenance.tsx:6
 msgid "Updates"
 msgstr "Updates"
+
+#: src/features/chat/tool-runs.ts:121
+msgid "Updating the to-do list"
+msgstr "Aktualisiere die To-do-Liste"
 
 #: src/app/settings/index.tsx:116
 #: src/app/settings/usage.tsx:79
@@ -2727,11 +2933,11 @@ msgstr "Updates"
 msgid "Usage"
 msgstr "Nutzung"
 
-#: src/features/threads/thread-row.tsx:56
+#: src/features/threads/thread-row.tsx:57
 msgid "Usage limit"
 msgstr "Nutzungslimit"
 
-#: src/features/threads/thread-row.tsx:56
+#: src/features/threads/thread-row.tsx:57
 msgid "Usage limit · {resets}"
 msgstr "Nutzungslimit · {resets}"
 
@@ -2759,6 +2965,18 @@ msgstr "Vorlage des Repositorys verwenden"
 msgid "Use this desktop"
 msgstr "Diesen Desktop verwenden"
 
+#: src/features/chat/tool-runs.ts:65
+msgid "used {server}"
+msgstr "{server} verwendet"
+
+#: src/features/chat/tool-runs.ts:126
+msgid "Using {server}: {title}"
+msgstr "Verwende {server}: {title}"
+
+#: src/features/chat/tool-runs.ts:129
+msgid "Using {title}"
+msgstr "Verwende {title}"
+
 #: src/app/settings/about.tsx:29
 msgid "Versions"
 msgstr "Versionen"
@@ -2781,7 +2999,7 @@ msgstr "Warte auf Genehmigung auf deinem Computer"
 #: src/app/(main)/schedules.tsx:118
 #: src/app/pull/index.tsx:165
 #: src/app/schedule/[scheduleId].tsx:133
-#: src/app/thread/[threadId]/index.tsx:181
+#: src/app/thread/[threadId]/index.tsx:244
 #: src/features/git/git-menu.tsx:40
 msgid "Waiting for the desktop…"
 msgstr "Warte auf den Desktop…"
@@ -2831,14 +3049,18 @@ msgstr "Hat das Repository eine Pull-Request-Vorlage, beginnt die Beschreibung d
 msgid "Whose pull requests"
 msgstr "Wessen Pull Requests"
 
+#: src/features/chat/tool-run.tsx:280
+msgid "Worked for {length}"
+msgstr "{length} gearbeitet"
+
 #: src/app/(main)/inbox.tsx:31
-#: src/app/thread/[threadId]/index.tsx:47
-#: src/features/chat/chat-item.tsx:142
-#: src/features/threads/thread-row.tsx:28
+#: src/app/thread/[threadId]/index.tsx:52
+#: src/features/chat/chat-item.tsx:74
+#: src/features/threads/thread-row.tsx:29
 msgid "Working"
 msgstr "Arbeitet"
 
-#: src/app/thread/[threadId]/index.tsx:47
+#: src/app/thread/[threadId]/index.tsx:52
 msgid "Working · {duration}"
 msgstr "Arbeitet · {duration}"
 
@@ -2857,6 +3079,10 @@ msgstr "Nachricht und Commit laufen…"
 #: src/app/thread/[threadId]/commit.tsx:178
 msgid "Writing…"
 msgstr "Wird geschrieben…"
+
+#: src/features/chat/tool-runs.ts:145
+msgid "Wrote"
+msgstr "Geschrieben"
 
 #: src/features/chat/question-card.tsx:172
 msgid "Your own answer"

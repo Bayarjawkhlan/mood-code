@@ -12,10 +12,11 @@ import {
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
 import { useCapabilities } from '@/features/models/store'
+import { SubThreadContextItems } from '@/features/orchestration/components/sub-thread-menu-items'
 import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { useSplits } from '@/features/splits/store'
 import { useHasRoomForSplit, useIsThreadInSplit } from '@/features/splits/utils'
-import { forkThread } from '@/features/threads/utils'
+import { forkThread, simulateUsageLimit, useRollBack } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import { setThreadArchived, setThreadPinned, setThreadUnread, settleThread } from '@/features/workspace/utils'
@@ -27,8 +28,10 @@ import {
   CheckIcon,
   Columns2Icon,
   FolderIcon,
+  GaugeIcon,
   GitBranchIcon,
   GitForkIcon,
+  HistoryIcon,
   MailIcon,
   MailOpenIcon,
   PinIcon,
@@ -56,7 +59,10 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
   const isInSplit = useIsThreadInSplit(thread.id)
   const openProjectSettings = useSettingsDialog((state) => state.openProject)
   const confirmsDelete = useSettings((state) => state.confirmDeleteThread)
-  const canFork = useCapabilities(thread.agent)?.fork === true
+  const capabilities = useCapabilities(thread.agent)
+  const canFork = capabilities?.fork === true
+  const canRewindChat = capabilities?.rewind === true
+  const rollBack = useRollBack(thread.id)
 
   const [branch, setBranch] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -130,6 +136,7 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
               isRunning={thread.turnStartedAt !== null}
             />
           ) : null}
+          {isRemote ? null : <SubThreadContextItems thread={thread} />}
           <ContextMenuSeparator />
           <ContextMenuItem onSelect={() => setThreadUnread(thread.id, !thread.unread)}>
             {thread.unread ? <MailOpenIcon /> : <MailIcon />}
@@ -143,6 +150,18 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
             <ContextMenuItem disabled={thread.externalId === null || isRemote} onSelect={() => void handleFork()}>
               <GitForkIcon />
               <Trans>Fork thread</Trans>
+            </ContextMenuItem>
+          ) : null}
+          {rollBack ? (
+            <ContextMenuItem disabled={thread.turnStartedAt !== null} onSelect={rollBack}>
+              <HistoryIcon />
+              {canRewindChat ? <Trans>Roll back to start…</Trans> : <Trans>Restore files to the start…</Trans>}
+            </ContextMenuItem>
+          ) : null}
+          {import.meta.env.DEV && thread.environmentId === undefined ? (
+            <ContextMenuItem onSelect={() => simulateUsageLimit(thread.id)}>
+              <GaugeIcon />
+              <Trans>Simulate a usage limit (development)</Trans>
             </ContextMenuItem>
           ) : null}
           <ContextMenuSub>

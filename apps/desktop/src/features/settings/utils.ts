@@ -40,6 +40,8 @@ import {
   SEND_WITH_OPTIONS,
   SETTINGS_SECTIONS,
   SILENCE_STOP_OPTIONS,
+  SUB_THREADS_MAX,
+  SUB_THREAD_DEPTH,
   TERMINAL_GPU_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
@@ -49,6 +51,7 @@ import {
   VOICE_MODELS,
   WORKTREE_INACTIVE_DAYS
 } from './constants'
+import { parseFallbackChain } from './fallback-chain'
 import { DEFAULT_SETTINGS, useSettings } from './store'
 import type { CommitAgent, Settings, SettingsField, SettingsRowDef, SettingsSection, SettingsSectionDef } from './types'
 
@@ -228,6 +231,15 @@ const clampVolume = (value: unknown) =>
 export const clampSettleDays = (value: number) =>
   Math.min(AUTO_SETTLE_DAYS.max, Math.max(AUTO_SETTLE_DAYS.min, Math.round(value)))
 
+const clampTo = (value: unknown, range: { min: number; max: number }, fallback: number) =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(range.max, Math.max(range.min, Math.round(value)))
+    : fallback
+
+export const clampSubThreadsMax = (value: unknown) => clampTo(value, SUB_THREADS_MAX, DEFAULT_SETTINGS.subThreadsMax)
+
+export const clampSubThreadDepth = (value: unknown) => clampTo(value, SUB_THREAD_DEPTH, DEFAULT_SETTINGS.subThreadDepth)
+
 export const clampInactiveDays = (value: number) =>
   Math.min(WORKTREE_INACTIVE_DAYS.max, Math.max(WORKTREE_INACTIVE_DAYS.min, Math.round(value)))
 
@@ -266,6 +278,7 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     diffWordWrap: typeof stored.diffWordWrap === 'boolean' ? stored.diffWordWrap : stored.editorWordWrap === true,
     usageDisplay: optionOr(stored.usageDisplay, USAGE_DISPLAY_OPTIONS, usageDisplay),
     snoozePresets: parseSnoozePresets(stored.snoozePresets),
+    fallbackChain: parseFallbackChain(stored.fallbackChain),
     terminalOptionAsAlt: optionOr(stored.terminalOptionAsAlt, OPTION_AS_ALT_OPTIONS, terminalOptionAsAlt),
     terminalScrollSpeed: optionOr(stored.terminalScrollSpeed, SCROLL_SPEED_OPTIONS, terminalScrollSpeed),
     terminalFastScrollSpeed: optionOr(
@@ -285,6 +298,8 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
       typeof inactiveDays === 'number' && Number.isFinite(inactiveDays)
         ? clampInactiveDays(inactiveDays)
         : DEFAULT_SETTINGS.worktreeInactiveDays,
+    subThreadsMax: clampSubThreadsMax(stored.subThreadsMax),
+    subThreadDepth: clampSubThreadDepth(stored.subThreadDepth),
     codeFontFamily: font || DEFAULT_CODE_FONT,
     interfaceFontFamily: uiFont || DEFAULT_INTERFACE_FONT,
     userThemes: parseUserThemes(stored.userThemes),

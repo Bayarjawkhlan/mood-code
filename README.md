@@ -9,7 +9,8 @@
 [![CI](https://github.com/Bayarjawkhlan/mood-code/actions/workflows/ci.yml/badge.svg)](https://github.com/Bayarjawkhlan/mood-code/actions/workflows/ci.yml)
 [![Releases](https://img.shields.io/github/v/release/Bayarjawkhlan/mood-code?include_prereleases&label=release)](https://github.com/Bayarjawkhlan/mood-code/releases)
 
-[Features](#features) · [Run it](#run-it) · [Repository](#repository) · [Docs](#docs)
+[Features](#features) · [Download](#download) · [Build from source](#build-from-source) · [Repository](#repository) ·
+[Docs](#docs)
 
 </div>
 
@@ -22,7 +23,7 @@ no telemetry.
 ### Agents
 
 - **Many agents, one composer.** Claude Code, Codex, OpenCode, Gemini CLI and Muse Code, plus Cursor, Qwen Code,
-  MiniMax, Grok, Kiro, Kimi, Cline, Pi and any custom ACP agent you add.
+  MiniMax, Grok, Kiro, Kimi, Cline, Pi and any custom ACP agent you add. Ollama runs Claude Code on local models.
 - **Threads in parallel.** Open as many thread splits as fit side by side. Each thread can run in its own git worktree.
 - **Four access levels.** Supervised, Auto-accept edits, Auto and Full access. Approvals and the agent's questions show
   inline.
@@ -51,9 +52,30 @@ no telemetry.
 - **Usage.** Usage meters and a dashboard for Claude and Codex.
 - **Languages.** English and German.
 
-## Run it
+## Download
 
-There's no published release yet. To build from source you need:
+Get the latest build from [GitHub Releases](https://github.com/Bayarjawkhlan/mood-code/releases/latest):
+
+| Platform | File |
+| --- | --- |
+| macOS, Apple silicon | `Mood.Code_<version>_aarch64.dmg` |
+| macOS, Intel | `Mood.Code_<version>_x64.dmg` |
+| Windows x64 | `Mood.Code_<version>_x64-setup.exe` or `.msi` |
+| Linux x64 | `.AppImage`, `.deb` or `.rpm` |
+
+Once installed, the app updates itself from Settings → About.
+
+- The macOS builds aren't signed yet: macOS blocks the first launch until you right-click the app and choose Open.
+- The Windows builds aren't signed either, so SmartScreen warns on the first run.
+- The Linux builds need glibc 2.39 or later (Ubuntu 24.04 and newer).
+- On Intel Macs, dictation offers only the Whisper models: the Parakeet models need ONNX Runtime, which has no Intel
+  Mac build.
+
+The phone app isn't in the App Store or Google Play yet.
+
+## Build from source
+
+You need:
 
 - Node 24 or later
 - pnpm

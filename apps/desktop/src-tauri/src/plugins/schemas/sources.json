@@ -1,0 +1,178 @@
+[
+ {
+  "file": "ava.schema.json",
+  "url": "https://raw.githubusercontent.com/SchemaStore/schemastore/9a94e1924a56546ef6e574467672d6be5a25f2b0/src/schemas/json/ava.json",
+  "project": "https://github.com/SchemaStore/schemastore",
+  "ref": "9a94e1924a56546ef6e574467672d6be5a25f2b0",
+  "license": "Apache-2.0",
+  "sha256": "3b9ce2845ce6d4a2c66139a207892ce6fef08f1fc7bcd9acafa7e476650c27e4"
+ },
+ {
+  "file": "babelrc.schema.json",
+  "url": "https://raw.githubusercontent.com/SchemaStore/schemastore/9a94e1924a56546ef6e574467672d6be5a25f2b0/src/schemas/json/babelrc.json",
+  "project": "https://github.com/SchemaStore/schemastore",
+  "ref": "9a94e1924a56546ef6e574467672d6be5a25f2b0",
+  "license": "Apache-2.0",
+  "sha256": "cffaa36ce6f361d8ff9f1d302cc8c2ed667c349242ffcee7879116072d6d7e02"
+ },
+ {
+  "file": "compose-spec.schema.json",
+  "url": "https://raw.githubusercontent.com/compose-spec/compose-go/304f994b056a8a475425c62b8fa228837c550d5b/schema/compose-spec.json",
+  "project": "https://github.com/compose-spec/compose-go",
+  "ref": "304f994b056a8a475425c62b8fa228837c550d5b",
+  "license": "Apache-2.0",
+  "sha256": "49eb9a1e1de41315949f302f8e6221bb42acd6038977f7c0974e38596ec4cdf6"
+ },
+ {
+  "file": "dependabot-2.0.schema.json",
+  "url": "https://raw.githubusercontent.com/SchemaStore/schemastore/9a94e1924a56546ef6e574467672d6be5a25f2b0/src/schemas/json/dependabot-2.0.json",
+  "project": "https://github.com/SchemaStore/schemastore",
+  "ref": "9a94e1924a56546ef6e574467672d6be5a25f2b0",
+  "license": "Apache-2.0",
+  "sha256": "891027089ecaeaf235ba78fa6ec255542a49465e6cb71ffb92606a2d9edbc1ea"
+ },
+ {
+  "file": "eslintrc.schema.json",
+  "url": "https://raw.githubusercontent.com/SchemaStore/schemastore/9a94e1924a56546ef6e574467672d6be5a25f2b0/src/schemas/json/eslintrc.json",
+  "project": "https://github.com/SchemaStore/schemastore",
+  "ref": "9a94e1924a56546ef6e574467672d6be5a25f2b0",
+  "license": "Apache-2.0",
+  "sha256": "2e7bf9df71bef201db128b6287c9d8b89bad4e7f8aa839d224e9c42141bb4e09"
+ },
+ {
+  "file": "github-action.schema.json",
+  "url": "https://raw.githubusercontent.com/SchemaStore/schemastore/9a94e1924a56546ef6e574467672d6be5a25f2b0/src/schemas/json/github-action.json",
+  "project": "https://github.com/SchemaStore/schemastore",
+  "ref": "9a94e1924a56546ef6e574467672d6be5a25f2b0",
+  "license": "Apache-2.0",
+  "sha256": "e090fca7c184d19acf5823b5e58a9a6c06f8eab447f8c754781dd00b0c8c6b6d"
+ },
+ {
+  "file": "github-workflow.schema.json",
+  "url": "https://raw.githubusercontent.com/SchemaStore/schemastore/9a94e1924a56546ef6e574467672d6be5a25f2b0/src/schemas/json/github-workflow.json",
+  "project": "https://github.com/SchemaStore/schemastore",
+  "ref": "9a94e1924a56546ef6e574467672d6be5a25f2b0",
+  "license": "Apache-2.0",
+  "sha256": "dc7058e3ec7d8bd25530d63120544f2b0b8331c0ca34db0ec0850fe8e8aa5560"
+ },
+ {
+  "file": "gitlab-ci.schema.json",
+  "url": "https://gitlab.com/gitlab-org/gitlab-foss/-/raw/c9f7369a5c6b6c513fc44982e6563ebffd8f0978/app/assets/javascripts/editor/schema/ci.json",
+  "project": "https://gitlab.com/gitlab-org/gitlab-foss",
+  "ref": "c9f7369a5c6b6c513fc44982e6563ebffd8f0978",
+  "license": "MIT",
+  "sha256": "3f18393fb47a450cef45328f9d7dbd080066738cc19ff77bfb3e00ff4211bca8"
+ },
+ {
+  "file": "jsconfig.schema.json",
+  "url": "https://raw.githubusercontent.com/SchemaStore/schemastore/9a94e1924a56546ef6e574467672d6be5a25f2b0/src/schemas/json/jsconfig.json",
+  "project": "https://github.com/SchemaStore/schemastore",
+  "ref": "9a94e1924a56546ef6e574467672d6be5a25f2b0",
+  "license": "Apache-2.0",
+  "sha256": "586309622e0a5651303183e893f3bcee46192f27f0817ad78d0b2ae6e04c0e38"
+ },
+ {
+  "file": "jscpd.schema.json",
+  "url": "https://raw.githubusercontent.com/SchemaStore/schemastore/9a94e1924a56546ef6e574467672d6be5a25f2b0/src/schemas/json/jscpd.json",
+  "project": "https://github.com/SchemaStore/schemastore",
+  "ref": "9a94e1924a56546ef6e574467672d6be5a25f2b0",
+  "license": "Apache-2.0",
+  "sha256": "57a29676d1a84d660803b8e5b6cdcee02400169c66d7589df4965dda83edc1f4"
+ },
+ {
+  "file": "lerna.schema.json",
+  "url": "https://raw.githubusercontent.com/SchemaStore/schemastore/9a94e1924a56546ef6e574467672d6be5a25f2b0/src/schemas/json/lerna.json",
+  "project": "https://github.com/SchemaStore/schemastore",
+  "ref": "9a94e1924a56546ef6e574467672d6be5a25f2b0",
+  "license": "Apache-2.0",
+  "sha256": "415f2beb3f90a6fc8c03b77ac245193135f6951a2f653ab8b98c594e7ab49f30"
+ },
+ {
+  "file": "madge.schema.json",
+  "url": "https://raw.githubusercontent.com/SchemaStore/schemastore/9a94e1924a56546ef6e574467672d6be5a25f2b0/src/schemas/json/madge.json",
+  "project": "https://github.com/SchemaStore/schemastore",
+  "ref": "9a94e1924a56546ef6e574467672d6be5a25f2b0",
+  "license": "Apache-2.0",
+  "sha256": "b6e5ae0126cdfd73dcc1592bc91de0a8f246fde16fe9b7d0c0ad9c8b46b4a034"
+ },
+ {
+  "file": "nodemon.schema.json",
+  "url": "https://raw.githubusercontent.com/SchemaStore/schemastore/9a94e1924a56546ef6e574467672d6be5a25f2b0/src/schemas/json/nodemon.json",
+  "project": "https://github.com/SchemaStore/schemastore",
+  "ref": "9a94e1924a56546ef6e574467672d6be5a25f2b0",
+  "license": "Apache-2.0",
+  "sha256": "94fffab8e3b2ffb8f8a8c704d2d7862d1f7ce24bf17347b713a163e69763709a"
+ },
+ {
+  "file": "package.schema.json",
+  "url": "https://raw.githubusercontent.com/SchemaStore/schemastore/9a94e1924a56546ef6e574467672d6be5a25f2b0/src/schemas/json/package.json",
+  "project": "https://github.com/SchemaStore/schemastore",
+  "ref": "9a94e1924a56546ef6e574467672d6be5a25f2b0",
+  "license": "Apache-2.0",
+  "sha256": "49b18d1292dff6b5ab88f083f6070ad9701deec69dacd2dee58571c6493c918c"
+ },
+ {
+  "file": "partial-eslint-plugins.schema.json",
+  "url": "https://raw.githubusercontent.com/SchemaStore/schemastore/9a94e1924a56546ef6e574467672d6be5a25f2b0/src/schemas/json/partial-eslint-plugins.json",
+  "project": "https://github.com/SchemaStore/schemastore",
+  "ref": "9a94e1924a56546ef6e574467672d6be5a25f2b0",
+  "license": "Apache-2.0",
+  "sha256": "64cb0d70799fccd67e24ae1befd7643a4808c78e383f361b820932aa80a5cf16"
+ },
+ {
+  "file": "pnpm-workspace.schema.json",
+  "url": "https://raw.githubusercontent.com/SchemaStore/schemastore/9a94e1924a56546ef6e574467672d6be5a25f2b0/src/schemas/json/pnpm-workspace.json",
+  "project": "https://github.com/SchemaStore/schemastore",
+  "ref": "9a94e1924a56546ef6e574467672d6be5a25f2b0",
+  "license": "Apache-2.0",
+  "sha256": "14465e0516df610b281920fb3a35ee66c7c6a737d00c354c95325b2375c0ae76"
+ },
+ {
+  "file": "prettierrc.schema.json",
+  "url": "https://raw.githubusercontent.com/SchemaStore/schemastore/9a94e1924a56546ef6e574467672d6be5a25f2b0/src/schemas/json/prettierrc.json",
+  "project": "https://github.com/SchemaStore/schemastore",
+  "ref": "9a94e1924a56546ef6e574467672d6be5a25f2b0",
+  "license": "Apache-2.0",
+  "sha256": "a5f9c7ed250e12c1b5fb7f0a2ae1b03e064513b40be96688cd2517925f42a6f0"
+ },
+ {
+  "file": "quikrun.schema.json",
+  "url": "https://raw.githubusercontent.com/SchemaStore/schemastore/9a94e1924a56546ef6e574467672d6be5a25f2b0/src/schemas/json/quikrun.json",
+  "project": "https://github.com/SchemaStore/schemastore",
+  "ref": "9a94e1924a56546ef6e574467672d6be5a25f2b0",
+  "license": "Apache-2.0",
+  "sha256": "67cf4391e674bd17b77e893e97860d6d0c12f815a777251b65563c72e522b646"
+ },
+ {
+  "file": "semantic-release.schema.json",
+  "url": "https://raw.githubusercontent.com/SchemaStore/schemastore/9a94e1924a56546ef6e574467672d6be5a25f2b0/src/schemas/json/semantic-release.json",
+  "project": "https://github.com/SchemaStore/schemastore",
+  "ref": "9a94e1924a56546ef6e574467672d6be5a25f2b0",
+  "license": "Apache-2.0",
+  "sha256": "8f0c7d830f2e878e319dcdd598015bee0401af6b63390c923a78a81178f9880f"
+ },
+ {
+  "file": "stylelintrc.schema.json",
+  "url": "https://raw.githubusercontent.com/SchemaStore/schemastore/9a94e1924a56546ef6e574467672d6be5a25f2b0/src/schemas/json/stylelintrc.json",
+  "project": "https://github.com/SchemaStore/schemastore",
+  "ref": "9a94e1924a56546ef6e574467672d6be5a25f2b0",
+  "license": "Apache-2.0",
+  "sha256": "e369999cfa1dac3a7fe6e3476d46fcee6e9e82348aedeae0b9c78c2ef39cc65e"
+ },
+ {
+  "file": "tsconfig.schema.json",
+  "url": "https://raw.githubusercontent.com/SchemaStore/schemastore/9a94e1924a56546ef6e574467672d6be5a25f2b0/src/schemas/json/tsconfig.json",
+  "project": "https://github.com/SchemaStore/schemastore",
+  "ref": "9a94e1924a56546ef6e574467672d6be5a25f2b0",
+  "license": "Apache-2.0",
+  "sha256": "71ad60f305bfc680085c45e4b2fe2bad01dd8a9994ac7eb55f10b53dc37209bc"
+ },
+ {
+  "file": "turbo.schema.json",
+  "url": "https://raw.githubusercontent.com/vercel/turborepo/v2.11.14/packages/turbo-types/schemas/schema.json",
+  "project": "https://github.com/vercel/turborepo",
+  "ref": "v2.11.14",
+  "license": "MIT",
+  "sha256": "3ee4735b472ade02fb189e0576266b6beb85088477911fe54b617176924ab590"
+ }
+]

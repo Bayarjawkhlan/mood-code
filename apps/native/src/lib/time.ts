@@ -35,7 +35,11 @@ export function untilTime(t: Translate, at: number, now = Date.now()): string {
 }
 
 export function elapsed(t: Translate, since: number, now = Date.now()): string {
-  const total = Math.max(0, Math.floor((now - since) / 1000))
+  return duration(t, now - since)
+}
+
+export function duration(t: Translate, ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000))
   if (total < 60) return t(msg`${total}s`)
   const minutes = Math.floor(total / 60)
   const seconds = total % 60

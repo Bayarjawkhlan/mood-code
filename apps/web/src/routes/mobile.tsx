@@ -22,7 +22,7 @@ const PairingDiagram = () => (
     data-ui=''
     role='img'
     aria-label='Your phone and your computer connect directly over an encrypted link'
-    className='rounded-3xl border bg-surface p-6 sm:p-8'
+    className='glass-card sm:p-8'
   >
     <div className='flex items-center justify-between gap-3'>
       <div className='flex flex-col items-center gap-3'>
@@ -69,7 +69,7 @@ const MobilePage = () => (
             and check your Inbox away from your desk. Store links will be on this page when it ships.
           </p>
           <div className='mt-8 flex enter flex-col gap-3 sm:flex-row' style={{ animationDelay: '180ms' }}>
-            <Link to='/download' className='btn-primary px-5'>
+            <Link to='/download' className='btn-primary btn-lg'>
               Download the desktop app
             </Link>
           </div>

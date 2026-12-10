@@ -4,6 +4,7 @@ pub mod icons;
 pub mod migrate;
 pub mod npm;
 pub mod probe;
+pub mod schemas;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -43,7 +44,7 @@ pub struct ToolInfo {
     name: &'static str,
     roles: &'static [Role],
     kind: Kind,
-    // None when there is no build for this Mac.
+    // None when there is no build for this platform.
     size: Option<u64>,
     version: Option<String>,
     needs: Option<Needs>,
@@ -170,7 +171,7 @@ pub async fn plugins_status(app: AppHandle, ids: Vec<String>) -> AppResult<Vec<P
     let plugins: Vec<&'static Plugin> = ids
         .iter()
         .filter_map(|id| catalog::plugin(id))
-        .filter(|plugin| plugin.wave == 1)
+        .filter(|plugin| !plugin.is_planned())
         .collect();
     let dir = plugins_dir(&app)?;
     let mut probes = tokio::task::JoinSet::new();
@@ -256,7 +257,7 @@ pub(crate) async fn install_tool(
     match &tool.install {
         Install::Download(download) => {
             let release = download.release().ok_or_else(|| {
-                AppError::msg(format!("{} has no build for this Mac.", tool.name))
+                AppError::msg(format!("{} has no build for this computer.", tool.name))
             })?;
             download::install(&root, release, on_progress).await?;
         }
@@ -511,7 +512,8 @@ mod tests {
         let info: Vec<ToolInfo> = rust.tools.iter().map(tool_info).collect();
         assert_eq!(info[0].commands, ["rustup component add rustfmt"]);
         assert_eq!(info[0].uninstall, Some("rustup component remove rustfmt"));
-        assert!(info[1].size.is_some_and(|size| size > 10_000_000));
+        let released = matches!(&rust.tools[1].install, Install::Download(download) if download.release().is_some());
+        assert_eq!(info[1].size.is_some_and(|size| size > 10_000_000), released);
         assert!(matches!(info[1].kind, Kind::Download));
     }
 }

@@ -1,6 +1,7 @@
 import { t } from '@lingui/core/macro'
 import type { Options, Plugin } from 'prettier'
 import { toast } from 'sonner'
+import { leftOutFormatterPlugins } from '@/features/plugins/filter'
 import { usePlugins } from '@/features/plugins/store'
 import { useSettings } from '@/features/settings/store'
 import { ipc } from '@/lib/ipc'
@@ -36,21 +37,10 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path
 
-// A formatter left out of an installed plugin is skipped like a switched-off one; the user formats that language
-// another way.
-const leftOutFormatters = () => {
-  const { installed } = usePlugins.getState()
-  return FORMATTER_TOOLS.filter((tool) => {
-    const { plugin, tool: id } = FORMATTER_CATALOG[tool]
-    const included = installed[plugin]?.tools
-    return included !== undefined && !included.includes(id)
-  })
-}
-
 const formatterConfig = (): FormatterConfig => {
   const { customFormatters, disabledFormatters, useProjectFormatter } = useSettings.getState()
-  const disabled = [...new Set([...disabledFormatters, ...leftOutFormatters()])]
-  return { custom: customFormatters, disabled, useProject: useProjectFormatter }
+  const leftOut = leftOutFormatterPlugins(usePlugins.getState().installed)
+  return { custom: customFormatters, disabled: disabledFormatters, useProject: useProjectFormatter, leftOut }
 }
 
 // A missing tool is toasted once per run, so format on save does not toast on every save.

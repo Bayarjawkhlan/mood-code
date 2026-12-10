@@ -79,6 +79,72 @@ export type WorktreeState = { exists: boolean; uncommitted: number; unmerged: nu
 
 export type WorktreeMergeResult = { base: string; commit: string }
 
+// `base` is what the sub-thread's branch merges into: the parent's branch, or its commit on a detached HEAD.
+export type SubWorktree = CreatedWorktree & { base: string }
+
+export type MergedIntoParent = { files: number }
+
+export type SubThreadWorkspace = 'own' | 'shared'
+
+// Mirrors `orchestration::policy`.
+export type ProviderReason =
+  | { kind: 'parent' }
+  | { kind: 'namedInPrompt'; word: string }
+  | { kind: 'otherProvidersAllowed' }
+
+export type AccountReason =
+  | { kind: 'onlyAccount' }
+  | { kind: 'mostRoom'; fiveHourLeft: number | null; weeklyLeft: number | null }
+
+export type PickReason = { provider: ProviderReason; account: AccountReason }
+
+export type SubThreadPlanRequest = {
+  parentInstanceId: string
+  parentKind: AgentKind
+  parentAccess: Access
+  parentDepth: number
+  running: number
+  limits: { maxRunning: number; maxDepth: number; otherProviders: boolean }
+  workspace: SubThreadWorkspace
+  hint: string | null
+  latestPrompt: string
+  accounts: Array<{ instanceId: string; kind: AgentKind; windows: Array<UsageWindow> }>
+  now: number
+}
+
+export type SubThreadPlan =
+  | {
+      type: 'start'
+      instanceId: string
+      kind: AgentKind
+      reason: PickReason
+      access: Access
+      depth: number
+      queued: boolean
+    }
+  | { type: 'refused'; reason: string }
+
+type SubThreadOutcome = 'done' | 'failed' | 'stopped'
+
+export type SubThreadResultRequest = {
+  threadId: string
+  title: string
+  outcome: SubThreadOutcome
+  reply: string | null
+  parentRunning: boolean
+  wake: boolean
+}
+
+type SubThreadWake = 'now' | 'afterTurn' | 'off'
+
+export type SubThreadResultPost = { text: string; wake: SubThreadWake }
+
+type ThreadToolName = 'thread_create' | 'thread_send' | 'thread_read' | 'thread_wait' | 'thread_list'
+
+export type ThreadToolCall = { callId: number; threadId: string; tool: ThreadToolName; args: unknown }
+
+export type ThreadToolReply = { text: string; isError: boolean }
+
 export type WorktreeEntry = {
   path: string
   branch: string | null
@@ -539,12 +605,17 @@ export type AttachedPath = { path: string; name: string; isDir: boolean; size: n
 
 export type SubagentStatus = 'running' | 'done' | 'failed' | 'stopped'
 
+// Both texts are null when the change was too big to keep.
+export type ToolEdit = { path: string; oldText: string | null; newText: string | null }
+
 export type SessionEvent =
   | { type: 'started'; providerSessionId: string }
   | { type: 'textDelta'; text: string; parentToolUseId: string | null }
   | { type: 'text'; text: string; parentToolUseId: string | null }
   | { type: 'tool'; id: string; name: string; detail: string; parentToolUseId: string | null }
   | { type: 'toolResult'; id: string; output: string; isError: boolean }
+  | { type: 'toolEdits'; id: string; edits: Array<ToolEdit> }
+  | { type: 'thinking'; text: string; parentToolUseId: string | null }
   | { type: 'subagent'; id: string; name: string; description: string; status: SubagentStatus }
   | { type: 'turnDone'; ok: boolean; stopped: boolean; costUsd: number | null; durationMs: number | null }
   | { type: 'usage'; account: AccountRef; windows: Array<UsageWindow> }
@@ -572,6 +643,8 @@ export type OpenSessionRequest = {
   memory: MemoryRequest | null
   // Whether the thread's agent gets the simulator tools; Rust also checks that Xcode or the Android SDK is there.
   simulators: boolean
+  // Whether the thread's agent gets the thread tools (thread_create, thread_send, thread_read, thread_wait, thread_list).
+  threads: boolean
 }
 
 type MemoryProject = { name: string; path: string }
@@ -659,9 +732,24 @@ export type FormatterTool =
   | 'shfmt'
   | 'rubocop'
   | 'phpCsFixer'
+  | 'dartFormat'
+  | 'stylua'
+  | 'mixFormat'
+  | 'zigFmt'
+  | 'scalafmt'
+  | 'ormolu'
+  | 'sqlFormatter'
+  | 'taplo'
+  | 'terraformFmt'
 // `fileTypes` holds extensions with their dot (`.ts`) and exact file names (`Dockerfile`).
 export type CustomFormatter = { id: string; name: string; fileTypes: Array<string>; command: string; enabled: boolean }
-export type FormatterConfig = { custom: Array<CustomFormatter>; disabled: Array<FormatterTool>; useProject: boolean }
+// `leftOut` are installed plugins whose formatter the user left out.
+export type FormatterConfig = {
+  custom: Array<CustomFormatter>
+  disabled: Array<FormatterTool>
+  useProject: boolean
+  leftOut: Array<string>
+}
 export type FormatterRoute =
   | { source: 'project'; name: string }
   | { source: 'custom'; name: string }
@@ -677,9 +765,24 @@ export type ProjectFormatterInfo = { name: string; path: string }
 
 type PluginCategory = 'language' | 'iconTheme'
 export type PluginRole = 'formatter' | 'languageServer' | 'linter' | 'icons'
-export type PluginNeeds = 'go' | 'rust' | 'jdk' | 'jdk21' | 'dotnet' | 'ruby' | 'php' | 'node' | 'xcode'
+export type PluginNeeds =
+  | 'go'
+  | 'rust'
+  | 'jdk'
+  | 'jdk21'
+  | 'dotnet'
+  | 'ruby'
+  | 'php'
+  | 'node'
+  | 'xcode'
+  | 'dart'
+  | 'elixir'
+  | 'zig'
+  | 'coursier'
+  | 'ghcup'
+  | 'terraform'
 type PluginToolKind = 'bundled' | 'download' | 'npm' | 'toolchain' | 'system' | 'planned'
-// `size` is null when there is no build for this Mac; toolchain and system tools have size 0.
+// `size` is null when there is no build for this platform; toolchain and system tools have size 0.
 export type PluginToolInfo = {
   id: string
   name: string
@@ -733,6 +836,8 @@ export type LspServerInfo = {
   path: string
   typescript: LspTypescriptInfo | null
   initializationOptions: unknown
+  // Pushed with `workspace/didChangeConfiguration` and read by section for `workspace/configuration`; null for none.
+  settings: Record<string, unknown> | null
 }
 // `line` and `column` are 1-based, as linters report them.
 export type LintDiagnostic = {
@@ -1033,6 +1138,20 @@ export type EnvironmentMessage =
   | { type: 'status'; id: string; status: EnvironmentStatus }
   | { type: 'event'; id: string; event: RemoteEvent }
 
+export type SnapshotRef = { type: 'turn'; turn: number } | { type: 'checkpoint'; turnId: string }
+
+export type TakenSnapshot = { skipped: Array<{ path: string; bytes: number }> }
+
+export type HandoffRequest = {
+  root: string | null
+  threadId: string
+  from: string
+  reason: 'usageLimit' | 'switchBack'
+  prompts: Array<string>
+  replies: Array<string>
+  interrupted: string | null
+}
+
 export const ipc = {
   fontsList: () => invoke<Array<FontFamily>>('fonts_list'),
   themesSearch: (query: string, sort: ThemeSort) => invoke<Array<ThemeExtension>>('themes_search', { query, sort }),
@@ -1084,6 +1203,17 @@ export const ipc = {
   worktreeCleanup: (root: string, worktrees: Array<string>, mergedOnly: boolean) =>
     invoke<Array<string>>('worktree_cleanup', { root, worktrees, mergedOnly }),
   worktreeState: (path: string, base: string | null) => invoke<WorktreeState>('worktree_state', { path, base }),
+  // A worktree for a sub-thread from a snapshot of its parent's folder, uncommitted and untracked work included.
+  worktreeFromParent: (
+    parent: string,
+    projectId: string,
+    subThreadId: string,
+    branch: string,
+    location: string | null
+  ) => invoke<SubWorktree>('worktree_from_parent', { parent, projectId, subThreadId, branch, location }),
+  // Applies the sub-thread's changes since its start (or its last merge) to the parent's folder, uncommitted.
+  worktreeMergeIntoParent: (parent: string, path: string, subThreadId: string) =>
+    invoke<MergedIntoParent>('worktree_merge_into_parent', { parent, path, subThreadId }),
   worktreeMerge: (root: string, path: string, branch: string, base: string, squash: boolean, message: string) =>
     invoke<WorktreeMergeResult>('worktree_merge', { root, path, branch, base, squash, message }),
   // Without `force` a worktree with uncommitted changes is refused; the branch goes only when it is merged.
@@ -1159,6 +1289,7 @@ export const ipc = {
   sessionSideQuestion: (sessionId: string, question: string) =>
     invoke<string>('session_side_question', { sessionId, question }),
   // Fails while a turn runs. `sessionOpen` with another account moves the session the same way.
+  handoffBuild: (request: HandoffRequest) => invoke<string>('handoff_build', { request }),
   sessionMoveAccount: (sessionId: string, account: AccountRef) =>
     invoke<SessionInfo>('session_move_account', { sessionId, account }),
   sessionClose: (sessionId: string) => invoke<void>('session_close', { sessionId }),
@@ -1186,12 +1317,12 @@ export const ipc = {
   limitResumeClear: (threadId: string) => invoke<void>('limit_resume_clear', { threadId }),
   onLimitResumeDue: (handler: (threadId: string) => void) =>
     listen<string>('limit-resume-due', (event) => handler(event.payload)),
-  // `turnId` is the app's message id of the prompt about to run; null when `root` is not a git repository.
-  checkpointCreate: (root: string, threadId: string, turnId: string) =>
-    invoke<string | null>('checkpoint_create', { root, threadId, turnId }),
-  checkpointRestore: (root: string, threadId: string, turnId: string) =>
-    invoke<void>('checkpoint_restore', { root, threadId, turnId }),
-  checkpointsPrune: (root: string, threadId: string) => invoke<void>('checkpoints_prune', { root, threadId }),
+  // Null when `root` is not a git repository.
+  snapshotTake: (root: string, threadId: string, turn: number) =>
+    invoke<TakenSnapshot | null>('snapshot_take', { root, threadId, turn }),
+  snapshotRestore: (root: string, threadId: string, snapshot: SnapshotRef) =>
+    invoke<void>('snapshot_restore', { root, threadId, snapshot }),
+  snapshotsPrune: (root: string, threadId: string) => invoke<void>('snapshots_prune', { root, threadId }),
   voiceModels: () => invoke<Array<VoiceModelInfo>>('voice_models'),
   voiceModelDownload: (id: string, onProgress: (progress: VoiceDownloadProgress) => void) => {
     const channel = new Channel<VoiceDownloadProgress>()
@@ -1378,6 +1509,14 @@ export const ipc = {
     return invoke<void>('remote_attach', { onMessage: channel })
   },
   remoteReply: (dispatchId: number, outcome: Outcome) => invoke<void>('remote_reply', { dispatchId, outcome }),
+  threadsAttach: (onCall: (call: ThreadToolCall) => void) => {
+    const channel = new Channel<ThreadToolCall>()
+    channel.onmessage = onCall
+    return invoke<void>('threads_attach', { onCall: channel })
+  },
+  threadsReply: (callId: number, reply: ThreadToolReply) => invoke<void>('threads_reply', { callId, reply }),
+  threadsPlan: (request: SubThreadPlanRequest) => invoke<SubThreadPlan>('threads_plan', { request }),
+  threadsResult: (request: SubThreadResultRequest) => invoke<SubThreadResultPost>('threads_result', { request }),
   remotePublish: (events: Array<RemoteEvent>) => invoke<void>('remote_publish', { events }),
   remoteFileList: (root: string, path: string) => invoke<Outcome>('remote_file_list', { root, path }),
   remoteFileRead: (root: string, path: string, maxBytes: number | null) =>

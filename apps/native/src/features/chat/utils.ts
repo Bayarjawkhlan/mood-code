@@ -1,0 +1,142 @@
+import { msg, plural } from '@lingui/core/macro'
+import type { ChatItemView, SubThreadStatus, SubThreadView } from '@mood-code/protocol'
+
+import type { Translate } from '@/locales/i18n'
+
+import { type RunItem, isRunItem } from './tool-runs'
+
+export type SubagentItem = Extract<ChatItemView, { kind: 'subThread' }>
+
+export type ChatRow =
+  | { kind: 'item'; id: string; item: ChatItemView }
+  | { kind: 'subagents'; id: string; members: SubagentItem[] }
+  | { kind: 'run'; id: string; items: RunItem[] }
+  | { kind: 'work'; id: string; durationMs: number | null; rows: ChatRow[] }
+
+function isSubagent(item: ChatItemView): item is SubagentItem {
+  return item.kind === 'subThread' && item.subKind === 'subagent'
+}
+
+// Rows oldest first. A run and a group are keyed by their oldest member, so the key holds while newer ones join.
+function segmentRows(items: readonly ChatItemView[]): ChatRow[] {
+  const rows: ChatRow[] = []
+  let subagents: SubagentItem[] = []
+  const flush = () => {
+    const [oldest] = subagents
+    if (subagents.length > 1 && oldest) rows.push({ kind: 'subagents', id: oldest.id, members: subagents })
+    else for (const item of subagents) rows.push({ kind: 'item', id: item.id, item })
+    subagents = []
+  }
+  for (const item of items) {
+    if (isSubagent(item)) {
+      subagents.push(item)
+      continue
+    }
+    flush()
+    const last = rows.at(-1)
+    if (!isRunItem(item)) rows.push({ kind: 'item', id: item.id, item })
+    else if (last?.kind === 'run') last.items.push(item)
+    else rows.push({ kind: 'run', id: item.id, items: [item] })
+  }
+  flush()
+  return rows
+}
+
+// The desktop marks a prompt whose finished turn folds; everything before the turn's last reply goes under it.
+function turnRows(prompt: ChatItemView | null, items: readonly ChatItemView[]): ChatRow[] {
+  const fold = prompt?.kind === 'user' ? prompt.workFold : undefined
+  const head = prompt ? segmentRows([prompt]) : []
+  const reply = items.findLastIndex((item) => item.kind === 'assistant')
+  if (!prompt || !fold || reply <= 0) return [...head, ...segmentRows(items)]
+  const work: ChatRow = {
+    kind: 'work',
+    id: `work-${prompt.id}`,
+    durationMs: fold.durationMs ?? null,
+    rows: segmentRows(items.slice(0, reply))
+  }
+  return [...head, work, ...segmentRows(items.slice(reply))]
+}
+
+// Takes and returns the inverted list's order, newest first; rows inside a run, group or fold are oldest first.
+export function chatRows(newestFirst: readonly ChatItemView[]): ChatRow[] {
+  const rows: ChatRow[] = []
+  let prompt: ChatItemView | null = null
+  let items: ChatItemView[] = []
+  for (const item of newestFirst.slice().reverse()) {
+    if (item.kind !== 'user') {
+      items.push(item)
+      continue
+    }
+    rows.push(...turnRows(prompt, items))
+    prompt = item
+    items = []
+  }
+  rows.push(...turnRows(prompt, items))
+  return rows.reverse()
+}
+
+// `newestFirst` is the inverted list's rows; the current turn is everything before its newest prompt.
+export function firstTurnSubagentIndex(newestFirst: readonly ChatRow[]): number | null {
+  let found: number | null = null
+  for (const [index, row] of newestFirst.entries()) {
+    if (row.kind === 'item' && row.item.kind === 'user') break
+    if (row.kind === 'subagents' || (row.kind === 'item' && isSubagent(row.item))) found = index
+  }
+  return found
+}
+
+const SUMMARY_ORDER: SubThreadStatus[] = ['running', 'done', 'failed', 'stopped']
+
+export function subagentCounts(members: readonly SubagentItem[]) {
+  return SUMMARY_ORDER.map((status) => ({
+    status,
+    count: members.filter((member) => member.status === status).length
+  })).filter(({ count }) => count > 0)
+}
+
+export function subagentCountText(t: Translate, status: SubThreadStatus, count: number) {
+  switch (status) {
+    case 'running':
+      return t(msg`${plural(count, { one: '# working', other: '# working' })}`)
+    case 'done':
+      return t(msg`${plural(count, { one: '# done', other: '# done' })}`)
+    case 'failed':
+      return t(msg`${plural(count, { one: '# failed', other: '# failed' })}`)
+    case 'stopped':
+      return t(msg`${plural(count, { one: '# stopped', other: '# stopped' })}`)
+  }
+}
+
+export function subagentsLabel(t: Translate, count: number) {
+  return t(msg`${plural(count, { one: '# subagent', other: '# subagents' })}`)
+}
+
+export function subagentGroupLabel(t: Translate, members: readonly SubagentItem[]) {
+  const label = subagentsLabel(t, members.length)
+  const summary = subagentCounts(members)
+    .map(({ status, count }) => subagentCountText(t, status, count))
+    .join(', ')
+  return t(msg`${label}: ${summary}`)
+}
+
+// Status comes from the chat item, which updates live; times come from the thread detail, which may lag behind.
+export function subagentElapsed(status: SubThreadStatus, view: SubThreadView | undefined, now: number) {
+  if (!view) return null
+  if (status === 'running') return now - view.createdAt
+  return view.endedAt === null ? null : view.endedAt - view.createdAt
+}
+
+export function subagentGroupElapsed(
+  members: readonly SubagentItem[],
+  views: ReadonlyMap<string, SubThreadView>,
+  now: number
+) {
+  const times = members.map((member) => views.get(member.subThreadId))
+  if (times.some((view) => view === undefined)) return null
+  const known = times.filter((view) => view !== undefined)
+  const start = Math.min(...known.map((view) => view.createdAt))
+  if (members.some((member) => member.status === 'running')) return now - start
+  const ends = known.map((view) => view.endedAt)
+  if (ends.some((end) => end === null)) return null
+  return Math.max(...ends.map((end) => end ?? start)) - start
+}

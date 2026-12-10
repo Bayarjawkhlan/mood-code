@@ -2,6 +2,7 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { Fragment, useMemo } from 'react'
 import type { ComponentProps, KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import type { ExtraProps } from 'react-markdown'
+import { isInside, relativeTo } from '@/features/files/paths'
 import type { ResolvedPath } from '@/lib/ipc'
 import type { PathRef, PathScope } from '../types'
 import { openResolvedPath, parsePathRef, usePathScope, usePathTarget } from '../utils'
@@ -91,13 +92,20 @@ export const InlineCodePath = ({ className, children, node: _node, ...props }: C
   )
 }
 
+// macOS reports /tmp and /var paths under /private, while a thread folder may be stored without it.
+const shownPath = (text: string, root: string | null) => {
+  if (!root) return text
+  const inside = [root, `/private${root}`].find((candidate) => isInside(candidate, text) && candidate !== text)
+  return inside ? relativeTo(inside, text) : text
+}
+
 const DetailPath = ({ text }: { text: string }) => {
   const link = usePathLink(text)
 
   if (!link) return text
   return (
     <PathAnchor target={link.target} pathRef={link.pathRef} scope={link.scope}>
-      {text}
+      {shownPath(text, link.scope?.root ?? null)}
     </PathAnchor>
   )
 }
@@ -113,3 +121,30 @@ export const ToolDetailPaths = ({ detail }: { detail: string }) => (
     ))}
   </span>
 )
+
+// A grep line is `path:line:text`; only its path part becomes a link.
+const OutputLine = ({ line }: { line: string }) => {
+  const match = /^(\S+?(?::\d+)?)((?::|\s).*)?$/.exec(line)
+  const head = match?.[1] ?? line
+  const link = usePathLink(head)
+
+  if (!link) return line
+  return (
+    <>
+      <PathAnchor target={link.target} pathRef={link.pathRef} scope={link.scope}>
+        {head}
+      </PathAnchor>
+      {match?.[2] ?? ''}
+    </>
+  )
+}
+
+export const OutputPaths = ({ output, maxLines }: { output: string; maxLines: number }) =>
+  output
+    .split('\n')
+    .slice(0, maxLines)
+    .map((line, index) => (
+      <div key={index} className='min-h-lh'>
+        <OutputLine line={line} />
+      </div>
+    ))

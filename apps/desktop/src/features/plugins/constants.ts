@@ -35,7 +35,25 @@ export const NEEDS: Record<PluginNeeds, { name: string; command: string | null; 
   ruby: { name: 'Ruby', command: 'brew install ruby', url: 'https://www.ruby-lang.org/en/downloads/' },
   php: { name: 'PHP', command: 'brew install php', url: 'https://www.php.net/downloads' },
   node: { name: 'Node.js', command: 'brew install node', url: 'https://nodejs.org' },
-  xcode: { name: 'Xcode', command: 'xcode-select --install', url: 'https://developer.apple.com/xcode/' }
+  xcode: { name: 'Xcode', command: 'xcode-select --install', url: 'https://developer.apple.com/xcode/' },
+  dart: { name: 'Dart SDK', command: 'brew install dart-sdk', url: 'https://dart.dev/get-dart' },
+  elixir: { name: 'Elixir', command: 'brew install elixir', url: 'https://elixir-lang.org/install.html' },
+  zig: { name: 'Zig', command: 'brew install zig', url: 'https://ziglang.org/download/' },
+  coursier: {
+    name: 'Coursier',
+    command: 'brew install coursier',
+    url: 'https://get-coursier.io/docs/cli-installation'
+  },
+  ghcup: {
+    name: 'GHCup',
+    command: "curl --proto '=https' --tlsv1.2 -sSf https://get-ghcup.haskell.org | sh",
+    url: 'https://www.haskell.org/ghcup/'
+  },
+  terraform: {
+    name: 'Terraform',
+    command: 'brew tap hashicorp/tap && brew install hashicorp/tap/terraform',
+    url: 'https://developer.hashicorp.com/terraform/install'
+  }
 }
 
 export const DESCRIPTIONS: Record<string, MessageDescriptor> = {
@@ -51,20 +69,20 @@ export const DESCRIPTIONS: Record<string, MessageDescriptor> = {
   ruby: msg`RuboCop formats and lints; ruby-lsp for errors and definitions.`,
   php: msg`PHP CS Fixer, Intelephense, and PHPStan on save.`,
   shell: msg`shfmt, bash-language-server and ShellCheck.`,
-  dart: msg`dart format and the Dart analysis server.`,
-  lua: msg`StyLua and lua-language-server.`,
-  elixir: msg`mix format, ElixirLS and Credo.`,
-  zig: msg`zig fmt and ZLS.`,
-  scala: msg`scalafmt and Metals.`,
-  haskell: msg`Ormolu and haskell-language-server.`,
-  sql: msg`sql-formatter and sqls.`,
-  'html-css': msg`Prettier and the HTML and CSS language servers.`,
-  json: msg`Prettier and the JSON language server.`,
-  yaml: msg`Prettier and yaml-language-server.`,
-  toml: msg`Taplo, for formatting and errors.`,
-  markdown: msg`Prettier and marksman.`,
-  terraform: msg`terraform fmt, terraform-ls and tflint.`,
-  dockerfile: msg`dockerfile-language-server and hadolint.`,
+  dart: msg`dart format and the Dart analysis server, both from your Dart or Flutter SDK.`,
+  lua: msg`StyLua, and lua-language-server for errors, hovers and completions.`,
+  elixir: msg`mix format, the Expert language server, and Credo on save when the project uses it.`,
+  zig: msg`zig fmt from your Zig install, and ZLS for errors and hovers.`,
+  scala: msg`scalafmt, and Metals installed with Coursier.`,
+  haskell: msg`Ormolu, and haskell-language-server installed with GHCup.`,
+  sql: msg`sql-formatter, and sqls for completions.`,
+  'html-css': msg`Prettier, and the HTML and CSS language servers for errors, hovers and completions.`,
+  json: msg`Prettier, and the JSON language server with schemas for common config files.`,
+  yaml: msg`Prettier, and yaml-language-server with schemas for GitHub workflows, Compose and more.`,
+  toml: msg`Taplo, for formatting, errors and hovers.`,
+  markdown: msg`Prettier, and marksman for links, headings and Go to Definition.`,
+  terraform: msg`terraform fmt, terraform-ls for errors and hovers, and TFLint on save.`,
+  dockerfile: msg`dockerfile-language-server for errors and hovers, and hadolint on save.`,
   'catppuccin-icons': msg`Soft pastel file and folder icons, Mocha on dark themes and Latte on light ones.`,
   symbols: msg`A small, quiet set of file and folder icons.`,
   'vscode-icons': msg`The long-standing VS Code icon set, with icons for almost every file type.`,

@@ -10,8 +10,17 @@ import { useSettings } from '@/features/settings/store'
 import { projectRootOf } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import type { LintDiagnostic, LspEvent, LspServerInfo } from '@/lib/ipc'
-import { LANGUAGE_PLUGINS, REQUEST_TIMEOUT_MS, SAVE_LINTERS, SERVERS, SYNC_DELAY_MS } from './constants'
 import {
+  LANGUAGE_PLUGINS,
+  REQUEST_CANCELLED,
+  REQUEST_TIMEOUT_MS,
+  SAVE_LINTERS,
+  SERVERS,
+  SERVER_TOOLS,
+  SYNC_DELAY_MS
+} from './constants'
+import {
+  configurationSection,
   definitionTargets,
   languageIdOf,
   mapDiagnostics,
@@ -26,10 +35,14 @@ import type {
   DefinitionTarget,
   EditorDiagnostic,
   HoverContent,
+  LspCompletionContext,
+  LspCompletionItem,
+  LspCompletionList,
   LspDiagnostic,
   LspHover,
   LspLocation,
-  LspLocationLink
+  LspLocationLink,
+  LspSignatureHelp
 } from './types'
 
 type FileUpdate = ReturnType<Workspace['syncFiles']>[number]
@@ -139,6 +152,7 @@ class DocumentWorkspace extends Workspace {
 type Connection = {
   root: string
   server: string
+  settings: Record<string, unknown> | null
   client: LSPClient | null
   workspace: DocumentWorkspace | null
   syncTimer: ReturnType<typeof setTimeout> | undefined
@@ -156,7 +170,13 @@ export const parseConnectionKey = (key: string) => {
 
 export const serverName = (server: string) => SERVERS.find((item) => item.id === server)?.name ?? server
 
-const toolOf = (server: string) => server.slice(server.indexOf('/') + 1)
+const toolOf = (server: string) => SERVER_TOOLS[server] ?? server.slice(server.indexOf('/') + 1)
+
+const servesLanguage = (item: (typeof SERVERS)[number], languageId: string) => {
+  if (!('languages' in item)) return true
+  const languages: ReadonlyArray<string> = item.languages
+  return languages.includes(languageId)
+}
 
 const isMain = (server: string) => SERVERS.find((item) => item.id === server)?.isMain === true
 
@@ -168,7 +188,9 @@ type Installed = ReturnType<typeof usePlugins.getState>['installed']
 const serversOf = (languageId: string, installed: Installed) => {
   const plugin = LANGUAGE_PLUGINS[languageId]
   const tools = plugin ? (installed[plugin]?.tools ?? []) : []
-  return SERVERS.filter((item) => item.id.startsWith(`${plugin}/`) && tools.includes(toolOf(item.id)))
+  return SERVERS.filter(
+    (item) => item.id.startsWith(`${plugin}/`) && tools.includes(toolOf(item.id)) && servesLanguage(item, languageId)
+  )
     .sort((a, b) => Number(b.isMain) - Number(a.isMain))
     .map((item): string => item.id)
 }
@@ -231,10 +253,13 @@ const serverSettings = (server: string, root: string) => {
 type ServerRequest = { id: number | string; method: string; params?: { items?: Array<unknown> } }
 
 // The CodeMirror client answers every server request with "method not found"; these servers need a real answer.
-const answerRequest = (server: string, root: string, request: ServerRequest): unknown => {
+const answerRequest = (connection: Connection, request: ServerRequest): unknown => {
+  const { server, root, settings } = connection
   switch (request.method) {
     case 'workspace/configuration':
-      return (request.params?.items ?? []).map(() => serverSettings(server, root))
+      return (request.params?.items ?? []).map((item) =>
+        settings ? configurationSection(settings, item) : serverSettings(server, root)
+      )
     case 'workspace/workspaceFolders':
       return [workspaceFolder(root)]
     case 'client/registerCapability':
@@ -259,7 +284,8 @@ const serverRequest = (body: string): ServerRequest | null => {
 }
 
 // One request in flight at a time keeps the server's messages in order; messages sent meanwhile go in the next batch.
-const createTransport = (root: string, server: string) => {
+const createTransport = (connection: Connection) => {
+  const { root, server } = connection
   const handlers = new Set<(message: string) => void>()
   let queue: Array<string> = []
   let flushing = false
@@ -292,7 +318,13 @@ const createTransport = (root: string, server: string) => {
   }
   const receive = (body: string) => {
     const request = server === 'typescript/typescript-language-server' ? null : serverRequest(body)
-    const answer = request ? answerRequest(server, root, request) : undefined
+    // The JSON and YAML servers ask here for every schema not on disk; Mood Code never downloads one.
+    if (request?.method === 'vscode/content') {
+      const message = t`Mood Code uses only its bundled schemas and does not download others.`
+      transport.send(JSON.stringify({ jsonrpc: '2.0', id: request.id, error: { code: -32803, message } }))
+      return
+    }
+    const answer = request ? answerRequest(connection, request) : undefined
     if (request && answer !== undefined) {
       transport.send(JSON.stringify({ jsonrpc: '2.0', id: request.id, result: answer }))
       return
@@ -342,21 +374,39 @@ const connectClient = (connection: Connection, info: LspServerInfo, transport: T
     extensions: [
       {
         clientCapabilities: {
-          textDocument: { publishDiagnostics: { versionSupport: true, tagSupport: { valueSet: [1, 2] } } }
+          textDocument: {
+            publishDiagnostics: { versionSupport: true, tagSupport: { valueSet: [1, 2] } },
+            completion: {
+              completionItem: {
+                labelDetailsSupport: true,
+                resolveSupport: { properties: ['detail', 'documentation', 'additionalTextEdits'] }
+              }
+            }
+          }
         }
       }
     ]
   })
   connection.client = client
   client.connect(transport)
+  const { settings } = info
+  if (!settings) return
+  client.initializing
+    .then(() => {
+      if (connection.client !== client) return
+      // yaml-language-server then asks the editor for http schemas, which it refuses, instead of fetching them.
+      if (connection.server === 'yaml/yaml-language-server') client.notification('yaml/registerContentRequest', {})
+      client.notification('workspace/didChangeConfiguration', { settings })
+    })
+    .catch((error: unknown) => console.error('Could not configure the language server', error))
 }
 
 const startServer = async (root: string, server: string, path: string) => {
   const key = connectionKey(server, root)
-  const connection: Connection = { root, server, client: null, workspace: null, syncTimer: undefined }
+  const connection: Connection = { root, server, settings: null, client: null, workspace: null, syncTimer: undefined }
   connections.set(key, connection)
   setServer(key, { kind: 'starting', download: null })
-  const { transport, receive } = createTransport(root, server)
+  const { transport, receive } = createTransport(connection)
   const isCurrent = () => connections.get(key) === connection
   const handleEvent = (event: LspEvent) => {
     if (!isCurrent()) return
@@ -384,6 +434,7 @@ const startServer = async (root: string, server: string, path: string) => {
       setServer(key, { kind: 'noNode' })
       return
     }
+    connection.settings = started.server.settings
     connectClient(connection, started.server, transport)
     setServer(key, { kind: 'running', info: started.server })
   } catch (error) {
@@ -532,16 +583,95 @@ export const onDiagnostics = (listener: (path: string) => void) => {
 
 export const serverRootOf = (path: string) => documents.get(path)?.root ?? null
 
-const readyClient = (path: string) => {
+type Capability = 'completionProvider' | 'signatureHelpProvider'
+
+// A completion or signature request needs the server to have every edit, so it sends the pending ones now.
+const readyClient = (path: string, capability?: Capability) => {
   const tracked = documents.get(path)
   if (!tracked) return null
   for (const connection of connectionsOf(tracked)) {
     const file = connection.workspace?.fileAt(path)
-    if (!isMain(connection.server) || !connection.client?.connected || !file) continue
-    connection.client.sync()
-    return { client: connection.client, file }
+    const { client } = connection
+    if (!isMain(connection.server) || !client?.connected || !file) continue
+    if (capability && !client.serverCapabilities?.[capability]) continue
+    clearTimeout(connection.syncTimer)
+    client.sync()
+    return { client, file }
   }
   return null
+}
+
+const isCancelled = (error: unknown) =>
+  typeof error === 'object' && error !== null && 'code' in error && error.code === REQUEST_CANCELLED
+
+const cancellable = <Result>(client: LSPClient, method: string, params: object) => {
+  let isDone = false
+  const promise = client.request<object, Result>(method, params).then(
+    (result) => {
+      isDone = true
+      return result
+    },
+    (error: unknown) => {
+      isDone = true
+      if (isCancelled(error)) return null
+      throw error
+    }
+  )
+  const cancel = () => {
+    if (!isDone) client.cancelRequest(params)
+  }
+  return { promise, cancel }
+}
+
+const firstConnected = (path: string, capability: Capability) => {
+  const tracked = documents.get(path)
+  if (!tracked || !isEnabled()) return null
+  return (
+    connectionsOf(tracked).find(
+      (connection) => isMain(connection.server) && connection.client?.serverCapabilities?.[capability]
+    )?.client ?? null
+  )
+}
+
+// Null when no running server of the file completes, so the editor falls back to words and keywords.
+export const completionTriggersFor = (path: string) => {
+  const provider = firstConnected(path, 'completionProvider')?.serverCapabilities?.completionProvider
+  return provider ? (provider.triggerCharacters ?? []) : null
+}
+
+export const signatureTriggersFor = (path: string) => {
+  const provider = firstConnected(path, 'signatureHelpProvider')?.serverCapabilities?.signatureHelpProvider
+  return provider
+    ? { triggers: provider.triggerCharacters ?? [], retriggers: provider.retriggerCharacters ?? [] }
+    : null
+}
+
+export const requestCompletions = (path: string, pos: number, context: LspCompletionContext) => {
+  const ready = readyClient(path, 'completionProvider')
+  if (!ready) return null
+  const params = { textDocument: { uri: ready.file.uri }, position: toPosition(ready.file.doc, pos), context }
+  return cancellable<LspCompletionList | Array<LspCompletionItem> | null>(
+    ready.client,
+    'textDocument/completion',
+    params
+  )
+}
+
+export const canResolveCompletion = (path: string) => {
+  const provider = firstConnected(path, 'completionProvider')?.serverCapabilities?.completionProvider
+  return provider?.resolveProvider === true
+}
+
+export const resolveCompletion = (path: string, item: LspCompletionItem) => {
+  const client = firstConnected(path, 'completionProvider')
+  return client?.connected ? cancellable<LspCompletionItem | null>(client, 'completionItem/resolve', item) : null
+}
+
+export const signatureHelpAt = (path: string, pos: number, context: object) => {
+  const ready = readyClient(path, 'signatureHelpProvider')
+  if (!ready) return null
+  const params = { textDocument: { uri: ready.file.uri }, position: toPosition(ready.file.doc, pos), context }
+  return cancellable<LspSignatureHelp | null>(ready.client, 'textDocument/signatureHelp', params)
 }
 
 // `pos` is an offset in the document as the editor has it now.

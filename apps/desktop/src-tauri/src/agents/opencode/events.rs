@@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet};
 use serde_json::{Value, json};
 
 use crate::agents::approval::{AllowRule, Ask};
+use crate::agents::edits::{self, MAX_THINKING_CHARS};
 use crate::agents::{ApprovalKind, SessionEvent, str_at, tool_detail, truncate};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -107,6 +108,20 @@ impl OpenCodeMapper {
                 })]
             }
             "tool" => self.tool(id, part),
+            "reasoning" => {
+                if part.pointer("/time/end").is_none() || self.parts.contains_key(id) {
+                    return Vec::new();
+                }
+                self.parts.insert(id.to_string(), PartKind::Other);
+                let text = part["text"].as_str().unwrap_or_default().trim();
+                if text.is_empty() {
+                    return Vec::new();
+                }
+                vec![Out::Event(SessionEvent::Thinking {
+                    text: truncate(text, MAX_THINKING_CHARS),
+                    parent_tool_use_id: None,
+                })]
+            }
             _ => {
                 self.parts.insert(id.to_string(), PartKind::Other);
                 Vec::new()
@@ -125,12 +140,20 @@ impl OpenCodeMapper {
         let mut out = Vec::new();
         if !started && status != "pending" {
             started = true;
+            let tool = part["tool"].as_str().unwrap_or("tool");
             out.push(Out::Event(SessionEvent::Tool {
                 id: id.clone(),
-                name: tool_name(part["tool"].as_str().unwrap_or("tool")),
+                name: tool_name(tool),
                 detail: input_detail(&state["input"]),
                 parent_tool_use_id: None,
             }));
+            let edits = edits::from_input(tool, &state["input"]);
+            if !edits.is_empty() {
+                out.push(Out::Event(SessionEvent::ToolEdits {
+                    id: id.clone(),
+                    edits,
+                }));
+            }
         }
         if !finished && matches!(status, "completed" | "error") {
             finished = true;
@@ -326,6 +349,27 @@ mod tests {
         r#"{"id":"evt_24c81c4ca001dwWvcsTdEKIAGz","type":"message.updated","properties":{"sessionID":"ses_db37ebfd8ffeoSN7hqFumxFTL9","info":{"id":"msg_24c81b8e7001uqipm9Pdc1dCVE","parentID":"msg_24c814060001qWJfk5XeSoZPEd","role":"assistant","mode":"build","agent":"build","cost":0.0125,"tokens":{"total":21523,"input":191,"output":27,"reasoning":185,"cache":{"write":0,"read":21120}},"modelID":"big-pickle","providerID":"opencode","time":{"created":1796579899623,"completed":1796579902666},"sessionID":"ses_db37ebfd8ffeoSN7hqFumxFTL9","finish":"stop"}}}"#,
         r#"{"id":"evt_24c81c4cb002B8R7vSWkM1hPbj","type":"session.idle","properties":{"sessionID":"ses_db37ebfd8ffeoSN7hqFumxFTL9"}}"#,
     ];
+
+    #[test]
+    fn a_finished_reasoning_part_becomes_thinking_once() {
+        let mut mapper = OpenCodeMapper::default();
+        let part = |end: bool| {
+            let mut part = json!({ "id": "prt_r", "messageID": "msg_a", "sessionID": "s", "type": "reasoning", "text": "Look at the tests first", "time": { "start": 1 } });
+            if end {
+                part["time"]["end"] = json!(2);
+            }
+            json!({ "type": "message.part.updated", "properties": { "sessionID": "s", "part": part } })
+        };
+        assert!(mapper.handle(&part(false)).is_empty());
+        assert_eq!(
+            mapper.handle(&part(true)),
+            vec![Out::Event(SessionEvent::Thinking {
+                text: "Look at the tests first".into(),
+                parent_tool_use_id: None
+            })]
+        );
+        assert!(mapper.handle(&part(true)).is_empty());
+    }
 
     #[test]
     fn maps_a_real_turn_with_a_permission() {

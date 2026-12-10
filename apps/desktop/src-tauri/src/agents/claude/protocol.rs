@@ -91,9 +91,13 @@ pub fn launch_args(start: &Start, options: &SessionOptions) -> Vec<String> {
         args.extend(["--effort".into(), effort.clone()]);
     }
     // Fast mode only counts as opted in from flag settings; without it `initialize` says `sdk_opt_in_required`.
-    if options.fast {
-        args.extend(["--settings".into(), json!({ "fastMode": true }).to_string()]);
-    }
+    // Without `showThinkingSummaries` the CLI sends thinking blocks with empty text.
+    let settings = if options.fast {
+        json!({ "fastMode": true, "showThinkingSummaries": true })
+    } else {
+        json!({ "showThinkingSummaries": true })
+    };
+    args.extend(["--settings".into(), settings.to_string()]);
     match start {
         Start::New { session_id } => args.extend(["--session-id".into(), session_id.clone()]),
         // The `=` form keeps an id that starts with `-` from being read as another flag.
@@ -128,6 +132,7 @@ pub fn flag_settings(options: &SessionOptions) -> Value {
         "fastMode": options.fast,
         "ultracode": options.ultracode,
         "effortLevel": options.effort,
+        "showThinkingSummaries": true,
     });
     json!({ "subtype": "apply_flag_settings", "settings": settings })
 }
@@ -318,7 +323,8 @@ mod tests {
             args.join(" "),
             "-p --input-format stream-json --output-format stream-json --verbose \
              --include-partial-messages --replay-user-messages --permission-mode default \
-             --permission-prompt-tool stdio --add-dir /tmp/a b --model haiku --effort low --session-id s1"
+             --permission-prompt-tool stdio --add-dir /tmp/a b --model haiku --effort low \
+             --settings {\"showThinkingSummaries\":true} --session-id s1"
         );
         let fork = launch_args(
             &Start::Fork {
@@ -330,7 +336,7 @@ mod tests {
         );
         assert!(
             fork.join(" ")
-                .ends_with("--permission-mode acceptEdits --permission-prompt-tool stdio --resume=a --fork-session --resume-session-at=u9 --session-id b")
+                .ends_with(r#"--permission-prompt-tool stdio --settings {"showThinkingSummaries":true} --resume=a --fork-session --resume-session-at=u9 --session-id b"#)
         );
         let rewind = launch_args(
             &Start::ResumeAt {
@@ -354,8 +360,9 @@ mod tests {
             },
         );
         assert!(
-            fast.join(" ")
-                .ends_with(r#"--settings {"fastMode":true} --resume=a"#)
+            fast.join(" ").ends_with(
+                r#"--settings {"fastMode":true,"showThinkingSummaries":true} --resume=a"#
+            )
         );
     }
 
@@ -406,7 +413,7 @@ mod tests {
         let flags: Value = flag_settings(&options());
         assert_eq!(
             flags,
-            json!({ "subtype": "apply_flag_settings", "settings": { "fastMode": false, "ultracode": true, "effortLevel": "low" } })
+            json!({ "subtype": "apply_flag_settings", "settings": { "fastMode": false, "ultracode": true, "effortLevel": "low", "showThinkingSummaries": true } })
         );
         // claude 2.1.335 then reports `applied.effort` from get_settings back at the model default.
         let reset: Value = flag_settings(&SessionOptions {

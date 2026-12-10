@@ -63,6 +63,7 @@ pub struct ServerInfo {
     path: String,
     typescript: Option<TypescriptInfo>,
     initialization_options: serde_json::Value,
+    settings: serde_json::Value,
 }
 
 #[derive(Serialize, Debug)]
@@ -72,7 +73,7 @@ pub struct ServerInfo {
     rename_all_fields = "camelCase"
 )]
 pub enum LspStart {
-    Started { server: ServerInfo },
+    Started { server: Box<ServerInfo> },
     NoNode,
 }
 
@@ -399,7 +400,7 @@ async fn start_typescript(
 
     let tsserver_path = tsserver.to_string_lossy().into_owned();
     Ok(LspStart::Started {
-        server: ServerInfo {
+        server: Box::new(ServerInfo {
             name: SERVER.name,
             version: Some(SERVER.version.to_string()),
             path: cli.to_string_lossy().into_owned(),
@@ -407,17 +408,18 @@ async fn start_typescript(
                 "tsserver": { "path": tsserver_path },
                 "preferences": { "includeCompletionsForModuleExports": true }
             }),
+            settings: serde_json::Value::Null,
             typescript: Some(TypescriptInfo {
                 version: typescript_version,
                 source,
                 tsserver_path,
                 node_path: node.to_string_lossy().into_owned(),
             }),
-        },
+        }),
     })
 }
 
-// `server` is `plugin/tool`, for example `go/gopls`.
+// `server` is `plugin/server`, for example `go/gopls`; a server is usually its tool's id.
 #[tauri::command]
 pub async fn lsp_start(
     app: AppHandle,
@@ -428,21 +430,20 @@ pub async fn lsp_start(
     server: String,
     on_event: Channel<LspEvent>,
 ) -> AppResult<LspStart> {
-    let (plugin_id, tool_id) = server
+    let (plugin_id, server_id) = server
         .split_once('/')
         .ok_or_else(|| AppError::msg(format!("Unknown language server {server}.")))?;
     let plugin = catalog::plugin(plugin_id)
         .ok_or_else(|| AppError::msg(format!("Unknown plugin {plugin_id}.")))?;
-    let tool = plugin
-        .tool(tool_id)
-        .ok_or_else(|| AppError::msg(format!("Unknown tool {tool_id}.")))?;
+    let tool = servers::tool_of(plugin, server_id)
+        .ok_or_else(|| AppError::msg(format!("Unknown language server {server_id}.")))?;
     let key = server_key(window.label(), &root, &server);
     let id = servers.begin(&key)?;
     if plugin.id == "typescript" && tool.id == "typescript-language-server" {
         return start_typescript(&app, &servers, &key, id, root, file, on_event).await;
     }
     let locator = Locator::new(crate::plugins::plugins_dir(&app)?);
-    let launch = match servers::plan(&locator, plugin, tool, Path::new(&root)).await? {
+    let launch = match servers::plan(&locator, plugin, server_id, Path::new(&root)).await? {
         servers::Plan::Ready(launch) => launch,
         servers::Plan::NoNode => return Ok(LspStart::NoNode),
     };
@@ -456,13 +457,14 @@ pub async fn lsp_start(
     )?;
     servers.finish(&key, id, running)?;
     Ok(LspStart::Started {
-        server: ServerInfo {
+        server: Box::new(ServerInfo {
             name: tool.name,
             version: launch.version,
             path: launch.path.to_string_lossy().into_owned(),
             typescript: None,
-            initialization_options: serde_json::Value::Null,
-        },
+            initialization_options: launch.initialization_options,
+            settings: launch.settings,
+        }),
     })
 }
 

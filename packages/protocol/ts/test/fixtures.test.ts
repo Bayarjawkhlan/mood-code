@@ -21,3 +21,15 @@ test('file changes name paths relative to the project', () => {
   assert.ok(changed)
   assert.ok(changed.paths.every((path) => !path.startsWith('/')))
 })
+
+test('a thread summary carries the turn sub-thread counts, never more running than started', () => {
+  const listed = fixtures.results.flatMap((result) => (result.type === 'listThreads' ? result.threads : []))
+  const counted = listed.filter((thread) => thread.turnSubThreads !== undefined)
+  assert.ok(counted.length > 0)
+  for (const { turnSubThreads } of counted)
+    assert.ok(turnSubThreads && turnSubThreads.running <= turnSubThreads.started)
+  assert.ok(
+    listed.some((thread) => thread.turnSubThreads === undefined),
+    'older desktops leave it out'
+  )
+})

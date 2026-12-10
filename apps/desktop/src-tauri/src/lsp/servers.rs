@@ -1,9 +1,12 @@
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 
-use crate::error::{AppError, AppResult};
+use serde_json::{Value, json};
+
+use crate::error::{AppError, AppResult, blocking};
 use crate::plugins::catalog::{Install, Plugin, Tool};
 use crate::plugins::probe::{self, Found, Locator};
+use crate::plugins::schemas;
 
 use super::resolve;
 
@@ -13,6 +16,9 @@ pub struct Launch {
     pub env: Vec<(&'static str, String)>,
     pub path: PathBuf,
     pub version: Option<String>,
+    pub initialization_options: Value,
+    // Sent with `workspace/didChangeConfiguration` and used to answer `workspace/configuration`.
+    pub settings: Value,
 }
 
 pub enum Plan {
@@ -35,12 +41,55 @@ pub const SERVERS: &[&str] = &[
     "ruby-lsp",
     "intelephense",
     "bash-language-server",
+    "vscode-html-language-server",
+    "vscode-css-language-server",
+    "vscode-json-language-server",
+    "yaml-language-server",
+    "dart-analysis-server",
+    "lua-language-server",
+    "expert",
+    "zls",
+    "metals",
+    "hls",
+    "sqls",
+    "taplo",
+    "marksman",
+    "terraform-ls",
+    "dockerfile-language-server",
 ];
 
-fn args_for(tool: &str) -> &'static [&'static str] {
-    match tool {
-        "pyright" | "intelephense" | "eslint" | "kotlin-lsp" => &["--stdio"],
+// Servers that run from another tool's download, as `(server, tool)`; the server's script sits beside the tool's.
+const SHARED: &[(&str, &str)] = &[
+    ("vscode-html-language-server", "vscode-langservers"),
+    ("vscode-css-language-server", "vscode-langservers"),
+];
+
+pub fn tool_of(plugin: &'static Plugin, server: &str) -> Option<&'static Tool> {
+    let tool = SHARED
+        .iter()
+        .find(|(name, _)| *name == server)
+        .map_or(server, |(_, tool)| *tool);
+    plugin.tool(tool)
+}
+
+fn args_for(server: &str) -> &'static [&'static str] {
+    match server {
+        "pyright"
+        | "intelephense"
+        | "eslint"
+        | "kotlin-lsp"
+        | "vscode-html-language-server"
+        | "vscode-css-language-server"
+        | "vscode-json-language-server"
+        | "yaml-language-server"
+        | "expert"
+        | "dockerfile-language-server" => &["--stdio"],
         "bash-language-server" => &["start"],
+        "dart-analysis-server" => &["language-server", "--protocol=lsp"],
+        "hls" => &["--lsp"],
+        "taplo" => &["lsp", "stdio"],
+        "marksman" => &["server"],
+        "terraform-ls" => &["serve"],
         "ruff" => &["server"],
         "clangd" => &["--clang-tidy", "--background-index"],
         _ => &[],
@@ -125,22 +174,56 @@ async fn jdtls(
         env: Vec::new(),
         path: home.to_path_buf(),
         version,
+        initialization_options: Value::Null,
+        settings: Value::Null,
     }))
+}
+
+// Formatting stays with Prettier, and schemas load from Mood Code's own folder only, never over the network.
+async fn configuration(server: &str, plugins: &Path) -> AppResult<(Value, Value)> {
+    let schemas = || {
+        let plugins = plugins.to_path_buf();
+        blocking(move || schemas::ensure(&plugins))
+    };
+    Ok(match server {
+        "vscode-html-language-server" => (
+            json!({ "provideFormatter": false, "embeddedLanguages": { "css": true, "javascript": true } }),
+            json!({
+                "html": { "validate": { "scripts": true, "styles": true }, "format": { "enable": false } },
+                "css": { "validate": true },
+                "javascript": { "validate": { "enable": true } },
+            }),
+        ),
+        "vscode-css-language-server" => (
+            json!({ "provideFormatter": false }),
+            json!({
+                "css": { "validate": true },
+                "scss": { "validate": true },
+                "less": { "validate": true },
+            }),
+        ),
+        "vscode-json-language-server" => (
+            json!({ "provideFormatter": false, "handledSchemaProtocols": ["file"] }),
+            schemas::json_settings(&schemas().await?),
+        ),
+        "yaml-language-server" => (Value::Null, schemas::yaml_settings(&schemas().await?)),
+        _ => (Value::Null, Value::Null),
+    })
 }
 
 pub async fn plan(
     locator: &Locator,
     plugin: &'static Plugin,
-    tool: &'static Tool,
+    server: &str,
     root: &Path,
 ) -> AppResult<Plan> {
-    if !SERVERS.contains(&tool.id) {
-        return Err(AppError::msg(format!(
-            "{} is not a language server.",
-            tool.name
-        )));
+    let tool = tool_of(plugin, server)
+        .filter(|_| SERVERS.contains(&server))
+        .ok_or_else(|| AppError::msg(format!("{server} is not a language server.")))?;
+    let (mut path, version) = located(locator, plugin, tool)?;
+    if tool.id != server {
+        path.set_file_name(server);
     }
-    let (path, version) = located(locator, plugin, tool)?;
     if tool.id == "jdtls" {
         return jdtls(path, version, root, &locator.plugins.join(plugin.id)).await;
     }
@@ -151,7 +234,8 @@ pub async fn plan(
     {
         env.push(("SHELLCHECK_PATH", shellcheck.to_string_lossy().into_owned()));
     }
-    let extra = args_for(tool.id).iter().map(|arg| (*arg).to_string());
+    let (initialization_options, settings) = configuration(server, &locator.plugins).await?;
+    let extra = args_for(server).iter().map(|arg| (*arg).to_string());
     let (program, args) = if matches!(tool.install, Install::Npm { .. }) {
         let Some(node) = resolve::find_node() else {
             return Ok(Plan::NoNode);
@@ -169,6 +253,8 @@ pub async fn plan(
         env,
         path,
         version,
+        initialization_options,
+        settings,
     }))
 }
 
@@ -178,14 +264,14 @@ mod tests {
     use crate::plugins::catalog::{CATALOG, Role};
 
     #[test]
-    fn every_server_is_a_wave_one_language_server_or_linter() {
+    fn every_server_is_an_installable_language_server_or_linter() {
         for id in SERVERS {
             let owner = CATALOG
                 .iter()
-                .find(|plugin| plugin.tools.iter().any(|tool| tool.id == *id))
+                .find(|plugin| tool_of(plugin, id).is_some())
                 .unwrap_or_else(|| panic!("{id} is not in the catalog"));
-            assert_eq!(owner.wave, 1, "{id}");
-            let tool = owner.tool(id).unwrap();
+            assert!(!owner.is_planned(), "{id}");
+            let tool = tool_of(owner, id).unwrap();
             assert!(
                 tool.roles
                     .iter()
@@ -196,10 +282,10 @@ mod tests {
     }
 
     #[test]
-    fn every_wave_one_language_has_a_server() {
+    fn every_installable_language_has_a_server() {
         for plugin in CATALOG
             .iter()
-            .filter(|plugin| plugin.wave == 1 && plugin.id != "typescript")
+            .filter(|plugin| !plugin.is_planned() && plugin.id != "typescript")
         {
             if plugin
                 .tools
@@ -208,7 +294,9 @@ mod tests {
             {
                 continue;
             }
-            let has_server = plugin.tools.iter().any(|tool| SERVERS.contains(&tool.id));
+            let has_server = SERVERS
+                .iter()
+                .any(|server| tool_of(plugin, server).is_some());
             let is_icons = plugin
                 .tools
                 .iter()
@@ -225,7 +313,7 @@ mod tests {
         locator.use_xcrun = false;
         let plugin = crate::plugins::catalog::plugin("go").unwrap();
         let tool = plugin.tool("gopls").unwrap();
-        let Err(error) = plan(&locator, plugin, tool, dir.path()).await else {
+        let Err(error) = plan(&locator, plugin, tool.id, dir.path()).await else {
             panic!("gopls was found in an empty folder");
         };
         assert!(error.to_string().contains("Go plugin"), "{error}");
@@ -245,7 +333,7 @@ mod tests {
 
     // Downloads real servers and starts them; run with `cargo test -- --ignored lsp::servers`.
     #[tokio::test]
-    #[ignore = "downloads from GitHub, PyPI and npm"]
+    #[ignore = "downloads from GitHub, PyPI, npm and HashiCorp"]
     async fn downloaded_servers_answer_initialize() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -257,6 +345,23 @@ mod tests {
             ("shell", "shellcheck"),
             ("shell", "bash-language-server"),
             ("cpp", "clangd"),
+            ("html-css", "vscode-langservers"),
+            ("json", "vscode-json-language-server"),
+            ("yaml", "yaml-language-server"),
+            ("lua", "stylua"),
+            ("lua", "lua-language-server"),
+            ("elixir", "expert"),
+            ("zig", "zls"),
+            ("scala", "scalafmt"),
+            ("haskell", "ormolu"),
+            ("sql", "sql-formatter"),
+            ("sql", "sqls"),
+            ("toml", "taplo"),
+            ("markdown", "marksman"),
+            ("terraform", "terraform-ls"),
+            ("terraform", "tflint"),
+            ("dockerfile", "dockerfile-language-server"),
+            ("dockerfile", "hadolint"),
         ] {
             let plugin = crate::plugins::catalog::plugin(plugin).unwrap();
             crate::plugins::install_tool(&dir, plugin, plugin.tool(tool).unwrap(), |_| {})
@@ -266,12 +371,23 @@ mod tests {
         let mut locator = Locator::new(dir);
         locator.dirs = Vec::new();
         locator.use_xcrun = false;
-        for (plugin, tool) in [("shell", "bash-language-server"), ("cpp", "clangd")] {
+        for (plugin, tool) in [
+            ("shell", "bash-language-server"),
+            ("cpp", "clangd"),
+            ("html-css", "vscode-html-language-server"),
+            ("html-css", "vscode-css-language-server"),
+            ("json", "vscode-json-language-server"),
+            ("yaml", "yaml-language-server"),
+            ("lua", "lua-language-server"),
+            ("elixir", "expert"),
+            ("zig", "zls"),
+            ("toml", "taplo"),
+            ("markdown", "marksman"),
+            ("terraform", "terraform-ls"),
+            ("dockerfile", "dockerfile-language-server"),
+        ] {
             let plugin = crate::plugins::catalog::plugin(plugin).unwrap();
-            let Plan::Ready(launch) = plan(&locator, plugin, plugin.tool(tool).unwrap(), &root)
-                .await
-                .unwrap()
-            else {
+            let Plan::Ready(launch) = plan(&locator, plugin, tool, &root).await.unwrap() else {
                 panic!("no Node.js for {tool}");
             };
             if tool == "bash-language-server" {

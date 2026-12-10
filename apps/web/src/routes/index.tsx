@@ -1,12 +1,16 @@
 import { useState } from 'react'
+import type { CSSProperties } from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { AGENTS, AgentLogo } from '@/components/agent-logo'
-import { DownloadRow } from '@/components/download-row'
-import { FeatureTabs } from '@/components/feature-tabs'
+import { Closing } from '@/components/closing'
+import { CtaActions, SiteClaim } from '@/components/cta'
+import { FeatureScreen } from '@/components/feature-screen'
+import type { Callout, Keys } from '@/components/feature-screen'
 import { GithubMark } from '@/components/github-mark'
 import { HeroGround } from '@/components/hero-ground'
-import { InboxMoment } from '@/components/inbox-moment'
-import { Screenshot } from '@/components/screenshot'
+import { LazyShot, Screenshot } from '@/components/screenshot'
+import { WhenNear } from '@/components/when-near'
+import type { ShotId } from '@/lib/shots'
 import { REPO_URL } from '@/lib/site'
 import {
   CheckIcon,
@@ -23,68 +27,28 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
-const SectionHeading = ({
-  eyebrow,
-  title,
-  body,
-  tone
-}: {
-  eyebrow: string
-  title: string
-  body: string
-  tone: string
-}) => (
-  <div className='max-w-3xl'>
-    <p className={`mb-4 font-mono text-sm font-medium ${tone}`}>{eyebrow}</p>
-    <h2 className='h-section'>{title}</h2>
-    <p className='mt-5 max-w-2xl text-base text-pretty text-muted-foreground sm:text-lg'>{body}</p>
-  </div>
-)
+const WINDOW_SIZES = '(min-width: 840px) 740px, calc(100vw - 52px)'
 
 const Hero = () => {
   const [running, setRunning] = useState(false)
   const [paused, setPaused] = useState(false)
 
   return (
-    <section
-      className='hero relative flex min-h-svh flex-col overflow-hidden pt-16 lg:h-svh lg:min-h-[44rem] lg:pb-6'
-      data-enter
-    >
+    <section className='relative overflow-hidden pt-32 pb-16 sm:pt-40 sm:pb-24'>
       <HeroGround paused={paused} onRunningChange={setRunning} />
-      <div className='relative z-[1] wrap flex min-h-0 flex-1 flex-col items-center pt-8 text-center sm:pt-12 md:pt-16'>
-        <div className='hero-text flex min-h-0 w-full flex-1 flex-col items-center'>
-          <p className='enter text-sm text-muted-foreground'>
-            <span className='font-semibold text-orange'>Free</span> and open source, for macOS, Windows and Linux
-          </p>
-          <h1
-            className='mt-4 max-w-5xl enter text-[2.75rem] leading-[1.02] font-semibold tracking-[-0.045em] text-balance sm:mt-5 sm:text-6xl lg:text-[4.5rem]'
-            style={{ animationDelay: '60ms' }}
-          >
-            Your coding agents, editor and terminal in <span className='text-orange'>one window</span>
-          </h1>
-          <p
-            className='mt-4 max-w-2xl enter text-base text-pretty text-muted-foreground sm:mt-5 sm:text-lg'
-            style={{ animationDelay: '120ms' }}
-          >
-            Run agent threads side by side, read the code they change, and keep a terminal below. With your own plans,
-            no account.
-          </p>
-          <div className='mt-6 w-full enter sm:mt-7 sm:w-auto' style={{ animationDelay: '180ms' }}>
-            <DownloadRow />
-          </div>
-          <ul
-            aria-label='Agents it runs'
-            className='mt-3 flex enter flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-white sm:mt-5'
-            style={{ animationDelay: '240ms' }}
-          >
-            {AGENTS.map((agent) => (
-              <li key={agent.id} className='flex items-center gap-2'>
-                <AgentLogo agent={agent.id} className='size-4' />
-                {agent.label}
-              </li>
-            ))}
-          </ul>
-          <div className='hero-frame mt-6 w-full flex-1 enter-media sm:mt-10'>
+      <div className='relative z-[1] wrap flex flex-col items-center text-center'>
+        <h1 className='enter claim-hero'>
+          <SiteClaim now />
+        </h1>
+        <p className='mt-6 max-w-2xl enter lede' style={{ animationDelay: '80ms' }}>
+          Run agent threads side by side, read the code they change, and keep a terminal below. Free and open source,
+          with your own plans and no account.
+        </p>
+        <div className='mt-9 w-full enter' style={{ animationDelay: '160ms' }}>
+          <CtaActions />
+        </div>
+        <div className='shot-ground mt-12 w-full max-w-[77.5rem] enter-media sm:mt-16'>
+          <div className='glass-frame'>
             <Screenshot id='hero' priority />
           </div>
         </div>
@@ -93,7 +57,7 @@ const Hero = () => {
             type='button'
             aria-label={paused ? 'Play the background animation' : 'Pause the background animation'}
             onClick={() => setPaused(!paused)}
-            className='absolute right-0 bottom-4 btn-secondary size-11 bg-black/60 p-0 backdrop-blur lg:bottom-0'
+            className='absolute right-0 -bottom-12 flex size-11 glass items-center justify-center rounded-full text-white sm:-bottom-16'
           >
             {paused ? (
               <PlayIcon className='size-4' aria-hidden='true' />
@@ -106,6 +70,158 @@ const Hero = () => {
     </section>
   )
 }
+
+const WindowShot = ({ id }: { id: ShotId }) => (
+  <div className='glass-frame'>
+    <LazyShot id={id} sizes={WINDOW_SIZES} />
+  </div>
+)
+
+const AgentTiles = () => (
+  <ul aria-label='Agents it runs' className='mt-8 flex flex-wrap justify-center gap-x-5 gap-y-4'>
+    {AGENTS.map((agent) => (
+      <li key={agent.id} className='flex w-20 flex-col items-center gap-2 text-xs text-muted-foreground'>
+        <span className='flex size-14 glass items-center justify-center rounded-[18px]'>
+          <AgentLogo agent={agent.id} className='size-6' />
+        </span>
+        {agent.label}
+      </li>
+    ))}
+  </ul>
+)
+
+const FEATURES: ReadonlyArray<{
+  id: string
+  claim: [string, string, string]
+  lede: string
+  shot: ShotId
+  callouts: ReadonlyArray<Callout>
+  keys?: Keys
+}> = [
+  {
+    id: 'editor',
+    claim: ['Read the diff,', 'run the ', 'tests'],
+    lede: 'CodeMirror tabs with ⌘P, diff tabs and format on save. Below it, a terminal that suggests commands from your own history.',
+    shot: 'tab-editor',
+    callouts: [
+      { label: 'Commit & push', side: 'left', y: 34 },
+      { label: 'Diff tabs', side: 'right', y: 9 },
+      { label: 'Terminal', side: 'right', y: 62 }
+    ],
+    keys: { keys: ['⌘', 'P'], caption: 'Open a file in a tab' }
+  },
+  {
+    id: 'git',
+    claim: ['From commit', 'to ', 'merged'],
+    lede: 'A generated commit message, Commit & push, and Create PR from the Git tab. Review, check and merge pull requests in place.',
+    shot: 'tab-git',
+    callouts: [
+      { label: 'Merge in place', side: 'right', y: 22 },
+      { label: 'Checks', side: 'left', y: 85 }
+    ]
+  }
+]
+
+const LATER: typeof FEATURES = [
+  {
+    id: 'schedules',
+    claim: ['Agents that keep', 'a ', 'timetable'],
+    lede: 'Give an agent instructions, a folder and a repeat. Each run lands in the schedule’s History, and the Inbox lists it only when it needs you.',
+    shot: 'tab-schedules',
+    callouts: [
+      { label: 'Folder and repeat', side: 'right', y: 34 },
+      { label: 'Instructions', side: 'right', y: 62 }
+    ]
+  },
+  {
+    id: 'usage',
+    claim: ['What every agent', 'really ', 'costs'],
+    lede: 'Cost and tokens, read from the CLIs’ own logs on this computer, from the past 24 hours to 90 days, by provider, model or day.',
+    shot: 'tab-usage',
+    callouts: [
+      { label: '24 hours to 90 days', side: 'left', y: 21, reach: 4.5 },
+      { label: 'By provider', side: 'right', y: 58 }
+    ]
+  },
+  {
+    id: 'environments',
+    claim: ['Another computer,', 'right ', 'here'],
+    lede: 'Pair a second computer running Mood Code, or reach it over SSH. Its threads, files and terminals open here.',
+    shot: 'tab-environments',
+    callouts: [{ label: 'A paired computer', side: 'right', y: 46 }]
+  }
+]
+
+const Claim = ({ parts }: { parts: [string, string, string] }) => (
+  <>
+    <span className='sm:block'>{parts[0]} </span>
+    <span className='sm:block'>
+      {parts[1]}
+      <span className='accent'>{parts[2]}</span>
+    </span>
+  </>
+)
+
+const Features = ({ list }: { list: typeof FEATURES }) =>
+  list.map((feature) => (
+    <FeatureScreen
+      key={feature.id}
+      id={feature.id}
+      claim={<Claim parts={feature.claim} />}
+      lede={feature.lede}
+      callouts={feature.callouts}
+      keys={feature.keys}
+    >
+      <WindowShot id={feature.shot} />
+    </FeatureScreen>
+  ))
+
+const INBOX_STACK: ReadonlyArray<ShotId> = ['inbox-thread-1', 'inbox-thread-2', 'inbox-thread-3']
+
+const Inbox = () => (
+  <FeatureScreen
+    id='inbox'
+    className='inbox-moment screen'
+    innerClassName='inbox-pin'
+    claim={<Claim parts={['Every thread that needs you,', 'in one ', 'Inbox']} />}
+    lede='Needs you, Working and Done, unread, across every project and environment. Approve a command from its row; a reply stays unread until you open it.'
+    callouts={[
+      { label: 'Needs you', side: 'left', y: 26 },
+      { label: 'Working', side: 'left', y: 47 },
+      { label: 'Done, unread', side: 'left', y: 68 }
+    ]}
+  >
+    <div className='glass-frame'>
+      <WhenNear placeholder={<div className='shot-window aspect-[740/463] bg-surface' />} className='relative'>
+        <div aria-hidden='true' className='pointer-events-none absolute inset-0'>
+          {INBOX_STACK.map((id, index) => (
+            <div key={id} className='inbox-card absolute inset-0' style={{ '--i': index } as CSSProperties}>
+              <Screenshot id={id} sizes={WINDOW_SIZES} className='size-full' />
+            </div>
+          ))}
+        </div>
+        <div className='inbox-final'>
+          <Screenshot id='inbox' sizes={WINDOW_SIZES} />
+        </div>
+      </WhenNear>
+    </div>
+  </FeatureScreen>
+)
+
+const PhoneFeature = () => (
+  <FeatureScreen
+    id='phone-remote'
+    claim={<Claim parts={['Answer an approval', 'from your ', 'phone']} />}
+    lede='A paired phone lists your threads, sends prompts and answers approvals while the desktop window is hidden.'
+    callouts={[
+      { label: 'Allow once', side: 'left', y: 70, reach: 3.5 },
+      { label: 'Deny', side: 'right', y: 76, reach: 8 }
+    ]}
+    stageClassName='w-[260px] max-sm:w-[220px]'
+  >
+    <LazyShot id='tab-phone' className='flex justify-center' frameClassName='max-sm:w-[220px]' />
+  </FeatureScreen>
+)
 
 const SAFETY: ReadonlyArray<{ icon: LucideIcon; title: string; body: string; tone: string }> = [
   {
@@ -135,30 +251,31 @@ const SAFETY: ReadonlyArray<{ icon: LucideIcon; title: string; body: string; ton
 ]
 
 const Safety = () => (
-  <section id='safety' className='screen scroll-mt-16'>
-    <div className='wrap grid items-start gap-12 lg:grid-cols-12 lg:gap-x-6'>
-      <div className='min-w-0 lg:col-span-5'>
-        <SectionHeading
-          eyebrow='Safe by default'
-          tone='text-lime'
-          title='Four access levels for every agent thread'
-          body='Pick how much an agent may do on its own in each thread. Your code, prompts and threads stay on your computer.'
-        />
-        <ul className='mt-8 grid gap-x-8 gap-y-5 sm:mt-10 sm:grid-cols-2 sm:gap-y-6'>
-          {SAFETY.map(({ icon: Icon, title, body, tone }) => (
-            <li key={title} className='row-span-2 grid grid-rows-subgrid gap-y-1'>
-              <div className='flex items-start gap-3 sm:block'>
-                <Icon className={`mt-1 size-5 shrink-0 sm:mt-0 ${tone}`} strokeWidth={1.75} aria-hidden='true' />
-                <h3 className='text-xl font-semibold tracking-tight text-white sm:mt-3'>{title}</h3>
-              </div>
-              <p className='text-sm text-muted-foreground'>{body}</p>
-            </li>
-          ))}
-        </ul>
+  <section id='safety' aria-labelledby='safety-claim' className='screen scroll-mt-4'>
+    <div className='wrap flex flex-col items-center text-center'>
+      <h2 id='safety-claim' className='max-w-4xl claim'>
+        <span className='sm:block'>
+          <span className='accent'>Four</span> access levels
+        </span>{' '}
+        <span className='sm:block'>for every agent thread</span>
+      </h2>
+      <p className='mt-5 max-w-2xl lede'>
+        Pick how much an agent may do on its own in each thread. Your code, prompts and threads stay on your computer.
+      </p>
+      <div className='shot-ground mt-12 w-full max-w-[47.5rem] sm:mt-14'>
+        <WindowShot id='safety' />
       </div>
-      <div className='shot-ground min-w-0 lg:col-span-7'>
-        <Screenshot id='safety' />
-      </div>
+      <ul className='mt-14 grid w-full gap-4 text-left sm:grid-cols-2 lg:grid-cols-4'>
+        {SAFETY.map(({ icon: Icon, title, body, tone }) => (
+          <li key={title} className='glass-card'>
+            <span className='flex size-11 glass items-center justify-center rounded-full'>
+              <Icon className={`size-5 ${tone}`} strokeWidth={1.75} aria-hidden='true' />
+            </span>
+            <h3 className='mt-4 text-[17px] leading-snug font-semibold tracking-[-0.01em] text-white'>{title}</h3>
+            <p className='mt-2 text-sm text-muted-foreground'>{body}</p>
+          </li>
+        ))}
+      </ul>
     </div>
   </section>
 )
@@ -170,37 +287,40 @@ const PHONE_STEPS = [
 ]
 
 const Phone = () => (
-  <section id='phone' data-scroll-moment='phone' className='relative screen overflow-hidden bg-blue text-black'>
+  <section id='phone' aria-labelledby='phone-claim' className='screen overflow-hidden'>
     <div className='wrap grid items-center gap-14 lg:grid-cols-12 lg:gap-x-6'>
-      <div className='min-w-0 lg:col-span-5'>
-        <p className='mb-4 font-mono text-sm font-medium text-black'>Phone app</p>
-        <h2 className='h-section text-black'>The phone app keeps your threads in reach</h2>
-        <p className='mt-5 max-w-xl text-base text-pretty text-black sm:text-lg'>
+      <div className='relative isolate flex justify-center lg:col-span-5'>
+        <div
+          aria-hidden='true'
+          className='absolute inset-0 -z-10 bg-[radial-gradient(50%_50%_at_50%_50%,rgb(59_130_255/0.35),transparent)] blur-2xl'
+        />
+        <LazyShot id='phone-section' className='phone-rise' frameClassName='max-sm:w-[220px]' />
+      </div>
+      <div className='min-w-0 lg:col-span-7 lg:pl-10'>
+        <h2 id='phone-claim' className='claim'>
+          <span className='sm:block'>Your threads,</span>{' '}
+          <span className='sm:block'>
+            always in <span className='accent'>reach</span>
+          </span>
+        </h2>
+        <p className='mt-5 max-w-xl lede'>
           The phone app for iPhone and Android drives the desktop app while you are away from your desk, with its Inbox
           and Schedules. It is coming to the App Store and Google Play.
         </p>
-        <ul className='mt-8 flex flex-col gap-4'>
+        <ul className='mt-8 flex flex-col gap-3'>
           {PHONE_STEPS.map(({ icon: Icon, text }) => (
-            <li key={text} className='flex items-center gap-3 text-base font-medium'>
-              <span className='flex size-9 shrink-0 items-center justify-center rounded-full bg-black text-white'>
-                <Icon className='size-4' aria-hidden='true' />
+            <li key={text} className='flex glass items-center gap-4 rounded-[22px] p-3 pr-5 text-[15px] text-white'>
+              <span className='flex size-11 shrink-0 glass items-center justify-center rounded-full text-blue'>
+                <Icon className='size-5' aria-hidden='true' />
               </span>
               {text}
             </li>
           ))}
         </ul>
-        <Link
-          to='/mobile'
-          className='mt-10 btn h-12 bg-black px-6 text-[15px] text-white hover:bg-black/80 focus-visible:outline-black'
-        >
+        <Link to='/mobile' className='mt-8 btn-secondary btn-lg'>
           Read about the phone app
         </Link>
       </div>
-      <Screenshot
-        id='phone-section'
-        className='phone-rise flex justify-center lg:col-span-7'
-        frameClassName='max-sm:w-[220px]'
-      />
     </div>
   </section>
 )
@@ -220,14 +340,14 @@ const COMPARISON: ReadonlyArray<{ row: string; ours: Mark; ides: Mark; wrappers:
 
 const MARKS: Record<Mark, { icon: LucideIcon; label: string; className: string }> = {
   yes: { icon: CheckIcon, label: 'Yes', className: 'bg-lime text-black' },
-  some: { icon: MinusIcon, label: 'Some', className: 'bg-white/10 text-white' },
-  no: { icon: XIcon, label: 'No', className: 'bg-transparent text-white/40 border border-white/15' }
+  some: { icon: MinusIcon, label: 'Some', className: 'glass text-white' },
+  no: { icon: XIcon, label: 'No', className: 'border border-white/15 text-white/60' }
 }
 
-const MarkCell = ({ mark, highlight = false }: { mark: Mark; highlight?: boolean }) => {
+const MarkCell = ({ mark }: { mark: Mark }) => {
   const { icon: Icon, label, className } = MARKS[mark]
   return (
-    <td className={`px-1 py-1.5 text-center align-middle sm:px-3 sm:py-2 ${highlight ? 'bg-orange/10' : ''}`}>
+    <td className='px-1 py-1.5 text-center align-middle sm:px-3 sm:py-2'>
       <span className={`mx-auto flex size-7 items-center justify-center rounded-full ${className}`}>
         <Icon className='size-4' strokeWidth={2.5} aria-hidden='true' />
         <span className='sr-only'>{label}</span>
@@ -237,65 +357,73 @@ const MarkCell = ({ mark, highlight = false }: { mark: Mark; highlight?: boolean
 }
 
 const Comparison = () => (
-  <section id='compare' className='screen'>
-    <div className='wrap grid gap-8 sm:gap-10 lg:grid-cols-12 lg:gap-x-6'>
-      <div className='min-w-0 lg:col-span-5'>
-        <SectionHeading
-          eyebrow='Compare'
-          tone='text-orange'
-          title='Mood Code next to IDEs and wrappers'
-          body='An IDE with an agent panel keeps one agent. A wrapper keeps the agents but sends you elsewhere to read the code. Mood Code keeps both.'
-        />
-        <div className='shot-ground mt-8 sm:mt-10'>
-          <Screenshot id='compare' />
-        </div>
-      </div>
-      <div className='flex min-w-0 flex-col lg:col-span-7'>
-        <div className='flex-1 overflow-x-auto rounded-3xl border border-white/12'>
-          <table className='h-full w-full border-collapse text-left'>
-            <thead>
-              <tr>
-                <th scope='col' className='px-4 py-4 text-sm font-medium text-muted-foreground sm:px-6 sm:py-5'>
-                  <span className='sr-only'>Feature</span>
-                </th>
-                <th
-                  scope='col'
-                  className='bg-orange/10 px-1 py-4 text-center text-xs font-semibold text-orange sm:px-3 sm:py-5 sm:text-sm sm:whitespace-nowrap'
-                >
-                  Mood Code
-                </th>
-                <th
-                  scope='col'
-                  className='px-1 py-4 text-center text-xs font-medium text-muted-foreground sm:px-3 sm:py-5 sm:text-sm'
-                >
-                  IDEs<span className='hidden sm:inline'> with an agent</span>
-                </th>
-                <th
-                  scope='col'
-                  className='px-1 py-4 text-center text-xs font-medium text-muted-foreground sm:px-3 sm:py-5 sm:text-sm'
-                >
-                  <span className='sm:hidden'>Wrappers</span>
-                  <span className='hidden sm:inline'>Agent wrappers</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {COMPARISON.map((item) => (
-                <tr key={item.row} className='border-b border-white/[0.08] last:border-b-0'>
-                  <th scope='row' className='px-4 py-1.5 text-sm font-normal text-white sm:px-6 sm:py-2 sm:text-[15px]'>
-                    {item.row}
+  <section id='compare' aria-labelledby='compare-claim' className='screen scroll-mt-4'>
+    <div className='wrap flex flex-col items-center text-center'>
+      <h2 id='compare-claim' className='max-w-4xl claim'>
+        <span className='sm:block'>Mood Code next to IDEs</span>{' '}
+        <span className='sm:block'>
+          and agent <span className='accent'>wrappers</span>
+        </span>
+      </h2>
+      <p className='mt-5 max-w-2xl lede'>
+        An IDE with an agent panel keeps one agent. A wrapper keeps the agents but sends you elsewhere to read the code.
+        Mood Code keeps both.
+      </p>
+      <div className='mt-12 grid w-full items-center gap-10 text-left sm:mt-14 lg:grid-cols-12 lg:gap-x-8'>
+        <div className='min-w-0 lg:col-span-7'>
+          <div className='glass overflow-x-auto rounded-[26px] p-2 sm:p-3'>
+            <table className='w-full border-collapse text-left'>
+              <thead>
+                <tr>
+                  <th scope='col' className='px-3 py-3 sm:px-4'>
+                    <span className='sr-only'>Feature</span>
                   </th>
-                  <MarkCell mark={item.ours} highlight />
-                  <MarkCell mark={item.ides} />
-                  <MarkCell mark={item.wrappers} />
+                  <th scope='col' className='px-1 py-3 text-center sm:px-2'>
+                    <span
+                      data-selected=''
+                      className='inline-flex min-h-8 glass items-center rounded-full px-2.5 text-xs font-semibold whitespace-nowrap text-white sm:px-3 sm:text-sm'
+                    >
+                      Mood Code
+                    </span>
+                  </th>
+                  <th
+                    scope='col'
+                    className='px-1 py-3 text-center text-xs font-medium text-muted-foreground sm:px-2 sm:text-sm'
+                  >
+                    IDEs<span className='hidden sm:inline'> with an agent</span>
+                  </th>
+                  <th
+                    scope='col'
+                    className='px-1 py-3 text-center text-xs font-medium text-muted-foreground sm:px-2 sm:text-sm'
+                  >
+                    <span className='sm:hidden'>Wrappers</span>
+                    <span className='hidden sm:inline'>Agent wrappers</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {COMPARISON.map((item) => (
+                  <tr key={item.row} className='border-t border-white/[0.08]'>
+                    <th scope='row' className='px-3 py-2 text-sm font-normal text-white sm:px-4 sm:text-[15px]'>
+                      {item.row}
+                    </th>
+                    <MarkCell mark={item.ours} />
+                    <MarkCell mark={item.ides} />
+                    <MarkCell mark={item.wrappers} />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className='mt-4 text-sm text-muted-foreground'>
+            “Some” means it depends on the product or needs an extension.
+          </p>
         </div>
-        <p className='mt-4 text-sm text-muted-foreground'>
-          “Some” means it depends on the product or needs an extension.
-        </p>
+        <div className='shot-ground min-w-0 lg:col-span-5'>
+          <div className='glass-frame'>
+            <LazyShot id='compare' />
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -341,32 +469,29 @@ const FAQ = [
 ]
 
 const Faq = () => (
-  <section id='faq' className='screen scroll-mt-16'>
-    <div className='wrap grid gap-12 lg:grid-cols-12 lg:gap-x-6'>
-      <div className='lg:col-span-5'>
-        <p className='mb-4 font-mono text-sm font-medium text-blue'>FAQ</p>
-        <h2 className='h-section'>Questions and answers</h2>
-        <p className='mt-5 text-base text-muted-foreground sm:text-lg'>
-          Something missing? Ask it in an issue on GitHub.
-        </p>
-        <a href={`${REPO_URL}/issues`} className='mt-8 btn-secondary h-12 px-5 text-[15px]'>
-          <GithubMark className='size-6' />
-          Open a GitHub issue
-        </a>
-      </div>
-      <div className='border-t border-white/12 lg:col-span-7'>
+  <section id='faq' aria-labelledby='faq-claim' className='screen scroll-mt-4'>
+    <div className='wrap flex flex-col items-center text-center'>
+      <h2 id='faq-claim' className='claim'>
+        Questions, <span className='accent'>answered</span>
+      </h2>
+      <p className='mt-5 lede'>Something missing? Ask it in an issue on GitHub.</p>
+      <a href={`${REPO_URL}/issues`} className='mt-7 btn-secondary btn-lg'>
+        <GithubMark className='size-5' />
+        Open a GitHub issue
+      </a>
+      <div className='mt-12 flex w-full max-w-3xl flex-col gap-3 text-left'>
         {FAQ.map((item) => (
-          <details key={item.q} className='group border-b border-white/12'>
-            <summary className='flex min-h-16 cursor-pointer list-none items-center gap-4 py-4 text-lg font-medium text-white transition-colors hover:text-orange [&::-webkit-details-marker]:hidden'>
+          <details key={item.q} className='group glass rounded-[26px]'>
+            <summary className='flex min-h-16 cursor-pointer list-none items-center gap-4 rounded-[26px] px-5 py-4 text-[17px] font-semibold tracking-[-0.01em] text-white sm:px-6 [&::-webkit-details-marker]:hidden'>
               <span
                 aria-hidden='true'
-                className='flex size-8 shrink-0 items-center justify-center rounded-full border border-white/20 transition-[rotate,background-color,border-color,color] duration-200 group-open:rotate-45 group-open:border-orange group-open:bg-orange group-open:text-black motion-reduce:transition-colors'
+                className='flex size-8 shrink-0 glass items-center justify-center rounded-full transition-[rotate] duration-200 group-open:rotate-45 group-open:text-orange'
               >
                 <PlusIcon className='size-4' strokeWidth={2.25} />
               </span>
               {item.q}
             </summary>
-            <p className='max-w-2xl pb-6 pl-12 text-muted-foreground'>{item.a}</p>
+            <p className='max-w-2xl pr-6 pb-6 pl-[4.25rem] text-muted-foreground sm:pl-[4.5rem]'>{item.a}</p>
           </details>
         ))}
       </div>
@@ -377,23 +502,29 @@ const Faq = () => (
 const Home = () => (
   <>
     <Hero />
-    <section id='features' className='screen scroll-mt-16 overflow-x-clip'>
-      <div className='wrap'>
-        <FeatureTabs
-          heading={
-            <>
-              <p className='mb-4 font-mono text-sm font-medium text-orange'>Features</p>
-              <h2 className='h-section'>Everything in the Mood Code window</h2>
-            </>
-          }
-        />
-      </div>
-    </section>
-    <InboxMoment />
+    <div id='features' className='scroll-mt-4'>
+      <FeatureScreen
+        id='threads'
+        claim={<Claim parts={['Your agents, working', 'in ', 'parallel']} />}
+        lede='Open as many splits as fit, each with its own agent, model and access level. Approve a command from the card in the chat.'
+        extra={<AgentTiles />}
+        callouts={[
+          { label: 'Approve from the card', side: 'left', y: 62 },
+          { label: 'Its own agent and model', side: 'right', y: 87 }
+        ]}
+      >
+        <WindowShot id='tab-threads' />
+      </FeatureScreen>
+      <Features list={FEATURES} />
+      <Inbox />
+      <Features list={LATER} />
+      <PhoneFeature />
+    </div>
     <Safety />
     <Phone />
     <Comparison />
     <Faq />
+    <Closing />
   </>
 )
 

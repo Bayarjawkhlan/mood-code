@@ -45,6 +45,7 @@ export const SubThreadView = ({ threadId, subThreadId }: SubThreadViewProps) => 
             items={subThread.items}
             subThreads={thread.subThreads}
             isRunning={subThread.status === 'running'}
+            canRewindChat={false}
           />
           {subThread.items.length === 0 ? (
             <p className='text-xs text-muted-foreground'>

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { ComputeNotice } from '@/features/environments/components/compute-notice'
 import { MemoryChatLine } from '@/features/memory/components/memory-chat-line'
+import { ThreadResultCard } from '@/features/orchestration/components/thread-result-card'
 import { PrCards } from '@/features/pull-requests/components/pr-card'
 import { PathScopeProvider } from '@/features/response-links/components/path-scope-provider'
 import { useSettings } from '@/features/settings/store'
@@ -12,22 +13,38 @@ import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { ChatItem, LinkedPullRequest, SubThread, UserItem } from '@/features/workspace/types'
 import { formatDuration } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
-import { GitForkIcon, PencilIcon } from 'lucide-react'
-import { filterTranscript, transcriptRows, useSkillNames, useThreadField } from '../utils'
+import { ChevronDownIcon, GitForkIcon, Undo2Icon } from 'lucide-react'
+import { snapshotRefOf } from '../snapshots'
+import { transcriptRows } from '../tool-runs'
+import type { TranscriptRow } from '../types'
+import { filterTranscript, revertBlockedReason, useSkillNames, useThreadField } from '../utils'
 import { ChatItemView } from './chat-items'
+import { HandoffDraft } from './handoff-draft'
 import { SubThreadCard } from './sub-thread-card'
 import { SubagentGroup } from './subagent-group'
+import { SwitchNotice } from './switch-notice'
+import { ToolRun } from './tool-run'
 
 type ChatTranscriptProps = {
   threadId: string
   items: Array<ChatItem>
   subThreads: Array<SubThread>
   isRunning: boolean
-  onEdit?: (item: UserItem) => void
+  // False for CLIs that cannot rewind their chat: the action then restores files only.
+  canRewindChat: boolean
+  onRewind?: (item: UserItem) => void
   onForkFrom?: (itemId: string) => void
 }
 
-export const ChatTranscript = ({ threadId, items, subThreads, isRunning, onEdit, onForkFrom }: ChatTranscriptProps) => {
+export const ChatTranscript = ({
+  threadId,
+  items,
+  subThreads,
+  isRunning,
+  canRewindChat,
+  onRewind,
+  onForkFrom
+}: ChatTranscriptProps) => {
   const { t } = useLingui()
 
   const skillNames = useSkillNames(threadId)
@@ -37,8 +54,8 @@ export const ChatTranscript = ({ threadId, items, subThreads, isRunning, onEdit,
   const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
 
   const rows = useMemo(
-    () => transcriptRows(filterTranscript(items, toolCalls), subThreads),
-    [items, toolCalls, subThreads]
+    () => transcriptRows(filterTranscript(items, toolCalls), subThreads, isRunning),
+    [items, toolCalls, subThreads, isRunning]
   )
   const cardsByItem = useMemo(() => {
     const byItem = new Map<string, Array<LinkedPullRequest>>()
@@ -49,36 +66,47 @@ export const ChatTranscript = ({ threadId, items, subThreads, isRunning, onEdit,
     }
     return byItem
   }, [pullRequests, isGithubOn])
-  const editBlockedReason = (item: UserItem) => {
-    if (isRunning) return t`Stop the current turn to edit`
-    return item.messageId === null ? t`Sent before editing was supported` : null
+  const rewindBlockedReason = (item: UserItem) => {
+    if (isRunning) return t`Stop the current turn to rewind`
+    if (!canRewindChat) return revertBlockedReason(item.fileSnapshot)
+    if (item.beforeHandoff) return t`Sent to the agent this thread had before a hand-off`
+    return item.messageId === null ? t`Sent before rewinding was supported` : null
   }
-  return (
-    <PathScopeProvider threadId={threadId}>
-      {rows.map((row) => {
-        if (row.kind === 'item') {
-          return (
-            <ChatRow
-              key={row.item.id}
-              threadId={threadId}
-              item={row.item}
-              skillNames={skillNames}
-              subThread={row.subThread}
-              pullRequests={cardsByItem.get(row.item.id)}
-              editBlocked={row.item.kind === 'user' ? editBlockedReason(row.item) : null}
-              onEdit={onEdit}
-              onForkFrom={onForkFrom}
-            />
-          )
-        }
+  const renderRow = (row: TranscriptRow): ReactNode => {
+    switch (row.kind) {
+      case 'item':
+        return (
+          <ChatRow
+            key={row.item.id}
+            threadId={threadId}
+            item={row.item}
+            skillNames={skillNames}
+            subThread={row.subThread}
+            pullRequests={cardsByItem.get(row.item.id)}
+            rewindBlocked={row.item.kind === 'user' ? rewindBlockedReason(row.item) : null}
+            canRewindChat={canRewindChat}
+            onRewind={onRewind}
+            onForkFrom={onForkFrom}
+          />
+        )
+      case 'run':
+        return <ToolRun key={row.id} items={row.items} />
+      case 'work':
+        return (
+          <WorkFold key={row.id} durationMs={row.durationMs} costUsd={row.costUsd}>
+            {row.rows.map(renderRow)}
+          </WorkFold>
+        )
+      case 'subagents': {
         const [first] = row.subThreads
         if (row.subThreads.length === 1 || !agent) {
           return first ? <SubThreadCard key={row.id} threadId={threadId} subThread={first} /> : null
         }
         return <SubagentGroup key={row.id} threadId={threadId} agent={agent} subThreads={row.subThreads} />
-      })}
-    </PathScopeProvider>
-  )
+      }
+    }
+  }
+  return <PathScopeProvider threadId={threadId}>{rows.map(renderRow)}</PathScopeProvider>
 }
 
 type ChatRowProps = {
@@ -88,8 +116,9 @@ type ChatRowProps = {
   subThread: SubThread | undefined
   // Linked pull requests whose card sits under this item.
   pullRequests: ReadonlyArray<LinkedPullRequest> | undefined
-  editBlocked: string | null
-  onEdit?: (item: UserItem) => void
+  rewindBlocked: string | null
+  canRewindChat: boolean
+  onRewind?: (item: UserItem) => void
   onForkFrom?: (itemId: string) => void
 }
 
@@ -108,8 +137,22 @@ const ChatRow = memo((props: ChatRowProps) => {
 
 ChatRow.displayName = 'ChatRow'
 
-const ChatRowItem = ({ threadId, item, skillNames, subThread, editBlocked, onEdit, onForkFrom }: ChatRowProps) => {
+const ChatRowItem = ({
+  threadId,
+  item,
+  skillNames,
+  subThread,
+  rewindBlocked,
+  canRewindChat,
+  onRewind,
+  onForkFrom
+}: ChatRowProps) => {
   const { t } = useLingui()
+
+  const rewindLabel = (user: UserItem) => {
+    if (!canRewindChat) return t`Restore files to before this prompt`
+    return snapshotRefOf(user.fileSnapshot) ? t`Rewind and restore files` : t`Rewind`
+  }
 
   switch (item.kind) {
     case 'subThread':
@@ -118,15 +161,21 @@ const ChatRowItem = ({ threadId, item, skillNames, subThread, editBlocked, onEdi
       return (
         <MessageActions align='end'>
           <ChatItemView item={item} skillNames={skillNames} />
-          {onEdit ? (
-            <ActionButton label={t`Edit from here`} blocked={editBlocked} onClick={() => onEdit(item)}>
-              <PencilIcon />
+          {onRewind ? (
+            <ActionButton label={rewindLabel(item)} blocked={rewindBlocked} onClick={() => onRewind(item)}>
+              <Undo2Icon />
             </ActionButton>
           ) : null}
           {onForkFrom ? (
             <ActionButton
               label={t`Fork from here`}
-              blocked={item.messageId === null ? t`Sent before forking was supported` : null}
+              blocked={
+                item.beforeHandoff
+                  ? t`Sent to the agent this thread had before a hand-off`
+                  : item.messageId === null
+                    ? t`Sent before forking was supported`
+                    : null
+              }
               onClick={() => onForkFrom(item.id)}
             >
               <GitForkIcon />
@@ -146,16 +195,22 @@ const ChatRowItem = ({ threadId, item, skillNames, subThread, editBlocked, onEdi
         <ChatItemView item={item} />
       )
     case 'notice':
+      if (item.action?.kind === 'switchBack') return <SwitchNotice threadId={threadId} item={item} />
       return item.action || item.conflicts ? (
         <ComputeNotice threadId={threadId} item={item} />
       ) : (
         <ChatItemView item={item} />
       )
     case 'tool':
+    case 'thinking':
     case 'questions':
       return <ChatItemView item={item} />
     case 'memory':
       return <MemoryChatLine threadId={threadId} item={item} />
+    case 'handoff':
+      return <HandoffDraft threadId={threadId} item={item} />
+    case 'threadResult':
+      return <ThreadResultCard item={item} />
   }
 }
 
@@ -194,6 +249,33 @@ const ActionButton = ({ label, blocked, onClick, children }: ActionButtonProps) 
     </span>
   </IconTooltip>
 )
+
+type WorkFoldProps = { durationMs: number | null; costUsd: number | null; children: ReactNode }
+
+const WorkFold = ({ durationMs, costUsd, children }: WorkFoldProps) => {
+  const [isOpen, setOpen] = useState(false)
+
+  const duration = durationMs === null ? null : formatDuration(durationMs)
+  const cost = costUsd === null ? null : costUsd.toFixed(4)
+  return (
+    <div className='flex flex-col gap-3'>
+      <button
+        type='button'
+        aria-expanded={isOpen}
+        onClick={() => setOpen(!isOpen)}
+        className={cn(
+          'flex items-center gap-1 rounded-sm text-left text-xs text-muted-foreground focus-ring hover:text-foreground',
+          isOpen && 'border-b pb-2'
+        )}
+      >
+        {duration === null ? <Trans>Show the work</Trans> : <Trans>Worked for {duration}</Trans>}
+        {cost === null ? null : <span className='tabular-nums opacity-70'>· ${cost}</span>}
+        <ChevronDownIcon className={cn('size-3 shrink-0 transition-transform', !isOpen && '-rotate-90')} />
+      </button>
+      {isOpen ? children : null}
+    </div>
+  )
+}
 
 type WorkingIndicatorProps = { startedAt: number }
 

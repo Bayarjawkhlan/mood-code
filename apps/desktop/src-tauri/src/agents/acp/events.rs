@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use crate::agents::approval::{Ask, Replies};
 use crate::agents::codex::rpc;
+use crate::agents::edits::{self, MAX_THINKING_CHARS};
 use crate::agents::{
     ApprovalKind, Catalog, CatalogCommand, CatalogModel, SessionEvent, str_at, tool_detail,
     truncate,
@@ -12,6 +13,7 @@ use crate::agents::{
 #[derive(Default)]
 struct ToolState {
     finished: bool,
+    edited: bool,
 }
 
 // Turns `session/update` notifications into session events. Text arrives in chunks; the full text of a stretch is
@@ -19,6 +21,7 @@ struct ToolState {
 #[derive(Default)]
 pub struct AcpMapper {
     text: String,
+    thought: String,
     tools: HashMap<String, ToolState>,
 }
 
@@ -28,13 +31,21 @@ impl AcpMapper {
             "agent_message_chunk" => match content_text(&update["content"]) {
                 Some(text) if !text.is_empty() => {
                     self.text.push_str(&text);
-                    vec![SessionEvent::TextDelta {
+                    let mut events: Vec<SessionEvent> = self.take_thought().into_iter().collect();
+                    events.push(SessionEvent::TextDelta {
                         text,
                         parent_tool_use_id: None,
-                    }]
+                    });
+                    events
                 }
                 _ => Vec::new(),
             },
+            "agent_thought_chunk" => {
+                if let Some(text) = content_text(&update["content"]) {
+                    self.thought.push_str(&text);
+                }
+                Vec::new()
+            }
             "tool_call" => {
                 let mut events = self.flush();
                 let id = str_at(update, "/toolCallId").unwrap_or_default();
@@ -57,23 +68,48 @@ impl AcpMapper {
     }
 
     pub fn flush(&mut self) -> Vec<SessionEvent> {
-        if self.text.is_empty() {
-            return Vec::new();
+        let mut events: Vec<SessionEvent> = self.take_thought().into_iter().collect();
+        if !self.text.is_empty() {
+            events.push(SessionEvent::Text {
+                text: std::mem::take(&mut self.text),
+                parent_tool_use_id: None,
+            });
         }
-        vec![SessionEvent::Text {
-            text: std::mem::take(&mut self.text),
+        events
+    }
+
+    fn take_thought(&mut self) -> Option<SessionEvent> {
+        let thought = std::mem::take(&mut self.thought);
+        let text = thought.trim();
+        (!text.is_empty()).then(|| SessionEvent::Thinking {
+            text: truncate(text, MAX_THINKING_CHARS),
             parent_tool_use_id: None,
-        }]
+        })
     }
 
     fn tool_started(&mut self, id: &str, update: &Value) -> Vec<SessionEvent> {
-        self.tools.insert(id.to_string(), ToolState::default());
-        vec![SessionEvent::Tool {
+        let mut events = vec![SessionEvent::Tool {
             id: id.to_string(),
             name: tool_name(update),
             detail: tool_call_detail(update),
             parent_tool_use_id: None,
-        }]
+        }];
+        let edits = edits::from_acp(update);
+        let edited = !edits.is_empty();
+        if edited {
+            events.push(SessionEvent::ToolEdits {
+                id: id.to_string(),
+                edits,
+            });
+        }
+        self.tools.insert(
+            id.to_string(),
+            ToolState {
+                finished: false,
+                edited,
+            },
+        );
+        events
     }
 
     fn tool_finished(&mut self, id: &str, update: &Value) -> Vec<SessionEvent> {
@@ -85,11 +121,21 @@ impl AcpMapper {
             return Vec::new();
         };
         state.finished = true;
-        vec![SessionEvent::ToolResult {
+        let mut events = Vec::new();
+        let edits = edits::from_acp(update);
+        if !state.edited && !edits.is_empty() {
+            state.edited = true;
+            events.push(SessionEvent::ToolEdits {
+                id: id.to_string(),
+                edits,
+            });
+        }
+        events.push(SessionEvent::ToolResult {
             id: id.to_string(),
             output: tool_output(update),
             is_error: status == "failed",
-        }]
+        });
+        events
     }
 }
 
@@ -428,6 +474,32 @@ mod tests {
         assert!(mapper.update(&usage).is_empty());
         assert_eq!(text_of(&mapper.flush()), ["text:echo: hello there"]);
         assert!(mapper.flush().is_empty());
+    }
+
+    #[test]
+    fn thought_chunks_become_one_thinking_item_before_the_reply() {
+        let mut mapper = AcpMapper::default();
+        assert!(mapper.update(&json!({ "sessionUpdate": "agent_thought_chunk", "content": { "type": "text", "text": "Checking " } })).is_empty());
+        mapper.update(&json!({ "sessionUpdate": "agent_thought_chunk", "content": { "type": "text", "text": "the file" } }));
+        assert_eq!(
+            text_of(&mapper.update(&json!({ "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": "Done" } }))),
+            ["Thinking { text: \"Checking the file\", parent_tool_use_id: None }", "delta:Done"]
+        );
+        assert_eq!(text_of(&mapper.flush()), ["text:Done"]);
+    }
+
+    #[test]
+    fn a_diff_reported_with_the_result_is_sent_once() {
+        let mut mapper = AcpMapper::default();
+        mapper.update(&json!({ "sessionUpdate": "tool_call", "toolCallId": "e1", "title": "Edit a.py", "kind": "edit", "status": "pending" }));
+        let done = mapper.update(&json!({
+            "sessionUpdate": "tool_call_update", "toolCallId": "e1", "status": "completed",
+            "content": [{ "type": "diff", "path": "/w/a.py", "oldText": "a", "newText": "b" }]
+        }));
+        assert!(
+            matches!(&done[0], SessionEvent::ToolEdits { id, edits } if id == "e1" && edits.len() == 1)
+        );
+        assert!(matches!(&done[1], SessionEvent::ToolResult { .. }));
     }
 
     #[test]

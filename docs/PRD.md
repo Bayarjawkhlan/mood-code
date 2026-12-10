@@ -11,7 +11,7 @@ An open-source, desktop-only app (not monetised) that puts three tools in one li
 Problem: developers run an agent harness and a separate editor side by side, usually two Electron apps and two
 Chromium runtimes. One Tauri app cuts that memory.
 
-## What works today (desktop specs 0002–0016, 0018–0020, 0022, 0024, 0057, desktop/ui/0001–0009, 2026-12-10)
+## What works today (desktop specs 0002–0016, 0018–0020, 0022, 0024, 0057, desktop/ui/0001–0010, 2026-12-11)
 
 - **Layout** (spec `desktop/ui/0009`): activity bar | left sidebar | thread splits | right panel (editor groups with
   the bottom panel under them) | full-height right sidebar. The **activity bar** at the far left never collapses: its
@@ -36,7 +36,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   place are remembered. Settings and keybindings changed in either window apply in both, and Settings always open in
   the main window, which alone saves the app state; a file saved in one window reloads in the other when its buffer
   is clean. Its sidebar opens on the side set in Settings → Editor (left by default); ⌃⌘B, the View menu or the
-  palette moves it to the other side in that window.
+  palette moves it to the other side in that window. ⌘W with the editor focused closes the active tab, then the
+  empty editor group, and once no tab is left the window itself (asking about unsaved files as any close does); a
+  focused terminal keeps ⌘W for Kill terminal (spec `desktop/0065`).
 - **Active project**: the project of the last focused split, or the one picked at the top of the right sidebar. It
   drives ⌘B (right sidebar Files), the terminal folder, terminal tabs and the new-thread palette.
 - **Project icons**: adding a project scans its folder (bounded depth, entries and time) for a favicon, app icon,
@@ -53,7 +55,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   (branch, Commit & push with Commit / Push / Create PR, changes against origin, commit box with a generated message,
   default-branch guard, GitHub issues dialog, Pull requests) and Scripts (named project commands, each run in its own terminal tab,
   with optional shortcuts). When the open file's language has a plugin that isn't installed, an alert here reads "Get
-  the Go plugin for formatting, errors and hovers": Install… opens its install picker, Not now stops asking in that
+  the Go plugin for completions, formatting, errors and hovers": Install… opens its install picker, Not now stops asking in that
   project.
 - **Threads**: flat list with search first, project filter, new thread; pinned threads first; Snoozed and Settled
   docked at the bottom; ⌘1–⌘9 jump to threads. A row shows its running subagents count and its linked pull request
@@ -63,12 +65,37 @@ Chromium runtimes. One Tauri app cuts that memory.
   time, soonest first). Archived threads leave the list and are restored or deleted from
   Settings → Archive (spec `desktop/0015`). Drag a thread to a split's left or right edge to open it in a new split
   there, or onto a split to show it there (desktop/ui/0006).
-  Long-lived CLI connections, queue, rewind and fork, side questions, per-thread model and effort. Messages and the
+  Long-lived CLI connections, queue, rewind and fork, side questions, per-thread model and effort. Before every turn
+  Mood Code saves a turn snapshot of the thread's git folder (ADR 0020, spec `desktop/0067`): the files, untracked
+  ones included, in a hidden ref `refs/mood/<thread>/turn-<N>`, without touching the index, HEAD or branch; untracked
+  files over 20 MB are left out and the turn says so. A prompt's **Rewind and restore files** opens a dialog whose
+  **Restore files** box (checked) also resets the folder to that turn's snapshot (files created since are removed,
+  git-ignored files stay); **Roll back to start** in the thread card and the thread's right-click menu does the same
+  for the first prompt. Agents that cannot rewind their chat get **Restore files** only. Both are refused while a turn
+  runs; snapshots are deleted with the thread or its worktree. Messages and the
   composer share one centred column per split; the thread's card (project, Project settings, Fork, branch, Commit &
   push, Pull requests, changes) floats beside the chat in its split whenever it fits, else the split header's Thread
   actions button opens it as a popover (specs `desktop/0026`, `desktop/0037`, `desktop/ui/0009`). A Claude or Codex
   turn stopped by a usage limit shows when the limit resets; the thread can resume on its own a minute after, and
-  can snooze until then (spec `desktop/0018`).
+  can snooze until then (spec `desktop/0018`). With a fallback chain set, the thread instead moves to the next account
+  with room and continues: another account of the same CLI resumes the same session from a copy of its session file,
+  another CLI starts from an editable hand-off (every prompt, the last three replies, the files changed since the
+  start point, the interrupted prompt) that sends itself after 30 s when nobody is watching. A line such as
+  "Switched to Claude (Personal) · Opus 5.5 High" marks the move; the thread returns to its first account at the next
+  prompt once that one resets when the move is lossless, else a chip offers "Claude (Work) has room again · Switch
+  back" (spec `desktop/0069`).
+- **Thread orchestration** (spec `desktop/0071`): a thread's agent can start, message, read and wait on its own
+  sub-threads through Mood Code's built-in MCP server (`thread_create`, `thread_send`, `thread_read`, `thread_wait`,
+  `thread_list`; Claude, Codex and ACP agents, not OpenCode). A sub-thread is a full thread listed under its parent in
+  the sidebar, with the account it runs on and why it was picked; it runs on the parent's provider, on the account
+  with the most room in its 5-hour window, at that account's default model, and on another provider only when the
+  user's latest prompt names it or Settings → Threads allows other providers. It never gets more access than its
+  parent. `own` (the default) works in a new worktree started from a snapshot of the parent's folder, uncommitted work
+  included, with "Merge into parent" in its menu; `shared` works in the parent's folder, read-only unless the parent
+  has Full access. When a sub-thread finishes a turn, its final reply is posted into the parent and wakes the parent's
+  agent if it is idle (a thread menu switch turns the wake off). At most 6 run at once per parent (more wait) and they
+  nest 2 levels deep, both set in Settings → Threads. The phone pill and the desktop row count running sub-threads
+  with subagents.
 - **Inbox** (spec `desktop/0051`): the activity bar's Inbox icon (its badge counts Needs you plus unread), ⌥⌘2 or
   Go → Inbox switch the left sidebar to a list of, across every project and environment, **Needs you** (approvals,
   the agent's questions, failed turns not yet opened), **Working** and **Done, unread**. A row shows the project,
@@ -102,8 +129,18 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Thread chat navigation**: with two or more prompts, a slim rail of marks on the chat's left edge, one per
   prompt; hovering shows the prompt and the turn's last reply, clicking scrolls to the prompt and flashes it, and the
   marks of the turns in view are lit with the current one emphasised. Subagents started together fold into one card
-  ("3 subagents", "2 working · 1 done", elapsed time) that stays open while any runs; each entry shows its live
-  activity and opens its sub-thread (spec `desktop/ui/0008`).
+  ("3 subagents", "2 working · 1 done", elapsed time, a status dot per avatar). A lone running subagent opens by
+  itself; a card of two or more stays closed until clicked, so long batches don't push the chat away. Each entry shows
+  its live activity and opens its sub-thread (spec `desktop/ui/0008`).
+- **Tool calls in the chat** (spec `desktop/ui/0010`): the tool calls between two agent messages fold into one quiet
+  line with each kind's icon and a plain sentence ("Used Sentry, ran 2 commands and changed 1 file", in German too);
+  a lone call shows as its own row. A running run stays folded and ends with what it is doing now and a spinner. Rows
+  open by kind: an edit shows an inline diff with its +/− line counts, a command its output and exit status, a read or
+  search clickable paths, an MCP call pretty JSON. MCP servers show their name and, for about 70 well-known ones,
+  their Simple Icons logo, else a plug. The agent's thinking (Claude, Codex, OpenCode, ACP agents) shows as dimmed
+  "Thought" rows. A finished turn folds everything before its final reply under "Worked for 1m 36s" (with its cost
+  when known); the running turn and a turn that failed or asked a question stay open. Simulator tool calls keep their
+  card. The phone app shows the same runs, rows, thoughts and fold, with a plug icon for every MCP server.
 - **Questions and approvals**: when the agent asks multiple-choice questions (Claude's `AskUserQuestion`, Codex's
   `request_user_input`) or asks before a tool runs, a panel takes the composer's place: one question at a time with
   numbered options (click or press the number), an own-answer box, a `1/n` dropdown to jump back and change an answer,
@@ -168,9 +205,16 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Plugins** (spec `desktop/0057`): the Plugins page lists one language plugin per language and the icon themes as
   cards (logo, what it includes, size, Install or Installed ✓ with ⋯ Details / Remove…, Update with its size), with
   All / Installed (n) / Not installed tabs, search, the Languages / Icon themes / Custom chips and a "Suggested for
-  your projects" row from the file types in added projects. Twelve languages install today (TypeScript/JavaScript,
-  Python, Go, Rust, Java, Kotlin, C/C++, C#, Swift, Ruby, PHP, Shell); fourteen more are listed as Coming soon. Each
-  bundles a formatter, a language server and a linter; Install opens a picker with a checkbox per tool, its size or
+  your projects" row from the file types in added projects. All 26 languages install: TypeScript/JavaScript, Python,
+  Go, Rust, Java, Kotlin, C/C++, C#, Swift, Ruby, PHP, Shell, Dart, Lua, Elixir, Zig, Scala, Haskell, SQL, HTML/CSS,
+  JSON, YAML, TOML, Markdown, Terraform and Dockerfile. Each bundles a formatter, a language server and, where the
+  language has one, a linter. Dart, Elixir, Zig and Terraform use the formatter (and for Dart the analysis server)
+  from the user's own SDK, shown as "Found, version x" or with its install command; Metals and haskell-language-server
+  install through Coursier and GHCup (spec `desktop/0073`). HTML/CSS, JSON
+  and YAML use the bundled Prettier and `vscode-langservers-extracted` or `yaml-language-server` (spec
+  `desktop/0066`); JSON and YAML ship about twenty JSON Schemas (package.json, tsconfig, ESLint, Prettier, GitHub
+  workflows and actions, Dependabot, Compose, GitLab CI, pnpm-workspace…) mapped by file name, so config files get
+  key and value hovers, completions and errors without fetching anything. Install opens a picker with a checkbox per tool, its size or
   the toolchain it uses, and the total download. Downloads (official releases, pinned, checksummed; npm servers by
   their pinned package tree, with no npm scripts) go into `<data dir>/plugins/<plugin>/`. Toolchain tools (gopls,
   rustfmt, CSharpier, RuboCop…) run their exact, pinned install commands in a visible terminal tab after a confirm,
@@ -233,15 +277,22 @@ Chromium runtimes. One Tauri app cuts that memory.
   a tab menu: close others / saved / all, copy path and relative path, reveal in Finder (spec `desktop/ui/0004`). Format on
   save: a project's own Prettier or Biome, else the user's custom formatters, else the language plugin's formatter
   (Prettier, Ruff, rustfmt, gofmt, google-java-format, clang-format, CSharpier, swift-format, ktlint, shfmt, RuboCop,
-  PHP CS Fixer), used whenever it is found; a missing one's toast offers Install…. Each installed language plugin's
+  PHP CS Fixer, dart format, StyLua, mix format, zig fmt, scalafmt, Ormolu, sql-formatter, Taplo, terraform fmt), used whenever it is found; a missing one's toast offers Install…. Each installed language plugin's
   language server runs per project (TypeScript uses the project's own TypeScript, else a pinned, checksummed copy;
   spec `desktop/0034`), with its linter as a server (ESLint, Ruff, clangd's clang-tidy, ShellCheck) or run on save
-  (golangci-lint, ktlint, SwiftLint, PHPStan), each diagnostic labelled with its source: a hover card with
+  (golangci-lint, ktlint, SwiftLint, PHPStan, Credo, TFLint, hadolint), each diagnostic labelled with its source: a hover card with
   the signature, docs and errors, red and yellow underlines with gutter dots and scrollbar marks, ⌘-hover underlining the whole target (a
   module string, a path, a URL, a name) and ⌘-click (a URL opens in the browser), F12 and a
   right-click Go to Definition (a picker for several results; `node_modules` and `.d.ts` files open read-only), F8 /
   ⇧F8 between problems, and Settings → Editor → Language features with each running server's status and Restart
-  server.
+  server. Completions come from the same server (spec `desktop/0065`): the list opens on the server's trigger
+  characters (`.` after `["1","2"]` lists the array methods), from the first letter of a name, and on ⌃Space; each row
+  has a kind icon, the label with the typed letters in bold and the type dimmed on the right, and a side panel shows
+  the selected item's signature and docs. It is alphabetical before a letter is typed, then fuzzy-ranked with the
+  server's order and items accepted recently in the project nudged up. Enter or Tab inserts the server's edit,
+  snippets with tab stops and auto-imports. Typing `(` or `,` shows the call's signature with the current parameter
+  in bold until `)` or Escape. A file with no server completes from words in the open files and its language's
+  keywords.
 - **Look**: eighteen dark and light themes for the whole app, editor and terminal: Theme (the default) and Theme
   Darker from the owner's Cursor theme, five GitHub themes, VS Code's Dark Modern, Light Modern and Monokai, and T3
   Code's Ocean, Grove, Iris and Ember (each Dark and Light). Create theme edits every colour from any starting theme
@@ -270,7 +321,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   confirmations, hold ⌘Q to quit, keep this Mac awake while agents are working (off by default; `caffeinate -i` while
   any local thread or schedule run is in a turn, released when all are idle or on quit, also a switch in the
   activity bar's ⋯ More menu, which shows a dot while it holds, spec `desktop/0054`); Threads holds new thread defaults (agent,
-  model, effort, a fallback model for an account out of usage, access, project), snooze options, usage limit resume
+  model, effort, access, project), snooze options, the fallback chain (an ordered list of accounts a thread moves
+  along at a usage limit, each at its default or a picked model; a new thread whose account is out of usage starts on
+  the first one with room), sub-threads (how many run at once, how deep they nest, other providers), usage limit resume
   and auto-settle (days, keep unread threads); Usage shows each account's limits as remaining or used; a Projects
   page per project (short name, colour, icon, pin, archive, defaults, scripts, terminal history, memory, remove).
   Searching "formatters" offers a link to the Plugins page, where formatters now live.
@@ -327,7 +380,14 @@ Chromium runtimes. One Tauri app cuts that memory.
   new thread view with the project's environment and branch and a composer that attaches photos, picks the model and
   effort, dictates and sends; the thread opens with the prompt already shown (spec `native/0041`). A thread's composer
   is one floating row (**+**, the prompt, mic, send) until the prompt wraps, then the prompt takes its own row above
-  the buttons; **+** attaches images from the photo library, the camera or Files (spec `native/0042`). The gear opens
+  the buttons; **+** attaches images from the photo library, the camera or Files (spec `native/0042`). While a turn's
+  subagents run, a pill above the composer shows how many still run out of how many the turn started (`1/4`, a people
+  icon); tapping it scrolls to the turn's first subagent, and the thread's row shows the same count (spec
+  `_root/0070`; later the count takes in the sub-threads a turn starts too). Subagents started together fold into one
+  card, as on the desktop: up to three agent avatars with a status dot each (then "+N"), "5 subagents", "2 working · 3
+  done" and the elapsed time. It stays closed until tapped, even while they run; open, it lists each subagent with its
+  status and time, and an entry opens its sub-thread. A lone subagent and side threads keep their own row (spec
+  `native/0072`). The gear opens
   Settings as a sheet that pushes its own screens (spec `native/0043`): **Environments** (paired desktops with a status
   dot, Forget, **+** to pair another, and the environments the desktop reaches), **Notifications** (in-app alerts while
   connected for a thread that needs an answer or finished its turn; no push), **Appearance** (System, Light or Dark;
@@ -409,13 +469,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   is on) is copied to `~/.mood-code/mirrors/<project id>` there with rsync over SSH; the agent runs in that copy with
   the other computer's account, streaming, approvals and Questions as usual. After the turn (or Stop) the changed,
   created and deleted files come back; a file that also changed here keeps this Mac's version, and the notice lists
-  it with **Compare** against the agent's copy. Git stays on this Mac, and "Revert files too" undoes what came back.
+  it with **Compare** against the agent's copy. Git stays on this Mac, and Restore files undoes what came back.
   If the environment drops mid-turn nothing is applied and the notice offers **Run on This Mac**. Pairing-link
   environments are listed but need SSH for now. The phone's thread composer has the same choice in a native menu,
   and its environment filter counts a thread where it runs.
-- **Worktree per thread** (spec `desktop/0053`): the new-thread composer's folder button picks **Current checkout** or
-  **New worktree** with a base branch (default the checked-out one); Settings → Projects → Worktrees sets the default
-  and an optional setup command. On the first send Mood Code runs `git worktree add` under
+- **Worktree per thread** (specs `desktop/0053`, `desktop/0067`): every new thread in a git project starts in its own
+  worktree by default; the new-thread composer's folder button can still pick **Current checkout** or **New worktree**
+  with a base branch (default the checked-out one). Settings → Projects → Worktrees lets a project opt out and holds an
+  optional setup command; a project whose last thread ran on an environment and a folder that is not a git repository
+  keep Current checkout. On the first send Mood Code runs `git worktree add` under
   `<app data>/worktrees/<project id>/<slug>` on a new branch `mood/<slug>`, copies the git-ignored files that match the
   project's `.worktreeinclude` (gitignore syntax, default `.env*`), and runs the setup command in a terminal tab. The
   thread's agent, terminals, Files tree, Git tab, Quick Open and editor then use the worktree. The thread row and
@@ -431,10 +493,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   location (a folder; empty is `<app data>/worktrees`; existing worktrees stay put and are still listed). Start from
   remote (on): fetch the base branch's remote (its upstream, or `origin`) with a 30 s limit and branch from its tip,
   falling back to the local branch quietly without a remote or offline. Branch prefix (default `mood/`, empty for
-  none; the folder is named after the branch's last part). Cleanup, all off: delete a worktree when its thread is
-  deleted (unless another thread uses it); delete worktrees whose branch is merged into the default branch, locally
-  or on `origin` (a branch that never moved is not counted as merged); delete worktrees whose threads have been
-  inactive for N days (default 30). The last two run at launch, hourly and when switched on, skip running threads, and
+  none; the folder is named after the branch's last part). Cleanup: delete a worktree when its thread is deleted
+  (unless another thread uses it; on); delete worktrees whose branch is merged into the default branch, locally or on
+  `origin` (a branch that never moved is not counted as merged; on); delete worktrees whose threads have been
+  inactive for N days (default 30; off). Deleting a worktree deletes its threads' turn snapshots. The last two run at launch, hourly and when switched on, skip running threads, and
   never delete a worktree with uncommitted changes (checked right before) or a branch.
 
 - **Saved prompts removed** (spec `desktop/0059`, superseding `desktop/0052`): there is no Saved prompts section, `/`
@@ -451,8 +513,8 @@ Chromium runtimes. One Tauri app cuts that memory.
 ## Planned, in order
 
 1. Terminal: command blocks from the shell marks, argument completion from Fig's MIT autocomplete specs.
-2. Editor intelligence: Problems panel, completions, clickable `file:line:col` in terminal output, Save As. The
-   fourteen Coming soon language plugins; DAP last.
+2. Editor intelligence: Problems panel, clickable `file:line:col` in terminal output, Save As. DAP
+   last.
 3. Agents: diffs of agent edits in the editor, handing a thread between agents.
 
 ## Open questions

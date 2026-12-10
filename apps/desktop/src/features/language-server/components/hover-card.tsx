@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import Markdown from 'react-markdown'
 import type { Components } from 'react-markdown'
@@ -26,21 +26,45 @@ const SEVERITY_STYLES: Record<Severity, { icon: LucideIcon; className: string }>
 
 const COPIED_MS = 1500
 
-const Signature = ({ code, language }: { code: string; language: string }) => {
+const Highlighted = ({ code, language }: { code: string; language: string }) => {
   const lines = useHighlightedCode(code, language)
 
-  return (
-    <pre className='px-3 py-2 font-mono text-xs leading-5 break-words whitespace-pre-wrap select-text'>
-      <code>
-        {lines.map((line, index) => (
-          <span key={index} className='block min-h-lh'>
-            {line}
-          </span>
-        ))}
-      </code>
-    </pre>
-  )
+  return lines.map((line, index) => (
+    <Fragment key={index}>
+      {index > 0 ? '\n' : null}
+      {line}
+    </Fragment>
+  ))
 }
+
+type SignatureProps = { code: string; language: string; active?: { from: number; to: number } | null }
+
+// The active part is highlighted on its own, so a parameter is bold without splitting the highlighter's tokens.
+export const Signature = ({ code, language, active = null }: SignatureProps) => (
+  <pre className='px-3 py-2 font-mono text-xs leading-5 break-words whitespace-pre-wrap select-text'>
+    <code>
+      {active ? (
+        <>
+          <Highlighted code={code.slice(0, active.from)} language={language} />
+          <span className='font-bold underline decoration-muted-foreground underline-offset-2'>
+            <Highlighted code={code.slice(active.from, active.to)} language={language} />
+          </span>
+          <Highlighted code={code.slice(active.to)} language={language} />
+        </>
+      ) : (
+        <Highlighted code={code} language={language} />
+      )}
+    </code>
+  </pre>
+)
+
+export const Docs = ({ markdown }: { markdown: string }) => (
+  <div className='markdown px-3 py-2 leading-relaxed break-words select-text'>
+    <Markdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>
+      {markdown}
+    </Markdown>
+  </div>
+)
 
 const CopyButton = ({ text }: { text: string }) => {
   const { t } = useLingui()
@@ -110,13 +134,7 @@ export const HoverCard = ({ content, diagnostics, onClose }: HoverCardProps) => 
       className='flex max-h-80 w-max max-w-[min(36rem,80vw)] flex-col divide-y overflow-y-auto text-[13px]'
     >
       {content?.signature ? <Signature code={content.signature.code} language={content.signature.language} /> : null}
-      {content?.docs ? (
-        <div className='markdown px-3 py-2 leading-relaxed break-words select-text'>
-          <Markdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>
-            {content.docs}
-          </Markdown>
-        </div>
-      ) : null}
+      {content?.docs ? <Docs markdown={content.docs} /> : null}
       {diagnostics.length > 0 ? (
         <div>
           {diagnostics.map((diagnostic, index) => (

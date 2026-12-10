@@ -3,7 +3,9 @@ mod approval;
 pub mod attachments;
 mod claude;
 mod codex;
+mod edits;
 mod gemini;
+pub mod handoff;
 pub mod host;
 mod ledger;
 mod muse;
@@ -236,6 +238,15 @@ pub enum SessionEvent {
         id: String,
         output: String,
         is_error: bool,
+    },
+    // What an edit tool changed, sent after its `Tool` (or with its result when the CLI reports it late).
+    ToolEdits {
+        id: String,
+        edits: Vec<edits::ToolEdit>,
+    },
+    Thinking {
+        text: String,
+        parent_tool_use_id: Option<String>,
     },
     Subagent {
         id: String,

@@ -48,8 +48,8 @@ export const ProjectWorktreesGroup = ({ project }: ProjectWorktreesGroupProps) =
           <Switch
             id={id('default')}
             aria-describedby={`${id('default')}-description`}
-            checked={project.worktreeByDefault === true}
-            onCheckedChange={(checked) => updateProject(project.id, { worktreeByDefault: checked || undefined })}
+            checked={project.worktreeByDefault !== false}
+            onCheckedChange={(checked) => updateProject(project.id, { worktreeByDefault: checked ? undefined : false })}
           />
         </SettingsRowFrame>
         <SettingsRowFrame

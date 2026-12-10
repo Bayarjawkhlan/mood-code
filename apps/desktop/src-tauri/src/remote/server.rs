@@ -1411,7 +1411,8 @@ mod tests {
             panic!("expected desktopNotReady without a window");
         };
         assert_eq!(error.code, ErrorCode::DesktopNotReady);
-        stop.send(true).unwrap();
+        // The session can end on its own once the last request sender drops, taking the receiver with it.
+        let _ = stop.send(true);
         timeout(Duration::from_secs(5), session)
             .await
             .unwrap()

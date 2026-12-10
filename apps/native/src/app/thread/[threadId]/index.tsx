@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, View } from 'react-native'
 
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { CAPABILITY_GIT, CAPABILITY_PROMPT_IMAGES, type ChatItemView } from '@mood-code/protocol'
+import { CAPABILITY_GIT, CAPABILITY_PROMPT_IMAGES } from '@mood-code/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -19,9 +19,14 @@ import { ApprovalCard } from '@/features/chat/approval-card'
 import { ChatItem } from '@/features/chat/chat-item'
 import { Composer } from '@/features/chat/composer'
 import { QuestionCard } from '@/features/chat/question-card'
+import { SubagentGroup } from '@/features/chat/subagent-group'
+import { SUBAGENTS_PILL_SPACE, SubagentsPill } from '@/features/chat/subagents-pill'
+import { ToolRun, WorkFold } from '@/features/chat/tool-run'
+import { type ChatRow, chatRows, firstTurnSubagentIndex } from '@/features/chat/utils'
 import { GitMenu } from '@/features/git/git-menu'
 import { EnvironmentMenu } from '@/features/threads/environment-menu'
 import { markOpenedRead } from '@/features/threads/thread-actions'
+import { runningSubagents } from '@/features/threads/utils'
 import { showActions } from '@/lib/action-sheet'
 import { type PickedImage, promptImages } from '@/lib/pick-images'
 import { elapsed } from '@/lib/time'
@@ -109,6 +114,8 @@ export default function ThreadScreen() {
   const canGit = useCapability(CAPABILITY_GIT)
   const keyboard = useKeyboardVisible()
   const [composerHeight, setComposerHeight] = useState(48)
+  const listRef = useRef<FlatList<ChatRow>>(null)
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set())
 
   useEffect(() => {
     watchThread(threadId)
@@ -125,20 +132,74 @@ export default function ThreadScreen() {
     ? detail.subThreads.some((sub) => sub.id === subThreadId && sub.status === 'running')
     : thread?.status === 'running'
 
-  const data = useMemo(() => transcript.items.slice().reverse(), [transcript.items])
+  const data = useMemo(() => chatRows(transcript.items.slice().reverse()), [transcript.items])
+  const subViews = useMemo(() => new Map(detail.subThreads.map((sub) => [sub.id, sub])), [detail.subThreads])
+  const agent = thread?.agent ?? 'claude'
+  const subagents = subThreadId ? null : runningSubagents(thread)
+
+  const showSubagents = () => {
+    const index = firstTurnSubagentIndex(data)
+    if (index !== null) listRef.current?.scrollToIndex({ index, viewPosition: 0.5 })
+  }
+
+  const toggleGroup = useCallback((id: string) => {
+    setOpenGroups((current) => {
+      const next = new Set(current)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  }, [])
+
+  // A work fold holds only the other kinds, so this never has to render one.
+  const renderRow = useCallback(
+    (row: ChatRow, footer: boolean): ReactNode => {
+      switch (row.kind) {
+        case 'subagents':
+          return (
+            <SubagentGroup
+              id={row.id}
+              threadId={threadId}
+              agent={agent}
+              members={row.members}
+              views={subViews}
+              open={openGroups.has(row.id)}
+              onToggle={toggleGroup}
+            />
+          )
+        case 'run':
+          return <ToolRun items={row.items} />
+        case 'work':
+          return null
+        case 'item':
+          return <ChatItem item={row.item} threadId={threadId} footer={footer} />
+      }
+    },
+    [agent, openGroups, subViews, threadId, toggleGroup]
+  )
 
   const renderItem = useCallback(
-    ({ item, index }: { item: ChatItemView; index: number }) => {
+    ({ item: row, index }: { item: ChatRow; index: number }) => {
       const newer = data[index - 1]
-      const footer = item.kind === 'assistant' && (newer === undefined ? !running : newer.kind === 'user')
-      const gap = newer && (newer.kind === 'user') !== (item.kind === 'user') ? 22 : 12
+      const isUser = row.kind === 'item' && row.item.kind === 'user'
+      const newerIsUser = newer?.kind === 'item' && newer.item.kind === 'user'
+      const gap = newer && newerIsUser !== isUser ? 22 : 12
+      const footer =
+        row.kind === 'item' && row.item.kind === 'assistant' && (newer === undefined ? !running : newerIsUser)
       return (
         <View style={{ paddingHorizontal: SIDE, paddingBottom: gap }}>
-          <ChatItem item={item} threadId={threadId} footer={footer} />
+          {row.kind === 'work' ? (
+            <WorkFold durationMs={row.durationMs}>
+              {row.rows.map((inner) => (
+                <Fragment key={inner.id}>{renderRow(inner, false)}</Fragment>
+              ))}
+            </WorkFold>
+          ) : (
+            renderRow(row, footer)
+          )}
         </View>
       )
     },
-    [data, running, threadId]
+    [data, renderRow, running]
   )
 
   const title = subThreadId ? (params.title ?? t`Sub-thread`) : (thread?.title ?? t`Thread`)
@@ -166,7 +227,9 @@ export default function ThreadScreen() {
     </View>
   )
 
-  const composerSpace = subThreadId ? insets.bottom + 16 : (keyboard ? 0 : insets.bottom) + composerHeight + 44
+  const composerSpace = subThreadId
+    ? insets.bottom + 16
+    : (keyboard ? 0 : insets.bottom) + composerHeight + 44 + (subagents ? SUBAGENTS_PILL_SPACE : 0)
 
   const send = (text: string, images: PickedImage[]) =>
     request({ type: 'sendPrompt', threadId, text, ...(images.length > 0 ? { images: promptImages(images) } : {}) })
@@ -187,9 +250,11 @@ export default function ThreadScreen() {
           />
         ) : (
           <FlatList
+            ref={listRef}
             inverted
             data={data}
-            keyExtractor={(item) => item.id}
+            keyExtractor={(row) => row.id}
+            extraData={openGroups}
             renderItem={renderItem}
             ListHeaderComponent={footer}
             ListFooterComponent={
@@ -210,6 +275,10 @@ export default function ThreadScreen() {
             }
             onEndReached={() => void loadOlder(threadId, subThreadId)}
             onEndReachedThreshold={0.6}
+            onScrollToIndexFailed={({ index, averageItemLength }) => {
+              listRef.current?.scrollToOffset({ offset: index * averageItemLength })
+              requestAnimationFrame(() => listRef.current?.scrollToIndex({ index, viewPosition: 0.5 }))
+            }}
             keyboardDismissMode='interactive'
             keyboardShouldPersistTaps='handled'
             contentContainerStyle={{ paddingTop: composerSpace, paddingBottom: headerInset + 12 }}
@@ -225,6 +294,19 @@ export default function ThreadScreen() {
               bottom: keyboard ? 8 : Math.max(insets.bottom, 12) + 8
             }}
           >
+            <View
+              pointerEvents='box-none'
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: '100%',
+                paddingBottom: 10,
+                alignItems: 'center'
+              }}
+            >
+              {subagents ? <SubagentsPill counts={subagents} onPress={showSubagents} /> : null}
+            </View>
             {thread && !isRun ? <EnvironmentMenu thread={thread} running={running} /> : null}
             <Composer
               placeholder={t`Ask anything…`}

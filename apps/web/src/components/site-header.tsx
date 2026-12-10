@@ -1,92 +1,46 @@
-import { useState } from 'react'
-import { Link, useRouterState } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { GithubMark } from '@/components/github-mark'
-import { HEADER_LINKS, REPO_URL } from '@/lib/site'
-import { MenuIcon, XIcon } from 'lucide-react'
+import { REPO_URL } from '@/lib/site'
+import { DownloadIcon, LayoutGridIcon, SmartphoneIcon } from 'lucide-react'
 
-export const SiteHeader = () => {
-  const pathname = useRouterState({ select: (state) => state.location.pathname })
-  // Keyed to the path, so navigating closes the menu.
-  const [openOn, setOpenOn] = useState<string | null>(null)
-  const open = openOn === pathname
+const ITEM =
+  'flex size-11 items-center justify-center gap-2 rounded-full text-[15px] font-medium text-muted-foreground transition-colors hover:text-white max-md:glass max-md:text-white md:w-auto md:px-4 md:hover:bg-white/6 aria-[current=page]:glass aria-[current=page]:text-white'
 
-  return (
-    <header className='nav fixed inset-x-0 top-0 z-30 border-b border-white/10 bg-black'>
-      <div className='wrap flex h-16 items-center justify-between gap-6'>
-        <Link to='/' className='flex min-h-11 items-center gap-2.5 rounded-md font-semibold text-white'>
-          <img src='/favicon.svg' alt='' width={28} height={28} className='size-7' />
-          Mood Code
-        </Link>
-        <nav aria-label='Main' className='hidden items-center gap-1 md:flex'>
-          {HEADER_LINKS.map((item) => (
-            <Link
-              key={item.label}
-              to={item.to}
-              hash={item.hash}
-              className='flex min-h-11 items-center rounded-md px-3 text-sm text-muted-foreground transition-colors hover:text-white'
-            >
-              {item.label}
+export const SiteHeader = () => (
+  <header className='fixed inset-x-0 top-[14px] z-30 px-3 sm:px-[var(--gut)]'>
+    <div className='mx-auto flex h-14 max-w-[1100px] glass items-center justify-between gap-4 rounded-full bg-black/55 py-1.5 pr-1.5 pl-4 backdrop-blur-xl'>
+      <Link to='/' className='flex min-h-11 items-center gap-2.5 rounded-full font-semibold text-white'>
+        <img src='/favicon.svg' alt='' width={28} height={28} className='size-7' />
+        <span className='max-[400px]:sr-only'>Mood Code</span>
+      </Link>
+      <nav aria-label='Main'>
+        <ul className='flex items-center gap-1.5 md:gap-1'>
+          <li>
+            <Link to='/' hash='features' activeOptions={{ includeHash: true }} className={ITEM}>
+              <LayoutGridIcon className='size-4' aria-hidden='true' />
+              <span className='max-md:sr-only'>Features</span>
             </Link>
-          ))}
-        </nav>
-        <div className='hidden items-center gap-2 md:flex'>
-          <a
-            href={REPO_URL}
-            className='flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-white'
-            aria-label='Mood Code on GitHub'
-          >
-            <GithubMark className='size-5' />
-          </a>
-          <Link to='/download' className='btn-primary min-h-10 px-4'>
-            Download
-          </Link>
-        </div>
-        <button
-          type='button'
-          className='-mr-2 flex size-11 items-center justify-center rounded-md text-white md:hidden'
-          aria-expanded={open}
-          aria-controls='mobile-menu'
-          aria-label={open ? 'Close menu' : 'Open menu'}
-          onClick={() => setOpenOn(open ? null : pathname)}
-        >
-          {open ? <XIcon className='size-6' /> : <MenuIcon className='size-6' />}
-        </button>
-      </div>
-      {open ? (
-        <nav
-          id='mobile-menu'
-          aria-label='Main'
-          className='fixed inset-x-0 top-16 bottom-0 z-30 flex flex-col overflow-y-auto bg-black md:hidden'
-        >
-          <ul className='wrap flex flex-col py-4'>
-            {HEADER_LINKS.map((item) => (
-              <li key={item.label}>
-                <Link
-                  to={item.to}
-                  hash={item.hash}
-                  className='flex min-h-16 items-center border-b border-white/10 text-2xl font-semibold tracking-tight text-white'
-                  onClick={() => setOpenOn(null)}
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-            <li>
-              <a
-                href={REPO_URL}
-                className='flex min-h-16 items-center gap-3 border-b border-white/10 text-2xl font-semibold tracking-tight text-white'
-              >
-                GitHub
-              </a>
-            </li>
-          </ul>
-          <div className='wrap mt-auto pb-8'>
-            <Link to='/download' className='btn-primary h-12 w-full text-base' onClick={() => setOpenOn(null)}>
-              Download Mood Code
+          </li>
+          <li>
+            <Link to='/mobile' className={ITEM}>
+              <SmartphoneIcon className='size-4' aria-hidden='true' />
+              <span className='max-md:sr-only'>Mobile</span>
             </Link>
-          </div>
-        </nav>
-      ) : null}
-    </header>
-  )
-}
+          </li>
+          <li>
+            <a href={REPO_URL} className={ITEM}>
+              <GithubMark className='size-4' />
+              <span className='max-md:sr-only'>GitHub</span>
+            </a>
+          </li>
+          <li>
+            <Link to='/download' className='btn-primary size-11 gap-2 rounded-full p-0 text-[15px] md:w-auto md:px-5'>
+              <DownloadIcon className='size-4' aria-hidden='true' />
+              <span className='max-md:sr-only'>Download</span>
+            </Link>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+)

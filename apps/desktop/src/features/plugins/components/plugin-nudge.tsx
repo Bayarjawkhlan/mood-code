@@ -31,7 +31,7 @@ export const PluginNudge = ({ project }: { project: Project }) => {
     <div className='shrink-0 px-2 pb-2'>
       <Alert className='gap-2 bg-background/60 text-[12px]'>
         <AlertDescription className='text-[12px] leading-5 text-foreground'>
-          <Trans>Get the {name} plugin for formatting, errors and hovers</Trans>
+          <Trans>Get the {name} plugin for completions, formatting, errors and hovers</Trans>
         </AlertDescription>
         <div className='flex items-center justify-end gap-1.5'>
           <Button size='xs' variant='ghost' onClick={() => decline(project.id, plugin.id)}>

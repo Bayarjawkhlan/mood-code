@@ -5,19 +5,22 @@
   "type": "module",
   "exports": {
     ".": "./ts/index.ts",
-    "./client": "./ts/client/index.ts"
+    "./client": "./ts/client/index.ts",
+    "./tools": "./ts/tools.ts"
   },
   "scripts": {
     "gen": "node scripts/gen.ts",
     "check-types": "tsc --noEmit",
     "test": "node --test 'ts/test/*.test.ts'",
-    "remote": "node bin/mood-remote.ts"
+    "remote": "node bin/mood-remote.ts",
+    "brand-icons": "node scripts/brand-icons.ts"
   },
   "dependencies": {
     "tweetnacl": "^1.0.3"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "simple-icons": "^16.40.0",
     "typescript": "~6.0.3"
   },
   "bin": {

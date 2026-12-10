@@ -31,6 +31,8 @@ import {
   SCROLL_SPEED_OPTIONS,
   SEND_WITH_OPTIONS,
   SILENCE_STOP_OPTIONS,
+  SUB_THREADS_MAX,
+  SUB_THREAD_DEPTH,
   TERMINAL_GPU_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
@@ -40,15 +42,17 @@ import {
 } from '../constants'
 import { DEFAULT_SETTINGS, useSettings } from '../store'
 import type { Settings, SettingsField } from '../types'
-import { clampInactiveDays, clampSettleDays, voiceLanguageOptions } from '../utils'
+import {
+  clampInactiveDays,
+  clampSettleDays,
+  clampSubThreadDepth,
+  clampSubThreadsMax,
+  voiceLanguageOptions
+} from '../utils'
 import { CommitAgentSelect } from './commit-agent-select'
 import { CommitModelSelect } from './commit-model-select'
-import {
-  DefaultAgentSelect,
-  DefaultEffortSelect,
-  DefaultModelSelect,
-  FallbackModelSelect
-} from './default-agent-select'
+import { DefaultAgentSelect, DefaultEffortSelect, DefaultModelSelect } from './default-agent-select'
+import { FallbackChainEditor } from './fallback-chain-editor'
 import { FontPicker } from './font-picker'
 import { MicrophoneSelect } from './microphone-select'
 import { NewThreadProjectSelect } from './new-thread-project-select'
@@ -134,10 +138,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <NewThreadProjectSelect id={id} describedBy={describedBy} />
     case 'defaultEffort':
       return <DefaultEffortSelect id={id} describedBy={describedBy} />
-    case 'fallbackInstance':
-      return <FallbackModelSelect id={id} describedBy={describedBy} />
-    case 'fallbackModel':
-      return null
+    case 'fallbackChain':
+      return <FallbackChainEditor id={id} describedBy={describedBy} />
     case 'interfaceFontSize':
       return (
         <Select
@@ -208,6 +210,45 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
           <Plural value={settings.worktreeInactiveDays} one='day' other='days' />
         </div>
       )
+    case 'subThreadsMax':
+      return (
+        <Input
+          id={id}
+          aria-describedby={describedBy}
+          type='number'
+          inputMode='numeric'
+          min={SUB_THREADS_MAX.min}
+          max={SUB_THREADS_MAX.max}
+          step={1}
+          value={settings.subThreadsMax}
+          onChange={(event) => {
+            const count = event.target.valueAsNumber
+            if (Number.isFinite(count)) settings.update({ subThreadsMax: clampSubThreadsMax(count) })
+          }}
+          className='w-20 tabular-nums md:text-[13px]'
+        />
+      )
+    case 'subThreadDepth':
+      return (
+        <div className='flex items-center gap-2 text-[13px] text-muted-foreground'>
+          <Input
+            id={id}
+            aria-describedby={describedBy}
+            type='number'
+            inputMode='numeric'
+            min={SUB_THREAD_DEPTH.min}
+            max={SUB_THREAD_DEPTH.max}
+            step={1}
+            value={settings.subThreadDepth}
+            onChange={(event) => {
+              const depth = event.target.valueAsNumber
+              if (Number.isFinite(depth)) settings.update({ subThreadDepth: clampSubThreadDepth(depth) })
+            }}
+            className='w-20 tabular-nums md:text-[13px]'
+          />
+          <Plural value={settings.subThreadDepth} one='level' other='levels' />
+        </div>
+      )
     case 'worktreeLocation':
       return <WorktreeLocationInput id={id} describedBy={describedBy} />
     case 'worktreeBranchPrefix':
@@ -239,6 +280,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'simulatorColdBoot':
     case 'autoSettle':
     case 'settleScheduleRuns':
+    case 'subThreadsOtherProviders':
     case 'notifyToast':
     case 'notifyFinished':
     case 'notifyNeedsInput':

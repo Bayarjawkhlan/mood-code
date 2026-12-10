@@ -584,6 +584,10 @@ export const results = [
         "pendingApprovals": 0,
         "queued": 1,
         "subThreadsRunning": 1,
+        "turnSubThreads": {
+          "running": 1,
+          "started": 4
+        },
         "limit": null,
         "preview": "Running the login tests in a loop to catch the flake",
         "runsOn": {
@@ -662,7 +666,16 @@ export const results = [
         "kind": "user",
         "id": "item-1",
         "text": "Fix the flaky login test",
-        "imageCount": 1
+        "imageCount": 1,
+        "workFold": {
+          "durationMs": 96000
+        }
+      },
+      {
+        "kind": "thinking",
+        "id": "item-1a",
+        "text": "The test waits on a timer.",
+        "textTruncated": true
       },
       {
         "kind": "assistant",
@@ -687,6 +700,17 @@ export const results = [
         "output": null,
         "outputTruncated": false,
         "isError": false
+      },
+      {
+        "kind": "tool",
+        "id": "item-4a",
+        "name": "Edit",
+        "detail": "tests/login.spec.ts",
+        "output": "ok",
+        "outputTruncated": false,
+        "isError": false,
+        "added": 3,
+        "removed": 1
       },
       {
         "kind": "subThread",

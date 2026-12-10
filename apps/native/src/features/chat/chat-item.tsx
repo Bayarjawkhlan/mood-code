@@ -1,10 +1,10 @@
 import { memo, useState } from 'react'
 
-import { Pressable, ScrollView, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
-import { Plural, Trans, useLingui } from '@lingui/react/macro'
+import { Plural, useLingui } from '@lingui/react/macro'
 import type { ChatItemView, SubThreadStatus } from '@mood-code/protocol'
 import * as Clipboard from 'expo-clipboard'
 import { router } from 'expo-router'
@@ -13,7 +13,7 @@ import { Icon, type IconName } from '@/components/icon'
 import { Spinner } from '@/components/spinner'
 import { Txt } from '@/components/text'
 import { Markdown } from '@/features/chat/markdown'
-import { FONTS } from '@/theme/fonts'
+import { ThoughtRow, ToolCallRow } from '@/features/chat/tool-run'
 import { useTheme } from '@/theme/use-theme'
 
 type Props = { item: ChatItemView; threadId: string; footer: boolean }
@@ -70,79 +70,15 @@ function AssistantFooter({ text }: { text: string }) {
   )
 }
 
-function ToolRow({ item }: { item: Extract<ChatItemView, { kind: 'tool' }> }) {
-  const theme = useTheme()
-  const { t } = useLingui()
-  const [open, setOpen] = useState(false)
-  const color = item.isError ? theme.danger : theme.textSecondary
-  return (
-    <View>
-      <Pressable
-        onPress={() => setOpen(!open)}
-        accessibilityRole='button'
-        accessibilityState={{ expanded: open }}
-        accessibilityHint={item.output === null ? undefined : t`Shows the tool output`}
-        style={({ pressed }) => ({
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 9,
-          paddingVertical: 4,
-          opacity: pressed ? 0.6 : 1
-        })}
-      >
-        <Icon name={item.isError ? 'warning' : 'tool'} size={14} color={color} />
-        <Txt variant='meta' weight='semibold' color={color}>
-          {item.name}
-        </Txt>
-        <Txt
-          variant='meta'
-          tone='secondary'
-          numberOfLines={1}
-          ellipsizeMode='middle'
-          style={{ flex: 1, fontFamily: FONTS.mono, fontSize: 13 }}
-        >
-          {item.detail}
-        </Txt>
-        {item.output === null ? null : (
-          <Icon name={open ? 'chevronUp' : 'chevronDown'} size={11} color={theme.chevron} weight='semibold' />
-        )}
-      </Pressable>
-      {open && item.output !== null ? (
-        <View
-          style={{
-            marginTop: 6,
-            backgroundColor: theme.surfaceCode,
-            borderWidth: 1,
-            borderColor: item.isError ? theme.dangerSurface : theme.separator,
-            borderRadius: 10,
-            borderCurve: 'continuous',
-            maxHeight: 320,
-            overflow: 'hidden'
-          }}
-        >
-          <ScrollView nestedScrollEnabled>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ padding: 12 }}>
-              <Txt variant='codeSmall' mono selectable color={item.isError ? theme.danger : theme.syntax.text}>
-                {item.output || t`(no output)`}
-              </Txt>
-            </ScrollView>
-          </ScrollView>
-          {item.outputTruncated ? (
-            <Txt variant='caption' tone='secondary' style={{ paddingHorizontal: 12, paddingBottom: 8 }}>
-              <Trans>Output truncated on the desktop.</Trans>
-            </Txt>
-          ) : null}
-        </View>
-      ) : null}
-    </View>
-  )
-}
-
-const SUB_STATUS: Record<SubThreadStatus, MessageDescriptor> = {
+export const SUB_STATUS: Record<SubThreadStatus, MessageDescriptor> = {
   running: msg`Working`,
   done: msg`Done`,
   failed: msg`Failed`,
   stopped: msg`Stopped`
+}
+
+export function openSubThread(threadId: string, item: Extract<ChatItemView, { kind: 'subThread' }>) {
+  router.push({ pathname: '/thread/[threadId]', params: { threadId, sub: item.subThreadId, title: item.title } })
 }
 
 function SubThreadRow({ item, threadId }: { item: Extract<ChatItemView, { kind: 'subThread' }>; threadId: string }) {
@@ -153,9 +89,7 @@ function SubThreadRow({ item, threadId }: { item: Extract<ChatItemView, { kind: 
     item.status === 'running' ? theme.working : item.status === 'failed' ? theme.danger : theme.textSecondary
   return (
     <Pressable
-      onPress={() =>
-        router.push({ pathname: '/thread/[threadId]', params: { threadId, sub: item.subThreadId, title: item.title } })
-      }
+      onPress={() => openSubThread(threadId, item)}
       accessibilityRole='button'
       accessibilityHint={t`Opens the sub-thread`}
       style={({ pressed }) => ({
@@ -200,7 +134,9 @@ export const ChatItem = memo(function ChatItem({ item, threadId, footer }: Props
         </View>
       )
     case 'tool':
-      return <ToolRow item={item} />
+      return <ToolCallRow item={item} />
+    case 'thinking':
+      return <ThoughtRow item={item} />
     case 'subThread':
       return <SubThreadRow item={item} threadId={threadId} />
     case 'notice':

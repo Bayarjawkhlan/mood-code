@@ -14,18 +14,13 @@ import {
 } from '@codemirror/view'
 import type { DecorationSet, Tooltip, ViewUpdate } from '@codemirror/view'
 import { msg, t } from '@lingui/core/macro'
-import { I18nProvider } from '@lingui/react'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { createRoot } from 'react-dom/client'
 import type { ReactNode } from 'react'
-import { flushSync } from 'react-dom'
 import { toast } from 'sonner'
 import { useEditor } from '@/features/editor/store'
 import { registerCommands } from '@/features/shortcuts/store'
 import type { Command, CommandRun } from '@/features/shortcuts/types'
 import { keys } from '@/features/shortcuts/utils'
-import { i18n } from '@/lib/i18n'
-import { LucideProvider } from 'lucide-react'
 import { DefinitionPicker } from './components/definition-picker'
 import { HoverCard } from './components/hover-card'
 import { HOVER_DELAY_MS } from './constants'
@@ -39,6 +34,7 @@ import {
   urlRangeAt,
   worstSeverity
 } from './protocol'
+import { renderInto } from './render'
 import type { DefinitionTarget, EditorDiagnostic, HoverContent, LspRange, Severity } from './types'
 import { definitionsAt, diagnosticsFor, hoverAt, isEnabled, onDiagnostics, serverRootOf } from './utils'
 
@@ -47,20 +43,6 @@ type LanguageContext = { path: string; reveal: (path: string, range: LspRange) =
 const languageContext = Facet.define<LanguageContext, LanguageContext | null>({
   combine: (values) => values[0] ?? null
 })
-
-const renderInto = (dom: HTMLElement, node: ReactNode) => {
-  const root = createRoot(dom)
-  // Rendered before CodeMirror measures the tooltip, so its first position already fits the content.
-  flushSync(() =>
-    root.render(
-      <I18nProvider i18n={i18n}>
-        <LucideProvider strokeWidth={1.5}>{node}</LucideProvider>
-      </I18nProvider>
-    )
-  )
-  // React may not unmount a root during CodeMirror's update, which is where tooltips are destroyed.
-  return () => queueMicrotask(() => root.unmount())
-}
 
 const reactTooltip = (pos: number, end: number, render: (view: EditorView) => ReactNode): Tooltip => ({
   pos,

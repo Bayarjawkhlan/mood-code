@@ -44,11 +44,67 @@ const LANGUAGE_IDS: Record<string, string> = {
   php: 'php',
   sh: 'shellscript',
   bash: 'shellscript',
-  bats: 'shellscript'
+  bats: 'shellscript',
+  html: 'html',
+  htm: 'html',
+  css: 'css',
+  scss: 'scss',
+  less: 'less',
+  json: 'json',
+  jsonc: 'jsonc',
+  yml: 'yaml',
+  yaml: 'yaml',
+  dart: 'dart',
+  lua: 'lua',
+  ex: 'elixir',
+  exs: 'elixir',
+  zig: 'zig',
+  scala: 'scala',
+  sc: 'scala',
+  sbt: 'scala',
+  hs: 'haskell',
+  lhs: 'lhaskell',
+  sql: 'sql',
+  toml: 'toml',
+  md: 'markdown',
+  markdown: 'markdown',
+  tf: 'terraform',
+  tfvars: 'terraform-vars',
+  dockerfile: 'dockerfile'
 }
+
+// Files named for their language, with no extension to tell it.
+const LANGUAGE_NAMES = new Map([
+  ['Dockerfile', 'dockerfile'],
+  ['Containerfile', 'dockerfile']
+])
+
+// JSON files whose tools accept comments; as plain `json` every comment in them would be an error.
+const JSONC_NAMES = new Set([
+  'tsconfig.json',
+  'jsconfig.json',
+  '.eslintrc.json',
+  '.babelrc',
+  '.babelrc.json',
+  'babel.config.json',
+  'turbo.json',
+  'devcontainer.json',
+  '.devcontainer.json',
+  '.swcrc',
+  'typedoc.json',
+  'api-extractor.json'
+])
+
+const isJsonc = (path: string, name: string) =>
+  JSONC_NAMES.has(name) ||
+  /^[jt]sconfig\..+\.json$/.test(name) ||
+  (name.endsWith('.json') && path.slice(0, -name.length).endsWith('/.vscode/'))
 
 export const languageIdOf = (path: string) => {
   const name = path.slice(path.lastIndexOf('/') + 1)
+  if (isJsonc(path, name)) return 'jsonc'
+  const named = LANGUAGE_NAMES.get(name)
+  if (named) return named
   const dot = name.lastIndexOf('.')
   return dot > 0 ? (LANGUAGE_IDS[name.slice(dot + 1).toLowerCase()] ?? null) : null
 }
@@ -207,4 +263,16 @@ export const definitionTargets = (
     seen.add(key)
     return [{ path, range }]
   })
+}
+
+// One `workspace/configuration` item: the dotted `section` of the server's settings, or all of them without one.
+export const configurationSection = (settings: Record<string, unknown>, item: unknown): unknown => {
+  const section = typeof item === 'object' && item !== null && 'section' in item ? item.section : undefined
+  if (typeof section !== 'string' || section === '') return settings
+  let value: unknown = settings
+  for (const key of section.split('.')) {
+    if (typeof value !== 'object' || value === null || !(key in value)) return null
+    value = (value as Record<string, unknown>)[key]
+  }
+  return value
 }

@@ -11,6 +11,7 @@ import { lastActivityAt } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import type { GitBranches, WorktreeEntry, WorktreeState } from '@/lib/ipc'
 import { CLEANUP_INTERVAL_MS, DAY_MS } from './constants'
+import { startsInWorktree } from './migrate'
 import { worktreeSlug } from './names'
 import { useWorktreeDialog } from './store'
 import { idleTargets, worktreeTarget } from './targets'
@@ -29,6 +30,19 @@ export const newThreadWorktree = (text: string, base: string): ThreadWorktree =>
   path: null,
   root: null
 })
+
+// Turn snapshots are of the worktree's files, so they go with it instead of being restored onto the project folder.
+const leaveWorktree = (threadId: string, projectPath: string) => {
+  void ipc.snapshotsPrune(projectPath, threadId).catch(() => undefined)
+  useWorkspace.getState().changeThread(threadId, ({ worktree: _gone, ...rest }) => ({
+    ...rest,
+    items: rest.items.map((item) =>
+      item.kind === 'user' && item.fileSnapshot.kind !== 'notGitRepo'
+        ? { ...item, fileSnapshot: { kind: 'none' } }
+        : item
+    )
+  }))
+}
 
 const runSetup = (project: Project, path: string) => {
   const command = project.worktreeSetup?.trim()
@@ -138,8 +152,8 @@ export const deleteThreadWorktree = async (threadId: string, force: boolean) => 
     toast.error(t`Could not delete the worktree`, { description: errorText(error) })
     return false
   }
+  leaveWorktree(threadId, project.path)
   const workspace = useWorkspace.getState()
-  workspace.changeThread(threadId, ({ worktree: _gone, ...rest }) => rest)
   if (worktree.path !== null && workspace.activeProjectKey === worktree.path) {
     workspace.setActiveProjectKey(project.id)
   }
@@ -183,7 +197,7 @@ export const useBranches = (root: string | null) => {
 
 export const defaultBase = (branches: GitBranches) => branches.current ?? branches.defaultBranch
 
-// A project set to start in a worktree does so from its checked-out branch; a pick in the composer wins.
+// A git project starts in a worktree from its checked-out branch unless it opted out; a pick in the composer wins.
 export const effectiveWorkspace = (
   picked: WorkspaceChoice | null,
   project: Project | null,
@@ -192,7 +206,7 @@ export const effectiveWorkspace = (
   if (!project || !branches) return { kind: 'checkout' }
   if (picked) return picked
   const base = defaultBase(branches)
-  return project.worktreeByDefault === true && base !== null ? { kind: 'worktree', base } : { kind: 'checkout' }
+  return startsInWorktree(project) && base !== null ? { kind: 'worktree', base } : { kind: 'checkout' }
 }
 
 const threadOfWorktree = (threads: Array<Thread>, path: string) =>
@@ -225,9 +239,10 @@ const forgetWorktrees = (removed: ReadonlySet<string>) => {
   for (const thread of useWorkspace.getState().threads) {
     const worktree = thread.worktree
     const target = worktree ? worktreeTarget(worktree) : null
-    if (!worktree || target === null || !removed.has(target)) continue
+    const project = localProjectOf(thread)
+    if (!worktree || target === null || !removed.has(target) || !project) continue
+    leaveWorktree(thread.id, project.path)
     const workspace = useWorkspace.getState()
-    workspace.changeThread(thread.id, ({ worktree: _gone, ...rest }) => rest)
     if (worktree.path !== null && workspace.activeProjectKey === worktree.path && thread.projectId !== null) {
       workspace.setActiveProjectKey(thread.projectId)
     }

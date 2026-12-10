@@ -3,12 +3,17 @@ import { createFileRoute } from '@tanstack/react-router'
 import data from '@/data/licenses.json'
 import { SearchIcon } from 'lucide-react'
 
-type Ecosystem = 'npm' | 'cargo' | 'schema'
+type Ecosystem = 'npm' | 'cargo' | 'schema' | 'tool'
 type Entry = { name: string; versions: Array<string>; license: string; url: string; ecosystem: Ecosystem }
 
 const PACKAGES = data.packages as ReadonlyArray<Entry>
 
-const ECOSYSTEM_LABEL: Record<Ecosystem, string> = { npm: 'npm', cargo: 'crate', schema: 'schemas' }
+const ECOSYSTEM_LABEL: Record<Ecosystem, string> = {
+  npm: 'npm',
+  cargo: 'crate',
+  schema: 'schemas',
+  tool: 'plugin tool'
+}
 
 const groupByLicense = (entries: ReadonlyArray<Entry>) => {
   const groups = new Map<string, Array<Entry>>()
@@ -34,7 +39,8 @@ const Licenses = () => {
   const shown = groups.reduce((total, [, entries]) => total + entries.length, 0)
   const npmCount = PACKAGES.filter((entry) => entry.ecosystem === 'npm').length
   const crateCount = PACKAGES.filter((entry) => entry.ecosystem === 'cargo').length
-  const schemaCount = PACKAGES.length - npmCount - crateCount
+  const schemaCount = PACKAGES.filter((entry) => entry.ecosystem === 'schema').length
+  const toolCount = PACKAGES.filter((entry) => entry.ecosystem === 'tool').length
 
   return (
     <section className='py-16 md:py-24'>
@@ -49,8 +55,8 @@ const Licenses = () => {
           </h1>
           <p className='mt-5 enter text-lg text-muted-foreground' style={{ animationDelay: '120ms' }}>
             Mood Code is built on {PACKAGES.length.toLocaleString('en')} open source packages: {npmCount} from npm,{' '}
-            {crateCount} Rust crates and the JSON Schemas of {schemaCount} projects. Thank you to everyone who maintains
-            them.
+            {crateCount} Rust crates, the JSON Schemas of {schemaCount} projects and {toolCount} tools its language
+            plugins install. Thank you to everyone who maintains them.
           </p>
         </div>
 

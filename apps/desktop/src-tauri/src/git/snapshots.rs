@@ -419,6 +419,77 @@ fn prune(root: &Path, thread_id: &str) -> AppResult<()> {
     Ok(())
 }
 
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum FileChange {
+    Added,
+    Modified,
+    Deleted,
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangedFile {
+    pub path: String,
+    pub change: FileChange,
+}
+
+// None when the folder is not a git repository or the thread has no start point (`turn-0`). Paths are relative
+// to the thread's folder; untracked files over the size limit are left out, as in every snapshot.
+pub fn changes_since_start(root: &Path, thread_id: &str) -> AppResult<Option<Vec<ChangedFile>>> {
+    let reference = snapshot_ref(thread_id, &SnapshotRef::Turn { turn: 0 })?;
+    let Some(repo) = Repo::open(root)? else {
+        return Ok(None);
+    };
+    let Ok(start) = repo.run(
+        None,
+        &[
+            "rev-parse",
+            "-q",
+            "--verify",
+            &format!("{reference}^{{tree}}"),
+        ],
+    ) else {
+        return Ok(None);
+    };
+    let current = repo.snapshot_tree()?;
+    let diff = repo.run(
+        None,
+        &[
+            "diff-tree",
+            "-r",
+            "-z",
+            "--no-renames",
+            start.trim(),
+            &current.id,
+            "--",
+            &repo.scope,
+        ],
+    )?;
+    let prefix = format!("{}/", repo.scope);
+    Ok(Some(
+        parse_raw_diff(&diff)
+            .into_iter()
+            .filter_map(|change| {
+                let kind = match (
+                    is_file_mode(&change.old_mode),
+                    is_file_mode(&change.new_mode),
+                ) {
+                    (false, true) => FileChange::Added,
+                    (true, false) => FileChange::Deleted,
+                    (true, true) => FileChange::Modified,
+                    (false, false) => return None,
+                };
+                let path = change
+                    .path
+                    .strip_prefix(&prefix)
+                    .map_or_else(|| change.path.clone(), str::to_string);
+                Some(ChangedFile { path, change: kind })
+            })
+            .collect(),
+    ))
+}
+
 #[derive(Debug, PartialEq)]
 struct Change {
     old_mode: String,
@@ -778,6 +849,63 @@ mod tests {
         assert_eq!(read(top, "apps/web/src/main.txt"), None);
         assert!(!project.join("src").exists());
         assert!(project.is_dir());
+    }
+
+    #[test]
+    fn lists_changes_since_the_start_point() {
+        let dir = repo("sha1");
+        let root = dir.path();
+        take(root, "t1", 0).unwrap();
+        fs::write(root.join("edited.txt"), "edited v2\n").unwrap();
+        fs::remove_file(root.join("removed.txt")).unwrap();
+        fs::write(root.join("added.txt"), "new\n").unwrap();
+        fs::write(root.join("ignored.log"), "noise\n").unwrap();
+        take(root, "t1", 1).unwrap();
+        let changes = changes_since_start(root, "t1").unwrap().unwrap();
+        assert_eq!(
+            changes,
+            vec![
+                ChangedFile {
+                    path: "added.txt".into(),
+                    change: FileChange::Added
+                },
+                ChangedFile {
+                    path: "edited.txt".into(),
+                    change: FileChange::Modified
+                },
+                ChangedFile {
+                    path: "removed.txt".into(),
+                    change: FileChange::Deleted
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn changes_are_relative_to_a_project_inside_a_larger_repo() {
+        let dir = repo("sha1");
+        let project = dir.path().join("app");
+        fs::create_dir(&project).unwrap();
+        fs::write(project.join("a.txt"), "a\n").unwrap();
+        take(&project, "t2", 0).unwrap();
+        fs::write(project.join("a.txt"), "a2\n").unwrap();
+        fs::write(dir.path().join("kept.txt"), "outside\n").unwrap();
+        let changes = changes_since_start(&project, "t2").unwrap().unwrap();
+        assert_eq!(
+            changes,
+            vec![ChangedFile {
+                path: "a.txt".into(),
+                change: FileChange::Modified
+            }]
+        );
+    }
+
+    #[test]
+    fn no_start_point_or_repo_means_unknown() {
+        let dir = repo("sha1");
+        assert_eq!(changes_since_start(dir.path(), "never").unwrap(), None);
+        let plain = tempfile::tempdir().unwrap();
+        assert_eq!(changes_since_start(plain.path(), "t").unwrap(), None);
     }
 
     #[test]

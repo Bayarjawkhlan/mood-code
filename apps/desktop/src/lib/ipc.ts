@@ -1037,6 +1037,16 @@ export type SnapshotRef = { type: 'turn'; turn: number } | { type: 'checkpoint';
 
 export type TakenSnapshot = { skipped: Array<{ path: string; bytes: number }> }
 
+export type HandoffRequest = {
+  root: string | null
+  threadId: string
+  from: string
+  reason: 'usageLimit' | 'switchBack'
+  prompts: Array<string>
+  replies: Array<string>
+  interrupted: string | null
+}
+
 export const ipc = {
   fontsList: () => invoke<Array<FontFamily>>('fonts_list'),
   themesSearch: (query: string, sort: ThemeSort) => invoke<Array<ThemeExtension>>('themes_search', { query, sort }),
@@ -1163,6 +1173,7 @@ export const ipc = {
   sessionSideQuestion: (sessionId: string, question: string) =>
     invoke<string>('session_side_question', { sessionId, question }),
   // Fails while a turn runs. `sessionOpen` with another account moves the session the same way.
+  handoffBuild: (request: HandoffRequest) => invoke<string>('handoff_build', { request }),
   sessionMoveAccount: (sessionId: string, account: AccountRef) =>
     invoke<SessionInfo>('session_move_account', { sessionId, account }),
   sessionClose: (sessionId: string) => invoke<void>('session_close', { sessionId }),

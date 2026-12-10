@@ -183,6 +183,7 @@ pub fn run() {
             agents::host::session_fork,
             agents::host::session_side_question,
             agents::host::session_move_account,
+            agents::handoff::handoff_build,
             agents::host::session_close,
             agents::host::provider_catalog,
             providers::providers_list,

@@ -4,6 +4,7 @@ pub mod attachments;
 mod claude;
 mod codex;
 mod gemini;
+pub mod handoff;
 pub mod host;
 mod ledger;
 mod muse;

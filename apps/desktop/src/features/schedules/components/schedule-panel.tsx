@@ -79,13 +79,15 @@ export const SchedulePanel = ({ schedule, view }: SchedulePanelProps) => {
         onValueChange={(value) => setTab(value as ScheduleTab)}
         className='flex min-h-0 flex-1 flex-col gap-0'
       >
-        <TabsList variant='line' className='shrink-0 border-b px-4'>
-          {SCHEDULE_TABS.map((item) => (
-            <TabsTrigger key={item.id} value={item.id}>
-              {translate(item.label)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <div className='shrink-0 border-b px-4'>
+          <TabsList variant='line'>
+            {SCHEDULE_TABS.map((item) => (
+              <TabsTrigger key={item.id} value={item.id}>
+                {translate(item.label)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
         <TabsContent value='detail' className='min-h-0 flex-1 overflow-y-auto'>
           <ScheduleDetail schedule={schedule} onEdit={() => setIsEditing(true)} />
         </TabsContent>

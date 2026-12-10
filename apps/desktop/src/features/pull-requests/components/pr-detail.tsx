@@ -146,17 +146,19 @@ export const PrDetailView = ({ pr, root }: PrDetailViewProps) => {
         onValueChange={(value) => setTab(value as PrTab)}
         className='flex min-h-0 flex-1 flex-col gap-0'
       >
-        <TabsList variant='line' className='shrink-0 border-b px-4'>
-          <TabsTrigger value='summary'>
-            <Trans>Summary</Trans>
-          </TabsTrigger>
-          <TabsTrigger value='timeline'>
-            <Trans>Timeline</Trans>
-          </TabsTrigger>
-          <TabsTrigger value='code'>
-            <Trans>Code</Trans>
-          </TabsTrigger>
-        </TabsList>
+        <div className='shrink-0 border-b px-4'>
+          <TabsList variant='line'>
+            <TabsTrigger value='summary'>
+              <Trans>Summary</Trans>
+            </TabsTrigger>
+            <TabsTrigger value='timeline'>
+              <Trans>Timeline</Trans>
+            </TabsTrigger>
+            <TabsTrigger value='code'>
+              <Trans>Code</Trans>
+            </TabsTrigger>
+          </TabsList>
+        </div>
         <TabsContent value='summary' className='min-h-0 flex-1'>
           <PrSummaryTab pr={detail} busy={busy} onAction={handleAction} />
         </TabsContent>

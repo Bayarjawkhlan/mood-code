@@ -49,7 +49,7 @@ export const MemorySidebar = ({ vault, folders, now }: MemorySidebarProps) => {
         </IconTooltip>
       </header>
       <div className='relative shrink-0 px-2 pb-2'>
-        <SearchIcon className='pointer-events-none absolute top-1/2 left-4 size-3.5 -translate-y-1/2 text-muted-foreground' />
+        <SearchIcon className='pointer-events-none absolute top-3.5 left-4 size-3.5 -translate-y-1/2 text-muted-foreground' />
         <Input
           aria-label={t`Search memory notes`}
           placeholder={t`Search notes`}

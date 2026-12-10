@@ -115,7 +115,7 @@ export const MicrophoneSelect = ({ id, describedBy }: MicrophoneSelectProps) => 
           </SelectGroup>
         </SelectContent>
       </Select>
-      <Button variant='outline' size='sm' onClick={() => void handleTest()}>
+      <Button variant='outline' onClick={() => void handleTest()}>
         {level === null ? <Trans>Test</Trans> : <Trans>Stop</Trans>}
       </Button>
     </span>

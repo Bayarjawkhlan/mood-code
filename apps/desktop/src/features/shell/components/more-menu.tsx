@@ -72,7 +72,7 @@ export const MoreMenu = () => {
           <DropdownMenuCheckboxItem
             checked={keepAwake}
             onCheckedChange={(checked) => update({ keepAwake: checked })}
-            className='items-start'
+            className='items-start *:data-[slot=dropdown-menu-checkbox-item-indicator]:top-1.5'
           >
             <span className='flex flex-col gap-0.5'>
               <Trans>Keep this Mac awake while agents work</Trans>

@@ -74,7 +74,7 @@ export const SkillDetailDialog = ({ skill, home, onClose }: SkillDetailDialogPro
             <p className='text-xs text-muted-foreground'>{sourceName(skill.source)}</p>
             <DialogDescription className='select-text'>{skill.description}</DialogDescription>
           </DialogHeader>
-          <dl className='grid grid-cols-[5rem_1fr] gap-x-3 gap-y-1.5 text-[13px]'>
+          <dl className='grid grid-cols-[5rem_1fr] items-baseline gap-x-3 gap-y-1.5 text-[13px]'>
             <Field label={<Trans>Agents</Trans>}>{agents}</Field>
             <Field label={<Trans>Updated</Trans>}>
               {skill.updatedAt > 0 ? formatDate(skill.updatedAt, MEDIUM_DATE) : '—'}

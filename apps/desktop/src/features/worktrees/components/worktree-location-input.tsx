@@ -34,7 +34,7 @@ export const WorktreeLocationInput = ({ id, describedBy }: WorktreeLocationInput
         autoComplete='off'
         className='w-56 font-mono md:text-[13px]'
       />
-      <Button variant='outline' size='sm' className='text-[13px]' onClick={() => void handleChoose()}>
+      <Button variant='outline' onClick={() => void handleChoose()}>
         <Trans>Choose…</Trans>
       </Button>
     </div>

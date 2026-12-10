@@ -134,7 +134,7 @@ msgstr "{amount, plural, one {In # Minute} other {In # Minuten}}"
 msgid "{amount, plural, one {minute} other {minutes}}"
 msgstr "{amount, plural, one {Minute} other {Minuten}}"
 
-#: src/features/pull-requests/components/pr-detail.tsx:327
+#: src/features/pull-requests/components/pr-detail.tsx:329
 msgid "{author} · updated {age}"
 msgstr "{author} · aktualisiert {age}"
 
@@ -159,7 +159,7 @@ msgstr "{baseUrl} · Ollama {version}"
 msgid "{changed, plural, one {Brought back # changed file from {name}} other {Brought back # changed files from {name}}}"
 msgstr "{changed, plural, one {# geänderte Datei von {name} zurückgeholt} other {# geänderte Dateien von {name} zurückgeholt}}"
 
-#: src/features/pull-requests/components/pr-detail.tsx:342
+#: src/features/pull-requests/components/pr-detail.tsx:344
 msgid "{changedFiles, plural, one {# file} other {# files}}"
 msgstr "{changedFiles, plural, one {# Datei} other {# Dateien}}"
 
@@ -260,12 +260,12 @@ msgstr "{cpus, plural, one {# CPU} other {# CPUs}}"
 msgid "{date} at {clock}"
 msgstr "{date} um {clock}"
 
-#: src/features/models/utils.ts:285
+#: src/features/models/utils.ts:286
 #: src/lib/dates.ts:40
 msgid "{days}d"
 msgstr "{days} T."
 
-#: src/features/models/utils.ts:285
+#: src/features/models/utils.ts:286
 msgid "{days}d {restHours}h"
 msgstr "{days} T. {restHours} Std."
 
@@ -302,7 +302,7 @@ msgstr "{displayName}: {failed} konnte nicht gelesen werden"
 msgid "{downloaded} of {total}"
 msgstr "{downloaded} von {total}"
 
-#: src/features/models/utils.ts:291
+#: src/features/models/utils.ts:292
 msgid "{duration} ago"
 msgstr "vor {duration}"
 
@@ -330,12 +330,12 @@ msgstr "{hidden, plural, one {und # weitere Datei} other {und # weitere Dateien}
 msgid "{hidden, plural, one {Show # more} other {Show # more}}"
 msgstr "{hidden, plural, one {# weitere anzeigen} other {# weitere anzeigen}}"
 
-#: src/features/models/utils.ts:282
+#: src/features/models/utils.ts:283
 #: src/lib/dates.ts:38
 msgid "{hours}h"
 msgstr "{hours} Std."
 
-#: src/features/models/utils.ts:282
+#: src/features/models/utils.ts:283
 #: src/features/workspace/utils.ts:64
 msgid "{hours}h {restMinutes}m"
 msgstr "{hours} Std. {restMinutes} Min."
@@ -418,7 +418,7 @@ msgstr "{megabytes} MB"
 msgid "{minutes, plural, one {no one answered an approval within # minute} other {no one answered an approval within # minutes}}"
 msgstr "{minutes, plural, one {niemand hat eine Genehmigung innerhalb von # Minute beantwortet} other {niemand hat eine Genehmigung innerhalb von # Minuten beantwortet}}"
 
-#: src/features/models/utils.ts:279
+#: src/features/models/utils.ts:280
 #: src/lib/dates.ts:36
 msgid "{minutes}m"
 msgstr "{minutes} Min."
@@ -435,7 +435,7 @@ msgstr "{modelName} hat keine Reasoning-Stufen."
 msgid "{models, plural, one {Ollama is ready with # model.} other {Ollama is ready with # models.}}"
 msgstr "{models, plural, one {Ollama ist bereit mit # Modell.} other {Ollama ist bereit mit # Modellen.}}"
 
-#: src/features/models/utils.ts:197
+#: src/features/models/utils.ts:198
 msgid "{models, plural, one {Ready · # model} other {Ready · # models}}"
 msgstr "{models, plural, one {Bereit · # Modell} other {Bereit · # Modelle}}"
 
@@ -487,7 +487,7 @@ msgstr "Downloadseite von {name}"
 msgid "{name} files"
 msgstr "Dateien von {name}"
 
-#: src/features/models/utils.ts:161
+#: src/features/models/utils.ts:162
 msgid "{name} has no fast mode."
 msgstr "{name} hat keinen schnellen Modus."
 
@@ -1110,7 +1110,7 @@ msgstr "5 Zeilen"
 msgid "5 minutes"
 msgstr "5 Minuten"
 
-#: src/features/models/utils.ts:250
+#: src/features/models/utils.ts:251
 msgid "5-hour"
 msgstr "5 Stunden"
 
@@ -1829,11 +1829,11 @@ msgstr "Ordner anhängen"
 msgid "Attached images"
 msgstr "Angehängte Bilder"
 
-#: src/features/models/utils.ts:208
+#: src/features/models/utils.ts:209
 msgid "Authenticated"
 msgstr "Authentifiziert"
 
-#: src/features/models/utils.ts:208
+#: src/features/models/utils.ts:209
 msgid "Authenticated · {plan}"
 msgstr "Authentifiziert · {plan}"
 
@@ -2066,7 +2066,7 @@ msgstr "Versteht {languageName}, die Diktiersprache, nicht."
 #: src/features/plugins/components/install-picker-dialog.tsx:131
 #: src/features/plugins/components/remove-plugin-dialog.tsx:71
 #: src/features/pull-requests/components/merge-dialog.tsx:67
-#: src/features/pull-requests/components/pr-detail.tsx:188
+#: src/features/pull-requests/components/pr-detail.tsx:190
 #: src/features/remote/components/device-row.tsx:72
 #: src/features/remote/components/devices-section.tsx:309
 #: src/features/review-notes/components/note-card.tsx:121
@@ -2240,15 +2240,15 @@ msgstr "Nach Updates suchen…"
 msgid "Check manually"
 msgstr "Selbst prüfen"
 
-#: src/features/pull-requests/components/pr-detail.tsx:273
+#: src/features/pull-requests/components/pr-detail.tsx:275
 msgid "Check out"
 msgstr "Auschecken"
 
-#: src/features/pull-requests/components/pr-detail.tsx:273
+#: src/features/pull-requests/components/pr-detail.tsx:275
 msgid "Check out (no local project)"
 msgstr "Auschecken (kein lokales Projekt)"
 
-#: src/features/pull-requests/components/pr-detail.tsx:191
+#: src/features/pull-requests/components/pr-detail.tsx:193
 msgid "Check out anyway"
 msgstr "Trotzdem auschecken"
 
@@ -2256,7 +2256,7 @@ msgstr "Trotzdem auschecken"
 msgid "Check out feature branch & continue"
 msgstr "Feature-Branch auschecken & fortfahren"
 
-#: src/features/pull-requests/components/pr-detail.tsx:181
+#: src/features/pull-requests/components/pr-detail.tsx:183
 msgid "Check out with uncommitted changes?"
 msgstr "Mit nicht committeten Änderungen auschecken?"
 
@@ -2302,7 +2302,7 @@ msgstr "Git wird geprüft…"
 msgid "Checking out…"
 msgstr "Wird ausgecheckt…"
 
-#: src/features/models/utils.ts:203
+#: src/features/models/utils.ts:204
 #: src/features/settings/components/permissions-section.tsx:71
 #: src/features/settings/components/provider-detail.tsx:145
 #: src/features/settings/components/provider-detail.tsx:177
@@ -2361,7 +2361,7 @@ msgstr "Ordner auswählen"
 msgid "Choose a formatter program"
 msgstr "Formatierer-Programm wählen"
 
-#: src/features/models/utils.ts:175
+#: src/features/models/utils.ts:176
 msgid "Choose a model"
 msgstr "Modell wählen"
 
@@ -2421,7 +2421,7 @@ msgstr "clang-format und clangd mit clang-tidy-Prüfungen."
 msgid "Claude caches the conversation so each reply costs less. The cache expires a few minutes after a turn ends, and the next message then costs more."
 msgstr "Claude speichert die Unterhaltung im Cache, damit jede Antwort weniger kostet. Der Cache läuft einige Minuten nach dem Ende eines Durchlaufs ab, und die nächste Nachricht kostet dann mehr."
 
-#: src/features/models/utils.ts:188
+#: src/features/models/utils.ts:189
 msgid "Claude Code is not installed"
 msgstr "Claude Code ist nicht installiert"
 
@@ -2544,7 +2544,7 @@ msgstr "Andere Tabs schließen"
 msgid "Close Others"
 msgstr "Andere schließen"
 
-#: src/features/pull-requests/components/pr-detail.tsx:311
+#: src/features/pull-requests/components/pr-detail.tsx:313
 msgid "Close pull request"
 msgstr "Pull Request schließen"
 
@@ -2632,7 +2632,7 @@ msgstr "Als nicht geplant geschlossen"
 msgid "Closing…"
 msgstr "Wird geschlossen…"
 
-#: src/features/pull-requests/components/pr-detail.tsx:157
+#: src/features/pull-requests/components/pr-detail.tsx:158
 #: src/features/workspace/constants.ts:91
 msgid "Code"
 msgstr "Code"
@@ -2692,7 +2692,7 @@ msgid "Comma"
 msgstr "Komma"
 
 #: src/features/formatter/components/custom-formatter-dialog.tsx:110
-#: src/features/pull-requests/components/pr-detail.tsx:330
+#: src/features/pull-requests/components/pr-detail.tsx:332
 #: src/features/scripts/components/script-dialog.tsx:191
 #: src/features/terminal/utils.ts:692
 msgid "Command"
@@ -2897,7 +2897,7 @@ msgstr "Control"
 msgid "Conventional commits, e.g. feat(ui): …"
 msgstr "Conventional Commits, z. B. feat(ui): …"
 
-#: src/features/pull-requests/components/pr-detail.tsx:284
+#: src/features/pull-requests/components/pr-detail.tsx:286
 msgid "Convert to draft"
 msgstr "In Entwurf umwandeln"
 
@@ -2983,7 +2983,7 @@ msgstr "Zeile nach oben kopieren"
 msgid "Copy Line Up"
 msgstr "Zeile nach oben kopieren"
 
-#: src/features/pull-requests/components/pr-detail.tsx:268
+#: src/features/pull-requests/components/pr-detail.tsx:270
 #: src/features/remote/components/pair-dialog.tsx:216
 #: src/features/remote/components/pair-dialog.tsx:255
 msgid "Copy link"
@@ -3644,7 +3644,7 @@ msgstr "Standard"
 #: src/features/memory/components/memory-section.tsx:78
 #: src/features/models/components/picker-efforts.tsx:35
 #: src/features/models/components/picker-efforts.tsx:72
-#: src/features/models/utils.ts:178
+#: src/features/models/utils.ts:179
 #: src/features/review-notes/components/review-bar.tsx:61
 #: src/features/settings/components/add-provider-dialog.tsx:312
 #: src/features/settings/components/provider-detail.tsx:359
@@ -3944,8 +3944,8 @@ msgstr "Diffs"
 msgid "Ding"
 msgstr "Ding"
 
-#: src/features/models/utils.ts:186
-#: src/features/models/utils.ts:215
+#: src/features/models/utils.ts:187
+#: src/features/models/utils.ts:216
 msgid "Disabled"
 msgstr "Deaktiviert"
 
@@ -4403,7 +4403,7 @@ msgstr "Schnell"
 msgid "Fast mode"
 msgstr "Schnellmodus"
 
-#: src/features/models/utils.ts:158
+#: src/features/models/utils.ts:159
 msgid "Fast mode is unknown until the model list loads."
 msgstr "Der schnelle Modus ist unbekannt, bis die Modellliste geladen ist."
 
@@ -5632,7 +5632,7 @@ msgstr "Zum Prompt springen: {jumpTarget}"
 msgid "Jump to the bottom when typing"
 msgstr "Beim Tippen nach unten springen"
 
-#: src/features/models/utils.ts:291
+#: src/features/models/utils.ts:292
 #: src/lib/dates.ts:45
 msgid "just now"
 msgstr "gerade eben"
@@ -5835,7 +5835,7 @@ msgstr "Zeilen {lines}"
 msgid "Lines kept above the screen in each terminal. Applies to new output; more lines use more memory."
 msgstr "Zeilen, die in jedem Terminal oberhalb des Bildschirms erhalten bleiben. Gilt für neue Ausgabe; mehr Zeilen brauchen mehr Speicher."
 
-#: src/features/pull-requests/components/pr-detail.tsx:266
+#: src/features/pull-requests/components/pr-detail.tsx:268
 #: src/features/skills/components/install-dialog.tsx:183
 msgid "Link"
 msgstr "Link"
@@ -6066,7 +6066,7 @@ msgid "Menu now: no options left for today"
 msgstr "Menü jetzt: keine Optionen mehr für heute"
 
 #: src/features/pull-requests/components/merge-dialog.tsx:74
-#: src/features/pull-requests/components/pr-detail.tsx:250
+#: src/features/pull-requests/components/pr-detail.tsx:252
 #: src/features/worktrees/components/worktree-dialogs.tsx:97
 msgid "Merge"
 msgstr "Mergen"
@@ -6855,7 +6855,7 @@ msgstr "Keine Modelle passen zu „{0}“."
 msgid "No models match."
 msgstr "Kein Modell passt."
 
-#: src/features/models/utils.ts:194
+#: src/features/models/utils.ts:195
 msgid "No models pulled"
 msgstr "Keine Modelle heruntergeladen"
 
@@ -7148,7 +7148,7 @@ msgstr "Nicht gefunden ({missingCount})"
 msgid "Not granted"
 msgstr "Nicht erteilt"
 
-#: src/features/models/utils.ts:213
+#: src/features/models/utils.ts:214
 #: src/features/plugins/constants.ts:8
 #: src/features/settings/components/add-provider-dialog.tsx:180
 #: src/features/settings/components/add-provider-dialog.tsx:189
@@ -7176,7 +7176,7 @@ msgstr "In diesen Projekten „Nicht jetzt“"
 msgid "Not secret: kept in the settings file"
 msgstr "Nicht geheim: in der Einstellungsdatei gespeichert"
 
-#: src/features/models/utils.ts:211
+#: src/features/models/utils.ts:212
 #: src/features/source-control/components/provider-row.tsx:102
 msgid "Not signed in"
 msgstr "Nicht angemeldet"
@@ -7242,7 +7242,7 @@ msgstr "benachrichtigungen notifications mitteilungen alerts banner system ferti
 msgid "Notify me when"
 msgstr "Benachrichtige mich, wenn"
 
-#: src/features/models/utils.ts:278
+#: src/features/models/utils.ts:279
 #: src/features/sidebar/components/thread-row.tsx:113
 #: src/features/workspace/utils.ts:52
 msgid "now"
@@ -7266,7 +7266,7 @@ msgstr "Offline"
 msgid "Oldest"
 msgstr "Älteste"
 
-#: src/features/models/utils.ts:188
+#: src/features/models/utils.ts:189
 msgid "Ollama is not installed"
 msgstr "Ollama ist nicht installiert"
 
@@ -7434,7 +7434,7 @@ msgid "Open Mood Code"
 msgstr "Mood Code öffnen"
 
 #: src/features/issues/components/issue-detail.tsx:63
-#: src/features/pull-requests/components/pr-detail.tsx:264
+#: src/features/pull-requests/components/pr-detail.tsx:266
 msgid "Open on GitHub"
 msgstr "Auf GitHub öffnen"
 
@@ -7797,7 +7797,7 @@ msgstr "Der Zugriff für Telefone und Desktops war in Mood Code auf {0} aus. Er 
 msgid "PHP CS Fixer, Intelephense, and PHPStan on save."
 msgstr "PHP CS Fixer, Intelephense und PHPStan beim Speichern."
 
-#: src/features/models/utils.ts:157
+#: src/features/models/utils.ts:158
 msgid "Pick a model to use fast mode."
 msgstr "Wähle ein Modell, um den schnellen Modus zu nutzen."
 
@@ -8067,8 +8067,8 @@ msgstr "Pull Request #{number}"
 msgid "Pull request #{number}: {title}"
 msgstr "Pull Request #{number}: {title}"
 
-#: src/features/pull-requests/components/pr-detail.tsx:254
 #: src/features/pull-requests/components/pr-detail.tsx:256
+#: src/features/pull-requests/components/pr-detail.tsx:258
 msgid "Pull request actions"
 msgstr "Pull-Request-Aktionen"
 
@@ -8206,7 +8206,7 @@ msgstr "Bewertung"
 msgid "Re-run failed"
 msgstr "Fehlgeschlagene erneut ausführen"
 
-#: src/features/pull-requests/components/pr-detail.tsx:299
+#: src/features/pull-requests/components/pr-detail.tsx:301
 msgid "Re-run failed checks"
 msgstr "Fehlgeschlagene Checks erneut ausführen"
 
@@ -8252,8 +8252,8 @@ msgstr "Nutzung wird gelesen…"
 msgid "Reads the 5-hour and weekly limits of this sign-in for the usage meters."
 msgstr "Liest die 5-Stunden- und Wochenlimits dieser Anmeldung für die Nutzungsanzeigen."
 
-#: src/features/pull-requests/components/pr-detail.tsx:244
-#: src/features/pull-requests/components/pr-detail.tsx:290
+#: src/features/pull-requests/components/pr-detail.tsx:246
+#: src/features/pull-requests/components/pr-detail.tsx:292
 #: src/features/pull-requests/utils.ts:166
 msgid "Ready for review"
 msgstr "Bereit zum Review"
@@ -8321,7 +8321,7 @@ msgstr "Wiederholen"
 #: src/features/git/components/git-tab.tsx:49
 #: src/features/issues/components/issues-toolbar.tsx:160
 #: src/features/plugins/components/plugins-header.tsx:30
-#: src/features/pull-requests/components/pr-detail.tsx:236
+#: src/features/pull-requests/components/pr-detail.tsx:238
 #: src/features/pull-requests/components/pr-toolbar.tsx:151
 #: src/features/settings/components/permissions-section.tsx:64
 #: src/features/skills/components/skills-header.tsx:25
@@ -8334,7 +8334,7 @@ msgstr "Aktualisieren"
 msgid "Refresh issues"
 msgstr "Issues aktualisieren"
 
-#: src/features/pull-requests/components/pr-detail.tsx:237
+#: src/features/pull-requests/components/pr-detail.tsx:239
 msgid "Refresh pull request"
 msgstr "Pull Request aktualisieren"
 
@@ -8541,7 +8541,7 @@ msgstr "Geschlossenen Tab wieder öffnen"
 msgid "Reopen Closed Tab"
 msgstr "Geschlossenen Tab wieder öffnen"
 
-#: src/features/pull-requests/components/pr-detail.tsx:318
+#: src/features/pull-requests/components/pr-detail.tsx:320
 msgid "Reopen pull request"
 msgstr "Pull Request wieder öffnen"
 
@@ -9381,7 +9381,7 @@ msgstr "Server"
 msgid "Server address"
 msgstr "Serveradresse"
 
-#: src/features/models/utils.ts:192
+#: src/features/models/utils.ts:193
 msgid "Server not running"
 msgstr "Server läuft nicht"
 
@@ -10165,7 +10165,7 @@ msgstr "Nach jedem Durchlauf Verbesserungen vorschlagen"
 msgid "Suggested for your projects"
 msgstr "Vorschläge für deine Projekte"
 
-#: src/features/pull-requests/components/pr-detail.tsx:151
+#: src/features/pull-requests/components/pr-detail.tsx:152
 msgid "Summary"
 msgstr "Übersicht"
 
@@ -10614,7 +10614,7 @@ msgstr "Der vorherige Durchlauf läuft noch"
 msgid "The process ends with everything it started. Unsaved work in it is lost."
 msgstr "Der Prozess endet mit allem, was er gestartet hat. Nicht gesicherte Arbeit darin geht verloren."
 
-#: src/features/pull-requests/components/pr-detail.tsx:183
+#: src/features/pull-requests/components/pr-detail.tsx:185
 msgid "The project folder has changes that are not committed. gh carries them over to the pull request's branch, or stops if they clash with it."
 msgstr "Der Projektordner hat Änderungen, die nicht committet sind. gh nimmt sie in den Branch des Pull Requests mit oder bricht ab, wenn sie damit kollidieren."
 
@@ -10919,7 +10919,7 @@ msgstr "Zeitformat"
 msgid "Time left in this window"
 msgstr "Verbleibende Zeit in diesem Zeitfenster"
 
-#: src/features/pull-requests/components/pr-detail.tsx:154
+#: src/features/pull-requests/components/pr-detail.tsx:155
 #: src/features/pull-requests/components/pr-timeline-tab.tsx:47
 msgid "Timeline"
 msgstr "Verlauf"
@@ -11204,7 +11204,7 @@ msgstr "Aktualisieren"
 msgid "Update ({updateSize})"
 msgstr "Aktualisieren ({updateSize})"
 
-#: src/features/pull-requests/components/pr-detail.tsx:278
+#: src/features/pull-requests/components/pr-detail.tsx:280
 msgid "Update branch"
 msgstr "Branch aktualisieren"
 
@@ -11222,7 +11222,7 @@ msgstr "Aktualisiert"
 msgid "Updated {0}"
 msgstr "Aktualisiert {0}"
 
-#: src/features/pull-requests/components/pr-detail.tsx:327
+#: src/features/pull-requests/components/pr-detail.tsx:329
 #: src/features/pull-requests/components/pr-row.tsx:61
 msgid "updated {age}"
 msgstr "aktualisiert {age}"
@@ -11484,12 +11484,12 @@ msgstr "Wochentags"
 msgid "Weekdays at {time}"
 msgstr "Wochentags um {time}"
 
-#: src/features/models/utils.ts:252
+#: src/features/models/utils.ts:253
 #: src/features/schedules/constants.ts:9
 msgid "Weekly"
 msgstr "Wöchentlich"
 
-#: src/features/models/utils.ts:255
+#: src/features/models/utils.ts:256
 msgid "Weekly · {label}"
 msgstr "Wöchentlich · {label}"
 

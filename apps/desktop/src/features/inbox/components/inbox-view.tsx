@@ -18,7 +18,7 @@ export const InboxView = () => {
   const total = inboxCount(inbox) + inbox.working.length
   return (
     <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
-      <header className='flex h-9 shrink-0 items-baseline gap-2 px-3 pt-1.5'>
+      <header className='flex h-9 shrink-0 items-baseline gap-2 px-3 pt-2'>
         <h1 className='text-[13px] font-medium'>
           <Trans>Inbox</Trans>
         </h1>

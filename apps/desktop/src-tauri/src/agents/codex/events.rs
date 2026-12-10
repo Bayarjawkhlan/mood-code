@@ -2,7 +2,8 @@ use std::collections::HashMap;
 
 use serde_json::Value;
 
-use crate::agents::{SessionEvent, SubagentStatus, UsageWindow, str_at, truncate};
+use crate::agents::edits::{self, MAX_THINKING_CHARS};
+use crate::agents::{SessionEvent, SubagentStatus, UsageWindow, str_at, tool_detail, truncate};
 use crate::providers::usage;
 
 struct Card {
@@ -111,12 +112,23 @@ impl ThreadMapper {
                 self.file_changes
                     .insert(id.clone(), item["changes"].clone());
                 mapped.events.push(tool("edit", changed_paths(item)));
+                let edits = edits::from_codex(&item["changes"]);
+                if !edits.is_empty() {
+                    mapped.events.push(SessionEvent::ToolEdits {
+                        id: id.clone(),
+                        edits,
+                    });
+                }
             }
             Some("mcpToolCall") => {
-                let name = str_at(item, "/tool").unwrap_or_else(|| "mcp".into());
+                let name = format!(
+                    "mcp__{}__{}",
+                    str_at(item, "/server").unwrap_or_else(|| "mcp".into()),
+                    str_at(item, "/tool").unwrap_or_else(|| "tool".into())
+                );
                 mapped
                     .events
-                    .push(tool(&name, str_at(item, "/server").unwrap_or_default()));
+                    .push(tool(&name, arguments_detail(&item["arguments"])));
             }
             Some("collabAgentToolCall") if item["tool"] == "spawnAgent" => {
                 self.collab(item, mapped);
@@ -170,6 +182,15 @@ impl ThreadMapper {
                 mapped.events.push(result(String::new(), false));
             }
             Some("collabAgentToolCall") => self.collab(item, mapped),
+            Some("reasoning") => {
+                let text = reasoning_text(item);
+                if !text.is_empty() {
+                    mapped.events.push(SessionEvent::Thinking {
+                        text: truncate(&text, MAX_THINKING_CHARS),
+                        parent_tool_use_id: parent,
+                    });
+                }
+            }
             _ => {}
         }
     }
@@ -270,6 +291,35 @@ fn changed_paths(item: &Value) -> String {
         .join(", ")
 }
 
+fn arguments_detail(arguments: &Value) -> String {
+    match arguments {
+        Value::Object(_) => tool_detail(arguments),
+        Value::String(text) => text.clone(),
+        _ => String::new(),
+    }
+}
+
+// The summary when Codex sends one; raw reasoning only from models that expose it.
+fn reasoning_text(item: &Value) -> String {
+    let joined = |key: &str| {
+        item[key]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|part| part.as_str().or(part["text"].as_str()))
+            .map(str::trim)
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n\n")
+    };
+    let summary = joined("summary");
+    if summary.is_empty() {
+        joined("content")
+    } else {
+        summary
+    }
+}
+
 fn mcp_text(item: &Value) -> String {
     item.pointer("/result/content")
         .and_then(Value::as_array)
@@ -311,6 +361,45 @@ mod tests {
     const TURN_DONE: &str = r#"{"method":"turn/completed","params":{"threadId":"01a23ede-0467-7ca2-8beb-90e9b2595697","turn":{"id":"01a23ede-059b-7c31-af34-e99caed737a8","items":[],"itemsView":"summary","status":"completed","error":null,"startedAt":1796351067,"completedAt":1796351076,"durationMs":9378}},"emittedAtMs":1796351076948}"#;
     const TURN_INTERRUPTED: &str = r#"{"method":"turn/completed","params":{"threadId":"01a23ede-0467-7ca2-8beb-90e9b2595697","turn":{"id":"01a23ede-2a9b-7a33-960d-6557bde154a8","items":[],"itemsView":"notLoaded","status":"interrupted","error":null,"startedAt":1796351077,"completedAt":1796351078,"durationMs":1109}},"emittedAtMs":1796351078135}"#;
     const RATE_LIMITS: &str = r#"{"method":"account/rateLimits/updated","params":{"rateLimits":{"limitId":"codex","limitName":null,"normalModelSlug":null,"primary":{"usedPercent":1,"windowDurationMins":43200,"resetsAt":1798213898},"secondary":null,"credits":{"hasCredits":false,"unlimited":false,"balance":null},"individualLimit":null,"spendControlReached":null,"planType":"free","rateLimitReachedType":null}},"emittedAtMs":1796351073924}"#;
+
+    #[test]
+    fn maps_reasoning_mcp_calls_and_file_change_edits() {
+        let mut mapper = ThreadMapper::default();
+        let reasoning = r#"{"method":"item/completed","params":{"item":{"type":"reasoning","id":"rs_1","summary":["**Planning** the change"],"content":[]},"threadId":"t","turnId":"u"}}"#;
+        assert_eq!(
+            map(&mut mapper, reasoning, None).events,
+            vec![SessionEvent::Thinking {
+                text: "**Planning** the change".into(),
+                parent_tool_use_id: None
+            }]
+        );
+        let empty = r#"{"method":"item/completed","params":{"item":{"type":"reasoning","id":"rs_2","summary":[],"content":[]},"threadId":"t","turnId":"u"}}"#;
+        assert!(map(&mut mapper, empty, None).events.is_empty());
+        let mcp = r#"{"method":"item/started","params":{"item":{"type":"mcpToolCall","id":"call_1","server":"sentry","tool":"search_issues","status":"inProgress","arguments":{"query":"login crash"}},"threadId":"t","turnId":"u"}}"#;
+        assert_eq!(
+            map(&mut mapper, mcp, None).events,
+            vec![SessionEvent::Tool {
+                id: "call_1".into(),
+                name: "mcp__sentry__search_issues".into(),
+                detail: "login crash".into(),
+                parent_tool_use_id: None
+            }]
+        );
+        let change = r#"{"method":"item/started","params":{"item":{"type":"fileChange","id":"fc_1","status":"inProgress","changes":[{"path":"/w/a.txt","kind":{"type":"update","move_path":null},"diff":"@@ -1 +1 @@\n-a\n+b\n"}]},"threadId":"t","turnId":"u"}}"#;
+        let events = map(&mut mapper, change, None).events;
+        assert_eq!(events.len(), 2);
+        assert_eq!(
+            events[1],
+            SessionEvent::ToolEdits {
+                id: "fc_1".into(),
+                edits: vec![edits::ToolEdit {
+                    path: "/w/a.txt".into(),
+                    old_text: Some("a\n".into()),
+                    new_text: Some("b\n".into())
+                }]
+            }
+        );
+    }
 
     #[test]
     fn maps_a_real_turn() {

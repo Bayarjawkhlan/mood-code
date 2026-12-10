@@ -24,8 +24,36 @@ const view = (id: string, createdAt: number, endedAt: number | null): SubThreadV
   createdAt,
   endedAt
 })
-const shape = (rows: ChatRow[]) =>
-  rows.map((row) => (row.kind === 'item' ? row.id : `[${row.members.map((member) => member.id).join(' ')}]`))
+const tool = (id: string, output: string | null = 'ok'): ChatItemView => ({
+  kind: 'tool',
+  id,
+  name: 'Bash',
+  detail: id,
+  output,
+  outputTruncated: false,
+  isError: false
+})
+const thought = (id: string): ChatItemView => ({ kind: 'thinking', id, text: 'hmm' })
+const folded = (id: string, durationMs?: number): ChatItemView => ({
+  kind: 'user',
+  id,
+  text: '',
+  imageCount: 0,
+  workFold: { durationMs: durationMs ?? null }
+})
+const shape = (rows: ChatRow[]): unknown[] =>
+  rows.map((row) => {
+    switch (row.kind) {
+      case 'item':
+        return row.id
+      case 'subagents':
+        return `[${row.members.map((member) => member.id).join(' ')}]`
+      case 'run':
+        return `(${row.items.map((item) => item.id).join(' ')})`
+      case 'work':
+        return { work: row.durationMs, rows: shape(row.rows) }
+    }
+  })
 
 describe('chatRows', () => {
   it('folds consecutive subagents into one group keyed by the oldest, members oldest first', () => {
@@ -48,6 +76,46 @@ describe('chatRows', () => {
       '[s3 s4]',
       'u2',
       '[s1 s2]'
+    ])
+  })
+})
+
+describe('chatRows runs and work folds', () => {
+  it('folds the calls and thoughts between two messages into one run keyed by its oldest', () => {
+    const rows = chatRows([reply('a2'), tool('t3'), thought('th'), tool('t1'), reply('a1'), user('u')])
+    expect(shape(rows)).toEqual(['a2', '(t1 th t3)', 'a1', 'u'])
+    expect(rows[1]?.id).toBe('t1')
+  })
+
+  it('keeps a lone call as a run of one and breaks runs at subagents and notices', () => {
+    const note: ChatItemView = { kind: 'notice', id: 'n', text: 'n', tone: 'info' }
+    expect(shape(chatRows([tool('t3'), note, tool('t2'), sub('s1'), tool('t1'), user('u')]))).toEqual([
+      '(t3)',
+      'n',
+      '(t2)',
+      's1',
+      '(t1)',
+      'u'
+    ])
+  })
+
+  it('folds a marked turn under its prompt and leaves the final reply open', () => {
+    const rows = chatRows([reply('a2'), tool('t2'), tool('t1'), reply('a1'), thought('th'), folded('u', 96_000)])
+    expect(shape(rows)).toEqual(['a2', { work: 96_000, rows: ['(th)', 'a1', '(t1 t2)'] }, 'u'])
+    expect(rows[1]?.id).toBe('work-u')
+  })
+
+  it('folds a turn saved before its length was recorded without a duration', () => {
+    expect(shape(chatRows([reply('a'), tool('t'), folded('u')]))).toEqual(['a', { work: null, rows: ['(t)'] }, 'u'])
+  })
+
+  it('leaves unmarked turns and turns whose prompt is not loaded yet open', () => {
+    expect(shape(chatRows([reply('a2'), tool('t2'), user('u2'), reply('a1'), tool('t1')]))).toEqual([
+      'a2',
+      '(t2)',
+      'u2',
+      'a1',
+      '(t1)'
     ])
   })
 })

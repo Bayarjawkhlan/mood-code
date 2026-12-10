@@ -3,37 +3,76 @@ import type { ChatItemView, SubThreadStatus, SubThreadView } from '@mood-code/pr
 
 import type { Translate } from '@/locales/i18n'
 
+import { type RunItem, isRunItem } from './tool-runs'
+
 export type SubagentItem = Extract<ChatItemView, { kind: 'subThread' }>
 
 export type ChatRow =
   | { kind: 'item'; id: string; item: ChatItemView }
   | { kind: 'subagents'; id: string; members: SubagentItem[] }
+  | { kind: 'run'; id: string; items: RunItem[] }
+  | { kind: 'work'; id: string; durationMs: number | null; rows: ChatRow[] }
 
 function isSubagent(item: ChatItemView): item is SubagentItem {
   return item.kind === 'subThread' && item.subKind === 'subagent'
 }
 
-// A group is keyed by its oldest member so its row keeps its key while newer subagents join it.
-export function chatRows(newestFirst: readonly ChatItemView[]): ChatRow[] {
+// Rows oldest first. A run and a group are keyed by their oldest member, so the key holds while newer ones join.
+function segmentRows(items: readonly ChatItemView[]): ChatRow[] {
   const rows: ChatRow[] = []
-  let run: SubagentItem[] = []
+  let subagents: SubagentItem[] = []
   const flush = () => {
-    const members = run.slice().reverse()
-    const [oldest] = members
-    if (members.length > 1 && oldest) rows.push({ kind: 'subagents', id: oldest.id, members })
-    else for (const item of run) rows.push({ kind: 'item', id: item.id, item })
-    run = []
+    const [oldest] = subagents
+    if (subagents.length > 1 && oldest) rows.push({ kind: 'subagents', id: oldest.id, members: subagents })
+    else for (const item of subagents) rows.push({ kind: 'item', id: item.id, item })
+    subagents = []
   }
-  for (const item of newestFirst) {
+  for (const item of items) {
     if (isSubagent(item)) {
-      run.push(item)
+      subagents.push(item)
       continue
     }
     flush()
-    rows.push({ kind: 'item', id: item.id, item })
+    const last = rows.at(-1)
+    if (!isRunItem(item)) rows.push({ kind: 'item', id: item.id, item })
+    else if (last?.kind === 'run') last.items.push(item)
+    else rows.push({ kind: 'run', id: item.id, items: [item] })
   }
   flush()
   return rows
+}
+
+// The desktop marks a prompt whose finished turn folds; everything before the turn's last reply goes under it.
+function turnRows(prompt: ChatItemView | null, items: readonly ChatItemView[]): ChatRow[] {
+  const fold = prompt?.kind === 'user' ? prompt.workFold : undefined
+  const head = prompt ? segmentRows([prompt]) : []
+  const reply = items.findLastIndex((item) => item.kind === 'assistant')
+  if (!prompt || !fold || reply <= 0) return [...head, ...segmentRows(items)]
+  const work: ChatRow = {
+    kind: 'work',
+    id: `work-${prompt.id}`,
+    durationMs: fold.durationMs ?? null,
+    rows: segmentRows(items.slice(0, reply))
+  }
+  return [...head, work, ...segmentRows(items.slice(reply))]
+}
+
+// Takes and returns the inverted list's order, newest first; rows inside a run, group or fold are oldest first.
+export function chatRows(newestFirst: readonly ChatItemView[]): ChatRow[] {
+  const rows: ChatRow[] = []
+  let prompt: ChatItemView | null = null
+  let items: ChatItemView[] = []
+  for (const item of newestFirst.slice().reverse()) {
+    if (item.kind !== 'user') {
+      items.push(item)
+      continue
+    }
+    rows.push(...turnRows(prompt, items))
+    prompt = item
+    items = []
+  }
+  rows.push(...turnRows(prompt, items))
+  return rows.reverse()
 }
 
 // `newestFirst` is the inverted list's rows; the current turn is everything before its newest prompt.
@@ -41,7 +80,7 @@ export function firstTurnSubagentIndex(newestFirst: readonly ChatRow[]): number 
   let found: number | null = null
   for (const [index, row] of newestFirst.entries()) {
     if (row.kind === 'item' && row.item.kind === 'user') break
-    if (row.kind === 'subagents' || isSubagent(row.item)) found = index
+    if (row.kind === 'subagents' || (row.kind === 'item' && isSubagent(row.item))) found = index
   }
   return found
 }

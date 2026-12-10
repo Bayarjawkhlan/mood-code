@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, View } from 'react-native'
 
@@ -21,6 +21,7 @@ import { Composer } from '@/features/chat/composer'
 import { QuestionCard } from '@/features/chat/question-card'
 import { SubagentGroup } from '@/features/chat/subagent-group'
 import { SUBAGENTS_PILL_SPACE, SubagentsPill } from '@/features/chat/subagents-pill'
+import { ToolRun, WorkFold } from '@/features/chat/tool-run'
 import { type ChatRow, chatRows, firstTurnSubagentIndex } from '@/features/chat/utils'
 import { GitMenu } from '@/features/git/git-menu'
 import { EnvironmentMenu } from '@/features/threads/environment-menu'
@@ -149,15 +150,12 @@ export default function ThreadScreen() {
     })
   }, [])
 
-  const renderItem = useCallback(
-    ({ item: row, index }: { item: ChatRow; index: number }) => {
-      const newer = data[index - 1]
-      const isUser = row.kind === 'item' && row.item.kind === 'user'
-      const newerIsUser = newer?.kind === 'item' && newer.item.kind === 'user'
-      const gap = newer && newerIsUser !== isUser ? 22 : 12
-      if (row.kind === 'subagents') {
-        return (
-          <View style={{ paddingHorizontal: SIDE, paddingBottom: gap }}>
+  // A work fold holds only the other kinds, so this never has to render one.
+  const renderRow = useCallback(
+    (row: ChatRow, footer: boolean): ReactNode => {
+      switch (row.kind) {
+        case 'subagents':
+          return (
             <SubagentGroup
               id={row.id}
               threadId={threadId}
@@ -167,17 +165,41 @@ export default function ThreadScreen() {
               open={openGroups.has(row.id)}
               onToggle={toggleGroup}
             />
-          </View>
-        )
+          )
+        case 'run':
+          return <ToolRun items={row.items} />
+        case 'work':
+          return null
+        case 'item':
+          return <ChatItem item={row.item} threadId={threadId} footer={footer} />
       }
-      const footer = row.item.kind === 'assistant' && (newer === undefined ? !running : newerIsUser)
+    },
+    [agent, openGroups, subViews, threadId, toggleGroup]
+  )
+
+  const renderItem = useCallback(
+    ({ item: row, index }: { item: ChatRow; index: number }) => {
+      const newer = data[index - 1]
+      const isUser = row.kind === 'item' && row.item.kind === 'user'
+      const newerIsUser = newer?.kind === 'item' && newer.item.kind === 'user'
+      const gap = newer && newerIsUser !== isUser ? 22 : 12
+      const footer =
+        row.kind === 'item' && row.item.kind === 'assistant' && (newer === undefined ? !running : newerIsUser)
       return (
         <View style={{ paddingHorizontal: SIDE, paddingBottom: gap }}>
-          <ChatItem item={row.item} threadId={threadId} footer={footer} />
+          {row.kind === 'work' ? (
+            <WorkFold durationMs={row.durationMs}>
+              {row.rows.map((inner) => (
+                <Fragment key={inner.id}>{renderRow(inner, false)}</Fragment>
+              ))}
+            </WorkFold>
+          ) : (
+            renderRow(row, footer)
+          )}
         </View>
       )
     },
-    [agent, data, openGroups, running, subViews, threadId, toggleGroup]
+    [data, renderRow, running]
   )
 
   const title = subThreadId ? (params.title ?? t`Sub-thread`) : (thread?.title ?? t`Thread`)

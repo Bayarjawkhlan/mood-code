@@ -1,4 +1,4 @@
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::time::Duration;
 
@@ -19,6 +19,7 @@ pub const MAX_WAIT_SECS: u64 = 1800;
 // Longer than the longest wait, so the agent's CLI never gives up on a call the app still answers.
 pub const CLIENT_TIMEOUT_SECS: u64 = MAX_WAIT_SECS + 60;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+const MAX_REPLY_BYTES: u64 = 4 * 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ThreadLink {
@@ -82,7 +83,7 @@ fn exchange(link: &ThreadLink, tool: &str, args: &Value) -> std::io::Result<Tool
     line.push('\n');
     stream.write_all(line.as_bytes())?;
     let mut reply = String::new();
-    BufReader::new(stream).read_line(&mut reply)?;
+    BufReader::new(stream.take(MAX_REPLY_BYTES)).read_line(&mut reply)?;
     serde_json::from_str(&reply).map_err(std::io::Error::other)
 }
 
@@ -153,6 +154,32 @@ pub fn definitions() -> Vec<Value> {
 mod tests {
     use super::*;
     use std::net::TcpListener;
+
+    #[test]
+    fn a_reply_past_the_size_cap_is_an_error_not_a_hang_or_a_huge_read() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut line = String::new();
+            BufReader::new(stream.try_clone().unwrap())
+                .read_line(&mut line)
+                .unwrap();
+            let chunk = vec![b'x'; 64 * 1024];
+            for _ in 0..(MAX_REPLY_BYTES / chunk.len() as u64 + 2) {
+                if stream.write_all(&chunk).is_err() {
+                    break;
+                }
+            }
+        });
+        let link = ThreadLink {
+            port,
+            token: "t".into(),
+        };
+        let reply = call(&link, "thread_list", &json!({}));
+        assert!(reply.is_error);
+        server.join().unwrap();
+    }
 
     #[test]
     fn a_call_goes_to_the_app_with_the_token_and_comes_back() {

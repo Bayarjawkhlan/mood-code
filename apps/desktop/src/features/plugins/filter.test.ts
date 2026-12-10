@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { PluginInfo, PluginStatus, PluginToolInfo, ToolFound } from '@/lib/ipc'
 import {
   downloadSize,
+  isComingSoon,
+  leftOutFormatterPlugins,
   nudgeFor,
   outdatedTools,
   pluginForPath,
@@ -56,8 +58,11 @@ const go = plugin(
 const python = plugin('python', ['py', 'pyi'], [tool('ruff', 'download'), tool('pyright', 'npm')])
 const ruby = plugin('ruby', ['rb'], [tool('rubocop', 'toolchain')], { fileNames: ['Gemfile'] })
 const lua = plugin('lua', ['lua'], [tool('stylua', 'planned')], { wave: 2 })
+const yaml = plugin('yaml', ['yml', 'yaml'], [tool('prettier', 'bundled'), tool('yaml-language-server', 'npm')], {
+  wave: 2
+})
 const icons = plugin('symbols', [], [tool('icons', 'download')], { category: 'iconTheme', name: 'Symbols' })
-const catalog = [lua, go, python, ruby, icons]
+const catalog = [lua, go, python, ruby, yaml, icons]
 
 const status = (id: string, found: Record<string, ToolFound>, goPath: string | null = '/usr/local/go/bin/go') =>
   ({
@@ -81,6 +86,7 @@ describe('visiblePlugins', () => {
       'go',
       'python',
       'ruby',
+      'yaml',
       'symbols',
       'lua'
     ])
@@ -90,11 +96,19 @@ describe('visiblePlugins', () => {
     const ids = (extra: Partial<PluginFilters>) =>
       visiblePlugins(catalog, installed, filters(extra)).map((item) => item.id)
     expect(ids({ tab: 'installed' })).toEqual(['go'])
-    expect(ids({ tab: 'notInstalled', category: 'languages' })).toEqual(['python', 'ruby', 'lua'])
+    expect(ids({ tab: 'notInstalled', category: 'languages' })).toEqual(['python', 'ruby', 'yaml', 'lua'])
     expect(ids({ category: 'iconThemes' })).toEqual(['symbols'])
     expect(ids({ category: 'custom' })).toEqual([])
     expect(ids({ query: 'pyright' })).toEqual(['python'])
     expect(ids({ query: '.rb' })).toEqual(['ruby'])
+  })
+})
+
+describe('isComingSoon', () => {
+  it('holds while any tool is still planned, whatever the wave', () => {
+    expect(isComingSoon(lua)).toBe(true)
+    expect(isComingSoon(yaml)).toBe(false)
+    expect(isComingSoon(go)).toBe(false)
   })
 })
 
@@ -185,12 +199,26 @@ describe('tool states and install plans', () => {
 })
 
 describe('nudgeFor', () => {
-  it('nudges for an uninstalled wave-one language unless declined in that project', () => {
+  it('nudges for an uninstalled installable language unless declined in that project', () => {
     const snapshot = { installed: { python: { tools: ['ruff'] } }, declined: { p1: ['go'] } }
     expect(nudgeFor(catalog, snapshot, 'p2', '/a/main.go')?.id).toBe('go')
     expect(nudgeFor(catalog, snapshot, 'p1', '/a/main.go')).toBeNull()
     expect(nudgeFor(catalog, snapshot, 'p2', '/a/app.py')).toBeNull()
     expect(nudgeFor(catalog, snapshot, 'p2', '/a/init.lua')).toBeNull()
+    expect(nudgeFor(catalog, snapshot, 'p2', '/a/.github/workflows/ci.yml')?.id).toBe('yaml')
     expect(nudgeFor(catalog, snapshot, 'p2', '/a/notes.txt')).toBeNull()
+  })
+})
+
+describe('leftOutFormatterPlugins', () => {
+  it('lists installed plugins without their formatter, each plugin on its own', () => {
+    const installed = {
+      typescript: { tools: ['prettier', 'typescript-language-server'] },
+      json: { tools: ['vscode-json-language-server'] },
+      yaml: { tools: ['prettier', 'yaml-language-server'] },
+      go: { tools: ['gopls'] },
+      'catppuccin-icons': { tools: ['icons'] }
+    }
+    expect(leftOutFormatterPlugins(installed)).toEqual(['json', 'go'])
   })
 })

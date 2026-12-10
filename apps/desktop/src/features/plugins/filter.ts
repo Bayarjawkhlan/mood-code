@@ -1,3 +1,4 @@
+import { PLUGIN_FORMATTERS } from '@/features/formatter/constants'
 import type {
   LanguageCount,
   NeedStatus,
@@ -9,7 +10,8 @@ import type {
 } from '@/lib/ipc'
 import type { InstalledPlugin, PluginFilters, PluginsSnapshot, ToolState } from './types'
 
-export const isComingSoon = (plugin: PluginInfo) => plugin.wave > 1
+// A wave-2 language becomes installable once every one of its tools can be installed.
+export const isComingSoon = (plugin: PluginInfo) => plugin.tools.some((tool) => tool.kind === 'planned')
 
 const isDownloaded = (tool: PluginToolInfo) => tool.kind === 'download' || tool.kind === 'npm'
 
@@ -160,3 +162,12 @@ export const nudgeFor = (
   if (!plugin || isComingSoon(plugin) || plugin.id in snapshot.installed) return null
   return (snapshot.declined[projectId] ?? []).includes(plugin.id) ? null : plugin
 }
+
+// A plugin installed without its formatter leaves its file types unformatted; the user formats them another way.
+export const leftOutFormatterPlugins = (installed: PluginsSnapshot['installed']) =>
+  Object.entries(installed)
+    .filter(([plugin, { tools }]) => {
+      const formatter = PLUGIN_FORMATTERS[plugin]
+      return formatter !== undefined && !tools.includes(formatter)
+    })
+    .map(([plugin]) => plugin)

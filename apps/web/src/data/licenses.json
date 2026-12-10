@@ -2672,6 +2672,15 @@
       "ecosystem": "npm"
     },
     {
+      "name": "compose-go",
+      "versions": [
+        "304f994b056a"
+      ],
+      "license": "Apache-2.0",
+      "url": "https://github.com/compose-spec/compose-go",
+      "ecosystem": "schema"
+    },
+    {
       "name": "concurrent-queue",
       "versions": [
         "2.5.0"
@@ -4092,6 +4101,15 @@
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk-rs-core",
       "ecosystem": "cargo"
+    },
+    {
+      "name": "gitlab-foss",
+      "versions": [
+        "c9f7369a5c6b"
+      ],
+      "license": "MIT",
+      "url": "https://gitlab.com/gitlab-org/gitlab-foss",
+      "ecosystem": "schema"
     },
     {
       "name": "glib",
@@ -7321,6 +7339,15 @@
       "ecosystem": "cargo"
     },
     {
+      "name": "schemastore",
+      "versions": [
+        "9a94e1924a56"
+      ],
+      "license": "Apache-2.0",
+      "url": "https://github.com/SchemaStore/schemastore",
+      "ecosystem": "schema"
+    },
+    {
       "name": "scopeguard",
       "versions": [
         "1.2.0"
@@ -8489,6 +8516,15 @@
       "license": "0BSD",
       "url": "https://github.com/Microsoft/tslib",
       "ecosystem": "npm"
+    },
+    {
+      "name": "turborepo",
+      "versions": [
+        "v2.11.14"
+      ],
+      "license": "MIT",
+      "url": "https://github.com/vercel/turborepo",
+      "ecosystem": "schema"
     },
     {
       "name": "type-fest",

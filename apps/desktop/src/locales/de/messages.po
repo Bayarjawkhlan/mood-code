@@ -480,7 +480,7 @@ msgstr "{name} verbunden"
 msgid "{name} could not be reached. On {name}, open Settings → Devices and revoke this computer."
 msgstr "{name} war nicht erreichbar. Öffne auf {name} Einstellungen → Geräte und widerrufe diesen Computer."
 
-#: src/features/formatter/utils.ts:88
+#: src/features/formatter/utils.ts:78
 msgid "{name} could not format {file}"
 msgstr "{name} konnte {file} nicht formatieren"
 
@@ -520,7 +520,7 @@ msgstr "{name} wurde zurückgesetzt"
 msgid "{name} is installed"
 msgstr "{name} ist installiert"
 
-#: src/features/formatter/utils.ts:73
+#: src/features/formatter/utils.ts:63
 msgid "{name} is not installed"
 msgstr "{name} ist nicht installiert"
 
@@ -549,7 +549,7 @@ msgstr "Das {name}-Plugin ist installiert"
 msgid "{name} stopped: {message}"
 msgstr "{name} wurde beendet: {message}"
 
-#: src/features/formatter/utils.ts:81
+#: src/features/formatter/utils.ts:71
 msgid "{name} took too long"
 msgstr "{name} hat zu lange gebraucht"
 
@@ -3201,7 +3201,7 @@ msgstr "Die Definition wurde nicht gefunden: {reason}"
 msgid "Could not fork: {reason}"
 msgstr "Forken fehlgeschlagen: {reason}"
 
-#: src/features/formatter/utils.ts:62
+#: src/features/formatter/utils.ts:52
 msgid "Could not format {file}"
 msgstr "{file} konnte nicht formatiert werden"
 
@@ -4708,7 +4708,7 @@ msgstr "formatierer formatieren speichern prettier biome ruff rustfmt gofmt goog
 msgid "Formatters, language servers and linters live on the Plugins page now, one plugin per language. Custom formatters are under Custom there."
 msgstr "Formatierer, Sprachserver und Linter sind jetzt auf der Plugins-Seite, ein Plugin pro Sprache. Eigene Formatierer stehen dort unter Benutzerdefiniert."
 
-#: src/features/formatter/utils.ts:82
+#: src/features/formatter/utils.ts:72
 msgid "Formatting {file} was stopped after {seconds} s."
 msgstr "Das Formatieren von {file} wurde nach {seconds} s abgebrochen."
 
@@ -5417,7 +5417,7 @@ msgstr "Git installieren"
 msgid "Install it in a terminal, then check again."
 msgstr "Installiere es in einem Terminal und prüfe dann erneut."
 
-#: src/features/formatter/utils.ts:74
+#: src/features/formatter/utils.ts:64
 msgid "Install it to format {file}."
 msgstr "Installiere es, um {file} zu formatieren."
 
@@ -5441,7 +5441,7 @@ msgstr "Mit Homebrew installieren"
 msgid "Install Xcode from the App Store and open it once to add its simulators."
 msgstr "Installiere Xcode aus dem App Store und öffne es einmal, um die Simulatoren hinzuzufügen."
 
-#: src/features/formatter/utils.ts:75
+#: src/features/formatter/utils.ts:65
 #: src/features/plugins/components/plugin-detail-dialog.tsx:122
 #: src/features/plugins/components/plugin-detail-dialog.tsx:327
 #: src/features/plugins/components/plugin-nudge.tsx:41
@@ -6320,6 +6320,10 @@ msgstr "Mood Code auf {0} hat diesen Schlüssel:"
 #: src/features/environments/utils.ts:746
 msgid "Mood Code on {name} is already up to date. Update this Mac instead."
 msgstr "Mood Code auf {name} ist schon aktuell. Aktualisiere stattdessen diesen Mac."
+
+#: src/features/language-server/utils.ts:311
+msgid "Mood Code uses only its bundled schemas and does not download others."
+msgstr "Mood Code nutzt nur die mitgelieferten Schemas und lädt keine weiteren herunter."
 
 #: src/features/environments/components/add-environment-dialog.tsx:274
 msgid "Mood Code uses your ssh, its keys and ~/.ssh/config, and starts Mood Code over there when it is not running. Log in with a key; passwords are not asked for."
@@ -7975,16 +7979,16 @@ msgid "Prettier and marksman."
 msgstr "Prettier und marksman."
 
 #: src/features/plugins/constants.ts:61
-msgid "Prettier and the HTML and CSS language servers."
-msgstr "Prettier und die Sprachserver für HTML und CSS."
+msgid "Prettier, and the HTML and CSS language servers for errors, hovers and completions."
+msgstr "Prettier und die Sprachserver für HTML und CSS für Fehler, Hover-Infos und Vervollständigungen."
 
 #: src/features/plugins/constants.ts:62
-msgid "Prettier and the JSON language server."
-msgstr "Prettier und der JSON-Sprachserver."
+msgid "Prettier, and the JSON language server with schemas for common config files."
+msgstr "Prettier und der JSON-Sprachserver mit Schemas für gängige Konfigurationsdateien."
 
 #: src/features/plugins/constants.ts:63
-msgid "Prettier and yaml-language-server."
-msgstr "Prettier und yaml-language-server."
+msgid "Prettier, and yaml-language-server with schemas for GitHub workflows, Compose and more."
+msgstr "Prettier und yaml-language-server mit Schemas für GitHub-Workflows, Compose und mehr."
 
 #: src/features/composer/components/image-viewer.tsx:68
 msgid "Previous image"
@@ -10663,11 +10667,11 @@ msgstr "Die Taste, die eine Nachricht aus dem Nachrichtenfeld sendet."
 msgid "The language of menus, settings and messages. System follows your Mac."
 msgstr "Die Sprache von Menüs, Einstellungen und Meldungen. „System“ folgt deinem Mac."
 
-#: src/features/language-server/utils.ts:320
+#: src/features/language-server/utils.ts:340
 msgid "The language server stopped with exit code {code}."
 msgstr "Der Sprachserver wurde mit Exit-Code {code} beendet."
 
-#: src/features/language-server/utils.ts:320
+#: src/features/language-server/utils.ts:340
 msgid "The language server stopped."
 msgstr "Der Sprachserver wurde beendet."
 

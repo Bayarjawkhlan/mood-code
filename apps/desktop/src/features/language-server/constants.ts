@@ -6,8 +6,8 @@ export const SYNC_DELAY_MS = 250
 // tsserver, JDT LS and rust-analyzer load the whole project on the first request, which takes seconds on a large one.
 export const REQUEST_TIMEOUT_MS = 20_000
 
-// Every language server or linter that speaks LSP, keyed `plugin/tool`. A `main` one answers hover and Go to
-// Definition; the others only add diagnostics.
+// Every language server or linter that speaks LSP, keyed `plugin/server`. A `main` one answers hover and Go to
+// Definition; the others only add diagnostics. `languages` limits a server to some of its plugin's language ids.
 export const SERVERS = [
   { id: 'typescript/typescript-language-server', name: 'typescript-language-server', isMain: true },
   { id: 'typescript/eslint', name: 'ESLint', isMain: false },
@@ -22,8 +22,28 @@ export const SERVERS = [
   { id: 'swift/sourcekit-lsp', name: 'sourcekit-lsp', isMain: true },
   { id: 'ruby/ruby-lsp', name: 'ruby-lsp', isMain: true },
   { id: 'php/intelephense', name: 'Intelephense', isMain: true },
-  { id: 'shell/bash-language-server', name: 'bash-language-server', isMain: true }
-] as const
+  { id: 'shell/bash-language-server', name: 'bash-language-server', isMain: true },
+  {
+    id: 'html-css/vscode-html-language-server',
+    name: 'vscode-html-language-server',
+    isMain: true,
+    languages: ['html']
+  },
+  {
+    id: 'html-css/vscode-css-language-server',
+    name: 'vscode-css-language-server',
+    isMain: true,
+    languages: ['css', 'scss', 'less']
+  },
+  { id: 'json/vscode-json-language-server', name: 'vscode-json-language-server', isMain: true },
+  { id: 'yaml/yaml-language-server', name: 'yaml-language-server', isMain: true }
+] as const satisfies ReadonlyArray<{ id: string; name: string; isMain: boolean; languages?: ReadonlyArray<string> }>
+
+// Servers that run from another tool's download: the plugin's installed tools list the tool, not the server.
+export const SERVER_TOOLS: Record<string, string> = {
+  'html-css/vscode-html-language-server': 'vscode-langservers',
+  'html-css/vscode-css-language-server': 'vscode-langservers'
+}
 
 // Linters without a language server; Mood Code runs them on save and reads their JSON report.
 export const SAVE_LINTERS = [
@@ -49,5 +69,12 @@ export const LANGUAGE_PLUGINS: Record<string, string> = {
   swift: 'swift',
   ruby: 'ruby',
   php: 'php',
-  shellscript: 'shell'
+  shellscript: 'shell',
+  html: 'html-css',
+  css: 'html-css',
+  scss: 'html-css',
+  less: 'html-css',
+  json: 'json',
+  jsonc: 'json',
+  yaml: 'yaml'
 }

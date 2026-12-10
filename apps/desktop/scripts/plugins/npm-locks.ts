@@ -4,13 +4,14 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-// One entry per npm-distributed plugin tool. Bump a version here, run `pnpm --filter @mood-code/desktop plugins:npm`,
-// and commit the regenerated JSON beside the Rust catalog.
+// One entry per npm-distributed plugin tool. Bump a version here, run `pnpm --filter @mood-code/desktop plugins:npm`
+// (optionally followed by the ids to regenerate), and commit the regenerated JSON beside the Rust catalog.
 const TOOLS = [
   { id: 'pyright', spec: 'pyright@1.1.414' },
   { id: 'intelephense', spec: 'intelephense@1.18.5' },
   { id: 'bash-language-server', spec: 'bash-language-server@5.8.1' },
-  { id: 'eslint-language-server', spec: 'vscode-langservers-extracted@4.10.0' }
+  { id: 'vscode-langservers-extracted', spec: 'vscode-langservers-extracted@4.10.0' },
+  { id: 'yaml-language-server', spec: 'yaml-language-server@2.0.0' }
 ]
 
 const OUT_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../src-tauri/src/plugins/npm')
@@ -72,7 +73,9 @@ const lock = async (spec: string) => {
   }
 }
 
-for (const tool of TOOLS) {
+const wanted = process.argv.slice(2)
+
+for (const tool of TOOLS.filter((item) => wanted.length === 0 || wanted.includes(item.id))) {
   const at = tool.spec.lastIndexOf('@')
   const files = await lock(tool.spec)
   const out = { package: tool.spec.slice(0, at), version: tool.spec.slice(at + 1), files }

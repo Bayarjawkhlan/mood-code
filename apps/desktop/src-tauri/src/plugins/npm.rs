@@ -34,7 +34,8 @@ fn source(name: &str) -> Option<&'static str> {
         "pyright" => include_str!("npm/pyright.json"),
         "intelephense" => include_str!("npm/intelephense.json"),
         "bash-language-server" => include_str!("npm/bash-language-server.json"),
-        "eslint-language-server" => include_str!("npm/eslint-language-server.json"),
+        "vscode-langservers-extracted" => include_str!("npm/vscode-langservers-extracted.json"),
+        "yaml-language-server" => include_str!("npm/yaml-language-server.json"),
         _ => return None,
     })
 }
@@ -43,7 +44,8 @@ const LOCKS: &[&str] = &[
     "pyright",
     "intelephense",
     "bash-language-server",
-    "eslint-language-server",
+    "vscode-langservers-extracted",
+    "yaml-language-server",
 ];
 
 static PARSED: OnceLock<Vec<(&'static str, Lock)>> = OnceLock::new();

@@ -54,4 +54,5 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
 - Language features (specs `desktop/0034`, `desktop/0057`) live in `features/language-server/`: a generic
   `@codemirror/lsp-client` client with one shared workspace per project and server (not `LSPPlugin`, whose workspace
   is per view while our views swap states). A file gets the servers its installed language plugin includes
-  (`SERVERS` in its constants). Hover, diagnostics and definition are our own extensions; buffers report open, edit, save and close there.
+  (`SERVERS` in its constants, narrowed by `languages`, so HTML and CSS files get different servers of one plugin).
+  Settings a server needs come from Rust with its start and answer `workspace/configuration`. Hover, diagnostics and definition are our own extensions; buffers report open, edit, save and close there.

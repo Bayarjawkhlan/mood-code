@@ -6,6 +6,8 @@ export const SYNC_DELAY_MS = 250
 // tsserver, JDT LS and rust-analyzer load the whole project on the first request, which takes seconds on a large one.
 export const REQUEST_TIMEOUT_MS = 20_000
 
+export const REQUEST_CANCELLED = -32800
+
 // Every language server or linter that speaks LSP, keyed `plugin/tool`. A `main` one answers hover and Go to
 // Definition; the others only add diagnostics.
 export const SERVERS = [

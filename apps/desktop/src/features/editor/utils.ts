@@ -1,4 +1,10 @@
-import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete'
+import {
+  autocompletion,
+  closeBrackets,
+  closeBracketsKeymap,
+  completionKeymap,
+  startCompletion
+} from '@codemirror/autocomplete'
 import {
   copyLineDown,
   copyLineUp,
@@ -56,6 +62,7 @@ import { readFileAt, refuseOnRemote, writeFileAt } from '@/features/environments
 import { isInside, joinPath, movedPath } from '@/features/files/paths'
 import { revealInFinder } from '@/features/files/utils'
 import { formatDocument } from '@/features/formatter/utils'
+import { completionFeatures } from '@/features/language-server/completion-extension'
 import { languageFeatures } from '@/features/language-server/extensions'
 import type { LspRange } from '@/features/language-server/types'
 import {
@@ -123,6 +130,8 @@ const docOf = (buffer: Buffer) => {
   const slot = buffer.slots.values().next().value
   return slot ? stateOf(slot).doc : null
 }
+
+const openDocuments = () => [...buffers.values()].flatMap((buffer) => docOf(buffer) ?? [])
 
 const applyToSlot = (slot: Slot, changes: ChangeSet) => {
   if (slot.view) slot.view.dispatch(forwarded(changes))
@@ -452,7 +461,8 @@ const editingKeys = (onChange: (update: ViewUpdate) => void): Extension => [
     ...searchKeymap.filter((binding) => binding.key !== 'Mod-f'),
     ...historyKeymap,
     ...foldKeymap,
-    ...completionKeymap,
+    // ⌃Space is the registry's `editor.showCompletions`.
+    ...completionKeymap.filter((binding) => binding.key !== 'Ctrl-Space'),
     indentWithTab
   ]),
   EditorView.updateListener.of((update) => {
@@ -497,6 +507,7 @@ const baseExtensions = (path: string, fontSize: number, wrap: boolean): Extensio
     useEditor.getState().setDirty(path, isUnsaved(update.state.doc, buffer.saved))
   }),
   isLanguagePath(path) ? languageFeatures(path, revealRange) : [],
+  completionFeatures({ path, project: projectRootOf(path) ?? path, documents: openDocuments }),
   isReadOnlyPath(path) ? EditorState.readOnly.of(true) : []
 ]
 
@@ -1188,6 +1199,7 @@ registerCommands([
     when: 'editor',
     run: () => cycleTab(1)
   },
+  selectionCommand('editor.showCompletions', msg`Show completions`, 'Ctrl+Space', startCompletion),
   selectionCommand('editor.expandSelection', msg`Expand selection`, 'Meta+KeyI', selectParentSyntax),
   selectionCommand('editor.copyLineUp', msg`Copy line up`, 'Alt+Shift+ArrowUp', copyLineUp),
   selectionCommand('editor.copyLineDown', msg`Copy line down`, 'Alt+Shift+ArrowDown', copyLineDown),

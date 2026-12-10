@@ -1,5 +1,6 @@
 import { Trans } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
+import { exitCodeOf, prettyJson } from '@mood-code/protocol/tools'
 import type { ToolCallInfo } from '@mood-code/protocol/tools'
 import { InlineDiff } from '@/features/editor/components/inline-diff'
 import { OutputPaths } from '@/features/response-links/components/path-link'
@@ -7,18 +8,6 @@ import type { ToolItem } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
 
 const MAX_PATH_LINES = 300
-
-const prettyJson = (output: string) => {
-  const text = output.trim()
-  if (!text.startsWith('{') && !text.startsWith('[')) return output
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2)
-  } catch {
-    return output
-  }
-}
-
-const exitCodeOf = (output: string) => /exit code:?\s*(-?\d+)/i.exec(output)?.[1] ?? null
 
 const Output = ({ children, isError }: { children: ReactNode; isError: boolean }) => (
   <pre

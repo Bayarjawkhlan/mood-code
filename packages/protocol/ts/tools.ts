@@ -279,3 +279,15 @@ export const runIcons = (calls: ReadonlyArray<ToolCallInfo>): Array<ToolCallInfo
   }
   return icons
 }
+
+export const prettyJson = (output: string): string => {
+  const text = output.trim()
+  if (!text.startsWith('{') && !text.startsWith('[')) return output
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2)
+  } catch {
+    return output
+  }
+}
+
+export const exitCodeOf = (output: string): string | null => /exit code:?\s*(-?\d+)/i.exec(output)?.[1] ?? null

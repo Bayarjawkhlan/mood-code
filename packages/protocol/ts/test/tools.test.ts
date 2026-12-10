@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { brandColor, brandOf, cleanToolName, mcpServerName, runIcons, runParts, toolCallInfo } from '../tools.ts'
+import {
+  brandColor,
+  brandOf,
+  cleanToolName,
+  exitCodeOf,
+  mcpServerName,
+  prettyJson,
+  runIcons,
+  runParts,
+  toolCallInfo
+} from '../tools.ts'
 
 test('maps each CLI’s tool names to a kind', () => {
   const kinds = (names: Array<string>) => names.map((name) => toolCallInfo(name, '').kind)
@@ -69,4 +79,17 @@ test('counts reads without a path as separate files', () => {
   assert.deepEqual(runParts([toolCallInfo('Read', ''), toolCallInfo('Read', '')]), [
     { key: 'read', count: 2, server: null }
   ])
+})
+
+test('pretty-prints JSON output and leaves other text alone', () => {
+  assert.equal(prettyJson('{"a":1}'), '{\n  "a": 1\n}')
+  assert.equal(prettyJson(' [1] '), '[\n  1\n]')
+  assert.equal(prettyJson('{not json'), '{not json')
+  assert.equal(prettyJson('plain'), 'plain')
+})
+
+test('reads a command’s exit code from its output', () => {
+  assert.equal(exitCodeOf('Error: Exit code 2\nboom'), '2')
+  assert.equal(exitCodeOf('exit code: -1'), '-1')
+  assert.equal(exitCodeOf('all good'), null)
 })

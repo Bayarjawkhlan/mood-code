@@ -344,7 +344,7 @@ msgid "Archived threads"
 msgstr "Archived threads"
 
 #: src/app/new-thread.tsx:383
-#: src/app/thread/[threadId]/index.tsx:253
+#: src/app/thread/[threadId]/index.tsx:260
 msgid "Ask anything…"
 msgstr "Ask anything…"
 
@@ -1033,7 +1033,7 @@ msgid "File actions"
 msgstr "File actions"
 
 #: src/app/thread/[threadId]/files.tsx:235
-#: src/app/thread/[threadId]/index.tsx:284
+#: src/app/thread/[threadId]/index.tsx:291
 msgid "Files"
 msgstr "Files"
 
@@ -1348,7 +1348,7 @@ msgstr "Merged"
 msgid "Merged into the default branch, here or on the remote. Checked at launch and every hour."
 msgstr "Merged into the default branch, here or on the remote. Checked at launch and every hour."
 
-#: src/app/thread/[threadId]/index.tsx:254
+#: src/app/thread/[threadId]/index.tsx:261
 msgid "Message"
 msgstr "Message"
 
@@ -1578,7 +1578,7 @@ msgstr "Not now"
 msgid "Not paired"
 msgstr "Not paired"
 
-#: src/app/thread/[threadId]/index.tsx:256
+#: src/app/thread/[threadId]/index.tsx:263
 msgid "Not sent"
 msgstr "Not sent"
 
@@ -1893,7 +1893,7 @@ msgstr "Pushes {branch} to {remote} and sets it as the upstream. It is never for
 msgid "Pushes {branch} to {upstream}. It is never forced."
 msgstr "Pushes {branch} to {upstream}. It is never forced."
 
-#: src/app/thread/[threadId]/index.tsx:255
+#: src/app/thread/[threadId]/index.tsx:262
 msgid "Queue message"
 msgstr "Queue message"
 
@@ -2108,7 +2108,7 @@ msgstr "Search threads"
 msgid "Security"
 msgstr "Security"
 
-#: src/app/thread/[threadId]/index.tsx:255
+#: src/app/thread/[threadId]/index.tsx:262
 msgid "Send"
 msgstr "Send"
 
@@ -2396,7 +2396,7 @@ msgstr "Terminal"
 msgid "Terminal {count}"
 msgstr "Terminal {count}"
 
-#: src/app/thread/[threadId]/index.tsx:278
+#: src/app/thread/[threadId]/index.tsx:285
 msgid "Terminals"
 msgstr "Terminals"
 

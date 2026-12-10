@@ -51,13 +51,14 @@ import type {
   ThreadFallback,
   ThreadLimit,
   ThreadWorktree,
-  TurnRecord,
   TurnStatus
 } from '@/features/workspace/types'
 import { assignMissingColors, cleanInitials } from '@/features/workspace/utils'
 import { migrateWorktreeSettings } from '@/features/worktrees/migrate'
 import { ipc } from './ipc'
-import type { AgentKind, PendingStart, PrState, SubagentStatus, ToolEdit } from './ipc'
+import type { AgentKind, PendingStart, PrState, SubagentStatus } from './ipc'
+import { isRecord, numberOr, oneOf, parseEditFields, parseList, parseTurn, stringOr } from './parse'
+import type { Json } from './parse'
 
 const STATE_VERSION = 7
 
@@ -112,15 +113,6 @@ type LoadedState = Omit<
 
 type Parsed = { kind: 'empty' } | { kind: 'loaded'; state: LoadedState } | { kind: 'unreadable'; reason: string }
 
-type Json = Record<string, unknown>
-
-const isRecord = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const stringOr = <T>(value: unknown, fallback: T) => (typeof value === 'string' ? value : fallback)
-const numberOr = <T>(value: unknown, fallback: T) =>
-  typeof value === 'number' && Number.isFinite(value) ? value : fallback
-const oneOf = <T extends string, F>(value: unknown, options: ReadonlyArray<T>, fallback: F): T | F =>
-  options.includes(value as T) ? (value as T) : fallback
 const nearest = (value: unknown, options: ReadonlyArray<number>, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value)
     ? options.reduce((best, option) => (Math.abs(option - value) < Math.abs(best - value) ? option : best), fallback)
@@ -209,19 +201,6 @@ const parseConflict = (raw: unknown): SyncConflict | null => {
   return kind ? { path: raw.path, kind, copy: stringOr(raw.copy, null) } : null
 }
 
-const parseToolEdit = (raw: unknown): ToolEdit | null => {
-  if (!isRecord(raw) || typeof raw.path !== 'string') return null
-  return { path: raw.path, oldText: stringOr(raw.oldText, null), newText: stringOr(raw.newText, null) }
-}
-
-const parseTurn = (raw: unknown): TurnRecord | null => {
-  if (!isRecord(raw) || typeof raw.durationMs !== 'number') return null
-  const status = oneOf(raw.status, ['done', 'failed', 'stopped'], null)
-  return status ? { durationMs: raw.durationMs, status, costUsd: numberOr(raw.costUsd, null) } : null
-}
-
-const count = (raw: unknown) => (typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 ? raw : null)
-
 // Version 2 items had no message ids, checkpoints, images or tool ids; those default to "none".
 const parseItem = (raw: unknown): ChatItem | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string') return null
@@ -245,8 +224,6 @@ const parseItem = (raw: unknown): ChatItem | null => {
     case 'assistant':
       return { id, kind: 'assistant', text: stringOr(raw.text, '') }
     case 'tool': {
-      const added = count(raw.added)
-      const removed = count(raw.removed)
       return {
         id,
         kind: 'tool',
@@ -256,9 +233,7 @@ const parseItem = (raw: unknown): ChatItem | null => {
         // A tool still running when the app quit never gets its result.
         output: stringOr(raw.output, ''),
         isError: raw.isError === true,
-        ...(Array.isArray(raw.edits) && { edits: parseList(raw.edits, parseToolEdit) }),
-        ...(added !== null && { added }),
-        ...(removed !== null && { removed })
+        ...parseEditFields(raw)
       }
     }
     case 'thinking':
@@ -448,9 +423,6 @@ const parsePendingStart = (raw: unknown): PendingStart | null => {
       return null
   }
 }
-
-const parseList = <T>(raw: unknown, parse: (item: unknown) => T | null) =>
-  Array.isArray(raw) ? raw.map(parse).filter((item): item is T => item !== null) : []
 
 const parseSettings = (raw: unknown): Settings => {
   const stored = isRecord(raw) ? raw : {}

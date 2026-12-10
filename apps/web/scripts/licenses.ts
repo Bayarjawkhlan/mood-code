@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-type Ecosystem = 'npm' | 'cargo'
+type Ecosystem = 'npm' | 'cargo' | 'schema'
 type Entry = { name: string; versions: Array<string>; license: string; url: string; ecosystem: Ecosystem }
 
 type PnpmPackage = { name: string; versions: Array<string>; paths: Array<string>; license: string; homepage?: string }
@@ -23,6 +23,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '../../..')
 const output = join(root, 'apps/web/src/data/licenses.json')
 const NPM_PACKAGES = ['apps/desktop', 'apps/web']
 const CARGO_MANIFEST = 'apps/desktop/src-tauri/Cargo.toml'
+const SCHEMA_SOURCES = 'apps/desktop/src-tauri/src/plugins/schemas/sources.json'
 
 const run = (command: string, args: Array<string>, cwd = root) =>
   execFileSync(command, args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
@@ -108,6 +109,20 @@ const cargoEntries = (): Array<Entry> => {
     }))
 }
 
+type SchemaSource = { project: string; ref: string; license: string }
+
+// The JSON Schemas shipped with the JSON and YAML plugins, one entry per project they were taken from.
+const schemaEntries = (): Array<Entry> => {
+  const sources = JSON.parse(readFileSync(join(root, SCHEMA_SOURCES), 'utf8')) as Array<SchemaSource>
+  return sources.map((source) => ({
+    name: source.project.split('/').pop() ?? source.project,
+    versions: [/^[0-9a-f]{40}$/.test(source.ref) ? source.ref.slice(0, 12) : source.ref],
+    license: normalizeLicense(source.license),
+    url: source.project,
+    ecosystem: 'schema'
+  }))
+}
+
 const merge = (entries: Array<Entry>) => {
   const byKey = new Map<string, Entry>()
   for (const entry of entries) {
@@ -124,8 +139,10 @@ const merge = (entries: Array<Entry>) => {
     .sort((a, b) => a.name.localeCompare(b.name, 'en') || a.ecosystem.localeCompare(b.ecosystem))
 }
 
-const packages = merge([...NPM_PACKAGES.flatMap(npmEntries), ...cargoEntries()])
+const packages = merge([...NPM_PACKAGES.flatMap(npmEntries), ...cargoEntries(), ...schemaEntries()])
 writeFileSync(output, JSON.stringify({ packages }, null, 2) + '\n')
 
 const count = (ecosystem: Ecosystem) => packages.filter((entry) => entry.ecosystem === ecosystem).length
-console.log(`Wrote ${packages.length} packages (${count('npm')} npm, ${count('cargo')} cargo) to ${output}`)
+console.log(
+  `Wrote ${packages.length} packages (${count('npm')} npm, ${count('cargo')} cargo, ${count('schema')} schema) to ${output}`
+)

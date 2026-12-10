@@ -95,6 +95,13 @@ pub struct Plugin {
 }
 
 impl Plugin {
+    // A wave-2 language stays Coming soon until every one of its tools can be installed.
+    pub fn is_planned(&self) -> bool {
+        self.tools
+            .iter()
+            .any(|tool| matches!(tool.install, Install::Planned))
+    }
+
     pub fn tool(&self, id: &str) -> Option<&'static Tool> {
         let tools: &'static [Tool] = self.tools;
         tools.iter().find(|tool| tool.id == id)
@@ -130,6 +137,16 @@ const fn release(
         archive,
     }
 }
+
+// One bundled Prettier formats every language it knows; each plugin that lists it owns its own file types.
+const PRETTIER: Tool = Tool {
+    id: "prettier",
+    name: "Prettier",
+    roles: F,
+    install: Install::Bundled,
+    needs: None,
+    binary: "",
+};
 
 const fn planned(id: &'static str, name: &'static str, roles: &'static [Role]) -> Tool {
     Tool {
@@ -219,14 +236,7 @@ pub static CATALOG: &[Plugin] = &[
         &["ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts"],
         &[],
         &[
-            Tool {
-                id: "prettier",
-                name: "Prettier",
-                roles: F,
-                install: Install::Bundled,
-                needs: None,
-                binary: "",
-            },
+            PRETTIER,
             Tool {
                 id: "typescript-language-server",
                 name: "TypeScript server",
@@ -242,7 +252,7 @@ pub static CATALOG: &[Plugin] = &[
                 "eslint",
                 "ESLint",
                 LINT,
-                "eslint-language-server",
+                "vscode-langservers-extracted",
                 "node_modules/vscode-langservers-extracted/bin/vscode-eslint-language-server",
             ),
         ],
@@ -864,8 +874,14 @@ pub static CATALOG: &[Plugin] = &[
         &["html", "htm", "css", "scss", "less"],
         &[],
         &[
-            planned("prettier", "Prettier", F),
-            planned("vscode-langservers", "vscode-langservers-extracted", LS),
+            PRETTIER,
+            npm(
+                "vscode-langservers",
+                "vscode-langservers-extracted",
+                LS,
+                "vscode-langservers-extracted",
+                "node_modules/vscode-langservers-extracted/bin/vscode-html-language-server",
+            ),
         ],
     ),
     language!(
@@ -875,11 +891,13 @@ pub static CATALOG: &[Plugin] = &[
         &["json", "jsonc"],
         &[],
         &[
-            planned("prettier", "Prettier", F),
-            planned(
+            PRETTIER,
+            npm(
                 "vscode-json-language-server",
                 "vscode-json-language-server",
-                LS
+                LS,
+                "vscode-langservers-extracted",
+                "node_modules/vscode-langservers-extracted/bin/vscode-json-language-server",
             ),
         ],
     ),
@@ -890,8 +908,14 @@ pub static CATALOG: &[Plugin] = &[
         &["yml", "yaml"],
         &[],
         &[
-            planned("prettier", "Prettier", F),
-            planned("yaml-language-server", "yaml-language-server", LS),
+            PRETTIER,
+            npm(
+                "yaml-language-server",
+                "yaml-language-server",
+                LS,
+                "yaml-language-server",
+                "node_modules/yaml-language-server/bin/yaml-language-server",
+            ),
         ],
     ),
     language!(
@@ -1147,6 +1171,13 @@ mod tests {
         };
         assert_eq!(count(1), 12);
         assert_eq!(count(2), 14);
+        let languages = CATALOG
+            .iter()
+            .filter(|plugin| plugin.category == Category::Language);
+        let (planned, installable): (Vec<_>, Vec<_>) =
+            languages.partition(|plugin| plugin.is_planned());
+        assert_eq!(installable.len(), 15);
+        assert_eq!(planned.len(), 11);
         let themes: Vec<_> = CATALOG
             .iter()
             .filter(|plugin| plugin.category == Category::IconTheme)
@@ -1173,14 +1204,23 @@ mod tests {
             tools.dedup();
             assert_eq!(tools.len(), plugin.tools.len(), "{}", plugin.id);
         }
+        let mut ready = Vec::new();
         for plugin in CATALOG.iter().filter(|plugin| plugin.wave == 2) {
+            let planned = plugin
+                .tools
+                .iter()
+                .filter(|tool| matches!(tool.install, Install::Planned))
+                .count();
             assert!(
-                plugin
-                    .tools
-                    .iter()
-                    .all(|tool| matches!(tool.install, Install::Planned))
+                planned == 0 || planned == plugin.tools.len(),
+                "{}",
+                plugin.id
             );
+            if planned == 0 {
+                ready.push(plugin.id);
+            }
         }
+        assert_eq!(ready, ["html-css", "json", "yaml"]);
     }
 
     #[test]
@@ -1196,6 +1236,29 @@ mod tests {
                     plugin.id
                 );
             }
+        }
+    }
+
+    #[test]
+    fn installable_wave_two_languages_have_prettier_and_a_language_server() {
+        for id in ["html-css", "json", "yaml"] {
+            let plugin = plugin(id).unwrap();
+            assert!(matches!(
+                plugin.tool("prettier").unwrap().install,
+                Install::Bundled
+            ));
+            let servers: Vec<_> = plugin
+                .tools
+                .iter()
+                .filter(|tool| tool.roles.contains(&Role::LanguageServer))
+                .collect();
+            assert_eq!(servers.len(), 1, "{id}");
+            let Install::Npm { lock, entry } = servers[0].install else {
+                panic!("{id} has no npm language server");
+            };
+            let lock = super::super::npm::lock(lock).unwrap();
+            let package = entry.split('/').nth(1).unwrap();
+            assert_eq!(package, lock.package, "{id}");
         }
     }
 
@@ -1273,6 +1336,12 @@ mod tests {
             ("x.hpp", Some("cpp")),
             ("Gemfile", Some("ruby")),
             ("Dockerfile", Some("dockerfile")),
+            ("index.html", Some("html-css")),
+            ("theme.SCSS", Some("html-css")),
+            ("tsconfig.json", Some("json")),
+            ("settings.jsonc", Some("json")),
+            ("ci.yml", Some("yaml")),
+            ("pnpm-workspace.yaml", Some("yaml")),
             ("notes.txt", None),
         ];
         for (name, plugin) in cases {

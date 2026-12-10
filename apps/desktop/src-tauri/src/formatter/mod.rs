@@ -31,6 +31,9 @@ pub struct FormatterConfig {
     custom: Vec<CustomFormatter>,
     disabled: Vec<Tool>,
     use_project: bool,
+    // Installed plugins whose formatter the user left out.
+    #[serde(default)]
+    left_out: Vec<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -88,7 +91,15 @@ fn route(root: &Path, path: &Path, config: &FormatterConfig) -> Route {
         return Route::Custom(found.clone());
     }
     match Tool::for_extension(&extension) {
-        Some(tool) if !config.disabled.contains(&tool) => Route::Builtin(tool),
+        Some(tool)
+            if !config.disabled.contains(&tool)
+                && !config
+                    .left_out
+                    .iter()
+                    .any(|plugin| plugin == tool.owner(path)) =>
+        {
+            Route::Builtin(tool)
+        }
         _ => Route::None,
     }
 }
@@ -511,7 +522,28 @@ pub(crate) mod tests {
             custom,
             disabled: Vec::new(),
             use_project: true,
+            left_out: Vec::new(),
         }
+    }
+
+    #[test]
+    fn a_plugin_left_without_prettier_stops_only_its_own_file_types() {
+        let project = Project::new();
+        let mut config = config(Vec::new());
+        config.use_project = false;
+        let prettier = RouteInfo::Builtin {
+            tool: Tool::Prettier,
+        };
+        config.left_out = vec!["json".into()];
+        assert_eq!(project.route("package.json", &config), RouteInfo::None);
+        assert_eq!(project.route("src/app.ts", &config), prettier);
+        assert_eq!(project.route("ci.yml", &config), prettier);
+        config.left_out = vec!["typescript".into(), "shell".into()];
+        assert_eq!(project.route("src/app.ts", &config), RouteInfo::None);
+        assert_eq!(project.route("README.md", &config), RouteInfo::None);
+        assert_eq!(project.route("run.sh", &config), RouteInfo::None);
+        assert_eq!(project.route("package.json", &config), prettier);
+        assert_eq!(project.route("index.html", &config), prettier);
     }
 
     #[cfg(unix)]

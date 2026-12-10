@@ -1,6 +1,7 @@
 import { ChangeSet, Text } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
 import {
+  configurationSection,
   copyText,
   definitionTargets,
   diagnosticsAt,
@@ -65,7 +66,7 @@ describe('uris', () => {
     expect(pathFromUri('untitled:1')).toBeNull()
   })
 
-  it('knows the TypeScript and JavaScript extensions only', () => {
+  it('knows the language of each file type with a language server', () => {
     expect(languageIdOf('/a/b.ts')).toBe('typescript')
     expect(languageIdOf('/a/b.MTS')).toBe('typescript')
     expect(languageIdOf('/a/b.tsx')).toBe('typescriptreact')
@@ -73,8 +74,21 @@ describe('uris', () => {
     expect(languageIdOf('/a/b.jsx')).toBe('javascriptreact')
     expect(languageIdOf('/a/b.py')).toBe('python')
     expect(languageIdOf('/a/b.HPP')).toBe('cpp')
-    expect(languageIdOf('/a/b.json')).toBeNull()
+    expect(languageIdOf('/a/b.txt')).toBeNull()
     expect(languageIdOf('/a/.ts')).toBeNull()
+    expect(languageIdOf('/a/index.HTM')).toBe('html')
+    expect(languageIdOf('/a/theme.scss')).toBe('scss')
+    expect(languageIdOf('/a/ci.yml')).toBe('yaml')
+    expect(languageIdOf('/a/package.json')).toBe('json')
+  })
+
+  it('treats config files that allow comments as JSON with comments', () => {
+    expect(languageIdOf('/a/tsconfig.json')).toBe('jsonc')
+    expect(languageIdOf('/a/tsconfig.build.json')).toBe('jsonc')
+    expect(languageIdOf('/a/.babelrc')).toBe('jsonc')
+    expect(languageIdOf('/a/.vscode/settings.json')).toBe('jsonc')
+    expect(languageIdOf('/a/settings.json')).toBe('json')
+    expect(languageIdOf('/a/b.jsonc')).toBe('jsonc')
   })
 })
 
@@ -216,5 +230,17 @@ describe('link ranges', () => {
     expect(stringContentRange('core.module', 4)).toEqual({ from: 4, to: 15 })
     expect(stringContentRange("''", 0)).toBeNull()
     expect(stringContentRange('`a\nb`', 0)).toBeNull()
+  })
+})
+
+describe('configurationSection', () => {
+  const settings = { yaml: { schemaStore: { enable: false } }, http: { proxy: '' } }
+
+  it('answers a dotted section, the whole settings without one, and null for an unknown one', () => {
+    expect(configurationSection(settings, { section: 'yaml' })).toEqual({ schemaStore: { enable: false } })
+    expect(configurationSection(settings, { section: 'yaml.schemaStore.enable' })).toBe(false)
+    expect(configurationSection(settings, { scopeUri: 'file:///a' })).toBe(settings)
+    expect(configurationSection(settings, { section: '[yaml]' })).toBeNull()
+    expect(configurationSection(settings, { section: 'http.proxy.host' })).toBeNull()
   })
 })

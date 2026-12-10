@@ -3,12 +3,12 @@ import { createFileRoute } from '@tanstack/react-router'
 import data from '@/data/licenses.json'
 import { SearchIcon } from 'lucide-react'
 
-type Ecosystem = 'npm' | 'cargo'
+type Ecosystem = 'npm' | 'cargo' | 'schema'
 type Entry = { name: string; versions: Array<string>; license: string; url: string; ecosystem: Ecosystem }
 
 const PACKAGES = data.packages as ReadonlyArray<Entry>
 
-const ECOSYSTEM_LABEL: Record<Ecosystem, string> = { npm: 'npm', cargo: 'crate' }
+const ECOSYSTEM_LABEL: Record<Ecosystem, string> = { npm: 'npm', cargo: 'crate', schema: 'schemas' }
 
 const groupByLicense = (entries: ReadonlyArray<Entry>) => {
   const groups = new Map<string, Array<Entry>>()
@@ -33,6 +33,8 @@ const Licenses = () => {
 
   const shown = groups.reduce((total, [, entries]) => total + entries.length, 0)
   const npmCount = PACKAGES.filter((entry) => entry.ecosystem === 'npm').length
+  const crateCount = PACKAGES.filter((entry) => entry.ecosystem === 'cargo').length
+  const schemaCount = PACKAGES.length - npmCount - crateCount
 
   return (
     <section className='py-16 md:py-24'>
@@ -46,8 +48,9 @@ const Licenses = () => {
             Open source licenses in the Mood Code app
           </h1>
           <p className='mt-5 enter text-lg text-muted-foreground' style={{ animationDelay: '120ms' }}>
-            Mood Code is built on {PACKAGES.length.toLocaleString('en')} open source packages: {npmCount} from npm and{' '}
-            {PACKAGES.length - npmCount} Rust crates. Thank you to everyone who maintains them.
+            Mood Code is built on {PACKAGES.length.toLocaleString('en')} open source packages: {npmCount} from npm,{' '}
+            {crateCount} Rust crates and the JSON Schemas of {schemaCount} projects. Thank you to everyone who maintains
+            them.
           </p>
         </div>
 

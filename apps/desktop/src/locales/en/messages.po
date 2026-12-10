@@ -471,7 +471,7 @@ msgstr "{name} connected"
 msgid "{name} could not be reached. On {name}, open Settings → Devices and revoke this computer."
 msgstr "{name} could not be reached. On {name}, open Settings → Devices and revoke this computer."
 
-#: src/features/formatter/utils.ts:88
+#: src/features/formatter/utils.ts:78
 msgid "{name} could not format {file}"
 msgstr "{name} could not format {file}"
 
@@ -511,7 +511,7 @@ msgstr "{name} is erased"
 msgid "{name} is installed"
 msgstr "{name} is installed"
 
-#: src/features/formatter/utils.ts:73
+#: src/features/formatter/utils.ts:63
 msgid "{name} is not installed"
 msgstr "{name} is not installed"
 
@@ -540,7 +540,7 @@ msgstr "{name} plugin is installed"
 msgid "{name} stopped: {message}"
 msgstr "{name} stopped: {message}"
 
-#: src/features/formatter/utils.ts:81
+#: src/features/formatter/utils.ts:71
 msgid "{name} took too long"
 msgstr "{name} took too long"
 
@@ -3192,7 +3192,7 @@ msgstr "Could not find the definition: {reason}"
 msgid "Could not fork: {reason}"
 msgstr "Could not fork: {reason}"
 
-#: src/features/formatter/utils.ts:62
+#: src/features/formatter/utils.ts:52
 msgid "Could not format {file}"
 msgstr "Could not format {file}"
 
@@ -4681,7 +4681,7 @@ msgstr "formatters format save prettier biome ruff rustfmt gofmt google-java-for
 msgid "Formatters, language servers and linters live on the Plugins page now, one plugin per language. Custom formatters are under Custom there."
 msgstr "Formatters, language servers and linters live on the Plugins page now, one plugin per language. Custom formatters are under Custom there."
 
-#: src/features/formatter/utils.ts:82
+#: src/features/formatter/utils.ts:72
 msgid "Formatting {file} was stopped after {seconds} s."
 msgstr "Formatting {file} was stopped after {seconds} s."
 
@@ -5378,7 +5378,7 @@ msgstr "Install Git"
 msgid "Install it in a terminal, then check again."
 msgstr "Install it in a terminal, then check again."
 
-#: src/features/formatter/utils.ts:74
+#: src/features/formatter/utils.ts:64
 msgid "Install it to format {file}."
 msgstr "Install it to format {file}."
 
@@ -5402,7 +5402,7 @@ msgstr "Install with Homebrew"
 msgid "Install Xcode from the App Store and open it once to add its simulators."
 msgstr "Install Xcode from the App Store and open it once to add its simulators."
 
-#: src/features/formatter/utils.ts:75
+#: src/features/formatter/utils.ts:65
 #: src/features/plugins/components/plugin-detail-dialog.tsx:122
 #: src/features/plugins/components/plugin-detail-dialog.tsx:327
 #: src/features/plugins/components/plugin-nudge.tsx:41
@@ -7917,16 +7917,16 @@ msgid "Prettier and marksman."
 msgstr "Prettier and marksman."
 
 #: src/features/plugins/constants.ts:61
-msgid "Prettier and the HTML and CSS language servers."
-msgstr "Prettier and the HTML and CSS language servers."
+msgid "Prettier, and the HTML and CSS language servers for errors, hovers and completions."
+msgstr "Prettier, and the HTML and CSS language servers for errors, hovers and completions."
 
 #: src/features/plugins/constants.ts:62
-msgid "Prettier and the JSON language server."
-msgstr "Prettier and the JSON language server."
+msgid "Prettier, and the JSON language server with schemas for common config files."
+msgstr "Prettier, and the JSON language server with schemas for common config files."
 
 #: src/features/plugins/constants.ts:63
-msgid "Prettier and yaml-language-server."
-msgstr "Prettier and yaml-language-server."
+msgid "Prettier, and yaml-language-server with schemas for GitHub workflows, Compose and more."
+msgstr "Prettier, and yaml-language-server with schemas for GitHub workflows, Compose and more."
 
 #: src/features/composer/components/image-viewer.tsx:68
 msgid "Previous image"
@@ -10522,11 +10522,11 @@ msgstr "The key that sends a message from the composer."
 msgid "The language of menus, settings and messages. System follows your Mac."
 msgstr "The language of menus, settings and messages. System follows your Mac."
 
-#: src/features/language-server/utils.ts:320
+#: src/features/language-server/utils.ts:334
 msgid "The language server stopped with exit code {code}."
 msgstr "The language server stopped with exit code {code}."
 
-#: src/features/language-server/utils.ts:320
+#: src/features/language-server/utils.ts:334
 msgid "The language server stopped."
 msgstr "The language server stopped."
 

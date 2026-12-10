@@ -17,3 +17,11 @@ export const FORMATTER_CATALOG: Record<FormatterTool, { plugin: string; tool: st
 }
 
 export const FORMATTER_TOOLS = Object.keys(FORMATTER_CATALOG) as Array<FormatterTool>
+
+// Each language plugin's formatter tool. Prettier is shared: every plugin listing it decides for its own file types.
+export const PLUGIN_FORMATTERS: Record<string, string> = {
+  ...Object.fromEntries(Object.values(FORMATTER_CATALOG).map(({ plugin, tool }) => [plugin, tool])),
+  'html-css': 'prettier',
+  json: 'prettier',
+  yaml: 'prettier'
+}

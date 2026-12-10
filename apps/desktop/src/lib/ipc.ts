@@ -661,7 +661,13 @@ export type FormatterTool =
   | 'phpCsFixer'
 // `fileTypes` holds extensions with their dot (`.ts`) and exact file names (`Dockerfile`).
 export type CustomFormatter = { id: string; name: string; fileTypes: Array<string>; command: string; enabled: boolean }
-export type FormatterConfig = { custom: Array<CustomFormatter>; disabled: Array<FormatterTool>; useProject: boolean }
+// `leftOut` are installed plugins whose formatter the user left out.
+export type FormatterConfig = {
+  custom: Array<CustomFormatter>
+  disabled: Array<FormatterTool>
+  useProject: boolean
+  leftOut: Array<string>
+}
 export type FormatterRoute =
   | { source: 'project'; name: string }
   | { source: 'custom'; name: string }
@@ -733,6 +739,8 @@ export type LspServerInfo = {
   path: string
   typescript: LspTypescriptInfo | null
   initializationOptions: unknown
+  // Pushed with `workspace/didChangeConfiguration` and read by section for `workspace/configuration`; null for none.
+  settings: Record<string, unknown> | null
 }
 // `line` and `column` are 1-based, as linters report them.
 export type LintDiagnostic = {

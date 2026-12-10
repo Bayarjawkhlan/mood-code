@@ -10,8 +10,9 @@ import { useSettings } from '@/features/settings/store'
 import { projectRootOf } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import type { LintDiagnostic, LspEvent, LspServerInfo } from '@/lib/ipc'
-import { LANGUAGE_PLUGINS, REQUEST_TIMEOUT_MS, SAVE_LINTERS, SERVERS, SYNC_DELAY_MS } from './constants'
+import { LANGUAGE_PLUGINS, REQUEST_TIMEOUT_MS, SAVE_LINTERS, SERVERS, SERVER_TOOLS, SYNC_DELAY_MS } from './constants'
 import {
+  configurationSection,
   definitionTargets,
   languageIdOf,
   mapDiagnostics,
@@ -139,6 +140,7 @@ class DocumentWorkspace extends Workspace {
 type Connection = {
   root: string
   server: string
+  settings: Record<string, unknown> | null
   client: LSPClient | null
   workspace: DocumentWorkspace | null
   syncTimer: ReturnType<typeof setTimeout> | undefined
@@ -156,7 +158,13 @@ export const parseConnectionKey = (key: string) => {
 
 export const serverName = (server: string) => SERVERS.find((item) => item.id === server)?.name ?? server
 
-const toolOf = (server: string) => server.slice(server.indexOf('/') + 1)
+const toolOf = (server: string) => SERVER_TOOLS[server] ?? server.slice(server.indexOf('/') + 1)
+
+const servesLanguage = (item: (typeof SERVERS)[number], languageId: string) => {
+  if (!('languages' in item)) return true
+  const languages: ReadonlyArray<string> = item.languages
+  return languages.includes(languageId)
+}
 
 const isMain = (server: string) => SERVERS.find((item) => item.id === server)?.isMain === true
 
@@ -168,7 +176,9 @@ type Installed = ReturnType<typeof usePlugins.getState>['installed']
 const serversOf = (languageId: string, installed: Installed) => {
   const plugin = LANGUAGE_PLUGINS[languageId]
   const tools = plugin ? (installed[plugin]?.tools ?? []) : []
-  return SERVERS.filter((item) => item.id.startsWith(`${plugin}/`) && tools.includes(toolOf(item.id)))
+  return SERVERS.filter(
+    (item) => item.id.startsWith(`${plugin}/`) && tools.includes(toolOf(item.id)) && servesLanguage(item, languageId)
+  )
     .sort((a, b) => Number(b.isMain) - Number(a.isMain))
     .map((item): string => item.id)
 }
@@ -231,10 +241,13 @@ const serverSettings = (server: string, root: string) => {
 type ServerRequest = { id: number | string; method: string; params?: { items?: Array<unknown> } }
 
 // The CodeMirror client answers every server request with "method not found"; these servers need a real answer.
-const answerRequest = (server: string, root: string, request: ServerRequest): unknown => {
+const answerRequest = (connection: Connection, request: ServerRequest): unknown => {
+  const { server, root, settings } = connection
   switch (request.method) {
     case 'workspace/configuration':
-      return (request.params?.items ?? []).map(() => serverSettings(server, root))
+      return (request.params?.items ?? []).map((item) =>
+        settings ? configurationSection(settings, item) : serverSettings(server, root)
+      )
     case 'workspace/workspaceFolders':
       return [workspaceFolder(root)]
     case 'client/registerCapability':
@@ -259,7 +272,8 @@ const serverRequest = (body: string): ServerRequest | null => {
 }
 
 // One request in flight at a time keeps the server's messages in order; messages sent meanwhile go in the next batch.
-const createTransport = (root: string, server: string) => {
+const createTransport = (connection: Connection) => {
+  const { root, server } = connection
   const handlers = new Set<(message: string) => void>()
   let queue: Array<string> = []
   let flushing = false
@@ -292,7 +306,7 @@ const createTransport = (root: string, server: string) => {
   }
   const receive = (body: string) => {
     const request = server === 'typescript/typescript-language-server' ? null : serverRequest(body)
-    const answer = request ? answerRequest(server, root, request) : undefined
+    const answer = request ? answerRequest(connection, request) : undefined
     if (request && answer !== undefined) {
       transport.send(JSON.stringify({ jsonrpc: '2.0', id: request.id, result: answer }))
       return
@@ -349,14 +363,24 @@ const connectClient = (connection: Connection, info: LspServerInfo, transport: T
   })
   connection.client = client
   client.connect(transport)
+  const { settings } = info
+  if (!settings) return
+  client.initializing
+    .then(() => {
+      if (connection.client !== client) return
+      // yaml-language-server then asks the editor for http schemas, which it refuses, instead of fetching them.
+      if (connection.server === 'yaml/yaml-language-server') client.notification('yaml/registerContentRequest', {})
+      client.notification('workspace/didChangeConfiguration', { settings })
+    })
+    .catch((error: unknown) => console.error('Could not configure the language server', error))
 }
 
 const startServer = async (root: string, server: string, path: string) => {
   const key = connectionKey(server, root)
-  const connection: Connection = { root, server, client: null, workspace: null, syncTimer: undefined }
+  const connection: Connection = { root, server, settings: null, client: null, workspace: null, syncTimer: undefined }
   connections.set(key, connection)
   setServer(key, { kind: 'starting', download: null })
-  const { transport, receive } = createTransport(root, server)
+  const { transport, receive } = createTransport(connection)
   const isCurrent = () => connections.get(key) === connection
   const handleEvent = (event: LspEvent) => {
     if (!isCurrent()) return
@@ -384,6 +408,7 @@ const startServer = async (root: string, server: string, path: string) => {
       setServer(key, { kind: 'noNode' })
       return
     }
+    connection.settings = started.server.settings
     connectClient(connection, started.server, transport)
     setServer(key, { kind: 'running', info: started.server })
   } catch (error) {

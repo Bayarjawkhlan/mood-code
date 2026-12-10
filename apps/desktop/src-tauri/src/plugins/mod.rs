@@ -4,6 +4,7 @@ pub mod icons;
 pub mod migrate;
 pub mod npm;
 pub mod probe;
+pub mod schemas;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -170,7 +171,7 @@ pub async fn plugins_status(app: AppHandle, ids: Vec<String>) -> AppResult<Vec<P
     let plugins: Vec<&'static Plugin> = ids
         .iter()
         .filter_map(|id| catalog::plugin(id))
-        .filter(|plugin| plugin.wave == 1)
+        .filter(|plugin| !plugin.is_planned())
         .collect();
     let dir = plugins_dir(&app)?;
     let mut probes = tokio::task::JoinSet::new();

@@ -74,6 +74,22 @@ impl Tool {
         }
     }
 
+    // The plugin whose choice decides whether this tool formats `path`. Prettier belongs to each installable plugin
+    // that lists it for its file types, and to TypeScript/JavaScript for the rest (Markdown until its plugin ships).
+    pub fn owner(self, path: &Path) -> &'static str {
+        let (plugin, tool) = self.plugin_tool();
+        if self != Self::Prettier {
+            return plugin;
+        }
+        let name = path
+            .file_name()
+            .map(|name| name.to_string_lossy())
+            .unwrap_or_default();
+        crate::plugins::catalog::for_file(&name)
+            .filter(|found| !found.is_planned() && found.tool(tool).is_some())
+            .map_or(plugin, |found| found.id)
+    }
+
     pub fn for_extension(extension: &str) -> Option<Self> {
         if PRETTIER_EXTENSIONS.contains(&extension) {
             return Some(Self::Prettier);

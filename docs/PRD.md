@@ -168,9 +168,13 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Plugins** (spec `desktop/0057`): the Plugins page lists one language plugin per language and the icon themes as
   cards (logo, what it includes, size, Install or Installed ✓ with ⋯ Details / Remove…, Update with its size), with
   All / Installed (n) / Not installed tabs, search, the Languages / Icon themes / Custom chips and a "Suggested for
-  your projects" row from the file types in added projects. Twelve languages install today (TypeScript/JavaScript,
-  Python, Go, Rust, Java, Kotlin, C/C++, C#, Swift, Ruby, PHP, Shell); fourteen more are listed as Coming soon. Each
-  bundles a formatter, a language server and a linter; Install opens a picker with a checkbox per tool, its size or
+  your projects" row from the file types in added projects. Fifteen languages install today (TypeScript/JavaScript,
+  Python, Go, Rust, Java, Kotlin, C/C++, C#, Swift, Ruby, PHP, Shell, HTML/CSS, JSON, YAML); eleven more are listed as
+  Coming soon. Each bundles a formatter, a language server and, where the language has one, a linter. HTML/CSS, JSON
+  and YAML use the bundled Prettier and `vscode-langservers-extracted` or `yaml-language-server` (spec
+  `desktop/0066`); JSON and YAML ship about twenty JSON Schemas (package.json, tsconfig, ESLint, Prettier, GitHub
+  workflows and actions, Dependabot, Compose, GitLab CI, pnpm-workspace…) mapped by file name, so config files get
+  key and value hovers, completions and errors without fetching anything. Install opens a picker with a checkbox per tool, its size or
   the toolchain it uses, and the total download. Downloads (official releases, pinned, checksummed; npm servers by
   their pinned package tree, with no npm scripts) go into `<data dir>/plugins/<plugin>/`. Toolchain tools (gopls,
   rustfmt, CSharpier, RuboCop…) run their exact, pinned install commands in a visible terminal tab after a confirm,

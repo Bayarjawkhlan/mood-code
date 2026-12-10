@@ -111,6 +111,12 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # ort-sys 2.0.0-rc.12 copies DirectML.dll into build/examples and build/deps, which Cargo 1.100's deeper build layout never creates.
+      - name: Create ort-sys DLL folders
+        if: runner.os == 'Windows'
+        shell: bash
+        run: mkdir -p apps/desktop/src-tauri/target/{debug,release}/build/{examples,deps}
+
       # Writes apps/desktop/dist, which tauri::generate_context! needs for clippy and test.
       - run: pnpm --filter @mood-code/desktop run build
 
@@ -232,6 +238,13 @@ jobs:
           workspaces: apps/desktop/src-tauri -> target
 
       - run: pnpm install --frozen-lockfile
+
+      # ort-sys 2.0.0-rc.12 copies DirectML.dll into build/examples and build/deps, which Cargo 1.100's deeper build layout never creates.
+      - name: Create ort-sys DLL folders
+        if: runner.os == 'Windows'
+        shell: bash
+        run: mkdir -p apps/desktop/src-tauri/target/{debug,release}/build/{examples,deps}
+
       - run: pnpm tauri build --debug
 
   check:

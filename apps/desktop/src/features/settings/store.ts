@@ -39,7 +39,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sendWith: 'enter',
   toolCalls: 'all',
   cacheCountdown: true,
-  ideSidebarSide: 'right',
+  ideSidebarSide: 'left',
   codeFontFamily: DEFAULT_CODE_FONT,
   editorFontSize: 13,
   editorWordWrap: false,

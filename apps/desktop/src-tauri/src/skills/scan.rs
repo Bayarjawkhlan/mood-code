@@ -508,6 +508,7 @@ mod tests {
             .unwrap();
         }
 
+        #[cfg(unix)]
         fn link(&self, relative: &str, target: &str) {
             let path = self.0.join(relative);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -521,6 +522,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     fn project(dir: &TempDir) -> ProjectRef {
         ProjectRef {
             id: "p1".into(),
@@ -529,6 +531,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     fn folder<'a>(scan: &'a SkillScan, path: &Path) -> &'a SkillFolder {
         scan.folders
             .iter()
@@ -551,6 +554,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn relative_links_into_agents_skills_are_one_row_with_both_agents() {
         let home = TempDir::new("links");
         home.skill(".agents/skills/app-icon", "app-icon");
@@ -586,6 +590,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn a_skills_folder_linked_to_agents_skills_merges_without_links() {
         let root = TempDir::new("folder-link");
         let project = project(&root);
@@ -606,6 +611,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn a_project_link_to_a_home_skill_keeps_the_home_source() {
         let root = TempDir::new("cross");
         let project = project(&root);
@@ -624,6 +630,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn broken_links_loops_and_bad_front_matter_are_skipped() {
         let home = TempDir::new("skipped");
         home.skill(".claude/skills/good", "good");

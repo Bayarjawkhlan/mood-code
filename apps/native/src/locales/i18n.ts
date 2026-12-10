@@ -1,3 +1,8 @@
+// Hermes has no Intl.PluralRules (or the Intl.Locale it relies on), which Lingui's plurals need; keep these first.
+import '@formatjs/intl-locale/polyfill.js'
+import '@formatjs/intl-pluralrules/polyfill.js'
+import '@formatjs/intl-pluralrules/locale-data/en.js'
+import '@formatjs/intl-pluralrules/locale-data/de.js'
 import { i18n } from '@lingui/core'
 import type { MessageDescriptor } from '@lingui/core'
 import { getLocales } from 'expo-localization'

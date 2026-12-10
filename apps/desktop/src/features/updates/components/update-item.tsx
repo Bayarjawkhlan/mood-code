@@ -99,7 +99,7 @@ export const UpdateItem = () => {
             )}
           </BarButton>
         </PopoverTrigger>
-        <PopoverContent side='top' align='start' className='w-72 gap-3'>
+        <PopoverContent side='right' align='end' className='w-72 gap-3'>
           <UpdateDetails
             status={status}
             update={update}

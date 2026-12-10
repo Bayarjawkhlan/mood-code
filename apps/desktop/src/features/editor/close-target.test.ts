@@ -32,8 +32,11 @@ describe('closeTarget', () => {
     })
   })
 
-  it('does nothing without a tab in the main window', () => {
+  it('closes an empty group in the main window but never the window', () => {
     expect(closeTarget([group('only', [])], 'only', false)).toBeNull()
-    expect(closeTarget([group('left', []), group('right', ['/c'])], 'left', false)).toBeNull()
+    expect(closeTarget([group('left', []), group('right', ['/c'])], 'left', false)).toEqual({
+      kind: 'group',
+      groupId: 'left'
+    })
   })
 })

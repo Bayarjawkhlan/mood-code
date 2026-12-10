@@ -255,6 +255,11 @@ export const AUTO_SETTLE_DAYS = { min: 1, max: 30 } as const
 
 export const WORKTREE_INACTIVE_DAYS = { min: 1, max: 365 } as const
 
+export const SUB_THREADS_MAX = { min: 1, max: 20 } as const
+
+// Orca allows 4 levels of nested workers; deeper fan-out spends usage faster than anyone can follow.
+export const SUB_THREAD_DEPTH = { min: 1, max: 4 } as const
+
 // Ids match the `[data-theme]` blocks that scripts/themes/generate.ts writes to src/styles/themes.css, and THEMES in
 // src-tauri/src/window.rs. The first is the default.
 export const THEMES = [
@@ -413,9 +418,27 @@ export const SETTINGS_SECTIONS = [
         title: msg`Settle schedule runs automatically when they finish`,
         description: msg`A finished schedule run is marked settled. Runs live only in their schedule’s History either way.`,
         group: msg`Auto-settle`
+      },
+      {
+        field: 'subThreadsMax',
+        title: msg`Sub-threads running at once`,
+        description: msg`How many sub-threads one thread’s agent can run at the same time. More wait for a free slot.`,
+        group: msg`Sub-threads`
+      },
+      {
+        field: 'subThreadDepth',
+        title: msg`Sub-thread depth`,
+        description: msg`How deep sub-threads nest. At 2, a sub-thread can start its own sub-threads, and theirs cannot start more.`,
+        group: msg`Sub-threads`
+      },
+      {
+        field: 'subThreadsOtherProviders',
+        title: msg`Allow other providers for sub-threads`,
+        description: msg`A sub-thread may run on another provider whenever the agent asks. Off, only when your latest prompt names that provider.`,
+        group: msg`Sub-threads`
       }
     ],
-    keywords: msg`threads new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive schedule`
+    keywords: msg`threads new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive schedule sub-thread subthread orchestration parallel workers depth nested cap`
   },
   {
     // Keeps the `accounts` id that the usage popover opens; the Providers section replaces its body.

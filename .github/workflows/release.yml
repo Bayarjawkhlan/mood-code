@@ -51,6 +51,12 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # ort-sys 2.0.0-rc.12 copies DirectML.dll into build/examples and build/deps, which Cargo 1.100's deeper build layout never creates.
+      - name: Create ort-sys DLL folders
+        if: runner.os == 'Windows'
+        shell: bash
+        run: mkdir -p apps/desktop/src-tauri/target/{debug,release}/build/{examples,deps}
+
       # Unset secrets arrive as empty strings, which the Tauri CLI would try to use; only set ones are exported.
       - name: Apple signing and notarization (optional)
         if: runner.os == 'macOS'

@@ -3,6 +3,14 @@ packages:
   - packages/*
 
 minimumReleaseAge: 4320
+# Expo SDK patch releases that CI's expo-doctor requires before they are 3 days old. Remove after 2026-12-12.
+minimumReleaseAgeExclude:
+  - "@expo/ui@58.1.1"
+  - expo@58.1.2
+  - expo-router@58.0.35
+  - expo-secure-store@58.0.4
+  - expo-status-bar@58.0.6
+  - react-native@0.88.2
 
 allowBuilds:
   lefthook: true

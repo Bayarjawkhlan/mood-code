@@ -36,7 +36,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   place are remembered. Settings and keybindings changed in either window apply in both, and Settings always open in
   the main window, which alone saves the app state; a file saved in one window reloads in the other when its buffer
   is clean. Its sidebar opens on the side set in Settings → Editor (left by default); ⌃⌘B, the View menu or the
-  palette moves it to the other side in that window.
+  palette moves it to the other side in that window. ⌘W with the editor focused closes the active tab, then the
+  empty editor group, and once no tab is left the window itself (asking about unsaved files as any close does); a
+  focused terminal keeps ⌘W for Kill terminal (spec `desktop/0065`).
 - **Active project**: the project of the last focused split, or the one picked at the top of the right sidebar. It
   drives ⌘B (right sidebar Files), the terminal folder, terminal tabs and the new-thread palette.
 - **Project icons**: adding a project scans its folder (bounded depth, entries and time) for a favicon, app icon,
@@ -53,7 +55,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   (branch, Commit & push with Commit / Push / Create PR, changes against origin, commit box with a generated message,
   default-branch guard, GitHub issues dialog, Pull requests) and Scripts (named project commands, each run in its own terminal tab,
   with optional shortcuts). When the open file's language has a plugin that isn't installed, an alert here reads "Get
-  the Go plugin for formatting, errors and hovers": Install… opens its install picker, Not now stops asking in that
+  the Go plugin for completions, formatting, errors and hovers": Install… opens its install picker, Not now stops asking in that
   project.
 - **Threads**: flat list with search first, project filter, new thread; pinned threads first; Snoozed and Settled
   docked at the bottom; ⌘1–⌘9 jump to threads. A row shows its running subagents count and its linked pull request
@@ -258,7 +260,14 @@ Chromium runtimes. One Tauri app cuts that memory.
   module string, a path, a URL, a name) and ⌘-click (a URL opens in the browser), F12 and a
   right-click Go to Definition (a picker for several results; `node_modules` and `.d.ts` files open read-only), F8 /
   ⇧F8 between problems, and Settings → Editor → Language features with each running server's status and Restart
-  server.
+  server. Completions come from the same server (spec `desktop/0065`): the list opens on the server's trigger
+  characters (`.` after `["1","2"]` lists the array methods), from the first letter of a name, and on ⌃Space; each row
+  has a kind icon, the label with the typed letters in bold and the type dimmed on the right, and a side panel shows
+  the selected item's signature and docs. It is alphabetical before a letter is typed, then fuzzy-ranked with the
+  server's order and items accepted recently in the project nudged up. Enter or Tab inserts the server's edit,
+  snippets with tab stops and auto-imports. Typing `(` or `,` shows the call's signature with the current parameter
+  in bold until `)` or Escape. A file with no server completes from words in the open files and its language's
+  keywords.
 - **Look**: eighteen dark and light themes for the whole app, editor and terminal: Theme (the default) and Theme
   Darker from the owner's Cursor theme, five GitHub themes, VS Code's Dark Modern, Light Modern and Monokai, and T3
   Code's Ocean, Grove, Iris and Ember (each Dark and Light). Create theme edits every colour from any starting theme
@@ -475,7 +484,7 @@ Chromium runtimes. One Tauri app cuts that memory.
 ## Planned, in order
 
 1. Terminal: command blocks from the shell marks, argument completion from Fig's MIT autocomplete specs.
-2. Editor intelligence: Problems panel, completions, clickable `file:line:col` in terminal output, Save As. The
+2. Editor intelligence: Problems panel, clickable `file:line:col` in terminal output, Save As. The
    fourteen Coming soon language plugins; DAP last.
 3. Agents: diffs of agent edits in the editor, handing a thread between agents.
 

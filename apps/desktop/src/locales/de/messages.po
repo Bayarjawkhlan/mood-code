@@ -460,7 +460,7 @@ msgstr "{name} — IDE"
 msgid "{name} ({reason})"
 msgstr "{name} ({reason})"
 
-#: src/features/editor/utils.ts:378
+#: src/features/editor/utils.ts:389
 msgid "{name} (diff)"
 msgstr "{name} (Diff)"
 
@@ -590,7 +590,7 @@ msgstr "{outdated} veraltet"
 msgid "{passed} of {total} passed"
 msgstr "{passed} von {total} bestanden"
 
-#: src/features/editor/utils.ts:383
+#: src/features/editor/utils.ts:394
 msgid "{path} (changes since HEAD)"
 msgstr "{path} (Änderungen seit HEAD)"
 
@@ -601,6 +601,10 @@ msgstr "{path} (Diff öffnen)"
 #: src/features/themes/utils.ts:156
 msgid "{path} is missing from the extension"
 msgstr "{path} fehlt in der Erweiterung"
+
+#: src/features/language-server/components/signature-hint-card.tsx:19
+msgid "{position} of {count}"
+msgstr "{position} von {count}"
 
 #: src/features/settings/components/archive-section.tsx:122
 msgid "{projectName} · Archived {archivedAt}"
@@ -1035,7 +1039,7 @@ msgstr "#{number} {state}: {title}"
 msgid "#{number} by {author} · updated {age}"
 msgstr "#{number} von {author} · aktualisiert {age}"
 
-#: src/features/editor/components/editor-group.tsx:78
+#: src/features/editor/components/editor-group.tsx:90
 msgid "<0/> to open a file"
 msgstr "<0/>, um eine Datei zu öffnen"
 
@@ -1392,7 +1396,7 @@ msgstr "Umgebung hinzufügen"
 msgid "Add formatter"
 msgstr "Formatierer hinzufügen"
 
-#: src/features/editor/utils.ts:1168
+#: src/features/editor/utils.ts:1208
 msgid "Add next occurrence"
 msgstr "Nächstes Vorkommen hinzufügen"
 
@@ -2539,7 +2543,7 @@ msgstr "Schließe einen Split, das rechte Panel oder die rechte Seitenleiste, um
 msgid "Close All"
 msgstr "Alle schließen"
 
-#: src/features/editor/utils.ts:1125
+#: src/features/editor/utils.ts:1164
 msgid "Close all tabs"
 msgstr "Alle Tabs schließen"
 
@@ -2548,7 +2552,7 @@ msgstr "Alle Tabs schließen"
 msgid "Close issue"
 msgstr "Issue schließen"
 
-#: src/features/editor/utils.ts:1122
+#: src/features/editor/utils.ts:1161
 msgid "Close other tabs"
 msgstr "Andere Tabs schließen"
 
@@ -2566,7 +2570,7 @@ msgstr "Pull Request schließen"
 msgid "Close Saved"
 msgstr "Gespeicherte schließen"
 
-#: src/features/editor/utils.ts:1124
+#: src/features/editor/utils.ts:1163
 msgid "Close saved tabs"
 msgstr "Gespeicherte Tabs schließen"
 
@@ -2587,7 +2591,7 @@ msgid "Close Split"
 msgstr "Split schließen"
 
 #: src/features/editor/components/editor-tab.tsx:58
-#: src/features/editor/utils.ts:1121
+#: src/features/editor/utils.ts:1155
 msgid "Close tab"
 msgstr "Tab schließen"
 
@@ -2948,7 +2952,7 @@ msgstr "Kopiert die Anweisungen der geplanten Aufgaben von Claude Desktop. Impor
 #: src/features/editor/components/editor-context-menu.tsx:65
 #: src/features/files/components/file-tree.tsx:326
 #: src/features/files/components/file-tree.tsx:371
-#: src/features/language-server/components/hover-card.tsx:70
+#: src/features/language-server/components/hover-card.tsx:94
 #: src/features/menu-bar/constants.ts:23
 #: src/features/response-links/components/code-block-frame.tsx:31
 #: src/features/shortcuts/constants.ts:93
@@ -2972,7 +2976,7 @@ msgstr "Branch kopieren"
 msgid "Copy command"
 msgstr "Befehl kopieren"
 
-#: src/features/language-server/components/hover-card.tsx:69
+#: src/features/language-server/components/hover-card.tsx:93
 msgid "Copy error"
 msgstr "Fehler kopieren"
 
@@ -2980,7 +2984,7 @@ msgstr "Fehler kopieren"
 msgid "Copy file"
 msgstr "Datei kopieren"
 
-#: src/features/editor/utils.ts:1165
+#: src/features/editor/utils.ts:1205
 msgid "Copy line down"
 msgstr "Zeile nach unten kopieren"
 
@@ -2988,7 +2992,7 @@ msgstr "Zeile nach unten kopieren"
 msgid "Copy Line Down"
 msgstr "Zeile nach unten kopieren"
 
-#: src/features/editor/utils.ts:1164
+#: src/features/editor/utils.ts:1204
 msgid "Copy line up"
 msgstr "Zeile nach oben kopieren"
 
@@ -3006,7 +3010,7 @@ msgstr "Link kopieren"
 msgid "Copy on select"
 msgstr "Beim Markieren kopieren"
 
-#: src/features/editor/utils.ts:1126
+#: src/features/editor/utils.ts:1165
 #: src/features/files/utils.ts:436
 #: src/features/sidebar/components/thread-context-menu.tsx:115
 #: src/features/skills/components/skill-detail-dialog.tsx:88
@@ -3024,7 +3028,7 @@ msgstr "Pfad kopieren"
 msgid "Copy Path"
 msgstr "Pfad kopieren"
 
-#: src/features/editor/utils.ts:1127
+#: src/features/editor/utils.ts:1166
 #: src/features/files/utils.ts:437
 msgid "Copy relative path"
 msgstr "Relativen Pfad kopieren"
@@ -3149,8 +3153,8 @@ msgid "Could not copy: {0}"
 msgstr "Kopieren fehlgeschlagen: {0}"
 
 #: src/features/activity/utils.ts:93
-#: src/features/editor/utils.ts:639
-#: src/features/language-server/components/hover-card.tsx:61
+#: src/features/editor/utils.ts:652
+#: src/features/language-server/components/hover-card.tsx:85
 msgid "Could not copy: {reason}"
 msgstr "Kopieren fehlgeschlagen: {reason}"
 
@@ -3193,7 +3197,7 @@ msgstr "Das Sprachmodell konnte nicht geladen werden"
 msgid "Could not erase {name}"
 msgstr "{name} konnte nicht zurückgesetzt werden"
 
-#: src/features/language-server/extensions.tsx:372
+#: src/features/language-server/extensions.tsx:354
 msgid "Could not find the definition: {reason}"
 msgstr "Die Definition wurde nicht gefunden: {reason}"
 
@@ -3262,7 +3266,7 @@ msgstr "Das IDE-Fenster konnte nicht geöffnet werden"
 msgid "Could not open the microphone"
 msgstr "Das Mikrofon konnte nicht geöffnet werden"
 
-#: src/features/language-server/extensions.tsx:413
+#: src/features/language-server/extensions.tsx:395
 #: src/features/plugins/components/need-notice.tsx:23
 #: src/features/remote/utils.ts:1287
 #: src/features/simulators/utils.ts:202
@@ -3279,7 +3283,7 @@ msgstr "Auswahl konnte nicht geöffnet werden: {reason}"
 msgid "Could not open the project's notes: {reason}"
 msgstr "Notizen des Projekts konnten nicht geöffnet werden: {reason}"
 
-#: src/features/editor/utils.ts:651
+#: src/features/editor/utils.ts:664
 #: src/features/files/utils.ts:313
 #: src/features/terminal/utils.ts:366
 msgid "Could not paste: {reason}"
@@ -3375,8 +3379,8 @@ msgstr "Die Notiz konnte nicht gespeichert werden: {reason}"
 msgid "Could not save the schedule: {detail}"
 msgstr "Zeitplan konnte nicht gespeichert werden: {detail}"
 
-#: src/features/editor/utils.ts:416
-#: src/features/editor/utils.ts:753
+#: src/features/editor/utils.ts:427
+#: src/features/editor/utils.ts:766
 msgid "Could not save: {reason}"
 msgstr "Speichern fehlgeschlagen: {reason}"
 
@@ -4220,7 +4224,7 @@ msgstr "Editor"
 msgid "Editor & terminal"
 msgstr "Editor & Terminal"
 
-#: src/features/editor/components/editor-group.tsx:36
+#: src/features/editor/components/editor-group.tsx:48
 msgid "Editor group"
 msgstr "Editor-Gruppe"
 
@@ -4360,7 +4364,7 @@ msgstr "Alle Tastenkürzel sind wieder auf Standard"
 msgid "Everything outside code blocks and the terminal."
 msgstr "Alles außerhalb von Codeblöcken und Terminal."
 
-#: src/features/editor/utils.ts:1163
+#: src/features/editor/utils.ts:1203
 msgid "Expand selection"
 msgstr "Auswahl erweitern"
 
@@ -4563,7 +4567,7 @@ msgstr "„Nur finale Antworten“ behält deine Prompts und die letzte Antwort 
 msgid "Find"
 msgstr "Suchen"
 
-#: src/features/editor/utils.ts:1141
+#: src/features/editor/utils.ts:1180
 msgid "Find in file"
 msgstr "In Datei suchen"
 
@@ -4675,7 +4679,7 @@ msgstr "Thread forken"
 msgid "Format a file each time you save it. Each language plugin on the Plugins page picks its formatter."
 msgstr "Eine Datei bei jedem Speichern formatieren. Jedes Sprach-Plugin auf der Plugins-Seite wählt seinen Formatierer."
 
-#: src/features/editor/utils.ts:1115
+#: src/features/editor/utils.ts:1147
 msgid "Format document"
 msgstr "Dokument formatieren"
 
@@ -4815,8 +4819,8 @@ msgid "Get Tailscale"
 msgstr "Tailscale holen"
 
 #: src/features/plugins/components/plugin-nudge.tsx:34
-msgid "Get the {name} plugin for formatting, errors and hovers"
-msgstr "Hol dir das {name}-Plugin für Formatierung, Fehler und Hover-Infos"
+msgid "Get the {name} plugin for completions, formatting, errors and hovers"
+msgstr "Hol dir das {name}-Plugin für Vervollständigung, Formatierung, Fehler und Hover-Infos"
 
 #: src/features/simulators/components/tool-rows.tsx:96
 msgid "Get Xcode"
@@ -4904,7 +4908,7 @@ msgstr "Zurück"
 msgid "Go forward"
 msgstr "Vorwärts"
 
-#: src/features/language-server/extensions.tsx:532
+#: src/features/language-server/extensions.tsx:514
 msgid "Go to definition"
 msgstr "Zur Definition wechseln"
 
@@ -4913,7 +4917,7 @@ msgid "Go to Definition"
 msgstr "Zur Definition wechseln"
 
 #: src/features/editor/components/quick-open.tsx:76
-#: src/features/editor/utils.ts:1096
+#: src/features/editor/utils.ts:1128
 msgid "Go to file"
 msgstr "Gehe zu Datei"
 
@@ -4929,7 +4933,7 @@ msgstr "Zum Eingang"
 msgid "Go to Memory"
 msgstr "Zum Gedächtnis"
 
-#: src/features/language-server/extensions.tsx:536
+#: src/features/language-server/extensions.tsx:518
 msgid "Go to next problem"
 msgstr "Zum nächsten Problem"
 
@@ -4937,7 +4941,7 @@ msgstr "Zum nächsten Problem"
 msgid "Go to Plugins"
 msgstr "Zu Plugins"
 
-#: src/features/language-server/extensions.tsx:537
+#: src/features/language-server/extensions.tsx:519
 msgid "Go to previous problem"
 msgstr "Zum vorherigen Problem"
 
@@ -6414,7 +6418,7 @@ msgstr "IDE-Seitenleiste auf die andere Seite"
 msgid "Move IDE sidebar to the other side"
 msgstr "IDE-Seitenleiste auf die andere Seite verschieben"
 
-#: src/features/editor/utils.ts:1167
+#: src/features/editor/utils.ts:1207
 msgid "Move line down"
 msgstr "Zeile nach unten verschieben"
 
@@ -6422,7 +6426,7 @@ msgstr "Zeile nach unten verschieben"
 msgid "Move Line Down"
 msgstr "Zeile nach unten verschieben"
 
-#: src/features/editor/utils.ts:1166
+#: src/features/editor/utils.ts:1206
 msgid "Move line up"
 msgstr "Zeile nach oben verschieben"
 
@@ -6717,7 +6721,7 @@ msgstr "Nächstes Bild"
 msgid "Next run: {when}"
 msgstr "Nächster Durchlauf: {when}"
 
-#: src/features/editor/utils.ts:1157
+#: src/features/editor/utils.ts:1196
 msgid "Next tab"
 msgstr "Nächster Tab"
 
@@ -6823,7 +6827,7 @@ msgstr "Keine Verbindung"
 msgid "No custom formatters. Add one to use Black, dprint or your own script for some file types."
 msgstr "Keine eigenen Formatierer. Füge einen hinzu, um Black, dprint oder dein eigenes Skript für bestimmte Dateitypen zu nutzen."
 
-#: src/features/language-server/extensions.tsx:376
+#: src/features/language-server/extensions.tsx:358
 msgid "No definition found"
 msgstr "Keine Definition gefunden"
 
@@ -6855,7 +6859,7 @@ msgstr "Kein Ausweichkonto: Ein Thread hält am Nutzungslimit an und kann nach d
 msgid "No favorites yet. Star a model to keep it here."
 msgstr "Noch keine Favoriten. Markiere ein Modell mit einem Stern, um es hier zu behalten."
 
-#: src/features/editor/components/editor-group.tsx:74
+#: src/features/editor/components/editor-group.tsx:86
 msgid "No file open"
 msgstr "Keine Datei geöffnet"
 
@@ -7420,7 +7424,7 @@ msgstr "{name} öffnen"
 msgid "Open {pageName}"
 msgstr "{pageName} öffnen"
 
-#: src/features/editor/components/editor-group.tsx:82
+#: src/features/editor/components/editor-group.tsx:94
 msgid "Open a file from the file tree"
 msgstr "Öffne eine Datei aus dem Dateibaum"
 
@@ -7784,7 +7788,7 @@ msgstr "Die Zwischenablage mit einem Rechtsklick einfügen. ⌃-Klick öffnet we
 msgid "pasted image"
 msgstr "eingefügtes Bild"
 
-#: src/features/editor/utils.ts:885
+#: src/features/editor/utils.ts:898
 #: src/features/files/utils.ts:391
 #: src/features/sidebar/components/thread-context-menu.tsx:113
 #: src/features/skills/components/skill-detail-dialog.tsx:82
@@ -7994,7 +7998,7 @@ msgstr "Prettier und yaml-language-server mit Schemas für GitHub-Workflows, Com
 msgid "Previous image"
 msgstr "Vorheriges Bild"
 
-#: src/features/editor/utils.ts:1149
+#: src/features/editor/utils.ts:1188
 msgid "Previous tab"
 msgstr "Vorheriger Tab"
 
@@ -8408,7 +8412,7 @@ msgstr "Pull Requests aktualisieren"
 msgid "Relative"
 msgstr "Relativ"
 
-#: src/features/editor/utils.ts:887
+#: src/features/editor/utils.ts:900
 #: src/features/files/utils.ts:394
 msgid "Relative path"
 msgstr "Relativer Pfad"
@@ -8600,7 +8604,7 @@ msgstr "umbenannt"
 msgid "Rendering"
 msgstr "Darstellung"
 
-#: src/features/editor/utils.ts:1133
+#: src/features/editor/utils.ts:1172
 msgid "Reopen closed tab"
 msgstr "Geschlossenen Tab wieder öffnen"
 
@@ -8812,7 +8816,7 @@ msgid "Reveal file"
 msgstr "Datei zeigen"
 
 #: src/features/editor/components/tab-context-menu.tsx:44
-#: src/features/editor/utils.ts:1128
+#: src/features/editor/utils.ts:1167
 #: src/features/files/components/file-tree.tsx:316
 #: src/features/files/components/file-tree.tsx:355
 #: src/features/files/utils.ts:430
@@ -9089,7 +9093,7 @@ msgid "Same time as an option above"
 msgstr "Gleiche Zeit wie eine Option darüber"
 
 #: src/features/editor/components/save-changes-dialog.tsx:79
-#: src/features/editor/utils.ts:1107
+#: src/features/editor/utils.ts:1139
 #: src/features/environments/components/environments-section.tsx:72
 #: src/features/formatter/components/custom-formatter-dialog.tsx:140
 #: src/features/ide-window/components/close-window-guard.tsx:81
@@ -9400,7 +9404,7 @@ msgstr "Alles auswählen"
 msgid "Select All"
 msgstr "Alles auswählen"
 
-#: src/features/editor/utils.ts:1171
+#: src/features/editor/utils.ts:1211
 msgid "Select all occurrences"
 msgstr "Alle Vorkommen auswählen"
 
@@ -9661,7 +9665,7 @@ msgstr "Dateien anzeigen"
 msgid "Show Git tab"
 msgstr "Git-Tab anzeigen"
 
-#: src/features/language-server/extensions.tsx:533
+#: src/features/language-server/extensions.tsx:515
 msgid "Show hover"
 msgstr "Hover anzeigen"
 
@@ -10010,7 +10014,7 @@ msgstr "Geschwindigkeit"
 msgid "split"
 msgstr "Split"
 
-#: src/features/editor/utils.ts:1129
+#: src/features/editor/utils.ts:1168
 msgid "Split editor left"
 msgstr "Editor nach links teilen"
 
@@ -10018,7 +10022,7 @@ msgstr "Editor nach links teilen"
 msgid "Split Editor Left"
 msgstr "Editor nach links teilen"
 
-#: src/features/editor/utils.ts:1130
+#: src/features/editor/utils.ts:1169
 msgid "Split editor right"
 msgstr "Editor nach rechts teilen"
 

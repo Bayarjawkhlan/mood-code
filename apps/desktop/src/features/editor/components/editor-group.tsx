@@ -1,4 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useEffect, useRef } from 'react'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { PanelToggles } from '@/features/shell/components/panel-toggles'
 import { useToggleSpot } from '@/features/shell/utils'
@@ -23,6 +24,15 @@ export const EditorGroup = ({ groupId }: EditorGroupProps) => {
 
   const toggleSpot = useToggleSpot()
 
+  const sectionRef = useRef<HTMLElement>(null)
+
+  const isEmpty = (group?.tabs.length ?? 0) === 0
+
+  // Closing the last tab removes the focused editor; focus stays in the group so ⌘W still reaches it.
+  useEffect(() => {
+    if (isEmpty && isFocused && document.activeElement === document.body) sectionRef.current?.focus()
+  }, [isEmpty, isFocused])
+
   const handleFocus = () => {
     if (!isFocused) focusGroup(groupId)
   }
@@ -33,11 +43,13 @@ export const EditorGroup = ({ groupId }: EditorGroupProps) => {
   const hasToggles = !isIdeWindow && isRightmost && toggleSpot === 'editor'
   return (
     <section
+      ref={sectionRef}
+      tabIndex={isEmpty ? -1 : undefined}
       aria-label={t`Editor group`}
       data-editor-group={groupId}
       onPointerDownCapture={handleFocus}
       onFocusCapture={handleFocus}
-      className='flex h-full min-w-0 flex-col bg-background'
+      className='flex h-full min-w-0 flex-col bg-background outline-none'
     >
       {group.tabs.length > 0 || hasToggles ? (
         <div className='flex h-9 shrink-0 items-stretch bg-sidebar select-none'>

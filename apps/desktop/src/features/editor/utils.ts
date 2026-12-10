@@ -1,4 +1,10 @@
-import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete'
+import {
+  autocompletion,
+  closeBrackets,
+  closeBracketsKeymap,
+  completionKeymap,
+  startCompletion
+} from '@codemirror/autocomplete'
 import {
   copyLineDown,
   copyLineUp,
@@ -56,6 +62,7 @@ import { readFileAt, refuseOnRemote, writeFileAt } from '@/features/environments
 import { isInside, joinPath, movedPath } from '@/features/files/paths'
 import { revealInFinder } from '@/features/files/utils'
 import { formatDocument } from '@/features/formatter/utils'
+import { completionFeatures } from '@/features/language-server/completion-extension'
 import { languageFeatures } from '@/features/language-server/extensions'
 import type { LspRange } from '@/features/language-server/types'
 import {
@@ -75,6 +82,8 @@ import { boxOf, dropZoneAt, halfOf, trackPointerDrag } from '@/lib/drop-zones'
 import type { Box, DropSide, PointerStart } from '@/lib/drop-zones'
 import { ipc } from '@/lib/ipc'
 import type { MovedPath } from '@/lib/ipc'
+import { isIdeWindow } from '@/lib/window'
+import { closeTarget } from './close-target'
 import { MAX_EDITOR_GROUPS } from './constants'
 import { lineEndingOf } from './line-endings'
 import type { LineEnding } from './line-endings'
@@ -121,6 +130,8 @@ const docOf = (buffer: Buffer) => {
   const slot = buffer.slots.values().next().value
   return slot ? stateOf(slot).doc : null
 }
+
+const openDocuments = () => [...buffers.values()].flatMap((buffer) => docOf(buffer) ?? [])
 
 const applyToSlot = (slot: Slot, changes: ChangeSet) => {
   if (slot.view) slot.view.dispatch(forwarded(changes))
@@ -450,7 +461,8 @@ const editingKeys = (onChange: (update: ViewUpdate) => void): Extension => [
     ...searchKeymap.filter((binding) => binding.key !== 'Mod-f'),
     ...historyKeymap,
     ...foldKeymap,
-    ...completionKeymap,
+    // ⌃Space is the registry's `editor.showCompletions`.
+    ...completionKeymap.filter((binding) => binding.key !== 'Ctrl-Space'),
     indentWithTab
   ]),
   EditorView.updateListener.of((update) => {
@@ -495,6 +507,7 @@ const baseExtensions = (path: string, fontSize: number, wrap: boolean): Extensio
     useEditor.getState().setDirty(path, isUnsaved(update.state.doc, buffer.saved))
   }),
   isLanguagePath(path) ? languageFeatures(path, revealRange) : [],
+  completionFeatures({ path, project: projectRootOf(path) ?? path, documents: openDocuments }),
   isReadOnlyPath(path) ? EditorState.readOnly.of(true) : []
 ]
 
@@ -1076,6 +1089,25 @@ const withActiveTab = (action: (tab: EditorTab, ref: TabRef) => unknown) => () =
 
 export const formatActiveTab = withActiveTab((tab) => (isRemotePath(tab.path) ? refuseOnRemote() : formatTab(tab.id)))
 
+const closeWindow = () =>
+  ipc.windowClose().catch((error: unknown) => console.error('Could not close the window', error))
+
+const closeInEditor = () => {
+  const { groups, focusedGroupId, closeGroup } = useEditor.getState()
+  const target = closeTarget(groups, focusedGroupId, isIdeWindow)
+  if (!target) return
+  switch (target.kind) {
+    case 'tab':
+      closeTab(target.ref)
+      return
+    case 'group':
+      closeGroup(target.groupId)
+      return
+    case 'window':
+      void closeWindow()
+  }
+}
+
 const tabCommand = (
   id: string,
   title: MessageDescriptor,
@@ -1118,7 +1150,14 @@ registerCommands([
     when: 'editor',
     run: formatActiveTab
   },
-  tabCommand('editor.closeTab', msg`Close tab`, 'Meta+KeyW', (_tab, ref) => closeTab(ref)),
+  {
+    id: 'editor.closeTab',
+    title: msg`Close tab`,
+    category: 'Editor',
+    defaultKeys: keys('Meta+KeyW'),
+    when: 'editor',
+    run: closeInEditor
+  },
   tabCommand('editor.closeOthers', msg`Close other tabs`, 'Alt+Meta+KeyT', (_tab, ref) => closeOthers(ref)),
   // ⌘R U and ⌘R W join these once two-step keys exist.
   tabCommand('editor.closeSaved', msg`Close saved tabs`, 'Meta+KeyR KeyU', (_tab, ref) => closeSaved(ref.groupId)),
@@ -1160,6 +1199,7 @@ registerCommands([
     when: 'editor',
     run: () => cycleTab(1)
   },
+  selectionCommand('editor.showCompletions', msg`Show completions`, 'Ctrl+Space', startCompletion),
   selectionCommand('editor.expandSelection', msg`Expand selection`, 'Meta+KeyI', selectParentSyntax),
   selectionCommand('editor.copyLineUp', msg`Copy line up`, 'Alt+Shift+ArrowUp', copyLineUp),
   selectionCommand('editor.copyLineDown', msg`Copy line down`, 'Alt+Shift+ArrowDown', copyLineDown),

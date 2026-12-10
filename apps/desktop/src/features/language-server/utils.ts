@@ -10,7 +10,15 @@ import { useSettings } from '@/features/settings/store'
 import { projectRootOf } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import type { LintDiagnostic, LspEvent, LspServerInfo } from '@/lib/ipc'
-import { LANGUAGE_PLUGINS, REQUEST_TIMEOUT_MS, SAVE_LINTERS, SERVERS, SERVER_TOOLS, SYNC_DELAY_MS } from './constants'
+import {
+  LANGUAGE_PLUGINS,
+  REQUEST_CANCELLED,
+  REQUEST_TIMEOUT_MS,
+  SAVE_LINTERS,
+  SERVERS,
+  SERVER_TOOLS,
+  SYNC_DELAY_MS
+} from './constants'
 import {
   configurationSection,
   definitionTargets,
@@ -27,10 +35,14 @@ import type {
   DefinitionTarget,
   EditorDiagnostic,
   HoverContent,
+  LspCompletionContext,
+  LspCompletionItem,
+  LspCompletionList,
   LspDiagnostic,
   LspHover,
   LspLocation,
-  LspLocationLink
+  LspLocationLink,
+  LspSignatureHelp
 } from './types'
 
 type FileUpdate = ReturnType<Workspace['syncFiles']>[number]
@@ -362,7 +374,15 @@ const connectClient = (connection: Connection, info: LspServerInfo, transport: T
     extensions: [
       {
         clientCapabilities: {
-          textDocument: { publishDiagnostics: { versionSupport: true, tagSupport: { valueSet: [1, 2] } } }
+          textDocument: {
+            publishDiagnostics: { versionSupport: true, tagSupport: { valueSet: [1, 2] } },
+            completion: {
+              completionItem: {
+                labelDetailsSupport: true,
+                resolveSupport: { properties: ['detail', 'documentation', 'additionalTextEdits'] }
+              }
+            }
+          }
         }
       }
     ]
@@ -563,16 +583,95 @@ export const onDiagnostics = (listener: (path: string) => void) => {
 
 export const serverRootOf = (path: string) => documents.get(path)?.root ?? null
 
-const readyClient = (path: string) => {
+type Capability = 'completionProvider' | 'signatureHelpProvider'
+
+// A completion or signature request needs the server to have every edit, so it sends the pending ones now.
+const readyClient = (path: string, capability?: Capability) => {
   const tracked = documents.get(path)
   if (!tracked) return null
   for (const connection of connectionsOf(tracked)) {
     const file = connection.workspace?.fileAt(path)
-    if (!isMain(connection.server) || !connection.client?.connected || !file) continue
-    connection.client.sync()
-    return { client: connection.client, file }
+    const { client } = connection
+    if (!isMain(connection.server) || !client?.connected || !file) continue
+    if (capability && !client.serverCapabilities?.[capability]) continue
+    clearTimeout(connection.syncTimer)
+    client.sync()
+    return { client, file }
   }
   return null
+}
+
+const isCancelled = (error: unknown) =>
+  typeof error === 'object' && error !== null && 'code' in error && error.code === REQUEST_CANCELLED
+
+const cancellable = <Result>(client: LSPClient, method: string, params: object) => {
+  let isDone = false
+  const promise = client.request<object, Result>(method, params).then(
+    (result) => {
+      isDone = true
+      return result
+    },
+    (error: unknown) => {
+      isDone = true
+      if (isCancelled(error)) return null
+      throw error
+    }
+  )
+  const cancel = () => {
+    if (!isDone) client.cancelRequest(params)
+  }
+  return { promise, cancel }
+}
+
+const firstConnected = (path: string, capability: Capability) => {
+  const tracked = documents.get(path)
+  if (!tracked || !isEnabled()) return null
+  return (
+    connectionsOf(tracked).find(
+      (connection) => isMain(connection.server) && connection.client?.serverCapabilities?.[capability]
+    )?.client ?? null
+  )
+}
+
+// Null when no running server of the file completes, so the editor falls back to words and keywords.
+export const completionTriggersFor = (path: string) => {
+  const provider = firstConnected(path, 'completionProvider')?.serverCapabilities?.completionProvider
+  return provider ? (provider.triggerCharacters ?? []) : null
+}
+
+export const signatureTriggersFor = (path: string) => {
+  const provider = firstConnected(path, 'signatureHelpProvider')?.serverCapabilities?.signatureHelpProvider
+  return provider
+    ? { triggers: provider.triggerCharacters ?? [], retriggers: provider.retriggerCharacters ?? [] }
+    : null
+}
+
+export const requestCompletions = (path: string, pos: number, context: LspCompletionContext) => {
+  const ready = readyClient(path, 'completionProvider')
+  if (!ready) return null
+  const params = { textDocument: { uri: ready.file.uri }, position: toPosition(ready.file.doc, pos), context }
+  return cancellable<LspCompletionList | Array<LspCompletionItem> | null>(
+    ready.client,
+    'textDocument/completion',
+    params
+  )
+}
+
+export const canResolveCompletion = (path: string) => {
+  const provider = firstConnected(path, 'completionProvider')?.serverCapabilities?.completionProvider
+  return provider?.resolveProvider === true
+}
+
+export const resolveCompletion = (path: string, item: LspCompletionItem) => {
+  const client = firstConnected(path, 'completionProvider')
+  return client?.connected ? cancellable<LspCompletionItem | null>(client, 'completionItem/resolve', item) : null
+}
+
+export const signatureHelpAt = (path: string, pos: number, context: object) => {
+  const ready = readyClient(path, 'signatureHelpProvider')
+  if (!ready) return null
+  const params = { textDocument: { uri: ready.file.uri }, position: toPosition(ready.file.doc, pos), context }
+  return cancellable<LspSignatureHelp | null>(ready.client, 'textDocument/signatureHelp', params)
 }
 
 // `pos` is an offset in the document as the editor has it now.

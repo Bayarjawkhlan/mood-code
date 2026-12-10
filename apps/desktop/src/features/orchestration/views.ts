@@ -145,6 +145,7 @@ export const lastMessages = (items: ReadonlyArray<ChatItem>, count: number) =>
         case 'threadResult':
           return [`[sub-thread result]\n${clip(item.text, MAX_READ_CHARS)}`]
         case 'tool':
+        case 'thinking':
         case 'subThread':
         case 'notice':
         case 'memory':

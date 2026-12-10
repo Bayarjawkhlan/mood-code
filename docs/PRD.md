@@ -11,7 +11,7 @@ An open-source, desktop-only app (not monetised) that puts three tools in one li
 Problem: developers run an agent harness and a separate editor side by side, usually two Electron apps and two
 Chromium runtimes. One Tauri app cuts that memory.
 
-## What works today (desktop specs 0002–0016, 0018–0020, 0022, 0024, 0057, desktop/ui/0001–0009, 2026-12-10)
+## What works today (desktop specs 0002–0016, 0018–0020, 0022, 0024, 0057, desktop/ui/0001–0010, 2026-12-11)
 
 - **Layout** (spec `desktop/ui/0009`): activity bar | left sidebar | thread splits | right panel (editor groups with
   the bottom panel under them) | full-height right sidebar. The **activity bar** at the far left never collapses: its
@@ -132,6 +132,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   ("3 subagents", "2 working · 1 done", elapsed time, a status dot per avatar). A lone running subagent opens by
   itself; a card of two or more stays closed until clicked, so long batches don't push the chat away. Each entry shows
   its live activity and opens its sub-thread (spec `desktop/ui/0008`).
+- **Tool calls in the chat** (spec `desktop/ui/0010`): the tool calls between two agent messages fold into one quiet
+  line with each kind's icon and a plain sentence ("Used Sentry, ran 2 commands and changed 1 file", in German too);
+  a lone call shows as its own row. A running run stays folded and ends with what it is doing now and a spinner. Rows
+  open by kind: an edit shows an inline diff with its +/− line counts, a command its output and exit status, a read or
+  search clickable paths, an MCP call pretty JSON. MCP servers show their name and, for about 70 well-known ones,
+  their Simple Icons logo, else a plug. The agent's thinking (Claude, Codex, OpenCode, ACP agents) shows as dimmed
+  "Thought" rows. A finished turn folds everything before its final reply under "Worked for 1m 36s" (with its cost
+  when known); the running turn and a turn that failed or asked a question stay open. Simulator tool calls keep their
+  card. The phone app shows the same runs, rows, thoughts and fold, with a plug icon for every MCP server.
 - **Questions and approvals**: when the agent asks multiple-choice questions (Claude's `AskUserQuestion`, Codex's
   `request_user_input`) or asks before a tool runs, a panel takes the composer's place: one question at a time with
   numbered options (click or press the number), an own-answer box, a `1/n` dropdown to jump back and change an answer,

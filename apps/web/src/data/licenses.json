@@ -7657,6 +7657,15 @@
       "ecosystem": "cargo"
     },
     {
+      "name": "simple-icons",
+      "versions": [
+        "16.40.0"
+      ],
+      "license": "CC0-1.0",
+      "url": "https://github.com/simple-icons/simple-icons",
+      "ecosystem": "npm"
+    },
+    {
       "name": "siphasher",
       "versions": [
         "1.0.4"

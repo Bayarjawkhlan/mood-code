@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 
+use crate::agents::edits::{self, MAX_THINKING_CHARS};
 use crate::agents::question::CLAUDE_TOOL as QUESTION_TOOL;
 use crate::agents::{
     AccountRef, SessionEvent, SubagentStatus, UsageWindow, str_at, tool_detail, truncate,
@@ -114,10 +115,19 @@ impl StreamParser {
         content(value)
             .iter()
             .filter_map(|block| match block["type"].as_str()? {
-                "text" => Some(SessionEvent::Text {
+                "text" => Some(vec![SessionEvent::Text {
                     text: block["text"].as_str()?.to_string(),
                     parent_tool_use_id: parent.clone(),
-                }),
+                }]),
+                "thinking" => {
+                    let text = block["thinking"].as_str()?.trim();
+                    (!text.is_empty()).then(|| {
+                        vec![SessionEvent::Thinking {
+                            text: truncate(text, MAX_THINKING_CHARS),
+                            parent_tool_use_id: parent.clone(),
+                        }]
+                    })
+                }
                 "tool_use" => {
                     let id = block["id"].as_str()?.to_string();
                     let name = block["name"].as_str().unwrap_or("tool").to_string();
@@ -146,17 +156,23 @@ impl StreamParser {
                             status: SubagentStatus::Running,
                         };
                         self.subagents.insert(id, subagent);
-                        return Some(event);
+                        return Some(vec![event]);
                     }
-                    Some(SessionEvent::Tool {
-                        id,
+                    let edits = edits::from_input(&name, input);
+                    let mut events = vec![SessionEvent::Tool {
+                        id: id.clone(),
                         name,
                         detail: tool_detail(input),
                         parent_tool_use_id: parent.clone(),
-                    })
+                    }];
+                    if !edits.is_empty() {
+                        events.push(SessionEvent::ToolEdits { id, edits });
+                    }
+                    Some(events)
                 }
                 _ => None,
             })
+            .flatten()
             .collect()
     }
 
@@ -362,6 +378,40 @@ mod tests {
 
     fn parse(parser: &mut StreamParser, line: &str) -> Parsed {
         parser.parse(&serde_json::from_str(line).unwrap())
+    }
+
+    #[test]
+    fn maps_thinking_summaries_and_skips_empty_thinking() {
+        // claude 2.1.341 with `--settings {"showThinkingSummaries":true}` (signature trimmed), then without it.
+        let summary = r#"{"type":"assistant","message":{"model":"claude-haiku-5-5","id":"msg_011ChtLJCDdA7Ms7nKNhLUKu","type":"message","role":"assistant","content":[{"type":"thinking","thinking":"I'm working out 17 × 23, which comes to 391.\n\n","signature":"CAQS"}],"stop_reason":null},"parent_tool_use_id":null,"session_id":"0edd5034-81a1-41a9-9509-2cd79cf01a3e","uuid":"2802b886-8005-4dbe-b059-5d755f4aa353"}"#;
+        let hidden = r#"{"type":"assistant","message":{"model":"claude-haiku-5-5","id":"msg_011ChtLGirZeD7N7QwcsHu3z","type":"message","role":"assistant","content":[{"type":"thinking","thinking":"","signature":"CAQS"}],"stop_reason":null},"parent_tool_use_id":null,"session_id":"0edd5034-81a1-41a9-9509-2cd79cf01a3e","uuid":"2802b886-8005-4dbe-b059-5d755f4aa354"}"#;
+        let mut parser = parser();
+        assert_eq!(
+            parse(&mut parser, summary).events,
+            vec![SessionEvent::Thinking {
+                text: "I'm working out 17 × 23, which comes to 391.".into(),
+                parent_tool_use_id: None
+            }]
+        );
+        assert!(parse(&mut parser, hidden).events.is_empty());
+    }
+
+    #[test]
+    fn sends_an_edit_tool_with_its_change() {
+        let edit = r#"{"type":"assistant","message":{"id":"m","type":"message","role":"assistant","content":[{"type":"tool_use","id":"toolu_e","name":"Edit","input":{"file_path":"/w/a.ts","old_string":"let a = 1","new_string":"let a = 2"}}]},"parent_tool_use_id":null,"session_id":"s","uuid":"u"}"#;
+        let events = parse(&mut parser(), edit).events;
+        assert_eq!(events.len(), 2);
+        assert_eq!(
+            events[1],
+            SessionEvent::ToolEdits {
+                id: "toolu_e".into(),
+                edits: vec![edits::ToolEdit {
+                    path: "/w/a.ts".into(),
+                    old_text: Some("let a = 1".into()),
+                    new_text: Some("let a = 2".into())
+                }]
+            }
+        );
     }
 
     // Lines below are real output of claude 2.1.335 (long fields trimmed).

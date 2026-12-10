@@ -36,6 +36,21 @@ only the provider CLI's own session, which a thread keeps open and resumes by it
 
 **Turn**: one prompt from the user and everything the agent does in reply until it finishes, fails or is stopped.
 
+**Tool call**: one use of a tool by the agent (a command, a file read, an edit, an MCP call), one row in the chat.
+Avoid: tool card, tool box.
+
+**Tool run**: the tool calls (and thoughts) between two agent messages in a turn. Two or more fold under a **run
+summary**, the one line that words them ("Used Sentry, ran 2 commands and changed 1 file"); a lone call shows as its
+own row. Avoid: batch, tool group.
+
+**Kind**: the shared category a tool maps to (command, read, edit, search, web, task, MCP, other), which decides its
+icon, verb and what its row opens.
+
+**Thought**: a dimmed row holding the agent's thinking, inside the tool run it belongs to.
+
+**Work fold**: the "Worked for <duration>" line a finished turn's in-between messages, thoughts and tool runs fold
+under, leaving the final reply open. A turn that failed or asked the user something does not fold.
+
 **Prompt cache countdown**: the timer beside a Claude thread's composer showing how long the provider's prompt cache
 stays warm after the last turn, while a reply rereads the thread at the cached price.
 

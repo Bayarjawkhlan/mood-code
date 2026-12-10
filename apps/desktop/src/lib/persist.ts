@@ -57,6 +57,8 @@ import { assignMissingColors, cleanInitials } from '@/features/workspace/utils'
 import { migrateWorktreeSettings } from '@/features/worktrees/migrate'
 import { ipc } from './ipc'
 import type { AgentKind, PendingStart, PrState, SubagentStatus } from './ipc'
+import { isRecord, numberOr, oneOf, parseEditFields, parseList, parseTurn, stringOr } from './parse'
+import type { Json } from './parse'
 
 const STATE_VERSION = 7
 
@@ -111,15 +113,6 @@ type LoadedState = Omit<
 
 type Parsed = { kind: 'empty' } | { kind: 'loaded'; state: LoadedState } | { kind: 'unreadable'; reason: string }
 
-type Json = Record<string, unknown>
-
-const isRecord = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const stringOr = <T>(value: unknown, fallback: T) => (typeof value === 'string' ? value : fallback)
-const numberOr = <T>(value: unknown, fallback: T) =>
-  typeof value === 'number' && Number.isFinite(value) ? value : fallback
-const oneOf = <T extends string, F>(value: unknown, options: ReadonlyArray<T>, fallback: F): T | F =>
-  options.includes(value as T) ? (value as T) : fallback
 const nearest = (value: unknown, options: ReadonlyArray<number>, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value)
     ? options.reduce((best, option) => (Math.abs(option - value) < Math.abs(best - value) ? option : best), fallback)
@@ -213,7 +206,8 @@ const parseItem = (raw: unknown): ChatItem | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string') return null
   const { id } = raw
   switch (raw.kind) {
-    case 'user':
+    case 'user': {
+      const turn = parseTurn(raw.turn)
       return {
         id,
         kind: 'user',
@@ -223,11 +217,13 @@ const parseItem = (raw: unknown): ChatItem | null => {
         fileSnapshot: parseFileSnapshot(raw),
         ...(raw.handoff === true && { handoff: true }),
         ...(raw.beforeHandoff === true && { beforeHandoff: true }),
-        ...(raw.wake === true && { wake: true })
+        ...(raw.wake === true && { wake: true }),
+        ...(turn && { turn })
       }
+    }
     case 'assistant':
       return { id, kind: 'assistant', text: stringOr(raw.text, '') }
-    case 'tool':
+    case 'tool': {
       return {
         id,
         kind: 'tool',
@@ -236,8 +232,12 @@ const parseItem = (raw: unknown): ChatItem | null => {
         detail: stringOr(raw.detail, ''),
         // A tool still running when the app quit never gets its result.
         output: stringOr(raw.output, ''),
-        isError: raw.isError === true
+        isError: raw.isError === true,
+        ...parseEditFields(raw)
       }
+    }
+    case 'thinking':
+      return { id, kind: 'thinking', text: stringOr(raw.text, '') }
     case 'subThread':
       return typeof raw.subThreadId === 'string' ? { id, kind: 'subThread', subThreadId: raw.subThreadId } : null
     case 'notice': {
@@ -423,9 +423,6 @@ const parsePendingStart = (raw: unknown): PendingStart | null => {
       return null
   }
 }
-
-const parseList = <T>(raw: unknown, parse: (item: unknown) => T | null) =>
-  Array.isArray(raw) ? raw.map(parse).filter((item): item is T => item !== null) : []
 
 const parseSettings = (raw: unknown): Settings => {
   const stored = isRecord(raw) ? raw : {}

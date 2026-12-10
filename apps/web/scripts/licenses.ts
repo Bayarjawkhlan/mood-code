@@ -24,6 +24,8 @@ const output = join(root, 'apps/web/src/data/licenses.json')
 const NPM_PACKAGES = ['apps/desktop', 'apps/web']
 const CARGO_MANIFEST = 'apps/desktop/src-tauri/Cargo.toml'
 const SCHEMA_SOURCES = 'apps/desktop/src-tauri/src/plugins/schemas/sources.json'
+// Dev-dependencies whose files are copied into the app: `pnpm licenses --prod` cannot see them.
+const BUNDLED = [{ name: 'simple-icons', dir: 'packages/protocol' }]
 
 const run = (command: string, args: Array<string>, cwd = root) =>
   execFileSync(command, args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
@@ -123,6 +125,22 @@ const schemaEntries = (): Array<Entry> => {
   }))
 }
 
+const bundledEntries = (): Array<Entry> =>
+  BUNDLED.map(({ name, dir }) => {
+    const path = join(root, dir, 'node_modules', name)
+    const manifest = JSON.parse(readFileSync(join(path, 'package.json'), 'utf8')) as {
+      version: string
+      license?: string
+    }
+    return {
+      name,
+      versions: [manifest.version],
+      license: normalizeLicense(manifest.license),
+      url: npmRepository(path) ?? `https://www.npmjs.com/package/${name}`,
+      ecosystem: 'npm'
+    }
+  })
+
 const merge = (entries: Array<Entry>) => {
   const byKey = new Map<string, Entry>()
   for (const entry of entries) {
@@ -139,7 +157,12 @@ const merge = (entries: Array<Entry>) => {
     .sort((a, b) => a.name.localeCompare(b.name, 'en') || a.ecosystem.localeCompare(b.ecosystem))
 }
 
-const packages = merge([...NPM_PACKAGES.flatMap(npmEntries), ...cargoEntries(), ...schemaEntries()])
+const packages = merge([
+  ...NPM_PACKAGES.flatMap(npmEntries),
+  ...bundledEntries(),
+  ...cargoEntries(),
+  ...schemaEntries()
+])
 writeFileSync(output, JSON.stringify({ packages }, null, 2) + '\n')
 
 const count = (ecosystem: Ecosystem) => packages.filter((entry) => entry.ecosystem === ecosystem).length

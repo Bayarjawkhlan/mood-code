@@ -72,6 +72,7 @@ pub fn provider(kind: AgentKind) -> &'static dyn Provider {
         AgentKind::Kimi => &super::acp::kinds::KIMI,
         AgentKind::Cline => &super::acp::kinds::CLINE,
         AgentKind::Pi => &super::acp::kinds::PI,
+        AgentKind::Ollama => &super::ollama::Kind,
         AgentKind::Custom => &super::acp::kinds::CustomKind,
     }
 }
@@ -87,11 +88,15 @@ pub struct Runtime {
 
 impl Runtime {
     pub fn bare(reference: &InstanceRef) -> Self {
+        let env = match reference.provider {
+            AgentKind::Ollama => super::ollama::claude_env(super::ollama::DEFAULT_BASE_URL),
+            _ => Vec::new(),
+        };
         Self {
             reference: reference.clone(),
             program: provider(reference.provider).program().to_string(),
             launch_args: Vec::new(),
-            env: Vec::new(),
+            env,
         }
     }
 
@@ -191,6 +196,21 @@ mod tests {
             env(&claude.command()),
             [("CLAUDE_CONFIG_DIR".to_string(), Some("/c".to_string()))]
         );
+    }
+
+    #[test]
+    fn an_ollama_ref_without_an_instance_still_runs_against_ollama() {
+        let command = Runtime::bare(&InstanceRef::new(AgentKind::Ollama, None)).command();
+        assert_eq!(command.as_std().get_program(), "claude");
+        let env = env(&command);
+        assert!(env.contains(&(
+            "ANTHROPIC_BASE_URL".to_string(),
+            Some("http://localhost:11434".to_string())
+        )));
+        assert!(env.contains(&(
+            "ANTHROPIC_AUTH_TOKEN".to_string(),
+            Some("ollama".to_string())
+        )));
     }
 
     #[test]

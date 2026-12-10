@@ -1,4 +1,4 @@
-import { t } from '@lingui/core/macro'
+import { plural, t } from '@lingui/core/macro'
 import { parseAccess } from '@/features/settings/utils'
 import { translate } from '@/lib/i18n'
 import type {
@@ -7,6 +7,7 @@ import type {
   CatalogModel,
   InstanceRef,
   ModelPrefs,
+  OllamaStatus,
   ProviderInstance,
   ProviderInstanceDraft,
   ProviderInstanceStatus,
@@ -45,7 +46,8 @@ export const draftOf = (instance: ProviderInstance): ProviderInstanceDraft => ({
   binaryPath: instance.binaryPath,
   configDir: instance.configDir,
   launchArgs: instance.launchArgs,
-  usageAccess: instance.usageAccess
+  usageAccess: instance.usageAccess,
+  baseUrl: instance.baseUrl ?? null
 })
 
 export const isSignedIn = (status: ProviderInstanceStatus | undefined) => status?.state === 'authenticated'
@@ -180,8 +182,26 @@ export const choiceLabel = (choice: ModelChoice | null, models: ReadonlyArray<Ca
 export const instanceSummary = (instance: ProviderInstance, status: ProviderInstanceStatus | undefined) =>
   [status?.email ?? instance.displayName, status?.plan ?? null].filter((part) => part !== null).join(' · ')
 
+const ollamaStatusLine = (status: ProviderInstanceStatus, ollama: OllamaStatus) => {
+  if (status.state === 'disabled') return t`Disabled`
+  if (status.state === 'notInstalled')
+    return ollama.setup === 'notInstalled' ? t`Ollama is not installed` : t`Claude Code is not installed`
+  switch (ollama.setup) {
+    case 'notInstalled':
+    case 'notRunning':
+      return t`Server not running`
+    case 'noModels':
+      return t`No models pulled`
+    case 'ready': {
+      const { models } = ollama
+      return plural(models, { one: 'Ready · # model', other: 'Ready · # models' })
+    }
+  }
+}
+
 export const statusLine = (status: ProviderInstanceStatus | undefined) => {
   if (!status) return t`Checking…`
+  if (status.ollama) return ollamaStatusLine(status, status.ollama)
   switch (status.state) {
     case 'authenticated': {
       const { plan } = status

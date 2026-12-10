@@ -313,8 +313,10 @@ fn sources(instances: &[Instance]) -> Vec<Source> {
                 }
             }
             // Muse Code's session logs record zero tokens for every model call, so there is nothing to count. The
-            // later ACP agents keep no logs Mood Code reads.
+            // later ACP agents keep no logs Mood Code reads. Ollama's threads are Claude Code transcripts of free
+            // local models, often in the Claude instance's own folder, so counting them would only double them.
             AgentKind::Muse
+            | AgentKind::Ollama
             | AgentKind::Cursor
             | AgentKind::Qwen
             | AgentKind::Minimax
@@ -559,6 +561,7 @@ mod tests {
             models: Default::default(),
             usage_access: true,
             icon: None,
+            base_url: None,
         };
         let found = sources(&[
             instance(AgentKind::Claude, "/work/claude"),

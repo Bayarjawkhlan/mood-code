@@ -27,6 +27,7 @@ import { cn } from '@/lib/utils'
 import { CheckCircle2Icon, CheckIcon, FolderOpenIcon, LogInIcon, PlusIcon } from 'lucide-react'
 import { ColorSwatches } from './color-swatches'
 import { CustomAgentForm } from './custom-agent-form'
+import { OllamaSetupStep } from './ollama-setup'
 
 type Step = 'provider' | 'identity' | 'config'
 
@@ -66,6 +67,7 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
   const [displayName, setDisplayName] = useState('')
   const [color, setColor] = useState<string | null>(null)
   const [configDir, setConfigDir] = useState('')
+  const [baseUrl, setBaseUrl] = useState('')
   const [isCreating, setIsCreating] = useState(false)
   const [created, setCreated] = useState<ProviderInstance | null>(null)
   const [isCustom, setIsCustom] = useState(false)
@@ -85,7 +87,12 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
     const own = instances.filter((instance) => instance.kind === kind)
     const label = kinds.find((info) => info.kind === kind)?.label ?? kind
     setDisplayName(own.length === 0 ? label : `${label} ${own.length + 1}`)
-    setConfigDir(own.some((instance) => instance.configDir === null) ? suggestedConfigDir(kind, instances) : '')
+    // Ollama instances differ by server, not by account, so they share Claude Code's folder.
+    setConfigDir(
+      kind !== 'ollama' && own.some((instance) => instance.configDir === null)
+        ? suggestedConfigDir(kind, instances)
+        : ''
+    )
     setStep('identity')
   }
 
@@ -106,7 +113,8 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
         binaryPath: null,
         configDir: configDir.trim() === '' ? null : configDir.trim(),
         launchArgs: [],
-        usageAccess: true
+        usageAccess: true,
+        baseUrl: kind === 'ollama' && baseUrl.trim() !== '' ? baseUrl.trim() : null
       })
       setCreated(instance)
       onCreated(instance.id)
@@ -165,6 +173,21 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
               const found = own.map((instance) => statuses[instance.id]).find((status) => status?.binary)
               const isChecked = own.some((instance) => statuses[instance.id] !== undefined)
               const info = kinds.find((entry) => entry.kind === provider.id)
+              const ollama = own.map((instance) => statuses[instance.id]?.ollama).find((entry) => entry)
+              const ollamaVersion = ollama?.version ?? null
+              const subtitle = ollama
+                ? ollama.setup === 'notInstalled'
+                  ? t`Not installed`
+                  : ollamaVersion
+                    ? t`Running · v${ollamaVersion}`
+                    : t`Installed`
+                : found
+                  ? found.version
+                    ? t`Installed · v${found.version}`
+                    : t`Installed`
+                  : isChecked
+                    ? t`Not installed`
+                    : (info?.program ?? '')
               return (
                 <button
                   key={provider.id}
@@ -181,15 +204,7 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
                   <AgentLogo agent={provider.id} className='size-5' />
                   <span className='flex min-w-0 flex-col'>
                     <span className='text-[13px] text-foreground'>{info?.label ?? provider.label}</span>
-                    <span className='truncate text-xs text-muted-foreground'>
-                      {found
-                        ? found.version
-                          ? t`Installed · v${found.version}`
-                          : t`Installed`
-                        : isChecked
-                          ? t`Not installed`
-                          : (info?.program ?? '')}
-                    </span>
+                    <span className='truncate text-xs text-muted-foreground'>{subtitle}</span>
                   </span>
                 </button>
               )
@@ -263,6 +278,28 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
               </FieldLabel>
               <ColorSwatches value={color} label={t`Colour`} onChange={setColor} />
             </Field>
+            {kind === 'ollama' ? (
+              <Field>
+                <FieldLabel htmlFor='provider-server'>
+                  <Trans>Server address</Trans>
+                </FieldLabel>
+                <Input
+                  id='provider-server'
+                  value={baseUrl}
+                  onChange={(event) => setBaseUrl(event.target.value)}
+                  placeholder='http://localhost:11434'
+                  spellCheck={false}
+                  autoComplete='off'
+                  className='font-mono md:text-[13px]'
+                />
+                <FieldDescription className='text-xs'>
+                  <Trans>
+                    Threads run in Claude Code against this Ollama server, on the models it has pulled. Empty uses the
+                    local server.
+                  </Trans>
+                </FieldDescription>
+              </Field>
+            ) : null}
             <Field>
               <FieldLabel htmlFor='provider-folder'>
                 <Trans>Config folder</Trans>
@@ -283,7 +320,7 @@ const Wizard = ({ onCreated, onClose }: WizardProps) => {
                 </Button>
               </div>
               <FieldDescription className='text-xs'>
-                {usesDefaultFolder
+                {usesDefaultFolder && kind !== 'ollama'
                   ? t`Another ${kindLabel} instance uses the default folder, so a second account needs a folder of its own. It is created when you sign in.`
                   : kindInfo?.defaultConfigDir
                     ? t`Empty uses the CLI’s default folder (${kindInfo.defaultConfigDir}).`
@@ -334,6 +371,7 @@ const ConfigStep = ({ instance, onClose }: ConfigStepProps) => {
       </p>
     )
   }
+  if (status.ollama) return <OllamaSetupStep status={status} ollama={status.ollama} onRun={handleSignIn} />
   switch (status.state) {
     case 'authenticated':
       return (

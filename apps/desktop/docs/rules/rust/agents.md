@@ -29,6 +29,7 @@ keyed by the thread's id. So `SessionHost` and the `session_*` commands keep the
 | `codex/events.rs`      | app-server notifications → `SessionEvent`s, rate limits → usage windows (`providers/usage/mod.rs`) |
 | `codex/rollout.rs`     | Copying a thread's rollout files from one `CODEX_HOME` to another                            |
 | `codex/mod.rs`         | `CodexServer` (one per account), thread and turn calls                                       |
+| `ollama.rs`            | The Ollama `Provider` (runs `claude`), the server address check, the environment that points Claude Code at the server, `/api/tags` → models, the setup probe (`/api/tags`, `/api/version`, `/api/ps`) |
 | `*/kind.rs`, `gemini.rs`, `muse.rs` | Each kind's `Provider` impl; Gemini's and Muse's ACP flags and access → mode mapping |
 | `opencode/mod.rs`      | `OpenCodeServer` (one `opencode serve` per instance), HTTP calls, the `/global/event` reader |
 | `opencode/events.rs`   | Server events → `SessionEvent`s, permission asks, turn end                                    |
@@ -86,6 +87,7 @@ are stored in the macOS keychain (service `Mood Code provider environment`, acco
 | Muse     | `muse acp`                                                                                   | one process                                   |
 | Cursor, Qwen, MiniMax, Grok, Kiro, Kimi, Cline | `agent acp`, `qwen --acp`, `mcode acp`, `grok agent stdio`, `kiro-cli acp`, `kimi acp`, `cline --acp` | one process |
 | Pi       | `pi-acp` (an adapter that drives `pi --mode rpc`)                                            | one process                                   |
+| Ollama   | Claude's command, with `ANTHROPIC_BASE_URL=<server address>`, `ANTHROPIC_AUTH_TOKEN=ollama`, `ANTHROPIC_API_KEY=""` and `ANTHROPIC_DEFAULT_{HAIKU,SONNET,OPUS}_MODEL=<model>`; a thread with no model gets the server's first one | one process |
 | Custom   | the instance's own launch command: `binaryPath` (a bare name is looked up on `PATH`) plus `launchArgs` | one process                   |
 
 | Kind     | Config folder sets                                              | Signed in when                                       |
@@ -94,6 +96,7 @@ are stored in the macOS keychain (service `Mood Code provider environment`, acco
 | Gemini   | `GEMINI_CLI_HOME` (files in `<dir>/.gemini`)                     | `oauth_creds.json`, or `GEMINI_API_KEY` / `GOOGLE_API_KEY` set |
 | Muse     | `XDG_CONFIG_HOME` (files in `<dir>/muse`)                        | `muse/auth.json`, or `META_API_KEY` set              |
 | Other ACP agents | nothing (no documented variable; instances differ by environment) | a known credential file (Cursor, Qwen, Pi) or an API key variable; agents whose sign-in can't be read count as signed in and report their own auth error |
+| Ollama   | `CLAUDE_CONFIG_DIR`, as Claude                                   | never asked: the server answers `/api/tags` with at least one model; `sign_in_command` then holds the next setup step (`ollama serve`, `ollama pull`) and `InstanceStatus.ollama` says which |
 | Custom   | nothing                                                          | always                                               |
 
 | Operation  | OpenCode (HTTP)                                                      | Gemini, Muse and the other ACP agents                  |
@@ -177,6 +180,10 @@ file tools only for paths inside the working folder and extra folders, never und
   restore files.
 - ACP `session/load` replays the conversation as updates; they are dropped while the load runs. Agents lock a session
   while a process holds it, so a restart waits for the old process to exit before resuming.
+- Ollama threads are Claude Code processes (`Live::Claude`), so every Claude arm in the host matches `claude_kinds!()`.
+  Its catalog reads the models from `/api/tags` on every call (they change with each pull) and keeps only the
+  commands of a cached Claude `initialize`. Its own variables come last in the environment and an instance cannot
+  set them.
 - Commit messages and one-shot runs support Claude and Codex only.
 
 ## Memory and simulator tools

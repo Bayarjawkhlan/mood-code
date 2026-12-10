@@ -7,6 +7,7 @@ mod gemini;
 pub mod host;
 mod ledger;
 mod muse;
+pub mod ollama;
 pub mod oneshot;
 mod opencode;
 pub mod provider;
@@ -40,6 +41,8 @@ pub enum AgentKind {
     Kimi,
     Cline,
     Pi,
+    // Claude Code against a local Ollama server.
+    Ollama,
     // Each instance is one agent the user added by its ACP launch command.
     Custom,
 }
@@ -62,8 +65,16 @@ macro_rules! acp_kinds {
 }
 pub(crate) use acp_kinds;
 
+// Every kind that runs the `claude` CLI.
+macro_rules! claude_kinds {
+    () => {
+        AgentKind::Claude | AgentKind::Ollama
+    };
+}
+pub(crate) use claude_kinds;
+
 impl AgentKind {
-    pub const ALL: [AgentKind; 14] = [
+    pub const ALL: [AgentKind; 15] = [
         AgentKind::Claude,
         AgentKind::Codex,
         AgentKind::OpenCode,
@@ -77,6 +88,7 @@ impl AgentKind {
         AgentKind::Kimi,
         AgentKind::Cline,
         AgentKind::Pi,
+        AgentKind::Ollama,
         AgentKind::Custom,
     ];
 
@@ -95,6 +107,7 @@ impl AgentKind {
             Self::Kimi => "kimi",
             Self::Cline => "cline",
             Self::Pi => "pi",
+            Self::Ollama => "ollama",
             Self::Custom => "custom",
         }
     }

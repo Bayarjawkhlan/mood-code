@@ -194,7 +194,7 @@ pub async fn run(runtime: &Runtime, model: Option<&str>, input: &str) -> AppResu
                 .arg("-");
             (command, format!("{SYSTEM_PROMPT}\n\n{input}"))
         }
-        AgentKind::OpenCode | acp_kinds!() => {
+        AgentKind::OpenCode | AgentKind::Ollama | acp_kinds!() => {
             return Err(AppError::msg(
                 "The memory curator needs a Claude or Codex instance for now",
             ));

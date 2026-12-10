@@ -319,6 +319,7 @@ export type AgentKind =
   | 'kimi'
   | 'cline'
   | 'pi'
+  | 'ollama'
   | 'custom'
 export type Access = 'supervised' | 'autoEdits' | 'auto' | 'full'
 export type ApprovalKind = 'command' | 'fileChange' | 'tool'
@@ -406,6 +407,8 @@ export type ProviderInstance = {
   usageAccess: boolean
   // Custom agents only: a CUSTOM_AGENT_ICONS id or an uploaded image's data URL.
   icon?: string | null
+  // Ollama only: the server's address; null or missing is http://localhost:11434.
+  baseUrl?: string | null
 }
 
 export type ProviderInstanceDraft = {
@@ -418,6 +421,7 @@ export type ProviderInstanceDraft = {
   launchArgs: Array<string>
   usageAccess: boolean
   icon?: string | null
+  baseUrl?: string | null
 }
 
 export type ProviderInstanceState = 'authenticated' | 'notSignedIn' | 'notInstalled' | 'disabled'
@@ -438,6 +442,22 @@ export type ProviderInstanceStatus = {
   installHint: string
   // Unix milliseconds.
   checkedAt: number
+  // Ollama instances only: what its server says. `signInCommand` then holds the command for the next setup step.
+  ollama?: OllamaStatus | null
+}
+
+type OllamaSetup = 'notInstalled' | 'notRunning' | 'noModels' | 'ready'
+
+export type OllamaStatus = {
+  setup: OllamaSetup
+  baseUrl: string
+  version: string | null
+  models: number
+  // The smallest context window of the models loaded now; null when none is loaded.
+  contextLength: number | null
+  minContext: number
+  nextCommand: string | null
+  installHint: string
 }
 
 export type UsageWindow = (

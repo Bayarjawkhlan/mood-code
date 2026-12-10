@@ -1090,7 +1090,7 @@ impl MessageCli {
         match kind {
             AgentKind::Claude => Some(Self::Claude),
             AgentKind::Codex => Some(Self::Codex),
-            AgentKind::OpenCode | acp_kinds!() => None,
+            AgentKind::OpenCode | AgentKind::Ollama | acp_kinds!() => None,
         }
     }
 }

@@ -1,4 +1,4 @@
-use crate::agents::acp_kinds;
+use crate::agents::{acp_kinds, claude_kinds};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -14,6 +14,7 @@ use super::approval;
 use super::claude::{self, ClaudeProcess, Launch, Start};
 use super::codex::{self, CodexServer};
 use super::ledger::{Anchor, SharedLedger};
+use super::ollama;
 use super::opencode::{self, OpenCodeServer};
 use super::provider::{Runtime, provider};
 use super::{
@@ -426,7 +427,7 @@ impl SessionHost {
             None => {
                 let claude_start = request
                     .pending_start
-                    .filter(|_| request.account.provider == AgentKind::Claude);
+                    .filter(|_| matches!(request.account.provider, claude_kinds!()));
                 let memory_due = request.resume_id.is_none()
                     || matches!(
                         claude_start,
@@ -526,7 +527,7 @@ impl SessionHost {
         retire(session, state).await;
         let provider_id = session.ledger.lock().provider_id.clone();
         match account.provider {
-            AgentKind::Claude => {
+            claude_kinds!() => {
                 let mut ids: Vec<String> = provider_id.into_iter().collect();
                 if let Some(Start::Fork { from, .. }) = &state.claude_start {
                     ids.push(from.clone());
@@ -587,9 +588,15 @@ impl SessionHost {
             return Ok(());
         }
         state.live = None;
-        let runtime = self.runtime(&state.account).await?;
+        let mut runtime = self.runtime(&state.account).await?;
         match state.account.provider {
-            AgentKind::Claude => {
+            kind @ (claude_kinds!()) => {
+                let options = match kind {
+                    AgentKind::Ollama => {
+                        ollama::session_options(&mut runtime.env, &state.options).await?
+                    }
+                    _ => state.options.clone(),
+                };
                 let provider_id = session.ledger.lock().provider_id.clone();
                 let start = match (&state.claude_start, provider_id) {
                     (Some(start), _) => start.clone(),
@@ -622,7 +629,7 @@ impl SessionHost {
                         runtime: &runtime,
                         cwd: Path::new(&state.cwd),
                         start: &start,
-                        options: &state.options,
+                        options: &options,
                         extra_args: &extra_args,
                     },
                     session.ledger.clone(),
@@ -988,7 +995,7 @@ impl SessionHost {
         let session = self.session(session_id)?;
         let control = {
             let mut state = session.state.lock().await;
-            if state.account.provider != AgentKind::Claude {
+            if !matches!(state.account.provider, claude_kinds!()) {
                 return Err(AppError::msg("Side questions need Claude Code"));
             }
             self.ensure_live(&session, &mut state).await?;
@@ -1012,7 +1019,7 @@ impl SessionHost {
         }
         let provider_id = session.provider()?;
         match state.account.provider {
-            AgentKind::Claude => {
+            claude_kinds!() => {
                 let anchor = self
                     .claude_anchor(&session, &state, &provider_id, before_message_id)
                     .await?;
@@ -1089,7 +1096,7 @@ impl SessionHost {
         let mut state = source.state.lock().await;
         let provider_id = source.provider()?;
         let (new_provider_id, claude_start) = match state.account.provider {
-            AgentKind::Claude => {
+            claude_kinds!() => {
                 let at = match up_to_message_id {
                     Some(message_id) => {
                         let anchor = self
@@ -1208,29 +1215,30 @@ impl SessionHost {
                 if let Some(catalog) = cached {
                     return Ok(catalog);
                 }
-                let cwd = scratch_cwd();
-                std::fs::create_dir_all(&cwd)?;
-                let spawned = ClaudeProcess::spawn(
-                    Launch {
-                        runtime: &runtime,
-                        cwd: &cwd,
-                        start: &Start::New {
-                            session_id: new_uuid(),
-                        },
-                        // Fast on, so `initialize` reports whether this account can use it.
-                        options: &SessionOptions {
-                            fast: true,
-                            ..SessionOptions::default()
-                        },
-                        extra_args: &[],
-                    },
-                    SharedLedger::new(None),
-                    SinkSlot::new(no_sink()),
-                )
-                .await?;
-                let catalog = claude::catalog(&spawned.initialize);
+                // Fast on, so `initialize` reports whether this account can use it.
+                let catalog = claude_catalog(&runtime, true).await?;
                 self.remember_catalog(account, &catalog);
                 Ok(catalog)
+            }
+            // The models are whatever the server has pulled now; only Claude Code's commands are kept.
+            AgentKind::Ollama => {
+                let models = ollama::models(ollama::base_url_of(&runtime.env)).await?;
+                let commands = match cached {
+                    Some(catalog) => catalog.commands,
+                    None => {
+                        let catalog = Catalog {
+                            commands: claude_catalog(&runtime, false).await?.commands,
+                            ..Catalog::default()
+                        };
+                        self.remember_catalog(account, &catalog);
+                        catalog.commands
+                    }
+                };
+                Ok(Catalog {
+                    models,
+                    commands,
+                    ..Catalog::default()
+                })
             }
             AgentKind::Codex => {
                 let server = self.codex_server(&runtime).await?;
@@ -1256,6 +1264,29 @@ impl SessionHost {
             catalogs.insert(account.clone(), catalog.clone());
         }
     }
+}
+
+async fn claude_catalog(runtime: &Runtime, fast: bool) -> AppResult<Catalog> {
+    let cwd = scratch_cwd();
+    std::fs::create_dir_all(&cwd)?;
+    let spawned = ClaudeProcess::spawn(
+        Launch {
+            runtime,
+            cwd: &cwd,
+            start: &Start::New {
+                session_id: new_uuid(),
+            },
+            options: &SessionOptions {
+                fast,
+                ..SessionOptions::default()
+            },
+            extra_args: &[],
+        },
+        SharedLedger::new(None),
+        SinkSlot::new(no_sink()),
+    )
+    .await?;
+    Ok(claude::catalog(&spawned.initialize))
 }
 
 // An OpenCode server serves every session of its instance, so Mood Code's MCP server joins it when the server starts.
@@ -2166,6 +2197,7 @@ mod tests {
                     launch_args: Vec::new(),
                     usage_access: false,
                     icon: None,
+                    base_url: None,
                 },
             );
             let catalog = host.catalog(&account).await.unwrap();
@@ -2326,6 +2358,7 @@ mod tests {
                     launch_args: vec!["--provider".into(), "echo".into()],
                     usage_access: false,
                     icon: None,
+                    base_url: None,
                 },
             );
             println!(

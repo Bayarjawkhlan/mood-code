@@ -25,12 +25,13 @@ import { threadChoice } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ProviderInstance, ProviderInstanceDraft, ProviderInstanceStatus } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-import { FolderOpenIcon, LogInIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
+import { FolderOpenIcon, LogInIcon, RefreshCwIcon, SquareTerminalIcon, Trash2Icon } from 'lucide-react'
 import { joinCommand, splitCommand } from '../command-line'
 import { ColorSwatches } from './color-swatches'
 import { CommitInput } from './commit-input'
 import { CustomAgentIconPicker } from './custom-agent-icon-picker'
 import { DetailSection } from './detail-section'
+import { OllamaContextNote, ollamaDescription } from './ollama-setup'
 import { ProviderEnv } from './provider-env'
 import { ProviderModels } from './provider-models'
 import { SettingsRowFrame } from './settings-card'
@@ -66,6 +67,7 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
   const { t } = useLingui()
   const kindInfo = useProviders((state) => state.kinds.find((info) => info.kind === instance.kind))
   const isCustom = instance.kind === 'custom'
+  const isOllama = instance.kind === 'ollama'
   const isLastOfKind = useProviders(
     (state) => !isCustom && state.instances.filter((candidate) => candidate.kind === instance.kind).length <= 1
   )
@@ -127,6 +129,7 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
   const capabilities = kindInfo?.capabilities
   const kindLabel = kindInfo?.label ?? providerLabel(instance.kind)
   const signInCommand = status?.state === 'notSignedIn' ? status.signInCommand : null
+  const ollama = status?.ollama ?? null
   const notice = usage && status?.signedIn && !isUsageLoading ? usageNotice(instance, usage, now) : null
   const id = (name: string) => `provider-${name}`
   return (
@@ -161,23 +164,25 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
             id={id('status')}
             title={statusLine(status)}
             description={
-              status?.state === 'authenticated'
-                ? [status.email, status.binary].filter((part) => part !== null).join(' · ')
-                : status?.state === 'notInstalled'
-                  ? t`${kindInfo?.program ?? instance.kind} was not found. Install it in a terminal, then check again.`
-                  : status?.state === 'notSignedIn'
-                    ? t`Sign in with the CLI’s own login, in a terminal tab.`
-                    : status?.state === 'disabled'
-                      ? t`Turned off: it is hidden from the model picker and cannot start threads.`
-                      : t`Checking…`
+              status && ollama
+                ? ollamaDescription(status, ollama)
+                : status?.state === 'authenticated'
+                  ? [status.email, status.binary].filter((part) => part !== null).join(' · ')
+                  : status?.state === 'notInstalled'
+                    ? t`${kindInfo?.program ?? instance.kind} was not found. Install it in a terminal, then check again.`
+                    : status?.state === 'notSignedIn'
+                      ? t`Sign in with the CLI’s own login, in a terminal tab.`
+                      : status?.state === 'disabled'
+                        ? t`Turned off: it is hidden from the model picker and cannot start threads.`
+                        : t`Checking…`
             }
           >
             <span className='flex items-center gap-2'>
               <StatusDot state={status?.state} className='size-2' />
               {signInCommand ? (
                 <Button variant='outline' size='sm' onClick={() => signInInTerminal(instance, signInCommand)}>
-                  <LogInIcon data-icon='inline-start' />
-                  <Trans>Sign in</Trans>
+                  {isOllama ? <SquareTerminalIcon data-icon='inline-start' /> : <LogInIcon data-icon='inline-start' />}
+                  {isOllama ? <Trans>Run in a terminal</Trans> : <Trans>Sign in</Trans>}
                 </Button>
               ) : null}
             </span>
@@ -191,6 +196,9 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
             <div className='px-4 py-3'>
               <SignInCommand command={signInCommand} />
             </div>
+          ) : null}
+          {ollama && status?.state !== 'disabled' ? (
+            <OllamaContextNote ollama={ollama} className='px-4 py-2.5' />
           ) : null}
         </DetailSection>
 
@@ -290,11 +298,30 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
             </SettingsRowFrame>
           ) : (
             <>
+              {isOllama ? (
+                <SettingsRowFrame
+                  id={id('server')}
+                  title={t`Server address`}
+                  description={t`Where Ollama listens. Empty uses http://localhost:11434.`}
+                >
+                  <CommitInput
+                    id={id('server')}
+                    value={instance.baseUrl ?? ''}
+                    placeholder='http://localhost:11434'
+                    className='w-64 font-mono'
+                    onCommit={(value) => save({ baseUrl: value.trim() === '' ? null : value.trim() })}
+                  />
+                </SettingsRowFrame>
+              ) : null}
               <SettingsRowFrame
                 id={id('binary')}
                 title={t`Binary path`}
                 description={
-                  status?.binary ? t`Found at ${status.binary}` : t`Empty runs ${kindInfo?.program ?? ''} from PATH.`
+                  status?.binary
+                    ? t`Found at ${status.binary}`
+                    : isOllama
+                      ? t`Ollama threads run in Claude Code. Empty runs claude from PATH.`
+                      : t`Empty runs ${kindInfo?.program ?? ''} from PATH.`
                 }
               >
                 <CommitInput

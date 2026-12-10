@@ -15,11 +15,14 @@ agent's changes stay apart from the project folder and from other threads. Chose
 a thread, against **Current checkout** (the project folder itself).
 
 **Provider**: an agent CLI the app drives: Claude (Claude Code), Codex (GPT), OpenCode, Gemini (Gemini CLI), Muse
-Code, one of the other ACP agents, or a custom agent. A configured copy of one (its own config folder, path, models)
+Code, one of the other ACP agents, Ollama, or a custom agent. A configured copy of one (its own config folder, path, models)
 is a **provider instance**.
 
 **ACP agent**: an agent CLI Mood Code drives through its Agent Client Protocol adapter, as it does Gemini and Muse
 Code: Cursor, Qwen Code, MiniMax Code, Grok, Kiro, Kimi, Cline and Pi.
+
+**Ollama**: the provider that runs Claude Code on open models from an Ollama server, local or at the instance's
+**server address**. Ollama itself is not an agent; Claude Code is.
 
 **Custom agent**: an ACP agent the user adds by its launch command under Add provider → Add custom agent, with its
 own name and icon. Avoid: user agent, external agent.

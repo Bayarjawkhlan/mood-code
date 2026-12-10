@@ -16,6 +16,7 @@ export const PROVIDERS = [
   { id: 'kimi', label: 'Kimi' },
   { id: 'cline', label: 'Cline' },
   { id: 'pi', label: 'Pi' },
+  { id: 'ollama', label: 'Ollama' },
   { id: 'custom', label: 'Custom agent' }
 ] as const satisfies ReadonlyArray<{ id: AgentKind; label: string }>
 
@@ -33,6 +34,7 @@ export const PROVIDER_ACCENTS: Record<AgentKind, string> = {
   kimi: '#3b82f6',
   cline: '#8b949e',
   pi: '#10b981',
+  ollama: '#d4d4d4',
   custom: '#9ca3af'
 }
 
@@ -78,6 +80,7 @@ export const SECOND_FOLDER_STEM: Record<AgentKind, string> = {
   kimi: '~/.kimi',
   cline: '~/.cline',
   pi: '~/.pi',
+  ollama: '~/.claude',
   custom: '~'
 }
 

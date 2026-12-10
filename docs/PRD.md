@@ -127,7 +127,11 @@ Chromium runtimes. One Tauri app cuts that memory.
   show their install command until found. DeepSeek Harness shows as Coming soon. **Add custom agent** in Add provider
   takes a name, an icon (picked or uploaded, kept as a 64 px PNG), the launch command that starts ACP mode and
   environment variables; a custom agent has no usage meter and can be deleted like any instance (spec
-  `desktop/0059`). Usage meters for Claude and
+  `desktop/0059`). **Ollama** runs Claude Code against an Ollama server (default `http://localhost:11434`, set per
+  instance as its server address) on the models it has pulled, with all of Claude Code's tools; it starts turned off,
+  needs both `claude` and a running server, and walks through each missing step (install Ollama, start `ollama serve`
+  with a 64k context, pull a model) with the command to run. Its models come from the server's `/api/tags` and take
+  favourites, order, hidden and custom like any other; it has no usage meter. Usage meters for Claude and
   Codex; on macOS the Claude sign-in is read through `/usr/bin/security`, which its keychain item trusts, and kept
   for the app's run (spec `desktop/0026`).
 - **Activity monitor and Open ports** (spec `desktop/0060`): the ⋯ More menu opens one floating panel beside the

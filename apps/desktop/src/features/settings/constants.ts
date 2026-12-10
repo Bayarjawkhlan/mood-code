@@ -70,6 +70,7 @@ export const AGENT_OPTIONS = [
   { id: 'kimi', label: 'Kimi' },
   { id: 'cline', label: 'Cline' },
   { id: 'pi', label: 'Pi' },
+  { id: 'ollama', label: 'Ollama' },
   { id: 'custom', label: 'Custom agent' }
 ] as const
 

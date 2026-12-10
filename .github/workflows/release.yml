@@ -54,8 +54,9 @@ jobs:
             runner: macos-15-intel
           - name: Windows x64
             runner: windows-latest
+          # ort's prebuilt ONNX Runtime needs glibc 2.38+, so 22.04 fails to link; the bundles need glibc 2.39+.
           - name: Linux x64
-            runner: ubuntu-22.04
+            runner: ubuntu-24.04
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
     steps:

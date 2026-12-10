@@ -12,6 +12,7 @@ import {
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
 import { useCapabilities } from '@/features/models/store'
+import { SubThreadContextItems } from '@/features/orchestration/components/sub-thread-menu-items'
 import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { useSplits } from '@/features/splits/store'
 import { useHasRoomForSplit, useIsThreadInSplit } from '@/features/splits/utils'
@@ -135,6 +136,7 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
               isRunning={thread.turnStartedAt !== null}
             />
           ) : null}
+          {isRemote ? null : <SubThreadContextItems thread={thread} />}
           <ContextMenuSeparator />
           <ContextMenuItem onSelect={() => setThreadUnread(thread.id, !thread.unread)}>
             {thread.unread ? <MailOpenIcon /> : <MailIcon />}

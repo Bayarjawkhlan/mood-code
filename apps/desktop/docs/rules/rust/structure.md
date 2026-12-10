@@ -14,7 +14,7 @@ src/
   terminal/     terminal (mod.rs), history
   providers/    providers (mod.rs), accounts, usage
   automation/   scheduler, limit_resume
-  agents/  environments/  formatter/  lsp/  memory/  plugins/  remote/
+  agents/  environments/  formatter/  lsp/  memory/  orchestration/  plugins/  remote/
   simulators/  skills/  voice.rs
 ```
 
@@ -124,9 +124,13 @@ src/
   `by: user` mark the curator respects), `edit.rs` (the Memory page's hand edits: create, save with rename, move,
   each with its index line), `changes.rs` (the change log in `<vault>/.changes.json` behind Recent changes),
   `block.rs` (the Memory block of a thread's first prompt), `mcp.rs` (the stdio MCP server the app binary runs with
-  `--memory-mcp`; it also serves the simulator tools), `curator.rs` (the one-shot curator run and its JSON answer),
+  `--memory-mcp`; it also serves the simulator and thread tools), `curator.rs` (the one-shot curator run and its JSON answer),
   `mod.rs` (`Memory` state, the `memory_*` commands, `SessionMemory`, `ToolServer`: how each CLI registers the
   server).
+- `orchestration/`: sub-threads (spec `desktop/0071`). `policy.rs` (pure: account and provider pick, access, cap
+  and depth, the result text), `tools.rs` (the thread tools' schemas and the MCP side of the loopback call), `mod.rs`
+  (the token bridge to the web view and the `threads_*` commands). Sub-thread worktrees and merges are in
+  `git/worktrees.rs` and `git/snapshots.rs`.
 - `remote/`: the phone server, pairing and the bridge to the web view's dispatcher (spec `desktop/0021`); see
   [remote.md](remote.md).
 - `environments/`: this Mac as the client of other computers' servers (spec `_root/0033`). `config.rs`

@@ -655,7 +655,8 @@ const openThread = async (threadId: string) => {
       pendingStart: thread.pendingStart,
       options: optionsOf(choice, thread.extraDirs ?? []),
       memory: memoryRequestFor(thread),
-      simulators: useSettings.getState().agentsUseSimulators
+      simulators: useSettings.getState().agentsUseSimulators,
+      threads: thread.schedule?.role !== 'improve'
     },
     (event) => handleEvent(threadId, event)
   )
@@ -671,6 +672,15 @@ const ensureOpen = (threadId: string) => {
   })
   opened.set(threadId, opening)
   return opening
+}
+
+type TurnEndListener = (threadId: string, status: TurnStatus) => void
+
+let turnEndListener: TurnEndListener | null = null
+
+// Sub-thread orchestration hears every turn end here; threads/utils cannot import it without a cycle.
+export const onTurnEnd = (listener: TurnEndListener) => {
+  turnEndListener = listener
 }
 
 const failTurn = (threadId: string, message: string, action?: NoticeAction) => {
@@ -690,6 +700,7 @@ const failTurn = (threadId: string, message: string, action?: NoticeAction) => {
   const continuation = live.continuation
   live.continuation = null
   if (continuation) void handOffAfterFailedResume(threadId, continuation.interruptedId)
+  turnEndListener?.(threadId, 'failed')
 }
 
 const SKIPPED_NAMES_SHOWN = 3
@@ -724,7 +735,9 @@ const notifyStopFailed = (error: unknown) => {
   toast.error(t`Could not stop: ${reason}`)
 }
 
-const runTurn = async (threadId: string, typed: Prompt, isHandoff = false) => {
+type TurnOrigin = 'user' | 'handoff' | 'wake'
+
+const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'user') => {
   const before = findThread(threadId)
   if (!before) return
   let switchedBack = false
@@ -746,7 +759,8 @@ const runTurn = async (threadId: string, typed: Prompt, isHandoff = false) => {
     images: prompt.images,
     messageId,
     fileSnapshot: { kind: 'none' },
-    ...((isHandoff || draft) && { handoff: true })
+    ...((origin === 'handoff' || draft) && { handoff: true }),
+    ...(origin === 'wake' && { wake: true })
   }
   const live = liveState(threadId)
   live.stopRequested = false
@@ -758,7 +772,11 @@ const runTurn = async (threadId: string, typed: Prompt, isHandoff = false) => {
   change(threadId, (current) => ({
     ...current,
     limit: undefined,
-    title: current.items.some((item) => item.kind === 'user') ? current.title : titleFromPrompt(prompt.text),
+    // A sub-thread's first prompt starts with Mood Code's preamble, and its creator already named it.
+    title:
+      current.parent !== undefined || current.items.some((item) => item.kind === 'user')
+        ? current.title
+        : titleFromPrompt(prompt.text),
     turnStartedAt: Date.now(),
     items: [...current.items, userItem]
   }))
@@ -900,6 +918,7 @@ const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, q
     removeQueued(threadId, next.id)
     void runTurn(threadId, next)
   }
+  turnEndListener?.(threadId, status)
 }
 
 // `worktreeBase` starts the thread in a new worktree of the project from that branch, made on the first send.
@@ -971,6 +990,29 @@ export const unparkThread = (threadId: string) => {
   }
   if (thread && (thread.settledAt !== null || thread.snoozedUntil !== null || thread.archivedAt !== null))
     useWorkspace.getState().updateThread(threadId, { settledAt: null, snoozedUntil: null, archivedAt: null })
+}
+
+// Sub-thread prompts and messages between threads go through here, never through a composer.
+export const sendPrompt = (threadId: string, prompt: Prompt) => {
+  unparkThread(threadId)
+  sendOrQueue(threadId, prompt)
+}
+
+export const wakeThread = (threadId: string, text: string) => {
+  const thread = findThread(threadId)
+  if (!thread || isRunning(thread)) return false
+  unparkThread(threadId)
+  void runTurn(threadId, { text, images: [] }, 'wake')
+  return true
+}
+
+// A sub-thread that waited for a slot sends its first prompt, kept in its queue until now.
+export const startQueued = (threadId: string) => {
+  const thread = findThread(threadId)
+  const first = thread?.queue[0]
+  if (!thread || !first || isRunning(thread)) return
+  removeQueued(threadId, first.id)
+  void runTurn(threadId, first)
 }
 
 const sendOrQueue = (threadId: string, prompt: Prompt) => {
@@ -1946,7 +1988,7 @@ export const sendHandoff = (threadId: string, itemId: string, edited?: string) =
   if (!thread || draft?.kind !== 'handoff' || isRunning(thread)) return
   dropHandoff(threadId, itemId)
   unparkThread(threadId)
-  void runTurn(threadId, { text: edited ?? draft.text, images: [] }, true)
+  void runTurn(threadId, { text: edited ?? draft.text, images: [] }, 'handoff')
 }
 
 // Editing stops the countdown: the user is here and sends it when ready.
@@ -1998,6 +2040,7 @@ export const filterTranscript = (items: Array<ChatItem>, mode: ToolCallsMode): A
           item.kind === 'user' ||
           item.kind === 'memory' ||
           item.kind === 'questions' ||
+          item.kind === 'threadResult' ||
           finalReplies.has(item.id) ||
           (item.kind === 'notice' && item.tone === 'error')
       )

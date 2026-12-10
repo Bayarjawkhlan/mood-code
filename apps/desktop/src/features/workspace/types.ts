@@ -1,6 +1,15 @@
 import type { ModelChoice } from '@/features/models/types'
 import type { ProjectScript } from '@/features/scripts/types'
-import type { AgentKind, MemoryChange, PendingStart, PrState, SubagentStatus, SyncBackReport } from '@/lib/ipc'
+import type {
+  AgentKind,
+  MemoryChange,
+  PendingStart,
+  PickReason,
+  PrState,
+  SubThreadWorkspace,
+  SubagentStatus,
+  SyncBackReport
+} from '@/lib/ipc'
 import type { NO_PROJECT, PROJECT_COLORS, PROJECT_ICONS, SNOOZE_DAYS, SNOOZE_UNITS } from './constants'
 
 export type ProjectId = string & { readonly __brand: 'ProjectId' }
@@ -71,6 +80,8 @@ export type UserItem = Prompt & {
   handoff?: true
   // Sent to the agent the thread had before a hand-off; the current agent's session does not know it.
   beforeHandoff?: true
+  // A turn Mood Code started to hand sub-thread results to the agent; the results show as their own items.
+  wake?: true
 }
 
 export type AnsweredQuestion = { header: string; question: string }
@@ -104,6 +115,8 @@ export type ChatItem =
   | { id: string; kind: 'questions'; questions: Array<AnsweredQuestion>; answers: Array<string> | null }
   // A hand-off waiting to be sent; `sendAt` is set when nobody was watching and it sends on its own.
   | { id: string; kind: 'handoff'; text: string; target: string; sendAt: number | null }
+  // A sub-thread's final reply posted into its parent; `delivered` once the parent's agent got it.
+  | { id: string; kind: 'threadResult'; threadId: string; title: string; text: string; delivered: boolean }
 
 export type SubThreadStatus = SubagentStatus
 
@@ -120,6 +133,17 @@ export type SubThread = {
 }
 
 export type QueuedPrompt = Prompt & { id: string }
+
+// Set on a thread another thread's agent created with thread_create.
+export type ThreadParent = {
+  threadId: string
+  // 1 for a sub-thread of a thread the user started.
+  depth: number
+  workspace: SubThreadWorkspace
+  reason: PickReason
+  // Over the per-parent cap: its first prompt waits in `queue` until a running sibling ends.
+  waiting?: true
+}
 
 // A run is a thread a schedule started; an improve thread is the hidden one-off turn that proposes new instructions.
 export type ScheduleLink = { scheduleId: string; role: 'run' | 'improve' }
@@ -182,6 +206,9 @@ export type Thread = {
   computeThreads?: Record<string, string>
   // Set on a thread that works in its own git worktree of the project instead of the project folder.
   worktree?: ThreadWorktree
+  parent?: ThreadParent
+  // False when a sub-thread's result must not start a turn here; missing is on.
+  wakeOnResults?: false
 }
 
 export type NoticeAction = { kind: 'runHere' } | { kind: 'switchBack' }

@@ -8,6 +8,7 @@ mod formatter;
 mod git;
 mod lsp;
 pub mod memory;
+mod orchestration;
 mod plugins;
 mod providers;
 mod remote;
@@ -53,11 +54,15 @@ pub fn run() {
         .manage(app::window::IdeBounds::default())
         .manage(remote.clone())
         .manage(environments.clone())
+        .manage(orchestration::Orchestration::default())
         .on_window_event(terminal::on_window_event)
         .on_window_event(workspace::fs::on_window_event)
         .on_window_event(lsp::on_window_event)
         .on_window_event(app::window::on_window_event)
-        .on_page_load(remote::on_page_load)
+        .on_page_load(|webview, payload| {
+            remote::on_page_load(webview, payload);
+            orchestration::on_page_load(webview, payload);
+        })
         .on_window_event(app::tray::on_window_event)
         .setup(move |app| {
             app::window::create_main(app.handle())?;
@@ -71,6 +76,7 @@ pub fn run() {
             git::source_control::warm_git_probe(app.handle());
             remote.init(app.handle(), app::store::data_dir(app.handle())?);
             environments.init(app.handle(), app::store::data_dir(app.handle())?);
+            orchestration::init(app.handle());
             Ok(())
         });
     #[cfg(target_os = "macos")]
@@ -204,6 +210,8 @@ pub fn run() {
             git::snapshots::snapshot_restore,
             git::snapshots::snapshots_prune,
             git::worktrees::worktree_create,
+            git::worktrees::worktree_from_parent,
+            git::worktrees::worktree_merge_into_parent,
             git::worktrees::worktree_cleanup,
             git::worktrees::worktree_state,
             git::worktrees::worktree_merge,
@@ -274,6 +282,10 @@ pub fn run() {
             remote::remote_revoke,
             remote::remote_reset_key,
             remote::remote_attach,
+            orchestration::threads_attach,
+            orchestration::threads_reply,
+            orchestration::threads_plan,
+            orchestration::threads_result,
             remote::remote_reply,
             remote::remote_publish,
             remote::remote_file_list,

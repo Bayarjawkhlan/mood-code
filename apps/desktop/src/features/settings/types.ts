@@ -133,6 +133,11 @@ export type Settings = {
   autoSettleDays: number
   autoSettleKeepUnread: boolean
   settleScheduleRuns: boolean
+  // Sub-threads one thread runs at once; more wait for a slot.
+  subThreadsMax: number
+  // How deep sub-threads nest: at 2, a sub-thread's own sub-thread cannot start more.
+  subThreadDepth: number
+  subThreadsOtherProviders: boolean
   // 'system' follows the Mac's language, 'auto' lets Whisper detect it, anything else is an ISO 639-1 code.
   voiceLanguage: string
   voiceModel: string

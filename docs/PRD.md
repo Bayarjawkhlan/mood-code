@@ -84,6 +84,18 @@ Chromium runtimes. One Tauri app cuts that memory.
   "Switched to Claude (Personal) · Opus 5.5 High" marks the move; the thread returns to its first account at the next
   prompt once that one resets when the move is lossless, else a chip offers "Claude (Work) has room again · Switch
   back" (spec `desktop/0069`).
+- **Thread orchestration** (spec `desktop/0071`): a thread's agent can start, message, read and wait on its own
+  sub-threads through Mood Code's built-in MCP server (`thread_create`, `thread_send`, `thread_read`, `thread_wait`,
+  `thread_list`; Claude, Codex and ACP agents, not OpenCode). A sub-thread is a full thread listed under its parent in
+  the sidebar, with the account it runs on and why it was picked; it runs on the parent's provider, on the account
+  with the most room in its 5-hour window, at that account's default model, and on another provider only when the
+  user's latest prompt names it or Settings → Threads allows other providers. It never gets more access than its
+  parent. `own` (the default) works in a new worktree started from a snapshot of the parent's folder, uncommitted work
+  included, with "Merge into parent" in its menu; `shared` works in the parent's folder, read-only unless the parent
+  has Full access. When a sub-thread finishes a turn, its final reply is posted into the parent and wakes the parent's
+  agent if it is idle (a thread menu switch turns the wake off). At most 6 run at once per parent (more wait) and they
+  nest 2 levels deep, both set in Settings → Threads. The phone pill and the desktop row count running sub-threads
+  with subagents.
 - **Inbox** (spec `desktop/0051`): the activity bar's Inbox icon (its badge counts Needs you plus unread), ⌥⌘2 or
   Go → Inbox switch the left sidebar to a list of, across every project and environment, **Needs you** (approvals,
   the agent's questions, failed turns not yet opened), **Working** and **Done, unread**. A row shows the project,
@@ -298,7 +310,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   activity bar's ⋯ More menu, which shows a dot while it holds, spec `desktop/0054`); Threads holds new thread defaults (agent,
   model, effort, access, project), snooze options, the fallback chain (an ordered list of accounts a thread moves
   along at a usage limit, each at its default or a picked model; a new thread whose account is out of usage starts on
-  the first one with room), usage limit resume
+  the first one with room), sub-threads (how many run at once, how deep they nest, other providers), usage limit resume
   and auto-settle (days, keep unread threads); Usage shows each account's limits as remaining or used; a Projects
   page per project (short name, colour, icon, pin, archive, defaults, scripts, terminal history, memory, remove).
   Searching "formatters" offers a link to the Plugins page, where formatters now live.

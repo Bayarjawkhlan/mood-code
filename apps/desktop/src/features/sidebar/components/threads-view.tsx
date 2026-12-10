@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { nestSubThreads } from '@/features/orchestration/views'
 import { ComboKeys } from '@/features/shortcuts/components/combo-keys'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useCommandKeys } from '@/features/shortcuts/store'
@@ -88,8 +89,8 @@ export const ThreadsView = ({ now }: ThreadsViewProps) => {
 
       <ScrollArea className='min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!'>
         <div className={cn('flex flex-col gap-1 pt-1.5 pr-2.5 pl-1.5', parked.length > 0 ? 'pb-1.5' : 'pb-2.5')}>
-          {byBucket.active.map((thread) => (
-            <ThreadRow key={thread.id} thread={thread} now={now} />
+          {nestSubThreads(byBucket.active).map(({ thread, depth }) => (
+            <ThreadRow key={thread.id} thread={thread} now={now} depth={depth} />
           ))}
           {byBucket.active.length === 0 ? (
             <ListEmpty

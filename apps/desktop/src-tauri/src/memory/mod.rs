@@ -14,6 +14,8 @@ use tauri::{AppHandle, State};
 
 use crate::agents::InstanceRef;
 use crate::error::{AppError, AppResult, blocking};
+use crate::orchestration::ThreadLink;
+use crate::orchestration::tools as thread_tools;
 use crate::providers::Providers;
 pub use block::with_block;
 pub use changes::RecentChange;
@@ -98,27 +100,30 @@ impl SessionMemory {
 }
 
 // Mood Code's built-in MCP server (the app binary with `--memory-mcp`), registered per session with the memory tools,
-// the simulator tools or both.
+// the simulator tools, the thread tools, or any of them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ToolServer {
     program: String,
     memory: Option<SessionMemory>,
     // Mood Code's data folder when the simulator tools are on.
     simulators: Option<PathBuf>,
+    threads: Option<ThreadLink>,
 }
 
 impl ToolServer {
     pub fn new(
         memory: Option<SessionMemory>,
         simulators: Option<PathBuf>,
+        threads: Option<ThreadLink>,
     ) -> AppResult<Option<Self>> {
-        if memory.is_none() && simulators.is_none() {
+        if memory.is_none() && simulators.is_none() && threads.is_none() {
             return Ok(None);
         }
         Ok(Some(Self {
             program: server_program()?,
             memory,
             simulators,
+            threads,
         }))
     }
 
@@ -132,21 +137,25 @@ impl ToolServer {
             program: program.into(),
             memory,
             simulators: simulators.map(PathBuf::from),
+            threads: None,
         }
     }
 
-    fn args(&self, with_project: bool) -> Vec<String> {
+    // One OpenCode server serves every thread of its instance, so it never gets a thread's link.
+    fn args(&self, per_session: bool) -> Vec<String> {
         let memory = self.memory.as_ref();
         mcp::launch_args(
             memory.map(|memory| memory.vault.as_path()),
             memory
                 .and_then(|memory| memory.project.as_ref())
-                .filter(|_| with_project),
+                .filter(|_| per_session),
             self.simulators.as_deref(),
+            self.threads.as_ref().filter(|_| per_session),
         )
     }
 
-    // The vault tools and the simulator tools that only look never stop for approval; the rest ask like other tools.
+    // The vault tools and the simulator and thread tools that only look never stop for approval; the rest ask like
+    // other tools.
     fn approved(&self) -> Vec<&'static str> {
         let mut tools = Vec::new();
         if self.memory.is_some() {
@@ -154,6 +163,9 @@ impl ToolServer {
         }
         if self.simulators.is_some() {
             tools.extend(crate::simulators::agent::READ_ONLY);
+        }
+        if self.threads.is_some() {
+            tools.extend(thread_tools::READ_ONLY);
         }
         tools
     }
@@ -185,13 +197,16 @@ impl ToolServer {
             .iter()
             .map(|tool| (tool.to_string(), json!({ "approval_mode": "approve" })))
             .collect();
-        json!({
-            format!("mcp_servers.{}", mcp::SERVER_NAME): {
-                "command": self.program,
-                "args": self.args(true),
-                "tools": tools,
-            }
-        })
+        let mut server = json!({
+            "command": self.program,
+            "args": self.args(true),
+            "tools": tools,
+        });
+        // Codex gives up on a tool call after 60 s by default, and thread_wait blocks for up to 30 minutes.
+        if self.threads.is_some() {
+            server["tool_timeout_sec"] = json!(thread_tools::CLIENT_TIMEOUT_SECS);
+        }
+        json!({ format!("mcp_servers.{}", mcp::SERVER_NAME): server })
     }
 
     pub fn acp_servers(&self) -> Vec<Value> {
@@ -493,7 +508,51 @@ mod tests {
             simulators_only.claude_args()[3],
             "mcp__mood-code__simulator_list,mcp__mood-code__simulator_snapshot,mcp__mood-code__simulator_screenshot"
         );
-        assert_eq!(ToolServer::new(None, None).unwrap(), None);
+        assert_eq!(ToolServer::new(None, None, None).unwrap(), None);
+        assert!(
+            codex["mcp_servers.mood-code"]
+                .get("tool_timeout_sec")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn thread_tools_go_to_each_session_but_never_to_a_shared_opencode_server() {
+        let program = "/bin/mood-code";
+        let server = ToolServer {
+            threads: Some(ThreadLink {
+                port: 4100,
+                token: "tok".into(),
+            }),
+            ..ToolServer::for_test(None, None, program)
+        };
+        let claude = server.claude_args();
+        let config: Value = serde_json::from_str(&claude[1]).unwrap();
+        assert_eq!(
+            config["mcpServers"]["mood-code"]["args"],
+            json!(["--memory-mcp", "--threads", "4100", "--thread-token", "tok"])
+        );
+        assert_eq!(
+            claude[3],
+            "mcp__mood-code__thread_read,mcp__mood-code__thread_wait,mcp__mood-code__thread_list"
+        );
+        let codex = server.codex_config();
+        assert_eq!(
+            codex["mcp_servers.mood-code"]["tool_timeout_sec"],
+            thread_tools::CLIENT_TIMEOUT_SECS
+        );
+        assert!(
+            !codex["mcp_servers.mood-code"]["tools"]
+                .as_object()
+                .unwrap()
+                .contains_key("thread_create")
+        );
+        let (_, value) = server.opencode_env();
+        let opencode: Value = serde_json::from_str(&value).unwrap();
+        assert_eq!(
+            opencode["mcp"]["mood-code"]["command"],
+            json!([program, "--memory-mcp"])
+        );
     }
 
     // LIVE_VAULT=<scratch vault>; runs the curator twice with Claude haiku on the default account.

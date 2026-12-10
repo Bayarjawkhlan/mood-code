@@ -26,7 +26,7 @@ const CODEX_TIMEOUT: Duration = Duration::from_secs(15);
 const FIVE_HOURS_MINS: i64 = 300;
 const WEEK_MINS: i64 = 10_080;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -50,7 +50,7 @@ impl WindowKind {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageWindow {
     #[serde(flatten)]

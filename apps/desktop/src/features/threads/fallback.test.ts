@@ -3,6 +3,7 @@ import type { InstanceUsage, ModelChoice } from '@/features/models/types'
 import type { ChatItem } from '@/features/workspace/types'
 import type { ProviderInstance } from '@/lib/ipc'
 import {
+  accountLabel,
   canSwitchBack,
   entryChoice,
   handoffParts,
@@ -190,5 +191,14 @@ describe('handoffParts', () => {
 
   it('has no interrupted prompt for a switch back', () => {
     expect(handoffParts([user('u1', 'first')], null)).toEqual({ prompts: ['first'], replies: [], interrupted: null })
+  })
+})
+
+describe('accountLabel', () => {
+  it('names an account after its CLI, and only once when the instance carries the CLI name', () => {
+    expect(accountLabel('Personal', 'Claude')).toBe('Claude (Personal)')
+    expect(accountLabel('Claude', 'Claude')).toBe('Claude')
+    expect(accountLabel(' codex ', 'Codex')).toBe('Codex')
+    expect(accountLabel('Claude Work', 'Claude')).toBe('Claude Work')
   })
 })

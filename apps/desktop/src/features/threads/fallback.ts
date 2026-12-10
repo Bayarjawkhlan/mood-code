@@ -5,6 +5,13 @@ import type { Catalog, ProviderInstance } from '@/lib/ipc'
 
 const HANDOFF_REPLIES = 3
 
+// An instance named after its CLI (the default "Claude") reads as just the CLI, never "Claude (Claude)".
+export const accountLabel = (displayName: string, provider: string) => {
+  const name = displayName.trim()
+  if (name === '' || name.toLowerCase() === provider.toLowerCase()) return provider
+  return name.toLowerCase().includes(provider.toLowerCase()) ? name : `${provider} (${name})`
+}
+
 const isOutOfUsage = (usage: InstanceUsage | undefined, now: number) =>
   usage?.windows.some((limit) => limit.usedFraction >= 1 && (limit.resetsAt === null || limit.resetsAt > now)) === true
 

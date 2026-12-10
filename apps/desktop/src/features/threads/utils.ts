@@ -91,7 +91,15 @@ import {
   PROMPT_RAIL_MIN_MARK_SPACING_PX,
   SIDE_QUESTION_COMMAND
 } from './constants'
-import { canSwitchBack, entryChoice, handoffParts, newThreadFallback, nextFallback, recordLimit } from './fallback'
+import {
+  accountLabel,
+  canSwitchBack,
+  entryChoice,
+  handoffParts,
+  newThreadFallback,
+  nextFallback,
+  recordLimit
+} from './fallback'
 import { answeredQuestions } from './questions'
 import { firstPromptOf, snapshotRefOf, snapshotTurnOf } from './snapshots'
 import { useApprovals, useDirGrants, useKeepAwake, useQuestionDrafts, useQuestions, useRewind } from './store'
@@ -679,6 +687,9 @@ const failTurn = (threadId: string, message: string, action?: NoticeAction) => {
   const live = liveState(threadId)
   live.stopRequested = false
   live.sendNowId = null
+  const continuation = live.continuation
+  live.continuation = null
+  if (continuation) void handOffAfterFailedResume(threadId, continuation.interruptedId)
 }
 
 const SKIPPED_NAMES_SHOWN = 3
@@ -716,9 +727,10 @@ const notifyStopFailed = (error: unknown) => {
 const runTurn = async (threadId: string, typed: Prompt, isHandoff = false) => {
   const before = findThread(threadId)
   if (!before) return
+  let switchedBack = false
   if (isLosslessSwitchBackDue(before)) {
     useWorkspace.getState().updateThread(threadId, { turnStartedAt: Date.now() })
-    await switchBack(threadId, { auto: true })
+    switchedBack = await switchBack(threadId, { auto: true })
   }
   const thread = findThread(threadId)
   if (!thread) return
@@ -741,6 +753,7 @@ const runTurn = async (threadId: string, typed: Prompt, isHandoff = false) => {
   live.lastError = null
   live.limit = null
   live.streaming.clear()
+  if (switchedBack) live.continuation = { interruptedId: userItem.id }
   if (thread.limit?.resumeAt != null) void clearLimitTimer(threadId)
   change(threadId, (current) => ({
     ...current,
@@ -1638,14 +1651,18 @@ type MoveTarget = {
   interruptedId: string | null
 }
 
-const instanceName = (instanceId: string, agent: AgentKind) =>
-  findInstance(instanceId)?.displayName ?? providerLabel(agent)
+const accountName = (instance: ProviderInstance) => accountLabel(instance.displayName, providerLabel(instance.kind))
+
+const instanceName = (instanceId: string, agent: AgentKind) => {
+  const instance = findInstance(instanceId)
+  return instance ? accountName(instance) : providerLabel(agent)
+}
 
 const modelName = (choice: ModelChoice) =>
   choiceLabel(choice, useProviders.getState().catalogs[choice.instanceId]?.models)
 
 const switchLine = (fromName: string, target: MoveTarget) => {
-  const toName = target.instance.displayName
+  const toName = accountName(target.instance)
   const model = modelName(target.choice)
   switch (target.reason) {
     case 'usageLimit':
@@ -1687,7 +1704,7 @@ const handOff = async (threadId: string, target: MoveTarget) => {
   const text = await ipc.handoffBuild({
     root,
     threadId,
-    from: `${providerLabel(thread.agent)} (${fromName})`,
+    from: fromName,
     reason: target.reason === 'switchBack' ? 'switchBack' : 'usageLimit',
     ...handoffParts(thread.items, target.interruptedId)
   })
@@ -1701,7 +1718,7 @@ const handOff = async (threadId: string, target: MoveTarget) => {
     id: newId(),
     kind: 'handoff',
     text,
-    target: `${target.instance.displayName} · ${modelName(target.choice)}`,
+    target: `${accountName(target.instance)} · ${modelName(target.choice)}`,
     sendAt: unattended ? Date.now() + HANDOFF_COUNTDOWN_MS : null
   }
   const notice: ChatItem = {
@@ -1826,7 +1843,8 @@ const handOffAfterFailedResume = async (threadId: string, interruptedId: string 
     toast.error(t`Could not hand the thread over: ${reason}`)
     return false
   })
-  if (!handed) await stopOnLimit(threadId, null)
+  // After a switch back there was no limit, and failTurn already showed why the turn failed.
+  if (!handed && thread.fallback) await stopOnLimit(threadId, null)
 }
 
 const isLosslessSwitchBackDue = (thread: Thread) => {
@@ -1855,16 +1873,16 @@ export const useSwitchBackOffer = (threadId: string) => {
   if (!fallback || !home?.enabled || isBusy || agent === undefined) return null
   const isLossless = home.kind === agent && capabilitiesOf(home.kind)?.moveSession === true
   if (isLossless || !canSwitchBack(fallback, usage, now)) return null
-  return { homeName: home.displayName }
+  return { homeName: accountName(home) }
 }
 
 export const switchBack = async (threadId: string, { auto }: { auto: boolean }) => {
   const thread = findThread(threadId)
-  if (!thread?.fallback || (!auto && isRunning(thread))) return
+  if (!thread?.fallback || (!auto && isRunning(thread))) return false
   const instance = findInstance(thread.fallback.home.instanceId)
   if (!instance?.enabled) {
     if (!auto) toast.error(t`The account this thread started on is turned off or was removed`)
-    return
+    return false
   }
   const target: MoveTarget = {
     instance,
@@ -1875,6 +1893,7 @@ export const switchBack = async (threadId: string, { auto }: { auto: boolean }) 
   }
   const moved = await moveThread(threadId, target, !auto)
   if (!moved && !auto) toast.error(t`Could not switch back`)
+  return moved
 }
 
 const SIMULATED_RESET_MS = 2 * 60 * 1000

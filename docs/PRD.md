@@ -75,7 +75,13 @@ Chromium runtimes. One Tauri app cuts that memory.
   push, Pull requests, changes) floats beside the chat in its split whenever it fits, else the split header's Thread
   actions button opens it as a popover (specs `desktop/0026`, `desktop/0037`, `desktop/ui/0009`). A Claude or Codex
   turn stopped by a usage limit shows when the limit resets; the thread can resume on its own a minute after, and
-  can snooze until then (spec `desktop/0018`).
+  can snooze until then (spec `desktop/0018`). With a fallback chain set, the thread instead moves to the next account
+  with room and continues: another account of the same CLI resumes the same session from a copy of its session file,
+  another CLI starts from an editable hand-off (every prompt, the last three replies, the files changed since the
+  start point, the interrupted prompt) that sends itself after 30 s when nobody is watching. A line such as
+  "Switched to Claude (Personal) · Opus 5.5 High" marks the move; the thread returns to its first account at the next
+  prompt once that one resets when the move is lossless, else a chip offers "Claude (Work) has room again · Switch
+  back" (spec `desktop/0069`).
 - **Inbox** (spec `desktop/0051`): the activity bar's Inbox icon (its badge counts Needs you plus unread), ⌥⌘2 or
   Go → Inbox switch the left sidebar to a list of, across every project and environment, **Needs you** (approvals,
   the agent's questions, failed turns not yet opened), **Working** and **Done, unread**. A row shows the project,
@@ -277,7 +283,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   confirmations, hold ⌘Q to quit, keep this Mac awake while agents are working (off by default; `caffeinate -i` while
   any local thread or schedule run is in a turn, released when all are idle or on quit, also a switch in the
   activity bar's ⋯ More menu, which shows a dot while it holds, spec `desktop/0054`); Threads holds new thread defaults (agent,
-  model, effort, a fallback model for an account out of usage, access, project), snooze options, usage limit resume
+  model, effort, access, project), snooze options, the fallback chain (an ordered list of accounts a thread moves
+  along at a usage limit, each at its default or a picked model; a new thread whose account is out of usage starts on
+  the first one with room), usage limit resume
   and auto-settle (days, keep unread threads); Usage shows each account's limits as remaining or used; a Projects
   page per project (short name, colour, icon, pin, archive, defaults, scripts, terminal history, memory, remove).
   Searching "formatters" offers a link to the Plugins page, where formatters now live.

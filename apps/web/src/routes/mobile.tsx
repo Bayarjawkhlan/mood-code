@@ -19,7 +19,12 @@ const STEPS = [
 ]
 
 const PairingDiagram = () => (
-  <div className='rounded-3xl border bg-surface p-6 sm:p-8' aria-hidden='true'>
+  <div
+    data-ui=''
+    role='img'
+    aria-label='Your phone and your computer connect directly over an encrypted link'
+    className='rounded-3xl border bg-surface p-6 sm:p-8'
+  >
     <div className='flex items-center justify-between gap-3'>
       <div className='flex flex-col items-center gap-3'>
         <div className='flex size-16 items-center justify-center rounded-xl border bg-background sm:size-20'>
@@ -49,54 +54,61 @@ const PairingDiagram = () => (
 )
 
 const MobilePage = () => (
-  <section className='wrap py-16 md:py-24'>
-    <div className='grid items-start gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-16'>
-      <div>
-        <p className='enter font-mono text-sm font-medium text-orange'>Mobile</p>
-        <h1
-          className='mt-4 enter text-5xl font-semibold tracking-[-0.045em] text-balance text-white md:text-7xl'
-          style={{ animationDelay: '60ms' }}
-        >
-          Mood Code on your phone is coming
-        </h1>
-        <p className='mt-5 max-w-xl enter text-lg text-muted-foreground' style={{ animationDelay: '120ms' }}>
-          A phone app for iPhone and Android is in the works, so you can follow your threads, answer approval cards and
-          check your Inbox away from your desk. Store links will be on this page when it ships.
-        </p>
-        <div className='mt-8 flex enter flex-col gap-3 sm:flex-row' style={{ animationDelay: '180ms' }}>
-          <Link to='/download' className='btn-primary px-5'>
-            Download the desktop app
+  <>
+    <section className='flex min-h-svh flex-col justify-center pt-28 pb-16 md:pt-32'>
+      <div className='wrap grid items-start gap-12 lg:grid-cols-12 lg:gap-x-6'>
+        <div className='relative z-[1] lg:col-span-7'>
+          <p className='enter font-mono text-sm font-medium text-orange'>Mobile</p>
+          <h1
+            className='mt-4 enter text-5xl font-semibold tracking-[-0.045em] text-balance text-white md:text-7xl'
+            style={{ animationDelay: '60ms' }}
+          >
+            The Mood Code phone app is coming
+          </h1>
+          <p className='mt-5 max-w-xl enter text-lg text-muted-foreground' style={{ animationDelay: '120ms' }}>
+            A phone app for iPhone and Android is in the works, so you can follow your threads, answer approval cards
+            and check your Inbox away from your desk. Store links will be on this page when it ships.
+          </p>
+          <div className='mt-8 flex enter flex-col gap-3 sm:flex-row' style={{ animationDelay: '180ms' }}>
+            <Link to='/download' className='btn-primary px-5'>
+              Download the desktop app
+            </Link>
+          </div>
+        </div>
+        <div className='shot-ground flex enter-media justify-center lg:col-span-5'>
+          <Screenshot id='mobile-hero' priority standIn={<PhoneInboxScreen />} />
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby='pairing' className='screen'>
+      <div className='wrap'>
+        <h2 id='pairing' className='text-2xl font-semibold tracking-tight text-white md:text-3xl'>
+          How the phone app will pair
+        </h2>
+        <div className='mt-8'>
+          <PairingDiagram />
+        </div>
+        <ol className='mt-10 grid gap-8 md:grid-cols-3 md:gap-x-6'>
+          {STEPS.map((step, index) => (
+            <li key={step.title}>
+              <span className='font-mono text-sm font-semibold text-lime'>0{index + 1}</span>
+              <h3 className='mt-2 font-medium text-white'>{step.title}</h3>
+              <p className='mt-2 text-sm text-muted-foreground'>{step.body}</p>
+            </li>
+          ))}
+        </ol>
+        <div className='mt-10 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between'>
+          <p className='max-w-2xl text-sm text-muted-foreground'>
+            Details can change before the first release. The privacy policy will be updated before pairing ships.
+          </p>
+          <Link to='/privacy' hash='mobile' className='btn-secondary shrink-0'>
+            Read the privacy policy
           </Link>
         </div>
       </div>
-      <div className='shot-ground flex enter-media justify-center py-4'>
-        <Screenshot id='mobile-hero' priority standIn={<PhoneInboxScreen />} />
-      </div>
-    </div>
-
-    <div className='mt-20 border-t pt-12'>
-      <h2 className='text-2xl font-semibold tracking-tight text-white md:text-3xl'>How pairing will work</h2>
-      <div className='mt-8'>
-        <PairingDiagram />
-      </div>
-      <ol className='mt-10 grid gap-8 md:grid-cols-3'>
-        {STEPS.map((step, index) => (
-          <li key={step.title}>
-            <span className='font-mono text-sm font-semibold text-lime'>0{index + 1}</span>
-            <h3 className='mt-2 font-medium text-white'>{step.title}</h3>
-            <p className='mt-2 text-sm text-muted-foreground'>{step.body}</p>
-          </li>
-        ))}
-      </ol>
-      <p className='mt-10 max-w-2xl text-sm text-muted-foreground'>
-        Details can change before the first release. The{' '}
-        <Link to='/privacy' hash='mobile' className='text-link'>
-          privacy policy
-        </Link>{' '}
-        will be updated before pairing ships.
-      </p>
-    </div>
-  </section>
+    </section>
+  </>
 )
 
 export const Route = createFileRoute('/mobile')({ component: MobilePage })

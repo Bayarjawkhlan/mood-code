@@ -5,6 +5,8 @@ import { SiteFooter } from '@/components/site-footer'
 import { SiteHeader } from '@/components/site-header'
 import { pageMeta } from '@/lib/site'
 
+const SCREEN_PAGES = new Set(['/', '/download', '/mobile'])
+
 const RootLayout = () => {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
 
@@ -21,7 +23,7 @@ const RootLayout = () => {
         Skip to content
       </a>
       <SiteHeader />
-      <main id='main' className={pathname === '/' ? 'flex-1' : 'flex-1 pt-16'}>
+      <main id='main' className={SCREEN_PAGES.has(pathname) ? 'flex-1' : 'flex-1 pt-16'}>
         <Outlet />
       </main>
       <SiteFooter close={pathname === '/' ? <FinalCta /> : null} />

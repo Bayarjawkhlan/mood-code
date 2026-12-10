@@ -28,7 +28,7 @@ export const SiteFooter = ({ close }: { close: ReactNode }) => (
             </p>
           </div>
           <nav aria-label='Product' className='flex flex-col md:col-span-3'>
-            <p className='mb-1 eyebrow'>Product</p>
+            <p className='flex min-h-11 items-center eyebrow'>Product</p>
             <Link to='/' hash='features' className={LINK}>
               Features
             </Link>
@@ -40,7 +40,7 @@ export const SiteFooter = ({ close }: { close: ReactNode }) => (
             </Link>
           </nav>
           <nav aria-label='Project' className='flex flex-col md:col-span-3'>
-            <p className='mb-1 eyebrow'>Project</p>
+            <p className='flex min-h-11 items-center eyebrow'>Project</p>
             <a href={REPO_URL} className={`${LINK} gap-2`}>
               <GithubMark className='size-4' />
               GitHub

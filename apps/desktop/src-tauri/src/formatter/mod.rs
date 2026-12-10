@@ -475,7 +475,6 @@ pub(crate) mod tests {
             assert!(status.success(), "git {args:?}");
         }
 
-        #[cfg(unix)]
         fn route(&self, relative: &str, config: &FormatterConfig) -> RouteInfo {
             route_info(&route(self.root(), &self.root().join(relative), config))
         }

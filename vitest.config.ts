@@ -8,22 +8,22 @@ const app = (name: string) => ({
   test: { name, root: `./apps/${name}`, include: ['src/**/*.test.{ts,tsx}'] }
 })
 
-// Metro compiles the native app's Lingui macros with Babel; Vitest needs the plugin to do the same.
-const native = {
-  ...app('native'),
+// Vite and Metro compile the apps' Lingui macros and catalogs; Vitest needs the plugin to do the same.
+const withLingui = (name: string) => ({
+  ...app(name),
   plugins: [
     lingui({
       macroTransform: true,
-      configPath: fileURLToPath(new URL('./apps/native/lingui.config.ts', import.meta.url))
+      configPath: fileURLToPath(new URL(`./apps/${name}/lingui.config.ts`, import.meta.url))
     })
   ]
-}
+})
 
 export default defineConfig({
   test: {
     projects: [
-      app('desktop'),
-      native,
+      withLingui('desktop'),
+      withLingui('native'),
       app('web'),
       { test: { name: 'numbers', root: './packages/numbers', include: ['*.test.ts'] } }
     ]

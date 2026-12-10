@@ -177,10 +177,11 @@ export const ToolRun = memo(({ items }: { items: Array<RunItem> }) => {
   const [isOpen, setOpen] = useState(false)
 
   const tools = items.filter(isTool)
-  const [only] = tools
-  if (tools.length === 0)
-    return items.map((item) => (item.kind === 'thinking' ? <ThoughtRow key={item.id} item={item} /> : null))
-  if (items.length === 1 && only) return <ToolCallRow item={only} />
+  if (tools.length <= 1) {
+    return items.map((item) =>
+      item.kind === 'tool' ? <ToolCallRow key={item.id} item={item} /> : <ThoughtRow key={item.id} item={item} />
+    )
+  }
 
   const calls = tools.map(callInfo)
   const current = tools.findLast((item) => item.output === null)

@@ -40,7 +40,7 @@ msgstr "„{title}“, seine Sub-Threads und seine Durchlauf-Snapshots werden au
 msgid "(images only)"
 msgstr "(nur Bilder)"
 
-#: src/features/threads/components/tool-call-content.tsx:48
+#: src/features/threads/components/tool-call-content.tsx:43
 msgid "(no output)"
 msgstr "(keine Ausgabe)"
 
@@ -356,7 +356,7 @@ msgstr "{downloaded} von {total}"
 msgid "{duration} ago"
 msgstr "vor {duration}"
 
-#: src/features/threads/components/tool-run.tsx:198
+#: src/features/threads/components/tool-run.tsx:206
 msgid "{failed, plural, one {# failed} other {# failed}}"
 msgstr "{failed, plural, one {# fehlgeschlagen} other {# fehlgeschlagen}}"
 
@@ -1278,7 +1278,7 @@ msgstr "Eine Übersicht der Release-Risiken aus dem aktuellen Stand."
 msgid "a removed environment"
 msgstr "einer entfernten Umgebung"
 
-#: src/lib/persist.ts:694
+#: src/lib/persist.ts:666
 msgid "A removed project"
 msgstr "Ein entferntes Projekt"
 
@@ -1667,7 +1667,7 @@ msgstr "Alle Plugins"
 #: src/features/sidebar/components/project-filter.tsx:75
 #: src/features/sidebar/components/project-filter.tsx:111
 #: src/features/skills/components/skill-filters.tsx:82
-#: src/lib/persist.ts:693
+#: src/lib/persist.ts:665
 msgid "All projects"
 msgstr "Alle Projekte"
 
@@ -4374,7 +4374,7 @@ msgstr "Enter"
 msgid "Enter for a new line"
 msgstr "Enter für neue Zeile"
 
-#: src/lib/persist.ts:695
+#: src/lib/persist.ts:667
 msgid "Entries that could not be read"
 msgstr "Einträge, die nicht gelesen werden konnten"
 
@@ -4462,7 +4462,7 @@ msgstr "Alle Tastenkürzel sind wieder auf Standard"
 msgid "Everything outside code blocks and the terminal."
 msgstr "Alles außerhalb von Codeblöcken und Terminal."
 
-#: src/features/threads/components/tool-call-content.tsx:39
+#: src/features/threads/components/tool-call-content.tsx:29
 msgid "Exit code {code}"
 msgstr "Exit-Code {code}"
 
@@ -4493,7 +4493,7 @@ msgstr "Extrahoch"
 
 #: src/features/sidebar/utils.ts:55
 #: src/features/simulators/components/simulator-tool-card.tsx:75
-#: src/features/threads/components/tool-run.tsx:155
+#: src/features/threads/components/tool-run.tsx:161
 msgid "failed"
 msgstr "fehlgeschlagen"
 
@@ -4501,7 +4501,7 @@ msgstr "fehlgeschlagen"
 #: src/features/pull-requests/constants.ts:58
 #: src/features/schedules/utils.ts:109
 #: src/features/sidebar/components/thread-row.tsx:258
-#: src/features/threads/components/tool-call-content.tsx:39
+#: src/features/threads/components/tool-call-content.tsx:31
 #: src/features/threads/constants.ts:25
 #: src/features/threads/utils.ts:1453
 msgid "Failed"
@@ -5863,7 +5863,7 @@ msgstr "Terminal beenden"
 msgid "Kill Terminal"
 msgstr "Terminal beenden"
 
-#: src/lib/persist.ts:691
+#: src/lib/persist.ts:663
 msgid "Kind"
 msgstr "Art"
 
@@ -6447,7 +6447,7 @@ msgstr "Mood Code vergisst die Befehle, die in seinen Terminals {where} ausgefü
 msgid "Mood Code is up to date."
 msgstr "Mood Code ist auf dem neuesten Stand."
 
-#: src/lib/persist.ts:688
+#: src/lib/persist.ts:660
 msgid "Mood Code no longer has saved prompts. These are the ones you had, kept here so none are lost."
 msgstr "Mood Code hat keine gespeicherten Prompts mehr. Hier stehen deine bisherigen, damit keiner verloren geht."
 
@@ -8238,7 +8238,7 @@ msgid "Projects on this Mac"
 msgstr "Projekte auf diesem Mac"
 
 #: src/features/threads/utils.ts:2081
-#: src/lib/persist.ts:689
+#: src/lib/persist.ts:661
 msgid "Prompt"
 msgstr "Prompt"
 
@@ -8994,7 +8994,7 @@ msgstr "Datei zeigen"
 #: src/features/threads/components/thread-card.tsx:119
 #: src/features/worktrees/components/project-worktrees-group.tsx:184
 #: src/features/worktrees/components/project-worktrees-group.tsx:188
-#: src/lib/persist.ts:730
+#: src/lib/persist.ts:702
 msgid "Reveal in Finder"
 msgstr "Im Finder zeigen"
 
@@ -9298,11 +9298,11 @@ msgstr "Gespeichert {when}"
 msgid "Saved in the keychain"
 msgstr "Im Schlüsselbund gespeichert"
 
-#: src/lib/persist.ts:687
+#: src/lib/persist.ts:659
 msgid "Saved prompts"
 msgstr "Gespeicherte Prompts"
 
-#: src/lib/persist.ts:725
+#: src/lib/persist.ts:697
 msgid "Saved prompts were removed"
 msgstr "Gespeicherte Prompts wurden entfernt"
 
@@ -9357,7 +9357,7 @@ msgid "Scheme"
 msgstr "Schema"
 
 #: src/features/memory/constants.ts:20
-#: src/lib/persist.ts:692
+#: src/lib/persist.ts:664
 msgid "Scope"
 msgstr "Bereich"
 
@@ -10373,7 +10373,7 @@ msgstr "Nach den Installationsbefehlen fehlt noch: {names}"
 msgid "still running"
 msgstr "läuft noch"
 
-#: src/features/threads/components/tool-call-content.tsx:48
+#: src/features/threads/components/tool-call-content.tsx:43
 msgid "Still running…"
 msgstr "Läuft noch…"
 
@@ -10504,7 +10504,7 @@ msgstr "Subagent"
 msgid "Submit"
 msgstr "Absenden"
 
-#: src/features/threads/components/tool-call-content.tsx:39
+#: src/features/threads/components/tool-call-content.tsx:33
 msgid "Succeeded"
 msgstr "Erfolgreich"
 
@@ -10651,7 +10651,7 @@ msgstr "Terminal {number}"
 msgid "Terminal bell"
 msgstr "Terminal-Glocke"
 
-#: src/lib/persist.ts:690
+#: src/lib/persist.ts:662
 msgid "Terminal command"
 msgstr "Terminalbefehl"
 
@@ -11135,7 +11135,7 @@ msgstr "Heute Nachmittag"
 msgid "This agent cannot rewind its chat, so the chat stays as it is."
 msgstr "Dieser Agent kann seinen Chat nicht zurückspulen, der Chat bleibt also, wie er ist."
 
-#: src/features/threads/components/tool-call-content.tsx:56
+#: src/features/threads/components/tool-call-content.tsx:51
 msgid "This change is too large to show here."
 msgstr "Diese Änderung ist zu groß, um sie hier zu zeigen."
 
@@ -11240,7 +11240,7 @@ msgstr "Dieser Thread läuft in einem temporären Ordner. Wähle oben ein Projek
 msgid "This thread’s project was removed."
 msgstr "Das Projekt dieses Threads wurde entfernt."
 
-#: src/features/threads/components/tool-run.tsx:113
+#: src/features/threads/components/tool-run.tsx:119
 msgid "Thought"
 msgstr "Gedanke"
 
@@ -12230,19 +12230,19 @@ msgstr "Dein gewähltes Mikrofon ist nicht verbunden. Der Systemstandard wird ge
 msgid "your prompt named “{word}”"
 msgstr "dein Prompt nannte „{word}“"
 
-#: src/lib/persist.ts:727
+#: src/lib/persist.ts:699
 msgid "Your saved prompts are kept in saved-prompts.md in Mood Code’s data folder."
 msgstr "Deine gespeicherten Prompts liegen in saved-prompts.md im Datenordner von Mood Code."
 
-#: src/lib/persist.ts:776
+#: src/lib/persist.ts:748
 msgid "Your saved state could not be read or moved aside, so changes in this run are not saved. {reason}"
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen oder beiseitegelegt werden, daher werden Änderungen in dieser Sitzung nicht gespeichert. {reason}"
 
-#: src/lib/persist.ts:771
+#: src/lib/persist.ts:743
 msgid "Your saved state could not be read, so Mood Code started fresh."
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen werden, daher startet Mood Code neu."
 
-#: src/lib/persist.ts:770
+#: src/lib/persist.ts:742
 msgid "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen werden, daher startet Mood Code neu. Die alte Datei bleibt als {backup} erhalten."
 

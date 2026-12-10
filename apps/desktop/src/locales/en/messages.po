@@ -40,7 +40,7 @@ msgstr "“{title}”, its sub-threads and its turn snapshots are removed from M
 msgid "(images only)"
 msgstr "(images only)"
 
-#: src/features/threads/components/tool-call-content.tsx:48
+#: src/features/threads/components/tool-call-content.tsx:43
 msgid "(no output)"
 msgstr "(no output)"
 
@@ -356,7 +356,7 @@ msgstr "{downloaded} of {total}"
 msgid "{duration} ago"
 msgstr "{duration} ago"
 
-#: src/features/threads/components/tool-run.tsx:198
+#: src/features/threads/components/tool-run.tsx:206
 msgid "{failed, plural, one {# failed} other {# failed}}"
 msgstr "{failed, plural, one {# failed} other {# failed}}"
 
@@ -1278,7 +1278,7 @@ msgstr "A release risk summary from the current state."
 msgid "a removed environment"
 msgstr "a removed environment"
 
-#: src/lib/persist.ts:694
+#: src/lib/persist.ts:666
 msgid "A removed project"
 msgstr "A removed project"
 
@@ -1667,7 +1667,7 @@ msgstr "All plugins"
 #: src/features/sidebar/components/project-filter.tsx:75
 #: src/features/sidebar/components/project-filter.tsx:111
 #: src/features/skills/components/skill-filters.tsx:82
-#: src/lib/persist.ts:693
+#: src/lib/persist.ts:665
 msgid "All projects"
 msgstr "All projects"
 
@@ -4374,7 +4374,7 @@ msgstr "Enter"
 msgid "Enter for a new line"
 msgstr "Enter for a new line"
 
-#: src/lib/persist.ts:695
+#: src/lib/persist.ts:667
 msgid "Entries that could not be read"
 msgstr "Entries that could not be read"
 
@@ -4462,7 +4462,7 @@ msgstr "Every shortcut is back to its default"
 msgid "Everything outside code blocks and the terminal."
 msgstr "Everything outside code blocks and the terminal."
 
-#: src/features/threads/components/tool-call-content.tsx:39
+#: src/features/threads/components/tool-call-content.tsx:29
 msgid "Exit code {code}"
 msgstr "Exit code {code}"
 
@@ -4493,7 +4493,7 @@ msgstr "Extra High"
 
 #: src/features/sidebar/utils.ts:55
 #: src/features/simulators/components/simulator-tool-card.tsx:75
-#: src/features/threads/components/tool-run.tsx:155
+#: src/features/threads/components/tool-run.tsx:161
 msgid "failed"
 msgstr "failed"
 
@@ -4501,7 +4501,7 @@ msgstr "failed"
 #: src/features/pull-requests/constants.ts:58
 #: src/features/schedules/utils.ts:109
 #: src/features/sidebar/components/thread-row.tsx:258
-#: src/features/threads/components/tool-call-content.tsx:39
+#: src/features/threads/components/tool-call-content.tsx:31
 #: src/features/threads/constants.ts:25
 #: src/features/threads/utils.ts:1453
 msgid "Failed"
@@ -5863,7 +5863,7 @@ msgstr "Kill terminal"
 msgid "Kill Terminal"
 msgstr "Kill Terminal"
 
-#: src/lib/persist.ts:691
+#: src/lib/persist.ts:663
 msgid "Kind"
 msgstr "Kind"
 
@@ -6447,7 +6447,7 @@ msgstr "Mood Code forgets the commands run in its terminals {where} and stops su
 msgid "Mood Code is up to date."
 msgstr "Mood Code is up to date."
 
-#: src/lib/persist.ts:688
+#: src/lib/persist.ts:660
 msgid "Mood Code no longer has saved prompts. These are the ones you had, kept here so none are lost."
 msgstr "Mood Code no longer has saved prompts. These are the ones you had, kept here so none are lost."
 
@@ -8238,7 +8238,7 @@ msgid "Projects on this Mac"
 msgstr "Projects on this Mac"
 
 #: src/features/threads/utils.ts:2081
-#: src/lib/persist.ts:689
+#: src/lib/persist.ts:661
 msgid "Prompt"
 msgstr "Prompt"
 
@@ -8994,7 +8994,7 @@ msgstr "Reveal file"
 #: src/features/threads/components/thread-card.tsx:119
 #: src/features/worktrees/components/project-worktrees-group.tsx:184
 #: src/features/worktrees/components/project-worktrees-group.tsx:188
-#: src/lib/persist.ts:730
+#: src/lib/persist.ts:702
 msgid "Reveal in Finder"
 msgstr "Reveal in Finder"
 
@@ -9298,11 +9298,11 @@ msgstr "Saved {when}"
 msgid "Saved in the keychain"
 msgstr "Saved in the keychain"
 
-#: src/lib/persist.ts:687
+#: src/lib/persist.ts:659
 msgid "Saved prompts"
 msgstr "Saved prompts"
 
-#: src/lib/persist.ts:725
+#: src/lib/persist.ts:697
 msgid "Saved prompts were removed"
 msgstr "Saved prompts were removed"
 
@@ -9357,7 +9357,7 @@ msgid "Scheme"
 msgstr "Scheme"
 
 #: src/features/memory/constants.ts:20
-#: src/lib/persist.ts:692
+#: src/lib/persist.ts:664
 msgid "Scope"
 msgstr "Scope"
 
@@ -10373,7 +10373,7 @@ msgstr "Still missing after the install commands: {names}"
 msgid "still running"
 msgstr "still running"
 
-#: src/features/threads/components/tool-call-content.tsx:48
+#: src/features/threads/components/tool-call-content.tsx:43
 msgid "Still running…"
 msgstr "Still running…"
 
@@ -10504,7 +10504,7 @@ msgstr "Subagent"
 msgid "Submit"
 msgstr "Submit"
 
-#: src/features/threads/components/tool-call-content.tsx:39
+#: src/features/threads/components/tool-call-content.tsx:33
 msgid "Succeeded"
 msgstr "Succeeded"
 
@@ -10651,7 +10651,7 @@ msgstr "Terminal {number}"
 msgid "Terminal bell"
 msgstr "Terminal bell"
 
-#: src/lib/persist.ts:690
+#: src/lib/persist.ts:662
 msgid "Terminal command"
 msgstr "Terminal command"
 
@@ -11135,7 +11135,7 @@ msgstr "This afternoon"
 msgid "This agent cannot rewind its chat, so the chat stays as it is."
 msgstr "This agent cannot rewind its chat, so the chat stays as it is."
 
-#: src/features/threads/components/tool-call-content.tsx:56
+#: src/features/threads/components/tool-call-content.tsx:51
 msgid "This change is too large to show here."
 msgstr "This change is too large to show here."
 
@@ -11240,7 +11240,7 @@ msgstr "This thread runs in a scratch folder. Pick a project above to see and ru
 msgid "This thread’s project was removed."
 msgstr "This thread’s project was removed."
 
-#: src/features/threads/components/tool-run.tsx:113
+#: src/features/threads/components/tool-run.tsx:119
 msgid "Thought"
 msgstr "Thought"
 
@@ -12230,19 +12230,19 @@ msgstr "Your chosen microphone is not connected. Testing the system default."
 msgid "your prompt named “{word}”"
 msgstr "your prompt named “{word}”"
 
-#: src/lib/persist.ts:727
+#: src/lib/persist.ts:699
 msgid "Your saved prompts are kept in saved-prompts.md in Mood Code’s data folder."
 msgstr "Your saved prompts are kept in saved-prompts.md in Mood Code’s data folder."
 
-#: src/lib/persist.ts:776
+#: src/lib/persist.ts:748
 msgid "Your saved state could not be read or moved aside, so changes in this run are not saved. {reason}"
 msgstr "Your saved state could not be read or moved aside, so changes in this run are not saved. {reason}"
 
-#: src/lib/persist.ts:771
+#: src/lib/persist.ts:743
 msgid "Your saved state could not be read, so Mood Code started fresh."
 msgstr "Your saved state could not be read, so Mood Code started fresh."
 
-#: src/lib/persist.ts:770
+#: src/lib/persist.ts:742
 msgid "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 msgstr "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 

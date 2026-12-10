@@ -95,10 +95,10 @@ const turnsOf = (items: ReadonlyArray<ChatItem>) => {
 // Only notices and memory lines may follow the final reply; anything else means the turn has no clear answer.
 const AFTER_REPLY: ReadonlySet<ChatItem['kind']> = new Set(['notice', 'memory', 'threadResult', 'handoff'])
 
-export type WorkSplit = { work: Array<ChatItem>; rest: Array<ChatItem> }
+type WorkSplit = { work: Array<ChatItem>; rest: Array<ChatItem> }
 
 // What folds under "Worked for…": the running turn, a failed one and one that asked the user something stay open.
-export const workSplit = (turn: Turn, isRunning: boolean): WorkSplit | null => {
+const workSplit = (turn: Turn, isRunning: boolean): WorkSplit | null => {
   if (isRunning || turn.prompt === null || turn.prompt.turn?.status === 'failed') return null
   const asked = turn.items.some(
     (item) => item.kind === 'questions' || (item.kind === 'notice' && item.tone === 'error')

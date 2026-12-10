@@ -41,8 +41,12 @@ stays warm after the last turn, while a reply rereads the thread at the cached p
 
 **Queue** (waiting list): prompts the user sent while a turn was running; they are sent one by one as turns end.
 
-**Sub-thread**: a conversation inside a thread with its own page. Either a **subagent run** (the agent delegated
-work to a subagent) or a **side chat** (`/btw`: a question asked without interrupting the main conversation).
+**Sub-thread**: a thread another thread's agent started with `thread_create`. It is a full thread, listed under its
+**parent thread** in the sidebar, and posts its final reply back into the parent. Avoid: child thread, worker.
+
+**Subagent run** and **side chat**: conversations inside a thread with their own page: a subagent the agent
+delegated work to, or a question asked with `/btw` without interrupting the main conversation. The thread header
+still groups them as "Sub-threads"; in new copy call them subagent runs and side chats.
 
 **Fork**: a new thread that starts with a copy of another thread's history, whole or up to a chosen message.
 

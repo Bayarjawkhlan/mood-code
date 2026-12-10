@@ -174,7 +174,10 @@ const DeleteDialog = ({ thread, onClose }: DialogProps) => {
                   )}
                 </span>
                 <span>
-                  <Trans>The thread stays and works in the project folder from now on.</Trans>
+                  <Trans>
+                    The thread stays and works in the project folder from now on. Its turn snapshots are deleted, so its
+                    files can no longer be rolled back.
+                  </Trans>
                 </span>
               </>
             )}

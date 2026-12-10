@@ -187,6 +187,13 @@ const parseFileSnapshot = (raw: Json): FileSnapshot => {
     // Items saved before `fileSnapshot` kept only the turn id of a snapshot that was taken.
     return typeof raw.checkpointTurnId === 'string' ? { kind: 'taken', turnId: raw.checkpointTurnId } : { kind: 'none' }
   }
+  if (
+    snapshot.kind === 'turn' &&
+    typeof snapshot.turn === 'number' &&
+    Number.isInteger(snapshot.turn) &&
+    snapshot.turn >= 0
+  )
+    return { kind: 'turn', turn: snapshot.turn }
   if (snapshot.kind === 'taken' && typeof snapshot.turnId === 'string')
     return { kind: 'taken', turnId: snapshot.turnId }
   return snapshot.kind === 'notGitRepo' ? { kind: 'notGitRepo' } : { kind: 'none' }

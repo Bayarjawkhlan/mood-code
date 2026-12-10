@@ -15,7 +15,7 @@ import { useCapabilities } from '@/features/models/store'
 import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { useSplits } from '@/features/splits/store'
 import { useHasRoomForSplit, useIsThreadInSplit } from '@/features/splits/utils'
-import { forkThread } from '@/features/threads/utils'
+import { forkThread, useRollBack } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import { setThreadArchived, setThreadPinned, setThreadUnread, settleThread } from '@/features/workspace/utils'
@@ -29,6 +29,7 @@ import {
   FolderIcon,
   GitBranchIcon,
   GitForkIcon,
+  HistoryIcon,
   MailIcon,
   MailOpenIcon,
   PinIcon,
@@ -56,7 +57,10 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
   const isInSplit = useIsThreadInSplit(thread.id)
   const openProjectSettings = useSettingsDialog((state) => state.openProject)
   const confirmsDelete = useSettings((state) => state.confirmDeleteThread)
-  const canFork = useCapabilities(thread.agent)?.fork === true
+  const capabilities = useCapabilities(thread.agent)
+  const canFork = capabilities?.fork === true
+  const canRewindChat = capabilities?.rewind === true
+  const rollBack = useRollBack(thread.id)
 
   const [branch, setBranch] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -143,6 +147,12 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
             <ContextMenuItem disabled={thread.externalId === null || isRemote} onSelect={() => void handleFork()}>
               <GitForkIcon />
               <Trans>Fork thread</Trans>
+            </ContextMenuItem>
+          ) : null}
+          {rollBack ? (
+            <ContextMenuItem disabled={thread.turnStartedAt !== null} onSelect={rollBack}>
+              <HistoryIcon />
+              {canRewindChat ? <Trans>Roll back to start…</Trans> : <Trans>Restore files to the start…</Trans>}
             </ContextMenuItem>
           ) : null}
           <ContextMenuSub>

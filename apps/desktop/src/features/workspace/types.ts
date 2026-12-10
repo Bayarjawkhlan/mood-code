@@ -53,7 +53,12 @@ export type PromptImage = { name: string; mediaType: string; dataBase64: string 
 
 export type Prompt = { text: string; images: Array<PromptImage> }
 
-export type FileSnapshot = { kind: 'taken'; turnId: string } | { kind: 'notGitRepo' } | { kind: 'none' }
+// `taken` is a file checkpoint from before turn snapshots, kept so older prompts can still be restored.
+export type FileSnapshot =
+  | { kind: 'turn'; turn: number }
+  | { kind: 'taken'; turnId: string }
+  | { kind: 'notGitRepo' }
+  | { kind: 'none' }
 
 // `messageId` is what the CLI knows the prompt by (rewind and fork point at it); null for prompts sent before
 // long-lived CLI sessions.

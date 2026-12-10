@@ -69,7 +69,8 @@ import type {
   ProviderInstance,
   SessionEvent,
   SessionInfo,
-  SessionOptions
+  SessionOptions,
+  TakenSnapshot
 } from '@/lib/ipc'
 import {
   CARD_MIN_COLUMN_REM,
@@ -81,7 +82,8 @@ import {
   SIDE_QUESTION_COMMAND
 } from './constants'
 import { answeredQuestions } from './questions'
-import { useApprovals, useDirGrants, useKeepAwake, useQuestionDrafts, useQuestions } from './store'
+import { firstPromptOf, snapshotRefOf, snapshotTurnOf } from './snapshots'
+import { useApprovals, useDirGrants, useKeepAwake, useQuestionDrafts, useQuestions, useRewind } from './store'
 import type { PromptRailItem, RailView, TranscriptRow } from './types'
 
 const findInstance = (instanceId: string) =>
@@ -233,6 +235,7 @@ export const promptHistory = (items: Array<ChatItem>) =>
 
 export const revertBlockedReason = (snapshot: FileSnapshot) => {
   switch (snapshot.kind) {
+    case 'turn':
     case 'taken':
       return null
     case 'notGitRepo':
@@ -661,14 +664,28 @@ const failTurn = (threadId: string, message: string, action?: NoticeAction) => {
   live.sendNowId = null
 }
 
-const takeFileSnapshot = async (cwd: string, threadId: string, turnId: string): Promise<FileSnapshot> => {
+const SKIPPED_NAMES_SHOWN = 3
+
+const skippedNote = (skipped: TakenSnapshot['skipped']) => {
+  const shown = skipped.slice(0, SKIPPED_NAMES_SHOWN).map((file) => file.path)
+  const names = skipped.length > SKIPPED_NAMES_SHOWN ? `${shown.join(', ')}, …` : shown.join(', ')
+  return plural(skipped.length, {
+    one: `This turn's snapshot leaves out # untracked file over 20 MB, so restoring files will not touch it: ${names}`,
+    other: `This turn's snapshot leaves out # untracked files over 20 MB, so restoring files will not touch them: ${names}`
+  })
+}
+
+const takeFileSnapshot = async (cwd: string, threadId: string, userItemId: string): Promise<FileSnapshot> => {
+  const turn = snapshotTurnOf(findThread(threadId)?.items ?? [], userItemId)
   try {
-    const taken = await ipc.checkpointCreate(cwd, threadId, turnId)
-    return taken === null ? { kind: 'notGitRepo' } : { kind: 'taken', turnId }
+    const taken = await ipc.snapshotTake(cwd, threadId, turn)
+    if (taken === null) return { kind: 'notGitRepo' }
+    if (taken.skipped.length > 0) appendNotice(threadId, skippedNote(taken.skipped), 'info')
+    return { kind: 'turn', turn }
   } catch (error) {
     const reason = String(error)
     toast.error(t`Could not snapshot the files before this prompt`, {
-      description: t`"Revert files too" will not be available for it. ${reason}`
+      description: t`Restoring files to before it will not be available. ${reason}`
     })
     return { kind: 'none' }
   }
@@ -716,7 +733,7 @@ const runTurn = async (threadId: string, prompt: Prompt) => {
       await ipc.sessionSetOptions(threadId, optionsOf(threadChoice(current), current.extraDirs ?? []))
       live.dirsChanged = false
     }
-    const fileSnapshot = await takeFileSnapshot(cwd, threadId, messageId)
+    const fileSnapshot = await takeFileSnapshot(cwd, threadId, userItem.id)
     change(threadId, (current) => ({
       ...current,
       items: current.items.map((item) =>
@@ -740,11 +757,11 @@ const runTurn = async (threadId: string, prompt: Prompt) => {
   }
 }
 
-// The snapshot is of this Mac's folder, so "Revert files too" also undoes what came back from the environment.
+// The snapshot is of this Mac's folder, so restoring files also undoes what came back from the environment.
 const runTurnOnEnvironment = async (threadId: string, thread: Thread, userItem: UserItem, prompt: Prompt) => {
   try {
     const cwd = await resolveCwd(thread)
-    const fileSnapshot = await takeFileSnapshot(cwd, threadId, userItem.messageId ?? userItem.id)
+    const fileSnapshot = await takeFileSnapshot(cwd, threadId, userItem.id)
     change(threadId, (current) => ({
       ...current,
       items: current.items.map((item) =>
@@ -1079,40 +1096,88 @@ const askSideQuestion = (threadId: string, question: string) => {
   return true
 }
 
-export const editFromHere = async (threadId: string, itemId: string, revertFiles: boolean) => {
+const restoreSnapshot = async (thread: Thread, item: UserItem) => {
+  const snapshot = snapshotRefOf(item.fileSnapshot)
+  if (!snapshot) throw new Error(revertBlockedReason(item.fileSnapshot) ?? t`No file snapshot for this prompt`)
+  await ipc.snapshotRestore(await resolveCwd(thread), thread.id, snapshot)
+}
+
+const promptToChange = (threadId: string, itemId: string) => {
   const thread = findThread(threadId)
   const index = thread?.items.findIndex((item) => item.id === itemId) ?? -1
   const item = thread?.items[index]
-  if (!thread || item?.kind !== 'user' || !item.messageId) return null
+  if (!thread || item?.kind !== 'user') return null
   if (isRemote(thread)) {
     refuseOnRemote()
     return null
   }
   if (isRunning(thread)) {
-    toast.error(t`Stop the current turn before editing`)
+    toast.error(t`Stop the current turn first`)
     return null
   }
+  return { thread, item, index }
+}
+
+// Returns the rewound prompt so it can go back into the composer.
+export const rewindToPrompt = async (threadId: string, itemId: string, restoreFiles: boolean) => {
+  const target = promptToChange(threadId, itemId)
+  if (!target) return null
+  const messageId = target.item.messageId
+  if (messageId === null) {
+    toast.error(t`This prompt was sent before rewinding was supported`)
+    return null
+  }
+  const { thread, item, index } = target
   try {
     await ensureOpen(threadId)
-    applyInfo(threadId, await ipc.sessionRewind(threadId, item.messageId))
+    applyInfo(threadId, await ipc.sessionRewind(threadId, messageId))
   } catch (error) {
     const reason = String(error)
-    toast.error(t`Could not edit from here: ${reason}`)
+    toast.error(t`Could not rewind: ${reason}`)
     return null
   }
   change(threadId, (current) => {
     const items = current.items.slice(0, index)
     return { ...current, items, subThreads: subThreadsShownIn(items, current.subThreads) }
   })
-  if (revertFiles && item.fileSnapshot.kind === 'taken') {
-    const { turnId } = item.fileSnapshot
+  if (restoreFiles) {
     try {
-      await ipc.checkpointRestore(await resolveCwd(thread), threadId, turnId)
+      await restoreSnapshot(thread, item)
     } catch (error) {
-      toast.error(t`The chat was rewound, but the files could not be reverted`, { description: String(error) })
+      toast.error(t`The chat was rewound, but the files could not be restored`, { description: String(error) })
     }
   }
   return { text: item.text, images: item.images }
+}
+
+// For CLIs that cannot rewind their conversation: the chat stays as it is.
+export const restoreFilesToPrompt = async (threadId: string, itemId: string) => {
+  const target = promptToChange(threadId, itemId)
+  if (!target) return false
+  try {
+    await restoreSnapshot(target.thread, target.item)
+  } catch (error) {
+    toast.error(t`Could not restore the files`, { description: String(error) })
+    return false
+  }
+  toast.success(t`Files restored`)
+  return true
+}
+
+// Undefined when there is nothing to roll back: a remote thread, one that runs elsewhere, or one with no prompt yet.
+export const useRollBack = (threadId: string) => {
+  const navigate = useNavigate()
+  const firstPromptId = useWorkspace((state) => {
+    const thread = state.threads.find((candidate) => candidate.id === threadId)
+    if (!thread || isRemote(thread) || (thread.runsOn ?? null) !== null) return null
+    return firstPromptOf(thread.items)?.id ?? null
+  })
+  const rollBack = useCallback(() => {
+    if (firstPromptId === null) return
+    void navigate({ to: '/threads/$threadId', params: { threadId } })
+    useRewind.getState().open({ threadId, itemId: firstPromptId, isStart: true })
+  }, [firstPromptId, navigate, threadId])
+  return firstPromptId === null ? undefined : rollBack
 }
 
 export const useForkThread = (threadId: string) => {
@@ -1243,7 +1308,7 @@ useWorkspace.subscribe((state, previous) => {
     useApprovals.getState().clear(thread.id)
     clearQuestions(thread.id)
     const root = project?.path ?? thread.scratchPath
-    if (root) void ipc.checkpointsPrune(root, thread.id).catch(() => undefined)
+    if (root) void ipc.snapshotsPrune(root, thread.id).catch(() => undefined)
   }
 })
 

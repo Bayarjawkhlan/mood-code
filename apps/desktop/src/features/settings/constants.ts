@@ -500,7 +500,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'worktreeDeleteWithThread',
         title: msg`Delete a worktree when its thread is deleted`,
-        description: msg`A worktree with uncommitted changes is never deleted, and its branch is always kept.`,
+        description: msg`Not while another thread uses it. A worktree with uncommitted changes is never deleted, and its branch is always kept.`,
         group: msg`Cleanup`
       },
       {

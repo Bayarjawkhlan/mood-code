@@ -20,3 +20,6 @@ export type RailView = { lit: Array<boolean>; current: number | null }
 export type TranscriptRow =
   | { kind: 'item'; item: ChatItem; subThread: SubThread | undefined }
   | { kind: 'subagents'; id: string; subThreads: Array<SubThread> }
+
+// `isStart` is Roll back to start: the item is the thread's first prompt.
+export type RewindRequest = { threadId: string; itemId: string; isStart: boolean }

@@ -31,6 +31,19 @@ export const newThreadWorktree = (text: string, base: string): ThreadWorktree =>
   root: null
 })
 
+// Turn snapshots are of the worktree's files, so they go with it instead of being restored onto the project folder.
+const leaveWorktree = (threadId: string, projectPath: string) => {
+  void ipc.snapshotsPrune(projectPath, threadId).catch(() => undefined)
+  useWorkspace.getState().changeThread(threadId, ({ worktree: _gone, ...rest }) => ({
+    ...rest,
+    items: rest.items.map((item) =>
+      item.kind === 'user' && item.fileSnapshot.kind !== 'notGitRepo'
+        ? { ...item, fileSnapshot: { kind: 'none' } }
+        : item
+    )
+  }))
+}
+
 const runSetup = (project: Project, path: string) => {
   const command = project.worktreeSetup?.trim()
   if (!command) return
@@ -139,8 +152,8 @@ export const deleteThreadWorktree = async (threadId: string, force: boolean) => 
     toast.error(t`Could not delete the worktree`, { description: errorText(error) })
     return false
   }
+  leaveWorktree(threadId, project.path)
   const workspace = useWorkspace.getState()
-  workspace.changeThread(threadId, ({ worktree: _gone, ...rest }) => rest)
   if (worktree.path !== null && workspace.activeProjectKey === worktree.path) {
     workspace.setActiveProjectKey(project.id)
   }
@@ -226,9 +239,10 @@ const forgetWorktrees = (removed: ReadonlySet<string>) => {
   for (const thread of useWorkspace.getState().threads) {
     const worktree = thread.worktree
     const target = worktree ? worktreeTarget(worktree) : null
-    if (!worktree || target === null || !removed.has(target)) continue
+    const project = localProjectOf(thread)
+    if (!worktree || target === null || !removed.has(target) || !project) continue
+    leaveWorktree(thread.id, project.path)
     const workspace = useWorkspace.getState()
-    workspace.changeThread(thread.id, ({ worktree: _gone, ...rest }) => rest)
     if (worktree.path !== null && workspace.activeProjectKey === worktree.path && thread.projectId !== null) {
       workspace.setActiveProjectKey(thread.projectId)
     }

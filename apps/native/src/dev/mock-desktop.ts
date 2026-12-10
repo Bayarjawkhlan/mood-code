@@ -263,6 +263,10 @@ function endTurn(threadId: string, status: 'done' | 'stopped', preview: string) 
   const thread = threads.get(threadId)
   const durationMs = thread?.turnStartedAt ? Date.now() - thread.turnStartedAt : null
   broadcast({ type: 'turnEnded', threadId, status, durationMs, costUsd: 0.04 }, threadId)
+  if (thread?.turnSubThreads) {
+    const { turnSubThreads: _ended, ...rest } = thread
+    threads.set(threadId, rest)
+  }
   const queue = queues.get(threadId) ?? []
   const next = queue.shift()
   updateThread(threadId, {

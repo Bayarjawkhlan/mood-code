@@ -63,6 +63,11 @@ pub struct ThreadSummary {
     pub pending_questions: u32,
     pub queued: u32,
     pub sub_threads_running: u32,
+    // What the current turn started: the CLI's subagents, later its sub-threads too. Older desktops never send it,
+    // and a desktop leaves it out when the turn started none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub turn_sub_threads: Option<TurnSubThreadsView>,
     #[serde(default)]
     pub limit: Option<LimitView>,
     // The pull request linked last; older desktops never send it.
@@ -82,6 +87,14 @@ pub struct ThreadSummary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub schedule_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct TurnSubThreadsView {
+    pub running: u32,
+    pub started: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

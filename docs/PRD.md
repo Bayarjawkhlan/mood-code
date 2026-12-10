@@ -342,7 +342,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   new thread view with the project's environment and branch and a composer that attaches photos, picks the model and
   effort, dictates and sends; the thread opens with the prompt already shown (spec `native/0041`). A thread's composer
   is one floating row (**+**, the prompt, mic, send) until the prompt wraps, then the prompt takes its own row above
-  the buttons; **+** attaches images from the photo library, the camera or Files (spec `native/0042`). The gear opens
+  the buttons; **+** attaches images from the photo library, the camera or Files (spec `native/0042`). While a turn's
+  subagents run, a pill above the composer shows how many still run out of how many the turn started (`1/4`, a people
+  icon); tapping it scrolls to the turn's first subagent, and the thread's row shows the same count (spec
+  `_root/0070`; later the count takes in the sub-threads a turn starts too). The gear opens
   Settings as a sheet that pushes its own screens (spec `native/0043`): **Environments** (paired desktops with a status
   dot, Forget, **+** to pair another, and the environments the desktop reaches), **Notifications** (in-app alerts while
   connected for a thread that needs an answer or finished its turn; no push), **Appearance** (System, Light or Dark;

@@ -35,6 +35,8 @@ const ICONS = {
   snooze: ['moon.zzz', 'snooze'],
   clock: ['clock', 'schedule'],
   restore: ['arrow.uturn.backward', 'undo'],
+  markRead: ['envelope.open', 'drafts'],
+  markUnread: ['envelope.badge', 'mark_email_unread'],
   pin: ['pin.fill', 'push_pin'],
   desktop: ['desktopcomputer', 'computer'],
   paintbrush: ['paintbrush', 'palette'],

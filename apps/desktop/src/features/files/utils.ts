@@ -1,11 +1,11 @@
 import { msg, t } from '@lingui/core/macro'
 import { revealItemInDir } from '@tauri-apps/plugin-opener'
 import {
-  file as defaultFileIcon,
-  folder as defaultFolderIcon,
   fileExtensions,
   fileNames,
-  folderNames
+  folderNames,
+  file as materialFileIcon,
+  folder as materialFolderIcon
 } from 'material-icon-theme/dist/material-icons.json'
 import { useEffect, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
@@ -45,6 +45,10 @@ const ICON_LOADERS = import.meta.glob<string>('/node_modules/material-icon-theme
 
 // The manifest always names expanded folders `<icon>-open` and files `<icon>.svg` or `<icon>.clone.svg`;
 // deriving them keeps `folderNamesExpanded` and `iconDefinitions` (~220 kB) out of the bundle.
+export const defaultFileIcon = materialFileIcon
+
+const defaultFolderIcon = materialFolderIcon
+
 const iconLoader = (icon: string) =>
   ICON_LOADERS[`${ICON_DIR}${icon}.svg`] ?? ICON_LOADERS[`${ICON_DIR}${icon}.clone.svg`]
 

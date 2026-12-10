@@ -166,7 +166,7 @@ const GitPanel = () => (
 
 export const HeroApp = () => (
   <AppWindow title='Mood Code'>
-    <div className='flex h-[460px] sm:h-[500px]'>
+    <div className='flex h-[460px] sm:h-[500px] lg:h-full'>
       <ThreadList />
       <Chat />
       <GitPanel />

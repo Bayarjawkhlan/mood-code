@@ -2,9 +2,9 @@ import { create } from 'zustand'
 import type { ServerState } from './types'
 
 type LanguageServerStore = {
-  // Keyed by project root.
+  // Keyed by connection key: a server and its project root.
   servers: Record<string, ServerState>
-  // Roots whose editor notice was closed: it shows once per run, and again after Restart server.
+  // Connections whose editor notice was closed: it shows once per run, and again after Restart server.
   dismissed: Array<string>
   setServer: (root: string, state: ServerState | null) => void
   dismissNotice: (root: string) => void

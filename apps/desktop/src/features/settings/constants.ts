@@ -1,13 +1,16 @@
+import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
+import type { OsPermissionId } from '@/lib/ipc'
 import {
   ArchiveIcon,
   BellIcon,
-  BookmarkIcon,
   BrainIcon,
   ChartColumnIcon,
   CodeXmlIcon,
   FileDiffIcon,
+  FingerprintIcon,
   FolderGit2Icon,
+  FolderTreeIcon,
   GaugeIcon,
   GitBranchIcon,
   InfoIcon,
@@ -24,8 +27,7 @@ import {
   ShieldOffIcon,
   SlidersHorizontalIcon,
   SmartphoneIcon,
-  SquareTerminalIcon,
-  WandSparklesIcon
+  SquareTerminalIcon
 } from 'lucide-react'
 import type { SettingsSectionDef } from './types'
 
@@ -59,7 +61,17 @@ export const AGENT_OPTIONS = [
   { id: 'codex', label: 'Codex' },
   { id: 'opencode', label: 'OpenCode' },
   { id: 'gemini', label: 'Gemini' },
-  { id: 'muse', label: 'Muse Code' }
+  { id: 'muse', label: 'Muse Code' },
+  { id: 'cursor', label: 'Cursor' },
+  { id: 'qwen', label: 'Qwen Code' },
+  { id: 'minimax', label: 'MiniMax Code' },
+  { id: 'grok', label: 'Grok' },
+  { id: 'kiro', label: 'Kiro' },
+  { id: 'kimi', label: 'Kimi' },
+  { id: 'cline', label: 'Cline' },
+  { id: 'pi', label: 'Pi' },
+  { id: 'ollama', label: 'Ollama' },
+  { id: 'custom', label: 'Custom agent' }
 ] as const
 
 // Only these kinds write commit messages (git.rs refuses the others).
@@ -120,6 +132,11 @@ export const CHAT_WIDTH_OPTIONS = [
   { id: 'full', label: msg`Full`, width: '100%' }
 ] as const
 
+export const IDE_SIDEBAR_SIDE_OPTIONS = [
+  { id: 'right', label: msg`Right` },
+  { id: 'left', label: msg`Left` }
+] as const
+
 export const SEND_WITH_OPTIONS = [
   { id: 'enter', label: msg`Enter`, hint: msg`Shift+Enter for a new line` },
   { id: 'modEnter', label: msg`⌘Enter`, hint: msg`Enter for a new line` }
@@ -166,10 +183,77 @@ export const USAGE_DISPLAY_OPTIONS = [
   { id: 'used', label: msg`Used` }
 ] as const
 
+export const OPTION_AS_ALT_OPTIONS = [
+  { id: 'off', label: msg`Off` },
+  { id: 'left', label: msg`Left Option` },
+  { id: 'right', label: msg`Right Option` },
+  { id: 'both', label: msg`Both` }
+] as const
+
+export const SCROLL_SPEED_OPTIONS = [
+  { id: '0.5', label: msg`Slow` },
+  { id: '1', label: msg`Normal` },
+  { id: '2', label: msg`Fast` },
+  { id: '3', label: msg`Fastest` }
+] as const
+
+export const FAST_SCROLL_SPEED_OPTIONS = [
+  { id: '3', label: msg`3×` },
+  { id: '5', label: msg`5×` },
+  { id: '10', label: msg`10×` }
+] as const
+
+export const SCROLLBACK_OPTIONS = [
+  { id: '5000', label: msg`5,000 lines` },
+  { id: '10000', label: msg`10,000 lines` },
+  { id: '25000', label: msg`25,000 lines` },
+  { id: '50000', label: msg`50,000 lines` }
+] as const
+
+export const TERMINAL_GPU_OPTIONS = [
+  { id: 'auto', label: msg`Auto` },
+  { id: 'on', label: msg`On` },
+  { id: 'off', label: msg`Off` }
+] as const
+
+export const OS_PERMISSIONS: Record<OsPermissionId, { title: MessageDescriptor; description: MessageDescriptor }> = {
+  microphone: { title: msg`Microphone`, description: msg`Dictation in the composer.` },
+  camera: { title: msg`Camera`, description: msg`Simulators and tools that agents run with the camera.` },
+  screenRecording: {
+    title: msg`Screen recording`,
+    description: msg`Agents and tools that take screenshots of other windows.`
+  },
+  accessibility: { title: msg`Accessibility`, description: msg`Agents and tools that control other apps.` },
+  fullDiskAccess: {
+    title: msg`Full Disk Access`,
+    description: msg`Agents that work in protected folders, such as Mail, Messages or Safari data.`
+  },
+  automation: {
+    title: msg`Automation`,
+    description: msg`Agents that script other apps with AppleScript. macOS asks for each app the first time.`
+  },
+  localNetwork: {
+    title: msg`Local network`,
+    description: msg`The phone app connecting over Wi-Fi. macOS asks the first time the phone server starts.`
+  },
+  firewall: { title: msg`Firewall`, description: msg`Lets the phone app reach this computer over the network.` },
+  developerMode: {
+    title: msg`Developer Mode`,
+    description: msg`Symbolic links, which skill installs use.`
+  },
+  screenCapture: {
+    title: msg`Screen capture`,
+    description: msg`Agents and tools that take screenshots, through the desktop portal on Wayland.`
+  },
+  kvm: { title: msg`Android emulator`, description: msg`The emulator needs access to /dev/kvm, through the kvm group.` }
+}
+
 // `newThreadProject` holds one of these or a project id.
 export const NEW_THREAD_PROJECT = { active: 'active', none: 'none' } as const
 
 export const AUTO_SETTLE_DAYS = { min: 1, max: 30 } as const
+
+export const WORKTREE_INACTIVE_DAYS = { min: 1, max: 365 } as const
 
 // Ids match the `[data-theme]` blocks that scripts/themes/generate.ts writes to src/styles/themes.css, and THEMES in
 // src-tauri/src/window.rs. The first is the default.
@@ -241,301 +325,6 @@ export const VOICE_LANGUAGE_CODES = [
 ] as const
 
 export const SETTINGS_SECTIONS = [
-  {
-    id: 'general',
-    label: msg`General`,
-    group: msg`Preferences`,
-    icon: SlidersHorizontalIcon,
-    rows: [
-      {
-        field: 'confirmDeleteThread',
-        title: msg`Confirm before deleting a thread`,
-        description: msg`Ask before a thread and its sub-threads are removed.`
-      },
-      {
-        field: 'confirmCloseTerminal',
-        title: msg`Confirm before closing a busy terminal`,
-        description: msg`Ask before closing or killing a terminal whose command is still running.`
-      },
-      {
-        field: 'confirmTrash',
-        title: msg`Confirm before moving files to Trash`,
-        description: msg`Ask before a file or folder in the Files tree goes to the Trash. Off, Delete and ⌘⌫ act at once.`
-      },
-      {
-        field: 'quitMode',
-        title: msg`Quit with ⌘Q`,
-        description: msg`Holding ⌘Q for a second keeps a stray press from closing every running thread.`
-      },
-      {
-        field: 'keepAwake',
-        title: msg`Keep this Mac awake while agents are working`,
-        description: msg`The Mac does not go to sleep while a thread or schedule is running. The display may still sleep. A coffee cup in the top bar shows when it is held.`
-      },
-      {
-        field: 'threadTimes',
-        title: msg`Thread times`,
-        description: msg`How the thread list shows when a thread was last active.`
-      }
-    ],
-    keywords: msg`confirm quit sleep awake caffeinate coffee time clock trash delete`
-  },
-  {
-    id: 'notifications',
-    label: msg`Notifications`,
-    group: msg`Preferences`,
-    icon: BellIcon,
-    rows: [
-      {
-        field: 'notifyFinished',
-        title: msg`Thread finished`,
-        description: msg`A turn ends and the agent waits for your next prompt.`,
-        group: msg`Notify me when`
-      },
-      {
-        field: 'notifyNeedsInput',
-        title: msg`Needs input`,
-        description: msg`An agent asks for your approval or has a question.`,
-        group: msg`Notify me when`
-      },
-      {
-        field: 'notifyFailed',
-        title: msg`Failed or stopped by an error`,
-        description: msg`A turn ends with an error. Stopping a turn yourself never notifies.`,
-        group: msg`Notify me when`
-      },
-      {
-        field: 'notifyUsageLimit',
-        title: msg`Usage limit reached or resumed`,
-        description: msg`A turn stops on a usage limit, and later resumes once the limit resets.`,
-        group: msg`Notify me when`
-      },
-      {
-        field: 'notifyTerminalBell',
-        title: msg`Terminal bell`,
-        description: msg`A terminal you are not looking at rings its bell, as many tools do when a long command ends.`,
-        group: msg`Notify me when`
-      },
-      {
-        field: 'notifyOnlyInBackground',
-        title: msg`Only when Mood Code is in the background`,
-        description: msg`No system notification while the Mood Code window is focused.`,
-        group: msg`When`
-      },
-      {
-        field: 'notifySkipShownThread',
-        title: msg`Not for the thread I’m looking at`,
-        description: msg`Skip the thread or terminal shown in the window, even while you are in another app.`,
-        group: msg`When`
-      },
-      {
-        field: 'notifyToast',
-        title: msg`In-app toast`,
-        description: msg`Show a toast when a thread you are not looking at finishes or needs you.`,
-        group: msg`In the app`
-      },
-      {
-        field: 'dockBadge',
-        title: msg`Dock badge`,
-        description: msg`The Dock icon shows how many threads need your input.`,
-        group: msg`In the app`
-      },
-      {
-        field: 'notifySound',
-        title: msg`Sound`,
-        description: msg`Plays with each system notification.`,
-        group: msg`Sound`
-      },
-      {
-        field: 'notifySoundVolume',
-        title: msg`Volume`,
-        description: msg`How loud the notification sound plays.`,
-        group: msg`Sound`
-      }
-    ],
-    component: 'notifications',
-    keywords: msg`notifications notify alerts banner system finished done failed error approval question needs input usage limit terminal bell focus background sound volume test dock badge toast`
-  },
-  {
-    id: 'appearance',
-    label: msg`Appearance`,
-    group: msg`Preferences`,
-    icon: PaletteIcon,
-    rows: [
-      {
-        field: 'theme',
-        title: msg`Theme`,
-        description: msg`Colours for the whole app: panels, editor, chat code and terminal.`,
-        stacked: true
-      },
-      {
-        field: 'interfaceFontFamily',
-        title: msg`Interface font`,
-        description: msg`Everything outside code blocks and the terminal.`
-      },
-      {
-        field: 'interfaceFontSize',
-        title: msg`Interface font size`,
-        description: msg`Scales text and spacing across the app. 14 is the standard size.`
-      },
-      {
-        field: 'codeFontFamily',
-        title: msg`Code font`,
-        description: msg`The editor, diffs, code in chat and the terminal.`
-      },
-      { field: 'chatWidth', title: msg`Chat width`, description: msg`How wide the conversation and composer get.` },
-      {
-        field: 'language',
-        title: msg`Language`,
-        description: msg`The language of menus, settings and messages. System follows your Mac.`
-      },
-      {
-        field: 'timeFormat',
-        title: msg`Time format`,
-        description: msg`How clock times show across the app: threads, snooze, usage resets and schedules.`
-      }
-    ],
-    keywords: msg`theme colours colors dark light darker github high contrast modern monokai ocean grove iris ember t3 create add import custom open vsx vs code font typeface typography monospace size width language english german deutsch time format clock 12-hour 24-hour am pm`
-  },
-  {
-    id: 'chat',
-    label: msg`Chat`,
-    group: msg`Preferences`,
-    icon: MessageSquareTextIcon,
-    rows: [
-      { field: 'sendWith', title: msg`Send with`, description: msg`The key that sends a message from the composer.` },
-      {
-        field: 'toolCalls',
-        title: msg`Tool calls`,
-        description: msg`Final answers only keeps your prompts and the agent’s last reply of each turn, hiding tool calls and working notes.`
-      },
-      {
-        field: 'cacheCountdown',
-        title: msg`Prompt cache countdown`,
-        description: msg`In a Claude thread, a timer beside the composer counts down the minutes the prompt cache stays warm after a turn, while replying is cheapest.`
-      }
-    ],
-    keywords: msg`send enter composer tools transcript cache timer countdown`
-  },
-  {
-    id: 'editor',
-    label: msg`Editor`,
-    group: msg`Preferences`,
-    icon: CodeXmlIcon,
-    rows: [
-      { field: 'editorFontSize', title: msg`Font size`, description: msg`Text size in the code editor, in pixels.` },
-      {
-        field: 'editorWordWrap',
-        title: msg`Word wrap`,
-        description: msg`Wrap long lines at the panel edge instead of scrolling sideways.`
-      },
-      {
-        field: 'formatOnSave',
-        title: msg`Format on save`,
-        description: msg`Format a file each time you save it. Settings → Formatters picks the formatter for each language.`
-      },
-      {
-        field: 'languageFeatures',
-        title: msg`Language features`,
-        description: msg`Types and docs on hover, errors in the code and Go to Definition, from a language server. TypeScript and JavaScript for now.`
-      }
-    ],
-    component: 'editor',
-    keywords: msg`font size wrap language server lsp typescript javascript hover errors diagnostics definition tsserver node`
-  },
-  {
-    id: 'diffs',
-    label: msg`Diffs`,
-    group: msg`Preferences`,
-    icon: FileDiffIcon,
-    rows: [
-      {
-        field: 'diffLayout',
-        title: msg`Diff layout`,
-        description: msg`Show diffs side by side or inline. The toggle in the diff toolbar changes it per tab.`
-      },
-      {
-        field: 'diffHideWhitespace',
-        title: msg`Hide whitespace changes`,
-        description: msg`A newly opened diff tab leaves out changes that only touch spaces, tabs or line breaks.`
-      },
-      {
-        field: 'diffWordWrap',
-        title: msg`Word wrap`,
-        description: msg`Wrap long lines in diff tabs instead of scrolling sideways.`
-      },
-      {
-        field: 'diffLineNumbers',
-        title: msg`Line numbers`,
-        description: msg`Show line numbers beside both sides of a diff.`
-      },
-      {
-        field: 'diffContext',
-        title: msg`Context lines`,
-        description: msg`Unchanged lines shown around each change. The rest fold into a bar you can click to expand.`
-      },
-      {
-        field: 'diffColors',
-        title: msg`Diff colors`,
-        description: msg`Colors for additions and deletions, including change counts.`
-      }
-    ],
-    keywords: msg`diff diffs layout split side by side inline stacked unified whitespace wrap line numbers gutter context expanded collapsed unchanged fold colours colors red green blue orange colorblind additions deletions`
-  },
-  {
-    id: 'formatters',
-    label: msg`Formatters`,
-    group: msg`Preferences`,
-    icon: WandSparklesIcon,
-    rows: [],
-    component: 'formatters',
-    keywords: msg`formatters format save prettier biome ruff rustfmt gofmt google-java-format clang-format csharpier swift-format ktlint shfmt black custom command install download uninstall`
-  },
-  {
-    id: 'terminal',
-    label: msg`Terminal`,
-    group: msg`Preferences`,
-    icon: SquareTerminalIcon,
-    rows: [
-      { field: 'terminalFontSize', title: msg`Font size`, description: msg`Text size in the terminal, in pixels.` },
-      {
-        field: 'terminalShell',
-        title: msg`Shell`,
-        description: msg`Full path of the shell new terminals start, as listed in /etc/shells, such as /bin/zsh. Leave empty for your login shell.`
-      },
-      {
-        field: 'terminalSuggestions',
-        title: msg`Command suggestions`,
-        description: msg`While you type, show the last matching command you ran in this project in grey. → accepts it.`
-      }
-    ],
-    component: 'terminal',
-    keywords: msg`history suggestions autosuggest clear commands zsh bash`
-  },
-  {
-    id: 'keybindings',
-    label: msg`Keybindings`,
-    group: msg`Preferences`,
-    icon: KeyboardIcon,
-    rows: [],
-    component: 'keybindings',
-    keywords: msg`keyboard shortcuts keys hotkeys bindings command palette`
-  },
-  {
-    id: 'voice',
-    label: msg`Voice`,
-    group: msg`Preferences`,
-    icon: MicIcon,
-    rows: [
-      {
-        field: 'voiceLanguage',
-        title: msg`Language`,
-        description: msg`The language you dictate in. Detecting it works, but naming it is faster and more accurate.`
-      }
-    ],
-    component: 'voice',
-    keywords: msg`dictation microphone whisper model download`
-  },
   {
     // Keeps the `agents` id from before the section was renamed, so links and saved dialog state still open it.
     id: 'agents',
@@ -621,7 +410,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'settleScheduleRuns',
         title: msg`Settle schedule runs automatically when they finish`,
-        description: msg`A finished schedule run moves to Settled; its schedule’s history still opens it.`,
+        description: msg`A finished schedule run is marked settled. Runs live only in their schedule’s History either way.`,
         group: msg`Auto-settle`
       }
     ],
@@ -638,6 +427,15 @@ export const SETTINGS_SECTIONS = [
     keywords: msg`providers instance account usage limits plan sign in claude codex opencode gemini muse models binary config environment`
   },
   {
+    id: 'memory',
+    label: msg`Memory`,
+    group: msg`Agents`,
+    icon: BrainIcon,
+    rows: [],
+    component: 'memory',
+    keywords: msg`memory vault notes remember curator labels obsidian`
+  },
+  {
     id: 'usage',
     label: msg`Usage`,
     group: msg`Agents`,
@@ -652,24 +450,10 @@ export const SETTINGS_SECTIONS = [
         field: 'usageModelWindows',
         title: msg`Show per-model weekly limits`,
         description: msg`Also list weekly limits that apply to one model, such as Opus or Spark.`
-      },
-      {
-        field: 'usageInTopBar',
-        title: msg`Usage button in the top bar`,
-        description: msg`The gauge button beside Settings that opens these meters.`
       }
     ],
     component: 'usage',
-    keywords: msg`usage limits quota rate limit five hour 5-hour weekly window reset remaining used percent meter top bar`
-  },
-  {
-    id: 'projects',
-    label: msg`Projects`,
-    group: msg`Agents`,
-    icon: FolderGit2Icon,
-    rows: [],
-    component: 'projects',
-    keywords: msg`project rename icon image pin archive remove scripts defaults folder`
+    keywords: msg`usage limits quota rate limit five hour 5-hour weekly window reset remaining used percent meter`
   },
   {
     id: 'archive',
@@ -681,62 +465,140 @@ export const SETTINGS_SECTIONS = [
     keywords: msg`archive archived threads hidden restore delete unarchive`
   },
   {
-    id: 'memory',
-    label: msg`Memory`,
-    group: msg`Agents`,
-    icon: BrainIcon,
+    id: 'projects',
+    label: msg`Projects`,
+    group: msg`Workspace`,
+    icon: FolderGit2Icon,
     rows: [],
-    component: 'memory',
-    keywords: msg`memory vault notes remember curator labels obsidian`
+    component: 'projects',
+    keywords: msg`project rename icon image pin archive remove scripts defaults folder`
   },
   {
-    id: 'savedPrompts',
-    label: msg`Saved prompts`,
-    group: msg`Agents`,
-    icon: BookmarkIcon,
-    rows: [],
-    component: 'savedPrompts',
-    keywords: msg`saved prompts snippets templates quick commands terminal command slash placeholder selection file`
+    id: 'worktrees',
+    label: msg`Worktrees`,
+    group: msg`Workspace`,
+    icon: FolderTreeIcon,
+    rows: [
+      {
+        field: 'worktreeLocation',
+        title: msg`Worktree location`,
+        description: msg`The folder new worktrees go in. Empty uses Mood Code’s data folder. Existing worktrees stay where they are.`,
+        group: msg`New worktrees`
+      },
+      {
+        field: 'worktreeFromRemote',
+        title: msg`Start from remote`,
+        description: msg`Fetch first, then branch from the base branch’s tip on the remote. Without a remote, or offline, the local branch is used.`,
+        group: msg`New worktrees`
+      },
+      {
+        field: 'worktreeBranchPrefix',
+        title: msg`Branch prefix`,
+        description: msg`Put before each new worktree branch, as in mood/fix-login. Leave empty for none.`,
+        group: msg`New worktrees`
+      },
+      {
+        field: 'worktreeDeleteWithThread',
+        title: msg`Delete a worktree when its thread is deleted`,
+        description: msg`A worktree with uncommitted changes is never deleted, and its branch is always kept.`,
+        group: msg`Cleanup`
+      },
+      {
+        field: 'worktreeDeleteMerged',
+        title: msg`Delete worktrees whose branch is merged`,
+        description: msg`Merged into the default branch, here or on the remote. Checked at launch and every hour.`,
+        group: msg`Cleanup`
+      },
+      {
+        field: 'worktreeDeleteInactive',
+        title: msg`Delete worktrees of inactive threads`,
+        description: msg`When the thread has had no activity for the days below. Checked at launch and every hour.`,
+        group: msg`Cleanup`
+      },
+      {
+        field: 'worktreeInactiveDays',
+        title: msg`Days of inactivity`,
+        description: msg`Any new prompt counts as activity. A running thread keeps its worktree.`,
+        group: msg`Cleanup`,
+        dependsOn: 'worktreeDeleteInactive'
+      }
+    ],
+    keywords: msg`worktree worktrees git branch prefix mood location folder remote fetch origin cleanup delete merged inactive stale`
   },
   {
     id: 'sourceControl',
     label: msg`Source control`,
-    group: msg`Agents`,
+    group: msg`Workspace`,
     icon: GitBranchIcon,
     rows: [
       {
         field: 'commitAgent',
         title: msg`Commit message agent`,
-        description: msg`Writes commit messages for ✨ and for Commit & push when the message box is empty.`
+        description: msg`Writes commit messages for ✨ and for Commit & push when the message box is empty.`,
+        group: msg`Commits`
       },
       {
         field: 'commitModel',
         title: msg`Commit message model`,
-        description: msg`Cheapest is fast and low-cost. Pick Claude or Codex above to choose another model.`
+        description: msg`Cheapest is fast and low-cost. Pick Claude or Codex above to choose another model.`,
+        group: msg`Commits`
       },
       {
         field: 'commitAskDefaultBranch',
         title: msg`Ask before committing to the default branch`,
-        description: msg`Offers to check out a feature branch first when you commit on main or the remote’s default branch.`
+        description: msg`Offers to check out a feature branch first when you commit on main or the remote’s default branch.`,
+        group: msg`Commits`
       },
       {
         field: 'commitEditFirst',
         title: msg`Always let me edit the commit message first`,
-        description: msg`Commit & push opens the generated message for you to change before it commits.`
+        description: msg`Commit & push opens the generated message for you to change before it commits.`,
+        group: msg`Commits`
       },
       {
         field: 'commitStyleHint',
         title: msg`Message style`,
-        description: msg`Passed to the model that writes commit messages. Leave empty for conventional commits.`
+        description: msg`Passed to the model that writes commit messages. Leave empty for conventional commits.`,
+        group: msg`Commits`
+      },
+      {
+        field: 'prDraft',
+        title: msg`Create as draft`,
+        description: msg`New pull requests open as drafts, so nobody is asked to review them yet.`,
+        group: msg`Pull requests`
+      },
+      {
+        field: 'prUseTemplate',
+        title: msg`Use the repository’s template`,
+        description: msg`When the repository has a pull request template, the description starts from it.`,
+        group: msg`Pull requests`
+      },
+      {
+        field: 'prFillWithAgent',
+        title: msg`Write the title and description with the commit message agent`,
+        description: msg`The agent reads the branch’s commits and changes, and fills in the template when there is one. Without it, the commits give the text.`,
+        group: msg`Pull requests`
+      },
+      {
+        field: 'prOpenInBrowser',
+        title: msg`Open the pull request in the browser`,
+        description: msg`After creating it. Otherwise a notice links to it.`,
+        group: msg`Pull requests`
+      },
+      {
+        field: 'keepMainUpToDate',
+        title: msg`Keep local main up to date`,
+        description: msg`When Mood Code fetches, such as for a worktree that starts from the remote, the local default branch moves up to the remote’s. Skipped when it has commits of its own, or is checked out with uncommitted changes.`,
+        group: msg`Branches`
       }
     ],
     component: 'sourceControl',
-    keywords: msg`git github gitlab forgejo gitea bitbucket azure devops gh glab fj az cli install sign in login providers command line tools xcode commit`
+    keywords: msg`git github gitlab forgejo gitea bitbucket azure devops gh glab fj az cli install sign in login providers command line tools xcode commit pull request pr draft template browser main fetch fast-forward`
   },
   {
     id: 'simulators',
     label: msg`Simulators`,
-    group: msg`Agents`,
+    group: msg`Workspace`,
     icon: SmartphoneIcon,
     rows: [
       {
@@ -746,8 +608,8 @@ export const SETTINGS_SECTIONS = [
       },
       {
         field: 'simulatorsInTopBar',
-        title: msg`Open simulator button in the top bar`,
-        description: msg`The phone button beside Usage. The command palette and Window → Open Simulator… work either way.`
+        title: msg`Open simulator button in the panel toggles`,
+        description: msg`The phone button at the right end of the panel toggles. The command palette and Window → Open Simulator… work either way.`
       },
       {
         field: 'simulatorColdBoot',
@@ -759,9 +621,399 @@ export const SETTINGS_SECTIONS = [
     keywords: msg`simulators simulator emulators emulator mobile ios iphone ipad android avd virtual device xcode simctl adb sdk boot shut down erase cold boot agents agent-device tools tap screenshot`
   },
   {
+    id: 'editor',
+    label: msg`Editor`,
+    group: msg`Editor & terminal`,
+    icon: CodeXmlIcon,
+    rows: [
+      { field: 'editorFontSize', title: msg`Font size`, description: msg`Text size in the code editor, in pixels.` },
+      {
+        field: 'editorWordWrap',
+        title: msg`Word wrap`,
+        description: msg`Wrap long lines at the panel edge instead of scrolling sideways.`
+      },
+      {
+        field: 'formatOnSave',
+        title: msg`Format on save`,
+        description: msg`Format a file each time you save it. Each language plugin on the Plugins page picks its formatter.`
+      },
+      {
+        field: 'languageFeatures',
+        title: msg`Language features`,
+        description: msg`Types and docs on hover, errors and warnings in the code and Go to Definition, from the language server and linter of each installed language plugin.`
+      },
+      {
+        field: 'ideSidebarSide',
+        title: msg`IDE window sidebar`,
+        description: msg`The side of the editor the sidebar (Files, Git, Search and Scripts) is on when an IDE window opens. Move IDE sidebar to the other side switches it in an open window.`
+      }
+    ],
+    component: 'editor',
+    keywords: msg`font size wrap language server lsp typescript javascript hover errors diagnostics definition tsserver node ide sidebar left right side`
+  },
+  {
+    id: 'diffs',
+    label: msg`Diffs`,
+    group: msg`Editor & terminal`,
+    icon: FileDiffIcon,
+    rows: [
+      {
+        field: 'diffLayout',
+        title: msg`Diff layout`,
+        description: msg`Show diffs side by side or inline. The toggle in the diff toolbar changes it per tab.`
+      },
+      {
+        field: 'diffHideWhitespace',
+        title: msg`Hide whitespace changes`,
+        description: msg`A newly opened diff tab leaves out changes that only touch spaces, tabs or line breaks.`
+      },
+      {
+        field: 'diffWordWrap',
+        title: msg`Word wrap`,
+        description: msg`Wrap long lines in diff tabs instead of scrolling sideways.`
+      },
+      {
+        field: 'diffLineNumbers',
+        title: msg`Line numbers`,
+        description: msg`Show line numbers beside both sides of a diff.`
+      },
+      {
+        field: 'diffContext',
+        title: msg`Context lines`,
+        description: msg`Unchanged lines shown around each change. The rest fold into a bar you can click to expand.`
+      },
+      {
+        field: 'diffColors',
+        title: msg`Diff colors`,
+        description: msg`Colors for additions and deletions, including change counts.`
+      }
+    ],
+    keywords: msg`diff diffs layout split side by side inline stacked unified whitespace wrap line numbers gutter context expanded collapsed unchanged fold colours colors red green blue orange colorblind additions deletions`
+  },
+  {
+    id: 'terminal',
+    label: msg`Terminal`,
+    group: msg`Editor & terminal`,
+    icon: SquareTerminalIcon,
+    rows: [
+      { field: 'terminalFontSize', title: msg`Font size`, description: msg`Text size in the terminal, in pixels.` },
+      {
+        field: 'terminalShell',
+        title: msg`Shell`,
+        description: msg`Full path of the shell new terminals start, as listed in /etc/shells, such as /bin/zsh. Leave empty for your login shell.`
+      },
+      {
+        field: 'terminalSuggestions',
+        title: msg`Command suggestions`,
+        description: msg`While you type, show the last matching command you ran in this project in grey. → accepts it.`
+      },
+      {
+        field: 'terminalCopyOnSelect',
+        title: msg`Copy on select`,
+        description: msg`Selecting text copies it to the clipboard.`,
+        group: msg`Mouse and clipboard`
+      },
+      {
+        field: 'terminalRightClickPaste',
+        title: msg`Right-click pastes`,
+        description: msg`Paste the clipboard with a right click. ⌃-click still opens the menu.`,
+        group: msg`Mouse and clipboard`
+      },
+      {
+        field: 'terminalScrollOnInput',
+        title: msg`Jump to the bottom when typing`,
+        description: msg`Typing while scrolled up scrolls back to the prompt.`,
+        group: msg`Mouse and clipboard`
+      },
+      {
+        field: 'terminalOsc52',
+        title: msg`Let programs copy to the clipboard`,
+        description: msg`Programs such as tmux, Neovim and ones over SSH can set the clipboard (OSC 52). They can never read it.`,
+        group: msg`Mouse and clipboard`
+      },
+      {
+        field: 'terminalOptionAsAlt',
+        title: msg`Option as Alt`,
+        description: msg`Which Option key sends Alt (Meta) to the shell instead of typing special characters.`,
+        group: msg`Keyboard and scrolling`,
+        macOnly: true
+      },
+      {
+        field: 'terminalScrollSpeed',
+        title: msg`Scroll speed`,
+        description: msg`How far the mouse wheel or trackpad scrolls.`,
+        group: msg`Keyboard and scrolling`
+      },
+      {
+        field: 'terminalFastScrollSpeed',
+        title: msg`Fast scroll speed`,
+        description: msg`Scroll speed while ⌥ is held.`,
+        group: msg`Keyboard and scrolling`
+      },
+      {
+        field: 'terminalScrollback',
+        title: msg`Scrollback`,
+        description: msg`Lines kept above the screen in each terminal. Applies to new output; more lines use more memory.`,
+        group: msg`Keyboard and scrolling`
+      },
+      {
+        field: 'terminalGpu',
+        title: msg`GPU acceleration`,
+        description: msg`Draw the terminal with WebGL. Auto falls back to the standard renderer when WebGL is unavailable.`,
+        group: msg`Rendering`
+      },
+      {
+        field: 'terminalBoldBright',
+        title: msg`Bold text in bright colours`,
+        description: msg`Show bold text in the bright variant of its colour, as most terminals do.`,
+        group: msg`Rendering`
+      }
+    ],
+    component: 'terminal',
+    keywords: msg`history suggestions autosuggest clear commands zsh bash copy paste select right click clipboard osc 52 tmux option alt meta scroll speed scrollback gpu webgl renderer bold bright`
+  },
+  {
+    id: 'general',
+    label: msg`General`,
+    group: msg`Interface`,
+    icon: SlidersHorizontalIcon,
+    rows: [
+      {
+        field: 'confirmDeleteThread',
+        title: msg`Confirm before deleting a thread`,
+        description: msg`Ask before a thread and its sub-threads are removed.`
+      },
+      {
+        field: 'confirmCloseTerminal',
+        title: msg`Confirm before closing a busy terminal`,
+        description: msg`Ask before closing or killing a terminal whose command is still running.`
+      },
+      {
+        field: 'confirmTrash',
+        title: msg`Confirm before moving files to Trash`,
+        description: msg`Ask before a file or folder in the Files tree goes to the Trash. Off, Delete and ⌘⌫ act at once.`
+      },
+      {
+        field: 'quitMode',
+        title: msg`Quit with ⌘Q`,
+        description: msg`Holding ⌘Q for a second keeps a stray press from closing every running thread.`
+      },
+      {
+        field: 'keepAwake',
+        title: msg`Keep this Mac awake while agents are working`,
+        description: msg`The Mac does not go to sleep while a thread or schedule is running. The display may still sleep. A dot on the ⋯ button at the bottom of the activity bar shows when it is held.`
+      },
+      {
+        field: 'threadTimes',
+        title: msg`Thread times`,
+        description: msg`How the thread list shows when a thread was last active.`
+      }
+    ],
+    keywords: msg`confirm quit sleep awake caffeinate coffee time clock trash delete`
+  },
+  {
+    id: 'appearance',
+    label: msg`Appearance`,
+    group: msg`Interface`,
+    icon: PaletteIcon,
+    rows: [
+      {
+        field: 'theme',
+        title: msg`Theme`,
+        description: msg`Colours for the whole app: panels, editor, chat code and terminal.`,
+        stacked: true
+      },
+      {
+        field: 'iconTheme',
+        title: msg`Icon theme`,
+        description: msg`File and folder icons in the file tree, tabs, quick open and file chips. Install more on the Plugins page.`
+      },
+      {
+        field: 'interfaceFontFamily',
+        title: msg`Interface font`,
+        description: msg`Everything outside code blocks and the terminal.`
+      },
+      {
+        field: 'interfaceFontSize',
+        title: msg`Interface font size`,
+        description: msg`Scales text and spacing across the app. 14 is the standard size.`
+      },
+      {
+        field: 'codeFontFamily',
+        title: msg`Code font`,
+        description: msg`The editor, diffs, code in chat and the terminal.`
+      },
+      { field: 'chatWidth', title: msg`Chat width`, description: msg`How wide the conversation and composer get.` },
+      {
+        field: 'language',
+        title: msg`Language`,
+        description: msg`The language of menus, settings and messages. System follows your Mac.`
+      },
+      {
+        field: 'timeFormat',
+        title: msg`Time format`,
+        description: msg`How clock times show across the app: threads, snooze, usage resets and schedules.`
+      }
+    ],
+    keywords: msg`theme colours colors dark light darker github high contrast modern monokai ocean grove iris ember t3 create add import custom open vsx vs code font typeface typography monospace size width language english german deutsch time format clock 12-hour 24-hour am pm`
+  },
+  {
+    id: 'chat',
+    label: msg`Chat`,
+    group: msg`Interface`,
+    icon: MessageSquareTextIcon,
+    rows: [
+      { field: 'sendWith', title: msg`Send with`, description: msg`The key that sends a message from the composer.` },
+      {
+        field: 'toolCalls',
+        title: msg`Tool calls`,
+        description: msg`Final answers only keeps your prompts and the agent’s last reply of each turn, hiding tool calls and working notes.`
+      },
+      {
+        field: 'cacheCountdown',
+        title: msg`Prompt cache countdown`,
+        description: msg`In a Claude thread, a timer beside the composer counts down the minutes the prompt cache stays warm after a turn, while replying is cheapest.`,
+        group: msg`Prompt cache`,
+        groupNote: msg`Claude caches the conversation so each reply costs less. The cache expires a few minutes after a turn ends, and the next message then costs more.`
+      }
+    ],
+    keywords: msg`send enter composer tools transcript cache timer countdown`
+  },
+  {
+    id: 'notifications',
+    label: msg`Notifications`,
+    group: msg`Interface`,
+    icon: BellIcon,
+    rows: [
+      {
+        field: 'notifyFinished',
+        title: msg`Thread finished`,
+        description: msg`A turn ends and the agent waits for your next prompt.`,
+        group: msg`Notify me when`
+      },
+      {
+        field: 'notifyNeedsInput',
+        title: msg`Needs input`,
+        description: msg`An agent asks for your approval or has a question.`,
+        group: msg`Notify me when`
+      },
+      {
+        field: 'notifyFailed',
+        title: msg`Failed or stopped by an error`,
+        description: msg`A turn ends with an error. Stopping a turn yourself never notifies.`,
+        group: msg`Notify me when`
+      },
+      {
+        field: 'notifyUsageLimit',
+        title: msg`Usage limit reached or resumed`,
+        description: msg`A turn stops on a usage limit, and later resumes once the limit resets.`,
+        group: msg`Notify me when`
+      },
+      {
+        field: 'notifyTerminalBell',
+        title: msg`Terminal bell`,
+        description: msg`A terminal you are not looking at rings its bell, as many tools do when a long command ends.`,
+        group: msg`Notify me when`
+      },
+      {
+        field: 'notifyOnlyInBackground',
+        title: msg`Only when Mood Code is in the background`,
+        description: msg`No system notification while the Mood Code window is focused.`,
+        group: msg`When`
+      },
+      {
+        field: 'notifySkipShownThread',
+        title: msg`Not for the thread I’m looking at`,
+        description: msg`Skip the thread or terminal shown in the window, even while you are in another app.`,
+        group: msg`When`
+      },
+      {
+        field: 'notifyToast',
+        title: msg`In-app toast`,
+        description: msg`Show a toast when a thread you are not looking at finishes or needs you.`,
+        group: msg`In the app`
+      },
+      {
+        field: 'dockBadge',
+        title: msg`Dock badge`,
+        description: msg`The Dock icon shows how many threads need your input.`,
+        group: msg`In the app`
+      },
+      {
+        field: 'notifySound',
+        title: msg`Sound`,
+        description: msg`Plays with each system notification.`,
+        group: msg`Sound`
+      },
+      {
+        field: 'notifySoundVolume',
+        title: msg`Volume`,
+        description: msg`How loud the notification sound plays.`,
+        group: msg`Sound`
+      }
+    ],
+    component: 'notifications',
+    keywords: msg`notifications notify alerts banner system finished done failed error approval question needs input usage limit terminal bell focus background sound volume test dock badge toast`
+  },
+  {
+    id: 'keybindings',
+    label: msg`Keybindings`,
+    group: msg`Interface`,
+    icon: KeyboardIcon,
+    rows: [],
+    component: 'keybindings',
+    keywords: msg`keyboard shortcuts keys hotkeys bindings command palette`
+  },
+  {
+    id: 'voice',
+    label: msg`Voice`,
+    group: msg`Interface`,
+    icon: MicIcon,
+    rows: [
+      {
+        field: 'voiceLanguage',
+        title: msg`Language`,
+        description: msg`The language you dictate in. Detecting it works, but naming it is faster and more accurate.`
+      },
+      {
+        field: 'voiceMicrophone',
+        title: msg`Microphone`,
+        description: msg`The input dictation records from. Test shows its level.`
+      },
+      {
+        field: 'voiceSilenceStop',
+        title: msg`Stop after silence`,
+        description: msg`Dictation stops and transcribes on its own after this much quiet.`
+      },
+      {
+        field: 'voiceUseGpu',
+        title: msg`Use GPU`,
+        description: msg`Run Whisper models on the graphics card. Turn off if dictation freezes the computer.`,
+        group: msg`Advanced`
+      },
+      {
+        field: 'voiceKeepLoaded',
+        title: msg`Keep model loaded`,
+        description: msg`How long the speech model stays in memory after dictation, so the next one starts at once.`,
+        group: msg`Advanced`
+      }
+    ],
+    component: 'voice',
+    keywords: msg`dictation microphone whisper parakeet speech model download remove input device test level silence stop gpu memory loaded`
+  },
+  {
+    id: 'permissions',
+    label: msg`Permissions`,
+    group: msg`System`,
+    icon: FingerprintIcon,
+    rows: [],
+    component: 'permissions',
+    keywords: msg`permissions privacy security microphone camera screen recording accessibility full disk access automation local network firewall developer mode symlinks kvm emulator portal grant allow`
+  },
+  {
     id: 'devices',
     label: msg`Devices`,
-    group: msg`Mood Code`,
+    group: msg`System`,
     icon: MonitorSmartphoneIcon,
     rows: [],
     component: 'devices',
@@ -770,7 +1022,7 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'environments',
     label: msg`Environments`,
-    group: msg`Mood Code`,
+    group: msg`System`,
     icon: ServerIcon,
     rows: [],
     component: 'environments',
@@ -779,13 +1031,13 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'about',
     label: msg`About`,
-    group: msg`Mood Code`,
+    group: msg`System`,
     icon: InfoIcon,
     rows: [
       {
         field: 'autoCheckUpdates',
         title: msg`Automatically check for updates`,
-        description: msg`Checks at launch and every 6 hours, and says when a new version is ready to install.`
+        description: msg`Checks at launch and every 6 hours and downloads a new version in the background. The activity bar shows when it is ready to install.`
       }
     ],
     component: 'about',
@@ -794,4 +1046,63 @@ export const SETTINGS_SECTIONS = [
 ] as const satisfies ReadonlyArray<SettingsSectionDef>
 
 // Mirrors MODEL_SIZE in src-tauri/src/voice.rs; the backend only reports a size once the file is on disk.
-export const VOICE_MODEL_BYTES = 147_951_465
+export const VOICE_MODELS = [
+  {
+    id: 'whisper-base',
+    label: msg`Whisper Base`,
+    line: msg`About 100 languages, fastest.`,
+    quality: msg`Light`
+  },
+  {
+    id: 'whisper-small',
+    label: msg`Whisper Small`,
+    line: msg`About 100 languages, more accurate, slower.`,
+    quality: msg`Mid`
+  },
+  {
+    id: 'parakeet-tdt-v2',
+    label: msg`Parakeet TDT v2`,
+    line: msg`English only, fast and accurate.`,
+    quality: msg`Mid`
+  },
+  {
+    id: 'whisper-large-v3-turbo',
+    label: msg`Whisper Large v3 Turbo`,
+    line: msg`About 100 languages, most accurate, needs a fast computer.`,
+    quality: msg`Heavy`
+  },
+  {
+    id: 'parakeet-tdt-v3',
+    label: msg`Parakeet TDT v3`,
+    line: msg`25 European languages, fast and accurate.`,
+    quality: msg`Heavy`
+  }
+] as const
+
+export const DEFAULT_VOICE_MODEL = 'whisper-base'
+
+export const SILENCE_STOP_OPTIONS = [
+  { id: 'never', label: msg`Never` },
+  { id: '10', label: msg`10 seconds` },
+  { id: '30', label: msg`30 seconds` },
+  { id: '60', label: msg`1 minute` },
+  { id: '120', label: msg`2 minutes` }
+] as const
+
+export const KEEP_LOADED_OPTIONS = [
+  { id: '5', label: msg`5 minutes` },
+  { id: '15', label: msg`15 minutes` },
+  { id: '60', label: msg`60 minutes` },
+  { id: 'always', label: msg`Always` }
+] as const
+
+// Settings that moved to a page: search still finds them and offers the page.
+export const PAGE_LINKS = [
+  {
+    id: 'formatters',
+    page: 'plugins',
+    label: msg`Formatters`,
+    description: msg`Formatters, language servers and linters live on the Plugins page now, one plugin per language. Custom formatters are under Custom there.`,
+    keywords: msg`formatters format save prettier biome ruff rustfmt gofmt google-java-format clang-format csharpier swift-format ktlint shfmt rubocop black custom command install download uninstall language server linter eslint`
+  }
+] as const

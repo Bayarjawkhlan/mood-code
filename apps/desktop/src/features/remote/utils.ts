@@ -8,6 +8,7 @@ import type {
   CommandResult,
   ErrorCode,
   Event,
+  InboxView,
   Outcome,
   ProjectView,
   QuestionView,
@@ -32,6 +33,7 @@ import {
 import { signInInTerminal, signOutInTerminal, useProviders } from '@/features/models/store'
 import { pickerModels, providerLabel } from '@/features/models/utils'
 import { latestPullRequest } from '@/features/pull-requests/utils'
+import { useSchedules } from '@/features/schedules/store'
 import { useSettings } from '@/features/settings/store'
 import { commitInstanceOf, defaultChoiceOf } from '@/features/settings/utils'
 import { closePtyTerminal, isPtyOpen, openPhoneTerminal, phoneTerminals } from '@/features/terminal/utils'
@@ -98,6 +100,7 @@ import { baselineWatched, diffDesktop } from './desktop-sync'
 import { handleGitCommand } from './git'
 import { choiceFromPick, providerViews, toModelPick, validImages } from './new-thread'
 import { actOnPullRequest, getPullRequest, listPullRequests, localPullRequestRepos } from './pull-requests'
+import { currentInbox, handleScheduleCommand, scheduleViews } from './schedules'
 import { accountCommand, limitsViews, serverSettingsView, settingsPatch, usageView } from './settings'
 import { useRemote } from './store'
 import type {
@@ -198,7 +201,8 @@ const toThreadSummary = (thread: Thread, { approvals, questions }: Pending, now:
   ...pullRequestOf(thread),
   preview: previewOf(thread.items),
   ...environmentNameOf(thread.environmentId),
-  ...runsOnOf(thread)
+  ...runsOnOf(thread),
+  ...(thread.schedule?.role === 'run' && { scheduleId: thread.schedule.scheduleId })
 })
 
 const toProjectView = (project: Project): ProjectView => ({
@@ -431,7 +435,7 @@ const diffPublished = (
   const next = emptyPublished()
 
   for (const thread of threads) {
-    if (thread.archivedAt !== null) continue
+    if (thread.archivedAt !== null || thread.schedule?.role === 'improve') continue
     const pending = approvals[thread.id] ?? NO_APPROVALS
     const asked = questions[thread.id] ?? NO_QUESTIONS
     const before = previous.threads.get(thread.id)
@@ -542,7 +546,12 @@ const listThreads = (projectId: string | null, statuses: ReadonlyArray<ThreadSta
   const now = Date.now()
   return useWorkspace
     .getState()
-    .threads.filter((thread) => thread.archivedAt === null && (projectId === null || thread.projectId === projectId))
+    .threads.filter(
+      (thread) =>
+        thread.archivedAt === null &&
+        thread.schedule?.role !== 'improve' &&
+        (projectId === null || thread.projectId === projectId)
+    )
     .sort((a, b) => Number(b.pinnedAt !== null) - Number(a.pinnedAt !== null) || listOrderAt(b) - listOrderAt(a))
     .map((thread) =>
       toThreadSummary(thread, { approvals: pendingOf(thread.id), questions: questionsOf(thread.id) }, now)
@@ -893,6 +902,14 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       return getPullRequest(command.repo, command.number)
     case 'actOnPullRequest':
       return actOnPullRequest(command.repo, command.number, command.action)
+    case 'getInbox':
+      return ok({ type: 'getInbox', inbox: currentInbox(Date.now()) })
+    case 'listSchedules':
+    case 'getScheduleHistory':
+    case 'runSchedule':
+    case 'setScheduleEnabled':
+    case 'markScheduleRead':
+      return handleScheduleCommand(command)
     case 'gitStatus':
     case 'gitDiff':
     case 'gitBranches':
@@ -1019,6 +1036,9 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
 
 let published = emptyPublished()
 let publishedSettings: ServerSettingsView | null = null
+let publishedInbox: InboxView | null = null
+let publishedSchedules: string | null = null
+let schedulesPass = 0
 let desktopPublished: DesktopPublished | null = null
 let desktops = 0
 let watched = new Set<string>()
@@ -1046,6 +1066,10 @@ const tick = () => {
     events.push({ type: 'serverSettingsChanged', settings })
   }
   publishedSettings = settings
+  const inbox = currentInbox(Date.now())
+  if (publishedInbox !== null && !sameView(publishedInbox, inbox)) events.push({ type: 'inboxChanged', inbox })
+  publishedInbox = inbox
+  publishSchedules()
   if (desktops > 0) {
     const desktop = diffDesktop(desktopPublished, desktopInput(watched))
     desktopPublished = desktop.next
@@ -1055,11 +1079,26 @@ const tick = () => {
     ipc.remotePublish(events).catch((error: unknown) => console.error('Remote publish failed', error))
 }
 
+// Next runs come from the scheduler in Rust, so the list is published on its own once they arrive.
+const publishSchedules = () => {
+  const pass = ++schedulesPass
+  scheduleViews()
+    .then((schedules) => {
+      if (pass !== schedulesPass || timer === null) return
+      const json = JSON.stringify(schedules)
+      const changed = publishedSchedules !== null && publishedSchedules !== json
+      publishedSchedules = json
+      return changed ? ipc.remotePublish([{ type: 'schedulesChanged', schedules }]) : undefined
+    })
+    .catch((error: unknown) => console.error('Remote publish failed', error))
+}
+
 // Runs only while a phone is connected, so the desktop does no remote work otherwise.
 const startPublisher = () => {
   if (timer !== null) return
   published = diffPublished(emptyPublished(), publishInput(), nextEpoch).next
   publishedSettings = currentServerSettings()
+  publishedInbox = currentInbox(Date.now())
   const markDirty = () => {
     dirty = true
   }
@@ -1068,9 +1107,11 @@ const startPublisher = () => {
     useApprovals.subscribe(markDirty),
     useQuestions.subscribe(markDirty),
     useProviders.subscribe(markDirty),
-    useSettings.subscribe(markDirty)
+    useSettings.subscribe(markDirty),
+    useSchedules.subscribe(markDirty)
   ]
   timer = setInterval(tick, PUBLISH_INTERVAL_MS)
+  publishSchedules()
 }
 
 const stopPublisher = () => {
@@ -1080,6 +1121,8 @@ const stopPublisher = () => {
   stopListening = []
   published = emptyPublished()
   publishedSettings = null
+  publishedInbox = null
+  publishedSchedules = null
   desktopPublished = null
 }
 

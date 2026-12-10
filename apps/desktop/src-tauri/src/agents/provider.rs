@@ -38,6 +38,10 @@ pub trait Provider: Sync {
     }
     fn capabilities(&self) -> Capabilities;
     fn install_hint(&self) -> &'static str;
+    // A kind added after release starts switched off, so a CLI the user never installed stays out of the pickers.
+    fn enabled_by_default(&self) -> bool {
+        true
+    }
     fn default_config_dir(&self, home: &Path) -> PathBuf;
     // The variables a custom config folder sets; the first one names the setting in the UI.
     fn config_env(&self, dir: &str) -> Vec<(&'static str, String)>;
@@ -60,6 +64,16 @@ pub fn provider(kind: AgentKind) -> &'static dyn Provider {
         AgentKind::OpenCode => &super::opencode::Kind,
         AgentKind::Gemini => &super::gemini::Kind,
         AgentKind::Muse => &super::muse::Kind,
+        AgentKind::Cursor => &super::acp::kinds::CURSOR,
+        AgentKind::Qwen => &super::acp::kinds::QWEN,
+        AgentKind::Minimax => &super::acp::kinds::MINIMAX,
+        AgentKind::Grok => &super::acp::kinds::GROK,
+        AgentKind::Kiro => &super::acp::kinds::KIRO,
+        AgentKind::Kimi => &super::acp::kinds::KIMI,
+        AgentKind::Cline => &super::acp::kinds::CLINE,
+        AgentKind::Pi => &super::acp::kinds::PI,
+        AgentKind::Ollama => &super::ollama::Kind,
+        AgentKind::Custom => &super::acp::kinds::CustomKind,
     }
 }
 
@@ -74,11 +88,15 @@ pub struct Runtime {
 
 impl Runtime {
     pub fn bare(reference: &InstanceRef) -> Self {
+        let env = match reference.provider {
+            AgentKind::Ollama => super::ollama::claude_env(super::ollama::DEFAULT_BASE_URL),
+            _ => Vec::new(),
+        };
         Self {
             reference: reference.clone(),
             program: provider(reference.provider).program().to_string(),
             launch_args: Vec::new(),
-            env: Vec::new(),
+            env,
         }
     }
 
@@ -178,6 +196,21 @@ mod tests {
             env(&claude.command()),
             [("CLAUDE_CONFIG_DIR".to_string(), Some("/c".to_string()))]
         );
+    }
+
+    #[test]
+    fn an_ollama_ref_without_an_instance_still_runs_against_ollama() {
+        let command = Runtime::bare(&InstanceRef::new(AgentKind::Ollama, None)).command();
+        assert_eq!(command.as_std().get_program(), "claude");
+        let env = env(&command);
+        assert!(env.contains(&(
+            "ANTHROPIC_BASE_URL".to_string(),
+            Some("http://localhost:11434".to_string())
+        )));
+        assert!(env.contains(&(
+            "ANTHROPIC_AUTH_TOKEN".to_string(),
+            Some("ollama".to_string())
+        )));
     }
 
     #[test]

@@ -3,7 +3,9 @@ pub mod envelope;
 pub mod errors;
 pub mod events;
 pub mod git;
+pub mod inbox;
 pub mod pull_requests;
+pub mod schedules;
 pub mod settings;
 pub mod views;
 
@@ -44,4 +46,6 @@ pub mod capability {
     pub const WORKTREE: &str = "worktree.v1";
     pub const PULL_REQUESTS: &str = "pullRequests.v1";
     pub const GIT: &str = "git.v1";
+    pub const INBOX: &str = "inbox.v1";
+    pub const SCHEDULES: &str = "schedules.v1";
 }

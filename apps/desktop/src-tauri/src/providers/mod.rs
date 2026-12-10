@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use tauri::State;
 
 use crate::agents::provider::{Capabilities, Runtime, provider};
-use crate::agents::{AgentKind, InstanceRef};
+use crate::agents::{AgentKind, InstanceRef, ollama};
 use crate::error::{AppError, AppResult, blocking};
 
 const FILE: &str = "providers.json";
@@ -70,6 +70,12 @@ pub struct Instance {
     pub models: ModelPrefs,
     #[serde(default = "yes")]
     pub usage_access: bool,
+    // A built-in icon name, or an uploaded image as a data URL; custom agents only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    // The Ollama server, normalised by `ollama::parse_base_url`; None is the default local one. Ollama only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_url: Option<String>,
 }
 
 impl Instance {
@@ -79,13 +85,15 @@ impl Instance {
             kind,
             display_name: provider(kind).label().to_string(),
             color: None,
-            enabled: true,
+            enabled: provider(kind).enabled_by_default(),
             binary_path: None,
             config_dir: None,
             launch_args: Vec::new(),
             env: Vec::new(),
             models: ModelPrefs::default(),
             usage_access: true,
+            icon: None,
+            base_url: None,
         }
     }
 
@@ -115,6 +123,10 @@ pub struct InstanceDraft {
     pub launch_args: Vec<String>,
     #[serde(default = "yes")]
     pub usage_access: bool,
+    #[serde(default)]
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub base_url: Option<String>,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -151,6 +163,7 @@ pub struct InstanceStatus {
     pub install_hint: String,
     // Unix milliseconds.
     pub checked_at: i64,
+    pub ollama: Option<ollama::OllamaStatus>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -358,11 +371,12 @@ impl Providers {
                 .position(|instance| instance.id == id)
                 .ok_or_else(|| AppError::msg("That provider instance no longer exists"))?;
             let kind = instances[index].kind;
-            if instances
-                .iter()
-                .filter(|instance| instance.kind == kind)
-                .count()
-                == 1
+            if kind != AgentKind::Custom
+                && instances
+                    .iter()
+                    .filter(|instance| instance.kind == kind)
+                    .count()
+                    == 1
             {
                 return Err(AppError::msg(format!(
                     "{} needs at least one instance",
@@ -387,6 +401,14 @@ impl Providers {
     pub fn set_env(&self, id: &str, vars: Vec<EnvVarInput>) -> AppResult<Instance> {
         self.writable()?;
         let current = self.get(id)?;
+        if current.kind == AgentKind::Ollama
+            && let Some(var) = vars.iter().find(|var| ollama::sets_variable(&var.name))
+        {
+            return Err(AppError::msg(format!(
+                "{} is set by the app for Ollama; change the server address instead",
+                var.name
+            )));
+        }
         let next = next_env(&current.env, &vars)?;
         let mut added = Vec::new();
         let written = vars
@@ -442,7 +464,16 @@ impl Providers {
     }
 }
 
-fn runtime_of(instance: &Instance, env: Vec<(String, String)>) -> Runtime {
+// Ollama's variables come last, so they win over any the instance sets itself.
+fn runtime_of(instance: &Instance, mut env: Vec<(String, String)>) -> Runtime {
+    if instance.kind == AgentKind::Ollama {
+        env.extend(ollama::claude_env(
+            instance
+                .base_url
+                .as_deref()
+                .unwrap_or(ollama::DEFAULT_BASE_URL),
+        ));
+    }
     Runtime {
         reference: instance.reference(),
         program: instance
@@ -482,12 +513,31 @@ fn apply_draft(instance: &mut Instance, draft: InstanceDraft) -> AppResult<()> {
         .binary_path
         .map(|path| path.trim().to_string())
         .filter(|path| !path.is_empty());
-    if binary_path
+    // A custom agent's program may be a bare name found on PATH, like any launch command.
+    if instance.kind == AgentKind::Custom {
+        if binary_path.is_none() {
+            return Err(AppError::msg(
+                "Enter the command that starts the agent in ACP mode",
+            ));
+        }
+    } else if binary_path
         .as_deref()
         .is_some_and(|path| !Path::new(path).is_absolute())
     {
         return Err(AppError::msg("The binary path must be absolute"));
     }
+    let icon = draft.icon.filter(|icon| !icon.is_empty());
+    if let Some(icon) = &icon
+        && !valid_icon(icon)
+    {
+        return Err(AppError::msg("That icon cannot be used"));
+    }
+    let base_url = match draft.base_url.as_deref().map(str::trim) {
+        Some(url) if instance.kind == AgentKind::Ollama && !url.is_empty() => {
+            Some(ollama::parse_base_url(url)?)
+        }
+        _ => None,
+    };
     let config_dir = match draft.config_dir.as_deref().map(str::trim) {
         None | Some("") => None,
         Some(dir) => Some(crate::providers::accounts::normalize_config_dir(dir)?),
@@ -510,7 +560,27 @@ fn apply_draft(instance: &mut Instance, draft: InstanceDraft) -> AppResult<()> {
         .filter(|arg| !arg.is_empty())
         .collect();
     instance.usage_access = draft.usage_access;
+    if instance.kind == AgentKind::Custom {
+        instance.icon = icon;
+    }
+    if instance.kind == AgentKind::Ollama {
+        instance.base_url = base_url;
+    }
     Ok(())
+}
+
+const ICON_DATA_LIMIT: usize = 200_000;
+
+fn valid_icon(icon: &str) -> bool {
+    let is_name = icon.len() <= 40
+        && icon
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+    let is_image = icon.len() <= ICON_DATA_LIMIT
+        && ["png", "jpeg", "webp", "gif"]
+            .iter()
+            .any(|format| icon.starts_with(&format!("data:image/{format};base64,")));
+    is_name || is_image
 }
 
 fn valid_env_name(name: &str) -> bool {
@@ -621,7 +691,7 @@ fn migrate(stored: Option<&Value>, legacy: Option<&Value>) -> (Vec<Instance>, Ve
         instances.extend(legacy_instances(legacy));
     }
     for kind in AgentKind::ALL {
-        if !instances.iter().any(|instance| instance.kind == kind) {
+        if kind != AgentKind::Custom && !instances.iter().any(|instance| instance.kind == kind) {
             let position = instances
                 .iter()
                 .position(|instance| kind_rank(instance.kind) > kind_rank(kind))
@@ -652,6 +722,7 @@ fn legacy_instances(legacy: Option<&Value>) -> Vec<Instance> {
         .collect();
     let mut instances: Vec<Instance> = AgentKind::ALL
         .into_iter()
+        .filter(|kind| *kind != AgentKind::Custom)
         .map(Instance::default_for)
         .collect();
     for account in accounts
@@ -713,7 +784,7 @@ fn now_millis() -> i64 {
         .unwrap_or_default()
 }
 
-fn resolve_binary(program: &str) -> Option<PathBuf> {
+pub(crate) fn resolve_binary(program: &str) -> Option<PathBuf> {
     let path = Path::new(program);
     if path.is_absolute() {
         return path.is_file().then(|| path.to_path_buf());
@@ -784,6 +855,13 @@ async fn detect(instance: Instance) -> InstanceStatus {
                 signed_in: false,
             })
     };
+    let ollama = match instance.kind {
+        AgentKind::Ollama => Some(ollama::probe(ollama::base_url_of(&runtime.env)).await),
+        _ => None,
+    };
+    if let Some(ollama) = &ollama {
+        return ollama_status(&instance, binary, version, ollama.clone());
+    }
     let state = if !instance.enabled {
         InstanceState::Disabled
     } else if binary.is_none() {
@@ -809,6 +887,47 @@ async fn detect(instance: Instance) -> InstanceStatus {
             .flatten(),
         install_hint: kind.install_hint().to_string(),
         checked_at: now_millis(),
+        ollama: None,
+    }
+}
+
+// Ollama needs no sign-in, so its "sign-in" is getting the server running with a model: the command for the next
+// step rides in `sign_in_command`, and the wizard waits for it like for a sign-in.
+fn ollama_status(
+    instance: &Instance,
+    binary: Option<PathBuf>,
+    version: Option<String>,
+    ollama: ollama::OllamaStatus,
+) -> InstanceStatus {
+    let ready = ollama.setup == ollama::Setup::Ready;
+    let (state, install_hint) = if !instance.enabled {
+        (InstanceState::Disabled, None)
+    } else if binary.is_none() {
+        (InstanceState::NotInstalled, None)
+    } else if ollama.setup == ollama::Setup::NotInstalled {
+        (
+            InstanceState::NotInstalled,
+            Some(ollama.install_hint.clone()),
+        )
+    } else if ready {
+        (InstanceState::Authenticated, None)
+    } else {
+        (InstanceState::NotSignedIn, None)
+    };
+    InstanceStatus {
+        id: instance.id.clone(),
+        state,
+        binary: binary.map(|binary| binary.to_string_lossy().into_owned()),
+        version,
+        signed_in: ready,
+        email: None,
+        plan: None,
+        sign_in_command: ollama.next_command.clone(),
+        sign_out_command: None,
+        install_hint: install_hint
+            .unwrap_or_else(|| provider(instance.kind).install_hint().to_string()),
+        checked_at: now_millis(),
+        ollama: Some(ollama),
     }
 }
 
@@ -1008,7 +1127,16 @@ mod tests {
                 "codex:default",
                 "opencode:default",
                 "gemini:default",
-                "muse:default"
+                "muse:default",
+                "cursor:default",
+                "qwen:default",
+                "minimax:default",
+                "grok:default",
+                "kiro:default",
+                "kimi:default",
+                "cline:default",
+                "pi:default",
+                "ollama:default"
             ]
         );
         assert_eq!(instances[1].display_name, "work@example.com");
@@ -1019,6 +1147,12 @@ mod tests {
         assert_eq!(instances[0].models.favorites, ["opus"]);
         assert_eq!(instances[1].models.favorites, ["sonnet"]);
         assert_eq!(instances[2].models.favorites, ["gpt-6-luna"]);
+        assert!(instances[5].enabled, "Muse keeps the switch it always had");
+        assert!(
+            !instances[6].enabled,
+            "ACP agents added later start switched off"
+        );
+        assert!(!instances[14].enabled, "Ollama starts switched off");
 
         let stored = json!({ "version": 1, "instances": instances });
         let (again, _, changed) = migrate(Some(&stored), Some(&legacy_state()));
@@ -1034,7 +1168,7 @@ mod tests {
         ] });
         let (instances, _, changed) = migrate(Some(&stored), None);
         assert!(changed);
-        assert_eq!(instances.len(), 5);
+        assert_eq!(instances.len(), 14);
         assert!(!instances[1].enabled);
         assert!(instances[0].usage_access);
         assert_eq!(instances[2].kind, AgentKind::OpenCode);
@@ -1072,7 +1206,7 @@ mod tests {
         std::fs::write(dir.path().join(FILE), b"{ \"instances\": [ trunc").unwrap();
         let providers = Providers::default();
         providers.init(dir.path());
-        assert_eq!(providers.list().unwrap().len(), 5);
+        assert_eq!(providers.list().unwrap().len(), 14);
         let names: Vec<String> = std::fs::read_dir(dir.path())
             .unwrap()
             .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
@@ -1091,13 +1225,13 @@ mod tests {
     #[test]
     fn unreadable_entries_survive_a_save_and_newer_files_are_not_overwritten() {
         let dir = tempfile::tempdir().unwrap();
-        let future = json!({ "id": "pi:1", "kind": "pi", "displayName": "Pi" });
+        let future = json!({ "id": "later:1", "kind": "later", "displayName": "Later" });
         let stored = json!({ "version": 1, "instances": [
             { "id": "claude:default", "kind": "claude", "displayName": "Claude" }, future.clone()] });
         std::fs::write(dir.path().join(FILE), stored.to_string()).unwrap();
         let providers = Providers::default();
         providers.init(dir.path());
-        assert_eq!(providers.list().unwrap().len(), 5);
+        assert_eq!(providers.list().unwrap().len(), 14);
         providers
             .set_models("claude:default", ModelPrefs::default())
             .unwrap();
@@ -1119,6 +1253,131 @@ mod tests {
             std::fs::read_to_string(dir.path().join(FILE)).unwrap(),
             newer.to_string()
         );
+    }
+
+    #[test]
+    fn custom_agents_take_a_command_on_path_and_need_no_default_instance() {
+        let dir = tempfile::tempdir().unwrap();
+        let providers = Providers::default();
+        providers.init(dir.path());
+        assert!(
+            !providers
+                .list()
+                .unwrap()
+                .iter()
+                .any(|instance| instance.kind == AgentKind::Custom)
+        );
+        let draft = |binary: Option<&str>, icon: Option<&str>| InstanceDraft {
+            kind: AgentKind::Custom,
+            display_name: "Goose".into(),
+            color: None,
+            enabled: true,
+            binary_path: binary.map(str::to_string),
+            config_dir: None,
+            launch_args: vec!["acp".into()],
+            usage_access: false,
+            icon: icon.map(str::to_string),
+            base_url: None,
+        };
+        assert!(providers.create(draft(None, None)).is_err());
+        assert!(
+            providers
+                .create(draft(Some("goose"), Some("<svg onload=x>")))
+                .is_err()
+        );
+        let created = providers.create(draft(Some("goose"), Some("bot"))).unwrap();
+        assert!(created.id.starts_with("custom:"));
+        assert_eq!(created.icon.as_deref(), Some("bot"));
+        let runtime = runtime_of(&created, Vec::new());
+        assert_eq!(runtime.program, "goose");
+        assert_eq!(runtime.launch_args, ["acp"]);
+        providers.delete(&created.id).unwrap();
+    }
+
+    #[test]
+    fn ollama_instances_point_claude_code_at_their_server() {
+        let dir = tempfile::tempdir().unwrap();
+        let providers = Providers::default();
+        providers.init(dir.path());
+        let draft = |base_url: Option<&str>| InstanceDraft {
+            kind: AgentKind::Ollama,
+            display_name: "GPU box".into(),
+            color: None,
+            enabled: true,
+            binary_path: None,
+            config_dir: None,
+            launch_args: Vec::new(),
+            usage_access: false,
+            icon: None,
+            base_url: base_url.map(str::to_string),
+        };
+        assert!(providers.create(draft(Some("file:///etc/passwd"))).is_err());
+        assert!(providers.create(draft(Some("gpu.lan:11434"))).is_err());
+        let created = providers
+            .create(draft(Some(" http://gpu.lan:11434/ ")))
+            .unwrap();
+        assert_eq!(created.base_url.as_deref(), Some("http://gpu.lan:11434"));
+
+        let runtime = runtime_of(
+            &created,
+            vec![(
+                "ANTHROPIC_BASE_URL".into(),
+                "https://api.anthropic.com".into(),
+            )],
+        );
+        assert_eq!(runtime.program, "claude");
+        assert_eq!(ollama::base_url_of(&runtime.env), "http://gpu.lan:11434");
+        let env = runtime
+            .command()
+            .as_std()
+            .get_envs()
+            .map(|(name, value)| {
+                (
+                    name.to_string_lossy().into_owned(),
+                    value.map(|value| value.to_string_lossy().into_owned()),
+                )
+            })
+            .collect::<Vec<_>>();
+        for (name, value) in [
+            ("ANTHROPIC_BASE_URL", "http://gpu.lan:11434"),
+            ("ANTHROPIC_AUTH_TOKEN", "ollama"),
+            ("ANTHROPIC_API_KEY", ""),
+        ] {
+            assert!(
+                env.contains(&(name.to_string(), Some(value.to_string()))),
+                "{name}"
+            );
+        }
+        assert!(env.contains(&("CLAUDE_CONFIG_DIR".to_string(), None)));
+
+        let default = providers
+            .find(&InstanceRef::new(AgentKind::Ollama, None))
+            .unwrap();
+        assert_eq!(default.base_url, None);
+        assert_eq!(
+            ollama::base_url_of(&runtime_of(&default, Vec::new()).env),
+            ollama::DEFAULT_BASE_URL
+        );
+        let edited = providers.edit(&created.id, draft(None)).unwrap();
+        assert_eq!(edited.base_url, None);
+
+        let refused = providers.set_env(
+            &created.id,
+            vec![EnvVarInput {
+                name: "ANTHROPIC_AUTH_TOKEN".into(),
+                value: Some("sk-real".into()),
+                secret: false,
+            }],
+        );
+        assert!(refused.is_err());
+        let codex = providers
+            .create(InstanceDraft {
+                kind: AgentKind::Codex,
+                display_name: "Codex 2".into(),
+                ..draft(Some("http://ignored:1"))
+            })
+            .unwrap();
+        assert_eq!(codex.base_url, None, "only Ollama keeps an address");
     }
 
     #[test]
@@ -1150,7 +1409,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let providers = Providers::default();
         providers.init(dir.path());
-        assert_eq!(providers.list().unwrap().len(), 5);
+        assert_eq!(providers.list().unwrap().len(), 14);
         let created = providers
             .create(InstanceDraft {
                 kind: AgentKind::OpenCode,
@@ -1161,6 +1420,8 @@ mod tests {
                 config_dir: Some("/tmp/oc-work/".into()),
                 launch_args: vec!["--log-level".into(), "".into(), "WARN".into()],
                 usage_access: false,
+                icon: None,
+                base_url: None,
             })
             .unwrap();
         assert!(created.id.starts_with("opencode:"));
@@ -1247,6 +1508,8 @@ mod tests {
                         config_dir: None,
                         launch_args: Vec::new(),
                         usage_access: true,
+                        icon: None,
+                        base_url: None,
                     }
                 )
                 .is_err()

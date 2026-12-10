@@ -122,7 +122,8 @@ export const useProviders = create<ProvidersStore>()((set, get) => ({
       const changed =
         next.enabled !== current.enabled ||
         next.binaryPath !== current.binaryPath ||
-        next.configDir !== current.configDir
+        next.configDir !== current.configDir ||
+        next.baseUrl !== current.baseUrl
       set((state) => ({
         instances: isLatest() ? replaced(state.instances, next) : state.instances,
         ...(changed
@@ -304,7 +305,7 @@ const watchSignIn = (instance: ProviderInstance) => {
     if (isSignedIn(status)) {
       watching.delete(instance.id)
       const { displayName } = instance
-      toast.success(t`${displayName} is signed in`, {
+      toast.success(status?.ollama ? t`${displayName} is ready` : t`${displayName} is signed in`, {
         description: status?.email ?? undefined,
         action: { label: t`Open Providers`, onClick: () => useSettingsDialog.getState().open('accounts') }
       })
@@ -318,7 +319,8 @@ const watchSignIn = (instance: ProviderInstance) => {
 // The settings dialog closes so the terminal tab can take the keyboard; the sign-in is checked in the background.
 export const signInInTerminal = (instance: ProviderInstance, command: string) => {
   const { displayName } = instance
-  openCommandTab(t`Sign in · ${displayName}`, null, commandTabKey(), `${command}\r`, (activity) => {
+  const title = instance.kind === 'ollama' ? t`Set up · ${displayName}` : t`Sign in · ${displayName}`
+  openCommandTab(title, null, commandTabKey(), `${command}\r`, (activity) => {
     if (activity !== 'running')
       void useProviders
         .getState()

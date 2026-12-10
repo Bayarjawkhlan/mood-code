@@ -1,4 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useNavigate } from '@tanstack/react-router'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
@@ -6,8 +7,8 @@ import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, Thread } from '@/features/workspace/types'
 import { listOrderAt, paletteProjects } from '@/features/workspace/utils'
-import { MAX_SPLITS } from '../constants'
 import { useSplits } from '../store'
+import { hasRoomForSplit, notEnoughRoom } from '../utils'
 
 type Group = { key: string; project: Project | null; threads: Array<Thread> }
 
@@ -26,6 +27,8 @@ const groupByProject = (threads: Array<Thread>, projects: Array<Project>): Array
 
 export const SplitThreadPicker = () => {
   const { t } = useLingui()
+  const navigate = useNavigate()
+
   const isOpen = useSplits((state) => state.isPickerOpen)
   const setOpen = useSplits((state) => state.setPickerOpen)
   const openInSplit = useSplits((state) => state.openInSplit)
@@ -35,7 +38,8 @@ export const SplitThreadPicker = () => {
 
   const shown = new Set(shownKey.split(','))
   const candidates = threads.filter(
-    (thread) => thread.settledAt === null && thread.archivedAt === null && !shown.has(thread.id)
+    (thread) =>
+      thread.schedule === undefined && thread.settledAt === null && thread.archivedAt === null && !shown.has(thread.id)
   )
   const groups = groupByProject(candidates, projects)
 
@@ -43,7 +47,13 @@ export const SplitThreadPicker = () => {
 
   const handleChoose = (threadId: string) => {
     setOpen(false)
-    if (useSplits.getState().splits.length < MAX_SPLITS) openInSplit(threadId)
+    if (!hasRoomForSplit()) {
+      notEnoughRoom()
+      return
+    }
+    openInSplit(threadId)
+    // From a full page or the new thread page the splits are not on screen until the URL names the thread.
+    void navigate({ to: '/threads/$threadId', params: { threadId } })
   }
 
   return (

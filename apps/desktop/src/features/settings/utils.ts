@@ -1,11 +1,10 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
-import { parseCustomFormatters, parseFormatterTools } from '@/features/formatter/store'
+import { parseCustomFormatters, parseFormatterTools } from '@/features/formatter/utils'
 import type { ModelChoice } from '@/features/models/types'
 import { MAX_SOUND_VOLUME, NOTIFICATION_SOUNDS } from '@/features/notifications/constants'
 import { migrateNotificationMode } from '@/features/notifications/rules'
-import { parseSavedPrompts } from '@/features/saved-prompts/library'
 import { parseScmProviders } from '@/features/source-control/store'
 import { parseUserThemes } from '@/features/themes/utils'
 import {
@@ -27,18 +26,28 @@ import {
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
+  FAST_SCROLL_SPEED_OPTIONS,
   FONT_FALLBACKS,
   INTERFACE_FONT_SIZES,
+  KEEP_LOADED_OPTIONS,
   LANGUAGE_OPTIONS,
   LEGACY_ACCESS,
+  OPTION_AS_ALT_OPTIONS,
+  PAGE_LINKS,
   QUIT_OPTIONS,
+  SCROLLBACK_OPTIONS,
+  SCROLL_SPEED_OPTIONS,
   SEND_WITH_OPTIONS,
   SETTINGS_SECTIONS,
+  SILENCE_STOP_OPTIONS,
+  TERMINAL_GPU_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
   USAGE_DISPLAY_OPTIONS,
-  VOICE_LANGUAGE_CODES
+  VOICE_LANGUAGE_CODES,
+  VOICE_MODELS,
+  WORKTREE_INACTIVE_DAYS
 } from './constants'
 import { DEFAULT_SETTINGS, useSettings } from './store'
 import type { CommitAgent, Settings, SettingsField, SettingsRowDef, SettingsSection, SettingsSectionDef } from './types'
@@ -63,6 +72,11 @@ export const navGroups = () =>
     []
   )
 
+export const searchPageLinks = (query: string) => {
+  const needle = query.trim().toLowerCase()
+  return PAGE_LINKS.filter((link) => [link.label, link.keywords].some((text) => searchText(text).includes(needle)))
+}
+
 export const searchRows = (query: string) => {
   const needle = query.trim().toLowerCase()
   return SETTINGS_SECTIONS.map((entry) => {
@@ -84,13 +98,16 @@ export const searchRows = (query: string) => {
 }
 
 export const rowGroups = (rows: ReadonlyArray<SettingsRowDef>) =>
-  rows.reduce<Array<{ label: MessageDescriptor | null; rows: Array<SettingsRowDef> }>>((groups, row) => {
-    const label = row.group ?? null
-    const last = groups.at(-1)
-    if (last && last.label?.id === label?.id) last.rows.push(row)
-    else groups.push({ label, rows: [row] })
-    return groups
-  }, [])
+  rows.reduce<Array<{ label: MessageDescriptor | null; note: MessageDescriptor | null; rows: Array<SettingsRowDef> }>>(
+    (groups, row) => {
+      const label = row.group ?? null
+      const last = groups.at(-1)
+      if (last && last.label?.id === label?.id) last.rows.push(row)
+      else groups.push({ label, note: row.groupNote ?? null, rows: [row] })
+      return groups
+    },
+    []
+  )
 
 const pick = (source: Settings, fields: Array<SettingsField>) =>
   Object.fromEntries(fields.map((field) => [field, source[field]])) as Partial<Settings>
@@ -211,12 +228,19 @@ const clampVolume = (value: unknown) =>
 export const clampSettleDays = (value: number) =>
   Math.min(AUTO_SETTLE_DAYS.max, Math.max(AUTO_SETTLE_DAYS.min, Math.round(value)))
 
+export const clampInactiveDays = (value: number) =>
+  Math.min(WORKTREE_INACTIVE_DAYS.max, Math.max(WORKTREE_INACTIVE_DAYS.min, Math.round(value)))
+
 export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
   const { notifySound, quitMode, threadTimes, timeFormat, language, chatWidth, sendWith, toolCalls } = DEFAULT_SETTINGS
   const { diffLayout } = DEFAULT_SETTINGS
   const { diffContext, diffColors, usageDisplay } = DEFAULT_SETTINGS
+  const { terminalOptionAsAlt, terminalScrollSpeed, terminalFastScrollSpeed, terminalScrollback, terminalGpu } =
+    DEFAULT_SETTINGS
+  const { voiceModel, voiceSilenceStop, voiceKeepLoaded } = DEFAULT_SETTINGS
   const fontSize = INTERFACE_FONT_SIZES.find((size) => size === stored.interfaceFontSize)
   const days = stored.autoSettleDays
+  const inactiveDays = stored.worktreeInactiveDays
   const font = typeof stored.codeFontFamily === 'string' ? stored.codeFontFamily.trim() : ''
   const uiFont = typeof stored.interfaceFontFamily === 'string' ? stored.interfaceFontFamily.trim() : ''
   return {
@@ -242,16 +266,31 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     diffWordWrap: typeof stored.diffWordWrap === 'boolean' ? stored.diffWordWrap : stored.editorWordWrap === true,
     usageDisplay: optionOr(stored.usageDisplay, USAGE_DISPLAY_OPTIONS, usageDisplay),
     snoozePresets: parseSnoozePresets(stored.snoozePresets),
+    terminalOptionAsAlt: optionOr(stored.terminalOptionAsAlt, OPTION_AS_ALT_OPTIONS, terminalOptionAsAlt),
+    terminalScrollSpeed: optionOr(stored.terminalScrollSpeed, SCROLL_SPEED_OPTIONS, terminalScrollSpeed),
+    terminalFastScrollSpeed: optionOr(
+      stored.terminalFastScrollSpeed,
+      FAST_SCROLL_SPEED_OPTIONS,
+      terminalFastScrollSpeed
+    ),
+    terminalScrollback: optionOr(stored.terminalScrollback, SCROLLBACK_OPTIONS, terminalScrollback),
+    terminalGpu: optionOr(stored.terminalGpu, TERMINAL_GPU_OPTIONS, terminalGpu),
+    voiceModel: VOICE_MODELS.some((model) => model.id === stored.voiceModel) ? String(stored.voiceModel) : voiceModel,
+    voiceSilenceStop: optionOr(stored.voiceSilenceStop, SILENCE_STOP_OPTIONS, voiceSilenceStop),
+    voiceKeepLoaded: optionOr(stored.voiceKeepLoaded, KEEP_LOADED_OPTIONS, voiceKeepLoaded),
     interfaceFontSize: fontSize ?? DEFAULT_SETTINGS.interfaceFontSize,
     autoSettleDays:
       typeof days === 'number' && Number.isFinite(days) ? clampSettleDays(days) : DEFAULT_SETTINGS.autoSettleDays,
+    worktreeInactiveDays:
+      typeof inactiveDays === 'number' && Number.isFinite(inactiveDays)
+        ? clampInactiveDays(inactiveDays)
+        : DEFAULT_SETTINGS.worktreeInactiveDays,
     codeFontFamily: font || DEFAULT_CODE_FONT,
     interfaceFontFamily: uiFont || DEFAULT_INTERFACE_FONT,
     userThemes: parseUserThemes(stored.userThemes),
     customFormatters: parseCustomFormatters(stored.customFormatters),
     disabledFormatters: parseFormatterTools(stored.disabledFormatters),
-    scmProviders: parseScmProviders(stored.scmProviders),
-    savedPrompts: parseSavedPrompts(stored.savedPrompts)
+    scmProviders: parseScmProviders(stored.scmProviders)
   } satisfies Partial<Settings>
 }
 

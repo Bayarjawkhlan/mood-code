@@ -2,13 +2,14 @@
 
 Inside `src/`, a file goes in the folder that owns its job.
 
-- `routes/`: TanStack Router file routes. The route file is the page. `__root.tsx` is the app shell: the
-  resizable panels (left sidebar, outlet, editor with the bottom panel under it, right sidebar), the shortcut handler,
-  app-wide dialogs and effects. Settings is a dialog (`features/settings`), not a route.
+- `routes/`: TanStack Router file routes. The route file is the page. `__root.tsx` is the app shell: the activity
+  bar, then either a full page's outlet or the resizable panels (left sidebar, the splits card around the outlet,
+  editor with the bottom panel under it, right sidebar), the shortcut handler, app-wide dialogs and effects. Settings is a dialog (`features/settings`), not a route.
 - `routes/threads/route.tsx` is a layout route: it renders the thread splits (`features/splits`) from the store. Its
-  children (`$threadId`, `$threadId_.$subThreadId`, `inbox`, `schedules`, `schedules_.$scheduleId`) have no component; the
-  URL only says what the focused split shows.
-- `features/shell/`: the window chrome: title row, top bar, app mark, and the layout store (panel visibility, widths).
+  children (`$threadId`, `$threadId_.$subThreadId`) have no component; the URL only says what the focused split shows.
+  Splits hold threads only; pages are activity bar entries (`PAGES` in `features/shell/constants.ts`).
+- `features/shell/`: the window chrome: activity bar, title row, panel toggles, page header, app mark, the pages
+  list, and the layout store (panel visibility, widths, Workspace or Inbox).
 - `features/<feature>/`: feature-owned UI, state, types and helpers.
 - `components/ui/`: vendored shadcn components. Edit only to fix a real bug in one.
 - `lib/`: framework-independent code: `ipc.ts` (every Rust call), `persist.ts` (saving app state), `utils.ts`.

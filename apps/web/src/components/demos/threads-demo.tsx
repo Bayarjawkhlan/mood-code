@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { AgentLogo } from '@/components/agent-logo'
 import type { AgentId } from '@/components/agent-logo'
-import { Pointer, StatusDot } from '@/components/app-window'
+import { StatusDot } from '@/components/app-window'
 import { CheckIcon, TerminalIcon } from 'lucide-react'
 
 type SplitData = { agent: AgentId; model: string; title: string; lines: Array<string> }
@@ -68,7 +68,6 @@ export const ThreadsDemo = () => (
               <span className='demo-target inline-flex rounded-md bg-white px-2.5 py-1 font-medium text-black'>
                 Allow once
               </span>
-              <Pointer from={{ x: 150, y: 110 }} />
             </span>
             <span className='rounded-md border border-white/15 px-2.5 py-1 text-white'>Allow for this thread</span>
             <span className='rounded-md border border-white/15 px-2.5 py-1 text-white'>Deny</span>

@@ -13,6 +13,7 @@ use tokio::sync::Notify;
 
 use crate::app::store::user_dir;
 use crate::error::{AppError, AppResult, blocking};
+use crate::skills::scan::read_meta;
 use crate::workspace::fs::write_atomic;
 use crate::workspace::projects::is_store_id;
 
@@ -20,6 +21,8 @@ const FIRED_EVENT: &str = "schedule-fired";
 const FILES_EVENT: &str = "schedule-files-changed";
 const INSTRUCTIONS: &str = "INSTRUCTIONS.md";
 const PROPOSED: &str = "INSTRUCTIONS.proposed.md";
+// The improve turn writes here; only a turn that ended well renames it to PROPOSED, so a half-written file never shows.
+const DRAFT: &str = "INSTRUCTIONS.draft.md";
 const ROLE_FILES: [&str; 2] = ["CLAUDE.md", "AGENTS.md"];
 // Monotonic sleeps stop while the Mac sleeps, so the loop re-reads the wall clock at least this often.
 const GUARD_TICK: Duration = Duration::from_secs(60);
@@ -33,12 +36,11 @@ const ROLE: &str = "\
 This folder belongs to a Mood Code schedule. `INSTRUCTIONS.md` is the prompt an agent runs on its own at set times,
 in another folder, with no one watching.
 
-Your job here is to edit `INSTRUCTIONS.md` together with the owner:
+An agent here is asked to improve `INSTRUCTIONS.md` from one run's transcript:
 
+- Write the complete proposed instructions to `INSTRUCTIONS.draft.md` and leave `INSTRUCTIONS.md` untouched; the owner
+  applies or discards the proposal.
 - Keep it a complete, self-contained prompt: what to do, where, what to produce and when to stop.
-- Change only what the owner asks for, and say in one or two lines what you changed.
-- When asked to propose changes from a run, write the full proposed instructions to `INSTRUCTIONS.proposed.md` and
-  leave `INSTRUCTIONS.md` untouched; the owner applies or discards the proposal.
 - Do not create other files in this folder and do not run the instructions yourself.
 ";
 
@@ -423,6 +425,31 @@ fn resolve_proposal(dir: &Path, apply: bool) -> AppResult<()> {
 }
 
 #[tauri::command]
+pub async fn schedule_finish_draft(
+    app: AppHandle,
+    schedule_id: String,
+    keep: bool,
+) -> AppResult<bool> {
+    let dir = schedule_path(&app, &schedule_id)?;
+    blocking(move || finish_draft(&dir, keep)).await
+}
+
+// True when a kept draft became the proposal.
+fn finish_draft(dir: &Path, keep: bool) -> AppResult<bool> {
+    let draft = dir.join(DRAFT);
+    let result = if keep {
+        std::fs::rename(&draft, dir.join(PROPOSED))
+    } else {
+        std::fs::remove_file(&draft)
+    };
+    match result {
+        Ok(()) => Ok(keep),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error.into()),
+    }
+}
+
+#[tauri::command]
 pub async fn schedule_remove(app: AppHandle, schedule_id: String) -> AppResult<()> {
     let dir = schedule_path(&app, &schedule_id)?;
     blocking(move || match std::fs::remove_dir_all(&dir) {
@@ -442,49 +469,8 @@ pub struct ImportableTask {
     instructions: String,
 }
 
-#[derive(Default, Deserialize)]
-struct SkillMeta {
-    name: Option<String>,
-    description: Option<String>,
-}
-
-fn split_front_matter(text: &str) -> (Option<&str>, &str) {
-    let text = text.trim_start_matches('\u{feff}');
-    let Some(rest) = text
-        .strip_prefix("---\r\n")
-        .or_else(|| text.strip_prefix("---\n"))
-    else {
-        return (None, text);
-    };
-    let mut offset = 0;
-    for line in rest.split_inclusive('\n') {
-        if line.trim_end() == "---" {
-            return (Some(&rest[..offset]), &rest[offset + line.len()..]);
-        }
-        offset += line.len();
-    }
-    (None, text)
-}
-
-// Claude desktop writes values unquoted, so "description: Mondays: post" is not valid YAML; read it line by line.
-fn loose_meta(front: &str) -> SkillMeta {
-    let field = |key: &str| {
-        front.lines().find_map(|line| {
-            let value = line.strip_prefix(key)?.strip_prefix(':')?.trim();
-            Some(value.trim_matches(|c| c == '"' || c == '\'').to_owned())
-        })
-    };
-    SkillMeta {
-        name: field("name"),
-        description: field("description"),
-    }
-}
-
 fn parse_skill(folder: &str, text: &str) -> ImportableTask {
-    let (front, body) = split_front_matter(text);
-    let meta = front
-        .map(|front| yaml_serde::from_str::<SkillMeta>(front).unwrap_or_else(|_| loose_meta(front)))
-        .unwrap_or_default();
+    let (meta, body) = read_meta(text);
     let name = meta
         .name
         .map(|name| name.trim().to_owned())
@@ -894,6 +880,24 @@ mod tests {
             "new"
         );
         assert!(!dir.join(PROPOSED).exists());
+    }
+
+    #[test]
+    fn only_a_kept_draft_becomes_the_proposal() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path();
+        assert!(!finish_draft(dir, true).unwrap());
+        std::fs::write(dir.join(DRAFT), "half").unwrap();
+        assert!(!finish_draft(dir, false).unwrap());
+        assert!(!dir.join(DRAFT).exists());
+        assert!(!dir.join(PROPOSED).exists());
+        std::fs::write(dir.join(DRAFT), "whole").unwrap();
+        assert!(finish_draft(dir, true).unwrap());
+        assert_eq!(
+            std::fs::read_to_string(dir.join(PROPOSED)).unwrap(),
+            "whole"
+        );
+        assert!(!dir.join(DRAFT).exists());
     }
 
     #[test]

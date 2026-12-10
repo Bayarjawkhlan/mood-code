@@ -7,28 +7,19 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuShortcut,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
-import { savedPromptsFor } from '@/features/saved-prompts/library'
-import { runSavedCommandIn } from '@/features/saved-prompts/utils'
-import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useCommandKeys } from '@/features/shortcuts/store'
 import { formatCombo } from '@/features/shortcuts/utils'
 import { cn } from '@/lib/utils'
-import { isIdeWindow } from '@/lib/window'
-import { BookmarkIcon, Columns2Icon, PencilIcon, SettingsIcon, XIcon } from 'lucide-react'
+import { Columns2Icon, PencilIcon, XIcon } from 'lucide-react'
 import { MAX_PANES_PER_TAB, MAX_TERMINAL_TITLE_LENGTH } from '../constants'
 import type { TerminalTab as Tab } from '../types'
 import { renameTerminal } from '../utils'
 
 type TerminalTabProps = {
   tab: Tab
-  projectKey: string | null
-  root: string | null
   title: string
   isActive: boolean
   onSelect: () => void
@@ -36,19 +27,9 @@ type TerminalTabProps = {
   onClose: () => void
 }
 
-export const TerminalTab = ({
-  tab,
-  projectKey,
-  root,
-  title,
-  isActive,
-  onSelect,
-  onSplit,
-  onClose
-}: TerminalTabProps) => {
+export const TerminalTab = ({ tab, title, isActive, onSelect, onSplit, onClose }: TerminalTabProps) => {
   const { t } = useLingui()
   const splitKeys = useCommandKeys('terminal.split')
-  const savedPrompts = useSettings((state) => state.savedPrompts)
 
   const renameRequested = useRef(false)
   const [isRenaming, setIsRenaming] = useState(false)
@@ -79,7 +60,6 @@ export const TerminalTab = ({
     setIsRenaming(true)
   }
 
-  const savedCommands = savedPromptsFor(savedPrompts, 'command', projectKey)
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
@@ -141,34 +121,6 @@ export const TerminalTab = ({
           <Trans>Split Terminal</Trans>
           {splitKeys ? <ContextMenuShortcut>{formatCombo(splitKeys)}</ContextMenuShortcut> : null}
         </ContextMenuItem>
-        <ContextMenuSub>
-          <ContextMenuSubTrigger>
-            <BookmarkIcon />
-            <Trans>Run saved command</Trans>
-          </ContextMenuSubTrigger>
-          <ContextMenuSubContent className='max-w-72 min-w-40'>
-            {savedCommands.length === 0 ? (
-              <ContextMenuItem disabled>
-                <Trans>No saved commands</Trans>
-              </ContextMenuItem>
-            ) : (
-              savedCommands.map((command) => (
-                <ContextMenuItem key={command.id} onSelect={() => runSavedCommandIn(tab.activePaneId, command, root)}>
-                  <span className='truncate'>{command.name}</span>
-                </ContextMenuItem>
-              ))
-            )}
-            {isIdeWindow ? null : (
-              <>
-                <ContextMenuSeparator />
-                <ContextMenuItem onSelect={() => useSettingsDialog.getState().open('savedPrompts')}>
-                  <SettingsIcon />
-                  <Trans>Edit saved prompts…</Trans>
-                </ContextMenuItem>
-              </>
-            )}
-          </ContextMenuSubContent>
-        </ContextMenuSub>
         <ContextMenuSeparator />
         <ContextMenuItem variant='destructive' onSelect={onClose}>
           <XIcon />

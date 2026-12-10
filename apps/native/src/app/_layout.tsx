@@ -69,6 +69,7 @@ function AppStack({ theme }: { theme: Palette }) {
       <Stack.Screen name='thread/[threadId]/branches' options={sheet} />
       <Stack.Screen name='terminal/[terminalId]' options={{ headerShown: false }} />
       <Stack.Screen name='pull/index' options={{ headerShown: false }} />
+      <Stack.Screen name='schedule/[scheduleId]' options={{ headerShown: false }} />
       <Stack.Screen name='pull/file' options={{ headerShown: false }} />
       <Stack.Screen name='pull/reply' options={sheet} />
     </Stack>

@@ -32,6 +32,7 @@ import {
   remoteStop
 } from '@/features/environments/utils'
 import { baseName } from '@/features/files/paths'
+import { useMemory } from '@/features/memory/store'
 import { memoryRequestFor } from '@/features/memory/utils'
 import { capabilitiesOf, useProviders } from '@/features/models/store'
 import type { InstanceUsage, ModelChoice } from '@/features/models/types'
@@ -59,7 +60,7 @@ import type {
   UserItem
 } from '@/features/workspace/types'
 import { formatDuration, lastActivityAt, snoozeThread, threadBucket, titleFromPrompt } from '@/features/workspace/utils'
-import { createThreadWorktree, newThreadWorktree } from '@/features/worktrees/utils'
+import { createThreadWorktree, deleteWorktreeOfDeletedThread, newThreadWorktree } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
 import type {
   AgentKind,
@@ -560,6 +561,7 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
       return
     case 'memory':
       appendItem(threadId, null, { id: newId(), kind: 'memory', change: event.change, undone: false })
+      useMemory.getState().bumpRevision()
       return
     case 'exited':
       opened.delete(threadId)
@@ -602,6 +604,7 @@ export const deleteThread = (threadId: string) => {
   if (thread.limit?.resumeAt != null) void clearLimitTimer(threadId)
   const workspace = useWorkspace.getState()
   workspace.deleteThread(threadId)
+  if (thread.worktree) void deleteWorktreeOfDeletedThread(thread, interruptsBeforeClose.get(threadId))
   const { scratchPath } = thread
   if (thread.projectId !== null || scratchPath === null) return
   if (workspace.threads.some((other) => other.id !== threadId && other.scratchPath === scratchPath)) return
@@ -870,8 +873,9 @@ export const submitPrompt = (threadId: string, submission: ComposerSubmission) =
   }
   const root = threadRoot(thread)
   const prompt = toPrompt(submission, root)
+  // A schedule run has no sub-threads, so `/btw` goes to the agent as typed.
   const command =
-    capabilitiesOf(thread.agent)?.sideQuestion === true
+    thread.schedule === undefined && capabilitiesOf(thread.agent)?.sideQuestion === true
       ? new RegExp(`^/${SIDE_QUESTION_COMMAND}(?:\\s+([\\s\\S]*))?$`).exec(prompt.text)
       : null
   if (command) {
@@ -1161,7 +1165,7 @@ export const forkThread = async (threadId: string, fromItemId: string | null) =>
       id: forkId,
       scratchPath: source.projectId === null ? cwd : null,
       title: t`${sourceTitle} (fork)`,
-      // A fork is neither a schedule run nor its chat, so it shows in the list like any thread.
+      // A fork of a schedule run is a thread of its own, so it shows in the list like any thread.
       schedule: undefined,
       limit: undefined,
       externalId: info.providerSessionId,
@@ -1264,7 +1268,7 @@ const notifyTurnEnd = async (
   isLimit: boolean
 ) => {
   const thread = findThread(threadId)
-  if (!thread) return
+  if (!thread || thread.schedule?.role === 'improve') return
   const body = status === 'done' ? t`Finished` : (error?.split('\n')[0]?.trim() ?? '') || t`Failed`
   const isFocused = await notify({
     event: turnEndEvent(status, isLimit),
@@ -1280,7 +1284,7 @@ const notifyTurnEnd = async (
 
 const notifyNeedsInput = async (threadId: string, body: string) => {
   const thread = findThread(threadId)
-  if (!thread) return
+  if (!thread || thread.schedule?.role === 'improve') return
   const isFocused = await notify({
     event: 'needsInput',
     title: thread.title,
@@ -1326,20 +1330,29 @@ export const useDictation = () => {
   const [state, setState] = useState<DictationState>('idle')
   const [progress, setProgress] = useState(0)
 
-  const start = async () => {
-    const status = await ipc.voiceModelStatus()
-    if (!status.installed) {
+  const start = async (onSilence: () => void) => {
+    const settings = useSettings.getState()
+    const model = (await ipc.voiceModels()).find((entry) => entry.id === settings.voiceModel)
+    if (!model?.installed) {
       setState('downloading')
       setProgress(0)
       try {
-        await ipc.voiceModelDownload(({ downloaded, total }) => setProgress(total > 0 ? downloaded / total : 0))
+        await ipc.voiceModelDownload(settings.voiceModel, ({ downloaded, total }) =>
+          setProgress(total > 0 ? downloaded / total : 0)
+        )
       } finally {
         setState('idle')
       }
-      toast.success(t`Voice model ready. Click the microphone to dictate.`)
+      toast.success(t`Speech model ready. Click the microphone to dictate.`)
       return
     }
-    await microphone.start()
+    const silence = settings.voiceSilenceStop
+    const { fellBack } = await microphone.start({
+      deviceId: settings.voiceMicrophone,
+      silenceMs: silence === 'never' ? null : Number(silence) * 1000,
+      onSilence
+    })
+    if (fellBack) toast(t`Your chosen microphone is not connected. Recording from the system default.`)
     setState('recording')
   }
 
@@ -1348,11 +1361,13 @@ export const useDictation = () => {
     try {
       const samples = await microphone.stop()
       if (samples.length === 0) return ''
-      return await ipc.voiceTranscribe(
-        pcmToBase64(samples),
-        WHISPER_SAMPLE_RATE,
-        voiceLanguageTag(useSettings.getState().voiceLanguage)
-      )
+      const settings = useSettings.getState()
+      return await ipc.voiceTranscribe(pcmToBase64(samples), WHISPER_SAMPLE_RATE, {
+        model: settings.voiceModel,
+        language: voiceLanguageTag(settings.voiceLanguage),
+        useGpu: settings.voiceUseGpu,
+        keepLoadedMinutes: settings.voiceKeepLoaded === 'always' ? null : Number(settings.voiceKeepLoaded)
+      })
     } finally {
       setState('idle')
     }

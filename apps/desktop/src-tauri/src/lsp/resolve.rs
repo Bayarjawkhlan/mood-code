@@ -3,11 +3,11 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use crate::formatter::builtin::{is_executable, system_dirs};
-use crate::formatter::download::{Archive, Release};
+use crate::plugins::download::{Archive, Release};
 
 // npm publishes a sha512 per tarball; these sha256 values were taken from the same files after checking that sha512.
 // Bump version, url, size and sha256 together. TypeScript 7 has no tsserver, so the server stays on TypeScript 6.
-pub static SERVER: Release = Release {
+pub const SERVER_RELEASE: Release = Release {
     name: "typescript-language-server",
     version: "6.1.0",
     dir: "typescript-language-server",
@@ -17,6 +17,8 @@ pub static SERVER: Release = Release {
     size: 523_059,
     archive: Archive::NpmPackage,
 };
+
+pub static SERVER: Release = SERVER_RELEASE;
 
 pub static TYPESCRIPT: Release = Release {
     name: "TypeScript",

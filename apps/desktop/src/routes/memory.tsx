@@ -1,0 +1,151 @@
+import { Trans } from '@lingui/react/macro'
+import { useEffect, useState } from 'react'
+import { createFileRoute } from '@tanstack/react-router'
+import { usePanelRef } from 'react-resizable-panels'
+import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
+import { Button } from '@/components/ui/button'
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
+import { MemorySidebar } from '@/features/memory/components/memory-sidebar'
+import { NoteEditor } from '@/features/memory/components/note-editor'
+import { NoteView } from '@/features/memory/components/note-view'
+import { useMemory } from '@/features/memory/store'
+import { folderOptions, loadVault } from '@/features/memory/utils'
+import { useSettingsDialog } from '@/features/settings/store'
+import { RememberedPanel } from '@/features/shell/components/remembered-panel'
+import { TitleRow } from '@/features/shell/components/title-row'
+import { useLayout } from '@/features/shell/store'
+import { useHasTrafficLights } from '@/features/shell/utils'
+import { useWorkspace } from '@/features/workspace/store'
+import { localProjects } from '@/features/workspace/utils'
+import { BrainIcon } from 'lucide-react'
+
+// onEnter runs once per visit; a mount effect would run twice in development and lose the previous visit's time.
+export const Route = createFileRoute('/memory')({
+  component: Page,
+  onEnter: () => useMemory.getState().markPageOpened(Date.now())
+})
+
+const NOW_TICK_MS = 60_000
+
+function Page() {
+  const isEnabled = useMemory((state) => state.enabled)
+  const vault = useMemory((state) => state.vault)
+  const revision = useMemory((state) => state.revision)
+  const vaultDir = useMemory((state) => state.vaultDir)
+  const selectedPath = useMemory((state) => state.selectedPath)
+  const draft = useMemory((state) => state.draft)
+  const draftKey = useMemory((state) => state.draftKey)
+  const selectedFolder = useMemory((state) => state.selectedFolder)
+  const projects = useWorkspace((state) => state.projects)
+  const sidebarOpen = useLayout((state) => state.sidebarOpen)
+  const setSidebarWidth = useLayout((state) => state.setSidebarWidth)
+
+  const hasTrafficLights = useHasTrafficLights()
+  const sidebarRef = usePanelRef()
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    void loadVault()
+  }, [revision, vaultDir, projects])
+
+  useEffect(() => {
+    const handleFocus = () => void loadVault()
+    window.addEventListener('focus', handleFocus)
+    const timer = setInterval(() => setNow(Date.now()), NOW_TICK_MS)
+    return () => {
+      window.removeEventListener('focus', handleFocus)
+      clearInterval(timer)
+    }
+  }, [])
+
+  // Only a drag or a keyboard resize is remembered; a narrow window's clamped width must not replace the saved one.
+  const handleLayoutChanged = (_layout: Layout, { isUserInteraction }: LayoutChangedMeta) => {
+    const width = sidebarRef.current?.getSize().inPixels
+    if (isUserInteraction && width) setSidebarWidth(width)
+  }
+
+  if (!isEnabled) {
+    return (
+      <Empty className='h-full'>
+        <EmptyHeader>
+          <EmptyMedia variant='icon'>
+            <BrainIcon />
+          </EmptyMedia>
+          <EmptyTitle>
+            <Trans>Memory is off</Trans>
+          </EmptyTitle>
+          <EmptyDescription>
+            <Trans>Turn on Mood Code memory to keep notes about you and your projects that agents can read.</Trans>
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button variant='secondary' size='sm' onClick={() => useSettingsDialog.getState().open('memory')}>
+            <Trans>Open Settings → Memory</Trans>
+          </Button>
+        </EmptyContent>
+      </Empty>
+    )
+  }
+
+  const folders = folderOptions(vault, localProjects(projects))
+  const editedPath = draft?.kind === 'edit' ? draft.path : null
+  const note = vault?.notes.find((candidate) => candidate.path === (editedPath ?? selectedPath)) ?? null
+  const hasStrip = !sidebarOpen && hasTrafficLights
+  return (
+    <ResizablePanelGroup orientation='horizontal' className='h-full' onLayoutChanged={handleLayoutChanged}>
+      {sidebarOpen ? (
+        <>
+          <RememberedPanel id='sidebar' sizeKey='sidebarWidth' panelRef={sidebarRef} minSize={220} maxSize={480}>
+            <div className='flex h-full flex-col bg-sidebar'>
+              <TitleRow />
+              <MemorySidebar vault={vault} folders={folders} now={now} />
+            </div>
+          </RememberedPanel>
+          <ResizableHandle />
+        </>
+      ) : null}
+      <ResizablePanel id='memory' minSize={360}>
+        <div className='flex h-full min-w-0 flex-col bg-sidebar'>
+          <div data-tauri-drag-region='deep' className={hasStrip ? 'h-11 shrink-0' : 'h-2 shrink-0'} />
+          <div className='min-h-0 flex-1 px-2 pb-2'>
+            <div className='h-full min-w-0 overflow-hidden rounded-xl border bg-background'>
+              {draft?.kind === 'new' ? (
+                <NoteEditor key={draftKey} note={null} folder={draft.folder} folders={folders} />
+              ) : draft?.kind === 'edit' && note ? (
+                <NoteEditor key={draftKey} note={note} folder={note.scope} folders={folders} />
+              ) : note && vault ? (
+                <NoteView note={note} vault={vault} folders={folders} />
+              ) : (
+                <Empty className='h-full'>
+                  <EmptyHeader>
+                    <EmptyMedia variant='icon'>
+                      <BrainIcon />
+                    </EmptyMedia>
+                    <EmptyTitle>
+                      <Trans>No note open</Trans>
+                    </EmptyTitle>
+                    <EmptyDescription>
+                      <Trans>
+                        Pick a note on the left to read it, or write one yourself. Agents read these notes by their
+                        labels; the ones you write are never changed by the curator.
+                      </Trans>
+                    </EmptyDescription>
+                  </EmptyHeader>
+                  <EmptyContent>
+                    <Button
+                      size='sm'
+                      onClick={() => useMemory.getState().setDraft({ kind: 'new', folder: selectedFolder })}
+                    >
+                      <Trans>New note</Trans>
+                    </Button>
+                  </EmptyContent>
+                </Empty>
+              )}
+            </div>
+          </div>
+        </div>
+      </ResizablePanel>
+    </ResizablePanelGroup>
+  )
+}

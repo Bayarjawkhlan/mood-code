@@ -157,7 +157,7 @@ export const PickerModels = ({
                 )}
               >
                 <span className={cn('flex', row.needsNewThread && 'opacity-50')}>
-                  <AgentLogo agent={row.instance.kind} />
+                  <AgentLogo agent={row.instance.kind} icon={row.instance.icon} />
                 </span>
                 <span className='truncate'>{row.model.displayName}</span>
                 {isSelected ? <CheckIcon className='size-3.5 text-muted-foreground' /> : null}

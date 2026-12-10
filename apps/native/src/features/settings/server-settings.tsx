@@ -35,6 +35,42 @@ const TOGGLES: Record<string, ToggleText> = {
     label: msg`Let me edit the commit message first`,
     description: msg`Commit & push opens the generated message to change before it commits.`
   },
+  worktreeFromRemote: {
+    label: msg`Start from the remote branch`,
+    description: msg`Fetch first, then branch from the base branch’s tip on the remote. Without a remote, or offline, the local branch is used.`
+  },
+  worktreeDeleteWithThread: {
+    label: msg`Delete a worktree when its thread is deleted`,
+    description: msg`A worktree with uncommitted changes is never deleted, and its branch is always kept.`
+  },
+  worktreeDeleteMerged: {
+    label: msg`Delete worktrees whose branch is merged`,
+    description: msg`Merged into the default branch, here or on the remote. Checked at launch and every hour.`
+  },
+  worktreeDeleteInactive: {
+    label: msg`Delete worktrees of inactive threads`,
+    description: msg`After the days of inactivity set on the desktop. Checked at launch and every hour.`
+  },
+  prDraft: {
+    label: msg`Create as draft`,
+    description: msg`New pull requests open as drafts, so nobody is asked to review them yet.`
+  },
+  prUseTemplate: {
+    label: msg`Use the repository’s template`,
+    description: msg`When the repository has a pull request template, the description starts from it.`
+  },
+  prFillWithAgent: {
+    label: msg`Write the title and description with the commit message agent`,
+    description: msg`The agent reads the branch’s commits and changes. Without it, the commits give the text.`
+  },
+  prOpenInBrowser: {
+    label: msg`Open the pull request in the browser`,
+    description: msg`On the desktop, after creating it. Otherwise a notice links to it.`
+  },
+  keepMainUpToDate: {
+    label: msg`Keep local main up to date`,
+    description: msg`When the desktop fetches, the local default branch moves up to the remote’s, unless it has commits or uncommitted changes of its own.`
+  },
   snoozeUntilLimitReset: {
     label: msg`Snooze until limits reset`,
     description: msg`A thread stopped by a usage limit is snoozed until the limit resets.`

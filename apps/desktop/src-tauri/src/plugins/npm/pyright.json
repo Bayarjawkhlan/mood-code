@@ -1,0 +1,12 @@
+{
+ "package": "pyright",
+ "version": "1.1.414",
+ "files": [
+  {
+   "path": "node_modules/pyright",
+   "url": "https://registry.npmjs.org/pyright/-/pyright-1.1.414.tgz",
+   "integrity": "sha512-FPZZb51jepDX4eP7TEYDeNFtmE3WgwkkEcJpvH3/QmUSsj0EAy3LXu+xB4T/FWDejtsXlCfFr/rbWFjwuwuXww==",
+   "size": 4226827
+  }
+ ]
+}

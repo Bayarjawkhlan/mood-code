@@ -21,7 +21,7 @@ export const DictationButton = ({ state, progress, onClick }: DictationButtonPro
   const percent = Math.round(Math.min(1, Math.max(0, progress ?? 0)) * 100)
   const label = {
     idle: t`Dictate`,
-    downloading: t`Downloading the voice model… ${percent}%`,
+    downloading: t`Downloading the speech model… ${percent}%`,
     recording: t`Stop dictation`,
     transcribing: t`Transcribing…`
   }[state]

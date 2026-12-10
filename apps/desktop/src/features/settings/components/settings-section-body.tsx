@@ -1,12 +1,10 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Button } from '@/components/ui/button'
 import { EnvironmentsSection } from '@/features/environments/components/environments-section'
-import { FormattersSection } from '@/features/formatter/components/formatters-section'
 import { LanguageServerStatus } from '@/features/language-server/components/language-server-status'
 import { MemorySection } from '@/features/memory/components/memory-section'
 import { TestNotificationRow } from '@/features/notifications/components/test-notification-row'
 import { DevicesSection } from '@/features/remote/components/devices-section'
-import { SavedPromptsSection } from '@/features/saved-prompts/components/saved-prompts-section'
 import { KeybindingsSection } from '@/features/shortcuts/components/keybindings-section'
 import { SimulatorsSection } from '@/features/simulators/components/simulators-section'
 import { SourceControlSection } from '@/features/source-control/components/source-control-section'
@@ -17,11 +15,12 @@ import { ChartAreaIcon } from 'lucide-react'
 import type { SettingsRowDef, SettingsSectionDef } from '../types'
 import { componentOf } from '../utils'
 import { ArchiveSection } from './archive-section'
+import { PermissionsSection } from './permissions-section'
 import { ProjectsSection } from './projects-section'
 import { ProvidersSection } from './providers-section'
 import { SettingsCard, SettingsRowFrame } from './settings-card'
 import { UsageList } from './usage-list'
-import { VoiceModelRow } from './voice-model-row'
+import { VoiceModelsCard } from './voice-models-card'
 
 type SettingsSectionBodyProps = {
   section: SettingsSectionDef
@@ -41,9 +40,10 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       return <ProvidersSection />
     case 'voice':
       return (
-        <SettingsCard rows={section.rows}>
-          <VoiceModelRow />
-        </SettingsCard>
+        <div className='flex flex-col gap-6'>
+          <VoiceModelsCard />
+          <SettingsCard rows={section.rows} />
+        </div>
       )
     case 'keybindings':
       return <KeybindingsSection />
@@ -53,10 +53,6 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       return <ArchiveSection />
     case 'memory':
       return <MemorySection />
-    case 'savedPrompts':
-      return <SavedPromptsSection />
-    case 'formatters':
-      return <FormattersSection />
     case 'editor':
       return (
         <SettingsCard rows={section.rows}>
@@ -67,6 +63,8 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       return <SourceControlSection rows={section.rows} />
     case 'simulators':
       return <SimulatorsSection rows={section.rows} />
+    case 'permissions':
+      return <PermissionsSection />
     case 'devices':
       return <DevicesSection />
     case 'environments':
@@ -96,15 +94,18 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       )
     case 'terminal':
       return (
-        <SettingsCard rows={section.rows}>
-          <SettingsRowFrame
-            id='terminal-history'
-            title={t`Clear terminal history`}
-            description={t`Forget the commands run in Mood Code’s terminals, for all projects.`}
-          >
-            <ClearHistoryButton id='terminal-history' describedBy='terminal-history-description' scope={null} />
-          </SettingsRowFrame>
-        </SettingsCard>
+        <div className='flex flex-col gap-6'>
+          <SettingsCard rows={section.rows.filter((row) => !row.group)}>
+            <SettingsRowFrame
+              id='terminal-history'
+              title={t`Clear terminal history`}
+              description={t`Forget the commands run in Mood Code’s terminals, for all projects.`}
+            >
+              <ClearHistoryButton id='terminal-history' describedBy='terminal-history-description' scope={null} />
+            </SettingsRowFrame>
+          </SettingsCard>
+          <SettingsCard rows={section.rows.filter((row) => row.group)} />
+        </div>
       )
   }
 }

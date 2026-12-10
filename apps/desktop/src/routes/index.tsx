@@ -29,15 +29,6 @@ export const Route = createFileRoute('/')({
   beforeLoad: ({ preload }) => {
     if (preload) return
     const split = takeStartupSplit()
-    if (split?.page?.kind === 'inbox') throw redirect({ to: '/threads/inbox', replace: true })
-    if (split?.page?.kind === 'schedules') throw redirect({ to: '/threads/schedules', replace: true })
-    if (split?.page?.kind === 'schedule') {
-      throw redirect({
-        to: '/threads/schedules/$scheduleId',
-        params: { scheduleId: split.page.scheduleId },
-        replace: true
-      })
-    }
     if (split?.subId) {
       throw redirect({
         to: '/threads/$threadId/$subThreadId',
@@ -187,7 +178,6 @@ function Page() {
             autoFocus
             composerRef={composerRef}
             choice={remoteChoice ?? choice}
-            projectId={project?.id ?? null}
             projectPath={null}
             environmentId={environmentId}
             onChoiceChange={setPicked}
@@ -198,7 +188,6 @@ function Page() {
             autoFocus
             composerRef={composerRef}
             choice={choice}
-            projectId={project?.id ?? null}
             projectPath={project?.path ?? null}
             runsOn={project && !isWorktree ? (project.lastRunsOn ?? null) : undefined}
             onRunsOnChange={(next) => {

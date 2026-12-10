@@ -1,10 +1,12 @@
 import '@xterm/xterm/css/xterm.css'
 import { msg, t } from '@lingui/core/macro'
+import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
+import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
-import type { IDecoration, IMarker, ITheme } from '@xterm/xterm'
+import type { IDecoration, IMarker, ITerminalOptions, ITheme } from '@xterm/xterm'
 import { toast } from 'sonner'
 import type { Command, CommandResult } from '@mood-code/protocol'
 import { parseRemotePath, remoteRoot } from '@/features/environments/mirror'
@@ -17,6 +19,7 @@ import { keys } from '@/features/shortcuts/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import { ipc } from '@/lib/ipc'
 import type { TerminalEvent } from '@/lib/ipc'
+import { isMacOS } from '@/lib/utils'
 import {
   ANSI_COLOURS,
   BELL_COOLDOWN_MS,
@@ -40,6 +43,7 @@ type Ghost = { typed: string; suffix: string; marker: IMarker; decoration: IDeco
 type Pane = {
   term: Terminal
   fit: FitAddon
+  webgl: WebglAddon | null
   host: HTMLDivElement
   cwd: string | null
   ptyId: number | null
@@ -86,7 +90,68 @@ const terminalTheme = (): ITheme => {
   return theme
 }
 
+const behaviour = (): ITerminalOptions => {
+  const settings = useSettings.getState()
+  return {
+    scrollback: Number(settings.terminalScrollback),
+    scrollSensitivity: Number(settings.terminalScrollSpeed),
+    fastScrollSensitivity: Number(settings.terminalFastScrollSpeed),
+    scrollOnUserInput: settings.terminalScrollOnInput,
+    drawBoldTextInBrightColors: settings.terminalBoldBright,
+    macOptionIsMeta: settings.terminalOptionAsAlt === 'both',
+    // xterm selects the word under a right click on macOS, which would leave a selection behind every paste.
+    rightClickSelectsWord: isMacOS() && !settings.terminalRightClickPaste
+  }
+}
+
+const BEHAVIOUR_FIELDS = [
+  'terminalScrollback',
+  'terminalScrollSpeed',
+  'terminalFastScrollSpeed',
+  'terminalScrollOnInput',
+  'terminalBoldBright',
+  'terminalOptionAsAlt',
+  'terminalRightClickPaste'
+] as const
+
+const applyRenderer = (pane: Pane) => {
+  if (!pane.opened || pane.disposed) return
+  const mode = useSettings.getState().terminalGpu
+  if (mode === 'off') {
+    pane.webgl?.dispose()
+    pane.webgl = null
+    return
+  }
+  if (pane.webgl) return
+  try {
+    const addon = new WebglAddon()
+    // WebKit caps live WebGL contexts; the oldest pane loses its own and falls back to the DOM renderer.
+    addon.onContextLoss(() => {
+      addon.dispose()
+      if (pane.webgl === addon) pane.webgl = null
+    })
+    pane.term.loadAddon(addon)
+    pane.webgl = addon
+  } catch (error) {
+    console.error('WebGL renderer failed', error)
+    if (mode === 'on') toast.error(t`GPU acceleration is not available`, { description: String(error) })
+  }
+}
+
 useSettings.subscribe((state, previous) => {
+  if (BEHAVIOUR_FIELDS.some((field) => state[field] !== previous[field])) {
+    const options = behaviour()
+    panes.forEach((pane) => {
+      pane.term.options = options
+    })
+  }
+  if (state.terminalGpu !== previous.terminalGpu) {
+    panes.forEach((pane) => {
+      pane.webgl?.dispose()
+      pane.webgl = null
+      applyRenderer(pane)
+    })
+  }
   if (state.codeFontFamily !== previous.codeFontFamily) {
     const fontFamily = cssVariable('--code-font-family')
     panes.forEach((pane, paneId) => {
@@ -159,7 +224,17 @@ const acceptedText = (event: KeyboardEvent, suffix: string) => {
   return null
 }
 
+// xterm's `macOptionIsMeta` covers both Option keys, so it is switched while the chosen one is held.
+const followOptionSide = (pane: Pane, event: KeyboardEvent) => {
+  const side = useSettings.getState().terminalOptionAsAlt
+  if (side !== 'left' && side !== 'right') return
+  const code = side === 'left' ? 'AltLeft' : 'AltRight'
+  const isMeta = event.code === code ? event.type === 'keydown' : event.altKey && pane.term.options.macOptionIsMeta
+  if (pane.term.options.macOptionIsMeta !== isMeta) pane.term.options.macOptionIsMeta = isMeta
+}
+
 const handleKey = (pane: Pane, event: KeyboardEvent) => {
+  if (isMacOS()) followOptionSide(pane, event)
   const accepted = event.type === 'keydown' && pane.ghost ? acceptedText(event, pane.ghost.suffix) : null
   if (accepted !== null) {
     event.preventDefault()
@@ -185,7 +260,7 @@ const createPane = (paneId: string, cwd: string | null) => {
     fontSize: fontSize(),
     lineHeight: 1.2,
     cursorBlink: true,
-    scrollback: 10_000,
+    ...behaviour(),
     // The ghost suggestion is a decoration, which xterm still gates behind its proposed API.
     allowProposedApi: true,
     // WCAG AA: xterm lightens any ANSI colour that would fall under 4.5:1 on its background.
@@ -200,6 +275,7 @@ const createPane = (paneId: string, cwd: string | null) => {
   const pane: Pane = {
     term,
     fit,
+    webgl: null,
     host,
     cwd,
     ptyId: null,
@@ -234,6 +310,12 @@ const createPane = (paneId: string, cwd: string | null) => {
     pane.rightPrompt = marker ? { marker, x: term.buffer.active.cursorX } : null
     return true
   })
+  term.parser.registerOscHandler(52, (data) => {
+    copyFromProgram(data)
+    return true
+  })
+  host.addEventListener('mouseup', () => copySelection(pane))
+  host.addEventListener('contextmenu', (event) => pasteOnRightClick(pane, event))
   term.onWriteParsed(() => refreshSuggestion(pane))
   term.buffer.onBufferChange(() => hideGhost(pane))
   term.onData((data) => write(pane, data))
@@ -249,6 +331,41 @@ const createPane = (paneId: string, cwd: string | null) => {
   })
   panes.set(paneId, pane)
   return pane
+}
+
+// OSC 52 `c;<base64>` sets the clipboard. A `?` query would read it, which programs are never allowed to do.
+const copyFromProgram = (data: string) => {
+  if (!useSettings.getState().terminalOsc52) return
+  const payload = data.slice(data.indexOf(';') + 1)
+  if (payload === '' || payload === '?') return
+  let text: string
+  try {
+    text = new TextDecoder().decode(decode(payload))
+  } catch {
+    return
+  }
+  writeText(text).catch((error: unknown) => console.error('Terminal clipboard write failed', error))
+}
+
+const copySelection = (pane: Pane) => {
+  if (!useSettings.getState().terminalCopyOnSelect || !pane.term.hasSelection()) return
+  navigator.clipboard
+    .writeText(pane.term.getSelection())
+    .catch((error: unknown) => console.error('Copy on select failed', error))
+}
+
+const pasteOnRightClick = (pane: Pane, event: MouseEvent) => {
+  if (!useSettings.getState().terminalRightClickPaste || event.ctrlKey) return
+  // A program with mouse reporting on (tmux, Vim) gets the right click itself.
+  if (pane.term.modes.mouseTrackingMode !== 'none') return
+  event.preventDefault()
+  navigator.clipboard.readText().then(
+    (text) => pane.term.paste(text),
+    (error: unknown) => {
+      const reason = String(error)
+      toast.error(t`Could not paste: ${reason}`)
+    }
+  )
 }
 
 const handleBell = (paneId: string, pane: Pane) => {
@@ -508,6 +625,7 @@ export const attachPane = (paneId: string, container: HTMLElement) => {
   if (!pane.opened) {
     pane.term.open(pane.host)
     pane.opened = true
+    applyRenderer(pane)
   }
   let frame = 0
   pane.observer?.disconnect()
@@ -662,6 +780,14 @@ export const phoneTerminals = (cwdKey: string) => {
       })
     )
 }
+
+export const paneProcesses = () =>
+  new Map(
+    [...panes].map(([paneId, pane]) => [
+      paneId,
+      { ptyId: pane.ptyId, environmentId: pane.remote?.environmentId ?? null }
+    ])
+  )
 
 export const isPtyOpen = (ptyId: number) => [...panes.values()].some((pane) => pane.ptyId === ptyId)
 

@@ -24,7 +24,7 @@ export function splitThreads(
   const active: ThreadSummary[] = []
   const settled: ThreadSummary[] = []
   for (const thread of Object.values(threads)) {
-    if (!matches(thread, filter)) continue
+    if (thread.scheduleId !== undefined || !matches(thread, filter)) continue
     if (thread.status === 'settled' || thread.settledAt !== null) settled.push(thread)
     else active.push(thread)
   }

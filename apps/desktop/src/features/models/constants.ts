@@ -7,7 +7,17 @@ export const PROVIDERS = [
   { id: 'codex', label: 'Codex' },
   { id: 'opencode', label: 'OpenCode' },
   { id: 'gemini', label: 'Gemini' },
-  { id: 'muse', label: 'Muse Code' }
+  { id: 'muse', label: 'Muse Code' },
+  { id: 'cursor', label: 'Cursor' },
+  { id: 'qwen', label: 'Qwen Code' },
+  { id: 'minimax', label: 'MiniMax Code' },
+  { id: 'grok', label: 'Grok' },
+  { id: 'kiro', label: 'Kiro' },
+  { id: 'kimi', label: 'Kimi' },
+  { id: 'cline', label: 'Cline' },
+  { id: 'pi', label: 'Pi' },
+  { id: 'ollama', label: 'Ollama' },
+  { id: 'custom', label: 'Custom agent' }
 ] as const satisfies ReadonlyArray<{ id: AgentKind; label: string }>
 
 export const PROVIDER_ACCENTS: Record<AgentKind, string> = {
@@ -15,7 +25,17 @@ export const PROVIDER_ACCENTS: Record<AgentKind, string> = {
   codex: '#7a9cf5',
   opencode: '#9ca3af',
   gemini: '#4f8df7',
-  muse: '#a78bfa'
+  muse: '#a78bfa',
+  cursor: '#a3a3a3',
+  qwen: '#615ced',
+  minimax: '#f2545b',
+  grok: '#d4d4d4',
+  kiro: '#9046ff',
+  kimi: '#3b82f6',
+  cline: '#8b949e',
+  pi: '#10b981',
+  ollama: '#d4d4d4',
+  custom: '#9ca3af'
 }
 
 export const EFFORT_LABELS: Record<string, MessageDescriptor> = {
@@ -51,5 +71,23 @@ export const SECOND_FOLDER_STEM: Record<AgentKind, string> = {
   codex: '~/.codex',
   opencode: '~/.opencode',
   gemini: '~/.gemini-home',
-  muse: '~/.muse'
+  muse: '~/.muse',
+  cursor: '~/.cursor',
+  qwen: '~/.qwen',
+  minimax: '~/.mcode',
+  grok: '~/.grok',
+  kiro: '~/.kiro',
+  kimi: '~/.kimi',
+  cline: '~/.cline',
+  pi: '~/.pi',
+  ollama: '~/.claude',
+  custom: '~'
 }
+
+// Picked for a custom agent; an uploaded image is the other choice.
+export const CUSTOM_AGENT_ICONS = ['bot', 'sparkles', 'terminal', 'cpu', 'brain', 'zap', 'rocket', 'code'] as const
+
+export const CUSTOM_ICON_PX = 64
+
+// Agents users asked for that have no stable ACP or headless mode yet.
+export const COMING_SOON_AGENTS = [{ id: 'deepseek', label: 'DeepSeek Harness', program: 'dsh' }] as const

@@ -142,8 +142,11 @@ export default function ThreadScreen() {
   )
 
   const title = subThreadId ? (params.title ?? t`Sub-thread`) : (thread?.title ?? t`Thread`)
-  const subtitle = [subThreadId ? t`Sub-thread` : project?.name, desktop?.machineName].filter(Boolean).join(' · ')
-  const projectId = thread?.projectId ?? null
+  // A schedule run has only what the desktop's run card has: the chat and its composer.
+  const isRun = thread?.scheduleId !== undefined
+  const place = subThreadId ? t`Sub-thread` : isRun ? t`Schedule run` : project?.name
+  const subtitle = [place, desktop?.machineName].filter(Boolean).join(' · ')
+  const projectId = isRun ? null : (thread?.projectId ?? null)
   const showTools = !subThreadId && projectId !== null && (canTerminal || canFiles)
   const showGit = !subThreadId && projectId !== null && canGit && thread !== undefined && !thread.environmentName
 
@@ -222,7 +225,7 @@ export default function ThreadScreen() {
               bottom: keyboard ? 8 : Math.max(insets.bottom, 12) + 8
             }}
           >
-            {thread ? <EnvironmentMenu thread={thread} running={running} /> : null}
+            {thread && !isRun ? <EnvironmentMenu thread={thread} running={running} /> : null}
             <Composer
               placeholder={t`Ask anything…`}
               inputLabel={t`Message`}

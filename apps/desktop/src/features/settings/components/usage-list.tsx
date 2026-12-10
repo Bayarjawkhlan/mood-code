@@ -64,7 +64,7 @@ export const UsageList = ({ className }: UsageListProps) => {
         return (
           <section key={instance.id} aria-label={label} className='py-1'>
             <div className='flex items-center gap-2 px-4 pt-2'>
-              <AgentLogo agent={instance.kind} className='size-3.5' />
+              <AgentLogo agent={instance.kind} icon={instance.icon} className='size-3.5' />
               <span className='min-w-0 flex-1 truncate text-[13px] text-foreground'>{label}</span>
               {updated ? (
                 <span className='shrink-0 text-[11px] text-muted-foreground tabular-nums'>{updated}</span>

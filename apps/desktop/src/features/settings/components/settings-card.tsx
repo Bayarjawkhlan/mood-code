@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslate } from '@/lib/i18n'
-import { cn } from '@/lib/utils'
+import { cn, isMacOS } from '@/lib/utils'
 import { useSettings } from '../store'
 import type { SettingsRowDef } from '../types'
 import { rowGroups } from '../utils'
@@ -32,7 +32,7 @@ const SettingsRow = ({ row }: { row: SettingsRowDef }) => {
   const translate = useTranslate()
   const isShown = useSettings((state) => (row.dependsOn ? state[row.dependsOn] : true))
 
-  if (!isShown) return null
+  if (!isShown || (row.macOnly && !isMacOS())) return null
 
   const id = `setting-${row.field}`
   return (
@@ -73,6 +73,7 @@ export const SettingsCard = ({ rows, children }: SettingsCardProps) => {
           {group.label ? (
             <h3 className='px-4 text-[13px] font-medium text-muted-foreground'>{translate(group.label)}</h3>
           ) : null}
+          {group.note ? <p className='px-4 text-xs text-muted-foreground'>{translate(group.note)}</p> : null}
           <div className='divide-y rounded-lg border bg-card'>
             {group.rows.map((row) => (
               <SettingsRow key={row.field} row={row} />

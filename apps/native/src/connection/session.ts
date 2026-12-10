@@ -38,7 +38,9 @@ import {
   useConnection
 } from '@/stores/connection'
 import { resetGit } from '@/stores/git'
+import { resetInbox } from '@/stores/inbox'
 import { resetPullRequests } from '@/stores/pull-requests'
+import { resetSchedules } from '@/stores/schedules'
 import { resetThreads } from '@/stores/threads'
 import { resetTranscripts } from '@/stores/transcripts'
 
@@ -198,7 +200,8 @@ function adopt(desktop: DesktopRecord, next: ProtocolClient, host: string, hello
     lastGoodHost: host,
     lastSeenAt: Date.now(),
     machineName: hello.machineName || desktop.machineName,
-    appVersion: hello.appVersion
+    appVersion: hello.appVersion,
+    capabilities: hello.capabilities
   })
   next.onClose((code, reason) => {
     if (ownGeneration !== generation || client !== next) return
@@ -329,6 +332,8 @@ export function switchDesktop(id: string) {
   resetThreads()
   resetTranscripts()
   resetPullRequests()
+  resetInbox()
+  resetSchedules()
   resetGit()
   useConnection.setState({ hello: null })
   setSettings({ activeDesktopId: id })
@@ -352,6 +357,8 @@ export async function forgetDesktop(id: string) {
   resetThreads()
   resetTranscripts()
   resetPullRequests()
+  resetInbox()
+  resetSchedules()
   resetGit()
   useConnection.setState({ hello: null })
   setSettings({ activeDesktopId: desktops[0]?.id ?? null })
@@ -479,7 +486,8 @@ export async function startPairing(link: PairLink) {
       lastGoodHost: host,
       pairedAt: Date.now(),
       lastSeenAt: Date.now(),
-      appVersion: hello.appVersion
+      appVersion: hello.appVersion,
+      capabilities: hello.capabilities
     }
     await saveDesktop(record)
     generation++
@@ -489,6 +497,8 @@ export async function startPairing(link: PairLink) {
     resetThreads()
     resetTranscripts()
     resetPullRequests()
+    resetInbox()
+    resetSchedules()
     resetGit()
     const desktops = [...useConnection.getState().desktops.filter((desktop) => desktop.id !== record.id), record]
     useConnection.setState({ desktops })

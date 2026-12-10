@@ -261,7 +261,7 @@ pub struct OpenCodeServer {
     commands: Mutex<Vec<String>>,
     stderr: Arc<Mutex<VecDeque<String>>>,
     memory: Option<String>,
-    _watchdog: Watchdog,
+    watchdog: Watchdog,
 }
 
 impl OpenCodeServer {
@@ -381,7 +381,7 @@ impl OpenCodeServer {
             commands: Mutex::default(),
             stderr: stderr_tail,
             memory,
-            _watchdog: watchdog,
+            watchdog,
         });
         spawn_replies(http.clone(), routes.clone(), replies_rx);
         spawn_events(http, routes, alive, replies_tx);
@@ -390,6 +390,10 @@ impl OpenCodeServer {
 
     pub fn is_alive(&self) -> bool {
         self.alive.load(Ordering::SeqCst)
+    }
+
+    pub fn pid(&self) -> u32 {
+        self.watchdog.pid
     }
 
     pub fn memory(&self) -> Option<&str> {

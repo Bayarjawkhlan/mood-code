@@ -1,0 +1,141 @@
+{
+  "desktop": {
+    "window": {
+      "width": 1440,
+      "height": 900
+    },
+    "scale": 2,
+    "theme": "Dark",
+    "capture": "Whole window with its shadow on a transparent ground: in computer use, focus the window, then ⇧⌘4, Space, click the window. Save as captures/<id>.png."
+  },
+  "phone": {
+    "device": "iPhone 16 Pro Simulator",
+    "screen": {
+      "width": 402,
+      "height": 874
+    },
+    "theme": "Dark",
+    "capture": "The screen only, no bezel: Simulator → File → Save Screen, with the status bar set to 9:41, full battery and full signal. Save as captures/<id>.png."
+  },
+  "shots": {
+    "hero": {
+      "page": "/",
+      "device": "desktop",
+      "display": 1280,
+      "open": "Workspace, project cors. Left sidebar: the thread list with four threads (one working, one needs input, two done). One split: the Claude Code thread \"Rate limit the preflight requests\" after its turn, tool cards and the reply showing. Right panel: the Git tab with two changed files and the generated commit message.",
+      "alt": "Mood Code with the thread list on the left, a Claude Code thread that added rate limiting to the cors project in the middle, and the Git tab with two changed files on the right"
+    },
+    "tab-threads": {
+      "page": "/#features",
+      "device": "desktop",
+      "display": 740,
+      "open": "Workspace, three splits: Claude Code on cors (working), Codex on itsdangerous (an approval card for a command), OpenCode on slugify (done). Left sidebar hidden (⌥⌘B).",
+      "alt": "Three agent threads side by side: Claude Code working, Codex asking to run a command, and OpenCode finished"
+    },
+    "tab-editor": {
+      "page": "/#features",
+      "device": "desktop",
+      "display": 740,
+      "open": "The cors IDE window (⌃⌘E): lib/index.js open beside its diff tab, the bottom panel's Terminal 1 after `npm test` passed.",
+      "alt": "The cors project's IDE window with a file and its diff tab open and a terminal below showing the tests passing"
+    },
+    "tab-git": {
+      "page": "/#features",
+      "device": "desktop",
+      "display": 740,
+      "open": "Right sidebar's Git tab on cors with staged changes and the commit message; the pull request for the branch open in the editor area with its checks.",
+      "alt": "The Git tab with a commit message and Commit and push, next to an open pull request with its checks passing"
+    },
+    "tab-usage": {
+      "page": "/#features",
+      "device": "desktop",
+      "display": 740,
+      "open": "Usage dashboard (activity bar, bottom group), range 30 days, grouped by provider.",
+      "alt": "The usage dashboard with cost and tokens for the past 30 days by provider"
+    },
+    "tab-phone": {
+      "page": "/#features",
+      "device": "phone",
+      "display": 240,
+      "open": "Phone app, the Codex thread on itsdangerous with an approval card for `git push` showing Allow and Deny.",
+      "alt": "The phone app showing a Codex thread that asks to run git push, with Allow and Deny"
+    },
+    "tab-environments": {
+      "page": "/#features",
+      "device": "desktop",
+      "display": 740,
+      "open": "Settings → Environments with one paired computer named Studio Mac (connected) and one SSH host named build-box.",
+      "alt": "Settings, Environments, with a paired computer and an SSH host, both connected"
+    },
+    "tab-inbox": {
+      "page": "/#features",
+      "device": "desktop",
+      "display": 740,
+      "open": "Inbox page: Needs you (an approval and a question), Working (two threads), Done, unread (two threads). One split open on the approval's thread.",
+      "alt": "The Inbox with Needs you, Working and Done, unread groups across three projects"
+    },
+    "tab-schedules": {
+      "page": "/#features",
+      "device": "desktop",
+      "display": 740,
+      "open": "Schedules page: three schedule cards (Weekly dependency check, Nightly test run, Monday changelog). Weekly dependency check open on History, its latest run open in the run card.",
+      "alt": "The Schedules page with three schedules, one open on its History and a finished run beside it"
+    },
+    "inbox-thread-1": {
+      "page": "/#inbox",
+      "device": "desktop",
+      "display": 740,
+      "open": "Workspace, one split: the Codex thread on itsdangerous waiting on an approval card.",
+      "alt": "A Codex thread waiting for approval to run a command"
+    },
+    "inbox-thread-2": {
+      "page": "/#inbox",
+      "device": "desktop",
+      "display": 740,
+      "open": "Workspace, one split: the Claude Code thread on cors while it works, tool cards streaming.",
+      "alt": "A Claude Code thread while it works"
+    },
+    "inbox-thread-3": {
+      "page": "/#inbox",
+      "device": "desktop",
+      "display": 740,
+      "open": "Workspace, one split: the OpenCode thread on slugify after it finished, unread.",
+      "alt": "An OpenCode thread that has finished"
+    },
+    "inbox": {
+      "page": "/#inbox",
+      "device": "desktop",
+      "display": 740,
+      "open": "Inbox page with the three threads above in their groups (Needs you, Working, Done, unread) plus a schedule run that failed; the left sidebar wide enough to show each row's last line.",
+      "alt": "The Inbox listing the three threads by what they need: one approval, one working and one finished unread"
+    },
+    "safety": {
+      "page": "/#safety",
+      "device": "desktop",
+      "display": 740,
+      "open": "Workspace with one split on cors, left sidebar and right panel hidden, the composer's access level menu open (Supervised, Auto-accept edits, Auto, Full access) with Auto-accept edits checked.",
+      "alt": "The access level menu open in a thread's composer: Supervised, Auto-accept edits, Auto and Full access"
+    },
+    "phone-section": {
+      "page": "/#phone",
+      "device": "phone",
+      "display": 240,
+      "open": "Phone app, Threads tab, connected to the demo Mac, the four threads of the hero.",
+      "alt": "The phone app listing four threads, one working and one waiting for an answer"
+    },
+    "compare": {
+      "page": "/#compare",
+      "device": "desktop",
+      "display": 520,
+      "open": "A new thread on cors, left sidebar and right panel hidden, the composer's model picker open: the provider rail with Favorites, Claude Code, Codex, OpenCode, Gemini CLI and Muse Code, Claude Code selected and its models listed with Opus checked.",
+      "alt": "The model picker open in a new thread, with Claude Code, Codex, OpenCode, Gemini CLI and Muse Code in its provider rail and Claude Code's models listed"
+    },
+    "mobile-hero": {
+      "page": "/mobile",
+      "device": "phone",
+      "display": 240,
+      "open": "Phone app, Inbox tab with Needs you, Working and Unread groups and the badge on the tab.",
+      "alt": "The phone app's Inbox with an approval waiting, two threads working and one unread"
+    }
+  }
+}

@@ -12,7 +12,6 @@ import { useEnvironments } from '@/features/environments/store'
 import { isConnected, withEnvironment } from '@/features/environments/utils'
 import { PrThreadBadge } from '@/features/pull-requests/components/pr-thread-badge'
 import { latestPullRequest } from '@/features/pull-requests/utils'
-import { ScheduleRunBadge } from '@/features/schedules/components/schedule-run-badge'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useThreadDragStart } from '@/features/splits/thread-drag'
@@ -107,7 +106,6 @@ export const ThreadRow = memo(({ thread, now }: ThreadRowProps) => {
               <Trans>Offline</Trans>
             </span>
           ) : null}
-          {thread.schedule?.role === 'run' ? <ScheduleRunBadge scheduleId={thread.schedule.scheduleId} /> : null}
           <span
             onPointerEnter={isRunning ? undefined : showDateTitle(activityAt)}
             className='pointer-events-auto relative shrink-0 tabular-nums'
@@ -290,9 +288,6 @@ export const ParkedRow = memo(({ thread, bucket, now }: ParkedRowProps) => {
         </ThreadHoverCard>
         <ProjectAvatar project={project} size='sm' className='pointer-events-none' />
         <span className='pointer-events-none min-w-0 flex-1 truncate'>{thread.title}</span>
-        {thread.schedule?.role === 'run' ? (
-          <ScheduleRunBadge scheduleId={thread.schedule.scheduleId} className='pointer-events-none max-w-24' />
-        ) : null}
         <span className='shrink-0 text-[0.75rem] tabular-nums group-focus-within/row:hidden group-hover/row:hidden'>
           {activityTime(activityAt, now, threadTimes)}
         </span>

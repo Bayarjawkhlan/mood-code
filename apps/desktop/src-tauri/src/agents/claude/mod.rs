@@ -44,6 +44,7 @@ pub struct Control {
 }
 
 pub struct ClaudeProcess {
+    pid: Option<u32>,
     control: Arc<Control>,
     closing: Arc<AtomicBool>,
     kill: Option<oneshot::Sender<()>>,
@@ -130,6 +131,7 @@ impl ClaudeProcess {
         });
 
         let process = Self {
+            pid,
             control: Arc::new(Control {
                 stdin: stdin_tx,
                 pending: Pending::default(),
@@ -278,6 +280,10 @@ impl ClaudeProcess {
 
     pub fn is_alive(&self) -> bool {
         self.control.alive.load(Ordering::SeqCst)
+    }
+
+    pub fn pid(&self) -> Option<u32> {
+        self.pid
     }
 
     // `--add-dir` is a launch flag only, so other folders need a new process.

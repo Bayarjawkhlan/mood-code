@@ -4,6 +4,7 @@ pub mod pull_requests;
 pub mod source_control;
 pub mod worktrees;
 
+use crate::agents::acp_kinds;
 use std::path::{Component, Path};
 use std::process::Stdio;
 use std::time::Duration;
@@ -62,6 +63,23 @@ const MESSAGE_SYSTEM_PROMPT: &str = "You write git commit messages. Reply with e
 Conventional Commits format: `type(scope): summary` in the imperative mood, summary under 72 characters, types \
 feat, fix, refactor, perf, docs, style, test, build, ci or chore. Add a blank line and a short bullet list body only \
 when the summary cannot carry the change. Wrap the message in <commit> and </commit>. Write nothing else.";
+
+const PR_SYSTEM_PROMPT: &str = "You write GitHub pull request titles and descriptions. Reply with a title under 72 \
+characters on the first line, a blank line, then a short Markdown description of what changed and why. When a pull \
+request template is given, fill in its sections and keep its headings. Wrap the reply in <pr> and </pr>. Write \
+nothing else.";
+
+// Where GitHub looks for a pull request template, in its order; a folder of templates offers its first file.
+const PR_TEMPLATES: [&str; 6] = [
+    ".github/pull_request_template.md",
+    ".github/PULL_REQUEST_TEMPLATE.md",
+    "pull_request_template.md",
+    "PULL_REQUEST_TEMPLATE.md",
+    "docs/pull_request_template.md",
+    "docs/PULL_REQUEST_TEMPLATE.md",
+];
+const PR_TEMPLATE_DIR: &str = ".github/PULL_REQUEST_TEMPLATE";
+const PR_TEMPLATE_BYTES: u64 = 16 * 1024;
 
 #[derive(Serialize, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -154,7 +172,7 @@ pub struct CommitResult {
 #[serde(rename_all = "camelCase")]
 pub struct GhStatus {
     installed: bool,
-    authenticated: bool,
+    pub(crate) authenticated: bool,
 }
 
 #[derive(Serialize)]
@@ -1072,7 +1090,7 @@ impl MessageCli {
         match kind {
             AgentKind::Claude => Some(Self::Claude),
             AgentKind::Codex => Some(Self::Codex),
-            AgentKind::OpenCode | AgentKind::Gemini | AgentKind::Muse => None,
+            AgentKind::OpenCode | AgentKind::Ollama | acp_kinds!() => None,
         }
     }
 }
@@ -1081,6 +1099,7 @@ fn message_command(
     cli: MessageCli,
     config_dir: Option<&str>,
     model: Option<&str>,
+    system_prompt: &str,
     cwd: &Path,
     output_file: &Path,
 ) -> Command {
@@ -1107,7 +1126,7 @@ fn message_command(
             "--setting-sources",
             "project",
             "--system-prompt",
-            MESSAGE_SYSTEM_PROMPT,
+            system_prompt,
         ]),
         MessageCli::Codex => command
             .args([
@@ -1258,38 +1277,53 @@ pub async fn git_generate_commit_message(
         return Err(AppError::msg(format!("{name} is not a valid model name")));
     }
     let changes = changes_to_describe(&root).await?;
-    let mut input = message_input(
+    let input = message_input(
         changes.heading,
         &changes.stat,
         &changes.diff,
         style_hint.as_deref().unwrap_or(""),
     );
-    if cli == MessageCli::Codex {
-        input = format!("{MESSAGE_SYSTEM_PROMPT}\n\n{input}");
-    }
+    let raw = ask_agent(
+        cli,
+        &account,
+        model.as_deref(),
+        MESSAGE_SYSTEM_PROMPT,
+        &input,
+    )
+    .await
+    .map_err(|error| AppError::msg(format!("Could not write the commit message: {error}")))?;
+    clean_message(&raw).ok_or_else(|| AppError::msg("The agent returned an empty commit message"))
+}
+
+async fn ask_agent(
+    cli: MessageCli,
+    account: &AccountRef,
+    model: Option<&str>,
+    system_prompt: &str,
+    input: &str,
+) -> AppResult<String> {
+    let input = match cli {
+        MessageCli::Codex => format!("{system_prompt}\n\n{input}"),
+        MessageCli::Claude => input.to_string(),
+    };
     let cwd = tempfile::tempdir()?;
     let output_file = cwd.path().join("message.txt");
     let command = message_command(
         cli,
         account.config_dir.as_deref(),
-        model.as_deref(),
+        model,
+        system_prompt,
         cwd.path(),
         &output_file,
     );
-    let result = output(command, Some(&input), MESSAGE_TIMEOUT)
-        .await
-        .map_err(|error| AppError::msg(format!("Could not write the commit message: {error}")))?;
+    let result = output(command, Some(&input), MESSAGE_TIMEOUT).await?;
     if !result.status.success() {
-        return Err(failure(
-            &result,
-            "The agent CLI could not write the commit message",
-        ));
+        return Err(failure(&result, "The agent CLI could not answer"));
     }
-    let raw = match cli {
-        MessageCli::Claude => String::from_utf8_lossy(&result.stdout).into_owned(),
-        MessageCli::Codex => tokio::fs::read_to_string(&output_file).await?,
-    };
-    clean_message(&raw).ok_or_else(|| AppError::msg("The agent returned an empty commit message"))
+    match cli {
+        MessageCli::Claude => Ok(String::from_utf8_lossy(&result.stdout).into_owned()),
+        MessageCli::Codex => Ok(tokio::fs::read_to_string(&output_file).await?),
+    }
 }
 
 fn gh_program(program: &str) -> Command {
@@ -1334,12 +1368,203 @@ fn find_url(text: &str) -> Option<String> {
         .map(str::to_string)
 }
 
+#[derive(serde::Deserialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PrAgent {
+    account: AccountRef,
+    model: Option<String>,
+}
+
+#[derive(serde::Deserialize, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PrOptions {
+    draft: bool,
+    use_template: bool,
+    // Set when the commit message agent writes the title and description.
+    describe_with: Option<PrAgent>,
+}
+
+#[derive(Debug, PartialEq)]
+struct PrText {
+    title: String,
+    body: String,
+}
+
+async fn pr_template(root: &str) -> Option<String> {
+    let top = optional(root, &["rev-parse", "--show-toplevel"]).await?;
+    let top = Path::new(&top);
+    let mut candidates: Vec<std::path::PathBuf> =
+        PR_TEMPLATES.iter().map(|name| top.join(name)).collect();
+    if let Ok(mut entries) = tokio::fs::read_dir(top.join(PR_TEMPLATE_DIR)).await {
+        let mut files = Vec::new();
+        while let Ok(Some(entry)) = entries.next_entry().await {
+            let path = entry.path();
+            if path.extension().is_some_and(|extension| extension == "md") {
+                files.push(path);
+            }
+        }
+        files.sort();
+        candidates.extend(files);
+    }
+    for path in candidates {
+        match tokio::fs::symlink_metadata(&path).await {
+            Ok(meta) if meta.is_file() && meta.len() <= PR_TEMPLATE_BYTES => {
+                let text = tokio::fs::read_to_string(&path).await.ok()?;
+                if !text.trim().is_empty() {
+                    return Some(text);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+async fn pr_base(root: &str) -> String {
+    match optional(
+        root,
+        &[
+            "symbolic-ref",
+            "--quiet",
+            "--short",
+            "refs/remotes/origin/HEAD",
+        ],
+    )
+    .await
+    {
+        Some(name) => name,
+        None => {
+            let has_main = optional(
+                root,
+                &["rev-parse", "--verify", "--quiet", "refs/heads/main"],
+            )
+            .await
+            .is_some();
+            if has_main { "main" } else { "master" }.to_string()
+        }
+    }
+}
+
+fn parse_pr_text(raw: &str) -> Option<PrText> {
+    let text = match raw.find("<pr>") {
+        Some(start) => {
+            let rest = &raw[start + "<pr>".len()..];
+            rest.find("</pr>").map_or(rest, |end| &rest[..end])
+        }
+        None => raw,
+    };
+    let text = text.trim();
+    let (first, rest) = text.split_once('\n').unwrap_or((text, ""));
+    let title = first
+        .trim()
+        .trim_start_matches('#')
+        .trim()
+        .trim_start_matches("Title:")
+        .trim()
+        .trim_matches(|c| c == '`' || c == '"' || c == '*')
+        .to_string();
+    (!title.is_empty()).then(|| PrText {
+        title,
+        body: rest.trim().to_string(),
+    })
+}
+
+async fn describe_pr(root: &str, agent: &PrAgent, template: Option<&str>) -> AppResult<PrText> {
+    let Some(cli) = MessageCli::of(agent.account.provider) else {
+        return Err(AppError::msg("Pull request text needs Claude or Codex"));
+    };
+    let model = agent.model.as_deref().filter(|name| is_safe_model(name));
+    let base = pr_base(root).await;
+    if base.starts_with('-') {
+        return Err(AppError::msg("The default branch is not usable"));
+    }
+    let range = format!("{base}...HEAD");
+    let log = run(
+        root,
+        &[
+            "log",
+            "--no-merges",
+            "--format=- %s%n%b",
+            &format!("{base}..HEAD"),
+        ],
+    )
+    .await
+    .unwrap_or_default();
+    let stat = run(root, &["diff", "--stat", "--no-color", &range])
+        .await
+        .unwrap_or_default();
+    let diff = run(
+        root,
+        &["diff", "--no-color", "--no-ext-diff", "-U2", &range],
+    )
+    .await
+    .unwrap_or_default();
+    let mut input = String::new();
+    if let Some(template) = template {
+        input.push_str("Pull request template:\n");
+        input.push_str(template.trim());
+        input.push_str("\n\n");
+    }
+    input.push_str("Commits:\n");
+    input.push_str(log.trim());
+    input.push_str("\n\nChanges:\n");
+    input.push_str(stat.trim_end());
+    input.push_str("\n\n");
+    input.push_str(&condense_diff(
+        &diff,
+        DIFF_BUDGET.saturating_sub(stat.len() + log.len()),
+    ));
+    let raw = ask_agent(cli, &agent.account, model, PR_SYSTEM_PROMPT, &input).await?;
+    parse_pr_text(&raw).ok_or_else(|| AppError::msg("The agent returned no pull request title"))
+}
+
+// The text the pull request opens with; None lets `gh --fill` take it from the commits.
+async fn pr_text(root: &str, options: &PrOptions) -> Option<PrText> {
+    let template = if options.use_template {
+        pr_template(root).await
+    } else {
+        None
+    };
+    if let Some(agent) = &options.describe_with {
+        match describe_pr(root, agent, template.as_deref()).await {
+            Ok(text) => return Some(text),
+            // The pull request still opens, with the template or the commits' text.
+            Err(error) => eprintln!("Could not write the pull request text: {error}"),
+        }
+    }
+    let body = template?;
+    let title = optional(root, &["log", "-1", "--format=%s"]).await?;
+    Some(PrText { title, body })
+}
+
 #[tauri::command]
-pub async fn gh_pr_create(root: String, probe: State<'_, GitProbe>) -> AppResult<String> {
+pub async fn gh_pr_create(
+    root: String,
+    options: Option<PrOptions>,
+    probe: State<'_, GitProbe>,
+) -> AppResult<String> {
     probe.require().await?;
+    let options = options.unwrap_or_default();
+    let text = pr_text(&root, &options).await;
     let mut command = gh();
-    command.args(["pr", "create", "--fill"]).current_dir(&root);
-    let result = output(command, None, NETWORK_TIMEOUT).await?;
+    command.args(["pr", "create"]).current_dir(&root);
+    if options.draft {
+        command.arg("--draft");
+    }
+    // The body goes through stdin, so text starting with `-` never reads as a flag.
+    let stdin = match &text {
+        Some(text) => {
+            command
+                .arg(format!("--title={}", text.title))
+                .args(["--body-file", "-"]);
+            Some(text.body.as_str())
+        }
+        None => {
+            command.arg("--fill");
+            None
+        }
+    };
+    let result = output(command, stdin, NETWORK_TIMEOUT).await?;
     let stdout = String::from_utf8_lossy(&result.stdout);
     let stderr = String::from_utf8_lossy(&result.stderr);
     if result.status.success() {
@@ -1358,6 +1583,22 @@ pub async fn gh_pr_create(root: String, probe: State<'_, GitProbe>) -> AppResult
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pr_text_takes_the_first_line_as_title_and_the_rest_as_body() {
+        assert_eq!(
+            parse_pr_text("<pr>\n# Add the Worktrees page\n\n## Summary\n- New page\n</pr>"),
+            Some(PrText {
+                title: "Add the Worktrees page".into(),
+                body: "## Summary\n- New page".into()
+            })
+        );
+        assert_eq!(
+            parse_pr_text("Title: Fix login").map(|text| text.title),
+            Some("Fix login".into())
+        );
+        assert_eq!(parse_pr_text("<pr>  </pr>"), None);
+    }
 
     #[test]
     fn patches_start_at_the_first_hunk() {

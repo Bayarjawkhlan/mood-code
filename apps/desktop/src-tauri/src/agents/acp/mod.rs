@@ -1,4 +1,5 @@
 mod events;
+pub mod kinds;
 
 use std::collections::{HashMap, VecDeque};
 use std::path::Path;
@@ -110,6 +111,7 @@ struct Shared {
 }
 
 pub struct AcpProcess {
+    pid: Option<u32>,
     kind: AgentKind,
     conn: Arc<Conn>,
     shared: Arc<Shared>,
@@ -120,6 +122,8 @@ pub struct AcpProcess {
     session: Value,
     flags: Vec<String>,
     extra_dirs: Vec<String>,
+    // The model picked through the session (`session_model`); None when it is a launch flag or the agent's default.
+    model: Option<String>,
     access: Access,
 }
 
@@ -164,7 +168,15 @@ fn mode_preferences(kind: AgentKind, access: Access) -> &'static [&'static str] 
     match kind {
         AgentKind::Gemini => super::gemini::modes(access),
         AgentKind::Muse => super::muse::modes(access),
-        _ => &[],
+        _ => kinds::modes(access),
+    }
+}
+
+// Gemini and Muse take the model as a launch flag; the other agents pick it in the session.
+fn session_model(kind: AgentKind, options: &SessionOptions) -> Option<String> {
+    match kind {
+        AgentKind::Gemini | AgentKind::Muse => None,
+        _ => options.model.clone(),
     }
 }
 
@@ -253,6 +265,7 @@ impl AcpProcess {
             sink,
         );
         let mut process = Self {
+            pid,
             kind: runtime.kind(),
             conn,
             shared,
@@ -263,6 +276,7 @@ impl AcpProcess {
             session: Value::Null,
             flags,
             extra_dirs: launch.options.extra_dirs.clone(),
+            model: session_model(runtime.kind(), launch.options),
             access: launch.options.access,
         };
         let opened = process.open(&launch).await;
@@ -330,7 +344,29 @@ impl AcpProcess {
             *modes = events::modes(&result);
         }
         self.session = result;
+        self.apply_model().await;
         self.apply_access(launch.options.access).await
+    }
+
+    // Through the session's model option, or the older `session/set_model`. An agent that refuses keeps its default.
+    async fn apply_model(&self) {
+        let Some(model) = &self.model else {
+            return;
+        };
+        let call = match events::model_option_id(&self.session) {
+            Some(config_id) => self.conn.call(
+                "session/set_config_option",
+                json!({ "sessionId": self.session_id, "configId": config_id, "value": model }),
+            ),
+            None if self.session.get("models").is_some() => self.conn.call(
+                "session/set_model",
+                json!({ "sessionId": self.session_id, "modelId": model }),
+            ),
+            None => return,
+        };
+        if let Err(error) = call.await {
+            eprintln!("{} did not switch to {model}: {error}", self.conn.label);
+        }
     }
 
     pub fn session_id(&self) -> &str {
@@ -341,8 +377,14 @@ impl AcpProcess {
         self.conn.alive.load(Ordering::SeqCst)
     }
 
+    pub fn pid(&self) -> Option<u32> {
+        self.pid
+    }
+
     pub fn needs_restart(&self, options: &SessionOptions) -> bool {
-        self.flags != option_flags(self.kind, options) || self.extra_dirs != options.extra_dirs
+        self.flags != option_flags(self.kind, options)
+            || self.extra_dirs != options.extra_dirs
+            || self.model != session_model(self.kind, options)
     }
 
     pub async fn apply_access(&mut self, access: Access) -> AppResult<()> {

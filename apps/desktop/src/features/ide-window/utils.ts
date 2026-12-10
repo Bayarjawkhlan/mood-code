@@ -10,7 +10,7 @@ import type { LocationKey } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
 import { ideWindowKey } from '@/lib/window'
 
-export const openIdeWindowFor = (key: LocationKey) => {
+const openIdeWindowFor = (key: LocationKey) => {
   const project = useWorkspace.getState().projects.find((item) => item.id === key)
   if (project?.environmentId !== undefined) {
     toast.error(t`Not available on remote environments yet`)
@@ -27,6 +27,15 @@ export const openIdeWindow = () => {
   const key = useWorkspace.getState().activeProjectKey
   if (key === null) toast(t`Open a project to use the IDE window`)
   else openIdeWindowFor(key)
+}
+
+export const moveIdeSidebar = () => {
+  if (ideWindowKey === null) {
+    toast(t`Open an IDE window to move its sidebar`)
+    return
+  }
+  const side = useLayout.getState().ideSidebarSide ?? useSettings.getState().ideSidebarSide
+  useLayout.setState({ ideSidebarSide: side === 'left' ? 'right' : 'left' })
 }
 
 // The IDE window shows only its own project, whatever thread the saved state last focused.

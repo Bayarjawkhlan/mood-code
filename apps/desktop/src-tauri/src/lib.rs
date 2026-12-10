@@ -8,9 +8,11 @@ mod formatter;
 mod git;
 mod lsp;
 pub mod memory;
+mod plugins;
 mod providers;
 mod remote;
 mod simulators;
+mod skills;
 pub mod system;
 mod terminal;
 mod voice;
@@ -25,6 +27,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(agents::RunsState::default())
         .manage(agents::SessionHost::new(providers.clone()))
@@ -32,15 +35,17 @@ pub fn run() {
         .manage(providers::usage::scan::UsageLogs::default())
         .manage(workspace::fs::WatcherState::default())
         .manage(voice::VoiceState::default())
-        .manage(formatter::FormatterDownloads::default())
+        .manage(plugins::Plugins::default())
         .manage(lsp::LanguageServers::default())
         .manage(terminal::Terminals::default())
         .manage(terminal::history::History::default())
         .manage(workspace::search::Searches::default())
         .manage(system::power::KeepAwake::default())
+        .manage(system::activity::Activity::default())
         .manage(app::menu::QuitState::default())
         .manage(automation::scheduler::Scheduler::default())
         .manage(memory::Memory::default())
+        .manage(skills::Skills::default())
         .manage(appearance::fonts::Fonts::default())
         .manage(git::source_control::GitProbe::default())
         .manage(automation::limit_resume::LimitResumes::default())
@@ -94,12 +99,20 @@ pub fn run() {
             formatter::format_resolve,
             formatter::format_text,
             formatter::prettier::prettier_config,
-            formatter::formatters_status,
-            formatter::formatter_download,
-            formatter::formatter_uninstall,
+            formatter::formatter_project,
+            plugins::plugins_catalog,
+            plugins::plugins_status,
+            plugins::plugin_tool_install,
+            plugins::plugin_tool_remove,
+            plugins::plugin_remove,
+            plugins::plugins_adopt,
+            plugins::plugins_languages,
+            plugins::icon_theme_load,
             lsp::lsp_start,
             lsp::lsp_send,
             lsp::lsp_stop,
+            lsp::lsp_memory,
+            lsp::lint::lint_file,
             git::git_status,
             git::git_init,
             git::git_diff_summary,
@@ -139,6 +152,13 @@ pub fn run() {
             simulators::simulator_erase,
             simulators::engine::simulator_engine,
             simulators::engine::simulator_screenshot_url,
+            skills::skills_scan,
+            skills::skills_unwatch,
+            skills::skills_delete,
+            skills::skills_undo_delete,
+            skills::skills_inspect,
+            skills::skills_install,
+            skills::skills_discard,
             workspace::projects::project_icon,
             workspace::projects::image_data_url,
             workspace::projects::scratch_dir,
@@ -149,6 +169,7 @@ pub fn run() {
             app::store::load_state,
             app::store::save_state,
             app::store::backup_state,
+            app::store::saved_prompts_export,
             agents::oneshot::agent_run,
             agents::oneshot::agent_cancel,
             agents::host::session_open,
@@ -182,11 +203,13 @@ pub fn run() {
             git::checkpoints::checkpoint_restore,
             git::checkpoints::checkpoints_prune,
             git::worktrees::worktree_create,
+            git::worktrees::worktree_cleanup,
             git::worktrees::worktree_state,
             git::worktrees::worktree_merge,
             git::worktrees::worktree_remove,
             git::worktrees::worktree_list,
-            voice::voice_model_status,
+            voice::voice_models,
+            voice::voice_model_remove,
             voice::voice_model_download,
             voice::voice_transcribe,
             terminal::terminal_open,
@@ -203,9 +226,17 @@ pub fn run() {
             automation::scheduler::schedule_files,
             automation::scheduler::schedule_write_instructions,
             automation::scheduler::schedule_resolve_proposal,
+            automation::scheduler::schedule_finish_draft,
             automation::scheduler::schedule_remove,
             automation::scheduler::schedule_import_list,
             system::power::power_keep_awake,
+            system::activity::activity_read,
+            system::activity::activity_ports,
+            system::activity::activity_stop,
+            system::activity::activity_close,
+            system::permissions::permissions_list,
+            system::permissions::permission_request,
+            system::permissions::permission_open_settings,
             app::menu::app_set_quit_mode,
             app::menu::app_quit,
             app::notifications::notification_sound_play,
@@ -221,12 +252,18 @@ pub fn run() {
             app::window::window_show,
             app::window::ide_window_open,
             app::window::window_show_settings,
+            app::window::window_show_page,
             memory::memory_configure,
             memory::memory_vault,
             memory::memory_notes,
             memory::memory_project_folders,
             memory::memory_delete,
             memory::memory_undo,
+            memory::memory_create,
+            memory::memory_save,
+            memory::memory_move,
+            memory::memory_changes,
+            memory::memory_undo_change,
             memory::memory_curate,
             remote::remote_status,
             remote::remote_configure,

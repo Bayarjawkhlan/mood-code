@@ -11,6 +11,7 @@ pub const INDEX_CAP: usize = 60;
 pub const LINE_CAP: usize = 120;
 pub const NOTE_LINE_CAP: usize = 12;
 const NOTE_CHAR_CAP: usize = 1_500;
+pub const USER_NOTE_CHAR_CAP: usize = 16_000;
 const READ_CAP: u64 = 64 * 1024;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -67,7 +68,7 @@ impl Scope {
         }
     }
 
-    fn label(&self) -> &'static str {
+    pub(super) fn label(&self) -> &'static str {
         match self {
             Self::Me => "me",
             Self::Notes => "notes",
@@ -75,7 +76,7 @@ impl Scope {
         }
     }
 
-    fn notes_dir(&self) -> String {
+    pub(super) fn notes_dir(&self) -> String {
         match self {
             Self::Me => "me".into(),
             Self::Notes => "notes".into(),
@@ -143,8 +144,51 @@ pub struct NoteEntry {
     pub path: String,
     pub file: String,
     pub scope: String,
+    pub title: String,
     pub label: String,
     pub date: Option<String>,
+    pub body: String,
+    pub properties: Vec<NoteProperty>,
+    pub by_user: bool,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct NoteProperty {
+    pub key: String,
+    pub value: String,
+}
+
+fn front_matter(text: &str) -> Vec<NoteProperty> {
+    let Some(rest) = text.strip_prefix("---\n") else {
+        return Vec::new();
+    };
+    let Some(end) = rest.find("\n---") else {
+        return Vec::new();
+    };
+    rest[..end]
+        .lines()
+        .filter_map(|line| {
+            let (key, value) = line.split_once(':')?;
+            let key = key.trim();
+            (!key.is_empty() && key != "by").then(|| NoteProperty {
+                key: key.to_string(),
+                value: value.trim().to_string(),
+            })
+        })
+        .collect()
+}
+
+// The reading view shows the title on its own, so the body drops the first `# ` heading.
+pub(super) fn shown_body(text: &str) -> String {
+    let body = note_body(text);
+    let mut lines = body.lines().peekable();
+    while lines.peek().is_some_and(|line| line.trim().is_empty()) {
+        lines.next();
+    }
+    if lines.peek().is_some_and(|line| line.starts_with("# ")) {
+        lines.next();
+    }
+    lines.collect::<Vec<_>>().join("\n").trim().to_string()
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
@@ -252,12 +296,12 @@ pub fn index_line(target: &str, label: &str) -> String {
     format!("{prefix}{}", one_line(label, room - 1))
 }
 
-fn line_target(line: &str) -> Option<&str> {
+pub(super) fn line_target(line: &str) -> Option<&str> {
     let rest = line.trim_start().strip_prefix("- [[")?;
     rest.find("]]").map(|end| &rest[..end])
 }
 
-fn line_label(line: &str) -> Option<&str> {
+pub(super) fn line_label(line: &str) -> Option<&str> {
     let rest = line.trim_start().strip_prefix("- [[")?;
     let end = rest.find("]]")?;
     Some(rest[end + 2..].trim_start_matches(':').trim())
@@ -270,7 +314,7 @@ pub fn entry_count(index: &str) -> usize {
         .count()
 }
 
-fn set_line(index: &str, target: &str, line: Option<&str>) -> (String, Option<String>) {
+pub(super) fn set_line(index: &str, target: &str, line: Option<&str>) -> (String, Option<String>) {
     let mut before = None;
     let mut lines: Vec<String> = Vec::new();
     for current in index.lines() {
@@ -305,7 +349,7 @@ fn strip_target(raw: &str) -> String {
     trimmed.strip_suffix(".md").unwrap_or(trimmed).to_string()
 }
 
-fn note_body(text: &str) -> &str {
+pub(super) fn note_body(text: &str) -> &str {
     let Some(rest) = text.strip_prefix("---\n") else {
         return text;
     };
@@ -315,7 +359,7 @@ fn note_body(text: &str) -> &str {
     }
 }
 
-fn front_value(text: &str, key: &str) -> Option<String> {
+pub(super) fn front_value(text: &str, key: &str) -> Option<String> {
     let rest = text.strip_prefix("---\n")?;
     let end = rest.find("\n---")?;
     rest[..end].lines().find_map(|line| {
@@ -324,7 +368,7 @@ fn front_value(text: &str, key: &str) -> Option<String> {
     })
 }
 
-fn note_title(text: &str) -> Option<String> {
+pub(super) fn note_title(text: &str) -> Option<String> {
     note_body(text).lines().find_map(|line| {
         line.strip_prefix("# ")
             .map(|title| title.trim().to_string())
@@ -352,7 +396,7 @@ fn clean_body(body: &str) -> AppResult<String> {
     Ok(text)
 }
 
-fn check_safe(texts: &[&str]) -> AppResult<()> {
+pub(super) fn check_safe(texts: &[&str]) -> AppResult<()> {
     if texts.iter().any(|text| contains_secret(text)) {
         return Err(AppError::msg(
             "That looks like it contains a key, token or password; memory never stores secrets",
@@ -361,7 +405,14 @@ fn check_safe(texts: &[&str]) -> AppResult<()> {
     Ok(())
 }
 
-fn note_text(scope: &Scope, kind: &str, date: &str, title: &str, body: &str) -> String {
+pub(super) fn note_text(
+    scope: &Scope,
+    kind: &str,
+    date: &str,
+    title: &str,
+    body: &str,
+    by_user: bool,
+) -> String {
     let mut text = format!(
         "---\ntype: {kind}\nscope: {}\ndate: {date}\n",
         scope.label()
@@ -369,11 +420,34 @@ fn note_text(scope: &Scope, kind: &str, date: &str, title: &str, body: &str) -> 
     if let Scope::Project(project) = scope {
         text.push_str(&format!("project: {}\n", project.slug));
     }
-    text.push_str(&format!("---\n# {title}\n\n{body}\n"));
+    if by_user {
+        text.push_str("by: user\n");
+    }
+    if body.is_empty() {
+        text.push_str(&format!("---\n# {title}\n"));
+    } else {
+        text.push_str(&format!("---\n# {title}\n\n{body}\n"));
+    }
     text
 }
 
-fn note_kind(raw: Option<&str>) -> &'static str {
+// A front matter field, not a list kept by Mood Code, so the mark survives edits made in Obsidian or by hand.
+pub fn is_users(text: &str) -> bool {
+    front_value(text, "by").as_deref() == Some("user")
+}
+
+pub(super) fn scope_of(rel: &str) -> Option<Scope> {
+    match rel.split('/').next()? {
+        "me" => Some(Scope::Me),
+        "notes" => Some(Scope::Notes),
+        slug => Some(Scope::Project(ProjectRef {
+            slug: slug.to_string(),
+            name: slug.to_string(),
+        })),
+    }
+}
+
+pub(super) fn note_kind(raw: Option<&str>) -> &'static str {
     match raw.map(str::to_ascii_lowercase).as_deref() {
         Some("preference") => "preference",
         Some("decision") => "decision",
@@ -397,7 +471,7 @@ impl Vault {
     }
 
     // Vault paths are relative, `/`-separated and visible: no `..`, no absolute paths, no dot folders.
-    fn rel(&self, raw: &str) -> AppResult<String> {
+    pub(super) fn rel(&self, raw: &str) -> AppResult<String> {
         let target = strip_target(raw);
         let path = Path::new(&target);
         let valid = !target.is_empty()
@@ -413,7 +487,7 @@ impl Vault {
         Ok(target)
     }
 
-    fn file(&self, rel: &str) -> AppResult<PathBuf> {
+    pub(super) fn file(&self, rel: &str) -> AppResult<PathBuf> {
         let path = self.root.join(format!("{rel}.md"));
         self.confine(&path)?;
         Ok(path)
@@ -437,7 +511,7 @@ impl Vault {
         }
     }
 
-    fn read(&self, rel: &str) -> Option<String> {
+    pub(super) fn read(&self, rel: &str) -> Option<String> {
         let path = self.root.join(rel);
         self.confine(&path).ok()?;
         std::fs::read_to_string(path).ok()
@@ -504,7 +578,7 @@ impl Vault {
     }
 
     // The app and every session's memory server write the same index files, so each change holds this lock.
-    fn locked<T>(&self, change: impl FnOnce() -> AppResult<T>) -> AppResult<T> {
+    pub(super) fn locked<T>(&self, change: impl FnOnce() -> AppResult<T>) -> AppResult<T> {
         std::fs::create_dir_all(&self.root)?;
         let lock = std::fs::OpenOptions::new()
             .create(true)
@@ -517,7 +591,7 @@ impl Vault {
         result
     }
 
-    fn write(&self, rel: &str, text: &str) -> AppResult<()> {
+    pub(super) fn write(&self, rel: &str, text: &str) -> AppResult<()> {
         let path = self.root.join(rel);
         self.confine(&path)?;
         if let Some(parent) = path.parent() {
@@ -546,7 +620,7 @@ impl Vault {
         self.write(index, &text)
     }
 
-    fn ensure_scope(&self, scope: &Scope) -> AppResult<()> {
+    pub(super) fn ensure_scope(&self, scope: &Scope) -> AppResult<()> {
         match scope {
             Scope::Me => {
                 self.ensure_line(
@@ -586,7 +660,7 @@ impl Vault {
         Ok(())
     }
 
-    fn index_of(&self, rel: &str) -> AppResult<String> {
+    pub(super) fn index_of(&self, rel: &str) -> AppResult<String> {
         let parts: Vec<&str> = rel.split('/').collect();
         match parts.as_slice() {
             ["me" | "notes", name] if *name != "index" => Ok(format!("{}/index.md", parts[0])),
@@ -596,7 +670,7 @@ impl Vault {
         }
     }
 
-    fn free_name(&self, dir: &str, stem: &str) -> String {
+    pub(super) fn free_name(&self, dir: &str, stem: &str) -> String {
         let mut rel = format!("{dir}/{stem}");
         let mut n = 2;
         while self.root.join(format!("{rel}.md")).exists() {
@@ -644,10 +718,21 @@ impl Vault {
             slug if slug == "index" => "index-note".to_string(),
             slug => slug,
         };
+        let dated = || self.free_name(&scope.notes_dir(), &format!("{today}-{slug}"));
         let rel = match (scope, kind) {
-            (Scope::Project(project), "overview") => format!("{}/overview", project.slug),
+            (Scope::Project(project), "overview") => {
+                let overview = format!("{}/overview", project.slug);
+                if self
+                    .note_text(&overview)
+                    .is_some_and(|text| is_users(&text))
+                {
+                    dated()
+                } else {
+                    overview
+                }
+            }
             (Scope::Me, _) => self.free_name("me", &slug),
-            _ => self.free_name(&scope.notes_dir(), &format!("{today}-{slug}")),
+            _ => dated(),
         };
         let index = self.index_of(&rel)?;
         self.ensure_scope(scope)?;
@@ -665,7 +750,7 @@ impl Vault {
         let line = index_line(&rel, &label);
         self.write(
             &format!("{rel}.md"),
-            &note_text(scope, kind, today, &title, &body),
+            &note_text(scope, kind, today, &title, &body, false),
         )?;
         let (text, line_before) = set_line(&index_text, &rel, Some(&line));
         self.write(&index, &text)?;
@@ -687,6 +772,7 @@ impl Vault {
         })
     }
 
+    #[cfg(test)]
     pub fn update(
         &self,
         raw: &str,
@@ -726,19 +812,18 @@ impl Vault {
         check_safe(&[&label, &body])?;
         let title = note_title(&previous).unwrap_or_else(|| label.clone());
         let kind = front_value(&previous, "type");
-        let scope = match rel.split('/').next() {
-            Some("me") => Scope::Me,
-            Some("notes") => Scope::Notes,
-            Some(slug) => Scope::Project(ProjectRef {
-                slug: slug.to_string(),
-                name: slug.to_string(),
-            }),
-            None => return Err(AppError::msg("Not a memory note")),
-        };
+        let scope = scope_of(&rel).ok_or_else(|| AppError::msg("Not a memory note"))?;
         let line = index_line(&rel, &label);
         self.write(
             &format!("{rel}.md"),
-            &note_text(&scope, note_kind(kind.as_deref()), today, &title, &body),
+            &note_text(
+                &scope,
+                note_kind(kind.as_deref()),
+                today,
+                &title,
+                &body,
+                false,
+            ),
         )?;
         let (text, line_before) = set_line(&index_text, &rel, Some(&line));
         self.write(&index, &text)?;
@@ -756,11 +841,16 @@ impl Vault {
         })
     }
 
+    #[cfg(test)]
     pub fn remove(&self, raw: &str) -> AppResult<Applied> {
-        self.locked(|| self.remove_unlocked(raw))
+        self.locked(|| self.remove_unlocked(raw, false))
     }
 
-    fn remove_unlocked(&self, raw: &str) -> AppResult<Applied> {
+    pub fn trash(&self, raw: &str) -> AppResult<Applied> {
+        self.locked(|| self.remove_unlocked(raw, true))
+    }
+
+    fn remove_unlocked(&self, raw: &str, to_trash: bool) -> AppResult<Applied> {
         let rel = self.rel(raw)?;
         let index = self.index_of(&rel)?;
         let file = self.file(&rel)?;
@@ -774,7 +864,13 @@ impl Vault {
             .map(str::to_string)
             .or_else(|| note_title(&previous))
             .unwrap_or_else(|| rel.clone());
-        std::fs::remove_file(&file)?;
+        if to_trash {
+            crate::workspace::fs::trash_context()
+                .delete(&file)
+                .map_err(|error| AppError::msg(format!("Could not move to the Trash: {error}")))?;
+        } else {
+            std::fs::remove_file(&file)?;
+        }
         if line_before.is_some() {
             self.write(&index, &text)?;
         }
@@ -810,18 +906,35 @@ impl Vault {
                     .ok_or_else(|| AppError::msg(format!("{scope} is not a memory scope here")))?;
                 self.add(&scope, kind.as_deref(), title, label, body, today)
             }
-            Change::Update { path, label, body } => {
-                self.update(path, label.as_deref(), body, today)
-            }
-            Change::Remove { path } => self.remove(path),
+            Change::Update { path, label, body } => self.locked(|| {
+                self.refuse_users(path)?;
+                self.update_unlocked(path, label.as_deref(), body, today)
+            }),
+            Change::Remove { path } => self.locked(|| {
+                self.refuse_users(path)?;
+                self.remove_unlocked(path, false)
+            }),
         }
     }
 
-    pub fn undo(&self, undo: &Undo) -> AppResult<()> {
-        self.locked(|| self.undo_unlocked(undo))
+    fn refuse_users(&self, raw: &str) -> AppResult<()> {
+        let rel = self.rel(raw)?;
+        if self.note_text(&rel).is_some_and(|text| is_users(&text)) {
+            return Err(AppError::msg(format!(
+                "{rel} was written by the user; the curator leaves it alone"
+            )));
+        }
+        Ok(())
     }
 
-    fn undo_unlocked(&self, undo: &Undo) -> AppResult<()> {
+    pub fn undo(&self, undo: &Undo) -> AppResult<()> {
+        self.locked(|| {
+            self.undo_unlocked(undo)?;
+            self.mark_undone_unlocked(undo)
+        })
+    }
+
+    pub(super) fn undo_unlocked(&self, undo: &Undo) -> AppResult<()> {
         let rel = self.rel(&undo.path)?;
         let index = self.index_of(&rel)?;
         if index != undo.index {
@@ -916,7 +1029,12 @@ impl Vault {
                         .to_string_lossy()
                         .into_owned(),
                     scope: rel.split('/').next().unwrap_or_default().to_string(),
+                    title: note_title(&text)
+                        .unwrap_or_else(|| rel.rsplit('/').next().unwrap_or(&rel).to_string()),
                     date: front_value(&text, "date"),
+                    body: shown_body(&text),
+                    properties: front_matter(&text),
+                    by_user: is_users(&text),
                     path: rel,
                     label,
                 }

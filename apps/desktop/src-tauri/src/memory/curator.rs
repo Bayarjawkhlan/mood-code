@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use crate::agents::acp_kinds;
 use serde_json::Value;
 
 use super::vault::{Change, ProjectRef, Vault};
@@ -28,6 +29,8 @@ Never save secrets (keys, tokens, passwords), personal contact details or code.
 Scopes: "me" holds facts and preferences about the user that apply to every project. "notes" holds decisions and lessons that apply to every project. "project" holds what only applies to this session's project; it does not exist when there is no project.
 
 Make at most 3 changes. Prefer updating an existing note to adding a near-duplicate. When an index is at its cap of 60 entries, merge or remove old notes there instead of adding.
+
+Notes marked [written by the user] are the user's own corrections. Never update, merge or remove them; add a new note instead. When an index is full and you cannot make room without touching the user's notes, make no change there.
 
 Reply with JSON only, no prose and no code fence:
 {"changes": [
@@ -87,7 +90,17 @@ pub fn curator_input(vault: &Vault, project: Option<&ProjectRef>, transcript: &s
     let mut used = 0;
     for note in notes {
         let text = vault.note_text(&note.path).unwrap_or_default();
-        let entry = format!("\n### {} ({})\n{}\n", note.path, note.label, body_of(&text));
+        let mark = if note.by_user {
+            " [written by the user]"
+        } else {
+            ""
+        };
+        let entry = format!(
+            "\n### {} ({}){mark}\n{}\n",
+            note.path,
+            note.label,
+            body_of(&text)
+        );
         used += entry.len();
         if used > NOTES_CHARS {
             input.push_str("\n(older notes left out)\n");
@@ -181,7 +194,7 @@ pub async fn run(runtime: &Runtime, model: Option<&str>, input: &str) -> AppResu
                 .arg("-");
             (command, format!("{SYSTEM_PROMPT}\n\n{input}"))
         }
-        AgentKind::OpenCode | AgentKind::Gemini | AgentKind::Muse => {
+        AgentKind::OpenCode | AgentKind::Ollama | acp_kinds!() => {
             return Err(AppError::msg(
                 "The memory curator needs a Claude or Codex instance for now",
             ));
@@ -267,6 +280,20 @@ mod tests {
             )
         );
         assert!(!input.contains("Not shown."));
+        assert!(!input.contains("[written by the user]"));
+        vault
+            .create_note(
+                &Scope::Me,
+                &super::super::edit::NoteInput {
+                    title: "Coffee".into(),
+                    label: "How I take coffee".into(),
+                    body: "Black.".into(),
+                },
+                "2026-12-10",
+            )
+            .unwrap();
+        let marked = curator_input(&vault, Some(&project), "User: hi");
+        assert!(marked.contains("### me/coffee (How I take coffee) [written by the user]\n"));
         assert!(input.ends_with("User: always use pnpm here\n"));
         assert!(input.chars().count() < TRANSCRIPT_CHARS + 2_000);
         let global = curator_input(&vault, None, "User: hi");

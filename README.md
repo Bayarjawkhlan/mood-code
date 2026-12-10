@@ -1,32 +1,97 @@
+<div align="center">
+
+<img src="apps/desktop/src-tauri/icons/128x128@2x.png" width="112" height="112" alt="Mood Code app icon">
+
 # Mood Code
 
-An agent harness, a Zed-like code editor and (soon) a terminal in one lightweight Tauri window.
+**Coding agents, a code editor and a terminal in one small desktop window, with a phone app to steer it.**
 
-- Run Claude Code and Codex threads per project; snooze or settle them.
-- Browse files, edit with CodeMirror (⌘S save, ⌘P go to file), see git changes.
-- Ten dark and light themes (the Cursor theme, GitHub, VS Code), a custom title bar and a settings dialog (⌘,).
+[![CI](https://github.com/Bayarjawkhlan/mood-code/actions/workflows/ci.yml/badge.svg)](https://github.com/Bayarjawkhlan/mood-code/actions/workflows/ci.yml)
+[![Releases](https://img.shields.io/github/v/release/Bayarjawkhlan/mood-code?include_prereleases&label=release)](https://github.com/Bayarjawkhlan/mood-code/releases)
 
-## Run
+[Features](#features) · [Run it](#run-it) · [Repository](#repository) · [Docs](#docs)
 
-Requires Node 24+, pnpm, Rust (stable) and at least one signed-in agent CLI (`claude` or `codex`).
+</div>
+
+People who code with agents tend to run a harness and an editor side by side: two Electron apps and two Chromium
+runtimes. Mood Code puts both, plus a terminal, in one Tauri window. It's open source and has no account, no relay and
+no telemetry.
+
+## Features
+
+### Agents
+
+- **Many agents, one composer.** Claude Code, Codex, OpenCode, Gemini CLI and Muse Code, plus Cursor, Qwen Code,
+  MiniMax, Grok, Kiro, Kimi, Cline, Pi and any custom ACP agent you add.
+- **Threads in parallel.** Open as many thread splits as fit side by side. Each thread can run in its own git worktree.
+- **Four access levels.** Supervised, Auto-accept edits, Auto and Full access. Approvals and the agent's questions show
+  inline.
+- **Inbox.** Threads that need you, threads that are working, and finished ones you haven't read, across every project.
+- **Schedules.** Agents that run on a timer, each run kept in its schedule's history.
+- **Memory.** A Markdown vault your agents keep and you can browse, edit and undo on the Memory page.
+- **Skills.** Every skill on your Mac in one place. Install a new one from a link after reviewing it.
+
+### Editor and terminal
+
+- **Editor.** CodeMirror 6 with tabs, diffs, ⌘P and ⌘F.
+- **Language plugins.** One click installs a formatter, a language server and a linter for each language, from pinned,
+  checksummed downloads.
+- **Terminal.** PTY tabs per project, with command suggestions from your local history.
+- **Git.** Changes, commits, branches, pull requests and review notes on diff lines.
+- **Themes.** Eighteen dark and light themes, plus imported VS Code themes and file icon themes.
+
+### Everywhere else
+
+- **Phone app** (iOS and Android). Pair by QR over an encrypted, direct link, then read and drive threads, answer the
+  Inbox, steer schedules and open terminals while your Mac sits on the desk.
+- **Environments.** Another computer running Mood Code becomes a place to run threads, or lends this one memory and
+  CPU.
+- **Activity monitor and open ports.** See what each thread and terminal costs in CPU and memory, and stop a runaway
+  dev server.
+- **Usage.** Usage meters and a dashboard for Claude and Codex.
+- **Languages.** English and German.
+
+## Run it
+
+There's no published release yet. To build from source you need:
+
+- Node 24 or later
+- pnpm
+- Rust (stable)
+- at least one signed-in agent CLI, such as `claude` or `codex`
 
 ```sh
 pnpm install
-pnpm desktop      # tauri dev
+pnpm desktop                                  # the desktop app (tauri dev)
+MOOD_CODE_DATA_DIR=/tmp/mood-dev pnpm desktop # the same, with a throwaway data folder
 ```
 
-Checks: `pnpm check`.
+`MOOD_CODE_DATA_DIR` works in dev and release builds. The app keeps `state.json` and its scratch folders there, so
+use it whenever you test and your real threads stay untouched.
 
-The repo is a pnpm workspace. The desktop app lives in `apps/desktop/`; run the scripts above from the repo root.
-The website (home, download, privacy, licenses) is in `apps/web/`: `pnpm dev:web`, see its [README](apps/web/README.md).
+| Command | What it does |
+| --- | --- |
+| `pnpm desktop` | Runs the desktop app |
+| `pnpm dev:web` | Runs the website |
+| `pnpm native:ios`, `pnpm native:android` | Builds and runs the phone app |
+| `pnpm check` | Runs format, lint, types, tests and builds for the whole repo; must pass before a change is done |
 
-## Development
+## Repository
 
-`MOOD_CODE_DATA_DIR=/absolute/path` is a supported option in dev and release builds: the app keeps `state.json` and
-scratch folders in that folder instead of the app data folder. Use it whenever you test, so your real threads are
-never touched, for example `MOOD_CODE_DATA_DIR=/tmp/mood-dev pnpm desktop`.
+A pnpm workspace with three apps and a shared protocol:
+
+| Path | What it is |
+| --- | --- |
+| [`apps/desktop`](apps/desktop) | The desktop app: React frontend, Rust backend (Tauri 2) |
+| [`apps/native`](apps/native) | The phone app: Expo, iOS and Android |
+| [`apps/web`](apps/web) | The website, prerendered to static pages |
+| [`packages/protocol`](packages/protocol) | The messages between the desktop and the phone |
 
 ## Docs
 
-Start at [AGENTS.md](AGENTS.md); each app has its own. Product: [docs/PRD.md](docs/PRD.md). Decisions: `docs/adr/`.
-Plans: `docs/specs/`. Cutting a release and the updater: [desktop release](apps/desktop/docs/knowledge/release.md).
+- [AGENTS.md](AGENTS.md): the place to start. Each app has its own.
+- [docs/PRD.md](docs/PRD.md): what the product does today.
+- [docs/knowledge/architecture.md](docs/knowledge/architecture.md): how the apps fit together.
+- [GLOSSARY.md](GLOSSARY.md): the names a user sees.
+- `docs/adr/`: decisions.
+- [Desktop release](apps/desktop/docs/knowledge/release.md): cutting a release and how the updater works.

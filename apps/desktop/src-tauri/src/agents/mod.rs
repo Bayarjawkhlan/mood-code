@@ -7,6 +7,7 @@ mod gemini;
 pub mod host;
 mod ledger;
 mod muse;
+pub mod ollama;
 pub mod oneshot;
 mod opencode;
 pub mod provider;
@@ -32,15 +33,63 @@ pub enum AgentKind {
     OpenCode,
     Gemini,
     Muse,
+    Cursor,
+    Qwen,
+    Minimax,
+    Grok,
+    Kiro,
+    Kimi,
+    Cline,
+    Pi,
+    // Claude Code against a local Ollama server.
+    Ollama,
+    // Each instance is one agent the user added by its ACP launch command.
+    Custom,
 }
 
+// Every kind the ACP adapter drives; a pattern, so each `match` on a kind still lists them all.
+macro_rules! acp_kinds {
+    () => {
+        AgentKind::Gemini
+            | AgentKind::Muse
+            | AgentKind::Cursor
+            | AgentKind::Qwen
+            | AgentKind::Minimax
+            | AgentKind::Grok
+            | AgentKind::Kiro
+            | AgentKind::Kimi
+            | AgentKind::Cline
+            | AgentKind::Pi
+            | AgentKind::Custom
+    };
+}
+pub(crate) use acp_kinds;
+
+// Every kind that runs the `claude` CLI.
+macro_rules! claude_kinds {
+    () => {
+        AgentKind::Claude | AgentKind::Ollama
+    };
+}
+pub(crate) use claude_kinds;
+
 impl AgentKind {
-    pub const ALL: [AgentKind; 5] = [
+    pub const ALL: [AgentKind; 15] = [
         AgentKind::Claude,
         AgentKind::Codex,
         AgentKind::OpenCode,
         AgentKind::Gemini,
         AgentKind::Muse,
+        AgentKind::Cursor,
+        AgentKind::Qwen,
+        AgentKind::Minimax,
+        AgentKind::Grok,
+        AgentKind::Kiro,
+        AgentKind::Kimi,
+        AgentKind::Cline,
+        AgentKind::Pi,
+        AgentKind::Ollama,
+        AgentKind::Custom,
     ];
 
     pub fn id(self) -> &'static str {
@@ -50,6 +99,16 @@ impl AgentKind {
             Self::OpenCode => "opencode",
             Self::Gemini => "gemini",
             Self::Muse => "muse",
+            Self::Cursor => "cursor",
+            Self::Qwen => "qwen",
+            Self::Minimax => "minimax",
+            Self::Grok => "grok",
+            Self::Kiro => "kiro",
+            Self::Kimi => "kimi",
+            Self::Cline => "cline",
+            Self::Pi => "pi",
+            Self::Ollama => "ollama",
+            Self::Custom => "custom",
         }
     }
 }
@@ -271,6 +330,7 @@ pub type EventSink = Arc<dyn Fn(SessionEvent) + Send + Sync>;
 #[derive(Default)]
 struct MemoryWatch {
     vault: Option<PathBuf>,
+    thread_id: Option<String>,
     reported: std::collections::HashSet<String>,
 }
 
@@ -294,9 +354,12 @@ impl SinkSlot {
         }
     }
 
-    fn watch_memory(&self, vault: Option<PathBuf>) {
+    fn watch_memory(&self, vault: Option<PathBuf>, thread_id: Option<&str>) {
         if let Ok(mut memory) = self.memory.lock() {
             memory.vault = vault;
+            if let Some(thread_id) = thread_id {
+                memory.thread_id = Some(thread_id.to_string());
+            }
         }
     }
 
@@ -321,11 +384,17 @@ impl SinkSlot {
 
     fn saved_note(&self, output: &str) -> Option<crate::memory::Applied> {
         let mut memory = self.memory.lock().ok()?;
-        let change = crate::memory::saved_by_tool(memory.vault.as_deref()?, output)?;
-        memory
-            .reported
-            .insert(change.path.clone())
-            .then_some(change)
+        let vault = memory.vault.clone()?;
+        let change = crate::memory::saved_by_tool(&vault, output)?;
+        if !memory.reported.insert(change.path.clone()) {
+            return None;
+        }
+        crate::memory::record_changes(
+            &vault,
+            std::slice::from_ref(&change),
+            memory.thread_id.as_deref(),
+        );
+        Some(change)
     }
 }
 

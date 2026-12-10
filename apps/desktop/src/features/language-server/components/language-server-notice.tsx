@@ -2,17 +2,22 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { Button } from '@/components/ui/button'
 import { TriangleAlertIcon, XIcon } from 'lucide-react'
 import { useLanguageServers } from '../store'
-import { restartServer, rootFor } from '../utils'
+import { parseConnectionKey, restartServer, serverKeysFor, serverName } from '../utils'
 
 export const LanguageServerNotice = ({ path }: { path: string }) => {
   const { t } = useLingui()
-  const root = rootFor(path)
-  const server = useLanguageServers((state) => (root ? state.servers[root] : undefined))
-  const isDismissed = useLanguageServers((state) => (root ? state.dismissed.includes(root) : true))
+  const servers = useLanguageServers((state) => state.servers)
+  const dismissed = useLanguageServers((state) => state.dismissed)
   const dismissNotice = useLanguageServers((state) => state.dismissNotice)
 
-  if (!root || isDismissed || (server?.kind !== 'noNode' && server?.kind !== 'failed')) return null
+  const key = serverKeysFor(path).find((item) => {
+    const kind = servers[item]?.kind
+    return !dismissed.includes(item) && (kind === 'noNode' || kind === 'failed')
+  })
+  const server = key ? servers[key] : undefined
+  if (!key || (server?.kind !== 'noNode' && server?.kind !== 'failed')) return null
   const message = server.kind === 'failed' ? server.message : null
+  const name = serverName(parseConnectionKey(key).server)
 
   return (
     <div
@@ -23,17 +28,19 @@ export const LanguageServerNotice = ({ path }: { path: string }) => {
       <p className='min-w-0 flex-1 truncate' title={message ?? undefined}>
         {message === null ? (
           <Trans>
-            Hover, errors and Go to Definition are off: Node.js was not found. Install Node.js, then restart the
-            TypeScript server.
+            Hover, errors and Go to Definition are off: {name} needs Node.js, which was not found. Install Node.js, then
+            restart the server.
           </Trans>
         ) : (
-          <Trans>The TypeScript server stopped: {message}</Trans>
+          <Trans>
+            {name} stopped: {message}
+          </Trans>
         )}
       </p>
-      <Button size='xs' variant='ghost' onClick={() => restartServer(root)}>
+      <Button size='xs' variant='ghost' onClick={() => restartServer(key)}>
         <Trans>Restart server</Trans>
       </Button>
-      <button type='button' aria-label={t`Dismiss`} className='icon-action' onClick={() => dismissNotice(root)}>
+      <button type='button' aria-label={t`Dismiss`} className='icon-action' onClick={() => dismissNotice(key)}>
         <XIcon />
       </button>
     </div>

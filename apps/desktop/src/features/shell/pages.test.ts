@@ -1,0 +1,16 @@
+import { describe, expect, it } from 'vitest'
+import { fullPageOfPath } from './pages'
+
+describe('fullPageOfPath', () => {
+  it('finds a full page and its sub-routes', () => {
+    expect(fullPageOfPath('/schedules')).toBe('schedules')
+    expect(fullPageOfPath('/schedules/abc')).toBe('schedules')
+    expect(fullPageOfPath('/memory')).toBe('memory')
+  })
+
+  it('leaves workspace routes alone', () => {
+    expect(fullPageOfPath('/')).toBeNull()
+    expect(fullPageOfPath('/threads/schedules')).toBeNull()
+    expect(fullPageOfPath('/skillset')).toBeNull()
+  })
+})

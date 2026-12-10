@@ -55,6 +55,16 @@ describe('splitThreads', () => {
     expect(ids({ environment: null })).toEqual(['a'])
     expect(ids({ environment: 'Studio' })).toEqual(['b'])
   })
+  it('leaves schedule runs out, settled or not', () => {
+    const runs = {
+      a: thread('a'),
+      run: { ...thread('run'), scheduleId: 's1' },
+      settledRun: { ...thread('settledRun'), scheduleId: 's1', settledAt: 5 }
+    }
+    const { active, settled } = splitThreads(runs, { projectId: null, environment: null, query: '' })
+    expect(active.map((item) => item.id)).toEqual(['a'])
+    expect(settled).toEqual([])
+  })
 })
 
 describe('splitThreads sorting', () => {

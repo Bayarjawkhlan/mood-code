@@ -12,7 +12,7 @@ import { CommitDialog } from '@/features/git/components/commit-dialog'
 import { useGit } from '@/features/git/store'
 import { PullRequestsDialog } from '@/features/pull-requests/components/pull-requests-dialog'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
-import { SavedPromptPicker } from '@/features/saved-prompts/components/saved-prompt-picker'
+import { useSettings } from '@/features/settings/store'
 import { PanelToggles } from '@/features/shell/components/panel-toggles'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
 import { useLayout } from '@/features/shell/store'
@@ -33,6 +33,9 @@ export const IdeWorkbench = () => {
   const refreshFiles = useFiles((state) => state.refreshLoaded)
   const refreshGit = useGit((state) => state.refresh)
   const rightSidebarOpen = useLayout((state) => state.rightSidebarOpen)
+  const movedSide = useLayout((state) => state.ideSidebarSide)
+  const initialSide = useSettings((state) => state.ideSidebarSide)
+  const sidebarLeft = (movedSide ?? initialSide) === 'left'
   const terminalOpen = useLayout((state) => state.terminalOpen)
   const zoom = useLayout((state) => state.zoom)
   const setRightSidebarWidth = useLayout((state) => state.setRightSidebarWidth)
@@ -82,9 +85,27 @@ export const IdeWorkbench = () => {
     if (isUserInteraction && height) setTerminalHeight(height)
   }
 
+  const sidebar = (
+    <RememberedPanel
+      id='right-sidebar'
+      sizeKey='rightSidebarWidth'
+      panelRef={rightSidebarRef}
+      minSize={260}
+      maxSize={560}
+    >
+      <RightSidebar />
+    </RememberedPanel>
+  )
+
   return (
     <>
       <ResizablePanelGroup orientation='horizontal' className='h-full' onLayoutChanged={handleOuterLayoutChanged}>
+        {rightSidebarOpen && sidebarLeft ? (
+          <>
+            {sidebar}
+            <ResizableHandle />
+          </>
+        ) : null}
         <ResizablePanel id='editor-area' minSize={360}>
           <div className='flex h-full min-w-0 flex-col'>
             {/* The toggles sit in the right sidebar's header; with it closed they need a row of their own. */}
@@ -112,18 +133,10 @@ export const IdeWorkbench = () => {
             </ResizablePanelGroup>
           </div>
         </ResizablePanel>
-        {rightSidebarOpen ? (
+        {rightSidebarOpen && !sidebarLeft ? (
           <>
             <ResizableHandle />
-            <RememberedPanel
-              id='right-sidebar'
-              sizeKey='rightSidebarWidth'
-              panelRef={rightSidebarRef}
-              minSize={260}
-              maxSize={560}
-            >
-              <RightSidebar />
-            </RememberedPanel>
+            {sidebar}
           </>
         ) : null}
       </ResizablePanelGroup>
@@ -137,7 +150,6 @@ export const IdeWorkbench = () => {
         </>
       )}
       <CommandPalette />
-      <SavedPromptPicker />
       <PullRequestsDialog />
       <CloseWindowGuard />
     </>

@@ -1,4 +1,3 @@
-import { Pointer } from '@/components/app-window'
 import { CheckIcon, ChevronDownIcon, GitBranchIcon, GitPullRequestIcon, SparklesIcon } from 'lucide-react'
 
 const FILES = [
@@ -38,7 +37,6 @@ export const GitDemo = () => (
             <GitPullRequestIcon className='size-3.5' />
             Create PR
           </span>
-          <Pointer from={{ x: 170, y: 90 }} />
         </span>
       </div>
       <p className='mt-1 text-[11px] font-medium text-muted-foreground'>Changes {FILES.length}</p>

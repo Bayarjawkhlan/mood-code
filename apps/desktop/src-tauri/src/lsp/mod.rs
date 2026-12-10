@@ -1,5 +1,7 @@
 mod framing;
+pub mod lint;
 pub mod resolve;
+mod servers;
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -13,9 +15,10 @@ use tauri::{AppHandle, Manager, Runtime, State, Window, WindowEvent};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
 use tokio::sync::mpsc;
 
-use crate::app::store;
 use crate::error::{AppError, AppResult, blocking};
-use crate::formatter::download::{self, Release};
+use crate::plugins::catalog;
+use crate::plugins::download::{self, Release};
+use crate::plugins::probe::Locator;
 use crate::system::process::{in_own_group, kill_group};
 use framing::{FrameReader, encode};
 use resolve::{SERVER, TYPESCRIPT, TypescriptSource};
@@ -45,13 +48,20 @@ pub enum LspEvent {
 
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
-pub struct ServerInfo {
-    name: &'static str,
-    server_version: &'static str,
-    typescript_version: String,
+pub struct TypescriptInfo {
+    version: String,
     source: TypescriptSource,
     tsserver_path: String,
     node_path: String,
+}
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerInfo {
+    name: &'static str,
+    version: Option<String>,
+    path: String,
+    typescript: Option<TypescriptInfo>,
     initialization_options: serde_json::Value,
 }
 
@@ -70,6 +80,8 @@ struct Running {
     pid: Option<u32>,
     input: mpsc::UnboundedSender<Vec<u8>>,
     stopped: Arc<AtomicBool>,
+    // Set once the process is gone, so its pid, which the system may give to another program, is not measured.
+    exited: Arc<AtomicBool>,
 }
 
 impl Running {
@@ -146,7 +158,7 @@ impl LanguageServers {
     }
 
     fn stop_window(&self, label: &str) {
-        let prefix = server_key(label, "");
+        let prefix = format!("{label}\n");
         let mut registry = self
             .registry
             .lock()
@@ -161,6 +173,21 @@ impl LanguageServers {
         });
     }
 
+    fn running(&self, plugin: &str) -> AppResult<Vec<(String, String, u32)>> {
+        let registry = self.registry.lock().map_err(|_| unavailable())?;
+        Ok(registry
+            .servers
+            .iter()
+            .filter(|(_, running)| !running.exited.load(Ordering::Acquire))
+            .filter_map(|(key, running)| {
+                let (root, server) = split_key(key)?;
+                let (owner, tool) = server.split_once('/')?;
+                let pid = running.pid.filter(|_| owner == plugin)?;
+                Some((tool.to_owned(), root.to_owned(), pid))
+            })
+            .collect())
+    }
+
     // Called when the app exits, when async tasks no longer run.
     pub fn kill_all_now(&self) {
         let registry = self
@@ -173,9 +200,14 @@ impl LanguageServers {
     }
 }
 
-// Each window runs its own server per project, since a server answers on the channel of the window that started it.
-fn server_key(label: &str, root: &str) -> String {
-    format!("{label}\n{root}")
+// Each window runs its own servers per project, since a server answers on the channel of the window that started it.
+fn server_key(label: &str, root: &str, server: &str) -> String {
+    format!("{label}\n{root}\n{server}")
+}
+
+fn split_key(key: &str) -> Option<(&str, &str)> {
+    let (_, rest) = key.split_once('\n')?;
+    rest.rsplit_once('\n')
 }
 
 pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
@@ -187,7 +219,7 @@ pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
 }
 
 fn managed_dir(app: &AppHandle) -> AppResult<PathBuf> {
-    Ok(store::data_dir(app)?.join("language-servers"))
+    Ok(crate::plugins::plugins_dir(app)?.join("typescript"))
 }
 
 async fn ensure(
@@ -219,6 +251,7 @@ fn spawn_output(
     stdout: tokio::process::ChildStdout,
     stderr: tokio::process::ChildStderr,
     stopped: Arc<AtomicBool>,
+    exited: Arc<AtomicBool>,
     on_event: Channel<LspEvent>,
 ) {
     let tail = Arc::new(Mutex::new(VecDeque::<String>::new()));
@@ -255,6 +288,7 @@ fn spawn_output(
             }
         }
         let code = child.wait().await.ok().and_then(|status| status.code());
+        exited.store(true, Ordering::Release);
         if stopped.load(Ordering::Acquire) {
             return;
         }
@@ -278,17 +312,53 @@ fn spawn_input(mut stdin: tokio::process::ChildStdin) -> mpsc::UnboundedSender<V
     input
 }
 
-#[tauri::command]
-pub async fn lsp_start(
-    app: AppHandle,
-    window: Window,
-    servers: State<'_, LanguageServers>,
+fn spawn_server(
+    program: &Path,
+    args: &[String],
+    env: &[(&'static str, String)],
+    root: &str,
+    name: &str,
+    on_event: Channel<LspEvent>,
+) -> AppResult<Running> {
+    let mut command = tokio::process::Command::new(program);
+    command
+        .args(args)
+        .envs(env.iter().map(|(key, value)| (*key, value)))
+        .current_dir(root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    in_own_group(&mut command);
+    let mut child = command
+        .spawn()
+        .map_err(|error| AppError::msg(format!("Could not start {name}: {error}")))?;
+    let (Some(stdin), Some(stdout), Some(stderr)) =
+        (child.stdin.take(), child.stdout.take(), child.stderr.take())
+    else {
+        return Err(AppError::msg(format!("Could not connect to {name}.")));
+    };
+    let stopped = Arc::new(AtomicBool::new(false));
+    let exited = Arc::new(AtomicBool::new(false));
+    let running = Running {
+        pid: child.id(),
+        input: spawn_input(stdin),
+        stopped: Arc::clone(&stopped),
+        exited: Arc::clone(&exited),
+    };
+    spawn_output(child, stdout, stderr, stopped, exited, on_event);
+    Ok(running)
+}
+
+async fn start_typescript(
+    app: &AppHandle,
+    servers: &LanguageServers,
+    key: &str,
+    id: u64,
     root: String,
     file: String,
     on_event: Channel<LspEvent>,
 ) -> AppResult<LspStart> {
-    let key = server_key(window.label(), &root);
-    let id = servers.begin(&key)?;
     let (root_path, file_path) = (PathBuf::from(&root), PathBuf::from(&file));
     let (project, node) = blocking(move || {
         Ok((
@@ -300,7 +370,7 @@ pub async fn lsp_start(
     let Some(node) = node else {
         return Ok(LspStart::NoNode);
     };
-    let managed = managed_dir(&app)?;
+    let managed = managed_dir(app)?;
     let cli = ensure(&managed, &SERVER, &servers.installing, &on_event).await?;
     let (tsserver, typescript_version, source) = match project {
         Some(project) => (project.tsserver, project.version, TypescriptSource::Project),
@@ -310,51 +380,82 @@ pub async fn lsp_start(
             TypescriptSource::Bundled,
         ),
     };
-
-    let mut command = tokio::process::Command::new(&node);
-    command
-        .arg(&cli)
-        .arg("--stdio")
-        .current_dir(&root)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
-    in_own_group(&mut command);
-    let mut child = command.spawn().map_err(|error| {
-        AppError::msg(format!(
-            "Could not start the TypeScript language server: {error}"
-        ))
-    })?;
-    let (Some(stdin), Some(stdout), Some(stderr)) =
-        (child.stdin.take(), child.stdout.take(), child.stderr.take())
-    else {
-        return Err(AppError::msg(
-            "Could not connect to the TypeScript language server.",
-        ));
-    };
-    let stopped = Arc::new(AtomicBool::new(false));
-    let running = Running {
-        pid: child.id(),
-        input: spawn_input(stdin),
-        stopped: Arc::clone(&stopped),
-    };
-    spawn_output(child, stdout, stderr, stopped, on_event);
-    servers.finish(&key, id, running)?;
+    let args = [cli.to_string_lossy().into_owned(), "--stdio".to_string()];
+    let running = spawn_server(
+        &node,
+        &args,
+        &[],
+        &root,
+        "the TypeScript language server",
+        on_event,
+    )?;
+    servers.finish(key, id, running)?;
 
     let tsserver_path = tsserver.to_string_lossy().into_owned();
     Ok(LspStart::Started {
         server: ServerInfo {
             name: SERVER.name,
-            server_version: SERVER.version,
-            typescript_version,
-            source,
+            version: Some(SERVER.version.to_string()),
+            path: cli.to_string_lossy().into_owned(),
             initialization_options: serde_json::json!({
                 "tsserver": { "path": tsserver_path },
                 "preferences": { "includeCompletionsForModuleExports": true }
             }),
-            tsserver_path,
-            node_path: node.to_string_lossy().into_owned(),
+            typescript: Some(TypescriptInfo {
+                version: typescript_version,
+                source,
+                tsserver_path,
+                node_path: node.to_string_lossy().into_owned(),
+            }),
+        },
+    })
+}
+
+// `server` is `plugin/tool`, for example `go/gopls`.
+#[tauri::command]
+pub async fn lsp_start(
+    app: AppHandle,
+    window: Window,
+    servers: State<'_, LanguageServers>,
+    root: String,
+    file: String,
+    server: String,
+    on_event: Channel<LspEvent>,
+) -> AppResult<LspStart> {
+    let (plugin_id, tool_id) = server
+        .split_once('/')
+        .ok_or_else(|| AppError::msg(format!("Unknown language server {server}.")))?;
+    let plugin = catalog::plugin(plugin_id)
+        .ok_or_else(|| AppError::msg(format!("Unknown plugin {plugin_id}.")))?;
+    let tool = plugin
+        .tool(tool_id)
+        .ok_or_else(|| AppError::msg(format!("Unknown tool {tool_id}.")))?;
+    let key = server_key(window.label(), &root, &server);
+    let id = servers.begin(&key)?;
+    if plugin.id == "typescript" && tool.id == "typescript-language-server" {
+        return start_typescript(&app, &servers, &key, id, root, file, on_event).await;
+    }
+    let locator = Locator::new(crate::plugins::plugins_dir(&app)?);
+    let launch = match servers::plan(&locator, plugin, tool, Path::new(&root)).await? {
+        servers::Plan::Ready(launch) => launch,
+        servers::Plan::NoNode => return Ok(LspStart::NoNode),
+    };
+    let running = spawn_server(
+        &launch.program,
+        &launch.args,
+        &launch.env,
+        &root,
+        tool.name,
+        on_event,
+    )?;
+    servers.finish(&key, id, running)?;
+    Ok(LspStart::Started {
+        server: ServerInfo {
+            name: tool.name,
+            version: launch.version,
+            path: launch.path.to_string_lossy().into_owned(),
+            typescript: None,
+            initialization_options: serde_json::Value::Null,
         },
     })
 }
@@ -364,9 +465,10 @@ pub async fn lsp_send(
     window: Window,
     servers: State<'_, LanguageServers>,
     root: String,
+    server: String,
     messages: Vec<String>,
 ) -> AppResult<()> {
-    servers.send(&server_key(window.label(), &root), messages)
+    servers.send(&server_key(window.label(), &root, &server), messages)
 }
 
 #[tauri::command]
@@ -374,6 +476,103 @@ pub async fn lsp_stop(
     window: Window,
     servers: State<'_, LanguageServers>,
     root: String,
+    server: String,
 ) -> AppResult<()> {
-    servers.stop(&server_key(window.label(), &root))
+    servers.stop(&server_key(window.label(), &root, &server))
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerMemory {
+    tool: String,
+    root: String,
+    memory: u64,
+    processes: u32,
+}
+
+// Every window runs its own server per project, so one project's copies are summed into one row.
+fn server_memory(
+    running: Vec<(String, String, u32)>,
+    measured: &[(u32, u64, u32)],
+) -> Vec<ServerMemory> {
+    let mut rows: Vec<ServerMemory> = Vec::new();
+    for (tool, root, pid) in running {
+        let Some((_, memory, processes)) = measured.iter().find(|(id, ..)| *id == pid) else {
+            continue;
+        };
+        match rows
+            .iter_mut()
+            .find(|row| row.tool == tool && row.root == root)
+        {
+            Some(row) => {
+                row.memory += memory;
+                row.processes += processes;
+            }
+            None => rows.push(ServerMemory {
+                tool,
+                root,
+                memory: *memory,
+                processes: *processes,
+            }),
+        }
+    }
+    rows.sort_by(|a, b| a.tool.cmp(&b.tool).then_with(|| a.root.cmp(&b.root)));
+    rows
+}
+
+#[tauri::command]
+pub async fn lsp_memory(
+    servers: State<'_, LanguageServers>,
+    plugin: String,
+) -> AppResult<Vec<ServerMemory>> {
+    let running = servers.running(&plugin)?;
+    if running.is_empty() {
+        return Ok(Vec::new());
+    }
+    blocking(move || {
+        let pids: Vec<u32> = running.iter().map(|(.., pid)| *pid).collect();
+        let measured = crate::system::activity::trees_memory(&pids)?;
+        Ok(server_memory(running, &measured))
+    })
+    .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keys_split_into_project_and_server() {
+        let key = server_key("main", "/Users/me/my\nproject", "go/gopls");
+        assert_eq!(split_key(&key), Some(("/Users/me/my\nproject", "go/gopls")));
+    }
+
+    #[test]
+    fn one_projects_servers_from_several_windows_are_summed() {
+        let running = vec![
+            ("gopls".to_owned(), "/b".to_owned(), 2),
+            ("gopls".to_owned(), "/a".to_owned(), 1),
+            ("gopls".to_owned(), "/a".to_owned(), 3),
+            ("gopls".to_owned(), "/gone".to_owned(), 4),
+        ];
+        let measured = [(1, 100, 1), (2, 50, 2), (3, 10, 1)];
+        let rows = server_memory(running, &measured);
+        assert_eq!(
+            rows,
+            vec![
+                ServerMemory {
+                    tool: "gopls".into(),
+                    root: "/a".into(),
+                    memory: 110,
+                    processes: 2
+                },
+                ServerMemory {
+                    tool: "gopls".into(),
+                    root: "/b".into(),
+                    memory: 50,
+                    processes: 2
+                },
+            ]
+        );
+    }
 }

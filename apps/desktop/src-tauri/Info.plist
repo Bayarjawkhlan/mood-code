@@ -4,5 +4,7 @@
 <dict>
   <key>NSMicrophoneUsageDescription</key>
   <string>Mood Code uses the microphone for dictation in the composer.</string>
+  <key>NSCameraUsageDescription</key>
+  <string>Tools Mood Code runs, such as simulators and agents, may use the camera.</string>
 </dict>
 </plist>

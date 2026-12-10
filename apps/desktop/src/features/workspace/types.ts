@@ -110,8 +110,8 @@ export type SubThread = {
 
 export type QueuedPrompt = Prompt & { id: string }
 
-// A run is a thread a schedule started; the chat is where the schedule's instructions are edited.
-export type ScheduleLink = { scheduleId: string; role: 'run' | 'chat' }
+// A run is a thread a schedule started; an improve thread is the hidden one-off turn that proposes new instructions.
+export type ScheduleLink = { scheduleId: string; role: 'run' | 'improve' }
 
 export type TurnStatus = 'done' | 'failed' | 'stopped'
 

@@ -1,6 +1,5 @@
 import type { MessageDescriptor } from '@lingui/core'
 import type { NotificationSound } from '@/features/notifications/types'
-import type { SavedPrompt } from '@/features/saved-prompts/types'
 import type { UserTheme } from '@/features/themes/types'
 import type { SnoozePreset } from '@/features/workspace/types'
 import type { Access, AgentKind, CustomFormatter, FormatterTool, ScmProvider } from '@/lib/ipc'
@@ -11,10 +10,18 @@ import type {
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
+  FAST_SCROLL_SPEED_OPTIONS,
+  IDE_SIDEBAR_SIDE_OPTIONS,
+  KEEP_LOADED_OPTIONS,
   LANGUAGE_OPTIONS,
+  OPTION_AS_ALT_OPTIONS,
   QUIT_OPTIONS,
+  SCROLLBACK_OPTIONS,
+  SCROLL_SPEED_OPTIONS,
   SEND_WITH_OPTIONS,
   SETTINGS_SECTIONS,
+  SILENCE_STOP_OPTIONS,
+  TERMINAL_GPU_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
@@ -33,6 +40,8 @@ type ChatWidth = (typeof CHAT_WIDTH_OPTIONS)[number]['id']
 
 type SendWith = (typeof SEND_WITH_OPTIONS)[number]['id']
 
+export type IdeSidebarSide = (typeof IDE_SIDEBAR_SIDE_OPTIONS)[number]['id']
+
 export type ToolCallsMode = (typeof TOOL_CALL_OPTIONS)[number]['id']
 
 type DiffLayout = (typeof DIFF_LAYOUT_OPTIONS)[number]['id']
@@ -42,6 +51,20 @@ type DiffContext = (typeof DIFF_CONTEXT_OPTIONS)[number]['id']
 type DiffColors = (typeof DIFF_COLOR_OPTIONS)[number]['id']
 
 type UsageDisplay = (typeof USAGE_DISPLAY_OPTIONS)[number]['id']
+
+type SilenceStop = (typeof SILENCE_STOP_OPTIONS)[number]['id']
+
+type KeepLoaded = (typeof KEEP_LOADED_OPTIONS)[number]['id']
+
+type OptionAsAlt = (typeof OPTION_AS_ALT_OPTIONS)[number]['id']
+
+type ScrollSpeed = (typeof SCROLL_SPEED_OPTIONS)[number]['id']
+
+type FastScrollSpeed = (typeof FAST_SCROLL_SPEED_OPTIONS)[number]['id']
+
+type Scrollback = (typeof SCROLLBACK_OPTIONS)[number]['id']
+
+type TerminalGpu = (typeof TERMINAL_GPU_OPTIONS)[number]['id']
 
 export type CommitAgent = (typeof COMMIT_AGENT_OPTIONS)[number]['id']
 
@@ -75,11 +98,14 @@ export type Settings = {
   sendWith: SendWith
   toolCalls: ToolCallsMode
   cacheCountdown: boolean
+  ideSidebarSide: IdeSidebarSide
   codeFontFamily: string
   editorFontSize: number
   editorWordWrap: boolean
   formatOnSave: boolean
   languageFeatures: boolean
+  // `material` (built in) or an installed icon theme plugin's id.
+  iconTheme: string
   // Order is priority: the first enabled one matching a file wins over the built-in formatter.
   customFormatters: Array<CustomFormatter>
   disabledFormatters: Array<FormatterTool>
@@ -111,6 +137,11 @@ export type Settings = {
   settleScheduleRuns: boolean
   // 'system' follows the Mac's language, 'auto' lets Whisper detect it, anything else is an ISO 639-1 code.
   voiceLanguage: string
+  voiceModel: string
+  voiceMicrophone: string
+  voiceSilenceStop: SilenceStop
+  voiceUseGpu: boolean
+  voiceKeepLoaded: KeepLoaded
   commitEditFirst: boolean
   commitStyleHint: string
   // 'default' follows `defaultAgent`.
@@ -120,17 +151,37 @@ export type Settings = {
   // Empty means the provider's cheapest model.
   commitModel: string
   commitAskDefaultBranch: boolean
+  prDraft: boolean
+  prUseTemplate: boolean
+  prFillWithAgent: boolean
+  prOpenInBrowser: boolean
+  keepMainUpToDate: boolean
+  // An absolute folder; empty is `<data dir>/worktrees`.
+  worktreeLocation: string
+  worktreeFromRemote: boolean
+  worktreeBranchPrefix: string
+  worktreeDeleteWithThread: boolean
+  worktreeDeleteMerged: boolean
+  worktreeDeleteInactive: boolean
+  worktreeInactiveDays: number
   // Source control providers switched on in Settings → Source control.
   scmProviders: Array<ScmProvider>
-  // Order is the order shown in Settings, the composer and the palette.
-  savedPrompts: Array<SavedPrompt>
   terminalFontSize: number
   // Empty means the user's login shell.
   terminalShell: string
   terminalSuggestions: boolean
+  terminalCopyOnSelect: boolean
+  terminalRightClickPaste: boolean
+  terminalScrollOnInput: boolean
+  terminalOsc52: boolean
+  terminalOptionAsAlt: OptionAsAlt
+  terminalScrollSpeed: ScrollSpeed
+  terminalFastScrollSpeed: FastScrollSpeed
+  terminalScrollback: Scrollback
+  terminalGpu: TerminalGpu
+  terminalBoldBright: boolean
   usageDisplay: UsageDisplay
   usageModelWindows: boolean
-  usageInTopBar: boolean
   simulatorsInTopBar: boolean
   simulatorColdBoot: boolean
   agentsUseSimulators: boolean
@@ -150,8 +201,11 @@ export type SettingsRowDef = {
   stacked?: boolean
   // Rows with the same group share a titled card, in the order they first appear.
   group?: MessageDescriptor
+  // Shown under the group's title; set on the group's first row.
+  groupNote?: MessageDescriptor
   // Hidden while this switch is off.
   dependsOn?: BooleanField
+  macOnly?: boolean
 }
 
 export type SettingsSectionDef = {
@@ -173,15 +227,14 @@ type SettingsSectionComponent =
   | 'projects'
   | 'archive'
   | 'memory'
-  | 'formatters'
   | 'editor'
   | 'sourceControl'
   | 'simulators'
+  | 'permissions'
   | 'devices'
   | 'environments'
   | 'usage'
   | 'notifications'
-  | 'savedPrompts'
   | 'about'
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']

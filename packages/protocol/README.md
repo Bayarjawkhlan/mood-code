@@ -120,6 +120,17 @@ generator), `gitCommit` (every change or the chosen paths, then optionally push 
 Trash) and `gitSwitchBranch` (refused on a worktree thread). Everything but status, diff and branches is refused with
 `invalidState` while an agent works in that folder.
 
+A desktop that lists `inbox.v1` answers `getInbox` with its Inbox: the threads that need the user, are working, or
+finished unread, as thread ids with a reason, grouped like the desktop's Inbox page, and the badge `count`. A client
+joins the ids with its thread list. `inboxChanged` carries the whole view again whenever it changes. Marking a thread
+read or unread is `markUnread`.
+
+A desktop that lists `schedules.v1` answers `listSchedules` (name, next run, paused or not, an unseen run, the last
+run), `getScheduleHistory` (a schedule's runs, newest first), `runSchedule`, `setScheduleEnabled` (pause and resume)
+and `markScheduleRead`. `schedulesChanged` carries the whole list whenever a schedule or one of its runs changes. A run
+is a thread like any other, read and answered with the `threads.v1` commands; its `ThreadSummary` carries
+`scheduleId`, and a client keeps such threads out of its thread list. Creating and editing schedules is desktop-only.
+
 ## Plaintext signals are advisory
 
 WebSocket close codes (4403 included) and `hsError` frames travel in plaintext, so anyone on the path can forge them.

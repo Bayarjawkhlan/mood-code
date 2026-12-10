@@ -15,9 +15,12 @@ import { Button } from '@/components/ui/button'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { useSettings } from '@/features/settings/store'
 import { BarButton } from '@/features/shell/components/bar-button'
+import { PanelToggles } from '@/features/shell/components/panel-toggles'
 import { useLayout } from '@/features/shell/store'
+import { useToggleSpot } from '@/features/shell/utils'
 import { keys } from '@/features/shortcuts/utils'
 import { useActiveLocation } from '@/features/workspace/utils'
+import { isIdeWindow } from '@/lib/window'
 import { Columns2Icon, EraserIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react'
 import { DEFAULT_TERMINAL_FONT_SIZE, MAX_PANES_PER_TAB } from '../constants'
 import { useTerminals } from '../store'
@@ -54,6 +57,7 @@ export const TerminalPanel = () => {
   const fontSize = useSettings((state) => state.terminalFontSize) ?? DEFAULT_TERMINAL_FONT_SIZE
 
   const location = useActiveLocation()
+  const toggleSpot = useToggleSpot()
   const key = location?.key ?? null
   const cwd = location?.root ?? null
   const shownRef = useRef<{ key: string | null; count: number } | null>(null)
@@ -107,8 +111,6 @@ export const TerminalPanel = () => {
             <TerminalTab
               key={tab.id}
               tab={tab}
-              projectKey={key}
-              root={cwd}
               title={titles.get(tab.id) ?? t`Terminal`}
               isActive={tab.id === activeTabId}
               onSelect={() => handleSelectTab(tab.id)}
@@ -148,6 +150,7 @@ export const TerminalPanel = () => {
           <BarButton label={t`Hide terminal`} command='view.toggleTerminal' onClick={toggleTerminal}>
             <XIcon />
           </BarButton>
+          {!isIdeWindow && toggleSpot === 'bottomPanel' ? <PanelToggles className='ml-1 border-l pl-1' /> : null}
         </div>
       </div>
       {activeTab ? (

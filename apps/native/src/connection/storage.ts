@@ -24,6 +24,8 @@ export type DesktopRecord = {
   pairedAt: number
   lastSeenAt: number | null
   appVersion: string | null
+  // The last hello's capabilities, so tabs gated on one stay put while the desktop is offline.
+  capabilities?: string[]
 }
 
 export type Appearance = 'system' | 'light' | 'dark'

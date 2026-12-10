@@ -14,7 +14,7 @@ import {
 import { useCapabilities } from '@/features/models/store'
 import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { useSplits } from '@/features/splits/store'
-import { useCanOpenInSplit } from '@/features/splits/utils'
+import { useHasRoomForSplit, useIsThreadInSplit } from '@/features/splits/utils'
 import { forkThread } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
@@ -52,7 +52,8 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
     (state) => state.projects.find((project) => project.id === thread.projectId)?.path ?? null
   )
   const openInSplit = useSplits((state) => state.openInSplit)
-  const canOpenInSplit = useCanOpenInSplit(thread.id)
+  const hasRoomForSplit = useHasRoomForSplit()
+  const isInSplit = useIsThreadInSplit(thread.id)
   const openProjectSettings = useSettingsDialog((state) => state.openProject)
   const confirmsDelete = useSettings((state) => state.confirmDeleteThread)
   const canFork = useCapabilities(thread.agent)?.fork === true
@@ -95,9 +96,14 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
       <ContextMenu onOpenChange={handleOpenChange}>
         <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
         <ContextMenuContent className='min-w-48'>
-          <ContextMenuItem disabled={!canOpenInSplit} onSelect={handleOpenInSplit}>
+          <ContextMenuItem disabled={isInSplit || !hasRoomForSplit} onSelect={handleOpenInSplit}>
             <Columns2Icon />
             <Trans>Open in split</Trans>
+            {hasRoomForSplit || isInSplit ? null : (
+              <span className='ml-auto pl-3 text-xs text-muted-foreground'>
+                <Trans>Not enough room</Trans>
+              </span>
+            )}
           </ContextMenuItem>
           <ContextMenuItem disabled={root === null} onSelect={() => root && void copyToClipboard(root, t`Path`)}>
             <FolderIcon />

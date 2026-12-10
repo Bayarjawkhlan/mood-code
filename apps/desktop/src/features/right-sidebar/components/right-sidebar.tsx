@@ -2,7 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import type { KeyboardEvent } from 'react'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { NOT_ON_REMOTE } from '@/features/environments/constants'
-import { FormatterAlert } from '@/features/formatter/components/formatter-alert'
+import { PluginNudge } from '@/features/plugins/components/plugin-nudge'
 import { PanelToggles } from '@/features/shell/components/panel-toggles'
 import { useLayout } from '@/features/shell/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
@@ -54,9 +54,9 @@ export const RightSidebar = () => {
         <div className='flex min-w-0 flex-1'>
           <ProjectPicker location={location} />
         </div>
-        <PanelToggles />
+        <PanelToggles withIdeWindow />
       </div>
-      {location?.project && !isRemote ? <FormatterAlert key={location.project.id} project={location.project} /> : null}
+      {location?.project && !isRemote ? <PluginNudge key={location.project.id} project={location.project} /> : null}
       <div
         role='tablist'
         aria-label={t`Project views`}

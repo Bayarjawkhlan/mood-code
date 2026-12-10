@@ -15,6 +15,10 @@
   --lime: #b8f53d;
   --red: #ff4d5e;
   --ring: #3b82ff;
+  --gut: 1.25rem;
+  @media (width >= 40rem) {
+    --gut: 2rem;
+  }
 }
 
 @theme inline {
@@ -42,7 +46,11 @@
     scroll-padding-top: 5rem;
   }
   body {
-    @apply min-h-svh text-[15px] leading-relaxed;
+    @apply flex min-h-svh flex-col text-[15px] leading-relaxed;
+  }
+  /* React's mount node only: header, main and the footer lay out as the body's own column. */
+  #root {
+    display: contents;
   }
   :focus-visible {
     outline: 2px solid var(--ring);
@@ -55,11 +63,28 @@
 }
 
 @utility wrap {
-  @apply mx-auto w-full max-w-7xl px-5 sm:px-8;
+  margin-inline: auto;
+  width: min(80rem, calc(100% - 2 * var(--gut)));
+}
+
+/* A home section is one or two screens tall (--h, or --hm on a phone), so each screenful shows one section. */
+@utility screen {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(var(--h, 1) * 100svh);
+  padding-block: 5rem;
+  @media (width < 40rem) {
+    min-height: calc(var(--hm, var(--h, 1)) * 100svh);
+    padding-block: 4rem;
+  }
+  @media (width >= 64rem) and (height >= 43rem) {
+    padding-block: 6rem 4rem;
+  }
 }
 
 @utility btn {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium whitespace-nowrap transition-[background-color,color,border-color,transform] duration-150 ease-out hover:-translate-y-px active:translate-y-0 active:scale-[0.98];
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium whitespace-nowrap transition-[background-color,color,border-color,translate,scale] duration-150 ease-out motion-safe:hover:-translate-y-px motion-safe:active:translate-y-px motion-safe:active:scale-[0.985];
 }
 
 @utility btn-primary {
@@ -79,7 +104,7 @@
 }
 
 @utility h-section {
-  @apply text-4xl font-semibold tracking-[-0.03em] text-balance sm:text-5xl lg:text-6xl;
+  @apply text-4xl font-semibold tracking-[-0.03em] text-balance sm:text-5xl;
 }
 
 @utility prose-page {
@@ -110,12 +135,27 @@
 @keyframes enter {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    translate: 0 14px;
   }
 }
 
+@keyframes enter-media {
+  from {
+    scale: 0.98;
+  }
+}
+
+/* Base styles are the finished state; motion is only added for people who have not asked for less. */
 @utility enter {
-  animation: enter 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: enter 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@utility enter-media {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: enter-media 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
 }
 
 @keyframes marquee {
@@ -125,144 +165,292 @@
 }
 
 @utility marquee {
-  animation: marquee 40s linear infinite;
-  &:hover {
-    animation-play-state: paused;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: marquee 40s linear infinite;
+    &:hover {
+      animation-play-state: paused;
+    }
   }
 }
 
-/* Demo stage: base styles are the end state, so with reduced motion or no animation the finished UI shows. */
-@keyframes pointer-travel {
-  0% {
-    opacity: 0;
-    translate: var(--from-x, 180px) var(--from-y, 140px);
-  }
-  12% {
-    opacity: 1;
-    translate: var(--from-x, 180px) var(--from-y, 140px);
-  }
-  48% {
-    translate: 0 0;
-    scale: 1;
-  }
-  54% {
-    scale: 0.82;
-  }
-  60% {
-    scale: 1;
-  }
-  88% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    translate: 0 0;
-  }
-}
-
-@keyframes click-ring {
-  0%,
-  52% {
-    opacity: 0;
-    scale: 0.3;
-  }
-  56% {
-    opacity: 1;
-  }
-  80%,
-  100% {
-    opacity: 0;
-    scale: 2.4;
-  }
-}
-
-@keyframes show-late {
-  0%,
-  99% {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
-
-@keyframes hide-late {
-  0%,
-  99% {
-    opacity: 1;
-    visibility: visible;
-  }
-}
-
-@keyframes press {
-  0%,
-  52% {
-    scale: 1;
-  }
-  56% {
-    scale: 0.94;
-  }
-  62%,
-  100% {
-    scale: 1;
-  }
-}
-
-@utility demo-pointer {
-  @apply pointer-events-none absolute top-1/2 left-1/2 z-20 opacity-0;
+@utility demo-before {
+  display: none;
 }
 
 @utility demo-after {
   grid-area: 1 / 1;
 }
 
-@utility demo-before {
-  grid-area: 1 / 1;
-  opacity: 0;
-  visibility: hidden;
+.hero-ground {
+  background: url('/hero-ground.webp') center / cover no-repeat;
+  mask-image: radial-gradient(60% 55% at 50% 50%, #000 40%, transparent);
+}
+
+/* The window fills what the hero's text leaves of the first screen and bleeds out under the fold. */
+.hero-frame {
+  position: relative;
+  min-height: 6rem;
+  overflow: hidden;
+
+  & > * {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+  }
+  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+
+  @media (width >= 64rem) {
+    min-height: 0;
+    mask-image: linear-gradient(to bottom, #000 78%, transparent);
+  }
+}
+
+.shot-ground {
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -2.5rem -1rem -1.5rem;
+    z-index: -1;
+    border-radius: 3rem;
+    background:
+      radial-gradient(60% 60% at 30% 20%, rgb(255 107 44 / 0.3), transparent),
+      radial-gradient(50% 60% at 85% 90%, rgb(59 130 255 / 0.3), transparent);
+    filter: blur(40px);
+    pointer-events: none;
+  }
+}
+
+@property --fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.tab-scroller {
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-padding-inline: 3rem;
+  --fade-size: 3rem;
+  mask:
+    linear-gradient(black, black) no-clip subtract,
+    linear-gradient(to right, black, transparent) 0 0 / var(--fade-start) 100% no-repeat no-clip,
+    linear-gradient(to right, transparent, black) 100% 0 / var(--fade-end) 100% no-repeat no-clip;
+  animation:
+    reveal-fade-start linear both,
+    hide-fade-end linear both;
+  animation-timeline: scroll(self inline);
+  animation-range:
+    0 var(--fade-size),
+    calc(100% - var(--fade-size)) 100%;
+
+  @media (min-width: 1024px) {
+    overflow: visible;
+    mask: none;
+    animation: none;
+  }
+}
+
+@keyframes reveal-fade-start {
+  to {
+    --fade-start: var(--fade-size);
+  }
+}
+
+@keyframes hide-fade-end {
+  from {
+    --fade-end: var(--fade-size);
+  }
+}
+
+.feature-tab {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  border: 1px solid rgb(255 255 255 / 0.15);
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  transition:
+    color 150ms ease-out,
+    background-color 150ms ease-out,
+    border-color 150ms ease-out;
+
+  &:hover {
+    border-color: rgb(255 255 255 / 0.4);
+    color: #fff;
+  }
+
+  &[aria-selected='true'] {
+    border-color: #fff;
+    background: #fff;
+    color: #000;
+  }
+
+  /* A shape, not only a colour, marks the selected tab; a border survives forced-colours mode. */
+  &[aria-selected='true']::after {
+    content: '';
+    position: absolute;
+    inset: auto 1rem 0.375rem;
+    border-block-end: 2px solid var(--orange);
+  }
+
+  @media (min-width: 1024px) {
+    min-height: 3rem;
+    padding-inline: 1.25rem;
+    border-color: transparent;
+    border-radius: 0.875rem;
+    font-size: 1rem;
+
+    &:hover {
+      border-color: transparent;
+      background: rgb(255 255 255 / 0.05);
+    }
+
+    &[aria-selected='true'] {
+      border-color: rgb(255 255 255 / 0.12);
+      background: var(--surface-raised);
+      color: #fff;
+    }
+
+    &[aria-selected='true']::after {
+      inset: 0.75rem auto 0.75rem 0;
+      border-block-end: none;
+      border-inline-start: 3px solid var(--orange);
+      border-radius: 9999px;
+    }
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+.panel-enter {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: panel-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+
+details::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+details:not([open])::details-content {
+  block-size: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .demo-stage:not([data-play]) .demo-after {
-    opacity: 0;
-    visibility: hidden;
+  details::details-content {
+    transition:
+      block-size 280ms ease-in-out,
+      content-visibility 280ms allow-discrete;
   }
-  .demo-stage:not([data-play]) .demo-before {
+}
+
+/* The Inbox moment: three thread windows deal in as a stack and resolve into the Inbox while the section is pinned.
+   At rest (reduced motion, no scroll timelines, narrow screens) only the resolved Inbox shows. */
+.inbox-moment {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100svh;
+}
+
+.inbox-card {
+  opacity: 0;
+}
+
+@keyframes inbox-deal {
+  0% {
     opacity: 1;
-    visibility: visible;
+    translate: 0 calc((var(--i) - 1) * 24%);
+    scale: 0.7;
   }
-  .demo-stage[data-play] .demo-pointer {
-    animation: pointer-travel 2.6s cubic-bezier(0.45, 0, 0.2, 1) 0.2s both;
+  45% {
+    opacity: 1;
+    translate: 0 calc((var(--i) - 2) * 5%);
+    scale: calc(0.88 + var(--i) * 0.04);
   }
-  .demo-stage[data-play] .demo-ring {
-    animation: click-ring 2.6s ease-out 0.2s both;
-  }
-  .demo-stage[data-play] .demo-after {
-    animation: show-late 1.6s linear;
-  }
-  .demo-stage[data-play] .demo-before {
-    animation: hide-late 1.6s linear;
-  }
-  .demo-stage[data-play] .demo-target {
-    animation: press 2.6s ease-out 0.2s;
-  }
-}
-
-details[open] > .faq-body {
-  animation: faq-open 220ms ease-out;
-}
-
-@keyframes faq-open {
-  from {
+  72%,
+  100% {
     opacity: 0;
-    translate: 0 -6px;
+    translate: 0 0;
+    scale: 1;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
+@keyframes inbox-resolve {
+  0%,
+  50% {
+    opacity: 0;
+    scale: 0.92;
+  }
+  78%,
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .inbox-moment {
+      display: block;
+      height: 200svh;
+      view-timeline: --inbox block;
+    }
+    .inbox-pin {
+      position: sticky;
+      top: 4rem;
+      display: flex;
+      align-items: center;
+      min-height: calc(100svh - 4rem);
+    }
+    .inbox-card {
+      animation: inbox-deal linear both;
+      animation-timeline: --inbox;
+      animation-range: contain 0% contain 90%;
+    }
+    .inbox-final {
+      animation: inbox-resolve linear both;
+      animation-timeline: --inbox;
+      animation-range: contain 0% contain 90%;
+    }
+  }
+}
+
+@keyframes phone-rise {
+  from {
+    translate: 0 28%;
+  }
+}
+
+/* The phone moment: the phone rises over the blue section as it scrolls in. */
+.phone-rise {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports ((animation-timeline: view()) and (animation-range: entry)) {
+      animation: phone-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 45%;
+    }
   }
 }

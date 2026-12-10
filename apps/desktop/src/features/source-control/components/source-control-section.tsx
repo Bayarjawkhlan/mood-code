@@ -98,9 +98,7 @@ export const SourceControlSection = ({ rows }: { rows: ReadonlyArray<SettingsRow
         </div>
       </Group>
 
-      <Group title={t`Commits`}>
-        <SettingsCard rows={rows} />
-      </Group>
+      <SettingsCard rows={rows} />
     </div>
   )
 }

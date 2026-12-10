@@ -2,7 +2,7 @@
 
 An open-source, desktop-only app (not monetised) that puts three tools in one lightweight window:
 
-1. An agent harness for coding agents (Claude Code, Codex, OpenCode, Gemini CLI, Muse Code), like T3 Code but smaller
+1. An agent harness for coding agents (Claude Code, Codex, OpenCode, Gemini CLI, Muse Code and any ACP agent), like T3 Code but smaller
    in scope.
 2. A code editor with Zed's feel: file tree, tabs, built-in themes plus imported VS Code themes, no extension
    marketplace.
@@ -11,21 +11,32 @@ An open-source, desktop-only app (not monetised) that puts three tools in one li
 Problem: developers run an agent harness and a separate editor side by side, usually two Electron apps and two
 Chromium runtimes. One Tauri app cuts that memory.
 
-## What works today (desktop specs 0002–0016, 0018–0020, 0022, 0024, desktop/ui/0001–0008, 2026-12-07)
+## What works today (desktop specs 0002–0016, 0018–0020, 0022, 0024, 0057, desktop/ui/0001–0009, 2026-12-10)
 
-- **Layout**: left sidebar (threads only) | up to three thread splits | editor area with the bottom panel
-  (terminal) under it | full-height right sidebar. The editor area fills when no thread is open; threads fill when
-  nothing on the right is open. Header toggles on the right: bottom panel, right sidebar, open simulator, usage,
-  settings. The sidebar header reads `[sidebar toggle] Mood Code ← →`, after the traffic lights in a window and from
-  the left edge in full screen; with the sidebar collapsed it moves to the start of the top bar.
+- **Layout** (spec `desktop/ui/0009`): activity bar | left sidebar | thread splits | right panel (editor groups with
+  the bottom panel under them) | full-height right sidebar. The **activity bar** at the far left never collapses: its
+  top icons are the pages Workspace, Inbox (with its count badge), Schedules, Skills, Memory and Plugins (⌥⌘1–⌥⌘6,
+  Go menu); its bottom group is the update item (only while an update is pending), the ⋯ More menu (Activity
+  monitor, Open ports, keep this Mac awake, with a dot while it holds), phone access (status, Allow mobile connections, Paired devices…), Usage (the
+  usage dashboard) and Settings. Clicking the current Workspace or Inbox icon, or ⌥⌘B, hides or shows the left
+  sidebar, which is headed by the traffic lights and "Mood Code". Workspace and Inbox share the same splits and
+  differ only in the left sidebar (the thread list or the inbox list); Schedules, Skills and Memory are full pages right
+  of the activity bar, and leaving one returns to the same thread; Plugins is a full page too. There is no top bar: the splits sit in one rounded card, each with a header (project avatar, project /
+  thread title, the thread card button when the card has no room, a close × on hover, right-click for the thread
+  menu). There are as many splits as fit at 320px; an add that would push one below is refused ("Not enough room"),
+  and splits placed earlier keep 320px and scroll sideways when the card narrows. The **panel toggles** (Open IDE
+  window, bottom panel, right sidebar, open simulator) sit in the right sidebar's header; with it closed, at the end
+  of the rightmost editor group's tab row, else of the bottom panel's tab row, else in a thin strip above the splits
+  (Open IDE window only shows in the right sidebar's header). The editor area fills when no thread is open.
 - **IDE window** (spec `desktop/0039`, replaces the IDE view of `desktop/0035`): a second window, titled
   `<project> — IDE`, with only the editor, its bottom panel (that project's terminals) and the right sidebar for one
-  project. It opens from the button after the project folder name under the composer, ⌃⌘E (the active project), the
+  project. It opens from the first panel toggle in the right sidebar's header, ⌃⌘E (the active project), the
   View menu or the palette; opening it again for the same project brings that window forward, another project gets
   its own. Closing it asks about unsaved files and never closes the main window; quitting closes all. Its size and
   place are remembered. Settings and keybindings changed in either window apply in both, and Settings always open in
   the main window, which alone saves the app state; a file saved in one window reloads in the other when its buffer
-  is clean.
+  is clean. Its sidebar opens on the side set in Settings → Editor (right by default); ⌃⌘B, the View menu or the
+  palette moves it to the other side in that window.
 - **Active project**: the project of the last focused split, or the one picked at the top of the right sidebar. It
   drives ⌘B (right sidebar Files), the terminal folder, terminal tabs and the new-thread palette.
 - **Project icons**: adding a project scans its folder (bounded depth, entries and time) for a favicon, app icon,
@@ -41,7 +52,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   tree, Search and ⌘P skip `.git`, `.DS_Store` and `Thumbs.db`, spec `desktop/0026`), Git
   (branch, Commit & push with Commit / Push / Create PR, changes against origin, commit box with a generated message,
   default-branch guard, GitHub issues dialog, Pull requests) and Scripts (named project commands, each run in its own terminal tab,
-  with optional shortcuts). A formatter found missing on save shows here as an alert that installs it.
+  with optional shortcuts). When the open file's language has a plugin that isn't installed, an alert here reads "Get
+  the Go plugin for formatting, errors and hovers": Install… opens its install picker, Not now stops asking in that
+  project.
 - **Threads**: flat list with search first, project filter, new thread; pinned threads first; Snoozed and Settled
   docked at the bottom; ⌘1–⌘9 jump to threads. A row shows its running subagents count and its linked pull request
   (`#3`, coloured by state), and hovering it shows a card with the project, branch, model, running subagents and the
@@ -52,15 +65,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   there, or onto a split to show it there (desktop/ui/0006).
   Long-lived CLI connections, queue, rewind and fork, side questions, per-thread model and effort. Messages and the
   composer share one centred column per split; the thread's card (project, Project settings, Fork, branch, Commit &
-  push, Pull requests, changes) floats beside a lone thread whenever it fits, else the top bar's Thread actions button
-  opens it as a popover; splits keep the ⋯ menu (specs `desktop/0026`, `desktop/0037`). A Claude or Codex
+  push, Pull requests, changes) floats beside the chat in its split whenever it fits, else the split header's Thread
+  actions button opens it as a popover (specs `desktop/0026`, `desktop/0037`, `desktop/ui/0009`). A Claude or Codex
   turn stopped by a usage limit shows when the limit resets; the thread can resume on its own a minute after, and
   can snooze until then (spec `desktop/0018`).
-- **Inbox** (spec `desktop/0051`): the sidebar's inbox button (its badge counts Needs you plus unread), ⌘⇧I or Go →
-  Inbox open a page in the thread area that lists, across every project and environment, **Needs you** (approvals,
+- **Inbox** (spec `desktop/0051`): the activity bar's Inbox icon (its badge counts Needs you plus unread), ⌥⌘2 or
+  Go → Inbox switch the left sidebar to a list of, across every project and environment, **Needs you** (approvals,
   the agent's questions, failed turns not yet opened), **Working** and **Done, unread**. A row shows the project,
   title, status, elapsed time and the reply's last line; it approves or denies an approval inline, marks read or
-  unread, snoozes and settles, and opens the thread on a click. A finished turn the user has not opened is unread
+  unread, snoozes and settles, and opens the thread in the focused split on a click. A finished turn the user has not opened is unread
   until opened; Mark as unread or Mark as read (row right-click, the palette, the Thread menu) sets it by hand.
 - **Agent replies**: file paths the agent writes as inline code or links, and the files named on tool cards, are links
   when the file exists (`src/greet.ts:42` too): a click opens the file at that line and selects it in the Files tree.
@@ -105,13 +118,32 @@ Chromium runtimes. One Tauri app cuts that memory.
   shows in the thread in a read-only composer view, as plain text with its chips, long ones collapsed; clicking any
   image opens a full-window viewer with ←/→ (spec `desktop/0028`). In a Claude thread, a timer in the composer footer
   counts down the 5 minutes the prompt cache stays warm after a turn ends, muted at 0:00 and hidden while a turn runs;
-  Settings → Chat turns it off (spec `desktop/0054`).
+  Settings → Chat → Prompt cache, with a sentence on why the cache matters, turns it off (specs `desktop/0054`,
+  `desktop/0059`).
 - **Providers**: Claude Code, Codex, OpenCode (`opencode serve`), Gemini CLI (ACP) and Muse Code (`muse acp`) as
   provider instances with their own binary, config folder, launch arguments, environment (secrets in the keychain) and
-  model list (favourites, order, hidden, custom). Operations a CLI can't do are hidden. Usage meters for Claude and
+  model list (favourites, order, hidden, custom). Operations a CLI can't do are hidden. Cursor, Qwen Code, MiniMax
+  Code, Grok, Kiro, Kimi, Cline and Pi (through `pi-acp`) run through the same ACP adapter; they start turned off and
+  show their install command until found. DeepSeek Harness shows as Coming soon. **Add custom agent** in Add provider
+  takes a name, an icon (picked or uploaded, kept as a 64 px PNG), the launch command that starts ACP mode and
+  environment variables; a custom agent has no usage meter and can be deleted like any instance (spec
+  `desktop/0059`). **Ollama** runs Claude Code against an Ollama server (default `http://localhost:11434`, set per
+  instance as its server address) on the models it has pulled, with all of Claude Code's tools; it starts turned off,
+  needs both `claude` and a running server, and walks through each missing step (install Ollama, start `ollama serve`
+  with a 64k context, pull a model) with the command to run. Its models come from the server's `/api/tags` and take
+  favourites, order, hidden and custom like any other; it has no usage meter. Usage meters for Claude and
   Codex; on macOS the Claude sign-in is read through `/usr/bin/security`, which its keychain item trusts, and kept
   for the app's run (spec `desktop/0026`).
-- **Usage dashboard**: the top bar's usage popup, Settings → Usage and the command palette open a full-window dialog
+- **Activity monitor and Open ports** (spec `desktop/0060`): the ⋯ More menu opens one floating panel beside the
+  activity bar with two tabs, refreshed every 2 seconds only while it is open. Activity shows a memory bar of this
+  computer's total split into Mood Code, Agents and Terminals, then rows by project for each thread's agent CLI,
+  each shared agent server (Codex, OpenCode) and each terminal tab, with CPU and memory summed over the whole process
+  tree, sorted by memory and Mood Code last; each row's menu has Open and Stop (asks first; a thread's turn stops as
+  Stop does). Ports lists every TCP port listening on this computer, From Mood Code (with project and thread or tab)
+  before Other apps, with Open in browser, Copy URL and, only for Mood Code's own agents and terminals, Stop. Rust
+  checks every Stop against a fresh process table and refuses any process not under one of Mood Code's own agents,
+  servers or terminals. Work on other environments shows as "Running on <environment>" rows without numbers.
+- **Usage dashboard**: the activity bar's Usage icon, Go → Usage, Settings → Usage and the command palette open a full-window dialog
   with Cost, Tokens and Limits over the past 24 hours, 7, 30 or 90 days, for all providers or one: the total with its
   sessions, a line per provider, a daily (hourly for 24 hours) chart, totals with cache savings, cost or tokens by
   type, and a breakdown by model or day. It counts every session on this Mac from the CLIs' own logs (Claude Code,
@@ -120,28 +152,96 @@ Chromium runtimes. One Tauri app cuts that memory.
   `10.9B`, `1.2T` and cost `$4,394.92` in every language (spec `desktop/0037`).
 - **Memory**: a Markdown vault at `~/.mood-code/vault` (global, `me/`, per project). The first prompt carries the note
   labels; agents read notes through a built-in MCP server; a strict curator (Claude Haiku by default) saves at most
-  three changes after a thread idles or settles, each with Undo. Settings → Memory turns it off.
-- **Schedules**: own scheduler with a menu bar icon (closing the window keeps them running; the icon shows the Needs
-  you count and lists those threads, each opening its thread, plus Open Inbox); each schedule is a page
-  like a thread with a chat that edits its `INSTRUCTIONS.md`; runs are threads; "Improve from this run" proposes a
-  diff to apply or discard; Claude desktop scheduled tasks import paused.
+  three changes after a thread idles or settles, each with Undo. Settings → Memory turns it off, moves the vault and
+  picks the curator; its Open Memory page row and a project's memory link lead to the Memory page (spec
+  `desktop/0058`). Its left sidebar shows the vault as a tree with friendly names (About me, Notes, each project with
+  its avatar; a removed project's folder by its slug, dimmed), each note's title over its label, no `index.md`
+  files, and search over title, label and text. **Recent changes** on top lists what agents saved, updated or
+  removed (kept in `<vault>/.changes.json` across restarts), when, and the thread it came from, with Undo while the
+  note is unchanged; a dot marks notes agents changed since the last visit. The open note shows title, label,
+  Properties from its front matter and the body rendered like chat Markdown, with `[[links]]` that open notes; Edit
+  shows title and label fields over a CodeMirror source editor (Done, Esc or the Save key saves). New note, Move to,
+  Reveal in Finder and Delete (to the Trash, with Undo) keep every index line in sync, and the secret check refuses
+  key-like text. A note created or edited there carries `by: user` in its front matter ("Written by you"): the
+  curator never updates, merges or prunes it and its prompt says which notes are the user's. No memory graph, no
+  backlinks.
+- **Plugins** (spec `desktop/0057`): the Plugins page lists one language plugin per language and the icon themes as
+  cards (logo, what it includes, size, Install or Installed ✓ with ⋯ Details / Remove…, Update with its size), with
+  All / Installed (n) / Not installed tabs, search, the Languages / Icon themes / Custom chips and a "Suggested for
+  your projects" row from the file types in added projects. Twelve languages install today (TypeScript/JavaScript,
+  Python, Go, Rust, Java, Kotlin, C/C++, C#, Swift, Ruby, PHP, Shell); fourteen more are listed as Coming soon. Each
+  bundles a formatter, a language server and a linter; Install opens a picker with a checkbox per tool, its size or
+  the toolchain it uses, and the total download. Downloads (official releases, pinned, checksummed; npm servers by
+  their pinned package tree, with no npm scripts) go into `<data dir>/plugins/<plugin>/`. Toolchain tools (gopls,
+  rustfmt, CSharpier, RuboCop…) run their exact, pinned install commands in a visible terminal tab after a confirm,
+  then every tool is checked again; a missing language (Go, .NET, Java…) shows its install command and download
+  page. A tool already on the Mac shows "Found, version x" and is used as is. The detail dialog lists each tool's
+  state, version and path, Add or Remove per tool, the formatter switch, the TypeScript plugin's "Use the project's
+  own Prettier or Biome" switch and the projects where its nudge was declined, with Reset. Remove deletes Mood Code's
+  copies only, lists the user's own tools that stay with their uninstall command, and waits for a running download.
+  A toolchain tool older than its pinned version gets Update, which runs its new command after the same confirm. The
+  detail of an installed language plugin shows its running language servers by project with their memory.
+  Catppuccin Icons, Symbols, vscode-icons and Seti are icon themes: Use, or Settings → Appearance → Icon theme, switches
+  the file tree, tabs, quick open and file chips; Material stays built in and fills any icon a theme lacks. TypeScript
+  starts installed; formatters downloaded before plugins are moved into their plugin, which becomes installed.
+- **Skills** (spec `desktop/0056`): the Skills page lists every skill on this Mac, one row per real `SKILL.md`: a skill
+  linked into several agents' folders is one row with all its agents, and two real folders with one name show
+  "2 copies". It scans the Home skill folders (`~/.agents`, `~/.claude`, `~/.codex` without `.system`, `~/.cursor`,
+  `~/.config/opencode`, `~/.gemini`, each `/skills`), the same folders in every local project, and the `skills/`
+  folders of Claude's installed plugins and Codex's enabled ones; it rescans on open, on Refresh and when a watched
+  folder changes. Header: count, the "N folders" popover (each folder's path and skill count, "n skipped" for broken
+  links or front matter without a name and description, missing folders under "Not found"), Refresh and **Install
+  from link**. All / Home / Plugin tabs (project skills only under All), Filters (one agent, one project, each with
+  its count) and search over name and description (⌘F). A row opens the detail: source, description, agents, updated
+  date, path with Copy, the other copies, the whole SKILL.md rendered; Reveal file, Open in editor (a main-window
+  editor tab) and Delete… for Home and project skills, which lists the folder and every link to it, moves them to the
+  Trash and offers Undo. Plugin skills say "Remove the plugin to remove this skill". **Install from link** (also File
+  → Install Skill from Link…) takes a GitHub repo, `tree/` or SKILL.md blob link, `owner/repo` (or `owner/repo@skill`),
+  a skills.sh link or install command (read, never run), or an https SKILL.md or .zip link, and a Project (None installs
+  for all projects). Rust downloads into a temp folder (through `gh` when signed in, else anonymously), refusing paths
+  outside the archive, links and oversized downloads, then shows each skill found with a checkbox (all checked when
+  five or fewer), its file list with scripts and executables flagged, its SKILL.md and an "Installed" mark when the
+  name is taken. Install puts each into `.agents/skills/<name>` of the home folder or project with a relative link
+  from `.claude/skills/<name>` (none when `.claude/skills` already links to `.agents/skills`); a taken name asks to
+  Replace (the old folder goes to the Trash) or Cancel. Remote environments' skills are not shown.
+- **Schedules** (spec `desktop/0055`): own scheduler with a menu bar icon (closing the window keeps them running; the
+  icon shows the Needs you count and lists those threads, each opening its thread, plus Open Inbox). The Schedules
+  page has the schedule cards in its left sidebar (Import from Claude and New schedule above them) and one rounded
+  card on the right: the open schedule with **Detail** (description, next run, folder, Run on, repeat, agent, model,
+  access, the instructions as Markdown, Suggest improvements after each run, the proposal diff to Apply or Discard)
+  and **History** (runs newest first with status, ran late, skipped reason and environment). Clicking a run opens the
+  **run card** beside it, a full thread view with the composer that is not a split; the divider resizes and the
+  widths, open schedule, tab and run are remembered. Schedule runs never join the thread list, splits or project
+  filters; Inbox lists one only while it needs the user (an approval, a question, a failure not yet opened), and it or
+  its notification opens the run card. One dialog creates and edits a schedule (File → New Schedule… opens it): Use
+  template (six built-in templates), any folder (projects as shortcuts, Choose folder…, or a new scratch folder each
+  run; never tied to a project), Run on (This Mac or a connected environment, mirrored and synced back as in spec
+  `_root/0048`; offline when due skips the run "Environment offline"), agent, model, access and repeat. "Improve from
+  this run" starts a hidden one-off agent turn in the schedule folder that proposes new instructions; there is no
+  schedule chat. Claude desktop scheduled tasks import paused.
 - **Terminal**: PTY tabs per project, numbered Terminal 1, 2, 3 within the project and renumbered as tabs close;
   rename by double-click or the tab's right-click menu (an empty name brings the number back); a tab opened to run
   one command (a project script) is named after it (spec `desktop/ui/0007`). Warp-style ghost suggestions from a per-project
-  SQLite history (5,000 commands per project) through zsh and bash shell integration.
+  SQLite history (5,000 commands per project) through zsh and bash shell integration. Settings → Terminal adds copy
+  on select, right-click paste (⌃-click keeps the menu), jumping to the bottom on typing, OSC 52 clipboard writes from
+  programs (never reads), Option as Alt (left, right or both, macOS), scroll speed and a faster one while ⌥ is held,
+  5k to 50k lines of scrollback, GPU rendering through WebGL (Auto falls back to the DOM renderer) and bold text in
+  bright colours, all applied to open terminals at once (spec `desktop/0059`).
 - **Editor**: CodeMirror 6 tabs, atomic save, ⌘P, ⌘F, diff tabs (layout, whitespace, wrap, line numbers, context
   lines and red and green or blue and orange colours set in Settings → Diffs). Two editor groups side by side (Split Left / Right
   copies a tab; both copies edit one document), tabs dragged to reorder, to the other group or to an edge to split, and
   a tab menu: close others / saved / all, copy path and relative path, reveal in Finder (spec `desktop/ui/0004`). Format on
-  save: a project's own Prettier or Biome, else the user's custom formatters, else one built-in per language
-  (Prettier, Ruff, rustfmt, gofmt, google-java-format, clang-format, CSharpier, swift-format, ktlint, shfmt). Ruff,
-  clang-format, shfmt and google-java-format download into Mood Code's data folder on first need, pinned and
-  checksummed; the toolchain ones show their install command. TypeScript and JavaScript files get a language server
-  per project (the project's own TypeScript, else a pinned, checksummed copy; spec `desktop/0034`): a hover card with
+  save: a project's own Prettier or Biome, else the user's custom formatters, else the language plugin's formatter
+  (Prettier, Ruff, rustfmt, gofmt, google-java-format, clang-format, CSharpier, swift-format, ktlint, shfmt, RuboCop,
+  PHP CS Fixer), used whenever it is found; a missing one's toast offers Install…. Each installed language plugin's
+  language server runs per project (TypeScript uses the project's own TypeScript, else a pinned, checksummed copy;
+  spec `desktop/0034`), with its linter as a server (ESLint, Ruff, clangd's clang-tidy, ShellCheck) or run on save
+  (golangci-lint, ktlint, SwiftLint, PHPStan), each diagnostic labelled with its source: a hover card with
   the signature, docs and errors, red and yellow underlines with gutter dots and scrollbar marks, ⌘-hover underlining the whole target (a
   module string, a path, a URL, a name) and ⌘-click (a URL opens in the browser), F12 and a
   right-click Go to Definition (a picker for several results; `node_modules` and `.d.ts` files open read-only), F8 /
-  ⇧F8 between problems, and Settings → Editor → Language features with the server's status and Restart server.
+  ⇧F8 between problems, and Settings → Editor → Language features with each running server's status and Restart
+  server.
 - **Look**: eighteen dark and light themes for the whole app, editor and terminal: Theme (the default) and Theme
   Darker from the owner's Cursor theme, five GitHub themes, VS Code's Dark Modern, Light Modern and Monokai, and T3
   Code's Ocean, Grove, Iris and Ember (each Dark and Light). Create theme edits every colour from any starting theme
@@ -153,16 +253,27 @@ Chromium runtimes. One Tauri app cuts that memory.
   and every icon-only button shows its name and current keys in a tooltip. ⌃⌘E opens the IDE window. A shortcut can be two steps, VS Code style
   (⌘R then W, spec `desktop/ui/0005`): a corner hint waits for the second key, Escape cancels, and the menu bar shows such
   keys in the item title.
-- **Settings**: grouped Preferences (General, Notifications, Appearance, Chat, Editor, Diffs, Formatters, Terminal,
-  Keybindings, Voice) and Agents (Threads, Providers, Usage, Projects, Archive, Memory, Saved prompts, Source control);
+- **Settings** (spec `desktop/0059`): five groups, Agents (Threads, Providers, Memory, Usage, Archive), Workspace
+  (Projects, Worktrees, Source control, Simulators), Editor & terminal (Editor, Diffs, Terminal), Interface (General,
+  Appearance, Chat, Notifications, Keybindings, Voice) and System (Permissions, Devices, Environments, About);
+  Permissions lists only the running OS's permissions (macOS: microphone, camera, screen recording, accessibility,
+  Full Disk Access, automation, local network; Windows: microphone, camera, firewall, Developer Mode; Linux:
+  microphone, screen capture, the Android emulator's `kvm` access, firewall), each with what needs it, Granted, Not
+  granted, Not asked yet or Check manually where the OS can't be read, Request where the OS can prompt, Open settings,
+  and a Refresh that also runs when the window regains focus; Voice dictates on this computer with one selected
+  speech model from five, each downloaded (pinned and checksummed) or removed on its row: Whisper Base (existing
+  users keep it), Small and Large v3 Turbo on whisper.cpp, and Parakeet TDT v2 (English) and v3 (25 European
+  languages) on ONNX Runtime, a row saying when it can't hear the dictation language; plus a microphone picker with a
+  Test level meter (a missing device falls back to the system default with a notice), Stop after silence (Never to 2
+  minutes, 1 minute by default), and Advanced: Use GPU for Whisper and Keep model loaded (5, 15, 60 minutes or
+  Always);
   confirmations, hold ⌘Q to quit, keep this Mac awake while agents are working (off by default; `caffeinate -i` while
-  any local thread or schedule run is in a turn, released when all are idle or on quit, a coffee cup in the top bar
-  while held, spec `desktop/0054`); Threads holds new thread defaults (agent,
+  any local thread or schedule run is in a turn, released when all are idle or on quit, also a switch in the
+  activity bar's ⋯ More menu, which shows a dot while it holds, spec `desktop/0054`); Threads holds new thread defaults (agent,
   model, effort, a fallback model for an account out of usage, access, project), snooze options, usage limit resume
   and auto-settle (days, keep unread threads); Usage shows each account's limits as remaining or used; a Projects
-  page per project (short name, colour, icon, pin, archive, defaults, scripts, terminal history, memory, remove); a
-  Formatters page (per-language formatter, install and uninstall, switches, custom formatters, reset of declined
-  install prompts).
+  page per project (short name, colour, icon, pin, archive, defaults, scripts, terminal history, memory, remove).
+  Searching "formatters" offers a link to the Plugins page, where formatters now live.
 - **Notifications** (spec `desktop/0049`): Settings → Notifications switches system notifications per event (thread
   finished, needs input, failed, usage limit reached or resumed, terminal bell of a terminal out of sight; the bell is
   off by default), only while Mood Code is in the background (default) and optionally not for the thread on screen.
@@ -176,13 +287,18 @@ Chromium runtimes. One Tauri app cuts that memory.
   installs it with Homebrew in a terminal tab, shows "Installing…", and turns it on when the CLI appears. Switching
   GitHub off disables Issues and Create PR and hides Pull requests. When git is missing (including macOS without the Command Line Tools),
   the Git tab shows an alert with Install (`xcode-select --install`, or Homebrew), Check again, and git commands stop
-  running instead of failing.
+  running instead of failing. Below them (spec `desktop/0059`): Commits; Pull requests (Create as draft, Use the
+  repository's template, Write the title and description with the commit message agent, Open the pull request in the
+  browser; only the template one on by default; the agent falls back to the template or the commits when it fails);
+  and Branches: **Keep local main up to date** (off), which fast-forwards the local default branch to the remote's
+  whenever Mood Code fetches, skipped when it has commits of its own or is checked out with uncommitted changes to
+  tracked files.
 - **Simulators** (spec `desktop/0020`): Settings → Simulators shows Xcode (`simctl`) and the Android SDK (`emulator`,
   `adb`) with versions, or what is missing and how to get it, and lists every iOS simulator (by runtime, newest first)
   and Android virtual device with its state, Open, Shut down and, for a shut-down iOS simulator, Erase after a
-  confirm. The top bar's phone button, the command **Open simulator…** and **Window → Open Simulator…** open a
+  confirm. The phone panel toggle, the command **Open simulator…** and **Window → Open Simulator…** open a
   searchable picker; a picked device boots in its own window (Simulator.app, Device Hub from Xcode 27, or the
-  emulator's window), never in Mood Code's. Switches: **Agents can use simulators**, the top-bar button, and cold boot
+  emulator's window), never in Mood Code's. Switches: **Agents can use simulators**, the panel toggle, and cold boot
   for Android emulators.
 - **Simulator tools for agents** (spec `desktop/0032`): with **Agents can use simulators** on (the default) and Xcode
   or the Android SDK found, every new thread's agent gets `simulator_*` tools on Mood Code's built-in MCP server: list,
@@ -193,7 +309,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   opens in the image viewer.
 - **About and updates** (spec `desktop/0022`): Settings → About shows the version, build, Tauri and webview versions
   and links, and checks GitHub releases for a signed update (at launch, every 6 hours, or **Check for Updates…**),
-  downloads it with progress and restarts into it. `pnpm release` tags a version; a workflow builds draft releases for
+  downloads it with progress and restarts into it. With automatic checks on, a found update downloads in the
+  background at once; the activity bar's update item shows the progress, then a restart icon whose popover has the
+  version, What's new, Restart now and Skip this version (spec `desktop/ui/0009`, replacing the "is available"
+  toast). `pnpm release` tags a version; a workflow builds draft releases for
   macOS, Windows and Linux ([release.md](../apps/desktop/docs/knowledge/release.md)).
 
 - **Phone remote** (spec `desktop/0021`): Settings → Devices turns on an encrypted WebSocket server (off by default),
@@ -216,19 +335,26 @@ Chromium runtimes. One Tauri app cuts that memory.
   **Keyboard** (Return sends or inserts a new line), **Microphone** (dictation language), **Language**,
   **Organization** (one list or by project, sort by activity or title, the Settled section collapsed, expanded or
   hidden), **Thread behavior** (confirm before settling, open the last thread on launch), **Archived threads**
-  (search, unarchive) and **About**. All of it is stored on the phone. The phone has no schedules.
+  (search, unarchive) and **About**. All of it is stored on the phone.
   Settings → **Server settings** reads and changes the paired desktop's own settings (spec `_root/0044`): **Provider
   accounts** (each account's state, a masked email and plan; **Sign in** opens the CLI's sign-in in a terminal tab on
   the desktop and says so, **Sign out** runs the CLI's logout there for Claude and Codex), **New threads** (default
   workspace: the current checkout, while each project's worktree default is set on the desktop; default model per account with its CLI default; default access
-  level, Full access after a warning), **Source control** and **Agent behavior** (the desktop's commit, usage-limit,
-  auto-settle and simulator switches) and **Maintenance** (check for updates, continue after usage limits). The
+  level, Full access after a warning), **Source control** (the desktop's commit, worktree and pull request switches,
+  and keep local main up to date) and **Agent behavior** (the desktop's usage-limit, auto-settle and simulator switches) and **Maintenance** (check for updates, continue after usage limits). The
   desktop accepts only the switches on its allow-list, and changes from either side show on the other at once.
   **App → Usage** shows the desktop's usage dashboard: **Usage** (24h, 7d, 30d or 90d; cost at full API rates or
   tokens; a bar chart; each provider's share) and **Limits** (each account's session and weekly windows with percent
   left, pace and time to reset).
-  The phone app has a native tab bar with **Threads** and **Pulls**; the compose button floats above it on Threads
-  (spec `_root/0045`, `pullRequests.v1`). **Pulls** lists the GitHub pull requests of the desktop's projects and its
+  The phone app has a native tab bar with **Threads**, **Inbox**, **Schedules** and **Pulls**, and a separate
+  **New thread** button at its end (a round Liquid Glass button on iOS 26, a fifth item on Android) that opens the new
+  thread sheet; it always opens on Threads (spec `native/0044`). **Inbox** (`inbox.v1`) lists the desktop Inbox's
+  Needs you, Working and Unread groups live, with the Inbox count as the tab's badge; a swipe or a long press marks a
+  row read or unread. **Schedules** (`schedules.v1`) lists each schedule's name, next run, Active or Paused and a dot
+  for an unseen run; a schedule opens its History (date, status, duration), a run opens in the thread chat with its
+  composer, and a native menu runs it now, pauses or resumes it. Schedules are created and edited on the desktop only,
+  and schedule runs stay out of the phone's Threads tab. A tab whose capability the desktop doesn't list is hidden.
+  **Pulls** (spec `_root/0045`, `pullRequests.v1`) lists the GitHub pull requests of the desktop's projects and its
   environments' projects, read with the desktop's `gh`: each row shows the project, title, number, author, labels,
   updated time, checks and review state; pull to refresh, scroll for more; native filter chips **Filters** (project),
   state (Open, Closed, Merged, All), scope (All PRs, Created by me, Review requested), **Labels** and **Author**. A
@@ -301,16 +427,21 @@ Chromium runtimes. One Tauri app cuts that memory.
   Settings → Projects lists the project's worktrees with size, merged and stale (no thread uses it, or its folder is
   gone) and Delete. A worktree thread runs on This Mac only. The phone's new thread sheet toggles **New worktree from
   <branch>** on the branch line, defaulting to the project's setting.
+- **Worktrees page** (spec `desktop/0059`): Settings → Worktrees holds the defaults for every project. Worktree
+  location (a folder; empty is `<app data>/worktrees`; existing worktrees stay put and are still listed). Start from
+  remote (on): fetch the base branch's remote (its upstream, or `origin`) with a 30 s limit and branch from its tip,
+  falling back to the local branch quietly without a remote or offline. Branch prefix (default `mood/`, empty for
+  none; the folder is named after the branch's last part). Cleanup, all off: delete a worktree when its thread is
+  deleted (unless another thread uses it); delete worktrees whose branch is merged into the default branch, locally
+  or on `origin` (a branch that never moved is not counted as merged); delete worktrees whose threads have been
+  inactive for N days (default 30). The last two run at launch, hourly and when switched on, skip running threads, and
+  never delete a worktree with uncommitted changes (checked right before) or a branch.
 
-- **Saved prompts** (spec `desktop/0052`): Settings → Saved prompts lists the user's prompts and terminal commands,
-  each with a name, a kind (Prompt or Terminal command), where it is available (all projects or one project) and its
-  text; add, edit, delete with Undo, and move up or down. Typing `/` in the composer lists the prompts after the
-  agent's commands and skills, under Saved prompts; picking one replaces `/…` with its text. The palette's **Run saved
-  prompt…** sends one to the thread in front, or starts a new thread in its project (or the active project), and
-  **Run saved command…** runs one in a new terminal tab of the project; a terminal tab's menu has **Run saved
-  command** for that tab. `{{selection}}` and `{{file}}` are filled from the editor (the selected text, and the open
-  file relative to the project); left unfilled in the composer, they block a run from the palette or a tab with a
-  message. The composer's attach menu has **Save as prompt…**, which opens the editor with the composer's text.
+- **Saved prompts removed** (spec `desktop/0059`, superseding `desktop/0052`): there is no Saved prompts section, `/`
+  entry, palette command, terminal tab item or Save as prompt. On the first launch after the update, anyone who had
+  saved prompts gets them written to `saved-prompts.md` in the app's data folder (name, kind, scope and text; an
+  existing file is never replaced), with a one-time notice that has Reveal in Finder. The prompts stay in `state.json`
+  until the file is written.
 - **Languages and time format** (spec `desktop/0024`): the desktop app speaks English and German (Lingui, PO catalogs),
   picked in Settings → Appearance → Language (System, English, Deutsch) and applied at once, native menu bar included.
   Time format (System, 12-hour, 24-hour) drives every clock time and date the app prints.
@@ -320,8 +451,8 @@ Chromium runtimes. One Tauri app cuts that memory.
 ## Planned, in order
 
 1. Terminal: command blocks from the shell marks, argument completion from Fig's MIT autocomplete specs.
-2. Editor intelligence: Problems panel, completions, clickable `file:line:col` in terminal output, Save As. More
-   language servers downloaded per language, Zed-style; DAP last.
+2. Editor intelligence: Problems panel, completions, clickable `file:line:col` in terminal output, Save As. The
+   fourteen Coming soon language plugins; DAP last.
 3. Agents: diffs of agent edits in the editor, handing a thread between agents.
 
 ## Open questions

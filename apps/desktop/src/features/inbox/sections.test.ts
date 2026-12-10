@@ -47,14 +47,24 @@ describe('inboxReason', () => {
     expect(inboxReason(thread({ unread: true, lastTurnStatus: 'failed' }), 0, 0, NOW)).toBe('failed')
   })
 
-  it('leaves out read, snoozed, settled, archived and schedule chat threads', () => {
+  it('leaves out read, snoozed, settled, archived and hidden improve threads', () => {
     expect(inboxReason(thread({ lastTurnStatus: 'done' }), 0, 0, NOW)).toBeNull()
     expect(inboxReason(thread({ unread: true, snoozedUntil: NOW + 1 }), 0, 0, NOW)).toBeNull()
     expect(inboxReason(thread({ unread: true, snoozedUntil: NOW - 1 }), 0, 0, NOW)).toBe('done')
     expect(inboxReason(thread({ unread: true, settledAt: NOW }), 0, 0, NOW)).toBeNull()
     expect(inboxReason(thread({ archivedAt: NOW }), 1, 0, NOW)).toBeNull()
-    const chat = thread({ unread: true, schedule: { scheduleId: 's1', role: 'chat' } })
-    expect(inboxReason(chat, 0, 0, NOW)).toBeNull()
+    const improve = thread({ turnStartedAt: NOW, schedule: { scheduleId: 's1', role: 'improve' } })
+    expect(inboxReason(improve, 1, 0, NOW)).toBeNull()
+  })
+
+  it('lists a schedule run only while it needs the user', () => {
+    const run = (patch: Partial<Thread>) => thread({ schedule: { scheduleId: 's1', role: 'run' }, ...patch })
+    expect(inboxReason(run({ turnStartedAt: NOW }), 0, 0, NOW)).toBeNull()
+    expect(inboxReason(run({ turnStartedAt: NOW }), 1, 0, NOW)).toBe('approval')
+    expect(inboxReason(run({ turnStartedAt: NOW }), 0, 1, NOW)).toBe('question')
+    expect(inboxReason(run({ unread: true, lastTurnStatus: 'done' }), 0, 0, NOW)).toBeNull()
+    expect(inboxReason(run({ unread: true, lastTurnStatus: 'failed', settledAt: NOW }), 0, 0, NOW)).toBe('failed')
+    expect(inboxReason(run({ lastTurnStatus: 'failed' }), 0, 0, NOW)).toBeNull()
   })
 })
 

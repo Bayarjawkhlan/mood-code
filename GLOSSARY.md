@@ -14,8 +14,18 @@ Restored from the Archived group in Settings → Projects.
 agent's changes stay apart from the project folder and from other threads. Chosen as **New worktree** when starting
 a thread, against **Current checkout** (the project folder itself).
 
-**Provider**: an agent CLI the app drives: Claude (Claude Code), Codex (GPT), OpenCode, Gemini (Gemini CLI) or
-Muse Code. A configured copy of one (its own config folder, path, models) is a **provider instance**.
+**Provider**: an agent CLI the app drives: Claude (Claude Code), Codex (GPT), OpenCode, Gemini (Gemini CLI), Muse
+Code, one of the other ACP agents, Ollama, or a custom agent. A configured copy of one (its own config folder, path, models)
+is a **provider instance**.
+
+**ACP agent**: an agent CLI Mood Code drives through its Agent Client Protocol adapter, as it does Gemini and Muse
+Code: Cursor, Qwen Code, MiniMax Code, Grok, Kiro, Kimi, Cline and Pi.
+
+**Ollama**: the provider that runs Claude Code on open models from an Ollama server, local or at the instance's
+**server address**. Ollama itself is not an agent; Claude Code is.
+
+**Custom agent**: an ACP agent the user adds by its launch command under Add provider → Add custom agent, with its
+own name and icon. Avoid: user agent, external agent.
 
 **Account**: one signed-in identity of a provider, tied to that provider's config folder. A provider can have several
 accounts; usage limits are per account.
@@ -53,9 +63,26 @@ settled thread it is not listed at all, only in Settings → Archive, where it i
 **Unread thread**: a thread whose finished turn the user has not opened yet, or one marked unread by hand; it shows
 a blue dot until opened.
 
-**Inbox**: the page that lists, across every project and environment, the threads that need the user (approvals,
-questions, failed turns not yet opened), the ones working, and finished unread ones. Its count is Needs you plus
-unread.
+**Activity bar**: the narrow column of **page** icons at the far left of the main window that never collapses. Not the
+prompt rail, which belongs to a thread.
+
+**Page**: what one activity bar icon shows: Workspace, Inbox, Schedules, Skills, Memory or Plugins. Workspace and Inbox share
+the same splits and differ only in their left sidebar; the other pages fill the window on their own.
+
+**More menu**: the ⋯ button at the bottom of the **activity bar** and its menu: **Activity monitor**, **Open ports**
+and the keep-awake switch.
+
+**Activity monitor**: the panel showing how much memory and CPU Mood Code, its agents and its terminals use on this
+computer, per project and thread.
+
+**Open ports**: the panel listing the TCP ports programs on this computer are listening on, with the process behind
+each; the ones started from Mood Code are grouped first.
+
+**Workspace**: the **page** where threads are worked on, in splits, with the thread list beside them.
+
+**Inbox**: the **page** whose list shows, across every project and environment, the threads that need the user
+(approvals, questions, failed turns not yet opened), the ones working, and finished unread ones. It shares the
+**Workspace**'s splits. Its count is Needs you plus unread.
 
 **Usage**: how much of an account's rate-limit windows (5-hour, weekly, weekly per model) is left, and when
 each resets.
@@ -83,27 +110,43 @@ options or typing an own answer; the answers go to the agent together once the u
 **Project script**: a named command saved for one project (for example `pnpm dev`), run from the Scripts tab or its
 shortcut in a terminal tab of its own.
 
-**Saved prompt**: a named prompt or terminal command the user keeps for all projects or one, set in Settings → Saved
-prompts. A prompt is inserted from the composer's `/` list or sent from the palette; a terminal command runs in a new
-terminal tab or in a tab's menu. `{{selection}}` and `{{file}}` in its text take the editor's selection and open
-file. Unlike a project script it has no shortcut or Scripts tab entry.
+**Saved prompt**: removed (spec `desktop/0059`). Prompts saved before are kept in `saved-prompts.md` in the app's
+data folder.
 
 **Command history**: the commands run in Mood Code's terminals, kept per project; a command run inside one project is
 only suggested in that project. Outside any project, history is kept per folder.
 
-**Split**: one of up to three thread views shown side by side. Clicking a thread shows it in the split focused
-last.
+**Split**: one thread view in the row of thread views on the **Workspace** and **Inbox** pages; there are as many as
+fit at their minimum width. Clicking a thread shows it in the split focused last. A split holds only a thread.
+
+**Right panel**: the editor groups with the bottom panel under them, between the splits and the right sidebar. Not
+the right sidebar.
+
+**Panel toggles**: the buttons at the top right of the main window, in this order: Open IDE window (only in the right
+sidebar's header), bottom panel, right sidebar, open simulator. They sit in whatever is at the top right: the right
+sidebar's header, the rightmost editor group's tab row, the bottom panel's tab row, or a thin strip above the splits.
 
 **Editor group**: one side of the editor panel, with its own row of tabs; the editor has one or two. Not a split:
 splits hold threads, editor groups hold files.
 
-**Schedule**: saved instructions an agent runs on its own at set times (or by hand) in a chosen folder. It has a chat
-for improving its instructions and a history of runs.
+**Schedule**: saved instructions an agent runs on its own at set times (or by hand) in a chosen folder, on this Mac
+or another **environment**. It has a history of runs. A folder only gives the run its files; it does not tie the
+run to a project.
 
-**Schedule run**: one thread started by a schedule; listed in the schedule's history and in the thread list.
+**Schedule run**: one thread started by a schedule; listed only in that schedule's history, never in the thread list,
+and in the **Inbox** only while it needs the user. Opened in a **run card**, which is not a split.
+
+**Run card**: the card beside the open schedule on the Schedules **page** that shows one **schedule run**, headed by
+its date and time. It cannot be split or dragged. Avoid: run split, thread detail.
+
+**Template**: a ready-made **schedule** the user picks when creating one.
 
 **Memory vault**: small Markdown notes Mood Code keeps about the user and each project (`~/.mood-code/vault/`), listed
 by label in index files; threads get the labels and read whole notes only when needed.
+
+**Memory page**: the **page** that shows the **memory vault**'s notes by folder, opens one to read or edit, and
+lists what agents changed lately. A note the user created or edited there is the user's, and the **memory curator**
+leaves it alone.
 
 **Memory curator**: the cheap model run that decides, strictly, what from an idle thread is worth keeping in the
 memory vault, and where.
@@ -121,6 +164,12 @@ lists in Settings → Simulators and opens in its own window, Simulator.app's or
 A thread's agent can drive a booted one with the simulator tools.
 Not a **Device**: that word is kept for pairing a real phone.
 
+**Speech model**: the on-device model dictation transcribes with, picked in Settings → Voice: Whisper Base, Small or
+Large v3 Turbo, or Parakeet TDT v2 or v3. Avoid: voice model, dictation model.
+
+**Permissions page**: Settings → Permissions, listing the operating system permissions Mood Code and the tools it
+runs may need, with each one's status and a button to grant it. Avoid: privacy page, macOS permissions.
+
 **Paired device**: a phone, or another desktop using this one as an environment, that the user allowed to control
 Mood Code over the network, listed in Settings → Devices with its name, platform and key fingerprint. It reads and drives threads, terminals and project files until it is
 revoked or the pairing key is reset.
@@ -132,14 +181,64 @@ thread of a project on this Mac can run its turns there, on a mirror of the proj
 files, can show here too. Not a **Paired device**: a phone drives environments, it never is one.
 
 **Phone app**: Mood Code on an iPhone or Android phone. Once paired, it lists and drives the desktop's threads,
-terminals and project files. "Native" names only its folder and package, and "mobile app" is not a term.
+terminals and project files, and shows the desktop's **Inbox** and **Schedules** as tabs. "Native" names only its
+folder and package, and "mobile app" is not a term.
 
 **Pairing**: adding a paired device: the phone scans a single-use QR code from Settings → Devices (valid 5 minutes),
 or another desktop enters the single-use **pairing code** from Pair a desktop, and the user allows it after checking
 that both screens show the same fingerprint.
 
-**Formatter**: a tool that rewrites a file's layout on save or on Format Document. Each language has one built-in
-formatter; a project's own formatter (its Prettier or Biome) wins over it.
+**Formatter**: a tool that rewrites a file's layout on save or on Format Document. Each **language plugin** has one;
+a project's own formatter (its Prettier or Biome) wins over it.
 
-**Custom formatter**: a formatter the user adds for file types Mood Code doesn't cover, or to replace the built-in one;
-it applies in every project and wins over the built-in formatter, not over a project's own.
+**Custom formatter**: a formatter the user adds for file types Mood Code doesn't cover, or to replace a language
+plugin's; it applies in every project and wins over the plugin's formatter, not over a project's own. Listed under
+Custom on the Plugins page.
+
+**Language plugin**: everything Mood Code runs for one language, installed from the Plugins **page**: a **formatter**,
+a **language server** and a **linter**. Install asks which tools to include; one left out is never installed or run.
+Avoid: extension, language pack.
+
+**Language server**: a program that tells the editor about code in one language (types and docs on hover, errors, Go
+to Definition) over the Language Server Protocol. One runs per project and language while a file of it is open.
+
+**Linter**: a tool that reports likely mistakes and style problems as warnings in the code, labelled with its name,
+for example "(golangci-lint)". Some run as a language server, others run on save.
+
+**Downloaded tool**: a tool of a plugin that Mood Code fetches itself from the tool's official release, pinned and
+checked by checksum, into `<data dir>/plugins/<plugin>/`. Removing the plugin deletes it.
+
+**Toolchain tool**: a tool of a plugin installed with the language's own installer (`go install`, `rustup`, `dotnet
+tool`, `gem`), whose exact commands Mood Code runs in a visible terminal tab after a confirm. It belongs to the user
+and stays when the plugin is removed.
+
+**Icon theme**: the set of file and folder icons used in the file tree, editor tabs, quick open and file chips.
+Material is built in; others (Catppuccin Icons, Symbols, vscode-icons) are plugins. Avoid: file icon pack.
+
+**Skill**: a folder with a `SKILL.md` (front matter `name` and `description`) of instructions an agent loads when a
+task calls for it. A skill linked into several agents' folders is one skill; two real folders with one name are two
+copies.
+
+**Skills page**: the **page** that lists every skill on this Mac in one list (All, Home and Plugin tabs, filters by
+agent and project, search), opens one to read, reveal or delete, and installs skills from a link. Avoid: skills view,
+skill browser.
+
+**Skill folder**: one folder Mood Code scans for skills, such as `~/.agents/skills` or `<project>/.claude/skills`. The
+folder decides which agents see its skills (`.agents` is shared by Codex, Cursor and OpenCode). Avoid: source, skill
+source.
+
+**Home skill**: a skill in a home-folder skill folder, so every project sees it. Install from link puts one in
+`~/.agents/skills` with a link from `~/.claude/skills`. Avoid: global skill, user skill.
+
+**Project skill**: a skill in one project's folder (`.agents/skills`, `.claude/skills`), seen only by that project's
+threads. Avoid: workspace skill, repo skill.
+
+**Plugin skill**: a skill that comes inside an installed agent plugin; read-only, since a plugin update would bring it
+back. Avoid: extension skill.
+
+**Bundled skill**: a skill that ships inside an agent CLI itself (Codex's `~/.codex/skills/.system`); not listed.
+Avoid: built-in skill, system skill.
+
+**Plugin**: something the user installs or removes on the Plugins page: a **language plugin** (a language's formatter,
+plus its errors and warnings in the editor) or an **icon theme** (file and folder icons; Material is built in). Not an
+agent plugin, which belongs to a provider.

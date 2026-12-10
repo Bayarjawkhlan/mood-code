@@ -9,8 +9,6 @@ export const imageTokenRanges = (text: string) =>
     to: match.index + match[0].length
   }))
 
-export const withoutImageTokens = (text: string) => text.replace(IMAGE_TOKEN, '').trim()
-
 export const imageIdsIn = (text: string) => [...new Set(imageTokenRanges(text).map((range) => range.id))]
 
 export const serializeImages = <T>(text: string, images: ReadonlyMap<string, T>) => {

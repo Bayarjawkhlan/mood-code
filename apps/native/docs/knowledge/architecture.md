@@ -16,9 +16,13 @@ All in `src/app/`.
 
 | Route file                    | Screen                                                       |
 | ----------------------------- | ------------------------------------------------------------ |
-| `(main)/_layout.tsx`          | Native tab bar: Threads and Pulls                            |
+| `(main)/_layout.tsx`          | Native tab bar: Threads, Inbox, Schedules, Pulls, New thread |
 | `(main)/index.tsx`            | Threads list; goes to the welcome screen when nothing paired |
+| `(main)/inbox.tsx`            | The desktop's Inbox: Needs you, Working, Unread              |
+| `(main)/schedules.tsx`        | The desktop's schedules; Run now, Pause, Resume in a menu    |
 | `(main)/pulls.tsx`            | GitHub pull requests of the desktop's projects, with filters |
+| `(main)/new.tsx`              | Never shown: the New thread tab button opens `new-thread`    |
+| `schedule/[scheduleId].tsx`   | A schedule's History; a run opens in `thread/[threadId]`     |
 | `pull/index.tsx`              | One pull request: checks, files, activity, actions menu      |
 | `pull/file.tsx`               | One changed file's diff, from GitHub's patch                 |
 | `pull/reply.tsx`              | Sheet: comment, or request changes, on a pull request        |
@@ -52,9 +56,13 @@ In `src/stores/`, in memory only:
 | `server-settings` | The paired desktop's settings view; `serverSettingsChanged` events replace it       |
 | `pull-requests` | The last pull request list and each opened pull request, kept for offline reading     |
 | `git`         | The last git status per thread, read by the header menu and the git screens             |
+| `inbox`       | The desktop's Inbox groups and count, replaced by each `inboxChanged` event             |
+| `schedules`   | The desktop's schedules, replaced by `schedulesChanged`, and each opened History's runs |
 
 What fills them is in [connection](connection.md). The terminal and file screens are shown only when the desktop's
-`hello` lists the `terminal.v1` or `files.v1` capability.
+`hello` lists the `terminal.v1` or `files.v1` capability. The Inbox and Schedules tabs need `inbox.v1` and
+`schedules.v1`, read from the last hello the paired desktop sent (kept on its record), because showing or hiding a tab
+remounts the tab bar.
 
 ## Mock desktop
 

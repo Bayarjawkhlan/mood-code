@@ -2,10 +2,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::git::{GitBranchView, GitCommitPlan, GitPushView, GitStatusView};
+use crate::inbox::InboxView;
 use crate::pull_requests::{
     PullRequestAction, PullRequestDetail, PullRequestRepo, PullRequestScope,
     PullRequestStateFilter, PullRequestSummary,
 };
+use crate::schedules::{ScheduleRunView, ScheduleView};
 use crate::settings::{
     AccountActionKind, ProviderLimitsView, ServerSettingsView, SettingChange, UsageRange, UsageView,
 };
@@ -239,6 +241,24 @@ pub enum Command {
     GitSwitchBranch {
         thread_id: String,
         branch: String,
+    },
+    // Behind `inbox.v1`. Marking a thread read or unread is `markUnread`.
+    GetInbox,
+    // Behind `schedules.v1`. Creating and editing schedules stays on the desktop.
+    ListSchedules,
+    GetScheduleHistory {
+        schedule_id: String,
+    },
+    RunSchedule {
+        schedule_id: String,
+    },
+    // `enabled: false` pauses the schedule; resuming counts due times from now, so missed ones don't run.
+    SetScheduleEnabled {
+        schedule_id: String,
+        enabled: bool,
+    },
+    MarkScheduleRead {
+        schedule_id: String,
     },
     TerminalList {
         project_id: String,
@@ -503,6 +523,23 @@ pub enum CommandResult {
     },
     GitDiscard,
     GitSwitchBranch,
+    GetInbox {
+        inbox: InboxView,
+    },
+    ListSchedules {
+        schedules: Vec<ScheduleView>,
+    },
+    // Newest run first.
+    GetScheduleHistory {
+        schedule: ScheduleView,
+        runs: Vec<ScheduleRunView>,
+    },
+    // `threadId` is null when the run could not start; its History entry says why.
+    RunSchedule {
+        thread_id: Option<String>,
+    },
+    SetScheduleEnabled,
+    MarkScheduleRead,
     TerminalList {
         terminals: Vec<TerminalView>,
     },
@@ -672,6 +709,12 @@ impl Command {
             | Self::GitPush { .. }
             | Self::GitDiscard { .. }
             | Self::GitSwitchBranch { .. }
+            | Self::GetInbox
+            | Self::ListSchedules
+            | Self::GetScheduleHistory { .. }
+            | Self::RunSchedule { .. }
+            | Self::SetScheduleEnabled { .. }
+            | Self::MarkScheduleRead { .. }
             | Self::TerminalList { .. }
             | Self::TerminalOpen { .. }
             | Self::TerminalInput { .. }

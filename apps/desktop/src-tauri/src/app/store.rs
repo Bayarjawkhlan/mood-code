@@ -91,9 +91,61 @@ pub async fn backup_state(app: AppHandle) -> AppResult<Option<String>> {
     Ok(backup.map(|path| path.to_string_lossy().into_owned()))
 }
 
+// Never overwrites: a file the user already has (an earlier export, or their own) keeps its name.
+fn write_new(dir: &Path, stem: &str, contents: &str) -> AppResult<PathBuf> {
+    use std::io::Write;
+    std::fs::create_dir_all(dir)?;
+    for index in 1..1000 {
+        let name = if index == 1 {
+            format!("{stem}.md")
+        } else {
+            format!("{stem}-{index}.md")
+        };
+        let path = dir.join(name);
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(mut file) => {
+                file.write_all(contents.as_bytes())?;
+                file.sync_all()?;
+                return Ok(path);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Err(AppError::msg(format!(
+        "Could not find a free name for {stem}.md"
+    )))
+}
+
+#[tauri::command]
+pub async fn saved_prompts_export(app: AppHandle, markdown: String) -> AppResult<String> {
+    let dir = data_dir(&app)?;
+    let path = blocking(move || write_new(&dir, "saved-prompts", &markdown)).await?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn write_new_keeps_an_existing_file() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("saved-prompts.md"), "mine").unwrap();
+
+        let path = write_new(dir.path(), "saved-prompts", "exported").unwrap();
+
+        assert_eq!(path, dir.path().join("saved-prompts-2.md"));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "exported");
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("saved-prompts.md")).unwrap(),
+            "mine"
+        );
+    }
 
     #[test]
     fn move_aside_renames_the_file_with_the_timestamp() {

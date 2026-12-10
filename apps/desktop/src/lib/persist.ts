@@ -1,6 +1,7 @@
 import { t } from '@lingui/core/macro'
+import { toast } from 'sonner'
 import { isGrantableDir } from '@/features/composer/utils'
-import { formatterSnapshot, hydrateFormatter, useFormatter } from '@/features/formatter/store'
+import { revealInFinder } from '@/features/files/utils'
 import {
   PERSISTED_MEMORY_KEYS,
   hydrateMemory,
@@ -10,12 +11,19 @@ import {
 } from '@/features/memory/store'
 import { hydrateProviders, initProviders, providersSnapshot, useProviders } from '@/features/models/store'
 import { parseChoice } from '@/features/models/utils'
+import { hydratePlugins, pluginsSnapshot, usePlugins } from '@/features/plugins/store'
 import { hydrateReviewNotes, reviewNotesSnapshot, useReviewNotes } from '@/features/review-notes/store'
 import { RIGHT_SIDEBAR_TABS } from '@/features/right-sidebar/constants'
 import type { RightSidebarTabId } from '@/features/right-sidebar/types'
 import { hydrateSchedules, schedulesSnapshot, useSchedules } from '@/features/schedules/store'
+import { migrateScheduleThreads } from '@/features/schedules/utils'
 import { parseScript } from '@/features/scripts/utils'
 import { AGENT_OPTIONS, COMMIT_AGENT_OPTIONS, FONT_SIZES } from '@/features/settings/constants'
+import {
+  parseLegacySavedPrompts,
+  savedPromptsMarkdown,
+  unreadableSavedPrompts
+} from '@/features/settings/saved-prompts'
 import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/store'
 import type { Settings } from '@/features/settings/types'
 import { parseAccess, parseSettingsAdditions } from '@/features/settings/utils'
@@ -52,7 +60,8 @@ type LayoutState = ReturnType<typeof useLayout.getState>
 
 type PersistedState = {
   version: typeof STATE_VERSION
-  settings: Settings
+  // `savedPrompts` stays until they are written to saved-prompts.md, so a failed export never loses them.
+  settings: Settings & { savedPrompts?: unknown }
   workspace: Pick<WorkspaceState, 'projects' | 'threads' | 'projectFilter' | 'lastThreadId' | 'activeProjectKey'>
   layout: Pick<
     LayoutState,
@@ -67,7 +76,9 @@ type PersistedState = {
     | 'zoom'
   >
   providers: ReturnType<typeof providersSnapshot>
-  formatter: ReturnType<typeof formatterSnapshot>
+  plugins: ReturnType<typeof pluginsSnapshot>
+  // Kept as saved before plugins, so an older Mood Code still finds its formatter prompts.
+  formatter?: unknown
   shortcuts: ReturnType<typeof shortcutsSnapshot>
   splits: ReturnType<typeof splitsSnapshot>
   schedules: ReturnType<typeof schedulesSnapshot>
@@ -75,13 +86,16 @@ type PersistedState = {
   reviewNotes: ReturnType<typeof reviewNotesSnapshot>
 }
 
-// The providers, formatter, shortcuts, splits, schedules, memory and review notes slices are validated by their own
+// The providers, plugins, shortcuts, splits, schedules, memory and review notes slices are validated by their own
 // stores when hydrated.
 type LoadedState = Omit<
   PersistedState,
-  'providers' | 'formatter' | 'shortcuts' | 'splits' | 'schedules' | 'memory' | 'reviewNotes'
+  'settings' | 'providers' | 'plugins' | 'formatter' | 'shortcuts' | 'splits' | 'schedules' | 'memory' | 'reviewNotes'
 > & {
+  settings: Settings
+  savedPrompts: unknown
   providers: unknown
+  plugins: unknown
   formatter: unknown
   shortcuts: unknown
   splits: unknown
@@ -261,7 +275,7 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     settledAt: numberOr(raw.settledAt, null),
     snoozedUntil: numberOr(raw.snoozedUntil, null),
     pinnedAt: numberOr(raw.pinnedAt, null),
-    archivedAt: numberOr(raw.archivedAt, null),
+    archivedAt: numberOr(raw.archivedAt, isScheduleChat(raw.schedule) ? updatedAt : null),
     turnStartedAt: null,
     lastTurnEndedAt: interruptedAt === null ? numberOr(raw.lastTurnEndedAt, null) : updatedAt,
     lastTurnDurationMs: interruptedAt === null ? numberOr(raw.lastTurnDurationMs, null) : updatedAt - interruptedAt,
@@ -309,9 +323,12 @@ const parsePullRequests = (raw: unknown): { pullRequests?: Array<LinkedPullReque
   return pullRequests.length > 0 ? { pullRequests } : {}
 }
 
+// The schedule chat is gone: its thread is kept in the archive as a plain thread.
+const isScheduleChat = (raw: unknown) => isRecord(raw) && raw.role === 'chat'
+
 const parseScheduleLink = (raw: unknown): { schedule?: ScheduleLink } => {
   if (!isRecord(raw) || typeof raw.scheduleId !== 'string') return {}
-  const role = oneOf(raw.role, ['run', 'chat'], null)
+  const role = oneOf(raw.role, ['run', 'improve'], null)
   return role ? { schedule: { scheduleId: raw.scheduleId, role } } : {}
 }
 
@@ -499,10 +516,12 @@ const parseState = (stored: unknown, home: string | null): Parsed => {
     state: {
       version: STATE_VERSION,
       settings: parseSettings(raw.settings),
+      savedPrompts: isRecord(raw.settings) ? raw.settings.savedPrompts : undefined,
       workspace: parseWorkspace(isRecord(raw.workspace) ? raw.workspace : {}, version, home),
       layout: parseLayout(raw.layout),
       // States saved before provider instances kept usage and the last choice under `accounts`.
       providers: raw.providers ?? raw.accounts,
+      plugins: raw.plugins,
       formatter: raw.formatter,
       shortcuts: raw.shortcuts,
       splits: raw.splits,
@@ -536,7 +555,7 @@ const snapshot = (): PersistedState => {
   const layout = useLayout.getState()
   return {
     version: STATE_VERSION,
-    settings,
+    settings: legacySavedPrompts === undefined ? settings : { ...settings, savedPrompts: legacySavedPrompts },
     workspace: localWorkspace(workspace),
     layout: {
       sidebarOpen: layout.sidebarOpen,
@@ -550,13 +569,70 @@ const snapshot = (): PersistedState => {
       zoom: layout.zoom
     },
     providers: providersSnapshot(),
-    formatter: formatterSnapshot(),
+    plugins: pluginsSnapshot(),
+    formatter: legacyFormatter,
     shortcuts: shortcutsSnapshot(),
     splits: splitsSnapshot(),
     schedules: schedulesSnapshot(),
     memory: memorySnapshot(),
     reviewNotes: reviewNotesSnapshot()
   }
+}
+
+let legacyFormatter: unknown
+let legacySavedPrompts: unknown
+let saveNow: (() => Promise<void>) | null = null
+let savedPromptsExport: Promise<string | null> | null = null
+
+const savedPromptsLabels = () => ({
+  title: t`Saved prompts`,
+  intro: t`Mood Code no longer has saved prompts. These are the ones you had, kept here so none are lost.`,
+  prompt: t`Prompt`,
+  command: t`Terminal command`,
+  kind: t`Kind`,
+  scope: t`Scope`,
+  allProjects: t`All projects`,
+  unknownProject: t`A removed project`,
+  unreadable: t`Entries that could not be read`
+})
+
+// The cleared state is written at once: a launch before a debounced save would export the prompts a second time.
+const exportSavedPrompts = async (): Promise<string | null> => {
+  const prompts = parseLegacySavedPrompts(legacySavedPrompts)
+  const unreadable = unreadableSavedPrompts(legacySavedPrompts)
+  if (prompts.length === 0 && unreadable.length === 0) {
+    legacySavedPrompts = undefined
+    return null
+  }
+  const names = new Map<string, string>(useWorkspace.getState().projects.map((project) => [project.id, project.name]))
+  const markdown = savedPromptsMarkdown(prompts, (id) => names.get(id) ?? null, savedPromptsLabels(), unreadable)
+  const path = await ipc.savedPromptsExport(markdown)
+  legacySavedPrompts = undefined
+  await saveNow?.().catch((error: unknown) => console.error('Could not save state', error))
+  return path
+}
+
+export const saveStateNow = async () => {
+  await saveNow?.()
+}
+
+// Runs once per launch in the main window; prompts stay in state.json until the file is written.
+export const watchSavedPromptsExport = () => {
+  if (saveNow === null) return
+  savedPromptsExport ??= exportSavedPrompts()
+  savedPromptsExport.then(
+    (path) => {
+      if (path === null) return
+      toast(t`Saved prompts were removed`, {
+        id: 'saved-prompts-export',
+        description: t`Your saved prompts are kept in saved-prompts.md in Mood Code’s data folder.`,
+        duration: Infinity,
+        closeButton: true,
+        action: { label: t`Reveal in Finder`, onClick: () => revealInFinder(path) }
+      })
+    },
+    (error: unknown) => console.error('Could not export the saved prompts; they stay in state.json', error)
+  )
 }
 
 const PERSISTED_WORKSPACE_KEYS = ['projects', 'threads', 'projectFilter', 'lastThreadId', 'activeProjectKey'] as const
@@ -610,9 +686,11 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
     useWorkspace.setState({ ...workspace, projects })
     useLayout.setState(parsed.state.layout)
     hydrateProviders(parsed.state.providers)
-    hydrateFormatter(parsed.state.formatter)
+    legacyFormatter = parsed.state.formatter
+    if (!readOnly) legacySavedPrompts = parsed.state.savedPrompts
+    hydratePlugins(parsed.state.plugins, parsed.state.formatter)
     hydrateShortcuts(parsed.state.shortcuts)
-    hydrateSchedules(parsed.state.schedules, workspace.threads)
+    if (hydrateSchedules(parsed.state.schedules, workspace.threads)) migrateScheduleThreads()
     hydrateSplits(parsed.state.splits, workspace.threads)
     hydrateMemory(parsed.state.memory, workspace.threads)
     hydrateReviewNotes(parsed.state.reviewNotes)
@@ -627,10 +705,14 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
       ipc.saveState(snapshot()).catch((error: unknown) => console.error('Could not save state', error))
     }, 400)
   }
+  saveNow = async () => {
+    clearTimeout(timer)
+    await ipc.saveState(snapshot())
+  }
   useSettings.subscribe(save)
   useLayout.subscribe(save)
-  useFormatter.subscribe((state, previous) => {
-    if (state.declined !== previous.declined) save()
+  usePlugins.subscribe((state, previous) => {
+    if (state.installed !== previous.installed || state.declined !== previous.declined) save()
   })
   useShortcuts.subscribe((state, previous) => {
     if (state.overrides !== previous.overrides) save()

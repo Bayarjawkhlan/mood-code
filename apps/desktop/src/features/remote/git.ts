@@ -1,6 +1,6 @@
 import type { CommandOf, CommandResult, ErrorCode, GitPushView, Outcome } from '@mood-code/protocol'
 import { useGit } from '@/features/git/store'
-import { generateMessage, localName, refreshAll } from '@/features/git/utils'
+import { generateMessage, localName, prOptions, refreshAll } from '@/features/git/utils'
 import { isRunning, threadRootIn } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
@@ -78,7 +78,7 @@ const push = async (root: string, createPr: boolean): Promise<GitPushView> => {
   if (!createPr) return { ...view, pullRequestUrl: null }
   const target = `${pushed.remote}/${pushed.branch}`
   try {
-    return { ...view, pullRequestUrl: await ipc.ghPrCreate(root) }
+    return { ...view, pullRequestUrl: await ipc.ghPrCreate(root, prOptions()) }
   } catch (error) {
     const reason = errorText(error)
     throw new Error(`Pushed to ${target}, but gh could not open the pull request: ${reason}`, { cause: error })

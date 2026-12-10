@@ -33,7 +33,7 @@ export const threadChoices = (
   target: ReviewTarget
 ) => {
   const { root } = target
-  const open = threads.filter((thread) => thread.archivedAt === null && thread.schedule?.role !== 'run')
+  const open = threads.filter((thread) => thread.archivedAt === null && thread.schedule === undefined)
   const inProject = open.filter(
     (thread) => isLinkedTo(thread, target) || (root !== null && threadRootIn(projects, thread) === root)
   )

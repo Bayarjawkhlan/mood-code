@@ -20,7 +20,31 @@ const LANGUAGE_IDS: Record<string, string> = {
   js: 'javascript',
   mjs: 'javascript',
   cjs: 'javascript',
-  jsx: 'javascriptreact'
+  jsx: 'javascriptreact',
+  py: 'python',
+  pyi: 'python',
+  go: 'go',
+  rs: 'rust',
+  java: 'java',
+  kt: 'kotlin',
+  kts: 'kotlin',
+  c: 'c',
+  h: 'c',
+  cc: 'cpp',
+  cpp: 'cpp',
+  cxx: 'cpp',
+  hh: 'cpp',
+  hpp: 'cpp',
+  hxx: 'cpp',
+  cs: 'csharp',
+  swift: 'swift',
+  rb: 'ruby',
+  rake: 'ruby',
+  gemspec: 'ruby',
+  php: 'php',
+  sh: 'shellscript',
+  bash: 'shellscript',
+  bats: 'shellscript'
 }
 
 export const languageIdOf = (path: string) => {
@@ -68,8 +92,8 @@ const UNNECESSARY_TAG = 1
 const DEPRECATED_TAG = 2
 
 const codeLabel = (diagnostic: LspDiagnostic) => {
-  if (diagnostic.code === undefined) return null
   const source = diagnostic.source === 'typescript' ? 'ts' : diagnostic.source
+  if (diagnostic.code === undefined) return source ?? null
   return source ? `${source} ${diagnostic.code}` : String(diagnostic.code)
 }
 

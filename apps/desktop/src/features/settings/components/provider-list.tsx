@@ -71,7 +71,11 @@ export const ProviderList = ({ instances, statuses, selectedId, onSelect, onAdd 
               )}
             >
               <span className='relative flex shrink-0'>
-                <AgentLogo agent={instance.kind} className={cn('size-4', !instance.enabled && 'opacity-50')} />
+                <AgentLogo
+                  agent={instance.kind}
+                  icon={instance.icon}
+                  className={cn('size-4', !instance.enabled && 'opacity-50')}
+                />
                 {instance.color ? (
                   <span
                     className='absolute -right-1 -bottom-1 size-2 rounded-full ring-2 ring-card'

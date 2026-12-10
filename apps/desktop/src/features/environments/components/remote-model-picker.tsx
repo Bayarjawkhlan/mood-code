@@ -69,7 +69,7 @@ export const RemoteModelPicker = ({ environmentId, value, onChange, threadProvid
           aria-label={t`Model: ${label}`}
           className='min-w-0 text-muted-foreground hover:text-foreground'
         >
-          {currentInstance ? <AgentLogo agent={currentInstance.kind} /> : null}
+          {currentInstance ? <AgentLogo agent={currentInstance.kind} icon={currentInstance.icon} /> : null}
           <span className='truncate text-foreground'>{label}</span>
           <ChevronDownIcon className='size-3 opacity-60' />
         </Button>
@@ -87,7 +87,7 @@ export const RemoteModelPicker = ({ environmentId, value, onChange, threadProvid
           {choices.map(({ instance, status }) => (
             <div key={instance.id}>
               <DropdownMenuLabel className='flex items-center gap-1.5 text-xs text-muted-foreground'>
-                <AgentLogo agent={instance.kind} />
+                <AgentLogo agent={instance.kind} icon={instance.icon} />
                 <span className='truncate'>{instanceSummary(instance, status ?? undefined)}</span>
               </DropdownMenuLabel>
               <DropdownMenuRadioItem value={JSON.stringify([instance.id, null])}>

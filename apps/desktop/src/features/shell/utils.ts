@@ -1,25 +1,15 @@
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { useRouter, useRouterState } from '@tanstack/react-router'
-import { FULLSCREEN_SETTLE_MS, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from './constants'
+import { useRouterState } from '@tanstack/react-router'
+import type { useNavigate } from '@tanstack/react-router'
+import { useHasTabs } from '@/features/editor/store'
+import { ipc } from '@/lib/ipc'
+import { isMacOS } from '@/lib/utils'
+import { isIdeWindow } from '@/lib/window'
+import { FULLSCREEN_SETTLE_MS, PAGES, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from './constants'
+import { fullPageOfPath } from './pages'
 import { useLayout } from './store'
-
-export const useHistoryNav = () => {
-  const router = useRouter()
-  const index = useRouterState({ select: (state) => state.location.state.__TSR_index })
-
-  // The web view starts with a fresh history, so entries past the current index are exactly the forward stack.
-  const canGoForward = index < window.history.length - 1
-
-  return {
-    canGoBack: index > 0,
-    canGoForward,
-    back: () => router.history.back(),
-    forward: () => router.history.forward()
-  }
-}
-
-export const isMacOS = () => navigator.userAgent.includes('Mac')
+import type { PageId, ToggleSpot } from './types'
 
 // Rounded to whole steps so ten presses of 0.1 land on 2.0, not 1.9999999.
 export const steppedZoom = (zoom: number, steps: number) => {
@@ -53,4 +43,69 @@ export const watchFullscreen = () => {
     clearTimeout(timer)
     void unlisten.then((stop) => stop())
   }
+}
+
+export const useCurrentPage = (): PageId => {
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const workspacePage = useLayout((state) => state.workspacePage)
+  return fullPageOfPath(pathname) ?? workspacePage
+}
+
+// macOS draws the traffic lights over the window's top-left corner, wider than the activity bar.
+export const useHasTrafficLights = () => {
+  const isFullscreen = useLayout((state) => state.isFullscreen)
+  return isMacOS() && !isFullscreen
+}
+
+let workspaceHref: string | null = null
+
+// Leaving for a full page and coming back lands where the user was: the same thread, sub-thread or draft.
+export const rememberWorkspaceHref = (href: string) => {
+  workspaceHref = href
+}
+
+type OpenPageOptions = { toggleSidebar?: boolean }
+
+// The browser history drives the router, so the address bar's path is the current route outside React too.
+export const openPage = (pageId: PageId, navigate: ReturnType<typeof useNavigate>, options: OpenPageOptions = {}) => {
+  if (isIdeWindow) {
+    ipc
+      .windowShowPage(pageId)
+      .catch((error: unknown) => console.error('Could not show the page in the main window', error))
+    return
+  }
+  const fullPage = fullPageOfPath(window.location.pathname)
+  const page = PAGES.find((item) => item.id === pageId)
+  if (!page) return
+  if (page.path !== null) {
+    if (window.location.pathname !== page.path) void navigate({ to: page.path })
+    return
+  }
+  const layout = useLayout.getState()
+  if (fullPage === null && layout.workspacePage === page.id) {
+    if (options.toggleSidebar) layout.toggleSidebar()
+    else if (!layout.sidebarOpen) layout.toggleSidebar()
+    return
+  }
+  layout.setWorkspacePage(page.id)
+  if (fullPage !== null) void navigate({ href: workspaceHref ?? '/' })
+}
+
+// The main window's panel toggles sit at whatever is at its top right.
+export const useToggleSpot = (): ToggleSpot => {
+  const rightSidebarOpen = useLayout((state) => state.rightSidebarOpen)
+  const terminalOpen = useLayout((state) => state.terminalOpen)
+  const hasTabs = useHasTabs()
+
+  if (rightSidebarOpen) return 'rightSidebar'
+  if (hasTabs) return 'editor'
+  return terminalOpen ? 'bottomPanel' : 'topStrip'
+}
+
+export const watchPageRequests = (navigate: ReturnType<typeof useNavigate>) => {
+  const stop = ipc.onOpenPage((pageId) => {
+    const page = PAGES.find((item) => item.id === pageId)
+    if (page) openPage(page.id, navigate)
+  })
+  return () => void stop.then((unlisten) => unlisten())
 }

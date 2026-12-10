@@ -1,6 +1,9 @@
+import { t } from '@lingui/core/macro'
+import { toast } from 'sonner'
+import { useSchedules } from '@/features/schedules/store'
 import { locationKeyOf, useWorkspace } from '@/features/workspace/store'
-import { MAX_SPLITS } from './constants'
-import { pageKey, useSplits } from './store'
+import { splitsFit } from './fit'
+import { useSplits } from './store'
 import type { Split } from './types'
 
 export const focusSplit = (index: number) => {
@@ -14,32 +17,36 @@ export const focusSplit = (index: number) => {
   if (key !== null && key !== workspace.activeProjectKey) workspace.setActiveProjectKey(key)
 }
 
-const isScheduleChatShown = (threadId: string) => {
-  const link = useWorkspace.getState().threads.find((thread) => thread.id === threadId)?.schedule
-  if (link?.role !== 'chat') return false
-  const { scheduleId } = link
-  return useSplits
-    .getState()
-    .splits.some((split) => split.page?.kind === 'schedule' && split.page.scheduleId === scheduleId)
-}
-
 // `viewingThreadId` is null while the thread area shows a draft or nothing, so no split is on screen then.
 export const isThreadShown = (threadId: string) =>
   (useWorkspace.getState().viewingThreadId !== null &&
-    useSplits.getState().splits.some((split) => !split.page && split.threadId === threadId)) ||
-  isScheduleChatShown(threadId)
+    useSplits.getState().splits.some((split) => split.threadId === threadId)) ||
+  useSchedules.getState().shownRunThreadId === threadId
 
 export const splitKey = (split: Split | undefined) => {
   if (!split) return null
-  return split.page ? pageKey(split.page) : `${split.threadId}/${split.subId ?? ''}`
+  return `${split.threadId}/${split.subId ?? ''}`
 }
 
 export const splitsLayout = (splits: Array<Split>) => Object.fromEntries(splits.map((split) => [split.id, split.size]))
 
-const canOpenInSplit = (splits: Array<Split>, threadId: string) =>
-  splits.length < MAX_SPLITS && !splits.some((split) => !split.page && split.threadId === threadId)
+export const hasRoomForSplit = () => {
+  const { splits, areaWidth } = useSplits.getState()
+  return splitsFit(splits.length + 1, areaWidth)
+}
 
-export const useCanOpenInSplit = (threadId: string) => useSplits((state) => canOpenInSplit(state.splits, threadId))
+export const useHasRoomForSplit = () => useSplits((state) => splitsFit(state.splits.length + 1, state.areaWidth))
+
+export const useIsThreadInSplit = (threadId: string) =>
+  useSplits((state) => state.splits.some((split) => split.threadId === threadId))
+
+export const notEnoughRoom = () =>
+  toast(t`Not enough room`, { description: t`Close a split, the right panel or the right sidebar to add another.` })
+
+export const openSplitPicker = () => {
+  if (hasRoomForSplit()) useSplits.getState().setPickerOpen(true)
+  else notEnoughRoom()
+}
 
 let startupHandled = false
 let restoredKey: string | null = null

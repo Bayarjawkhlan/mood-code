@@ -2,13 +2,17 @@ import { msg } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { dictateAt, submitComposerAt } from '@/features/composer/utils'
 import { useEditor } from '@/features/editor/store'
-import { openIdeWindow } from '@/features/ide-window/utils'
-import { SAVED_PROMPT_COMMANDS } from '@/features/saved-prompts/constants'
-import { useSavedPrompts } from '@/features/saved-prompts/store'
+import { moveIdeSidebar, openIdeWindow } from '@/features/ide-window/utils'
+import { useRemote } from '@/features/remote/store'
+import { useSchedules } from '@/features/schedules/store'
 import { useSettingsDialog } from '@/features/settings/store'
+import { PAGES } from '@/features/shell/constants'
 import { useLayout } from '@/features/shell/store'
+import { openPage } from '@/features/shell/utils'
 import { startDraft, threadsByBucket } from '@/features/sidebar/utils'
+import { useSkills } from '@/features/skills/store'
 import { useSplits } from '@/features/splits/store'
+import { openSplitPicker } from '@/features/splits/utils'
 import { stopTurn } from '@/features/threads/utils'
 import { openAboutAndCheck } from '@/features/updates/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
@@ -26,6 +30,15 @@ const threadRoot = (target: Element | null) =>
   target?.closest(THREAD_SELECTOR) ??
   document.querySelector(`${THREAD_SELECTOR}[data-focused]`) ??
   document.querySelector(THREAD_SELECTOR)
+
+const pageCommands = PAGES.map((page, index): Command => ({
+  id: page.command,
+  title: page.title,
+  category: 'View',
+  defaultKeys: keys(`Alt+Meta+Digit${index + 1}`),
+  when: 'always',
+  run: ({ navigate }) => openPage(page.id, navigate)
+}))
 
 const jumpToThread = (position: number): Command => ({
   id: `thread.jump${position}`,
@@ -72,6 +85,36 @@ registerCommands([
       void pickProjectFolder().then((project) => {
         if (project) startDraft(project.id, navigate)
       })
+  },
+  {
+    id: 'schedules.new',
+    title: msg`New schedule`,
+    category: 'General',
+    defaultKeys: null,
+    when: 'always',
+    run: ({ navigate }) => {
+      openPage('schedules', navigate)
+      useSchedules.getState().setCreateOpen(true)
+    }
+  },
+  {
+    id: 'skills.installFromLink',
+    title: msg`Install skill from link`,
+    category: 'General',
+    defaultKeys: null,
+    when: 'always',
+    run: ({ navigate }) => {
+      openPage('skills', navigate)
+      useSkills.getState().setInstallOpen(true)
+    }
+  },
+  {
+    id: 'remote.phoneAccess',
+    title: msg`Show phone access`,
+    category: 'General',
+    defaultKeys: null,
+    when: 'always',
+    run: () => useRemote.getState().setAccessMenuOpen(true)
   },
   {
     id: 'general.closeWindow',
@@ -125,14 +168,7 @@ registerCommands([
     when: 'always',
     run: () => useLayout.getState().toggleSidebar()
   },
-  {
-    id: 'view.inbox',
-    title: msg`Open inbox`,
-    category: 'View',
-    defaultKeys: keys('Shift+Meta+KeyI'),
-    when: 'always',
-    run: ({ navigate }) => void navigate({ to: '/threads/inbox' })
-  },
+  ...pageCommands,
   {
     id: 'view.openIdeWindow',
     title: msg`Open IDE window`,
@@ -140,6 +176,14 @@ registerCommands([
     defaultKeys: keys('Ctrl+Meta+KeyE'),
     when: 'always',
     run: () => openIdeWindow()
+  },
+  {
+    id: 'view.moveSidebar',
+    title: msg`Move IDE sidebar to the other side`,
+    category: 'View',
+    defaultKeys: keys('Ctrl+Meta+KeyB'),
+    when: 'always',
+    run: () => moveIdeSidebar()
   },
   {
     id: 'view.toggleTerminal',
@@ -266,6 +310,14 @@ registerCommands([
     }
   },
   {
+    id: 'thread.openInSplit',
+    title: msg`Open thread in new split`,
+    category: 'Thread',
+    defaultKeys: null,
+    when: 'always',
+    run: openSplitPicker
+  },
+  {
     id: 'thread.closeSplit',
     title: msg`Close split`,
     category: 'Thread',
@@ -313,21 +365,5 @@ registerCommands([
     defaultKeys: keys('Shift+Meta+KeyD'),
     when: 'composer',
     run: ({ target }) => dictateAt(target)
-  },
-  {
-    id: SAVED_PROMPT_COMMANDS.prompt,
-    title: msg`Run saved prompt…`,
-    category: 'Thread',
-    defaultKeys: null,
-    when: 'always',
-    run: () => useSavedPrompts.getState().openPicker('prompt')
-  },
-  {
-    id: SAVED_PROMPT_COMMANDS.command,
-    title: msg`Run saved command…`,
-    category: 'Terminal',
-    defaultKeys: null,
-    when: 'always',
-    run: () => useSavedPrompts.getState().openPicker('command')
   }
 ])

@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { Pointer } from '@/components/app-window'
 import { XIcon } from 'lucide-react'
 
 const k = (text: string) => <span className='text-[#ff7ab8]'>{text}</span>
@@ -109,7 +108,6 @@ export const EditorDemo = () => (
             <span className='relative text-white/35'>
               st invoices
               <span className='demo-target absolute inset-0' />
-              <Pointer from={{ x: 120, y: -90 }} />
             </span>
             <span className='ml-3 rounded border border-white/15 px-1 text-[10px] text-muted-foreground'>→</span>
           </p>

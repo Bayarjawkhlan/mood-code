@@ -35,12 +35,14 @@ export const DownloadRow = ({ align = 'center' }: { align?: 'center' | 'start' }
           Download for Mac
           <span className='font-normal text-black/60'>Apple silicon</span>
         </Target>
-        <Target url={intel} className='btn-secondary h-12 px-6 text-[15px]'>
+        <Target url={intel} className='btn-secondary h-12 px-6 text-[15px] max-sm:hidden'>
           <DownloadIcon className='size-4' aria-hidden='true' />
           Download for Intel Mac
         </Target>
       </div>
-      <p className='flex flex-wrap items-center justify-center gap-x-2 text-sm text-muted-foreground'>
+      <p
+        className={`flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground ${align === 'center' ? 'w-full justify-center' : ''}`}
+      >
         <Link to='/download' className='inline-flex min-h-11 items-center hover:text-white'>
           Windows and Linux builds
         </Link>

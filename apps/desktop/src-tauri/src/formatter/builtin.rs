@@ -1,10 +1,8 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 
 use serde::{Deserialize, Serialize};
 
-use super::download;
 use super::prettier::{PRETTIER_EXTENSIONS, project_dirs};
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
@@ -20,9 +18,12 @@ pub enum Tool {
     SwiftFormat,
     Ktlint,
     Shfmt,
+    Rubocop,
+    PhpCsFixer,
 }
 
-pub const TOOLS: [Tool; 10] = [
+#[cfg(test)]
+pub const TOOLS: [Tool; 12] = [
     Tool::Prettier,
     Tool::Ruff,
     Tool::Rustfmt,
@@ -33,15 +34,9 @@ pub const TOOLS: [Tool; 10] = [
     Tool::SwiftFormat,
     Tool::Ktlint,
     Tool::Shfmt,
+    Tool::Rubocop,
+    Tool::PhpCsFixer,
 ];
-
-#[derive(Serialize, Clone, Copy, PartialEq, Eq, Debug)]
-#[serde(rename_all = "camelCase")]
-pub enum ToolKind {
-    Bundled,
-    Download,
-    Toolchain,
-}
 
 impl Tool {
     pub fn name(self) -> &'static str {
@@ -56,33 +51,26 @@ impl Tool {
             Self::SwiftFormat => "swift-format",
             Self::Ktlint => "ktlint",
             Self::Shfmt => "shfmt",
+            Self::Rubocop => "RuboCop",
+            Self::PhpCsFixer => "PHP CS Fixer",
         }
     }
 
-    pub fn kind(self) -> ToolKind {
+    // The language plugin and its tool that provide this formatter.
+    pub fn plugin_tool(self) -> (&'static str, &'static str) {
         match self {
-            Self::Prettier => ToolKind::Bundled,
-            Self::Ruff | Self::GoogleJavaFormat | Self::ClangFormat | Self::Shfmt => {
-                ToolKind::Download
-            }
-            Self::Rustfmt | Self::Gofmt | Self::Csharpier | Self::SwiftFormat | Self::Ktlint => {
-                ToolKind::Toolchain
-            }
-        }
-    }
-
-    fn binary(self) -> Option<&'static str> {
-        match self {
-            Self::Prettier => None,
-            Self::Ruff => Some("ruff"),
-            Self::Rustfmt => Some("rustfmt"),
-            Self::Gofmt => Some("gofmt"),
-            Self::GoogleJavaFormat => Some("google-java-format"),
-            Self::ClangFormat => Some("clang-format"),
-            Self::Csharpier => Some("csharpier"),
-            Self::SwiftFormat => Some("swift-format"),
-            Self::Ktlint => Some("ktlint"),
-            Self::Shfmt => Some("shfmt"),
+            Self::Prettier => ("typescript", "prettier"),
+            Self::Ruff => ("python", "ruff"),
+            Self::Rustfmt => ("rust", "rustfmt"),
+            Self::Gofmt => ("go", "gofmt"),
+            Self::GoogleJavaFormat => ("java", "google-java-format"),
+            Self::ClangFormat => ("cpp", "clang-format"),
+            Self::Csharpier => ("csharp", "csharpier"),
+            Self::SwiftFormat => ("swift", "swift-format"),
+            Self::Ktlint => ("kotlin", "ktlint"),
+            Self::Shfmt => ("shell", "shfmt"),
+            Self::Rubocop => ("ruby", "rubocop"),
+            Self::PhpCsFixer => ("php", "php-cs-fixer"),
         }
     }
 
@@ -102,14 +90,16 @@ impl Tool {
             "swift" => Some(Self::SwiftFormat),
             "kt" | "kts" => Some(Self::Ktlint),
             "sh" | "bash" | "bats" | "ksh" | "mksh" => Some(Self::Shfmt),
+            "rb" | "rake" | "gemspec" | "ru" => Some(Self::Rubocop),
+            "php" => Some(Self::PhpCsFixer),
             _ => None,
         }
     }
 
-    // ktlint exits 1 when it reformatted the text but violations it cannot fix remain.
+    // ktlint and RuboCop exit 1 when they reformatted the text but offenses they cannot fix remain.
     pub fn succeeded(self, code: Option<i32>) -> bool {
         match self {
-            Self::Ktlint => matches!(code, Some(0 | 1)),
+            Self::Ktlint | Self::Rubocop => matches!(code, Some(0 | 1)),
             _ => code == Some(0),
         }
     }
@@ -146,21 +136,22 @@ impl Tool {
                 "--log-level=none".into(),
             ],
             Self::Shfmt => vec!["--filename".into(), file],
+            Self::Rubocop => vec![
+                "--autocorrect".into(),
+                "--stderr".into(),
+                "--format".into(),
+                "quiet".into(),
+                "--stdin".into(),
+                file,
+            ],
+            Self::PhpCsFixer => vec![
+                "fix".into(),
+                "--quiet".into(),
+                "--using-cache=no".into(),
+                "-".into(),
+            ],
         }
     }
-}
-
-#[derive(Serialize, Clone, Copy, PartialEq, Eq, Debug)]
-#[serde(rename_all = "camelCase")]
-pub enum Source {
-    Managed,
-    System,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Found {
-    pub path: PathBuf,
-    pub source: Source,
 }
 
 pub fn is_executable(path: &Path) -> bool {
@@ -199,83 +190,6 @@ pub fn system_dirs() -> Vec<PathBuf> {
         .map(PathBuf::from),
     );
     dirs
-}
-
-pub struct Locator {
-    pub managed: PathBuf,
-    pub dirs: Vec<PathBuf>,
-    // Xcode 16+ ships swift-format inside its toolchain, off the PATH.
-    pub use_xcrun: bool,
-}
-
-impl Locator {
-    pub fn new(managed: PathBuf) -> Self {
-        Self {
-            managed,
-            dirs: system_dirs(),
-            use_xcrun: cfg!(target_os = "macos"),
-        }
-    }
-
-    pub fn managed_binary(&self, tool: Tool) -> Option<PathBuf> {
-        let release = download::release(tool)?;
-        let path = download::binary_path(&self.managed, release);
-        is_executable(&path).then_some(path)
-    }
-
-    pub fn system_binary(&self, tool: Tool) -> Option<PathBuf> {
-        let binary = tool.binary()?;
-        self.dirs
-            .iter()
-            .map(|dir| dir.join(binary))
-            .find(|file| is_executable(file))
-            .or_else(|| {
-                (tool == Tool::SwiftFormat && self.use_xcrun)
-                    .then(xcrun_swift_format)
-                    .flatten()
-            })
-    }
-
-    pub fn locate(&self, tool: Tool) -> Option<Found> {
-        if let Some(path) = self.managed_binary(tool) {
-            return Some(Found {
-                path,
-                source: Source::Managed,
-            });
-        }
-        self.system_binary(tool).map(|path| Found {
-            path,
-            source: Source::System,
-        })
-    }
-}
-
-// `xcrun` without developer tools opens an install dialog, so it is asked only when a developer folder is set.
-fn xcrun_swift_format() -> Option<PathBuf> {
-    let quiet = |program: &str, args: &[&str]| {
-        std::process::Command::new(program)
-            .args(args)
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .output()
-            .ok()
-            .filter(|output| output.status.success())
-    };
-    quiet("/usr/bin/xcode-select", &["-p"])?;
-    let output = quiet("/usr/bin/xcrun", &["--find", "swift-format"])?;
-    let path = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
-    is_executable(&path).then_some(path)
-}
-
-// gofmt has no version flag; the `go` binary beside it reports the toolchain's.
-pub fn version_command(tool: Tool, path: &Path) -> (PathBuf, Vec<&'static str>) {
-    if tool == Tool::Gofmt
-        && let Some(go) = path.parent().map(|dir| dir.join("go"))
-        && is_executable(&go)
-    {
-        return (go, vec!["version"]);
-    }
-    (path.to_path_buf(), vec!["--version"])
 }
 
 pub fn parse_version(output: &str) -> Option<String> {
@@ -366,61 +280,14 @@ mod tests {
             ("swift", Some(Tool::SwiftFormat)),
             ("kts", Some(Tool::Ktlint)),
             ("sh", Some(Tool::Shfmt)),
+            ("rb", Some(Tool::Rubocop)),
+            ("php", Some(Tool::PhpCsFixer)),
             ("txt", None),
             ("", None),
         ];
         for (extension, tool) in cases {
             assert_eq!(Tool::for_extension(extension), tool, "{extension}");
         }
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn mood_codes_own_copy_wins_over_the_path() {
-        let project = Project::new();
-        let system = project.executable("bin/shfmt");
-        let locator = Locator {
-            managed: project.root().join("formatters"),
-            dirs: vec![project.root().join("bin")],
-            use_xcrun: false,
-        };
-        assert_eq!(
-            locator.locate(Tool::Shfmt),
-            Some(Found {
-                path: system,
-                source: Source::System
-            })
-        );
-        let release = download::release(Tool::Shfmt).unwrap();
-        let managed = download::binary_path(&locator.managed, release);
-        project.executable(
-            managed
-                .strip_prefix(project.root())
-                .unwrap()
-                .to_str()
-                .unwrap(),
-        );
-        assert_eq!(
-            locator.locate(Tool::Shfmt),
-            Some(Found {
-                path: managed,
-                source: Source::Managed
-            })
-        );
-        assert_eq!(locator.locate(Tool::Ktlint), None);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_file_that_is_not_executable_is_not_a_tool() {
-        let project = Project::new();
-        project.write("bin/ruff", "");
-        let locator = Locator {
-            managed: project.root().join("formatters"),
-            dirs: vec![project.root().join("bin")],
-            use_xcrun: false,
-        };
-        assert_eq!(locator.locate(Tool::Ruff), None);
     }
 
     #[test]
@@ -436,6 +303,21 @@ mod tests {
             Some("1.8.0")
         );
         assert_eq!(parse_version("no version here"), None);
+    }
+
+    #[test]
+    fn every_formatter_belongs_to_a_catalog_tool_with_the_formatter_role() {
+        for tool in TOOLS {
+            let (plugin, id) = tool.plugin_tool();
+            let found = crate::plugins::catalog::plugin(plugin)
+                .and_then(|plugin| plugin.tool(id))
+                .unwrap_or_else(|| panic!("{tool:?}"));
+            assert!(
+                found
+                    .roles
+                    .contains(&crate::plugins::catalog::Role::Formatter)
+            );
+        }
     }
 
     #[test]

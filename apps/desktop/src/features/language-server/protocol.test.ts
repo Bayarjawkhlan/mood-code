@@ -71,6 +71,8 @@ describe('uris', () => {
     expect(languageIdOf('/a/b.tsx')).toBe('typescriptreact')
     expect(languageIdOf('/a/b.cjs')).toBe('javascript')
     expect(languageIdOf('/a/b.jsx')).toBe('javascriptreact')
+    expect(languageIdOf('/a/b.py')).toBe('python')
+    expect(languageIdOf('/a/b.HPP')).toBe('cpp')
     expect(languageIdOf('/a/b.json')).toBeNull()
     expect(languageIdOf('/a/.ts')).toBeNull()
   })
@@ -87,15 +89,17 @@ describe('diagnostics', () => {
         source: 'typescript',
         message: "Property 'setErro' does not exist. Did you mean 'setError'?"
       },
-      { range: range(0, 0, 0, 6), severity: 4, code: 'x1', source: 'eslint', message: 'hint', tags: [2] }
+      { range: range(0, 0, 0, 6), severity: 4, code: 'x1', source: 'eslint', message: 'hint', tags: [2] },
+      { range: range(1, 0, 1, 2), severity: 3, source: 'golangci-lint', message: 'from a linter' }
     ])
     expect(items.map((item) => [item.from, item.severity, item.code])).toEqual([
       [0, 'hint', 'eslint x1'],
+      [doc.line(2).from, 'info', 'golangci-lint'],
       [doc.line(3).from + 5, 'error', 'ts 2551'],
       [doc.line(4).from + 6, 'warning', null]
     ])
-    expect(items[1]?.to).toBe(doc.line(3).from + 12)
-    expect(items[2]?.unnecessary).toBe(true)
+    expect(items[2]?.to).toBe(doc.line(3).from + 12)
+    expect(items[3]?.unnecessary).toBe(true)
     expect(items[0]?.deprecated).toBe(true)
     expect(toEditorDiagnostics(doc, [{ range: range(0, 0, 0, 1), message: 'x' }])[0]?.severity).toBe('error')
   })

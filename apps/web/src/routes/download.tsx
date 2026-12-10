@@ -76,83 +76,89 @@ const DownloadPage = () => {
   ]
 
   return (
-    <section className='wrap py-16 md:py-24'>
-      <div className='max-w-2xl'>
-        <p className='enter font-mono text-sm font-medium text-orange'>Download</p>
-        <h1
-          className='mt-4 enter text-5xl font-semibold tracking-[-0.045em] text-white md:text-7xl'
-          style={{ animationDelay: '60ms' }}
-        >
-          Download Mood Code
-        </h1>
-        <p className='mt-5 enter text-lg text-muted-foreground' style={{ animationDelay: '120ms' }} aria-live='polite'>
-          {state.kind === 'ready' ? (
-            <>
-              Version <span className='font-mono text-white'>{state.release.tag}</span>
-              {state.release.publishedAt ? `, released ${formatDate(state.release.publishedAt)}.` : '.'} Every file
-              comes from the{' '}
-              <a href={state.release.url} className='text-link'>
-                GitHub release
+    <section className='flex min-h-svh flex-col justify-center pt-28 pb-12 md:pt-32 md:pb-16'>
+      <div className='wrap'>
+        <div className='max-w-2xl'>
+          <p className='enter font-mono text-sm font-medium text-orange'>Download</p>
+          <h1
+            className='mt-4 enter text-5xl font-semibold tracking-[-0.045em] text-white md:text-7xl'
+            style={{ animationDelay: '60ms' }}
+          >
+            Download the Mood Code desktop app
+          </h1>
+          <p
+            className='mt-5 enter text-lg text-muted-foreground'
+            style={{ animationDelay: '120ms' }}
+            aria-live='polite'
+          >
+            {state.kind === 'ready' ? (
+              <>
+                Version <span className='font-mono text-white'>{state.release.tag}</span>
+                {state.release.publishedAt ? `, released ${formatDate(state.release.publishedAt)}.` : '.'} Every file
+                comes from the{' '}
+                <a href={state.release.url} className='text-link'>
+                  GitHub release
+                </a>
+                .
+              </>
+            ) : state.kind === 'none' ? (
+              'There is no published release yet.'
+            ) : (
+              'Checking GitHub for the latest release.'
+            )}
+          </p>
+        </div>
+
+        {state.kind === 'none' ? (
+          <div className='mt-10 rounded-3xl border bg-surface p-6 md:p-8'>
+            <h2 className='text-lg font-semibold text-white'>No desktop app release yet</h2>
+            <p className='mt-3 max-w-2xl text-muted-foreground'>
+              Builds for macOS, Windows and Linux will appear on the GitHub releases page. Until then you can build Mood
+              Code from source: it needs Node 24, pnpm, Rust and a signed-in Claude Code or Codex CLI.
+            </p>
+            <div className='mt-6 flex flex-col gap-3 sm:flex-row'>
+              <a href={RELEASES_URL} className='btn-primary'>
+                See GitHub releases
+                <ExternalLinkIcon className='size-4' aria-hidden='true' />
               </a>
-              .
-            </>
-          ) : state.kind === 'none' ? (
-            'There is no published release yet.'
-          ) : (
-            'Checking GitHub for the latest release.'
-          )}
-        </p>
-      </div>
-
-      {state.kind === 'none' ? (
-        <div className='mt-12 max-w-2xl rounded-3xl border bg-surface p-6 md:p-8'>
-          <h2 className='text-xl font-semibold text-white'>No release yet</h2>
-          <p className='mt-3 text-muted-foreground'>
-            Builds for macOS, Windows and Linux will appear on the GitHub releases page. Until then you can build Mood
-            Code from source: it needs Node 24, pnpm, Rust and a signed-in Claude Code or Codex CLI.
-          </p>
-          <div className='mt-6 flex flex-col gap-3 sm:flex-row'>
-            <a href={RELEASES_URL} className='btn-primary'>
-              See GitHub releases
-              <ExternalLinkIcon className='size-4' aria-hidden='true' />
-            </a>
-            <a href={`${REPO_URL}#run`} className='btn-secondary'>
-              Read the build steps
-            </a>
+              <a href={`${REPO_URL}#run`} className='btn-secondary'>
+                Read the build steps
+              </a>
+            </div>
           </div>
-        </div>
-      ) : (
-        <ul className='mt-12 grid gap-4 md:grid-cols-3'>
-          {ordered.map((platform) => (
-            <PlatformCard
-              key={platform.id}
-              platform={platform.id}
-              label={platform.label}
-              state={state}
-              current={platform.id === current}
-            />
-          ))}
-        </ul>
-      )}
+        ) : (
+          <ul className='mt-12 grid gap-4 md:grid-cols-3'>
+            {ordered.map((platform) => (
+              <PlatformCard
+                key={platform.id}
+                platform={platform.id}
+                label={platform.label}
+                state={state}
+                current={platform.id === current}
+              />
+            ))}
+          </ul>
+        )}
 
-      <div className='mt-16 grid max-w-4xl gap-8 border-t pt-10 text-sm text-muted-foreground md:grid-cols-2'>
-        <div>
-          <h2 className='font-medium text-white'>Before you start</h2>
-          <p className='mt-2'>
-            Mood Code runs the agent CLIs on your computer. Install Claude Code or Codex and sign in once in a terminal;
-            Mood Code picks them up from there.
-          </p>
-        </div>
-        <div>
-          <h2 className='font-medium text-white'>Which Mac build?</h2>
-          <p className='mt-2'>
-            Apple silicon is for Macs with an M-series chip. Intel is for older Macs. Check under Apple menu, About This
-            Mac. The phone app is{' '}
-            <Link to='/mobile' className='text-link'>
-              coming later
-            </Link>
-            .
-          </p>
+        <div className='mt-12 grid gap-8 text-sm text-muted-foreground md:grid-cols-2 md:gap-x-6'>
+          <div>
+            <h2 className='text-lg font-semibold text-white'>Before you download</h2>
+            <p className='mt-2 max-w-xl'>
+              Mood Code runs the agent CLIs on your computer. Install Claude Code or Codex and sign in once in a
+              terminal; Mood Code picks them up from there.
+            </p>
+          </div>
+          <div>
+            <h2 className='text-lg font-semibold text-white'>Which Mac download?</h2>
+            <p className='mt-2 max-w-xl'>
+              Apple silicon is for Macs with an M-series chip. Intel is for older Macs. Check under Apple menu, About
+              This Mac. The phone app is{' '}
+              <Link to='/mobile' className='text-link'>
+                coming later
+              </Link>
+              .
+            </p>
+          </div>
         </div>
       </div>
     </section>

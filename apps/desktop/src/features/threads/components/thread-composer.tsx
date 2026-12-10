@@ -4,19 +4,14 @@ import type { ReactNode, Ref } from 'react'
 import { AccessPicker } from '@/features/composer/components/access-picker'
 import { BranchSwitcher } from '@/features/composer/components/branch-switcher'
 import { Composer } from '@/features/composer/components/composer'
-import type { ComposerHandle, ComposerSnippet, ComposerSubmission } from '@/features/composer/types'
+import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
 import { EnvironmentPicker } from '@/features/environments/components/environment-picker'
 import { RemoteModelPicker } from '@/features/environments/components/remote-model-picker'
 import { baseName } from '@/features/files/paths'
-import { OpenIdeWindowButton } from '@/features/ide-window/components/open-ide-window-button'
 import { ModelPicker } from '@/features/models/components/model-picker'
 import { useCapabilities, useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
-import { fillPlaceholders, savedPromptsFor } from '@/features/saved-prompts/library'
-import { useSavedPrompts } from '@/features/saved-prompts/store'
-import { placeholderValues } from '@/features/saved-prompts/utils'
 import { useSettings } from '@/features/settings/store'
-import { useWorkspace } from '@/features/workspace/store'
 import { ipc } from '@/lib/ipc'
 import type { AgentKind } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
@@ -28,7 +23,6 @@ import { CacheCountdown } from './cache-countdown'
 type ThreadComposerProps = {
   composerRef?: Ref<ComposerHandle>
   choice: ModelChoice
-  projectId: string | null
   projectPath: string | null
   isRunning?: boolean
   threadId?: string
@@ -39,6 +33,7 @@ type ThreadComposerProps = {
   threadProvider?: AgentKind
   // Set for a thread or draft on another computer: its agents and models come from there.
   environmentId?: string
+  hasSideQuestion?: boolean
   // Where this Mac's thread runs its turns; undefined hides the picker (a remote thread, or no project).
   runsOn?: string | null
   onRunsOnChange?: (environmentId: string | null) => void
@@ -53,7 +48,6 @@ type ThreadComposerProps = {
 export const ThreadComposer = ({
   composerRef,
   choice,
-  projectId,
   projectPath,
   isRunning,
   threadId,
@@ -62,6 +56,7 @@ export const ThreadComposer = ({
   history,
   threadProvider,
   environmentId,
+  hasSideQuestion = true,
   runsOn,
   onRunsOnChange,
   workspaceSlot,
@@ -80,17 +75,8 @@ export const ThreadComposer = ({
   const loadCatalog = useProviders((state) => state.loadCatalog)
   const capabilities = useCapabilities(threadProvider ?? choiceProvider(choice))
   const isFolderBusy = useIsFolderBusy(projectPath)
-  // A thread without a project works in its scratch folder, whose path is its location key.
-  const locationKey = useWorkspace((state) =>
-    projectPath === null
-      ? null
-      : (state.projects.find((project) => project.path === projectPath && project.environmentId === undefined)?.id ??
-        projectPath)
-  )
 
   const sendKey = useSettings((state) => (state.sendWith === 'enter' ? 'Enter' : '⌘Enter'))
-  const savedPrompts = useSettings((state) => state.savedPrompts)
-  const editSavedPrompt = useSavedPrompts((state) => state.edit)
 
   const dictation = useDictation()
   const rootRef = useRef<HTMLDivElement>(null)
@@ -115,13 +101,10 @@ export const ThreadComposer = ({
     (command) => command.name.replace(/^\//, '') !== SIDE_QUESTION_ENTRY.name
   )
   const commands =
-    capabilities?.sideQuestion && environmentId === undefined ? [SIDE_QUESTION_ENTRY, ...cliCommands] : cliCommands
+    hasSideQuestion && capabilities?.sideQuestion && environmentId === undefined
+      ? [SIDE_QUESTION_ENTRY, ...cliCommands]
+      : cliCommands
   const listFiles = projectPath ? () => ipc.listFiles(projectPath) : undefined
-  const snippets = savedPromptsFor(savedPrompts, 'prompt', projectId).map((prompt): ComposerSnippet => ({
-    name: prompt.name,
-    preview: prompt.text.split('\n')[0] ?? '',
-    resolve: () => fillPlaceholders(prompt.text, placeholderValues(projectPath))
-  }))
   return (
     <div ref={rootRef} className={cn('flex min-w-0 flex-col', isHidden && 'hidden')}>
       <Composer
@@ -130,7 +113,6 @@ export const ThreadComposer = ({
         isRunning={isRunning}
         history={history}
         commands={commands}
-        snippets={snippets}
         listFiles={listFiles}
         placeholder={isRunning ? t`Queue a follow-up. ${sendKey} adds it to the list` : undefined}
         dictationState={dictation.state}
@@ -139,7 +121,6 @@ export const ThreadComposer = ({
         onDictateStop={dictation.stop}
         onSubmit={onSubmit}
         onStop={onStop}
-        onSaveAsPrompt={(text) => editSavedPrompt({ prompt: null, draft: { kind: 'prompt', text } })}
         modelSlot={
           environmentId === undefined ? (
             <ModelPicker
@@ -169,7 +150,7 @@ export const ThreadComposer = ({
             onChange={onRunsOnChange}
           />
         ) : null}
-        {projectPath && locationKey && environmentId === undefined ? (
+        {projectPath && environmentId === undefined ? (
           <div className='flex min-w-0 items-center gap-1 pl-2 text-xs text-muted-foreground'>
             {workspaceSlot ?? (
               <>
@@ -177,7 +158,6 @@ export const ThreadComposer = ({
                 {isCompact ? null : <span className='truncate'>{baseName(projectPath)}</span>}
               </>
             )}
-            <OpenIdeWindowButton locationKey={locationKey} />
           </div>
         ) : null}
         {threadId === undefined ? null : <CacheCountdown threadId={threadId} />}

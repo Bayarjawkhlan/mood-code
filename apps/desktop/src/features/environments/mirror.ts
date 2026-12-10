@@ -14,6 +14,17 @@ export const parseRemoteKey = (key: string): RemoteKey | null => {
 
 const REMOTE_ROOT_SCHEME = 'moodenv://'
 
+const FOLDER_KEY_HEX = 24
+
+// A schedule run's mirror is named after its folder, never a project id, so it never shares a project's mirror.
+export const folderMirrorKey = async (path: string) => {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(path))
+  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+  return `folder-${hex.slice(0, FOLDER_KEY_HEX)}`
+}
+
+export const scratchMirrorKey = (threadId: string) => `scratch-${threadId}`
+
 // A remote project's folder as this window names it: tree, editor and terminal paths start with it.
 export const remoteRoot = (environmentId: string, projectId: string | null) =>
   projectId === null ? `${REMOTE_ROOT_SCHEME}${environmentId}` : `${REMOTE_ROOT_SCHEME}${environmentId}/${projectId}`

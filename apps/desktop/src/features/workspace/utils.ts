@@ -260,7 +260,7 @@ const hueDistance = (a: ProjectColor, b: ProjectColor) => {
   return Math.min(steps, PROJECT_COLORS.length - steps)
 }
 
-export const newProjectColor = (): ProjectColorId => {
+const newProjectColor = (): ProjectColorId => {
   const uses = colorUses(useWorkspace.getState().projects)
   const used = PROJECT_COLORS.filter((color) => (uses.get(color.id) ?? 0) > 0)
   const spread = (color: ProjectColor) =>

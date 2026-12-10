@@ -7,15 +7,15 @@
 src/
   main.rs  lib.rs  error.rs
   app/          window, menu, tray, updates, notifications, store
-  system/       process, shell_env, power
+  system/       process, shell_env, power, permissions, load, activity/
   appearance/   themes, fonts
   workspace/    fs, search, projects
   git/          git (mod.rs), source_control, issues, pull_requests, checkpoints
   terminal/     terminal (mod.rs), history
   providers/    providers (mod.rs), accounts, usage
   automation/   scheduler, limit_resume
-  agents/  environments/  formatter/  lsp/  memory/  remote/
-  simulators/  voice.rs
+  agents/  environments/  formatter/  lsp/  memory/  plugins/  remote/
+  simulators/  skills/  voice.rs
 ```
 
 ## Rules
@@ -52,12 +52,19 @@ src/
     restart; off in development builds and while the updater key in `tauri.conf.json` is the placeholder.
   - `notifications.rs`: notification sounds (synthesized by `scripts/sounds/generate.ts` into `sounds/`, built into
     the binary, played with `NSSound`), macOS notification permission, and opening its System Settings page.
-  - `store.rs`: the app state file, `data_dir` and `user_dir` (~/.mood-code), both honouring `MOOD_CODE_DATA_DIR`.
+  - `store.rs`: the app state file, `data_dir` and `user_dir` (~/.mood-code), both honouring `MOOD_CODE_DATA_DIR`;
+    `saved_prompts_export` writes the removed saved prompts to `saved-prompts.md` once, never replacing a file.
 - `system/`: OS helpers the other domains share.
   - `process.rs`: `in_own_group` and `kill_group`, so a timed-out child is killed with everything it started.
   - `shell_env.rs`: copies the login shell's `PATH` at startup.
   - `power.rs`: `power_keep_awake`.
+  - `permissions.rs`: Settings → Permissions; each OS's statuses, prompts and settings links in its own `os` module.
   - `load.rs`: free memory, CPUs and load average, answered to `desktopLoad`.
+  - `activity/`: the Activity monitor and Open ports (spec `desktop/0060`). `tree.rs` (each process counted toward
+    the nearest Mood Code root above it: a thread's agent, a shared agent server, a terminal, or the app; the Stop
+    guard), `ports.rs` (listening TCP ports from `lsof` on macOS, `/proc/net/tcp*` on Linux, `netstat` on Windows),
+    `mod.rs` (`Activity` state: a `sysinfo` table held only while the panel is open; the `activity_*` commands). The
+    roots come from `SessionHost::process_roots` and `Terminals::process_roots`.
 - `appearance/`
   - `themes.rs`: theme import (spec `desktop/0016`): Open VSX search, VSIX download with its SHA-256 check, the
     package's theme text files, and fetching a theme link. It never maps colours; `src/lib/theme-map.ts` does.
@@ -75,8 +82,10 @@ src/
   - `pull_requests.rs`: GitHub pull requests through `gh` (spec `desktop/0031`): list, detail, files, linked states
     and every action.
   - `checkpoints.rs`: git checkpoints of the work tree before each turn, restored by "Revert files too".
-  - `worktrees.rs`: a git worktree per thread (spec `desktop/0053`) under `<data dir>/worktrees/`: create with the
-    `.worktreeinclude` copy, state, merge (squash or merge commit, refused on conflicts), remove and list.
+  - `worktrees.rs`: a git worktree per thread (spec `desktop/0053`) under `<data dir>/worktrees/` or the Worktrees
+    page's location: start from the fetched remote tip, fast-forward the local default branch (spec `desktop/0059`),
+    create with the `.worktreeinclude` copy, state, merge (squash or merge commit, refused on conflicts), remove, list
+    and the cleanups (never a worktree with uncommitted changes, never a branch).
 - `terminal/`
   - `mod.rs`: PTY shells for the terminal panel (`Terminals`), output streamed in batches over a channel; an
     observer lets `remote/` mirror a shell's output to phones.
@@ -98,13 +107,21 @@ src/
 - `agents/`: long-lived CLI sessions (`SessionHost`, `session_*`, `provider_catalog`), one folder per provider; see
   [agents.md](agents.md).
 - `formatter/`: formatting (spec 0013). `mod.rs` (formatter choice, running a formatter, the `format_*` and
-  `formatter_*` commands), `builtin.rs` (the built-in tool per language, finding it on the system), `download.rs`
-  (pinned downloads into `<data dir>/formatters/`, checksums, uninstall), `custom.rs` (custom formatters),
-  `prettier.rs` (a project's own Prettier or Biome, Prettier config for the bundled one). `download.rs` also serves
-  `lsp/`.
-- `lsp/`: language servers (spec `desktop/0034`). `mod.rs` (one server per project, the `lsp_*` commands, a channel per
-  server), `framing.rs` (Content-Length framing), `resolve.rs` (the pinned packages, the project's TypeScript, Node).
-- `memory/`: the memory vault (spec 0012). `vault.rs` (layout, index lines, notes, search, secret check, undo),
+  `formatter_project` commands), `builtin.rs` (each language plugin's formatter and its arguments), `custom.rs`
+  (custom formatters), `prettier.rs` (a project's own Prettier or Biome, Prettier config for the bundled one). Tools
+  are found through `plugins/probe.rs`.
+- `lsp/`: language servers (specs `desktop/0034`, `desktop/0057`). `mod.rs` (one server per project and plugin tool,
+  the `lsp_*` commands, a channel per server), `servers.rs` (how each plugin's server is started), `lint.rs` (linters
+  run on save and their JSON reports), `framing.rs` (Content-Length framing), `resolve.rs` (the pinned TypeScript
+  packages, the project's TypeScript, Node).
+- `plugins/`: language plugins and icon themes (spec `desktop/0057`). `catalog.rs` (the static catalog: plugins,
+  tools, pinned releases), `download.rs` (pinned, checksummed downloads and archive unpacking, also used by `lsp/` and
+  `simulators/`), `npm.rs` with `npm/*.json` (npm package trees by integrity, generated by `pnpm plugins:npm`),
+  `probe.rs` (where each tool is found, the languages toolchain tools need), `migrate.rs` (moving pre-plugin
+  downloads), `icons.rs` (icon theme maps; Seti's font glyphs written out as SVGs), `mod.rs` (the `plugins_*`, `plugin_*` and `icon_theme_load` commands).
+- `memory/`: the memory vault (spec 0012). `vault.rs` (layout, index lines, notes, search, secret check, undo, the
+  `by: user` mark the curator respects), `edit.rs` (the Memory page's hand edits: create, save with rename, move,
+  each with its index line), `changes.rs` (the change log in `<vault>/.changes.json` behind Recent changes),
   `block.rs` (the Memory block of a thread's first prompt), `mcp.rs` (the stdio MCP server the app binary runs with
   `--memory-mcp`; it also serves the simulator tools), `curator.rs` (the one-shot curator run and its JSON answer),
   `mod.rs` (`Memory` state, the `memory_*` commands, `SessionMemory`, `ToolServer`: how each CLI registers the
@@ -121,7 +138,14 @@ src/
   lists, open, shut down, erase), `engine.rs` (the pinned `agent-device` download into
   `<data dir>/simulator-agent/`, Node lookup, screenshots), `agent.rs` (the agents' simulator tools, spec
   `desktop/0032`: schemas, argument building, the device a session drives).
-- `voice.rs`: Whisper model download and on-device transcription.
+- `skills/`: the Skills page (spec `desktop/0056`). `scan.rs` (the skill folders of home, projects and plugins, the
+  SKILL.md front matter the scheduler's import also reads, one skill per real file), `link.rs` (parsing the link
+  shapes Install from link accepts), `fetch.rs` (downloads through `gh` or anonymously, unpacking with path, link and
+  size checks, finding candidates), `install.rs` (`.agents/skills` plus the relative `.claude/skills` link, Delete to
+  the Trash and its Undo), `mod.rs` (`Skills` state: the folder watcher, pending inspections, undos; the `skills_*`
+  commands).
+- `voice.rs`: the speech model catalog (Whisper on whisper.cpp, Parakeet on ONNX Runtime), download and removal,
+  and on-device transcription with an unload timer.
 
 ## State and commands
 

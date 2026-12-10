@@ -18,6 +18,25 @@ export type UpdateProgress = { downloaded: number; total: number | null }
 
 export type NotificationPermission = 'granted' | 'denied' | 'unknown'
 
+export type OsPermissionId =
+  | 'microphone'
+  | 'camera'
+  | 'screenRecording'
+  | 'accessibility'
+  | 'fullDiskAccess'
+  | 'automation'
+  | 'localNetwork'
+  | 'firewall'
+  | 'developerMode'
+  | 'screenCapture'
+  | 'kvm'
+
+export type OsPermission = {
+  id: OsPermissionId
+  status: 'granted' | 'notGranted' | 'notAsked' | 'unknown'
+  canRequest: boolean
+}
+
 export type DirEntry = { name: string; path: string; isDir: boolean; isIgnored: boolean }
 export type ResolvedPath = { path: string; isDir: boolean }
 // `to` equals `from` when a move had nothing to do: the item was already in that folder.
@@ -45,6 +64,15 @@ export type GitFileVersions = { original: string | null; modified: string | null
 export type GitCommitResult = { hash: string; summary: string }
 
 // `path` is the project's folder inside the worktree; `root` the worktree itself (they differ for a subfolder project).
+export type WorktreeOptions = { location: string; fromRemote: boolean; keepMainUpToDate: boolean }
+
+export type PrOptions = {
+  draft: boolean
+  useTemplate: boolean
+  // The commit message agent writes the title and description; null takes them from the template or the commits.
+  describeWith: { account: InstanceRef; model: string | null } | null
+}
+
 export type CreatedWorktree = { path: string; root: string; branch: string; copied: Array<string> }
 
 export type WorktreeState = { exists: boolean; uncommitted: number; unmerged: number | null }
@@ -277,7 +305,22 @@ export type PrAction =
   | { type: 'rerunFailed'; runIds: Array<number> }
   | { type: 'review'; commitId: string; body: string; comments: Array<PrReviewComment> }
 
-export type AgentKind = 'claude' | 'codex' | 'opencode' | 'gemini' | 'muse'
+export type AgentKind =
+  | 'claude'
+  | 'codex'
+  | 'opencode'
+  | 'gemini'
+  | 'muse'
+  | 'cursor'
+  | 'qwen'
+  | 'minimax'
+  | 'grok'
+  | 'kiro'
+  | 'kimi'
+  | 'cline'
+  | 'pi'
+  | 'ollama'
+  | 'custom'
 export type Access = 'supervised' | 'autoEdits' | 'auto' | 'full'
 export type ApprovalKind = 'command' | 'fileChange' | 'tool'
 export type ApprovalDecision = 'once' | 'session' | 'deny'
@@ -362,6 +405,10 @@ export type ProviderInstance = {
   env: Array<ProviderEnvVar>
   models: ModelPrefs
   usageAccess: boolean
+  // Custom agents only: a CUSTOM_AGENT_ICONS id or an uploaded image's data URL.
+  icon?: string | null
+  // Ollama only: the server's address; null or missing is http://localhost:11434.
+  baseUrl?: string | null
 }
 
 export type ProviderInstanceDraft = {
@@ -373,6 +420,8 @@ export type ProviderInstanceDraft = {
   configDir: string | null
   launchArgs: Array<string>
   usageAccess: boolean
+  icon?: string | null
+  baseUrl?: string | null
 }
 
 export type ProviderInstanceState = 'authenticated' | 'notSignedIn' | 'notInstalled' | 'disabled'
@@ -393,6 +442,22 @@ export type ProviderInstanceStatus = {
   installHint: string
   // Unix milliseconds.
   checkedAt: number
+  // Ollama instances only: what its server says. `signInCommand` then holds the command for the next setup step.
+  ollama?: OllamaStatus | null
+}
+
+type OllamaSetup = 'notInstalled' | 'notRunning' | 'noModels' | 'ready'
+
+export type OllamaStatus = {
+  setup: OllamaSetup
+  baseUrl: string
+  version: string | null
+  models: number
+  // The smallest context window of the models loaded now; null when none is loaded.
+  contextLength: number | null
+  minContext: number
+  nextCommand: string | null
+  installHint: string
 }
 
 export type UsageWindow = (
@@ -438,7 +503,15 @@ export type UsageDashboard = {
   scannedAt: number
 }
 
-export type VoiceModelStatus = { installed: boolean; sizeBytes: number | null; path: string | null }
+// `languages` null means Whisper's ~100; otherwise ISO 639-1 codes.
+export type VoiceModelInfo = { id: string; installed: boolean; sizeBytes: number; languages: Array<string> | null }
+// `keepLoadedMinutes` null keeps the model loaded until the app quits.
+export type VoiceTranscribeOptions = {
+  model: string
+  language: string | null
+  useGpu: boolean
+  keepLoadedMinutes: number | null
+}
 export type VoiceDownloadProgress = { downloaded: number; total: number }
 
 export type SessionOptions = {
@@ -513,9 +586,37 @@ export type MemoryUndo = {
 }
 export type MemoryChangeKind = 'added' | 'updated' | 'removed'
 export type MemoryChange = { kind: MemoryChangeKind; label: string; path: string; undo: MemoryUndo }
-// `scope` is `me`, `notes` or a project's slug; `file` is the absolute path for the editor.
-export type MemoryNote = { path: string; file: string; scope: string; label: string; date: string | null }
+// `scope` is `me`, `notes` or a project's slug; `file` is the absolute path. `body` leaves out the front matter and
+// the title heading; `properties` leaves out `by`, which `byUser` reports.
+export type MemoryNote = {
+  path: string
+  file: string
+  scope: string
+  title: string
+  label: string
+  date: string | null
+  body: string
+  properties: Array<{ key: string; value: string }>
+  byUser: boolean
+}
+// `folder` is a vault folder whose project is no longer in the app.
+export type MemoryFolder =
+  | { type: 'me' }
+  | { type: 'notes' }
+  | { type: 'project'; name: string; path: string }
+  | { type: 'folder'; slug: string }
+export type MemoryNoteInput = { title: string; label: string; body: string }
+export type MemoryRecentChange = {
+  id: string
+  at: number
+  kind: MemoryChangeKind
+  label: string
+  path: string
+  threadId: string | null
+  canUndo: boolean
+}
 export type CurateRequest = {
+  threadId: string
   account: AccountRef
   model: string | null
   project: MemoryProject | null
@@ -556,10 +657,11 @@ export type FormatterTool =
   | 'swiftFormat'
   | 'ktlint'
   | 'shfmt'
+  | 'rubocop'
+  | 'phpCsFixer'
 // `fileTypes` holds extensions with their dot (`.ts`) and exact file names (`Dockerfile`).
 export type CustomFormatter = { id: string; name: string; fileTypes: Array<string>; command: string; enabled: boolean }
 export type FormatterConfig = { custom: Array<CustomFormatter>; disabled: Array<FormatterTool>; useProject: boolean }
-export type FormatterDownload = { version: string; size: number }
 export type FormatterRoute =
   | { source: 'project'; name: string }
   | { source: 'custom'; name: string }
@@ -568,30 +670,77 @@ export type FormatterRoute =
 // `format_text` rejects with this object instead of a plain string.
 export type FormatError =
   | { type: 'unsupported' }
-  | { type: 'missing'; tool: FormatterTool; download: FormatterDownload | null }
+  | { type: 'missing'; tool: FormatterTool; plugin: string }
   | { type: 'failed'; name: string; message: string }
   | { type: 'timedOut'; name: string; seconds: number }
-// `source` null: not found. `download` is null for tools Mood Code does not download, or has no build of for this Mac.
-export type FormatterToolStatus = {
-  tool: FormatterTool
-  name: string
-  kind: 'bundled' | 'download' | 'toolchain'
-  source: 'managed' | 'system' | null
-  path: string | null
-  version: string | null
-  download: FormatterDownload | null
-}
-export type FormattersStatus = { tools: Array<FormatterToolStatus>; project: Array<{ name: string; path: string }> }
-export type FormatterDownloadProgress = { downloaded: number; total: number }
+export type ProjectFormatterInfo = { name: string; path: string }
 
+type PluginCategory = 'language' | 'iconTheme'
+export type PluginRole = 'formatter' | 'languageServer' | 'linter' | 'icons'
+export type PluginNeeds = 'go' | 'rust' | 'jdk' | 'jdk21' | 'dotnet' | 'ruby' | 'php' | 'node' | 'xcode'
+type PluginToolKind = 'bundled' | 'download' | 'npm' | 'toolchain' | 'system' | 'planned'
+// `size` is null when there is no build for this Mac; toolchain and system tools have size 0.
+export type PluginToolInfo = {
+  id: string
+  name: string
+  roles: Array<PluginRole>
+  kind: PluginToolKind
+  size: number | null
+  version: string | null
+  needs: PluginNeeds | null
+  commands: Array<string>
+  uninstall: string | null
+}
+export type PluginInfo = {
+  id: string
+  name: string
+  category: PluginCategory
+  wave: number
+  extensions: Array<string>
+  fileNames: Array<string>
+  tools: Array<PluginToolInfo>
+}
+export type ToolFound =
+  | { type: 'bundled' }
+  | { type: 'managed'; path: string; version: string; outdated: boolean }
+  // A system tool is `outdated` when it is a toolchain tool older than its pinned install command.
+  | { type: 'system'; path: string; outdated: boolean }
+  | { type: 'missing' }
+export type PluginToolStatus = { id: string; found: ToolFound; version: string | null }
+export type NeedStatus = { needs: PluginNeeds; path: string | null; version: string | null }
+export type PluginStatus = { id: string; tools: Array<PluginToolStatus>; needs: Array<NeedStatus> }
+export type DownloadProgress = { downloaded: number; total: number }
+export type AdoptedTool = { plugin: string; tool: string }
+// `memory` is resident bytes of the server and every process under it, summed over windows.
+export type ServerMemory = { tool: string; root: string; memory: number; processes: number }
+export type LanguageCount = { plugin: string; files: number }
+export type IconThemeMap = {
+  file: string | null
+  folder: string | null
+  folderExpanded: string | null
+  fileExtensions: Record<string, string>
+  fileNames: Record<string, string>
+  folderNames: Record<string, string>
+  folderNamesExpanded: Record<string, string>
+  languageIds: Record<string, string>
+  icons: Record<string, string>
+}
+
+type LspTypescriptInfo = { version: string; source: 'project' | 'bundled'; tsserverPath: string; nodePath: string }
 export type LspServerInfo = {
   name: string
-  serverVersion: string
-  typescriptVersion: string
-  source: 'project' | 'bundled'
-  tsserverPath: string
-  nodePath: string
+  version: string | null
+  path: string
+  typescript: LspTypescriptInfo | null
   initializationOptions: unknown
+}
+// `line` and `column` are 1-based, as linters report them.
+export type LintDiagnostic = {
+  line: number
+  column: number | null
+  severity: 'error' | 'warning' | 'info'
+  message: string
+  code: string | null
 }
 export type LspStart = { type: 'started'; server: LspServerInfo } | { type: 'noNode' }
 // `body` is one JSON-RPC message from the server, without its Content-Length header.
@@ -627,6 +776,56 @@ type ScheduleFireKind = 'run' | 'runLate' | 'skippedRunning'
 export type ScheduleFire = { scheduleId: string; dueAt: number; firedAt: number; kind: ScheduleFireKind }
 export type ScheduleFiles = { instructions: string; proposed: string | null }
 export type ImportableTask = { folder: string; name: string; description: string; instructions: string }
+
+export type SkillAgent = 'claude' | 'codex' | 'shared' | 'cursor' | 'opencode' | 'gemini'
+
+export type SkillSource =
+  | { type: 'home' }
+  | { type: 'project'; projectId: string; projectName: string }
+  | { type: 'plugin'; pluginName: string }
+
+export type Skill = {
+  // The real SKILL.md path: links to one folder are one skill.
+  id: string
+  name: string
+  description: string
+  source: SkillSource
+  agents: Array<SkillAgent>
+  updatedAt: number
+  file: string
+  dir: string
+  links: Array<string>
+  // Other real SKILL.md files with the same name.
+  copies: Array<string>
+}
+
+export type SkillFolder = {
+  path: string
+  agent: SkillAgent
+  source: SkillSource
+  exists: boolean
+  count: number
+  skipped: number
+}
+
+export type SkillScan = { home: string; skills: Array<Skill>; folders: Array<SkillFolder> }
+
+export type SkillProjectRef = { id: string; name: string; path: string }
+
+export type InspectedSkillFile = { path: string; size: number; isFlagged: boolean }
+
+export type InspectedSkill = {
+  key: string
+  name: string
+  description: string
+  installName: string
+  skillMd: string
+  files: Array<InspectedSkillFile>
+  fileCount: number
+  exists: boolean
+}
+
+export type SkillInspection = { id: string; source: string; skills: Array<InspectedSkill> }
 
 // Mirrors QuitMode in src-tauri/src/menu.rs.
 export type QuitMode = 'immediately' | 'hold' | 'ask'
@@ -756,6 +955,25 @@ export type EnvironmentStatus =
   | { state: 'needsUpdate'; remoteVersion: string; localVersion: string }
   | { state: 'updating'; remoteVersion: string }
   | { state: 'revoked' }
+export type ActivityOwner =
+  | { type: 'app' }
+  | { type: 'thread'; threadId: string }
+  | { type: 'server'; label: string; threadIds: Array<string> }
+  | { type: 'terminal'; terminalId: number; window: string | null }
+
+// `cpu` is percent of one core, summed over the process tree; `memory` is resident bytes.
+export type ActivityUsage = { owner: ActivityOwner; pid: number; cpu: number; memory: number; processes: number }
+
+export type ActivitySnapshot = { totalMemory: number; rows: Array<ActivityUsage> }
+
+export type PortRow = {
+  port: number
+  addresses: Array<string>
+  pid: number | null
+  process: string
+  owner: ActivityOwner | null
+}
+
 export type Environment = {
   id: string
   name: string
@@ -825,6 +1043,8 @@ export const ipc = {
   listFiles: (root: string) => invoke<Array<string>>('list_files', { root }),
   readFile: (path: string) => invoke<string>('read_file', { path }),
   writeFile: (path: string, contents: string) => invoke<void>('write_file', { path, contents }),
+  // Returns the file written in the data folder; an existing file is never replaced.
+  savedPromptsExport: (markdown: string) => invoke<string>('saved_prompts_export', { markdown }),
   watchDir: (path: string) => invoke<void>('watch_dir', { path }),
   fsCreateFile: (path: string) => invoke<void>('fs_create_file', { path }),
   fsCreateDir: (path: string) => invoke<void>('fs_create_dir', { path }),
@@ -856,16 +1076,20 @@ export const ipc = {
   gitGenerateCommitMessage: (root: string, account: AccountRef, model: string | null, styleHint: string | null) =>
     invoke<string>('git_generate_commit_message', { root, account, model, styleHint }),
   ghStatus: () => invoke<GhStatus>('gh_status'),
-  ghPrCreate: (root: string) => invoke<string>('gh_pr_create', { root }),
-  worktreeCreate: (root: string, projectId: string, slug: string, base: string) =>
-    invoke<CreatedWorktree>('worktree_create', { root, projectId, slug, base }),
+  ghPrCreate: (root: string, options: PrOptions) => invoke<string>('gh_pr_create', { root, options }),
+  // `base` falls back to the local branch quietly when `fromRemote` cannot fetch.
+  worktreeCreate: (root: string, projectId: string, branch: string, base: string, options: WorktreeOptions) =>
+    invoke<CreatedWorktree>('worktree_create', { root, projectId, branch, base, options }),
+  // Returns the worktrees removed; one with uncommitted changes is skipped, and branches are kept.
+  worktreeCleanup: (root: string, worktrees: Array<string>, mergedOnly: boolean) =>
+    invoke<Array<string>>('worktree_cleanup', { root, worktrees, mergedOnly }),
   worktreeState: (path: string, base: string | null) => invoke<WorktreeState>('worktree_state', { path, base }),
   worktreeMerge: (root: string, path: string, branch: string, base: string, squash: boolean, message: string) =>
     invoke<WorktreeMergeResult>('worktree_merge', { root, path, branch, base, squash, message }),
   // Without `force` a worktree with uncommitted changes is refused; the branch goes only when it is merged.
   worktreeRemove: (root: string, path: string, branch: string | null, base: string | null, force: boolean) =>
     invoke<{ branchDeleted: boolean }>('worktree_remove', { root, path, branch, base, force }),
-  worktreeList: (root: string) => invoke<Array<WorktreeEntry>>('worktree_list', { root }),
+  worktreeList: (root: string, location: string) => invoke<Array<WorktreeEntry>>('worktree_list', { root, location }),
   // `owner/repo` of the project's GitHub remote (origin first), or null.
   issuesRepo: (root: string) => invoke<string | null>('issues_repo', { root }),
   gitToolStatus: (force: boolean) => invoke<GitTool>('git_tool_status', { force }),
@@ -968,15 +1192,16 @@ export const ipc = {
   checkpointRestore: (root: string, threadId: string, turnId: string) =>
     invoke<void>('checkpoint_restore', { root, threadId, turnId }),
   checkpointsPrune: (root: string, threadId: string) => invoke<void>('checkpoints_prune', { root, threadId }),
-  voiceModelStatus: () => invoke<VoiceModelStatus>('voice_model_status'),
-  voiceModelDownload: (onProgress: (progress: VoiceDownloadProgress) => void) => {
+  voiceModels: () => invoke<Array<VoiceModelInfo>>('voice_models'),
+  voiceModelDownload: (id: string, onProgress: (progress: VoiceDownloadProgress) => void) => {
     const channel = new Channel<VoiceDownloadProgress>()
     channel.onmessage = onProgress
-    return invoke<VoiceModelStatus>('voice_model_download', { onProgress: channel })
+    return invoke<VoiceModelInfo>('voice_model_download', { id, onProgress: channel })
   },
-  // `pcm` is base64 of 16-bit little-endian mono samples; `language` a BCP 47 tag, or null for auto-detect.
-  voiceTranscribe: (pcm: string, sampleRate: number, language: string | null) =>
-    invoke<string>('voice_transcribe', { pcm, sampleRate, language }),
+  voiceModelRemove: (id: string) => invoke<VoiceModelInfo>('voice_model_remove', { id }),
+  // `pcm` is base64 of 16-bit little-endian mono samples; `options.language` a BCP 47 tag, or null for auto-detect.
+  voiceTranscribe: (pcm: string, sampleRate: number, options: VoiceTranscribeOptions) =>
+    invoke<string>('voice_transcribe', { pcm, sampleRate, options }),
   // `cwd` null starts in the home folder; `shell` null or empty uses the login shell.
   terminalOpen: (
     cwd: string | null,
@@ -1007,28 +1232,48 @@ export const ipc = {
   formatText: (root: string, path: string, text: string, config: FormatterConfig) =>
     invoke<string>('format_text', { root, path, text, config }),
   prettierConfig: (root: string, path: string) => invoke<Record<string, unknown>>('prettier_config', { root, path }),
-  formattersStatus: (root: string | null) => invoke<FormattersStatus>('formatters_status', { root }),
-  formatterDownload: (tool: FormatterTool, onProgress: (progress: FormatterDownloadProgress) => void) => {
-    const channel = new Channel<FormatterDownloadProgress>()
+  formatterProject: (root: string) => invoke<Array<ProjectFormatterInfo>>('formatter_project', { root }),
+  pluginsCatalog: () => invoke<Array<PluginInfo>>('plugins_catalog'),
+  pluginsStatus: (ids: Array<string>) => invoke<Array<PluginStatus>>('plugins_status', { ids }),
+  pluginToolInstall: (plugin: string, tool: string, onProgress: (progress: DownloadProgress) => void) => {
+    const channel = new Channel<DownloadProgress>()
     channel.onmessage = onProgress
-    return invoke<FormatterToolStatus>('formatter_download', { tool, onProgress: channel })
+    return invoke<PluginToolStatus>('plugin_tool_install', { plugin, tool, onProgress: channel })
   },
-  formatterUninstall: (tool: FormatterTool) => invoke<FormatterToolStatus>('formatter_uninstall', { tool }),
-  lspStart: (root: string, file: string, onEvent: (event: LspEvent) => void) => {
+  pluginToolRemove: (plugin: string, tool: string) => invoke<PluginToolStatus>('plugin_tool_remove', { plugin, tool }),
+  pluginRemove: (plugin: string) => invoke<void>('plugin_remove', { plugin }),
+  pluginsAdopt: () => invoke<Array<AdoptedTool>>('plugins_adopt'),
+  pluginsLanguages: (roots: Array<string>) => invoke<Array<LanguageCount>>('plugins_languages', { roots }),
+  iconThemeLoad: (theme: string, scheme: 'dark' | 'light') =>
+    invoke<IconThemeMap>('icon_theme_load', { theme, scheme }),
+  // `server` is `plugin/tool`, for example `go/gopls`.
+  lspStart: (root: string, file: string, server: string, onEvent: (event: LspEvent) => void) => {
     const channel = new Channel<LspEvent>()
     channel.onmessage = onEvent
-    return invoke<LspStart>('lsp_start', { root, file, onEvent: channel })
+    return invoke<LspStart>('lsp_start', { root, file, server, onEvent: channel })
   },
-  lspSend: (root: string, messages: Array<string>) => invoke<void>('lsp_send', { root, messages }),
-  lspStop: (root: string) => invoke<void>('lsp_stop', { root }),
+  lspSend: (root: string, server: string, messages: Array<string>) =>
+    invoke<void>('lsp_send', { root, server, messages }),
+  lspStop: (root: string, server: string) => invoke<void>('lsp_stop', { root, server }),
+  lspMemory: (plugin: string) => invoke<Array<ServerMemory>>('lsp_memory', { plugin }),
+  lintFile: (root: string, file: string, server: string) =>
+    invoke<Array<LintDiagnostic>>('lint_file', { root, file, server }),
   onFsChanged: (handler: (paths: Array<string>) => void) =>
     listenHere<Array<string>>('fs-changed', (event) => handler(event.payload)),
   powerKeepAwake: (on: boolean) => invoke<void>('power_keep_awake', { on }),
+  activityRead: () => invoke<ActivitySnapshot>('activity_read'),
+  activityPorts: () => invoke<Array<PortRow>>('activity_ports'),
+  // Rust refuses any pid that is not under one of Mood Code's own agents, agent servers or terminals.
+  activityStop: (pid: number) => invoke<void>('activity_stop', { pid }),
+  activityClose: () => invoke<void>('activity_close'),
   appSetQuitMode: (mode: QuitMode) => invoke<void>('app_set_quit_mode', { mode }),
   // `volume` is 0 to 1.
   notificationSoundPlay: (sound: string, volume: number) => invoke<void>('notification_sound_play', { sound, volume }),
   notificationPermission: () => invoke<NotificationPermission>('notification_permission'),
   notificationSettingsOpen: () => invoke<void>('notification_settings_open'),
+  permissionsList: () => invoke<Array<OsPermission>>('permissions_list'),
+  permissionRequest: (id: OsPermissionId) => invoke<void>('permission_request', { id }),
+  permissionOpenSettings: (id: OsPermissionId) => invoke<void>('permission_open_settings', { id }),
   appQuit: () => invoke<void>('app_quit'),
   onQuitRequested: (handler: () => void) => listen('quit-requested', () => handler()),
   onQuitHoldReleased: (handler: () => void) => listen('quit-hold-released', () => handler()),
@@ -1057,6 +1302,8 @@ export const ipc = {
   windowShowSettings: (section: string | null) => invoke<void>('window_show_settings', { section }),
   onOpenSettings: (handler: (section: string | null) => void) =>
     listenHere<string | null>('open-settings', (event) => handler(event.payload)),
+  windowShowPage: (page: string) => invoke<void>('window_show_page', { page }),
+  onOpenPage: (handler: (page: string) => void) => listenHere<string>('open-page', (event) => handler(event.payload)),
   // Reaches every window, the sender included; the payload names its source.
   stateSyncSend: (payload: StateSync) => emit('state-sync', payload),
   onStateSync: (handler: (payload: StateSync) => void) =>
@@ -1074,9 +1321,25 @@ export const ipc = {
     invoke<void>('schedule_write_instructions', { scheduleId, text }),
   scheduleResolveProposal: (scheduleId: string, apply: boolean) =>
     invoke<void>('schedule_resolve_proposal', { scheduleId, apply }),
+  // True when a kept draft became the proposal.
+  scheduleFinishDraft: (scheduleId: string, keep: boolean) =>
+    invoke<boolean>('schedule_finish_draft', { scheduleId, keep }),
   scheduleRemove: (scheduleId: string) => invoke<void>('schedule_remove', { scheduleId }),
   // Reads ~/.claude/scheduled-tasks/*/SKILL.md; never writes there.
   scheduleImportList: () => invoke<Array<ImportableTask>>('schedule_import_list'),
+  // Also (re)starts watching the skill folders that exist; `skills-changed` fires when one changes.
+  skillsScan: (projects: Array<SkillProjectRef>) => invoke<SkillScan>('skills_scan', { projects }),
+  skillsUnwatch: () => invoke<void>('skills_unwatch'),
+  // Null undo id: the Trash did not say where it put the folder, so it can't be undone from the app.
+  skillsDelete: (dir: string, links: Array<string>) =>
+    invoke<{ undoId: string | null }>('skills_delete', { dir, links }),
+  skillsUndoDelete: (id: string) => invoke<void>('skills_undo_delete', { id }),
+  // Null project is the home folder. Downloads into a temp folder that lives until install or discard.
+  skillsInspect: (link: string, project: string | null) => invoke<SkillInspection>('skills_inspect', { link, project }),
+  skillsInstall: (id: string, keys: Array<string>, project: string | null, replace: boolean) =>
+    invoke<Array<string>>('skills_install', { id, keys, project, replace }),
+  skillsDiscard: (id: string) => invoke<void>('skills_discard', { id }),
+  onSkillsChanged: (handler: () => void) => listen<null>('skills-changed', () => handler()),
   onScheduleFired: (handler: (fire: ScheduleFire) => void) =>
     listen<ScheduleFire>('schedule-fired', (event) => handler(event.payload)),
   onScheduleFilesChanged: (handler: (scheduleId: string) => void) =>
@@ -1087,8 +1350,16 @@ export const ipc = {
   memoryNotes: () => invoke<Array<MemoryNote>>('memory_notes'),
   // Project path → its vault folder; a project that never ran a thread with memory is missing.
   memoryProjectFolders: (paths: Array<string>) => invoke<Record<string, string>>('memory_project_folders', { paths }),
+  // Moves the note to the Trash; the change's undo writes it back.
   memoryDelete: (path: string) => invoke<MemoryChange>('memory_delete', { path }),
   memoryUndo: (undo: MemoryUndo) => invoke<void>('memory_undo', { undo }),
+  // These three resolve to the note's path, which changes with a new title or folder.
+  memoryCreate: (folder: MemoryFolder, note: MemoryNoteInput) => invoke<string>('memory_create', { folder, note }),
+  memorySave: (path: string, note: MemoryNoteInput) => invoke<string>('memory_save', { path, note }),
+  memoryMove: (path: string, folder: MemoryFolder) => invoke<string>('memory_move', { path, folder }),
+  memoryChanges: () => invoke<Array<MemoryRecentChange>>('memory_changes'),
+  // Resolves to the undone change's undo record, so the thread's line can show it as undone too.
+  memoryUndoChange: (id: string) => invoke<MemoryUndo>('memory_undo_change', { id }),
   // Runs the curator once; resolves to the changes it made, usually none.
   memoryCurate: (request: CurateRequest) => invoke<Array<MemoryChange>>('memory_curate', { request }),
   remoteStatus: () => invoke<RemoteStatus>('remote_status'),

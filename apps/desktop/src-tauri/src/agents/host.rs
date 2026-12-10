@@ -1,3 +1,4 @@
+use crate::agents::{acp_kinds, claude_kinds};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -13,6 +14,7 @@ use super::approval;
 use super::claude::{self, ClaudeProcess, Launch, Start};
 use super::codex::{self, CodexServer};
 use super::ledger::{Anchor, SharedLedger};
+use super::ollama;
 use super::opencode::{self, OpenCodeServer};
 use super::provider::{Runtime, provider};
 use super::{
@@ -22,6 +24,7 @@ use super::{
 use crate::error::{AppError, AppResult, blocking};
 use crate::memory::{self, MemoryRequest, SessionMemory, ToolServer};
 use crate::providers::Providers;
+use crate::system::activity::tree::{Owner, Root};
 
 const REAP_EVERY: Duration = Duration::from_secs(30);
 
@@ -40,7 +43,31 @@ enum Live {
     Acp(AcpProcess),
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LivePid {
+    Own(u32),
+    Shared(u32),
+}
+
+#[derive(Clone, Copy)]
+struct SeenPid {
+    pid: LivePid,
+    start: Option<u64>,
+}
+
 impl Live {
+    fn pid(&self) -> Option<LivePid> {
+        if !self.is_alive() {
+            return None;
+        }
+        match self {
+            Self::Claude(process) => process.pid().map(LivePid::Own),
+            Self::Acp(process) => process.pid().map(LivePid::Own),
+            Self::Codex { server, .. } => server.pid().map(LivePid::Shared),
+            Self::OpenCode { server, .. } => Some(LivePid::Shared(server.pid())),
+        }
+    }
+
     fn is_alive(&self) -> bool {
         match self {
             Self::Claude(process) => process.is_alive(),
@@ -86,7 +113,10 @@ impl Session {
         let ledger = SharedLedger::new(provider_id);
         ledger.lock().roots = state.roots();
         let sink = SinkSlot::new(sink);
-        sink.watch_memory(state.memory.as_ref().map(|memory| memory.vault.clone()));
+        sink.watch_memory(
+            state.memory.as_ref().map(|memory| memory.vault.clone()),
+            None,
+        );
         Arc::new(Self {
             sink,
             ledger,
@@ -150,8 +180,53 @@ struct HostInner {
     // One slot per instance, so a server that takes long to start holds up only its own instance.
     opencode_servers: Mutex<HashMap<AccountRef, OpenCodeSlot>>,
     catalogs: Mutex<HashMap<AccountRef, Catalog>>,
+    // Each session's process as last seen, for when its state is locked by a call in progress.
+    live_pids: Mutex<HashMap<String, Option<SeenPid>>>,
     reaper_started: AtomicBool,
     providers: Providers,
+}
+
+fn remember(
+    pid: LivePid,
+    cached: Option<SeenPid>,
+    start_of: impl Fn(u32) -> Option<u64>,
+) -> SeenPid {
+    let start = match (pid, cached) {
+        (_, Some(cached)) if cached.pid == pid && cached.start.is_some() => cached.start,
+        (LivePid::Own(pid), _) => start_of(pid),
+        (LivePid::Shared(_), _) => None,
+    };
+    SeenPid { pid, start }
+}
+
+fn session_roots(seen: Vec<(String, SeenPid)>, servers: Vec<(&'static str, u32)>) -> Vec<Root> {
+    let mut roots = Vec::new();
+    let mut shared: HashMap<u32, Vec<String>> = HashMap::new();
+    for (id, seen) in seen {
+        match seen.pid {
+            LivePid::Own(pid) => {
+                if let Some(start) = seen.start {
+                    roots.push(Root {
+                        pid,
+                        start: Some(start),
+                        owner: Owner::Thread { thread_id: id },
+                    });
+                }
+            }
+            LivePid::Shared(pid) => shared.entry(pid).or_default().push(id),
+        }
+    }
+    for (label, pid) in servers {
+        roots.push(Root {
+            pid,
+            start: None,
+            owner: Owner::Server {
+                label: label.to_string(),
+                thread_ids: shared.remove(&pid).unwrap_or_default(),
+            },
+        });
+    }
+    roots
 }
 
 #[derive(Default, Clone)]
@@ -193,6 +268,60 @@ impl SessionHost {
     // Servers still starting are covered too.
     pub fn kill_servers_now(&self) {
         opencode::kill_all_now();
+    }
+
+    // A cached pid may since have been reused by another program, so an own root carries the start time it had when
+    // its session was last seen; a root whose start time is unknown is left out.
+    pub fn process_roots(&self, start_of: impl Fn(u32) -> Option<u64>) -> Vec<Root> {
+        let sessions: Vec<(String, Arc<Session>)> = self
+            .0
+            .sessions
+            .lock()
+            .map(|map| {
+                map.iter()
+                    .map(|(id, session)| (id.clone(), session.clone()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let Ok(mut cache) = self.0.live_pids.lock() else {
+            return Vec::new();
+        };
+        cache.retain(|id, _| sessions.iter().any(|(session_id, _)| session_id == id));
+        let mut seen = Vec::new();
+        for (id, session) in sessions {
+            let live = match session.state.try_lock() {
+                Ok(state) => {
+                    let live = state.live.as_ref().and_then(Live::pid);
+                    let cached = cache.get(&id).copied().flatten();
+                    let live = live.map(|pid| remember(pid, cached, &start_of));
+                    cache.insert(id.clone(), live);
+                    live
+                }
+                Err(_) => cache.get(&id).copied().flatten(),
+            };
+            if let Some(live) = live {
+                seen.push((id, live));
+            }
+        }
+        drop(cache);
+        let mut servers: Vec<(&'static str, u32)> = Vec::new();
+        if let Ok(codex) = self.0.codex_servers.try_lock() {
+            servers.extend(
+                codex
+                    .values()
+                    .filter(|server| server.is_alive())
+                    .filter_map(|server| server.pid())
+                    .map(|pid| ("Codex", pid)),
+            );
+        }
+        for slot in self.opencode_slots() {
+            if let Ok(server) = slot.try_lock()
+                && let Some(server) = server.as_ref().filter(|server| server.is_alive())
+            {
+                servers.push(("OpenCode", server.pid()));
+            }
+        }
+        session_roots(seen, servers)
     }
 
     fn opencode_slots(&self) -> Vec<OpenCodeSlot> {
@@ -298,7 +427,7 @@ impl SessionHost {
             None => {
                 let claude_start = request
                     .pending_start
-                    .filter(|_| request.account.provider == AgentKind::Claude);
+                    .filter(|_| matches!(request.account.provider, claude_kinds!()));
                 let memory_due = request.resume_id.is_none()
                     || matches!(
                         claude_start,
@@ -324,9 +453,10 @@ impl SessionHost {
         };
 
         let mut state = session.state.lock().await;
-        session
-            .sink
-            .watch_memory(memory.as_ref().map(|memory| memory.vault.clone()));
+        session.sink.watch_memory(
+            memory.as_ref().map(|memory| memory.vault.clone()),
+            Some(&request.session_id),
+        );
         state.memory = memory;
         state.tools = tools;
         if state.account != request.account {
@@ -397,7 +527,7 @@ impl SessionHost {
         retire(session, state).await;
         let provider_id = session.ledger.lock().provider_id.clone();
         match account.provider {
-            AgentKind::Claude => {
+            claude_kinds!() => {
                 let mut ids: Vec<String> = provider_id.into_iter().collect();
                 if let Some(Start::Fork { from, .. }) = &state.claude_start {
                     ids.push(from.clone());
@@ -425,7 +555,7 @@ impl SessionHost {
                     }
                 }
             }
-            AgentKind::OpenCode | AgentKind::Gemini | AgentKind::Muse => {}
+            AgentKind::OpenCode | acp_kinds!() => {}
         }
         state.account = account;
         Ok(())
@@ -458,9 +588,15 @@ impl SessionHost {
             return Ok(());
         }
         state.live = None;
-        let runtime = self.runtime(&state.account).await?;
+        let mut runtime = self.runtime(&state.account).await?;
         match state.account.provider {
-            AgentKind::Claude => {
+            kind @ (claude_kinds!()) => {
+                let options = match kind {
+                    AgentKind::Ollama => {
+                        ollama::session_options(&mut runtime.env, &state.options).await?
+                    }
+                    _ => state.options.clone(),
+                };
                 let provider_id = session.ledger.lock().provider_id.clone();
                 let start = match (&state.claude_start, provider_id) {
                     (Some(start), _) => start.clone(),
@@ -493,7 +629,7 @@ impl SessionHost {
                         runtime: &runtime,
                         cwd: Path::new(&state.cwd),
                         start: &start,
-                        options: &state.options,
+                        options: &options,
                         extra_args: &extra_args,
                     },
                     session.ledger.clone(),
@@ -554,7 +690,7 @@ impl SessionHost {
                     applied: (state.options.access, state.options.extra_dirs.clone()),
                 });
             }
-            AgentKind::Gemini | AgentKind::Muse => {
+            acp_kinds!() => {
                 let resume = session.ledger.lock().provider_id.clone();
                 let process = AcpProcess::spawn(
                     AcpLaunch {
@@ -859,7 +995,7 @@ impl SessionHost {
         let session = self.session(session_id)?;
         let control = {
             let mut state = session.state.lock().await;
-            if state.account.provider != AgentKind::Claude {
+            if !matches!(state.account.provider, claude_kinds!()) {
                 return Err(AppError::msg("Side questions need Claude Code"));
             }
             self.ensure_live(&session, &mut state).await?;
@@ -883,7 +1019,7 @@ impl SessionHost {
         }
         let provider_id = session.provider()?;
         match state.account.provider {
-            AgentKind::Claude => {
+            claude_kinds!() => {
                 let anchor = self
                     .claude_anchor(&session, &state, &provider_id, before_message_id)
                     .await?;
@@ -922,7 +1058,7 @@ impl SessionHost {
                     .rewind(session_id, &state.cwd, before_message_id)
                     .await?;
             }
-            kind @ (AgentKind::Gemini | AgentKind::Muse) => {
+            kind @ (acp_kinds!()) => {
                 return Err(unsupported(kind, "edit an earlier prompt"));
             }
         }
@@ -960,7 +1096,7 @@ impl SessionHost {
         let mut state = source.state.lock().await;
         let provider_id = source.provider()?;
         let (new_provider_id, claude_start) = match state.account.provider {
-            AgentKind::Claude => {
+            claude_kinds!() => {
                 let at = match up_to_message_id {
                     Some(message_id) => {
                         let anchor = self
@@ -1024,7 +1160,7 @@ impl SessionHost {
                     .await?;
                 (new_id, None)
             }
-            kind @ (AgentKind::Gemini | AgentKind::Muse) => {
+            kind @ (acp_kinds!()) => {
                 return Err(unsupported(kind, "fork a conversation"));
             }
         };
@@ -1079,29 +1215,30 @@ impl SessionHost {
                 if let Some(catalog) = cached {
                     return Ok(catalog);
                 }
-                let cwd = scratch_cwd();
-                std::fs::create_dir_all(&cwd)?;
-                let spawned = ClaudeProcess::spawn(
-                    Launch {
-                        runtime: &runtime,
-                        cwd: &cwd,
-                        start: &Start::New {
-                            session_id: new_uuid(),
-                        },
-                        // Fast on, so `initialize` reports whether this account can use it.
-                        options: &SessionOptions {
-                            fast: true,
-                            ..SessionOptions::default()
-                        },
-                        extra_args: &[],
-                    },
-                    SharedLedger::new(None),
-                    SinkSlot::new(no_sink()),
-                )
-                .await?;
-                let catalog = claude::catalog(&spawned.initialize);
+                // Fast on, so `initialize` reports whether this account can use it.
+                let catalog = claude_catalog(&runtime, true).await?;
                 self.remember_catalog(account, &catalog);
                 Ok(catalog)
+            }
+            // The models are whatever the server has pulled now; only Claude Code's commands are kept.
+            AgentKind::Ollama => {
+                let models = ollama::models(ollama::base_url_of(&runtime.env)).await?;
+                let commands = match cached {
+                    Some(catalog) => catalog.commands,
+                    None => {
+                        let catalog = Catalog {
+                            commands: claude_catalog(&runtime, false).await?.commands,
+                            ..Catalog::default()
+                        };
+                        self.remember_catalog(account, &catalog);
+                        catalog.commands
+                    }
+                };
+                Ok(Catalog {
+                    models,
+                    commands,
+                    ..Catalog::default()
+                })
             }
             AgentKind::Codex => {
                 let server = self.codex_server(&runtime).await?;
@@ -1111,7 +1248,7 @@ impl SessionHost {
                 let server = self.opencode_server(runtime, None).await?;
                 server.catalog().await
             }
-            AgentKind::Gemini | AgentKind::Muse => {
+            acp_kinds!() => {
                 if let Some(catalog) = cached {
                     return Ok(catalog);
                 }
@@ -1127,6 +1264,29 @@ impl SessionHost {
             catalogs.insert(account.clone(), catalog.clone());
         }
     }
+}
+
+async fn claude_catalog(runtime: &Runtime, fast: bool) -> AppResult<Catalog> {
+    let cwd = scratch_cwd();
+    std::fs::create_dir_all(&cwd)?;
+    let spawned = ClaudeProcess::spawn(
+        Launch {
+            runtime,
+            cwd: &cwd,
+            start: &Start::New {
+                session_id: new_uuid(),
+            },
+            options: &SessionOptions {
+                fast,
+                ..SessionOptions::default()
+            },
+            extra_args: &[],
+        },
+        SharedLedger::new(None),
+        SinkSlot::new(no_sink()),
+    )
+    .await?;
+    Ok(claude::catalog(&spawned.initialize))
 }
 
 // An OpenCode server serves every session of its instance, so Mood Code's MCP server joins it when the server starts.
@@ -1484,6 +1644,31 @@ pub async fn provider_catalog(
 mod tests {
     use super::*;
     use std::time::SystemTime;
+
+    #[test]
+    fn a_cached_agent_pid_keeps_the_start_time_it_was_seen_with() {
+        let first = remember(LivePid::Own(60), None, |_| Some(100));
+        assert_eq!(first.start, Some(100));
+        let again = remember(LivePid::Own(60), Some(first), |_| Some(999));
+        assert_eq!(
+            again.start,
+            Some(100),
+            "a reused pid's start time is never read in"
+        );
+        let next = remember(LivePid::Own(61), Some(first), |_| Some(200));
+        assert_eq!(next.start, Some(200));
+        let unknown = SeenPid {
+            pid: LivePid::Own(62),
+            start: None,
+        };
+        let roots = session_roots(vec![("t".into(), first), ("u".into(), unknown)], Vec::new());
+        assert_eq!(
+            roots.len(),
+            1,
+            "a pid with no known start time is not a root"
+        );
+        assert_eq!((roots[0].pid, roots[0].start), (60, Some(100)));
+    }
 
     #[test]
     fn options_that_would_read_as_flags_are_refused() {
@@ -2011,6 +2196,8 @@ mod tests {
                     config_dir: Some(home.join("oc").to_string_lossy().into_owned()),
                     launch_args: Vec::new(),
                     usage_access: false,
+                    icon: None,
+                    base_url: None,
                 },
             );
             let catalog = host.catalog(&account).await.unwrap();
@@ -2170,6 +2357,8 @@ mod tests {
                     config_dir: Some(home.join("muse-xdg").to_string_lossy().into_owned()),
                     launch_args: vec!["--provider".into(), "echo".into()],
                     usage_access: false,
+                    icon: None,
+                    base_url: None,
                 },
             );
             println!(

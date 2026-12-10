@@ -3,6 +3,8 @@ use serde_json::Value;
 
 use crate::commands::DesktopPending;
 use crate::errors::ProtocolError;
+use crate::inbox::InboxView;
+use crate::schedules::ScheduleView;
 use crate::settings::ServerSettingsView;
 use crate::views::{ApprovalView, ChatItemView, QuestionView, ThreadSummary};
 
@@ -144,6 +146,14 @@ pub enum Event {
     ServerSettingsChanged {
         settings: ServerSettingsView,
     },
+    // Sent when the Inbox's groups or count change (`inbox.v1`).
+    InboxChanged {
+        inbox: InboxView,
+    },
+    // The whole list, sent when any schedule or its runs change (`schedules.v1`); a shown History fetches again.
+    SchedulesChanged {
+        schedules: Vec<ScheduleView>,
+    },
     // Paths relative to the project root, at most a few hundred per event; a client refreshes what it shows of them.
     FilesChanged {
         project_id: String,
@@ -184,6 +194,8 @@ impl Event {
             | Self::TerminalExited { .. }
             | Self::DeviceRevoked { .. }
             | Self::ServerSettingsChanged { .. }
+            | Self::InboxChanged { .. }
+            | Self::SchedulesChanged { .. }
             | Self::Unknown => false,
         }
     }
@@ -214,6 +226,8 @@ impl Event {
             | Self::DesktopProviders { .. }
             | Self::FilesChanged { .. }
             | Self::ServerSettingsChanged { .. }
+            | Self::InboxChanged { .. }
+            | Self::SchedulesChanged { .. }
             | Self::Unknown => None,
         }
     }

@@ -5,8 +5,10 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { NotificationSoundSelect } from '@/features/notifications/components/notification-sound-select'
 import { SoundVolumeSlider } from '@/features/notifications/components/sound-volume-slider'
+import { IconThemeSelect } from '@/features/plugins/components/icon-theme-select'
 import { AgentsSimulatorSwitch } from '@/features/simulators/components/agents-simulator-switch'
 import { ThemePicker } from '@/features/themes/components/theme-picker'
+import { WorktreeLocationInput } from '@/features/worktrees/components/worktree-location-input'
 import { useTranslate } from '@/lib/i18n'
 import type { Label } from '@/lib/i18n'
 import type { Access } from '@/lib/ipc'
@@ -17,19 +19,28 @@ import {
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
+  FAST_SCROLL_SPEED_OPTIONS,
   FONT_SIZES,
+  IDE_SIDEBAR_SIDE_OPTIONS,
   INTERFACE_FONT_SIZES,
+  KEEP_LOADED_OPTIONS,
   LANGUAGE_OPTIONS,
+  OPTION_AS_ALT_OPTIONS,
   QUIT_OPTIONS,
+  SCROLLBACK_OPTIONS,
+  SCROLL_SPEED_OPTIONS,
   SEND_WITH_OPTIONS,
+  SILENCE_STOP_OPTIONS,
+  TERMINAL_GPU_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
-  USAGE_DISPLAY_OPTIONS
+  USAGE_DISPLAY_OPTIONS,
+  WORKTREE_INACTIVE_DAYS
 } from '../constants'
 import { DEFAULT_SETTINGS, useSettings } from '../store'
 import type { Settings, SettingsField } from '../types'
-import { clampSettleDays, voiceLanguageOptions } from '../utils'
+import { clampInactiveDays, clampSettleDays, voiceLanguageOptions } from '../utils'
 import { CommitAgentSelect } from './commit-agent-select'
 import { CommitModelSelect } from './commit-model-select'
 import {
@@ -39,6 +50,7 @@ import {
   FallbackModelSelect
 } from './default-agent-select'
 import { FontPicker } from './font-picker'
+import { MicrophoneSelect } from './microphone-select'
 import { NewThreadProjectSelect } from './new-thread-project-select'
 import { SnoozePresetsEditor } from './snooze-presets-editor'
 
@@ -52,6 +64,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
   switch (field) {
     case 'theme':
       return <ThemePicker id={id} describedBy={describedBy} />
+    case 'iconTheme':
+      return <IconThemeSelect id={id} describedBy={describedBy} />
     case 'editorFontSize':
     case 'terminalFontSize':
       return (
@@ -84,6 +98,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <OptionSelect field={field} options={LANGUAGE_OPTIONS} id={id} describedBy={describedBy} />
     case 'chatWidth':
       return <OptionSelect field={field} options={CHAT_WIDTH_OPTIONS} id={id} describedBy={describedBy} />
+    case 'ideSidebarSide':
+      return <OptionSelect field={field} options={IDE_SIDEBAR_SIDE_OPTIONS} id={id} describedBy={describedBy} />
     case 'sendWith':
       return <OptionSelect field={field} options={SEND_WITH_OPTIONS} id={id} describedBy={describedBy} />
     case 'toolCalls':
@@ -94,6 +110,22 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <OptionSelect field={field} options={DIFF_CONTEXT_OPTIONS} id={id} describedBy={describedBy} />
     case 'usageDisplay':
       return <OptionSelect field={field} options={USAGE_DISPLAY_OPTIONS} id={id} describedBy={describedBy} />
+    case 'terminalOptionAsAlt':
+      return <OptionSelect field={field} options={OPTION_AS_ALT_OPTIONS} id={id} describedBy={describedBy} />
+    case 'terminalScrollSpeed':
+      return <OptionSelect field={field} options={SCROLL_SPEED_OPTIONS} id={id} describedBy={describedBy} />
+    case 'terminalFastScrollSpeed':
+      return <OptionSelect field={field} options={FAST_SCROLL_SPEED_OPTIONS} id={id} describedBy={describedBy} />
+    case 'terminalScrollback':
+      return <OptionSelect field={field} options={SCROLLBACK_OPTIONS} id={id} describedBy={describedBy} />
+    case 'terminalGpu':
+      return <OptionSelect field={field} options={TERMINAL_GPU_OPTIONS} id={id} describedBy={describedBy} />
+    case 'voiceSilenceStop':
+      return <OptionSelect field={field} options={SILENCE_STOP_OPTIONS} id={id} describedBy={describedBy} />
+    case 'voiceKeepLoaded':
+      return <OptionSelect field={field} options={KEEP_LOADED_OPTIONS} id={id} describedBy={describedBy} />
+    case 'voiceMicrophone':
+      return <MicrophoneSelect id={id} describedBy={describedBy} />
     case 'diffColors':
       return <DiffColorsSelect id={id} describedBy={describedBy} />
     case 'snoozePresets':
@@ -155,6 +187,42 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
           <Plural value={settings.autoSettleDays} one='day' other='days' />
         </div>
       )
+    case 'worktreeInactiveDays':
+      return (
+        <div className='flex items-center gap-2 text-[13px] text-muted-foreground'>
+          <Input
+            id={id}
+            aria-describedby={describedBy}
+            type='number'
+            inputMode='numeric'
+            min={WORKTREE_INACTIVE_DAYS.min}
+            max={WORKTREE_INACTIVE_DAYS.max}
+            step={1}
+            value={settings.worktreeInactiveDays}
+            onChange={(event) => {
+              const days = event.target.valueAsNumber
+              if (Number.isFinite(days)) settings.update({ worktreeInactiveDays: clampInactiveDays(days) })
+            }}
+            className='w-20 tabular-nums md:text-[13px]'
+          />
+          <Plural value={settings.worktreeInactiveDays} one='day' other='days' />
+        </div>
+      )
+    case 'worktreeLocation':
+      return <WorktreeLocationInput id={id} describedBy={describedBy} />
+    case 'worktreeBranchPrefix':
+      return (
+        <Input
+          id={id}
+          aria-describedby={describedBy}
+          value={settings.worktreeBranchPrefix}
+          onChange={(event) => settings.update({ worktreeBranchPrefix: event.target.value.replace(/\s/g, '') })}
+          placeholder={t`No prefix`}
+          spellCheck={false}
+          autoComplete='off'
+          className='w-44 font-mono md:text-[13px]'
+        />
+      )
     case 'confirmDeleteThread':
     case 'confirmCloseTerminal':
     case 'confirmTrash':
@@ -167,7 +235,6 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'snoozeUntilLimitReset':
     case 'autoSettleKeepUnread':
     case 'usageModelWindows':
-    case 'usageInTopBar':
     case 'simulatorsInTopBar':
     case 'simulatorColdBoot':
     case 'autoSettle':
@@ -186,7 +253,22 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'languageFeatures':
     case 'commitEditFirst':
     case 'commitAskDefaultBranch':
+    case 'prDraft':
+    case 'prUseTemplate':
+    case 'prFillWithAgent':
+    case 'prOpenInBrowser':
+    case 'keepMainUpToDate':
+    case 'worktreeFromRemote':
+    case 'worktreeDeleteWithThread':
+    case 'worktreeDeleteMerged':
+    case 'worktreeDeleteInactive':
     case 'terminalSuggestions':
+    case 'terminalCopyOnSelect':
+    case 'terminalRightClickPaste':
+    case 'terminalScrollOnInput':
+    case 'terminalOsc52':
+    case 'terminalBoldBright':
+    case 'voiceUseGpu':
     case 'autoCheckUpdates':
       return (
         <Switch
@@ -282,11 +364,19 @@ type OptionFieldName =
   | 'timeFormat'
   | 'language'
   | 'chatWidth'
+  | 'ideSidebarSide'
   | 'sendWith'
   | 'toolCalls'
   | 'diffLayout'
   | 'diffContext'
   | 'usageDisplay'
+  | 'terminalOptionAsAlt'
+  | 'terminalScrollSpeed'
+  | 'terminalFastScrollSpeed'
+  | 'terminalScrollback'
+  | 'terminalGpu'
+  | 'voiceSilenceStop'
+  | 'voiceKeepLoaded'
 
 type OptionSelectProps<F extends OptionFieldName> = {
   field: F

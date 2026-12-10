@@ -1,6 +1,5 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
-import { SAVED_PROMPT_COMMANDS } from '@/features/saved-prompts/constants'
 
 export const COMMAND_CATEGORIES = ['General', 'View', 'Thread', 'Editor', 'Files', 'Terminal', 'Scripts'] as const
 
@@ -16,17 +15,19 @@ export const CATEGORY_LABELS: Record<(typeof COMMAND_CATEGORIES)[number], Messag
 
 export const THREAD_JUMP_COUNT = 9
 
-// An IDE window has no threads, threads sidebar or main-window dialogs, so these stay out of its registry.
+// An IDE window has no threads, threads sidebar or main-window dialogs, so these stay out of its registry. Page
+// commands stay in: from an IDE window they bring the main window forward on that page.
 export const MAIN_WINDOW_COMMANDS: ReadonlySet<string> = new Set([
   'general.addProject',
   'view.toggleSidebar',
   'view.back',
   'view.forward',
   'view.openIdeWindow',
-  'view.inbox',
+  'schedules.new',
+  'skills.installFromLink',
+  'remote.phoneAccess',
   'simulators.open',
-  'usage.openDashboard',
-  SAVED_PROMPT_COMMANDS.prompt
+  'usage.openDashboard'
 ])
 
 export const ISSUES_URL = 'https://github.com/Bayarjawkhlan/mood-code/issues/new'
@@ -37,7 +38,7 @@ export const SECOND_STEP_MS = 1000
 export const COMMAND_WHENS = ['always', 'terminal', 'editor', 'files', 'composer', 'thread'] as const
 
 // Bump with a new entry in OLD_DEFAULTS whenever a default changes.
-export const DEFAULTS_VERSION = 1
+export const DEFAULTS_VERSION = 2
 
 // A saved binding equal to a command's old default is dropped on load, so the user gets the new default.
 export const OLD_DEFAULTS: Record<number, Record<string, ReadonlyArray<string>>> = {
@@ -45,6 +46,9 @@ export const OLD_DEFAULTS: Record<number, Record<string, ReadonlyArray<string>>>
     'view.toggleSidebar': ['Meta+KeyB'],
     'view.sourceControl': ['Shift+Meta+KeyG'],
     'thread.newWithoutProject': ['Alt+Meta+KeyN']
+  },
+  2: {
+    'view.inbox': ['Shift+Meta+KeyI']
   }
 }
 

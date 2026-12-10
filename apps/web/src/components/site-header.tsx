@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { GithubMark } from '@/components/github-mark'
 import { REPO_URL } from '@/lib/site'
-import { LayoutGridIcon, SmartphoneIcon } from 'lucide-react'
+import { DownloadIcon, LayoutGridIcon, SmartphoneIcon } from 'lucide-react'
 
 const ITEM =
   'flex size-11 items-center justify-center gap-2 rounded-full text-[15px] font-medium text-muted-foreground transition-colors hover:text-white max-md:glass max-md:text-white md:w-auto md:px-4 md:hover:bg-white/6 aria-[current=page]:glass aria-[current=page]:text-white'
@@ -32,6 +32,12 @@ export const SiteHeader = () => (
               <GithubMark className='size-4' />
               <span className='max-md:sr-only'>GitHub</span>
             </a>
+          </li>
+          <li>
+            <Link to='/download' className='btn-primary size-11 gap-2 rounded-full p-0 text-[15px] md:w-auto md:px-5'>
+              <DownloadIcon className='size-4' aria-hidden='true' />
+              <span className='max-md:sr-only'>Download</span>
+            </Link>
           </li>
         </ul>
       </nav>

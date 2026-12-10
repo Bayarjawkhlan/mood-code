@@ -138,11 +138,15 @@ function ToolRow({ item }: { item: Extract<ChatItemView, { kind: 'tool' }> }) {
   )
 }
 
-const SUB_STATUS: Record<SubThreadStatus, MessageDescriptor> = {
+export const SUB_STATUS: Record<SubThreadStatus, MessageDescriptor> = {
   running: msg`Working`,
   done: msg`Done`,
   failed: msg`Failed`,
   stopped: msg`Stopped`
+}
+
+export function openSubThread(threadId: string, item: Extract<ChatItemView, { kind: 'subThread' }>) {
+  router.push({ pathname: '/thread/[threadId]', params: { threadId, sub: item.subThreadId, title: item.title } })
 }
 
 function SubThreadRow({ item, threadId }: { item: Extract<ChatItemView, { kind: 'subThread' }>; threadId: string }) {
@@ -153,9 +157,7 @@ function SubThreadRow({ item, threadId }: { item: Extract<ChatItemView, { kind: 
     item.status === 'running' ? theme.working : item.status === 'failed' ? theme.danger : theme.textSecondary
   return (
     <Pressable
-      onPress={() =>
-        router.push({ pathname: '/thread/[threadId]', params: { threadId, sub: item.subThreadId, title: item.title } })
-      }
+      onPress={() => openSubThread(threadId, item)}
       accessibilityRole='button'
       accessibilityHint={t`Opens the sub-thread`}
       style={({ pressed }) => ({

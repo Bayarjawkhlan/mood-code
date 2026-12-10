@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, View } from '
 
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { CAPABILITY_GIT, CAPABILITY_PROMPT_IMAGES, type ChatItemView } from '@mood-code/protocol'
+import { CAPABILITY_GIT, CAPABILITY_PROMPT_IMAGES } from '@mood-code/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -19,8 +19,9 @@ import { ApprovalCard } from '@/features/chat/approval-card'
 import { ChatItem } from '@/features/chat/chat-item'
 import { Composer } from '@/features/chat/composer'
 import { QuestionCard } from '@/features/chat/question-card'
+import { SubagentGroup } from '@/features/chat/subagent-group'
 import { SUBAGENTS_PILL_SPACE, SubagentsPill } from '@/features/chat/subagents-pill'
-import { firstTurnSubagentIndex } from '@/features/chat/utils'
+import { type ChatRow, chatRows, firstTurnSubagentIndex } from '@/features/chat/utils'
 import { GitMenu } from '@/features/git/git-menu'
 import { EnvironmentMenu } from '@/features/threads/environment-menu'
 import { markOpenedRead } from '@/features/threads/thread-actions'
@@ -112,7 +113,8 @@ export default function ThreadScreen() {
   const canGit = useCapability(CAPABILITY_GIT)
   const keyboard = useKeyboardVisible()
   const [composerHeight, setComposerHeight] = useState(48)
-  const listRef = useRef<FlatList<ChatItemView>>(null)
+  const listRef = useRef<FlatList<ChatRow>>(null)
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set())
 
   useEffect(() => {
     watchThread(threadId)
@@ -129,7 +131,9 @@ export default function ThreadScreen() {
     ? detail.subThreads.some((sub) => sub.id === subThreadId && sub.status === 'running')
     : thread?.status === 'running'
 
-  const data = useMemo(() => transcript.items.slice().reverse(), [transcript.items])
+  const data = useMemo(() => chatRows(transcript.items.slice().reverse()), [transcript.items])
+  const subViews = useMemo(() => new Map(detail.subThreads.map((sub) => [sub.id, sub])), [detail.subThreads])
+  const agent = thread?.agent ?? 'claude'
   const subagents = subThreadId ? null : runningSubagents(thread)
 
   const showSubagents = () => {
@@ -137,18 +141,43 @@ export default function ThreadScreen() {
     if (index !== null) listRef.current?.scrollToIndex({ index, viewPosition: 0.5 })
   }
 
+  const toggleGroup = useCallback((id: string) => {
+    setOpenGroups((current) => {
+      const next = new Set(current)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  }, [])
+
   const renderItem = useCallback(
-    ({ item, index }: { item: ChatItemView; index: number }) => {
+    ({ item: row, index }: { item: ChatRow; index: number }) => {
       const newer = data[index - 1]
-      const footer = item.kind === 'assistant' && (newer === undefined ? !running : newer.kind === 'user')
-      const gap = newer && (newer.kind === 'user') !== (item.kind === 'user') ? 22 : 12
+      const isUser = row.kind === 'item' && row.item.kind === 'user'
+      const newerIsUser = newer?.kind === 'item' && newer.item.kind === 'user'
+      const gap = newer && newerIsUser !== isUser ? 22 : 12
+      if (row.kind === 'subagents') {
+        return (
+          <View style={{ paddingHorizontal: SIDE, paddingBottom: gap }}>
+            <SubagentGroup
+              id={row.id}
+              threadId={threadId}
+              agent={agent}
+              members={row.members}
+              views={subViews}
+              open={openGroups.has(row.id)}
+              onToggle={toggleGroup}
+            />
+          </View>
+        )
+      }
+      const footer = row.item.kind === 'assistant' && (newer === undefined ? !running : newerIsUser)
       return (
         <View style={{ paddingHorizontal: SIDE, paddingBottom: gap }}>
-          <ChatItem item={item} threadId={threadId} footer={footer} />
+          <ChatItem item={row.item} threadId={threadId} footer={footer} />
         </View>
       )
     },
-    [data, running, threadId]
+    [agent, data, openGroups, running, subViews, threadId, toggleGroup]
   )
 
   const title = subThreadId ? (params.title ?? t`Sub-thread`) : (thread?.title ?? t`Thread`)
@@ -202,7 +231,8 @@ export default function ThreadScreen() {
             ref={listRef}
             inverted
             data={data}
-            keyExtractor={(item) => item.id}
+            keyExtractor={(row) => row.id}
+            extraData={openGroups}
             renderItem={renderItem}
             ListHeaderComponent={footer}
             ListFooterComponent={

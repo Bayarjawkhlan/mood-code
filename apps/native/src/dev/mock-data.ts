@@ -140,8 +140,8 @@ export function mockThreads(now: number): ThreadSummary[] {
         status: 'running',
         turnStartedAt: now - 42_000,
         lastActivityAt: now - 10_000,
-        subThreadsRunning: 1,
-        turnSubThreads: { running: 1, started: 4 },
+        subThreadsRunning: 2,
+        turnSubThreads: { running: 2, started: 5 },
         preview: 'Moving the panel layout state into one store…'
       },
       now
@@ -249,6 +249,15 @@ export const MOCK_SUBTHREADS: Record<string, SubThreadView[]> = {
       description: 'Read the saved layout and list fields the new store must migrate.',
       status: 'running',
       createdAt: Date.now() - 30_000,
+      endedAt: null
+    },
+    {
+      id: 'sub-layout-5',
+      kind: 'subagent',
+      title: 'Trace where panels mount',
+      description: 'Find the components that read panel sizes before the store hydrates.',
+      status: 'running',
+      createdAt: Date.now() - 34_000,
       endedAt: null
     },
     ...LAYOUT_DONE.map(([id, title], index) => ({
@@ -401,6 +410,14 @@ export function mockTranscripts(): Record<string, ChatItemView[]> {
         title: 'Audit panel sizes in state.json',
         status: 'running'
       },
+      {
+        kind: 'subThread',
+        id: 'layout-sub-5',
+        subThreadId: 'sub-layout-5',
+        subKind: 'subagent',
+        title: 'Trace where panels mount',
+        status: 'running'
+      },
       ...LAYOUT_DONE.map(([subThreadId, title]) => ({
         kind: 'subThread' as const,
         id: `layout-${subThreadId}`,
@@ -488,6 +505,23 @@ export function mockTranscripts(): Record<string, ChatItemView[]> {
         id: 'sub2-u1',
         text: 'Read the saved layout and list fields the new store must migrate.',
         imageCount: 0
+      }
+    ],
+    'sub-layout-5': [
+      {
+        kind: 'user',
+        id: 'sub5-u1',
+        text: 'Find the components that read panel sizes before the store hydrates.',
+        imageCount: 0
+      },
+      {
+        kind: 'tool',
+        id: 'sub5-t1',
+        name: 'Grep',
+        detail: 'panelSizes src/features',
+        output: null,
+        outputTruncated: false,
+        isError: false
       }
     ]
   }

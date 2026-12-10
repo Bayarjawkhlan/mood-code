@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 
 const VERTEX = `attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`
 
 const FRAGMENT = `precision mediump float;
 uniform vec2 res;
 uniform float time;
+uniform float fade;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){
   vec2 i=floor(p);vec2 f=fract(p);vec2 u=f*f*(3.-2.*f);
@@ -24,12 +25,13 @@ void main(){
   vec3 orange=vec3(1.,.42,.17);
   vec3 blue=vec3(.23,.51,1.);
   vec3 col=mix(orange,blue,smoothstep(.3,.7,q.x))*smoothstep(.3,.9,f);
-  gl_FragColor=vec4(col*.85,1.);
+  gl_FragColor=vec4(col*.85*fade,fade);
 }`
 
 // Half resolution and 30 fps keep the GPU cost low; the noise is soft enough that the upscale does not show.
 const SCALE = 0.5
 const FRAME_MS = 1000 / 30
+const FADE_MS = 1200
 
 const compile = (gl: WebGLRenderingContext, type: number, source: string) => {
   const shader = gl.createShader(type)
@@ -58,9 +60,11 @@ const start = (canvas: HTMLCanvasElement) => {
   gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0)
   const res = gl.getUniformLocation(program, 'res')
   const time = gl.getUniformLocation(program, 'time')
+  const fade = gl.getUniformLocation(program, 'fade')
 
   // A fixed offset into the noise, so the first frame already looks settled.
   const origin = performance.now() - 40_000
+  const born = performance.now()
   const draw = (now: number) => {
     const width = Math.max(1, Math.round(canvas.clientWidth * SCALE))
     const height = Math.max(1, Math.round(canvas.clientHeight * SCALE))
@@ -71,14 +75,28 @@ const start = (canvas: HTMLCanvasElement) => {
     }
     gl.uniform2f(res, width, height)
     gl.uniform1f(time, (now - origin) / 1000)
+    gl.uniform1f(fade, Math.min(1, (now - born) / FADE_MS))
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
-  return draw
+  return { gl, draw }
 }
 
-export const HeroGround = () => {
+// The canvas is the hero's one ground layer: its CSS background is the still picture, and the shader fades in over it.
+export const HeroGround = ({
+  paused,
+  onRunningChange
+}: {
+  paused: boolean
+  onRunningChange: (running: boolean) => void
+}) => {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const [live, setLive] = useState(false)
+  const pausedRef = useRef(paused)
+  const resumeRef = useRef<() => void>(() => {})
+
+  useEffect(() => {
+    pausedRef.current = paused
+    if (!paused) resumeRef.current()
+  }, [paused])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -86,7 +104,7 @@ export const HeroGround = () => {
     const still = window.matchMedia('(prefers-reduced-motion: reduce), (max-width: 639px)')
     if (still.matches) return
 
-    let draw: ((now: number) => void) | null = null
+    let shader: ReturnType<typeof start> = null
     let frame = 0
     let last = 0
     let visible = true
@@ -94,16 +112,17 @@ export const HeroGround = () => {
 
     const loop = (now: number) => {
       frame = 0
-      if (stopped || !draw || !visible || document.hidden) return
+      if (stopped || pausedRef.current || !shader || !visible || document.hidden) return
       if (now - last >= FRAME_MS) {
         last = now
-        draw(now)
+        shader.draw(now)
       }
       frame = requestAnimationFrame(loop)
     }
     const resume = () => {
       if (!frame) frame = requestAnimationFrame(loop)
     }
+    resumeRef.current = resume
 
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry?.isIntersecting ?? false
@@ -113,16 +132,17 @@ export const HeroGround = () => {
     const onMotion = () => {
       if (!still.matches) return
       stopped = true
-      delete canvas.dataset.on
+      shader?.gl.clear(shader.gl.COLOR_BUFFER_BIT)
+      onRunningChange(false)
     }
 
     // Started after the page has loaded and painted, so the shader never competes with the first paint.
     const boot = () => {
       if (stopped) return
-      draw = start(canvas)
-      if (!draw) return
-      draw(performance.now())
-      canvas.dataset.on = ''
+      shader = start(canvas)
+      if (!shader) return
+      shader.draw(performance.now())
+      onRunningChange(true)
       observer.observe(canvas)
       document.addEventListener('visibilitychange', onVisibility)
       still.addEventListener('change', onMotion)
@@ -144,27 +164,13 @@ export const HeroGround = () => {
       document.removeEventListener('visibilitychange', onVisibility)
       still.removeEventListener('change', onMotion)
     }
-  }, [])
+  }, [onRunningChange])
 
   return (
-    <>
-      {live ? null : (
-        <img
-          src='/hero-ground.webp'
-          alt=''
-          aria-hidden='true'
-          width={1600}
-          height={640}
-          decoding='async'
-          className='hero-ground pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[62%] w-full object-cover'
-        />
-      )}
-      <canvas
-        ref={canvasRef}
-        aria-hidden='true'
-        onTransitionEnd={(event) => setLive(event.currentTarget.dataset.on !== undefined)}
-        className='hero-ground pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[62%] w-full'
-      />
-    </>
+    <canvas
+      ref={canvasRef}
+      aria-hidden='true'
+      className='hero-ground pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[62%] w-full'
+    />
   )
 }

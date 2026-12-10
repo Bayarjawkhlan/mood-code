@@ -35,7 +35,7 @@ export const DownloadRow = ({ align = 'center' }: { align?: 'center' | 'start' }
           Download for Mac
           <span className='font-normal text-black/60'>Apple silicon</span>
         </Target>
-        <Target url={intel} className='btn-secondary h-12 px-6 text-[15px]'>
+        <Target url={intel} className='btn-secondary h-12 px-6 text-[15px] max-sm:hidden'>
           <DownloadIcon className='size-4' aria-hidden='true' />
           Download for Intel Mac
         </Target>

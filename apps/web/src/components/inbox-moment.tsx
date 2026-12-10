@@ -15,13 +15,13 @@ const frame = (title: string, content: ReactNode) => (
 export const InboxMoment = () => (
   <section id='inbox' aria-labelledby='inbox-heading' data-scroll-moment='inbox' className='inbox-moment scroll-mt-16'>
     <div className='inbox-pin wrap'>
-      <div className='grid w-full gap-10 py-24 lg:grid-cols-12 lg:items-center lg:gap-x-6'>
+      <div className='grid w-full gap-10 py-16 sm:py-24 lg:grid-cols-12 lg:items-center lg:gap-x-6'>
         <div className='min-w-0 lg:col-span-5'>
           <p className='mb-4 font-mono text-sm font-medium text-orange'>Inbox</p>
           <h2 id='inbox-heading' className='h-section'>
-            The Inbox shows which thread needs you
+            The Inbox shows which agent thread needs you
           </h2>
-          <p className='mt-5 text-lg text-pretty text-muted-foreground'>
+          <p className='mt-5 text-base text-pretty text-muted-foreground sm:text-lg'>
             Threads from every project and computer land in one list: Needs you, Working and Done, unread. A reply stays
             unread until you open it.
           </p>

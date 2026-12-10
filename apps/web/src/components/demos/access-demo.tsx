@@ -9,7 +9,7 @@ const LEVELS = [
 ]
 
 export const AccessDemo = () => (
-  <div className='flex h-full flex-col justify-end gap-3 overflow-hidden p-4'>
+  <div className='flex h-full flex-col justify-end gap-3 overflow-hidden p-3 sm:p-4'>
     <div className='rounded-xl border border-white/15 bg-raised p-1.5 shadow-[0_20px_60px_-20px_rgb(0_0_0/0.9)]'>
       {LEVELS.map((level, index) => (
         <div
@@ -19,7 +19,7 @@ export const AccessDemo = () => (
           <span className={`size-2.5 shrink-0 rounded-full ${level.color}`} />
           <div className='min-w-0'>
             <p className='text-white'>{level.name}</p>
-            <p className='truncate text-[12px] text-muted-foreground'>{level.body}</p>
+            <p className='text-[12px] text-muted-foreground'>{level.body}</p>
           </div>
           {index === 1 ? <CheckIcon className='ml-auto size-4 shrink-0 text-white' /> : null}
         </div>

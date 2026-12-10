@@ -123,6 +123,13 @@
       "open": "Phone app, Threads tab, connected to the demo Mac, the four threads of the hero.",
       "alt": "The phone app listing four threads, one working and one waiting for an answer"
     },
+    "compare": {
+      "page": "/#compare",
+      "device": "desktop",
+      "display": 520,
+      "open": "A new thread on cors, left sidebar and right panel hidden, the composer's model picker open: the provider rail with Favorites, Claude Code, Codex, OpenCode, Gemini CLI and Muse Code, Claude Code selected and its models listed with Opus checked.",
+      "alt": "The model picker open in a new thread, with Claude Code, Codex, OpenCode, Gemini CLI and Muse Code in its provider rail and Claude Code's models listed"
+    },
     "mobile-hero": {
       "page": "/mobile",
       "device": "phone",

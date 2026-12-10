@@ -3,19 +3,24 @@ import { PhoneFrame } from '@/components/phone-frame'
 import { SHOTS, shotFiles, shotSizes, srcSet } from '@/lib/shots'
 import type { ShotId } from '@/lib/shots'
 
-// Until a shot is captured and encoded (scripts/shots/encode.ts), its slot shows the HTML stand-in instead.
+// Until a shot is captured and encoded (scripts/shots/encode.ts), its slot shows the HTML stand-in instead,
+// marked data-ui as a drawn UI fragment for the design checker.
 export const Screenshot = ({
   id,
   standIn,
   priority = false,
   sizes,
-  className
+  className,
+  standInGrows = false,
+  frameClassName
 }: {
   id: ShotId
   standIn: ReactNode
   priority?: boolean
   sizes?: string
   className?: string
+  standInGrows?: boolean
+  frameClassName?: string
 }) => {
   const shot = SHOTS[id]
   const files = shotFiles(id)
@@ -41,9 +46,9 @@ export const Screenshot = ({
   if (phone) {
     return (
       <div className={className} data-shot={id}>
-        <PhoneFrame>
+        <PhoneFrame className={frameClassName}>
           {picture ?? (
-            <div role='img' aria-label={shot.alt} className='flex flex-1 flex-col'>
+            <div role='img' aria-label={shot.alt} data-ui='' className='flex min-h-0 flex-1 flex-col'>
               {standIn}
             </div>
           )}
@@ -55,7 +60,12 @@ export const Screenshot = ({
   return (
     <div className={className} data-shot={id}>
       {picture ?? (
-        <div role='img' aria-label={shot.alt} className='lg:aspect-[16/10] lg:*:h-full'>
+        <div
+          role='img'
+          aria-label={shot.alt}
+          data-ui=''
+          className={standInGrows ? undefined : 'lg:aspect-[16/10] lg:*:h-full'}
+        >
           {standIn}
         </div>
       )}

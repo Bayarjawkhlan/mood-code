@@ -28,7 +28,11 @@ export const StatusDot = ({ tone, pulse = false }: { tone: 'lime' | 'orange' | '
   const color = { lime: 'bg-lime', orange: 'bg-orange', blue: 'bg-blue', grey: 'bg-white/30' }[tone]
   return (
     <span className='relative flex size-2 shrink-0' aria-hidden='true'>
-      {pulse ? <span className={`absolute inset-0 rounded-full opacity-60 motion-safe:animate-ping ${color}`} /> : null}
+      {pulse ? (
+        <span
+          className={`absolute inset-0 rounded-full opacity-60 motion-safe:animate-ping motion-safe:[animation-iteration-count:3] ${color}`}
+        />
+      ) : null}
       <span className={`relative size-2 rounded-full ${color}`} />
     </span>
   )

@@ -15,6 +15,10 @@
   --lime: #b8f53d;
   --red: #ff4d5e;
   --ring: #3b82ff;
+  --gut: 1.25rem;
+  @media (width >= 40rem) {
+    --gut: 2rem;
+  }
 }
 
 @theme inline {
@@ -42,7 +46,11 @@
     scroll-padding-top: 5rem;
   }
   body {
-    @apply min-h-svh text-[15px] leading-relaxed;
+    @apply flex min-h-svh flex-col text-[15px] leading-relaxed;
+  }
+  /* React's mount node only: header, main and the footer lay out as the body's own column. */
+  #root {
+    display: contents;
   }
   :focus-visible {
     outline: 2px solid var(--ring);
@@ -56,20 +64,21 @@
 
 @utility wrap {
   margin-inline: auto;
-  width: min(80rem, calc(100% - 2.5rem));
-  @media (width >= 40rem) {
-    width: min(80rem, calc(100% - 4rem));
-  }
+  width: min(80rem, calc(100% - 2 * var(--gut)));
 }
 
-/* A home section is one or two screens tall (--h) on a desktop, so each screenful shows one section. */
+/* A home section is one or two screens tall (--h, or --hm on a phone), so each screenful shows one section. */
 @utility screen {
-  padding-block: 6rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(var(--h, 1) * 100svh);
+  padding-block: 5rem;
+  @media (width < 40rem) {
+    min-height: calc(var(--hm, var(--h, 1)) * 100svh);
+    padding-block: 4rem;
+  }
   @media (width >= 64rem) and (height >= 43rem) {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    min-height: calc(var(--h, 1) * 100svh);
     padding-block: 6rem 4rem;
   }
 }
@@ -173,26 +182,25 @@
 }
 
 .hero-ground {
+  background: url('/hero-ground.webp') center / cover no-repeat;
   mask-image: radial-gradient(60% 55% at 50% 50%, #000 40%, transparent);
 }
 
-canvas.hero-ground {
-  opacity: 0;
-  transition: opacity 1.2s ease-out;
-
-  &[data-on] {
-    opacity: 1;
-  }
-}
-
+/* The window fills what the hero's text leaves of the first screen and bleeds out under the fold. */
 .hero-frame {
-  max-height: 18rem;
+  position: relative;
+  min-height: 6rem;
   overflow: hidden;
-  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+
+  & > * {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+  }
+  mask-image: linear-gradient(to bottom, #000 60%, transparent);
 
   @media (width >= 64rem) {
     min-height: 0;
-    max-height: none;
     mask-image: linear-gradient(to bottom, #000 78%, transparent);
   }
 }
@@ -360,6 +368,13 @@ details:not([open])::details-content {
 
 /* The Inbox moment: three thread windows deal in as a stack and resolve into the Inbox while the section is pinned.
    At rest (reduced motion, no scroll timelines, narrow screens) only the resolved Inbox shows. */
+.inbox-moment {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100svh;
+}
+
 .inbox-card {
   opacity: 0;
 }
@@ -399,6 +414,7 @@ details:not([open])::details-content {
 @media (prefers-reduced-motion: no-preference) and (min-width: 1024px) {
   @supports ((animation-timeline: view()) and (animation-range: entry)) {
     .inbox-moment {
+      display: block;
       height: 200svh;
       view-timeline: --inbox block;
     }

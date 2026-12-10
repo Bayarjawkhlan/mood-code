@@ -18,6 +18,7 @@ import { syncAcrossWindows, watchSettingsRequests } from '@/features/ide-window/
 import { watchTray } from '@/features/inbox/utils'
 import { watchMemory } from '@/features/memory/utils'
 import { watchDockBadge, watchNotificationClicks } from '@/features/notifications/utils'
+import { watchOrchestration } from '@/features/orchestration/utils'
 import { PluginDialogs } from '@/features/plugins/components/plugin-dialogs'
 import { PullRequestsDialog } from '@/features/pull-requests/components/pull-requests-dialog'
 import { watchPullRequests } from '@/features/pull-requests/utils'
@@ -116,6 +117,7 @@ function Page() {
 
   useEffect(() => watchLimitResumes(), [])
   useEffect(() => watchHandoffs(), [])
+  useEffect(() => watchOrchestration(), [])
 
   useEffect(() => watchNotificationClicks({ thread: openThreadById, terminal: revealTerminalTab }), [])
 

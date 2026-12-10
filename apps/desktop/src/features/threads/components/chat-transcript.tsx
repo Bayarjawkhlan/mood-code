@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { ComputeNotice } from '@/features/environments/components/compute-notice'
 import { MemoryChatLine } from '@/features/memory/components/memory-chat-line'
+import { ThreadResultCard } from '@/features/orchestration/components/thread-result-card'
 import { PrCards } from '@/features/pull-requests/components/pr-card'
 import { PathScopeProvider } from '@/features/response-links/components/path-scope-provider'
 import { useSettings } from '@/features/settings/store'
@@ -196,6 +197,8 @@ const ChatRowItem = ({
       return <MemoryChatLine threadId={threadId} item={item} />
     case 'handoff':
       return <HandoffDraft threadId={threadId} item={item} />
+    case 'threadResult':
+      return <ThreadResultCard item={item} />
   }
 }
 

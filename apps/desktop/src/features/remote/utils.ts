@@ -32,6 +32,7 @@ import {
 } from '@/features/environments/utils'
 import { signInInTerminal, signOutInTerminal, useProviders } from '@/features/models/store'
 import { pickerModels, providerLabel } from '@/features/models/utils'
+import { childrenOf } from '@/features/orchestration/views'
 import { latestPullRequest } from '@/features/pull-requests/utils'
 import { useSchedules } from '@/features/schedules/store'
 import { useSettings } from '@/features/settings/store'
@@ -185,7 +186,8 @@ const environmentChoices = () => [
 ]
 
 const turnSubThreadsOf = (thread: Thread): Pick<ThreadSummary, 'turnSubThreads'> => {
-  const counts = turnSubThreads(thread)
+  const children = thread.turnStartedAt === null ? [] : childrenOf(useWorkspace.getState().threads, thread.id)
+  const counts = turnSubThreads(thread, children)
   return counts ? { turnSubThreads: counts } : {}
 }
 
@@ -303,6 +305,10 @@ const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>): C
           ? `Hand-off to ${target} is waiting to be sent from the desktop.`
           : `Hand-off to ${target} sends on its own in a moment.`
       return { kind: 'notice', id: item.id, text, tone: 'info' }
+    }
+    case 'threadResult': {
+      const { text, truncated } = clipBytes(item.text, MESSAGE_TEXT_MAX_BYTES)
+      return { kind: 'assistant', id: item.id, text, ...(truncated && { textTruncated: true }) }
     }
   }
 }
@@ -451,6 +457,14 @@ const diffPublished = (
   const endedEvents: Array<Event> = []
   const next = emptyPublished()
 
+  // A sub-thread starting or ending changes its parent's phone pill, so the parent is sent again.
+  const parentsOfChanged = new Set(
+    threads.flatMap((thread) =>
+      thread.parent && thread.archivedAt === null && previous.threads.get(thread.id)?.thread !== thread
+        ? [thread.parent.threadId]
+        : []
+    )
+  )
   for (const thread of threads) {
     if (thread.archivedAt !== null || thread.schedule?.role === 'improve') continue
     const pending = approvals[thread.id] ?? NO_APPROVALS
@@ -460,7 +474,11 @@ const diffPublished = (
     const beforeQuestions = previous.questions.get(thread.id) ?? NO_QUESTIONS
     const snoozeEnded =
       before?.summary.status === 'snoozed' && thread.snoozedUntil !== null && thread.snoozedUntil <= now
-    const unchanged = before?.thread === thread && beforeApprovals === pending && beforeQuestions === asked
+    const unchanged =
+      before?.thread === thread &&
+      beforeApprovals === pending &&
+      beforeQuestions === asked &&
+      !parentsOfChanged.has(thread.id)
     if (before && unchanged && !snoozeEnded) {
       next.threads.set(thread.id, before)
     } else {

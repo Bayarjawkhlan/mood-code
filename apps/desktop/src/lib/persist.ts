@@ -11,6 +11,7 @@ import {
 } from '@/features/memory/store'
 import { hydrateProviders, initProviders, providersSnapshot, useProviders } from '@/features/models/store'
 import { parseChoice } from '@/features/models/utils'
+import { parseThreadParent } from '@/features/orchestration/views'
 import { hydratePlugins, pluginsSnapshot, usePlugins } from '@/features/plugins/store'
 import { hydrateReviewNotes, reviewNotesSnapshot, useReviewNotes } from '@/features/review-notes/store'
 import { RIGHT_SIDEBAR_TABS } from '@/features/right-sidebar/constants'
@@ -221,7 +222,8 @@ const parseItem = (raw: unknown): ChatItem | null => {
         messageId: stringOr(raw.messageId, null),
         fileSnapshot: parseFileSnapshot(raw),
         ...(raw.handoff === true && { handoff: true }),
-        ...(raw.beforeHandoff === true && { beforeHandoff: true })
+        ...(raw.beforeHandoff === true && { beforeHandoff: true }),
+        ...(raw.wake === true && { wake: true })
       }
     case 'assistant':
       return { id, kind: 'assistant', text: stringOr(raw.text, '') }
@@ -254,6 +256,17 @@ const parseItem = (raw: unknown): ChatItem | null => {
     case 'handoff':
       return typeof raw.text === 'string'
         ? { id, kind: 'handoff', text: raw.text, target: stringOr(raw.target, ''), sendAt: numberOr(raw.sendAt, null) }
+        : null
+    case 'threadResult':
+      return typeof raw.threadId === 'string' && typeof raw.text === 'string'
+        ? {
+            id,
+            kind: 'threadResult',
+            threadId: raw.threadId,
+            title: stringOr(raw.title, ''),
+            text: raw.text,
+            delivered: raw.delivered !== false
+          }
         : null
     case 'memory': {
       const change = parseMemoryChange(raw.change)
@@ -327,6 +340,8 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     ...parseLimit(raw.limit),
     ...parseFallback(raw.fallback),
     ...parsePullRequests(raw.pullRequests),
+    ...parseThreadParent(raw.parent),
+    ...(raw.wakeOnResults === false && { wakeOnResults: false }),
     queue: parseList(raw.queue, parseQueued),
     unread: raw.unread === true,
     items: parseList(raw.items, parseItem),

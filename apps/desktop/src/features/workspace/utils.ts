@@ -209,6 +209,14 @@ export const runningSubagents = (thread: Pick<Thread, 'subThreads'>) =>
 export const subagentsRunningLabel = (count: number) =>
   plural(count, { one: '# subagent running', other: '# subagents running' })
 
+export const helpersRunningLabel = (subagents: number, subThreads: number) => {
+  const threads = plural(subThreads, { one: '# sub-thread running', other: '# sub-threads running' })
+  if (subThreads === 0) return subagentsRunningLabel(subagents)
+  if (subagents === 0) return threads
+  const agents = subagentsRunningLabel(subagents)
+  return t`${agents}, ${threads}`
+}
+
 export const projectInitials = (name: string) => {
   const words = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
   if (words.length >= 2) return `${words[0]?.[0] ?? ''}${words[1]?.[0] ?? ''}`.toUpperCase()

@@ -79,6 +79,72 @@ export type WorktreeState = { exists: boolean; uncommitted: number; unmerged: nu
 
 export type WorktreeMergeResult = { base: string; commit: string }
 
+// `base` is what the sub-thread's branch merges into: the parent's branch, or its commit on a detached HEAD.
+export type SubWorktree = CreatedWorktree & { base: string }
+
+export type MergedIntoParent = { files: number }
+
+export type SubThreadWorkspace = 'own' | 'shared'
+
+// Mirrors `orchestration::policy`.
+export type ProviderReason =
+  | { kind: 'parent' }
+  | { kind: 'namedInPrompt'; word: string }
+  | { kind: 'otherProvidersAllowed' }
+
+export type AccountReason =
+  | { kind: 'onlyAccount' }
+  | { kind: 'mostRoom'; fiveHourLeft: number | null; weeklyLeft: number | null }
+
+export type PickReason = { provider: ProviderReason; account: AccountReason }
+
+export type SubThreadPlanRequest = {
+  parentInstanceId: string
+  parentKind: AgentKind
+  parentAccess: Access
+  parentDepth: number
+  running: number
+  limits: { maxRunning: number; maxDepth: number; otherProviders: boolean }
+  workspace: SubThreadWorkspace
+  hint: string | null
+  latestPrompt: string
+  accounts: Array<{ instanceId: string; kind: AgentKind; windows: Array<UsageWindow> }>
+  now: number
+}
+
+export type SubThreadPlan =
+  | {
+      type: 'start'
+      instanceId: string
+      kind: AgentKind
+      reason: PickReason
+      access: Access
+      depth: number
+      queued: boolean
+    }
+  | { type: 'refused'; reason: string }
+
+type SubThreadOutcome = 'done' | 'failed' | 'stopped'
+
+export type SubThreadResultRequest = {
+  threadId: string
+  title: string
+  outcome: SubThreadOutcome
+  reply: string | null
+  parentRunning: boolean
+  wake: boolean
+}
+
+type SubThreadWake = 'now' | 'afterTurn' | 'off'
+
+export type SubThreadResultPost = { text: string; wake: SubThreadWake }
+
+type ThreadToolName = 'thread_create' | 'thread_send' | 'thread_read' | 'thread_wait' | 'thread_list'
+
+export type ThreadToolCall = { callId: number; threadId: string; tool: ThreadToolName; args: unknown }
+
+export type ThreadToolReply = { text: string; isError: boolean }
+
 export type WorktreeEntry = {
   path: string
   branch: string | null
@@ -572,6 +638,8 @@ export type OpenSessionRequest = {
   memory: MemoryRequest | null
   // Whether the thread's agent gets the simulator tools; Rust also checks that Xcode or the Android SDK is there.
   simulators: boolean
+  // Whether the thread's agent gets the thread tools (thread_create, thread_send, thread_read, thread_wait, thread_list).
+  threads: boolean
 }
 
 type MemoryProject = { name: string; path: string }
@@ -1098,6 +1166,17 @@ export const ipc = {
   worktreeCleanup: (root: string, worktrees: Array<string>, mergedOnly: boolean) =>
     invoke<Array<string>>('worktree_cleanup', { root, worktrees, mergedOnly }),
   worktreeState: (path: string, base: string | null) => invoke<WorktreeState>('worktree_state', { path, base }),
+  // A worktree for a sub-thread from a snapshot of its parent's folder, uncommitted and untracked work included.
+  worktreeFromParent: (
+    parent: string,
+    projectId: string,
+    subThreadId: string,
+    branch: string,
+    location: string | null
+  ) => invoke<SubWorktree>('worktree_from_parent', { parent, projectId, subThreadId, branch, location }),
+  // Applies the sub-thread's changes since its start (or its last merge) to the parent's folder, uncommitted.
+  worktreeMergeIntoParent: (parent: string, path: string, subThreadId: string) =>
+    invoke<MergedIntoParent>('worktree_merge_into_parent', { parent, path, subThreadId }),
   worktreeMerge: (root: string, path: string, branch: string, base: string, squash: boolean, message: string) =>
     invoke<WorktreeMergeResult>('worktree_merge', { root, path, branch, base, squash, message }),
   // Without `force` a worktree with uncommitted changes is refused; the branch goes only when it is merged.
@@ -1393,6 +1472,14 @@ export const ipc = {
     return invoke<void>('remote_attach', { onMessage: channel })
   },
   remoteReply: (dispatchId: number, outcome: Outcome) => invoke<void>('remote_reply', { dispatchId, outcome }),
+  threadsAttach: (onCall: (call: ThreadToolCall) => void) => {
+    const channel = new Channel<ThreadToolCall>()
+    channel.onmessage = onCall
+    return invoke<void>('threads_attach', { onCall: channel })
+  },
+  threadsReply: (callId: number, reply: ThreadToolReply) => invoke<void>('threads_reply', { callId, reply }),
+  threadsPlan: (request: SubThreadPlanRequest) => invoke<SubThreadPlan>('threads_plan', { request }),
+  threadsResult: (request: SubThreadResultRequest) => invoke<SubThreadResultPost>('threads_result', { request }),
   remotePublish: (events: Array<RemoteEvent>) => invoke<void>('remote_publish', { events }),
   remoteFileList: (root: string, path: string) => invoke<Outcome>('remote_file_list', { root, path }),
   remoteFileRead: (root: string, path: string, maxBytes: number | null) =>

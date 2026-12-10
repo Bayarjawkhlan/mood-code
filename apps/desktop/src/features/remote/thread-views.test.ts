@@ -35,6 +35,25 @@ describe('turnSubThreads', () => {
     expect(turnSubThreads({ turnStartedAt: TURN, subThreads })).toEqual({ running: 1, started: 1 })
   })
 
+  it('adds the sub-threads the turn started', () => {
+    const child = {
+      lastTurnStatus: null,
+      parent: {
+        threadId: 'p',
+        depth: 1,
+        workspace: 'own',
+        reason: { provider: { kind: 'parent' }, account: { kind: 'onlyAccount' } }
+      }
+    } as const
+    const children = [
+      { ...child, createdAt: TURN + 5, turnStartedAt: TURN + 5 },
+      { ...child, createdAt: TURN + 6, turnStartedAt: null, lastTurnStatus: 'done' },
+      { ...child, createdAt: TURN - 5, turnStartedAt: TURN }
+    ] as const
+    expect(turnSubThreads({ turnStartedAt: TURN, subThreads: [sub({})] }, children)).toEqual({ running: 2, started: 3 })
+    expect(turnSubThreads({ turnStartedAt: TURN, subThreads: [] }, children)).toEqual({ running: 1, started: 2 })
+  })
+
   it('is null without a turn or when the turn started nothing', () => {
     expect(turnSubThreads({ turnStartedAt: null, subThreads: [sub({ status: 'done' })] })).toBeNull()
     expect(turnSubThreads({ turnStartedAt: TURN, subThreads: [sub({ createdAt: TURN - 5 })] })).toBeNull()

@@ -72,6 +72,8 @@ const transcriptOf = (items: ReadonlyArray<ChatItem>) => {
           return [`(tool ${item.name}: ${item.detail})`]
         case 'questions':
           return [`(questions)\n${questionsSummary(item.questions, item.answers)}`]
+        case 'threadResult':
+          return [`(sub-thread result)\n${item.text}`]
         case 'notice':
         case 'subThread':
         case 'memory':

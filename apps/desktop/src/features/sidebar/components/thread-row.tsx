@@ -10,6 +10,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useEnvironments } from '@/features/environments/store'
 import { isConnected, withEnvironment } from '@/features/environments/utils'
+import { SubThreadOrigin } from '@/features/orchestration/components/sub-thread-origin'
+import { isBusy } from '@/features/orchestration/views'
 import { PrThreadBadge } from '@/features/pull-requests/components/pr-thread-badge'
 import { latestPullRequest } from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
@@ -23,12 +25,12 @@ import type { ParkedBucket, Thread } from '@/features/workspace/types'
 import {
   activityTime,
   formatDuration,
+  helpersRunningLabel,
   lastActivityAt,
   runningSubagents,
   setThreadPinned,
   settleThread,
-  snoozeThread,
-  subagentsRunningLabel
+  snoozeThread
 } from '@/features/workspace/utils'
 import { WorktreeBadge } from '@/features/worktrees/components/worktree-badge'
 import { useDateFormat } from '@/lib/dates'
@@ -53,9 +55,9 @@ import { ThreadHoverCard } from './thread-hover-card'
 const useThreadProject = (thread: Thread) =>
   useWorkspace((state) => state.projects.find((project) => project.id === thread.projectId) ?? null)
 
-type ThreadRowProps = { thread: Thread; now: number }
+type ThreadRowProps = { thread: Thread; now: number; depth?: number }
 
-export const ThreadRow = memo(({ thread, now }: ThreadRowProps) => {
+export const ThreadRow = memo(({ thread, now, depth = 0 }: ThreadRowProps) => {
   const params = useParams({ strict: false })
   const { t } = useLingui()
 
@@ -75,6 +77,10 @@ export const ThreadRow = memo(({ thread, now }: ThreadRowProps) => {
     thread.environmentId !== undefined &&
     !isConnected(environments.find((environment) => environment.id === thread.environmentId)?.status)
   const subagents = runningSubagents(thread)
+  const subThreads = useWorkspace(
+    (state) => state.threads.filter((item) => item.parent?.threadId === thread.id && isBusy(item)).length
+  )
+  const helpers = subagents + subThreads
   const pullRequest = isGithubOn ? latestPullRequest(thread) : null
   return (
     <ThreadContextMenu thread={thread}>
@@ -84,12 +90,13 @@ export const ThreadRow = memo(({ thread, now }: ThreadRowProps) => {
           isActive && 'bg-sidebar-accent hover:bg-sidebar-accent',
           isOffline && 'opacity-60'
         )}
+        style={depth > 0 ? { marginLeft: `${Math.min(depth, 4) * 0.875}rem` } : undefined}
       >
         <ThreadHoverCard thread={thread} project={project}>
           <Link
             to='/threads/$threadId'
             params={{ threadId: thread.id }}
-            aria-label={threadRowLabel(thread, projectName, now)}
+            aria-label={threadRowLabel(thread, projectName, now, subThreads)}
             draggable={false}
             onPointerDown={handleDragStart}
             className='absolute inset-0 rounded-lg focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none'
@@ -98,7 +105,15 @@ export const ThreadRow = memo(({ thread, now }: ThreadRowProps) => {
         <div className='pointer-events-none flex h-4.5 items-center gap-1.5 text-[0.75rem] text-muted-foreground'>
           <ProjectAvatar project={project} size='sm' />
           {thread.pinnedAt !== null ? <UnpinButton threadId={thread.id} /> : null}
-          <span className='min-w-0 flex-1 truncate'>{projectName}</span>
+          {thread.parent ? (
+            <SubThreadOrigin
+              parent={thread.parent}
+              instanceId={thread.choice?.instanceId ?? null}
+              agent={thread.agent}
+            />
+          ) : (
+            <span className='min-w-0 flex-1 truncate'>{projectName}</span>
+          )}
           {thread.worktree ? <WorktreeBadge worktree={thread.worktree} className='max-w-28' /> : null}
           {isOffline ? (
             <span className='flex shrink-0 items-center gap-0.5'>
@@ -129,14 +144,14 @@ export const ThreadRow = memo(({ thread, now }: ThreadRowProps) => {
             )}
           </span>
           {pullRequest ? <PrThreadBadge pullRequest={pullRequest} /> : null}
-          {subagents > 0 ? (
-            <IconTooltip label={subagentsRunningLabel(subagents)}>
+          {helpers > 0 ? (
+            <IconTooltip label={helpersRunningLabel(subagents, subThreads)}>
               <span
                 aria-hidden
                 className='pointer-events-auto relative flex shrink-0 items-center gap-0.5 tabular-nums'
               >
                 <BotIcon className='size-3.5' />
-                {subagents}
+                {helpers}
               </span>
             </IconTooltip>
           ) : null}

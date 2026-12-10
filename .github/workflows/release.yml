@@ -2,14 +2,45 @@ name: Release
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: [apps/desktop/src-tauri/tauri.conf.json]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  version:
+    name: Check for a new version
+    runs-on: ubuntu-latest
+    # Draft releases are only listed for tokens with write access.
+    permissions:
+      contents: write
+    outputs:
+      release: ${{ steps.check.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # A draft release has no git tag yet, so the release list is checked as well as the tags.
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          tag="v$(jq -r .version apps/desktop/src-tauri/tauri.conf.json)"
+          if [ "$EVENT" = workflow_dispatch ]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          elif gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name' | grep -qx "$tag" \
+            || git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "$tag already has a release, so nothing is built."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: version
+    if: needs.version.outputs.release == 'true'
     permissions:
       contents: write
     strategy:

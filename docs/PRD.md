@@ -312,7 +312,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   downloads it with progress and restarts into it. With automatic checks on, a found update downloads in the
   background at once; the activity bar's update item shows the progress, then a restart icon whose popover has the
   version, What's new, Restart now and Skip this version (spec `desktop/ui/0009`, replacing the "is available"
-  toast). `pnpm release` tags a version; a workflow builds draft releases for
+  toast). `pnpm release` opens a version bump pull request; merging it makes a workflow build draft releases for
   macOS, Windows and Linux ([release.md](../apps/desktop/docs/knowledge/release.md)).
 
 - **Phone remote** (spec `desktop/0021`): Settings → Devices turns on an encrypted WebSocket server (off by default),

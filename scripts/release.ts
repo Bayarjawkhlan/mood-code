@@ -23,7 +23,10 @@ const fail = (message: string): never => {
   process.exit(1)
 }
 
-const git = (...args: Array<string>) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim()
+const run = (command: string, args: Array<string>) =>
+  execFileSync(command, args, { cwd: ROOT, encoding: 'utf8' }).trim()
+
+const git = (...args: Array<string>) => run('git', args)
 
 const read = (file: string) => readFileSync(path.join(ROOT, file), 'utf8')
 
@@ -49,26 +52,47 @@ const main = () => {
   const branch = git('rev-parse', '--abbrev-ref', 'HEAD')
   if (branch !== 'main') fail(`releases are cut from main, but this is ${branch}.`)
   if (git('status', '--porcelain') !== '') fail('the working tree has uncommitted changes. Commit or stash them first.')
+  git('fetch', '--quiet', 'origin', 'main')
+  if (git('rev-parse', 'HEAD') !== git('rev-parse', 'origin/main'))
+    fail('main is not in sync with origin/main. Pull first.')
 
   const current = (JSON.parse(read(FILES[0].file)) as { version: string }).version
   const version = nextVersion(current, wanted)
   if (version === current) fail(`the version is already ${version}.`)
   const tag = `v${version}`
-  if (git('tag', '--list', tag) !== '') fail(`the tag ${tag} already exists.`)
+  if (git('ls-remote', '--tags', 'origin', `refs/tags/${tag}`) !== '') fail(`the tag ${tag} already exists.`)
+  const branchName = `release/${tag}`
+  if (git('ls-remote', '--heads', 'origin', branchName) !== '')
+    fail(`the branch ${branchName} already exists on origin.`)
 
+  git('switch', '--create', branchName)
   for (const { file, pattern } of FILES) {
     const text = read(file)
     if (!pattern.test(text)) fail(`could not find the version in ${file}.`)
     writeFileSync(path.join(ROOT, file), text.replace(pattern, `$1${version}`))
   }
 
+  // The PR title becomes the squash commit, and pr-title.yml allows no `release` scope.
+  const title = `chore: release ${tag}`
   git('add', ...FILES.map(({ file }) => file))
-  git('commit', '--message', `chore(release): ${tag}`)
-  git('tag', '--annotate', tag, '--message', tag)
+  git('commit', '--message', title)
+  git('push', '--set-upstream', 'origin', branchName)
+  const url = run('gh', [
+    'pr',
+    'create',
+    '--base',
+    'main',
+    '--head',
+    branchName,
+    '--title',
+    title,
+    '--body',
+    `Bumps the desktop app from ${current} to ${version}. Merging it starts the Release workflow, which tags ${tag} and drafts the release.`
+  ])
+  git('switch', 'main')
 
-  console.log(`Released ${current} → ${version}: committed "chore(release): ${tag}" and tagged ${tag}.`)
-  console.log('Nothing was pushed. To build the release, push the commit and the tag:')
-  console.log(`  git push origin main ${tag}`)
+  console.log(`Opened ${url} to release ${current} → ${version}.`)
+  console.log('Merge it to build the release, then publish the draft on the Releases page.')
 }
 
 main()

@@ -36,7 +36,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   place are remembered. Settings and keybindings changed in either window apply in both, and Settings always open in
   the main window, which alone saves the app state; a file saved in one window reloads in the other when its buffer
   is clean. Its sidebar opens on the side set in Settings → Editor (left by default); ⌃⌘B, the View menu or the
-  palette moves it to the other side in that window.
+  palette moves it to the other side in that window. ⌘W with the editor focused closes the active tab, then the
+  empty editor group, and once no tab is left the window itself (asking about unsaved files as any close does); a
+  focused terminal keeps ⌘W for Kill terminal (spec `desktop/0065`).
 - **Active project**: the project of the last focused split, or the one picked at the top of the right sidebar. It
   drives ⌘B (right sidebar Files), the terminal folder, terminal tabs and the new-thread palette.
 - **Project icons**: adding a project scans its folder (bounded depth, entries and time) for a favicon, app icon,

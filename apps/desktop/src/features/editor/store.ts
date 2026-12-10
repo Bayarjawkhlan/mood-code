@@ -32,6 +32,7 @@ type EditorStore = {
   reopenClosed: () => void
   setActive: (groupId: string, tabId: string) => void
   focusGroup: (groupId: string) => void
+  closeGroup: (groupId: string) => void
   setDirty: (id: string, isDirty: boolean) => void
   setClosing: (closing: CloseRequest | null) => void
   setQuickOpen: (open: boolean) => void
@@ -208,6 +209,15 @@ export const useEditor = create<EditorStore>()((set, get) => ({
         group.id === groupId && tabIn(group, tabId) ? { ...group, activeId: tabId } : group
       )
       return settle(groups, groupId)
+    }),
+  closeGroup: (groupId) =>
+    set((state) => {
+      const target = state.groups.find((group) => group.id === groupId)
+      if (!target || target.tabs.length > 0 || state.groups.length < 2) return state
+      return settle(
+        state.groups.filter((group) => group !== target),
+        state.focusedGroupId
+      )
     }),
   focusGroup: (groupId) => set((state) => (state.focusedGroupId === groupId ? state : settle(state.groups, groupId))),
   setDirty: (id, isDirty) =>

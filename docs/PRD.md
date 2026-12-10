@@ -63,12 +63,25 @@ Chromium runtimes. One Tauri app cuts that memory.
   time, soonest first). Archived threads leave the list and are restored or deleted from
   Settings → Archive (spec `desktop/0015`). Drag a thread to a split's left or right edge to open it in a new split
   there, or onto a split to show it there (desktop/ui/0006).
-  Long-lived CLI connections, queue, rewind and fork, side questions, per-thread model and effort. Messages and the
+  Long-lived CLI connections, queue, rewind and fork, side questions, per-thread model and effort. Before every turn
+  Mood Code saves a turn snapshot of the thread's git folder (ADR 0020, spec `desktop/0067`): the files, untracked
+  ones included, in a hidden ref `refs/mood/<thread>/turn-<N>`, without touching the index, HEAD or branch; untracked
+  files over 20 MB are left out and the turn says so. A prompt's **Rewind and restore files** opens a dialog whose
+  **Restore files** box (checked) also resets the folder to that turn's snapshot (files created since are removed,
+  git-ignored files stay); **Roll back to start** in the thread card and the thread's right-click menu does the same
+  for the first prompt. Agents that cannot rewind their chat get **Restore files** only. Both are refused while a turn
+  runs; snapshots are deleted with the thread or its worktree. Messages and the
   composer share one centred column per split; the thread's card (project, Project settings, Fork, branch, Commit &
   push, Pull requests, changes) floats beside the chat in its split whenever it fits, else the split header's Thread
   actions button opens it as a popover (specs `desktop/0026`, `desktop/0037`, `desktop/ui/0009`). A Claude or Codex
   turn stopped by a usage limit shows when the limit resets; the thread can resume on its own a minute after, and
-  can snooze until then (spec `desktop/0018`).
+  can snooze until then (spec `desktop/0018`). With a fallback chain set, the thread instead moves to the next account
+  with room and continues: another account of the same CLI resumes the same session from a copy of its session file,
+  another CLI starts from an editable hand-off (every prompt, the last three replies, the files changed since the
+  start point, the interrupted prompt) that sends itself after 30 s when nobody is watching. A line such as
+  "Switched to Claude (Personal) · Opus 5.5 High" marks the move; the thread returns to its first account at the next
+  prompt once that one resets when the move is lossless, else a chip offers "Claude (Work) has room again · Switch
+  back" (spec `desktop/0069`).
 - **Inbox** (spec `desktop/0051`): the activity bar's Inbox icon (its badge counts Needs you plus unread), ⌥⌘2 or
   Go → Inbox switch the left sidebar to a list of, across every project and environment, **Needs you** (approvals,
   the agent's questions, failed turns not yet opened), **Working** and **Done, unread**. A row shows the project,
@@ -270,7 +283,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   confirmations, hold ⌘Q to quit, keep this Mac awake while agents are working (off by default; `caffeinate -i` while
   any local thread or schedule run is in a turn, released when all are idle or on quit, also a switch in the
   activity bar's ⋯ More menu, which shows a dot while it holds, spec `desktop/0054`); Threads holds new thread defaults (agent,
-  model, effort, a fallback model for an account out of usage, access, project), snooze options, usage limit resume
+  model, effort, access, project), snooze options, the fallback chain (an ordered list of accounts a thread moves
+  along at a usage limit, each at its default or a picked model; a new thread whose account is out of usage starts on
+  the first one with room), usage limit resume
   and auto-settle (days, keep unread threads); Usage shows each account's limits as remaining or used; a Projects
   page per project (short name, colour, icon, pin, archive, defaults, scripts, terminal history, memory, remove).
   Searching "formatters" offers a link to the Plugins page, where formatters now live.
@@ -409,13 +424,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   is on) is copied to `~/.mood-code/mirrors/<project id>` there with rsync over SSH; the agent runs in that copy with
   the other computer's account, streaming, approvals and Questions as usual. After the turn (or Stop) the changed,
   created and deleted files come back; a file that also changed here keeps this Mac's version, and the notice lists
-  it with **Compare** against the agent's copy. Git stays on this Mac, and "Revert files too" undoes what came back.
+  it with **Compare** against the agent's copy. Git stays on this Mac, and Restore files undoes what came back.
   If the environment drops mid-turn nothing is applied and the notice offers **Run on This Mac**. Pairing-link
   environments are listed but need SSH for now. The phone's thread composer has the same choice in a native menu,
   and its environment filter counts a thread where it runs.
-- **Worktree per thread** (spec `desktop/0053`): the new-thread composer's folder button picks **Current checkout** or
-  **New worktree** with a base branch (default the checked-out one); Settings → Projects → Worktrees sets the default
-  and an optional setup command. On the first send Mood Code runs `git worktree add` under
+- **Worktree per thread** (specs `desktop/0053`, `desktop/0067`): every new thread in a git project starts in its own
+  worktree by default; the new-thread composer's folder button can still pick **Current checkout** or **New worktree**
+  with a base branch (default the checked-out one). Settings → Projects → Worktrees lets a project opt out and holds an
+  optional setup command; a project whose last thread ran on an environment and a folder that is not a git repository
+  keep Current checkout. On the first send Mood Code runs `git worktree add` under
   `<app data>/worktrees/<project id>/<slug>` on a new branch `mood/<slug>`, copies the git-ignored files that match the
   project's `.worktreeinclude` (gitignore syntax, default `.env*`), and runs the setup command in a terminal tab. The
   thread's agent, terminals, Files tree, Git tab, Quick Open and editor then use the worktree. The thread row and
@@ -431,10 +448,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   location (a folder; empty is `<app data>/worktrees`; existing worktrees stay put and are still listed). Start from
   remote (on): fetch the base branch's remote (its upstream, or `origin`) with a 30 s limit and branch from its tip,
   falling back to the local branch quietly without a remote or offline. Branch prefix (default `mood/`, empty for
-  none; the folder is named after the branch's last part). Cleanup, all off: delete a worktree when its thread is
-  deleted (unless another thread uses it); delete worktrees whose branch is merged into the default branch, locally
-  or on `origin` (a branch that never moved is not counted as merged); delete worktrees whose threads have been
-  inactive for N days (default 30). The last two run at launch, hourly and when switched on, skip running threads, and
+  none; the folder is named after the branch's last part). Cleanup: delete a worktree when its thread is deleted
+  (unless another thread uses it; on); delete worktrees whose branch is merged into the default branch, locally or on
+  `origin` (a branch that never moved is not counted as merged; on); delete worktrees whose threads have been
+  inactive for N days (default 30; off). Deleting a worktree deletes its threads' turn snapshots. The last two run at launch, hourly and when switched on, skip running threads, and
   never delete a worktree with uncommitted changes (checked right before) or a branch.
 
 - **Saved prompts removed** (spec `desktop/0059`, superseding `desktop/0052`): there is no Saved prompts section, `/`

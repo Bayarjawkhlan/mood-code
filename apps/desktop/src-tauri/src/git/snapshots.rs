@@ -1,40 +1,69 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use crate::error::{AppError, AppResult, blocking};
 use crate::git::source_control::GitProbe;
 
-const REF_ROOT: &str = "refs/mood-code/checkpoints";
+const REF_ROOT: &str = "refs/mood";
+// Before turn snapshots, prompts were snapshotted under their message id; those refs stay restorable.
+const LEGACY_REF_ROOT: &str = "refs/mood-code/checkpoints";
 const GITLINK_MODE: &str = "160000";
+// Large untracked files (build output, datasets, videos) would bloat `.git` on every turn.
+const MAX_UNTRACKED_BYTES: u64 = 20 * 1024 * 1024;
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum SnapshotRef {
+    Turn { turn: u32 },
+    Checkpoint { turn_id: String },
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SkippedFile {
+    path: String,
+    bytes: u64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TakenSnapshot {
+    skipped: Vec<SkippedFile>,
+}
 
 #[tauri::command]
-pub async fn checkpoint_create(
+pub async fn snapshot_take(
     root: String,
     thread_id: String,
-    turn_id: String,
+    turn: u32,
     probe: State<'_, GitProbe>,
-) -> AppResult<Option<String>> {
+) -> AppResult<Option<TakenSnapshot>> {
     if !probe.is_ready().await {
         return Ok(None);
     }
-    blocking(move || create(Path::new(&root), &thread_id, &turn_id)).await
+    blocking(move || take(Path::new(&root), &thread_id, turn)).await
 }
 
 #[tauri::command]
-pub async fn checkpoint_restore(
+pub async fn snapshot_restore(
     root: String,
     thread_id: String,
-    turn_id: String,
+    snapshot: SnapshotRef,
     probe: State<'_, GitProbe>,
 ) -> AppResult<()> {
     probe.require().await?;
-    blocking(move || restore(Path::new(&root), &thread_id, &turn_id)).await
+    blocking(move || restore(Path::new(&root), &thread_id, &snapshot)).await
 }
 
 #[tauri::command]
-pub async fn checkpoints_prune(
+pub async fn snapshots_prune(
     root: String,
     thread_id: String,
     probe: State<'_, GitProbe>,
@@ -51,6 +80,11 @@ struct Repo {
     // Pathspec for the project folder relative to the top level, so a project inside a larger repo
     // never snapshots or restores files outside itself.
     scope: String,
+}
+
+struct Tree {
+    id: String,
+    skipped: Vec<SkippedFile>,
 }
 
 impl Repo {
@@ -144,7 +178,7 @@ impl Repo {
 
     // Starts from a copy of the user's index so `git add` can skip unchanged files by their stat data;
     // the copy is the only index git writes to. Falls back to an empty index if the copy is unusable.
-    fn snapshot_tree(&self) -> AppResult<String> {
+    fn snapshot_tree(&self) -> AppResult<Tree> {
         let dir = tempfile::tempdir()?;
         let index = dir.path().join("index");
         let real_index = self.git_dir.join("index");
@@ -157,10 +191,67 @@ impl Repo {
         self.write_tree(&index)
     }
 
-    fn write_tree(&self, index: &Path) -> AppResult<String> {
-        self.run(Some(index), &["add", "-A", "--", &self.scope])?;
-        Ok(self.run(Some(index), &["write-tree"])?.trim().to_string())
+    fn write_tree(&self, index: &Path) -> AppResult<Tree> {
+        let skipped = self.large_untracked(index)?;
+        // Pathspec magic needs GIT_LITERAL_PATHSPECS off; every path is still matched literally.
+        // A literal "." matches nothing under `top`; the empty path is the whole tree.
+        let scope = if self.scope == "." { "" } else { &self.scope };
+        let mut pathspecs = format!(":(top,literal){scope}\0").into_bytes();
+        for file in &skipped {
+            pathspecs
+                .extend_from_slice(format!(":(top,exclude,literal){}\0", file.path).as_bytes());
+        }
+        let mut add = self.git(Some(index));
+        add.env_remove("GIT_LITERAL_PATHSPECS").args([
+            "add",
+            "-A",
+            "--pathspec-from-file=-",
+            "--pathspec-file-nul",
+        ]);
+        run_piped(add, "add", &pathspecs)?;
+        let id = self.run(Some(index), &["write-tree"])?.trim().to_string();
+        Ok(Tree { id, skipped })
     }
+
+    fn large_untracked(&self, index: &Path) -> AppResult<Vec<SkippedFile>> {
+        let listed = self.run(
+            Some(index),
+            &[
+                "ls-files",
+                "--others",
+                "--exclude-standard",
+                "-z",
+                "--",
+                &self.scope,
+            ],
+        )?;
+        let mut skipped: Vec<SkippedFile> = listed
+            .split('\0')
+            .filter(|path| !path.is_empty())
+            .filter_map(|path| {
+                let metadata = std::fs::symlink_metadata(self.toplevel.join(path)).ok()?;
+                (metadata.is_file() && metadata.len() > MAX_UNTRACKED_BYTES).then(|| SkippedFile {
+                    path: path.to_string(),
+                    bytes: metadata.len(),
+                })
+            })
+            .collect();
+        skipped.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok(skipped)
+    }
+}
+
+fn run_piped(mut command: Command, name: &str, input: &[u8]) -> AppResult<String> {
+    use std::io::Write;
+    let mut child = command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin.write_all(input)?;
+    }
+    checked(&[name], child.wait_with_output()?)
 }
 
 fn checked(args: &[&str], output: Output) -> AppResult<String> {
@@ -175,12 +266,14 @@ fn checked(args: &[&str], output: Output) -> AppResult<String> {
     )))
 }
 
-fn checkpoint_ref(thread_id: &str, turn_id: &str) -> AppResult<String> {
-    Ok(format!(
-        "{REF_ROOT}/{}/{}",
-        ref_component(thread_id)?,
-        ref_component(turn_id)?
-    ))
+fn snapshot_ref(thread_id: &str, snapshot: &SnapshotRef) -> AppResult<String> {
+    let thread = ref_component(thread_id)?;
+    Ok(match snapshot {
+        SnapshotRef::Turn { turn } => format!("{REF_ROOT}/{thread}/turn-{turn}"),
+        SnapshotRef::Checkpoint { turn_id } => {
+            format!("{LEGACY_REF_ROOT}/{thread}/{}", ref_component(turn_id)?)
+        }
+    })
 }
 
 fn ref_component(value: &str) -> AppResult<&str> {
@@ -194,22 +287,23 @@ fn ref_component(value: &str) -> AppResult<&str> {
     if valid {
         Ok(value)
     } else {
-        Err(AppError::msg(format!("Invalid checkpoint id: {value}")))
+        Err(AppError::msg(format!("Invalid snapshot id: {value}")))
     }
 }
 
-fn create(root: &Path, thread_id: &str, turn_id: &str) -> AppResult<Option<String>> {
-    let reference = checkpoint_ref(thread_id, turn_id)?;
+fn take(root: &Path, thread_id: &str, turn: u32) -> AppResult<Option<TakenSnapshot>> {
+    let reference = snapshot_ref(thread_id, &SnapshotRef::Turn { turn })?;
     let Some(repo) = Repo::open(root)? else {
         return Ok(None);
     };
     let tree = repo.snapshot_tree()?;
+    let message = format!("mood-code turn {turn}");
     let mut args = vec![
         "commit-tree",
         "--no-gpg-sign",
-        tree.as_str(),
+        tree.id.as_str(),
         "-m",
-        "mood-code checkpoint",
+        message.as_str(),
     ];
     let head = repo.head();
     if let Some(head) = head.as_deref() {
@@ -226,11 +320,13 @@ fn create(root: &Path, thread_id: &str, turn_id: &str) -> AppResult<Option<Strin
         .output()?;
     let commit = checked(&args, output)?.trim().to_string();
     repo.run(None, &["update-ref", &reference, &commit])?;
-    Ok(Some(commit))
+    Ok(Some(TakenSnapshot {
+        skipped: tree.skipped,
+    }))
 }
 
-fn restore(root: &Path, thread_id: &str, turn_id: &str) -> AppResult<()> {
-    let reference = checkpoint_ref(thread_id, turn_id)?;
+fn restore(root: &Path, thread_id: &str, snapshot: &SnapshotRef) -> AppResult<()> {
+    let reference = snapshot_ref(thread_id, snapshot)?;
     let repo =
         Repo::open(root)?.ok_or_else(|| AppError::msg("This folder is not a git repository"))?;
     let target = repo
@@ -243,9 +339,10 @@ fn restore(root: &Path, thread_id: &str, turn_id: &str) -> AppResult<()> {
                 &format!("{reference}^{{tree}}"),
             ],
         )
-        .map_err(|_| AppError::msg("This checkpoint no longer exists"))?
+        .map_err(|_| AppError::msg("This snapshot no longer exists"))?
         .trim()
         .to_string();
+    // Untracked files over the size limit are left out of both trees, so a restore never touches them.
     let current = repo.snapshot_tree()?;
     let diff = repo.run(
         None,
@@ -254,7 +351,7 @@ fn restore(root: &Path, thread_id: &str, turn_id: &str) -> AppResult<()> {
             "-r",
             "-z",
             "--no-renames",
-            &current,
+            &current.id,
             &target,
             "--",
             &repo.scope,
@@ -307,6 +404,7 @@ fn prune(root: &Path, thread_id: &str) -> AppResult<()> {
             "for-each-ref",
             "--format=%(refname)",
             &format!("{REF_ROOT}/{thread}/"),
+            &format!("{LEGACY_REF_ROOT}/{thread}/"),
         ],
     )?;
     let commands: String = refs
@@ -319,6 +417,77 @@ fn prune(root: &Path, thread_id: &str) -> AppResult<()> {
     }
     repo.run_with_input(None, &["update-ref", "--stdin"], commands.as_bytes())?;
     Ok(())
+}
+
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum FileChange {
+    Added,
+    Modified,
+    Deleted,
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangedFile {
+    pub path: String,
+    pub change: FileChange,
+}
+
+// None when the folder is not a git repository or the thread has no start point (`turn-0`). Paths are relative
+// to the thread's folder; untracked files over the size limit are left out, as in every snapshot.
+pub fn changes_since_start(root: &Path, thread_id: &str) -> AppResult<Option<Vec<ChangedFile>>> {
+    let reference = snapshot_ref(thread_id, &SnapshotRef::Turn { turn: 0 })?;
+    let Some(repo) = Repo::open(root)? else {
+        return Ok(None);
+    };
+    let Ok(start) = repo.run(
+        None,
+        &[
+            "rev-parse",
+            "-q",
+            "--verify",
+            &format!("{reference}^{{tree}}"),
+        ],
+    ) else {
+        return Ok(None);
+    };
+    let current = repo.snapshot_tree()?;
+    let diff = repo.run(
+        None,
+        &[
+            "diff-tree",
+            "-r",
+            "-z",
+            "--no-renames",
+            start.trim(),
+            &current.id,
+            "--",
+            &repo.scope,
+        ],
+    )?;
+    let prefix = format!("{}/", repo.scope);
+    Ok(Some(
+        parse_raw_diff(&diff)
+            .into_iter()
+            .filter_map(|change| {
+                let kind = match (
+                    is_file_mode(&change.old_mode),
+                    is_file_mode(&change.new_mode),
+                ) {
+                    (false, true) => FileChange::Added,
+                    (true, false) => FileChange::Deleted,
+                    (true, true) => FileChange::Modified,
+                    (false, false) => return None,
+                };
+                let path = change
+                    .path
+                    .strip_prefix(&prefix)
+                    .map_or_else(|| change.path.clone(), str::to_string);
+                Some(ChangedFile { path, change: kind })
+            })
+            .collect(),
+    ))
 }
 
 #[derive(Debug, PartialEq)]
@@ -418,6 +587,10 @@ mod tests {
         dir
     }
 
+    fn turn(turn: u32) -> SnapshotRef {
+        SnapshotRef::Turn { turn }
+    }
+
     fn index_state(dir: &Path) -> (String, String, Vec<u8>) {
         (
             git(dir, &["diff", "--cached"]),
@@ -430,6 +603,13 @@ mod tests {
         fs::read_to_string(dir.join(name)).ok()
     }
 
+    fn snapshot_files(dir: &Path, reference: &str) -> Vec<String> {
+        git(dir, &["ls-tree", "-r", "--name-only", reference])
+            .lines()
+            .map(str::to_string)
+            .collect()
+    }
+
     fn round_trip(object_format: &str) {
         let dir = repo(object_format);
         let root = dir.path();
@@ -438,12 +618,14 @@ mod tests {
         fs::write(root.join("untracked.txt"), "untracked v1\n").unwrap();
         fs::write(root.join("ignored.log"), "log v1\n").unwrap();
         let head_before = git(root, &["rev-parse", "HEAD"]);
+        let branch_before = git(root, &["symbolic-ref", "HEAD"]);
         let index_before = index_state(root);
 
-        let commit = create(root, "s1", "t1").unwrap().unwrap();
-        let expected_len = if object_format == "sha256" { 64 } else { 40 };
-        assert_eq!(commit.len(), expected_len);
+        take(root, "s1", 0).unwrap().unwrap();
         assert_eq!(index_state(root), index_before);
+        assert_eq!(git(root, &["rev-parse", "HEAD"]), head_before);
+        assert_eq!(git(root, &["symbolic-ref", "HEAD"]), branch_before);
+        assert!(snapshot_files(root, "refs/mood/s1/turn-0").contains(&"untracked.txt".into()));
 
         fs::write(root.join("edited.txt"), "edited by agent\n").unwrap();
         fs::remove_file(root.join("removed.txt")).unwrap();
@@ -455,7 +637,7 @@ mod tests {
         fs::create_dir_all(root.join("build")).unwrap();
         fs::write(root.join("build/out.bin"), "artifact\n").unwrap();
 
-        restore(root, "s1", "t1").unwrap();
+        restore(root, "s1", &turn(0)).unwrap();
 
         assert_eq!(read(root, "kept.txt").as_deref(), Some("kept v1\n"));
         assert_eq!(read(root, "edited.txt").as_deref(), Some("edited staged\n"));
@@ -490,18 +672,106 @@ mod tests {
     }
 
     #[test]
-    fn checkpoint_parent_is_head_and_ref_is_written() {
+    fn restores_any_turn_not_just_the_start() {
         let dir = repo("sha1");
         let root = dir.path();
-        let commit = create(root, "s1", "t1").unwrap().unwrap();
+        take(root, "s1", 0).unwrap();
+        fs::write(root.join("turn1.txt"), "one\n").unwrap();
+        take(root, "s1", 1).unwrap();
+        fs::write(root.join("turn2.txt"), "two\n").unwrap();
+        fs::write(root.join("kept.txt"), "kept v2\n").unwrap();
+        take(root, "s1", 2).unwrap();
+        fs::write(root.join("turn3.txt"), "three\n").unwrap();
+
+        restore(root, "s1", &turn(1)).unwrap();
+        assert_eq!(read(root, "turn1.txt").as_deref(), Some("one\n"));
+        assert_eq!(read(root, "turn2.txt"), None);
+        assert_eq!(read(root, "turn3.txt"), None);
+        assert_eq!(read(root, "kept.txt").as_deref(), Some("kept v1\n"));
+
+        restore(root, "s1", &turn(2)).unwrap();
+        assert_eq!(read(root, "turn2.txt").as_deref(), Some("two\n"));
+        assert_eq!(read(root, "kept.txt").as_deref(), Some("kept v2\n"));
+
+        restore(root, "s1", &turn(0)).unwrap();
+        assert_eq!(read(root, "turn1.txt"), None);
+    }
+
+    #[test]
+    fn snapshot_parent_is_head_and_ref_is_per_turn() {
+        let dir = repo("sha1");
+        let root = dir.path();
+        take(root, "s1", 3).unwrap().unwrap();
+        let commit = git(root, &["rev-parse", "refs/mood/s1/turn-3"]);
         assert_eq!(
-            git(root, &["rev-parse", &format!("{commit}^")]),
+            git(root, &["rev-parse", &format!("{}^", commit.trim())]),
             git(root, &["rev-parse", "HEAD"])
         );
+    }
+
+    #[test]
+    fn skips_large_untracked_files_and_leaves_them_alone() {
+        let dir = repo("sha1");
+        let root = dir.path();
+        let big = vec![b'x'; (MAX_UNTRACKED_BYTES + 1) as usize];
+        fs::create_dir_all(root.join("data")).unwrap();
+        fs::write(root.join("data/big.bin"), &big).unwrap();
+        fs::write(root.join("small.txt"), "small\n").unwrap();
+        let objects_before = git(root, &["count-objects"]);
+
+        let taken = take(root, "s1", 0).unwrap().unwrap();
         assert_eq!(
-            git(root, &["rev-parse", "refs/mood-code/checkpoints/s1/t1"]).trim(),
-            commit
+            taken.skipped,
+            vec![SkippedFile {
+                path: "data/big.bin".into(),
+                bytes: MAX_UNTRACKED_BYTES + 1,
+            }]
         );
+        let files = snapshot_files(root, "refs/mood/s1/turn-0");
+        assert!(files.contains(&"small.txt".into()));
+        assert!(!files.contains(&"data/big.bin".into()));
+        let size_kb = |text: &str| -> u64 {
+            text.split(", ")
+                .nth(1)
+                .and_then(|part| part.split(' ').next())
+                .and_then(|n| n.parse().ok())
+                .unwrap_or(0)
+        };
+        assert!(size_kb(&git(root, &["count-objects"])) < size_kb(&objects_before) + 1024);
+
+        fs::write(root.join("later.txt"), "later\n").unwrap();
+        restore(root, "s1", &turn(0)).unwrap();
+        assert_eq!(read(root, "later.txt"), None);
+        assert_eq!(
+            fs::read(root.join("data/big.bin")).unwrap().len(),
+            big.len()
+        );
+    }
+
+    #[test]
+    fn exactly_the_limit_is_kept() {
+        let dir = repo("sha1");
+        let root = dir.path();
+        fs::write(
+            root.join("edge.bin"),
+            vec![b'y'; MAX_UNTRACKED_BYTES as usize],
+        )
+        .unwrap();
+        let taken = take(root, "s1", 0).unwrap().unwrap();
+        assert!(taken.skipped.is_empty());
+        assert!(snapshot_files(root, "refs/mood/s1/turn-0").contains(&"edge.bin".into()));
+    }
+
+    #[test]
+    fn paths_with_pathspec_characters_are_literal() {
+        let dir = repo("sha1");
+        let root = dir.path();
+        fs::write(root.join("star*.txt"), "star\n").unwrap();
+        fs::write(root.join(":(glob)odd"), "odd\n").unwrap();
+        take(root, "s1", 0).unwrap();
+        let files = snapshot_files(root, "refs/mood/s1/turn-0");
+        assert!(files.contains(&"star*.txt".into()));
+        assert!(files.contains(&":(glob)odd".into()));
     }
 
     #[test]
@@ -510,13 +780,41 @@ mod tests {
         let root = dir.path();
         git(root, &["init", "-q"]);
         fs::write(root.join("a.txt"), "one\n").unwrap();
-        create(root, "s1", "t1").unwrap().unwrap();
+        take(root, "s1", 0).unwrap().unwrap();
         fs::write(root.join("a.txt"), "two\n").unwrap();
         fs::write(root.join("b.txt"), "new\n").unwrap();
-        restore(root, "s1", "t1").unwrap();
+        restore(root, "s1", &turn(0)).unwrap();
         assert_eq!(read(root, "a.txt").as_deref(), Some("one\n"));
         assert_eq!(read(root, "b.txt"), None);
         assert!(!root.join(".git/index").exists());
+    }
+
+    #[test]
+    fn works_in_a_linked_worktree() {
+        let dir = repo("sha1");
+        let main = dir.path();
+        let linked = tempfile::tempdir().unwrap();
+        let path = linked.path().join("wt");
+        git(
+            main,
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                "mood/x",
+                path.to_str().unwrap(),
+            ],
+        );
+        fs::write(path.join("work.txt"), "work\n").unwrap();
+        take(&path, "s1", 0).unwrap().unwrap();
+        fs::write(path.join("kept.txt"), "changed\n").unwrap();
+        restore(&path, "s1", &turn(0)).unwrap();
+        assert_eq!(read(&path, "kept.txt").as_deref(), Some("kept v1\n"));
+        assert_eq!(read(&path, "work.txt").as_deref(), Some("work\n"));
+        assert_eq!(read(main, "work.txt"), None);
+        prune(main, "s1").unwrap();
+        assert!(restore(&path, "s1", &turn(0)).is_err());
     }
 
     #[test]
@@ -526,12 +824,12 @@ mod tests {
         fs::create_dir_all(top.join("app")).unwrap();
         fs::write(top.join("app/main.txt"), "main v1\n").unwrap();
         let project = top.join("app");
-        create(&project, "s1", "t1").unwrap().unwrap();
+        take(&project, "s1", 0).unwrap().unwrap();
         fs::write(top.join("app/main.txt"), "main v2\n").unwrap();
         fs::write(top.join("app/extra.txt"), "extra\n").unwrap();
         fs::write(top.join("kept.txt"), "kept outside\n").unwrap();
         fs::write(top.join("outside.txt"), "outside\n").unwrap();
-        restore(&project, "s1", "t1").unwrap();
+        restore(&project, "s1", &turn(0)).unwrap();
         assert_eq!(read(top, "app/main.txt").as_deref(), Some("main v1\n"));
         assert_eq!(read(top, "app/extra.txt"), None);
         assert_eq!(read(top, "kept.txt").as_deref(), Some("kept outside\n"));
@@ -544,37 +842,129 @@ mod tests {
         let top = dir.path();
         let project = top.join("apps/web");
         fs::create_dir_all(&project).unwrap();
-        create(&project, "s1", "t1").unwrap().unwrap();
+        take(&project, "s1", 0).unwrap().unwrap();
         fs::create_dir_all(project.join("src")).unwrap();
         fs::write(project.join("src/main.txt"), "new\n").unwrap();
-        restore(&project, "s1", "t1").unwrap();
+        restore(&project, "s1", &turn(0)).unwrap();
         assert_eq!(read(top, "apps/web/src/main.txt"), None);
         assert!(!project.join("src").exists());
         assert!(project.is_dir());
     }
 
     #[test]
+    fn lists_changes_since_the_start_point() {
+        let dir = repo("sha1");
+        let root = dir.path();
+        take(root, "t1", 0).unwrap();
+        fs::write(root.join("edited.txt"), "edited v2\n").unwrap();
+        fs::remove_file(root.join("removed.txt")).unwrap();
+        fs::write(root.join("added.txt"), "new\n").unwrap();
+        fs::write(root.join("ignored.log"), "noise\n").unwrap();
+        take(root, "t1", 1).unwrap();
+        let changes = changes_since_start(root, "t1").unwrap().unwrap();
+        assert_eq!(
+            changes,
+            vec![
+                ChangedFile {
+                    path: "added.txt".into(),
+                    change: FileChange::Added
+                },
+                ChangedFile {
+                    path: "edited.txt".into(),
+                    change: FileChange::Modified
+                },
+                ChangedFile {
+                    path: "removed.txt".into(),
+                    change: FileChange::Deleted
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn changes_are_relative_to_a_project_inside_a_larger_repo() {
+        let dir = repo("sha1");
+        let project = dir.path().join("app");
+        fs::create_dir(&project).unwrap();
+        fs::write(project.join("a.txt"), "a\n").unwrap();
+        take(&project, "t2", 0).unwrap();
+        fs::write(project.join("a.txt"), "a2\n").unwrap();
+        fs::write(dir.path().join("kept.txt"), "outside\n").unwrap();
+        let changes = changes_since_start(&project, "t2").unwrap().unwrap();
+        assert_eq!(
+            changes,
+            vec![ChangedFile {
+                path: "a.txt".into(),
+                change: FileChange::Modified
+            }]
+        );
+    }
+
+    #[test]
+    fn no_start_point_or_repo_means_unknown() {
+        let dir = repo("sha1");
+        assert_eq!(changes_since_start(dir.path(), "never").unwrap(), None);
+        let plain = tempfile::tempdir().unwrap();
+        assert_eq!(changes_since_start(plain.path(), "t").unwrap(), None);
+    }
+
+    #[test]
     fn not_a_repo_returns_none() {
         let dir = tempfile::tempdir().unwrap();
-        assert_eq!(create(dir.path(), "s1", "t1").unwrap(), None);
-        assert!(restore(dir.path(), "s1", "t1").is_err());
+        assert!(take(dir.path(), "s1", 0).unwrap().is_none());
+        assert!(restore(dir.path(), "s1", &turn(0)).is_err());
         prune(dir.path(), "s1").unwrap();
     }
 
     #[test]
-    fn prune_deletes_only_that_thread() {
+    fn prune_deletes_only_that_thread_including_legacy_refs() {
         let dir = repo("sha256");
         let root = dir.path();
-        create(root, "s1", "t1").unwrap();
-        create(root, "s1", "t2").unwrap();
-        create(root, "s2", "t1").unwrap();
+        take(root, "s1", 0).unwrap();
+        take(root, "s1", 1).unwrap();
+        take(root, "s2", 0).unwrap();
+        let head = git(root, &["rev-parse", "HEAD"]);
+        git(
+            root,
+            &[
+                "update-ref",
+                "refs/mood-code/checkpoints/s1/m1",
+                head.trim(),
+            ],
+        );
         prune(root, "s1").unwrap();
         let refs = git(
             root,
-            &["for-each-ref", "--format=%(refname)", "refs/mood-code/"],
+            &[
+                "for-each-ref",
+                "--format=%(refname)",
+                "refs/mood/",
+                "refs/mood-code/",
+            ],
         );
-        assert_eq!(refs.trim(), "refs/mood-code/checkpoints/s2/t1");
-        assert!(restore(root, "s1", "t1").is_err());
+        assert_eq!(refs.trim(), "refs/mood/s2/turn-0");
+        assert!(restore(root, "s1", &turn(0)).is_err());
+    }
+
+    #[test]
+    fn restores_a_legacy_checkpoint() {
+        let dir = repo("sha1");
+        let root = dir.path();
+        let head = git(root, &["rev-parse", "HEAD"]);
+        git(
+            root,
+            &[
+                "update-ref",
+                "refs/mood-code/checkpoints/s1/m1",
+                head.trim(),
+            ],
+        );
+        fs::write(root.join("kept.txt"), "changed\n").unwrap();
+        let legacy = SnapshotRef::Checkpoint {
+            turn_id: "m1".into(),
+        };
+        restore(root, "s1", &legacy).unwrap();
+        assert_eq!(read(root, "kept.txt").as_deref(), Some("kept v1\n"));
     }
 
     #[test]
@@ -583,6 +973,18 @@ mod tests {
             assert!(ref_component(id).is_err(), "{id}");
         }
         assert!(ref_component("0b5c-uuid_v4.1").is_ok());
+    }
+
+    #[test]
+    fn snapshot_ref_reads_both_wire_shapes() {
+        let turn: SnapshotRef = serde_json::from_str(r#"{"type":"turn","turn":4}"#).unwrap();
+        assert_eq!(snapshot_ref("t", &turn).unwrap(), "refs/mood/t/turn-4");
+        let legacy: SnapshotRef =
+            serde_json::from_str(r#"{"type":"checkpoint","turnId":"m1"}"#).unwrap();
+        assert_eq!(
+            snapshot_ref("t", &legacy).unwrap(),
+            "refs/mood-code/checkpoints/t/m1"
+        );
     }
 
     #[test]

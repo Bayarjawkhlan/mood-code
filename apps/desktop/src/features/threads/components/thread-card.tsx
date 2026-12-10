@@ -4,6 +4,7 @@ import { revealInFinder } from '@/features/files/utils'
 import { GitActions } from '@/features/git/components/git-actions'
 import { useGit } from '@/features/git/store'
 import { useGitOverview } from '@/features/git/utils'
+import { useCapabilities } from '@/features/models/store'
 import { useSettingsDialog } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { copyToClipboard } from '@/features/sidebar/utils'
@@ -11,7 +12,16 @@ import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import type { ActiveLocation, SubThread } from '@/features/workspace/types'
 import { runningSubagents } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
-import { BotIcon, CopyIcon, FolderOpenIcon, GitForkIcon, MessageCircleQuestionIcon, Settings2Icon } from 'lucide-react'
+import {
+  BotIcon,
+  CopyIcon,
+  FolderOpenIcon,
+  GitForkIcon,
+  HistoryIcon,
+  MessageCircleQuestionIcon,
+  Settings2Icon
+} from 'lucide-react'
+import { useRollBack, useThreadField } from '../utils'
 import { SubThreadStatusBadge } from './sub-thread-status'
 
 const ROW =
@@ -35,8 +45,16 @@ export const ThreadCard = ({ threadId, location, subThreads, className, onFork, 
   const root = location?.root ?? null
   const isRepo = useGit((state) => root !== null && state.root === root && state.status?.isRepo === true)
   const openProjectSettings = useSettingsDialog((state) => state.openProject)
+  const canRewindChat = useCapabilities(useThreadField(threadId, 'agent'))?.rewind === true
+  const isRunning = useThreadField(threadId, 'turnStartedAt') != null
+  const rollBack = useRollBack(threadId)
 
   useGitOverview(root)
+
+  const handleRollBack = () => {
+    onAction?.()
+    rollBack?.()
+  }
 
   const handleFork = () => {
     onAction?.()
@@ -48,17 +66,28 @@ export const ThreadCard = ({ threadId, location, subThreads, className, onFork, 
     openProjectSettings(key)
   }
 
-  if (!location && !onFork && subThreads.length === 0) return null
+  if (!location && !onFork && !rollBack && subThreads.length === 0) return null
 
   const running = runningSubagents({ subThreads })
   const count = subThreads.length
   const subThreadsLabel = running > 0 ? t`Sub-threads · ${count} · ${running} running` : t`Sub-threads · ${count}`
-  const forkRow = onFork ? (
-    <button type='button' className={ROW} onClick={handleFork}>
-      <GitForkIcon />
-      <Trans>Fork thread</Trans>
-    </button>
-  ) : null
+  const forkRow =
+    onFork || rollBack ? (
+      <>
+        {onFork ? (
+          <button type='button' className={ROW} onClick={handleFork}>
+            <GitForkIcon />
+            <Trans>Fork thread</Trans>
+          </button>
+        ) : null}
+        {rollBack ? (
+          <button type='button' className={ROW} disabled={isRunning} onClick={handleRollBack}>
+            <HistoryIcon />
+            {canRewindChat ? <Trans>Roll back to start…</Trans> : <Trans>Restore files to the start…</Trans>}
+          </button>
+        ) : null}
+      </>
+    ) : null
   return (
     <aside
       aria-label={t`Thread details`}

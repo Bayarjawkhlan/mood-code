@@ -49,8 +49,7 @@ function Page() {
   const lastChoice = useProviders((state) => state.lastChoice)
   const instances = useProviders((state) => state.instances)
   const usage = useProviders((state) => state.usage)
-  const fallbackInstance = useSettings((state) => state.fallbackInstance)
-  const fallbackModel = useSettings((state) => state.fallbackModel)
+  const fallbackChain = useSettings((state) => state.fallbackChain)
   const defaultAccess = useSettings((state) => state.access)
   const defaultAgent = useSettings((state) => state.defaultAgent)
   const draftPrompt = useIssues((state) => state.draftPrompt)
@@ -116,7 +115,7 @@ function Page() {
   }
 
   const { choice, fallback } = pickNewThreadChoice(
-    { picked, project, lastChoice, defaultAccess, instances, usage, fallbackInstance, fallbackModel },
+    { picked, project, lastChoice, defaultAccess, instances, usage, fallbackChain },
     now
   )
   const remoteChoice = picked ?? remoteProviders?.lastChoice ?? null
@@ -209,7 +208,10 @@ function Page() {
         )}
         {fallback && environmentId === undefined ? (
           <p className='text-center text-xs text-muted-foreground'>
-            <Trans>The default model’s account is out of usage, so this thread starts on the fallback model.</Trans>
+            <Trans>
+              The usual account is out of usage, so this thread starts on the first account in the fallback chain with
+              room.
+            </Trans>
           </p>
         ) : null}
         {project ? null : (

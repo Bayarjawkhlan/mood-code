@@ -19,6 +19,7 @@ import { hydrateSchedules, schedulesSnapshot, useSchedules } from '@/features/sc
 import { migrateScheduleThreads } from '@/features/schedules/utils'
 import { parseScript } from '@/features/scripts/utils'
 import { AGENT_OPTIONS, COMMIT_AGENT_OPTIONS, FONT_SIZES } from '@/features/settings/constants'
+import { migrateFallbackChain } from '@/features/settings/fallback-chain'
 import {
   parseLegacySavedPrompts,
   savedPromptsMarkdown,
@@ -46,15 +47,17 @@ import type {
   SubThread,
   SyncConflict,
   Thread,
+  ThreadFallback,
   ThreadLimit,
   ThreadWorktree,
   TurnStatus
 } from '@/features/workspace/types'
 import { assignMissingColors, cleanInitials } from '@/features/workspace/utils'
+import { migrateWorktreeSettings } from '@/features/worktrees/migrate'
 import { ipc } from './ipc'
 import type { AgentKind, PendingStart, PrState, SubagentStatus } from './ipc'
 
-const STATE_VERSION = 5
+const STATE_VERSION = 7
 
 type WorkspaceState = ReturnType<typeof useWorkspace.getState>
 type LayoutState = ReturnType<typeof useLayout.getState>
@@ -155,7 +158,7 @@ const parseProject = (raw: unknown): Project | null => {
     ...(typeof raw.lastRunsOn === 'string' && { lastRunsOn: raw.lastRunsOn }),
     ...(raw.syncEnvFiles === true && { syncEnvFiles: true }),
     ...(raw.mirror === true && { mirror: true }),
-    ...(raw.worktreeByDefault === true && { worktreeByDefault: true }),
+    ...(typeof raw.worktreeByDefault === 'boolean' && { worktreeByDefault: raw.worktreeByDefault }),
     ...(typeof raw.worktreeSetup === 'string' &&
       raw.worktreeSetup.trim() !== '' && { worktreeSetup: raw.worktreeSetup })
   }
@@ -186,6 +189,13 @@ const parseFileSnapshot = (raw: Json): FileSnapshot => {
     // Items saved before `fileSnapshot` kept only the turn id of a snapshot that was taken.
     return typeof raw.checkpointTurnId === 'string' ? { kind: 'taken', turnId: raw.checkpointTurnId } : { kind: 'none' }
   }
+  if (
+    snapshot.kind === 'turn' &&
+    typeof snapshot.turn === 'number' &&
+    Number.isInteger(snapshot.turn) &&
+    snapshot.turn >= 0
+  )
+    return { kind: 'turn', turn: snapshot.turn }
   if (snapshot.kind === 'taken' && typeof snapshot.turnId === 'string')
     return { kind: 'taken', turnId: snapshot.turnId }
   return snapshot.kind === 'notGitRepo' ? { kind: 'notGitRepo' } : { kind: 'none' }
@@ -209,7 +219,9 @@ const parseItem = (raw: unknown): ChatItem | null => {
         text: stringOr(raw.text, ''),
         images: parseList(raw.images, parseImage),
         messageId: stringOr(raw.messageId, null),
-        fileSnapshot: parseFileSnapshot(raw)
+        fileSnapshot: parseFileSnapshot(raw),
+        ...(raw.handoff === true && { handoff: true }),
+        ...(raw.beforeHandoff === true && { beforeHandoff: true })
       }
     case 'assistant':
       return { id, kind: 'assistant', text: stringOr(raw.text, '') }
@@ -234,10 +246,15 @@ const parseItem = (raw: unknown): ChatItem | null => {
         text: stringOr(raw.text, ''),
         tone: oneOf(raw.tone, ['info', 'error'], 'info'),
         ...(isRecord(raw.action) && raw.action.kind === 'runHere' && { action: { kind: 'runHere' } }),
+        ...(isRecord(raw.action) && raw.action.kind === 'switchBack' && { action: { kind: 'switchBack' } }),
         ...(conflicts.length > 0 && { conflicts }),
         ...(typeof raw.root === 'string' && { root: raw.root })
       }
     }
+    case 'handoff':
+      return typeof raw.text === 'string'
+        ? { id, kind: 'handoff', text: raw.text, target: stringOr(raw.target, ''), sendAt: numberOr(raw.sendAt, null) }
+        : null
     case 'memory': {
       const change = parseMemoryChange(raw.change)
       return change ? { id, kind: 'memory', change, undone: raw.undone === true } : null
@@ -308,6 +325,7 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     ...parseComputeThreads(raw.computeThreads),
     ...parseScheduleLink(raw.schedule),
     ...parseLimit(raw.limit),
+    ...parseFallback(raw.fallback),
     ...parsePullRequests(raw.pullRequests),
     queue: parseList(raw.queue, parseQueued),
     unread: raw.unread === true,
@@ -320,6 +338,19 @@ const parseComputeThreads = (raw: unknown): { computeThreads?: Record<string, st
   if (!isRecord(raw)) return {}
   const entries = Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
   return entries.length > 0 ? { computeThreads: Object.fromEntries(entries) } : {}
+}
+
+const parseFallback = (raw: unknown): { fallback?: ThreadFallback } => {
+  if (!isRecord(raw) || !isRecord(raw.limits)) return {}
+  const home = parseChoice(raw.home)
+  const homeAgent = oneOf(raw.homeAgent, AGENT_KINDS, null)
+  if (!home || !homeAgent) return {}
+  const limits = Object.fromEntries(
+    Object.entries(raw.limits).flatMap(([id, resetsAt]) =>
+      resetsAt === null || (typeof resetsAt === 'number' && Number.isFinite(resetsAt)) ? [[id, resetsAt]] : []
+    )
+  )
+  return { fallback: { home, homeAgent, limits } }
 }
 
 const parseLimit = (raw: unknown): { limit?: ThreadLimit } => {
@@ -543,7 +574,7 @@ const parseState = (stored: unknown, home: string | null): Parsed => {
     kind: 'loaded',
     state: {
       version: STATE_VERSION,
-      settings: parseSettings(raw.settings),
+      settings: parseSettings(migrateFallbackChain(migrateWorktreeSettings(raw.settings, version), version)),
       savedPrompts: isRecord(raw.settings) ? raw.settings.savedPrompts : undefined,
       workspace: parseWorkspace(isRecord(raw.workspace) ? raw.workspace : {}, version, home),
       layout: parseLayout(raw.layout),

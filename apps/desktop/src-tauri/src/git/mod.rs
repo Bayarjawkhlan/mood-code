@@ -1,6 +1,6 @@
-pub mod checkpoints;
 pub mod issues;
 pub mod pull_requests;
+pub mod snapshots;
 pub mod source_control;
 pub mod worktrees;
 

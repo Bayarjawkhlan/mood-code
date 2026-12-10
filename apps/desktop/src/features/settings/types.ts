@@ -123,9 +123,7 @@ export type Settings = {
   defaultModel: string
   // '' is the CLI's default effort.
   defaultEffort: string
-  // '' means no fallback; `fallbackModel` '' is that instance's CLI default.
-  fallbackInstance: string
-  fallbackModel: string
+  fallbackChain: Array<FallbackEntry>
   // A NEW_THREAD_PROJECT value or a project id.
   newThreadProject: string
   snoozePresets: Array<SnoozePreset>
@@ -238,3 +236,6 @@ type SettingsSectionComponent =
   | 'about'
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']
+
+// `model` null is the instance's CLI default; its effort is always that model's default.
+export type FallbackEntry = { instanceId: string; model: string | null }

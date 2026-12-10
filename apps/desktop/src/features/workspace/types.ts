@@ -40,7 +40,7 @@ export type Project = {
   syncEnvFiles?: boolean
   // Set by the machine that holds a client's mirror of this project (`~/.mood-code/mirrors`).
   mirror?: boolean
-  // New threads start in their own worktree; missing is the current checkout.
+  // False when the project opted out of a worktree per new thread; missing is the default, a worktree.
   worktreeByDefault?: boolean
   // Run in a terminal tab after a new worktree is made, e.g. `pnpm install`.
   worktreeSetup?: string
@@ -53,7 +53,12 @@ export type PromptImage = { name: string; mediaType: string; dataBase64: string 
 
 export type Prompt = { text: string; images: Array<PromptImage> }
 
-export type FileSnapshot = { kind: 'taken'; turnId: string } | { kind: 'notGitRepo' } | { kind: 'none' }
+// `taken` is a file checkpoint from before turn snapshots, kept so older prompts can still be restored.
+export type FileSnapshot =
+  | { kind: 'turn'; turn: number }
+  | { kind: 'taken'; turnId: string }
+  | { kind: 'notGitRepo' }
+  | { kind: 'none' }
 
 // `messageId` is what the CLI knows the prompt by (rewind and fork point at it); null for prompts sent before
 // long-lived CLI sessions.
@@ -62,6 +67,10 @@ export type UserItem = Prompt & {
   kind: 'user'
   messageId: string | null
   fileSnapshot: FileSnapshot
+  // A hand-off Mood Code wrote when the thread moved to another agent; shown collapsed.
+  handoff?: true
+  // Sent to the agent the thread had before a hand-off; the current agent's session does not know it.
+  beforeHandoff?: true
 }
 
 export type AnsweredQuestion = { header: string; question: string }
@@ -93,6 +102,8 @@ export type ChatItem =
   | { id: string; kind: 'memory'; change: MemoryChange; undone: boolean }
   // `answers` is null when the questions went unanswered.
   | { id: string; kind: 'questions'; questions: Array<AnsweredQuestion>; answers: Array<string> | null }
+  // A hand-off waiting to be sent; `sendAt` is set when nobody was watching and it sends on its own.
+  | { id: string; kind: 'handoff'; text: string; target: string; sendAt: number | null }
 
 export type SubThreadStatus = SubagentStatus
 
@@ -152,6 +163,8 @@ export type Thread = {
   extraDirs?: Array<string>
   // Set when the last turn stopped on a usage limit; `resumeAt` when a resume is scheduled.
   limit?: ThreadLimit
+  // Set while the thread runs on a fallback chain account instead of its own.
+  fallback?: ThreadFallback
   // A fixed working folder that is neither a project nor a scratch folder (a schedule's folder).
   cwd?: string
   schedule?: ScheduleLink
@@ -171,7 +184,7 @@ export type Thread = {
   worktree?: ThreadWorktree
 }
 
-export type NoticeAction = { kind: 'runHere' }
+export type NoticeAction = { kind: 'runHere' } | { kind: 'switchBack' }
 
 export type SyncConflict = SyncBackReport['conflicts'][number]
 
@@ -206,3 +219,6 @@ export type SnoozePreset = { kind: 'after'; minutes: number } | { kind: 'at'; da
 export type SnoozeChoice = { id: string; preset: SnoozePreset; label: string; when: string; until: number }
 
 export type ThreadLimit = { hitAt: number; resetsAt: number | null; resumeAt: number | null }
+
+// `home` is the choice before the first switch; `limits` the reset time of each account the thread left at a limit.
+export type ThreadFallback = { home: ModelChoice; homeAgent: AgentKind; limits: Record<string, number | null> }

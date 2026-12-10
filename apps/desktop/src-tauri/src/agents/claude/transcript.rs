@@ -136,6 +136,31 @@ mod tests {
     }
 
     #[test]
+    fn copies_into_the_same_project_folder_name_of_the_new_config_folder() {
+        let a = tempfile::tempdir().unwrap();
+        let b = tempfile::tempdir().unwrap();
+        for name in ["-tmp-other", "-Users-me-app-v1-2"] {
+            std::fs::create_dir_all(a.path().join("projects").join(name)).unwrap();
+        }
+        std::fs::write(a.path().join("projects/-Users-me-app-v1-2/s2.jsonl"), "x").unwrap();
+        copy_between(a.path().to_str(), b.path().to_str(), "s2").unwrap();
+        assert_eq!(
+            find(b.path().to_str(), "s2"),
+            Some(b.path().join("projects/-Users-me-app-v1-2/s2.jsonl"))
+        );
+        assert!(!b.path().join("projects/-tmp-other").exists());
+    }
+
+    #[test]
+    fn a_missing_transcript_or_the_same_folder_copies_nothing() {
+        let a = tempfile::tempdir().unwrap();
+        let b = tempfile::tempdir().unwrap();
+        copy_between(a.path().to_str(), b.path().to_str(), "none").unwrap();
+        assert!(!b.path().join("projects").exists());
+        copy_between(a.path().to_str(), a.path().to_str(), "none").unwrap();
+    }
+
+    #[test]
     fn finds_heads_around_a_prompt() {
         assert_eq!(
             anchor_in(TRANSCRIPT, "m1"),

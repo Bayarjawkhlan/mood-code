@@ -65,11 +65,11 @@ type MissingText = { title: MessageDescriptor; description: MessageDescriptor }
 export const GIT_MISSING_TEXT: Record<GitMissingReason, MissingText> = {
   commandLineTools: {
     title: msg`Git needs Apple’s Command Line Tools`,
-    description: msg`macOS ships git only as part of the Command Line Tools, which are not installed. Commits, branches, diffs and “Revert files too” are off until they are.`
+    description: msg`macOS ships git only as part of the Command Line Tools, which are not installed. Commits, branches, diffs and “Restore files” are off until they are.`
   },
   notFound: {
     title: msg`Git is not installed`,
-    description: msg`Commits, branches, diffs and “Revert files too” are off until git is installed.`
+    description: msg`Commits, branches, diffs and “Restore files” are off until git is installed.`
   },
   broken: {
     title: msg`Git does not run`,

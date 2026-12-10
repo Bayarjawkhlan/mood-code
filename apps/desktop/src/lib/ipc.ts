@@ -1033,6 +1033,20 @@ export type EnvironmentMessage =
   | { type: 'status'; id: string; status: EnvironmentStatus }
   | { type: 'event'; id: string; event: RemoteEvent }
 
+export type SnapshotRef = { type: 'turn'; turn: number } | { type: 'checkpoint'; turnId: string }
+
+export type TakenSnapshot = { skipped: Array<{ path: string; bytes: number }> }
+
+export type HandoffRequest = {
+  root: string | null
+  threadId: string
+  from: string
+  reason: 'usageLimit' | 'switchBack'
+  prompts: Array<string>
+  replies: Array<string>
+  interrupted: string | null
+}
+
 export const ipc = {
   fontsList: () => invoke<Array<FontFamily>>('fonts_list'),
   themesSearch: (query: string, sort: ThemeSort) => invoke<Array<ThemeExtension>>('themes_search', { query, sort }),
@@ -1159,6 +1173,7 @@ export const ipc = {
   sessionSideQuestion: (sessionId: string, question: string) =>
     invoke<string>('session_side_question', { sessionId, question }),
   // Fails while a turn runs. `sessionOpen` with another account moves the session the same way.
+  handoffBuild: (request: HandoffRequest) => invoke<string>('handoff_build', { request }),
   sessionMoveAccount: (sessionId: string, account: AccountRef) =>
     invoke<SessionInfo>('session_move_account', { sessionId, account }),
   sessionClose: (sessionId: string) => invoke<void>('session_close', { sessionId }),
@@ -1186,12 +1201,12 @@ export const ipc = {
   limitResumeClear: (threadId: string) => invoke<void>('limit_resume_clear', { threadId }),
   onLimitResumeDue: (handler: (threadId: string) => void) =>
     listen<string>('limit-resume-due', (event) => handler(event.payload)),
-  // `turnId` is the app's message id of the prompt about to run; null when `root` is not a git repository.
-  checkpointCreate: (root: string, threadId: string, turnId: string) =>
-    invoke<string | null>('checkpoint_create', { root, threadId, turnId }),
-  checkpointRestore: (root: string, threadId: string, turnId: string) =>
-    invoke<void>('checkpoint_restore', { root, threadId, turnId }),
-  checkpointsPrune: (root: string, threadId: string) => invoke<void>('checkpoints_prune', { root, threadId }),
+  // Null when `root` is not a git repository.
+  snapshotTake: (root: string, threadId: string, turn: number) =>
+    invoke<TakenSnapshot | null>('snapshot_take', { root, threadId, turn }),
+  snapshotRestore: (root: string, threadId: string, snapshot: SnapshotRef) =>
+    invoke<void>('snapshot_restore', { root, threadId, snapshot }),
+  snapshotsPrune: (root: string, threadId: string) => invoke<void>('snapshots_prune', { root, threadId }),
   voiceModels: () => invoke<Array<VoiceModelInfo>>('voice_models'),
   voiceModelDownload: (id: string, onProgress: (progress: VoiceDownloadProgress) => void) => {
     const channel = new Channel<VoiceDownloadProgress>()

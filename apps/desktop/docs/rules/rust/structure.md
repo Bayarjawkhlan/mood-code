@@ -10,7 +10,7 @@ src/
   system/       process, shell_env, power, permissions, load, activity/
   appearance/   themes, fonts
   workspace/    fs, search, projects
-  git/          git (mod.rs), source_control, issues, pull_requests, checkpoints
+  git/          git (mod.rs), source_control, issues, pull_requests, snapshots, worktrees
   terminal/     terminal (mod.rs), history
   providers/    providers (mod.rs), accounts, usage
   automation/   scheduler, limit_resume
@@ -81,7 +81,8 @@ src/
   - `issues.rs`: GitHub issues through `gh`.
   - `pull_requests.rs`: GitHub pull requests through `gh` (spec `desktop/0031`): list, detail, files, linked states
     and every action.
-  - `checkpoints.rs`: git checkpoints of the work tree before each turn, restored by "Revert files too".
+  - `snapshots.rs`: turn snapshots (ADR 0020) under `refs/mood/<thread>/turn-<N>` through a temporary index, restore
+    and prune; also restores and prunes the older `refs/mood-code/checkpoints` refs.
   - `worktrees.rs`: a git worktree per thread (spec `desktop/0053`) under `<data dir>/worktrees/` or the Worktrees
     page's location: start from the fetched remote tip, fast-forward the local default branch (spec `desktop/0059`),
     create with the `.worktreeinclude` copy, state, merge (squash or merge commit, refused on conflicts), remove, list

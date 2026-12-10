@@ -32,12 +32,12 @@ const Consequences = ({ thread }: { thread: Thread }) => {
   }
   return isRunning ? (
     <Trans>
-      “{title}”, its sub-threads and its file checkpoints are removed from Mood Code, and its running turn is stopped.
-      The agent CLI keeps its own transcript files. This cannot be undone.
+      “{title}”, its sub-threads and its turn snapshots are removed from Mood Code, and its running turn is stopped. The
+      agent CLI keeps its own transcript files. This cannot be undone.
     </Trans>
   ) : (
     <Trans>
-      “{title}”, its sub-threads and its file checkpoints are removed from Mood Code. The agent CLI keeps its own
+      “{title}”, its sub-threads and its turn snapshots are removed from Mood Code. The agent CLI keeps its own
       transcript files. This cannot be undone.
     </Trans>
   )

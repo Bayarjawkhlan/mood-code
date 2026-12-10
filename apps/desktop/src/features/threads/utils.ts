@@ -36,12 +36,19 @@ import { useMemory } from '@/features/memory/store'
 import { memoryRequestFor } from '@/features/memory/utils'
 import { capabilitiesOf, useProviders } from '@/features/models/store'
 import type { InstanceUsage, ModelChoice } from '@/features/models/types'
-import { defaultInstanceId, instanceIdKind, refOf } from '@/features/models/utils'
+import {
+  choiceLabel,
+  defaultInstanceId,
+  instanceIdKind,
+  isSignedIn,
+  providerLabel,
+  refOf
+} from '@/features/models/utils'
 import { turnEndEvent } from '@/features/notifications/rules'
 import { notify } from '@/features/notifications/utils'
 import { linkPullRequests } from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
-import type { ToolCallsMode } from '@/features/settings/types'
+import type { FallbackEntry, ToolCallsMode } from '@/features/settings/types'
 import { commitInstanceOf, voiceLanguageTag } from '@/features/settings/utils'
 import { isThreadShown } from '@/features/splits/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
@@ -56,11 +63,13 @@ import type {
   SubThread,
   SubThreadStatus,
   Thread,
+  ThreadFallback,
   TurnStatus,
   UserItem
 } from '@/features/workspace/types'
 import { formatDuration, lastActivityAt, snoozeThread, threadBucket, titleFromPrompt } from '@/features/workspace/utils'
 import { createThreadWorktree, deleteWorktreeOfDeletedThread, newThreadWorktree } from '@/features/worktrees/utils'
+import { useNow as useTickingNow } from '@/hooks/use-now'
 import { ipc } from '@/lib/ipc'
 import type {
   AgentKind,
@@ -69,19 +78,31 @@ import type {
   ProviderInstance,
   SessionEvent,
   SessionInfo,
-  SessionOptions
+  SessionOptions,
+  TakenSnapshot
 } from '@/lib/ipc'
 import {
   CARD_MIN_COLUMN_REM,
   CARD_SIDE_REM,
   DELTA_FLUSH_MS,
+  HANDOFF_COUNTDOWN_MS,
   LIMIT_RESUME_PROMPT,
   PROMPT_PREVIEW_CHARS,
   PROMPT_RAIL_MIN_MARK_SPACING_PX,
   SIDE_QUESTION_COMMAND
 } from './constants'
+import {
+  accountLabel,
+  canSwitchBack,
+  entryChoice,
+  handoffParts,
+  newThreadFallback,
+  nextFallback,
+  recordLimit
+} from './fallback'
 import { answeredQuestions } from './questions'
-import { useApprovals, useDirGrants, useKeepAwake, useQuestionDrafts, useQuestions } from './store'
+import { firstPromptOf, snapshotRefOf, snapshotTurnOf } from './snapshots'
+import { useApprovals, useDirGrants, useKeepAwake, useQuestionDrafts, useQuestions, useRewind } from './store'
 import type { PromptRailItem, RailView, TranscriptRow } from './types'
 
 const findInstance = (instanceId: string) =>
@@ -129,23 +150,14 @@ export const newThreadChoice = (): ModelChoice => {
   return usableChoice(lastChoice ? { ...lastChoice, access } : defaultChoice(defaultAgent))
 }
 
-const isOutOfUsage = (usage: InstanceUsage | undefined, now: number) =>
-  usage?.windows.some((limit) => limit.usedFraction >= 1 && (limit.resetsAt === null || limit.resetsAt > now)) === true
-
 type FallbackSource = {
   instances: ReadonlyArray<ProviderInstance>
   usage: Record<string, InstanceUsage>
-  fallbackInstance: string
-  fallbackModel: string
+  fallbackChain: ReadonlyArray<FallbackEntry>
 }
 
-const usageFallback = (choice: ModelChoice, source: FallbackSource, now: number): ModelChoice | null => {
-  const fallback = source.instances.find((instance) => instance.id === source.fallbackInstance && instance.enabled)
-  if (!fallback || fallback.id === choice.instanceId) return null
-  if (!isOutOfUsage(source.usage[choice.instanceId], now) || isOutOfUsage(source.usage[fallback.id], now)) return null
-  const model = source.fallbackModel === '' ? null : source.fallbackModel
-  return { ...choice, instanceId: fallback.id, model, effort: null, fast: false, ultracode: false }
-}
+const usageFallback = (choice: ModelChoice, source: FallbackSource, now: number) =>
+  newThreadFallback(choice, source.fallbackChain, source.instances, source.usage, now)
 
 type NewThreadSource = FallbackSource & {
   picked: ModelChoice | null
@@ -167,9 +179,9 @@ export const pickNewThreadChoice = (source: NewThreadSource, now: number) => {
 
 export const projectThreadChoice = (project: Project | null, now: number) => {
   const { instances, usage, lastChoice } = useProviders.getState()
-  const { fallbackInstance, fallbackModel, access } = useSettings.getState()
+  const { fallbackChain, access } = useSettings.getState()
   return pickNewThreadChoice(
-    { picked: null, project, lastChoice, defaultAccess: access, instances, usage, fallbackInstance, fallbackModel },
+    { picked: null, project, lastChoice, defaultAccess: access, instances, usage, fallbackChain },
     now
   ).choice
 }
@@ -233,6 +245,7 @@ export const promptHistory = (items: Array<ChatItem>) =>
 
 export const revertBlockedReason = (snapshot: FileSnapshot) => {
   switch (snapshot.kind) {
+    case 'turn':
     case 'taken':
       return null
     case 'notGitRepo':
@@ -337,6 +350,11 @@ type LiveState = {
   autoResumedFor: number | null
   // New attached folders that the open CLI process has not been told about yet.
   dirsChanged: boolean
+  // Set while the first turn after moving to another account of the same agent runs: if it fails before any reply,
+  // the session did not survive the copy and the thread is handed off instead.
+  continuation: { interruptedId: string | null } | null
+  // Development only: the running turn ends as if the account hit its usage limit.
+  simulatedLimit: { resetsAt: number } | null
 }
 
 const opened = new Map<string, Promise<void>>()
@@ -354,7 +372,9 @@ const liveState = (threadId: string) => {
       sendNowId: null,
       limit: null,
       autoResumedFor: null,
-      dirsChanged: false
+      dirsChanged: false,
+      continuation: null,
+      simulatedLimit: null
     }
     liveStates.set(threadId, state)
   }
@@ -521,9 +541,17 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
     case 'subagent':
       upsertSubagent(threadId, event)
       return
-    case 'turnDone':
+    case 'turnDone': {
+      const live = liveState(threadId)
+      if (live.simulatedLimit && !event.stopped) {
+        live.limit = { resetsAt: live.simulatedLimit.resetsAt }
+        live.simulatedLimit = null
+        endTurn(threadId, 'failed', event.costUsd)
+        return
+      }
       endTurn(threadId, event.stopped ? 'stopped' : event.ok ? 'done' : 'failed', event.costUsd)
       return
+    }
     case 'usage':
       useProviders.getState().recordUsage(event.account, event.windows)
       return
@@ -659,16 +687,33 @@ const failTurn = (threadId: string, message: string, action?: NoticeAction) => {
   const live = liveState(threadId)
   live.stopRequested = false
   live.sendNowId = null
+  const continuation = live.continuation
+  live.continuation = null
+  if (continuation) void handOffAfterFailedResume(threadId, continuation.interruptedId)
 }
 
-const takeFileSnapshot = async (cwd: string, threadId: string, turnId: string): Promise<FileSnapshot> => {
+const SKIPPED_NAMES_SHOWN = 3
+
+const skippedNote = (skipped: TakenSnapshot['skipped']) => {
+  const shown = skipped.slice(0, SKIPPED_NAMES_SHOWN).map((file) => file.path)
+  const names = skipped.length > SKIPPED_NAMES_SHOWN ? `${shown.join(', ')}, …` : shown.join(', ')
+  return plural(skipped.length, {
+    one: `This turn's snapshot leaves out # untracked file over 20 MB, so restoring files will not touch it: ${names}`,
+    other: `This turn's snapshot leaves out # untracked files over 20 MB, so restoring files will not touch them: ${names}`
+  })
+}
+
+const takeFileSnapshot = async (cwd: string, threadId: string, userItemId: string): Promise<FileSnapshot> => {
+  const turn = snapshotTurnOf(findThread(threadId)?.items ?? [], userItemId)
   try {
-    const taken = await ipc.checkpointCreate(cwd, threadId, turnId)
-    return taken === null ? { kind: 'notGitRepo' } : { kind: 'taken', turnId }
+    const taken = await ipc.snapshotTake(cwd, threadId, turn)
+    if (taken === null) return { kind: 'notGitRepo' }
+    if (taken.skipped.length > 0) appendNotice(threadId, skippedNote(taken.skipped), 'info')
+    return { kind: 'turn', turn }
   } catch (error) {
     const reason = String(error)
     toast.error(t`Could not snapshot the files before this prompt`, {
-      description: t`"Revert files too" will not be available for it. ${reason}`
+      description: t`Restoring files to before it will not be available. ${reason}`
     })
     return { kind: 'none' }
   }
@@ -679,9 +724,20 @@ const notifyStopFailed = (error: unknown) => {
   toast.error(t`Could not stop: ${reason}`)
 }
 
-const runTurn = async (threadId: string, prompt: Prompt) => {
+const runTurn = async (threadId: string, typed: Prompt, isHandoff = false) => {
+  const before = findThread(threadId)
+  if (!before) return
+  let switchedBack = false
+  if (isLosslessSwitchBackDue(before)) {
+    useWorkspace.getState().updateThread(threadId, { turnStartedAt: Date.now() })
+    switchedBack = await switchBack(threadId, { auto: true })
+  }
   const thread = findThread(threadId)
   if (!thread) return
+  const draft = pendingHandoff(thread)
+  // A prompt sent while a hand-off waits goes with it, so the new agent never starts without the context.
+  const prompt = draft ? { ...typed, text: `${draft.text}\n\n${typed.text}` } : typed
+  if (draft) dropHandoff(threadId, draft.id)
   const messageId = newId()
   const userItem: UserItem = {
     id: newId(),
@@ -689,13 +745,15 @@ const runTurn = async (threadId: string, prompt: Prompt) => {
     text: prompt.text,
     images: prompt.images,
     messageId,
-    fileSnapshot: { kind: 'none' }
+    fileSnapshot: { kind: 'none' },
+    ...((isHandoff || draft) && { handoff: true })
   }
   const live = liveState(threadId)
   live.stopRequested = false
   live.lastError = null
   live.limit = null
   live.streaming.clear()
+  if (switchedBack) live.continuation = { interruptedId: userItem.id }
   if (thread.limit?.resumeAt != null) void clearLimitTimer(threadId)
   change(threadId, (current) => ({
     ...current,
@@ -716,7 +774,7 @@ const runTurn = async (threadId: string, prompt: Prompt) => {
       await ipc.sessionSetOptions(threadId, optionsOf(threadChoice(current), current.extraDirs ?? []))
       live.dirsChanged = false
     }
-    const fileSnapshot = await takeFileSnapshot(cwd, threadId, messageId)
+    const fileSnapshot = await takeFileSnapshot(cwd, threadId, userItem.id)
     change(threadId, (current) => ({
       ...current,
       items: current.items.map((item) =>
@@ -740,11 +798,11 @@ const runTurn = async (threadId: string, prompt: Prompt) => {
   }
 }
 
-// The snapshot is of this Mac's folder, so "Revert files too" also undoes what came back from the environment.
+// The snapshot is of this Mac's folder, so restoring files also undoes what came back from the environment.
 const runTurnOnEnvironment = async (threadId: string, thread: Thread, userItem: UserItem, prompt: Prompt) => {
   try {
     const cwd = await resolveCwd(thread)
-    const fileSnapshot = await takeFileSnapshot(cwd, threadId, userItem.messageId ?? userItem.id)
+    const fileSnapshot = await takeFileSnapshot(cwd, threadId, userItem.id)
     change(threadId, (current) => ({
       ...current,
       items: current.items.map((item) =>
@@ -824,9 +882,14 @@ const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, q
     )
   }))
   const limit = live.limit
+  const continuation = live.continuation
+  live.continuation = null
   if (status !== 'stopped') void notifyTurnEnd(threadId, status, live.lastError, limit !== null)
   live.limit = null
-  if (status === 'failed' && limit) void stopOnLimit(threadId, limit.resetsAt)
+  if (status === 'failed' && limit) void switchOrStopOnLimit(threadId, limit.resetsAt)
+  else if (status === 'failed' && continuation && !hasReplySinceLastPrompt(threadId)) {
+    void handOffAfterFailedResume(threadId, continuation.interruptedId)
+  }
 
   const sendNowId = live.sendNowId
   live.sendNowId = null
@@ -1079,40 +1142,88 @@ const askSideQuestion = (threadId: string, question: string) => {
   return true
 }
 
-export const editFromHere = async (threadId: string, itemId: string, revertFiles: boolean) => {
+const restoreSnapshot = async (thread: Thread, item: UserItem) => {
+  const snapshot = snapshotRefOf(item.fileSnapshot)
+  if (!snapshot) throw new Error(revertBlockedReason(item.fileSnapshot) ?? t`No file snapshot for this prompt`)
+  await ipc.snapshotRestore(await resolveCwd(thread), thread.id, snapshot)
+}
+
+const promptToChange = (threadId: string, itemId: string) => {
   const thread = findThread(threadId)
   const index = thread?.items.findIndex((item) => item.id === itemId) ?? -1
   const item = thread?.items[index]
-  if (!thread || item?.kind !== 'user' || !item.messageId) return null
+  if (!thread || item?.kind !== 'user') return null
   if (isRemote(thread)) {
     refuseOnRemote()
     return null
   }
   if (isRunning(thread)) {
-    toast.error(t`Stop the current turn before editing`)
+    toast.error(t`Stop the current turn first`)
     return null
   }
+  return { thread, item, index }
+}
+
+// Returns the rewound prompt so it can go back into the composer.
+export const rewindToPrompt = async (threadId: string, itemId: string, restoreFiles: boolean) => {
+  const target = promptToChange(threadId, itemId)
+  if (!target) return null
+  const messageId = target.item.messageId
+  if (messageId === null) {
+    toast.error(t`This prompt was sent before rewinding was supported`)
+    return null
+  }
+  const { thread, item, index } = target
   try {
     await ensureOpen(threadId)
-    applyInfo(threadId, await ipc.sessionRewind(threadId, item.messageId))
+    applyInfo(threadId, await ipc.sessionRewind(threadId, messageId))
   } catch (error) {
     const reason = String(error)
-    toast.error(t`Could not edit from here: ${reason}`)
+    toast.error(t`Could not rewind: ${reason}`)
     return null
   }
   change(threadId, (current) => {
     const items = current.items.slice(0, index)
     return { ...current, items, subThreads: subThreadsShownIn(items, current.subThreads) }
   })
-  if (revertFiles && item.fileSnapshot.kind === 'taken') {
-    const { turnId } = item.fileSnapshot
+  if (restoreFiles) {
     try {
-      await ipc.checkpointRestore(await resolveCwd(thread), threadId, turnId)
+      await restoreSnapshot(thread, item)
     } catch (error) {
-      toast.error(t`The chat was rewound, but the files could not be reverted`, { description: String(error) })
+      toast.error(t`The chat was rewound, but the files could not be restored`, { description: String(error) })
     }
   }
   return { text: item.text, images: item.images }
+}
+
+// For CLIs that cannot rewind their conversation: the chat stays as it is.
+export const restoreFilesToPrompt = async (threadId: string, itemId: string) => {
+  const target = promptToChange(threadId, itemId)
+  if (!target) return false
+  try {
+    await restoreSnapshot(target.thread, target.item)
+  } catch (error) {
+    toast.error(t`Could not restore the files`, { description: String(error) })
+    return false
+  }
+  toast.success(t`Files restored`)
+  return true
+}
+
+// Undefined when there is nothing to roll back: a remote thread, one that runs elsewhere, or one with no prompt yet.
+export const useRollBack = (threadId: string) => {
+  const navigate = useNavigate()
+  const firstPromptId = useWorkspace((state) => {
+    const thread = state.threads.find((candidate) => candidate.id === threadId)
+    if (!thread || isRemote(thread) || (thread.runsOn ?? null) !== null) return null
+    return firstPromptOf(thread.items)?.id ?? null
+  })
+  const rollBack = useCallback(() => {
+    if (firstPromptId === null) return
+    void navigate({ to: '/threads/$threadId', params: { threadId } })
+    useRewind.getState().open({ threadId, itemId: firstPromptId, isStart: true })
+  }, [firstPromptId, navigate, threadId])
+  return firstPromptId === null ? undefined : rollBack
 }
 
 export const useForkThread = (threadId: string) => {
@@ -1221,7 +1332,8 @@ export const changeChoice = async (threadId: string, next: ModelChoice) => {
       }
     }
   }
-  useWorkspace.getState().updateThread(threadId, { choice: next })
+  const isHome = thread.fallback?.home.instanceId === next.instanceId
+  useWorkspace.getState().updateThread(threadId, { choice: next, ...(isHome && { fallback: undefined }) })
   if (!opened.has(threadId)) return
   ipc.sessionSetOptions(threadId, optionsOf(next, findThread(threadId)?.extraDirs ?? [])).catch((error: unknown) => {
     const reason = String(error)
@@ -1243,7 +1355,7 @@ useWorkspace.subscribe((state, previous) => {
     useApprovals.getState().clear(thread.id)
     clearQuestions(thread.id)
     const root = project?.path ?? thread.scratchPath
-    if (root) void ipc.checkpointsPrune(root, thread.id).catch(() => undefined)
+    if (root) void ipc.snapshotsPrune(root, thread.id).catch(() => undefined)
   }
 })
 
@@ -1525,6 +1637,342 @@ export const watchLimitResumes = () => {
   const unlisten = ipc.onLimitResumeDue(handleLimitResumeDue)
   return () => {
     void unlisten.then((stop) => stop())
+  }
+}
+
+type MoveReason = 'usageLimit' | 'switchBack' | 'resumeFailed'
+
+type MoveTarget = {
+  instance: ProviderInstance
+  choice: ModelChoice
+  // The fallback state after the move: undefined once the thread is back on its own account.
+  fallback: ThreadFallback | undefined
+  reason: MoveReason
+  interruptedId: string | null
+}
+
+const accountName = (instance: ProviderInstance) => accountLabel(instance.displayName, providerLabel(instance.kind))
+
+const instanceName = (instanceId: string, agent: AgentKind) => {
+  const instance = findInstance(instanceId)
+  return instance ? accountName(instance) : providerLabel(agent)
+}
+
+const modelName = (choice: ModelChoice) =>
+  choiceLabel(choice, useProviders.getState().catalogs[choice.instanceId]?.models)
+
+const switchLine = (fromName: string, target: MoveTarget) => {
+  const toName = accountName(target.instance)
+  const model = modelName(target.choice)
+  switch (target.reason) {
+    case 'usageLimit':
+      return t`${fromName} hit its usage limit. Switched to ${toName} · ${model}`
+    case 'switchBack':
+      return t`Switched back to ${toName} · ${model}`
+    case 'resumeFailed':
+      return t`The conversation could not continue on ${toName}, so it starts again there from a hand-off.`
+  }
+}
+
+const canMoveSession = (thread: Thread, instance: ProviderInstance) =>
+  instance.kind === thread.agent && capabilitiesOf(instance.kind)?.moveSession === true
+
+// Same agent: the CLI's session file is copied into the next account's config folder and resumed there.
+const moveSession = async (threadId: string, target: MoveTarget) => {
+  const thread = findThread(threadId)
+  if (!thread) return false
+  const fromName = instanceName(threadChoice(thread).instanceId, thread.agent)
+  if (opened.has(threadId) || thread.externalId !== null) {
+    await ensureOpen(threadId)
+    applyInfo(threadId, await ipc.sessionMoveAccount(threadId, refOf(target.instance)))
+  }
+  useWorkspace.getState().updateThread(threadId, { choice: target.choice, fallback: target.fallback })
+  if (opened.has(threadId)) await ipc.sessionSetOptions(threadId, optionsOf(target.choice, thread.extraDirs ?? []))
+  appendNotice(threadId, switchLine(fromName, target), 'info', target.fallback ? { kind: 'switchBack' } : undefined)
+  return true
+}
+
+const isPresent = (threadId: string) => document.hasFocus() && isThreadShown(threadId)
+
+// Another agent: a new session starts from a hand-off Mood Code writes, shown for editing before it sends.
+const handOff = async (threadId: string, target: MoveTarget) => {
+  const thread = findThread(threadId)
+  if (!thread) return false
+  const fromChoice = threadChoice(thread)
+  const fromName = instanceName(fromChoice.instanceId, thread.agent)
+  const root = await resolveCwd(thread).catch(() => null)
+  const text = await ipc.handoffBuild({
+    root,
+    threadId,
+    from: fromName,
+    reason: target.reason === 'switchBack' ? 'switchBack' : 'usageLimit',
+    ...handoffParts(thread.items, target.interruptedId)
+  })
+  if (opened.has(threadId)) {
+    await (opened.get(threadId) ?? Promise.resolve()).catch(() => undefined)
+    await ipc.sessionClose(threadId).catch((error: unknown) => console.error('Could not close the session', error))
+    opened.delete(threadId)
+  }
+  const unattended = target.reason !== 'switchBack' && !isPresent(threadId)
+  const draft: ChatItem = {
+    id: newId(),
+    kind: 'handoff',
+    text,
+    target: `${accountName(target.instance)} · ${modelName(target.choice)}`,
+    sendAt: unattended ? Date.now() + HANDOFF_COUNTDOWN_MS : null
+  }
+  const notice: ChatItem = {
+    id: newId(),
+    kind: 'notice',
+    text: switchLine(fromName, target),
+    tone: 'info',
+    ...(target.fallback && { action: { kind: 'switchBack' } })
+  }
+  change(threadId, (current) => ({
+    ...current,
+    agent: target.instance.kind,
+    choice: target.choice,
+    externalId: null,
+    pendingStart: null,
+    fallback: target.fallback,
+    // The new agent's session has none of the earlier prompts, so rewind and fork cannot point at them.
+    items: [
+      ...current.items.map((item) =>
+        item.kind === 'user' && item.messageId !== null
+          ? { ...item, messageId: null, beforeHandoff: true as const }
+          : item
+      ),
+      notice,
+      draft
+    ]
+  }))
+  if (draft.kind === 'handoff' && draft.sendAt !== null) armHandoff(threadId, draft.id, draft.sendAt)
+  return true
+}
+
+const moveThread = async (threadId: string, target: MoveTarget, allowHandoff: boolean) => {
+  const thread = findThread(threadId)
+  if (!thread) return false
+  if (canMoveSession(thread, target.instance)) {
+    try {
+      return await moveSession(threadId, target)
+    } catch (error) {
+      console.error('Could not move the session to the next account', error)
+      if (!allowHandoff) return false
+    }
+  }
+  try {
+    return await handOff(threadId, target)
+  } catch (error) {
+    const reason = String(error)
+    toast.error(t`Could not hand the thread over: ${reason}`)
+    return false
+  }
+}
+
+const switchOrStopOnLimit = async (threadId: string, reported: number | null) => {
+  if (await switchOnLimit(threadId, reported)) return
+  await stopOnLimit(threadId, reported)
+}
+
+const switchOnLimit = async (threadId: string, reported: number | null) => {
+  const thread = findThread(threadId)
+  const { fallbackChain } = useSettings.getState()
+  if (!thread || isRemote(thread) || thread.runsOn !== undefined || fallbackChain.length === 0) return false
+  const now = Date.now()
+  const current = threadChoice(thread)
+  const resetsAt = reported ?? exhaustedReset(thread, now)
+  const fallback = recordLimit(thread.fallback, { choice: current, agent: thread.agent }, current.instanceId, resetsAt)
+  const { instances, usage, statuses } = useProviders.getState()
+  const usable = instances.filter(
+    (instance) => statuses[instance.id] === undefined || isSignedIn(statuses[instance.id])
+  )
+  const next = nextFallback(fallbackChain, current.instanceId, usable, { usage, limits: fallback.limits, now })
+  if (!next) {
+    if (thread.fallback) useWorkspace.getState().updateThread(threadId, { fallback })
+    return false
+  }
+  await useProviders
+    .getState()
+    .loadCatalog(next.instance.id)
+    .catch(() => undefined)
+  const choice = entryChoice(
+    next.entry,
+    next.instance,
+    useProviders.getState().catalogs[next.instance.id],
+    current.access
+  )
+  const interrupted = thread.items.findLast((item): item is UserItem => item.kind === 'user')
+  const target: MoveTarget = {
+    instance: next.instance,
+    choice,
+    fallback: next.instance.id === fallback.home.instanceId ? undefined : fallback,
+    reason: 'usageLimit',
+    interruptedId: interrupted?.id ?? null
+  }
+  const moved = await moveThread(threadId, target, true)
+  if (!moved) return false
+  const after = findThread(threadId)
+  if (after && !pendingHandoff(after)) {
+    liveState(threadId).continuation = { interruptedId: target.interruptedId }
+    sendOrQueue(threadId, { text: LIMIT_RESUME_PROMPT, images: [] })
+  }
+  return true
+}
+
+const hasReplySinceLastPrompt = (threadId: string) => {
+  const items = findThread(threadId)?.items ?? []
+  const last = items.findLastIndex((item) => item.kind === 'user')
+  return items.slice(last + 1).some((item) => item.kind === 'assistant' && item.text.trim() !== '')
+}
+
+// The copied session could not be resumed (a CLI update changed its files, or the copy was missing): the same
+// account starts a new session from a hand-off instead.
+const handOffAfterFailedResume = async (threadId: string, interruptedId: string | null) => {
+  const thread = findThread(threadId)
+  const instance = thread ? findInstance(threadChoice(thread).instanceId) : undefined
+  if (!thread || !instance) return
+  const handed = await handOff(threadId, {
+    instance,
+    choice: threadChoice(thread),
+    fallback: thread.fallback,
+    reason: 'resumeFailed',
+    interruptedId
+  }).catch((error: unknown) => {
+    const reason = String(error)
+    toast.error(t`Could not hand the thread over: ${reason}`)
+    return false
+  })
+  // After a switch back there was no limit, and failTurn already showed why the turn failed.
+  if (!handed && thread.fallback) await stopOnLimit(threadId, null)
+}
+
+const isLosslessSwitchBackDue = (thread: Thread) => {
+  if (!thread.fallback || isRemote(thread) || thread.runsOn !== undefined) return false
+  const home = findInstance(thread.fallback.home.instanceId)
+  return (
+    home?.enabled === true &&
+    home.id !== threadChoice(thread).instanceId &&
+    canMoveSession(thread, home) &&
+    canSwitchBack(thread.fallback, useProviders.getState().usage, Date.now())
+  )
+}
+
+const SWITCH_BACK_TICK_MS = 30_000
+
+// Shown as a chip when the account the thread left has room again but going back needs a hand-off.
+export const useSwitchBackOffer = (threadId: string) => {
+  const fallback = useThreadField(threadId, 'fallback')
+  const agent = useThreadField(threadId, 'agent')
+  const isBusy = useThreadField(threadId, 'turnStartedAt') != null
+  const usage = useProviders((state) => state.usage)
+  const home = useProviders((state) =>
+    fallback ? state.instances.find((instance) => instance.id === fallback.home.instanceId) : undefined
+  )
+  const now = useTickingNow(SWITCH_BACK_TICK_MS)
+  if (!fallback || !home?.enabled || isBusy || agent === undefined) return null
+  const isLossless = home.kind === agent && capabilitiesOf(home.kind)?.moveSession === true
+  if (isLossless || !canSwitchBack(fallback, usage, now)) return null
+  return { homeName: accountName(home) }
+}
+
+export const switchBack = async (threadId: string, { auto }: { auto: boolean }) => {
+  const thread = findThread(threadId)
+  if (!thread?.fallback || (!auto && isRunning(thread))) return false
+  const instance = findInstance(thread.fallback.home.instanceId)
+  if (!instance?.enabled) {
+    if (!auto) toast.error(t`The account this thread started on is turned off or was removed`)
+    return false
+  }
+  const target: MoveTarget = {
+    instance,
+    choice: thread.fallback.home,
+    fallback: undefined,
+    reason: 'switchBack',
+    interruptedId: null
+  }
+  const moved = await moveThread(threadId, target, !auto)
+  if (!moved && !auto) toast.error(t`Could not switch back`)
+  return moved
+}
+
+const SIMULATED_RESET_MS = 2 * 60 * 1000
+
+// Development only, so the fallback chain can be tried without hitting a real limit: a running turn ends on a
+// limit when it finishes; an idle thread is handled as if its last turn just stopped on one.
+export const simulateUsageLimit = (threadId: string) => {
+  const thread = findThread(threadId)
+  if (!thread || !import.meta.env.DEV) return
+  const resetsAt = Date.now() + SIMULATED_RESET_MS
+  if (isRunning(thread)) {
+    liveState(threadId).simulatedLimit = { resetsAt }
+    return
+  }
+  void switchOrStopOnLimit(threadId, resetsAt)
+}
+
+const handoffTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+const pendingHandoff = (thread: Thread) =>
+  thread.items.findLast((item): item is Extract<ChatItem, { kind: 'handoff' }> => item.kind === 'handoff')
+
+const dropHandoff = (threadId: string, itemId: string) => {
+  const timer = handoffTimers.get(itemId)
+  if (timer !== undefined) clearTimeout(timer)
+  handoffTimers.delete(itemId)
+  change(threadId, (current) => ({ ...current, items: current.items.filter((item) => item.id !== itemId) }))
+}
+
+const armHandoff = (threadId: string, itemId: string, sendAt: number) => {
+  const existing = handoffTimers.get(itemId)
+  if (existing !== undefined) clearTimeout(existing)
+  handoffTimers.set(
+    itemId,
+    setTimeout(
+      () => {
+        handoffTimers.delete(itemId)
+        // Before the instances load, the thread could start under the default account instead of its own.
+        if (useProviders.getState().instances.length === 0) armHandoff(threadId, itemId, Date.now() + 5000)
+        else sendHandoff(threadId, itemId)
+      },
+      Math.max(0, sendAt - Date.now())
+    )
+  )
+}
+
+export const sendHandoff = (threadId: string, itemId: string, edited?: string) => {
+  const thread = findThread(threadId)
+  const draft = thread?.items.find((item) => item.id === itemId)
+  if (!thread || draft?.kind !== 'handoff' || isRunning(thread)) return
+  dropHandoff(threadId, itemId)
+  unparkThread(threadId)
+  void runTurn(threadId, { text: edited ?? draft.text, images: [] }, true)
+}
+
+// Editing stops the countdown: the user is here and sends it when ready.
+export const editHandoff = (threadId: string, itemId: string, text: string) => {
+  const timer = handoffTimers.get(itemId)
+  if (timer !== undefined) clearTimeout(timer)
+  handoffTimers.delete(itemId)
+  change(threadId, (current) => ({
+    ...current,
+    items: current.items.map((item) =>
+      item.id === itemId && item.kind === 'handoff' ? { ...item, text, sendAt: null } : item
+    )
+  }))
+}
+
+export const discardHandoff = (threadId: string, itemId: string) => dropHandoff(threadId, itemId)
+
+// Countdowns saved before a restart start again; one whose time passed sends once the instances load.
+export const watchHandoffs = () => {
+  for (const thread of useWorkspace.getState().threads) {
+    const draft = pendingHandoff(thread)
+    if (draft?.sendAt != null) armHandoff(thread.id, draft.id, draft.sendAt)
+  }
+  return () => {
+    for (const timer of handoffTimers.values()) clearTimeout(timer)
+    handoffTimers.clear()
   }
 }
 

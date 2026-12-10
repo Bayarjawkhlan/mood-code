@@ -15,16 +15,17 @@ import type { UserItem } from '@/features/workspace/types'
 import { useThreadLocation } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
 import { STICK_TO_BOTTOM_PX } from '../constants'
-import { useHasPendingRequest } from '../store'
+import { useHasPendingRequest, useRewind } from '../store'
 import {
   changeChoice,
   changeRunsOn,
   defaultChoice,
-  editFromHere,
   hasRoomForCard,
   moveQueued,
   promptHistory,
   removeQueued,
+  restoreFilesToPrompt,
+  rewindToPrompt,
   sendQueuedNow,
   stopTurn,
   submitPrompt,
@@ -34,12 +35,13 @@ import {
   useThreadField
 } from '../utils'
 import { ChatTranscript, WorkingIndicator } from './chat-transcript'
-import { EditFromHereDialog } from './edit-from-here-dialog'
 import { LimitNotice } from './limit-notice'
 import { ParkedNotice } from './parked-notice'
 import { PromptQueue } from './prompt-queue'
 import { PromptRail } from './prompt-rail'
 import { RequestPanel } from './request-panel'
+import { RewindDialog } from './rewind-dialog'
+import { SwitchBackChip } from './switch-back-chip'
 import { ThreadCard } from './thread-card'
 import { ThreadComposer } from './thread-composer'
 
@@ -70,18 +72,21 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
   const setDraftProject = useWorkspace((state) => state.setDraftProject)
   const setDraftOpen = useWorkspace((state) => state.setDraftOpen)
   const capabilities = useCapabilities(agent)
+  const canRewindChat = capabilities?.rewind === true
   const location = useThreadLocation(threadId)
   const hasRequest = useHasPendingRequest(threadId)
   const chatWidth = useSettings((state) => state.chatWidth)
   const interfaceFontSize = useSettings((state) => state.interfaceFontSize)
   const setThreadCardOverflow = useLayout((state) => state.setThreadCardOverflow)
   const fork = useForkThread(threadId)
+  const rewindRequest = useRewind((state) => (state.request?.threadId === threadId ? state.request : null))
+  const openRewind = useRewind((state) => state.open)
+  const closeRewind = useRewind((state) => state.close)
   useRemoteThread(threadId, environmentId)
 
   const composerRef = useRef<ComposerHandle>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const stickToBottom = useRef(true)
-  const [editing, setEditing] = useState<UserItem | null>(null)
   const hadRequest = useRef(hasRequest)
   const rootRef = useRef<HTMLDivElement>(null)
   const [cardFits, setCardFits] = useState<boolean | null>(null)
@@ -138,13 +143,22 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
     return submitPrompt(threadId, submission)
   }
 
-  const handleEditConfirm = async (revertFiles: boolean) => {
-    const item = editing
-    setEditing(null)
-    if (!item) return
-    const prompt = await editFromHere(threadId, item.id, revertFiles)
+  const handleRewindConfirm = async (restoreFiles: boolean) => {
+    const request = rewindRequest
+    closeRewind()
+    if (!request) return
+    if (!canRewindChat) {
+      await restoreFilesToPrompt(threadId, request.itemId)
+      return
+    }
+    const prompt = await rewindToPrompt(threadId, request.itemId, restoreFiles)
     if (prompt) composerRef.current?.setText(prompt.text, toComposerImages(prompt))
   }
+
+  const handleRewind = useCallback(
+    (item: UserItem) => openRewind({ threadId, itemId: item.id, isStart: false }),
+    [openRewind, threadId]
+  )
 
   // Stable, so the memoized transcript rows skip re-rendering while a reply streams.
   const handleForkFrom = useCallback((itemId: string) => void fork(itemId), [fork])
@@ -166,6 +180,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
 
   const isRunning = turnStartedAt !== null
   const isRemote = environmentId !== undefined
+  const rewindItem = rewindRequest ? items.find((item) => item.id === rewindRequest.itemId) : undefined
   const isOffline = isRemote && !isConnected(environment?.status)
   const onFork = capabilities?.fork && !isRemote ? () => void fork(null) : undefined
   // A split gets the floating card when it has room beside the chat, else its header opens it as a popover. The column
@@ -198,7 +213,8 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
               items={items}
               subThreads={subThreads}
               isRunning={isRunning}
-              onEdit={capabilities?.rewind && !isRemote && runsOn === null ? setEditing : undefined}
+              canRewindChat={canRewindChat}
+              onRewind={!isRemote && runsOn === null ? handleRewind : undefined}
               onForkFrom={capabilities?.fork && !isRemote && !isCard && runsOn === null ? handleForkFrom : undefined}
             />
             {turnStartedAt !== null ? <WorkingIndicator startedAt={turnStartedAt} /> : null}
@@ -208,6 +224,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
       </div>
       <div className={cn(column, 'shrink-0 pb-4')}>
         {isRemote ? null : <LimitNotice threadId={threadId} />}
+        {isRemote ? null : <SwitchBackChip threadId={threadId} />}
         <ParkedNotice threadId={threadId} />
         <PromptQueue
           queue={queue}
@@ -241,14 +258,19 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
           onStop={() => stopTurn(threadId)}
         />
       </div>
-      <EditFromHereDialog
-        open={editing !== null}
-        fileSnapshot={editing?.fileSnapshot ?? null}
-        onOpenChange={(open) => {
-          if (!open) setEditing(null)
-        }}
-        onConfirm={(revertFiles) => void handleEditConfirm(revertFiles)}
-      />
+      {rewindRequest && rewindItem?.kind === 'user' ? (
+        <RewindDialog
+          key={`${rewindRequest.itemId}:${String(rewindRequest.isStart)}`}
+          open
+          fileSnapshot={rewindItem.fileSnapshot}
+          isStart={rewindRequest.isStart}
+          canRewindChat={canRewindChat}
+          onOpenChange={(open) => {
+            if (!open) closeRewind()
+          }}
+          onConfirm={(restoreFiles) => void handleRewindConfirm(restoreFiles)}
+        />
+      ) : null}
     </div>
   )
 }

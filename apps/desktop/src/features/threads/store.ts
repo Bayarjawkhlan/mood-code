@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { DirGrantRequest, PendingApproval, PendingQuestion, QuestionsDraft } from './types'
+import type { DirGrantRequest, PendingApproval, PendingQuestion, QuestionsDraft, RewindRequest } from './types'
 
 type PendingStore<T> = {
   byThread: Record<string, Array<T>>
@@ -92,3 +92,12 @@ export const useDirGrants = create<DirGrantsStore>()((set, get) => ({
 }))
 
 export const useKeepAwake = create<{ isHeld: boolean }>()(() => ({ isHeld: false }))
+
+// Not persisted: menus outside the chat ask for a rewind here, and that thread's chat shows the dialog.
+type RewindStore = { request: RewindRequest | null; open: (request: RewindRequest) => void; close: () => void }
+
+export const useRewind = create<RewindStore>()((set) => ({
+  request: null,
+  open: (request) => set({ request }),
+  close: () => set({ request: null })
+}))

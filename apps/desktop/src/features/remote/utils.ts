@@ -66,6 +66,7 @@ import {
   snoozeChoices,
   snoozeThread
 } from '@/features/workspace/utils'
+import { startsInWorktree } from '@/features/worktrees/migrate'
 import { compactAge } from '@/lib/dates'
 import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
@@ -288,6 +289,14 @@ const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>): C
         summary: `${MEMORY_VERBS[item.change.kind]} ${item.change.label}`,
         undone: item.undone
       }
+    case 'handoff': {
+      const { target } = item
+      const text =
+        item.sendAt === null
+          ? `Hand-off to ${target} is waiting to be sent from the desktop.`
+          : `Hand-off to ${target} sends on its own in a moment.`
+      return { kind: 'notice', id: item.id, text, tone: 'info' }
+    }
   }
 }
 
@@ -783,7 +792,7 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
         providers: providerViews(instances, (instance) => pickerModels(instance, catalogs[instance.id])),
         choice: toModelPick(projectThreadChoice(project, Date.now())),
         branch: status?.branch ?? null,
-        ...(project?.worktreeByDefault === true && status?.isRepo === true && { worktreeDefault: true })
+        ...(project && startsInWorktree(project) && status?.isRepo === true && { worktreeDefault: true })
       })
     }
     case 'startThread': {

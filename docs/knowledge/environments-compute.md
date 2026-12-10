@@ -89,7 +89,7 @@ This Mac** (switches the thread back and sends the same prompt here). Nothing is
 - Pairing-link environments (no SSH): the picker lists them disabled with "Needs SSH for now". The file protocol
   writes text files up to 2 MiB into existing folders only, which cannot carry a project.
 - The agent's own session does not move between machines: each machine keeps its session for the thread, so a turn
-  on a remote does not see turns that ran on This Mac, and the other way round. Edit from here and Fork are hidden on
+  on a remote does not see turns that ran on This Mac, and the other way round. Rewind, Roll back to start and Fork are hidden on
   a thread that runs on an environment.
 - Two turns of one project on one environment share the mirror, as two local threads share the folder; a file the
   user edits here while a turn there edits it too is sent out again at the next turn's sync out.

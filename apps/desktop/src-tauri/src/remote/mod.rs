@@ -590,15 +590,16 @@ impl Remote {
         let key = keys::replace(&store)?;
         *lock(&self.0.key)? = Some(Arc::new(key));
         self.0.pairing.cancel();
-        self.update_config(|config| {
-            config.devices.clear();
-            Ok(())
-        })?;
+        // Sessions end before the save: a failed write must not leave a phone connected after the reset.
         self.0.hub.close_all(
             close_code::REVOKED,
             Some(&revoked_notice(Some("The computer reset its pairing key."))),
         );
         self.connections_changed();
+        self.update_config(|config| {
+            config.devices.clear();
+            Ok(())
+        })?;
         Ok(())
     }
 

@@ -603,8 +603,9 @@ export const deleteThread = (threadId: string) => {
   }
   if (thread.limit?.resumeAt != null) void clearLimitTimer(threadId)
   const workspace = useWorkspace.getState()
+  const stopped = interruptsBeforeClose.get(threadId)
   workspace.deleteThread(threadId)
-  if (thread.worktree) void deleteWorktreeOfDeletedThread(thread, interruptsBeforeClose.get(threadId))
+  if (thread.worktree) void deleteWorktreeOfDeletedThread(thread, stopped)
   const { scratchPath } = thread
   if (thread.projectId !== null || scratchPath === null) return
   if (workspace.threads.some((other) => other.id !== threadId && other.scratchPath === scratchPath)) return

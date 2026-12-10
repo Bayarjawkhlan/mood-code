@@ -3,7 +3,7 @@ use serde::Deserialize;
 use super::vault::{
     INDEX_CAP, Scope, USER_NOTE_CHAR_CAP, Vault, check_safe, entry_count, front_value, index_line,
     is_users, line_label, line_target, note_kind, note_text, note_title, one_line, scope_of,
-    set_line, shown_body, slugify,
+    set_line, shown_body, stem_for,
 };
 use crate::error::{AppError, AppResult};
 
@@ -30,14 +30,6 @@ pub struct NoteInput {
 }
 
 const STANDARD_KEYS: [&str; 5] = ["type", "scope", "date", "project", "by"];
-
-fn stem_for(title: &str) -> String {
-    match slugify(title, 48) {
-        slug if slug.is_empty() => "note".into(),
-        slug if slug == "index" => "index-note".into(),
-        slug => slug,
-    }
-}
 
 fn dated_prefix(stem: &str) -> &str {
     let bytes = stem.as_bytes();
@@ -216,11 +208,7 @@ impl Vault {
             return rel.to_string();
         }
         let wanted = format!("{}{}", dated_prefix(stem), stem_for(title));
-        if wanted == stem {
-            rel.to_string()
-        } else {
-            self.free_name(dir, &wanted)
-        }
+        self.free_name_for(dir, &wanted, Some(rel))
     }
 
     pub fn save_note(&self, raw: &str, input: &NoteInput, today: &str) -> AppResult<String> {
@@ -378,6 +366,26 @@ mod tests {
                 .create_note(&Scope::Me, &input(" ", "", "x"), "2026-12-10")
                 .is_err()
         );
+    }
+
+    #[test]
+    fn a_note_named_with_a_number_suffix_keeps_its_name_on_save() {
+        let (_dir, vault) = vault();
+        let first = vault
+            .create_note(&Scope::Me, &input("Coffee", "", "Black."), "2026-12-10")
+            .unwrap();
+        let second = vault
+            .create_note(&Scope::Me, &input("Coffee", "", "White."), "2026-12-10")
+            .unwrap();
+        assert_eq!(
+            (first.as_str(), second.as_str()),
+            ("me/coffee", "me/coffee-2")
+        );
+        let saved = vault
+            .save_note(&second, &input("Coffee", "", "Flat white."), "2026-12-10")
+            .unwrap();
+        assert_eq!(saved, "me/coffee-2");
+        assert!(vault.note_text("me/coffee").unwrap().contains("Black."));
     }
 
     #[test]

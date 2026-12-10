@@ -44,4 +44,9 @@ describe('formatDollars', () => {
     expect(formatCompactDollars(0.25, 'en-US')).toBe('$0.25')
     expect(formatCompactDollars(1250, 'de-DE')).toBe('$1,3K')
   })
+
+  it('never puts a unit on a value that is not a number', () => {
+    expect(formatCompact(Number.NaN, 'en-US')).toBe('NaN')
+    expect(formatCompact(Number.POSITIVE_INFINITY, 'en-US')).toBe('∞')
+  })
 })

@@ -1,4 +1,5 @@
 import type { Thread } from '@/features/workspace/types'
+import { sliceWhole } from '@/lib/utils'
 import { REPLY_LINE_MAX_CHARS, SECTION_OF } from './constants'
 import type { Inbox, InboxReason, PendingByThread } from './types'
 
@@ -43,7 +44,7 @@ export const inboxOf = (
 
 export const inboxCount = (inbox: Inbox) => inbox.needsYou.length + inbox.unread.length
 
-export const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
+export const clip = (text: string, max: number) => (text.length > max ? `${sliceWhole(text, max - 1)}…` : text)
 
 const isFiller = (line: string) => /^[\s`~\-*_=#>|]*$/.test(line)
 

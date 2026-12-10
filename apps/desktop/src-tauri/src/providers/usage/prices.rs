@@ -118,14 +118,13 @@ fn strip_date(name: &str) -> &str {
     {
         return head;
     }
-    if name.len() > 11 {
-        let (head, tail) = name.split_at(name.len() - 11);
-        let parts: Vec<&str> = tail[1..].split('-').collect();
-        if tail.starts_with('-')
-            && parts.len() == 3
-            && parts[0].len() == 4
-            && parts.iter().all(|part| is_digits(part))
-        {
+    // Checked split: a model name from a log can hold any character, and a byte offset may land inside one.
+    if name.len() > 11
+        && let Some((head, tail)) = name.split_at_checked(name.len() - 11)
+        && let Some(date) = tail.strip_prefix('-')
+    {
+        let parts: Vec<&str> = date.split('-').collect();
+        if parts.len() == 3 && parts[0].len() == 4 && parts.iter().all(|part| is_digits(part)) {
             return head;
         }
     }
@@ -191,6 +190,10 @@ mod tests {
         assert_eq!(normalize("gpt-4o-2024-08-06"), "gpt-4o");
         assert_eq!(normalize("minimax/MiniMax-M3"), "minimax-m3");
         assert_eq!(normalize("gpt-5.6-luna"), "gpt-5.6-luna");
+        assert_eq!(
+            normalize("модель-с-длинным-именем"),
+            "модель-с-длинным-именем"
+        );
     }
 
     #[test]

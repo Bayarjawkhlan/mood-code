@@ -104,7 +104,7 @@ const FolderRow = ({ folder, vault, folders, changed }: FolderRowProps) => {
   const name = folderName(folder.id, vault)
   const isOrphan = folder.id !== 'me' && folder.id !== 'notes' && folder.project === null
   return (
-    <li data-memory-folder={folder.id} className='flex flex-col'>
+    <li data-memory-folder={folder.id} className='flex flex-col gap-0.5'>
       <div
         className={cn(
           'group/folder flex h-7 items-center gap-1 rounded-md pr-1 pl-1.5 hover:bg-sidebar-accent',
@@ -144,7 +144,7 @@ const FolderRow = ({ folder, vault, folders, changed }: FolderRowProps) => {
             <Trans>No notes yet</Trans>
           </p>
         ) : (
-          <ul className='flex flex-col'>
+          <ul className='flex flex-col gap-0.5'>
             {folder.notes.map((note) => (
               <NoteRow key={note.path} note={note} folders={folders} hasDot={changed.has(note.path)} />
             ))}

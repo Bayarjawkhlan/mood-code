@@ -49,6 +49,7 @@ const MAX_PLATFORM_CHARS: usize = 32;
 // A phone that stops reading would block a send forever and hold its queue in memory.
 const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 const WRITER_GRACE: Duration = Duration::from_secs(5);
+const ACCEPT_RETRY: Duration = Duration::from_millis(100);
 const NOT_PAIRED: &str = "This phone is not paired with this computer.";
 const NO_DESKTOP_CODE: &str =
     "No pairing code is showing on that computer. Open Settings → Devices → Pair a desktop there.";
@@ -201,7 +202,11 @@ async fn accept_loop(remote: Remote, listener: TcpListener, mut stopped: watch::
         tokio::select! {
             _ = stopped.changed() => break,
             accepted = listener.accept() => {
-                let Ok((stream, peer)) = accepted else { continue };
+                let Ok((stream, peer)) = accepted else {
+                    // Out of file descriptors fails at once and keeps failing; waiting stops the loop from spinning.
+                    tokio::time::sleep(ACCEPT_RETRY).await;
+                    continue;
+                };
                 let Some(permit) = remote.0.gate.admit(peer.ip(), Instant::now()) else {
                     drop(stream);
                     continue;
@@ -598,9 +603,11 @@ async fn run_session(
             Arc::clone(&queued),
         ),
     );
-    // A stop or reset between the hello check and register would otherwise miss this connection.
+    // A stop, reset or revoke between the hello check and register would otherwise miss this connection.
     if *stopped.borrow() || remote.generation() != generation {
         let _ = close.send(Some(close_code::GOING_AWAY));
+    } else if remote.device_key(&device_id).is_none() {
+        let _ = close.send(Some(close_code::REVOKED));
     }
     remote.connections_changed();
     remote.touch(&device_id, true);
@@ -643,6 +650,8 @@ async fn run_session(
     if remote.0.hub.remove(conn) {
         remote.connections_changed();
     }
+    // Its watched threads go with it, also when a newer connection of the same device already replaced it.
+    remote.send_watch_set();
     remote.0.bridge.forget_conn(conn);
     remote.0.file_watches.forget_conn(conn);
     remote.touch(&device_id, true);

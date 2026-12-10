@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, oneshot, watch};
 
 pub use self::events::{AcpMapper, pick_mode};
@@ -231,7 +231,7 @@ impl AcpProcess {
         });
         let tail = conn.clone();
         tokio::spawn(async move {
-            let mut lines = BufReader::new(stderr).lines();
+            let mut lines = crate::system::process::lossy_lines(BufReader::new(stderr));
             while let Ok(Some(line)) = lines.next_line().await {
                 if let Ok(mut tail) = tail.stderr.lock() {
                     if tail.len() == STDERR_LINES {
@@ -561,7 +561,7 @@ fn read_stdout(
     sink: SinkSlot,
 ) {
     tokio::spawn(async move {
-        let mut lines = BufReader::new(stdout).lines();
+        let mut lines = crate::system::process::lossy_lines(BufReader::new(stdout));
         while let Ok(Some(line)) = lines.next_line().await {
             match rpc::parse(&line) {
                 Some(Incoming::Response { id, result }) => {

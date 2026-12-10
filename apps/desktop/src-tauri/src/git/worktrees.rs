@@ -294,8 +294,18 @@ fn create(root: &Path, top: &Path, branch: &str, base: &str) -> AppResult<Create
     })
 }
 
+// The flags pin what counts: a user's `status.showUntrackedFiles=no` would hide new files from the delete warning.
 fn uncommitted(dir: &Path) -> AppResult<u32> {
-    let text = run(dir, &["status", "--porcelain=v1", "-z"])?;
+    let text = run(
+        dir,
+        &[
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=normal",
+            "--ignore-submodules=none",
+        ],
+    )?;
     let mut count = 0;
     let mut entries = text.split('\0').filter(|entry| !entry.is_empty());
     while let Some(entry) = entries.next() {

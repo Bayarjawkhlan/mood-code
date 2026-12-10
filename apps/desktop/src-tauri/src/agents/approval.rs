@@ -1,3 +1,4 @@
+use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
 
 use serde_json::Value;
@@ -69,21 +70,35 @@ fn input_paths(input: &Value) -> Vec<&str> {
     single.chain(listed).collect()
 }
 
+// macOS and Windows file systems ignore case, so `.GIT` is the same folder as `.git`.
+fn is_guarded(name: &OsStr) -> bool {
+    GUARDED_DIRS
+        .iter()
+        .any(|dir| name.eq_ignore_ascii_case(dir))
+}
+
 fn inside_roots(path: &str, roots: &[PathBuf]) -> bool {
     let path = Path::new(path);
     let plain = path.is_absolute()
         && path.components().all(|part| match part {
             Component::ParentDir => false,
-            Component::Normal(name) => !GUARDED_DIRS.iter().any(|dir| name == *dir),
+            Component::Normal(name) => !is_guarded(name),
             _ => true,
         });
     let Some(resolved) = plain.then(|| resolve_existing(path)).flatten() else {
         return false;
     };
+    // The resolved path is checked again: a link inside a root can lead into a guarded folder.
     roots
         .iter()
         .filter_map(|root| root.canonicalize().ok())
-        .any(|root| resolved.starts_with(root))
+        .any(|root| {
+            resolved.strip_prefix(&root).is_ok_and(|inside| {
+                !inside
+                    .components()
+                    .any(|part| matches!(part, Component::Normal(name) if is_guarded(name)))
+            })
+        })
 }
 
 // Resolves symlinks in the part of the path that exists, so a link inside a root cannot point out of it.
@@ -427,9 +442,14 @@ mod tests {
         {
             std::os::unix::fs::symlink(&outside, project.join("link")).unwrap();
             assert!(!edit.allows("Edit", &at(project.join("link/a.rs")), &roots));
+            std::fs::create_dir_all(project.join(".git/hooks")).unwrap();
+            std::os::unix::fs::symlink(project.join(".git/hooks"), project.join("hooks")).unwrap();
+            assert!(!edit.allows("Edit", &at(project.join("hooks/pre-commit")), &roots));
         }
         assert!(!edit.allows("Edit", &at(project.join("src/../../outside/a.rs")), &roots));
         assert!(!edit.allows("Edit", &at(project.join(".git/hooks/pre-commit")), &roots));
+        assert!(!edit.allows("Edit", &at(project.join(".GIT/hooks/pre-commit")), &roots));
+        assert!(!edit.allows("Edit", &at(project.join(".Claude/settings.json")), &roots));
         assert!(!edit.allows("Edit", &at(project.join(".claude/settings.json")), &roots));
         assert!(!edit.allows("Edit", &json!({ "file_path": "src/a.rs" }), &roots));
         assert!(!edit.allows("Edit", &json!({}), &roots));

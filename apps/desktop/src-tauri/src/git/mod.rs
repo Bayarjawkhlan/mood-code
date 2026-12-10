@@ -542,8 +542,14 @@ pub async fn git_diff_summary(root: String, probe: State<'_, GitProbe>) -> AppRe
     probe.require().await?;
     let base = diff_base(&root).await;
     let mut stats = Vec::new();
-    let against = match &base {
+    let merge_base = match &base {
         Some(name) => optional(&root, &["merge-base", name, "HEAD"]).await,
+        None => None,
+    };
+    // Unrelated or shallow history shares no commit with the base: count against the last commit and name no base.
+    let base = base.filter(|_| merge_base.is_some());
+    let against = match merge_base {
+        Some(rev) => Some(rev),
         None if has_head(&root).await => Some("HEAD".to_string()),
         None => None,
     };
@@ -645,7 +651,9 @@ pub async fn git_file_patch(
 ) -> AppResult<FilePatch> {
     probe.require().await?;
     check_paths(std::slice::from_ref(&path))?;
-    let tracked = succeeds(&root, &["ls-files", "--error-unmatch", "--", &path]).await;
+    // A staged deletion is gone from the index and still in the last commit.
+    let tracked = succeeds(&root, &["ls-files", "--error-unmatch", "--", &path]).await
+        || succeeds(&root, &["cat-file", "-e", &format!("HEAD:./{path}")]).await;
     let mut command = git(&root);
     command.args(["diff", "--no-color", "--no-ext-diff", "--no-textconv"]);
     if !tracked {

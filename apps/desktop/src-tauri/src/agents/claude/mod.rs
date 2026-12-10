@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, oneshot};
 
 pub use kind::Kind;
@@ -108,7 +108,7 @@ impl ClaudeProcess {
         let stderr_tail: StderrTail = Arc::default();
         let tail = stderr_tail.clone();
         tokio::spawn(async move {
-            let mut lines = BufReader::new(stderr).lines();
+            let mut lines = crate::system::process::lossy_lines(BufReader::new(stderr));
             while let Ok(Some(line)) = lines.next_line().await {
                 if let Ok(mut tail) = tail.lock() {
                     if tail.len() == STDERR_LINES {
@@ -183,7 +183,7 @@ impl ClaudeProcess {
                 alive,
                 ..
             } = &*control;
-            let mut lines = BufReader::new(stdout).lines();
+            let mut lines = crate::system::process::lossy_lines(BufReader::new(stdout));
             while let Ok(Some(line)) = lines.next_line().await {
                 match protocol::classify(&line) {
                     Some(Incoming::ControlResponse { request_id, result }) => {

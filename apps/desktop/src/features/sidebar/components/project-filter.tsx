@@ -274,6 +274,7 @@ const RenameRow = ({ project, onDone }: RenameRowProps) => {
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     event.stopPropagation()
+    if (event.nativeEvent.isComposing) return
     if (event.key === 'Enter') handleCommit()
     if (event.key === 'Escape') onDone()
   }

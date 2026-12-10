@@ -10,6 +10,7 @@ const SMALLEST_CENT = 0.01
 const unsignedCompact = (value: number, locale: string, maximumFractionDigits: number) => {
   const format = new Intl.NumberFormat(locale, { maximumFractionDigits })
   const step = 10 ** maximumFractionDigits
+  if (!Number.isFinite(value)) return format.format(value)
   for (const [index, unit] of UNITS.entries()) {
     if (value < unit.size) continue
     const scaled = Math.round((value / unit.size) * step) / step

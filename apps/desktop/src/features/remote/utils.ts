@@ -78,6 +78,7 @@ import type {
   RemoteServerState,
   RemoteStatus
 } from '@/lib/ipc'
+import { sliceWhole } from '@/lib/utils'
 import {
   APPROVAL_DETAIL_MAX_BYTES,
   CATALOG_WAIT_MS,
@@ -145,7 +146,7 @@ const previewOf = (items: ReadonlyArray<ChatItem>) => {
     if (item?.kind !== 'assistant' && item?.kind !== 'user') continue
     const text = item.text.replace(/\s+/g, ' ').trim()
     if (text.length === 0) continue
-    return text.length > PREVIEW_MAX_CHARS ? `${text.slice(0, PREVIEW_MAX_CHARS - 1)}…` : text
+    return text.length > PREVIEW_MAX_CHARS ? `${sliceWhole(text, PREVIEW_MAX_CHARS - 1)}…` : text
   }
   return ''
 }

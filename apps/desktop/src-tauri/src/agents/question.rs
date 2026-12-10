@@ -50,10 +50,16 @@ impl PendingQuestion {
         }
     }
 
-    pub fn answer(self, answers: &[String]) -> AppResult<()> {
-        if answers.len() != self.count {
-            return Err(AppError::msg("Every question needs one answer"));
+    pub fn check(&self, answers: &[String]) -> AppResult<()> {
+        if answers.len() == self.count {
+            Ok(())
+        } else {
+            Err(AppError::msg("Every question needs one answer"))
         }
+    }
+
+    pub fn answer(self, answers: &[String]) -> AppResult<()> {
+        self.check(answers)?;
         self.stdin
             .send((self.reply)(Some(answers)))
             .map_err(|_| AppError::msg("The agent is no longer running"))

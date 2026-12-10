@@ -5,6 +5,7 @@ use crate::error::{AppError, AppResult};
 
 const LOG_FILE: &str = ".changes.json";
 const KEEP: usize = 200;
+const CHANGED_SINCE: &str = "The note has changed since, so this can no longer be undone";
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -95,6 +96,15 @@ impl Vault {
             .collect()
     }
 
+    // A thread's memory line keeps its Undo for as long as the thread lives, so the log says whether the note still
+    // reads as that change left it. A change the log never held (a note the user just trashed) passes.
+    pub(super) fn check_undo_unlocked(&self, undo: &Undo) -> AppResult<()> {
+        match self.log().iter().find(|entry| &entry.undo == undo) {
+            Some(entry) if !self.can_undo(entry) => Err(AppError::msg(CHANGED_SINCE)),
+            _ => Ok(()),
+        }
+    }
+
     pub fn undo_change(&self, id: &str) -> AppResult<Undo> {
         self.locked(|| {
             let entry = self
@@ -103,9 +113,7 @@ impl Vault {
                 .find(|entry| entry.id == id)
                 .ok_or_else(|| AppError::msg("That change is no longer in the list"))?;
             if !self.can_undo(&entry) {
-                return Err(AppError::msg(
-                    "The note has changed since, so this can no longer be undone",
-                ));
+                return Err(AppError::msg(CHANGED_SINCE));
             }
             self.undo_unlocked(&entry.undo)?;
             self.mark_undone_unlocked(&entry.undo)?;
@@ -209,6 +217,33 @@ mod tests {
         assert!(!change.can_undo);
         assert!(vault.undo_change(&change.id).is_err());
         assert!(vault.note_text(&added.path).is_some());
+    }
+
+    #[test]
+    fn the_thread_lines_undo_is_refused_once_the_note_changes() {
+        let (_dir, vault) = vault();
+        let added = add(&vault, "Tabs");
+        vault
+            .record(std::slice::from_ref(&added), Some("t"), 1)
+            .unwrap();
+        vault
+            .save_note(
+                &added.path,
+                &super::super::edit::NoteInput {
+                    title: "Tabs".into(),
+                    label: String::new(),
+                    body: "Two spaces.".into(),
+                },
+                "2026-12-10",
+            )
+            .unwrap();
+        assert!(vault.undo(&added.undo).is_err());
+        assert!(
+            vault
+                .note_text(&added.path)
+                .unwrap()
+                .contains("Two spaces.")
+        );
     }
 
     #[test]

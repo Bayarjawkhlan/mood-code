@@ -88,6 +88,14 @@ impl Repo {
         }))
     }
 
+    fn project_dir(&self) -> PathBuf {
+        if self.scope == "." {
+            self.toplevel.clone()
+        } else {
+            self.toplevel.join(&self.scope)
+        }
+    }
+
     fn git(&self, index: Option<&Path>) -> Command {
         let mut command = Command::new("git");
         command
@@ -254,10 +262,11 @@ fn restore(root: &Path, thread_id: &str, turn_id: &str) -> AppResult<()> {
     )?;
     let changes = parse_raw_diff(&diff);
 
+    let project = repo.project_dir();
     for change in changes.iter().filter(|change| change.removes_file()) {
         let path = repo.toplevel.join(&change.path);
         match std::fs::remove_file(&path) {
-            Ok(()) => remove_empty_parents(&path, &repo.toplevel),
+            Ok(()) => remove_empty_parents(&path, &project),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(error.into()),
         }
@@ -357,11 +366,12 @@ fn parse_raw_diff(output: &str) -> Vec<Change> {
     changes
 }
 
-fn remove_empty_parents(path: &Path, toplevel: &Path) {
+// Stops at the project folder: a restore that empties it must not remove the folder the project lives in.
+fn remove_empty_parents(path: &Path, project: &Path) {
     let mut dir = path.parent();
     while let Some(current) = dir {
-        if current == toplevel
-            || !current.starts_with(toplevel)
+        if current == project
+            || !current.starts_with(project)
             || std::fs::remove_dir(current).is_err()
         {
             break;
@@ -526,6 +536,21 @@ mod tests {
         assert_eq!(read(top, "app/extra.txt"), None);
         assert_eq!(read(top, "kept.txt").as_deref(), Some("kept outside\n"));
         assert_eq!(read(top, "outside.txt").as_deref(), Some("outside\n"));
+    }
+
+    #[test]
+    fn restoring_an_emptied_project_keeps_its_folder() {
+        let dir = repo("sha1");
+        let top = dir.path();
+        let project = top.join("apps/web");
+        fs::create_dir_all(&project).unwrap();
+        create(&project, "s1", "t1").unwrap().unwrap();
+        fs::create_dir_all(project.join("src")).unwrap();
+        fs::write(project.join("src/main.txt"), "new\n").unwrap();
+        restore(&project, "s1", "t1").unwrap();
+        assert_eq!(read(top, "apps/web/src/main.txt"), None);
+        assert!(!project.join("src").exists());
+        assert!(project.is_dir());
     }
 
     #[test]

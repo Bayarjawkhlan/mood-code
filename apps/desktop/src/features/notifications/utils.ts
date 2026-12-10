@@ -17,6 +17,11 @@ const canNotify = () => {
       console.error('Could not ask for notification permission', error)
       return false
     })
+    .then((granted) => {
+      // A refusal is asked again next time: the user can allow notifications in System Settings without a restart.
+      if (!granted) notificationPermission = null
+      return granted
+    })
   return notificationPermission
 }
 

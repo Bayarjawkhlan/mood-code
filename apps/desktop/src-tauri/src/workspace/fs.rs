@@ -125,7 +125,12 @@ pub async fn list_files(root: String) -> AppResult<Vec<String>> {
 #[tauri::command]
 pub async fn read_file(path: String) -> AppResult<String> {
     blocking(move || {
-        let size = std::fs::metadata(&path)?.len();
+        let metadata = std::fs::metadata(&path)?;
+        // A pipe or a device reports no size and then never stops giving bytes.
+        if !metadata.is_file() {
+            return Err(AppError::msg("Not a regular file: not shown in the editor"));
+        }
+        let size = metadata.len();
         if size > MAX_FILE_BYTES {
             return Err(AppError::msg(format!(
                 "File is too large to open ({size} bytes)"
@@ -139,7 +144,16 @@ pub async fn read_file(path: String) -> AppResult<String> {
 
 #[tauri::command]
 pub async fn write_file(path: String, contents: String) -> AppResult<()> {
-    blocking(move || write_atomic(Path::new(&path), contents.as_bytes())).await
+    blocking(move || write_atomic(&save_target(Path::new(&path))?, contents.as_bytes())).await
+}
+
+// A save through a link edits the file it points at; renaming over the link would swap it for a copy.
+fn save_target(path: &Path) -> std::io::Result<PathBuf> {
+    if path.is_symlink() {
+        path.canonicalize()
+    } else {
+        Ok(path.to_path_buf())
+    }
 }
 
 // Write to a sibling temp file, then rename, so a crash never leaves a half-written file.
@@ -809,6 +823,25 @@ mod tests {
         assert!(folder.is_dir());
         assert!(create_dir_at(&folder).is_err());
         assert!(create_dir_at(&file).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_save_through_a_link_writes_the_file_it_points_at() {
+        let dir = TempDir::new("link-save");
+        dir.write("real.md", "old");
+        let link = dir.0.join("link.md");
+        std::os::unix::fs::symlink(dir.0.join("real.md"), &link).unwrap();
+        write_atomic(&save_target(&link).unwrap(), b"new").unwrap();
+        assert!(link.is_symlink());
+        assert_eq!(
+            std::fs::read_to_string(dir.0.join("real.md")).unwrap(),
+            "new"
+        );
+        assert_eq!(
+            save_target(&dir.0.join("real.md")).unwrap(),
+            dir.0.join("real.md")
+        );
     }
 
     #[test]

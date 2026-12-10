@@ -40,6 +40,7 @@ export const TerminalTab = ({ tab, title, isActive, onSelect, onSplit, onClose }
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return
     if (event.key === 'Enter') {
       event.preventDefault()
       event.currentTarget.blur()

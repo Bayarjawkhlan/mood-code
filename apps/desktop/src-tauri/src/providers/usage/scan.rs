@@ -287,8 +287,9 @@ pub fn refresh(index: &mut Index, sources: &[Source], now: i64) -> Scanned {
         .retain(|path, _| keep.contains_key(path.as_path()));
     let removed = before != index.files.len();
 
-    let read = stale.len();
-    for (path, entry) in parse_all(stale, since) {
+    let parsed = parse_all(stale, since);
+    let read = parsed.len();
+    for (path, entry) in parsed {
         index.files.insert(path, entry);
     }
     Scanned {
@@ -310,8 +311,9 @@ fn parse_all(files: Vec<Found>, since: i64) -> Vec<(PathBuf, FileEntry)> {
                 loop {
                     let index = next.fetch_add(1, Ordering::Relaxed);
                     let Some(file) = files.get(index) else { break };
-                    let records = parse_file(file, since);
-                    if let Ok(mut done) = results.lock() {
+                    if let Some(records) = parse_file(file, since)
+                        && let Ok(mut done) = results.lock()
+                    {
                         done.push((file.path.clone(), FileEntry::new(file, records)));
                     }
                 }
@@ -321,19 +323,21 @@ fn parse_all(files: Vec<Found>, since: i64) -> Vec<(PathBuf, FileEntry)> {
     results.into_inner().unwrap_or_default()
 }
 
-// A file that cannot be read counts as empty, so one bad log never hides the rest.
-fn parse_file(file: &Found, since: i64) -> Vec<Record> {
-    read_file(file, since)
-        .map(|records| {
+// A file that cannot be read is left out, so one bad log never hides the rest. It is not remembered as empty:
+// the next scan reads it again, which matters for a database copied while its owner was writing.
+fn parse_file(file: &Found, since: i64) -> Option<Vec<Record>> {
+    match read_file(file, since) {
+        Ok(records) => Some(
             records
                 .into_iter()
                 .filter(|record| record.at >= since && record.tokens.processed() > 0)
-                .collect()
-        })
-        .unwrap_or_else(|error| {
+                .collect(),
+        ),
+        Err(error) => {
             eprintln!("Could not read usage from {}: {error}", file.path.display());
-            Vec::new()
-        })
+            None
+        }
+    }
 }
 
 fn read_file(file: &Found, since: i64) -> std::io::Result<Vec<Record>> {
@@ -547,9 +551,20 @@ mod tests {
             size: 0,
             modified: now(),
         };
-        let records = parse_file(&found, now() - 91 * DAY);
+        let records = parse_file(&found, now() - 91 * DAY).expect("read");
         assert_eq!(records.len(), 1);
         assert_eq!(records[0].tokens.output, 7);
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_not_remembered_as_empty() {
+        let found = Found {
+            path: PathBuf::from("/nonexistent/mood-code/x.jsonl"),
+            format: Format::Claude,
+            size: 1,
+            modified: now(),
+        };
+        assert!(parse_all(vec![found], 0).is_empty());
     }
 
     #[test]

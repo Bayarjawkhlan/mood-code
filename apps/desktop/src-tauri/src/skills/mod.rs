@@ -98,10 +98,17 @@ pub async fn skills_scan(
         .is_none_or(|current| current.folders != existing)
     {
         *watching = None;
-        *watching = Some(Watching {
-            _watcher: watch(&app, &existing)?,
-            folders: existing,
-        });
+        // The list is already read: a watcher that cannot start (a watch limit, a folder just removed) only means
+        // no live refresh, and the next scan tries again.
+        match watch(&app, &existing) {
+            Ok(watcher) => {
+                *watching = Some(Watching {
+                    _watcher: watcher,
+                    folders: existing,
+                });
+            }
+            Err(error) => eprintln!("Could not watch the skill folders: {error}"),
+        }
     }
     Ok(result)
 }

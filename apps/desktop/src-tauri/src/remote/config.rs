@@ -100,31 +100,27 @@ pub fn path(data_dir: &Path) -> PathBuf {
 // A missing file is the default; an unreadable one is set aside so the app still starts, with the server off.
 pub fn load(data_dir: &Path) -> RemoteConfig {
     let file = path(data_dir);
-    let bytes = match std::fs::read(&file) {
-        Ok(bytes) => bytes,
+    let error = match std::fs::read(&file) {
+        Ok(bytes) => match parse(&bytes) {
+            Ok(config) => return config,
+            Err(error) => error.to_string(),
+        },
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             return RemoteConfig::default();
         }
-        Err(error) => {
-            eprintln!("remote.json could not be read: {error}");
-            return RemoteConfig::default();
-        }
+        Err(error) => error.to_string(),
     };
-    match parse(&bytes) {
-        Ok(config) => config,
-        Err(error) => {
-            let backup = data_dir.join(format!("{FILE}.bad-{}", super::now_millis()));
-            if let Err(rename) = std::fs::rename(&file, &backup) {
-                eprintln!("remote.json could not be read ({error}) or set aside ({rename})");
-            } else {
-                eprintln!(
-                    "remote.json could not be read ({error}); moved it to {}",
-                    backup.display()
-                );
-            }
-            RemoteConfig::default()
-        }
+    // Left in place, the next save would replace it with the defaults and every paired device would be gone.
+    let backup = data_dir.join(format!("{FILE}.bad-{}", super::now_millis()));
+    if let Err(rename) = std::fs::rename(&file, &backup) {
+        eprintln!("remote.json could not be read ({error}) or set aside ({rename})");
+    } else {
+        eprintln!(
+            "remote.json could not be read ({error}); moved it to {}",
+            backup.display()
+        );
     }
+    RemoteConfig::default()
 }
 
 pub fn save(data_dir: &Path, config: &RemoteConfig) -> AppResult<()> {

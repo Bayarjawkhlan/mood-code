@@ -17,6 +17,7 @@ import {
   themeBlock
 } from '@/lib/theme-map'
 import type { Scheme, ThemeSource, TokenColor } from '@/lib/theme-map'
+import { sliceWhole } from '@/lib/utils'
 import { MAX_THEME_LABEL, USER_THEMES_STYLE_ID } from './constants'
 import type { PackageThemes, ThemeDraft, UserTheme } from './types'
 
@@ -27,7 +28,7 @@ const isRecord = (value: unknown): value is Json => typeof value === 'object' &&
 const USER_THEME_ID = /^user-[a-z0-9-]{1,40}$/
 
 const cleanLabel = (value: unknown, fallback: string) => {
-  const label = typeof value === 'string' ? value.trim().slice(0, MAX_THEME_LABEL) : ''
+  const label = typeof value === 'string' ? sliceWhole(value.trim(), MAX_THEME_LABEL) : ''
   return label || fallback
 }
 
@@ -299,7 +300,7 @@ export const duplicateTheme = (id: string) => {
   const { userThemes, update } = useSettings.getState()
   const source = userThemes.find((theme) => theme.id === id)
   if (!source) return
-  const copy = { ...source, id: newThemeId(userThemes), label: `${source.label} copy`.slice(0, MAX_THEME_LABEL) }
+  const copy = { ...source, id: newThemeId(userThemes), label: sliceWhole(`${source.label} copy`, MAX_THEME_LABEL) }
   const basis = source.label
   update({ userThemes: [...userThemes, { ...copy, origin: t`Based on ${basis}`, collection: null }] })
 }

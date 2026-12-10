@@ -90,11 +90,13 @@ export const ScheduleDialog = ({ schedule, withTemplate = false, onClose, onCrea
   const [pendingTemplate, setPendingTemplate] = useState<ScheduleTemplate | null>(null)
   const preview = useRepeatPreview(repeat)
 
+  // Keyed on the id: the store replaces the schedule object after every run, which must not reload over typed text.
+  const scheduleId = schedule?.id ?? null
   useEffect(() => {
-    if (!schedule) return
+    if (scheduleId === null) return
     let cancelled = false
     ipc
-      .scheduleFiles(schedule.id)
+      .scheduleFiles(scheduleId)
       .then((files) => {
         if (!cancelled) setInstructions(files.instructions)
       })
@@ -105,7 +107,7 @@ export const ScheduleDialog = ({ schedule, withTemplate = false, onClose, onCrea
     return () => {
       cancelled = true
     }
-  }, [schedule])
+  }, [scheduleId])
 
   const handleFolderChange = async (value: string) => {
     if (value === NO_FOLDER) {

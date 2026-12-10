@@ -19,7 +19,7 @@ import { keys } from '@/features/shortcuts/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import { ipc } from '@/lib/ipc'
 import type { TerminalEvent } from '@/lib/ipc'
-import { isMacOS } from '@/lib/utils'
+import { isMacOS, sliceWhole } from '@/lib/utils'
 import {
   ANSI_COLOURS,
   BELL_COOLDOWN_MS,
@@ -682,7 +682,7 @@ export const removePane = (paneId: string) => {
 }
 
 const clip = (text: string) =>
-  text.length > MAX_TERMINAL_TITLE_LENGTH ? `${text.slice(0, MAX_TERMINAL_TITLE_LENGTH - 1).trimEnd()}…` : text
+  text.length > MAX_TERMINAL_TITLE_LENGTH ? `${sliceWhole(text, MAX_TERMINAL_TITLE_LENGTH - 1).trimEnd()}…` : text
 
 const commandTitle = (text: string) => {
   const line = text
@@ -712,7 +712,7 @@ export const terminalTitles = (tabs: ReadonlyArray<ProjectTerminalTab>, isTransl
 }
 
 export const renameTerminal = (tabId: string, text: string) => {
-  const title = text.trim().slice(0, MAX_TERMINAL_TITLE_LENGTH).trimEnd()
+  const title = sliceWhole(text.trim(), MAX_TERMINAL_TITLE_LENGTH).trimEnd()
   useTerminals.getState().renameTab(tabId, title.length > 0 ? title : null)
 }
 

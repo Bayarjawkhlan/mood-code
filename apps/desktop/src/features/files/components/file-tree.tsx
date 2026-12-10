@@ -168,6 +168,7 @@ const DraftRow = ({ draft, top, depth }: DraftRowProps) => {
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     event.stopPropagation()
+    if (event.nativeEvent.isComposing) return
     if (event.key === 'Enter') void handleCommit()
     else if (event.key === 'Escape') setDraft(null)
   }
@@ -253,6 +254,7 @@ const RenameRow = ({ row, top, onDone }: RenameRowProps) => {
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     event.stopPropagation()
+    if (event.nativeEvent.isComposing) return
     if (event.key === 'Enter') void handleCommit(true)
     else if (event.key === 'Escape') handleCancel(true)
   }

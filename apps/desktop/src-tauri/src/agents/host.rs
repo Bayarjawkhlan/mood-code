@@ -913,7 +913,11 @@ impl SessionHost {
                         break;
                     }
                     tokio::time::sleep(Duration::from_millis(100)).await;
-                    turn_id = session.ledger.lock().request_interrupt().flatten();
+                    match session.ledger.lock().request_interrupt() {
+                        Some(known) => turn_id = known,
+                        // The turn ended on its own while its id was awaited: nothing is left to stop.
+                        None => return Ok(()),
+                    }
                 }
                 match turn_id {
                     Some(turn_id) => codex::interrupt(&server, &thread_id, &turn_id).await,
@@ -974,12 +978,17 @@ impl SessionHost {
         answers: Option<Vec<String>>,
     ) -> AppResult<()> {
         let session = self.session(session_id)?;
-        let pending = session
-            .ledger
-            .lock()
-            .questions
-            .remove(request_id)
-            .ok_or_else(|| AppError::msg("The agent no longer waits for this answer"))?;
+        let pending = {
+            let mut ledger = session.ledger.lock();
+            // A wrong count is refused while the question still waits, so it can be answered again.
+            if let (Some(pending), Some(answers)) = (ledger.questions.get(request_id), &answers) {
+                pending.check(answers)?;
+            }
+            ledger
+                .questions
+                .remove(request_id)
+                .ok_or_else(|| AppError::msg("The agent no longer waits for this answer"))?
+        };
         match &answers {
             Some(answers) => pending.answer(answers)?,
             None => pending.decline(),
@@ -1468,28 +1477,31 @@ fn remove_dir_if_present(dir: &Path) -> std::io::Result<()> {
 }
 
 // Images of sessions that were never closed (the app quit or crashed) are dropped a day later.
-fn prune_images(root: &Path, older_than: Duration) -> std::io::Result<()> {
+// One entry that cannot be read or removed is skipped, so it never keeps the rest from being pruned.
+fn prune_images(root: &Path, older_than: Duration) {
     let Ok(entries) = std::fs::read_dir(root) else {
-        return Ok(());
+        return;
     };
     for entry in entries.flatten() {
         let path = entry.path();
-        if entry.file_type()?.is_dir() {
-            prune_images(&path, older_than)?;
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
+        if kind.is_dir() {
+            prune_images(&path, older_than);
             let _ = std::fs::remove_dir(&path);
             continue;
         }
         let stale = entry
-            .metadata()?
-            .modified()
+            .metadata()
             .ok()
+            .and_then(|metadata| metadata.modified().ok())
             .and_then(|modified| modified.elapsed().ok())
             .is_some_and(|age| age >= older_than);
         if stale {
-            std::fs::remove_file(&path)?;
+            let _ = std::fs::remove_file(&path);
         }
     }
-    Ok(())
 }
 
 pub fn prune_stale_images(app: &AppHandle) {
@@ -1497,7 +1509,7 @@ pub fn prune_stale_images(app: &AppHandle) {
         return;
     };
     tauri::async_runtime::spawn_blocking(move || {
-        let _ = prune_images(&root, Duration::from_secs(24 * 60 * 60));
+        prune_images(&root, Duration::from_secs(24 * 60 * 60));
     });
 }
 
@@ -1736,7 +1748,7 @@ mod tests {
             .unwrap()
             .set_modified(two_days_ago)
             .unwrap();
-        prune_images(root.path(), Duration::from_secs(24 * 60 * 60)).unwrap();
+        prune_images(root.path(), Duration::from_secs(24 * 60 * 60));
         assert!(!old_dir.exists());
         assert!(new.is_file());
         remove_dir_if_present(&new_dir).unwrap();

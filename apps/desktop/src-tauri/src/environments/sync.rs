@@ -128,11 +128,10 @@ pub fn valid_remote_dir(path: &str, project_id: &str) -> bool {
             .all(|char| char.is_ascii_alphanumeric() || matches!(char, '/' | '.' | '-' | '_'))
 }
 
+// Folders count too: rsync's `- .env*` rule drops a `.envs/` folder whole, and a file the scan kept but rsync never
+// sent would look deleted by the agent at sync back.
 pub fn is_env_file(relative: &str) -> bool {
-    relative
-        .rsplit('/')
-        .next()
-        .is_some_and(|name| name.starts_with(".env"))
+    relative.split('/').any(|name| name.starts_with(".env"))
 }
 
 fn relative_of(root: &Path, path: &Path) -> Option<String> {
@@ -826,6 +825,7 @@ mod tests {
     fn env_files_and_odd_keys_are_recognised() {
         assert!(is_env_file(".env"));
         assert!(is_env_file("apps/web/.env.local"));
+        assert!(is_env_file(".envs/local/django"));
         assert!(!is_env_file("src/environment.ts"));
         assert!(is_key("3f2b-aa_1"));
         assert!(!is_key("../x"));
@@ -869,6 +869,7 @@ mod tests {
         write(root, "build/out.js", "x");
         write(root, ".git/HEAD", "ref");
         write(root, ".env", "SECRET=1");
+        write(root, ".envs/local/django", "SECRET=1");
         #[cfg(unix)]
         std::os::unix::fs::symlink(root.join("src/a.ts"), root.join("link.ts")).unwrap();
         let without = scan(root, &Manifest::new(), false).unwrap();

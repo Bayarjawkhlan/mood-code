@@ -44,6 +44,7 @@ import type {
   QueuedPrompt,
   ScheduleLink,
   SubThread,
+  SyncConflict,
   Thread,
   ThreadLimit,
   ThreadWorktree,
@@ -151,6 +152,9 @@ const parseProject = (raw: unknown): Project | null => {
     ),
     archived: raw.archived === true,
     threadDefaults: parseChoice(raw.threadDefaults),
+    ...(typeof raw.lastRunsOn === 'string' && { lastRunsOn: raw.lastRunsOn }),
+    ...(raw.syncEnvFiles === true && { syncEnvFiles: true }),
+    ...(raw.mirror === true && { mirror: true }),
     ...(raw.worktreeByDefault === true && { worktreeByDefault: true }),
     ...(typeof raw.worktreeSetup === 'string' &&
       raw.worktreeSetup.trim() !== '' && { worktreeSetup: raw.worktreeSetup })
@@ -187,6 +191,12 @@ const parseFileSnapshot = (raw: Json): FileSnapshot => {
   return snapshot.kind === 'notGitRepo' ? { kind: 'notGitRepo' } : { kind: 'none' }
 }
 
+const parseConflict = (raw: unknown): SyncConflict | null => {
+  if (!isRecord(raw) || typeof raw.path !== 'string') return null
+  const kind = oneOf(raw.kind, ['changed', 'deleted', 'unsafe'], null)
+  return kind ? { path: raw.path, kind, copy: stringOr(raw.copy, null) } : null
+}
+
 // Version 2 items had no message ids, checkpoints, images or tool ids; those default to "none".
 const parseItem = (raw: unknown): ChatItem | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string') return null
@@ -216,8 +226,18 @@ const parseItem = (raw: unknown): ChatItem | null => {
       }
     case 'subThread':
       return typeof raw.subThreadId === 'string' ? { id, kind: 'subThread', subThreadId: raw.subThreadId } : null
-    case 'notice':
-      return { id, kind: 'notice', text: stringOr(raw.text, ''), tone: oneOf(raw.tone, ['info', 'error'], 'info') }
+    case 'notice': {
+      const conflicts = parseList(raw.conflicts, parseConflict)
+      return {
+        id,
+        kind: 'notice',
+        text: stringOr(raw.text, ''),
+        tone: oneOf(raw.tone, ['info', 'error'], 'info'),
+        ...(isRecord(raw.action) && raw.action.kind === 'runHere' && { action: { kind: 'runHere' } }),
+        ...(conflicts.length > 0 && { conflicts }),
+        ...(typeof raw.root === 'string' && { root: raw.root })
+      }
+    }
     case 'memory': {
       const change = parseMemoryChange(raw.change)
       return change ? { id, kind: 'memory', change, undone: raw.undone === true } : null
@@ -284,6 +304,8 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     extraDirs: parseList(raw.extraDirs, (dir) => (typeof dir === 'string' && isGrantableDir(dir, home) ? dir : null)),
     ...(typeof raw.cwd === 'string' && raw.cwd.startsWith('/') ? { cwd: raw.cwd } : {}),
     ...parseWorktree(raw.worktree),
+    ...(typeof raw.runsOn === 'string' && { runsOn: raw.runsOn }),
+    ...parseComputeThreads(raw.computeThreads),
     ...parseScheduleLink(raw.schedule),
     ...parseLimit(raw.limit),
     ...parsePullRequests(raw.pullRequests),
@@ -292,6 +314,12 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     items: parseList(raw.items, parseItem),
     subThreads: parseList(raw.subThreads, parseSubThread)
   }
+}
+
+const parseComputeThreads = (raw: unknown): { computeThreads?: Record<string, string> } => {
+  if (!isRecord(raw)) return {}
+  const entries = Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+  return entries.length > 0 ? { computeThreads: Object.fromEntries(entries) } : {}
 }
 
 const parseLimit = (raw: unknown): { limit?: ThreadLimit } => {

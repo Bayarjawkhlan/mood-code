@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use reqwest::Method;
 use serde_json::{Value, json};
-use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::io::BufReader;
 use tokio::sync::{mpsc, oneshot};
 
 use self::events::{OpenCodeMapper, Out, Permission, session_of};
@@ -301,7 +301,7 @@ impl OpenCodeServer {
         let stderr_tail: Arc<Mutex<VecDeque<String>>> = Arc::default();
         let tail = stderr_tail.clone();
         tokio::spawn(async move {
-            let mut lines = BufReader::new(stderr).lines();
+            let mut lines = crate::system::process::lossy_lines(BufReader::new(stderr));
             while let Ok(Some(line)) = lines.next_line().await {
                 if let Ok(mut tail) = tail.lock() {
                     if tail.len() == STDERR_LINES {
@@ -315,7 +315,7 @@ impl OpenCodeServer {
         let (url_tx, url_rx) = oneshot::channel::<String>();
         tokio::spawn(async move {
             let mut url_tx = Some(url_tx);
-            let mut lines = BufReader::new(stdout).lines();
+            let mut lines = crate::system::process::lossy_lines(BufReader::new(stdout));
             while let Ok(Some(line)) = lines.next_line().await {
                 if let Some(url) = listening_url(&line)
                     && let Some(tx) = url_tx.take()
@@ -883,6 +883,16 @@ async fn resync(http: &Http, routes: &Routes, replies: &mpsc::UnboundedSender<St
     }
 }
 
+// Only whole lines are decoded: a network chunk can end in the middle of a character.
+fn take_lines(buffer: &mut Vec<u8>) -> Vec<String> {
+    let mut lines = Vec::new();
+    while let Some(end) = buffer.iter().position(|byte| *byte == b'\n') {
+        let line: Vec<u8> = buffer.drain(..=end).collect();
+        lines.push(String::from_utf8_lossy(&line).into_owned());
+    }
+    lines
+}
+
 // One `/global/event` stream serves every session of the server; events are routed by their session id.
 fn spawn_events(
     http: Http,
@@ -905,11 +915,10 @@ fn spawn_events(
                     resync(&http, &routes, &replies).await;
                 }
                 reconnecting = true;
-                let mut buffer = String::new();
+                let mut buffer = Vec::new();
                 while let Ok(Some(chunk)) = response.chunk().await {
-                    buffer.push_str(&String::from_utf8_lossy(&chunk));
-                    while let Some(end) = buffer.find('\n') {
-                        let line: String = buffer.drain(..=end).collect();
+                    buffer.extend_from_slice(&chunk);
+                    for line in take_lines(&mut buffer) {
                         if let Some(data) = line.trim_end().strip_prefix("data:")
                             && let Ok(event) = serde_json::from_str::<Value>(data.trim_start())
                         {
@@ -1192,6 +1201,18 @@ pub fn catalog(providers: &Value, commands: &Value) -> Catalog {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_character_split_across_chunks_is_decoded_whole() {
+        let text = "data: {\"text\":\"Сайн уу\"}\ndata: tail";
+        let (first, second) = text.as_bytes().split_at(16);
+        assert!(std::str::from_utf8(first).is_err());
+        let mut buffer = first.to_vec();
+        assert!(take_lines(&mut buffer).is_empty());
+        buffer.extend_from_slice(second);
+        assert_eq!(take_lines(&mut buffer), ["data: {\"text\":\"Сайн уу\"}\n"]);
+        assert_eq!(buffer, b"data: tail");
+    }
 
     #[test]
     fn the_watchdog_kills_the_server_group_when_the_app_lets_go() {

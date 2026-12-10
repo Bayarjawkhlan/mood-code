@@ -76,6 +76,8 @@ import type { Box, DropSide, PointerStart } from '@/lib/drop-zones'
 import { ipc } from '@/lib/ipc'
 import type { MovedPath } from '@/lib/ipc'
 import { MAX_EDITOR_GROUPS } from './constants'
+import { lineEndingOf } from './line-endings'
+import type { LineEnding } from './line-endings'
 import { newGroupId, useEditor } from './store'
 import type { TabDestination } from './store'
 import type { CloseRequest, DragTarget, EditorReveal, EditorTab, TabDrag, TabRef } from './types'
@@ -84,7 +86,8 @@ import type { CloseRequest, DragTarget, EditorReveal, EditorTab, TabDrag, TabRef
 // set while the group's view shows the slot; `state` is stale until the view lets go of it.
 type Slot = { state: EditorState; view: EditorView | null }
 
-type Buffer = { saved: Text; slots: Map<string, Slot> }
+// `eol` is what the file on disk uses: CodeMirror holds every document with \n, so a save puts it back.
+type Buffer = { saved: Text; eol: LineEnding; slots: Map<string, Slot> }
 
 const buffers = new Map<string, Buffer>()
 
@@ -403,7 +406,7 @@ const saveFile = async (path: string) => {
   const written = docOf(buffer)
   if (!written) return
   try {
-    await writeFileAt(path, written.toString())
+    await writeFileAt(path, written.sliceString(0, undefined, buffer.eol))
     buffer.saved = written
     saveDocument(path)
     // Typing during the write is not on disk, so it stays unsaved.
@@ -506,7 +509,7 @@ export const loadBuffer = async (path: string, groupId: string, fontSize: number
   if (!buffer) {
     const text = await readFileAt(path)
     if (!isOpenIn(groupId, path)) return null
-    buffer = buffers.get(path) ?? { saved: docText(text), slots: new Map() }
+    buffer = buffers.get(path) ?? { saved: docText(text), eol: lineEndingOf(text), slots: new Map() }
     buffers.set(path, buffer)
   }
   const existing = buffer.slots.get(groupId)
@@ -601,6 +604,7 @@ export const reloadIfClean = async (path: string) => {
   }
   const disk = docText(text)
   const doc = docOf(buffer)
+  buffer.eol = lineEndingOf(text)
   if (disk.eq(buffer.saved) || !doc || useEditor.getState().dirty[path]) return
   buffer.saved = disk
   // Only the changed range is replaced, so selections and scroll stay; a reload is not an edit to undo.
@@ -656,6 +660,7 @@ type DiffBuffer = {
   original: string | null
   modified: Text | null
   saved: Text | null
+  eol: LineEnding
   revision: number
 }
 
@@ -727,7 +732,8 @@ export const loadDiffBuffer = async (
   const raced = diffBuffers.get(id)
   if (raced) return raced
   const modified = versions.modified === null ? null : docText(versions.modified)
-  const buffer: DiffBuffer = { path, original: versions.original, modified, saved: modified, revision: 0 }
+  const eol = lineEndingOf(versions.modified ?? '')
+  const buffer: DiffBuffer = { path, original: versions.original, modified, saved: modified, eol, revision: 0 }
   diffBuffers.set(id, buffer)
   return buffer
 }
@@ -739,7 +745,7 @@ const saveDiff = async (id: string) => {
   const written = buffer.modified
   if (written === null) return
   try {
-    await ipc.writeFile(buffer.path, written.toString())
+    await ipc.writeFile(buffer.path, written.sliceString(0, undefined, buffer.eol))
     buffer.saved = written
     useEditor.getState().setDirty(id, isDiffUnsaved(buffer))
   } catch (error) {
@@ -787,7 +793,8 @@ export const reloadDiffIfClean = async (id: string, root: string, relativePath: 
   const modified = versions.modified === null ? null : docText(versions.modified)
   const isSameSaved = modified === null ? buffer.saved === null : buffer.saved?.eq(modified) === true
   if ((versions.original === buffer.original && isSameSaved) || useEditor.getState().dirty[id]) return
-  Object.assign(buffer, { original: versions.original, modified, saved: modified, revision: buffer.revision + 1 })
+  const eol = lineEndingOf(versions.modified ?? '')
+  Object.assign(buffer, { original: versions.original, modified, saved: modified, eol, revision: buffer.revision + 1 })
   for (const listener of diffListeners) listener()
 }
 

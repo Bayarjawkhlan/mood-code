@@ -48,7 +48,7 @@ __mood_code_precmd_last() {
 # Returns 0 on every path: under extdebug a failing DEBUG trap skips the command.
 __mood_code_preexec() {
   [ -n "$__mood_code_at_prompt" ] || return 0
-  [ -n "$COMP_LINE" ] && return 0
+  [ -n "${COMP_LINE-}" ] && return 0
   case "$BASH_COMMAND" in __mood_code_precmd_first*) return 0 ;; esac
   __mood_code_at_prompt=
   __mood_code_running=1
@@ -72,7 +72,7 @@ else
 fi
 
 # A DEBUG trap the user already set runs first, unchanged, so it still sees the command's own $? and $_.
-__mood_code_capture_trap() { __mood_code_user_debug=$2; }
+__mood_code_capture_trap() { __mood_code_user_debug=${2-}; }
 # Command substitutions see the DEBUG trap only under functrace (set -T).
 case $- in
   *T*) __mood_code_user_debug=$(trap -p DEBUG) ;;

@@ -121,7 +121,7 @@ const DownloadPage = () => {
                 See GitHub releases
                 <ExternalLinkIcon className='size-4' aria-hidden='true' />
               </a>
-              <a href={`${REPO_URL}#run`} className='btn-secondary'>
+              <a href={`${REPO_URL}#run-it`} className='btn-secondary'>
                 Read the build steps
               </a>
             </div>

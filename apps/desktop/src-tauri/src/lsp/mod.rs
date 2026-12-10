@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use serde::Serialize;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, Runtime, State, Window, WindowEvent};
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::mpsc;
 
 use crate::error::{AppError, AppResult, blocking};
@@ -87,7 +87,10 @@ struct Running {
 impl Running {
     fn kill(&self) {
         self.stopped.store(true, Ordering::Release);
-        kill_group(self.pid);
+        // A reaped server's id may already name another program's group; its own group went when it exited.
+        if !self.exited.load(Ordering::Acquire) {
+            kill_group(self.pid);
+        }
     }
 }
 
@@ -257,7 +260,7 @@ fn spawn_output(
     let tail = Arc::new(Mutex::new(VecDeque::<String>::new()));
     let tail_writer = Arc::clone(&tail);
     tauri::async_runtime::spawn(async move {
-        let mut lines = tokio::io::BufReader::new(stderr).lines();
+        let mut lines = crate::system::process::lossy_lines(tokio::io::BufReader::new(stderr));
         while let Ok(Some(line)) = lines.next_line().await {
             if let Ok(mut tail) = tail_writer.lock() {
                 if tail.len() == STDERR_LINES {
@@ -269,6 +272,7 @@ fn spawn_output(
     });
     tauri::async_runtime::spawn(async move {
         let mut child = child;
+        let pid = child.id();
         let mut stdout = stdout;
         let mut reader = FrameReader::default();
         let mut chunk = vec![0u8; 64 * 1024];
@@ -288,6 +292,8 @@ fn spawn_output(
             }
         }
         let code = child.wait().await.ok().and_then(|status| status.code());
+        // What the server left running in its group goes now, while the id is still its own.
+        kill_group(pid);
         exited.store(true, Ordering::Release);
         if stopped.load(Ordering::Acquire) {
             return;

@@ -14,6 +14,7 @@ import {
 import { useWorkspace } from '@/features/workspace/store'
 import { addProjectAt } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
+import { sliceWhole } from '@/lib/utils'
 import { DESKTOP_THREAD_MAX_BYTES } from './constants'
 import { fitThread, parseChoice, parsePrompt, pendingList, threadHead } from './desktop-sync'
 import type { DesktopCommand, DesktopInput } from './types'
@@ -131,7 +132,7 @@ export const handleDesktopCommand = async (command: DesktopCommand): Promise<Out
         return failure('badRequest', String(error))
       }
       const project = localProjects().find((candidate) => candidate.path === folder) ?? addProjectAt(folder)
-      const name = command.name.trim().slice(0, 120) || project.name
+      const name = sliceWhole(command.name.trim(), 120) || project.name
       if (project.mirror !== true || project.name !== name) {
         useWorkspace.getState().updateProject(project.id, { mirror: true, name })
       }

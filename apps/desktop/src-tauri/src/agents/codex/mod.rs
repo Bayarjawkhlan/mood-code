@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, oneshot};
 
 use self::events::ThreadMapper;
@@ -96,7 +96,7 @@ impl CodexServer {
         let stderr_tail: Arc<Mutex<VecDeque<String>>> = Arc::default();
         let tail = stderr_tail.clone();
         tokio::spawn(async move {
-            let mut lines = BufReader::new(stderr).lines();
+            let mut lines = crate::system::process::lossy_lines(BufReader::new(stderr));
             while let Ok(Some(line)) = lines.next_line().await {
                 if let Ok(mut tail) = tail.lock() {
                     if tail.len() == STDERR_LINES {
@@ -151,7 +151,7 @@ impl CodexServer {
         let stderr = self.stderr.clone();
         let account = self.account.clone();
         tokio::spawn(async move {
-            let mut lines = BufReader::new(stdout).lines();
+            let mut lines = crate::system::process::lossy_lines(BufReader::new(stdout));
             while let Ok(Some(line)) = lines.next_line().await {
                 match rpc::parse(&line) {
                     Some(Incoming::Response { id, result }) => {

@@ -176,11 +176,13 @@ jobs:
           path: ${{ runner.temp }}/fingerprint
           key: native-fingerprint-main-${{ github.sha }}
 
+      # The path is part of the cache version: it has to be the one main saved, so this overwrites the file above.
       - name: Restore main's fingerprint
         if: github.event_name != 'push'
+        id: main-fingerprint
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ runner.temp }}/fingerprint-main
+          path: ${{ runner.temp }}/fingerprint
           key: native-fingerprint-main-
           restore-keys: native-fingerprint-main-
 
@@ -188,13 +190,13 @@ jobs:
       - name: Fingerprint summary
         env:
           HASH: ${{ steps.fingerprint.outputs.hash }}
+          MAIN_KEY: ${{ steps.main-fingerprint.outputs.cache-matched-key }}
         run: |
-          main_file="$RUNNER_TEMP/fingerprint-main"
           {
             echo "### Native fingerprint"
             echo "This change: \`$HASH\`"
-            if [ -f "$main_file" ]; then
-              main_hash="$(cat "$main_file")"
+            if [ -n "$MAIN_KEY" ]; then
+              main_hash="$(cat "$RUNNER_TEMP/fingerprint")"
               echo "main: \`$main_hash\`"
               if [ "$main_hash" = "$HASH" ]; then
                 echo "Unchanged: JS-only, an update can ship it."

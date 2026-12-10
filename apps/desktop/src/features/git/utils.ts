@@ -131,8 +131,10 @@ export const generateMessage = (root: string) => {
 
 export const generateIntoBox = (root: string) =>
   runAction(root, 'generate', async () => {
+    const before = useGit.getState().messages[root] ?? ''
     const message = await generateMessage(root)
-    useGit.getState().setMessage(root, message)
+    // Typing during a slow generation wins over its output.
+    if ((useGit.getState().messages[root] ?? '') === before) useGit.getState().setMessage(root, message)
   })
 
 // `feat(git): Add the Git tab` → `feat/add-the-git-tab`.

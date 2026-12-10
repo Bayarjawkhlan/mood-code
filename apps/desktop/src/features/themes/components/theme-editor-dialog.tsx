@@ -25,6 +25,7 @@ import { useSettings } from '@/features/settings/store'
 import { useTranslate } from '@/lib/i18n'
 import { TOKEN_GROUPS, isHex, normalizeHex } from '@/lib/theme-map'
 import type { Scheme } from '@/lib/theme-map'
+import { sliceWhole } from '@/lib/utils'
 import { MoonIcon, SunIcon } from 'lucide-react'
 import { DRAFT_STYLE_ID, DRAFT_THEME_ID, MAX_THEME_LABEL, TOKEN_GROUP_LABELS } from '../constants'
 import type { ThemeEditorTarget } from '../types'
@@ -62,7 +63,7 @@ const draftFrom = (target: ThemeEditorTarget): Draft => {
     }
   }
   return {
-    label: `${themeLabel(target.base, userThemes)} custom`.slice(0, MAX_THEME_LABEL),
+    label: sliceWhole(`${themeLabel(target.base, userThemes)} custom`, MAX_THEME_LABEL),
     scheme: themeScheme(target.base, userThemes),
     tokens: tokensOf(target.base)
   }

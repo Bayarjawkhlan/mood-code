@@ -18,6 +18,7 @@ import { offerWorktreeCleanup } from '@/features/worktrees/utils'
 import { DAY, compactAge, formatClock, formatDate, isSameDay } from '@/lib/dates'
 import { formattingLocale } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
+import { sliceWhole } from '@/lib/utils'
 import { NO_PROJECT, PROJECT_COLORS, PROJECT_INITIALS_MAX, SNOOZE_UNITS, WEEKDAYS } from './constants'
 import { projectIdOfKey, useProjectIcons, useWorkspace, worktreeOfKey } from './store'
 import type {
@@ -45,7 +46,7 @@ export const threadBucket = (thread: Thread, now: number): ThreadBucket => {
 
 export const titleFromPrompt = (prompt: string) => {
   const line = prompt.trim().split('\n')[0] ?? ''
-  return line.length > 60 ? `${line.slice(0, 57)}…` : line || t`New thread`
+  return line.length > 60 ? `${sliceWhole(line, 57)}…` : line || t`New thread`
 }
 
 export const activityTime = (timestamp: number, now: number, format: ThreadTimes) => {

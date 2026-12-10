@@ -270,6 +270,15 @@ pub fn slugify(text: &str, max: usize) -> String {
     slug.trim_matches('-').to_string()
 }
 
+// A title with no ASCII letter or digit (Cyrillic, CJK) still needs a file name.
+pub(super) fn stem_for(title: &str) -> String {
+    match slugify(title, 48) {
+        slug if slug.is_empty() => "note".into(),
+        slug if slug == "index" => "index-note".into(),
+        slug => slug,
+    }
+}
+
 fn is_slug(text: &str) -> bool {
     !text.is_empty()
         && !text.starts_with('-')
@@ -671,9 +680,14 @@ impl Vault {
     }
 
     pub(super) fn free_name(&self, dir: &str, stem: &str) -> String {
+        self.free_name_for(dir, stem, None)
+    }
+
+    // `own` is the note being renamed: the name it already has is free for it to keep.
+    pub(super) fn free_name_for(&self, dir: &str, stem: &str, own: Option<&str>) -> String {
         let mut rel = format!("{dir}/{stem}");
         let mut n = 2;
-        while self.root.join(format!("{rel}.md")).exists() {
+        while Some(rel.as_str()) != own && self.root.join(format!("{rel}.md")).exists() {
             rel = format!("{dir}/{stem}-{n}");
             n += 1;
         }
@@ -702,6 +716,9 @@ impl Vault {
         today: &str,
     ) -> AppResult<Applied> {
         let title = one_line(title, 80);
+        if title.is_empty() {
+            return Err(AppError::msg("The note needs a title"));
+        }
         let label = one_line(
             if label.trim().is_empty() {
                 &title
@@ -713,11 +730,7 @@ impl Vault {
         let body = clean_body(body)?;
         check_safe(&[&title, &label, &body])?;
         let kind = note_kind(kind);
-        let slug = match slugify(&title, 48) {
-            slug if slug.is_empty() => return Err(AppError::msg("The note needs a title")),
-            slug if slug == "index" => "index-note".to_string(),
-            slug => slug,
-        };
+        let slug = stem_for(&title);
         let dated = || self.free_name(&scope.notes_dir(), &format!("{today}-{slug}"));
         let rel = match (scope, kind) {
             (Scope::Project(project), "overview") => {
@@ -929,6 +942,7 @@ impl Vault {
 
     pub fn undo(&self, undo: &Undo) -> AppResult<()> {
         self.locked(|| {
+            self.check_undo_unlocked(undo)?;
             self.undo_unlocked(undo)?;
             self.mark_undone_unlocked(undo)
         })
@@ -1443,6 +1457,26 @@ mod tests {
         let notes = vault.notes();
         assert_eq!(notes.len(), 2);
         assert!(notes.iter().all(|note| note.file.ends_with(".md")));
+    }
+
+    #[test]
+    fn a_title_with_no_ascii_letters_still_gets_a_file_name() {
+        let (_dir, vault) = vault();
+        let added = vault
+            .add(&Scope::Me, None, "Товч хариулт", "", "Body.", "2026-12-10")
+            .unwrap();
+        assert_eq!(added.path, "me/note");
+        assert!(
+            vault
+                .note_text("me/note")
+                .unwrap()
+                .contains("# Товч хариулт")
+        );
+        assert!(
+            vault
+                .add(&Scope::Me, None, " ", "", "Body.", "2026-12-10")
+                .is_err()
+        );
     }
 
     #[test]

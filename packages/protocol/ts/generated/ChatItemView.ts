@@ -2,5 +2,6 @@
 import type { NoticeTone } from "./NoticeTone.ts";
 import type { SubThreadKind } from "./SubThreadKind.ts";
 import type { SubThreadStatus } from "./SubThreadStatus.ts";
+import type { WorkFold } from "./WorkFold.ts";
 
-export type ChatItemView = { "kind": "user", id: string, text: string, imageCount: number, textTruncated?: boolean, } | { "kind": "assistant", id: string, text: string, textTruncated?: boolean, } | { "kind": "tool", id: string, name: string, detail: string, output: string | null, outputTruncated: boolean, isError: boolean, } | { "kind": "subThread", id: string, subThreadId: string, subKind: SubThreadKind, title: string, status: SubThreadStatus, } | { "kind": "notice", id: string, text: string, tone: NoticeTone, } | { "kind": "memory", id: string, summary: string, undone: boolean, };
+export type ChatItemView = { "kind": "user", id: string, text: string, imageCount: number, textTruncated?: boolean, workFold?: WorkFold, } | { "kind": "assistant", id: string, text: string, textTruncated?: boolean, } | { "kind": "tool", id: string, name: string, detail: string, output: string | null, outputTruncated: boolean, isError: boolean, added?: number, removed?: number, } | { "kind": "thinking", id: string, text: string, textTruncated?: boolean, } | { "kind": "subThread", id: string, subThreadId: string, subKind: SubThreadKind, title: string, status: SubThreadStatus, } | { "kind": "notice", id: string, text: string, tone: NoticeTone, } | { "kind": "memory", id: string, summary: string, undone: boolean, };

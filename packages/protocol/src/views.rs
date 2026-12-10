@@ -173,6 +173,10 @@ pub enum ChatItemView {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
         text_truncated: bool,
+        // Set when the turn this prompt started is finished and its work folds under "Worked for…".
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        work_fold: Option<WorkFold>,
     },
     Assistant {
         id: String,
@@ -189,6 +193,20 @@ pub enum ChatItemView {
         output: Option<String>,
         output_truncated: bool,
         is_error: bool,
+        // Lines an edit added and removed.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        added: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        removed: Option<u32>,
+    },
+    Thinking {
+        id: String,
+        text: String,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        text_truncated: bool,
     },
     SubThread {
         id: String,
@@ -215,11 +233,21 @@ impl ChatItemView {
             Self::User { id, .. }
             | Self::Assistant { id, .. }
             | Self::Tool { id, .. }
+            | Self::Thinking { id, .. }
             | Self::SubThread { id, .. }
             | Self::Notice { id, .. }
             | Self::Memory { id, .. } => id,
         }
     }
+}
+
+// `duration_ms` is null for turns saved before their length was recorded.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct WorkFold {
+    #[serde(default)]
+    pub duration_ms: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

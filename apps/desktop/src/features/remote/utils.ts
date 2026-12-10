@@ -104,6 +104,7 @@ import { actOnPullRequest, getPullRequest, listPullRequests, localPullRequestRep
 import { currentInbox, handleScheduleCommand, scheduleViews } from './schedules'
 import { accountCommand, limitsViews, serverSettingsView, settingsPatch, usageView } from './settings'
 import { useRemote } from './store'
+import { turnSubThreads } from './thread-views'
 import type {
   DesktopPublished,
   PublishInput,
@@ -182,6 +183,11 @@ const environmentChoices = () => [
   }))
 ]
 
+const turnSubThreadsOf = (thread: Thread): Pick<ThreadSummary, 'turnSubThreads'> => {
+  const counts = turnSubThreads(thread)
+  return counts ? { turnSubThreads: counts } : {}
+}
+
 const toThreadSummary = (thread: Thread, { approvals, questions }: Pending, now: number): ThreadSummary => ({
   id: thread.id,
   projectId: thread.projectId,
@@ -198,6 +204,7 @@ const toThreadSummary = (thread: Thread, { approvals, questions }: Pending, now:
   ...(questions.length > 0 && { pendingQuestions: questions.length }),
   queued: thread.queue.length,
   subThreadsRunning: runningSubagents(thread),
+  ...turnSubThreadsOf(thread),
   limit: thread.limit ? { resetsAt: thread.limit.resetsAt } : null,
   ...pullRequestOf(thread),
   preview: previewOf(thread.items),

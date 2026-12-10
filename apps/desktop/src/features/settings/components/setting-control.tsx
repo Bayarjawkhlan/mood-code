@@ -43,12 +43,8 @@ import type { Settings, SettingsField } from '../types'
 import { clampInactiveDays, clampSettleDays, voiceLanguageOptions } from '../utils'
 import { CommitAgentSelect } from './commit-agent-select'
 import { CommitModelSelect } from './commit-model-select'
-import {
-  DefaultAgentSelect,
-  DefaultEffortSelect,
-  DefaultModelSelect,
-  FallbackModelSelect
-} from './default-agent-select'
+import { DefaultAgentSelect, DefaultEffortSelect, DefaultModelSelect } from './default-agent-select'
+import { FallbackChainEditor } from './fallback-chain-editor'
 import { FontPicker } from './font-picker'
 import { MicrophoneSelect } from './microphone-select'
 import { NewThreadProjectSelect } from './new-thread-project-select'
@@ -134,10 +130,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <NewThreadProjectSelect id={id} describedBy={describedBy} />
     case 'defaultEffort':
       return <DefaultEffortSelect id={id} describedBy={describedBy} />
-    case 'fallbackInstance':
-      return <FallbackModelSelect id={id} describedBy={describedBy} />
-    case 'fallbackModel':
-      return null
+    case 'fallbackChain':
+      return <FallbackChainEditor id={id} describedBy={describedBy} />
     case 'interfaceFontSize':
       return (
         <Select

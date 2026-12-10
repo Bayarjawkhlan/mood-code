@@ -16,8 +16,10 @@ import { GitForkIcon, Undo2Icon } from 'lucide-react'
 import { snapshotRefOf } from '../snapshots'
 import { filterTranscript, revertBlockedReason, transcriptRows, useSkillNames, useThreadField } from '../utils'
 import { ChatItemView } from './chat-items'
+import { HandoffDraft } from './handoff-draft'
 import { SubThreadCard } from './sub-thread-card'
 import { SubagentGroup } from './subagent-group'
+import { SwitchNotice } from './switch-notice'
 
 type ChatTranscriptProps = {
   threadId: string
@@ -63,6 +65,7 @@ export const ChatTranscript = ({
   const rewindBlockedReason = (item: UserItem) => {
     if (isRunning) return t`Stop the current turn to rewind`
     if (!canRewindChat) return revertBlockedReason(item.fileSnapshot)
+    if (item.beforeHandoff) return t`Sent to the agent this thread had before a hand-off`
     return item.messageId === null ? t`Sent before rewinding was supported` : null
   }
   return (
@@ -154,7 +157,13 @@ const ChatRowItem = ({
           {onForkFrom ? (
             <ActionButton
               label={t`Fork from here`}
-              blocked={item.messageId === null ? t`Sent before forking was supported` : null}
+              blocked={
+                item.beforeHandoff
+                  ? t`Sent to the agent this thread had before a hand-off`
+                  : item.messageId === null
+                    ? t`Sent before forking was supported`
+                    : null
+              }
               onClick={() => onForkFrom(item.id)}
             >
               <GitForkIcon />
@@ -174,6 +183,7 @@ const ChatRowItem = ({
         <ChatItemView item={item} />
       )
     case 'notice':
+      if (item.action?.kind === 'switchBack') return <SwitchNotice threadId={threadId} item={item} />
       return item.action || item.conflicts ? (
         <ComputeNotice threadId={threadId} item={item} />
       ) : (
@@ -184,6 +194,8 @@ const ChatRowItem = ({
       return <ChatItemView item={item} />
     case 'memory':
       return <MemoryChatLine threadId={threadId} item={item} />
+    case 'handoff':
+      return <HandoffDraft threadId={threadId} item={item} />
   }
 }
 

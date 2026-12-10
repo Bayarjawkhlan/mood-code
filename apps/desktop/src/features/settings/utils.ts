@@ -49,6 +49,7 @@ import {
   VOICE_MODELS,
   WORKTREE_INACTIVE_DAYS
 } from './constants'
+import { parseFallbackChain } from './fallback-chain'
 import { DEFAULT_SETTINGS, useSettings } from './store'
 import type { CommitAgent, Settings, SettingsField, SettingsRowDef, SettingsSection, SettingsSectionDef } from './types'
 
@@ -266,6 +267,7 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     diffWordWrap: typeof stored.diffWordWrap === 'boolean' ? stored.diffWordWrap : stored.editorWordWrap === true,
     usageDisplay: optionOr(stored.usageDisplay, USAGE_DISPLAY_OPTIONS, usageDisplay),
     snoozePresets: parseSnoozePresets(stored.snoozePresets),
+    fallbackChain: parseFallbackChain(stored.fallbackChain),
     terminalOptionAsAlt: optionOr(stored.terminalOptionAsAlt, OPTION_AS_ALT_OPTIONS, terminalOptionAsAlt),
     terminalScrollSpeed: optionOr(stored.terminalScrollSpeed, SCROLL_SPEED_OPTIONS, terminalScrollSpeed),
     terminalFastScrollSpeed: optionOr(

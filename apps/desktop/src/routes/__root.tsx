@@ -49,7 +49,13 @@ import { ThreadDragLayer } from '@/features/splits/components/thread-drag-layer'
 import { TerminalPanel } from '@/features/terminal/components/terminal-panel'
 import { revealTerminalTab, watchTerminalFocus } from '@/features/terminal/utils'
 import { GrantDirsDialog } from '@/features/threads/components/grant-dirs-dialog'
-import { openThreadById, watchAutoSettle, watchKeepAwake, watchLimitResumes } from '@/features/threads/utils'
+import {
+  openThreadById,
+  watchAutoSettle,
+  watchHandoffs,
+  watchKeepAwake,
+  watchLimitResumes
+} from '@/features/threads/utils'
 import { watchUpdates } from '@/features/updates/utils'
 import { UsageDashboard } from '@/features/usage/components/usage-dashboard'
 import { useWorkspace } from '@/features/workspace/store'
@@ -109,6 +115,7 @@ function Page() {
   useEffect(() => watchUpdates(), [])
 
   useEffect(() => watchLimitResumes(), [])
+  useEffect(() => watchHandoffs(), [])
 
   useEffect(() => watchNotificationClicks({ thread: openThreadById, terminal: revealTerminalTab }), [])
 

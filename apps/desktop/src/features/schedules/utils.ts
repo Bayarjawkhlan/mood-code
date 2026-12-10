@@ -648,6 +648,7 @@ const itemText = (item: ChatItem) => {
       return `Questions:\n${questionsSummary(item.questions, item.answers)}`
     case 'subThread':
     case 'memory':
+    case 'handoff':
       return ''
   }
 }

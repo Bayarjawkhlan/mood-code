@@ -351,12 +351,6 @@ export const SETTINGS_SECTIONS = [
         group: msg`New threads`
       },
       {
-        field: 'fallbackInstance',
-        title: msg`Fallback model`,
-        description: msg`Used for a new thread when the default model’s account is out of usage.`,
-        group: msg`New threads`
-      },
-      {
         field: 'access',
         title: msg`Access level`,
         description: msg`How much a new thread’s agent may do without asking. The composer changes it per thread.`,
@@ -374,6 +368,13 @@ export const SETTINGS_SECTIONS = [
         description: msg`Choices in every snooze menu, listed soonest first. Weekdays mean the next one after today.`,
         stacked: true,
         group: msg`Snooze`
+      },
+      {
+        field: 'fallbackChain',
+        title: msg`Fallback chain`,
+        description: msg`When a thread’s account hits its usage limit, the thread moves to the next account here with room and continues. A new thread whose account is out of usage starts on the first one.`,
+        stacked: true,
+        group: msg`Usage limits`
       },
       {
         field: 'resumeAfterLimit',
@@ -414,7 +415,7 @@ export const SETTINGS_SECTIONS = [
         group: msg`Auto-settle`
       }
     ],
-    keywords: msg`threads new thread default agent model effort reasoning fallback out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive schedule`
+    keywords: msg`threads new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive schedule`
   },
   {
     // Keeps the `accounts` id that the usage popover opens; the Providers section replaces its body.

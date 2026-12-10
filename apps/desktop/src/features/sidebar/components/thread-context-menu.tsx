@@ -15,7 +15,7 @@ import { useCapabilities } from '@/features/models/store'
 import { useSettings, useSettingsDialog } from '@/features/settings/store'
 import { useSplits } from '@/features/splits/store'
 import { useHasRoomForSplit, useIsThreadInSplit } from '@/features/splits/utils'
-import { forkThread, useRollBack } from '@/features/threads/utils'
+import { forkThread, simulateUsageLimit, useRollBack } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import { setThreadArchived, setThreadPinned, setThreadUnread, settleThread } from '@/features/workspace/utils'
@@ -27,6 +27,7 @@ import {
   CheckIcon,
   Columns2Icon,
   FolderIcon,
+  GaugeIcon,
   GitBranchIcon,
   GitForkIcon,
   HistoryIcon,
@@ -153,6 +154,12 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
             <ContextMenuItem disabled={thread.turnStartedAt !== null} onSelect={rollBack}>
               <HistoryIcon />
               {canRewindChat ? <Trans>Roll back to start…</Trans> : <Trans>Restore files to the start…</Trans>}
+            </ContextMenuItem>
+          ) : null}
+          {import.meta.env.DEV && thread.environmentId === undefined ? (
+            <ContextMenuItem onSelect={() => simulateUsageLimit(thread.id)}>
+              <GaugeIcon />
+              <Trans>Simulate a usage limit (development)</Trans>
             </ContextMenuItem>
           ) : null}
           <ContextMenuSub>

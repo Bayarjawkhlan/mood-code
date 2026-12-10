@@ -55,13 +55,29 @@ const MARKDOWN_COMPONENTS: Components = { a: ChatLink, code: InlineCodePath, pre
 const NO_SKILLS: ReadonlySet<string> = new Set()
 
 type ChatItemViewProps = {
-  item: Exclude<ChatItem, { kind: 'subThread' | 'memory' }>
+  item: Exclude<ChatItem, { kind: 'subThread' | 'memory' | 'handoff' }>
   skillNames?: ReadonlySet<string>
 }
 
 export const ChatItemView = memo(({ item, skillNames = NO_SKILLS }: ChatItemViewProps) => {
   switch (item.kind) {
     case 'user':
+      if (item.handoff) {
+        return (
+          <details
+            data-prompt-id={item.id}
+            className='group ml-auto w-full max-w-[85%] min-w-0 rounded-lg bg-secondary text-sm transition-shadow duration-500 data-[flash=true]:ring-2 data-[flash=true]:ring-ring'
+          >
+            <summary className='flex cursor-default list-none items-center gap-1.5 px-3 py-2 text-muted-foreground'>
+              <ChevronRightIcon className='size-3 shrink-0 transition-transform group-open:rotate-90' />
+              <Trans>Hand-off sent to the new agent</Trans>
+            </summary>
+            <div className='border-t px-3 py-2'>
+              <PromptView text={item.text} images={item.images} names={skillNames} />
+            </div>
+          </details>
+        )
+      }
       return (
         <div
           data-prompt-id={item.id}

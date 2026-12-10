@@ -289,6 +289,14 @@ const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>): C
         summary: `${MEMORY_VERBS[item.change.kind]} ${item.change.label}`,
         undone: item.undone
       }
+    case 'handoff': {
+      const { target } = item
+      const text =
+        item.sendAt === null
+          ? `Hand-off to ${target} is waiting to be sent from the desktop.`
+          : `Hand-off to ${target} sends on its own in a moment.`
+      return { kind: 'notice', id: item.id, text, tone: 'info' }
+    }
   }
 }
 

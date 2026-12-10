@@ -41,6 +41,7 @@ import { PromptQueue } from './prompt-queue'
 import { PromptRail } from './prompt-rail'
 import { RequestPanel } from './request-panel'
 import { RewindDialog } from './rewind-dialog'
+import { SwitchBackChip } from './switch-back-chip'
 import { ThreadCard } from './thread-card'
 import { ThreadComposer } from './thread-composer'
 
@@ -223,6 +224,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
       </div>
       <div className={cn(column, 'shrink-0 pb-4')}>
         {isRemote ? null : <LimitNotice threadId={threadId} />}
+        {isRemote ? null : <SwitchBackChip threadId={threadId} />}
         <ParkedNotice threadId={threadId} />
         <PromptQueue
           queue={queue}

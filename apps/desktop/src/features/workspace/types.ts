@@ -8,7 +8,8 @@ import type {
   PrState,
   SubThreadWorkspace,
   SubagentStatus,
-  SyncBackReport
+  SyncBackReport,
+  ToolEdit
 } from '@/lib/ipc'
 import type { NO_PROJECT, PROJECT_COLORS, PROJECT_ICONS, SNOOZE_DAYS, SNOOZE_UNITS } from './constants'
 
@@ -82,22 +83,35 @@ export type UserItem = Prompt & {
   beforeHandoff?: true
   // A turn Mood Code started to hand sub-thread results to the agent; the results show as their own items.
   wake?: true
+  // How the turn this prompt started ended; missing while it runs and on turns saved before it was recorded.
+  turn?: TurnRecord
 }
+
+export type TurnRecord = { durationMs: number; status: TurnStatus; costUsd: number | null }
+
+export type ToolItem = {
+  id: string
+  kind: 'tool'
+  toolId: string | null
+  name: string
+  detail: string
+  output: string | null
+  isError: boolean
+  // What an edit tool changed, and its line counts; missing on other tools and on edits saved before diffs.
+  edits?: Array<ToolEdit>
+  added?: number
+  removed?: number
+}
+
+export type ThinkingItem = { id: string; kind: 'thinking'; text: string }
 
 export type AnsweredQuestion = { header: string; question: string }
 
 export type ChatItem =
   | UserItem
   | { id: string; kind: 'assistant'; text: string }
-  | {
-      id: string
-      kind: 'tool'
-      toolId: string | null
-      name: string
-      detail: string
-      output: string | null
-      isError: boolean
-    }
+  | ToolItem
+  | ThinkingItem
   | { id: string; kind: 'subThread'; subThreadId: string }
   | {
       id: string

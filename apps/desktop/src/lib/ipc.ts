@@ -605,12 +605,17 @@ export type AttachedPath = { path: string; name: string; isDir: boolean; size: n
 
 export type SubagentStatus = 'running' | 'done' | 'failed' | 'stopped'
 
+// Both texts are null when the change was too big to keep.
+export type ToolEdit = { path: string; oldText: string | null; newText: string | null }
+
 export type SessionEvent =
   | { type: 'started'; providerSessionId: string }
   | { type: 'textDelta'; text: string; parentToolUseId: string | null }
   | { type: 'text'; text: string; parentToolUseId: string | null }
   | { type: 'tool'; id: string; name: string; detail: string; parentToolUseId: string | null }
   | { type: 'toolResult'; id: string; output: string; isError: boolean }
+  | { type: 'toolEdits'; id: string; edits: Array<ToolEdit> }
+  | { type: 'thinking'; text: string; parentToolUseId: string | null }
   | { type: 'subagent'; id: string; name: string; description: string; status: SubagentStatus }
   | { type: 'turnDone'; ok: boolean; stopped: boolean; costUsd: number | null; durationMs: number | null }
   | { type: 'usage'; account: AccountRef; windows: Array<UsageWindow> }

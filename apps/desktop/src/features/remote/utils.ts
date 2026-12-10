@@ -40,6 +40,7 @@ import { commitInstanceOf, defaultChoiceOf } from '@/features/settings/utils'
 import { closePtyTerminal, isPtyOpen, openPhoneTerminal, phoneTerminals } from '@/features/terminal/utils'
 import { questionsSummary } from '@/features/threads/questions'
 import { useApprovals, useQuestions } from '@/features/threads/store'
+import { workFolds } from '@/features/threads/tool-runs'
 import type { PendingApproval, PendingQuestion } from '@/features/threads/types'
 import {
   answerApproval,
@@ -94,6 +95,7 @@ import {
   RUNNING_SUMMARY_INTERVAL_MS,
   SNOOZE_RECHECK_TICKS,
   TAILSCALE_URL,
+  THINKING_TEXT_MAX_BYTES,
   TOOL_DETAIL_MAX_BYTES,
   TOOL_OUTPUT_MAX_BYTES,
   TRANSCRIPT_PAGE_MAX_BYTES
@@ -251,12 +253,22 @@ const toQuestionView = (question: PendingQuestion): QuestionView => ({
 
 const MEMORY_VERBS = { added: 'Saved', updated: 'Updated', removed: 'Removed' } as const
 
-const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>): ChatItemView => {
+type WorkFolds = ReturnType<typeof workFolds>
+
+const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>, folds: WorkFolds): ChatItemView => {
   switch (item.kind) {
     case 'user': {
       const { text, truncated } = clipBytes(item.text, MESSAGE_TEXT_MAX_BYTES)
       const imageCount = item.images.length
-      return { kind: 'user', id: item.id, text, imageCount, ...(truncated && { textTruncated: true }) }
+      const workFold = folds.get(item.id)
+      return {
+        kind: 'user',
+        id: item.id,
+        text,
+        imageCount,
+        ...(truncated && { textTruncated: true }),
+        ...(workFold && { workFold })
+      }
     }
     case 'assistant': {
       const { text, truncated } = clipBytes(item.text, MESSAGE_TEXT_MAX_BYTES)
@@ -271,8 +283,14 @@ const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>): C
         detail: clipBytes(item.detail, TOOL_DETAIL_MAX_BYTES).text,
         output: output?.text ?? null,
         outputTruncated: output?.truncated ?? false,
-        isError: item.isError
+        isError: item.isError,
+        ...(item.added !== undefined && { added: item.added }),
+        ...(item.removed !== undefined && { removed: item.removed })
       }
+    }
+    case 'thinking': {
+      const { text, truncated } = clipBytes(item.text, THINKING_TEXT_MAX_BYTES)
+      return { kind: 'thinking', id: item.id, text, ...(truncated && { textTruncated: true }) }
     }
     case 'subThread': {
       const sub = subThreads.find((candidate) => candidate.id === item.subThreadId)
@@ -328,10 +346,11 @@ const transcriptPage = (
   const page: Array<ChatItemView> = []
   let bytes = 0
   let start = end
+  const folds = workFolds(items)
   while (start > 0 && page.length < wanted) {
     const item = items[start - 1]
     if (!item) break
-    const view = toChatItemView(item, subThreads)
+    const view = toChatItemView(item, subThreads, folds)
     const size = byteLength(JSON.stringify(view))
     if (page.length > 0 && bytes + size > TRANSCRIPT_PAGE_MAX_BYTES) break
     bytes += size
@@ -369,8 +388,9 @@ const transcriptEvents = (
   const location = subThreadId === null ? { threadId } : { threadId, subThreadId }
   const rewound =
     items.length < previous.items.length || previous.items.some((item, index) => items[index]?.id !== item.id)
+  const folds = workFolds(items)
   if (rewound) {
-    const views = items.map((item) => toChatItemView(item, subThreads))
+    const views = items.map((item) => toChatItemView(item, subThreads, folds))
     return {
       events: [{ type: 'transcriptReset', ...location, epoch: nextEpoch(transcriptKey(threadId, subThreadId)) }],
       next: { items, views, subThreads }
@@ -382,8 +402,8 @@ const transcriptEvents = (
   items.forEach((item, index) => {
     const before = previous.items[index]
     const beforeView = previous.views[index]
-    if (before === item && !(subThreadsChanged && item.kind === 'subThread')) return
-    const view = toChatItemView(item, subThreads)
+    if (before === item && !(subThreadsChanged && item.kind === 'subThread') && item.kind !== 'user') return
+    const view = toChatItemView(item, subThreads, folds)
     views[index] = view
     if (!before || !beforeView) {
       events.push({ type: 'chatItemAppended', ...location, item: view })
@@ -407,7 +427,10 @@ const transcriptEvents = (
 const baselineTranscript = (
   items: ReadonlyArray<ChatItem>,
   subThreads: ReadonlyArray<SubThread>
-): PublishedTranscript => ({ items, views: items.map((item) => toChatItemView(item, subThreads)), subThreads })
+): PublishedTranscript => {
+  const folds = workFolds(items)
+  return { items, views: items.map((item) => toChatItemView(item, subThreads, folds)), subThreads }
+}
 
 const approvalEvents = (
   threadId: string,

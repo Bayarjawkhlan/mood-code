@@ -51,12 +51,13 @@ import type {
   ThreadFallback,
   ThreadLimit,
   ThreadWorktree,
+  TurnRecord,
   TurnStatus
 } from '@/features/workspace/types'
 import { assignMissingColors, cleanInitials } from '@/features/workspace/utils'
 import { migrateWorktreeSettings } from '@/features/worktrees/migrate'
 import { ipc } from './ipc'
-import type { AgentKind, PendingStart, PrState, SubagentStatus } from './ipc'
+import type { AgentKind, PendingStart, PrState, SubagentStatus, ToolEdit } from './ipc'
 
 const STATE_VERSION = 7
 
@@ -208,12 +209,26 @@ const parseConflict = (raw: unknown): SyncConflict | null => {
   return kind ? { path: raw.path, kind, copy: stringOr(raw.copy, null) } : null
 }
 
+const parseToolEdit = (raw: unknown): ToolEdit | null => {
+  if (!isRecord(raw) || typeof raw.path !== 'string') return null
+  return { path: raw.path, oldText: stringOr(raw.oldText, null), newText: stringOr(raw.newText, null) }
+}
+
+const parseTurn = (raw: unknown): TurnRecord | null => {
+  if (!isRecord(raw) || typeof raw.durationMs !== 'number') return null
+  const status = oneOf(raw.status, ['done', 'failed', 'stopped'], null)
+  return status ? { durationMs: raw.durationMs, status, costUsd: numberOr(raw.costUsd, null) } : null
+}
+
+const count = (raw: unknown) => (typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 ? raw : null)
+
 // Version 2 items had no message ids, checkpoints, images or tool ids; those default to "none".
 const parseItem = (raw: unknown): ChatItem | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string') return null
   const { id } = raw
   switch (raw.kind) {
-    case 'user':
+    case 'user': {
+      const turn = parseTurn(raw.turn)
       return {
         id,
         kind: 'user',
@@ -223,11 +238,15 @@ const parseItem = (raw: unknown): ChatItem | null => {
         fileSnapshot: parseFileSnapshot(raw),
         ...(raw.handoff === true && { handoff: true }),
         ...(raw.beforeHandoff === true && { beforeHandoff: true }),
-        ...(raw.wake === true && { wake: true })
+        ...(raw.wake === true && { wake: true }),
+        ...(turn && { turn })
       }
+    }
     case 'assistant':
       return { id, kind: 'assistant', text: stringOr(raw.text, '') }
-    case 'tool':
+    case 'tool': {
+      const added = count(raw.added)
+      const removed = count(raw.removed)
       return {
         id,
         kind: 'tool',
@@ -236,8 +255,14 @@ const parseItem = (raw: unknown): ChatItem | null => {
         detail: stringOr(raw.detail, ''),
         // A tool still running when the app quit never gets its result.
         output: stringOr(raw.output, ''),
-        isError: raw.isError === true
+        isError: raw.isError === true,
+        ...(Array.isArray(raw.edits) && { edits: parseList(raw.edits, parseToolEdit) }),
+        ...(added !== null && { added }),
+        ...(removed !== null && { removed })
       }
+    }
+    case 'thinking':
+      return { id, kind: 'thinking', text: stringOr(raw.text, '') }
     case 'subThread':
       return typeof raw.subThreadId === 'string' ? { id, kind: 'subThread', subThreadId: raw.subThreadId } : null
     case 'notice': {

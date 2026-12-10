@@ -64,10 +64,11 @@ import type {
   SubThreadStatus,
   Thread,
   ThreadFallback,
+  TurnRecord,
   TurnStatus,
   UserItem
 } from '@/features/workspace/types'
-import { formatDuration, lastActivityAt, snoozeThread, threadBucket, titleFromPrompt } from '@/features/workspace/utils'
+import { lastActivityAt, snoozeThread, threadBucket, titleFromPrompt } from '@/features/workspace/utils'
 import { createThreadWorktree, deleteWorktreeOfDeletedThread, newThreadWorktree } from '@/features/worktrees/utils'
 import { useNow as useTickingNow } from '@/hooks/use-now'
 import { ipc } from '@/lib/ipc'
@@ -79,7 +80,8 @@ import type {
   SessionEvent,
   SessionInfo,
   SessionOptions,
-  TakenSnapshot
+  TakenSnapshot,
+  ToolEdit
 } from '@/lib/ipc'
 import {
   CARD_MIN_COLUMN_REM,
@@ -103,7 +105,8 @@ import {
 import { answeredQuestions } from './questions'
 import { firstPromptOf, snapshotRefOf, snapshotTurnOf } from './snapshots'
 import { useApprovals, useDirGrants, useKeepAwake, useQuestionDrafts, useQuestions, useRewind } from './store'
-import type { PromptRailItem, RailView, TranscriptRow } from './types'
+import { editCounts } from './tool-runs'
+import type { PromptRailItem, RailView } from './types'
 
 const findInstance = (instanceId: string) =>
   useProviders.getState().instances.find((candidate) => candidate.id === instanceId)
@@ -322,6 +325,16 @@ const patchTool = (items: Array<ChatItem>, toolId: string, output: string, isErr
   return found ? next : null
 }
 
+const patchToolEdits = (items: Array<ChatItem>, toolId: string, edits: Array<ToolEdit>) => {
+  let found = false
+  const next = items.map((item) => {
+    if (item.kind !== 'tool' || item.toolId !== toolId) return item
+    found = true
+    return { ...item, edits, ...editCounts(edits) }
+  })
+  return found ? next : null
+}
+
 const findThread = (threadId: string) => useWorkspace.getState().threads.find((thread) => thread.id === threadId)
 
 const change = (threadId: string, update: (thread: Thread) => Thread) =>
@@ -522,6 +535,21 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
         output: null,
         isError: false
       })
+      return
+    case 'toolEdits':
+      change(threadId, (thread) => {
+        const items = patchToolEdits(thread.items, event.id, event.edits)
+        if (items) return { ...thread, items }
+        for (const sub of thread.subThreads) {
+          const subItems = patchToolEdits(sub.items, event.id, event.edits)
+          if (subItems) return changeSubThread(thread, sub.id, { items: subItems })
+        }
+        return thread
+      })
+      return
+    case 'thinking':
+      liveState(threadId).streaming.delete(targetKey(event.parentToolUseId))
+      appendItem(threadId, event.parentToolUseId, { id: newId(), kind: 'thinking', text: event.text })
       return
     case 'toolResult':
       change(threadId, (thread) => {
@@ -860,19 +888,14 @@ export const runHere = (threadId: string) => {
   if (last) sendOrQueue(threadId, { text: last.text, images: last.images })
 }
 
-const turnNotice = (status: TurnStatus, durationMs: number, costUsd: number | null) => {
-  switch (status) {
-    case 'done': {
-      const duration = formatDuration(durationMs)
-      if (costUsd === null) return t`Worked ${duration}`
-      const cost = costUsd.toFixed(4)
-      return t`Worked ${duration} · $${cost}`
-    }
-    case 'stopped':
-      return t`Stopped`
-    case 'failed':
-      return null
-  }
+// A finished turn's length and cost show on its "Worked for" line instead of a notice.
+const turnNotice = (status: TurnStatus) => (status === 'stopped' ? t`Stopped` : null)
+
+const recordTurn = (items: Array<ChatItem>, turn: TurnRecord): Array<ChatItem> => {
+  const index = items.findLastIndex((item) => item.kind === 'user')
+  const prompt = items[index]
+  if (prompt?.kind !== 'user') return items
+  return items.with(index, { ...prompt, turn })
 }
 
 const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, quiet = false) => {
@@ -882,23 +905,26 @@ const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, q
   live.streaming.clear()
   const endedAt = Date.now()
   const durationMs = endedAt - (thread.turnStartedAt ?? endedAt)
-  const notice = quiet ? null : turnNotice(status, durationMs, costUsd)
+  const notice = quiet ? null : turnNotice(status)
   const isViewing = isThreadShown(threadId)
-  change(threadId, (current) => ({
-    ...current,
-    turnStartedAt: null,
-    lastTurnEndedAt: endedAt,
-    lastTurnDurationMs: durationMs,
-    lastTurnStatus: status,
-    unread: current.unread || !isViewing,
-    items: notice ? [...current.items, { id: newId(), kind: 'notice', text: notice, tone: 'info' }] : current.items,
-    // A run whose final event never came would otherwise show as working forever; a late final event still wins.
-    subThreads: current.subThreads.map((sub) =>
-      sub.kind === 'subagent' && sub.status === 'running'
-        ? { ...sub, status: status === 'failed' ? 'failed' : 'stopped', endedAt }
-        : sub
-    )
-  }))
+  change(threadId, (current) => {
+    const items = recordTurn(current.items, { durationMs, status, costUsd })
+    return {
+      ...current,
+      turnStartedAt: null,
+      lastTurnEndedAt: endedAt,
+      lastTurnDurationMs: durationMs,
+      lastTurnStatus: status,
+      unread: current.unread || !isViewing,
+      items: notice ? [...items, { id: newId(), kind: 'notice', text: notice, tone: 'info' }] : items,
+      // A run whose final event never came would otherwise show as working forever; a late final event still wins.
+      subThreads: current.subThreads.map((sub) =>
+        sub.kind === 'subagent' && sub.status === 'running'
+          ? { ...sub, status: status === 'failed' ? 'failed' : 'stopped', endedAt }
+          : sub
+      )
+    }
+  })
   const limit = live.limit
   const continuation = live.continuation
   live.continuation = null
@@ -2107,23 +2133,6 @@ export const railView = (tops: Array<number>, contentBottom: number, viewportHei
   if (firstBelow === -1) return { lit, current: tops.length > 0 ? tops.length - 1 : null }
   if ((tops[firstBelow] ?? viewportHeight) < viewportHeight) return { lit, current: firstBelow }
   return { lit, current: firstBelow > 0 ? firstBelow - 1 : null }
-}
-
-export const transcriptRows = (items: Array<ChatItem>, subThreads: Array<SubThread>): Array<TranscriptRow> => {
-  const byId = new Map(subThreads.map((sub) => [sub.id, sub]))
-  const rows: Array<TranscriptRow> = []
-  for (const item of items) {
-    const subThread = item.kind === 'subThread' ? byId.get(item.subThreadId) : undefined
-    const last = rows.at(-1)
-    if (subThread?.kind === 'subagent' && last?.kind === 'subagents') {
-      last.subThreads.push(subThread)
-    } else if (subThread?.kind === 'subagent') {
-      rows.push({ kind: 'subagents', id: item.id, subThreads: [subThread] })
-    } else {
-      rows.push({ kind: 'item', item, subThread })
-    }
-  }
-  return rows
 }
 
 const SUMMARY_ORDER: Array<SubThreadStatus> = ['running', 'done', 'failed', 'stopped']

@@ -55,7 +55,8 @@ pnpm --filter @mood-code/web run licenses
 
 `scripts/licenses.ts` reads `pnpm licenses list --json --prod` for `apps/desktop` and `apps/web`, and `cargo metadata`
 for `apps/desktop/src-tauri` (dev-dependencies left out), so it needs pnpm and cargo but no extra tools. It also lists
-the projects whose JSON Schemas the desktop app bundles, from `apps/desktop/src-tauri/src/plugins/schemas/sources.json`.
+the projects whose JSON Schemas the desktop app bundles, from `apps/desktop/src-tauri/src/plugins/schemas/sources.json`,
+and the tools its language plugins download or install, from `apps/desktop/src-tauri/src/plugins/tool-licenses.json`.
 The phone app's packages are not in this list.
 
 ## Deploy to Cloudflare Pages

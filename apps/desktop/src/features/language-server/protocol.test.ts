@@ -1,5 +1,6 @@
 import { ChangeSet, Text } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
+import { LANGUAGE_PLUGINS } from './constants'
 import {
   configurationSection,
   copyText,
@@ -80,6 +81,34 @@ describe('uris', () => {
     expect(languageIdOf('/a/theme.scss')).toBe('scss')
     expect(languageIdOf('/a/ci.yml')).toBe('yaml')
     expect(languageIdOf('/a/package.json')).toBe('json')
+  })
+
+  it('knows the wave-two languages, including Dockerfiles named without an extension', () => {
+    const cases = {
+      '/a/lib/main.dart': 'dart',
+      '/a/init.lua': 'lua',
+      '/a/lib/app.ex': 'elixir',
+      '/a/mix.exs': 'elixir',
+      '/a/build.zig': 'zig',
+      '/a/Main.scala': 'scala',
+      '/a/build.sbt': 'scala',
+      '/a/Main.hs': 'haskell',
+      '/a/schema.sql': 'sql',
+      '/a/Cargo.toml': 'toml',
+      '/a/README.md': 'markdown',
+      '/a/notes.markdown': 'markdown',
+      '/a/main.tf': 'terraform',
+      '/a/prod.tfvars': 'terraform-vars',
+      '/a/Dockerfile': 'dockerfile',
+      '/a/Containerfile': 'dockerfile',
+      '/a/api.Dockerfile': 'dockerfile'
+    }
+    for (const [path, id] of Object.entries(cases)) {
+      expect(languageIdOf(path)).toBe(id)
+      expect(LANGUAGE_PLUGINS[id]).toBeDefined()
+    }
+    expect(languageIdOf('/a/dockerfile')).toBeNull()
+    expect(languageIdOf('/a/constructor')).toBeNull()
   })
 
   it('treats config files that allow comments as JSON with comments', () => {

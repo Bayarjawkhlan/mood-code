@@ -11,7 +11,9 @@ const TOOLS = [
   { id: 'intelephense', spec: 'intelephense@1.18.5' },
   { id: 'bash-language-server', spec: 'bash-language-server@5.8.1' },
   { id: 'vscode-langservers-extracted', spec: 'vscode-langservers-extracted@4.10.0' },
-  { id: 'yaml-language-server', spec: 'yaml-language-server@2.0.0' }
+  { id: 'yaml-language-server', spec: 'yaml-language-server@2.0.0' },
+  { id: 'sql-formatter', spec: 'sql-formatter@15.10.0' },
+  { id: 'dockerfile-language-server-nodejs', spec: 'dockerfile-language-server-nodejs@0.15.0' }
 ]
 
 const OUT_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../src-tauri/src/plugins/npm')

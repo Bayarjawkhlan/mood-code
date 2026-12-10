@@ -1290,7 +1290,7 @@ msgstr "A schedule runs an agent on its own at set times, like a morning summary
 msgid "A script or executable file. An agent may run it when it uses this skill."
 msgstr "A script or executable file. An agent may run it when it uses this skill."
 
-#: src/features/plugins/constants.ts:69
+#: src/features/plugins/constants.ts:87
 msgid "A small, quiet set of file and folder icons."
 msgstr "A small, quiet set of file and folder icons."
 
@@ -2513,7 +2513,7 @@ msgstr "Choose the worktree folder"
 msgid "Choose…"
 msgstr "Choose…"
 
-#: src/features/plugins/constants.ts:48
+#: src/features/plugins/constants.ts:66
 msgid "clang-format, and clangd with clang-tidy checks."
 msgstr "clang-format, and clangd with clang-tidy checks."
 
@@ -3619,7 +3619,7 @@ msgstr "Creating branch…"
 msgid "Cron pattern"
 msgstr "Cron pattern"
 
-#: src/features/plugins/constants.ts:49
+#: src/features/plugins/constants.ts:67
 msgid "CSharpier and csharp-ls, installed with dotnet."
 msgstr "CSharpier and csharp-ls, installed with dotnet."
 
@@ -3722,9 +3722,9 @@ msgstr "Danger zone"
 msgid "Dark"
 msgstr "Dark"
 
-#: src/features/plugins/constants.ts:54
-msgid "dart format and the Dart analysis server."
-msgstr "dart format and the Dart analysis server."
+#: src/features/plugins/constants.ts:72
+msgid "dart format and the Dart analysis server, both from your Dart or Flutter SDK."
+msgstr "dart format and the Dart analysis server, both from your Dart or Flutter SDK."
 
 #: src/features/workspace/constants.ts:95
 msgid "Database"
@@ -4121,9 +4121,9 @@ msgstr "Displays the mobile sidebar."
 msgid "Dock badge"
 msgstr "Dock badge"
 
-#: src/features/plugins/constants.ts:67
-msgid "dockerfile-language-server and hadolint."
-msgstr "dockerfile-language-server and hadolint."
+#: src/features/plugins/constants.ts:85
+msgid "dockerfile-language-server for errors and hovers, and hadolint on save."
+msgstr "dockerfile-language-server for errors and hovers, and hadolint on save."
 
 #: src/features/workspace/constants.ts:101
 msgid "Docs"
@@ -4827,7 +4827,7 @@ msgstr "Formatters, language servers and linters live on the Plugins page now, o
 msgid "Formatting {file} was stopped after {seconds} s."
 msgstr "Formatting {file} was stopped after {seconds} s."
 
-#: src/features/plugins/constants.ts:42
+#: src/features/plugins/constants.ts:60
 msgid "Formatting, type errors, hovers and Go to Definition for TypeScript and JavaScript."
 msgstr "Formatting, type errors, hovers and Go to Definition for TypeScript and JavaScript."
 
@@ -5080,11 +5080,11 @@ msgstr "Go to thread {position}"
 msgid "Go to Workspace"
 msgstr "Go to Workspace"
 
-#: src/features/plugins/constants.ts:44
+#: src/features/plugins/constants.ts:62
 msgid "gofmt, gopls for errors and definitions, and golangci-lint on save."
 msgstr "gofmt, gopls for errors and definitions, and golangci-lint on save."
 
-#: src/features/plugins/constants.ts:46
+#: src/features/plugins/constants.ts:64
 msgid "google-java-format and the Eclipse language server."
 msgstr "google-java-format and the Eclipse language server."
 
@@ -5867,7 +5867,7 @@ msgstr "Kill Terminal"
 msgid "Kind"
 msgstr "Kind"
 
-#: src/features/plugins/constants.ts:47
+#: src/features/plugins/constants.ts:65
 msgid "ktlint formats and lints; JetBrains’ Kotlin LSP for errors and definitions."
 msgstr "ktlint formats and lints; JetBrains’ Kotlin LSP for errors and definitions."
 
@@ -6362,9 +6362,9 @@ msgstr "Missing"
 msgid "Missing {path}"
 msgstr "Missing {path}"
 
-#: src/features/plugins/constants.ts:56
-msgid "mix format, ElixirLS and Credo."
-msgstr "mix format, ElixirLS and Credo."
+#: src/features/plugins/constants.ts:74
+msgid "mix format, the Expert language server, and Credo on save when the project uses it."
+msgstr "mix format, the Expert language server, and Credo on save when the project uses it."
 
 #: src/features/workspace/constants.ts:93
 msgid "Mobile app"
@@ -7797,9 +7797,9 @@ msgstr "or import a file"
 msgid "Orange"
 msgstr "Orange"
 
-#: src/features/plugins/constants.ts:59
-msgid "Ormolu and haskell-language-server."
-msgstr "Ormolu and haskell-language-server."
+#: src/features/plugins/constants.ts:77
+msgid "Ormolu, and haskell-language-server installed with GHCup."
+msgstr "Ormolu, and haskell-language-server installed with GHCup."
 
 #: src/features/simulators/utils.ts:173
 msgid "Other"
@@ -8015,7 +8015,7 @@ msgstr "Phone Access…"
 msgid "Phone and desktop access was off in Mood Code on {0}. It is now on there, for this computer only (SSH): Settings → Devices → Allow mobile connections."
 msgstr "Phone and desktop access was off in Mood Code on {0}. It is now on there, for this computer only (SSH): Settings → Devices → Allow mobile connections."
 
-#: src/features/plugins/constants.ts:52
+#: src/features/plugins/constants.ts:70
 msgid "PHP CS Fixer, Intelephense, and PHPStan on save."
 msgstr "PHP CS Fixer, Intelephense, and PHPStan on save."
 
@@ -8134,19 +8134,19 @@ msgstr "Press keys…"
 msgid "Press keys… (Backspace clears)"
 msgstr "Press keys… (Backspace clears)"
 
-#: src/features/plugins/constants.ts:65
-msgid "Prettier and marksman."
-msgstr "Prettier and marksman."
+#: src/features/plugins/constants.ts:83
+msgid "Prettier, and marksman for links, headings and Go to Definition."
+msgstr "Prettier, and marksman for links, headings and Go to Definition."
 
-#: src/features/plugins/constants.ts:61
+#: src/features/plugins/constants.ts:79
 msgid "Prettier, and the HTML and CSS language servers for errors, hovers and completions."
 msgstr "Prettier, and the HTML and CSS language servers for errors, hovers and completions."
 
-#: src/features/plugins/constants.ts:62
+#: src/features/plugins/constants.ts:80
 msgid "Prettier, and the JSON language server with schemas for common config files."
 msgstr "Prettier, and the JSON language server with schemas for common config files."
 
-#: src/features/plugins/constants.ts:63
+#: src/features/plugins/constants.ts:81
 msgid "Prettier, and yaml-language-server with schemas for GitHub workflows, Compose and more."
 msgstr "Prettier, and yaml-language-server with schemas for GitHub workflows, Compose and more."
 
@@ -9106,11 +9106,11 @@ msgstr "Roll back to start?"
 msgid "Roll back to start…"
 msgstr "Roll back to start…"
 
-#: src/features/plugins/constants.ts:51
+#: src/features/plugins/constants.ts:69
 msgid "RuboCop formats and lints; ruby-lsp for errors and definitions."
 msgstr "RuboCop formats and lints; ruby-lsp for errors and definitions."
 
-#: src/features/plugins/constants.ts:43
+#: src/features/plugins/constants.ts:61
 msgid "Ruff formats and lints; pyright checks types and finds definitions."
 msgstr "Ruff formats and lints; pyright checks types and finds definitions."
 
@@ -9251,7 +9251,7 @@ msgstr "Runs only when you press Run now."
 msgid "Runtime"
 msgstr "Runtime"
 
-#: src/features/plugins/constants.ts:45
+#: src/features/plugins/constants.ts:63
 msgid "rustfmt, rust-analyzer for errors and definitions, and clippy warnings."
 msgstr "rustfmt, rust-analyzer for errors and definitions, and clippy warnings."
 
@@ -9310,9 +9310,9 @@ msgstr "Saved prompts were removed"
 msgid "Saved to memory: {label}"
 msgstr "Saved to memory: {label}"
 
-#: src/features/plugins/constants.ts:58
-msgid "scalafmt and Metals."
-msgstr "scalafmt and Metals."
+#: src/features/plugins/constants.ts:76
+msgid "scalafmt, and Metals installed with Coursier."
+msgstr "scalafmt, and Metals installed with Coursier."
 
 #: src/features/settings/constants.ts:863
 msgid "Scales text and spacing across the app. 14 is the standard size."
@@ -9774,7 +9774,7 @@ msgstr "Shared (.agents)"
 msgid "Shell"
 msgstr "Shell"
 
-#: src/features/plugins/constants.ts:53
+#: src/features/plugins/constants.ts:71
 msgid "shfmt, bash-language-server and ShellCheck."
 msgstr "shfmt, bash-language-server and ShellCheck."
 
@@ -10149,7 +10149,7 @@ msgstr "Snoozed until {snoozedAt}. Sending a prompt brings it back."
 msgid "Soft"
 msgstr "Soft"
 
-#: src/features/plugins/constants.ts:68
+#: src/features/plugins/constants.ts:86
 msgid "Soft pastel file and folder icons, Mocha on dark themes and Latte on light ones."
 msgstr "Soft pastel file and folder icons, Mocha on dark themes and Latte on light ones."
 
@@ -10243,9 +10243,9 @@ msgstr "Split terminal"
 msgid "Split Terminal"
 msgstr "Split Terminal"
 
-#: src/features/plugins/constants.ts:60
-msgid "sql-formatter and sqls."
-msgstr "sql-formatter and sqls."
+#: src/features/plugins/constants.ts:78
+msgid "sql-formatter, and sqls for completions."
+msgstr "sql-formatter, and sqls for completions."
 
 #: src/features/pull-requests/constants.ts:73
 msgid "Squash and merge"
@@ -10463,9 +10463,9 @@ msgstr "studio.local"
 msgid "studio.local or 192.168.1.20:47321"
 msgstr "studio.local or 192.168.1.20:47321"
 
-#: src/features/plugins/constants.ts:55
-msgid "StyLua and lua-language-server."
-msgstr "StyLua and lua-language-server."
+#: src/features/plugins/constants.ts:73
+msgid "StyLua, and lua-language-server for errors, hovers and completions."
+msgstr "StyLua, and lua-language-server for errors, hovers and completions."
 
 #: src/features/settings/constants.ts:430
 msgid "Sub-thread depth"
@@ -10528,7 +10528,7 @@ msgstr "Supervised"
 msgid "Supported providers approve routine actions; others still ask."
 msgstr "Supported providers approve routine actions; others still ask."
 
-#: src/features/plugins/constants.ts:50
+#: src/features/plugins/constants.ts:68
 msgid "swift-format and sourcekit-lsp from Xcode, and SwiftLint on save."
 msgstr "swift-format and sourcekit-lsp from Xcode, and SwiftLint on save."
 
@@ -10614,9 +10614,9 @@ msgstr "Tailscale only accepts phones on your tailnet and ignores the local netw
 msgid "Tap"
 msgstr "Tap"
 
-#: src/features/plugins/constants.ts:64
-msgid "Taplo, for formatting and errors."
-msgstr "Taplo, for formatting and errors."
+#: src/features/plugins/constants.ts:82
+msgid "Taplo, for formatting, errors and hovers."
+msgstr "Taplo, for formatting, errors and hovers."
 
 #: src/features/workspace/constants.ts:33
 msgid "Teal"
@@ -10676,9 +10676,9 @@ msgstr "Terminals"
 msgid "Terminals and their running commands are closed."
 msgstr "Terminals and their running commands are closed."
 
-#: src/features/plugins/constants.ts:66
-msgid "terraform fmt, terraform-ls and tflint."
-msgstr "terraform fmt, terraform-ls and tflint."
+#: src/features/plugins/constants.ts:84
+msgid "terraform fmt, terraform-ls for errors and hovers, and TFLint on save."
+msgstr "terraform fmt, terraform-ls for errors and hovers, and TFLint on save."
 
 #: src/features/scripts/constants.ts:6
 #: src/features/settings/components/microphone-select.tsx:119
@@ -10813,7 +10813,7 @@ msgstr "The chat goes back to before your first prompt, which returns to the com
 msgid "The chat was rewound, but the files could not be restored"
 msgstr "The chat was rewound, but the files could not be restored"
 
-#: src/features/plugins/constants.ts:71
+#: src/features/plugins/constants.ts:89
 msgid "The classic Seti UI icons."
 msgstr "The classic Seti UI icons."
 
@@ -10909,7 +10909,7 @@ msgstr "The language server stopped."
 msgid "The language you dictate in. Detecting it works, but naming it is faster and more accurate."
 msgstr "The language you dictate in. Detecting it works, but naming it is faster and more accurate."
 
-#: src/features/plugins/constants.ts:70
+#: src/features/plugins/constants.ts:88
 msgid "The long-standing VS Code icon set, with icons for almost every file type."
 msgstr "The long-standing VS Code icon set, with icons for almost every file type."
 
@@ -12246,9 +12246,9 @@ msgstr "Your saved state could not be read, so Mood Code started fresh."
 msgid "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 msgstr "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 
-#: src/features/plugins/constants.ts:57
-msgid "zig fmt and ZLS."
-msgstr "zig fmt and ZLS."
+#: src/features/plugins/constants.ts:75
+msgid "zig fmt from your Zig install, and ZLS for errors and hovers."
+msgstr "zig fmt from your Zig install, and ZLS for errors and hovers."
 
 #: src/features/menu-bar/constants.ts:27
 msgid "Zoom"

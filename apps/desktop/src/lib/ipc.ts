@@ -732,6 +732,15 @@ export type FormatterTool =
   | 'shfmt'
   | 'rubocop'
   | 'phpCsFixer'
+  | 'dartFormat'
+  | 'stylua'
+  | 'mixFormat'
+  | 'zigFmt'
+  | 'scalafmt'
+  | 'ormolu'
+  | 'sqlFormatter'
+  | 'taplo'
+  | 'terraformFmt'
 // `fileTypes` holds extensions with their dot (`.ts`) and exact file names (`Dockerfile`).
 export type CustomFormatter = { id: string; name: string; fileTypes: Array<string>; command: string; enabled: boolean }
 // `leftOut` are installed plugins whose formatter the user left out.
@@ -756,9 +765,24 @@ export type ProjectFormatterInfo = { name: string; path: string }
 
 type PluginCategory = 'language' | 'iconTheme'
 export type PluginRole = 'formatter' | 'languageServer' | 'linter' | 'icons'
-export type PluginNeeds = 'go' | 'rust' | 'jdk' | 'jdk21' | 'dotnet' | 'ruby' | 'php' | 'node' | 'xcode'
+export type PluginNeeds =
+  | 'go'
+  | 'rust'
+  | 'jdk'
+  | 'jdk21'
+  | 'dotnet'
+  | 'ruby'
+  | 'php'
+  | 'node'
+  | 'xcode'
+  | 'dart'
+  | 'elixir'
+  | 'zig'
+  | 'coursier'
+  | 'ghcup'
+  | 'terraform'
 type PluginToolKind = 'bundled' | 'download' | 'npm' | 'toolchain' | 'system' | 'planned'
-// `size` is null when there is no build for this Mac; toolchain and system tools have size 0.
+// `size` is null when there is no build for this platform; toolchain and system tools have size 0.
 export type PluginToolInfo = {
   id: string
   name: string

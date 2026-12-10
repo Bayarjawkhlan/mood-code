@@ -3298,6 +3298,15 @@
       "ecosystem": "cargo"
     },
     {
+      "name": "dockerfile-language-server-nodejs",
+      "versions": [
+        "0.15.0"
+      ],
+      "license": "MIT",
+      "url": "https://github.com/rcjsuen/dockerfile-language-server",
+      "ecosystem": "tool"
+    },
+    {
       "name": "dom_query",
       "versions": [
         "0.30.0"
@@ -3630,6 +3639,15 @@
       "license": "MIT",
       "url": "https://github.com/sindresorhus/execa",
       "ecosystem": "npm"
+    },
+    {
+      "name": "Expert",
+      "versions": [
+        "0.2.6"
+      ],
+      "license": "Apache-2.0",
+      "url": "https://github.com/expert-lsp/expert",
+      "ecosystem": "tool"
     },
     {
       "name": "extend",
@@ -4238,6 +4256,15 @@
       "ecosystem": "cargo"
     },
     {
+      "name": "hadolint",
+      "versions": [
+        "2.16.1"
+      ],
+      "license": "GPL-3.0",
+      "url": "https://github.com/hadolint/hadolint",
+      "ecosystem": "tool"
+    },
+    {
       "name": "hashbrown",
       "versions": [
         "0.12.3",
@@ -4255,6 +4282,15 @@
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/djc/hashlink",
       "ecosystem": "cargo"
+    },
+    {
+      "name": "haskell-language-server",
+      "versions": [
+        "2.15.0.0"
+      ],
+      "license": "Apache-2.0",
+      "url": "https://github.com/haskell/haskell-language-server",
+      "ecosystem": "tool"
     },
     {
       "name": "hast-util-to-html",
@@ -5282,6 +5318,15 @@
       "ecosystem": "cargo"
     },
     {
+      "name": "lua-language-server",
+      "versions": [
+        "3.19.2"
+      ],
+      "license": "MIT",
+      "url": "https://github.com/LuaLS/lua-language-server",
+      "ecosystem": "tool"
+    },
+    {
       "name": "lucide-react",
       "versions": [
         "1.86.0"
@@ -5289,6 +5334,15 @@
       "license": "ISC",
       "url": "https://github.com/lucide-icons/lucide",
       "ecosystem": "npm"
+    },
+    {
+      "name": "lzma-rust2",
+      "versions": [
+        "0.15.8"
+      ],
+      "license": "Apache-2.0",
+      "url": "https://github.com/hasenbanck/lzma-rust2/",
+      "ecosystem": "cargo"
     },
     {
       "name": "mac-notification-sys",
@@ -5307,6 +5361,15 @@
       "license": "MIT",
       "url": "https://github.com/wooorm/markdown-table",
       "ecosystem": "npm"
+    },
+    {
+      "name": "marksman",
+      "versions": [
+        "2026-02-08"
+      ],
+      "license": "MIT",
+      "url": "https://github.com/artempyanykh/marksman",
+      "ecosystem": "tool"
     },
     {
       "name": "markup5ever",
@@ -5514,6 +5577,15 @@
       "license": "MIT",
       "url": "https://github.com/teambition/merge2",
       "ecosystem": "npm"
+    },
+    {
+      "name": "Metals",
+      "versions": [
+        "1.6.9"
+      ],
+      "license": "Apache-2.0",
+      "url": "https://github.com/scalameta/metals",
+      "ecosystem": "tool"
     },
     {
       "name": "micromark",
@@ -6312,6 +6384,15 @@
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/danieldg/ordered-stream",
       "ecosystem": "cargo"
+    },
+    {
+      "name": "Ormolu",
+      "versions": [
+        "0.9.0.0"
+      ],
+      "license": "BSD-3-Clause",
+      "url": "https://github.com/tweag/ormolu",
+      "ecosystem": "tool"
     },
     {
       "name": "p-limit",
@@ -7301,6 +7382,15 @@
       "ecosystem": "cargo"
     },
     {
+      "name": "scalafmt",
+      "versions": [
+        "3.11.5"
+      ],
+      "license": "Apache-2.0",
+      "url": "https://github.com/scalameta/scalafmt",
+      "ecosystem": "tool"
+    },
+    {
       "name": "schannel",
       "versions": [
         "0.1.28"
@@ -7801,6 +7891,15 @@
       "ecosystem": "npm"
     },
     {
+      "name": "sql-formatter",
+      "versions": [
+        "15.10.0"
+      ],
+      "license": "MIT",
+      "url": "https://github.com/sql-formatter-org/sql-formatter",
+      "ecosystem": "tool"
+    },
+    {
       "name": "sqlite-wasm-rs",
       "versions": [
         "0.6.3"
@@ -7808,6 +7907,15 @@
       "license": "MIT",
       "url": "https://github.com/Spxg/sqlite-wasm-rs",
       "ecosystem": "cargo"
+    },
+    {
+      "name": "sqls",
+      "versions": [
+        "0.2.48"
+      ],
+      "license": "MIT",
+      "url": "https://github.com/sqls-server/sqls",
+      "ecosystem": "tool"
     },
     {
       "name": "stable_deref_trait",
@@ -7938,6 +8046,15 @@
       "ecosystem": "npm"
     },
     {
+      "name": "StyLua",
+      "versions": [
+        "2.6.0"
+      ],
+      "license": "MPL-2.0",
+      "url": "https://github.com/JohnnyMorganz/StyLua",
+      "ecosystem": "tool"
+    },
+    {
       "name": "subtle",
       "versions": [
         "2.6.1"
@@ -8046,6 +8163,15 @@
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/tauri-apps/tao",
       "ecosystem": "cargo"
+    },
+    {
+      "name": "Taplo",
+      "versions": [
+        "0.10.0"
+      ],
+      "license": "MIT",
+      "url": "https://github.com/tamasfe/taplo",
+      "ecosystem": "tool"
     },
     {
       "name": "tar",
@@ -8217,6 +8343,24 @@
       "license": "MIT OR Unlicense",
       "url": "https://github.com/BurntSushi/termcolor",
       "ecosystem": "cargo"
+    },
+    {
+      "name": "terraform-ls",
+      "versions": [
+        "0.39.1"
+      ],
+      "license": "MPL-2.0",
+      "url": "https://github.com/hashicorp/terraform-ls",
+      "ecosystem": "tool"
+    },
+    {
+      "name": "TFLint",
+      "versions": [
+        "0.66.0"
+      ],
+      "license": "MPL-2.0",
+      "url": "https://github.com/terraform-linters/tflint",
+      "ecosystem": "tool"
     },
     {
       "name": "thiserror",
@@ -8860,6 +9004,15 @@
       "ecosystem": "npm"
     },
     {
+      "name": "vscode-langservers-extracted",
+      "versions": [
+        "4.10.0"
+      ],
+      "license": "MIT",
+      "url": "https://github.com/hrsh7th/vscode-langservers-extracted",
+      "ecosystem": "tool"
+    },
+    {
       "name": "vswhom",
       "versions": [
         "0.1.0"
@@ -9460,6 +9613,15 @@
       "ecosystem": "cargo"
     },
     {
+      "name": "yaml-language-server",
+      "versions": [
+        "2.0.0"
+      ],
+      "license": "MIT",
+      "url": "https://github.com/redhat-developer/yaml-language-server",
+      "ecosystem": "tool"
+    },
+    {
       "name": "yocto-spinner",
       "versions": [
         "1.2.2"
@@ -9640,6 +9802,15 @@
       "license": "Zlib",
       "url": "https://github.com/trifectatechfoundation/zlib-rs",
       "ecosystem": "cargo"
+    },
+    {
+      "name": "ZLS",
+      "versions": [
+        "0.17.0"
+      ],
+      "license": "MIT",
+      "url": "https://github.com/zigtools/zls",
+      "ecosystem": "tool"
     },
     {
       "name": "zmij",

@@ -205,9 +205,12 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Plugins** (spec `desktop/0057`): the Plugins page lists one language plugin per language and the icon themes as
   cards (logo, what it includes, size, Install or Installed ✓ with ⋯ Details / Remove…, Update with its size), with
   All / Installed (n) / Not installed tabs, search, the Languages / Icon themes / Custom chips and a "Suggested for
-  your projects" row from the file types in added projects. Fifteen languages install today (TypeScript/JavaScript,
-  Python, Go, Rust, Java, Kotlin, C/C++, C#, Swift, Ruby, PHP, Shell, HTML/CSS, JSON, YAML); eleven more are listed as
-  Coming soon. Each bundles a formatter, a language server and, where the language has one, a linter. HTML/CSS, JSON
+  your projects" row from the file types in added projects. All 26 languages install: TypeScript/JavaScript, Python,
+  Go, Rust, Java, Kotlin, C/C++, C#, Swift, Ruby, PHP, Shell, Dart, Lua, Elixir, Zig, Scala, Haskell, SQL, HTML/CSS,
+  JSON, YAML, TOML, Markdown, Terraform and Dockerfile. Each bundles a formatter, a language server and, where the
+  language has one, a linter. Dart, Elixir, Zig and Terraform use the formatter (and for Dart the analysis server)
+  from the user's own SDK, shown as "Found, version x" or with its install command; Metals and haskell-language-server
+  install through Coursier and GHCup (spec `desktop/0073`). HTML/CSS, JSON
   and YAML use the bundled Prettier and `vscode-langservers-extracted` or `yaml-language-server` (spec
   `desktop/0066`); JSON and YAML ship about twenty JSON Schemas (package.json, tsconfig, ESLint, Prettier, GitHub
   workflows and actions, Dependabot, Compose, GitLab CI, pnpm-workspace…) mapped by file name, so config files get
@@ -274,10 +277,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   a tab menu: close others / saved / all, copy path and relative path, reveal in Finder (spec `desktop/ui/0004`). Format on
   save: a project's own Prettier or Biome, else the user's custom formatters, else the language plugin's formatter
   (Prettier, Ruff, rustfmt, gofmt, google-java-format, clang-format, CSharpier, swift-format, ktlint, shfmt, RuboCop,
-  PHP CS Fixer), used whenever it is found; a missing one's toast offers Install…. Each installed language plugin's
+  PHP CS Fixer, dart format, StyLua, mix format, zig fmt, scalafmt, Ormolu, sql-formatter, Taplo, terraform fmt), used whenever it is found; a missing one's toast offers Install…. Each installed language plugin's
   language server runs per project (TypeScript uses the project's own TypeScript, else a pinned, checksummed copy;
   spec `desktop/0034`), with its linter as a server (ESLint, Ruff, clangd's clang-tidy, ShellCheck) or run on save
-  (golangci-lint, ktlint, SwiftLint, PHPStan), each diagnostic labelled with its source: a hover card with
+  (golangci-lint, ktlint, SwiftLint, PHPStan, Credo, TFLint, hadolint), each diagnostic labelled with its source: a hover card with
   the signature, docs and errors, red and yellow underlines with gutter dots and scrollbar marks, ⌘-hover underlining the whole target (a
   module string, a path, a URL, a name) and ⌘-click (a URL opens in the browser), F12 and a
   right-click Go to Definition (a picker for several results; `node_modules` and `.d.ts` files open read-only), F8 /
@@ -510,8 +513,8 @@ Chromium runtimes. One Tauri app cuts that memory.
 ## Planned, in order
 
 1. Terminal: command blocks from the shell marks, argument completion from Fig's MIT autocomplete specs.
-2. Editor intelligence: Problems panel, clickable `file:line:col` in terminal output, Save As. The
-   fourteen Coming soon language plugins; DAP last.
+2. Editor intelligence: Problems panel, clickable `file:line:col` in terminal output, Save As. DAP
+   last.
 3. Agents: diffs of agent edits in the editor, handing a thread between agents.
 
 ## Open questions

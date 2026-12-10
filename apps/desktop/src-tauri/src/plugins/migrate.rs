@@ -46,11 +46,7 @@ pub fn adopt(data_dir: &Path) -> AppResult<Vec<Adopted>> {
             let Install::Download(download) = &tool.install else {
                 continue;
             };
-            let dirs = download
-                .arm
-                .iter()
-                .chain(download.intel.iter())
-                .map(|release| release.dir);
+            let dirs = download.releases().map(|release| release.dir);
             let mut moved = false;
             for dir in dirs {
                 moved |= adopt_dir(&formatters.join(dir), &plugins.join(plugin.id).join(dir))?;

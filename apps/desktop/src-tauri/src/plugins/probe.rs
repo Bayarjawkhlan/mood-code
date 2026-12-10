@@ -66,10 +66,25 @@ fn ruby_dirs(home: Option<&Path>) -> Vec<PathBuf> {
     dirs
 }
 
+// Where the Dart, Haskell and Scala installers put their tools: Flutter's documented folders, ghcup and Coursier.
+fn sdk_dirs(home: &Path) -> Vec<PathBuf> {
+    [
+        "development/flutter/bin",
+        "flutter/bin",
+        ".ghcup/bin",
+        "Library/Application Support/Coursier/bin",
+        ".local/share/coursier/bin",
+    ]
+    .iter()
+    .map(|dir| home.join(dir))
+    .collect()
+}
+
 pub fn search_dirs() -> Vec<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let mut dirs = system_dirs();
     dirs.extend(ruby_dirs(home.as_deref()));
+    dirs.extend(home.as_deref().map(sdk_dirs).unwrap_or_default());
     dirs.push(PathBuf::from("/usr/local/share/dotnet"));
     dirs
 }
@@ -199,12 +214,21 @@ pub async fn run_probe(program: &Path, args: &[&str]) -> Option<String> {
     Some(text)
 }
 
+// Credo's version is the project's; Metals' launcher starts the server rather than print one.
 fn version_args(tool: &Tool) -> Option<&'static [&'static str]> {
     match tool.id {
-        "gopls" => Some(&["version"]),
-        "gofmt" | "sourcekit-lsp" | "jdtls" | "kotlin-lsp" => None,
+        "gopls" | "zig-fmt" => Some(&["version"]),
+        "gofmt" | "sourcekit-lsp" | "jdtls" | "kotlin-lsp" | "credo" | "metals" => None,
         _ => Some(&["--version"]),
     }
+}
+
+// `mix --version` prints the Erlang banner first, whose erts version would be read instead of Mix's.
+fn mix_version(banner: &str) -> Option<String> {
+    banner
+        .lines()
+        .find_map(|line| line.strip_prefix("Mix "))
+        .and_then(parse_version)
 }
 
 // gofmt has no version flag; the `go` binary beside it reports the toolchain's.
@@ -217,10 +241,11 @@ async fn system_version(tool: &Tool, path: &Path) -> Option<String> {
             .and_then(parse_version);
     }
     let args = version_args(tool)?;
-    run_probe(path, args)
-        .await
-        .as_deref()
-        .and_then(parse_version)
+    let banner = run_probe(path, args).await?;
+    if tool.binary == "mix" {
+        return mix_version(&banner);
+    }
+    parse_version(&banner)
 }
 
 // Older only, never just different: the user's own newer copy is not downgraded.
@@ -350,10 +375,21 @@ pub async fn need_status(locator: &Locator, needs: Needs) -> NeedStatus {
             .on_path("gem")
             .filter(|path| !path.starts_with("/usr/bin")),
         Needs::Php => locator.on_path("php"),
+        Needs::Dart => locator.on_path("dart"),
+        Needs::Elixir => locator.on_path("elixir"),
+        Needs::Zig => locator.on_path("zig"),
+        Needs::Coursier => locator
+            .on_path("cs")
+            .or_else(|| locator.on_path("coursier")),
+        Needs::Ghcup => locator.on_path("ghcup"),
+        Needs::Terraform => locator.on_path("terraform"),
     };
     if let Some(path) = found {
+        // `elixir --version` starts with the Erlang banner, whose erts version would be read instead.
         let args: &[&str] = match needs {
-            Needs::Go => &["version"],
+            Needs::Go | Needs::Zig | Needs::Coursier => &["version"],
+            Needs::Elixir => &["--short-version"],
+            Needs::Ghcup => &["--numeric-version"],
             _ => &["--version"],
         };
         status.version = run_probe(&path, args)
@@ -514,6 +550,50 @@ mod tests {
             system_outdated(&locator, "shell", "shfmt").await,
             Some(false)
         );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn sdk_tools_are_found_with_their_sdks_version() {
+        let temp = tempfile::tempdir().unwrap();
+        let locator = locator(temp.path());
+        let status = |plugin: &str, tool: &str| {
+            let plugin = catalog::plugin(plugin).unwrap();
+            tool_status(&locator, plugin, plugin.tool(tool).unwrap())
+        };
+        assert_eq!(status("zig", "zig-fmt").await.found, Found::Missing);
+        fake_tool(&temp.path().join("bin/zig"), "0.17.0");
+        let zig = status("zig", "zig-fmt").await;
+        assert!(matches!(zig.found, Found::System { .. }));
+        assert_eq!(zig.version.as_deref(), Some("0.17.0"));
+        fake_tool(
+            &temp.path().join("bin/mix"),
+            "Erlang/OTP 27 [erts-15.2.1] [64-bit]\n\nMix 1.18.4 (compiled with Erlang/OTP 27)",
+        );
+        assert_eq!(
+            status("elixir", "mix-format").await.version.as_deref(),
+            Some("1.18.4")
+        );
+        assert_eq!(status("elixir", "credo").await.version, None);
+        fake_tool(
+            &temp.path().join("bin/dart"),
+            "Dart SDK version: 3.11.2 (stable)",
+        );
+        assert_eq!(
+            status("dart", "dart-analysis-server")
+                .await
+                .version
+                .as_deref(),
+            Some("3.11.2")
+        );
+    }
+
+    #[test]
+    fn mix_reports_its_own_version_not_erts() {
+        let banner =
+            "Erlang/OTP 28 [erts-16.0] [source]\n\nMix 1.19.1 (compiled with Erlang/OTP 28)\n";
+        assert_eq!(mix_version(banner).as_deref(), Some("1.19.1"));
+        assert_eq!(mix_version("Erlang/OTP 28 [erts-16.0]"), None);
     }
 
     #[test]

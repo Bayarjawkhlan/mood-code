@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-type Ecosystem = 'npm' | 'cargo' | 'schema'
+type Ecosystem = 'npm' | 'cargo' | 'schema' | 'tool'
 type Entry = { name: string; versions: Array<string>; license: string; url: string; ecosystem: Ecosystem }
 
 type PnpmPackage = { name: string; versions: Array<string>; paths: Array<string>; license: string; homepage?: string }
@@ -26,6 +26,8 @@ const CARGO_MANIFEST = 'apps/desktop/src-tauri/Cargo.toml'
 const SCHEMA_SOURCES = 'apps/desktop/src-tauri/src/plugins/schemas/sources.json'
 // Dev-dependencies whose files are copied into the app: `pnpm licenses --prod` cannot see them.
 const BUNDLED = [{ name: 'simple-icons', dir: 'packages/protocol' }]
+
+const TOOL_LICENSES = 'apps/desktop/src-tauri/src/plugins/tool-licenses.json'
 
 const run = (command: string, args: Array<string>, cwd = root) =>
   execFileSync(command, args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
@@ -141,6 +143,20 @@ const bundledEntries = (): Array<Entry> =>
     }
   })
 
+type ToolLicense = { name: string; version: string; license: string; url: string }
+
+// The formatters, language servers and linters the desktop app's language plugins download or install.
+const toolEntries = (): Array<Entry> => {
+  const tools = JSON.parse(readFileSync(join(root, TOOL_LICENSES), 'utf8')) as Array<ToolLicense>
+  return tools.map((tool) => ({
+    name: tool.name,
+    versions: [tool.version],
+    license: normalizeLicense(tool.license),
+    url: tool.url,
+    ecosystem: 'tool'
+  }))
+}
+
 const merge = (entries: Array<Entry>) => {
   const byKey = new Map<string, Entry>()
   for (const entry of entries) {
@@ -161,11 +177,12 @@ const packages = merge([
   ...NPM_PACKAGES.flatMap(npmEntries),
   ...bundledEntries(),
   ...cargoEntries(),
-  ...schemaEntries()
+  ...schemaEntries(),
+  ...toolEntries()
 ])
 writeFileSync(output, JSON.stringify({ packages }, null, 2) + '\n')
 
 const count = (ecosystem: Ecosystem) => packages.filter((entry) => entry.ecosystem === ecosystem).length
 console.log(
-  `Wrote ${packages.length} packages (${count('npm')} npm, ${count('cargo')} cargo, ${count('schema')} schema) to ${output}`
+  `Wrote ${packages.length} packages (${count('npm')} npm, ${count('cargo')} cargo, ${count('schema')} schema, ${count('tool')} tool) to ${output}`
 )

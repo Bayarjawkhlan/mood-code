@@ -36,6 +36,10 @@ fn source(name: &str) -> Option<&'static str> {
         "bash-language-server" => include_str!("npm/bash-language-server.json"),
         "vscode-langservers-extracted" => include_str!("npm/vscode-langservers-extracted.json"),
         "yaml-language-server" => include_str!("npm/yaml-language-server.json"),
+        "sql-formatter" => include_str!("npm/sql-formatter.json"),
+        "dockerfile-language-server-nodejs" => {
+            include_str!("npm/dockerfile-language-server-nodejs.json")
+        }
         _ => return None,
     })
 }
@@ -46,6 +50,8 @@ const LOCKS: &[&str] = &[
     "bash-language-server",
     "vscode-langservers-extracted",
     "yaml-language-server",
+    "sql-formatter",
+    "dockerfile-language-server-nodejs",
 ];
 
 static PARSED: OnceLock<Vec<(&'static str, Lock)>> = OnceLock::new();

@@ -1,0 +1,21 @@
+[
+  { "plugin": "html-css", "tool": "vscode-langservers", "name": "vscode-langservers-extracted", "version": "4.10.0", "license": "MIT", "url": "https://github.com/hrsh7th/vscode-langservers-extracted" },
+  { "plugin": "json", "tool": "vscode-json-language-server", "name": "vscode-langservers-extracted", "version": "4.10.0", "license": "MIT", "url": "https://github.com/hrsh7th/vscode-langservers-extracted" },
+  { "plugin": "yaml", "tool": "yaml-language-server", "name": "yaml-language-server", "version": "2.0.0", "license": "MIT", "url": "https://github.com/redhat-developer/yaml-language-server" },
+  { "plugin": "lua", "tool": "stylua", "name": "StyLua", "version": "2.6.0", "license": "MPL-2.0", "url": "https://github.com/JohnnyMorganz/StyLua" },
+  { "plugin": "lua", "tool": "lua-language-server", "name": "lua-language-server", "version": "3.19.2", "license": "MIT", "url": "https://github.com/LuaLS/lua-language-server" },
+  { "plugin": "elixir", "tool": "expert", "name": "Expert", "version": "0.2.6", "license": "Apache-2.0", "url": "https://github.com/expert-lsp/expert" },
+  { "plugin": "zig", "tool": "zls", "name": "ZLS", "version": "0.17.0", "license": "MIT", "url": "https://github.com/zigtools/zls" },
+  { "plugin": "scala", "tool": "scalafmt", "name": "scalafmt", "version": "3.11.5", "license": "Apache-2.0", "url": "https://github.com/scalameta/scalafmt" },
+  { "plugin": "scala", "tool": "metals", "name": "Metals", "version": "1.6.9", "license": "Apache-2.0", "url": "https://github.com/scalameta/metals" },
+  { "plugin": "haskell", "tool": "ormolu", "name": "Ormolu", "version": "0.9.0.0", "license": "BSD-3-Clause", "url": "https://github.com/tweag/ormolu" },
+  { "plugin": "haskell", "tool": "hls", "name": "haskell-language-server", "version": "2.15.0.0", "license": "Apache-2.0", "url": "https://github.com/haskell/haskell-language-server" },
+  { "plugin": "sql", "tool": "sql-formatter", "name": "sql-formatter", "version": "15.10.0", "license": "MIT", "url": "https://github.com/sql-formatter-org/sql-formatter" },
+  { "plugin": "sql", "tool": "sqls", "name": "sqls", "version": "0.2.48", "license": "MIT", "url": "https://github.com/sqls-server/sqls" },
+  { "plugin": "toml", "tool": "taplo", "name": "Taplo", "version": "0.10.0", "license": "MIT", "url": "https://github.com/tamasfe/taplo" },
+  { "plugin": "markdown", "tool": "marksman", "name": "marksman", "version": "2026-02-08", "license": "MIT", "url": "https://github.com/artempyanykh/marksman" },
+  { "plugin": "terraform", "tool": "terraform-ls", "name": "terraform-ls", "version": "0.39.1", "license": "MPL-2.0", "url": "https://github.com/hashicorp/terraform-ls" },
+  { "plugin": "terraform", "tool": "tflint", "name": "TFLint", "version": "0.66.0", "license": "MPL-2.0", "url": "https://github.com/terraform-linters/tflint" },
+  { "plugin": "dockerfile", "tool": "dockerfile-language-server", "name": "dockerfile-language-server-nodejs", "version": "0.15.0", "license": "MIT", "url": "https://github.com/rcjsuen/dockerfile-language-server" },
+  { "plugin": "dockerfile", "tool": "hadolint", "name": "hadolint", "version": "2.16.1", "license": "GPL-3.0", "url": "https://github.com/hadolint/hadolint" }
+]

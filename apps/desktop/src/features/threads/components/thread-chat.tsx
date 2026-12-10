@@ -1,5 +1,5 @@
 import { Trans } from '@lingui/react/macro'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
 import { EnvironmentNotice } from '@/features/environments/components/environment-notice'
@@ -87,6 +87,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
   const composerRef = useRef<ComposerHandle>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const stickToBottom = useRef(true)
+  const foldAnchor = useRef<number | null>(null)
   const hadRequest = useRef(hasRequest)
   const rootRef = useRef<HTMLDivElement>(null)
   const [cardFits, setCardFits] = useState<boolean | null>(null)
@@ -97,6 +98,26 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
     const element = scrollRef.current
     if (element && stickToBottom.current) element.scrollTop = element.scrollHeight
   }, [scrollSignal])
+
+  // A finished turn folds the work above its reply; unless the view follows the bottom, keep the reply in place.
+  useEffect(
+    () =>
+      useWorkspace.subscribe((state, previous) => {
+        const element = scrollRef.current
+        const before = previous.threads.find((thread) => thread.id === threadId)
+        const after = state.threads.find((thread) => thread.id === threadId)
+        if (!element || (before?.turnStartedAt ?? null) === null || after?.turnStartedAt !== null) return
+        foldAnchor.current = element.scrollHeight - element.scrollTop
+      }),
+    [threadId]
+  )
+
+  useLayoutEffect(() => {
+    const element = scrollRef.current
+    const anchor = foldAnchor.current
+    foldAnchor.current = null
+    if (element && anchor !== null && !stickToBottom.current) element.scrollTop = element.scrollHeight - anchor
+  }, [turnStartedAt])
 
   // The answered panel unmounts with focus inside it; the composer that comes back takes it.
   useEffect(() => {

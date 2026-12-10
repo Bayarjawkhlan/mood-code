@@ -7,13 +7,14 @@ import remarkBreaks from 'remark-breaks'
 import remarkGfm from 'remark-gfm'
 import { PromptView } from '@/features/composer/components/prompt-view'
 import { CodeBlockFrame } from '@/features/response-links/components/code-block-frame'
-import { ChatLink, InlineCodePath, ToolDetailPaths } from '@/features/response-links/components/path-link'
+import { ChatLink, InlineCodePath } from '@/features/response-links/components/path-link'
 import { SimulatorToolCard } from '@/features/simulators/components/simulator-tool-card'
 import { simulatorCall } from '@/features/simulators/tool-call'
 import type { ChatItem } from '@/features/workspace/types'
 import { useHighlightedCode } from '@/hooks/use-highlighted-code'
 import { cn } from '@/lib/utils'
-import { ChevronRightIcon, MessageCircleQuestionMarkIcon, TerminalSquareIcon } from 'lucide-react'
+import { ChevronRightIcon, MessageCircleQuestionMarkIcon } from 'lucide-react'
+import { ThoughtRow, ToolCallRow } from './tool-run'
 
 const REMARK_PLUGINS = [remarkGfm, remarkBreaks]
 
@@ -115,32 +116,10 @@ export const ChatItemView = memo(({ item, skillNames = NO_SKILLS }: ChatItemView
       if (simulator) {
         return <SimulatorToolCard call={simulator} isRunning={item.output === null} isError={item.isError} />
       }
-      return (
-        <details className='group rounded-md border bg-muted/40 text-xs'>
-          <summary className='flex cursor-default list-none items-center gap-1.5 px-2 py-1.5 text-muted-foreground'>
-            <ChevronRightIcon className='size-3 shrink-0 transition-transform group-open:rotate-90' />
-            <TerminalSquareIcon className='size-3.5 shrink-0' />
-            <span className='font-medium text-foreground'>{item.name}</span>
-            <ToolDetailPaths detail={item.detail} />
-            {item.output === null ? (
-              <span className='ml-auto shrink-0'>
-                <Trans>running…</Trans>
-              </span>
-            ) : null}
-            {item.isError ? (
-              <span className='ml-auto shrink-0 text-destructive'>
-                <Trans>failed</Trans>
-              </span>
-            ) : null}
-          </summary>
-          {item.output ? (
-            <pre className='max-h-64 overflow-auto border-t px-2 py-1.5 font-mono text-[11px] whitespace-pre-wrap select-text'>
-              {item.output}
-            </pre>
-          ) : null}
-        </details>
-      )
+      return <ToolCallRow item={item} />
     }
+    case 'thinking':
+      return <ThoughtRow item={item} />
     case 'notice':
       return (
         <div

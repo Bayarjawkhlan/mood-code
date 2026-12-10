@@ -13,14 +13,17 @@ import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { ChatItem, LinkedPullRequest, SubThread, UserItem } from '@/features/workspace/types'
 import { formatDuration } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
-import { GitForkIcon, Undo2Icon } from 'lucide-react'
+import { ChevronDownIcon, GitForkIcon, Undo2Icon } from 'lucide-react'
 import { snapshotRefOf } from '../snapshots'
-import { filterTranscript, revertBlockedReason, transcriptRows, useSkillNames, useThreadField } from '../utils'
+import { transcriptRows } from '../tool-runs'
+import type { TranscriptRow } from '../types'
+import { filterTranscript, revertBlockedReason, useSkillNames, useThreadField } from '../utils'
 import { ChatItemView } from './chat-items'
 import { HandoffDraft } from './handoff-draft'
 import { SubThreadCard } from './sub-thread-card'
 import { SubagentGroup } from './subagent-group'
 import { SwitchNotice } from './switch-notice'
+import { ToolRun } from './tool-run'
 
 type ChatTranscriptProps = {
   threadId: string
@@ -51,8 +54,8 @@ export const ChatTranscript = ({
   const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
 
   const rows = useMemo(
-    () => transcriptRows(filterTranscript(items, toolCalls), subThreads),
-    [items, toolCalls, subThreads]
+    () => transcriptRows(filterTranscript(items, toolCalls), subThreads, isRunning),
+    [items, toolCalls, subThreads, isRunning]
   )
   const cardsByItem = useMemo(() => {
     const byItem = new Map<string, Array<LinkedPullRequest>>()
@@ -69,33 +72,41 @@ export const ChatTranscript = ({
     if (item.beforeHandoff) return t`Sent to the agent this thread had before a hand-off`
     return item.messageId === null ? t`Sent before rewinding was supported` : null
   }
-  return (
-    <PathScopeProvider threadId={threadId}>
-      {rows.map((row) => {
-        if (row.kind === 'item') {
-          return (
-            <ChatRow
-              key={row.item.id}
-              threadId={threadId}
-              item={row.item}
-              skillNames={skillNames}
-              subThread={row.subThread}
-              pullRequests={cardsByItem.get(row.item.id)}
-              rewindBlocked={row.item.kind === 'user' ? rewindBlockedReason(row.item) : null}
-              canRewindChat={canRewindChat}
-              onRewind={onRewind}
-              onForkFrom={onForkFrom}
-            />
-          )
-        }
+  const renderRow = (row: TranscriptRow): ReactNode => {
+    switch (row.kind) {
+      case 'item':
+        return (
+          <ChatRow
+            key={row.item.id}
+            threadId={threadId}
+            item={row.item}
+            skillNames={skillNames}
+            subThread={row.subThread}
+            pullRequests={cardsByItem.get(row.item.id)}
+            rewindBlocked={row.item.kind === 'user' ? rewindBlockedReason(row.item) : null}
+            canRewindChat={canRewindChat}
+            onRewind={onRewind}
+            onForkFrom={onForkFrom}
+          />
+        )
+      case 'run':
+        return <ToolRun key={row.id} items={row.items} />
+      case 'work':
+        return (
+          <WorkFold key={row.id} durationMs={row.durationMs} costUsd={row.costUsd}>
+            {row.rows.map(renderRow)}
+          </WorkFold>
+        )
+      case 'subagents': {
         const [first] = row.subThreads
         if (row.subThreads.length === 1 || !agent) {
           return first ? <SubThreadCard key={row.id} threadId={threadId} subThread={first} /> : null
         }
         return <SubagentGroup key={row.id} threadId={threadId} agent={agent} subThreads={row.subThreads} />
-      })}
-    </PathScopeProvider>
-  )
+      }
+    }
+  }
+  return <PathScopeProvider threadId={threadId}>{rows.map(renderRow)}</PathScopeProvider>
 }
 
 type ChatRowProps = {
@@ -191,6 +202,7 @@ const ChatRowItem = ({
         <ChatItemView item={item} />
       )
     case 'tool':
+    case 'thinking':
     case 'questions':
       return <ChatItemView item={item} />
     case 'memory':
@@ -237,6 +249,33 @@ const ActionButton = ({ label, blocked, onClick, children }: ActionButtonProps) 
     </span>
   </IconTooltip>
 )
+
+type WorkFoldProps = { durationMs: number | null; costUsd: number | null; children: ReactNode }
+
+const WorkFold = ({ durationMs, costUsd, children }: WorkFoldProps) => {
+  const [isOpen, setOpen] = useState(false)
+
+  const duration = durationMs === null ? null : formatDuration(durationMs)
+  const cost = costUsd === null ? null : costUsd.toFixed(4)
+  return (
+    <div className='flex flex-col gap-3'>
+      <button
+        type='button'
+        aria-expanded={isOpen}
+        onClick={() => setOpen(!isOpen)}
+        className={cn(
+          'flex items-center gap-1 rounded-sm text-left text-xs text-muted-foreground focus-ring hover:text-foreground',
+          isOpen && 'border-b pb-2'
+        )}
+      >
+        {duration === null ? <Trans>Show the work</Trans> : <Trans>Worked for {duration}</Trans>}
+        {cost === null ? null : <span className='tabular-nums opacity-70'>· ${cost}</span>}
+        <ChevronDownIcon className={cn('size-3 shrink-0 transition-transform', !isOpen && '-rotate-90')} />
+      </button>
+      {isOpen ? children : null}
+    </div>
+  )
+}
 
 type WorkingIndicatorProps = { startedAt: number }
 

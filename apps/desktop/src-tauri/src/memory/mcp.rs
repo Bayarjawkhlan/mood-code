@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::{Value, json};
 
 use super::vault::{ProjectRef, Scope, Vault};
+use crate::orchestration::tools::{self as thread_tools, ThreadLink};
 use crate::simulators::agent::{self, Agent};
 
 pub const FLAG: &str = "--memory-mcp";
@@ -20,12 +21,15 @@ pub struct ServerArgs {
     pub project: Option<ProjectRef>,
     // Mood Code's data folder, which holds the simulator engine; None leaves the simulator tools out.
     pub simulators: Option<PathBuf>,
+    // How this session's agent reaches the app for the thread tools; None leaves them out.
+    pub threads: Option<ThreadLink>,
 }
 
 pub fn launch_args(
     vault: Option<&Path>,
     project: Option<&ProjectRef>,
     simulators: Option<&Path>,
+    threads: Option<&ThreadLink>,
 ) -> Vec<String> {
     let mut args = vec![FLAG.to_string()];
     if let Some(vault) = vault {
@@ -41,6 +45,14 @@ pub fn launch_args(
     }
     if let Some(dir) = simulators {
         args.extend(["--simulators".into(), dir.to_string_lossy().into_owned()]);
+    }
+    if let Some(link) = threads {
+        args.extend([
+            "--threads".into(),
+            link.port.to_string(),
+            "--thread-token".into(),
+            link.token.clone(),
+        ]);
     }
     args
 }
@@ -62,10 +74,15 @@ pub fn parse_args(args: &[String]) -> Option<ServerArgs> {
             name: value("--project-name").unwrap_or_else(|| slug.clone()),
             slug,
         });
+    let threads = value("--threads")
+        .and_then(|port| port.parse().ok())
+        .zip(value("--thread-token"))
+        .map(|(port, token)| ThreadLink { port, token });
     Some(ServerArgs {
         vault,
         project,
         simulators: value("--simulators").map(PathBuf::from),
+        threads,
     })
 }
 
@@ -73,6 +90,7 @@ pub struct Server {
     vault: Option<Vault>,
     project: Option<ProjectRef>,
     simulators: Option<Arc<Agent>>,
+    threads: Option<ThreadLink>,
 }
 
 impl Server {
@@ -81,6 +99,7 @@ impl Server {
             vault: args.vault.map(Vault::new),
             project: args.project,
             simulators: args.simulators.map(|dir| Arc::new(Agent::new(dir))),
+            threads: args.threads,
         }
     }
 }
@@ -91,6 +110,12 @@ enum Step {
     Simulator {
         id: Value,
         agent: Arc<Agent>,
+        name: String,
+        args: Value,
+    },
+    Thread {
+        id: Value,
+        link: ThreadLink,
         name: String,
         args: Value,
     },
@@ -138,6 +163,18 @@ pub fn serve(args: ServerArgs) -> i32 {
                 let stdout = stdout.clone();
                 std::thread::spawn(move || {
                     let reply = tauri::async_runtime::block_on(agent.call(&name, &args));
+                    write_line(&stdout, &response(&id, reply.to_value()));
+                });
+            }
+            Step::Thread {
+                id,
+                link,
+                name,
+                args,
+            } => {
+                let stdout = stdout.clone();
+                std::thread::spawn(move || {
+                    let reply = thread_tools::call(&link, &name, &args);
                     write_line(&stdout, &response(&id, reply.to_value()));
                 });
             }
@@ -264,6 +301,9 @@ fn tools(server: &Server) -> Vec<Value> {
     if server.simulators.is_some() {
         tools.extend(agent::definitions());
     }
+    if server.threads.is_some() {
+        tools.extend(thread_tools::definitions());
+    }
     tools
 }
 
@@ -285,6 +325,16 @@ fn step(server: &Server, line: &str, today: &str) -> Step {
         "tools/list" => json!({ "tools": tools(server) }),
         "tools/call" => {
             let name = params["name"].as_str().unwrap_or_default();
+            if let Some(link) = &server.threads
+                && thread_tools::TOOLS.contains(&name)
+            {
+                return Step::Thread {
+                    id,
+                    link: link.clone(),
+                    name: name.to_string(),
+                    args: params["arguments"].clone(),
+                };
+            }
             match (&server.vault, &server.simulators) {
                 (_, Some(agent)) if name.starts_with("simulator_") => {
                     return Step::Simulator {
@@ -327,6 +377,15 @@ pub fn handle(server: &Server, line: &str, today: &str) -> Option<String> {
             &id,
             tauri::async_runtime::block_on(agent.call(&name, &args)).to_value(),
         )),
+        Step::Thread {
+            id,
+            link,
+            name,
+            args,
+        } => Some(response(
+            &id,
+            thread_tools::call(&link, &name, &args).to_value(),
+        )),
     }
 }
 
@@ -339,6 +398,7 @@ mod tests {
             vault: Some(Vault::new(vault.root())),
             project: project.cloned(),
             simulators: None,
+            threads: None,
         }
     }
 
@@ -361,6 +421,7 @@ mod tests {
             vault: Some(dir.path().join("vault")),
             project: None,
             simulators: Some(dir.path().to_path_buf()),
+            threads: None,
         });
         let names = tool_names(&both);
         assert_eq!(&names[..3], TOOLS);
@@ -388,22 +449,40 @@ mod tests {
         assert_eq!(invalid["result"]["isError"], true);
         let memory_only = server(&Vault::new(dir.path()), None);
         assert_eq!(tool_names(&memory_only), TOOLS);
+        let threads_only = Server::new(ServerArgs {
+            threads: Some(ThreadLink {
+                port: 1,
+                token: "t".into(),
+            }),
+            ..ServerArgs::default()
+        });
+        assert_eq!(tool_names(&threads_only), thread_tools::TOOLS);
     }
 
     #[test]
     fn args_round_trip() {
         let project = ProjectRef::from_path("Mood Code", "/p/mood-code").unwrap();
-        let args = launch_args(Some(Path::new("/v")), Some(&project), Some(Path::new("/d")));
+        let link = ThreadLink {
+            port: 5123,
+            token: "abc".into(),
+        };
+        let args = launch_args(
+            Some(Path::new("/v")),
+            Some(&project),
+            Some(Path::new("/d")),
+            Some(&link),
+        );
         assert_eq!(
             parse_args(&args),
             Some(ServerArgs {
                 vault: Some("/v".into()),
                 project: Some(project.clone()),
                 simulators: Some("/d".into()),
+                threads: Some(link),
             })
         );
         assert_eq!(
-            parse_args(&launch_args(None, Some(&project), None)),
+            parse_args(&launch_args(None, Some(&project), None, None)),
             Some(ServerArgs::default())
         );
         assert_eq!(parse_args(&["--other".into()]), None);

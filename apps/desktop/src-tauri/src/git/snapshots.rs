@@ -296,33 +296,169 @@ fn take(root: &Path, thread_id: &str, turn: u32) -> AppResult<Option<TakenSnapsh
     let Some(repo) = Repo::open(root)? else {
         return Ok(None);
     };
-    let tree = repo.snapshot_tree()?;
-    let message = format!("mood-code turn {turn}");
-    let mut args = vec![
-        "commit-tree",
-        "--no-gpg-sign",
-        tree.id.as_str(),
-        "-m",
-        message.as_str(),
-    ];
-    let head = repo.head();
-    if let Some(head) = head.as_deref() {
-        args.extend(["-p", head]);
+    let (_, skipped) = repo.commit_snapshot(&reference, &format!("mood-code turn {turn}"))?;
+    Ok(Some(TakenSnapshot { skipped }))
+}
+
+impl Repo {
+    fn commit_tree(&self, tree: &str, message: &str) -> AppResult<String> {
+        let mut args = vec!["commit-tree", "--no-gpg-sign", tree, "-m", message];
+        let head = self.head();
+        if let Some(head) = head.as_deref() {
+            args.extend(["-p", head]);
+        }
+        // commit-tree needs an identity; a fixed one keeps it from failing in repos with no user.email.
+        let output = self
+            .git(None)
+            .args(&args)
+            .env("GIT_AUTHOR_NAME", "Mood Code")
+            .env("GIT_AUTHOR_EMAIL", "mood-code@localhost")
+            .env("GIT_COMMITTER_NAME", "Mood Code")
+            .env("GIT_COMMITTER_EMAIL", "mood-code@localhost")
+            .output()?;
+        Ok(checked(&args, output)?.trim().to_string())
     }
-    // commit-tree needs an identity; a fixed one keeps it from failing in repos with no user.email.
-    let output = repo
-        .git(None)
-        .args(&args)
-        .env("GIT_AUTHOR_NAME", "Mood Code")
-        .env("GIT_AUTHOR_EMAIL", "mood-code@localhost")
-        .env("GIT_COMMITTER_NAME", "Mood Code")
-        .env("GIT_COMMITTER_EMAIL", "mood-code@localhost")
-        .output()?;
-    let commit = checked(&args, output)?.trim().to_string();
-    repo.run(None, &["update-ref", &reference, &commit])?;
-    Ok(Some(TakenSnapshot {
-        skipped: tree.skipped,
+
+    fn commit_snapshot(
+        &self,
+        reference: &str,
+        message: &str,
+    ) -> AppResult<(String, Vec<SkippedFile>)> {
+        let tree = self.snapshot_tree()?;
+        let commit = self.commit_tree(&tree.id, message)?;
+        self.run(None, &["update-ref", reference, &commit])?;
+        Ok((commit, tree.skipped))
+    }
+}
+
+// A sub-thread's start point: the parent's folder as it was when the sub-thread was made, kept in the sub-thread's
+// own refs so it is pruned with them. "Merge into parent" moves it forward after each merge.
+fn parent_ref(sub_thread_id: &str) -> AppResult<String> {
+    Ok(format!(
+        "{REF_ROOT}/{}/parent",
+        ref_component(sub_thread_id)?
+    ))
+}
+
+pub struct ParentSnapshot {
+    pub commit: String,
+    pub head: String,
+    // The parent's branch, or None on a detached HEAD.
+    pub branch: Option<String>,
+    pub prefix: String,
+}
+
+// None when the parent's folder is not a git repository. Fails when the repository has no commit yet.
+pub fn snapshot_for_sub(parent: &Path, sub_thread_id: &str) -> AppResult<Option<ParentSnapshot>> {
+    let reference = parent_ref(sub_thread_id)?;
+    let Some(repo) = Repo::open(parent)? else {
+        return Ok(None);
+    };
+    let Some(head) = repo.head() else {
+        return Err(AppError::msg(
+            "The parent's repository has no commit yet, so a sub-thread cannot get its own worktree",
+        ));
+    };
+    let (commit, _) = repo.commit_snapshot(&reference, "mood-code sub-thread start")?;
+    let branch = repo
+        .run(None, &["symbolic-ref", "--short", "-q", "HEAD"])
+        .ok()
+        .map(|name| name.trim().to_string())
+        .filter(|name| !name.is_empty());
+    let prefix = if repo.scope == "." {
+        String::new()
+    } else {
+        repo.scope.clone()
+    };
+    Ok(Some(ParentSnapshot {
+        commit,
+        head,
+        branch,
+        prefix,
     }))
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MergedIntoParent {
+    files: u32,
+}
+
+#[cfg(test)]
+impl MergedIntoParent {
+    pub fn for_test(files: u32) -> Self {
+        Self { files }
+    }
+}
+
+// The sub-thread's changes since its start point, applied to the parent's folder as uncommitted changes. `git apply`
+// is all or nothing, so a change that does not fit leaves the parent's folder untouched.
+pub fn merge_into_parent(
+    parent: &Path,
+    sub: &Path,
+    sub_thread_id: &str,
+) -> AppResult<MergedIntoParent> {
+    let reference = parent_ref(sub_thread_id)?;
+    let sub_repo = Repo::open(sub)?
+        .ok_or_else(|| AppError::msg("The sub-thread's folder is not a git repository"))?;
+    let parent_repo = Repo::open(parent)?
+        .ok_or_else(|| AppError::msg("The parent's folder is not a git repository"))?;
+    let start = sub_repo
+        .run(
+            None,
+            &[
+                "rev-parse",
+                "-q",
+                "--verify",
+                &format!("{reference}^{{tree}}"),
+            ],
+        )
+        .map_err(|_| AppError::msg("This sub-thread has no start point to merge from"))?
+        .trim()
+        .to_string();
+    let current = sub_repo.snapshot_tree()?;
+    let scope = sub_repo.scope.clone();
+    let names = sub_repo.run(
+        None,
+        &[
+            "diff-tree",
+            "-r",
+            "--name-only",
+            &start,
+            &current.id,
+            "--",
+            &scope,
+        ],
+    )?;
+    let files = names.lines().filter(|line| !line.is_empty()).count() as u32;
+    if files == 0 {
+        return Err(AppError::msg(
+            "Nothing to merge: the sub-thread changed no files since its start or its last merge.",
+        ));
+    }
+    let patch = sub_repo.run(
+        None,
+        &[
+            "diff",
+            "--binary",
+            "--full-index",
+            "--no-renames",
+            &start,
+            &current.id,
+            "--",
+            &scope,
+        ],
+    )?;
+    parent_repo
+        .run_with_input(None, &["apply", "--whitespace=nowarn", "-"], patch.as_bytes())
+        .map_err(|error| {
+            AppError::msg(format!(
+                "The sub-thread's changes do not apply cleanly to the parent's folder, so nothing was changed. {error}"
+            ))
+        })?;
+    let merged = sub_repo.commit_tree(&current.id, "mood-code sub-thread merged")?;
+    sub_repo.run(None, &["update-ref", &reference, &merged])?;
+    Ok(MergedIntoParent { files })
 }
 
 fn restore(root: &Path, thread_id: &str, snapshot: &SnapshotRef) -> AppResult<()> {

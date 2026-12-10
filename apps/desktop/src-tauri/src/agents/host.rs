@@ -169,6 +169,9 @@ pub struct OpenRequest {
     pub memory: Option<MemoryRequest>,
     #[serde(default)]
     pub simulators: bool,
+    // Whether the thread's agent gets the thread tools (create, message, read and wait on other threads).
+    #[serde(default)]
+    pub threads: bool,
 }
 
 type OpenCodeSlot = Arc<tokio::sync::Mutex<Option<Arc<OpenCodeServer>>>>;
@@ -1518,6 +1521,7 @@ pub async fn session_open(
     app: AppHandle,
     host: State<'_, SessionHost>,
     memory: State<'_, memory::Memory>,
+    orchestration: State<'_, crate::orchestration::Orchestration>,
     request: OpenRequest,
     on_event: Channel<SessionEvent>,
 ) -> AppResult<SessionInfo> {
@@ -1539,7 +1543,11 @@ pub async fn session_open(
     } else {
         None
     };
-    let tools = ToolServer::new(memory.clone(), simulators)?;
+    let threads = request
+        .threads
+        .then(|| orchestration.link(&request.session_id))
+        .flatten();
+    let tools = ToolServer::new(memory.clone(), simulators, threads)?;
     host.open_with_memory(request, channel_sink(on_event), memory, tools)
         .await
 }
@@ -1822,6 +1830,7 @@ mod tests {
                         },
                         memory: None,
                         simulators: false,
+                        threads: false,
                     },
                     sink,
                 )
@@ -1969,6 +1978,7 @@ mod tests {
                     options: options.clone(),
                     memory: None,
                     simulators: false,
+                    threads: false,
                 },
                 sink,
             )
@@ -2084,6 +2094,7 @@ mod tests {
                     },
                     memory: None,
                     simulators: false,
+                    threads: false,
                 },
                 sink,
                 Some(SessionMemory::for_test(&vault, project.clone())),
@@ -2137,6 +2148,7 @@ mod tests {
                     },
                     memory: None,
                     simulators: false,
+                    threads: false,
                 },
                 sink,
             )
@@ -2237,6 +2249,7 @@ mod tests {
                         options: options.clone(),
                         memory: None,
                         simulators: false,
+                        threads: false,
                     },
                     sink,
                 )
@@ -2308,6 +2321,7 @@ mod tests {
                     options: options.clone(),
                     memory: None,
                     simulators: false,
+                    threads: false,
                 },
                 fork_sink,
             )
@@ -2394,6 +2408,7 @@ mod tests {
                         options: options.clone(),
                         memory: None,
                         simulators: false,
+                        threads: false,
                     },
                     sink,
                 )
@@ -2428,6 +2443,7 @@ mod tests {
                     options,
                     memory: None,
                     simulators: false,
+                    threads: false,
                 },
                 sink,
             )

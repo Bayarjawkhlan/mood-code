@@ -246,9 +246,16 @@ fn copy_included(root: &Path, dest: &Path) -> AppResult<Vec<String>> {
 }
 
 fn create(root: &Path, top: &Path, branch: &str, base: &str) -> AppResult<CreatedWorktree> {
-    let branch = branch.to_string();
-    check_ref(root, &branch)?;
     let start = commit_of(root, base)?;
+    prepare(root, top, branch)?;
+    let prefix = run(root, &["rev-parse", "--show-prefix"])?
+        .trim_end_matches('\n')
+        .to_string();
+    add_worktree(root, top, branch, &start, &prefix, |_| Ok(()))
+}
+
+fn prepare(root: &Path, top: &Path, branch: &str) -> AppResult<()> {
+    check_ref(root, branch)?;
     if succeeds(
         root,
         &[
@@ -269,28 +276,72 @@ fn create(root: &Path, top: &Path, branch: &str, base: &str) -> AppResult<Create
     if let Some(parent) = top.parent() {
         fs::create_dir_all(parent)?;
     }
-    let prefix = run(root, &["rev-parse", "--show-prefix"])?
-        .trim_end_matches('\n')
-        .to_string();
+    Ok(())
+}
+
+// `fill` runs in the new worktree before the ignored files are copied; on any failure the worktree and branch go.
+fn add_worktree(
+    root: &Path,
+    top: &Path,
+    branch: &str,
+    start: &str,
+    prefix: &str,
+    fill: impl FnOnce(&Path) -> AppResult<()>,
+) -> AppResult<CreatedWorktree> {
     let top_text = top.to_string_lossy().into_owned();
     run(
         root,
-        &["worktree", "add", "-b", &branch, "--", &top_text, &start],
+        &["worktree", "add", "-b", branch, "--", &top_text, start],
     )?;
     let path = top.join(prefix.trim_end_matches('/'));
-    let copied = match copy_included(root, &path) {
+    let copied = fill(top).and_then(|()| copy_included(root, &path));
+    let copied = match copied {
         Ok(copied) => copied,
         Err(error) => {
             let _ = remove_listed(root, top, true);
-            let _ = run(root, &["branch", "-D", &branch]);
+            let _ = run(root, &["branch", "-D", branch]);
             return Err(error);
         }
     };
     Ok(CreatedWorktree {
         path: path.to_string_lossy().into_owned(),
         root: top_text,
-        branch,
+        branch: branch.to_string(),
         copied,
+    })
+}
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct SubWorktree {
+    #[serde(flatten)]
+    created: CreatedWorktree,
+    // What the sub-thread's branch merges into: the parent's branch, or its commit on a detached HEAD.
+    base: String,
+}
+
+// The branch starts at the parent's commit and the working tree gets the parent's snapshot on top, so the parent's
+// uncommitted and untracked work shows as the sub-thread's own uncommitted changes.
+fn create_from_parent(
+    parent: &Path,
+    top: &Path,
+    branch: &str,
+    sub_thread_id: &str,
+) -> AppResult<SubWorktree> {
+    prepare(parent, top, branch)?;
+    let Some(snapshot) = super::snapshots::snapshot_for_sub(parent, sub_thread_id)? else {
+        return Err(AppError::msg(
+            "The parent's folder is not a git repository, so a sub-thread cannot get its own worktree. Use workspace \"shared\" instead.",
+        ));
+    };
+    let fill = |top: &Path| {
+        run(top, &["read-tree", "-u", "--reset", &snapshot.commit])?;
+        run(top, &["reset", "-q"]).map(|_| ())
+    };
+    let created = add_worktree(parent, top, branch, &snapshot.head, &snapshot.prefix, fill)?;
+    Ok(SubWorktree {
+        created,
+        base: snapshot.branch.unwrap_or(snapshot.head),
     })
 }
 
@@ -891,6 +942,47 @@ pub async fn worktree_create(
 }
 
 #[tauri::command]
+pub async fn worktree_from_parent(
+    app: AppHandle,
+    parent: String,
+    project_id: String,
+    sub_thread_id: String,
+    branch: String,
+    location: Option<String>,
+    probe: State<'_, GitProbe>,
+) -> AppResult<SubWorktree> {
+    probe.require().await?;
+    if !is_slug(&project_id.to_lowercase()) {
+        return Err(AppError::msg(
+            "The project id is not usable as a folder name",
+        ));
+    }
+    let Some(slug) = folder_slug(&branch) else {
+        return Err(AppError::msg(format!(
+            "{branch} is not a usable worktree name"
+        )));
+    };
+    let top = location_dir(&app, location.as_deref())?
+        .join(project_id.to_lowercase())
+        .join(slug);
+    blocking(move || create_from_parent(Path::new(&parent), &top, &branch, &sub_thread_id)).await
+}
+
+#[tauri::command]
+pub async fn worktree_merge_into_parent(
+    parent: String,
+    path: String,
+    sub_thread_id: String,
+    probe: State<'_, GitProbe>,
+) -> AppResult<super::snapshots::MergedIntoParent> {
+    probe.require().await?;
+    blocking(move || {
+        super::snapshots::merge_into_parent(Path::new(&parent), Path::new(&path), &sub_thread_id)
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn worktree_cleanup(
     root: String,
     worktrees: Vec<String>,
@@ -1025,6 +1117,97 @@ mod tests {
         let mut copied = made.copied.clone();
         copied.sort();
         assert_eq!(copied, vec![".env", ".env.local"]);
+    }
+
+    #[test]
+    fn a_sub_thread_worktree_starts_from_the_parents_uncommitted_work() {
+        let (dir, root) = repo();
+        fs::write(root.join("a.txt"), "one\nedited by the parent\n").unwrap();
+        fs::write(root.join("new.txt"), "untracked\n").unwrap();
+        fs::write(root.join("gone.txt"), "x\n").unwrap();
+        sh(&root, &["add", "gone.txt"]);
+        sh(&root, &["commit", "-q", "-m", "gone"]);
+        fs::remove_file(root.join("gone.txt")).unwrap();
+        let head = sh(&root, &["rev-parse", "HEAD"]).trim().to_string();
+        let index_before = sh(&root, &["status", "--porcelain"]);
+
+        let made = create_from_parent(&root, &top(&dir, "sub"), "mood/sub", "sub-1").unwrap();
+        let path = PathBuf::from(&made.created.path);
+        assert_eq!(made.base, "main");
+        assert_eq!(sh(&path, &["rev-parse", "HEAD"]).trim(), head);
+        assert_eq!(
+            fs::read_to_string(path.join("a.txt")).unwrap(),
+            "one\nedited by the parent\n"
+        );
+        assert_eq!(
+            fs::read_to_string(path.join("new.txt")).unwrap(),
+            "untracked\n"
+        );
+        assert!(!path.join("gone.txt").exists());
+        assert!(path.join(".env").is_file());
+        let status = sh(&path, &["status", "--porcelain"]);
+        assert!(status.contains(" M a.txt"), "{status}");
+        assert!(status.contains("?? new.txt"), "{status}");
+        assert!(status.contains(" D gone.txt"), "{status}");
+        // The parent's own index and files are left as they were.
+        assert_eq!(sh(&root, &["status", "--porcelain"]), index_before);
+        assert!(
+            sh(&root, &["for-each-ref", "refs/mood/sub-1/"]).contains("refs/mood/sub-1/parent")
+        );
+    }
+
+    #[test]
+    fn a_sub_thread_merges_into_the_parent_as_uncommitted_changes_once() {
+        let (dir, root) = repo();
+        fs::write(root.join("a.txt"), "one\nparent wip\n").unwrap();
+        let made = create_from_parent(&root, &top(&dir, "sub"), "mood/sub", "sub-2").unwrap();
+        let path = PathBuf::from(&made.created.path);
+        let error = super::super::snapshots::merge_into_parent(&root, &path, "sub-2").unwrap_err();
+        assert!(error.to_string().contains("Nothing to merge"));
+
+        fs::write(path.join("b.txt"), "from the sub-thread\n").unwrap();
+        fs::write(path.join("a.txt"), "one\nparent wip\nsub line\n").unwrap();
+        let merged = super::super::snapshots::merge_into_parent(&root, &path, "sub-2").unwrap();
+        assert_eq!(
+            merged,
+            super::super::snapshots::MergedIntoParent::for_test(2)
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("b.txt")).unwrap(),
+            "from the sub-thread\n"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("a.txt")).unwrap(),
+            "one\nparent wip\nsub line\n"
+        );
+        assert_eq!(sh(&root, &["log", "--oneline"]).lines().count(), 1);
+        let again = super::super::snapshots::merge_into_parent(&root, &path, "sub-2").unwrap_err();
+        assert!(again.to_string().contains("Nothing to merge"));
+
+        fs::write(root.join("b.txt"), "the parent changed it meanwhile\n").unwrap();
+        fs::write(path.join("b.txt"), "the sub-thread changed it too\n").unwrap();
+        let conflict =
+            super::super::snapshots::merge_into_parent(&root, &path, "sub-2").unwrap_err();
+        assert!(
+            conflict.to_string().contains("do not apply cleanly"),
+            "{conflict}"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("b.txt")).unwrap(),
+            "the parent changed it meanwhile\n"
+        );
+    }
+
+    #[test]
+    fn a_sub_thread_worktree_needs_a_git_parent() {
+        let dir = tempfile::tempdir().unwrap();
+        let plain = dir.path().join("plain");
+        fs::create_dir_all(&plain).unwrap();
+        let error = create_from_parent(&plain, &top(&dir, "sub"), "mood/sub", "sub-3").unwrap_err();
+        assert!(
+            error.to_string().contains("not a git repository"),
+            "{error}"
+        );
     }
 
     #[test]

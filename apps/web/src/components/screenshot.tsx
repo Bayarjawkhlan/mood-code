@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { PhoneFrame } from '@/components/phone-frame'
+import { WhenNear } from '@/components/when-near'
 import { SHOTS, shotFiles, shotSizes, srcSet } from '@/lib/shots'
 import type { ShotFiles, ShotId } from '@/lib/shots'
 
@@ -77,5 +78,31 @@ export const Screenshot = ({
         </div>
       )}
     </div>
+  )
+}
+
+type ShotProps = Parameters<typeof Screenshot>[0]
+
+// The placeholder holds the picture's exact box, so mounting it later never moves the page.
+export const LazyShot = (props: Omit<ShotProps, 'priority'>) => {
+  const { id, className, frameClassName } = props
+  const files = shotFiles(id)
+  const placeholder =
+    SHOTS[id].device === 'phone' ? (
+      <div className={className}>
+        <PhoneFrame className={frameClassName} />
+      </div>
+    ) : (
+      <div className={className}>
+        <div
+          className='shot-window bg-surface'
+          style={{ ...windowRadius(files), aspectRatio: `${files.width} / ${files.height}` }}
+        />
+      </div>
+    )
+  return (
+    <WhenNear placeholder={placeholder}>
+      <Screenshot {...props} />
+    </WhenNear>
   )
 }

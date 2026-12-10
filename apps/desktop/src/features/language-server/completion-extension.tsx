@@ -1,6 +1,7 @@
 import {
   acceptCompletion,
   autocompletion,
+  closeCompletion,
   completionStatus,
   insertCompletionText,
   pickedCompletion,
@@ -633,6 +634,20 @@ const theme = EditorView.theme({
   }
 })
 
+const PROSE_EXTENSIONS = /\.(md|mdx|markdown|txt|text)$/i
+
+const isProse = (path: string) => {
+  const name = path.slice(path.lastIndexOf('/') + 1)
+  return PROSE_EXTENSIONS.test(name) || !name.includes('.')
+}
+
+// In prose Enter must always start a new line, so only Tab accepts there.
+const enterInProse = (view: EditorView) => {
+  const host = view.state.facet(completionHost)
+  if (host && isProse(host.path) && completionStatus(view.state) === 'active') closeCompletion(view)
+  return false
+}
+
 export const completionFeatures = (host: CompletionHost): Extension => [
   completionHost.of(host),
   autocompletion({
@@ -641,7 +656,12 @@ export const completionFeatures = (host: CompletionHost): Extension => [
     addToOptions: [{ render: kindIcon, position: 20 }]
   }),
   // Ahead of indenting and snippet fields, so Tab accepts an open list first.
-  Prec.highest(keymap.of([{ key: 'Tab', run: acceptCompletion }])),
+  Prec.highest(
+    keymap.of([
+      { key: 'Tab', run: acceptCompletion },
+      { key: 'Enter', run: enterInProse }
+    ])
+  ),
   hintField,
   signaturePlugin,
   closeHintKeys,

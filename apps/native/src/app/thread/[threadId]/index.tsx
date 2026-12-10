@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, View } from 'react-native'
 
@@ -19,9 +19,12 @@ import { ApprovalCard } from '@/features/chat/approval-card'
 import { ChatItem } from '@/features/chat/chat-item'
 import { Composer } from '@/features/chat/composer'
 import { QuestionCard } from '@/features/chat/question-card'
+import { SUBAGENTS_PILL_SPACE, SubagentsPill } from '@/features/chat/subagents-pill'
+import { firstTurnSubagentIndex } from '@/features/chat/utils'
 import { GitMenu } from '@/features/git/git-menu'
 import { EnvironmentMenu } from '@/features/threads/environment-menu'
 import { markOpenedRead } from '@/features/threads/thread-actions'
+import { runningSubagents } from '@/features/threads/utils'
 import { showActions } from '@/lib/action-sheet'
 import { type PickedImage, promptImages } from '@/lib/pick-images'
 import { elapsed } from '@/lib/time'
@@ -109,6 +112,7 @@ export default function ThreadScreen() {
   const canGit = useCapability(CAPABILITY_GIT)
   const keyboard = useKeyboardVisible()
   const [composerHeight, setComposerHeight] = useState(48)
+  const listRef = useRef<FlatList<ChatItemView>>(null)
 
   useEffect(() => {
     watchThread(threadId)
@@ -126,6 +130,12 @@ export default function ThreadScreen() {
     : thread?.status === 'running'
 
   const data = useMemo(() => transcript.items.slice().reverse(), [transcript.items])
+  const subagents = subThreadId ? null : runningSubagents(thread)
+
+  const showSubagents = () => {
+    const index = firstTurnSubagentIndex(data)
+    if (index !== null) listRef.current?.scrollToIndex({ index, viewPosition: 0.5 })
+  }
 
   const renderItem = useCallback(
     ({ item, index }: { item: ChatItemView; index: number }) => {
@@ -166,7 +176,9 @@ export default function ThreadScreen() {
     </View>
   )
 
-  const composerSpace = subThreadId ? insets.bottom + 16 : (keyboard ? 0 : insets.bottom) + composerHeight + 44
+  const composerSpace = subThreadId
+    ? insets.bottom + 16
+    : (keyboard ? 0 : insets.bottom) + composerHeight + 44 + (subagents ? SUBAGENTS_PILL_SPACE : 0)
 
   const send = (text: string, images: PickedImage[]) =>
     request({ type: 'sendPrompt', threadId, text, ...(images.length > 0 ? { images: promptImages(images) } : {}) })
@@ -187,6 +199,7 @@ export default function ThreadScreen() {
           />
         ) : (
           <FlatList
+            ref={listRef}
             inverted
             data={data}
             keyExtractor={(item) => item.id}
@@ -210,6 +223,10 @@ export default function ThreadScreen() {
             }
             onEndReached={() => void loadOlder(threadId, subThreadId)}
             onEndReachedThreshold={0.6}
+            onScrollToIndexFailed={({ index, averageItemLength }) => {
+              listRef.current?.scrollToOffset({ offset: index * averageItemLength })
+              requestAnimationFrame(() => listRef.current?.scrollToIndex({ index, viewPosition: 0.5 }))
+            }}
             keyboardDismissMode='interactive'
             keyboardShouldPersistTaps='handled'
             contentContainerStyle={{ paddingTop: composerSpace, paddingBottom: headerInset + 12 }}
@@ -225,6 +242,19 @@ export default function ThreadScreen() {
               bottom: keyboard ? 8 : Math.max(insets.bottom, 12) + 8
             }}
           >
+            <View
+              pointerEvents='box-none'
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: '100%',
+                paddingBottom: 10,
+                alignItems: 'center'
+              }}
+            >
+              {subagents ? <SubagentsPill counts={subagents} onPress={showSubagents} /> : null}
+            </View>
             {thread && !isRun ? <EnvironmentMenu thread={thread} running={running} /> : null}
             <Composer
               placeholder={t`Ask anything…`}

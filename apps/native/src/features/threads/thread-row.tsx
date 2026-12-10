@@ -3,7 +3,7 @@ import { memo } from 'react'
 import { Pressable, View } from 'react-native'
 
 import { Trans, useLingui } from '@lingui/react/macro'
-import type { ProjectView, PullRequestView, ThreadSummary } from '@mood-code/protocol'
+import type { ProjectView, PullRequestView, ThreadSummary, TurnSubThreadsView } from '@mood-code/protocol'
 import { router } from 'expo-router'
 
 import { Icon } from '@/components/icon'
@@ -13,6 +13,7 @@ import { Spinner } from '@/components/spinner'
 import { Txt } from '@/components/text'
 import { type SwipePrimary, SwipeRow, useRowAccessibilityActions } from '@/features/threads/swipe-row'
 import { markUnread } from '@/features/threads/thread-actions'
+import { runningSubagents, subagentsRunningLabel } from '@/features/threads/utils'
 import { showActions } from '@/lib/action-sheet'
 import { relativeTime, untilTime } from '@/lib/time'
 import { useTheme } from '@/theme/use-theme'
@@ -103,6 +104,24 @@ function PullRequestBadge({ pullRequest }: { pullRequest: PullRequestView }) {
   )
 }
 
+function SubagentsBadge({ counts }: { counts: TurnSubThreadsView }) {
+  const theme = useTheme()
+  const { t } = useLingui()
+  const { running, started } = counts
+  return (
+    <View
+      accessible
+      accessibilityLabel={subagentsRunningLabel(t, counts)}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}
+    >
+      <Icon name='subagent' size={12} color={theme.textSecondary} />
+      <Txt variant='small' tone='secondary' style={{ fontVariant: ['tabular-nums'] }}>
+        {running}/{started}
+      </Txt>
+    </View>
+  )
+}
+
 type RowProps = {
   thread: ThreadSummary
   project: ProjectView | undefined
@@ -119,6 +138,7 @@ export const ThreadRow = memo(function ThreadRow({ thread, project, environment,
   const preview = thread.preview || ' '
   const projectName = thread.scheduleId ? t`Schedule run` : (project?.name ?? t`No project`)
   const actions = useRowAccessibilityActions(thread)
+  const subagents = runningSubagents(thread)
   return (
     <SwipeRow thread={thread} primary={swipe}>
       <Pressable
@@ -154,6 +174,7 @@ export const ThreadRow = memo(function ThreadRow({ thread, project, environment,
               <Txt variant='small' tone='secondary' numberOfLines={1} style={{ flex: 1 }}>
                 {thread.queued > 0 ? t`${queued} queued · ${preview}` : preview}
               </Txt>
+              {subagents ? <SubagentsBadge counts={subagents} /> : null}
               {thread.pullRequest ? <PullRequestBadge pullRequest={thread.pullRequest} /> : null}
               <ProviderMark agent={thread.agent} />
             </View>

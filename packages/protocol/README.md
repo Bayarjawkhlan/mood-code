@@ -78,6 +78,11 @@ desktop app's own JSON (`unknown` in TypeScript): both ends must run the same ap
 `hello`. `ProjectView` and `ThreadSummary` carry `environmentName` when the desktop relays them from one of its
 environments to a phone.
 
+`ThreadSummary.turnSubThreads` is `{ running, started }` for what the thread's current turn started: the CLI's own
+subagents today, and sub-threads the turn creates later, in the same two numbers. A desktop leaves it out when no turn
+runs or the turn started nothing, and older desktops never send it, so a client treats a missing field as nothing to
+show. `subThreadsRunning` stays for older phones.
+
 A desktop that lists `newThread.v1` answers `newThreadOptions` (its provider accounts and their models, the choice a new
 thread would start with, the project's branch) and takes `startThread` without a `projectId` (a thread with no
 project), with a `choice` (account, model, effort; access stays the desktop's) and with `images`. A client checks the

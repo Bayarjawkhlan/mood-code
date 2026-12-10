@@ -2,6 +2,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use crate::views::{ThreadSummary, TurnSubThreadsView};
 use crate::{Command, CommandResult, Envelope, Event, HandshakeFrame};
 
 fn round_trip<T: Serialize + DeserializeOwned + PartialEq + std::fmt::Debug>(file: &str) {
@@ -64,6 +65,30 @@ fn unknown_fields_are_ignored() {
         Command::GetThread {
             thread_id: "t".into()
         }
+    );
+}
+
+#[test]
+fn turn_sub_threads_stay_optional() {
+    let older = r#"{"id":"t","projectId":null,"title":"T","agent":"claude","status":"running","turnStartedAt":1,
+        "lastActivityAt":2,"unread":false,"pinned":false,"snoozedUntil":null,"settledAt":null,"pendingApprovals":0,
+        "queued":0,"subThreadsRunning":1,"limit":null,"preview":""}"#;
+    let mut summary: ThreadSummary = serde_json::from_str(older).unwrap();
+    assert_eq!(summary.turn_sub_threads, None);
+    assert!(
+        !serde_json::to_string(&summary)
+            .unwrap()
+            .contains("turnSubThreads")
+    );
+
+    summary.turn_sub_threads = Some(TurnSubThreadsView {
+        running: 1,
+        started: 4,
+    });
+    let written = serde_json::to_value(&summary).unwrap();
+    assert_eq!(
+        written["turnSubThreads"],
+        serde_json::json!({ "running": 1, "started": 4 })
     );
 }
 

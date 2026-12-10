@@ -1,7 +1,16 @@
+import { setupI18n } from '@lingui/core'
 import type { ProjectView, ThreadSummary } from '@mood-code/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { environmentNames, groupByProject, liveEnvironmentFilter, projectRunsOn, splitThreads } from './utils'
+import {
+  environmentNames,
+  groupByProject,
+  liveEnvironmentFilter,
+  projectRunsOn,
+  runningSubagents,
+  splitThreads,
+  subagentsRunningLabel
+} from './utils'
 
 const project = (id: string, environmentName?: string, archived = false): ProjectView => ({
   id,
@@ -118,5 +127,29 @@ describe('liveEnvironmentFilter', () => {
   it('falls back to every environment when the saved one is gone', () => {
     expect(liveEnvironmentFilter({ environment: 'Pi' }, [null, 'Studio'])).toBeNull()
     expect(liveEnvironmentFilter(null, [null, 'Studio'])).toBeNull()
+  })
+})
+
+describe('runningSubagents', () => {
+  it('shows the turn counts only while one still runs', () => {
+    expect(runningSubagents({ ...thread('a'), turnSubThreads: { running: 1, started: 4 } })).toEqual({
+      running: 1,
+      started: 4
+    })
+    expect(runningSubagents({ ...thread('a'), turnSubThreads: { running: 0, started: 4 } })).toBeNull()
+  })
+
+  it('shows nothing for a desktop that sends no counts', () => {
+    expect(runningSubagents({ ...thread('a'), subThreadsRunning: 2 })).toBeNull()
+    expect(runningSubagents(undefined)).toBeNull()
+  })
+})
+
+describe('subagentsRunningLabel', () => {
+  const i18n = setupI18n({ locale: 'en', messages: { en: {} } })
+  const t = i18n._.bind(i18n)
+  it('reads both counts with the started count picking the plural', () => {
+    expect(subagentsRunningLabel(t, { running: 1, started: 4 })).toBe('1 of 4 subagents running')
+    expect(subagentsRunningLabel(t, { running: 1, started: 1 })).toBe('1 of 1 subagent running')
   })
 })

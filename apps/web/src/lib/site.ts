@@ -13,13 +13,6 @@ export const NAV = [
 
 export type PagePath = (typeof NAV)[number]['to']
 
-export const HEADER_LINKS = [
-  { to: '/', hash: 'features', label: 'Features' },
-  { to: '/', hash: 'safety', label: 'Safety' },
-  { to: '/mobile', hash: undefined, label: 'Mobile' },
-  { to: '/', hash: 'faq', label: 'FAQ' }
-] as const
-
 const PAGES: Record<PagePath, { title: string; description: string }> = {
   '/': {
     title: 'Mood Code: Claude Code, Codex, an editor and a terminal in one window',

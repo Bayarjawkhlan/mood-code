@@ -13,3 +13,4 @@ relative to `apps/web/`.
 | Doc                                            | When                                                              |
 | ---------------------------------------------- | ----------------------------------------------------------------- |
 | [Architecture](docs/knowledge/architecture.md) | Routes, adding a page, prerender, `SITE_URL`, licenses, deploying |
+| [Design system](docs/knowledge/design-system.md) | Styling anything on the site: glass, buttons, type, colors, layout |

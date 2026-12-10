@@ -11,7 +11,7 @@ export const SiteHeader = () => (
     <div className='mx-auto flex h-14 max-w-[1100px] glass items-center justify-between gap-4 rounded-full bg-black/55 py-1.5 pr-1.5 pl-4 backdrop-blur-xl'>
       <Link to='/' className='flex min-h-11 items-center gap-2.5 rounded-full font-semibold text-white'>
         <img src='/favicon.svg' alt='' width={28} height={28} className='size-7' />
-        Mood Code
+        <span className='max-[400px]:sr-only'>Mood Code</span>
       </Link>
       <nav aria-label='Main'>
         <ul className='flex items-center gap-1.5 md:gap-1'>

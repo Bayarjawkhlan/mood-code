@@ -371,7 +371,11 @@ Chromium runtimes. One Tauri app cuts that memory.
   the buttons; **+** attaches images from the photo library, the camera or Files (spec `native/0042`). While a turn's
   subagents run, a pill above the composer shows how many still run out of how many the turn started (`1/4`, a people
   icon); tapping it scrolls to the turn's first subagent, and the thread's row shows the same count (spec
-  `_root/0070`; later the count takes in the sub-threads a turn starts too). The gear opens
+  `_root/0070`; later the count takes in the sub-threads a turn starts too). Subagents started together fold into one
+  card, as on the desktop: up to three agent avatars with a status dot each (then "+N"), "5 subagents", "2 working · 3
+  done" and the elapsed time. It stays closed until tapped, even while they run; open, it lists each subagent with its
+  status and time, and an entry opens its sub-thread. A lone subagent and side threads keep their own row (spec
+  `native/0072`). The gear opens
   Settings as a sheet that pushes its own screens (spec `native/0043`): **Environments** (paired desktops with a status
   dot, Forget, **+** to pair another, and the environments the desktop reaches), **Notifications** (in-app alerts while
   connected for a thread that needs an answer or finished its turn; no push), **Appearance** (System, Light or Dark;

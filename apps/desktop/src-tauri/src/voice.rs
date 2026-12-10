@@ -10,7 +10,9 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 use tokio::io::AsyncWriteExt;
 use transcribe_rs::SpeechModel;
+#[cfg(onnx)]
 use transcribe_rs::onnx::Quantization;
+#[cfg(onnx)]
 use transcribe_rs::onnx::parakeet::{ParakeetModel, ParakeetParams};
 use transcribe_rs::whisper_cpp::{WhisperEngine, WhisperInferenceParams, WhisperLoadParams};
 
@@ -156,7 +158,13 @@ const MODELS: &[ModelSpec] = &[
 
 enum LoadedEngine {
     Whisper(WhisperEngine),
+    #[cfg(onnx)]
     Parakeet(Box<ParakeetModel>),
+}
+
+// Without the `onnx` cfg (Intel Macs, see build.rs) Parakeet can't load, so it is hidden there.
+fn is_available(spec: &ModelSpec) -> bool {
+    cfg!(onnx) || spec.engine == Engine::Whisper
 }
 
 struct Loaded {
@@ -202,7 +210,7 @@ pub struct TranscribeOptions {
 fn spec(id: &str) -> AppResult<&'static ModelSpec> {
     MODELS
         .iter()
-        .find(|model| model.id == id)
+        .find(|model| model.id == id && is_available(model))
         .ok_or_else(|| AppError::msg(format!("There is no speech model called {id}.")))
 }
 
@@ -238,7 +246,14 @@ fn info(models: &Path, spec: &'static ModelSpec) -> VoiceModelInfo {
 #[tauri::command]
 pub async fn voice_models(app: AppHandle) -> AppResult<Vec<VoiceModelInfo>> {
     let models = models_dir(&app)?;
-    blocking(move || Ok(MODELS.iter().map(|spec| info(&models, spec)).collect())).await
+    blocking(move || {
+        Ok(MODELS
+            .iter()
+            .filter(|spec| is_available(spec))
+            .map(|spec| info(&models, spec))
+            .collect())
+    })
+    .await
 }
 
 struct DownloadGuard<'a>(&'a AtomicBool);
@@ -464,9 +479,16 @@ fn load(models: &Path, spec: &'static ModelSpec, use_gpu: bool) -> AppResult<Loa
                 WhisperEngine::load_with_params(&dir.join(file.name), params).map_err(failed)?,
             )
         }
+        #[cfg(onnx)]
         Engine::Parakeet => LoadedEngine::Parakeet(Box::new(
             ParakeetModel::load(&dir, &Quantization::Int8).map_err(failed)?,
         )),
+        #[cfg(not(onnx))]
+        Engine::Parakeet => {
+            return Err(AppError::msg(
+                "Parakeet models aren't available on Intel Macs.",
+            ));
+        }
     };
     Ok(Loaded {
         model: spec.id,
@@ -532,6 +554,7 @@ fn transcribe(
                 .map_err(failed)?
                 .text
         }
+        #[cfg(onnx)]
         LoadedEngine::Parakeet(parakeet) => {
             parakeet
                 .transcribe_with(samples, &ParakeetParams::default())
@@ -718,6 +741,7 @@ mod tests {
         }
     }
 
+    #[cfg(onnx)]
     #[test]
     fn parakeet_refuses_languages_it_cannot_hear() {
         let v2 = spec("parakeet-tdt-v2").unwrap();

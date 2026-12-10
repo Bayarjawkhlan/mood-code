@@ -5,13 +5,19 @@ export const SHOTS = list.shots
 
 export type ShotId = keyof typeof SHOTS
 
-export type ShotFiles = { width: number; height: number; v: string }
+type Size = { width: number; height: number }
+
+export type ShotFiles = Size & { v: string; radius?: number; narrow?: Size }
 
 const ENCODED: Partial<Record<string, ShotFiles>> = manifest
 
-export const shotFiles = (id: ShotId): ShotFiles | undefined => ENCODED[id]
+export const shotFiles = (id: ShotId): ShotFiles => {
+  const files = ENCODED[id]
+  if (!files) throw new Error(`Shot ${id} has no encoded files: run pnpm shots:encode ${id}`)
+  return files
+}
 
-export const srcSet = (id: string, files: ShotFiles, format: 'avif' | 'webp') =>
+export const srcSet = (id: string, files: Size & { v: string }, format: 'avif' | 'webp') =>
   ['1x', '2x']
     .map((scale, index) => `/shots/${id}-${scale}.${format}?v=${files.v} ${files.width * (index + 1)}w`)
     .join(', ')

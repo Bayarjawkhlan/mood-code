@@ -115,11 +115,21 @@ fn lock<T>(mutex: &Mutex<T>) -> AppResult<MutexGuard<'_, T>> {
         .map_err(|_| AppError::msg("Mobile connections are unavailable."))
 }
 
-pub fn machine_name() -> String {
-    whoami::devicename()
-        .ok()
-        .filter(|name| !name.trim().is_empty())
+const MACHINE_NAME_ENV: &str = "MOOD_CODE_MACHINE_NAME";
+
+fn pick_machine_name(given: Option<String>, device: Option<String>) -> String {
+    [given, device]
+        .into_iter()
+        .flatten()
+        .find(|name| !name.trim().is_empty())
         .unwrap_or_else(|| "Mood Code".into())
+}
+
+pub fn machine_name() -> String {
+    pick_machine_name(
+        std::env::var(MACHINE_NAME_ENV).ok(),
+        whoami::devicename().ok(),
+    )
 }
 
 fn revoked_notice(reason: Option<&str>) -> Event {
@@ -891,5 +901,25 @@ pub fn on_page_load<R: tauri::Runtime>(
         && webview.label() == crate::app::window::MAIN_WINDOW
     {
         webview.state::<Remote>().page_loading();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pick_machine_name;
+
+    #[test]
+    fn the_given_name_wins_over_the_device_name_unless_blank() {
+        let device = Some("Studio".to_owned());
+        assert_eq!(
+            pick_machine_name(Some("Demo".into()), device.clone()),
+            "Demo"
+        );
+        assert_eq!(
+            pick_machine_name(Some("  ".into()), device.clone()),
+            "Studio"
+        );
+        assert_eq!(pick_machine_name(None, device), "Studio");
+        assert_eq!(pick_machine_name(None, None), "Mood Code");
     }
 }

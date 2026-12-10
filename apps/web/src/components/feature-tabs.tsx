@@ -1,23 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
-import { AppWindow } from '@/components/app-window'
-import { EditorDemo } from '@/components/demos/editor-demo'
-import { EnvironmentsDemo } from '@/components/demos/environments-demo'
-import { GitDemo } from '@/components/demos/git-demo'
-import { InboxDemo } from '@/components/demos/inbox-demo'
-import { PhoneApprovalScreen } from '@/components/demos/phone-screens'
-import { SchedulesDemo } from '@/components/demos/schedules-demo'
-import { ThreadsDemo } from '@/components/demos/threads-demo'
-import { UsageDemo } from '@/components/demos/usage-demo'
 import { Screenshot } from '@/components/screenshot'
 import { SHOTS } from '@/lib/shots'
 import type { ShotId } from '@/lib/shots'
-
-const desktop = (title: string, demo: ReactNode) => (
-  <AppWindow title={title}>
-    <div className='h-[380px] overflow-hidden sm:h-[440px] lg:h-full'>{demo}</div>
-  </AppWindow>
-)
 
 const TABS: ReadonlyArray<{
   id: string
@@ -25,71 +10,62 @@ const TABS: ReadonlyArray<{
   title: string
   body: string
   shot: ShotId
-  standIn: ReactNode
 }> = [
   {
     id: 'threads',
     label: 'Threads in parallel',
     title: 'Agents side by side',
     body: 'Open as many splits as fit, each with its own agent, model and access level. Approve a command from the card in the chat.',
-    shot: 'tab-threads',
-    standIn: desktop('Mood Code', <ThreadsDemo />)
+    shot: 'tab-threads'
   },
   {
     id: 'editor',
     label: 'Editor and terminal',
     title: 'Read the diff, run the tests',
     body: 'CodeMirror tabs with ⌘P, diff tabs and format on save. Below it, a terminal that suggests commands from your own history.',
-    shot: 'tab-editor',
-    standIn: desktop('ledger-api — IDE', <EditorDemo />)
+    shot: 'tab-editor'
   },
   {
     id: 'git',
     label: 'Git and pull requests',
     title: 'Commit, push and open the pull request',
     body: 'A generated commit message, Commit & push, and Create PR from the Git tab. Review, check and merge pull requests in place.',
-    shot: 'tab-git',
-    standIn: desktop('Git', <GitDemo />)
+    shot: 'tab-git'
   },
   {
     id: 'usage',
     label: 'Usage dashboard',
     title: 'Cost and tokens for every agent',
     body: 'Read from the CLIs’ own logs on this computer, from the past 24 hours to 90 days, by provider, model or day.',
-    shot: 'tab-usage',
-    standIn: desktop('Usage', <UsageDemo />)
+    shot: 'tab-usage'
   },
   {
     id: 'phone',
     label: 'Phone remote',
     title: 'Answer an approval from your phone',
     body: 'A paired phone lists your threads, sends prompts and answers approvals while the desktop window is hidden.',
-    shot: 'tab-phone',
-    standIn: <PhoneApprovalScreen />
+    shot: 'tab-phone'
   },
   {
     id: 'environments',
     label: 'Environments',
     title: 'Work on another computer from this one',
     body: 'Pair a second computer running Mood Code, or reach it over SSH. Its threads, files and terminals open here.',
-    shot: 'tab-environments',
-    standIn: desktop('Settings · Environments', <EnvironmentsDemo />)
+    shot: 'tab-environments'
   },
   {
     id: 'inbox',
     label: 'Inbox',
     title: 'Every thread that needs you, in one list',
     body: 'Needs you, Working and Done, unread, across every project and environment. Approve a command from its row, or mark a thread unread for later.',
-    shot: 'tab-inbox',
-    standIn: desktop('Inbox', <InboxDemo />)
+    shot: 'tab-inbox'
   },
   {
     id: 'schedules',
     label: 'Schedules',
     title: 'Agents that run on a timetable',
     body: 'Give an agent instructions, a folder and a repeat. Each run lands in the schedule’s History, and the Inbox lists it only when it needs you.',
-    shot: 'tab-schedules',
-    standIn: desktop('Schedules', <SchedulesDemo />)
+    shot: 'tab-schedules'
   }
 ]
 
@@ -182,11 +158,7 @@ export const FeatureTabs = ({ heading }: { heading: ReactNode }) => {
                 <h3 className='text-xl font-semibold tracking-tight text-white'>{tab.title}</h3>
                 <p className='mt-3 max-w-2xl text-pretty text-muted-foreground'>{tab.body}</p>
                 <div className='shot-ground mt-6 flex justify-center rounded-3xl'>
-                  <Screenshot
-                    id={tab.shot}
-                    standIn={tab.standIn}
-                    className={SHOTS[tab.shot].device === 'phone' ? 'py-6' : 'w-full'}
-                  />
+                  <Screenshot id={tab.shot} className={SHOTS[tab.shot].device === 'phone' ? 'py-6' : 'w-full'} />
                 </div>
               </div>
             </div>

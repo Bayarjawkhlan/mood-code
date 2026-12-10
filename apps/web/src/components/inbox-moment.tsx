@@ -1,16 +1,8 @@
-import type { CSSProperties, ReactNode } from 'react'
-import { AppWindow } from '@/components/app-window'
-import { INBOX_THREADS, InboxDemo, ThreadView } from '@/components/demos/inbox-demo'
+import type { CSSProperties } from 'react'
 import { Screenshot } from '@/components/screenshot'
 import type { ShotId } from '@/lib/shots'
 
 const STACK: ReadonlyArray<ShotId> = ['inbox-thread-1', 'inbox-thread-2', 'inbox-thread-3']
-
-const frame = (title: string, content: ReactNode) => (
-  <AppWindow title={title}>
-    <div className='h-[340px] overflow-hidden sm:h-[440px] lg:h-full'>{content}</div>
-  </AppWindow>
-)
 
 export const InboxMoment = () => (
   <section id='inbox' aria-labelledby='inbox-heading' data-scroll-moment='inbox' className='inbox-moment scroll-mt-16'>
@@ -28,21 +20,14 @@ export const InboxMoment = () => (
         </div>
         <div className='relative min-w-0 lg:col-span-7'>
           <div aria-hidden='true' className='inbox-deck pointer-events-none absolute inset-0'>
-            {STACK.map((id, index) => {
-              const thread = INBOX_THREADS[index]
-              return (
-                <div key={id} className='inbox-card absolute inset-0' style={{ '--i': index } as CSSProperties}>
-                  <Screenshot
-                    id={id}
-                    standIn={thread ? frame(thread.project, <ThreadView thread={thread} />) : null}
-                    className='size-full'
-                  />
-                </div>
-              )
-            })}
+            {STACK.map((id, index) => (
+              <div key={id} className='inbox-card absolute inset-0' style={{ '--i': index } as CSSProperties}>
+                <Screenshot id={id} className='size-full' />
+              </div>
+            ))}
           </div>
           <div className='inbox-final'>
-            <Screenshot id='inbox' standIn={frame('Inbox', <InboxDemo />)} />
+            <Screenshot id='inbox' />
           </div>
         </div>
       </div>

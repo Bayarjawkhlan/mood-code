@@ -52,6 +52,7 @@ The folders behind them are in [UI structure](../rules/ui/structure.md) and
 - While its server listens, Rust writes `listening.json` (pid, port, key, name, version) to the data dir for SSH
   clients, and removes it when the server stops.
 - `MOOD_CODE_DATA_DIR` moves both folders, so a test run never touches real data.
+- `MOOD_CODE_MACHINE_NAME` replaces the macOS computer name the app shows to paired devices and other computers.
 
 ## Commands and events
 

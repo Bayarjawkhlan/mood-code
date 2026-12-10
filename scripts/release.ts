@@ -45,6 +45,12 @@ const nextVersion = (current: string, wanted: string) => {
   return `${major}.${minor}.${patch + 1}`
 }
 
+const shotsVersion = () => {
+  const manifest = JSON.parse(read('apps/web/src/data/shot-manifest.json')) as Record<string, { app?: string }>
+  const versions = Object.values(manifest).flatMap((shot) => (shot.app ? [shot.app] : []))
+  return versions.toSorted((a, b) => a.localeCompare(b, undefined, { numeric: true })).at(0)
+}
+
 const main = () => {
   const wanted = process.argv[2]
   if (!wanted) fail('usage: pnpm release <patch|minor|major|x.y.z>')
@@ -93,6 +99,9 @@ const main = () => {
 
   console.log(`Opened ${url} to release ${current} → ${version}.`)
   console.log('Merge it to build the release, then publish the draft on the Releases page.')
+  const shotsOn = shotsVersion()
+  if (shotsOn && shotsOn !== version)
+    console.log(`The website's screenshots show ${shotsOn}. Retake them if this release changes a screen.`)
 }
 
 main()

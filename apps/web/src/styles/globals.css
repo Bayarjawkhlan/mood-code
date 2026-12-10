@@ -173,14 +173,6 @@
   }
 }
 
-@utility demo-before {
-  display: none;
-}
-
-@utility demo-after {
-  grid-area: 1 / 1;
-}
-
 .hero-ground {
   background: url('/hero-ground.webp') center / cover no-repeat;
   mask-image: radial-gradient(60% 55% at 50% 50%, #000 40%, transparent);
@@ -194,14 +186,29 @@
 
   & > * {
     position: absolute;
-    inset-inline: 0;
-    top: 0;
+    inset-inline: 1px;
+    top: 1px;
   }
   mask-image: linear-gradient(to bottom, #000 60%, transparent);
 
   @media (width >= 64rem) {
     min-height: 0;
     mask-image: linear-gradient(to bottom, #000 78%, transparent);
+  }
+}
+
+/* The window's edge on the dark page: the capture's own macOS shadow is cut off when it is encoded. */
+.shot-window {
+  overflow: hidden;
+  border-radius: var(--shot-radius, 0.75rem);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.14),
+    0 30px 80px -30px rgb(0 0 0 / 0.9);
+
+  @media (width < 40rem) {
+    &[data-narrow] {
+      border-radius: 0.75rem;
+    }
   }
 }
 

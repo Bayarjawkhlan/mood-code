@@ -1,1 +1,121 @@
-{}
+{
+  "compare": {
+    "width": 520,
+    "height": 298,
+    "v": "b43a76bd",
+    "app": "0.1.4"
+  },
+  "hero": {
+    "width": 1280,
+    "height": 808,
+    "v": "d7ea7c0b",
+    "app": "0.1.4",
+    "radius": 15.3,
+    "narrow": {
+      "width": 480,
+      "height": 900
+    }
+  },
+  "inbox": {
+    "width": 740,
+    "height": 463,
+    "v": "877e3607",
+    "app": "0.1.4",
+    "radius": 13.2
+  },
+  "inbox-thread-1": {
+    "width": 740,
+    "height": 463,
+    "v": "7d77e710",
+    "app": "0.1.4",
+    "radius": 13.2
+  },
+  "inbox-thread-2": {
+    "width": 740,
+    "height": 463,
+    "v": "cba45273",
+    "app": "0.1.4",
+    "radius": 13.2
+  },
+  "inbox-thread-3": {
+    "width": 740,
+    "height": 463,
+    "v": "2aaa6e60",
+    "app": "0.1.4",
+    "radius": 13.2
+  },
+  "mobile-hero": {
+    "width": 240,
+    "height": 522,
+    "v": "25c856bc",
+    "app": "0.1.4"
+  },
+  "phone-section": {
+    "width": 240,
+    "height": 522,
+    "v": "cc612a11",
+    "app": "0.1.4"
+  },
+  "safety": {
+    "width": 740,
+    "height": 463,
+    "v": "dfb0f3f1",
+    "app": "0.1.4",
+    "radius": 13.2
+  },
+  "tab-editor": {
+    "width": 740,
+    "height": 463,
+    "v": "831543a9",
+    "app": "0.1.4",
+    "radius": 13.2
+  },
+  "tab-environments": {
+    "width": 740,
+    "height": 463,
+    "v": "2bc9d9ec",
+    "app": "0.1.4",
+    "radius": 13.2
+  },
+  "tab-git": {
+    "width": 740,
+    "height": 463,
+    "v": "9bbd81eb",
+    "app": "0.1.4",
+    "radius": 13.2
+  },
+  "tab-inbox": {
+    "width": 740,
+    "height": 463,
+    "v": "fa4cf219",
+    "app": "0.1.4",
+    "radius": 13.2
+  },
+  "tab-phone": {
+    "width": 240,
+    "height": 522,
+    "v": "d7881797",
+    "app": "0.1.4"
+  },
+  "tab-schedules": {
+    "width": 740,
+    "height": 463,
+    "v": "e372970d",
+    "app": "0.1.4",
+    "radius": 13.2
+  },
+  "tab-threads": {
+    "width": 740,
+    "height": 463,
+    "v": "c1ae7e4a",
+    "app": "0.1.4",
+    "radius": 13.2
+  },
+  "tab-usage": {
+    "width": 740,
+    "height": 463,
+    "v": "1f1db001",
+    "app": "0.1.4",
+    "radius": 13.2
+  }
+}

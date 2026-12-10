@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { SHOTS, shotSizes, srcSet } from '@/lib/shots'
+import { SHOTS, shotFiles, shotSizes, srcSet } from '@/lib/shots'
+import type { ShotId } from '@/lib/shots'
 
 describe('srcSet', () => {
   it('lists the 1x and 2x files with their widths and version', () => {
@@ -20,6 +21,12 @@ describe('shot list', () => {
     for (const shot of Object.values(SHOTS)) {
       expect(shot.alt.length).toBeGreaterThan(20)
       expect(shot.display).toBeGreaterThan(0)
+    }
+  })
+
+  it('has encoded files for every shot', () => {
+    for (const id of Object.keys(SHOTS) as Array<ShotId>) {
+      expect(() => shotFiles(id)).not.toThrow()
     }
   })
 

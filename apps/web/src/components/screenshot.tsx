@@ -1,35 +1,59 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties } from 'react'
 import { PhoneFrame } from '@/components/phone-frame'
 import { SHOTS, shotFiles, shotSizes, srcSet } from '@/lib/shots'
-import type { ShotId } from '@/lib/shots'
+import type { ShotFiles, ShotId } from '@/lib/shots'
 
-// Until a shot is captured and encoded (scripts/shots/encode.ts), its slot shows the HTML stand-in instead,
-// marked data-ui as a drawn UI fragment for the design checker.
+const FORMATS = ['avif', 'webp'] as const
+const NARROW = '(max-width: 639px)'
+
+// A percentage radius follows the picture as it scales; the two values keep the corner round on a non-square box.
+const windowRadius = (files: ShotFiles): CSSProperties | undefined =>
+  files.radius
+    ? ({
+        '--shot-radius': `${(files.radius / files.width) * 100}% / ${(files.radius / files.height) * 100}%`
+      } as CSSProperties)
+    : undefined
+
 export const Screenshot = ({
   id,
-  standIn,
   priority = false,
   sizes,
   className,
-  standInGrows = false,
   frameClassName
 }: {
   id: ShotId
-  standIn: ReactNode
   priority?: boolean
   sizes?: string
   className?: string
-  standInGrows?: boolean
   frameClassName?: string
 }) => {
   const shot = SHOTS[id]
   const files = shotFiles(id)
   const phone = shot.device === 'phone'
 
-  const picture = files ? (
+  const picture = (
     <picture>
-      <source type='image/avif' srcSet={srcSet(id, files, 'avif')} sizes={sizes ?? shotSizes(shot.display)} />
-      <source type='image/webp' srcSet={srcSet(id, files, 'webp')} sizes={sizes ?? shotSizes(shot.display)} />
+      {FORMATS.map((format) =>
+        files.narrow ? (
+          <source
+            key={`narrow-${format}`}
+            media={NARROW}
+            type={`image/${format}`}
+            srcSet={srcSet(`${id}-narrow`, { ...files.narrow, v: files.v }, format)}
+            sizes='calc(100vw - 40px)'
+            width={files.narrow.width}
+            height={files.narrow.height}
+          />
+        ) : null
+      )}
+      {FORMATS.map((format) => (
+        <source
+          key={format}
+          type={`image/${format}`}
+          srcSet={srcSet(id, files, format)}
+          sizes={sizes ?? shotSizes(shot.display)}
+        />
+      ))}
       <img
         src={`/shots/${id}-1x.webp?v=${files.v}`}
         width={files.width}
@@ -41,32 +65,15 @@ export const Screenshot = ({
         className={phone ? 'size-full object-cover' : 'h-auto w-full'}
       />
     </picture>
-  ) : null
-
-  if (phone) {
-    return (
-      <div className={className} data-shot={id}>
-        <PhoneFrame className={frameClassName}>
-          {picture ?? (
-            <div role='img' aria-label={shot.alt} data-ui='' className='flex min-h-0 flex-1 flex-col'>
-              {standIn}
-            </div>
-          )}
-        </PhoneFrame>
-      </div>
-    )
-  }
+  )
 
   return (
     <div className={className} data-shot={id}>
-      {picture ?? (
-        <div
-          role='img'
-          aria-label={shot.alt}
-          data-ui=''
-          className={standInGrows ? undefined : 'lg:aspect-[16/10] lg:*:h-full'}
-        >
-          {standIn}
+      {phone ? (
+        <PhoneFrame className={frameClassName}>{picture}</PhoneFrame>
+      ) : (
+        <div className='shot-window' data-narrow={files.narrow ? '' : undefined} style={windowRadius(files)}>
+          {picture}
         </div>
       )}
     </div>

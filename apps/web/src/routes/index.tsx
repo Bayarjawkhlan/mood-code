@@ -1,14 +1,9 @@
 import { useState } from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { AGENTS, AgentLogo } from '@/components/agent-logo'
-import { AppWindow } from '@/components/app-window'
-import { AccessDemo } from '@/components/demos/access-demo'
-import { PhoneThreadsScreen } from '@/components/demos/phone-screens'
-import { PickerDemo } from '@/components/demos/picker-demo'
 import { DownloadRow } from '@/components/download-row'
 import { FeatureTabs } from '@/components/feature-tabs'
 import { GithubMark } from '@/components/github-mark'
-import { HeroApp } from '@/components/hero-app'
 import { HeroGround } from '@/components/hero-ground'
 import { InboxMoment } from '@/components/inbox-moment'
 import { Screenshot } from '@/components/screenshot'
@@ -90,7 +85,7 @@ const Hero = () => {
             ))}
           </ul>
           <div className='hero-frame mt-6 w-full flex-1 enter-media sm:mt-10'>
-            <Screenshot id='hero' priority standIn={<HeroApp />} />
+            <Screenshot id='hero' priority />
           </div>
         </div>
         {running ? (
@@ -162,15 +157,7 @@ const Safety = () => (
         </ul>
       </div>
       <div className='shot-ground min-w-0 lg:col-span-7'>
-        <Screenshot
-          id='safety'
-          standInGrows
-          standIn={
-            <AppWindow title='cors'>
-              <AccessDemo />
-            </AppWindow>
-          }
-        />
+        <Screenshot id='safety' />
       </div>
     </div>
   </section>
@@ -211,7 +198,6 @@ const Phone = () => (
       </div>
       <Screenshot
         id='phone-section'
-        standIn={<PhoneThreadsScreen />}
         className='phone-rise flex justify-center lg:col-span-7'
         frameClassName='max-sm:w-[220px]'
       />
@@ -261,15 +247,7 @@ const Comparison = () => (
           body='An IDE with an agent panel keeps one agent. A wrapper keeps the agents but sends you elsewhere to read the code. Mood Code keeps both.'
         />
         <div className='shot-ground mt-8 sm:mt-10'>
-          <Screenshot
-            id='compare'
-            standInGrows
-            standIn={
-              <AppWindow title='cors'>
-                <PickerDemo />
-              </AppWindow>
-            }
-          />
+          <Screenshot id='compare' />
         </div>
       </div>
       <div className='flex min-w-0 flex-col lg:col-span-7'>

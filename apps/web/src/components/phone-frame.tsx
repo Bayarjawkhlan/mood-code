@@ -10,14 +10,3 @@ export const PhoneFrame = ({ children, className }: { children: ReactNode; class
     </div>
   </div>
 )
-
-export const PhoneStatusBar = () => (
-  <div className='flex h-9 shrink-0 items-center justify-between px-6 pt-1 text-[11px] font-semibold'>
-    <span>9:41</span>
-    <span className='flex items-center gap-1'>
-      <span className='h-2.5 w-4 rounded-[3px] border border-white/70 p-[1px]'>
-        <span className='block h-full w-3/4 rounded-[1px] bg-lime' />
-      </span>
-    </span>
-  </div>
-)

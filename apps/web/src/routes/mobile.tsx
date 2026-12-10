@@ -1,5 +1,4 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { PhoneInboxScreen } from '@/components/demos/phone-screens'
 import { Screenshot } from '@/components/screenshot'
 import { LaptopIcon, LockIcon, QrCodeIcon, SmartphoneIcon } from 'lucide-react'
 
@@ -76,7 +75,7 @@ const MobilePage = () => (
           </div>
         </div>
         <div className='shot-ground flex enter-media justify-center lg:col-span-5'>
-          <Screenshot id='mobile-hero' priority standIn={<PhoneInboxScreen />} />
+          <Screenshot id='mobile-hero' priority />
         </div>
       </div>
     </section>

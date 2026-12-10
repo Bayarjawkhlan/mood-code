@@ -36,8 +36,8 @@ page's first paint fast.
 
 Every product picture on the site is a shot id from `scripts/shots/shots.json`: the page it sits on, the device, its
 display width and what the app shows in it. `src/components/screenshot.tsx` renders a shot as an AVIF and WebP
-`<picture>` once `src/data/shot-manifest.json` lists it, and the HTML demo passed as `standIn` until then. Phone shots
-sit in a CSS iPhone frame. The capture steps (a demo profile from `pnpm shots:seed`, never real data) and
+`<picture>` from the files `src/data/shot-manifest.json` lists; a shot with no entry fails the build. Desktop shots get
+the window's border and shadow from CSS, phone shots sit in a CSS iPhone frame. The capture steps (a demo profile from `pnpm shots:seed`, never real data) and
 `pnpm shots:encode` are in [scripts/shots/README.md](../../scripts/shots/README.md).
 
 ## `SITE_URL`

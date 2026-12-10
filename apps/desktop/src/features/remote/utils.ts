@@ -66,6 +66,7 @@ import {
   snoozeChoices,
   snoozeThread
 } from '@/features/workspace/utils'
+import { startsInWorktree } from '@/features/worktrees/migrate'
 import { compactAge } from '@/lib/dates'
 import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
@@ -783,7 +784,7 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
         providers: providerViews(instances, (instance) => pickerModels(instance, catalogs[instance.id])),
         choice: toModelPick(projectThreadChoice(project, Date.now())),
         branch: status?.branch ?? null,
-        ...(project?.worktreeByDefault === true && status?.isRepo === true && { worktreeDefault: true })
+        ...(project && startsInWorktree(project) && status?.isRepo === true && { worktreeDefault: true })
       })
     }
     case 'startThread': {

@@ -51,10 +51,11 @@ import type {
   TurnStatus
 } from '@/features/workspace/types'
 import { assignMissingColors, cleanInitials } from '@/features/workspace/utils'
+import { migrateWorktreeSettings } from '@/features/worktrees/migrate'
 import { ipc } from './ipc'
 import type { AgentKind, PendingStart, PrState, SubagentStatus } from './ipc'
 
-const STATE_VERSION = 5
+const STATE_VERSION = 6
 
 type WorkspaceState = ReturnType<typeof useWorkspace.getState>
 type LayoutState = ReturnType<typeof useLayout.getState>
@@ -155,7 +156,7 @@ const parseProject = (raw: unknown): Project | null => {
     ...(typeof raw.lastRunsOn === 'string' && { lastRunsOn: raw.lastRunsOn }),
     ...(raw.syncEnvFiles === true && { syncEnvFiles: true }),
     ...(raw.mirror === true && { mirror: true }),
-    ...(raw.worktreeByDefault === true && { worktreeByDefault: true }),
+    ...(typeof raw.worktreeByDefault === 'boolean' && { worktreeByDefault: raw.worktreeByDefault }),
     ...(typeof raw.worktreeSetup === 'string' &&
       raw.worktreeSetup.trim() !== '' && { worktreeSetup: raw.worktreeSetup })
   }
@@ -543,7 +544,7 @@ const parseState = (stored: unknown, home: string | null): Parsed => {
     kind: 'loaded',
     state: {
       version: STATE_VERSION,
-      settings: parseSettings(raw.settings),
+      settings: parseSettings(migrateWorktreeSettings(raw.settings, version)),
       savedPrompts: isRecord(raw.settings) ? raw.settings.savedPrompts : undefined,
       workspace: parseWorkspace(isRecord(raw.workspace) ? raw.workspace : {}, version, home),
       layout: parseLayout(raw.layout),

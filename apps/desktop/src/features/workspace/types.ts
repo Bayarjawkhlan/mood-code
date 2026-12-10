@@ -40,7 +40,7 @@ export type Project = {
   syncEnvFiles?: boolean
   // Set by the machine that holds a client's mirror of this project (`~/.mood-code/mirrors`).
   mirror?: boolean
-  // New threads start in their own worktree; missing is the current checkout.
+  // False when the project opted out of a worktree per new thread; missing is the default, a worktree.
   worktreeByDefault?: boolean
   // Run in a terminal tab after a new worktree is made, e.g. `pnpm install`.
   worktreeSetup?: string

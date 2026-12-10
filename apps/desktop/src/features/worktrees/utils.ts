@@ -11,6 +11,7 @@ import { lastActivityAt } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import type { GitBranches, WorktreeEntry, WorktreeState } from '@/lib/ipc'
 import { CLEANUP_INTERVAL_MS, DAY_MS } from './constants'
+import { startsInWorktree } from './migrate'
 import { worktreeSlug } from './names'
 import { useWorktreeDialog } from './store'
 import { idleTargets, worktreeTarget } from './targets'
@@ -183,7 +184,7 @@ export const useBranches = (root: string | null) => {
 
 export const defaultBase = (branches: GitBranches) => branches.current ?? branches.defaultBranch
 
-// A project set to start in a worktree does so from its checked-out branch; a pick in the composer wins.
+// A git project starts in a worktree from its checked-out branch unless it opted out; a pick in the composer wins.
 export const effectiveWorkspace = (
   picked: WorkspaceChoice | null,
   project: Project | null,
@@ -192,7 +193,7 @@ export const effectiveWorkspace = (
   if (!project || !branches) return { kind: 'checkout' }
   if (picked) return picked
   const base = defaultBase(branches)
-  return project.worktreeByDefault === true && base !== null ? { kind: 'worktree', base } : { kind: 'checkout' }
+  return startsInWorktree(project) && base !== null ? { kind: 'worktree', base } : { kind: 'checkout' }
 }
 
 const threadOfWorktree = (threads: Array<Thread>, path: string) =>

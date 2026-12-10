@@ -1199,6 +1199,46 @@ mod tests {
     }
 
     #[test]
+    fn a_merge_leaves_files_the_sub_thread_only_came_to_ignore() {
+        let (dir, root) = repo();
+        fs::create_dir_all(root.join("cache")).unwrap();
+        fs::write(root.join("cache/session.json"), "first\n").unwrap();
+        let made = create_from_parent(&root, &top(&dir, "sub"), "mood/sub", "sub-3").unwrap();
+        let path = PathBuf::from(&made.created.path);
+        assert!(path.join("cache/session.json").is_file());
+
+        let ignore = fs::read_to_string(path.join(".gitignore")).unwrap_or_default();
+        fs::write(path.join(".gitignore"), format!("{ignore}cache/\n")).unwrap();
+        fs::write(path.join("a.txt"), "one\nsub line\n").unwrap();
+        fs::write(root.join("cache/session.json"), "the parent kept writing\n").unwrap();
+        let merged = super::super::snapshots::merge_into_parent(&root, &path, "sub-3").unwrap();
+        assert_eq!(
+            merged,
+            super::super::snapshots::MergedIntoParent::for_test(2)
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("cache/session.json")).unwrap(),
+            "the parent kept writing\n"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("a.txt")).unwrap(),
+            "one\nsub line\n"
+        );
+
+        fs::remove_file(path.join("cache/session.json")).unwrap();
+        fs::write(path.join("a.txt"), "one\nsub line\nmore\n").unwrap();
+        super::super::snapshots::merge_into_parent(&root, &path, "sub-3").unwrap();
+        assert_eq!(
+            fs::read_to_string(root.join("cache/session.json")).unwrap(),
+            "the parent kept writing\n"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("a.txt")).unwrap(),
+            "one\nsub line\nmore\n"
+        );
+    }
+
+    #[test]
     fn a_sub_thread_worktree_needs_a_git_parent() {
         let dir = tempfile::tempdir().unwrap();
         let plain = dir.path().join("plain");

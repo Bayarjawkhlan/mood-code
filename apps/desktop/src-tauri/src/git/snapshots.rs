@@ -191,6 +191,65 @@ impl Repo {
         self.write_tree(&index)
     }
 
+    // A path the folder ignores is in no snapshot of it, so its absence is no deletion: keep its entry from
+    // `start`, or a merge would delete the parent's copy of a cache the sub-thread merely stopped tracking.
+    fn without_ignored_deletions(&self, start: &str, tree: &str) -> AppResult<String> {
+        use std::io::Write;
+        let deleted = self.run(
+            None,
+            &[
+                "diff-tree",
+                "-r",
+                "-z",
+                "--name-only",
+                "--no-renames",
+                "--diff-filter=D",
+                start,
+                tree,
+            ],
+        )?;
+        if deleted.trim_matches('\0').is_empty() {
+            return Ok(tree.to_string());
+        }
+        // check-ignore refuses to run with literal pathspecs.
+        let mut child = self
+            .git(None)
+            .env_remove("GIT_LITERAL_PATHSPECS")
+            .args(["check-ignore", "-z", "--stdin"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        if let Some(mut stdin) = child.stdin.take() {
+            stdin.write_all(deleted.as_bytes())?;
+        }
+        let output = child.wait_with_output()?;
+        // check-ignore exits 1 when no path is ignored.
+        if output.status.code() == Some(1) {
+            return Ok(tree.to_string());
+        }
+        let ignored = checked(&["check-ignore"], output)?;
+        let kept: Vec<&str> = ignored
+            .split('\0')
+            .filter(|path| !path.is_empty())
+            .collect();
+        if kept.is_empty() {
+            return Ok(tree.to_string());
+        }
+        let dir = tempfile::tempdir()?;
+        let index = dir.path().join("index");
+        self.run(Some(&index), &["read-tree", tree])?;
+        let mut args = vec!["ls-tree", "-r", "-z", "--full-tree", start, "--"];
+        args.extend(kept.iter().copied());
+        let entries = self.run(None, &args)?;
+        self.run_with_input(
+            Some(&index),
+            &["update-index", "-z", "--index-info"],
+            entries.as_bytes(),
+        )?;
+        Ok(self.run(Some(&index), &["write-tree"])?.trim().to_string())
+    }
+
     fn write_tree(&self, index: &Path) -> AppResult<Tree> {
         let skipped = self.large_untracked(index)?;
         // Pathspec magic needs GIT_LITERAL_PATHSPECS off; every path is still matched literally.
@@ -416,7 +475,8 @@ pub fn merge_into_parent(
         .map_err(|_| AppError::msg("This sub-thread has no start point to merge from"))?
         .trim()
         .to_string();
-    let current = sub_repo.snapshot_tree()?;
+    let snapshot = sub_repo.snapshot_tree()?;
+    let current = sub_repo.without_ignored_deletions(&start, &snapshot.id)?;
     let scope = sub_repo.scope.clone();
     let names = sub_repo.run(
         None,
@@ -425,7 +485,7 @@ pub fn merge_into_parent(
             "-r",
             "--name-only",
             &start,
-            &current.id,
+            &current,
             "--",
             &scope,
         ],
@@ -444,7 +504,7 @@ pub fn merge_into_parent(
             "--full-index",
             "--no-renames",
             &start,
-            &current.id,
+            &current,
             "--",
             &scope,
         ],
@@ -456,7 +516,7 @@ pub fn merge_into_parent(
                 "The sub-thread's changes do not apply cleanly to the parent's folder, so nothing was changed. {error}"
             ))
         })?;
-    let merged = sub_repo.commit_tree(&current.id, "mood-code sub-thread merged")?;
+    let merged = sub_repo.commit_tree(&current, "mood-code sub-thread merged")?;
     sub_repo.run(None, &["update-ref", &reference, &merged])?;
     Ok(MergedIntoParent { files })
 }

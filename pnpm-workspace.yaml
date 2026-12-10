@@ -5,12 +5,34 @@ packages:
 minimumReleaseAge: 4320
 # Expo SDK patch releases that CI's expo-doctor requires before they are 3 days old. Remove after 2026-12-12.
 minimumReleaseAgeExclude:
-  - "@expo/ui@58.1.1"
-  - expo@58.1.2
-  - expo-router@58.0.35
-  - expo-secure-store@58.0.4
-  - expo-status-bar@58.0.6
-  - react-native@0.88.2
+  - '@expo/cli@58.1.24'
+  - '@expo/log-box@58.0.16'
+  - '@expo/metro-config@58.0.26'
+  - '@expo/metro-file-map@58.0.9'
+  - '@expo/metro-runtime@58.0.19'
+  - '@expo/router-server@58.0.26'
+  - '@expo/ui@58.1.1'
+  - '@react-native/asset-utils@0.88.2'
+  - '@react-native/babel-plugin-codegen@0.88.2'
+  - '@react-native/babel-preset@0.88.2'
+  - '@react-native/codegen@0.88.2'
+  - '@react-native/community-cli-plugin@0.88.2'
+  - '@react-native/debugger-frontend@0.88.2'
+  - '@react-native/debugger-shell@0.88.2'
+  - '@react-native/dev-middleware@0.88.2'
+  - '@react-native/gradle-plugin@0.88.2'
+  - '@react-native/js-polyfills@0.88.2'
+  - '@react-native/metro-babel-transformer@0.88.2'
+  - '@react-native/metro-config@0.88.2'
+  - '@react-native/normalize-colors@0.88.2'
+  - '@react-native/virtualized-lists@0.88.2'
+  - 'babel-preset-expo@58.0.29'
+  - 'expo-file-system@58.0.17'
+  - 'expo-router@58.0.35'
+  - 'expo-secure-store@58.0.4'
+  - 'expo-status-bar@58.0.6'
+  - 'expo@58.1.2'
+  - 'react-native@0.88.2'
 
 allowBuilds:
   lefthook: true

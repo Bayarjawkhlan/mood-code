@@ -2,7 +2,9 @@
 
 A release is a merged pull request that changes the version in `src-tauri/tauri.conf.json`. The **Release** workflow
 (`.github/workflows/release.yml`) then builds macOS (Apple Silicon and Intel), Windows x64 and Linux x64 bundles and
-attaches them, their updater signatures and `latest.json` to a **draft** GitHub release tagged `vX.Y.Z`. Nothing reaches users until you publish the draft. Spec:
+attaches them, their updater signatures and `latest.json` to a **draft** GitHub release tagged `vX.Y.Z`. Nothing reaches users until you publish the draft. Two platform limits: Intel Mac builds leave out the Parakeet
+speech models, since ONNX Runtime ships no Intel Mac library, and the Linux bundles are built on Ubuntu 24.04, so they
+need glibc 2.39 or later. Spec:
 [0022](../../../../docs/specs/desktop/0022-about-updates-release.md).
 
 ## One-time setup

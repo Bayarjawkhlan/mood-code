@@ -263,7 +263,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   and a Refresh that also runs when the window regains focus; Voice dictates on this computer with one selected
   speech model from five, each downloaded (pinned and checksummed) or removed on its row: Whisper Base (existing
   users keep it), Small and Large v3 Turbo on whisper.cpp, and Parakeet TDT v2 (English) and v3 (25 European
-  languages) on ONNX Runtime, a row saying when it can't hear the dictation language; plus a microphone picker with a
+  languages) on ONNX Runtime (not on Intel Macs, which have no ONNX Runtime build), a row saying when it can't hear the dictation language; plus a microphone picker with a
   Test level meter (a missing device falls back to the system default with a notice), Stop after silence (Never to 2
   minutes, 1 minute by default), and Advanced: Use GPU for Whisper and Keep model loaded (5, 15, 60 minutes or
   Always);

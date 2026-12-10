@@ -38,7 +38,18 @@ export const SERVERS = [
     languages: ['css', 'scss', 'less']
   },
   { id: 'json/vscode-json-language-server', name: 'vscode-json-language-server', isMain: true },
-  { id: 'yaml/yaml-language-server', name: 'yaml-language-server', isMain: true }
+  { id: 'yaml/yaml-language-server', name: 'yaml-language-server', isMain: true },
+  { id: 'dart/dart-analysis-server', name: 'Dart analysis server', isMain: true },
+  { id: 'lua/lua-language-server', name: 'lua-language-server', isMain: true },
+  { id: 'elixir/expert', name: 'Expert', isMain: true },
+  { id: 'zig/zls', name: 'ZLS', isMain: true },
+  { id: 'scala/metals', name: 'Metals', isMain: true },
+  { id: 'haskell/hls', name: 'haskell-language-server', isMain: true },
+  { id: 'sql/sqls', name: 'sqls', isMain: true },
+  { id: 'toml/taplo', name: 'Taplo', isMain: true },
+  { id: 'markdown/marksman', name: 'marksman', isMain: true },
+  { id: 'terraform/terraform-ls', name: 'terraform-ls', isMain: true },
+  { id: 'dockerfile/dockerfile-language-server', name: 'dockerfile-language-server', isMain: true }
 ] as const satisfies ReadonlyArray<{ id: string; name: string; isMain: boolean; languages?: ReadonlyArray<string> }>
 
 // Servers that run from another tool's download: the plugin's installed tools list the tool, not the server.
@@ -52,7 +63,10 @@ export const SAVE_LINTERS = [
   { id: 'go/golangci-lint', name: 'golangci-lint' },
   { id: 'kotlin/ktlint', name: 'ktlint' },
   { id: 'swift/swiftlint', name: 'SwiftLint' },
-  { id: 'php/phpstan', name: 'PHPStan' }
+  { id: 'php/phpstan', name: 'PHPStan' },
+  { id: 'elixir/credo', name: 'Credo' },
+  { id: 'terraform/tflint', name: 'TFLint' },
+  { id: 'dockerfile/hadolint', name: 'hadolint' }
 ] as const
 
 export const LANGUAGE_PLUGINS: Record<string, string> = {
@@ -78,5 +92,18 @@ export const LANGUAGE_PLUGINS: Record<string, string> = {
   less: 'html-css',
   json: 'json',
   jsonc: 'json',
-  yaml: 'yaml'
+  yaml: 'yaml',
+  dart: 'dart',
+  lua: 'lua',
+  elixir: 'elixir',
+  zig: 'zig',
+  scala: 'scala',
+  haskell: 'haskell',
+  lhaskell: 'haskell',
+  sql: 'sql',
+  toml: 'toml',
+  markdown: 'markdown',
+  terraform: 'terraform',
+  'terraform-vars': 'terraform',
+  dockerfile: 'dockerfile'
 }

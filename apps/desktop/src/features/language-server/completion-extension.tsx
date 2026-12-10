@@ -638,7 +638,7 @@ const PROSE_EXTENSIONS = /\.(md|mdx|markdown|txt|text)$/i
 
 const isProse = (path: string) => {
   const name = path.slice(path.lastIndexOf('/') + 1)
-  return PROSE_EXTENSIONS.test(name) || !name.includes('.')
+  return PROSE_EXTENSIONS.test(name) || (!name.includes('.') && languageIdOf(path) === null)
 }
 
 // In prose Enter must always start a new line, so only Tab accepts there.

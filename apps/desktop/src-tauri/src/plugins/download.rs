@@ -14,7 +14,8 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const STALL_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_REDIRECTS: usize = 5;
 
-// GitHub release assets redirect to its asset CDN; PyPI, npm, Eclipse and JetBrains files come from their own hosts.
+// GitHub release assets redirect to its asset CDN; PyPI, npm, Eclipse, JetBrains and HashiCorp files come from their
+// own hosts.
 const DOWNLOAD_HOSTS: &[&str] = &[
     "github.com",
     "objects.githubusercontent.com",
@@ -25,6 +26,7 @@ const DOWNLOAD_HOSTS: &[&str] = &[
     "download.eclipse.org",
     "download.jetbrains.com",
     "download-cdn.jetbrains.com",
+    "releases.hashicorp.com",
 ];
 
 #[derive(Debug, Clone, Copy)]
@@ -33,6 +35,7 @@ pub enum Archive {
     // A single gzip-compressed file, as rust-analyzer ships.
     Gz,
     TarGz(&'static str),
+    TarXz(&'static str),
     Zip(&'static str),
     // Everything under the prefix is unpacked with its modes; `binary` is a file inside it.
     TarGzTree(&'static str),
@@ -41,7 +44,7 @@ pub enum Archive {
     NpmPackage,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct Release {
     pub name: &'static str,
     pub version: &'static str,
@@ -411,6 +414,18 @@ fn unpack_zip_tree(archive: &Path, prefix: &str, staging: &Path) -> AppResult<()
     drop_escaping_links(&root, &root)
 }
 
+fn tar_member(decoder: impl Read, member: &str, target: &Path) -> std::io::Result<()> {
+    let mut tar = tar::Archive::new(decoder);
+    let mut entry = tar
+        .entries()?
+        .filter_map(Result::ok)
+        .find(|entry| entry.path().is_ok_and(|path| path == Path::new(member)))
+        .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))?;
+    let mut out = std::fs::File::create(target)?;
+    std::io::copy(&mut entry, &mut out)?;
+    Ok(())
+}
+
 pub fn extract(archive: &Path, kind: Archive, staging: &Path, binary: &str) -> AppResult<()> {
     let missing = |member: &str| AppError::msg(format!("The download has no {member} in it."));
     let target = staging.join(binary);
@@ -425,14 +440,11 @@ pub fn extract(archive: &Path, kind: Archive, staging: &Path, binary: &str) -> A
         }
         Archive::TarGz(member) => {
             let decoder = flate2::read::GzDecoder::new(std::fs::File::open(archive)?);
-            let mut tar = tar::Archive::new(decoder);
-            let mut entry = tar
-                .entries()?
-                .filter_map(Result::ok)
-                .find(|entry| entry.path().is_ok_and(|path| path == Path::new(member)))
-                .ok_or_else(|| missing(member))?;
-            let mut out = std::fs::File::create(&target)?;
-            std::io::copy(&mut entry, &mut out)?;
+            tar_member(decoder, member, &target).map_err(|_| missing(member))?;
+        }
+        Archive::TarXz(member) => {
+            let decoder = lzma_rust2::XzReader::new(std::fs::File::open(archive)?, true);
+            tar_member(decoder, member, &target).map_err(|_| missing(member))?;
         }
         Archive::Zip(member) => {
             let mut zip = zip::ZipArchive::new(std::fs::File::open(archive)?)
@@ -711,6 +723,30 @@ mod tests {
             b"ruff-bin"
         );
         assert!(extract(&archive, Archive::TarGz("pkg/other"), temp.path(), "ruff").is_err());
+    }
+
+    #[test]
+    fn tar_xz_extracts_only_the_named_member() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut tar = tar::Builder::new(Vec::new());
+        for (path, bytes) in [("README.md", &b"readme"[..]), ("zls", &b"zls-bin"[..])] {
+            let mut header = tar::Header::new_gnu();
+            header.set_size(bytes.len() as u64);
+            header.set_mode(0o644);
+            header.set_cksum();
+            tar.append_data(&mut header, path, bytes).unwrap();
+        }
+        let archive = temp.path().join("zls.tar.xz");
+        let mut writer = lzma_rust2::XzWriter::new(
+            std::fs::File::create(&archive).unwrap(),
+            lzma_rust2::XzOptions::with_preset(1),
+        )
+        .unwrap();
+        std::io::Write::write_all(&mut writer, &tar.into_inner().unwrap()).unwrap();
+        writer.finish().unwrap();
+        extract(&archive, Archive::TarXz("zls"), temp.path(), "zls").unwrap();
+        assert_eq!(std::fs::read(temp.path().join("zls")).unwrap(), b"zls-bin");
+        assert!(extract(&archive, Archive::TarXz("other"), temp.path(), "zls").is_err());
     }
 
     #[cfg(unix)]

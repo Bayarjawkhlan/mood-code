@@ -343,7 +343,17 @@ async fn format_with(
             if tool == Tool::Rustfmt && probe::run_probe(&found, &["--version"]).await.is_none() {
                 return Err(missing(tool));
             }
-            let mut command = Command::new(&found);
+            let mut command = if is_npm(tool) {
+                let node = crate::lsp::resolve::find_node().ok_or_else(|| FormatError::Failed {
+                    name: tool.name().into(),
+                    message: "Node.js was not found. Install Node.js to use it.".into(),
+                })?;
+                let mut command = Command::new(node);
+                command.arg(&found);
+                command
+            } else {
+                Command::new(&found)
+            };
             command.args(tool.args(&root, &path)).current_dir(&cwd);
             let settings = Run {
                 name: tool.name().into(),
@@ -363,6 +373,13 @@ async fn format_with(
             })
         }
     }
+}
+
+fn is_npm(tool: Tool) -> bool {
+    let (plugin, id) = tool.plugin_tool();
+    catalog::plugin(plugin)
+        .and_then(|plugin| plugin.tool(id))
+        .is_some_and(|found| matches!(found.install, catalog::Install::Npm { .. }))
 }
 
 fn locate(locator: &Locator, tool: Tool) -> Option<PathBuf> {
@@ -539,10 +556,50 @@ pub(crate) mod tests {
         assert_eq!(project.route("ci.yml", &config), prettier);
         config.left_out = vec!["typescript".into(), "shell".into()];
         assert_eq!(project.route("src/app.ts", &config), RouteInfo::None);
-        assert_eq!(project.route("README.md", &config), RouteInfo::None);
+        assert_eq!(project.route("README.md", &config), prettier);
         assert_eq!(project.route("run.sh", &config), RouteInfo::None);
         assert_eq!(project.route("package.json", &config), prettier);
         assert_eq!(project.route("index.html", &config), prettier);
+        config.left_out = vec!["markdown".into()];
+        assert_eq!(project.route("README.md", &config), RouteInfo::None);
+        assert_eq!(
+            project.route("docs/guide.markdown", &config),
+            RouteInfo::None
+        );
+        assert_eq!(project.route("src/app.ts", &config), prettier);
+    }
+
+    #[test]
+    fn each_wave_two_language_routes_to_its_formatter_until_left_out() {
+        let project = Project::new();
+        let mut config = config(Vec::new());
+        config.use_project = false;
+        let cases = [
+            ("lib/main.dart", "dart", Tool::DartFormat),
+            ("init.lua", "lua", Tool::Stylua),
+            ("lib/app.ex", "elixir", Tool::MixFormat),
+            ("mix.exs", "elixir", Tool::MixFormat),
+            ("build.zig", "zig", Tool::ZigFmt),
+            ("src/Main.scala", "scala", Tool::Scalafmt),
+            ("build.sbt", "scala", Tool::Scalafmt),
+            ("app/Main.hs", "haskell", Tool::Ormolu),
+            ("db/schema.sql", "sql", Tool::SqlFormatter),
+            ("Cargo.toml", "toml", Tool::Taplo),
+            ("main.tf", "terraform", Tool::TerraformFmt),
+            ("prod.tfvars", "terraform", Tool::TerraformFmt),
+        ];
+        for (path, plugin, tool) in cases {
+            assert_eq!(tool.owner(Path::new(path)), plugin, "{path}");
+            assert_eq!(
+                project.route(path, &config),
+                RouteInfo::Builtin { tool },
+                "{path}"
+            );
+            config.left_out = vec![plugin.into()];
+            assert_eq!(project.route(path, &config), RouteInfo::None, "{path}");
+            config.left_out = Vec::new();
+        }
+        assert_eq!(project.route("Dockerfile", &config), RouteInfo::None);
     }
 
     #[cfg(unix)]

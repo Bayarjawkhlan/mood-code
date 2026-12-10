@@ -45,6 +45,17 @@ pub const SERVERS: &[&str] = &[
     "vscode-css-language-server",
     "vscode-json-language-server",
     "yaml-language-server",
+    "dart-analysis-server",
+    "lua-language-server",
+    "expert",
+    "zls",
+    "metals",
+    "hls",
+    "sqls",
+    "taplo",
+    "marksman",
+    "terraform-ls",
+    "dockerfile-language-server",
 ];
 
 // Servers that run from another tool's download, as `(server, tool)`; the server's script sits beside the tool's.
@@ -70,8 +81,15 @@ fn args_for(server: &str) -> &'static [&'static str] {
         | "vscode-html-language-server"
         | "vscode-css-language-server"
         | "vscode-json-language-server"
-        | "yaml-language-server" => &["--stdio"],
+        | "yaml-language-server"
+        | "expert"
+        | "dockerfile-language-server" => &["--stdio"],
         "bash-language-server" => &["start"],
+        "dart-analysis-server" => &["language-server", "--protocol=lsp"],
+        "hls" => &["--lsp"],
+        "taplo" => &["lsp", "stdio"],
+        "marksman" => &["server"],
+        "terraform-ls" => &["serve"],
         "ruff" => &["server"],
         "clangd" => &["--clang-tidy", "--background-index"],
         _ => &[],
@@ -315,7 +333,7 @@ mod tests {
 
     // Downloads real servers and starts them; run with `cargo test -- --ignored lsp::servers`.
     #[tokio::test]
-    #[ignore = "downloads from GitHub, PyPI and npm"]
+    #[ignore = "downloads from GitHub, PyPI, npm and HashiCorp"]
     async fn downloaded_servers_answer_initialize() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -330,6 +348,20 @@ mod tests {
             ("html-css", "vscode-langservers"),
             ("json", "vscode-json-language-server"),
             ("yaml", "yaml-language-server"),
+            ("lua", "stylua"),
+            ("lua", "lua-language-server"),
+            ("elixir", "expert"),
+            ("zig", "zls"),
+            ("scala", "scalafmt"),
+            ("haskell", "ormolu"),
+            ("sql", "sql-formatter"),
+            ("sql", "sqls"),
+            ("toml", "taplo"),
+            ("markdown", "marksman"),
+            ("terraform", "terraform-ls"),
+            ("terraform", "tflint"),
+            ("dockerfile", "dockerfile-language-server"),
+            ("dockerfile", "hadolint"),
         ] {
             let plugin = crate::plugins::catalog::plugin(plugin).unwrap();
             crate::plugins::install_tool(&dir, plugin, plugin.tool(tool).unwrap(), |_| {})
@@ -346,6 +378,13 @@ mod tests {
             ("html-css", "vscode-css-language-server"),
             ("json", "vscode-json-language-server"),
             ("yaml", "yaml-language-server"),
+            ("lua", "lua-language-server"),
+            ("elixir", "expert"),
+            ("zig", "zls"),
+            ("toml", "taplo"),
+            ("markdown", "marksman"),
+            ("terraform", "terraform-ls"),
+            ("dockerfile", "dockerfile-language-server"),
         ] {
             let plugin = crate::plugins::catalog::plugin(plugin).unwrap();
             let Plan::Ready(launch) = plan(&locator, plugin, tool, &root).await.unwrap() else {

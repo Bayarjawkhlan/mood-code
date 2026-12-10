@@ -15,7 +15,15 @@ use crate::system::process::{in_own_group, kill_group};
 const LINT_TIMEOUT: Duration = Duration::from_secs(90);
 
 // Linters with no language server, run on save; each maps its JSON report to diagnostics.
-pub const LINTERS: &[&str] = &["golangci-lint", "ktlint", "swiftlint", "phpstan"];
+pub const LINTERS: &[&str] = &[
+    "golangci-lint",
+    "ktlint",
+    "swiftlint",
+    "phpstan",
+    "hadolint",
+    "tflint",
+    "credo",
+];
 
 #[derive(Serialize, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -60,7 +68,36 @@ fn args(tool: &str, root: &Path, file: &Path) -> Vec<String> {
             "--no-interaction".into(),
             file_arg,
         ],
+        "hadolint" => vec![
+            "--format".into(),
+            "json".into(),
+            "--no-fail".into(),
+            file_arg,
+        ],
+        // tflint lints a whole module, so it runs in the file's folder and keeps that file's issues.
+        "tflint" => vec![
+            "--format=json".into(),
+            "--force".into(),
+            "--no-color".into(),
+        ],
+        // Credo is the project's own dependency, run through its `mix`.
+        "credo" => vec![
+            "credo".into(),
+            "--format".into(),
+            "json".into(),
+            "--mute-exit-status".into(),
+            file.strip_prefix(root)
+                .map_or(file_arg, |relative| relative.to_string_lossy().into_owned()),
+        ],
         _ => Vec::new(),
+    }
+}
+
+// The folder a linter runs in and resolves its reported file names against.
+fn working_dir<'a>(tool: &str, root: &'a Path, file: &'a Path) -> &'a Path {
+    match tool {
+        "tflint" => file.parent().unwrap_or(root),
+        _ => root,
     }
 }
 
@@ -121,7 +158,15 @@ struct GolangciPos {
 }
 
 pub fn parse(tool: &str, output: &str, root: &Path, file: &Path) -> AppResult<Vec<LintDiagnostic>> {
-    let start = output.find(['{', '[']).unwrap_or(output.len());
+    // `mix` may print compiler lines before Credo's report, which opens on a line of its own.
+    let start = if tool == "credo" {
+        output
+            .match_indices('{')
+            .find(|(at, _)| *at == 0 || output[..*at].ends_with('\n'))
+            .map_or(output.len(), |(at, _)| at)
+    } else {
+        output.find(['{', '[']).unwrap_or(output.len())
+    };
     let json = output[start..].trim();
     if json.is_empty() {
         return Ok(Vec::new());
@@ -199,6 +244,71 @@ pub fn parse(tool: &str, output: &str, root: &Path, file: &Path) -> AppResult<Ve
                 }
             }
         }
+        "hadolint" => {
+            let report: Value = serde_json::from_str(json)?;
+            for entry in report.as_array().into_iter().flatten() {
+                let Some(line) = number(&entry["line"]) else {
+                    continue;
+                };
+                let level = entry["level"].as_str().unwrap_or_default();
+                found.push(LintDiagnostic {
+                    line,
+                    column: number(&entry["column"]),
+                    severity: if level == "style" {
+                        "info"
+                    } else {
+                        severity(level)
+                    },
+                    message: entry["message"].as_str().unwrap_or_default().to_string(),
+                    code: entry["code"].as_str().map(String::from),
+                });
+            }
+        }
+        "tflint" => {
+            let report: Value = serde_json::from_str(json)?;
+            for issue in report["issues"].as_array().into_iter().flatten() {
+                let range = &issue["range"];
+                let reported = range["filename"].as_str().unwrap_or_default();
+                let Some(line) = number(&range["start"]["line"]) else {
+                    continue;
+                };
+                if !same_file(reported, root, file) {
+                    continue;
+                }
+                found.push(LintDiagnostic {
+                    line,
+                    column: number(&range["start"]["column"]),
+                    severity: severity(issue["rule"]["severity"].as_str().unwrap_or_default()),
+                    message: issue["message"].as_str().unwrap_or_default().to_string(),
+                    code: issue["rule"]["name"].as_str().map(String::from),
+                });
+            }
+        }
+        "credo" => {
+            let report: Value = serde_json::from_str(json)?;
+            for issue in report["issues"].as_array().into_iter().flatten() {
+                let reported = issue["filename"].as_str().unwrap_or_default();
+                let Some(line) = number(&issue["line_no"]) else {
+                    continue;
+                };
+                if !same_file(reported, root, file) {
+                    continue;
+                }
+                let check = issue["check"].as_str().unwrap_or_default();
+                found.push(LintDiagnostic {
+                    line,
+                    column: number(&issue["column"]),
+                    severity: if issue["category"] == "warning" {
+                        "warning"
+                    } else {
+                        "info"
+                    },
+                    message: issue["message"].as_str().unwrap_or_default().to_string(),
+                    code: (!check.is_empty())
+                        .then(|| check.trim_start_matches("Credo.Check.").to_string()),
+                });
+            }
+        }
         _ => {}
     }
     Ok(found)
@@ -254,8 +364,9 @@ pub async fn lint_file(
         }
     };
     let (root, file) = (PathBuf::from(root), PathBuf::from(file));
-    let output = run(&program, &args(tool.id, &root, &file), &root).await?;
-    parse(tool.id, &output, &root, &file)
+    let dir = working_dir(tool.id, &root, &file);
+    let output = run(&program, &args(tool.id, &root, &file), dir).await?;
+    parse(tool.id, &output, dir, &file)
 }
 
 #[cfg(test)]
@@ -308,6 +419,44 @@ mod tests {
         let found = parse("phpstan", phpstan, &root, &php).unwrap();
         assert_eq!(found[0].message, "Undefined variable $x");
         assert_eq!(found[0].line, 5);
+    }
+
+    #[test]
+    fn hadolint_tflint_and_credo_reports_map_to_lines() {
+        let docker = PathBuf::from("/p/Dockerfile");
+        let hadolint = r#"[{"code":"DL3006","column":1,"file":"/p/Dockerfile","level":"warning","line":1,"message":"Always tag the version of an image explicitly"},{"code":"DL3059","column":1,"file":"/p/Dockerfile","level":"style","line":4,"message":"Multiple consecutive RUN instructions"}]"#;
+        let found = parse("hadolint", hadolint, Path::new("/p"), &docker).unwrap();
+        assert_eq!(found[0].code.as_deref(), Some("DL3006"));
+        assert_eq!((found[1].line, found[1].severity), (4, "info"));
+
+        let dir = PathBuf::from("/p/infra");
+        let tf = dir.join("main.tf");
+        assert_eq!(working_dir("tflint", Path::new("/p"), &tf), dir);
+        let tflint = r#"{"issues":[{"rule":{"name":"terraform_unused_declarations","severity":"warning"},"message":"variable \"x\" is declared but not used","range":{"filename":"main.tf","start":{"line":4,"column":1}}},{"rule":{"name":"terraform_typed_variables","severity":"warning"},"message":"other","range":{"filename":"vars.tf","start":{"line":1,"column":1}}}],"errors":[]}"#;
+        let found = parse("tflint", tflint, &dir, &tf).unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(
+            found[0].code.as_deref(),
+            Some("terraform_unused_declarations")
+        );
+        assert_eq!((found[0].line, found[0].column), (4, Some(1)));
+
+        let ex = PathBuf::from("/p/lib/app.ex");
+        let credo = "Compiling 1 file (.ex)\n{\n  \"issues\": [{\"category\": \"readability\", \"check\": \"Credo.Check.Readability.ModuleDoc\", \"column\": 11, \"filename\": \"lib/app.ex\", \"line_no\": 1, \"message\": \"Modules should have a @moduledoc tag.\", \"priority\": 1}, {\"category\": \"warning\", \"check\": \"Credo.Check.Warning.IoInspect\", \"column\": 5, \"filename\": \"lib/app.ex\", \"line_no\": 3, \"message\": \"There should be no calls to `IO.inspect/1`.\", \"priority\": 12}]\n}\n";
+        let found = parse("credo", credo, Path::new("/p"), &ex).unwrap();
+        assert_eq!(found[0].code.as_deref(), Some("Readability.ModuleDoc"));
+        assert_eq!(found[0].severity, "info");
+        assert_eq!((found[1].line, found[1].severity), (3, "warning"));
+        assert!(
+            parse(
+                "credo",
+                "** (Mix) The task \"credo\" could not be found",
+                Path::new("/p"),
+                &ex
+            )
+            .unwrap()
+            .is_empty()
+        );
     }
 
     #[test]

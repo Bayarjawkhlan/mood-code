@@ -44,7 +44,7 @@ pub struct ToolInfo {
     name: &'static str,
     roles: &'static [Role],
     kind: Kind,
-    // None when there is no build for this Mac.
+    // None when there is no build for this platform.
     size: Option<u64>,
     version: Option<String>,
     needs: Option<Needs>,
@@ -257,7 +257,7 @@ pub(crate) async fn install_tool(
     match &tool.install {
         Install::Download(download) => {
             let release = download.release().ok_or_else(|| {
-                AppError::msg(format!("{} has no build for this Mac.", tool.name))
+                AppError::msg(format!("{} has no build for this computer.", tool.name))
             })?;
             download::install(&root, release, on_progress).await?;
         }

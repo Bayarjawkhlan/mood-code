@@ -1238,7 +1238,7 @@ msgstr "Ein Zeitplan lässt einen Agenten zu festen Zeiten selbstständig laufen
 msgid "A script or executable file. An agent may run it when it uses this skill."
 msgstr "Ein Skript oder eine ausführbare Datei. Ein Agent kann sie ausführen, wenn er diesen Skill nutzt."
 
-#: src/features/plugins/constants.ts:69
+#: src/features/plugins/constants.ts:87
 msgid "A small, quiet set of file and folder icons."
 msgstr "Ein kleiner, ruhiger Satz Datei- und Ordnersymbole."
 
@@ -2460,7 +2460,7 @@ msgstr "Worktree-Ordner wählen"
 msgid "Choose…"
 msgstr "Wählen…"
 
-#: src/features/plugins/constants.ts:48
+#: src/features/plugins/constants.ts:66
 msgid "clang-format, and clangd with clang-tidy checks."
 msgstr "clang-format und clangd mit clang-tidy-Prüfungen."
 
@@ -3566,7 +3566,7 @@ msgstr "Branch wird erstellt…"
 msgid "Cron pattern"
 msgstr "Cron-Muster"
 
-#: src/features/plugins/constants.ts:49
+#: src/features/plugins/constants.ts:67
 msgid "CSharpier and csharp-ls, installed with dotnet."
 msgstr "CSharpier und csharp-ls, installiert mit dotnet."
 
@@ -3669,9 +3669,9 @@ msgstr "Gefahrenbereich"
 msgid "Dark"
 msgstr "Dunkel"
 
-#: src/features/plugins/constants.ts:54
-msgid "dart format and the Dart analysis server."
-msgstr "dart format und der Dart-Analyseserver."
+#: src/features/plugins/constants.ts:72
+msgid "dart format and the Dart analysis server, both from your Dart or Flutter SDK."
+msgstr "dart format und der Dart-Analyseserver, beide aus deinem Dart- oder Flutter-SDK."
 
 #: src/features/workspace/constants.ts:95
 msgid "Database"
@@ -4064,9 +4064,9 @@ msgstr "Zeigt die mobile Seitenleiste an."
 msgid "Dock badge"
 msgstr "Dock-Kennzeichen"
 
-#: src/features/plugins/constants.ts:67
-msgid "dockerfile-language-server and hadolint."
-msgstr "dockerfile-language-server und hadolint."
+#: src/features/plugins/constants.ts:85
+msgid "dockerfile-language-server for errors and hovers, and hadolint on save."
+msgstr "dockerfile-language-server für Fehler und Hover-Infos sowie hadolint beim Speichern."
 
 #: src/features/workspace/constants.ts:101
 msgid "Docs"
@@ -4749,7 +4749,7 @@ msgstr "Formatierer, Sprachserver und Linter sind jetzt auf der Plugins-Seite, e
 msgid "Formatting {file} was stopped after {seconds} s."
 msgstr "Das Formatieren von {file} wurde nach {seconds} s abgebrochen."
 
-#: src/features/plugins/constants.ts:42
+#: src/features/plugins/constants.ts:60
 msgid "Formatting, type errors, hovers and Go to Definition for TypeScript and JavaScript."
 msgstr "Formatierung, Typfehler, Hover-Infos und Gehe zu Definition für TypeScript und JavaScript."
 
@@ -5002,11 +5002,11 @@ msgstr "Zu Thread {position}"
 msgid "Go to Workspace"
 msgstr "Zum Arbeitsbereich"
 
-#: src/features/plugins/constants.ts:44
+#: src/features/plugins/constants.ts:62
 msgid "gofmt, gopls for errors and definitions, and golangci-lint on save."
 msgstr "gofmt, gopls für Fehler und Definitionen und golangci-lint beim Speichern."
 
-#: src/features/plugins/constants.ts:46
+#: src/features/plugins/constants.ts:64
 msgid "google-java-format and the Eclipse language server."
 msgstr "google-java-format und der Eclipse-Sprachserver."
 
@@ -5789,7 +5789,7 @@ msgstr "Terminal beenden"
 msgid "Kind"
 msgstr "Art"
 
-#: src/features/plugins/constants.ts:47
+#: src/features/plugins/constants.ts:65
 msgid "ktlint formats and lints; JetBrains’ Kotlin LSP for errors and definitions."
 msgstr "ktlint formatiert und prüft; das Kotlin LSP von JetBrains liefert Fehler und Definitionen."
 
@@ -6280,9 +6280,9 @@ msgstr "Fehlt"
 msgid "Missing {path}"
 msgstr "{path} fehlt"
 
-#: src/features/plugins/constants.ts:56
-msgid "mix format, ElixirLS and Credo."
-msgstr "mix format, ElixirLS und Credo."
+#: src/features/plugins/constants.ts:74
+msgid "mix format, the Expert language server, and Credo on save when the project uses it."
+msgstr "mix format, der Sprachserver Expert sowie Credo beim Speichern, wenn das Projekt es nutzt."
 
 #: src/features/workspace/constants.ts:93
 msgid "Mobile app"
@@ -7711,9 +7711,9 @@ msgstr "oder Datei importieren"
 msgid "Orange"
 msgstr "Orange"
 
-#: src/features/plugins/constants.ts:59
-msgid "Ormolu and haskell-language-server."
-msgstr "Ormolu und haskell-language-server."
+#: src/features/plugins/constants.ts:77
+msgid "Ormolu, and haskell-language-server installed with GHCup."
+msgstr "Ormolu und haskell-language-server, mit GHCup installiert."
 
 #: src/features/simulators/utils.ts:173
 msgid "Other"
@@ -7929,7 +7929,7 @@ msgstr "Telefonzugriff…"
 msgid "Phone and desktop access was off in Mood Code on {0}. It is now on there, for this computer only (SSH): Settings → Devices → Allow mobile connections."
 msgstr "Der Zugriff für Telefone und Desktops war in Mood Code auf {0} aus. Er ist dort jetzt an, nur für diesen Computer (SSH): Einstellungen → Geräte → Mobile Verbindungen erlauben."
 
-#: src/features/plugins/constants.ts:52
+#: src/features/plugins/constants.ts:70
 msgid "PHP CS Fixer, Intelephense, and PHPStan on save."
 msgstr "PHP CS Fixer, Intelephense und PHPStan beim Speichern."
 
@@ -8048,19 +8048,19 @@ msgstr "Tasten drücken…"
 msgid "Press keys… (Backspace clears)"
 msgstr "Tasten drücken… (Backspace löscht)"
 
-#: src/features/plugins/constants.ts:65
-msgid "Prettier and marksman."
-msgstr "Prettier und marksman."
+#: src/features/plugins/constants.ts:83
+msgid "Prettier, and marksman for links, headings and Go to Definition."
+msgstr "Prettier und marksman für Links, Überschriften und Gehe zu Definition."
 
-#: src/features/plugins/constants.ts:61
+#: src/features/plugins/constants.ts:79
 msgid "Prettier, and the HTML and CSS language servers for errors, hovers and completions."
 msgstr "Prettier und die Sprachserver für HTML und CSS für Fehler, Hover-Infos und Vervollständigungen."
 
-#: src/features/plugins/constants.ts:62
+#: src/features/plugins/constants.ts:80
 msgid "Prettier, and the JSON language server with schemas for common config files."
 msgstr "Prettier und der JSON-Sprachserver mit Schemas für gängige Konfigurationsdateien."
 
-#: src/features/plugins/constants.ts:63
+#: src/features/plugins/constants.ts:81
 msgid "Prettier, and yaml-language-server with schemas for GitHub workflows, Compose and more."
 msgstr "Prettier und yaml-language-server mit Schemas für GitHub-Workflows, Compose und mehr."
 
@@ -9012,11 +9012,11 @@ msgstr "Auf den Anfang zurücksetzen?"
 msgid "Roll back to start…"
 msgstr "Auf den Anfang zurücksetzen…"
 
-#: src/features/plugins/constants.ts:51
+#: src/features/plugins/constants.ts:69
 msgid "RuboCop formats and lints; ruby-lsp for errors and definitions."
 msgstr "RuboCop formatiert und prüft; ruby-lsp liefert Fehler und Definitionen."
 
-#: src/features/plugins/constants.ts:43
+#: src/features/plugins/constants.ts:61
 msgid "Ruff formats and lints; pyright checks types and finds definitions."
 msgstr "Ruff formatiert und prüft; pyright prüft Typen und findet Definitionen."
 
@@ -9154,7 +9154,7 @@ msgstr "Läuft nur, wenn du auf „Jetzt ausführen“ drückst."
 msgid "Runtime"
 msgstr "Laufzeit"
 
-#: src/features/plugins/constants.ts:45
+#: src/features/plugins/constants.ts:63
 msgid "rustfmt, rust-analyzer for errors and definitions, and clippy warnings."
 msgstr "rustfmt, rust-analyzer für Fehler und Definitionen und clippy-Warnungen."
 
@@ -9213,9 +9213,9 @@ msgstr "Gespeicherte Prompts wurden entfernt"
 msgid "Saved to memory: {label}"
 msgstr "Im Gedächtnis gespeichert: {label}"
 
-#: src/features/plugins/constants.ts:58
-msgid "scalafmt and Metals."
-msgstr "scalafmt und Metals."
+#: src/features/plugins/constants.ts:76
+msgid "scalafmt, and Metals installed with Coursier."
+msgstr "scalafmt und Metals, mit Coursier installiert."
 
 #: src/features/settings/constants.ts:863
 msgid "Scales text and spacing across the app. 14 is the standard size."
@@ -9661,7 +9661,7 @@ msgstr "Geteilt (.agents)"
 msgid "Shell"
 msgstr "Shell"
 
-#: src/features/plugins/constants.ts:53
+#: src/features/plugins/constants.ts:71
 msgid "shfmt, bash-language-server and ShellCheck."
 msgstr "shfmt, bash-language-server und ShellCheck."
 
@@ -10032,7 +10032,7 @@ msgstr "Zurückgestellt bis {snoozedAt}. Mit dem Senden eines Prompts kommt er z
 msgid "Soft"
 msgstr "Sanft"
 
-#: src/features/plugins/constants.ts:68
+#: src/features/plugins/constants.ts:86
 msgid "Soft pastel file and folder icons, Mocha on dark themes and Latte on light ones."
 msgstr "Sanfte Pastell-Symbole für Dateien und Ordner, Mocha bei dunklen und Latte bei hellen Designs."
 
@@ -10126,9 +10126,9 @@ msgstr "Terminal teilen"
 msgid "Split Terminal"
 msgstr "Terminal teilen"
 
-#: src/features/plugins/constants.ts:60
-msgid "sql-formatter and sqls."
-msgstr "sql-formatter und sqls."
+#: src/features/plugins/constants.ts:78
+msgid "sql-formatter, and sqls for completions."
+msgstr "sql-formatter und sqls für Vervollständigungen."
 
 #: src/features/pull-requests/constants.ts:73
 msgid "Squash and merge"
@@ -10338,9 +10338,9 @@ msgstr "studio.local"
 msgid "studio.local or 192.168.1.20:47321"
 msgstr "studio.local oder 192.168.1.20:47321"
 
-#: src/features/plugins/constants.ts:55
-msgid "StyLua and lua-language-server."
-msgstr "StyLua und lua-language-server."
+#: src/features/plugins/constants.ts:73
+msgid "StyLua, and lua-language-server for errors, hovers and completions."
+msgstr "StyLua und lua-language-server für Fehler, Hover-Infos und Vervollständigungen."
 
 #: src/features/settings/constants.ts:430
 msgid "Sub-thread depth"
@@ -10399,7 +10399,7 @@ msgstr "Beaufsichtigt"
 msgid "Supported providers approve routine actions; others still ask."
 msgstr "Unterstützte Anbieter genehmigen Routineaktionen; andere fragen weiterhin nach."
 
-#: src/features/plugins/constants.ts:50
+#: src/features/plugins/constants.ts:68
 msgid "swift-format and sourcekit-lsp from Xcode, and SwiftLint on save."
 msgstr "swift-format und sourcekit-lsp aus Xcode und SwiftLint beim Speichern."
 
@@ -10485,9 +10485,9 @@ msgstr "„Nur Tailscale“ nimmt nur Telefone in deinem Tailnet an und ignorier
 msgid "Tap"
 msgstr "Tippen"
 
-#: src/features/plugins/constants.ts:64
-msgid "Taplo, for formatting and errors."
-msgstr "Taplo für Formatierung und Fehler."
+#: src/features/plugins/constants.ts:82
+msgid "Taplo, for formatting, errors and hovers."
+msgstr "Taplo für Formatierung, Fehler und Hover-Infos."
 
 #: src/features/workspace/constants.ts:33
 msgid "Teal"
@@ -10547,9 +10547,9 @@ msgstr "Terminals"
 msgid "Terminals and their running commands are closed."
 msgstr "Terminals und ihre laufenden Befehle werden geschlossen."
 
-#: src/features/plugins/constants.ts:66
-msgid "terraform fmt, terraform-ls and tflint."
-msgstr "terraform fmt, terraform-ls und tflint."
+#: src/features/plugins/constants.ts:84
+msgid "terraform fmt, terraform-ls for errors and hovers, and TFLint on save."
+msgstr "terraform fmt, terraform-ls für Fehler und Hover-Infos sowie TFLint beim Speichern."
 
 #: src/features/scripts/constants.ts:6
 #: src/features/settings/components/microphone-select.tsx:119
@@ -10684,7 +10684,7 @@ msgstr "Der Chat geht auf den Stand vor deinem ersten Prompt zurück, der wieder
 msgid "The chat was rewound, but the files could not be restored"
 msgstr "Der Chat wurde zurückgespult, aber die Dateien konnten nicht wiederhergestellt werden"
 
-#: src/features/plugins/constants.ts:71
+#: src/features/plugins/constants.ts:89
 msgid "The classic Seti UI icons."
 msgstr "Die klassischen Seti-UI-Symbole."
 
@@ -10780,7 +10780,7 @@ msgstr "Der Sprachserver wurde beendet."
 msgid "The language you dictate in. Detecting it works, but naming it is faster and more accurate."
 msgstr "Die Sprache, in der du diktierst. Automatische Erkennung funktioniert, aber die Sprache anzugeben ist schneller und genauer."
 
-#: src/features/plugins/constants.ts:70
+#: src/features/plugins/constants.ts:88
 msgid "The long-standing VS Code icon set, with icons for almost every file type."
 msgstr "Der bewährte VS-Code-Symbolsatz mit Symbolen für fast jeden Dateityp."
 
@@ -12085,9 +12085,9 @@ msgstr "Dein gespeicherter Zustand konnte nicht gelesen werden, daher startet Mo
 msgid "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen werden, daher startet Mood Code neu. Die alte Datei bleibt als {backup} erhalten."
 
-#: src/features/plugins/constants.ts:57
-msgid "zig fmt and ZLS."
-msgstr "zig fmt und ZLS."
+#: src/features/plugins/constants.ts:75
+msgid "zig fmt from your Zig install, and ZLS for errors and hovers."
+msgstr "zig fmt aus deiner Zig-Installation und ZLS für Fehler und Hover-Infos."
 
 #: src/features/menu-bar/constants.ts:27
 msgid "Zoom"

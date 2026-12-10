@@ -53,8 +53,31 @@ const LANGUAGE_IDS: Record<string, string> = {
   json: 'json',
   jsonc: 'jsonc',
   yml: 'yaml',
-  yaml: 'yaml'
+  yaml: 'yaml',
+  dart: 'dart',
+  lua: 'lua',
+  ex: 'elixir',
+  exs: 'elixir',
+  zig: 'zig',
+  scala: 'scala',
+  sc: 'scala',
+  sbt: 'scala',
+  hs: 'haskell',
+  lhs: 'lhaskell',
+  sql: 'sql',
+  toml: 'toml',
+  md: 'markdown',
+  markdown: 'markdown',
+  tf: 'terraform',
+  tfvars: 'terraform-vars',
+  dockerfile: 'dockerfile'
 }
+
+// Files named for their language, with no extension to tell it.
+const LANGUAGE_NAMES = new Map([
+  ['Dockerfile', 'dockerfile'],
+  ['Containerfile', 'dockerfile']
+])
 
 // JSON files whose tools accept comments; as plain `json` every comment in them would be an error.
 const JSONC_NAMES = new Set([
@@ -80,6 +103,8 @@ const isJsonc = (path: string, name: string) =>
 export const languageIdOf = (path: string) => {
   const name = path.slice(path.lastIndexOf('/') + 1)
   if (isJsonc(path, name)) return 'jsonc'
+  const named = LANGUAGE_NAMES.get(name)
+  if (named) return named
   const dot = name.lastIndexOf('.')
   return dot > 0 ? (LANGUAGE_IDS[name.slice(dot + 1).toLowerCase()] ?? null) : null
 }

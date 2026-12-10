@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 
 use super::prettier::{PRETTIER_EXTENSIONS, project_dirs};
 
+pub const SCALAFMT_DEFAULT_CONFIG: &str = "version = 3.11.5\nrunner.dialect = scala3";
+
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
 #[serde(rename_all = "camelCase")]
 pub enum Tool {
@@ -20,10 +22,19 @@ pub enum Tool {
     Shfmt,
     Rubocop,
     PhpCsFixer,
+    DartFormat,
+    Stylua,
+    MixFormat,
+    ZigFmt,
+    Scalafmt,
+    Ormolu,
+    SqlFormatter,
+    Taplo,
+    TerraformFmt,
 }
 
 #[cfg(test)]
-pub const TOOLS: [Tool; 12] = [
+pub const TOOLS: [Tool; 21] = [
     Tool::Prettier,
     Tool::Ruff,
     Tool::Rustfmt,
@@ -36,6 +47,15 @@ pub const TOOLS: [Tool; 12] = [
     Tool::Shfmt,
     Tool::Rubocop,
     Tool::PhpCsFixer,
+    Tool::DartFormat,
+    Tool::Stylua,
+    Tool::MixFormat,
+    Tool::ZigFmt,
+    Tool::Scalafmt,
+    Tool::Ormolu,
+    Tool::SqlFormatter,
+    Tool::Taplo,
+    Tool::TerraformFmt,
 ];
 
 impl Tool {
@@ -53,6 +73,15 @@ impl Tool {
             Self::Shfmt => "shfmt",
             Self::Rubocop => "RuboCop",
             Self::PhpCsFixer => "PHP CS Fixer",
+            Self::DartFormat => "dart format",
+            Self::Stylua => "StyLua",
+            Self::MixFormat => "mix format",
+            Self::ZigFmt => "zig fmt",
+            Self::Scalafmt => "scalafmt",
+            Self::Ormolu => "Ormolu",
+            Self::SqlFormatter => "sql-formatter",
+            Self::Taplo => "Taplo",
+            Self::TerraformFmt => "terraform fmt",
         }
     }
 
@@ -71,11 +100,20 @@ impl Tool {
             Self::Shfmt => ("shell", "shfmt"),
             Self::Rubocop => ("ruby", "rubocop"),
             Self::PhpCsFixer => ("php", "php-cs-fixer"),
+            Self::DartFormat => ("dart", "dart-format"),
+            Self::Stylua => ("lua", "stylua"),
+            Self::MixFormat => ("elixir", "mix-format"),
+            Self::ZigFmt => ("zig", "zig-fmt"),
+            Self::Scalafmt => ("scala", "scalafmt"),
+            Self::Ormolu => ("haskell", "ormolu"),
+            Self::SqlFormatter => ("sql", "sql-formatter"),
+            Self::Taplo => ("toml", "taplo"),
+            Self::TerraformFmt => ("terraform", "terraform-fmt"),
         }
     }
 
     // The plugin whose choice decides whether this tool formats `path`. Prettier belongs to each installable plugin
-    // that lists it for its file types, and to TypeScript/JavaScript for the rest (Markdown until its plugin ships).
+    // that lists it for its file types, and to TypeScript/JavaScript for the rest.
     pub fn owner(self, path: &Path) -> &'static str {
         let (plugin, tool) = self.plugin_tool();
         if self != Self::Prettier {
@@ -108,6 +146,15 @@ impl Tool {
             "sh" | "bash" | "bats" | "ksh" | "mksh" => Some(Self::Shfmt),
             "rb" | "rake" | "gemspec" | "ru" => Some(Self::Rubocop),
             "php" => Some(Self::PhpCsFixer),
+            "dart" => Some(Self::DartFormat),
+            "lua" => Some(Self::Stylua),
+            "ex" | "exs" => Some(Self::MixFormat),
+            "zig" => Some(Self::ZigFmt),
+            "scala" | "sc" | "sbt" => Some(Self::Scalafmt),
+            "hs" => Some(Self::Ormolu),
+            "sql" => Some(Self::SqlFormatter),
+            "toml" => Some(Self::Taplo),
+            "tf" | "tfvars" => Some(Self::TerraformFmt),
             _ => None,
         }
     }
@@ -166,6 +213,27 @@ impl Tool {
                 "--using-cache=no".into(),
                 "-".into(),
             ],
+            Self::DartFormat => vec!["format".into(), "--stdin-name".into(), file],
+            Self::Stylua => vec!["--stdin-filepath".into(), file, "-".into()],
+            Self::MixFormat => vec!["format".into(), "--stdin-filename".into(), file, "-".into()],
+            Self::ZigFmt => vec!["fmt".into(), "--stdin".into()],
+            Self::Scalafmt => {
+                let mut args: Vec<OsString> = vec![
+                    "--stdin".into(),
+                    "--assume-filename".into(),
+                    file,
+                    "--quiet".into(),
+                ];
+                // The native scalafmt refuses to run without a config naming its own version.
+                if !project_dirs(root, path).any(|dir| dir.join(".scalafmt.conf").is_file()) {
+                    args.extend(["--config-str".into(), SCALAFMT_DEFAULT_CONFIG.into()]);
+                }
+                args
+            }
+            Self::Ormolu => vec!["--stdin-input-file".into(), file],
+            Self::SqlFormatter => Vec::new(),
+            Self::Taplo => vec!["fmt".into(), "--stdin-filepath".into(), file, "-".into()],
+            Self::TerraformFmt => vec!["fmt".into(), "-no-color".into(), "-".into()],
         }
     }
 }
@@ -298,6 +366,21 @@ mod tests {
             ("sh", Some(Tool::Shfmt)),
             ("rb", Some(Tool::Rubocop)),
             ("php", Some(Tool::PhpCsFixer)),
+            ("dart", Some(Tool::DartFormat)),
+            ("lua", Some(Tool::Stylua)),
+            ("ex", Some(Tool::MixFormat)),
+            ("exs", Some(Tool::MixFormat)),
+            ("zig", Some(Tool::ZigFmt)),
+            ("scala", Some(Tool::Scalafmt)),
+            ("sbt", Some(Tool::Scalafmt)),
+            ("hs", Some(Tool::Ormolu)),
+            ("sql", Some(Tool::SqlFormatter)),
+            ("toml", Some(Tool::Taplo)),
+            ("tf", Some(Tool::TerraformFmt)),
+            ("tfvars", Some(Tool::TerraformFmt)),
+            ("md", Some(Tool::Prettier)),
+            ("markdown", Some(Tool::Prettier)),
+            ("dockerfile", None),
             ("txt", None),
             ("", None),
         ];
@@ -334,6 +417,28 @@ mod tests {
                     .contains(&crate::plugins::catalog::Role::Formatter)
             );
         }
+    }
+
+    #[test]
+    fn scalafmt_gets_a_config_only_when_the_project_has_none() {
+        let project = Project::new();
+        let file = project.root().join("src/Main.scala");
+        let has_default = |args: Vec<OsString>| args.contains(&SCALAFMT_DEFAULT_CONFIG.into());
+        assert!(has_default(Tool::Scalafmt.args(project.root(), &file)));
+        project.write(".scalafmt.conf", "version = 3.11.5\n");
+        assert!(!has_default(Tool::Scalafmt.args(project.root(), &file)));
+    }
+
+    #[test]
+    fn scalafmt_default_config_names_the_pinned_version() {
+        let plugin = crate::plugins::catalog::plugin("scala").unwrap();
+        let crate::plugins::catalog::Install::Download(download) =
+            &plugin.tool("scalafmt").unwrap().install
+        else {
+            panic!("scalafmt is not downloaded");
+        };
+        let version = download.releases().next().unwrap().version;
+        assert!(SCALAFMT_DEFAULT_CONFIG.starts_with(&format!("version = {version}\n")));
     }
 
     #[test]

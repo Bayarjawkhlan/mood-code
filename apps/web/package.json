@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "licenses": "node scripts/licenses.ts",
     "shots:seed": "node scripts/shots/seed.ts",
-    "shots:encode": "node scripts/shots/encode.ts"
+    "shots:encode": "node scripts/shots/encode.ts",
+    "og": "node scripts/og/render.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",

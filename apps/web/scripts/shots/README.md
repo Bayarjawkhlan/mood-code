@@ -66,5 +66,7 @@ pnpm --filter @mood-code/web shots:encode hero      # one shot
 It cuts a desktop capture to the window's opaque pixels (the site draws its own border and shadow), applies the shot's
 `crop` or `narrow` box from `shots.json` in window points, and writes `public/shots/<id>-1x|2x.avif|webp` at the shot's
 display width and twice it. `src/data/shot-manifest.json` records each shot's size, corner radius, version and the
-desktop app version; `pnpm release` reads that app version and says when a release is ahead of the shots. Encoding
-`hero` also writes the share image `public/og.jpg`. Commit the encoded files and the manifest, not the captures.
+desktop app version; `pnpm release` reads that app version and says when a release is ahead of the shots. After
+encoding `hero`, run `pnpm --filter @mood-code/web og` to redraw the share image `public/og.jpg` from
+`scripts/og/card.html` (needs Google Chrome, or `CHROME` set to its binary). Commit the encoded files, the manifest and
+`og.jpg`, not the captures.

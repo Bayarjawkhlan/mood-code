@@ -123,13 +123,6 @@ for (const id of ids) {
     if (shot.narrow) {
       entry.narrow = await write(`${id}-narrow`, await cropOf(window.png, shot.narrow.crop), shot.narrow.display)
     }
-    if (id === 'hero') {
-      await sharp(window.png)
-        .flatten({ background: '#000000' })
-        .resize({ width: 1200, height: 630, fit: 'cover', position: 'top' })
-        .jpeg({ quality: 86, mozjpeg: true })
-        .toFile(join(web, 'public', 'og.jpg'))
-    }
   }
 
   manifest[id] = entry

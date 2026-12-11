@@ -24,6 +24,8 @@ const fontPreload = `<link rel="preload" href="/assets/${font}" as="font" type="
 const escape = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
+const OG_ALT = 'Mood Code: your coding agents in one window, shown over the app with threads, chat and Git side by side'
+
 // Cloudflare Pages serves `download.html` at `/download` without a trailing-slash redirect; `vite preview` does too.
 const fileFor = (route: string) => (route === '/' ? 'index.html' : `${route.slice(1)}.html`)
 
@@ -41,12 +43,26 @@ for (const route of server.ROUTES) {
     `<meta property="og:title" content="${escape(title)}" />`,
     `<meta property="og:description" content="${escape(description)}" />`,
     `<meta property="og:type" content="website" />`,
+    `<meta property="og:site_name" content="Mood Code" />`,
     fontPreload,
     ...(SITE_URL
       ? [
           `<meta property="og:image" content="${SITE_URL}/og.jpg" />`,
+          `<meta property="og:image:type" content="image/jpeg" />`,
+          `<meta property="og:image:width" content="1200" />`,
+          `<meta property="og:image:height" content="630" />`,
+          `<meta property="og:image:alt" content="${OG_ALT}" />`,
           `<meta name="twitter:card" content="summary_large_image" />`,
-          ...(isNotFound ? [] : [`<link rel="canonical" href="${SITE_URL}${route}" />`])
+          `<meta name="twitter:title" content="${escape(title)}" />`,
+          `<meta name="twitter:description" content="${escape(description)}" />`,
+          `<meta name="twitter:image" content="${SITE_URL}/og.jpg" />`,
+          `<meta name="twitter:image:alt" content="${OG_ALT}" />`,
+          ...(isNotFound
+            ? []
+            : [
+                `<meta property="og:url" content="${SITE_URL}${route}" />`,
+                `<link rel="canonical" href="${SITE_URL}${route}" />`
+              ])
         ]
       : []),
     ...(hints ? [hints] : [])

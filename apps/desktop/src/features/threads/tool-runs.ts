@@ -1,5 +1,5 @@
 import { plural, t } from '@lingui/core/macro'
-import { runParts, toolCallInfo } from '@mood-code/protocol/tools'
+import { isLargeMessage, runParts, splitWork, toolCallInfo } from '@mood-code/protocol/tools'
 import type { RunPart, ToolCallInfo } from '@mood-code/protocol/tools'
 import { simulatorCall } from '@/features/simulators/tool-call'
 import type { ChatItem, SubThread, ThinkingItem, ToolItem, UserItem } from '@/features/workspace/types'
@@ -95,6 +95,8 @@ const turnsOf = (items: ReadonlyArray<ChatItem>) => {
 // Only notices and memory lines may follow the final reply; anything else means the turn has no clear answer.
 const AFTER_REPLY: ReadonlySet<ChatItem['kind']> = new Set(['notice', 'memory', 'threadResult', 'handoff'])
 
+const isLargeReply = (item: ChatItem) => item.kind === 'assistant' && isLargeMessage(item.text)
+
 type WorkSplit = { work: Array<ChatItem>; rest: Array<ChatItem> }
 
 // What folds under "Worked for…": the running turn, a failed one and one that asked the user something stay open.
@@ -133,17 +135,22 @@ export const transcriptRows = (
     const prompt = turn.prompt
     const split = workSplit(turn, isRunning && index === turns.length - 1)
     if (!split || !prompt) return segmentRows(prompt ? [prompt, ...turn.items] : turn.items, byId)
-    return [
-      ...segmentRows([prompt], byId),
-      {
-        kind: 'work' as const,
-        id: `work-${prompt.id}`,
-        durationMs: prompt.turn?.durationMs ?? null,
-        costUsd: prompt.turn?.costUsd ?? null,
-        rows: segmentRows(split.work, byId)
-      },
-      ...segmentRows(split.rest, byId)
-    ]
+    let isFirstFold = true
+    const work = splitWork(split.work, isLargeReply).flatMap((piece): Array<TranscriptRow> => {
+      if (piece.kind === 'open') return segmentRows([piece.item], byId)
+      const isFirst = isFirstFold
+      isFirstFold = false
+      return [
+        {
+          kind: 'work',
+          id: isFirst ? `work-${prompt.id}` : `work-${piece.items[0]?.id}`,
+          durationMs: isFirst ? (prompt.turn?.durationMs ?? null) : null,
+          costUsd: isFirst ? (prompt.turn?.costUsd ?? null) : null,
+          rows: segmentRows(piece.items, byId)
+        }
+      ]
+    })
+    return [...segmentRows([prompt], byId), ...work, ...segmentRows(split.rest, byId)]
   })
 }
 

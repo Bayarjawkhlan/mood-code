@@ -1,5 +1,6 @@
 import { msg, plural } from '@lingui/core/macro'
 import type { ChatItemView, SubThreadStatus, SubThreadView } from '@mood-code/protocol'
+import { isLargeMessage, splitWork } from '@mood-code/protocol/tools'
 
 import type { Translate } from '@/locales/i18n'
 
@@ -42,19 +43,29 @@ function segmentRows(items: readonly ChatItemView[]): ChatRow[] {
   return rows
 }
 
+const isLargeReply = (item: ChatItemView) => item.kind === 'assistant' && isLargeMessage(item.text)
+
 // The desktop marks a prompt whose finished turn folds; everything before the turn's last reply goes under it.
 function turnRows(prompt: ChatItemView | null, items: readonly ChatItemView[]): ChatRow[] {
   const fold = prompt?.kind === 'user' ? prompt.workFold : undefined
   const head = prompt ? segmentRows([prompt]) : []
   const reply = items.findLastIndex((item) => item.kind === 'assistant')
   if (!prompt || !fold || reply <= 0) return [...head, ...segmentRows(items)]
-  const work: ChatRow = {
-    kind: 'work',
-    id: `work-${prompt.id}`,
-    durationMs: fold.durationMs ?? null,
-    rows: segmentRows(items.slice(0, reply))
-  }
-  return [...head, work, ...segmentRows(items.slice(reply))]
+  let isFirstFold = true
+  const work = splitWork(items.slice(0, reply), isLargeReply).flatMap((piece): ChatRow[] => {
+    if (piece.kind === 'open') return segmentRows([piece.item])
+    const isFirst = isFirstFold
+    isFirstFold = false
+    return [
+      {
+        kind: 'work',
+        id: isFirst ? `work-${prompt.id}` : `work-${piece.items[0]?.id}`,
+        durationMs: isFirst ? (fold.durationMs ?? null) : null,
+        rows: segmentRows(piece.items)
+      }
+    ]
+  })
+  return [...head, ...work, ...segmentRows(items.slice(reply))]
 }
 
 // Takes and returns the inverted list's order, newest first; rows inside a run, group or fold are oldest first.

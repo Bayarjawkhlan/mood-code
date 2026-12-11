@@ -139,8 +139,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   search clickable paths, an MCP call pretty JSON. MCP servers show their name and, for about 70 well-known ones,
   their Simple Icons logo, else a plug. The agent's thinking (Claude, Codex, OpenCode, ACP agents) shows as dimmed
   "Thought" rows. A finished turn folds everything before its final reply under "Worked for 1m 36s" (with its cost
-  when known); the running turn and a turn that failed or asked a question stay open. Simulator tool calls keep their
-  card. The phone app shows the same runs, rows, thoughts and fold, with a plug icon for every MCP server.
+  when known), but a large in-between message such as a table stays open; the running turn and a turn that failed or
+  asked a question stay open. Simulator tool calls keep their card. The phone app shows the same runs, rows, thoughts
+  and fold, with a plug icon for every MCP server.
 - **Questions and approvals**: when the agent asks multiple-choice questions (Claude's `AskUserQuestion`, Codex's
   `request_user_input`) or asks before a tool runs, a panel takes the composer's place: one question at a time with
   numbered options (click or press the number), an own-answer box, a `1/n` dropdown to jump back and change an answer,

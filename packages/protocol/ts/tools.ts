@@ -291,3 +291,22 @@ export const prettyJson = (output: string): string => {
 }
 
 export const exitCodeOf = (output: string): string | null => /exit code:?\s*(-?\d+)/i.exec(output)?.[1] ?? null
+
+const TABLE_RULE = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/m
+
+// A mid-turn message this big is usually a result the user asked for, not narration, so the work fold leaves it open.
+export const isLargeMessage = (text: string): boolean =>
+  text.length >= 600 || TABLE_RULE.test(text) || text.split('\n').filter((line) => line.trim() !== '').length >= 8
+
+export type WorkPiece<T> = { kind: 'fold'; items: Array<T> } | { kind: 'open'; item: T }
+
+export const splitWork = <T>(items: ReadonlyArray<T>, isOpen: (item: T) => boolean): Array<WorkPiece<T>> => {
+  const pieces: Array<WorkPiece<T>> = []
+  for (const item of items) {
+    const last = pieces.at(-1)
+    if (isOpen(item)) pieces.push({ kind: 'open', item })
+    else if (last?.kind === 'fold') last.items.push(item)
+    else pieces.push({ kind: 'fold', items: [item] })
+  }
+  return pieces
+}

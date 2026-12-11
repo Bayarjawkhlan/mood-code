@@ -45,23 +45,23 @@ msgstr "{branch} · {changed} geändert · noch nicht gepusht"
 msgid "{branch} · {count} changed"
 msgstr "{branch} · {count} geändert"
 
-#: src/features/chat/utils.ts:102
+#: src/features/chat/utils.ts:113
 msgid "{count, plural, one {# done} other {# done}}"
 msgstr "{count, plural, one {# fertig} other {# fertig}}"
 
-#: src/features/chat/utils.ts:104
+#: src/features/chat/utils.ts:115
 msgid "{count, plural, one {# failed} other {# failed}}"
 msgstr "{count, plural, one {# fehlgeschlagen} other {# fehlgeschlagen}}"
 
-#: src/features/chat/utils.ts:106
+#: src/features/chat/utils.ts:117
 msgid "{count, plural, one {# stopped} other {# stopped}}"
 msgstr "{count, plural, one {# gestoppt} other {# gestoppt}}"
 
-#: src/features/chat/utils.ts:111
+#: src/features/chat/utils.ts:122
 msgid "{count, plural, one {# subagent} other {# subagents}}"
 msgstr "{count, plural, one {# Subagent} other {# Subagenten}}"
 
-#: src/features/chat/utils.ts:100
+#: src/features/chat/utils.ts:111
 msgid "{count, plural, one {# working} other {# working}}"
 msgstr "{count, plural, one {# arbeitet} other {# arbeiten}}"
 
@@ -155,7 +155,7 @@ msgstr "{hours} Std. {rest} Min."
 msgid "{imageCount, plural, one {# image} other {# images}}"
 msgstr "{imageCount, plural, one {# Bild} other {# Bilder}}"
 
-#: src/features/chat/utils.ts:119
+#: src/features/chat/utils.ts:130
 msgid "{label}: {summary}"
 msgstr "{label}: {summary}"
 

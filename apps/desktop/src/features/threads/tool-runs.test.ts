@@ -130,6 +130,18 @@ describe('transcriptRows', () => {
     ])
   })
 
+  it('leaves a large in-between message open and folds the work on each side of it', () => {
+    const table: ChatItem = { id: 't', kind: 'assistant', text: '| a | b |\n| --- | --- |\n| 1 | 2 |' }
+    expect(shape([user('p', done), tool('a'), table, tool('b'), reply('m'), reply('r')])).toEqual([
+      'p',
+      { work: 96_000, rows: 1 },
+      't',
+      { work: null, rows: 2 },
+      'r'
+    ])
+    expect(shape([user('p', done), table, reply('r')])).toEqual(['p', 't', 'r'])
+  })
+
   it('never folds the running turn, a failed one or one that asked the user', () => {
     const work = [tool('a'), reply('r')]
     expect(shape([user('p'), ...work], true)).toEqual(['p', ['a'], 'r'])

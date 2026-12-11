@@ -230,7 +230,7 @@ msgstr "{count, plural, one {# nicht gemergter Commit} other {# nicht gemergte C
 msgid "{count, plural, one {Added {first}} other {Added # themes: {list}}}"
 msgstr "{count, plural, one {{first} hinzugefügt} other {# Themes hinzugefügt: {list}}}"
 
-#: src/features/threads/tool-runs.ts:162
+#: src/features/threads/tool-runs.ts:169
 msgid "{count, plural, one {changed # file} other {changed # files}}"
 msgstr "{count, plural, one {# Datei geändert} other {# Dateien geändert}}"
 
@@ -238,7 +238,7 @@ msgstr "{count, plural, one {# Datei geändert} other {# Dateien geändert}}"
 msgid "{count, plural, one {Deleted # worktree} other {Deleted # worktrees}}"
 msgstr "{count, plural, one {# Worktree gelöscht} other {# Worktrees gelöscht}}"
 
-#: src/features/threads/tool-runs.ts:166
+#: src/features/threads/tool-runs.ts:173
 msgid "{count, plural, one {fetched # page} other {fetched # pages}}"
 msgstr "{count, plural, one {# Seite abgerufen} other {# Seiten abgerufen}}"
 
@@ -250,7 +250,7 @@ msgstr "{count, plural, one {# Skill installieren} other {# Skills installieren}
 msgid "{count, plural, one {Installed # skill to {target}} other {Installed # skills to {target}}}"
 msgstr "{count, plural, one {# Skill in {target} installiert} other {# Skills in {target} installiert}}"
 
-#: src/features/threads/tool-runs.ts:160
+#: src/features/threads/tool-runs.ts:167
 msgid "{count, plural, one {listed # folder} other {listed # folders}}"
 msgstr "{count, plural, one {# Ordner aufgelistet} other {# Ordner aufgelistet}}"
 
@@ -258,27 +258,27 @@ msgstr "{count, plural, one {# Ordner aufgelistet} other {# Ordner aufgelistet}}
 msgid "{count, plural, one {Move # item to the Trash?} other {Move # items to the Trash?}}"
 msgstr "{count, plural, one {# Objekt in den Papierkorb legen?} other {# Objekte in den Papierkorb legen?}}"
 
-#: src/features/threads/tool-runs.ts:156
+#: src/features/threads/tool-runs.ts:163
 msgid "{count, plural, one {ran # command} other {ran # commands}}"
 msgstr "{count, plural, one {# Befehl ausgeführt} other {# Befehle ausgeführt}}"
 
-#: src/features/threads/tool-runs.ts:158
+#: src/features/threads/tool-runs.ts:165
 msgid "{count, plural, one {read # file} other {read # files}}"
 msgstr "{count, plural, one {# Datei gelesen} other {# Dateien gelesen}}"
 
-#: src/features/threads/tool-runs.ts:164
+#: src/features/threads/tool-runs.ts:171
 msgid "{count, plural, one {searched # time} other {searched # times}}"
 msgstr "{count, plural, one {einmal gesucht} other {# Mal gesucht}}"
 
-#: src/features/threads/tool-runs.ts:168
+#: src/features/threads/tool-runs.ts:175
 msgid "{count, plural, one {searched the web} other {searched the web # times}}"
 msgstr "{count, plural, one {im Web gesucht} other {# Mal im Web gesucht}}"
 
-#: src/features/threads/tool-runs.ts:172
+#: src/features/threads/tool-runs.ts:179
 msgid "{count, plural, one {started # agent} other {started # agents}}"
 msgstr "{count, plural, one {# Agent gestartet} other {# Agenten gestartet}}"
 
-#: src/features/threads/tool-runs.ts:178
+#: src/features/threads/tool-runs.ts:185
 msgid "{count, plural, one {used # tool} other {used # tools}}"
 msgstr "{count, plural, one {# Tool verwendet} other {# Tools verwendet}}"
 
@@ -384,11 +384,11 @@ msgstr "{free} GB frei · {cores}"
 msgid "{fromName} hit its usage limit. Switched to {toName} · {model}"
 msgstr "{fromName} hat sein Nutzungslimit erreicht. Gewechselt zu {toName} · {model}"
 
-#: src/features/threads/tool-runs.ts:189
+#: src/features/threads/tool-runs.ts:196
 msgid "{head} and {last}"
 msgstr "{head} und {last}"
 
-#: src/features/threads/tool-runs.ts:188
+#: src/features/threads/tool-runs.ts:195
 msgid "{head}, {text}"
 msgstr "{head}, {text}"
 
@@ -1574,7 +1574,7 @@ msgid "After creating it. Otherwise a notice links to it."
 msgstr "Nach dem Erstellen. Sonst verlinkt ein Hinweis darauf."
 
 #: src/features/schedules/components/schedule-detail.tsx:94
-#: src/features/threads/tool-runs.ts:259
+#: src/features/threads/tool-runs.ts:266
 msgid "Agent"
 msgstr "Agent"
 
@@ -3923,7 +3923,7 @@ msgstr "Löschen…"
 msgid "deleted"
 msgstr "gelöscht"
 
-#: src/features/threads/tool-runs.ts:247
+#: src/features/threads/tool-runs.ts:254
 msgid "Deleted"
 msgstr "Gelöscht"
 
@@ -4303,11 +4303,11 @@ msgstr "Theme bearbeiten"
 msgid "Edit…"
 msgstr "Bearbeiten…"
 
-#: src/features/threads/tool-runs.ts:243
+#: src/features/threads/tool-runs.ts:250
 msgid "Edited"
 msgstr "Bearbeitet"
 
-#: src/features/threads/tool-runs.ts:213
+#: src/features/threads/tool-runs.ts:220
 msgid "Editing {name}"
 msgstr "Bearbeite {name}"
 
@@ -4558,11 +4558,11 @@ msgstr "feat(scope): what changed"
 msgid "Fetch first, then branch from the base branch’s tip on the remote. Without a remote, or offline, the local branch is used."
 msgstr "Erst fetchen, dann vom neuesten Stand des Basis-Branches auf dem Remote abzweigen. Ohne Remote oder offline wird der lokale Branch genutzt."
 
-#: src/features/threads/tool-runs.ts:253
+#: src/features/threads/tool-runs.ts:260
 msgid "Fetched"
 msgstr "Abgerufen"
 
-#: src/features/threads/tool-runs.ts:217
+#: src/features/threads/tool-runs.ts:224
 msgid "Fetching {target}"
 msgstr "Rufe {target} ab"
 
@@ -6022,7 +6022,7 @@ msgstr "Listet veraltete Pakete und sichere Upgrades auf."
 msgid "List simulators"
 msgstr "Simulatoren auflisten"
 
-#: src/features/threads/tool-runs.ts:241
+#: src/features/threads/tool-runs.ts:248
 msgid "Listed"
 msgstr "Aufgelistet"
 
@@ -6592,7 +6592,7 @@ msgstr "In den Papierkorb legen"
 msgid "Move up"
 msgstr "Nach oben"
 
-#: src/features/threads/tool-runs.ts:249
+#: src/features/threads/tool-runs.ts:256
 msgid "Moved"
 msgstr "Verschoben"
 
@@ -8436,7 +8436,7 @@ msgstr "Fehlgeschlagene Checks erneut ausführen"
 msgid "Re-running failed checks…"
 msgstr "Fehlgeschlagene Checks werden erneut ausgeführt…"
 
-#: src/features/threads/tool-runs.ts:239
+#: src/features/threads/tool-runs.ts:246
 msgid "Read"
 msgstr "Gelesen"
 
@@ -8457,7 +8457,7 @@ msgstr "Nutzungslimits lesen"
 msgid "Read, write, move and delete notes, and undo what agents saved, on the Memory page."
 msgstr "Auf der Gedächtnis-Seite liest, schreibst, verschiebst und löschst du Notizen und machst rückgängig, was Agenten gespeichert haben."
 
-#: src/features/threads/tool-runs.ts:208
+#: src/features/threads/tool-runs.ts:215
 msgid "Reading {name}"
 msgstr "Lese {name}"
 
@@ -9199,7 +9199,7 @@ msgstr "Läuft · {name}"
 msgid "Running · v{ollamaVersion}"
 msgstr "Läuft · v{ollamaVersion}"
 
-#: src/features/threads/tool-runs.ts:205
+#: src/features/threads/tool-runs.ts:212
 msgid "Running {target}"
 msgstr "Führe {target} aus"
 
@@ -9547,15 +9547,15 @@ msgstr "Themes suchen…"
 msgid "Search threads"
 msgstr "Threads durchsuchen"
 
-#: src/features/threads/tool-runs.ts:251
+#: src/features/threads/tool-runs.ts:258
 msgid "Searched"
 msgstr "Gesucht"
 
-#: src/features/threads/tool-runs.ts:255
+#: src/features/threads/tool-runs.ts:262
 msgid "Searched the web"
 msgstr "Im Web gesucht"
 
-#: src/features/threads/tool-runs.ts:215
+#: src/features/threads/tool-runs.ts:222
 msgid "Searching {target}"
 msgstr "Suche {target}"
 
@@ -9563,7 +9563,7 @@ msgstr "Suche {target}"
 msgid "Searching Open VSX…"
 msgstr "Open VSX wird durchsucht…"
 
-#: src/features/threads/tool-runs.ts:219
+#: src/features/threads/tool-runs.ts:226
 msgid "Searching the web for {target}"
 msgstr "Suche im Web nach {target}"
 
@@ -10337,7 +10337,7 @@ msgstr "Diktat starten oder stoppen"
 msgid "Start thread from issue"
 msgstr "Thread aus Issue starten"
 
-#: src/features/threads/tool-runs.ts:223
+#: src/features/threads/tool-runs.ts:230
 msgid "Starting an agent"
 msgstr "Starte einen Agenten"
 
@@ -11642,11 +11642,11 @@ msgstr "Aktualisiert {when}"
 msgid "Updated memory: {label}"
 msgstr "Gedächtnis aktualisiert: {label}"
 
-#: src/features/threads/tool-runs.ts:170
+#: src/features/threads/tool-runs.ts:177
 msgid "updated the to-do list"
 msgstr "die To-do-Liste aktualisiert"
 
-#: src/features/threads/tool-runs.ts:257
+#: src/features/threads/tool-runs.ts:264
 msgid "Updated the to-do list"
 msgstr "To-do-Liste aktualisiert"
 
@@ -11679,7 +11679,7 @@ msgstr "Mood Code auf {name} wird auf {version} aktualisiert. Es verbindet sich 
 msgid "Updating reviewers…"
 msgstr "Reviewer werden aktualisiert…"
 
-#: src/features/threads/tool-runs.ts:221
+#: src/features/threads/tool-runs.ts:228
 msgid "Updating the to-do list"
 msgstr "Aktualisiere die To-do-Liste"
 
@@ -11791,7 +11791,7 @@ msgstr "verbraucht"
 msgid "Used"
 msgstr "Verbraucht"
 
-#: src/features/threads/tool-runs.ts:175
+#: src/features/threads/tool-runs.ts:182
 msgid "used {server}"
 msgstr "{server} verwendet"
 
@@ -11812,11 +11812,11 @@ msgstr "Nutzt dein {language} · Befehl"
 msgid "Using {0}"
 msgstr "{0} wird verwendet"
 
-#: src/features/threads/tool-runs.ts:226
+#: src/features/threads/tool-runs.ts:233
 msgid "Using {server}: {title}"
 msgstr "Verwende {server}: {title}"
 
-#: src/features/threads/tool-runs.ts:229
+#: src/features/threads/tool-runs.ts:236
 msgid "Using {title}"
 msgstr "Verwende {title}"
 
@@ -12172,7 +12172,7 @@ msgstr "Von dir geschrieben"
 msgid "Written from your changes. Edit it before committing."
 msgstr "Aus deinen Änderungen erstellt. Bearbeite sie vor dem Committen."
 
-#: src/features/threads/tool-runs.ts:245
+#: src/features/threads/tool-runs.ts:252
 msgid "Wrote"
 msgstr "Geschrieben"
 

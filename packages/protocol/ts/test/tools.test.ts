@@ -5,10 +5,12 @@ import {
   brandOf,
   cleanToolName,
   exitCodeOf,
+  isLargeMessage,
   mcpServerName,
   prettyJson,
   runIcons,
   runParts,
+  splitWork,
   toolCallInfo
 } from '../tools.ts'
 
@@ -92,4 +94,24 @@ test('reads a command’s exit code from its output', () => {
   assert.equal(exitCodeOf('Error: Exit code 2\nboom'), '2')
   assert.equal(exitCodeOf('exit code: -1'), '-1')
   assert.equal(exitCodeOf('all good'), null)
+})
+
+test('isLargeMessage keeps tables, long lists and long text, not narration', () => {
+  assert.equal(isLargeMessage('Now I will read the config.'), false)
+  assert.equal(isLargeMessage('| a | b |\n|:---|---:|\n| 1 | 2 |'), true)
+  assert.equal(isLargeMessage(Array.from({ length: 8 }, (_, i) => `- item ${i}`).join('\n')), true)
+  assert.equal(isLargeMessage('x'.repeat(600)), true)
+  assert.equal(isLargeMessage('a | b, then --- c'), false)
+})
+
+test('splitWork groups the items between open ones', () => {
+  assert.deepEqual(
+    splitWork([1, 2, 10, 3, 11], (n) => n >= 10),
+    [
+      { kind: 'fold', items: [1, 2] },
+      { kind: 'open', item: 10 },
+      { kind: 'fold', items: [3] },
+      { kind: 'open', item: 11 }
+    ]
+  )
 })

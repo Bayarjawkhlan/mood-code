@@ -105,6 +105,13 @@ describe('chatRows runs and work folds', () => {
     expect(rows[1]?.id).toBe('work-u')
   })
 
+  it('leaves a large in-between message open and folds the work on each side of it', () => {
+    const table: ChatItemView = { kind: 'assistant', id: 'big', text: '| a | b |\n| --- | --- |\n| 1 | 2 |' }
+    const rows = chatRows([reply('a2'), tool('t2'), table, tool('t1'), folded('u', 96_000)])
+    expect(shape(rows)).toEqual(['a2', { work: null, rows: ['(t2)'] }, 'big', { work: 96_000, rows: ['(t1)'] }, 'u'])
+    expect(rows.map((row) => row.id)).toEqual(['a2', 'work-t2', 'big', 'work-u', 'u'])
+  })
+
   it('folds a turn saved before its length was recorded without a duration', () => {
     expect(shape(chatRows([reply('a'), tool('t'), folded('u')]))).toEqual(['a', { work: null, rows: ['(t)'] }, 'u'])
   })

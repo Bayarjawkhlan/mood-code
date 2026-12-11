@@ -182,7 +182,7 @@ impl Repo {
         let dir = tempfile::tempdir()?;
         let index = dir.path().join("index");
         let real_index = self.git_dir.join("index");
-        if real_index.is_file() && std::fs::copy(&real_index, &index).is_ok() {
+        if real_index.is_file() && copy_index(&real_index, &index).is_ok() {
             if let Ok(tree) = self.write_tree(&index) {
                 return Ok(tree);
             }
@@ -298,6 +298,17 @@ impl Repo {
         skipped.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(skipped)
     }
+}
+
+// Git re-reads only entries not older than the index file, so a copy with a fresh mtime would hide a same-size
+// edit made in the index's last second.
+fn copy_index(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::copy(from, to)?;
+    let modified = std::fs::metadata(from)?.modified()?;
+    std::fs::File::options()
+        .write(true)
+        .open(to)?
+        .set_modified(modified)
 }
 
 fn run_piped(mut command: Command, name: &str, input: &[u8]) -> AppResult<String> {
@@ -891,6 +902,33 @@ mod tests {
 
         restore(root, "s1", &turn(0)).unwrap();
         assert_eq!(read(root, "turn1.txt"), None);
+    }
+
+    #[test]
+    fn a_same_size_edit_in_the_index_second_is_still_seen() {
+        let dir = repo("sha1");
+        let root = dir.path();
+        git(root, &["config", "core.trustctime", "false"]);
+        let set_mtime = |path: &Path, time: std::time::SystemTime| {
+            fs::File::options()
+                .write(true)
+                .open(path)
+                .unwrap()
+                .set_modified(time)
+                .unwrap();
+        };
+        let past = std::time::SystemTime::now() - std::time::Duration::from_secs(100);
+        set_mtime(&root.join("kept.txt"), past);
+        git(root, &["update-index", "--refresh"]);
+        fs::write(root.join("kept.txt"), "kept v2\n").unwrap();
+        set_mtime(&root.join("kept.txt"), past);
+        set_mtime(&root.join(".git/index"), past);
+
+        take(root, "s1", 1).unwrap();
+        assert_eq!(
+            git(root, &["show", "refs/mood/s1/turn-1:kept.txt"]),
+            "kept v2\n"
+        );
     }
 
     #[test]

@@ -408,13 +408,32 @@ mod tests {
     use crate::plugins::catalog;
 
     fn executable(path: &Path) {
+        write_script(path, "#!/bin/sh\n");
+    }
+
+    // A child process writes it: a write handle open in this process leaks into other tests' forks, and Linux then
+    // refuses to run the file ("Text file busy").
+    fn write_script(path: &Path, script: &str) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, "#!/bin/sh\n").unwrap();
         #[cfg(unix)]
         {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            use std::io::Write;
+            let mut child = std::process::Command::new("/bin/sh")
+                .args(["-c", "cat > \"$1\" && chmod 755 \"$1\"", "sh"])
+                .arg(path)
+                .stdin(std::process::Stdio::piped())
+                .spawn()
+                .unwrap();
+            child
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(script.as_bytes())
+                .unwrap();
+            assert!(child.wait().unwrap().success());
         }
+        #[cfg(not(unix))]
+        std::fs::write(path, script).unwrap();
     }
 
     fn locator(root: &Path) -> Locator {
@@ -505,8 +524,7 @@ mod tests {
     }
 
     fn fake_tool(path: &Path, output: &str) {
-        executable(path);
-        std::fs::write(path, format!("#!/bin/sh\necho '{output}'\n")).unwrap();
+        write_script(path, &format!("#!/bin/sh\necho '{output}'\n"));
     }
 
     async fn system_outdated(locator: &Locator, plugin: &str, tool: &str) -> Option<bool> {

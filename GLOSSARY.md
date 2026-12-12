@@ -85,6 +85,14 @@ folder to that prompt's turn snapshot. **Roll back to start** is a rewind to the
 **Turn snapshot**: a hidden git ref `refs/mood/<thread>/turn-N` holding the thread folder's full state right before
 turn N; `turn-0` is the start point. Avoid: checkpoint, backup.
 
+**Find sessions**: the **sidebar item** and dialog that search the sessions other agent CLIs on this Mac kept
+(Claude Code, Codex, OpenCode, Cursor, Gemini CLI) by their prompts and replies, and import the chosen ones. It never
+searches Mood Code's own threads. Avoid: history search, session import.
+
+**Imported thread**: a thread made from another CLI's session by Find sessions. Its earlier turns are history only;
+with **Resume in the same CLI session** the next prompt continues that session in its original folder, otherwise a
+new session starts with the history as a hand-off. Importing the same session again opens this thread.
+
 **Snoozed**: a thread hidden from the list until a chosen time.
 
 **Settled**: a thread the user marked as done, or that auto-settle found idle for the set number of days; kept, but
@@ -103,7 +111,7 @@ a blue dot until opened.
 and their threads, the computers, the usage meter and the footer buttons. Collapsed, it shows icons only. Not the
 prompt rail, which belongs to a thread.
 
-**Sidebar item**: one **page** link in the **rail**: Inbox, Threads, Automations, Memory, Agent Hub or Plugins. A
+**Sidebar item**: one **page** link in the **rail**: Inbox, Threads, Find sessions (a dialog, not a page), Automations, Memory, Agent Hub or Plugins. A
 **pinned** item shows in the rail; the others are under **More**.
 
 **More**: the rail item whose popover lists the sidebar items that are not pinned, each with Pin.

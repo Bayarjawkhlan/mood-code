@@ -3,6 +3,7 @@ import { useCallback } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import type { RingState } from '@/components/status-ring'
+import { useFindSessions } from '@/features/find-sessions/store'
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { openPage } from '@/features/shell/utils'
@@ -161,6 +162,10 @@ export const threadRingState = (thread: Thread, needsYou: boolean): RingState =>
 export const navItemOf = (id: NavItemId) => NAV_ITEMS.find((item) => item.id === id) ?? NAV_ITEMS[0]
 
 export const openNavItem = (id: NavItemId, navigate: ReturnType<typeof useNavigate>) => {
+  if (id === 'findSessions') {
+    useFindSessions.getState().setOpen(true)
+    return
+  }
   const { page } = navItemOf(id)
   if (page !== null) openPage(page, navigate)
 }

@@ -1345,6 +1345,60 @@ export type HandoffRequest = {
   interrupted: string | null
 }
 
+export const CLI_SOURCES = ['claude', 'codex', 'opencode', 'cursor', 'gemini', 'antigravity'] as const
+
+export type CliSource = (typeof CLI_SOURCES)[number]
+
+// `snippet` marks where the query matched between \u0002 and \u0003; null without a query.
+export type FoundSession = {
+  source: CliSource
+  id: string
+  title: string
+  firstPrompt: string
+  cwd: string | null
+  cwdExists: boolean
+  branch: string | null
+  model: string | null
+  turns: number
+  startedAt: number | null
+  updatedAt: number
+  configDir: string | null
+  canResume: boolean
+  snippet: string | null
+}
+
+type CliSourceInfo = { source: CliSource; supported: boolean; canResume: boolean }
+
+export type CliHistorySearch = {
+  sessions: Array<FoundSession>
+  counts: Array<{ source: CliSource; count: number }>
+  total: number
+  sources: Array<CliSourceInfo>
+  indexing: boolean
+}
+
+export type TranscriptEntry =
+  | { type: 'prompt'; text: string; at: number | null }
+  | { type: 'reply'; text: string }
+  | { type: 'tool'; name: string; detail: string }
+
+export type CliTranscript = {
+  source: CliSource
+  id: string
+  title: string | null
+  cwd: string | null
+  cwdExists: boolean
+  branch: string | null
+  model: string | null
+  startedAt: number | null
+  updatedAt: number | null
+  turns: number
+  configDir: string | null
+  canResume: boolean
+  entries: Array<TranscriptEntry>
+  truncated: boolean
+}
+
 export const ipc = {
   fontsList: () => invoke<Array<FontFamily>>('fonts_list'),
   themesSearch: (query: string, sort: ThemeSort) => invoke<Array<ThemeExtension>>('themes_search', { query, sort }),
@@ -1505,6 +1559,15 @@ export const ipc = {
   // Reads the agent CLIs' logs; `refresh` re-reads new or changed files, otherwise the last scan is reused.
   usageDashboard: (range: UsageRange, provider: AgentKind | null, refresh: boolean) =>
     invoke<UsageDashboard>('usage_dashboard', { range, provider, refresh }),
+  // `exclude` holds the CLI session ids of Mood Code's own threads, which are neither listed nor counted.
+  cliHistorySearch: (query: string, source: CliSource | null, exclude: Array<string>) =>
+    invoke<CliHistorySearch>('cli_history_search', { query, source, exclude }),
+  cliHistoryTranscript: (source: CliSource, id: string) =>
+    invoke<CliTranscript>('cli_history_transcript', { source, id }),
+  // Refreshes the index and watches the CLIs' folders until `cliHistoryUnwatch`; `cli-history-changed` fires after.
+  cliHistoryWatch: () => invoke<void>('cli_history_watch'),
+  cliHistoryUnwatch: () => invoke<void>('cli_history_unwatch'),
+  onCliHistoryChanged: (handler: () => void) => listen<null>('cli-history-changed', () => handler()),
   // Returns when the resume fires (Unix ms): a minute after `resetsAt`, or after now when that has passed.
   limitResumeSet: (threadId: string, resetsAt: number) => invoke<number>('limit_resume_set', { threadId, resetsAt }),
   limitResumeClear: (threadId: string) => invoke<void>('limit_resume_clear', { threadId }),

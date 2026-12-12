@@ -71,11 +71,13 @@ export const ChatTranscript = ({
   }, [pullRequests, isGithubOn])
   const rewindBlockedReason = (item: UserItem) => {
     if (isRunning) return t`Stop the current turn to rewind`
+    if (item.imported) return t`Came with the imported session`
     if (!canRewindChat) return revertBlockedReason(item.fileSnapshot)
     if (item.beforeHandoff) return t`Sent to the agent this thread had before a hand-off`
     return item.messageId === null ? t`Sent before rewinding was supported` : null
   }
   const forkBlockedReason = (item: UserItem) => {
+    if (item.imported) return t`Came with the imported session`
     if (item.beforeHandoff) return t`Sent to the agent this thread had before a hand-off`
     return item.messageId === null ? t`Sent before forking was supported` : null
   }

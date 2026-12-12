@@ -12,6 +12,7 @@ import { useHasTabs } from '@/features/editor/store'
 import { AddProjectDialog } from '@/features/environments/components/add-project-dialog'
 import { onFilesChanged, watchEnvironments, watchFolder } from '@/features/environments/utils'
 import { useFiles } from '@/features/files/store'
+import { FindSessionsDialog } from '@/features/find-sessions/components/find-sessions-dialog'
 import { BranchGuardDialog } from '@/features/git/components/branch-guard-dialog'
 import { CommitDialog } from '@/features/git/components/commit-dialog'
 import { useGit } from '@/features/git/store'
@@ -281,6 +282,7 @@ function Page() {
       <WorktreeDialogs />
       <PluginDialogs />
       <BotDialogs />
+      <FindSessionsDialog />
       <SplitThreadPicker />
       <ThreadDragLayer />
       <QuitHandler />

@@ -53,13 +53,14 @@ import type {
   Thread,
   ThreadBot,
   ThreadFallback,
+  ThreadImport,
   ThreadLimit,
   ThreadWorktree,
   TurnStatus
 } from '@/features/workspace/types'
 import { assignMissingColors, cleanInitials } from '@/features/workspace/utils'
 import { migrateWorktreeSettings } from '@/features/worktrees/migrate'
-import { ipc } from './ipc'
+import { CLI_SOURCES, ipc } from './ipc'
 import type { AgentKind, PendingStart, PrState, SubagentStatus } from './ipc'
 import { isRecord, numberOr, oneOf, parseEditFields, parseList, parseTurn, stringOr } from './parse'
 import type { Json } from './parse'
@@ -235,6 +236,7 @@ const parseItem = (raw: unknown): ChatItem | null => {
         fileSnapshot: parseFileSnapshot(raw),
         ...(raw.handoff === true && { handoff: true }),
         ...(raw.beforeHandoff === true && { beforeHandoff: true }),
+        ...(raw.imported === true && { imported: true }),
         ...(raw.wake === true && { wake: true }),
         ...(typeof raw.sentAt === 'number' && { sentAt: raw.sentAt }),
         ...(turn && { turn })
@@ -362,10 +364,25 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     ...parsePullRequests(raw.pullRequests),
     ...parseThreadParent(raw.parent),
     ...(raw.wakeOnResults === false && { wakeOnResults: false }),
+    ...parseImport(raw.imported),
     queue: parseList(raw.queue, parseQueued),
     unread: raw.unread === true,
     items: parseList(raw.items, parseItem),
     subThreads: parseList(raw.subThreads, parseSubThread)
+  }
+}
+
+const parseImport = (raw: unknown): { imported?: ThreadImport } => {
+  if (!isRecord(raw) || typeof raw.sessionId !== 'string') return {}
+  const source = oneOf(raw.source, CLI_SOURCES, null)
+  if (source === null) return {}
+  return {
+    imported: {
+      source,
+      sessionId: raw.sessionId,
+      resumed: raw.resumed === true,
+      importedAt: numberOr(raw.importedAt, 0)
+    }
   }
 }
 

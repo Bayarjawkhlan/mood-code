@@ -35,7 +35,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   page), Activity monitor (the Activity and Ports popover, with a dot while it keeps this Mac awake), Environments, the update
   item while an update is pending, and Settings. ⌥⌘B collapses the rail to icons only (items, More, project tiles
   with a ring for the most urgent thread, footer). **Sidebar items** pinned by default are Inbox, Threads and
-  Automations (Find sessions joins them when it exists); Memory, Skills, Plugins and Pull requests sit under **More**, a popover listing "Not in the sidebar" with each item's description and Pin, a note and
+  Automations and Find sessions; Memory, Skills, Plugins and Pull requests sit under **More**, a popover listing "Not in the sidebar" with each item's description and Pin, a note and
   Customize sidebar…. An unpinned item shows in the rail, with a pin button, while its page is open. Right-click an
   item for Open, Open in a new tab, Move up, Move down, Unpin from sidebar ("Moves it to More") and Customize
   sidebar…; items drag to reorder, and the Customize sidebar dialog pins, orders and resets them. Order and pins are
@@ -120,6 +120,24 @@ Chromium runtimes. One Tauri app cuts that memory.
   agent if it is idle (a thread menu switch turns the wake off). At most 6 run at once per parent (more wait) and they
   nest 2 levels deep, both set in Settings → Threads. The phone pill and the desktop row count running sub-threads
   with subagents.
+- **Find sessions** (spec `desktop/0078`): the rail item (history icon) opens a large dialog, "Find sessions",
+  that searches the sessions other agent CLIs kept on this Mac, never Mood Code's own threads: Claude Code
+  (`~/.claude/projects` and every Claude config folder), Codex (`~/.codex/sessions` and `archived_sessions`, per
+  `CODEX_HOME`), OpenCode (its `opencode.db`), Cursor (`~/.cursor/chats/*/*/store.db`) and Gemini CLI
+  (`~/.gemini/tmp/*/chats`). Antigravity is listed as not readable yet; a CLI whose folder is missing is hidden. One
+  field searches the prompts and replies (every word must start a word in the session), with agent chips and their
+  counts. Results are newest first: agent, first prompt with the match marked (or a snippet when only a reply
+  matched), folder, turns, date, the project and a checkbox (↑↓ move, ↵ checks, ⌘↵ imports). The preview shows the
+  agent, date, turns, model, title, folder, branch, "can resume · session id kept" or "read only" and the transcript
+  in the ledger style. Each session's project defaults to the project whose folder holds its folder ("matched by
+  folder"); the row's tile and the footer's Project change it, to No project, or to Add project… with the session's
+  folder. **Import n as threads** makes an **imported thread** per session titled from its first prompt, with the
+  transcript as history (rewind and fork do not reach it) and a note saying where it came from. With **Resume in the
+  same CLI session** (on by default; Claude Code, Codex and OpenCode, when the folder and the account the session was
+  written in are still there) the next prompt continues that session in its folder; otherwise a hand-off with the
+  prompts and last replies waits and goes with the next prompt to a new session. Importing a session again opens its
+  thread. The index (`cli-history.db` in the app data folder, SQLite full text) is refreshed 20 seconds after launch,
+  when the dialog opens and, while it is open, whenever the CLIs' folders change.
 - **Bots** (spec `_root/0076`, phases 1 and 2): a bot is a named agent with a soul, its own memory, its own chat and
   workers. The rail's **Bots** group (between the sidebar items and Projects, also as tiles in the collapsed rail)
   has **New bot** (+, or the New bot… command) and one row per bot with its ink avatar, name, ring and Needs you count;

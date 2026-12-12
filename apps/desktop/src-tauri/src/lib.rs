@@ -3,6 +3,7 @@ mod app;
 mod appearance;
 mod automation;
 mod bots;
+mod cli_history;
 mod environments;
 mod error;
 mod formatter;
@@ -59,6 +60,7 @@ pub fn run() {
         .manage(remote.clone())
         .manage(environments.clone())
         .manage(orchestration::Orchestration::default())
+        .manage(cli_history::CliHistory::default())
         .on_window_event(terminal::on_window_event)
         .on_window_event(workspace::fs::on_window_event)
         .on_window_event(lsp::on_window_event)
@@ -81,6 +83,7 @@ pub fn run() {
             remote.init(app.handle(), app::store::data_dir(app.handle())?);
             environments.init(app.handle(), app::store::data_dir(app.handle())?);
             orchestration::init(app.handle());
+            cli_history::start(app.handle());
             Ok(())
         });
     #[cfg(target_os = "macos")]
@@ -226,6 +229,10 @@ pub fn run() {
             providers::accounts::account_inspect,
             providers::usage::usage_read,
             providers::usage::dashboard::usage_dashboard,
+            cli_history::cli_history_search,
+            cli_history::cli_history_transcript,
+            cli_history::cli_history_watch,
+            cli_history::cli_history_unwatch,
             automation::limit_resume::limit_resume_set,
             automation::limit_resume::limit_resume_clear,
             git::snapshots::snapshot_take,

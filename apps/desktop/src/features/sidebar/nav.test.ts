@@ -4,7 +4,7 @@ import { DEFAULT_SIDEBAR_ITEMS, moveItem, parseSidebarItems, pinnedItems, placeI
 describe('parseSidebarItems', () => {
   it('starts from the defaults', () => {
     expect(parseSidebarItems(undefined)).toEqual(DEFAULT_SIDEBAR_ITEMS)
-    expect(pinnedItems(DEFAULT_SIDEBAR_ITEMS)).toEqual(['inbox', 'threads', 'schedules'])
+    expect(pinnedItems(DEFAULT_SIDEBAR_ITEMS)).toEqual(['inbox', 'threads', 'findSessions', 'schedules'])
     expect(unpinnedItems(DEFAULT_SIDEBAR_ITEMS)).toEqual(['memory', 'skills', 'plugins', 'pullRequests'])
   })
 
@@ -30,23 +30,30 @@ describe('parseSidebarItems', () => {
 })
 
 describe('moving items', () => {
-  it('skips hidden items and stays in its group', () => {
+  it('stays in its group', () => {
     const items = moveItem(DEFAULT_SIDEBAR_ITEMS, 'schedules', -1)
-    expect(pinnedItems(items)).toEqual(['inbox', 'schedules', 'threads'])
+    expect(pinnedItems(items)).toEqual(['inbox', 'threads', 'schedules', 'findSessions'])
     expect(moveItem(DEFAULT_SIDEBAR_ITEMS, 'inbox', -1)).toEqual(DEFAULT_SIDEBAR_ITEMS)
-    expect(pinnedItems(moveItem(DEFAULT_SIDEBAR_ITEMS, 'schedules', 1))).toEqual(['inbox', 'threads', 'schedules'])
+    expect(pinnedItems(moveItem(DEFAULT_SIDEBAR_ITEMS, 'schedules', 1))).toEqual([
+      'inbox',
+      'threads',
+      'findSessions',
+      'schedules'
+    ])
   })
 
   it('places an item before or after another', () => {
     expect(pinnedItems(placeItem(DEFAULT_SIDEBAR_ITEMS, 'inbox', 'schedules', 'after'))).toEqual([
       'threads',
+      'findSessions',
       'schedules',
       'inbox'
     ])
     expect(pinnedItems(placeItem(DEFAULT_SIDEBAR_ITEMS, 'schedules', 'inbox', 'before'))).toEqual([
       'schedules',
       'inbox',
-      'threads'
+      'threads',
+      'findSessions'
     ])
   })
 })

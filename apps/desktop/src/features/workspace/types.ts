@@ -3,6 +3,7 @@ import type { ModelChoice } from '@/features/models/types'
 import type { ProjectScript } from '@/features/scripts/types'
 import type {
   AgentKind,
+  CliSource,
   MemoryChange,
   PendingStart,
   PickReason,
@@ -82,6 +83,8 @@ export type UserItem = Prompt & {
   handoff?: true
   // Sent to the agent the thread had before a hand-off; the current agent's session does not know it.
   beforeHandoff?: true
+  // Came with a session imported from another CLI; Mood Code never sent it, so rewind and fork cannot reach it.
+  imported?: true
   // A turn Mood Code started to hand sub-thread results to the agent; the results show as their own items.
   wake?: true
   // Missing on prompts saved before send times were recorded.
@@ -235,7 +238,12 @@ export type Thread = {
   // False when a sub-thread's result must not start a turn here; missing is on.
   wakeOnResults?: false
   bot?: ThreadBot
+  // Set on a thread imported from another agent CLI's session; its earlier turns are history only.
+  imported?: ThreadImport
 }
+
+// `resumed` threads continue the CLI session itself (`externalId` is its id); the others start a new one.
+export type ThreadImport = { source: CliSource; sessionId: string; resumed: boolean; importedAt: number }
 
 export type NoticeAction = { kind: 'runHere' } | { kind: 'switchBack' }
 

@@ -14,7 +14,7 @@ src/
   terminal/     terminal (mod.rs), history
   providers/    providers (mod.rs), accounts, usage
   automation/   scheduler, limit_resume
-  agents/  bots/  environments/  formatter/  hub/  lsp/  memory/  orchestration/  plugins/  remote/
+  agents/  bots/  cli_history/  environments/  formatter/  hub/  lsp/  memory/  orchestration/  plugins/  remote/
   simulators/  skills/  voice.rs
 ```
 
@@ -138,6 +138,12 @@ src/
   `soul.rs` (the Maintainer, Reviewer and Blank `SOUL.md` and the first `MEMORY.md`), `context.rs` (the
   `<bot>` block with the soul and memory a bot's chat and workers get), `mod.rs` (`Bots` state, the `bots_*` commands,
   `bots-changed`, `session_bot` for `session_open`).
+- `cli_history/`: Find sessions (spec `desktop/0078`), read-only. `reader.rs` (the `Reader` trait, `Session` and
+  `Entry`, prompt cleaning, which sources resume), one reader per CLI (`claude.rs`, `codex.rs`, `opencode.rs`,
+  `cursor.rs`, `gemini.rs`; SQLite sources are read from a temporary copy), `index.rs` (`cli-history.db` in the data
+  folder: a row per session, FTS5 over title, prompts and replies, files by size and modified time), `mod.rs`
+  (`CliHistory` state: the batched background refresh, the folder watcher while the dialog is open, the
+  `cli_history_*` commands, `cli-history-changed`). Fixtures are in `tests/fixtures/cli_history/`.
 - `remote/`: the phone server, pairing and the bridge to the web view's dispatcher (spec `desktop/0021`); see
   [remote.md](remote.md).
 - `environments/`: this Mac as the client of other computers' servers (spec `_root/0033`). `config.rs`

@@ -59,7 +59,7 @@ export const NAV_ITEMS = [
     description: msg`Find and import sessions from your agent CLIs`,
     icon: HistoryIcon,
     pinned: true,
-    available: false
+    available: true
   },
   {
     id: 'schedules',

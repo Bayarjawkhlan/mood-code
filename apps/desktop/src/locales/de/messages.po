@@ -95,6 +95,16 @@ msgstr "{0, plural, one {# MCP-Server} other {# MCP-Server}}"
 msgid "{0, plural, one {# project} other {# projects}}"
 msgstr "{0, plural, one {# Projekt} other {# Projekte}}"
 
+#. placeholder {0}: checked.size
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:293
+msgid "{0, plural, one {# selected} other {# selected}}"
+msgstr "{0, plural, one {# ausgewählt} other {# ausgewählt}}"
+
+#. placeholder {0}: result?.total ?? 0
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:217
+msgid "{0, plural, one {# session} other {# sessions}}"
+msgstr "{0, plural, one {# Sitzung} other {# Sitzungen}}"
+
 #. placeholder {0}: subThreads.length
 #: src/features/threads/components/subagent-group.tsx:110
 msgid "{0, plural, one {# subagent} other {# subagents}}"
@@ -112,12 +122,23 @@ msgstr "{0, plural, one {# Sache zu beheben} other {# Sachen zu beheben}}"
 msgid "{0, plural, one {# thread} other {# threads}}"
 msgstr "{0, plural, one {# Thread} other {# Threads}}"
 
+#. placeholder {0}: session.turns
+#: src/features/find-sessions/components/session-preview.tsx:69
+#: src/features/find-sessions/components/session-row.tsx:89
+msgid "{0, plural, one {# turn} other {# turns}}"
+msgstr "{0, plural, one {# Runde} other {# Runden}}"
+
 #. placeholder {0}: settings.autoSettleDays
 #. placeholder {0}: settings.worktreeInactiveDays
 #: src/features/settings/components/setting-control.tsx:178
 #: src/features/settings/components/setting-control.tsx:199
 msgid "{0, plural, one {day} other {days}}"
 msgstr "{0, plural, one {Tag} other {Tage}}"
+
+#. placeholder {0}: checked.size
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:346
+msgid "{0, plural, one {Import # as thread} other {Import # as threads}}"
+msgstr "{0, plural, one {# als Thread importieren} other {# als Threads importieren}}"
 
 #. placeholder {0}: settings.subThreadDepth
 #: src/features/settings/components/setting-control.tsx:238
@@ -561,6 +582,10 @@ msgstr "{fromName} hat sein Nutzungslimit erreicht. Gewechselt zu {toName} · {m
 msgid "{groups} editors"
 msgstr "{groups} Editoren"
 
+#: src/features/find-sessions/components/session-preview.tsx:118
+msgid "{hidden, plural, one {+ # more turn} other {+ # more turns}}"
+msgstr "{hidden, plural, one {+ # weitere Runde} other {+ # weitere Runden}}"
+
 #: src/features/skills/components/install-review.tsx:103
 msgid "{hidden, plural, one {and # more file} other {and # more files}}"
 msgstr "{hidden, plural, one {und # weitere Datei} other {und # weitere Dateien}}"
@@ -602,6 +627,10 @@ msgstr "{id} ist bereits in der Liste"
 #: src/features/schedules/components/import-dialog.tsx:56
 msgid "{imported, plural, one {Imported # paused automation} other {Imported # paused automations}}"
 msgstr "{imported, plural, one {# pausierte Automatisierung importiert} other {# pausierte Automatisierungen importiert}}"
+
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:143
+msgid "{imported, plural, one {Imported # session as a thread} other {Imported # sessions as threads}}"
+msgstr "{imported, plural, one {# Sitzung als Thread importiert} other {# Sitzungen als Threads importiert}}"
 
 #: src/features/threads/utils.ts:1385
 msgid "{instanceName} cannot take over a running thread; start a new thread to use it"
@@ -649,7 +678,7 @@ msgstr "Aktionen für {label}"
 msgid "{label} colour"
 msgstr "Farbe {label}"
 
-#: src/features/sidebar/utils.ts:143
+#: src/features/sidebar/utils.ts:144
 msgid "{label} copied"
 msgstr "{label} kopiert"
 
@@ -957,7 +986,7 @@ msgstr "{sessions} · API-Schätzung"
 msgid "{sharedBy, plural, one {Shared by # thread} other {Shared by # threads}}"
 msgstr "{sharedBy, plural, one {Von # Thread geteilt} other {Von # Threads geteilt}}"
 
-#: src/features/threads/components/chat-transcript.tsx:359
+#: src/features/threads/components/chat-transcript.tsx:361
 msgid "{shortcut} to stop"
 msgstr "{shortcut} zum Stoppen"
 
@@ -1553,6 +1582,10 @@ msgstr "Ein Name darf keinen Schrägstrich enthalten."
 msgid "A new scratch folder each run"
 msgstr "Bei jedem Durchlauf ein neuer Scratch-Ordner"
 
+#: src/features/find-sessions/utils.ts:65
+msgid "a new session"
+msgstr "eine neue Sitzung"
+
 #: src/features/bots/components/trigger-editor.tsx:196
 msgid "A new worktree of {projectName}"
 msgstr "Ein neuer Worktree von {projectName}"
@@ -1583,7 +1616,7 @@ msgstr "Eine Übersicht der Release-Risiken aus dem aktuellen Stand."
 msgid "a removed environment"
 msgstr "einer entfernten Umgebung"
 
-#: src/lib/persist.ts:698
+#: src/lib/persist.ts:715
 msgid "A removed project"
 msgstr "Ein entferntes Projekt"
 
@@ -1857,6 +1890,7 @@ msgstr "Projektordner hinzufügen"
 msgid "Add project script"
 msgstr "Projektskript hinzufügen"
 
+#: src/features/find-sessions/components/project-picker.tsx:50
 #: src/features/right-sidebar/components/project-picker.tsx:121
 #: src/features/right-sidebar/components/project-picker.tsx:126
 #: src/features/sidebar/components/new-thread-palette.tsx:192
@@ -1956,6 +1990,7 @@ msgid "After the model answers"
 msgstr "Nachdem das Modell geantwortet hat"
 
 #: src/features/bots/components/bot-dialog.tsx:152
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:222
 #: src/features/schedules/components/schedule-detail.tsx:135
 msgid "Agent"
 msgstr "Agent"
@@ -2043,6 +2078,7 @@ msgid "Agents with their own skills folder get a link to each shared skill."
 msgstr "Agenten mit eigenem Skills-Ordner bekommen einen Link auf jeden geteilten Skill."
 
 #: src/features/agent-hub/constants.ts:15
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:224
 #: src/features/issues/constants.ts:18
 #: src/features/plugins/constants.ts:6
 #: src/features/pull-requests/constants.ts:26
@@ -2090,7 +2126,7 @@ msgstr "Alle Plugins"
 #: src/features/sidebar/components/project-filter.tsx:70
 #: src/features/sidebar/components/project-filter.tsx:75
 #: src/features/sidebar/components/project-filter.tsx:111
-#: src/lib/persist.ts:697
+#: src/lib/persist.ts:714
 msgid "All projects"
 msgstr "Alle Projekte"
 
@@ -2613,6 +2649,10 @@ msgstr "Bots"
 msgid "Bottom Panel"
 msgstr "Unteres Panel"
 
+#: src/features/find-sessions/components/session-preview.tsx:78
+msgid "branch {branch}"
+msgstr "Branch {branch}"
+
 #: src/features/worktrees/components/workspace-picker.tsx:111
 msgid "Branch from"
 msgstr "Abzweigen von"
@@ -2702,9 +2742,18 @@ msgstr "Cache-Schreiben"
 msgid "Cached input"
 msgstr "Eingabe aus dem Cache"
 
+#: src/features/threads/components/chat-transcript.tsx:74
+#: src/features/threads/components/chat-transcript.tsx:80
+msgid "Came with the imported session"
+msgstr "Kam mit der importierten Sitzung"
+
 #: src/features/settings/constants.ts:228
 msgid "Camera"
 msgstr "Kamera"
+
+#: src/features/find-sessions/components/session-preview.tsx:83
+msgid "can resume · session id kept"
+msgstr "fortsetzbar · Sitzungs-ID bleibt"
 
 #: src/features/settings/components/voice-models-card.tsx:126
 msgid "Can’t hear {languageName}, the dictation language."
@@ -2726,6 +2775,7 @@ msgstr "Versteht {languageName}, die Diktiersprache, nicht."
 #: src/features/environments/components/add-project-dialog.tsx:222
 #: src/features/environments/components/environments-section.tsx:183
 #: src/features/files/components/trash-dialog.tsx:46
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:342
 #: src/features/formatter/components/custom-formatter-dialog.tsx:137
 #: src/features/git/components/changes-list.tsx:102
 #: src/features/git/components/commit-dialog.tsx:69
@@ -3886,7 +3936,7 @@ msgid "Could not copy the link"
 msgstr "Link konnte nicht kopiert werden"
 
 #. placeholder {0}: String(error)
-#: src/features/sidebar/utils.ts:144
+#: src/features/sidebar/utils.ts:145
 msgid "Could not copy: {0}"
 msgstr "Kopieren fehlgeschlagen: {0}"
 
@@ -3971,6 +4021,10 @@ msgstr "{file} konnte nicht formatiert werden"
 #: src/features/threads/utils.ts:1906
 msgid "Could not hand the thread over: {reason}"
 msgstr "Der Thread konnte nicht übergeben werden: {reason}"
+
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:135
+msgid "Could not import “{prompt}”"
+msgstr "„{prompt}“ konnte nicht importiert werden"
 
 #: src/features/schedules/utils.ts:644
 msgid "Could not import {name}: {detail}"
@@ -4183,6 +4237,10 @@ msgstr "Speichern fehlgeschlagen: {reason}"
 #: src/features/threads/utils.ts:1642
 msgid "Could not schedule the resume: {reason}"
 msgstr "Fortsetzen konnte nicht geplant werden: {reason}"
+
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:83
+msgid "Could not search the sessions"
+msgstr "Die Sitzungen konnten nicht durchsucht werden"
 
 #: src/features/simulators/utils.ts:140
 msgid "Could not shut down {name}"
@@ -5216,7 +5274,7 @@ msgstr "Enter"
 msgid "Enter for a new line"
 msgstr "Enter für neue Zeile"
 
-#: src/lib/persist.ts:699
+#: src/lib/persist.ts:716
 msgid "Entries that could not be read"
 msgstr "Einträge, die nicht gelesen werden konnten"
 
@@ -5380,7 +5438,7 @@ msgstr "Endungen wie <0>.ts, .tsx</0> oder exakte Dateinamen wie <1>Dockerfile</
 msgid "Extra High"
 msgstr "Extrahoch"
 
-#: src/features/sidebar/utils.ts:100
+#: src/features/sidebar/utils.ts:101
 #: src/features/simulators/components/simulator-tool-card.tsx:75
 #: src/features/threads/components/tool-run.tsx:85
 msgid "failed"
@@ -5592,6 +5650,7 @@ msgstr "Im Ordner suchen…"
 msgid "Find open-source VS Code themes on Open VSX."
 msgstr "Finde Open-Source-Themes für VS Code auf Open VSX."
 
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:197
 #: src/features/sidebar/constants.ts:58
 msgid "Find sessions"
 msgstr "Sitzungen finden"
@@ -5682,11 +5741,11 @@ msgstr "Vergisst die in den Terminals von Mood Code ausgeführten Befehle in die
 msgid "Forget the commands run in Mood Code’s terminals, for all projects."
 msgstr "Vergisst die in den Terminals von Mood Code ausgeführten Befehle, für alle Projekte."
 
-#: src/features/threads/components/chat-transcript.tsx:237
+#: src/features/threads/components/chat-transcript.tsx:239
 msgid "Fork"
 msgstr "Fork"
 
-#: src/features/threads/components/chat-transcript.tsx:235
+#: src/features/threads/components/chat-transcript.tsx:237
 msgid "Fork from here"
 msgstr "Ab hier forken"
 
@@ -6369,10 +6428,22 @@ msgstr "{count} importieren"
 msgid "Import from Claude desktop"
 msgstr "Aus Claude Desktop importieren"
 
+#: src/features/find-sessions/components/session-row.tsx:97
+msgid "imported"
+msgstr "importiert"
+
 #: src/features/themes/utils.ts:208
 #: src/features/themes/utils.ts:255
 msgid "Imported"
 msgstr "Importiert"
+
+#: src/features/find-sessions/utils.ts:27
+msgid "Imported from {label}. The next prompt continues the same {label} session."
+msgstr "Aus {label} importiert. Der nächste Prompt setzt dieselbe {label}-Sitzung fort."
+
+#: src/features/find-sessions/utils.ts:28
+msgid "Imported from {label}. The next prompt starts a new session with this history as context."
+msgstr "Aus {label} importiert. Der nächste Prompt startet eine neue Sitzung mit diesem Verlauf als Kontext."
 
 #: src/features/themes/utils.ts:235
 msgid "Imported from T3 Code"
@@ -6932,7 +7003,7 @@ msgstr "Terminal beenden"
 msgid "Kill Terminal"
 msgstr "Terminal beenden"
 
-#: src/lib/persist.ts:695
+#: src/lib/persist.ts:712
 msgid "Kind"
 msgstr "Art"
 
@@ -7318,6 +7389,10 @@ msgstr "Wird als bereit zum Review markiert…"
 msgid "Match case"
 msgstr "Groß-/Kleinschreibung beachten"
 
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:323
+msgid "matched by folder · change per session in the list"
+msgstr "nach Ordner zugeordnet · pro Sitzung in der Liste änderbar"
+
 #: src/features/agent-hub/components/hook-form.tsx:144
 msgid "matches {matcher}"
 msgstr "passt auf {matcher}"
@@ -7594,6 +7669,11 @@ msgstr "Mood Code {version} ist bereit"
 msgid "Mood Code {version} is ready."
 msgstr "Mood Code {version} ist bereit."
 
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:231
+#: src/features/find-sessions/utils.ts:37
+msgid "Mood Code cannot read this agent's sessions yet."
+msgstr "Mood Code kann die Sitzungen dieses Agenten noch nicht lesen."
+
 #: src/features/plugins/components/remove-plugin-dialog.tsx:43
 msgid "Mood Code deletes its own copies of this plugin’s tools and stops using the plugin."
 msgstr "Mood Code löscht seine eigenen Kopien der Werkzeuge dieses Plugins und verwendet das Plugin nicht mehr."
@@ -7614,7 +7694,7 @@ msgstr "Mood Code vergisst die Befehle, die in seinen Terminals {where} ausgefü
 msgid "Mood Code is up to date."
 msgstr "Mood Code ist auf dem neuesten Stand."
 
-#: src/lib/persist.ts:692
+#: src/lib/persist.ts:709
 msgid "Mood Code no longer has saved prompts. These are the ones you had, kept here so none are lost."
 msgstr "Mood Code hat keine gespeicherten Prompts mehr. Hier stehen deine bisherigen, damit keiner verloren geht."
 
@@ -8253,6 +8333,11 @@ msgstr "Keine Dateien gefunden."
 msgid "No files here."
 msgstr "Hier sind keine Dateien."
 
+#: src/features/find-sessions/components/session-preview.tsx:60
+#: src/features/find-sessions/components/session-row.tsx:53
+msgid "no folder"
+msgstr "kein Ordner"
+
 #: src/features/environments/components/add-project-dialog.tsx:117
 msgid "No folders here."
 msgstr "Hier gibt es keine Ordner."
@@ -8351,7 +8436,13 @@ msgstr "Keine Ports aus Mood Code"
 msgid "No prefix"
 msgstr "Kein Präfix"
 
+#: src/features/find-sessions/components/session-row.tsx:122
+msgid "no project"
+msgstr "kein Projekt"
+
 #: src/features/activity/utils.ts:115
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:316
+#: src/features/find-sessions/components/project-picker.tsx:43
 #: src/features/inbox/components/inbox-detail.tsx:62
 #: src/features/inbox/components/inbox-row.tsx:74
 #: src/features/right-sidebar/components/project-picker.tsx:107
@@ -8425,6 +8516,14 @@ msgstr "Noch keine Durchläufe. Drücke Jetzt ausführen, um ihn auszuprobieren.
 #: src/features/scripts/components/script-list.tsx:133
 msgid "No scripts yet"
 msgstr "Noch keine Skripte"
+
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:275
+msgid "No session mentions that."
+msgstr "Keine Sitzung erwähnt das."
+
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:273
+msgid "No sessions from other agent CLIs on this Mac."
+msgstr "Keine Sitzungen anderer Agenten-CLIs auf diesem Mac."
 
 #: src/routes/settings.tsx:85
 msgid "No settings match “{trimmed}”"
@@ -9050,6 +9149,7 @@ msgstr "Terminal öffnen"
 msgid "Open the pull request in the browser"
 msgstr "Pull Request im Browser öffnen"
 
+#: src/features/find-sessions/components/session-preview.tsx:92
 #: src/features/inbox/components/inbox-detail.tsx:71
 #: src/features/inbox/components/inbox-row.tsx:205
 msgid "Open thread"
@@ -9505,7 +9605,7 @@ msgstr "Oben anheften"
 msgid "Pink"
 msgstr "Pink"
 
-#: src/features/sidebar/utils.ts:112
+#: src/features/sidebar/utils.ts:113
 msgid "pinned"
 msgstr "angeheftet"
 
@@ -9633,6 +9733,8 @@ msgstr "Verarbeitete Tokens"
 msgid "Programs such as tmux, Neovim and ones over SSH can set the clipboard (OSC 52). They can never read it."
 msgstr "Programme wie tmux, Neovim und solche über SSH können die Zwischenablage setzen (OSC 52). Lesen können sie sie nie."
 
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:298
+#: src/features/find-sessions/components/project-picker.tsx:31
 #: src/features/memory/constants.ts:22
 #: src/features/right-sidebar/components/right-sidebar.tsx:53
 #: src/features/settings/components/project-page.tsx:82
@@ -9641,6 +9743,10 @@ msgstr "Programme wie tmux, Neovim und solche über SSH können die Zwischenabla
 #: src/features/threads/components/thread-composer.tsx:162
 msgid "Project"
 msgstr "Projekt"
+
+#: src/features/find-sessions/components/session-row.tsx:111
+msgid "Project for this session"
+msgstr "Projekt für diese Sitzung"
 
 #: src/features/sidebar/components/project-filter.tsx:288
 msgid "Project name"
@@ -9694,7 +9800,7 @@ msgid "Projects on this Mac"
 msgstr "Projekte auf diesem Mac"
 
 #: src/features/threads/utils.ts:2076
-#: src/lib/persist.ts:693
+#: src/lib/persist.ts:710
 msgid "Prompt"
 msgstr "Prompt"
 
@@ -9705,6 +9811,10 @@ msgstr "Prompt-Cache"
 #: src/features/settings/constants.ts:944
 msgid "Prompt cache countdown"
 msgstr "Prompt-Cache-Countdown"
+
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:219
+msgid "prompts and replies"
+msgstr "Prompts und Antworten"
 
 #: src/features/sidebar/constants.ts:68
 msgid "Prompts that run on a timer"
@@ -9932,6 +10042,10 @@ msgstr "Gelesen von"
 msgid "Read by Claude and Codex instances that have usage reading on, in Settings → Providers. The same 5-hour meter sits at the bottom of the sidebar."
 msgstr "Gelesen von Claude- und Codex-Instanzen, bei denen das Lesen der Nutzung an ist, in Einstellungen → Anbieter. Dieselbe 5-Stunden-Anzeige steht unten in der Seitenleiste."
 
+#: src/features/find-sessions/components/session-preview.tsx:87
+msgid "read only"
+msgstr "nur lesbar"
+
 #: src/features/simulators/constants.ts:63
 msgid "Read screen"
 msgstr "Bildschirm lesen"
@@ -9960,6 +10074,10 @@ msgstr "Installierte Schriften werden gelesen…"
 #: src/features/usage/components/dashboard-skeleton.tsx:8
 msgid "Reading the agents’ logs…"
 msgstr "Logs der Agents werden gelesen …"
+
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:271
+msgid "Reading the sessions on this Mac…"
+msgstr "Die Sitzungen auf diesem Mac werden gelesen …"
 
 #: src/features/settings/components/provider-detail.tsx:273
 #: src/features/settings/components/usage-list.tsx:92
@@ -10435,14 +10553,14 @@ msgstr "Wiederherstellen"
 msgid "Restore defaults"
 msgstr "Standard wiederherstellen"
 
-#: src/features/threads/components/chat-transcript.tsx:243
+#: src/features/threads/components/chat-transcript.tsx:245
 #: src/features/threads/components/rewind-dialog.tsx:68
 #: src/features/threads/components/rewind-dialog.tsx:97
 #: src/features/threads/components/rewind-dialog.tsx:102
 msgid "Restore files"
 msgstr "Dateien wiederherstellen"
 
-#: src/features/threads/components/chat-transcript.tsx:221
+#: src/features/threads/components/chat-transcript.tsx:223
 msgid "Restore files to before this prompt"
 msgstr "Dateien auf den Stand vor diesem Prompt zurücksetzen"
 
@@ -10479,6 +10597,10 @@ msgstr "Nach Nutzungslimits fortsetzen"
 #: src/features/threads/components/limit-notice.tsx:63
 msgid "Resume at reset"
 msgstr "Beim Reset fortsetzen"
+
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:339
+msgid "Resume in the same CLI session"
+msgstr "In derselben CLI-Sitzung fortsetzen"
 
 #: src/features/threads/components/limit-notice.tsx:67
 msgid "Resume now"
@@ -10519,7 +10641,7 @@ msgstr "Anzeigen"
 #: src/features/threads/components/thread-card.tsx:119
 #: src/features/worktrees/components/project-worktrees-group.tsx:184
 #: src/features/worktrees/components/project-worktrees-group.tsx:188
-#: src/lib/persist.ts:734
+#: src/lib/persist.ts:751
 msgid "Reveal in Finder"
 msgstr "Im Finder zeigen"
 
@@ -10595,13 +10717,13 @@ msgstr "Widerrufen"
 msgid "Revoke {0}?"
 msgstr "{0} widerrufen?"
 
-#: src/features/threads/components/chat-transcript.tsx:224
-#: src/features/threads/components/chat-transcript.tsx:243
+#: src/features/threads/components/chat-transcript.tsx:226
+#: src/features/threads/components/chat-transcript.tsx:245
 #: src/features/threads/components/rewind-dialog.tsx:115
 msgid "Rewind"
 msgstr "Zurückspulen"
 
-#: src/features/threads/components/chat-transcript.tsx:223
+#: src/features/threads/components/chat-transcript.tsx:225
 msgid "Rewind and restore files"
 msgstr "Zurückspulen und Dateien wiederherstellen"
 
@@ -10726,7 +10848,7 @@ msgstr "Führe Threads auf einem anderen Computer mit Mood Code aus, direkt aus 
 msgid "Run Whisper models on the graphics card. Turn off if dictation freezes the computer."
 msgstr "Whisper-Modelle auf der Grafikkarte ausführen. Schalte es aus, wenn das Diktat den Computer einfrieren lässt."
 
-#: src/features/sidebar/utils.ts:94
+#: src/features/sidebar/utils.ts:95
 msgid "running"
 msgstr "läuft"
 
@@ -10885,11 +11007,11 @@ msgstr "Gespeichert {when}"
 msgid "Saved in the keychain"
 msgstr "Im Schlüsselbund gespeichert"
 
-#: src/lib/persist.ts:691
+#: src/lib/persist.ts:708
 msgid "Saved prompts"
 msgstr "Gespeicherte Prompts"
 
-#: src/lib/persist.ts:729
+#: src/lib/persist.ts:746
 msgid "Saved prompts were removed"
 msgstr "Gespeicherte Prompts wurden entfernt"
 
@@ -10931,7 +11053,7 @@ msgid "Scheme"
 msgstr "Schema"
 
 #: src/features/memory/constants.ts:20
-#: src/lib/persist.ts:696
+#: src/lib/persist.ts:713
 msgid "Scope"
 msgstr "Bereich"
 
@@ -11115,6 +11237,10 @@ msgstr "Branch suchen oder erstellen"
 msgid "Search plugins"
 msgstr "Plugins durchsuchen"
 
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:211
+msgid "Search prompts and replies"
+msgstr "Prompts und Antworten durchsuchen"
+
 #: src/features/pull-requests/components/pr-toolbar.tsx:198
 msgid "Search pull requests"
 msgstr "Pull Requests durchsuchen"
@@ -11126,6 +11252,10 @@ msgstr "Pull Requests durchsuchen, oder label:bug"
 #: src/features/search/components/search-results.tsx:78
 msgid "Search results"
 msgstr "Suchergebnisse"
+
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:212
+msgid "Search sessions"
+msgstr "Sitzungen durchsuchen"
 
 #: src/features/settings/components/settings-nav.tsx:45
 #: src/features/settings/components/settings-nav.tsx:46
@@ -11185,6 +11315,10 @@ msgstr "Alle Vorkommen auswählen"
 #: src/features/menu-bar/constants.ts:98
 msgid "Select All Occurrences"
 msgstr "Alle Vorkommen auswählen"
+
+#: src/features/find-sessions/components/session-row.tsx:71
+msgid "Select for import"
+msgstr "Zum Import auswählen"
 
 #: src/features/settings/constants.ts:742
 msgid "Selecting text copies it to the clipboard."
@@ -11265,16 +11399,16 @@ msgstr "Wird in {seconds} s gesendet"
 msgid "Sent as written, after a line naming the trigger and the time it was due."
 msgstr "Wird so gesendet, wie es hier steht, nach einer Zeile mit dem Auslöser und der fälligen Zeit."
 
-#: src/features/threads/components/chat-transcript.tsx:80
+#: src/features/threads/components/chat-transcript.tsx:82
 msgid "Sent before forking was supported"
 msgstr "Gesendet, bevor Forken unterstützt wurde"
 
-#: src/features/threads/components/chat-transcript.tsx:76
+#: src/features/threads/components/chat-transcript.tsx:77
 msgid "Sent before rewinding was supported"
 msgstr "Gesendet, bevor Zurückspulen unterstützt wurde"
 
-#: src/features/threads/components/chat-transcript.tsx:75
-#: src/features/threads/components/chat-transcript.tsx:79
+#: src/features/threads/components/chat-transcript.tsx:76
+#: src/features/threads/components/chat-transcript.tsx:81
 msgid "Sent to the agent this thread had before a hand-off"
 msgstr "An den Agenten gesendet, den dieser Thread vor einer Übergabe hatte"
 
@@ -11297,9 +11431,14 @@ msgstr "Servername"
 msgid "Server not running"
 msgstr "Server läuft nicht"
 
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:244
 #: src/features/usage/components/breakdown-table.tsx:35
 msgid "Sessions"
 msgstr "Sitzungen"
+
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:200
+msgid "Sessions from the agent CLIs on this Mac, not your Mood Code threads"
+msgstr "Sitzungen der Agenten-CLIs auf diesem Mac, nicht deine Mood-Code-Threads"
 
 #: src/features/schedules/components/import-dialog.tsx:57
 msgid "Set a time on each, then turn the task off in Claude desktop so it does not run twice."
@@ -11380,6 +11519,10 @@ msgstr "Erledigen"
 #: src/features/worktrees/components/project-worktrees-group.tsx:57
 msgid "Setup command"
 msgstr "Setup-Befehl"
+
+#: src/features/find-sessions/components/find-sessions-dialog.tsx:309
+msgid "Several"
+msgstr "Mehrere"
 
 #: src/features/usage/components/breakdown-table.tsx:29
 msgid "Share"
@@ -12123,7 +12266,7 @@ msgstr "Stoppe den laufenden Durchlauf, um zurückzuspulen"
 msgid "Stop…"
 msgstr "Stoppen …"
 
-#: src/features/sidebar/utils.ts:102
+#: src/features/sidebar/utils.ts:103
 msgid "stopped"
 msgstr "gestoppt"
 
@@ -12359,7 +12502,7 @@ msgstr "Terminal {number}"
 msgid "Terminal bell"
 msgstr "Terminal-Glocke"
 
-#: src/lib/persist.ts:694
+#: src/lib/persist.ts:711
 msgid "Terminal command"
 msgstr "Terminalbefehl"
 
@@ -13316,7 +13459,7 @@ msgstr "Erneut versuchen"
 msgid "Try another tab, or clear the search and category."
 msgstr "Versuche einen anderen Tab oder leere Suche und Kategorie."
 
-#: src/features/threads/components/chat-transcript.tsx:163
+#: src/features/threads/components/chat-transcript.tsx:165
 msgid "Turn {number}"
 msgstr "Runde {number}"
 
@@ -13500,7 +13643,7 @@ msgstr "Oben loslösen"
 msgid "Unpin thread"
 msgstr "Thread lösen"
 
-#: src/features/sidebar/utils.ts:113
+#: src/features/sidebar/utils.ts:114
 msgid "unread"
 msgstr "ungelesen"
 
@@ -14111,7 +14254,7 @@ msgstr "Worker ändern Code nur hier, jeder in seinem eigenen Worktree."
 msgid "Working"
 msgstr "Arbeitet"
 
-#: src/features/threads/components/chat-transcript.tsx:355
+#: src/features/threads/components/chat-transcript.tsx:357
 msgid "Working · {elapsed}"
 msgstr "Arbeitet · {elapsed}"
 
@@ -14304,19 +14447,19 @@ msgstr "Dein gewähltes Mikrofon ist nicht verbunden. Der Systemstandard wird ge
 msgid "your prompt named “{word}”"
 msgstr "dein Prompt nannte „{word}“"
 
-#: src/lib/persist.ts:731
+#: src/lib/persist.ts:748
 msgid "Your saved prompts are kept in saved-prompts.md in Mood Code’s data folder."
 msgstr "Deine gespeicherten Prompts liegen in saved-prompts.md im Datenordner von Mood Code."
 
-#: src/lib/persist.ts:780
+#: src/lib/persist.ts:797
 msgid "Your saved state could not be read or moved aside, so changes in this run are not saved. {reason}"
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen oder beiseitegelegt werden, daher werden Änderungen in dieser Sitzung nicht gespeichert. {reason}"
 
-#: src/lib/persist.ts:775
+#: src/lib/persist.ts:792
 msgid "Your saved state could not be read, so Mood Code started fresh."
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen werden, daher startet Mood Code neu."
 
-#: src/lib/persist.ts:774
+#: src/lib/persist.ts:791
 msgid "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen werden, daher startet Mood Code neu. Die alte Datei bleibt als {backup} erhalten."
 

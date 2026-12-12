@@ -285,7 +285,7 @@ fn request_path(uri_path: &str) -> PathBuf {
     let decoded = percent_decode_str(uri_path).decode_utf8_lossy();
     #[cfg(windows)]
     let decoded = decoded.trim_start_matches('/');
-    PathBuf::from(decoded.as_ref())
+    Path::new(&*decoded).to_path_buf()
 }
 
 fn served_file(roots: &[PathBuf], path: &Path) -> Option<PathBuf> {

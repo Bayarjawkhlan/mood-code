@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { memo, useEffect, useState } from 'react'
 import { Link, useParams } from '@tanstack/react-router'
+import { StatusRing } from '@/components/status-ring'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,6 +20,7 @@ import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useThreadDragStart } from '@/features/splits/thread-drag'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
 import { NeedsApprovalBadge } from '@/features/threads/components/needs-approval-badge'
+import { useNeedsApproval, useNeedsInput } from '@/features/threads/store'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ParkedBucket, Thread } from '@/features/workspace/types'
@@ -46,7 +48,7 @@ import {
   SunIcon,
   Trash2Icon
 } from 'lucide-react'
-import { requestDeleteThread, showDateTitle, threadRowLabel } from '../utils'
+import { requestDeleteThread, showDateTitle, threadRingState, threadRowLabel } from '../utils'
 import { DeleteThreadDialog } from './delete-thread-dialog'
 import { SnoozeDropdownItems } from './snooze-menu-items'
 import { ThreadContextMenu } from './thread-context-menu'
@@ -65,6 +67,8 @@ export const ThreadRow = memo(({ thread, now, depth = 0 }: ThreadRowProps) => {
   const environments = useEnvironments((state) => state.environments)
   const threadTimes = useSettings((state) => state.threadTimes)
   const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
+  const needsApproval = useNeedsApproval(thread.id)
+  const needsInput = useNeedsInput(thread.id)
   useDateFormat()
 
   const handleDragStart = useThreadDragStart(thread)
@@ -129,9 +133,7 @@ export const ThreadRow = memo(({ thread, now, depth = 0 }: ThreadRowProps) => {
           </span>
         </div>
         <div className='pointer-events-none flex items-center gap-1.5 text-[0.875rem] leading-5 text-foreground'>
-          {thread.unread ? (
-            <span role='img' aria-label={t`Unread result`} className='size-1.5 shrink-0 rounded-full bg-[#61afef]' />
-          ) : null}
+          <StatusRing state={threadRingState(thread, needsApproval || needsInput)} />
           <span className={cn('min-w-0 truncate', thread.unread && 'font-medium')}>{thread.title}</span>
         </div>
         <div className='pointer-events-none flex h-4.5 items-center gap-2 text-[0.75rem] text-muted-foreground'>
@@ -227,11 +229,8 @@ const RunningStatus = ({ startedAt }: RunningStatusProps) => {
   }, [])
 
   return (
-    <span className='flex items-center gap-1.5 text-foreground'>
-      <span className='size-1.5 animate-pulse rounded-full bg-[#61afef]' />
-      <span className='tabular-nums'>
-        <Trans>Running · {formatDuration(now - startedAt)}</Trans>
-      </span>
+    <span className='text-foreground tabular-nums'>
+      <Trans>Running · {formatDuration(now - startedAt)}</Trans>
     </span>
   )
 }
@@ -301,6 +300,7 @@ export const ParkedRow = memo(({ thread, bucket, now }: ParkedRowProps) => {
             className='absolute inset-0 rounded-lg focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none'
           />
         </ThreadHoverCard>
+        <StatusRing state={bucket === 'snoozed' ? 'snoozed' : 'read'} className='pointer-events-none' />
         <ProjectAvatar project={project} size='sm' className='pointer-events-none' />
         <span className='pointer-events-none min-w-0 flex-1 truncate'>{thread.title}</span>
         <span className='shrink-0 text-[0.75rem] tabular-nums group-focus-within/row:hidden group-hover/row:hidden'>

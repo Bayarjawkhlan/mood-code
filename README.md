@@ -39,7 +39,7 @@ no telemetry.
   checksummed downloads.
 - **Terminal.** PTY tabs per project, with command suggestions from your local history.
 - **Git.** Changes, commits, branches, pull requests and review notes on diff lines.
-- **Themes.** Eighteen dark and light themes, plus imported VS Code themes and file icon themes.
+- **Themes.** Nineteen dark and light themes, plus imported VS Code themes and file icon themes.
 
 ### Everywhere else
 

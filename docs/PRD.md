@@ -294,8 +294,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   snippets with tab stops and auto-imports. Typing `(` or `,` shows the call's signature with the current parameter
   in bold until `)` or Escape. A file with no server completes from words in the open files and its language's
   keywords.
-- **Look**: eighteen dark and light themes for the whole app, editor and terminal: Theme (the default) and Theme
-  Darker from the owner's Cursor theme, five GitHub themes, VS Code's Dark Modern, Light Modern and Monokai, and T3
+- **Look**: nineteen dark and light themes for the whole app, editor and terminal: Mood (the default, graphite and
+  paper), Mood Darker and Mood Light, five GitHub themes, VS Code's Dark Modern, Light Modern and Monokai, and T3
   Code's Ocean, Grove, Iris and Ember (each Dark and Light). Create theme edits every colour from any starting theme
   with a live preview; Add theme imports a VS Code theme from Open VSX, a file, pasted JSON or a link; user themes can
   be edited, duplicated and deleted (spec `desktop/0016`). The editor selection stays visible in every theme, focused or

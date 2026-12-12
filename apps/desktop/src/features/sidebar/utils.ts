@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro'
 import { useCallback } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
+import type { RingState } from '@/components/status-ring'
 import { useSettings } from '@/features/settings/store'
 import { deleteThread } from '@/features/threads/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
@@ -102,4 +103,13 @@ export const copyToClipboard = (text: string, label: string) =>
 export const requestDeleteThread = (threadId: string, openConfirm: () => void) => {
   if (useSettings.getState().confirmDeleteThread) openConfirm()
   else deleteThread(threadId)
+}
+
+export const threadRingState = (thread: Thread, needsYou: boolean): RingState => {
+  if (needsYou) return 'needsYou'
+  if (thread.turnStartedAt !== null) return 'working'
+  if (thread.lastTurnStatus === 'failed') return 'failed'
+  if (thread.unread) return 'doneUnread'
+  if (thread.parent) return 'subThread'
+  return thread.lastTurnStatus === 'done' ? 'read' : 'idle'
 }

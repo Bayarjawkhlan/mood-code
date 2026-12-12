@@ -92,7 +92,7 @@ export const ThreadCard = ({ threadId, location, subThreads, className, onFork, 
     <aside
       aria-label={t`Thread details`}
       className={cn(
-        'flex w-64 flex-col overflow-hidden rounded-xl border bg-popover/95 text-popover-foreground shadow-lg backdrop-blur',
+        'flex w-64 flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg',
         className
       )}
     >

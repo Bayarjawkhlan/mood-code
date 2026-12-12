@@ -90,15 +90,21 @@ export const FONT_SIZES = [11, 12, 13, 14, 15, 16, 17, 18] as const
 export const INTERFACE_FONT_SIZES = [12, 13, 14, 15, 16, 17, 18] as const
 
 // Mirrors --code-font-family in src/styles/globals.css.
-export const DEFAULT_CODE_FONT = "'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace"
+export const DEFAULT_CODE_FONT = "'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace"
 
 // Mirrors --ui-font-family in src/styles/globals.css.
-export const DEFAULT_INTERFACE_FONT = "'Geist Variable', sans-serif"
+export const DEFAULT_INTERFACE_FONT = "'IBM Plex Sans', sans-serif"
+
+// Defaults before Plex; a saved one means the user never picked a font, so it follows the new default.
+export const LEGACY_DEFAULT_FONTS: ReadonlyArray<string> = [
+  "'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace",
+  "'Geist Variable', sans-serif"
+]
 
 // What follows a picked family, so a font that is missing or lacks a glyph falls back to the bundled stack.
 export const FONT_FALLBACKS = {
   code: "ui-monospace, 'SF Mono', Menlo, monospace",
-  interface: "'Geist Variable', system-ui, sans-serif"
+  interface: "'IBM Plex Sans', system-ui, sans-serif"
 } as const
 
 export const QUIT_OPTIONS = [
@@ -261,10 +267,11 @@ export const SUB_THREADS_MAX = { min: 1, max: 20 } as const
 export const SUB_THREAD_DEPTH = { min: 1, max: 4 } as const
 
 // Ids match the `[data-theme]` blocks that scripts/themes/generate.ts writes to src/styles/themes.css, and THEMES in
-// src-tauri/src/window.rs. The first is the default.
+// src-tauri/src/app/window.rs. The first is the default.
 export const THEMES = [
-  { id: 'theme', label: 'Theme', scheme: 'dark' },
-  { id: 'theme-darker', label: 'Theme Darker', scheme: 'dark' },
+  { id: 'theme', label: 'Mood', scheme: 'dark' },
+  { id: 'theme-darker', label: 'Mood Darker', scheme: 'dark' },
+  { id: 'mood-light', label: 'Mood Light', scheme: 'light' },
   { id: 'github-dark-default', label: 'GitHub Dark Default', scheme: 'dark' },
   { id: 'github-dark-dimmed', label: 'GitHub Dark Dimmed', scheme: 'dark' },
   { id: 'github-dark-high-contrast', label: 'GitHub Dark High Contrast', scheme: 'dark' },

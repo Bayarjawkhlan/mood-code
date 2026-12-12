@@ -20,6 +20,7 @@ export const THREAD_JUMP_COUNT = 9
 export const MAIN_WINDOW_COMMANDS: ReadonlySet<string> = new Set([
   'general.addProject',
   'view.toggleSidebar',
+  'view.searchThreads',
   'view.back',
   'view.forward',
   'view.openIdeWindow',

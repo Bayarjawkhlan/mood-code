@@ -26,27 +26,20 @@ import { watchRemote } from '@/features/remote/utils'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
 import { startScheduler } from '@/features/schedules/utils'
 import { SettingsDialog } from '@/features/settings/components/settings-dialog'
-import { ActivityBar } from '@/features/shell/components/activity-bar'
 import { QuitHandler } from '@/features/shell/components/quit-handler'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
-import { ThreadAreaFrame } from '@/features/shell/components/thread-area-frame'
 import { TitleRow } from '@/features/shell/components/title-row'
 import { fullPageOfPath } from '@/features/shell/pages'
 import { useLayout } from '@/features/shell/store'
-import {
-  applyZoom,
-  rememberWorkspaceHref,
-  useHasTrafficLights,
-  watchFullscreen,
-  watchPageRequests
-} from '@/features/shell/utils'
+import { applyZoom, rememberWorkspaceHref, watchFullscreen, watchPageRequests } from '@/features/shell/utils'
 import { CommandPalette } from '@/features/shortcuts/components/command-palette'
 import { ShortcutHandler } from '@/features/shortcuts/components/shortcut-handler'
-import { AppSidebar } from '@/features/sidebar/components/app-sidebar'
 import { NewThreadPalette } from '@/features/sidebar/components/new-thread-palette'
+import { Rail } from '@/features/sidebar/components/rail'
 import { SimulatorPicker } from '@/features/simulators/components/simulator-picker'
 import { SplitThreadPicker } from '@/features/splits/components/split-thread-picker'
 import { ThreadDragLayer } from '@/features/splits/components/thread-drag-layer'
+import { useTabs } from '@/features/tabs/store'
 import { TerminalPanel } from '@/features/terminal/components/terminal-panel'
 import { revealTerminalTab, watchTerminalFocus } from '@/features/terminal/utils'
 import { GrantDirsDialog } from '@/features/threads/components/grant-dirs-dialog'
@@ -73,7 +66,7 @@ function Page() {
   const { threadId } = useParams({ strict: false })
   const navigate = useNavigate()
   const href = useRouterState({ select: (state) => state.location.href })
-  const isFullPage = useRouterState({ select: (state) => fullPageOfPath(state.location.pathname) !== null })
+  const fullPage = useRouterState({ select: (state) => fullPageOfPath(state.location.pathname) })
 
   const location = useActiveLocation()
   const shownRoot = location?.root ?? null
@@ -84,18 +77,13 @@ function Page() {
   const refreshFiles = useFiles((state) => state.refreshLoaded)
   const refreshGit = useGit((state) => state.refresh)
   const draftOpen = useWorkspace((state) => state.draftOpen)
-  const sidebarOpen = useLayout((state) => state.sidebarOpen)
   const rightSidebarOpen = useLayout((state) => state.rightSidebarOpen)
   const terminalOpen = useLayout((state) => state.terminalOpen)
   const zoom = useLayout((state) => state.zoom)
-  const setSidebarWidth = useLayout((state) => state.setSidebarWidth)
   const setRightSidebarWidth = useLayout((state) => state.setRightSidebarWidth)
   const setEditorWidth = useLayout((state) => state.setEditorWidth)
   const setTerminalHeight = useLayout((state) => state.setTerminalHeight)
 
-  const hasTrafficLights = useHasTrafficLights()
-
-  const sidebarRef = usePanelRef()
   const rightSidebarRef = usePanelRef()
   const editorAreaRef = usePanelRef()
   const terminalRef = usePanelRef()
@@ -148,8 +136,9 @@ function Page() {
   }, [zoom])
 
   useEffect(() => {
-    if (!isFullPage) rememberWorkspaceHref(href)
-  }, [isFullPage, href])
+    if (fullPage === null) rememberWorkspaceHref(href)
+    else if (fullPage !== 'inbox') useTabs.getState().openPage(fullPage)
+  }, [fullPage, href])
 
   useEffect(() => {
     resetFiles()
@@ -175,8 +164,6 @@ function Page() {
   // Only a drag or a keyboard resize is remembered; a narrow window's clamped width must not replace the saved one.
   const handleOuterLayoutChanged = (_layout: Layout, { isUserInteraction }: LayoutChangedMeta) => {
     if (!isUserInteraction) return
-    const width = sidebarRef.current?.getSize().inPixels
-    if (width) setSidebarWidth(width)
     const rightWidth = rightSidebarRef.current?.getSize().inPixels
     if (rightWidth) setRightSidebarWidth(rightWidth)
   }
@@ -195,57 +182,41 @@ function Page() {
   const hasThreadArea = threadId !== undefined || draftOpen || !hasEditorArea
   return (
     <>
-      <div className='flex h-full'>
-        <ActivityBar />
-        {isFullPage ? (
-          <main className='h-full min-w-0 flex-1'>
-            <Outlet />
-          </main>
-        ) : (
-          <ResizablePanelGroup
-            orientation='horizontal'
-            className='h-full min-w-0 flex-1'
-            onLayoutChanged={handleOuterLayoutChanged}
-          >
-            {sidebarOpen ? (
-              <>
-                <RememberedPanel id='sidebar' sizeKey='sidebarWidth' panelRef={sidebarRef} minSize={220} maxSize={480}>
-                  <div className='flex h-full flex-col bg-sidebar'>
-                    <TitleRow />
-                    <div className='min-h-0 flex-1'>
-                      <AppSidebar />
-                    </div>
-                  </div>
-                </RememberedPanel>
-                <ResizableHandle />
-              </>
-            ) : null}
-            <ResizablePanel id='workbench' minSize={360}>
-              <div className='flex h-full min-w-0 flex-col'>
-                <ResizablePanelGroup
-                  orientation='horizontal'
-                  className='min-h-0 flex-1'
-                  onLayoutChanged={handleInnerLayoutChanged}
-                >
-                  {hasThreadArea ? (
-                    <ResizablePanel id='threads' minSize={320}>
-                      <ThreadAreaFrame>
-                        <Outlet />
-                      </ThreadAreaFrame>
-                    </ResizablePanel>
-                  ) : null}
-                  {hasThreadArea && hasEditorArea ? <ResizableHandle /> : null}
-                  {hasEditorArea ? (
-                    <RememberedPanel id='editor-area' sizeKey='editorWidth' panelRef={editorAreaRef} minSize={280}>
-                      <div className='flex h-full flex-col'>
-                        {/* With no splits and no left sidebar the editor is leftmost, under the traffic lights. */}
-                        {!hasThreadArea && !sidebarOpen && hasTrafficLights ? (
-                          <div data-tauri-drag-region='deep' className='h-11 shrink-0 bg-sidebar' />
-                        ) : null}
+      <div className='flex h-full flex-col'>
+        <TitleRow />
+        <div className='flex min-h-0 flex-1'>
+          <Rail />
+          {fullPage !== null ? (
+            <main className='h-full min-w-0 flex-1'>
+              <Outlet />
+            </main>
+          ) : (
+            <ResizablePanelGroup
+              orientation='horizontal'
+              className='h-full min-w-0 flex-1'
+              onLayoutChanged={handleOuterLayoutChanged}
+            >
+              <ResizablePanel id='workbench' minSize={360}>
+                <div className='flex h-full min-w-0 flex-col'>
+                  <ResizablePanelGroup
+                    orientation='horizontal'
+                    className='min-h-0 flex-1'
+                    onLayoutChanged={handleInnerLayoutChanged}
+                  >
+                    {hasThreadArea ? (
+                      <ResizablePanel id='threads' minSize={320}>
+                        <main data-thread-area className='h-full min-w-0 overflow-hidden bg-background'>
+                          <Outlet />
+                        </main>
+                      </ResizablePanel>
+                    ) : null}
+                    {hasThreadArea && hasEditorArea ? <ResizableHandle /> : null}
+                    {hasEditorArea ? (
+                      <RememberedPanel id='editor-area' sizeKey='editorWidth' panelRef={editorAreaRef} minSize={280}>
                         {/* The bottom panel lives only in here, so it never spans the thread area or the right sidebar. */}
                         <ResizablePanelGroup
                           orientation='vertical'
-                          className='min-h-0 flex-1'
+                          className='h-full'
                           onLayoutChanged={handleEditorAreaLayoutChanged}
                         >
                           {hasEditor ? (
@@ -265,28 +236,28 @@ function Page() {
                             </RememberedPanel>
                           ) : null}
                         </ResizablePanelGroup>
-                      </div>
-                    </RememberedPanel>
-                  ) : null}
-                </ResizablePanelGroup>
-              </div>
-            </ResizablePanel>
-            {rightSidebarOpen ? (
-              <>
-                <ResizableHandle />
-                <RememberedPanel
-                  id='right-sidebar'
-                  sizeKey='rightSidebarWidth'
-                  panelRef={rightSidebarRef}
-                  minSize={260}
-                  maxSize={560}
-                >
-                  <RightSidebar />
-                </RememberedPanel>
-              </>
-            ) : null}
-          </ResizablePanelGroup>
-        )}
+                      </RememberedPanel>
+                    ) : null}
+                  </ResizablePanelGroup>
+                </div>
+              </ResizablePanel>
+              {rightSidebarOpen ? (
+                <>
+                  <ResizableHandle />
+                  <RememberedPanel
+                    id='right-sidebar'
+                    sizeKey='rightSidebarWidth'
+                    panelRef={rightSidebarRef}
+                    minSize={260}
+                    maxSize={560}
+                  >
+                    <RightSidebar />
+                  </RememberedPanel>
+                </>
+              ) : null}
+            </ResizablePanelGroup>
+          )}
+        </div>
       </div>
       <ShortcutHandler />
       <QuickOpen />

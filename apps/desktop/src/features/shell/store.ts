@@ -7,18 +7,17 @@ import {
   DEFAULT_SIDEBAR_WIDTH,
   DEFAULT_TERMINAL_HEIGHT
 } from './constants'
-import type { WorkspacePageId } from './types'
 import { steppedZoom } from './utils'
 
 type LayoutStore = {
-  // Workspace and Inbox share the splits and differ only in the left sidebar, so they are state, not routes.
-  workspacePage: WorkspacePageId
+  // False shows the rail as icons only.
   sidebarOpen: boolean
   rightSidebarOpen: boolean
   rightSidebarTab: RightSidebarTabId
   // An IDE window's own side once moved; until then it follows the setting.
   ideSidebarSide: IdeSidebarSide | null
   terminalOpen: boolean
+  // The Schedules and Memory pages' list width.
   sidebarWidth: number
   editorWidth: number
   terminalHeight: number
@@ -27,7 +26,6 @@ type LayoutStore = {
   isFullscreen: boolean
   // Threads whose actions card has no room beside the chat, so their split header offers it as a popover.
   threadCardOverflow: ReadonlyArray<string>
-  setWorkspacePage: (workspacePage: WorkspacePageId) => void
   toggleSidebar: () => void
   toggleRightSidebar: () => void
   showRightSidebar: (tab?: RightSidebarTabId) => void
@@ -45,7 +43,6 @@ type LayoutStore = {
 }
 
 export const useLayout = create<LayoutStore>()((set) => ({
-  workspacePage: 'workspace',
   sidebarOpen: true,
   rightSidebarOpen: false,
   rightSidebarTab: 'files',
@@ -58,7 +55,6 @@ export const useLayout = create<LayoutStore>()((set) => ({
   zoom: 1,
   isFullscreen: false,
   threadCardOverflow: [],
-  setWorkspacePage: (workspacePage) => set({ workspacePage, sidebarOpen: true }),
   toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
   toggleRightSidebar: () => set((state) => ({ rightSidebarOpen: !state.rightSidebarOpen })),
   showRightSidebar: (tab) =>

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as IdeRouteImport } from './routes/ide'
+import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as MemoryRouteImport } from './routes/memory'
 import { Route as PluginsRouteImport } from './routes/plugins'
 import { Route as SchedulesRouteImport } from './routes/schedules'
@@ -27,6 +28,11 @@ const IndexRoute = IndexRouteImport.update({
 const IdeRoute = IdeRouteImport.update({
   id: '/ide',
   path: '/ide',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InboxRoute = InboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MemoryRoute = MemoryRouteImport.update({
@@ -70,6 +76,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/threads': typeof ThreadsRouteRouteWithChildren
   '/ide': typeof IdeRoute
+  '/inbox': typeof InboxRoute
   '/memory': typeof MemoryRoute
   '/plugins': typeof PluginsRoute
   '/schedules': typeof SchedulesRoute
@@ -81,6 +88,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/threads': typeof ThreadsRouteRouteWithChildren
   '/ide': typeof IdeRoute
+  '/inbox': typeof InboxRoute
   '/memory': typeof MemoryRoute
   '/plugins': typeof PluginsRoute
   '/schedules': typeof SchedulesRoute
@@ -93,6 +101,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/threads': typeof ThreadsRouteRouteWithChildren
   '/ide': typeof IdeRoute
+  '/inbox': typeof InboxRoute
   '/memory': typeof MemoryRoute
   '/plugins': typeof PluginsRoute
   '/schedules': typeof SchedulesRoute
@@ -106,6 +115,7 @@ export interface FileRouteTypes {
     | '/'
     | '/threads'
     | '/ide'
+    | '/inbox'
     | '/memory'
     | '/plugins'
     | '/schedules'
@@ -117,6 +127,7 @@ export interface FileRouteTypes {
     | '/'
     | '/threads'
     | '/ide'
+    | '/inbox'
     | '/memory'
     | '/plugins'
     | '/schedules'
@@ -128,6 +139,7 @@ export interface FileRouteTypes {
     | '/'
     | '/threads'
     | '/ide'
+    | '/inbox'
     | '/memory'
     | '/plugins'
     | '/schedules'
@@ -140,6 +152,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ThreadsRouteRoute: typeof ThreadsRouteRouteWithChildren
   IdeRoute: typeof IdeRoute
+  InboxRoute: typeof InboxRoute
   MemoryRoute: typeof MemoryRoute
   PluginsRoute: typeof PluginsRoute
   SchedulesRoute: typeof SchedulesRoute
@@ -160,6 +173,13 @@ declare module '@tanstack/react-router' {
       path: '/ide'
       fullPath: '/ide'
       preLoaderRoute: typeof IdeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/inbox': {
+      id: '/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof InboxRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/memory': {
@@ -232,6 +252,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ThreadsRouteRoute: ThreadsRouteRouteWithChildren,
   IdeRoute: IdeRoute,
+  InboxRoute: InboxRoute,
   MemoryRoute: MemoryRoute,
   PluginsRoute: PluginsRoute,
   SchedulesRoute: SchedulesRoute,

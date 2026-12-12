@@ -14,10 +14,10 @@ import { useActivityPanel } from '@/features/activity/store'
 import type { ActivityTab } from '@/features/activity/types'
 import { useSettings } from '@/features/settings/store'
 import { useKeepAwake } from '@/features/threads/store'
-import { ActivityIcon, EllipsisIcon, NetworkIcon } from 'lucide-react'
+import { ActivityIcon, NetworkIcon } from 'lucide-react'
 import { BarButton } from './bar-button'
 
-export const MoreMenu = () => {
+export const ActivityMenu = () => {
   const { t } = useLingui()
   const keepAwake = useSettings((state) => state.keepAwake)
   const update = useSettings((state) => state.update)
@@ -38,12 +38,12 @@ export const MoreMenu = () => {
         <PopoverAnchor asChild>
           <DropdownMenuTrigger asChild>
             <BarButton
-              label={isHeld ? t`More · Keeping this Mac awake` : t`More`}
+              label={isHeld ? t`Activity monitor · Keeping this Mac awake` : t`Activity monitor`}
               side='right'
               isActive={isOpen}
               className='relative size-8'
             >
-              <EllipsisIcon />
+              <ActivityIcon />
               {isHeld ? (
                 <span aria-hidden className='absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[#61afef]' />
               ) : null}
@@ -55,7 +55,7 @@ export const MoreMenu = () => {
           align='end'
           className='min-w-64'
           onCloseAutoFocus={(event) => {
-            // The panel takes focus as it opens; handing it back to ⋯ would count as a click outside and close it.
+            // The panel takes focus as it opens; handing it back to the button would count as a click outside and close it.
             if (opensPanel.current) event.preventDefault()
             opensPanel.current = false
           }}

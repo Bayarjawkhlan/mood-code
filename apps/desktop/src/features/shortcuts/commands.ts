@@ -9,10 +9,11 @@ import { useSettingsDialog } from '@/features/settings/store'
 import { PAGES } from '@/features/shell/constants'
 import { useLayout } from '@/features/shell/store'
 import { openPage } from '@/features/shell/utils'
-import { startDraft, threadsByBucket } from '@/features/sidebar/utils'
+import { focusRailSearch, startDraft } from '@/features/sidebar/utils'
 import { useSkills } from '@/features/skills/store'
 import { useSplits } from '@/features/splits/store'
 import { openSplitPicker } from '@/features/splits/utils'
+import { closeThreadTab, showThreadTab } from '@/features/tabs/utils'
 import { stopTurn } from '@/features/threads/utils'
 import { openAboutAndCheck } from '@/features/updates/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
@@ -42,16 +43,12 @@ const pageCommands = PAGES.map((page, index): Command => ({
 
 const jumpToThread = (position: number): Command => ({
   id: `thread.jump${position}`,
-  title: msg`Go to thread ${position}`,
+  title: msg`Go to thread tab ${position}`,
   category: 'Thread',
   defaultKeys: keys(`Meta+Digit${position}`),
   when: 'always',
   unless: 'palette',
-  run: ({ navigate }) => {
-    const { threads, projectFilter, search } = useWorkspace.getState()
-    const thread = threadsByBucket(threads, projectFilter, search, Date.now()).active[position - 1]
-    if (thread) void navigate({ to: '/threads/$threadId', params: { threadId: thread.id } })
-  }
+  run: ({ navigate }) => showThreadTab(position, navigate)
 })
 
 registerCommands([
@@ -167,6 +164,15 @@ registerCommands([
     defaultKeys: keys('Alt+Meta+KeyB'),
     when: 'always',
     run: () => useLayout.getState().toggleSidebar()
+  },
+  {
+    id: 'view.searchThreads',
+    title: msg`Search threads`,
+    category: 'View',
+    defaultKeys: keys('Meta+KeyK'),
+    when: 'always',
+    unless: 'terminal',
+    run: focusRailSearch
   },
   ...pageCommands,
   {
@@ -323,9 +329,13 @@ registerCommands([
     category: 'Thread',
     defaultKeys: keys('Meta+KeyW'),
     when: 'thread',
-    run: () => {
+    run: ({ navigate }) => {
       const { splits, focused, close } = useSplits.getState()
-      if (splits[focused]) close(focused)
+      const split = splits[focused]
+      if (!split) return
+      // The only split closes its thread's tab, which shows the neighbouring tab.
+      if (splits.length > 1) close(focused)
+      else closeThreadTab(split.threadId, navigate)
     }
   },
   {

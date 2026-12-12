@@ -11,9 +11,7 @@ import { SchedulePanel } from '@/features/schedules/components/schedule-panel'
 import { SchedulesSidebar } from '@/features/schedules/components/schedules-sidebar'
 import { useSchedules } from '@/features/schedules/store'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
-import { TitleRow } from '@/features/shell/components/title-row'
 import { useLayout } from '@/features/shell/store'
-import { useHasTrafficLights } from '@/features/shell/utils'
 import { ClockIcon } from 'lucide-react'
 
 export const Route = createFileRoute('/schedules')({ component: Page })
@@ -27,10 +25,8 @@ function Page() {
   const openSchedule = useSchedules((state) => state.openSchedule)
   const setViewingSchedule = useSchedules((state) => state.setViewingSchedule)
   const update = useSchedules((state) => state.update)
-  const sidebarOpen = useLayout((state) => state.sidebarOpen)
   const setSidebarWidth = useLayout((state) => state.setSidebarWidth)
 
-  const hasTrafficLights = useHasTrafficLights()
   const sidebarRef = usePanelRef()
   const [isImporting, setIsImporting] = useState(false)
 
@@ -58,24 +54,18 @@ function Page() {
     if (isUserInteraction && width) setSidebarWidth(width)
   }
 
-  const hasStrip = !sidebarOpen && hasTrafficLights
   return (
     <>
       <ResizablePanelGroup orientation='horizontal' className='h-full' onLayoutChanged={handleLayoutChanged}>
-        {sidebarOpen ? (
-          <>
-            <RememberedPanel id='sidebar' sizeKey='sidebarWidth' panelRef={sidebarRef} minSize={220} maxSize={480}>
-              <div className='flex h-full flex-col bg-sidebar'>
-                <TitleRow />
-                <SchedulesSidebar openScheduleId={scheduleId} onImport={() => setIsImporting(true)} />
-              </div>
-            </RememberedPanel>
-            <ResizableHandle />
-          </>
-        ) : null}
+        <RememberedPanel id='sidebar' sizeKey='sidebarWidth' panelRef={sidebarRef} minSize={220} maxSize={480}>
+          <div className='flex h-full flex-col bg-sidebar'>
+            <SchedulesSidebar openScheduleId={scheduleId} onImport={() => setIsImporting(true)} />
+          </div>
+        </RememberedPanel>
+        <ResizableHandle />
         <ResizablePanel id='schedules' minSize={360}>
           <div className='flex h-full min-w-0 flex-col bg-sidebar'>
-            <div data-tauri-drag-region='deep' className={hasStrip ? 'h-11 shrink-0' : 'h-2 shrink-0'} />
+            <div className='h-2 shrink-0' />
             <div className='min-h-0 flex-1 px-2 pb-2'>
               <div className='h-full min-w-0 overflow-hidden rounded-xl border bg-background'>
                 {schedule ? (

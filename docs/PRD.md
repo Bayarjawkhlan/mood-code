@@ -13,21 +13,40 @@ Chromium runtimes. One Tauri app cuts that memory.
 
 ## What works today (desktop specs 0002–0016, 0018–0020, 0022, 0024, 0057, desktop/ui/0001–0010, 2026-12-11)
 
-- **Layout** (spec `desktop/ui/0009`): activity bar | left sidebar | thread splits | right panel (editor groups with
-  the bottom panel under them) | full-height right sidebar. The **activity bar** at the far left never collapses: its
-  top icons are the pages Workspace, Inbox (with its count badge), Schedules, Skills, Memory and Plugins (⌥⌘1–⌥⌘6,
-  Go menu); its bottom group is the update item (only while an update is pending), the ⋯ More menu (Activity
-  monitor, Open ports, keep this Mac awake, with a dot while it holds), phone access (status, Allow mobile connections, Paired devices…), Usage (the
-  usage dashboard) and Settings. Clicking the current Workspace or Inbox icon, or ⌥⌘B, hides or shows the left
-  sidebar, which is headed by the traffic lights and "Mood Code". Workspace and Inbox share the same splits and
-  differ only in the left sidebar (the thread list or the inbox list); Schedules, Skills and Memory are full pages right
-  of the activity bar, and leaving one returns to the same thread; Plugins is a full page too. There is no top bar: the splits sit in one rounded card, each with a header (project avatar, project /
-  thread title, the thread card button when the card has no room, a close × on hover, right-click for the thread
-  menu). There are as many splits as fit at 320px; an add that would push one below is refused ("Not enough room"),
-  and splits placed earlier keep 320px and scroll sideways when the card narrows. The **panel toggles** (Open IDE
-  window, bottom panel, right sidebar, open simulator) sit in the right sidebar's header; with it closed, at the end
-  of the rightmost editor group's tab row, else of the bottom panel's tab row, else in a thin strip above the splits
-  (Open IDE window only shows in the right sidebar's header). The editor area fills when no thread is open.
+- **Layout** (spec `desktop/0077` AC-5 and AC-6, replacing the activity bar and thread list of `desktop/ui/0009`):
+  a 38px **title row** across the window, then the rail | thread splits | right panel (editor groups with the bottom
+  panel under them) | full-height right sidebar. The title row holds the traffic lights, the sidebar toggle (⌥⌘B), the
+  **tabs** and, on the right, Split (open a thread in a new split), Bottom panel (⌘J) and Right sidebar (⌘B). Tabs, in
+  order: the pinned **Inbox** tab with its count, one closable **page tab** per open page (Schedules, Skills, Memory,
+  Plugins), a divider, one closable **thread tab** per open thread (ring, project tile, title; right-click for the
+  thread menu, middle-click closes) and + (new thread). The selected tab has a raised fill and a 2px top rule. A
+  thread tab opens when its thread is shown; clicking it shows the thread in the focused split, or focuses the split
+  already showing it; the shown tab of a split view reads "+N". Closing a tab whose thread is one of several splits
+  closes that split; closing the only split's tab shows the neighbouring tab. ⌘1–⌘9 go to thread tab 1–9 and ⌘W
+  closes the focused split, or the thread's tab when it is the only one. Tabs and their order are remembered.
+  The **rail** (236px) at the left: search (⌘K, filters the rail's threads by title) and New thread; the sidebar items
+  (Inbox with its count, Threads, Schedules, then More); **Projects** with the project filter and Add project, each
+  project with its tile and name (click to collapse; hovering shows New thread and its menu: New thread, Pin to top,
+  Collapse, Change image…, Detect icon again, Project settings…, Reveal in Finder, Remove…), its threads (ring,
+  title, pull request number when linked, age; pinned first, sub-threads under their parent; hover for Snooze and
+  Settle, drag to a split, right-click for the thread menu, hover card for details) and collapsible **Snoozed** and
+  **Settled** groups; threads without a project close the list; the computers with their thread counts once an
+  environment is added; the 5-hour usage meter of the last used account; footer buttons Phone remote, Usage, Activity
+  monitor (Activity monitor, Open ports and keep this Mac awake, with a dot while it holds), Environments, the update
+  item while an update is pending, and Settings. ⌥⌘B collapses the rail to icons only (items, More, project tiles
+  with a ring for the most urgent thread, footer). **Sidebar items** pinned by default are Inbox, Threads and
+  Schedules (Find sessions joins them when it exists); Memory, Skills and Plugins (and Pull requests once it is a
+  page) sit under **More**, a popover listing "Not in the sidebar" with each item's description and Pin, a note and
+  Customize sidebar…. An unpinned item shows in the rail, with a pin button, while its page is open. Right-click an
+  item for Open, Open in a new tab, Move up, Move down, Unpin from sidebar ("Moves it to More") and Customize
+  sidebar…; items drag to reorder, and the Customize sidebar dialog pins, orders and resets them. Order and pins are
+  saved with the settings. Inbox, Schedules, Skills, Memory and Plugins are full pages right of the rail (⌥⌘1–⌥⌘6
+  and the Go menu also open Threads), and leaving one returns to the same thread. The splits sit right of the rail,
+  each with a header (project avatar, project / thread title, the thread card button when the card has no room, a
+  close × on hover, right-click for the thread menu). There are as many splits as fit at 320px; an add that would
+  push one below is refused ("Not enough room"), and splits placed earlier keep 320px and scroll sideways when the
+  area narrows. Open IDE window and Open simulator sit in the right sidebar's header. The editor area fills when no
+  thread is open.
 - **IDE window** (spec `desktop/0039`, replaces the IDE view of `desktop/0035`): a second window, titled
   `<project> — IDE`, with only the editor, its bottom panel (that project's terminals) and the right sidebar for one
   project. It opens from the first panel toggle in the right sidebar's header, ⌃⌘E (the active project), the
@@ -57,10 +76,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   with optional shortcuts). When the open file's language has a plugin that isn't installed, an alert here reads "Get
   the Go plugin for completions, formatting, errors and hovers": Install… opens its install picker, Not now stops asking in that
   project.
-- **Threads**: flat list with search first, project filter, new thread; pinned threads first; Snoozed and Settled
-  docked at the bottom; ⌘1–⌘9 jump to threads. A row shows its running subagents count and its linked pull request
-  (`#3`, coloured by state), and hovering it shows a card with the project, branch, model, running subagents and the
-  linked pull requests' titles. Right-click: Open in split, Copy path, Copy branch, Project
+- **Threads**: listed in the rail under their project (see Layout), pinned first, with Snoozed and Settled groups per
+  project; ⌘1–⌘9 go to thread tabs. A row shows its running subagents count and its linked pull request
+  (`#3`, coloured by state), and hovering it shows a card with whether it needs input or approval, the sub-thread's
+  account and why it was picked, the project, branch, model, running subagents and the linked pull requests' titles. Right-click: Open in split, Copy path, Copy branch, Project
   settings, Mark as unread (or read), Pin, Snooze, Settle, Archive, Delete. Snooze menus list the user's snooze options (durations or day and
   time, soonest first). Archived threads leave the list and are restored or deleted from
   Settings → Archive (spec `desktop/0015`). Drag a thread to a split's left or right edge to open it in a new split
@@ -96,8 +115,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   agent if it is idle (a thread menu switch turns the wake off). At most 6 run at once per parent (more wait) and they
   nest 2 levels deep, both set in Settings → Threads. The phone pill and the desktop row count running sub-threads
   with subagents.
-- **Inbox** (spec `desktop/0051`): the activity bar's Inbox icon (its badge counts Needs you plus unread), ⌥⌘2 or
-  Go → Inbox switch the left sidebar to a list of, across every project and environment, **Needs you** (approvals,
+- **Inbox** (spec `desktop/0051`): the Inbox tab or rail item (its count is Needs you plus unread), ⌥⌘2 or
+  Go → Inbox open a page listing, across every project and environment, **Needs you** (approvals,
   the agent's questions, failed turns not yet opened), **Working** and **Done, unread**. A row shows the project,
   title, status, elapsed time and the reply's last line; it approves or denies an approval inline, marks read or
   unread, snoozes and settles, and opens the thread in the focused split on a click. A finished turn the user has not opened is unread
@@ -172,8 +191,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   favourites, order, hidden and custom like any other; it has no usage meter. Usage meters for Claude and
   Codex; on macOS the Claude sign-in is read through `/usr/bin/security`, which its keychain item trusts, and kept
   for the app's run (spec `desktop/0026`).
-- **Activity monitor and Open ports** (spec `desktop/0060`): the ⋯ More menu opens one floating panel beside the
-  activity bar with two tabs, refreshed every 2 seconds only while it is open. Activity shows a memory bar of this
+- **Activity monitor and Open ports** (spec `desktop/0060`): the rail footer's Activity monitor menu opens one
+  floating panel beside the rail with two tabs, refreshed every 2 seconds only while it is open. Activity shows a memory bar of this
   computer's total split into Mood Code, Agents and Terminals, then rows by project for each thread's agent CLI,
   each shared agent server (Codex, OpenCode) and each terminal tab, with CPU and memory summed over the whole process
   tree, sorted by memory and Mood Code last; each row's menu has Open and Stop (asks first; a thread's turn stops as
@@ -181,7 +200,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   before Other apps, with Open in browser, Copy URL and, only for Mood Code's own agents and terminals, Stop. Rust
   checks every Stop against a fresh process table and refuses any process not under one of Mood Code's own agents,
   servers or terminals. Work on other environments shows as "Running on <environment>" rows without numbers.
-- **Usage dashboard**: the activity bar's Usage icon, Go → Usage, Settings → Usage and the command palette open a full-window dialog
+- **Usage dashboard**: the rail footer's Usage button or usage meter, Go → Usage, Settings → Usage and the command palette open a full-window dialog
   with Cost, Tokens and Limits over the past 24 hours, 7, 30 or 90 days, for all providers or one: the total with its
   sessions, a line per provider, a daily (hourly for 24 hours) chart, totals with cache savings, cost or tokens by
   type, and a breakdown by model or day. It counts every session on this Mac from the CLIs' own logs (Claude Code,
@@ -321,7 +340,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   Always);
   confirmations, hold ⌘Q to quit, keep this Mac awake while agents are working (off by default; `caffeinate -i` while
   any local thread or schedule run is in a turn, released when all are idle or on quit, also a switch in the
-  activity bar's ⋯ More menu, which shows a dot while it holds, spec `desktop/0054`); Threads holds new thread defaults (agent,
+  rail footer's Activity monitor menu, which shows a dot while it holds, spec `desktop/0054`); Threads holds new thread defaults (agent,
   model, effort, access, project), snooze options, the fallback chain (an ordered list of accounts a thread moves
   along at a usage limit, each at its default or a picked model; a new thread whose account is out of usage starts on
   the first one with room), sub-threads (how many run at once, how deep they nest, other providers), usage limit resume
@@ -364,7 +383,7 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **About and updates** (spec `desktop/0022`): Settings → About shows the version, build, Tauri and webview versions
   and links, and checks GitHub releases for a signed update (at launch, every 6 hours, or **Check for Updates…**),
   downloads it with progress and restarts into it. With automatic checks on, a found update downloads in the
-  background at once; the activity bar's update item shows the progress, then a restart icon whose popover has the
+  background at once; the rail footer's update item shows the progress, then a restart icon whose popover has the
   version, What's new, Restart now and Skip this version (spec `desktop/ui/0009`, replacing the "is available"
   toast). `pnpm release` opens a version bump pull request; merging it makes a workflow build draft releases for
   macOS, Windows and Linux ([release.md](../apps/desktop/docs/knowledge/release.md)).

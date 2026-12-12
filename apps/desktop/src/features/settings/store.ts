@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { DEFAULT_SIDEBAR_ITEMS } from '@/features/sidebar/nav'
 import { themeScheme, writeUserThemes } from '@/features/themes/utils'
 import { DEFAULT_SNOOZE_PRESETS } from '@/features/workspace/constants'
 import { activateLanguage } from '@/lib/i18n'
@@ -28,6 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
   confirmTrash: true,
   quitMode: 'hold',
   keepAwake: false,
+  sidebarItems: [...DEFAULT_SIDEBAR_ITEMS],
   threadTimes: 'relative',
   timeFormat: 'system',
   language: 'system',

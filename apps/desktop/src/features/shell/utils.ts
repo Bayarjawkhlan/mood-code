@@ -2,14 +2,13 @@ import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useRouterState } from '@tanstack/react-router'
 import type { useNavigate } from '@tanstack/react-router'
-import { useHasTabs } from '@/features/editor/store'
 import { ipc } from '@/lib/ipc'
 import { isMacOS } from '@/lib/utils'
 import { isIdeWindow } from '@/lib/window'
 import { FULLSCREEN_SETTLE_MS, PAGES, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from './constants'
 import { fullPageOfPath } from './pages'
 import { useLayout } from './store'
-import type { PageId, ToggleSpot } from './types'
+import type { PageId } from './types'
 
 // Rounded to whole steps so ten presses of 0.1 land on 2.0, not 1.9999999.
 export const steppedZoom = (zoom: number, steps: number) => {
@@ -45,13 +44,10 @@ export const watchFullscreen = () => {
   }
 }
 
-export const useCurrentPage = (): PageId => {
-  const pathname = useRouterState({ select: (state) => state.location.pathname })
-  const workspacePage = useLayout((state) => state.workspacePage)
-  return fullPageOfPath(pathname) ?? workspacePage
-}
+export const useCurrentPage = (): PageId =>
+  useRouterState({ select: (state) => fullPageOfPath(state.location.pathname) ?? 'workspace' })
 
-// macOS draws the traffic lights over the window's top-left corner, wider than the activity bar.
+// macOS draws the traffic lights over the title row's left end.
 export const useHasTrafficLights = () => {
   const isFullscreen = useLayout((state) => state.isFullscreen)
   return isMacOS() && !isFullscreen
@@ -64,42 +60,21 @@ export const rememberWorkspaceHref = (href: string) => {
   workspaceHref = href
 }
 
-type OpenPageOptions = { toggleSidebar?: boolean }
-
 // The browser history drives the router, so the address bar's path is the current route outside React too.
-export const openPage = (pageId: PageId, navigate: ReturnType<typeof useNavigate>, options: OpenPageOptions = {}) => {
+export const openPage = (pageId: PageId, navigate: ReturnType<typeof useNavigate>) => {
   if (isIdeWindow) {
     ipc
       .windowShowPage(pageId)
       .catch((error: unknown) => console.error('Could not show the page in the main window', error))
     return
   }
-  const fullPage = fullPageOfPath(window.location.pathname)
   const page = PAGES.find((item) => item.id === pageId)
   if (!page) return
   if (page.path !== null) {
     if (window.location.pathname !== page.path) void navigate({ to: page.path })
     return
   }
-  const layout = useLayout.getState()
-  if (fullPage === null && layout.workspacePage === page.id) {
-    if (options.toggleSidebar) layout.toggleSidebar()
-    else if (!layout.sidebarOpen) layout.toggleSidebar()
-    return
-  }
-  layout.setWorkspacePage(page.id)
-  if (fullPage !== null) void navigate({ href: workspaceHref ?? '/' })
-}
-
-// The main window's panel toggles sit at whatever is at its top right.
-export const useToggleSpot = (): ToggleSpot => {
-  const rightSidebarOpen = useLayout((state) => state.rightSidebarOpen)
-  const terminalOpen = useLayout((state) => state.terminalOpen)
-  const hasTabs = useHasTabs()
-
-  if (rightSidebarOpen) return 'rightSidebar'
-  if (hasTabs) return 'editor'
-  return terminalOpen ? 'bottomPanel' : 'topStrip'
+  if (fullPageOfPath(window.location.pathname) !== null) void navigate({ href: workspaceHref ?? '/' })
 }
 
 export const watchPageRequests = (navigate: ReturnType<typeof useNavigate>) => {

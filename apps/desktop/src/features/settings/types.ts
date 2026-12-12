@@ -1,5 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import type { NotificationSound } from '@/features/notifications/types'
+import type { SidebarItemPref } from '@/features/sidebar/types'
 import type { UserTheme } from '@/features/themes/types'
 import type { SnoozePreset } from '@/features/workspace/types'
 import type { Access, AgentKind, CustomFormatter, FormatterTool, ScmProvider } from '@/lib/ipc'
@@ -86,6 +87,8 @@ export type Settings = {
   confirmTrash: boolean
   quitMode: QuitMode
   keepAwake: boolean
+  // Rail items in order; unpinned ones are listed under More.
+  sidebarItems: Array<SidebarItemPref>
   threadTimes: ThreadTimes
   timeFormat: TimeFormat
   language: Language

@@ -9,6 +9,7 @@ import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useActiveLocation } from '@/features/workspace/utils'
 import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
+import { isIdeWindow } from '@/lib/window'
 import { RIGHT_SIDEBAR_TABS } from '../constants'
 import type { RightSidebarTabId } from '../types'
 import { ProjectPicker } from './project-picker'
@@ -50,11 +51,15 @@ export const RightSidebar = () => {
     isUnavailable(item.id) ? `${translate(item.label)} · ${translate(NOT_ON_REMOTE)}` : translate(item.label)
   return (
     <aside aria-label={t`Project`} className='flex h-full min-w-0 flex-col bg-sidebar text-sidebar-foreground'>
-      <div data-tauri-drag-region='deep' className='flex h-11 shrink-0 items-center gap-1 px-2'>
+      {/* Only an IDE window has no title row above the right sidebar. */}
+      <div
+        data-tauri-drag-region={isIdeWindow ? 'deep' : undefined}
+        className='flex h-11 shrink-0 items-center gap-1 px-2'
+      >
         <div className='flex min-w-0 flex-1'>
           <ProjectPicker location={location} />
         </div>
-        <PanelToggles withIdeWindow />
+        <PanelToggles />
       </div>
       {location?.project && !isRemote ? <PluginNudge key={location.project.id} project={location.project} /> : null}
       <div

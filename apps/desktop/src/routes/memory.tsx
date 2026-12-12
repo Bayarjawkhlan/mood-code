@@ -13,9 +13,7 @@ import { useMemory } from '@/features/memory/store'
 import { folderOptions, loadVault } from '@/features/memory/utils'
 import { useSettingsDialog } from '@/features/settings/store'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
-import { TitleRow } from '@/features/shell/components/title-row'
 import { useLayout } from '@/features/shell/store'
-import { useHasTrafficLights } from '@/features/shell/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import { localProjects } from '@/features/workspace/utils'
 import { BrainIcon } from 'lucide-react'
@@ -38,10 +36,8 @@ function Page() {
   const draftKey = useMemory((state) => state.draftKey)
   const selectedFolder = useMemory((state) => state.selectedFolder)
   const projects = useWorkspace((state) => state.projects)
-  const sidebarOpen = useLayout((state) => state.sidebarOpen)
   const setSidebarWidth = useLayout((state) => state.setSidebarWidth)
 
-  const hasTrafficLights = useHasTrafficLights()
   const sidebarRef = usePanelRef()
   const [now, setNow] = useState(() => Date.now())
 
@@ -91,23 +87,17 @@ function Page() {
   const folders = folderOptions(vault, localProjects(projects))
   const editedPath = draft?.kind === 'edit' ? draft.path : null
   const note = vault?.notes.find((candidate) => candidate.path === (editedPath ?? selectedPath)) ?? null
-  const hasStrip = !sidebarOpen && hasTrafficLights
   return (
     <ResizablePanelGroup orientation='horizontal' className='h-full' onLayoutChanged={handleLayoutChanged}>
-      {sidebarOpen ? (
-        <>
-          <RememberedPanel id='sidebar' sizeKey='sidebarWidth' panelRef={sidebarRef} minSize={220} maxSize={480}>
-            <div className='flex h-full flex-col bg-sidebar'>
-              <TitleRow />
-              <MemorySidebar vault={vault} folders={folders} now={now} />
-            </div>
-          </RememberedPanel>
-          <ResizableHandle />
-        </>
-      ) : null}
+      <RememberedPanel id='sidebar' sizeKey='sidebarWidth' panelRef={sidebarRef} minSize={220} maxSize={480}>
+        <div className='flex h-full flex-col bg-sidebar'>
+          <MemorySidebar vault={vault} folders={folders} now={now} />
+        </div>
+      </RememberedPanel>
+      <ResizableHandle />
       <ResizablePanel id='memory' minSize={360}>
         <div className='flex h-full min-w-0 flex-col bg-sidebar'>
-          <div data-tauri-drag-region='deep' className={hasStrip ? 'h-11 shrink-0' : 'h-2 shrink-0'} />
+          <div className='h-2 shrink-0' />
           <div className='min-h-0 flex-1 px-2 pb-2'>
             <div className='h-full min-w-0 overflow-hidden rounded-xl border bg-background'>
               {draft?.kind === 'new' ? (

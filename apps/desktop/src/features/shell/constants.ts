@@ -17,17 +17,24 @@ export const ZOOM_STEP = 0.1
 
 export const FULLSCREEN_SETTLE_MS = 400
 
-// Activity bar order; ⌥⌘1–⌥⌘6 follow it. A page with a path fills the window right of the activity bar.
+// ⌥⌘1–⌥⌘6 and the Go menu follow this order. A page with a path fills the window right of the rail.
 export const PAGES = [
   {
     id: 'workspace',
-    label: msg`Workspace`,
-    title: msg`Go to Workspace`,
+    label: msg`Threads`,
+    title: msg`Go to Threads`,
     icon: MessagesSquareIcon,
     command: 'view.workspace',
     path: null
   },
-  { id: 'inbox', label: msg`Inbox`, title: msg`Go to Inbox`, icon: InboxIcon, command: 'view.inbox', path: null },
+  {
+    id: 'inbox',
+    label: msg`Inbox`,
+    title: msg`Go to Inbox`,
+    icon: InboxIcon,
+    command: 'view.inbox',
+    path: '/inbox'
+  },
   {
     id: 'schedules',
     label: msg`Schedules`,

@@ -5,9 +5,11 @@ import { useEnvironments } from '@/features/environments/store'
 import { withEnvironment } from '@/features/environments/utils'
 import { useProviders } from '@/features/models/store'
 import { choiceLabel, providerLabel } from '@/features/models/utils'
+import { SubThreadOrigin } from '@/features/orchestration/components/sub-thread-origin'
 import { PrStateIcon } from '@/features/pull-requests/components/pr-state-icon'
 import { useSettings } from '@/features/settings/store'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
+import { NeedsApprovalBadge } from '@/features/threads/components/needs-approval-badge'
 import { threadRootIn } from '@/features/threads/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
@@ -68,7 +70,11 @@ const HoverCardBody = ({ thread, project }: HoverCardBodyProps) => {
   return (
     <>
       <span className='truncate text-[0.8125rem] font-medium text-foreground'>{thread.title}</span>
+      <NeedsApprovalBadge threadId={thread.id} />
       <div className='flex flex-col gap-1.5 text-[0.8125rem] text-muted-foreground'>
+        {thread.parent ? (
+          <SubThreadOrigin parent={thread.parent} instanceId={thread.choice?.instanceId ?? null} agent={thread.agent} />
+        ) : null}
         <CardLine icon={<ProjectAvatar project={project} size='sm' />}>
           {withEnvironment(project?.name ?? t`No project`, thread.environmentId, environments)}
         </CardLine>

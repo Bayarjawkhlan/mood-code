@@ -33,6 +33,7 @@ import { ZOOM_MAX, ZOOM_MIN } from '@/features/shell/constants'
 import { useLayout } from '@/features/shell/store'
 import { hydrateShortcuts, shortcutsSnapshot, useShortcuts } from '@/features/shortcuts/store'
 import { hydrateSplits, splitsSnapshot, useSplits } from '@/features/splits/store'
+import { hydrateTabs, tabsSnapshot, useTabs } from '@/features/tabs/store'
 import { isKnownTheme } from '@/features/themes/utils'
 import { NO_PROJECT, PROJECT_COLORS, PROJECT_ICONS } from '@/features/workspace/constants'
 import { locationKeyOf, useProjectIcons, useWorkspace } from '@/features/workspace/store'
@@ -88,16 +89,26 @@ type PersistedState = {
   formatter?: unknown
   shortcuts: ReturnType<typeof shortcutsSnapshot>
   splits: ReturnType<typeof splitsSnapshot>
+  tabs: ReturnType<typeof tabsSnapshot>
   schedules: ReturnType<typeof schedulesSnapshot>
   memory: ReturnType<typeof memorySnapshot>
   reviewNotes: ReturnType<typeof reviewNotesSnapshot>
 }
 
-// The providers, plugins, shortcuts, splits, schedules, memory and review notes slices are validated by their own
-// stores when hydrated.
+// The providers, plugins, shortcuts, splits, tabs, schedules, memory and review notes slices are validated by their
+// own stores when hydrated.
 type LoadedState = Omit<
   PersistedState,
-  'settings' | 'providers' | 'plugins' | 'formatter' | 'shortcuts' | 'splits' | 'schedules' | 'memory' | 'reviewNotes'
+  | 'settings'
+  | 'providers'
+  | 'plugins'
+  | 'formatter'
+  | 'shortcuts'
+  | 'splits'
+  | 'tabs'
+  | 'schedules'
+  | 'memory'
+  | 'reviewNotes'
 > & {
   settings: Settings
   savedPrompts: unknown
@@ -106,6 +117,7 @@ type LoadedState = Omit<
   formatter: unknown
   shortcuts: unknown
   splits: unknown
+  tabs: unknown
   schedules: unknown
   memory: unknown
   reviewNotes: unknown
@@ -596,6 +608,7 @@ const parseState = (stored: unknown, home: string | null): Parsed => {
       formatter: raw.formatter,
       shortcuts: raw.shortcuts,
       splits: raw.splits,
+      tabs: raw.tabs,
       schedules: raw.schedules,
       memory: raw.memory,
       reviewNotes: raw.reviewNotes
@@ -644,6 +657,7 @@ const snapshot = (): PersistedState => {
     formatter: legacyFormatter,
     shortcuts: shortcutsSnapshot(),
     splits: splitsSnapshot(),
+    tabs: tabsSnapshot(),
     schedules: schedulesSnapshot(),
     memory: memorySnapshot(),
     reviewNotes: reviewNotesSnapshot()
@@ -763,6 +777,11 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
     hydrateShortcuts(parsed.state.shortcuts)
     if (hydrateSchedules(parsed.state.schedules, workspace.threads)) migrateScheduleThreads()
     hydrateSplits(parsed.state.splits, workspace.threads)
+    hydrateTabs(
+      parsed.state.tabs,
+      workspace.threads,
+      useSplits.getState().splits.map((split) => split.threadId)
+    )
     hydrateMemory(parsed.state.memory, workspace.threads)
     hydrateReviewNotes(parsed.state.reviewNotes)
   }
@@ -799,6 +818,9 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
   })
   useSplits.subscribe((state, previous) => {
     if (state.splits !== previous.splits || state.focused !== previous.focused) save()
+  })
+  useTabs.subscribe((state, previous) => {
+    if (state.threadIds !== previous.threadIds || state.pages !== previous.pages) save()
   })
   useProviders.subscribe((state, previous) => {
     if (PERSISTED_PROVIDER_KEYS.some((key) => state[key] !== previous[key])) save()

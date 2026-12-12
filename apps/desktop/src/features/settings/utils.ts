@@ -5,6 +5,7 @@ import { parseCustomFormatters, parseFormatterTools } from '@/features/formatter
 import type { ModelChoice } from '@/features/models/types'
 import { MAX_SOUND_VOLUME, NOTIFICATION_SOUNDS } from '@/features/notifications/constants'
 import { migrateNotificationMode } from '@/features/notifications/rules'
+import { parseSidebarItems } from '@/features/sidebar/nav'
 import { parseScmProviders } from '@/features/source-control/store'
 import { parseUserThemes } from '@/features/themes/utils'
 import {
@@ -306,7 +307,8 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     userThemes: parseUserThemes(stored.userThemes),
     customFormatters: parseCustomFormatters(stored.customFormatters),
     disabledFormatters: parseFormatterTools(stored.disabledFormatters),
-    scmProviders: parseScmProviders(stored.scmProviders)
+    scmProviders: parseScmProviders(stored.scmProviders),
+    sidebarItems: parseSidebarItems(stored.sidebarItems)
   } satisfies Partial<Settings>
 }
 

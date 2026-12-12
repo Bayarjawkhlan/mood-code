@@ -19,9 +19,10 @@ The folders behind them are in [UI structure](../rules/ui/structure.md) and
 
 - `/`: the new thread page. On startup it redirects to what the focused split last showed.
 - `/threads`: a layout route that renders the thread splits. Its children (a thread, a sub-thread) have no component:
-  the URL only says what the focused split shows. Workspace and Inbox are both these routes; which left sidebar shows
-  is `workspacePage` in the layout store.
-- `/schedules`, `/skills`, `/memory`, `/plugins`: full pages that replace everything right of the activity bar
+  the URL only says what the focused split shows. Thread tabs and page tabs are `features/tabs/store.ts`, saved in
+  `state.json`; a tab is a thread or page that is open, and splits are a view of the focused tab's thread beside
+  others.
+- `/inbox`, `/schedules`, `/skills`, `/memory`, `/plugins`: full pages that replace everything right of the rail
   (`fullPageOfPath` in `features/shell/pages.ts`). Leaving one returns to the last workspace URL. The open schedule,
   tab and run card are `view` in the schedules store, not the URL; a link to a schedule run's thread redirects there.
   Likewise the Memory page's open note, folder and draft live in the memory store; its route's `onEnter` records the

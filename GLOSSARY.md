@@ -5,7 +5,7 @@ set), a colour from a palette of twelve, an image or chosen icon, a pinned flag 
 (model, effort and access level), all set in Settings → Projects. Its image is the favicon, app icon or logo found in
 the folder when it was added; without an image or icon, its tile shows the short name on its colour.
 
-**Archived project**: a project hidden from the project pickers and the thread list filter; its threads are kept.
+**Archived project**: a project hidden from the project pickers and the rail's project filter; its threads are kept.
 Restored from the Archived group in Settings → Projects.
 
 **No-project thread**: a thread not tied to a project; it works in its own scratch folder.
@@ -30,7 +30,7 @@ own name and icon. Avoid: user agent, external agent.
 **Account**: one signed-in identity of a provider, tied to that provider's config folder. A provider can have several
 accounts; usage limits are per account.
 
-**Thread**: one conversation with one provider, shown as a row in the thread list. It belongs to a project or is a
+**Thread**: one conversation with one provider, shown as a row under its project in the **rail**. It belongs to a project or is a
 no-project thread. Called a session before [ADR 0014](docs/adr/0014-session-renamed-thread.md); "session" now means
 only the provider CLI's own session, which a thread keeps open and resumes by its id.
 
@@ -76,23 +76,29 @@ turn N; `turn-0` is the start point. Avoid: checkpoint, backup.
 **Settled**: a thread the user marked as done, or that auto-settle found idle for the set number of days; kept, but
 listed apart from active threads.
 
-**Pinned thread**: a thread the user keeps first in the thread list, above the other active threads. Settling,
+**Pinned thread**: a thread the user keeps first under its project in the rail, above the other active threads. Settling,
 snoozing or archiving it takes the pin away; auto-settle leaves it alone.
 
-**Archived thread**: a thread the user hid from the thread list without deleting it; its history is kept. Unlike a
+**Archived thread**: a thread the user hid from the rail without deleting it; its history is kept. Unlike a
 settled thread it is not listed at all, only in Settings → Archive, where it is restored or deleted.
 
 **Unread thread**: a thread whose finished turn the user has not opened yet, or one marked unread by hand; it shows
 a blue dot until opened.
 
-**Activity bar**: the narrow column of **page** icons at the far left of the main window that never collapses. Not the
+**Rail**: the column at the far left of the main window with the search field, the **sidebar items**, the projects
+and their threads, the computers, the usage meter and the footer buttons. Collapsed, it shows icons only. Not the
 prompt rail, which belongs to a thread.
 
-**Page**: what one activity bar icon shows: Workspace, Inbox, Schedules, Skills, Memory or Plugins. Workspace and Inbox share
-the same splits and differ only in their left sidebar; the other pages fill the window on their own.
+**Sidebar item**: one **page** link in the **rail**: Inbox, Threads, Schedules, Memory, Skills or Plugins. A
+**pinned** item shows in the rail; the others are under **More**.
 
-**More menu**: the ⋯ button at the bottom of the **activity bar** and its menu: **Activity monitor**, **Open ports**
-and the keep-awake switch.
+**More**: the rail item whose popover lists the sidebar items that are not pinned, each with Pin.
+
+**Tab**: one entry in the title row: the Inbox tab, a **page** tab or a **thread** tab. A thread tab stays until
+closed; the **splits** show the focused tab's thread beside others.
+
+**Page**: Threads, Inbox, Schedules, Skills, Memory or Plugins. Threads shows the splits; the other pages fill the
+window right of the rail on their own.
 
 **Activity monitor**: the panel showing how much memory and CPU Mood Code, its agents and its terminals use on this
 computer, per project and thread.
@@ -100,7 +106,7 @@ computer, per project and thread.
 **Open ports**: the panel listing the TCP ports programs on this computer are listening on, with the process behind
 each; the ones started from Mood Code are grouped first.
 
-**Workspace**: the **page** where threads are worked on, in splits, with the thread list beside them.
+**Workspace**: the old name of the Threads **page**, where threads are worked on in splits.
 
 **Inbox**: the **page** whose list shows, across every project and environment, the threads that need the user
 (approvals, questions, failed turns not yet opened), the ones working, and finished unread ones. It shares the
@@ -155,7 +161,7 @@ splits hold threads, editor groups hold files.
 or another **environment**. It has a history of runs. A folder only gives the run its files; it does not tie the
 run to a project.
 
-**Schedule run**: one thread started by a schedule; listed only in that schedule's history, never in the thread list,
+**Schedule run**: one thread started by a schedule; listed only in that schedule's history, never in the rail,
 and in the **Inbox** only while it needs the user. Opened in a **run card**, which is not a split.
 
 **Run card**: the card beside the open schedule on the Schedules **page** that shows one **schedule run**, headed by

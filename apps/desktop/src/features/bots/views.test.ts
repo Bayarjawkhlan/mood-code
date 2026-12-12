@@ -1,20 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import type { Thread, ThreadBot } from '@/features/workspace/types'
-import type { Bot, Trigger } from '@/lib/ipc'
+import type { ChatItem, Thread, ThreadBot, UserItem } from '@/features/workspace/types'
+import type { Bot, ChannelRequest, Trigger } from '@/lib/ipc'
 import type { TriggerRun } from './types'
 import {
   botHandle,
   botThreadIds,
+  chatFilterOf,
   chatOf,
+  isGithubLogin,
   lowerAccess,
   needsYouCount,
   pickBotProject,
+  promptRequestOf,
   repeatFromToolArgs,
   repeatText,
+  repliesDue,
+  repoFromInput,
   runEnd,
   triggerAfter,
   triggerEntries,
   triggerPrompt,
+  turnReply,
   workInFromToolArgs,
   workersOf
 } from './views'
@@ -219,5 +225,83 @@ describe('runEnd', () => {
       endedAt: 1000,
       reason: 'its thread was deleted'
     })
+  })
+})
+
+describe('chat channels', () => {
+  const prompt = (id: string, patch: Partial<UserItem> = {}): UserItem => ({
+    id,
+    kind: 'user',
+    text: 'hi',
+    images: [],
+    messageId: null,
+    fileSnapshot: { kind: 'none' },
+    ...patch
+  })
+  const request = (patch: Partial<ChannelRequest> = {}): ChannelRequest => ({
+    id: 'r1',
+    botId: 'b1',
+    triggerId: null,
+    event: 'mentioned',
+    requester: 'ana-k',
+    asker: 'asker',
+    access: 'supervised',
+    repo: 'rs/cors',
+    number: 201,
+    url: 'https://github.com/rs/cors/issues/201#issuecomment-1',
+    text: '@moss look',
+    prompt: '[GitHub · …]',
+    reply: true,
+    receivedAt: 1,
+    state: 'delivered',
+    ...patch
+  })
+
+  it('files each prompt under its channel', () => {
+    expect(chatFilterOf(prompt('a'))).toBe('you')
+    expect(chatFilterOf(null)).toBe('you')
+    expect(chatFilterOf(prompt('b', { text: '[Trigger "Triage" · scheduled]' }))).toBe('triggers')
+    expect(chatFilterOf(prompt('c', { request: promptRequestOf(request(), null) }))).toBe('github')
+    expect(chatFilterOf(prompt('d', { request: promptRequestOf(request(), { name: 'Mentions' }) }))).toBe('triggers')
+  })
+
+  it('tags a request with where it came from and its cap', () => {
+    expect(promptRequestOf(request({ number: null }), null)).toMatchObject({
+      source: 'github',
+      requestId: 'r1',
+      reference: 'rs/cors',
+      access: 'supervised',
+      reply: true,
+      trigger: null
+    })
+  })
+
+  it('finds the replies due once each, from the last answer of the turn', () => {
+    const tag = promptRequestOf(request(), null)
+    const items: Array<ChatItem> = [
+      prompt('p1', { request: tag, turn: { durationMs: 1, status: 'done', costUsd: null } }),
+      { id: 'a1', kind: 'assistant', text: 'Looking.' },
+      { id: 'a2', kind: 'assistant', text: 'Fixed in #220.' },
+      prompt('p2', { request: { ...tag, requestId: 'r2' }, turn: { durationMs: 1, status: 'failed', costUsd: null } }),
+      prompt('p3', { request: { ...tag, requestId: 'r3' } }),
+      prompt('p4', { turn: { durationMs: 1, status: 'done', costUsd: null } })
+    ]
+    expect(repliesDue(items, new Set())).toEqual([
+      { requestId: 'r1', text: 'Fixed in #220.' },
+      { requestId: 'r2', text: null }
+    ])
+    expect(repliesDue(items, new Set(['r1', 'r2']))).toEqual([])
+    expect(turnReply(items, 'missing')).toBeNull()
+  })
+
+  it('reads logins and repositories as GitHub writes them', () => {
+    expect(isGithubLogin('ana-k')).toBe(true)
+    expect(isGithubLogin('ana--k')).toBe(false)
+    expect(isGithubLogin('-ana')).toBe(false)
+    expect(isGithubLogin('ana_k')).toBe(false)
+    expect(repoFromInput(' https://github.com/rs/cors.git ')).toBe('rs/cors')
+    expect(repoFromInput('pallets/itsdangerous/')).toBe('pallets/itsdangerous')
+    expect(repoFromInput('cors')).toBeNull()
+    expect(repoFromInput('rs/cors/pulls')).toBeNull()
   })
 })

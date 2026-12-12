@@ -64,7 +64,9 @@ const MARKDOWN_COMPONENTS: Components = { a: ChatLink, code: InlineCodePath, pre
 type PromptLineProps = { item: UserItem; skillNames: ReadonlySet<string> }
 
 export const PromptLine = memo(({ item, skillNames }: PromptLineProps) => {
-  const body = <PromptView text={item.text} images={item.images} names={skillNames} />
+  // A request from outside shows the person's own words; the prompt the agent got stays one click away.
+  const shown = item.request?.text ?? null
+  const body = <PromptView text={shown ?? item.text} images={item.images} names={skillNames} />
   const folded = item.wake ? (
     <Trans>Sub-thread results sent to the agent</Trans>
   ) : item.handoff ? (
@@ -79,7 +81,20 @@ export const PromptLine = memo(({ item, skillNames }: PromptLineProps) => {
         ›
       </span>
       {folded === null ? (
-        <div className='min-w-0 flex-1'>{body}</div>
+        <div className='min-w-0 flex-1'>
+          {body}
+          {shown === null ? null : (
+            <details className='group mt-1 text-[12.5px] font-normal'>
+              <summary className='flex w-fit cursor-default list-none items-center gap-1 text-muted-foreground'>
+                <Trans>What the agent got</Trans>
+                <ChevronRightIcon className='size-3 shrink-0 transition-transform group-open:rotate-90' />
+              </summary>
+              <pre className='mt-1.5 max-h-80 overflow-auto rounded-[3px] bg-raise px-2.5 py-2 font-mono text-[11.5px] whitespace-pre-wrap text-fg2'>
+                {item.text}
+              </pre>
+            </details>
+          )}
+        </div>
       ) : (
         <details className='group min-w-0 flex-1'>
           <summary className='flex cursor-default list-none items-center gap-1.5 text-muted-foreground'>

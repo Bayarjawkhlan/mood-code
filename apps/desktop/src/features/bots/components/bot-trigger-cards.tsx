@@ -33,7 +33,7 @@ export const BotTriggerCards = () => {
       </h2>
       <ul className='flex flex-col'>
         {rows.map(({ bot, trigger }) => {
-          const when = triggerWhenLabel(trigger)
+          const when = triggerWhenLabel(trigger, bot.handle)
           const botName = bot.name
           return (
             <li key={trigger.id}>

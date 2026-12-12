@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use super::access::{repo_of, same_repo};
 use super::store::BotProject;
 use crate::agents::Access;
 use crate::automation::scheduler::Repeat;
@@ -30,7 +31,6 @@ pub enum TriggerWhen {
     Schedule {
         repeat: Repeat,
     },
-    // GitHub polling (spec 0076 phase 3) fills this in; until then saving one is refused.
     Github {
         event: GithubEvent,
         repos: Vec<String>,
@@ -99,17 +99,70 @@ fn check_name(raw: &str) -> AppResult<String> {
     Ok(name)
 }
 
-fn check_when(when: &TriggerWhen) -> AppResult<()> {
+const REPOS_MAX: usize = 20;
+const LABEL_MAX_CHARS: usize = 50;
+const BRANCH_MAX_CHARS: usize = 255;
+
+fn tidy(raw: Option<String>, max: usize) -> Option<String> {
+    raw.map(|text| text.trim().chars().take(max).collect::<String>())
+        .filter(|text| !text.is_empty())
+}
+
+// A GitHub `when` keeps only what its event reads: a branch for CI and pull requests, a label for Issue labeled.
+fn checked_when(when: TriggerWhen) -> AppResult<TriggerWhen> {
     match when {
         TriggerWhen::Schedule {
             repeat: Repeat::Manual,
         } => Err(AppError::msg(
             "Pick when the trigger runs: hourly, daily, weekdays, weekly or a cron pattern",
         )),
-        TriggerWhen::Schedule { repeat } => repeat.cron().map(|_| ()),
-        TriggerWhen::Github { .. } => Err(AppError::msg(
-            "GitHub triggers arrive with the GitHub channel; only schedules can be saved for now",
-        )),
+        TriggerWhen::Schedule { repeat } => {
+            repeat.cron()?;
+            Ok(TriggerWhen::Schedule { repeat })
+        }
+        TriggerWhen::Github {
+            event,
+            repos,
+            branch,
+            label,
+        } => {
+            let mut tidy_repos: Vec<String> = Vec::new();
+            for raw in &repos {
+                let repo = repo_of(raw)?;
+                if !tidy_repos.iter().any(|known| same_repo(known, &repo)) {
+                    tidy_repos.push(repo);
+                }
+            }
+            if tidy_repos.is_empty() {
+                return Err(AppError::msg(
+                    "Add the repositories this trigger watches, as owner/name",
+                ));
+            }
+            if tidy_repos.len() > REPOS_MAX {
+                return Err(AppError::msg(format!(
+                    "A trigger can watch at most {REPOS_MAX} repositories"
+                )));
+            }
+            let branch = match event {
+                GithubEvent::CiFailed | GithubEvent::PullRequestOpened => {
+                    tidy(branch, BRANCH_MAX_CHARS)
+                }
+                _ => None,
+            };
+            let label = match event {
+                GithubEvent::IssueLabeled => Some(
+                    tidy(label, LABEL_MAX_CHARS)
+                        .ok_or_else(|| AppError::msg("Say which label starts the trigger"))?,
+                ),
+                _ => None,
+            };
+            Ok(TriggerWhen::Github {
+                event,
+                repos: tidy_repos,
+                branch,
+                label,
+            })
+        }
     }
 }
 
@@ -125,7 +178,7 @@ pub fn checked(draft: TriggerDraft, projects: &[BotProject]) -> AppResult<Trigge
             "A trigger's instructions can have at most {PROMPT_MAX_CHARS} characters"
         )));
     }
-    check_when(&draft.when)?;
+    let when = checked_when(draft.when)?;
     if let Some(project_id) = draft.work_in.project_id()
         && !projects.iter().any(|project| project.id == project_id)
     {
@@ -136,6 +189,7 @@ pub fn checked(draft: TriggerDraft, projects: &[BotProject]) -> AppResult<Trigge
     Ok(TriggerDraft {
         name,
         prompt,
+        when,
         ..draft
     })
 }
@@ -249,8 +303,26 @@ mod tests {
             TriggerDraft {
                 when: TriggerWhen::Github {
                     event: GithubEvent::CiFailed,
-                    repos: vec!["rs/cors".into()],
+                    repos: vec![],
                     branch: Some("main".into()),
+                    label: None,
+                },
+                ..draft()
+            },
+            TriggerDraft {
+                when: TriggerWhen::Github {
+                    event: GithubEvent::IssueLabeled,
+                    repos: vec!["rs/cors".into()],
+                    branch: None,
+                    label: Some("  ".into()),
+                },
+                ..draft()
+            },
+            TriggerDraft {
+                when: TriggerWhen::Github {
+                    event: GithubEvent::IssueOpened,
+                    repos: vec!["not a repo".into()],
+                    branch: None,
                     label: None,
                 },
                 ..draft()
@@ -269,6 +341,46 @@ mod tests {
         for case in cases {
             assert!(checked(case.clone(), &projects()).is_err(), "{case:?}");
         }
+    }
+
+    #[test]
+    fn github_whens_keep_only_what_their_event_reads() {
+        let ci = TriggerDraft {
+            when: TriggerWhen::Github {
+                event: GithubEvent::CiFailed,
+                repos: vec!["rs/cors".into(), "https://github.com/rs/cors".into()],
+                branch: Some(" main ".into()),
+                label: Some("ignored".into()),
+            },
+            ..draft()
+        };
+        assert_eq!(
+            checked(ci, &projects()).unwrap().when,
+            TriggerWhen::Github {
+                event: GithubEvent::CiFailed,
+                repos: vec!["rs/cors".into()],
+                branch: Some("main".into()),
+                label: None,
+            }
+        );
+        let labeled = TriggerDraft {
+            when: TriggerWhen::Github {
+                event: GithubEvent::IssueLabeled,
+                repos: vec!["rs/cors".into()],
+                branch: Some("main".into()),
+                label: Some(" bot:moss ".into()),
+            },
+            ..draft()
+        };
+        assert_eq!(
+            checked(labeled, &projects()).unwrap().when,
+            TriggerWhen::Github {
+                event: GithubEvent::IssueLabeled,
+                repos: vec!["rs/cors".into()],
+                branch: None,
+                label: Some("bot:moss".into()),
+            }
+        );
     }
 
     #[test]

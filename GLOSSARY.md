@@ -69,9 +69,18 @@ a home folder. Its chat is a thread that lives on the bot's page, not in the rai
 when it changes code. It keeps its source (Chat, GitHub, Slack, Linear or a trigger) and requester. Only a bot has
 workers; another thread's helpers are sub-threads. Avoid: job, task.
 
-**Trigger**: what gives a bot work without anyone asking: a schedule now, an event (CI failing, a mention) once the
-outside channels exist. A schedule trigger runs on the Automations engine; it posts into the bot's chat or starts a
-worker. Avoid: cron job, hook.
+**Trigger**: what gives a bot work without anyone asking: a schedule, or a GitHub event (CI failing, a pull request
+opened, a label, a mention). A schedule trigger runs on the Automations engine; an event trigger on the GitHub
+channel's polling. Either posts into the bot's chat or starts a worker. Avoid: cron job, hook.
+
+**Channel**: where a bot can be reached: its Chat, GitHub (mentions of its handle on the repositories it listens on),
+and later Slack and Linear. Avoid: integration, connector.
+
+**Who can ask**: a bot's list of people whose requests it accepts, each with the most access they get and what they
+may ask for. The owner is always on it; anyone else is ignored, checked by Mood Code before the agent sees a request.
+Avoid: allowlist (in copy), whitelist.
+
+**Requester**: the person a bot's request came from, kept on the turn and on every worker it starts.
 
 **Subagent run** and **side chat**: conversations inside a thread with their own page: a subagent the agent
 delegated work to, or a question asked with `/btw` without interrupting the main conversation. The thread header

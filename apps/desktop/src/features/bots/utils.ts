@@ -15,12 +15,34 @@ import { choiceProvider, deleteThread, isRunning, sendPrompt, usableChoice } fro
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import { useNow } from '@/hooks/use-now'
+import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
-import type { Bot, BotSettings, BotTemplate, Repeat, Trigger, TriggerDraft, TriggerFire } from '@/lib/ipc'
-import { BOTS_FOLDER, BOT_SOURCES, TRIGGER_SYNC_DELAY_MS } from './constants'
+import type {
+  AccessDraft,
+  Bot,
+  BotSettings,
+  BotTemplate,
+  ChannelRequest,
+  Repeat,
+  Trigger,
+  TriggerDraft,
+  TriggerFire
+} from '@/lib/ipc'
+import { BOTS_FOLDER, BOT_SOURCES, GITHUB_EVENTS, TRIGGER_SYNC_DELAY_MS } from './constants'
 import { useBots } from './store'
 import type { BotSection, BotSource, TriggerRun } from './types'
-import { botThreadIds, chatOf, isTriggerLive, needsYouCount, runEnd, triggerEntries, triggerPrompt } from './views'
+import {
+  botThreadIds,
+  chatOf,
+  isTriggerLive,
+  mentionText,
+  needsYouCount,
+  promptRequestOf,
+  repliesDue,
+  runEnd,
+  triggerEntries,
+  triggerPrompt
+} from './views'
 import type { TriggerOccasion } from './views'
 
 type Navigate = ReturnType<typeof useNavigate>
@@ -204,12 +226,24 @@ const findBot = (botId: string) => useBots.getState().bots.find((bot) => bot.id 
 
 const findThread = (threadId: string) => useWorkspace.getState().threads.find((thread) => thread.id === threadId)
 
-export const triggerWhenLabel = (trigger: Trigger) => {
+export const githubEventLabel = (event: Trigger['when'] & { type: 'github' }, handle: string) => {
+  if (event.event === 'mentioned') {
+    const mention = mentionText(handle)
+    return t`${mention} mentioned`
+  }
+  const found = GITHUB_EVENTS.find((item) => item.id === event.event)
+  return found ? translate(found.label) : event.event
+}
+
+export const triggerWhenLabel = (trigger: Trigger, handle: string) => {
   switch (trigger.when.type) {
     case 'schedule':
       return repeatLabel(trigger.when.repeat)
-    case 'github':
-      return t`GitHub`
+    case 'github': {
+      const event = githubEventLabel(trigger.when, handle)
+      const repos = trigger.when.repos.map((repo) => repo.split('/')[1] ?? repo).join(', ')
+      return t`GitHub · ${event} · ${repos}`
+    }
   }
 }
 
@@ -300,10 +334,26 @@ const endRun = (bot: Bot, trigger: Trigger, request: TriggerRequest, status: 'fa
 // Resolves to the thread the instructions went to: the bot's chat, or a new worker of it.
 const deliver = async (bot: Bot, trigger: Trigger, request: TriggerRequest) => {
   const chatId = ensureBotChat(bot)
-  const text = triggerPrompt(trigger.name, request.occasion, trigger.prompt)
+  const { occasion } = request
+  const text = triggerPrompt(trigger.name, occasion, trigger.prompt)
+  const tag =
+    occasion.kind === 'event'
+      ? promptRequestOf(occasion.request, trigger)
+      : {
+          source: 'trigger' as const,
+          requestId: null,
+          requester: null,
+          asker: null,
+          access: null,
+          reference: null,
+          url: null,
+          text: null,
+          trigger: trigger.name,
+          reply: false
+        }
   const { workIn } = trigger
   if (workIn.type === 'chat') {
-    sendPrompt(chatId, { text, images: [] })
+    sendPrompt(chatId, { text, images: [], request: tag })
     return chatId
   }
   const chat = findThread(chatId)
@@ -318,7 +368,12 @@ const deliver = async (bot: Bot, trigger: Trigger, request: TriggerRequest) => {
       project: project.name,
       workspace: workIn.type === 'worktree' ? 'own' : 'shared'
     },
-    { source: 'trigger', requester: trigger.name, access: trigger.access }
+    {
+      source: 'trigger',
+      requester: trigger.name,
+      access: occasion.kind === 'event' ? occasion.request.access : trigger.access,
+      ...(tag.reply && { request: tag })
+    }
   )
 }
 
@@ -343,6 +398,7 @@ const startTriggerRun = async (botId: string, triggerId: string, request: Trigge
     })
   } catch (error) {
     const reason = errorText(error)
+    if (request.occasion.kind === 'event') dropRequest(request.occasion.request)
     endRun(bot, trigger, request, 'failed', reason)
     const name = trigger.name
     toast.error(t`Trigger ${name} failed`, { description: reason })
@@ -443,6 +499,110 @@ export const watchTriggers = () => {
     for (const stop of stops) stop()
   }
 }
+
+// Channels: Rust's GitHub poller queues requests that passed Who can ask; this side posts them into the bot and
+// hands the bot's answer back for Rust to post.
+
+const dropRequest = (request: ChannelRequest) => {
+  if (!request.reply) return
+  ipc
+    .botsGithubReply(request.id, null)
+    .catch((error: unknown) => console.error('Could not close the GitHub request', error))
+}
+
+const handleRequest = (request: ChannelRequest) => {
+  const bot = findBot(request.botId)
+  if (!bot || bot.paused) {
+    dropRequest(request)
+    return
+  }
+  if (request.triggerId === null) {
+    sendPrompt(ensureBotChat(bot), { text: request.prompt, images: [], request: promptRequestOf(request, null) })
+    return
+  }
+  const trigger = bot.triggers.find((item) => item.id === request.triggerId)
+  if (!trigger || !isTriggerLive(bot, trigger)) {
+    dropRequest(request)
+    return
+  }
+  const now = Date.now()
+  const fired: TriggerRequest = { dueAt: request.receivedAt, at: now, occasion: { kind: 'event', request } }
+  if (isTriggerRunGoing(trigger.id)) {
+    dropRequest(request)
+    endRun(bot, trigger, fired, 'skipped', t`the last run was still going`)
+    return
+  }
+  void startTriggerRun(bot.id, trigger.id, fired)
+}
+
+let taking = false
+
+const takeRequests = async () => {
+  if (taking || !useBots.getState().isLoaded) return
+  taking = true
+  try {
+    for (const request of await ipc.botsRequestsTake()) handleRequest(request)
+  } catch (error) {
+    console.error('Could not read the GitHub requests', error)
+  } finally {
+    taking = false
+  }
+}
+
+const posted = new Set<string>()
+
+const postReplies = (thread: Thread) => {
+  for (const due of repliesDue(thread.items, posted)) {
+    posted.add(due.requestId)
+    ipc.botsGithubReply(due.requestId, due.text).catch((error: unknown) => {
+      const name = findBot(thread.bot?.botId ?? '')?.name ?? ''
+      toast.error(t`Could not post ${name}’s reply on GitHub`, { description: errorText(error) })
+    })
+  }
+}
+
+const loadGithub = () =>
+  ipc
+    .botsGithubStatus()
+    .then((github) => useBots.getState().setGithub(github))
+    .catch((error: unknown) => console.error('Could not read the GitHub channel', error))
+
+export const watchChannels = () => {
+  void loadGithub()
+  const stops: Array<() => void> = [
+    useBots.subscribe((state, previous) => {
+      if (state.isLoaded && !previous.isLoaded) void takeRequests()
+    }),
+    useWorkspace.subscribe((state, previous) => {
+      if (state.threads === previous.threads) return
+      for (const thread of state.threads) {
+        if (!thread.bot) continue
+        const before = previous.threads.find((candidate) => candidate.id === thread.id)
+        if (before?.lastTurnEndedAt !== thread.lastTurnEndedAt) postReplies(thread)
+      }
+    })
+  ]
+  const listeners = [ipc.onBotRequests(() => void takeRequests()), ipc.onBotsGithubChanged(() => void loadGithub())]
+  void takeRequests()
+  return () => {
+    for (const stop of stops) stop()
+    for (const listener of listeners) void listener.then((unlisten) => unlisten())
+  }
+}
+
+export const saveAccess = async (botId: string, draft: AccessDraft) => {
+  try {
+    const bot = await ipc.botsAccessSave(botId, draft)
+    useBots.getState().setBots(useBots.getState().bots.map((item) => (item.id === bot.id ? bot : item)))
+    return bot
+  } catch (error) {
+    toast.error(t`Could not save who can ask`, { description: errorText(error) })
+    return null
+  }
+}
+
+export const checkGithubNow = () =>
+  ipc.botsGithubCheckNow().catch((error: unknown) => console.error('Could not check GitHub', error))
 
 // When each of the bot's schedule triggers fires next, by trigger id; a trigger that is off or paused has none.
 export const useNextRuns = (bot: Bot) => {

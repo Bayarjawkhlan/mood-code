@@ -59,6 +59,11 @@ export const BotSidebar = ({ bot, section, now }: BotSidebarProps) => {
               {item.id === 'home' && needsYou > 0 ? (
                 <span className='font-mono text-[11px] text-warn tabular-nums'>{needsYou}</span>
               ) : null}
+              {item.id === 'access' ? (
+                <span className='font-mono text-[11px] text-muted-foreground tabular-nums'>
+                  {bot.askers.length + 1}
+                </span>
+              ) : null}
               {item.id === 'triggers' && bot.triggers.length > 0 ? (
                 <span className='font-mono text-[11px] text-muted-foreground tabular-nums'>{bot.triggers.length}</span>
               ) : null}

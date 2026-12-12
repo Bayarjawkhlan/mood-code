@@ -1,4 +1,6 @@
+mod access;
 mod context;
+pub mod github;
 mod soul;
 mod store;
 mod triggers;
@@ -10,7 +12,9 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::error::{AppError, AppResult, blocking};
 use crate::memory::{self, Memory};
+use access::AccessDraft;
 pub use context::{BotRequest, BotRole, SessionBot, block_hash};
+pub use github::{GithubChannels, start as start_channels};
 use soul::Template;
 pub use store::BOTS_FOLDER;
 use store::{Bot, BotFile, BotSettings, BotStore, SOUL};
@@ -151,7 +155,27 @@ pub async fn bots_set_paused(
     change(&app, &memory, &bots, move |store| {
         store.set_paused(&id, paused, now_ms()).map(|_| ())
     })
-    .await
+    .await?;
+    app.state::<GithubChannels>().poll_soon();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn bots_access_save(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    bots: State<'_, Bots>,
+    channels: State<'_, GithubChannels>,
+    id: String,
+    draft: AccessDraft,
+) -> AppResult<BotEntry> {
+    let saved = change(&app, &memory, &bots, move |store| {
+        let bot = store.save_access(&id, draft)?;
+        Ok(entry(store, bot))
+    })
+    .await?;
+    channels.poll_soon();
+    Ok(saved)
 }
 
 // The soul and memory go to the Trash; the home folder is the user's and stays.
@@ -221,10 +245,12 @@ pub async fn bots_trigger_save(
     draft: TriggerDraft,
 ) -> AppResult<Trigger> {
     let new_id = uuid::Uuid::new_v4().to_string();
-    change(&app, &memory, &bots, move |store| {
+    let trigger = change(&app, &memory, &bots, move |store| {
         store.save_trigger(&bot_id, trigger_id.as_deref(), draft, new_id, now_ms())
     })
-    .await
+    .await?;
+    app.state::<GithubChannels>().poll_soon();
+    Ok(trigger)
 }
 
 #[tauri::command]
@@ -236,10 +262,12 @@ pub async fn bots_trigger_set_enabled(
     trigger_id: String,
     enabled: bool,
 ) -> AppResult<Trigger> {
-    change(&app, &memory, &bots, move |store| {
+    let trigger = change(&app, &memory, &bots, move |store| {
         store.set_trigger_enabled(&bot_id, &trigger_id, enabled, now_ms())
     })
-    .await
+    .await?;
+    app.state::<GithubChannels>().poll_soon();
+    Ok(trigger)
 }
 
 #[tauri::command]

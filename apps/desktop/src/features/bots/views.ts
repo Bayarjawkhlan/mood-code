@@ -1,7 +1,7 @@
-import type { Thread, TurnStatus } from '@/features/workspace/types'
-import type { Access, Bot, Repeat, ScheduleEntry, Trigger, WorkIn } from '@/lib/ipc'
+import type { ChatItem, PromptRequest, Thread, TurnStatus, UserItem } from '@/features/workspace/types'
+import type { Access, Bot, ChannelRequest, Repeat, ScheduleEntry, Trigger, WorkIn } from '@/lib/ipc'
 import { HANDLE_MAX_CHARS } from './constants'
-import type { BotProjectPick, TriggerRun } from './types'
+import type { BotProjectPick, ChatFilter, TriggerRun } from './types'
 
 // The same rule as Rust's `slugify`, so the dialog shows the handle the bot will get (before a `-2` for a clash).
 export const botHandle = (name: string) => {
@@ -114,10 +114,14 @@ export const repeatText = (repeat: Repeat) => {
   }
 }
 
-export type TriggerOccasion = { kind: 'scheduled'; due: string; late: boolean } | { kind: 'test' }
+export type TriggerOccasion =
+  | { kind: 'scheduled'; due: string; late: boolean }
+  | { kind: 'test' }
+  | { kind: 'event'; request: ChannelRequest }
 
 // The agent reads this, so it stays English; the first line says where the request came from, like a source chip.
 export const triggerPrompt = (name: string, occasion: TriggerOccasion, prompt: string) => {
+  if (occasion.kind === 'event') return occasion.request.prompt
   const when =
     occasion.kind === 'test'
       ? 'a test run started by the owner'
@@ -189,4 +193,70 @@ export const workInFromToolArgs = (
   const asked = typeof args.project === 'string' && args.project.trim() !== '' ? args.project : null
   const picked = pickBotProject(bot, known, asked)
   return 'refusal' in picked ? picked : { type: kind, projectId: picked.project.id }
+}
+
+// Channels
+
+const TRIGGER_PREFIX = '[Trigger "'
+
+export const chatFilterOf = (prompt: Pick<UserItem, 'text' | 'request'> | null): Exclude<ChatFilter, 'all'> => {
+  if (prompt?.request?.source === 'github') return 'github'
+  if (prompt?.request?.source === 'trigger' || prompt?.text.startsWith(TRIGGER_PREFIX)) return 'triggers'
+  return 'you'
+}
+
+const requestReference = (request: Pick<ChannelRequest, 'repo' | 'number'>) =>
+  request.number === null ? request.repo : `${request.repo}#${request.number}`
+
+export const promptRequestOf = (request: ChannelRequest, trigger: Pick<Trigger, 'name'> | null): PromptRequest => ({
+  source: trigger ? 'trigger' : 'github',
+  requestId: request.id,
+  requester: request.requester,
+  asker: request.asker,
+  access: request.access,
+  reference: requestReference(request),
+  url: request.url,
+  text: request.text,
+  trigger: trigger?.name ?? null,
+  reply: request.reply
+})
+
+// The bot's answer to one prompt: its last reply before the next prompt.
+export const turnReply = (items: ReadonlyArray<ChatItem>, promptId: string) => {
+  const start = items.findIndex((item) => item.id === promptId)
+  if (start === -1) return null
+  let reply: string | null = null
+  for (const item of items.slice(start + 1)) {
+    if (item.kind === 'user') break
+    if (item.kind === 'assistant' && item.text.trim() !== '') reply = item.text
+  }
+  return reply
+}
+
+export type ReplyDue = { requestId: string; text: string | null }
+
+// Prompts whose request wants a reply and whose turn has ended; `text` null when the turn did not finish.
+export const repliesDue = (items: ReadonlyArray<ChatItem>, posted: ReadonlySet<string>): Array<ReplyDue> =>
+  items.flatMap((item): Array<ReplyDue> => {
+    if (item.kind !== 'user' || !item.turn || !item.request?.reply) return []
+    const { requestId } = item.request
+    if (requestId === null || posted.has(requestId)) return []
+    return [{ requestId, text: item.turn.status === 'done' ? turnReply(items, item.id) : null }]
+  })
+
+export const mentionText = (handle: string) => `@${handle}`
+
+export const defaultTriggerLabel = (handle: string) => `bot:${handle}`
+
+// Logins as GitHub allows them, the rule Rust checks on save.
+export const isGithubLogin = (login: string) =>
+  login.length <= 39 && /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9]))*$/.test(login)
+
+export const repoFromInput = (raw: string) => {
+  const trimmed = raw
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\.git$/, '')
+  const bare = trimmed.replace(/^(?:https?:\/\/)?github\.com\//i, '')
+  return /^[A-Za-z0-9_][A-Za-z0-9_.-]*\/[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(bare) ? bare : null
 }

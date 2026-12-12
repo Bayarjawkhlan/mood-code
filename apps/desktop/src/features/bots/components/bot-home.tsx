@@ -16,11 +16,12 @@ import { usePendingApprovals, usePendingQuestions } from '@/features/threads/sto
 import type { PendingApproval, PendingQuestion } from '@/features/threads/types'
 import { answerApproval } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
-import type { Thread } from '@/features/workspace/types'
+import type { Thread, UserItem } from '@/features/workspace/types'
 import { lastActivityAt } from '@/features/workspace/utils'
 import { timeAgo, useDateFormat } from '@/lib/dates'
 import { useTranslate } from '@/lib/i18n'
 import type { ApprovalDecision, Bot } from '@/lib/ipc'
+import { cn } from '@/lib/utils'
 import { ActivityIcon, ArrowRightIcon, CircleHelpIcon, ClockIcon, MessageSquareIcon, ShieldIcon } from 'lucide-react'
 import { HOME_TRIGGERS_SHOWN } from '../constants'
 import { useBots } from '../store'
@@ -116,7 +117,9 @@ export const BotHome = ({ bot, now }: { bot: Bot; now: number }) => {
               </h2>
               {workers.length === 0 ? (
                 <p className='text-[13px] text-muted-foreground'>
-                  <Trans>No workers yet. Ask {name} for a code change in its chat and it starts one.</Trans>
+                  <Trans>
+                    No workers yet. Ask {name} for a code change in its chat or on GitHub and it starts one.
+                  </Trans>
                 </p>
               ) : (
                 <>
@@ -132,7 +135,10 @@ export const BotHome = ({ bot, now }: { bot: Bot; now: number }) => {
               )}
             </section>
           </div>
-          <HomeTriggers bot={bot} now={now} />
+          <div className='flex flex-col gap-8'>
+            <ReachFrom bot={bot} />
+            <HomeTriggers bot={bot} now={now} />
+          </div>
         </div>
       </div>
     </div>
@@ -159,11 +165,92 @@ const ThreadRequests = ({ thread, isChat, onOpen }: ThreadRequestsProps) => {
 
 const Source = ({ thread, isChat }: { thread: Thread; isChat: boolean }) => {
   const title = thread.title
+  const prompt = isChat ? thread.items.findLast((item): item is UserItem => item.kind === 'user') : undefined
+  const request = prompt?.request
+  if (request?.requester && request.reference) {
+    const who = `@${request.requester}`
+    const where = request.reference
+    return (
+      <p className='flex items-center gap-1.5 text-[12px] text-muted-foreground'>
+        <SourceTag tag={sourceTag(request.source)} />
+        <Trans>
+          {who} on {where}
+        </Trans>
+      </p>
+    )
+  }
+  if (thread.bot?.role === 'worker' && thread.bot.requester !== null) {
+    const requester = thread.bot.requester
+    return (
+      <p className='flex items-center gap-1.5 text-[12px] text-muted-foreground'>
+        <SourceTag tag={sourceTag(thread.bot.source)} />
+        <Trans>
+          {requester} · worker “{title}”
+        </Trans>
+      </p>
+    )
+  }
   return (
     <p className='flex items-center gap-1.5 text-[12px] text-muted-foreground'>
       <SourceTag tag='CH' />
       {isChat ? <Trans>You, in chat</Trans> : <Trans>You, in chat · worker “{title}”</Trans>}
     </p>
+  )
+}
+
+const ReachFrom = ({ bot }: { bot: Bot }) => {
+  const status = useBots((state) => state.github[bot.id] ?? null)
+  const setSection = useBots((state) => state.setSection)
+
+  const isListening = bot.github.enabled && bot.github.repos.length > 0 && !bot.paused
+  const repos = bot.github.repos.join(', ')
+  const isBad = status?.state === 'error' || status?.state === 'signedOut'
+  return (
+    <aside className='flex flex-col gap-2'>
+      <h2 className='label'>
+        <Trans>Reach it from</Trans>
+      </h2>
+      <ul className='flex flex-col border-t border-line text-[13px]'>
+        <li className='flex h-9 items-center gap-2.5 border-b border-line'>
+          <SourceTag tag='CH' />
+          <span className='flex-1'>
+            <Trans>Chat</Trans>
+          </span>
+          <span aria-hidden className='size-1.5 rounded-full bg-ok' />
+        </li>
+        <li className='flex min-h-9 items-center gap-2.5 border-b border-line py-1.5'>
+          <SourceTag tag='GH' />
+          <span className='flex min-w-0 flex-1 flex-col'>
+            <Trans>GitHub</Trans>
+            {isListening ? (
+              <span className='truncate font-mono text-[11px] text-muted-foreground'>{repos}</span>
+            ) : (
+              <span className='text-[11.5px] text-muted-foreground'>
+                <Trans>Off</Trans>
+              </span>
+            )}
+          </span>
+          <span
+            aria-hidden
+            className={cn(
+              'size-1.5 shrink-0 rounded-full',
+              !isListening && 'bg-line2',
+              isListening && isBad && 'bg-bad',
+              isListening && !isBad && status?.state === 'rateLimited' && 'bg-warn',
+              isListening && !isBad && status?.state !== 'rateLimited' && 'bg-ok'
+            )}
+          />
+        </li>
+      </ul>
+      <button
+        type='button'
+        onClick={() => setSection(bot.id, 'access')}
+        className='flex w-fit items-center gap-1 text-[12.5px] text-fg2 underline-offset-2 focus-ring hover:underline'
+      >
+        <Trans>Access and who can ask</Trans>
+        <ArrowRightIcon aria-hidden className='size-3.5' />
+      </button>
+    </aside>
   )
 }
 
@@ -295,7 +382,7 @@ const HomeTriggers = ({ bot, now }: { bot: Bot; now: number }) => {
       </h2>
       {shown.length === 0 ? (
         <p className='text-[13px] text-muted-foreground'>
-          <Trans>None yet. A trigger starts work on a schedule.</Trans>
+          <Trans>None yet. A trigger starts work on a schedule or a GitHub event.</Trans>
         </p>
       ) : (
         <ul className='flex flex-col border-t border-line'>
@@ -303,7 +390,7 @@ const HomeTriggers = ({ bot, now }: { bot: Bot; now: number }) => {
             const Icon = trigger.when.type === 'schedule' ? ClockIcon : ActivityIcon
             const nextAt = nextRuns[trigger.id]
             const next = nextAt === undefined ? null : formatWhen(nextAt, now)
-            const when = triggerWhenLabel(trigger)
+            const when = triggerWhenLabel(trigger, bot.handle)
             return (
               <li key={trigger.id} className='border-b border-line'>
                 <button
@@ -318,6 +405,8 @@ const HomeTriggers = ({ bot, now }: { bot: Bot; now: number }) => {
                       {next === null ? (
                         bot.paused ? (
                           <Trans>{when} · paused with the bot</Trans>
+                        ) : trigger.enabled && trigger.when.type === 'github' ? (
+                          <Trans>{when} · watching</Trans>
                         ) : (
                           <Trans>{when} · off</Trans>
                         )

@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use super::access::{self, AccessDraft, Asker, GithubChannel};
 use super::soul::{self, Template};
 use super::triggers::{self, TRIGGERS_MAX, Trigger, TriggerDraft};
 use crate::agents::Access;
@@ -44,6 +45,10 @@ pub struct Bot {
     pub created_at: i64,
     #[serde(default)]
     pub triggers: Vec<Trigger>,
+    #[serde(default)]
+    pub askers: Vec<Asker>,
+    #[serde(default)]
+    pub github: GithubChannel,
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
@@ -261,6 +266,8 @@ impl BotStore {
             paused: false,
             created_at: now,
             triggers: Vec::new(),
+            askers: Vec::new(),
+            github: GithubChannel::default(),
         };
         std::fs::create_dir_all(&home)?;
         let folder = self.folder(&bot);
@@ -304,6 +311,14 @@ impl BotStore {
             projects: settings.projects,
             access_owner: settings.access_owner,
             access_others_max: settings.access_others_max,
+            askers: before
+                .askers
+                .iter()
+                .map(|asker| Asker {
+                    max_access: access::lower(asker.max_access, settings.access_others_max),
+                    ..asker.clone()
+                })
+                .collect(),
             ..before.clone()
         };
         std::fs::create_dir_all(&home)?;
@@ -339,6 +354,15 @@ impl BotStore {
                 }
             }
             bot.paused = paused;
+            Ok(bot.clone())
+        })
+    }
+
+    pub fn save_access(&self, id: &str, draft: AccessDraft) -> AppResult<Bot> {
+        self.change_bot(id, |bot| {
+            let draft = access::checked(draft, bot.access_others_max)?;
+            bot.askers = draft.askers;
+            bot.github = draft.github;
             Ok(bot.clone())
         })
     }
@@ -804,7 +828,62 @@ mod tests {
                 "accessOthersMax":"supervised","paused":false,"createdAt":1}]}"#,
         )
         .unwrap();
-        assert!(f.store.get("b1").unwrap().triggers.is_empty());
+        let bot = f.store.get("b1").unwrap();
+        assert!(bot.triggers.is_empty());
+        assert!(bot.askers.is_empty());
+        assert_eq!(bot.github, GithubChannel::default());
+    }
+
+    #[test]
+    fn who_can_ask_is_saved_and_capped_when_others_access_drops() {
+        use crate::bots::access::Channel;
+        let f = fixture();
+        f.store
+            .create(
+                BotSettings {
+                    access_others_max: Access::Auto,
+                    ..settings("Moss")
+                },
+                Template::Blank,
+                "b1".into(),
+                1,
+            )
+            .unwrap();
+        let saved = f
+            .store
+            .save_access(
+                "b1",
+                AccessDraft {
+                    askers: vec![Asker {
+                        login: "ana-k".into(),
+                        channels: vec![Channel::Github],
+                        max_access: Access::Auto,
+                        can_ask_for: "Code changes".into(),
+                    }],
+                    github: GithubChannel {
+                        enabled: true,
+                        repos: vec!["rs/cors".into()],
+                    },
+                },
+            )
+            .unwrap();
+        assert_eq!(saved.askers[0].max_access, Access::Auto);
+        assert_eq!(f.store.get("b1").unwrap().github.repos, vec!["rs/cors"]);
+        let lowered = f.store.update("b1", settings("Moss")).unwrap();
+        assert_eq!(lowered.askers[0].max_access, Access::Supervised);
+        assert!(lowered.github.enabled);
+        let refused = f.store.save_access(
+            "b1",
+            AccessDraft {
+                askers: vec![],
+                github: GithubChannel {
+                    enabled: true,
+                    repos: vec!["not a repo".into()],
+                },
+            },
+        );
+        assert!(refused.is_err());
+        assert_eq!(f.store.get("b1").unwrap().github.repos, vec!["rs/cors"]);
     }
 
     #[test]

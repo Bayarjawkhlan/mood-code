@@ -25,7 +25,15 @@ import {
   wakeThread
 } from '@/features/threads/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
-import type { ChatItem, ProjectId, Thread, ThreadParent, TurnStatus } from '@/features/workspace/types'
+import type {
+  ChatItem,
+  ProjectId,
+  PromptRequest,
+  Thread,
+  ThreadParent,
+  TurnStatus,
+  UserItem
+} from '@/features/workspace/types'
 import { titleFromPrompt } from '@/features/workspace/utils'
 import { worktreeSlug } from '@/features/worktrees/names'
 import { defaultBase, newThreadWorktree } from '@/features/worktrees/utils'
@@ -96,8 +104,17 @@ const parentFolder = (parent: Thread) => {
   return root ?? refuse('This thread has no folder on this computer, so it cannot start sub-threads.')
 }
 
-// Where a bot's worker came from when no one asked in the chat: a trigger, with the most access it gives.
-type WorkerOrigin = { source: BotSource; requester: string | null; access: Access }
+// Where a bot's worker came from when the owner did not ask in the chat, with the most access it gives. `request`
+// rides on the worker's first prompt when its reply is posted back.
+type WorkerOrigin = { source: BotSource; requester: string | null; access: Access; request?: PromptRequest }
+
+// A worker the chat starts while answering someone else keeps that person and their cap.
+const turnOrigin = (chat: Thread): WorkerOrigin | null => {
+  const prompt = chat.items.findLast((item): item is UserItem => item.kind === 'user')
+  const request = prompt?.request
+  if (!request?.access) return null
+  return { source: request.source, requester: request.requester ?? request.trigger, access: request.access }
+}
 
 const planRequest = (
   parent: Thread,
@@ -189,13 +206,14 @@ const workerPrompt = (prompt: string, parent: Thread, where: string, readOnly: b
 
 type Spawned = { thread: Thread; access: Access; queued: boolean }
 
-const spawnSubThread = async (caller: Thread, args: Json, origin: WorkerOrigin | null): Promise<Spawned> => {
+const spawnSubThread = async (caller: Thread, args: Json, given: WorkerOrigin | null): Promise<Spawned> => {
   const prompt = stringArg(args, 'prompt') ?? refuse('thread_create needs a prompt.')
   if (prompt.length > MAX_PROMPT_CHARS) refuse(`The prompt is longer than ${MAX_PROMPT_CHARS} characters.`)
   const rawWorkspace = args.workspace ?? 'own'
   if (rawWorkspace !== 'own' && rawWorkspace !== 'shared') refuse('workspace must be "own" or "shared".')
   const workspace = rawWorkspace === 'shared' ? 'shared' : 'own'
   const isBotChat = caller.bot?.role === 'chat'
+  const origin = given ?? (isBotChat ? turnOrigin(caller) : null)
   const folder = isBotChat ? null : parentFolder(caller)
   const id = newId()
   const title = clip(stringArg(args, 'title') ?? titleFromPrompt(prompt), MAX_TITLE_CHARS).split('\n')[0] ?? ''
@@ -259,7 +277,7 @@ const spawnSubThread = async (caller: Thread, args: Json, origin: WorkerOrigin |
     lastTurnDurationMs: null,
     lastTurnStatus: null,
     choice,
-    queue: plan.queued ? [{ id: newId(), text, images: [] }] : [],
+    queue: plan.queued ? [{ id: newId(), text, images: [], ...(origin?.request && { request: origin.request }) }] : [],
     unread: false,
     items: [],
     subThreads: [],
@@ -267,7 +285,7 @@ const spawnSubThread = async (caller: Thread, args: Json, origin: WorkerOrigin |
     ...placement
   }
   useWorkspace.getState().addThread(thread)
-  if (!plan.queued) sendPrompt(id, { text, images: [] })
+  if (!plan.queued) sendPrompt(id, { text, images: [], ...(origin?.request && { request: origin.request }) })
   return { thread, access: plan.access, queued: plan.queued }
 }
 

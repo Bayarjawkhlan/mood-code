@@ -694,9 +694,16 @@ export type BotSettings = {
   accessOwner: Access
   accessOthersMax: Access
 }
-type GithubEvent = 'ciFailed' | 'pullRequestOpened' | 'reviewRequested' | 'issueOpened' | 'issueLabeled' | 'mentioned'
-// Rust refuses to save a `github` trigger until the GitHub channel polls for its events.
-type TriggerWhen =
+export type GithubEvent =
+  | 'ciFailed'
+  | 'pullRequestOpened'
+  | 'reviewRequested'
+  | 'issueOpened'
+  | 'issueLabeled'
+  | 'mentioned'
+// A `github` trigger needs at least one `owner/name`; Rust keeps `branch` only for CI and pull requests and requires
+// `label` for Issue labeled.
+export type TriggerWhen =
   | { type: 'schedule'; repeat: Repeat }
   | { type: 'github'; event: GithubEvent; repos: Array<string>; branch: string | null; label: string | null }
 // `chat` posts into the bot's chat; the others start a worker in one of the bot's projects.
@@ -717,6 +724,49 @@ export type Trigger = {
   createdAt: number
 }
 export type TriggerDraft = Pick<Trigger, 'name' | 'when' | 'prompt' | 'workIn' | 'access' | 'enabled'>
+type BotChannel = 'github'
+// `maxAccess` never exceeds the bot's `accessOthersMax`; Rust lowers it when that drops.
+export type Asker = { login: string; channels: Array<BotChannel>; maxAccess: Access; canAskFor: string }
+type GithubChannel = { enabled: boolean; repos: Array<string> }
+export type AccessDraft = { askers: Array<Asker>; github: GithubChannel }
+type ChannelState = 'off' | 'paused' | 'listening' | 'signedOut' | 'rateLimited' | 'error'
+// `login` is the gh account replies post as; times are Unix ms.
+export type ChannelStatus = {
+  state: ChannelState
+  login: string | null
+  checkedAt: number | null
+  resumesAt: number | null
+  message: string | null
+}
+type ActivityKind = 'dropped' | 'received' | 'triggerFired' | 'answered' | 'notAnswered' | 'replyFailed'
+// `reference` is `owner/name#number`; `detail` is the trigger's name, the reply's URL or the error.
+export type BotActivity = {
+  at: number
+  kind: ActivityKind
+  login: string | null
+  reference: string
+  url: string
+  detail: string | null
+}
+// A GitHub request that passed Who can ask (or an event for a trigger), handed to the web view once. `prompt` is what
+// the agent gets, with the outside text wrapped as untrusted; `text` is the person's own words for the chat.
+export type ChannelRequest = {
+  id: string
+  botId: string
+  triggerId: string | null
+  event: GithubEvent
+  requester: string | null
+  asker: 'owner' | 'asker' | null
+  access: Access
+  repo: string
+  number: number | null
+  url: string
+  text: string | null
+  prompt: string
+  reply: boolean
+  receivedAt: number
+  state: 'queued' | 'delivered' | 'answered' | 'notAnswered'
+}
 // `folder` holds SOUL.md, MEMORY.md and memory/ in the Memory vault; `purpose` is SOUL.md's first line of prose.
 export type Bot = Omit<BotSettings, 'homeFolder'> & {
   id: string
@@ -727,6 +777,8 @@ export type Bot = Omit<BotSettings, 'homeFolder'> & {
   folder: string
   purpose: string | null
   triggers: Array<Trigger>
+  askers: Array<Asker>
+  github: GithubChannel
 }
 // `name` is relative to the bot's folder: `SOUL.md`, `MEMORY.md` or `memory/<file>.md`.
 export type BotFile = { name: string; path: string; lines: number; title: string | null }
@@ -1829,6 +1881,20 @@ export const ipc = {
   botsTriggerDelete: (botId: string, triggerId: string) => invoke<void>('bots_trigger_delete', { botId, triggerId }),
   onBotTriggerFired: (handler: (fire: TriggerFire) => void) =>
     listen<TriggerFire>('bot-trigger-fired', (event) => handler(event.payload)),
+  // Rust checks every login and repository and caps each person at the bot's access for others.
+  botsAccessSave: (id: string, draft: AccessDraft) => invoke<Bot>('bots_access_save', { id, draft }),
+  // By bot id.
+  botsGithubStatus: () => invoke<Record<string, ChannelStatus>>('bots_github_status'),
+  botsGithubCheckNow: () => invoke<void>('bots_github_check_now'),
+  onBotsGithubChanged: (handler: () => void) => listen<null>('bots-github-changed', () => handler()),
+  // Newest first.
+  botsActivity: (botId: string) => invoke<Array<BotActivity>>('bots_activity', { botId }),
+  // Each queued request comes out once.
+  botsRequestsTake: () => invoke<Array<ChannelRequest>>('bots_requests_take'),
+  onBotRequests: (handler: () => void) => listen<null>('bot-requests', () => handler()),
+  // `text` null when the turn did not finish; posts only once per request. Resolves to the comment's URL.
+  botsGithubReply: (requestId: string, text: string | null) =>
+    invoke<string | null>('bots_github_reply', { requestId, text }),
   remoteStatus: () => invoke<RemoteStatus>('remote_status'),
   // Saves remote.json and starts, restarts or stops the server to match.
   remoteConfigure: (patch: RemoteConfigPatch) => invoke<RemoteStatus>('remote_configure', { patch }),

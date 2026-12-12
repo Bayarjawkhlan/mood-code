@@ -152,15 +152,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   prompts and last replies waits and goes with the next prompt to a new session. Importing a session again opens its
   thread. The index (`cli-history.db` in the app data folder, SQLite full text) is refreshed 20 seconds after launch,
   when the dialog opens and, while it is open, whenever the CLIs' folders change.
-- **Bots** (spec `_root/0076`, phases 1 and 2): a bot is a named agent with a soul, its own memory, its own chat and
+- **Bots** (spec `_root/0076`, phases 1 to 3): a bot is a named agent with a soul, its own memory, its own chat and
   workers. The rail's **Bots** group (between the sidebar items and Projects, also as tiles in the collapsed rail)
   has **New bot** (+, or the New bot… command) and one row per bot with its ink avatar, name, ring and Needs you count;
   while a bot's page is open its workers list under it with ring, title, source tag and age. **New bot** asks for a
   name (its handle, `@moss`, comes from it), Starts from (Maintainer, Reviewer or Blank, which fills `SOUL.md`), the
-  agent and model, its projects, Your access (default Auto), Others' access (default Supervised; it applies once other
-  people can ask) and a home folder (default `~/bots/<handle>`, its scratch space and the chat's working folder).
+  agent and model, its projects, Your access (default Auto), Others' access (default Supervised; the most anyone
+  else's request runs with) and a home folder (default `~/bots/<handle>`, its scratch space and the chat's working folder).
   Each bot opens as its own page tab with a sidebar: status ("Working · This Mac"), **Home** (with its Needs you
-  count), **Chat**, **Triggers** (count), **Soul & memory**, its **Workers**, the home folder, "Works while this Mac is awake", **Pause**
+  count), **Chat**, **Triggers** (count), **Access** (people count), **Soul & memory**, its **Workers**, the home folder, "Works while this Mac is awake", **Pause**
   and **Settings** (edit everything above, or Delete: the chat is deleted, the soul and memory go to the Trash, the
   workers stay as threads in their projects, the home folder stays). **Home** shows the header (purpose from
   `SOUL.md`'s first line, agent, access, projects, **Message <name>**), **Needs you** (approval cards with the exact
@@ -177,8 +177,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   file asks Save, Discard or Cancel; a file the bot changed since it was opened is not overwritten unless asked), and
   every save keeps the replaced text in `.backups/` (the last 10 per file). **Triggers** lists each trigger (clock
   icon, name, when, last run and next run, an on/off switch) with **New trigger**; a trigger opens in an editor
-  beside the list: name, **When** (Schedule; GitHub, Slack and Linear are shown but wait for their channels, Webhook
-  waits for a relay), the repeat (hourly, daily, weekdays, weekly or a cron pattern, with the next times and the time
+  beside the list: name, **When** (Schedule or GitHub; Slack and Linear are shown but wait for their channels, Webhook
+  waits for a relay), for a schedule the repeat (hourly, daily, weekdays, weekly or a cron pattern, with the next times and the time
   zone, as in Automations), **Do** (the instructions), **Work in** (the bot's chat, a new worktree of one of its
   projects, or a project's current checkout), **Access** (for workers: the lower of it and your access), **Test**
   (runs the saved trigger once now), Save, Delete and its last 10 runs (a click opens the chat or the worker).
@@ -189,8 +189,28 @@ Chromium runtimes. One Tauri app cuts that memory.
   marked late, and a trigger whose last run is still going skips with that reason. **Pause** stops every trigger
   (running workers keep going); on resume, times that passed while paused do not fire. In the chat the bot can make
   its own schedule triggers when you ask ("every weekday at 9, triage new issues") with the `bot_trigger_create` and
-  `bot_trigger_list` tools, which only a bot's chat gets. Outside channels (GitHub, Slack, Linear), event triggers and
-  Who can ask are later phases.
+  `bot_trigger_list` tools, which only a bot's chat gets. A **GitHub** trigger picks an **Event** (CI failed, Pull
+  request opened, Review requested of you, Issue opened, Issue labeled, @<handle> mentioned), its **Repositories**
+  (`owner/name`), a **Branch** (CI and pull requests; empty is any) or a **Label** (default `bot:<handle>`); its
+  instructions get `{run.url}`, `{run.log}` (the `gh run view --log-failed` command), `{commit.sha}`, `{pr.url}`,
+  `{issue.url}`, `{author}` and the like filled in, and titles and text from GitHub follow, wrapped as untrusted
+  outside content. **Access** shows **Channels** (Chat, always on; **GitHub** with an on/off switch, the repositories
+  it listens on, the `gh` account, its state: listening and when it last checked, slowed down by GitHub until a time,
+  signed out, or an error; Check now; and the How to ask line, "write `@moss` in an issue, a pull request or a
+  comment"; Slack, Linear and Webhooks shown as not yet), **Who can ask** (the warning that anyone listed can make the
+  bot run commands with your access and that Mood Code checks the list before the agent sees a request; a table of
+  Who, Where, Most access (up to the bot's Others' access) and Can ask for (shown to the bot), with you first at your
+  access and **Anyone else: ignored, not answered** last; Add person by GitHub username) and **Activity** (requests,
+  dropped requests, trigger runs and replies, with links). Rust polls each repository through `gh api` every 60 s
+  while Mood Code runs and the bot is not paused, from a saved cursor per repository (catching up at most 24 hours
+  after sleep), using ETags so unchanged lists cost no rate limit, and waits out GitHub's rate limits. A mention of
+  `@<handle>` (outside code and quotes) from someone not on Who can ask is dropped in Rust and logged; anyone listed,
+  or you, gets a turn in the bot's chat headed by its source (GH, "@ana-k on rs/cors#201", on Who can ask ·
+  Supervised; the turn shows the person's words, with What the agent got one click away), and the turn, plus any
+  worker it starts, runs at that person's Most access, never above Others' access. When the turn ends, Mood Code
+  posts the bot's last reply as a comment through `gh` as you, ending "Asked by @ana-k via Moss" and "— Moss (bot)".
+  Events from people not on the list run at most at Others' access. The chat's header filters turns: All, You,
+  GitHub, Triggers. Home's **Reach it from** lists Chat and GitHub with their state and links to Access.
 - **Inbox** (specs `desktop/0051`, `desktop/0077` AC-12): the home page. The app opens on it at launch (the saved
   splits wait behind it, so Threads and the thread tabs return to them); the Inbox tab or rail item (its count is
   Needs you plus unread), ⌥⌘2 or Go → Inbox open it too. The header reads "5 threads · 3 projects · 2 computers";

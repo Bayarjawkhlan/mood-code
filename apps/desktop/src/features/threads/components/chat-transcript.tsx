@@ -41,6 +41,9 @@ type ChatTranscriptProps = {
   canRewindChat: boolean
   onRewind?: (item: UserItem) => void
   onForkFrom?: (itemId: string) => void
+  // A bot's chat shows only some channels' turns, and a source line above each prompt.
+  turnFilter?: (prompt: UserItem | null) => boolean
+  promptHeader?: (prompt: UserItem) => ReactNode
 }
 
 export const ChatTranscript = ({
@@ -50,7 +53,9 @@ export const ChatTranscript = ({
   isRunning,
   canRewindChat,
   onRewind,
-  onForkFrom
+  onForkFrom,
+  turnFilter,
+  promptHeader
 }: ChatTranscriptProps) => {
   const { t } = useLingui()
 
@@ -117,13 +122,15 @@ export const ChatTranscript = ({
       }
     }
   }
+  const shown = turnFilter ? turns.filter((turn) => turnFilter(turn.prompt)) : turns
   return (
     <PathScopeProvider threadId={threadId}>
-      {turns.map((turn, index) => (
+      {shown.map((turn, index) => (
         <LedgerTurnView
           key={turn.id}
           turn={turn}
           isFirst={index === 0}
+          header={turn.prompt && promptHeader ? promptHeader(turn.prompt) : null}
           previews={turn.prompt ? previews.get(turn.prompt.id) : undefined}
           skillNames={skillNames}
           canRewindChat={canRewindChat}
@@ -149,6 +156,7 @@ type LedgerTurnViewProps = {
   forkBlocked: string | null
   onRewind?: (item: UserItem) => void
   onForkFrom?: (itemId: string) => void
+  header: ReactNode
   children: ReactNode
 }
 
@@ -162,6 +170,7 @@ const LedgerTurnView = ({
   forkBlocked,
   onRewind,
   onForkFrom,
+  header,
   children
 }: LedgerTurnViewProps) => {
   const { t } = useLingui()
@@ -186,6 +195,7 @@ const LedgerTurnView = ({
         )}
       </div>
       <div className='flex min-w-0 flex-col gap-2.5'>
+        {header}
         {prompt ? <PromptLine item={prompt} skillNames={skillNames} /> : null}
         {children}
         {previews ? <PreviewCards previews={previews} /> : null}

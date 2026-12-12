@@ -46,6 +46,7 @@ import type {
   Project,
   ProjectId,
   PromptImage,
+  PromptRequest,
   QueuedPrompt,
   ScheduleLink,
   SubThread,
@@ -238,6 +239,7 @@ const parseItem = (raw: unknown): ChatItem | null => {
         ...(raw.beforeHandoff === true && { beforeHandoff: true }),
         ...(raw.imported === true && { imported: true }),
         ...(raw.wake === true && { wake: true }),
+        ...parsePromptRequest(raw.request),
         ...(typeof raw.sentAt === 'number' && { sentAt: raw.sentAt }),
         ...(turn && { turn })
       }
@@ -321,9 +323,29 @@ const parseSubThread = (raw: unknown): SubThread | null => {
   }
 }
 
+const ASKER_ROLES = ['owner', 'asker'] as const
+
+const parsePromptRequest = (raw: unknown): { request?: PromptRequest } => {
+  if (!isRecord(raw)) return {}
+  return {
+    request: {
+      source: oneOf(raw.source, BOT_SOURCE_IDS, 'chat'),
+      requestId: stringOr(raw.requestId, null),
+      requester: stringOr(raw.requester, null),
+      asker: oneOf(raw.asker, ASKER_ROLES, null),
+      access: parseAccess(raw.access),
+      reference: stringOr(raw.reference, null),
+      url: stringOr(raw.url, null),
+      text: stringOr(raw.text, null),
+      trigger: stringOr(raw.trigger, null),
+      reply: raw.reply === true
+    }
+  }
+}
+
 const parseQueued = (raw: unknown): QueuedPrompt | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.text !== 'string') return null
-  return { id: raw.id, text: raw.text, images: parseList(raw.images, parseImage) }
+  return { id: raw.id, text: raw.text, images: parseList(raw.images, parseImage), ...parsePromptRequest(raw.request) }
 }
 
 // A turn cannot outlive the app, so a thread saved mid-run is restored as stopped.

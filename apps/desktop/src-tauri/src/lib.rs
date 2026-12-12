@@ -57,6 +57,7 @@ pub fn run() {
         .manage(automation::scheduler::Scheduler::default())
         .manage(memory::Memory::default())
         .manage(bots::Bots::default())
+        .manage(bots::GithubChannels::default())
         .manage(skills::Skills::default())
         .manage(hub::Hub::default())
         .manage(appearance::fonts::Fonts::default())
@@ -92,6 +93,7 @@ pub fn run() {
             environments.init(app.handle(), app::store::data_dir(app.handle())?);
             orchestration::init(app.handle());
             cli_history::start(app.handle());
+            bots::start_channels(app.handle());
             Ok(())
         });
     #[cfg(target_os = "macos")]
@@ -328,6 +330,12 @@ pub fn run() {
             bots::bots_trigger_save,
             bots::bots_trigger_set_enabled,
             bots::bots_trigger_delete,
+            bots::bots_access_save,
+            bots::github::bots_github_status,
+            bots::github::bots_github_check_now,
+            bots::github::bots_activity,
+            bots::github::bots_requests_take,
+            bots::github::bots_github_reply,
             remote::remote_status,
             remote::remote_configure,
             remote::remote_pair_start,

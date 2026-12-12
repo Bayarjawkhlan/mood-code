@@ -1,5 +1,6 @@
 import { Trans } from '@lingui/react/macro'
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import type { ReactNode } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
 import { EnvironmentNotice } from '@/features/environments/components/environment-notice'
@@ -41,9 +42,23 @@ import { SwitchBackChip } from './switch-back-chip'
 import { ThreadComposer } from './thread-composer'
 
 // A `card` is a schedule run's run card or a bot's chat: no header, no forks and no side questions.
-type ThreadChatProps = { threadId: string; autoFocus: boolean; layout?: 'split' | 'card'; placeholder?: string }
+type ThreadChatProps = {
+  threadId: string
+  autoFocus: boolean
+  layout?: 'split' | 'card'
+  placeholder?: string
+  turnFilter?: (prompt: UserItem | null) => boolean
+  promptHeader?: (prompt: UserItem) => ReactNode
+}
 
-export const ThreadChat = ({ threadId, autoFocus, layout = 'split', placeholder }: ThreadChatProps) => {
+export const ThreadChat = ({
+  threadId,
+  autoFocus,
+  layout = 'split',
+  placeholder,
+  turnFilter,
+  promptHeader
+}: ThreadChatProps) => {
   const navigate = useNavigate()
 
   const items = useThreadField(threadId, 'items')
@@ -186,6 +201,8 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split', placeholder 
               canRewindChat={canRewindChat}
               onRewind={!isRemote && runsOn === null ? handleRewind : undefined}
               onForkFrom={capabilities?.fork && !isRemote && !isCard && runsOn === null ? handleForkFrom : undefined}
+              turnFilter={turnFilter}
+              promptHeader={promptHeader}
             />
             {turnStartedAt !== null ? <WorkingIndicator startedAt={turnStartedAt} className='mt-4 ml-[52px]' /> : null}
           </div>

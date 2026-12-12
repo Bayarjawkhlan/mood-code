@@ -2,6 +2,7 @@ import type { BotSource } from '@/features/bots/types'
 import type { ModelChoice } from '@/features/models/types'
 import type { ProjectScript } from '@/features/scripts/types'
 import type {
+  Access,
   AgentKind,
   CliSource,
   MemoryChange,
@@ -63,7 +64,22 @@ export type ThreadWorktree = { base: string; branch: string; path: string | null
 
 export type PromptImage = { name: string; mediaType: string; dataBase64: string }
 
-export type Prompt = { text: string; images: Array<PromptImage> }
+// A bot chat prompt that came from outside the owner's composer. `access` caps the turn below the chat's own access;
+// `requestId` names the channel request whose reply is posted back when `reply` is set.
+export type PromptRequest = {
+  source: BotSource
+  requestId: string | null
+  requester: string | null
+  asker: 'owner' | 'asker' | null
+  access: Access | null
+  reference: string | null
+  url: string | null
+  text: string | null
+  trigger: string | null
+  reply: boolean
+}
+
+export type Prompt = { text: string; images: Array<PromptImage>; request?: PromptRequest }
 
 // `taken` is a file checkpoint from before turn snapshots, kept so older prompts can still be restored.
 export type FileSnapshot =

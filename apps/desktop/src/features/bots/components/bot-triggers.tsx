@@ -115,7 +115,7 @@ const TriggerRow = ({ bot, trigger, lastRun, nextAt, now, isOpen, onOpen }: Trig
 
   const Icon = trigger.when.type === 'schedule' ? ClockIcon : ActivityIcon
   const name = trigger.name
-  const when = triggerWhenLabel(trigger)
+  const when = triggerWhenLabel(trigger, bot.handle)
   const next = nextAt === null ? null : formatWhen(nextAt, now)
   const last = lastRun === null ? null : formatWhen(lastRun.startedAt, now)
   const status = lastRun === null ? null : runStatusLabel(lastRun, false)
@@ -145,7 +145,15 @@ const TriggerRow = ({ bot, trigger, lastRun, nextAt, now, isOpen, onOpen }: Trig
           ) : null}
           {last !== null && next !== null ? ' · ' : null}
           {next !== null ? <Trans>Next {next}</Trans> : null}
-          {last === null && next === null ? bot.paused ? <Trans>Paused with the bot</Trans> : <Trans>Off</Trans> : null}
+          {last === null && next === null ? (
+            bot.paused ? (
+              <Trans>Paused with the bot</Trans>
+            ) : trigger.enabled && trigger.when.type === 'github' ? (
+              <Trans>Watching GitHub</Trans>
+            ) : (
+              <Trans>Off</Trans>
+            )
+          ) : null}
         </span>
       </div>
       <Switch

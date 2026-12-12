@@ -136,12 +136,18 @@ src/
   and depth, the result text), `tools.rs` (the thread tools' and a bot chat's trigger tools' schemas, and the MCP side of the loopback call), `mod.rs`
   (the token bridge to the web view and the `threads_*` commands). Sub-thread worktrees and merges are in
   `git/worktrees.rs` and `git/snapshots.rs`.
-- `bots/`: bots (spec `_root/0076`, ADR 0023). `store.rs` (`bots.json` in the data folder, the bot folders under
+- `bots/`: bots (spec `_root/0076`, ADRs 0023 and 0024). `store.rs` (`bots.json` in the data folder, the bot folders under
   `<vault>/bots/<handle>/`, handles, file names a bot may have, saves that refuse a file changed on disk and keep
-  `.backups/`, the triggers' saves), `triggers.rs` (the trigger model and the checks a saved trigger passes),
+  `.backups/`, the triggers' saves), `triggers.rs` (the trigger model and the checks a saved trigger passes), `access.rs` (Who can ask and the
+  GitHub channel's settings, their checks, and `admit`, the gate every outside request passes),
   `soul.rs` (the Maintainer, Reviewer and Blank `SOUL.md` and the first `MEMORY.md`), `context.rs` (the
   `<bot>` block with the soul and memory a bot's chat and workers get), `mod.rs` (`Bots` state, the `bots_*` commands,
-  `bots-changed`, `session_bot` for `session_open`).
+  `bots-changed`, `session_bot` for `session_open`). `github/`: the GitHub channel: `api.rs` (`gh api -i` calls and their
+  answers, rate limit verdicts, posting a comment), `events.rs` (payloads into happenings, mentions, matching triggers,
+  routing through the gate), `cursor.rs` (`bot-channels.json`: cursors, seen keys, activity, the request queue),
+  `prompt.rs` (the agent's prompt with outside text wrapped, the reply body), `mod.rs` (`GithubChannels` state, the
+  polling loop, the `bots_github_*`, `bots_activity` and `bots_requests_take` commands). Fixtures are in
+  `tests/fixtures/bots/`.
 - `cli_history/`: Find sessions (spec `desktop/0078`), read-only. `reader.rs` (the `Reader` trait, `Session` and
   `Entry`, prompt cleaning, which sources resume), one reader per CLI (`claude.rs`, `codex.rs`, `opencode.rs`,
   `cursor.rs`, `gemini.rs`; SQLite sources are read from a temporary copy), `index.rs` (`cli-history.db` in the data

@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { RunStatus } from '@/features/schedules/types'
-import type { Bot } from '@/lib/ipc'
+import type { Bot, ChannelStatus } from '@/lib/ipc'
 import { TRIGGER_RUNS_LIMIT } from './constants'
 import type { BotSection, TriggerRun, TriggerSelection } from './types'
 
@@ -14,6 +14,8 @@ type BotsStore = {
   runs: Record<string, Array<TriggerRun>>
   // By bot id; not persisted.
   openTriggers: Record<string, TriggerSelection>
+  // The GitHub channel's state by bot id, from Rust's poller.
+  github: Record<string, ChannelStatus>
   setBots: (bots: Array<Bot>) => void
   setSection: (botId: string, section: BotSection) => void
   setCreating: (isCreating: boolean) => void
@@ -22,6 +24,7 @@ type BotsStore = {
   updateRun: (triggerId: string, runId: string, patch: Partial<Omit<TriggerRun, 'id'>>) => void
   dropRuns: (triggerId: string) => void
   openTrigger: (botId: string, selection: TriggerSelection) => void
+  setGithub: (github: Record<string, ChannelStatus>) => void
 }
 
 export const useBots = create<BotsStore>()((set) => ({
@@ -32,6 +35,7 @@ export const useBots = create<BotsStore>()((set) => ({
   editingId: null,
   runs: {},
   openTriggers: {},
+  github: {},
   setBots: (bots) => set({ bots, isLoaded: true }),
   setSection: (botId, section) => set((state) => ({ sections: { ...state.sections, [botId]: section } })),
   setCreating: (isCreating) => set({ isCreating }),
@@ -52,7 +56,8 @@ export const useBots = create<BotsStore>()((set) => ({
       const { [triggerId]: _gone, ...rest } = state.runs
       return { runs: rest }
     }),
-  openTrigger: (botId, selection) => set((state) => ({ openTriggers: { ...state.openTriggers, [botId]: selection } }))
+  openTrigger: (botId, selection) => set((state) => ({ openTriggers: { ...state.openTriggers, [botId]: selection } })),
+  setGithub: (github) => set({ github })
 }))
 
 export const botsSnapshot = () => ({ runs: useBots.getState().runs })

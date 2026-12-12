@@ -1,5 +1,6 @@
 import { Trans } from '@lingui/react/macro'
 import { createFileRoute } from '@tanstack/react-router'
+import { BotAccess } from '@/features/bots/components/bot-access'
 import { BotChat } from '@/features/bots/components/bot-chat'
 import { BotHome } from '@/features/bots/components/bot-home'
 import { BotSidebar } from '@/features/bots/components/bot-sidebar'
@@ -36,6 +37,7 @@ function Page() {
         {section === 'home' ? <BotHome bot={bot} now={now} /> : null}
         {section === 'chat' ? <BotChat bot={bot} /> : null}
         {section === 'triggers' ? <BotTriggers bot={bot} now={now} /> : null}
+        {section === 'access' ? <BotAccess bot={bot} now={now} /> : null}
         {section === 'soul' ? <BotSoul bot={bot} /> : null}
       </div>
     </div>

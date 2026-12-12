@@ -1,8 +1,8 @@
 import { msg } from '@lingui/core/macro'
 import type { Access } from '@/lib/ipc'
-import { ClockIcon, HouseIcon, MessageSquareIcon, NotebookPenIcon } from 'lucide-react'
+import { ClockIcon, HouseIcon, MessageSquareIcon, NotebookPenIcon, ShieldIcon } from 'lucide-react'
 
-// The tag is the short source chip on a worker or request; only Chat exists until the outside channels land.
+// The tag is the short source chip on a worker or request.
 export const BOT_SOURCES = [
   { id: 'chat', tag: 'CH', label: msg`Chat` },
   { id: 'github', tag: 'GH', label: msg`GitHub` },
@@ -23,10 +23,11 @@ export const BOT_SECTIONS = [
   { id: 'home', label: msg`Home`, icon: HouseIcon },
   { id: 'chat', label: msg`Chat`, icon: MessageSquareIcon },
   { id: 'triggers', label: msg`Triggers`, icon: ClockIcon },
+  { id: 'access', label: msg`Access`, icon: ShieldIcon },
   { id: 'soul', label: msg`Soul & memory`, icon: NotebookPenIcon }
 ] as const
 
-// Only Schedule can be saved until the outside channels land (spec 0076 phases 3 and 4).
+// Slack, Linear and webhooks wait for spec 0076 phase 4 and a relay.
 export const TRIGGER_KINDS = [
   { id: 'schedule', label: msg`Schedule` },
   { id: 'github', label: msg`GitHub` },
@@ -49,6 +50,40 @@ export const WORK_IN_KINDS = [
     description: msg`A worker in the project folder, which you may be editing too.`
   }
 ] as const
+
+export const ENABLED_TRIGGER_KINDS: ReadonlyArray<string> = ['schedule', 'github']
+
+// `mentioned` is labelled with the bot's handle where it shows.
+export const GITHUB_EVENTS = [
+  { id: 'ciFailed', label: msg`CI failed` },
+  { id: 'pullRequestOpened', label: msg`Pull request opened` },
+  { id: 'reviewRequested', label: msg`Review requested` },
+  { id: 'issueOpened', label: msg`Issue opened` },
+  { id: 'issueLabeled', label: msg`Issue labeled` },
+  { id: 'mentioned', label: msg`Mentioned` }
+] as const
+
+// The variables Rust fills in a GitHub trigger's instructions, by event.
+export const TRIGGER_VARIABLES = {
+  ciFailed: ['{run.url}', '{run.log}', '{commit.sha}', '{branch}'],
+  pullRequestOpened: ['{pr.url}', '{pr.number}', '{branch}', '{author}'],
+  reviewRequested: ['{pr.url}', '{pr.number}', '{author}'],
+  issueOpened: ['{issue.url}', '{issue.number}', '{author}'],
+  issueLabeled: ['{issue.url}', '{issue.number}', '{label}', '{author}'],
+  mentioned: ['{url}', '{number}', '{author}']
+} as const
+
+export const CHAT_FILTERS = [
+  { id: 'all', label: msg`All` },
+  { id: 'you', label: msg`You` },
+  { id: 'github', label: msg`GitHub` },
+  { id: 'triggers', label: msg`Triggers` }
+] as const
+
+// The Rust poller's interval (`POLL_MS`), shown on the GitHub channel.
+export const GITHUB_POLL_SECONDS = 60
+
+export const ACTIVITY_SHOWN = 20
 
 // A trigger never fires by hand alone, so Manual is not offered.
 export const TRIGGER_REPEAT_KINDS = ['hourly', 'daily', 'weekdays', 'weekly', 'custom'] as const

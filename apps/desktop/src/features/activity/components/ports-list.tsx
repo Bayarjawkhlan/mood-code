@@ -1,18 +1,13 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
 import { Spinner } from '@/components/ui/spinner'
-import { ipc } from '@/lib/ipc'
-import { CopyIcon, ExternalLinkIcon, SquareIcon } from 'lucide-react'
-import { portsView } from '../rows'
+import { CopyIcon, GlobeIcon, SquareIcon } from 'lucide-react'
 import { useActivityPanel } from '../store'
-import type { PortItem } from '../types'
-import { copyPortUrl, openPortInBrowser, subjectTitle, useActivityContext, usePolled, whereName } from '../utils'
+import type { PortItem, PortsView } from '../types'
+import { copyPortUrl, openPortInBrowser, subjectTitle, whereName } from '../utils'
 
-export const PortsList = () => {
-  const { data, error } = usePolled(ipc.activityPorts)
-  const context = useActivityContext()
-
-  if (data === null) {
+export const PortsList = ({ view, error }: { view: PortsView | null; error: string | null }) => {
+  if (view === null) {
     return (
       <div className='flex h-full items-center justify-center p-6 text-sm text-muted-foreground'>
         {error ?? <Spinner />}
@@ -20,11 +15,13 @@ export const PortsList = () => {
     )
   }
 
-  const view = portsView(data, context)
   return (
     <div className='flex flex-col gap-3 p-2.5'>
       <Section title={<Trans>From Mood Code</Trans>} items={view.own} empty={<Trans>No ports from Mood Code</Trans>} />
       <Section title={<Trans>Other apps</Trans>} items={view.other} empty={<Trans>No other listening ports</Trans>} />
+      <p className='px-1.5 text-xs text-muted-foreground'>
+        <Trans>Listening ports on this Mac. A port started by a thread or a terminal shows where it came from.</Trans>
+      </p>
     </div>
   )
 }
@@ -33,7 +30,10 @@ type SectionProps = { title: ReactNode; items: Array<PortItem>; empty: ReactNode
 
 const Section = ({ title, items, empty }: SectionProps) => (
   <section className='flex flex-col'>
-    <h3 className='px-1.5 pb-1 text-xs font-medium text-muted-foreground'>{title}</h3>
+    <h3 className='flex items-center gap-1.5 px-1.5 pb-1 label'>
+      {title}
+      <span className='tabular-nums'>{items.length}</span>
+    </h3>
     {items.length === 0 ? (
       <p className='px-1.5 py-1 text-sm text-muted-foreground'>{empty}</p>
     ) : (
@@ -52,6 +52,7 @@ const Port = ({ item }: { item: PortItem }) => {
       askStop({ pid: item.pid, threadId: null, name: item.process === '' ? t`Port ${port}` : item.process })
   }
 
+  const pid = item.pid ?? 0
   const owner =
     item.subject === null || item.where === null
       ? null
@@ -60,13 +61,16 @@ const Port = ({ item }: { item: PortItem }) => {
         : `${whereName(item.where)} · ${subjectTitle(item.subject)}`
   return (
     <div className='group flex min-h-10 items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-accent/60'>
-      <span className='w-12 shrink-0 font-mono text-sm tabular-nums'>{item.port}</span>
+      <span className='w-14 shrink-0 font-mono text-sm font-medium tabular-nums'>{item.port}</span>
       <div className='flex min-w-0 flex-1 flex-col'>
-        <span className='truncate'>
-          {item.process === '' ? <Trans>Unknown process</Trans> : item.process}
-          {owner === null ? null : <span className='text-muted-foreground'> · {owner}</span>}
+        <span className='flex min-w-0 items-baseline gap-2'>
+          <span className='truncate'>{item.process === '' ? <Trans>Unknown process</Trans> : item.process}</span>
+          <span className='shrink-0 font-mono text-[11px] text-muted-foreground'>{item.address}</span>
+          {item.pid === null ? null : (
+            <span className='shrink-0 font-mono text-[11px] text-muted-foreground'>{t`pid ${pid}`}</span>
+          )}
         </span>
-        <span className='truncate font-mono text-xs text-muted-foreground'>{item.address}</span>
+        {owner === null ? null : <span className='truncate text-xs text-fg2'>{owner}</span>}
       </div>
       <div className='flex shrink-0 items-center gap-0.5 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'>
         <button
@@ -76,7 +80,7 @@ const Port = ({ item }: { item: PortItem }) => {
           className='icon-action'
           onClick={() => openPortInBrowser(item.port)}
         >
-          <ExternalLinkIcon />
+          <GlobeIcon />
         </button>
         <button
           type='button'

@@ -117,14 +117,14 @@ export const FooterButtons = ({ isCollapsed }: { isCollapsed: boolean }) => {
       <PhoneAccessButton />
       <BarButton
         label={t`Usage`}
-        command='usage.openDashboard'
+        command='view.usage'
         side={isCollapsed ? 'right' : 'top'}
         className='size-8'
         onClick={openUsageDashboard}
       >
         <GaugeIcon />
       </BarButton>
-      <ActivityMenu />
+      <ActivityMenu side={isCollapsed ? 'right' : 'top'} />
       <BarButton
         label={t`Environments`}
         side={isCollapsed ? 'right' : 'top'}
